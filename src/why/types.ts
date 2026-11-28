@@ -303,6 +303,18 @@ export interface KernelSliceLimits {
   readonly preRun: readonly { readonly commitId: string; readonly keys: readonly string[] }[];
   /** How many of the chain's edges are not certain: a possible source, or one resting on nested rows where the reader of a key may not have read the part that changed. */
   readonly uncertainEdges: number;
+  /** Outside inputs the reader actually observed, keyed by their native commit. Absent when none was reported. */
+  readonly outsideInputs?: readonly {
+    readonly commitId: string;
+    readonly declared?: readonly string[];
+    /** Presence means a native call started, even when it named no targets. */
+    readonly call?: { readonly targets: readonly string[]; readonly incomplete?: true };
+  }[];
+  /** The reader could not admit outside-input evidence; this does not invalidate the value record. */
+  readonly outsideInputGaps?: readonly {
+    readonly commitId: string;
+    readonly reason: 'invalid-data' | 'node-limit';
+  }[];
   /** The reader's own statements about the slice, verbatim. */
   readonly notes: readonly { readonly code: string; readonly detail: string }[];
 }
