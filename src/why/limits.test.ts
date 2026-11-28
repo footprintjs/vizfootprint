@@ -99,7 +99,10 @@ describe('the reader\u2019s slice shape is the one the limits were written again
     type Node = NonNullable<SliceJSON['nodes']>[string];
     type Edge = NonNullable<SliceJSON['edges']>[number];
     const root: Same<keyof SliceJSON, 'key' | 'before' | 'missing' | 'keysReadKind' | 'readsCoverage' | 'writerId' | 'nodes' | 'edges' | 'truncated' | 'notes'> = true;
-    const node: Same<keyof Node, 'stageId' | 'stageName' | 'keysWritten' | 'depth' | 'incompleteSources' | 'preRunReads' | 'preRunBase' | 'preRunView'> = true;
+    type LegacyNodeKeys = 'stageId' | 'stageName' | 'keysWritten' | 'depth' | 'incompleteSources' | 'preRunReads' | 'preRunBase' | 'preRunView';
+    // Both supported reader shapes are closed: no arbitrary future key is admitted.
+    const node: Same<keyof Node, LegacyNodeKeys> extends true
+      ? true : Same<keyof Node, LegacyNodeKeys | 'outsideInputs' | 'outsideInputGap'> = true;
     const edge: Same<keyof Edge, 'from' | 'to' | 'kind' | 'key' | 'weight' | 'basis' | 'overlap' | 'builtOn'> = true;
     // …and the two objects `sliceLimits` copies field by field
     const cut: Same<keyof NonNullable<SliceJSON['truncated']>, 'byDepth' | 'byNodes'> = true;

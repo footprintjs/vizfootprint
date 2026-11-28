@@ -199,9 +199,11 @@ const WHY_DESCRIPTION =
   'binding, arrangement, link edit and the act that computed each derived column it draws — an ' +
   'untouched chart answers declared-in-def). Tiers that were not threaded come back as typed misses, ' +
   'never faked. When a kernel chain is returned, kernel.limits says where its proof stops (cut by a ' +
-  'budget, reads not recorded, untracked input, a value from before the run, uncertain edges) and ' +
+  'budget, reads not recorded, untracked input, a value from before the run, uncertain edges, ' +
+  'reported outside inputs or calls, or unavailable outside-input evidence) and ' +
   'flags.kernelLimitsReported is true when any applies: report such a chain as partial, never as complete. ' +
-  'false is NOT proof the chain is complete (closures, constants and outside calls leave no mark), and it is ' +
+  'A reported started call counts even with no named targets. ' +
+  'false is NOT proof the chain is complete (undeclared closures, constants or outside work may leave no recorded mark), and it is ' +
   'also false when no kernel chain was returned (see misses).';
 
 const FORK_DESCRIPTION =

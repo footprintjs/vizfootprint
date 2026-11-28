@@ -97,6 +97,8 @@ interface ReportedSlice {
     Record<
       string,
       {
+        readonly outsideInputs?: Omit<NonNullable<KernelSliceLimits['outsideInputs']>[number], 'commitId'>;
+        readonly outsideInputGap?: NonNullable<KernelSliceLimits['outsideInputGaps']>[number]['reason'];
         readonly incompleteSources?: readonly string[];
         readonly preRunReads?: { readonly keys: readonly string[] };
         readonly preRunBase?: { readonly keys: readonly string[] };
@@ -123,7 +125,23 @@ export function sliceLimits(json: ReportedSlice): KernelSliceLimits {
     const keys = [...new Set([...(n.preRunReads?.keys ?? []), ...(n.preRunBase?.keys ?? []), ...(n.preRunView?.keys ?? [])])];
     return keys.length > 0 ? [{ commitId, keys }] : [];
   });
+  const outsideInputs = nodes.flatMap(([commitId, n]) => {
+    const input = n.outsideInputs;
+    if (input === undefined || ((input.declared?.length ?? 0) === 0 && input.call === undefined)) return [];
+    return [{
+      commitId,
+      ...(input.declared !== undefined && { declared: [...input.declared] }),
+      ...(input.call !== undefined && { call: {
+        targets: [...input.call.targets],
+        ...(input.call.incomplete === true && { incomplete: true as const }),
+      } }),
+    }];
+  });
+  const outsideInputGaps = nodes.flatMap(([commitId, n]) =>
+    n.outsideInputGap === undefined ? [] : [{ commitId, reason: n.outsideInputGap }]);
   return {
+    ...(outsideInputs.length > 0 && { outsideInputs }),
+    ...(outsideInputGaps.length > 0 && { outsideInputGaps }),
     truncated: json.truncated !== undefined ? { byDepth: json.truncated.byDepth, byNodes: json.truncated.byNodes } : null,
     readsKind: json.keysReadKind,
     readsCoverage: json.readsCoverage !== undefined ? { steps: json.readsCoverage.steps, stepsWithReads: json.readsCoverage.stepsWithReads } : null,
@@ -153,7 +171,9 @@ export function sliceHasLimits(limits: KernelSliceLimits): boolean {
     limits.untracked.length > 0 ||
     limits.preRun.length > 0 ||
     limits.uncertainEdges > 0 ||
-    limits.notes.length > 0
+    limits.notes.length > 0 ||
+    (limits.outsideInputs?.length ?? 0) > 0 ||
+    (limits.outsideInputGaps?.length ?? 0) > 0
   );
 }
 
