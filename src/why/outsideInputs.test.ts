@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sliceHasLimits, sliceLimits } from './resolvers.js';
+import { buildDashboard, vizAsTools } from '../agent/index.js';
+import { makeDashboardDef } from '../session/dashboard.fixture.js';
 
 const clean = {
   keysReadKind: 'execution-tree',
@@ -36,6 +38,13 @@ describe('outside-input evidence in kernel limitations', () => {
     const limits = sliceLimits({ ...clean, nodes: { 'write#1': node } });
     expect(limits).toEqual({ ...legacy, ...expected });
     expect(sliceHasLimits(limits)).toBe(true);
+    const description = vizAsTools(buildDashboard(makeDashboardDef()).createSession())
+      .tools().find(tool => tool.name === 'viz.why')!.description;
+    expect(description).toContain('reported outside inputs or calls');
+    expect(description).toContain('unavailable outside-input evidence');
+    expect(description).toContain('started call counts even with no named targets');
+    expect(description).toContain('false is NOT proof the chain is complete');
+    expect(description).not.toContain('outside calls leave no mark');
   });
 
   it.each([undefined, {}, { declared: [] }])('no observed outside input preserves legacy bytes (%j)', (outsideInputs) => {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Kernel explanations preserve reported outside inputs, started calls (including calls with no named targets), and outside-input evidence gaps from supporting readers. The tool description explains these limitations and keeps the warning that a false limit flag does not establish completeness.
+
 ## 2.0.0 — 2026-11-27
 
 A major, because a definition that built on 1.0.0 can now be refused: a
