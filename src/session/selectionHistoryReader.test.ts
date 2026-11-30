@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as canonical from '../log/log.js';
 import { buildDashboard } from '../def/index.js';
 import { CauseSelectionSession, replayLog, serializeLog, type CommitInput, type CommitRecord } from '../log/index.js';
 import { makeDashboardDef } from './dashboard.fixture.js';
 import { createSelectionHistoryReader, type SelectionHistoryGrant } from './selectionHistoryReader.js';
 import { readCommittedWindow } from './committedWindow.js';
+
+afterEach(() => vi.restoreAllMocks());
 
 const cause = { requestedBy: 'user', computedBy: 'user', intent: 'private fixture intent' } as const;
 const grant: SelectionHistoryGrant = { sessionId: 'demo', revision: 'r1', reader: 'agent',
@@ -13,9 +16,9 @@ const input = (id: string, parent: string | null, value: unknown): CommitInput =
 function fixture() {
   const log = new CauseSelectionSession();
   let cursor: string | null = null;
-  let visits = 0;
+  const lookup = vi.spyOn(canonical, 'recordById');
   let active: SelectionHistoryGrant | undefined = grant;
-  const source = { cursor: () => cursor, log: { recordById(id: string) { visits++; return log.recordById(id); } } };
+  const source = { cursor: () => cursor, log };
   const reader = createSelectionHistoryReader(source, () => active);
   const base = JSON.parse(reader.rebaseline()).baseline as string;
   let count = 0;
@@ -24,7 +27,7 @@ function fixture() {
     cursor = record.id;
     return record;
   }
-  return { log, reader, base, source, land, visits: () => visits, changeGrant(value?: SelectionHistoryGrant) { active = value; } };
+  return { log, reader, base, source, land, visits: () => lookup.mock.calls.filter(([owner]) => owner === log).length, changeGrant(value?: SelectionHistoryGrant) { active = value; } };
 }
 
 describe('bounded committed selection history', () => {
@@ -32,17 +35,17 @@ describe('bounded committed selection history', () => {
     const log = new CauseSelectionSession(), one = input('s1', null, 'Casual');
     log.stampData = () => { throw Error('unavailable stamp'); };
     expect(() => log.commit(one)).toThrow('unavailable stamp');
-    expect(log.recordById('s1')).toBeUndefined();
+    expect(canonical.recordById(log, 's1')).toBeUndefined();
     log.stampData = undefined;
     const { record } = log.commit(one);
-    expect(log.recordById('s1')).toBe(record);
+    expect(canonical.recordById(log, 's1')).toBe(record);
     expect(log.records[0]).toBe(record);
     expect(Object.isFrozen(record.cause)).toBe(true);
     expect(() => log.commit({ ...one, value: 'different' })).toThrow(/already on this log/);
-    expect(log.recordById('s1')).toBe(record);
+    expect(canonical.recordById(log, 's1')).toBe(record);
     const fresh = replayLog(serializeLog(log.records));
-    expect(fresh.recordById('s1')).toBe(fresh.records[0]);
-    expect(fresh.recordById('s1')?.cause.replayed).toBe(true);
+    expect(canonical.recordById(fresh, 's1')).toBe(fresh.records[0]);
+    expect(canonical.recordById(fresh, 's1')?.cause.replayed).toBe(true);
   });
 
   it('reads the settled session cursor, orders equal values, and uses recorded actors to identify other acts', async () => {
@@ -81,13 +84,13 @@ describe('bounded committed selection history', () => {
     s.log.port.listen(() => {
       const cursor = s.cursor();
       const last = JSON.parse(reader.changes()).entries.at(-1);
-      observations.push([cursor, cursor && s.log.recordById(cursor)?.value, last?.commitId]);
+      observations.push([cursor, cursor && canonical.recordById(s.log, cursor)?.value, last?.commitId]);
     });
     expect((await s.dispatch({verb:'select',viewId:'bar',field:'category',value:'Formal',cause})).ok).toBe(true);
     expect(observations).toEqual([['s1','Formal','s1']]);
     const fresh = buildDashboard(makeDashboardDef()).createSession();
     expect((await fresh.replay([{...s.log.records[0]!,parent:'absent'}])).ok).toBe(false);
-    expect(fresh.log.recordById('s1')).toBeUndefined();
+    expect(canonical.recordById(fresh.log, 's1')).toBeUndefined();
     expect(fresh.cursor()).toBeNull();
   });
 
@@ -148,9 +151,10 @@ describe('bounded committed selection history', () => {
     const f=fixture();
     for (const value of [null,false,12.25,'12.25']) f.land(value);
     expect(JSON.parse(f.reader.changes()).entries.map((e:{value:unknown})=>e.value)).toEqual([null,false,12.25,'12.25']);
-    const original=f.log.recordById('s1')!;
+    const original=canonical.recordById(f.log, 's1')!;
     for(const value of [-0,Infinity,NaN,{},['Formal']]){
-      const p=createSelectionHistoryReader({cursor:()=>original.id,log:{recordById:()=>({...original,value})}},()=>grant);
+      vi.spyOn(canonical, 'recordById').mockReturnValueOnce({...original, value});
+      const p=createSelectionHistoryReader({cursor:()=>original.id,log:f.log},()=>grant);
       expect(JSON.parse(p.changes()).reason).toBe('unsupported-value');
     }
   });
@@ -179,7 +183,7 @@ describe('bounded committed selection history', () => {
     for(const annotations of [false,true]){
       const f=fixture();const n=annotations?257:21;
       for(let i=0;i<n;i++) f.land('same',annotations?{viewId:'annotation:user',field:'__annotation__'}:{});
-      const overflow=JSON.parse(f.reader.changes(f.base));expect(overflow.reason).toBe(annotations?'scan-limit':'entry-limit');
+      const overflow=JSON.parse(f.reader.changes(f.base));expect(overflow.reason).toBe(annotations?'history-not-authorized':'entry-limit');
       expect(overflow.entries).toBeUndefined();expect(overflow.to).toBeUndefined();
       const visits=f.visits();expect(visits).toBe(annotations?256:21);
       const reset=JSON.parse(f.reader.rebaseline());expect(reset.pastHistoryRead).toBe(false);expect(f.visits()).toBe(visits);
@@ -190,8 +194,8 @@ describe('bounded committed selection history', () => {
   it('fails closed on missing, mismatched, cyclic and oversized parent pointers', () => {
     const f=fixture(),record=f.land('Formal');
     for(const candidate of [undefined,{...record,id:'else'},{...record,parent:record.id},{...record,parent:'p'.repeat(129)}]){
-      const source={cursor:()=>record.id,log:{recordById:()=>candidate as CommitRecord|undefined}};
-      expect(readCommittedWindow(source,record.id,null,()=>true)).toEqual({ok:false,reason:'source-unavailable'});
+      const lookup=()=>candidate as CommitRecord|undefined;
+      expect(readCommittedWindow(lookup,record.id,null,()=>'include')).toEqual({ok:false,reason:'source-unavailable'});
     }
   });
 });

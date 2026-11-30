@@ -214,6 +214,13 @@ export interface CommitInput {
   ts?: number;
 }
 
+// Internal readers share the writer's index without adding a method to the public log.
+const canonicalRecords = new WeakMap<CauseSelectionSession, ReadonlyMap<string, CommitRecord>>();
+
+export function recordById(log: CauseSelectionSession, id: string): CommitRecord | undefined {
+  return canonicalRecords.get(log)?.get(id);
+}
+
 /**
  * A live authoring/replay session: a selection port, the registry that owns
  * its source identities, and the growing commit log. Live authoring and replay
@@ -264,6 +271,7 @@ export class CauseSelectionSession {
   onSelectionUpdateFailed?: (error: unknown, record: CommitRecord) => void;
 
   constructor(port: SelectionPort = builtinSelection(), registry = new SourceRegistry()) {
+    canonicalRecords.set(this, this.#byId);
     this.port = port;
     this.registry = registry;
   }
@@ -290,11 +298,6 @@ export class CauseSelectionSession {
    */
   get records(): readonly CommitRecord[] {
     return (this.#view ??= Object.freeze(this.#records.slice()));
-  }
-
-  /** Look up one canonical record without materializing the records array. */
-  recordById(id: string): CommitRecord | undefined {
-    return this.#byId.get(id);
   }
 
   /**
