@@ -1,0 +1,197 @@
+import { describe, expect, it } from 'vitest';
+import { buildDashboard } from '../def/index.js';
+import { CauseSelectionSession, replayLog, serializeLog, type CommitInput, type CommitRecord } from '../log/index.js';
+import { makeDashboardDef } from './dashboard.fixture.js';
+import { createSelectionHistoryReader, type SelectionHistoryGrant } from './selectionHistoryReader.js';
+import { readCommittedWindow } from './committedWindow.js';
+
+const cause = { requestedBy: 'user', computedBy: 'user', intent: 'private fixture intent' } as const;
+const grant: SelectionHistoryGrant = { sessionId: 'demo', revision: 'r1', reader: 'agent',
+  allows: (view, field) => view === 'bar' && field === 'category' };
+const input = (id: string, parent: string | null, value: unknown): CommitInput =>
+  ({ id, parent, viewId: 'bar', actorMeta: { actor: 'user', label: 'private label' }, kind: 'point', field: 'category', value, cause });
+function fixture() {
+  const log = new CauseSelectionSession();
+  let cursor: string | null = null;
+  let visits = 0;
+  let active: SelectionHistoryGrant | undefined = grant;
+  const source = { cursor: () => cursor, log: { recordById(id: string) { visits++; return log.recordById(id); } } };
+  const reader = createSelectionHistoryReader(source, () => active);
+  const base = JSON.parse(reader.rebaseline()).baseline as string;
+  let count = 0;
+  function land(value: unknown, overrides: Partial<CommitInput> = {}) {
+    const { record } = log.commit({ ...input('s' + (++count), cursor, value), ...overrides });
+    cursor = record.id;
+    return record;
+  }
+  return { log, reader, base, source, land, visits: () => visits, changeGrant(value?: SelectionHistoryGrant) { active = value; } };
+}
+
+describe('bounded committed selection history', () => {
+  it('shares one frozen canonical record on append and replay and leaves no index entry on refusal', () => {
+    const log = new CauseSelectionSession(), one = input('s1', null, 'Casual');
+    log.stampData = () => { throw Error('unavailable stamp'); };
+    expect(() => log.commit(one)).toThrow('unavailable stamp');
+    expect(log.recordById('s1')).toBeUndefined();
+    log.stampData = undefined;
+    const { record } = log.commit(one);
+    expect(log.recordById('s1')).toBe(record);
+    expect(log.records[0]).toBe(record);
+    expect(Object.isFrozen(record.cause)).toBe(true);
+    expect(() => log.commit({ ...one, value: 'different' })).toThrow(/already on this log/);
+    expect(log.recordById('s1')).toBe(record);
+    const fresh = replayLog(serializeLog(log.records));
+    expect(fresh.recordById('s1')).toBe(fresh.records[0]);
+    expect(fresh.recordById('s1')?.cause.replayed).toBe(true);
+  });
+
+  it('reads the settled session cursor, orders equal values, and uses recorded actors to identify other acts', async () => {
+    const s = buildDashboard(makeDashboardDef()).createSession();
+    const port = createSelectionHistoryReader(s, () => grant);
+    const first = JSON.parse(port.rebaseline()).baseline;
+    for (const actor of ['user','agent'] as const) {
+      const result = await s.dispatch({verb:'select', viewId:'bar', field:'category', value:'Casual',
+        cause:{...cause,requestedBy:actor,computedBy:actor}});
+      expect(result.ok).toBe(true);
+    }
+    const result = JSON.parse(port.changes(first));
+    expect(result.entries.map((e: {value: string})=>e.value)).toEqual(['Casual','Casual']);
+    const [a,b] = result.entries;
+    expect([a.commitId,b.parentCommitId,b.commitId]).toEqual(['s1','s1','s2']);
+    expect(result.changedByOthers).toEqual(['s1']);
+    expect(Object.keys(a)).toEqual(['commitId','parentCommitId','viewId','kind','field','value','requestedBy','computedBy']);
+    expect(port.changes(first)).not.toContain(cause.intent);
+    const full = serializeLog(s.log.records);
+    expect((await s.seek('s1')).ok).toBe(true);
+    expect(JSON.parse(port.changes(result.to)).reason).toBe('not-ancestor');
+    expect(JSON.parse(port.changes(first)).entries.map((e:{commitId:string})=>e.commitId)).toEqual(['s1']);
+    expect((await s.dispatch({verb:'select',viewId:'bar',field:'category',value:'Formal',cause})).ok).toBe(true);
+    expect(JSON.parse(port.changes(result.to)).reason).toBe('not-ancestor');
+    const fresh = buildDashboard(makeDashboardDef()).createSession();
+    expect((await fresh.replay(full)).ok).toBe(true);
+    const restored = createSelectionHistoryReader(fresh, () => grant);
+    expect(JSON.parse(restored.changes(first)).reason).toBe('baseline-unavailable');
+    expect(JSON.parse(restored.changes()).entries).toEqual(result.entries);
+  });
+
+  it('reads the landed cursor from the publication callback and leaves a refused replay empty', async () => {
+    const s = buildDashboard(makeDashboardDef()).createSession();
+    const reader = createSelectionHistoryReader(s, () => grant);
+    const observations: unknown[] = [];
+    s.log.port.listen(() => {
+      const cursor = s.cursor();
+      const last = JSON.parse(reader.changes()).entries.at(-1);
+      observations.push([cursor, cursor && s.log.recordById(cursor)?.value, last?.commitId]);
+    });
+    expect((await s.dispatch({verb:'select',viewId:'bar',field:'category',value:'Formal',cause})).ok).toBe(true);
+    expect(observations).toEqual([['s1','Formal','s1']]);
+    const fresh = buildDashboard(makeDashboardDef()).createSession();
+    expect((await fresh.replay([{...s.log.records[0]!,parent:'absent'}])).ok).toBe(false);
+    expect(fresh.log.recordById('s1')).toBeUndefined();
+    expect(fresh.cursor()).toBeNull();
+  });
+
+  it('walks the index only, retains eight port-local handles and requires a current host grant', () => {
+    const f = fixture();
+    Object.defineProperty(f.log, 'records', {get() { throw Error('whole-log copy'); }});
+    f.land('Formal');
+    const first = JSON.parse(f.reader.changes(f.base));
+    expect(first.entries).toHaveLength(1);
+    const visits = f.visits();
+    for(let i=0;i<8;i++) f.reader.rebaseline();
+    expect(JSON.parse(f.reader.changes(first.to)).reason).toBe('baseline-unavailable');
+    const foreign = fixture().base;
+    expect(JSON.parse(f.reader.changes(foreign)).reason).toBe('baseline-unavailable');
+    const bad = 'a'.repeat(100000);
+    expect(f.reader.changes(bad)).not.toContain(bad);
+    expect(JSON.parse(f.reader.changes(bad)).reason).toBe('invalid-baseline');
+    expect(f.visits()).toBe(visits);
+    f.changeGrant({...grant,revision:'r2'});
+    expect(JSON.parse(f.reader.changes()).reason).toBe('history-not-authorized');
+    f.changeGrant(grant);
+    expect(JSON.parse(f.reader.rebaseline()).reason).toBe('history-not-authorized');
+    const noGrant = createSelectionHistoryReader(f.source, () => undefined);
+    expect(JSON.parse(noGrant.changes()).reason).toBe('history-not-authorized');
+    const tracked = createSelectionHistoryReader(f.source, () => grant);
+    tracked.dispose();
+    expect(JSON.parse(tracked.changes()).reason).toBe('history-not-authorized');
+  });
+
+  it('withholds all rows when host permission is lost or fails during a read', () => {
+    const f = fixture();
+    f.land('Casual');
+    let live: SelectionHistoryGrant | undefined = { ...grant, allows() { live = undefined; return true; } };
+    const revoked = createSelectionHistoryReader(f.source, () => live);
+    const refused = JSON.parse(revoked.changes());
+    expect(refused.reason).toBe('history-not-authorized');
+    expect(refused.entries).toBeUndefined();
+    const failed = () => { throw Error('private host error'); };
+    const brokenGrant = { ...grant, allows: failed };
+    for (const read of [() => brokenGrant, failed]) {
+      const body = createSelectionHistoryReader(f.source, read).changes();
+      expect(JSON.parse(body).reason).toBe('history-not-authorized');
+      expect(body).not.toContain('private host error');
+    }
+  });
+
+  it('withholds the whole window on an ungranted field or unsupported interval', () => {
+    const f=fixture();
+    f.land('Formal');f.land('hidden',{field:'other'});
+    const denied=JSON.parse(f.reader.changes(f.base));
+    expect(denied.reason).toBe('history-not-authorized');expect(denied.entries).toBeUndefined();
+    const other=fixture();
+    other.land([1,2],{kind:'interval'});
+    expect(JSON.parse(other.reader.changes()).reason).toBe('unsupported-value');
+  });
+
+  it('preserves scalar types and refuses numbers JSON cannot round-trip', () => {
+    const f=fixture();
+    for (const value of [null,false,12.25,'12.25']) f.land(value);
+    expect(JSON.parse(f.reader.changes()).entries.map((e:{value:unknown})=>e.value)).toEqual([null,false,12.25,'12.25']);
+    const original=f.log.recordById('s1')!;
+    for(const value of [-0,Infinity,NaN,{},['Formal']]){
+      const p=createSelectionHistoryReader({cursor:()=>original.id,log:{recordById:()=>({...original,value})}},()=>grant);
+      expect(JSON.parse(p.changes()).reason).toBe('unsupported-value');
+    }
+  });
+
+  it.each([1,20])('admits %i full entries at 8192 UTF-8 bytes and refuses one byte more', n => {
+    function make(last:string){
+      const f=fixture();for(let i=0;i<n;i++)f.land(i===n-1?last:'Formal');
+      return f.reader.changes(f.base);
+    }
+    const room=8192-Buffer.byteLength(make(''));
+    const value='漢'.repeat(Math.floor(room/3))+'x'.repeat(room%3);
+    const exact=make(value);
+    expect(Buffer.byteLength(exact)).toBe(8192);
+    expect(JSON.parse(exact).entries.at(-1).value).toBe(value);
+    expect(JSON.parse(make(value+'x')).reason).toBe('byte-limit');
+  });
+
+  it('rejects a large single value and accounts for string work across the complete window', () => {
+    const big=fixture();big.land('x'.repeat(1048576));
+    expect(JSON.parse(big.reader.changes()).reason).toBe('byte-limit');
+    const many=fixture();for(let i=0;i<5;i++)many.land('x'.repeat(7500));
+    expect(JSON.parse(many.reader.changes()).reason).toBe('data-work-limit');
+  });
+
+  it('stops at 21 same-value entries and at 256 total visits, and resets only on request', () => {
+    for(const annotations of [false,true]){
+      const f=fixture();const n=annotations?257:21;
+      for(let i=0;i<n;i++) f.land('same',annotations?{viewId:'annotation:user',field:'__annotation__'}:{});
+      const overflow=JSON.parse(f.reader.changes(f.base));expect(overflow.reason).toBe(annotations?'scan-limit':'entry-limit');
+      expect(overflow.entries).toBeUndefined();expect(overflow.to).toBeUndefined();
+      const visits=f.visits();expect(visits).toBe(annotations?256:21);
+      const reset=JSON.parse(f.reader.rebaseline());expect(reset.pastHistoryRead).toBe(false);expect(f.visits()).toBe(visits);
+      f.land('next');expect(JSON.parse(f.reader.changes(reset.baseline)).entries).toHaveLength(1);
+    }
+  });
+
+  it('fails closed on missing, mismatched, cyclic and oversized parent pointers', () => {
+    const f=fixture(),record=f.land('Formal');
+    for(const candidate of [undefined,{...record,id:'else'},{...record,parent:record.id},{...record,parent:'p'.repeat(129)}]){
+      const source={cursor:()=>record.id,log:{recordById:()=>candidate as CommitRecord|undefined}};
+      expect(readCommittedWindow(source,record.id,null,()=>true)).toEqual({ok:false,reason:'source-unavailable'});
+    }
+  });
+});

@@ -234,16 +234,8 @@ export class CauseSelectionSession {
    * each commit. Undefined = the log moved since the last read.
    */
   #view: readonly CommitRecord[] | undefined;
-  /**
-   * Every id on the trace. WHY the writer keeps it: `parseCommitLog` refuses a
-   * repeated id when it READS a log ("the parent-pointer chain is only navigable
-   * while an id names one commit"), and until this set the WRITER enforced
-   * nothing — so `replayLog(log, ['c1', 'c1'])` built a log this same code
-   * refuses to read back, and every reader that resolves a commit by id (the
-   * cursor, a bookmark, a ref) took the first match while the cursor meant the
-   * second.
-   */
-  readonly #ids = new Set<string>();
+  /** Duplicate detection and direct lookup share the canonical, frozen records from the append boundary. */
+  readonly #byId = new Map<string, CommitRecord>();
   /** Clauses landed by a wider session transition, awaiting its settled publication. */
   readonly #unpublished = new Map<CommitRecord, CauseClause>();
   readonly #publicationQueue: (() => void)[] = [];
@@ -300,6 +292,11 @@ export class CauseSelectionSession {
     return (this.#view ??= Object.freeze(this.#records.slice()));
   }
 
+  /** Look up one canonical record without materializing the records array. */
+  recordById(id: string): CommitRecord | undefined {
+    return this.#byId.get(id);
+  }
+
   /**
    * Author one commit: reconstruct source identity from the registry, build the
    * cause-tagged clause, append the record, and push the clause onto the live
@@ -333,7 +330,7 @@ export class CauseSelectionSession {
     // ── JUDGE ────────────────────────────────────────────────────────────────
     // An id names ONE commit — the law `parseCommitLog` keeps on the way in, kept here on
     // the way out so a log this library writes is one it can read back.
-    if (this.#ids.has(input.id)) {
+    if (this.#byId.has(input.id)) {
       throw new Error(`vizfootprint log: commit id "${input.id}" is already on this log — an id names one commit`);
     }
     // D30, widened by packet 5: a PAIR-KIND commit (a cell's axes, a neighbourhood's
@@ -420,7 +417,7 @@ export class CauseSelectionSession {
     // Pure assignment. Nothing between these two lines can fail, so there is no
     // moment at which the record exists and the snapshot still says otherwise.
     this.#records.push(record);
-    this.#ids.add(record.id);
+    this.#byId.set(record.id, record);
     this.#view = undefined; // the log moved: the next `records` read rebuilds the snapshot
 
     this.#unpublished.set(record, clause);
