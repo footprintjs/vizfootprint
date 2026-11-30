@@ -83,8 +83,7 @@ export function createSelectionHistoryReader(
 
   function remember(handle: string, cursor: string | null): void {
     if (handles.size === 8) {
-      const oldest = handles.keys().next();
-      if (!oldest.done) handles.delete(oldest.value);
+      handles.delete(handles.keys().next().value!);
     }
     handles.set(handle, cursor);
   }

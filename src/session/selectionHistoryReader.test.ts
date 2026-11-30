@@ -198,4 +198,55 @@ describe('bounded committed selection history', () => {
       expect(readCommittedWindow(lookup,record.id,null,()=>'include')).toEqual({ok:false,reason:'source-unavailable'});
     }
   });
+
+  it('reports an unavailable cursor for history and reset after a host read error', () => {
+    const f = fixture();
+    vi.spyOn(f.source, 'cursor').mockImplementation(() => { throw Error('cursor unavailable'); });
+    for (const result of [f.reader.changes(f.base), f.reader.rebaseline()]) {
+      expect(JSON.parse(result)).toMatchObject({
+        status: 'unavailable', reason: 'source-unavailable', rebaselineAvailable: false,
+      });
+    }
+  });
+
+  it('requires a bounded field before requesting permission for a committed value', () => {
+    const f = fixture();
+    f.land('hidden', { field: 'x'.repeat(129) });
+    const allows = vi.fn(() => true);
+    const permission = { ...grant, allows };
+    const reader = createSelectionHistoryReader(f.source, () => permission);
+    const reply = JSON.parse(reader.changes());
+    expect(reply).toMatchObject({ status: 'unavailable', reason: 'history-not-authorized' });
+    expect(reply).not.toHaveProperty('entries');
+    expect(allows).not.toHaveBeenCalled();
+  });
+
+  it('withholds the selection when its committed actors cannot be identified', () => {
+    const f = fixture();
+    const original = f.land('Casual');
+    for (const invalidCause of [null, { ...cause, computedBy: 'unknown' }]) {
+      vi.mocked(canonical.recordById).mockReturnValueOnce({
+        ...original, cause: invalidCause as unknown as CommitRecord['cause'],
+      });
+      const reply = JSON.parse(f.reader.changes(f.base));
+      expect(reply).toMatchObject({ status: 'unavailable', reason: 'unsupported-value' });
+      expect(reply).not.toHaveProperty('entries');
+    }
+  });
+
+  it('withholds a prepared reply when the host revokes the grant before publication', () => {
+    const f = fixture();
+    f.land('Casual');
+    const nextHandle = crypto.randomUUID();
+    vi.spyOn(crypto, 'randomUUID').mockImplementationOnce(() => {
+      f.changeGrant();
+      return nextHandle;
+    });
+    const reply = JSON.parse(f.reader.changes(f.base));
+    expect(reply).toMatchObject({
+      status: 'unavailable', reason: 'history-not-authorized', rebaselineAvailable: false,
+    });
+    expect(reply).not.toHaveProperty('entries');
+    expect(reply).not.toHaveProperty('to');
+  });
 });
