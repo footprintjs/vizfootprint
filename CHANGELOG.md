@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Hosts can opt into a bounded committed-selection history tool on the agent and MCP entries. It preserves scalar values and recorded actors, and its markers belong to one live registration.
+
 - Kernel explanations preserve reported outside inputs, started calls (including calls with no named targets), and outside-input evidence gaps from supporting readers. The tool description explains these limitations and keeps the warning that a false limit flag does not establish completeness.
 
 ## 2.0.0 — 2026-11-27

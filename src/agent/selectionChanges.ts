@@ -1,0 +1,51 @@
+import type { Actor } from '../cause/index.js';
+import { parseAgentCall } from '../log/agentCall.js';
+import type { InteractionSession } from '../session/index.js';
+import { createSelectionHistoryReader, type SelectionHistoryGrant } from '../session/selectionHistoryReader.js';
+import type { VizTool, VizToolCallContext } from './port.js';
+
+/** One registration on one live port. A host can forward read() directly as tool-result text. */
+export interface SelectionHistoryTool {
+  readonly name: string;
+  read(args?: unknown, context?: VizToolCallContext): string;
+  dispose(): void;
+}
+
+export function selectionHistoryDescriptor(name: string): VizTool {
+  return {
+    name,
+    description: 'Read granted committed scalar selections after a marker on this port. Other actors’ selections are identified by commit ID. To discard the unread interval and start at the current cursor, request rebaseline.',
+    inputSchema: {
+      type: 'object', additionalProperties: false,
+      properties: { mode: { type: 'string', enum: ['changes', 'rebaseline'] }, after: { type: 'string', maxLength: 36 } },
+      not: { required: ['mode', 'after'], properties: { mode: { const: 'rebaseline' } } },
+    },
+  };
+}
+
+const invalid = JSON.stringify({ ok: false, reason: 'PAYLOAD_INVALID', detail: 'Expected a selection history read or an explicit rebaseline.' }, null, 1);
+
+export function selectionHistoryTool(
+  session: InteractionSession, actor: Actor, name: string, current: () => SelectionHistoryGrant | undefined,
+): SelectionHistoryTool {
+  const reader = createSelectionHistoryReader(session, () => {
+    const grant = current();
+    return grant?.sessionId === session.id && grant.reader === actor ? grant : undefined;
+  });
+
+  function read(args: unknown = {}, context?: VizToolCallContext): string {
+    if (!parseAgentCall(context, { optional: true, hostContext: true }).ok) return invalid;
+    if (args === null || typeof args !== 'object' || Array.isArray(args)) return invalid;
+    const prototype = Object.getPrototypeOf(args);
+    if (prototype !== null && prototype !== Object.prototype) return invalid;
+    if (Reflect.ownKeys(args).some(key => key !== 'mode' && key !== 'after')) return invalid;
+
+    const mode = Object.getOwnPropertyDescriptor(args, 'mode');
+    const after = Object.getOwnPropertyDescriptor(args, 'after');
+    if (mode?.value === 'rebaseline') return after ? invalid : reader.rebaseline();
+    if ((mode && mode.value !== 'changes') || (after && typeof after.value !== 'string')) return invalid;
+    return reader.changes(after?.value);
+  }
+
+  return Object.freeze({ name, read, dispose: reader.dispose });
+}

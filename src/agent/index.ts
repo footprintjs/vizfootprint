@@ -29,6 +29,8 @@ export type {
   VizProposeChartResult,
   VizPortRefusal,
 } from './vizAsTools.js';
+export type { SelectionHistoryGrant } from '../session/selectionHistoryReader.js';
+export type { SelectionHistoryTool } from './selectionChanges.js';
 export { whatLanded } from './landed.js';
 export type { CompactAnalysisOptions, CompactAnalysisProjection, CompactAnalysisOutput, VizCompactAnalysisResult,
   AnalysisOutputDescriptor, AnalysisRetrievalReference } from './compactAnalysis.js';

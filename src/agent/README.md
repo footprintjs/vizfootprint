@@ -587,3 +587,32 @@ be parsed or dispatched on.
 Pinned by `servedAnswer.test.ts` (the first four clauses, one describe block
 each), by `lens.test.ts` and `sinceConformance.test.ts` (the fifth), and by the
 menu-stability row in `bench/surface`.
+
+## Reading committed scalar selections
+
+Install the candidate Viz archive and its FootPrintJS peer in the consumer. The runnable example imports only `vizfootprint/agent` and uses one live dashboard session. With an archive at `./vizfootprint-2.0.0.tgz`, run:
+
+```sh
+npm install ./vizfootprint-2.0.0.tgz footprintjs@14.0.0
+node node_modules/vizfootprint/examples/selection-history.mjs
+```
+
+Register the extra tool when the host can authorize historical reads of specific fields:
+
+```ts
+const grant = Object.freeze({
+  sessionId: session.id, revision: 'catalog-v1', reader: 'agent' as const,
+  allows: (view: string, field: string) => view === 'bar' && field === 'category',
+});
+const port = vizAsTools(session, { as: 'agent', selectionHistory: () => grant });
+const history = port.selectionHistory;
+const baseline = JSON.parse(history.read({ mode: 'rebaseline' })).baseline;
+// Later, after a human or agent has selected a value in this session:
+const body = history.read({ after: baseline });
+```
+
+Forward `body` unchanged as the tool-result text. The MCP adapter forwards the same admitted representation. A host that needs structured data can call `await port.call(history.name, args)`. Registering this option adds one fixed descriptor, normally `viz.selection_changes`. To expose only the read to a remote caller, register just that descriptor and forward calls to `history.read`. The ordinary port also exposes mutating tools.
+
+A ready reply returns the complete granted interval of supported point selections, including repeated values, in commit order. `changedByOthers` lists commits requested by actor classes other than the host's reader class. The complete body is bounded at 8,192 UTF-8 bytes and 20 entries, with a 256-record lookup bound. A refusal reports availability of an explicit reset. A successful reset acknowledges that past history was skipped. An unavailable interval supplies no partial rows.
+
+Markers belong to one live port, session, revision and ancestor path. Each port retains its last eight issued markers. A new port or reload requires a fresh baseline. Supply the same immutable grant object while permission continues, withdraw it or replace it when permissions change, and create a new port for a new grant. Dispose of the historical read with `history.dispose()` when its registration ends.

@@ -52,6 +52,9 @@ export function mcpServer(session: InteractionSession, opts?: McpServerOptions):
     { capabilities: { tools: {} } },
   );
 
+  const history = port.selectionHistory;
+  if (history) server.onclose = history.dispose;
+
   // Fixed tool list — identical bytes every request (Mode B), so no list_changed.
   server.setRequestHandler(ListToolsRequestSchema, () => ({
     tools: port.tools() as unknown as Tool[],
@@ -64,6 +67,9 @@ export function mcpServer(session: InteractionSession, opts?: McpServerOptions):
     const { name, arguments: args } = request.params;
     try {
       const context = await opts?.executionContext?.({ name, requestId: extra.requestId, ...(extra.sessionId !== undefined ? { sessionId: extra.sessionId } : {}) });
+      if (history && name === history.name) {
+        return { content: [{ type: 'text' as const, text: history.read(args, context) }] };
+      }
       const result = await port.call(name, args ?? {}, context);
       const misused = result['reason'] === 'UNKNOWN_TOOL';
       return {
@@ -72,7 +78,9 @@ export function mcpServer(session: InteractionSession, opts?: McpServerOptions):
       };
     } catch (error) {
       return {
-        content: [{ type: 'text' as const, text: `vizfootprint: tool '${name}' failed: ${String(error)}` }],
+        content: [{ type: 'text' as const, text: history?.name === name
+          ? 'Selection history is unavailable.'
+          : `vizfootprint: tool '${name}' failed: ${String(error)}` }],
         isError: true,
       };
     }
