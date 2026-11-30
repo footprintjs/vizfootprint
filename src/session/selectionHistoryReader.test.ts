@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as canonical from '../log/log.js';
 import { buildDashboard } from '../def/index.js';
 import { CauseSelectionSession, replayLog, serializeLog, type CommitInput, type CommitRecord } from '../log/index.js';
+import type { InteractionSession } from './session.js';
 import { makeDashboardDef } from './dashboard.fixture.js';
 import { createSelectionHistoryReader, type SelectionHistoryGrant } from './selectionHistoryReader.js';
 import { readCommittedWindow } from './committedWindow.js';
@@ -9,16 +10,18 @@ import { readCommittedWindow } from './committedWindow.js';
 afterEach(() => vi.restoreAllMocks());
 
 const cause = { requestedBy: 'user', computedBy: 'user', intent: 'private fixture intent' } as const;
-const grant: SelectionHistoryGrant = { sessionId: 'demo', revision: 'r1', reader: 'agent',
-  allows: (view, field) => view === 'bar' && field === 'category' };
+function grantFor<T extends Pick<InteractionSession, 'log' | 'cursor'>>(session: T): SelectionHistoryGrant<T> {
+  return { session, revision: 'r1', reader: 'agent', allows: (view, field) => view === 'bar' && field === 'category' };
+}
 const input = (id: string, parent: string | null, value: unknown): CommitInput =>
   ({ id, parent, viewId: 'bar', actorMeta: { actor: 'user', label: 'private label' }, kind: 'point', field: 'category', value, cause });
 function fixture() {
   const log = new CauseSelectionSession();
   let cursor: string | null = null;
   const lookup = vi.spyOn(canonical, 'recordById');
-  let active: SelectionHistoryGrant | undefined = grant;
   const source = { cursor: () => cursor, log };
+  const grant = grantFor(source);
+  let active: typeof grant | undefined = grant;
   const reader = createSelectionHistoryReader(source, () => active);
   const base = JSON.parse(reader.rebaseline()).baseline as string;
   let count = 0;
@@ -27,7 +30,7 @@ function fixture() {
     cursor = record.id;
     return record;
   }
-  return { log, reader, base, source, land, visits: () => lookup.mock.calls.filter(([owner]) => owner === log).length, changeGrant(value?: SelectionHistoryGrant) { active = value; } };
+  return { log, reader, base, source, grant, land, visits: () => lookup.mock.calls.filter(([owner]) => owner === log).length, changeGrant(value?: typeof grant) { active = value; } };
 }
 
 describe('bounded committed selection history', () => {
@@ -50,6 +53,7 @@ describe('bounded committed selection history', () => {
 
   it('reads the settled session cursor, orders equal values, and uses recorded actors to identify other acts', async () => {
     const s = buildDashboard(makeDashboardDef()).createSession();
+    const grant = grantFor(s);
     const port = createSelectionHistoryReader(s, () => grant);
     const first = JSON.parse(port.rebaseline()).baseline;
     for (const actor of ['user','agent'] as const) {
@@ -72,13 +76,15 @@ describe('bounded committed selection history', () => {
     expect(JSON.parse(port.changes(result.to)).reason).toBe('not-ancestor');
     const fresh = buildDashboard(makeDashboardDef()).createSession();
     expect((await fresh.replay(full)).ok).toBe(true);
-    const restored = createSelectionHistoryReader(fresh, () => grant);
+    const restoredGrant = grantFor(fresh);
+    const restored = createSelectionHistoryReader(fresh, () => restoredGrant);
     expect(JSON.parse(restored.changes(first)).reason).toBe('baseline-unavailable');
     expect(JSON.parse(restored.changes()).entries).toEqual(result.entries);
   });
 
   it('reads the landed cursor from the publication callback and leaves a refused replay empty', async () => {
     const s = buildDashboard(makeDashboardDef()).createSession();
+    const grant = grantFor(s);
     const reader = createSelectionHistoryReader(s, () => grant);
     const observations: unknown[] = [];
     s.log.port.listen(() => {
@@ -109,13 +115,13 @@ describe('bounded committed selection history', () => {
     expect(f.reader.changes(bad)).not.toContain(bad);
     expect(JSON.parse(f.reader.changes(bad)).reason).toBe('invalid-baseline');
     expect(f.visits()).toBe(visits);
-    f.changeGrant({...grant,revision:'r2'});
+    f.changeGrant({...f.grant,revision:'r2'});
     expect(JSON.parse(f.reader.changes()).reason).toBe('history-not-authorized');
-    f.changeGrant(grant);
+    f.changeGrant(f.grant);
     expect(JSON.parse(f.reader.rebaseline()).reason).toBe('history-not-authorized');
     const noGrant = createSelectionHistoryReader(f.source, () => undefined);
     expect(JSON.parse(noGrant.changes()).reason).toBe('history-not-authorized');
-    const tracked = createSelectionHistoryReader(f.source, () => grant);
+    const tracked = createSelectionHistoryReader(f.source, () => f.grant);
     tracked.dispose();
     expect(JSON.parse(tracked.changes()).reason).toBe('history-not-authorized');
   });
@@ -123,13 +129,13 @@ describe('bounded committed selection history', () => {
   it('withholds all rows when host permission is lost or fails during a read', () => {
     const f = fixture();
     f.land('Casual');
-    let live: SelectionHistoryGrant | undefined = { ...grant, allows() { live = undefined; return true; } };
+    let live: typeof f.grant | undefined = { ...f.grant, allows() { live = undefined; return true; } };
     const revoked = createSelectionHistoryReader(f.source, () => live);
     const refused = JSON.parse(revoked.changes());
     expect(refused.reason).toBe('history-not-authorized');
     expect(refused.entries).toBeUndefined();
     const failed = () => { throw Error('private host error'); };
-    const brokenGrant = { ...grant, allows: failed };
+    const brokenGrant = { ...f.grant, allows: failed };
     for (const read of [() => brokenGrant, failed]) {
       const body = createSelectionHistoryReader(f.source, read).changes();
       expect(JSON.parse(body).reason).toBe('history-not-authorized');
@@ -152,10 +158,12 @@ describe('bounded committed selection history', () => {
     for (const value of [null,false,12.25,'12.25']) f.land(value);
     expect(JSON.parse(f.reader.changes()).entries.map((e:{value:unknown})=>e.value)).toEqual([null,false,12.25,'12.25']);
     const original=canonical.recordById(f.log, 's1')!;
+    const source = { cursor: () => original.id, log: f.log };
+    const grant = grantFor(source);
+    const reader = createSelectionHistoryReader(source, () => grant);
     for(const value of [-0,Infinity,NaN,{},['Formal']]){
       vi.spyOn(canonical, 'recordById').mockReturnValueOnce({...original, value});
-      const p=createSelectionHistoryReader({cursor:()=>original.id,log:f.log},()=>grant);
-      expect(JSON.parse(p.changes()).reason).toBe('unsupported-value');
+      expect(JSON.parse(reader.changes()).reason).toBe('unsupported-value');
     }
   });
 
@@ -213,7 +221,7 @@ describe('bounded committed selection history', () => {
     const f = fixture();
     f.land('hidden', { field: 'x'.repeat(129) });
     const allows = vi.fn(() => true);
-    const permission = { ...grant, allows };
+    const permission = { ...f.grant, allows };
     const reader = createSelectionHistoryReader(f.source, () => permission);
     const reply = JSON.parse(reader.changes());
     expect(reply).toMatchObject({ status: 'unavailable', reason: 'history-not-authorized' });

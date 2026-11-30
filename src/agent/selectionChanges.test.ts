@@ -5,7 +5,7 @@ import { makeDashboardDef } from '../session/dashboard.fixture.js';
 function setup() {
   const session = buildDashboard(makeDashboardDef()).createSession();
   const grant: SelectionHistoryGrant = {
-    sessionId: session.id, revision: 'v1', reader: 'agent',
+    session, revision: 'v1', reader: 'agent',
     allows: (view, field) => view === 'bar' && field === 'category',
   };
   const port = vizAsTools(session, { as: 'agent', selectionHistory: () => grant });
@@ -60,7 +60,7 @@ describe('the public agent entry’s optional selection history', () => {
 
   it('binds authority to this session and acting principal for the life of the registration', () => {
     const { session, grant } = setup();
-    for (const bad of [undefined, {...grant, reader:'user' as const}, {...grant,sessionId:'other'}]) {
+    for (const bad of [undefined, {...grant, reader:'user' as const}]) {
       const port = vizAsTools(session,{as:'agent',selectionHistory:()=>bad});
       expect(JSON.parse(port.selectionHistory.read())).toMatchObject({reason:'history-not-authorized',rebaselineAvailable:false});
     }
@@ -71,5 +71,37 @@ describe('the public agent entry’s optional selection history', () => {
     expect(JSON.parse(port.selectionHistory.read({after:marker})).reason).toBe('history-not-authorized');
     active = grant;
     expect(JSON.parse(port.selectionHistory.read({mode:'rebaseline'})).rebaselineAvailable).toBe(false);
+  });
+
+  it('grants access only to the exact live session, including when two labels match', async () => {
+    const first = setup();
+    const second = setup();
+    expect(first.session.id).toBe(second.session.id);
+    expect(first.session).not.toBe(second.session);
+    const refused = vizAsTools(second.session, { as: 'agent', selectionHistory: () => first.grant });
+    const expected = { status: 'unavailable', reason: 'history-not-authorized', rebaselineAvailable: false };
+    expect(JSON.parse(refused.selectionHistory.read())).toMatchObject(expected);
+    expect(await refused.call(refused.selectionHistory.name, { mode: 'rebaseline' })).toMatchObject(expected);
+    for (const { port, history } of [first, second]) {
+      expect(JSON.parse(history.read()).status).toBe('ready');
+      expect(await port.call(history.name, { mode: 'rebaseline' })).toMatchObject({ status: 'rebaselined' });
+    }
+  });
+
+  it('refuses uninspectable input on both read paths and keeps the port usable', async () => {
+    const { history, port } = setup();
+    const invalid = history.read(null);
+    expect(JSON.parse(invalid).reason).toBe('PAYLOAD_INVALID');
+    const revoked = Proxy.revocable({}, {});
+    revoked.revoke();
+    const inaccessible = () => { throw Error('host input unavailable'); };
+    const inputs = [revoked.proxy, new Proxy({}, { getPrototypeOf: inaccessible }),
+      new Proxy({}, { ownKeys: inaccessible }), new Proxy({}, { getOwnPropertyDescriptor: inaccessible })];
+    for (const input of inputs) {
+      expect(history.read(input)).toBe(invalid);
+      expect(await port.call(history.name, input)).toEqual(JSON.parse(invalid));
+    }
+    const marker = JSON.parse(history.read({ mode: 'rebaseline' })).baseline;
+    expect(await port.call(history.name, { after: marker })).toMatchObject({ status: 'ready', entries: [] });
   });
 });

@@ -247,7 +247,7 @@ describe('D30 — cell-select MCP parity (the compound cell rides the same wire)
 
   it('serves the exact admitted history text and keeps a failed host lookup bounded', async () => {
     const session = freshSession();
-    const grant = { sessionId: session.id, reader: 'agent' as const, revision: '1', allows: () => true };
+    const grant = { session, reader: 'agent' as const, revision: '1', allows: () => true };
     let fail = false;
     const client = await connectClient(session, { as: 'agent', selectionHistory: () => grant,
       executionContext() { if (fail) throw Error('private host detail'); return { toolCallId:'history-read' }; },

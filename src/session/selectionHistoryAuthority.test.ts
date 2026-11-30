@@ -9,15 +9,16 @@ function scene() {
   let sequence = 0;
   let checks = 0;
   let revokeOnCheck = false;
-  let current: SelectionHistoryGrant | undefined = {
-    sessionId: 'chart', revision: 'v1', reader: 'agent',
+  const source = { log, cursor: () => cursor };
+  let current: SelectionHistoryGrant<typeof source> | undefined = {
+    session: source, revision: 'v1', reader: 'agent',
     allows(view, field) {
       checks++;
       if (revokeOnCheck) current = undefined;
       return view === 'bar' && field === 'category';
     },
   };
-  const reader = createSelectionHistoryReader({ log, cursor: () => cursor }, () => current);
+  const reader = createSelectionHistoryReader(source, () => current);
   const marker = JSON.parse(reader.rebaseline()).baseline;
   function add(field = 'category', value: unknown = 'Casual', overrides: Partial<CommitInput> = {}) {
     const { record } = log.commit({

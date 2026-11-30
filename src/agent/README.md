@@ -601,7 +601,7 @@ Register the extra tool when the host can authorize historical reads of specific
 
 ```ts
 const grant = Object.freeze({
-  sessionId: session.id, revision: 'catalog-v1', reader: 'agent' as const,
+  session, revision: 'catalog-v1', reader: 'agent' as const,
   allows: (view: string, field: string) => view === 'bar' && field === 'category',
 });
 const port = vizAsTools(session, { as: 'agent', selectionHistory: () => grant });
@@ -615,4 +615,4 @@ Forward `body` unchanged as the tool-result text. The MCP adapter forwards the s
 
 A ready reply returns the complete granted interval of supported point selections, including repeated values, in commit order. `changedByOthers` lists commits requested by actor classes other than the host's reader class. The complete body is bounded at 8,192 UTF-8 bytes and 20 entries, with a 256-record lookup bound. A refusal reports availability of an explicit reset. A successful reset acknowledges that past history was skipped. An unavailable interval supplies no partial rows.
 
-Markers belong to one live port, session, revision and ancestor path. Each port retains its last eight issued markers. A new port or reload requires a fresh baseline. Supply the same immutable grant object while permission continues, withdraw it or replace it when permissions change, and create a new port for a new grant. Dispose of the historical read with `history.dispose()` when its registration ends.
+Pass the live session object in the grant. Independent dashboards can issue identical session labels. Markers belong to one live port, session, revision and ancestor path. Each port retains its last eight issued markers. A new port or reload requires a fresh baseline. Supply the same immutable grant object while permission continues, withdraw it or replace it when permissions change, and create a new port for a new grant. Dispose of the historical read with `history.dispose()` when its registration ends.

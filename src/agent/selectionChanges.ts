@@ -25,26 +25,39 @@ export function selectionHistoryDescriptor(name: string): VizTool {
 
 const invalid = JSON.stringify({ ok: false, reason: 'PAYLOAD_INVALID', detail: 'Expected a selection history read or an explicit rebaseline.' }, null, 1);
 
+type Request = { mode: 'rebaseline' } | { mode: 'changes'; after?: string };
+
+function parseRequest(args: unknown, context?: VizToolCallContext): Request | undefined {
+  try {
+    if (!parseAgentCall(context, { optional: true, hostContext: true }).ok) return undefined;
+    if (args === null || typeof args !== 'object' || Array.isArray(args)) return undefined;
+    const prototype = Object.getPrototypeOf(args);
+    if (prototype !== null && prototype !== Object.prototype) return undefined;
+    if (Reflect.ownKeys(args).some(key => key !== 'mode' && key !== 'after')) return undefined;
+
+    const mode = Object.getOwnPropertyDescriptor(args, 'mode');
+    const after = Object.getOwnPropertyDescriptor(args, 'after');
+    if (mode?.value === 'rebaseline') return after ? undefined : { mode: 'rebaseline' };
+    if ((mode && mode.value !== 'changes') || (after && typeof after.value !== 'string')) return undefined;
+    return { mode: 'changes', after: after?.value };
+  } catch {
+    // Reflection can throw on an unavailable input. Only argument inspection is guarded.
+    return undefined;
+  }
+}
+
 export function selectionHistoryTool(
   session: InteractionSession, actor: Actor, name: string, current: () => SelectionHistoryGrant | undefined,
 ): SelectionHistoryTool {
   const reader = createSelectionHistoryReader(session, () => {
     const grant = current();
-    return grant?.sessionId === session.id && grant.reader === actor ? grant : undefined;
+    return grant?.reader === actor ? grant : undefined;
   });
 
   function read(args: unknown = {}, context?: VizToolCallContext): string {
-    if (!parseAgentCall(context, { optional: true, hostContext: true }).ok) return invalid;
-    if (args === null || typeof args !== 'object' || Array.isArray(args)) return invalid;
-    const prototype = Object.getPrototypeOf(args);
-    if (prototype !== null && prototype !== Object.prototype) return invalid;
-    if (Reflect.ownKeys(args).some(key => key !== 'mode' && key !== 'after')) return invalid;
-
-    const mode = Object.getOwnPropertyDescriptor(args, 'mode');
-    const after = Object.getOwnPropertyDescriptor(args, 'after');
-    if (mode?.value === 'rebaseline') return after ? invalid : reader.rebaseline();
-    if ((mode && mode.value !== 'changes') || (after && typeof after.value !== 'string')) return invalid;
-    return reader.changes(after?.value);
+    const request = parseRequest(args, context);
+    if (!request) return invalid;
+    return request.mode === 'rebaseline' ? reader.rebaseline() : reader.changes(request.after);
   }
 
   return Object.freeze({ name, read, dispose: reader.dispose });

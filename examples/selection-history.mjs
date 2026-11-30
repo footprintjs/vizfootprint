@@ -9,7 +9,7 @@ const session = buildDashboard({
   defaultTable: 'catalog',
 }).createSession();
 const grant = Object.freeze({
-  sessionId: session.id, revision: 'catalog-v1', reader: 'agent',
+  session, revision: 'catalog-v1', reader: 'agent',
   allows: (view, field) => view === 'bar' && field === 'category',
 });
 const hostOptions = { as: 'agent', selectionHistory: () => grant };

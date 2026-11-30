@@ -8,8 +8,11 @@ const scope = 'committed-selections';
 const schema = 'viz.selection-changes/v1';
 const encoder = new TextEncoder();
 
-export interface SelectionHistoryGrant {
-  readonly sessionId: string;
+type HistorySource = Pick<InteractionSession, 'cursor' | 'log'>;
+
+export interface SelectionHistoryGrant<Session extends HistorySource = InteractionSession> {
+  /** The exact live session to which the host grants access. */
+  readonly session: Session;
   readonly revision: string;
   readonly reader: Actor;
   allows(viewId: string, field: string): boolean;
@@ -33,19 +36,19 @@ function ownValue(object: unknown, key: string): unknown {
  * The host supplies its current immutable grant and replaces it on revision or revocation.
  * Return the admitted body verbatim. Only the host calls dispose and supplies identity.
  */
-export function createSelectionHistoryReader(
-  source: Pick<InteractionSession, 'cursor' | 'log'>,
-  currentGrant: () => SelectionHistoryGrant | undefined,
+export function createSelectionHistoryReader<Session extends HistorySource>(
+  source: Session,
+  currentGrant: () => SelectionHistoryGrant<Session> | undefined,
 ) {
-  function readGrant(): SelectionHistoryGrant | undefined {
+  function readGrant(): SelectionHistoryGrant<Session> | undefined {
     try {
-      return currentGrant();
+      const current = currentGrant();
+      return current?.session === source ? current : undefined;
     } catch {
       return undefined;
     }
   }
   const grant = readGrant();
-  const sessionId = grant?.sessionId;
   const revision = grant?.revision;
   const reader = grant?.reader;
   const handles = new Map<string, string | null>();
@@ -60,7 +63,6 @@ export function createSelectionHistoryReader(
     if (disposed) return false;
     const current = readGrant();
     if (grant && current === grant &&
-        typeof sessionId === 'string' && sessionId.length > 0 && sessionId.length <= 64 && grant.sessionId === sessionId &&
         typeof revision === 'string' && revision.length > 0 && revision.length <= 64 && grant.revision === revision &&
         isActor(reader) && grant.reader === reader) return true;
     dispose();
