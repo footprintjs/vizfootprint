@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { vizAsTools } from 'vizfootprint/agent';
+import { applySurfaceDelta, vizAsTools } from 'vizfootprint/agent';
 import { buildDashboard } from 'vizfootprint/def';
 import { deserializeLog, serializeLog } from 'vizfootprint/log';
 import * as recordIndex from '../log/recordIndex.js';
@@ -18,7 +18,8 @@ describe('opt-in selection actors', () => {
       verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 120],
       cause: { requestedBy: 'user', computedBy: 'agent', intent: 'private selection intent' },
     });
-    const selectedAt = selection.commit!.id;
+    if (!selection.ok || !selection.commit) throw new Error('Expected the brush to land');
+    const selectedAt = selection.commit.id;
     const active = { viewId: 'scatter', field: 'price', kind: 'interval', value: [60, 120], commitId: selectedAt };
     expect(attributed.tools()).toEqual(ordinary.tools());
     expect(await ordinary.call(here, selectionParts)).toMatchObject({ activeSelections: [active] });
@@ -28,16 +29,29 @@ describe('opt-in selection actors', () => {
       await vizAsTools(session, { selectionActors: false }).call(here, selectionParts),
     ));
     expect(JSON.stringify(ordinaryReport)).not.toContain('requestedBy');
-    const landing = selection.commit!.cause;
+    const landing = selection.commit.cause;
     expect(landing).toMatchObject({ requestedBy: 'user', computedBy: 'agent' });
     expect(await attributed.call(here, selectionParts)).toMatchObject({
       activeSelections: [{ ...active, requestedBy: landing.requestedBy, computedBy: landing.computedBy }],
     });
+    const held = await attributed.call(here) as Record<string, unknown>;
+    const replacement = await session.dispatch({
+      verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 120],
+      cause: { requestedBy: 'system', computedBy: 'user' },
+    });
+    if (!replacement.ok || !replacement.commit) throw new Error('Expected the repeated brush to land');
+    const delta = await attributed.call(here, { since: held['asOf'] }) as Record<string, unknown>;
+    expect(delta).toMatchObject({
+      activeSelections: [{ ...active, commitId: replacement.commit.id, requestedBy: 'system', computedBy: 'user' }],
+    });
+    expect(applySurfaceDelta(held, delta)).toEqual({ ok: true, answer: await attributed.call(here) });
+
     const cleared = await session.dispatch({
       verb: 'filter', viewId: 'scatter', field: 'price', range: null,
       cause: { requestedBy: 'agent', computedBy: 'agent', intent: 'private clear intent' },
     });
-    const clearedAt = cleared.commit!.id;
+    if (!cleared.ok || !cleared.commit) throw new Error('Expected the clear to land');
+    const clearedAt = cleared.commit.id;
     expect((await session.overview()).clearedSelections[0]).not.toHaveProperty('clearedByActor');
     const ordinaryClear = await ordinary.call(here, selectionParts);
     expect(JSON.stringify(ordinaryClear)).not.toContain('clearedByActor');
