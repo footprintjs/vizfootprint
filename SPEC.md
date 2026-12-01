@@ -100,13 +100,14 @@ buildDashboard(def)            →  Dashboard          // L5 · declarative, off
     .dispatch(action)          →  DispatchResult     // L5 · R4 semantic dispatch, zero synthetic input
     .declareAnalysis(id, def)  →  AnalysisHandle      // L3 · R6 declared, R7 online-FDR gated
     .why(target)               →  CorrelationEnvelope | CrossTierMiss   // L6
-vizAsTools(session)            →  ToolPort           // L5 · fixed tool surface (mirrors skillsAsTools)
+vizAsTools(session)            →  ToolPort           // L5 · fixed tool surface (follows the serveToAgent pattern)
 mcpServer(session)             →  Server             // L5/mcp · @modelcontextprotocol/sdk Server
 ```
 
-hcifootprint parallel, for reference: `buildNavigationGraph(...) → graph.createSession() →
-skillsAsTools(session)` / `mcpServer(session)` (`hcifootprint/README.md:108,133,250`). Same
-three-beat shape: **declare → connect → serve.**
+HCIFootprint follows the same **declare → connect → serve** pattern. Use
+`buildNavigationGraph(...)` and `graph.createSession()`, then call
+`serveToAgent(session)` for `tools()` and `call()`. For MCP, use
+`mcpServer(session)` from `hcifootprint/mcp`.
 
 ---
 
@@ -627,7 +628,7 @@ interface InteractionSession {
   readonly gaps: GapLedger;                              // taxonomy'd unmet requests (below)
 }
 
-function vizAsTools(session: InteractionSession): ToolPort;   // fixed tool surface (mirror skillsAsTools)
+function vizAsTools(session: InteractionSession): ToolPort;   // fixed tool surface in the original sketch
 function mcpServer(session: InteractionSession): Server;      // vizfootprint/mcp · @modelcontextprotocol/sdk
 ```
 
@@ -666,7 +667,7 @@ silently dropped:
 - **R4 scripted agent** — a plain no-LLM function completes a 5-step task
   (filter → cluster → filter-by-cluster → declare correlation → read ledger) through the tool port
   ALONE, zero synthetic input, zero gaps (`src/agent/vizAsTools.test.ts`).
-- **Zero synthetic input** (R4): the surface exposes exactly the six fixed semantic tools; no
+- **Zero synthetic input** (R4): the surface exposes exactly nine default semantic tools; no
   raw-event tool; `dispatch` rejects an unknown verb; `declare_analysis` exposes no raw-row input
   (`src/agent/vizAsTools.test.ts`).
 - **Every unmet request is a typed gap** (R14 / D14): a nonexistent column → `needs-column`, an
@@ -683,7 +684,7 @@ silently dropped:
   after clustering materializes it. **R14 honesty**: a degenerate correlation lands no commit and
   spends no FDR wealth.
 - **Tool-surface parity with MCP** (family): a real `@modelcontextprotocol/sdk` `Client` over an
-  in-memory transport drives the session; `mcpServer(session)` exposes the SAME six tools as
+  in-memory transport drives the session; `mcpServer(session)` exposes the same nine default tools as
   `vizAsTools(session)` (`src/mcp/mcpServer.test.ts`).
 
 ### The def schema outline — a **mosaic-spec superset** (+ VL encodings)
