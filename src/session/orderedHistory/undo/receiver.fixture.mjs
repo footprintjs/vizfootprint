@@ -93,7 +93,8 @@ class ReceiverHost {
     const current = () => this.#current(endpoint) && endpoint.format === format;
     let binding;
     const bindReader = key => {
-      if (!current() || JSON.parse(key)[0] !== (undo ? scopeTag : ordinaryTag)) return false;
+      assert.ok(current());
+      assert.equal(JSON.parse(key)[0], undo ? scopeTag : ordinaryTag);
       this.#atomic(() => this.#db.prepare('INSERT OR IGNORE INTO reader VALUES(?,0,NULL,NULL)').run(key));
       binding = Object.freeze({ key, format });
       this.#bindings.set(endpoint, binding);
@@ -237,6 +238,10 @@ export async function receiverOrders(directory) {
         assert.deepEqual(host.snapshot(key), before);
       } else {
         assert.equal(host.apply(first, { ...delivered, digest: digest(body + ' ') }), false);
+        assert.equal(host.apply(first, { ...delivered, id: 'different delivery' }), false);
+        const differentBody = body + ' ';
+        assert.equal(host.apply(first, { ...delivered, body: differentBody, digest: digest(differentBody) }), false);
+        assert.deepEqual(host.snapshot(key), before);
         assert.equal(host.apply(first, delivered), true);
         assert.deepEqual(host.snapshot(key).counts, [0, 1, 4]);
         if (order === 'revoke-first' || order === 'replace-first') {
@@ -309,6 +314,7 @@ export async function sendBinding(directory) {
     const { history } = await example();
     const endpoint = host.connect();
     const { reader, key } = host.open(history, endpoint);
+    assert.deepEqual(host.snapshot(key), {position: 0, digest: null, counts: [0, 0, 0]});
     const id = issue(reader);
     const body = reader.page(id);
     const envelope = { key, body, id, digest: digest(body), generation: endpoint.generation };
@@ -457,6 +463,7 @@ export async function deliveryOrigin(directory) {
     assert.equal(host.receive(scalar), undefined);
 
     const current = host.connect();
+    assert.deepEqual(JSON.parse(ordinary.reader.page(ordinaryId)), no);
     const reopened = host.open(history, current);
     const exact = { ...protectedPage, generation: current.generation };
     assert.equal(reopened.key, protectedReader.key);

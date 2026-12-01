@@ -137,3 +137,30 @@ export async function checkpointOrders(directory) {
   }
   return results;
 }
+
+export async function checkpointRollback(directory) {
+  const history = openOrderedHistory(create(), identity);
+  assert.ok((await filter(history.session, [60, 100])).ok);
+  const file = directory + '/rollback.sqlite';
+  const host = new CheckpointHost(file, history, await history.checkpoint());
+  const db = new DatabaseSync(file);
+  try {
+    const before = host.pointer();
+    const ticket = await host.stage();
+    db.exec(`CREATE TRIGGER refused_update BEFORE UPDATE ON pointer
+      BEGIN SELECT RAISE(ABORT, 'fixture pointer refusal'); END;`);
+    await assert.rejects(host.publish(ticket), /fixture pointer refusal/);
+    assert.deepEqual(host.pointer(), before);
+    assert.equal(host.history, history);
+
+    db.exec('DROP TRIGGER refused_update');
+    assert.equal(await host.publish(ticket), true);
+    const after = host.pointer();
+    assert.equal(after.revision, before.revision + 1);
+    assert.equal(after.format, 3);
+    assert.equal(after.digest, ticket.checkpoint.sha256);
+  } finally {
+    db.close();
+    host.close();
+  }
+}

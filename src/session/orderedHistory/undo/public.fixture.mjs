@@ -65,7 +65,7 @@ export async function response(history, reader, id) {
   return port.call('viz.whats_here', { of: ['acts'] }, { toolCallId: 'fixture', historyDeliveryId: id });
 }
 
-export async function example(mode = 'native', { native = true, pad = 0, wide, split = false, detached = false, routeMismatch = false, reenter = false } = {}) {
+export async function example(mode = 'native', { native = true, pad = 0, wide, split = false, detached = false, routeMismatch = false, reenter = false, beforeUndoDispatch } = {}) {
   const history = openOrderedHistory(create(), identity, native ? optIn : undefined);
   const session = history.session;
   if (split) {
@@ -94,6 +94,12 @@ export async function example(mode = 'native', { native = true, pad = 0, wide, s
     if (!reentered) reentered = other(session, 'A');
   });
   if (mode === 'copied') session.dispatch = (action, opts) => dispatch({ ...action }, opts);
+  if (beforeUndoDispatch) {
+    session.dispatch = (action, opts) => {
+      beforeUndoDispatch(session, action);
+      return dispatch(action, opts);
+    };
+  }
   const outcome = mode === 'native' || mode === 'copied'
     ? await session.undo(target.commit.id, { as: 'user' })
     : await filter(session, earlier, mode === 'matching-cause' ? { ...user, revertOf: target.commit.id } : user);
@@ -150,12 +156,14 @@ export async function nativeAndPages() {
   }
   const filterOwn = { revision: 'omit-agent', isOwn: act => act.by === 'agent' };
   const baselineFiltered = getPage(v2.history, {mode: 'ordinary', filter: filterOwn});
-  for (const mode of ['native', 'redraw', 'matching-cause', 'copied']) {
-    const { history } = mode === 'native' ? positive : await example(mode);
-    if (mode !== 'native') {
-      assert.deepEqual(withoutId(getPage(history)), withoutId(ordinary));
-      assert.equal(marked(getPage(await reopen(history))).length, 0);
-    }
+  const histories = [positive.history];
+  for (const mode of ['redraw', 'matching-cause', 'copied']) {
+    const { history } = await example(mode);
+    assert.deepEqual(withoutId(getPage(history)), withoutId(ordinary));
+    assert.equal(marked(getPage(await reopen(history))).length, 0);
+    histories.push(history);
+  }
+  for (const history of histories) {
     const filtered = getPage(history, {mode: 'ordinary', filter: filterOwn});
     assert.deepEqual(withoutId(filtered), withoutId(baselineFiltered));
     assert.equal(filtered.omittedOwn, 1);
