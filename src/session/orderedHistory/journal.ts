@@ -1,13 +1,22 @@
 import { validateBookmarkCounter } from './bookmarkAllocation.js';
 import { serializeLog, deserializeLog } from '../../log/index.js';
 import { recordById } from '../../log/log.js';
-import { verbOf } from '../../branches/features.js';
+import { COMMIT_VERBS, verbOf } from '../../branches/features.js';
 import { isClearedSelection } from '../../branches/fold.js';
 import type { InteractionSession } from '../session.js';
 import { attach, complete, hydrateNavigation, bookmarkCounter, type NativeNavigation } from './recording.js';
 import { restoreNavigation } from './navigation.js';
-import type { Entry, StreamIdentity } from './types.js';
+import { SIDE_ACT_KINDS, type Entry, type StreamIdentity } from './types.js';
 import { nativeEntries } from './nativeEntries.js';
+
+const CLEARED_KIND = 'clear';
+const UNCLASSIFIED_COMMIT_KIND = 'commit';
+
+/** Projected ordered-history kind names. Reader authority and value admission still apply to each act. */
+export const ORDERED_ACT_KINDS = Object.freeze([
+  ...COMMIT_VERBS, CLEARED_KIND, UNCLASSIFIED_COMMIT_KIND, ...SIDE_ACT_KINDS,
+] as const);
+export type OrderedActKind = (typeof ORDERED_ACT_KINDS)[number];
 
 export interface Checkpoint { readonly body: string; readonly sha256: string }
 export async function digest(body: string): Promise<string> {
@@ -37,7 +46,11 @@ function open(session: InteractionSession, identity: StreamIdentity, rows: Entry
       const r = recordById(session.log, row.id);
       if (!r) return undefined;
       const verb = verbOf(r);
-      return { id:r.id, at:r.id, kind:(verb === 'select' || verb === 'filter') && isClearedSelection(r) ? 'clear' : verb ?? 'commit',
+      const projectedKind: OrderedActKind = (verb === 'select' || verb === 'filter') && isClearedSelection(r)
+        ? CLEARED_KIND : verb ?? UNCLASSIFIED_COMMIT_KIND;
+      // Keep the existing host-facing row type open to string discriminators.
+      const kind: string = projectedKind;
+      return { id:r.id, at:r.id, kind,
         viewId:r.viewId, field:r.field, value:r.value, by:r.cause.requestedBy, computedBy:r.cause.computedBy };
     },
     async checkpoint(): Promise<Checkpoint> {

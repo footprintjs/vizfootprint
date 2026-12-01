@@ -121,8 +121,8 @@ export { exportWindows, exportFromSession, tabularText, cellString, EXPORT_PAGE_
 export type { ExportFormat, ExportWindow, ExportRefusal, ExportWalkRefusal, ExportAsk, ExportReceipt, ExportOptions, ExportResult } from './export.js';
 export type { RestorableSaved, RestorableBookmark, RestoreResult, SavedClause, SavedSelection, SavedStore, Bookmark, BookmarkStore } from '../def/types.js';
 
-export { openOrderedHistory, restoreOrderedHistory } from './orderedHistory/journal.js';
-export type { OrderedHistory, Checkpoint } from './orderedHistory/journal.js';
+export { openOrderedHistory, restoreOrderedHistory, ORDERED_ACT_KINDS } from './orderedHistory/journal.js';
+export type { OrderedHistory, OrderedActKind, Checkpoint } from './orderedHistory/journal.js';
 export { openHistoryReader } from './orderedHistory/reader.js';
 export type { HistoryGrant, NativeMatchConsumer, ReaderState, ReaderStore, ReaderTransaction } from './orderedHistory/reader.js';
 
