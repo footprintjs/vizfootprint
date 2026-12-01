@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A trusted Viz host can opt into a UTF-8 budget for the complete overview reply. Budgeted partial replies name oversized authorized parts, and strict delta reconstruction requires the exact held position.
+
 ## 2.14.0 — 2026-12-01
 
 An MCP host can opt into a draft-07 output schema for `viz.compare`. With that option, a checked structured result accompanies the existing JSON text. The default tool menu and text replies keep their existing bytes.

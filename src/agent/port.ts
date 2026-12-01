@@ -55,6 +55,8 @@ export interface VizToolsPort {
 
 /** Host authorization for this live reader's complete ordinary overview and optional attribution. */
 export interface OverviewReadGrant {
+  /** Authorize presence, size and fit decisions for requested parts of this projection. */
+  readonly overviewPartSizes?: true;
   readonly session: InteractionSession;
   readonly reader: string;
   readonly revision: string;
@@ -62,6 +64,8 @@ export interface OverviewReadGrant {
 }
 
 export interface VizToolsOptions {
+  /** Cap compact UTF-8 overview replies. Requires a current scoped readPosition grant. */
+  overviewMaxBytes?: number;
   /** Bind exact overview read positions to a host-owned grant. Rotate it when the reader or policy changes. */
   readPosition?: () => OverviewReadGrant | undefined;
   /** Include recorded selection and clear actors in this registration's overview answers. */
