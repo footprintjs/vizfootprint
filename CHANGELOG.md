@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 2.11.0 — 2026-12-01
+
+A trusted local host can opt in to `viz.recent_acts` through `openRecentActs` from `vizfootprint/agent`. The preview shows recorded acts newest first within a host-authorized history cut. It considers at most 256 indexed positions and returns up to 20 acts within an 8,192-byte UTF-8 response. Value omission and an exact remaining count require their own permissions.
+
+The host binds the preview to its receiving port and the current cut when sending. Previewing leaves the forward reader's position, pending delivery and acknowledgement unchanged.
+
 - Add an opt-in newest-first preview for a trusted local host to show acts within a bounded, authorized cut. The preview leaves the existing ordered delivery and acknowledgement contract intact.
 
 ## 2.10.0 — 2026-12-01
