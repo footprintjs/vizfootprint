@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { manifestPaths } from '../native-cohort/manifests.mjs';
 import { inspectAlternate, inspectPublished } from '../native-cohort/published.mjs';
 import { checkSheetMutant } from '../sheet-mutant.mjs';
-import { inspectSuiteLock, suiteManifest, suiteProfile } from './profiles.mjs';
+import { inspectSuiteLock, requireSameSuiteLock, suiteManifest, suiteProfile } from './profiles.mjs';
 
 const [id, proofDirectory] = process.argv.slice(2);
 const profile = suiteProfile(id);
@@ -49,7 +49,8 @@ function verifyTemporaryMetadata() {
   return inspectSuiteLock(JSON.parse(originalLock), JSON.parse(readFileSync('package-lock.json')), manifest, profile);
 }
 
-function inspectIdentity() {
+function inspectIdentity(qualifiedLock) {
+  requireSameSuiteLock(qualifiedLock, readFileSync('package-lock.json'));
   verifyTemporaryMetadata();
   return profile.pins ? inspectAlternate(root, profile.pins) : inspectPublished(root);
 }
@@ -62,15 +63,16 @@ try {
   run('strict lock preparation', 'npm', 'install', '--package-lock-only', '--ignore-scripts',
     '--strict-peer-deps', '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org');
   report.graph = verifyTemporaryMetadata();
+  const qualifiedLock = readFileSync('package-lock.json');
   writeFileSync(join(out, 'package.json'), readFileSync('package.json'));
-  writeFileSync(join(out, 'package-lock.json'), readFileSync('package-lock.json'));
+  writeFileSync(join(out, 'package-lock.json'), qualifiedLock);
 
   run('strict install', 'npm', 'ci', '--strict-peer-deps');
   const playwright = ['--no-install', 'playwright-core', 'install'];
   if (env.GITHUB_ACTIONS === 'true') playwright.push('--with-deps');
   run('matching browser', 'npx', ...playwright, 'chromium-headless-shell');
   run('dependency tree', 'npm', 'ls', 'agentfootprint', 'footprintjs', 'foottrace', '--all');
-  report.installed = inspectIdentity();
+  report.installed = inspectIdentity(qualifiedLock);
   run('routing boundary', 'npx', '--no-install', 'vitest', 'run', 'src/links/route.boundary.test.ts');
   for (const script of ['typecheck', 'build', 'build:ui', 'typecheck:ui', 'typecheck:vega-lite',
     'typecheck:demo', 'typecheck:demo-agent', 'check:profile-package', 'test:coverage', 'test:studio']) {
@@ -78,7 +80,7 @@ try {
   }
   report.sheetMutant = checkSheetMutant(root, out);
   run('routing negative controls', process.execPath, 'scripts/check-routing-mutant.mjs');
-  assert.deepEqual(inspectIdentity(), report.installed, 'installed identity changed during testing');
+  assert.deepEqual(inspectIdentity(qualifiedLock), report.installed, 'installed identity changed during testing');
   report.status = 'passed';
 } catch (error) {
   report.error = String(error);

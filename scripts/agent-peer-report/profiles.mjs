@@ -51,3 +51,7 @@ export function inspectSuiteLock(original, lock, manifest, profile) {
   assert.deepEqual(changed, allowed, 'unexpected alternate package graph');
   return { changed, selected };
 }
+
+export function requireSameSuiteLock(qualified, current) {
+  assert(qualified.equals(current), 'qualified alternate lock changed during the suite');
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { inspectSuiteLock, suiteManifest, suiteProfile } from './profiles.mjs';
+import { inspectSuiteLock, requireSameSuiteLock, suiteManifest, suiteProfile } from './profiles.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL('../../' + path, import.meta.url)));
 
@@ -24,6 +24,14 @@ test('the host report admits only the three exact public archive entries', () =>
   }
   assert.deepEqual(inspectSuiteLock(original, lock, manifest, profile).changed,
     ['', 'node_modules/agentfootprint', 'node_modules/footprintjs', 'node_modules/foottrace']);
+
+  const snapshot = Buffer.from(JSON.stringify(lock));
+  requireSameSuiteLock(snapshot, Buffer.from(JSON.stringify(lock)));
+  const changedSelected = structuredClone(lock);
+  changedSelected.packages['node_modules/foottrace'].devOptional = true;
+  inspectSuiteLock(original, changedSelected, manifest, profile);
+  assert.throws(() => requireSameSuiteLock(snapshot, Buffer.from(JSON.stringify(changedSelected))),
+    /qualified alternate lock changed/);
 
   for (const [change, reason] of [
     [data => { data.packages['node_modules/footprintjs'] = original.packages['node_modules/footprintjs']; },
