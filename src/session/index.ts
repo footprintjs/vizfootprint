@@ -119,3 +119,8 @@ export { VIEW_QUERY_DEFAULT_LIMIT } from './session.js';
 export { exportWindows, exportFromSession, tabularText, cellString, EXPORT_PAGE_ROWS, EXPORT_ROW_CEILING } from './export.js';
 export type { ExportFormat, ExportWindow, ExportRefusal, ExportWalkRefusal, ExportAsk, ExportReceipt, ExportOptions, ExportResult } from './export.js';
 export type { RestorableSaved, RestorableBookmark, RestoreResult, SavedClause, SavedSelection, SavedStore, Bookmark, BookmarkStore } from '../def/types.js';
+
+export { openOrderedHistory, restoreOrderedHistory } from './orderedHistory/journal.js';
+export type { OrderedHistory, Checkpoint } from './orderedHistory/journal.js';
+export { openHistoryReader } from './orderedHistory/reader.js';
+export type { HistoryGrant, ReaderState, ReaderStore, ReaderTransaction } from './orderedHistory/reader.js';

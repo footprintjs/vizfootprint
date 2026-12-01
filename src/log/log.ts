@@ -34,6 +34,8 @@
  *        on (proven out-of-hot-path at bench/x4).
  */
 
+import { registerRecordIndex } from './recordIndex.js';
+export { recordById } from './recordIndex.js';
 import { ACTORS, isActor, markReplayed, parseCause, validateCause, type Cause } from '../cause/index.js';
 import { copyValue, deepFreeze } from '../detach/index.js';
 import { parseAgentCall, type AgentCallIdentity } from './agentCall.js';
@@ -214,12 +216,7 @@ export interface CommitInput {
   ts?: number;
 }
 
-// Internal readers share the writer's index without adding a method to the public log.
-const canonicalRecords = new WeakMap<CauseSelectionSession, ReadonlyMap<string, CommitRecord>>();
 
-export function recordById(log: CauseSelectionSession, id: string): CommitRecord | undefined {
-  return canonicalRecords.get(log)?.get(id);
-}
 
 /**
  * A live authoring/replay session: a selection port, the registry that owns
@@ -271,7 +268,7 @@ export class CauseSelectionSession {
   onSelectionUpdateFailed?: (error: unknown, record: CommitRecord) => void;
 
   constructor(port: SelectionPort = builtinSelection(), registry = new SourceRegistry()) {
-    canonicalRecords.set(this, this.#byId);
+    registerRecordIndex(this, this.#byId);
     this.port = port;
     this.registry = registry;
   }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Hosts can now serve ordered dashboard actions through the optional `acts` part of `viz.whats_here`. The reader reports selections, interval brushes, clears and axis changes with their recorded actors. It also records cursor and path changes, bookmarks and refusals. Pages hold up to 20 actions and 8,192 UTF-8 bytes. After reload, a host can recover an unacknowledged page by restoring a trusted checkpoint, reopening the reader with a current grant for that session, and retaining the reader’s durable delivery state and outstanding delivery ID.
+
 - Hosts can opt into a bounded committed-selection history tool on the agent and MCP entries. It preserves scalar values and recorded actors, and its markers belong to one live registration.
 
 - Kernel explanations preserve reported outside inputs, started calls (including calls with no named targets), and outside-input evidence gaps from supporting readers. The tool description explains these limitations and keeps the warning that a false limit flag does not establish completeness.
