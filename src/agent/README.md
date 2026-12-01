@@ -413,6 +413,16 @@ dashboard with no links in it — and the model will write the sentence *"nothin
 is linked here"* with complete confidence. `omitted` is what makes those two
 different.
 
+### Recorded selection actors
+
+A host can set `vizAsTools(session, { selectionActors: true })` to include actors
+in the ordinary `activeSelections` and `clearedSelections` parts of
+`whats_here`. Active rows take `requestedBy` and `computedBy` from their
+landing commit. Cleared rows keep `clearedBy` as the clearing commit ID and
+add its requester as `clearedByActor`. If the corresponding commit is
+unavailable, its actor fields are absent. Hosts reading the session directly can
+use `session.overview({ selectionActors: true })`.
+
 ### `of` — the parts this reader wants
 
 ```ts

@@ -44,7 +44,7 @@ import { parseAgentCall } from '../log/agentCall.js';
 // no importer outside this package has asked for it — PACKAGING.md, Law 2.
 import { landed as recordLanding, side, hydrateNavigation, bookmarkCounter } from './orderedHistory/recording.js';
 import { listSessionPaths, pathToRewind } from './pathQueries.js';
-import { replayInput } from '../log/log.js';
+import { recordById, replayInput } from '../log/log.js';
 import { NO_RELATED_ROWS, type AnalysisRunInput, type ColumnsOutput, type RelatedRows, type TableOutput } from '../analysis/index.js';
 import { recordedScalarKey } from '../analysis/scalarProvenance/index.js';
 // The read-across permission: an analysis may read a table beside its own only
@@ -142,6 +142,7 @@ import type {
   LayerInfo,
   NewPathResult,
   Overview,
+  OverviewOptions,
   PathInfo,
   PathsListOptions,
   PathsState,
@@ -540,7 +541,7 @@ export interface InteractionSession {
   viewEncodings(address: string): Readonly<Record<string, string>>;
 
   /** The structured `whats_here` projection (views/selections/analyses+readiness/fdr/gaps). */
-  overview(): Promise<Overview>;
+  overview(options?: OverviewOptions): Promise<Overview>;
 }
 
 /** A window's default size (placeholder): a page a grid can hold without holding the table. */
@@ -5933,7 +5934,7 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   // ── the whats_here projection ────────────────────────────────────────────────
-  async overview(): Promise<Overview> {
+  async overview(options?: OverviewOptions): Promise<Overview> {
     await this.retravelStale(); // a set the rows moved from under is folded again here, where an engine can be asked — before any row below reads it
     const selCount = await this.selectedCount(this.defaultTable, await this.clausesOn(this.defaultTable)); // a layer's clause on another table is that table's, not this count's
 
@@ -6029,12 +6030,28 @@ class InteractionSessionImpl implements InteractionSession {
       const travelled = reached.travelled.get(viewId);
       return { ...(narrowedFor === undefined ? {} : { narrowedFor }), ...(travelled === undefined ? {} : { travelled }) };
     };
-    const activeSelections = [...this.activeFilters.entries()].map(([viewId, clause]) => ({ ...selectionInfoOf(viewId, clause, this.activeFilterCommits.get(viewId), this.liveQuestionOf(viewId)), ...reachedFragment(viewId) }));
+    const selectionActors = options?.selectionActors === true;
+    const activeSelections = [...this.activeFilters.entries()].map(([viewId, clause]) => {
+      // The fold stores the landing id alongside every active clause.
+      const commitId = this.activeFilterCommits.get(viewId)!;
+      const cause = selectionActors ? recordById(this.log, commitId)?.cause : undefined;
+      return {
+        ...selectionInfoOf(viewId, clause, commitId, this.liveQuestionOf(viewId)),
+        ...reachedFragment(viewId),
+        ...(cause === undefined ? {} : { requestedBy: cause.requestedBy, computedBy: cause.computedBy }),
+      };
+    });
     const offers = this.offersNow();
     const asOf = this.offerStamp();
     // layer 4 `onClear`: what each cleared view LAST selected, for the edges whose policy keeps it in force — and,
     // for a `leave` edge, where that remembered clause filters nothing or travelled (the same walk; `clausesReaching` lists it)
-    const clearedSelections = [...this.clearedFilters.entries()].map(([viewId, { clause, clearedBy }]) => ({ ...selectionInfoOf(viewId, clause), clearedBy, ...reachedFragment(viewId) }));
+    const clearedSelections = [...this.clearedFilters.entries()].map(([viewId, { clause, clearedBy }]) => {
+      const clearedByActor = selectionActors ? recordById(this.log, clearedBy)?.cause.requestedBy : undefined;
+      return {
+        ...selectionInfoOf(viewId, clause), clearedBy, ...reachedFragment(viewId),
+        ...(clearedByActor === undefined ? {} : { clearedByActor }),
+      };
+    });
 
     const analyses = this.analysisIds().map((id) => {
       const a = this.analysis(id)!;
