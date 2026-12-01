@@ -21,7 +21,7 @@ import { pauseHere } from 'agentfootprint';
 import { mock, type LLMRequest } from 'agentfootprint/providers';
 import { createAssistant, scriptedCleanupMock } from './analyst.js';
 import { buildAnalystSurface } from './def.js';
-import { vizAsTools, type VizToolResult, type VizToolsPort } from 'vizfootprint/agent';
+import { vizAsTools, vizToolNames, type VizToolCallContext, type VizToolResult, type VizToolsPort } from 'vizfootprint/agent';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // demo-agent's own seeded copy (id/category/price/rating + date/region — see gen-data.mjs)
@@ -69,6 +69,36 @@ it('can read and finish a scripted turn when its port already serves provider-sa
   await assistant.send('Clean up my dead ends.');
   expect(calls).toContain('paths');
   expect(calls.every(name => /^[A-Za-z0-9_-]{1,64}$/.test(name))).toBe(true);
+});
+
+describe('forwarded history menus', () => {
+  it.each(['dotted', 'api-safe'] as const)('uses all ten advertised tools and the actual %s names', async names => {
+    const { session } = buildAnalystSurface(CSV);
+    const namespace = 'sales-west';
+    const native = vizAsTools(session, { namespace, names, selectionHistory: () => undefined, as: 'agent' });
+    const menu = native.tools();
+    const forwarded: Array<{ name: string; context?: VizToolCallContext }> = [];
+    const port: VizToolsPort = {
+      tools: () => menu,
+      call: (name, args, context) => { forwarded.push({ name, context }); return native.call(name, args, context); },
+    };
+    const mapping = vizToolNames({ namespace, style: 'api-safe', selectionHistory: true });
+    const receive = mapping.encode(namespace + '.selection_changes');
+    const overview = mapping.encode(namespace + '.whats_here');
+    const prompts: string[] = [];
+    const provider = mock({ respond: req => {
+      prompts.push(req.systemPrompt ?? '');
+      if (req.messages.some(m => m.role === 'tool')) return 'done';
+      return { content: '', toolCalls: [{ id: 'history-read', name: receive, args: {} }], stopReason: 'tool_use' as const };
+    } });
+    const result = await createAssistant(port, { provider }).send('Read the available selection history.');
+    expect(result.text).toBe('done');
+    expect(forwarded).toHaveLength(1);
+    expect(forwarded[0]).toMatchObject({ name: names === 'dotted' ? namespace + '.selection_changes' : receive,
+      context: { toolCallId: 'history-read', runId: expect.any(String) } });
+    expect(prompts[0]).toContain('Call ' + overview + ' FIRST');
+    expect(prompts[0]).toContain(receive);
+  });
 });
 
 describe('send() — the "Recent conversation" transcript prefix only appears from the SECOND turn (analyst.ts:139-141)', () => {
