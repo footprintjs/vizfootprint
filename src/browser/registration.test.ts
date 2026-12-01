@@ -271,7 +271,7 @@ describe('browser read lifetime', () => {
     const { port } = live();
     let current: object | undefined = newGrant();
     const descriptor = vi.fn(Reflect.getOwnPropertyDescriptor);
-    const late = new Proxy(selectionReply(), { getOwnPropertyDescriptor: descriptor });
+    const late = new Proxy<VizToolResult>(selectionReply(), { getOwnPropertyDescriptor: descriptor });
     const registration = open({
       ...port,
       async call() {
