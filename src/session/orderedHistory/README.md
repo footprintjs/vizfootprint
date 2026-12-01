@@ -14,3 +14,31 @@ Open a fresh session with `openOrderedHistory(session, identity)`. Save the comp
 The trusted host implements serialized, non-reentrant `ReaderStore.transaction` operations, with durable atomic updates for positions and receipts. It owns authority revocation, proof equivalence and the current checkpoint pointer. If the host restores a shorter history, it must fence the old generation before serving readers. Each saved endpoint carries a witness to detect a changed prefix. This first slice supports scalar and scalar-array values. A single oversized or unsupported value leaves the acknowledgment at the prior position.
 
 With the normal dependencies installed, run `npm run build` and `node test/ordered-history.consumer.mjs` to exercise the two-process host fixture.
+
+## Same-page selection reversal
+
+An unfiltered reader may include `nettedOut: true` on an interval brush when
+an ordinary clear on the same page ended that exact brush on its native path.
+Enable this with `HistoryGrant.discloseSamePageReversal: true` under the host's
+current immutable policy revision. The host grants the relationship separately
+from its permission to serve each of the two ordinary acts. Undo, saved
+replacement, missing route proof and a pair split across pages leave the flag
+absent. Absence gives no conclusion.
+
+The reader chooses the ordinary page first, then considers only adjacent
+admitted acts. If the flag would make the full response exceed 8,192 UTF-8
+bytes, the exact ordinary response is served. Both forms cover the same acts
+and cursor span. Native checkpoints written before route evidence was recorded
+continue to serve ordinary history.
+
+An annotated delivery retains its exact bytes and issued ID. Recovery and
+acknowledgement, including retrieval of a previous acknowledgement, require a
+current equivalent grant for both the underlying acts and the relationship.
+Under a restricted grant the response is unavailable. The stored page and
+accepted position stay intact, and an old ordinary page stays ordinary.
+
+The host owns which reader version can access the delivery store. A reader
+predating this grant cannot enforce it on an annotated saved delivery. Fence
+such readers before enabling the grant. To roll back a host version, retire
+its protected deliveries and restart from the host's reconciled accepted
+position under a new policy revision.

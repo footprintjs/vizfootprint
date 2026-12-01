@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An unfiltered ordered-history reader can opt in to marking a brush when its exact same-path clear appears on the same delivered page. The host grants this relationship separately from access to each act.
+
 ## 2.3.0 — 2026-12-01
 
 The `selectionActors` option is available through `session.overview` and `vizAsTools`. When the source commit is unavailable, its actor fields are omitted.

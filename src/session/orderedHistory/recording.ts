@@ -23,10 +23,13 @@ export function attach(session: InteractionSession, entries: Entry[]): void {
   if (active.has(session)) throw new Error('ordered history already attached');
   active.set(session, { entries, commits: entries.filter(row => row.kind === 'commit').length, imported: false });
 }
-export function landed(session: InteractionSession, record: CommitRecord): void {
+export function landed(session: InteractionSession, record: CommitRecord, advanced: boolean | undefined): void {
   const r = active.get(session);
   if (!r) return;
-  r.entries.push({ kind: 'commit', id: record.id, witness: crypto.randomUUID() });
+  r.entries.push({
+    kind: 'commit', id: record.id, witness: crypto.randomUUID(),
+    ...(advanced === undefined ? {} : {routed: advanced ? 'advance' : 'start'}),
+  });
   r.commits++;
   if (record.cause.replayed) r.imported = true;
 }
