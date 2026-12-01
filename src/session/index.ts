@@ -125,3 +125,6 @@ export { openOrderedHistory, restoreOrderedHistory } from './orderedHistory/jour
 export type { OrderedHistory, Checkpoint } from './orderedHistory/journal.js';
 export { openHistoryReader } from './orderedHistory/reader.js';
 export type { HistoryGrant, NativeMatchConsumer, ReaderState, ReaderStore, ReaderTransaction } from './orderedHistory/reader.js';
+
+export { openColumnHistory, reopenColumnHistory } from './columnHistory/owner.js';
+export type { ColumnHistoryExtension, ColumnHistoryPublication, ColumnHistoryReader, ColumnHistoryTicket } from './columnHistory/owner.js';
