@@ -41,8 +41,9 @@ export interface NativeMatchConsumer {
   currentReceiver(): object | undefined;
   /** Durable receiving-inbox evidence for this reader, exact delivery ID and complete bytes. */
   hasApplied(id: string, body: string): boolean;
-  /** Admit the decoder and open its separate store partition. Finish any atomic legacy cutover first. */
-  openPartition(legacyKey: string, matchKey: string): boolean;
+  /** Admit only this receiver's store when it orders generation replacement with durable acceptance.
+   * Complete any legacy cutover before returning true. */
+  openPartition(legacyKey: string, matchKey: string, servingStore: ReaderStore): boolean;
 }
 
 const unavailable = JSON.stringify({status:'unavailable'}, null, 1);
@@ -129,7 +130,7 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
     catch { return false; }
   }
   if (matchEnabled && (matchConsumer.format !== 'native-match-v1' || !receiverIsCurrent() ||
-      typeof matchConsumer.hasApplied !== 'function' || matchConsumer.openPartition(legacyKey, key) !== true)) {
+      typeof matchConsumer.hasApplied !== 'function' || matchConsumer.openPartition(legacyKey, key, store) !== true)) {
     throw new Error('native match consumer or store partition unavailable');
   }
   let disposed = false;
