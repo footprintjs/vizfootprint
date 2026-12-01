@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Export a result type, schema and bounded text-pointer checker for `compare`. MCP hosts can opt in to checked structured results alongside the existing JSON text.
+
 ## 2.13.0 — 2026-12-01
 
 A trusted Viz host can opt in to ordered history for live native point/highlight links with `openHistoryReader` and a `native-link-v1` consumer. An authorized page can show the recorded agent link followed by a later human brush, each with its own act ID and actor. A visible highlight requires separate evidence from the destination view.

@@ -1,7 +1,7 @@
 /**
- * The layer address — join, split, hold — and the pin that keeps `~` spelled
- * in ONE file: no source file under src/ or ui/src may carry the literal
- * outside `layerAddress.ts` (the `@uwdata` pin's precedent in src/selection).
+ * The layer address — join, split, hold — and the pin that keeps the layer
+ * marker in `layerAddress.ts`. RFC 6901 uses the same character in its own
+ * escape grammar, which has a separate owner.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -31,7 +31,7 @@ describe('layerAddress — the one owner of the marker', () => {
     expect(holdsLayerMarker('')).toBe(false);
   });
 
-  it('no source file under src/ or ui/src spells the marker outside layerAddress.ts', () => {
+  it('keeps the layer marker in layerAddress.ts while allowing the RFC 6901 escape', () => {
     const here = fileURLToPath(new URL('.', import.meta.url));
     const root = path.resolve(here, '..', '..');
     const roots = [path.join(root, 'src'), path.join(root, 'ui', 'src')];
@@ -43,8 +43,13 @@ describe('layerAddress — the one owner of the marker', () => {
     });
     const files = roots.flatMap(walk).filter((f) => f !== path.join(here, 'layerAddress.ts'));
     expect(files.length).toBeGreaterThan(0);
-    // the literal in any quote or beside a template hole — a comment may say "the marker", code may not spell it
+    const pointerOwner = path.join(root, 'src', 'agent', 'compareResult', 'pointers.ts');
+    // Permit only the RFC 6901 tilde escape in the pointer builder. Scan the rest of that file as usual.
     const spelled = /(['"`])~\1|~\$\{|\}~/;
-    for (const file of files) expect(spelled.test(readFileSync(file, 'utf8')), path.relative(root, file)).toBe(false);
+    for (const file of files) {
+      const source = readFileSync(file, 'utf8');
+      const layerSource = file === pointerOwner ? source.replace(".replaceAll('~', '~0')", '') : source;
+      expect(spelled.test(layerSource), path.relative(root, file)).toBe(false);
+    }
   });
 });
