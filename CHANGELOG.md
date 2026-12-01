@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 2.16.0 — 2026-12-01
+
+Hosts that opt into `pathEventOrigins` when recording and serving a session can show who performed an explicit seek or named path switch. In a `viz.whats_here` reply, an eligible event carries `origin: { actId, by }` when the current reader may see both fields for that occurrence. An event without a verified association keeps its ordinary shape.
+
+After restoring a trusted checkpoint on a matching dashboard, the host can serve verified associations under a fresh reader grant. Older checkpoints leave earlier switches unattributed. Viz checks the reader and grant before returning the in-page reply. A host that forwards it must recheck the recipient and current grant immediately before sending.
+
 - An enrolled host can disclose the recorded actor and act ID of an explicit seek or named path switch in an exact-position overview. Each occurrence requires permission for both fields. The host can recover verified associations from a trusted checkpoint.
 
 ## 2.15.0 — 2026-12-01
