@@ -205,6 +205,35 @@ describe('native newest-first preview', () => {
     expect(projectRecent(h, cut(h), 1)).toMatchObject({ body: unavailableRecent, work: { valueSlots: 0 } });
   });
 
+  it.each([8192, 8193])('keeps a fitting prefix before a permitted %i-unit native value', async (length) => {
+    const h = historyFixture();
+    await select(h, 'x'.repeat(length));
+    await select(h, 'B');
+    const { host, route, connection } = connect(h);
+    const read = (options = {}) => {
+      expect(host.authorize(route, cut(h, options))).toBe(true);
+      return request(host, route, connection, 2);
+    };
+    const newer = { id: 's2', value: { status: 'present', data: 'B' } };
+    const noMarker = { rows: { 0: { omission: false } } };
+
+    const withMarker = read();
+    expect(withMarker).toMatchObject({ status: 'ready', acts: [
+      newer, { id: 's1', value: { status: 'omitted' } },
+    ], remaining: { kind: 'exact', count: 0 } });
+    const prefix = read(noMarker);
+    expect(prefix).toMatchObject({ status: 'ready', acts: [newer], remaining: { kind: 'exact', count: 1 } });
+    expect(read({ ...noMarker, count: false })).toEqual({ ...prefix, remaining: { kind: 'unknown' } });
+
+    const unavailable = JSON.parse(unavailableRecent);
+    expect(read({ ...noMarker, through: 1 })).toEqual(unavailable);
+    expect(read({ rows: { 0: { value: false, omission: false } } })).toEqual(unavailable);
+    if (length === 8193) {
+      const bounded = projectRecent(h, cut(h, { ...noMarker, through: 1 }), 1);
+      expect(bounded.work.rawValueUnits).toBe(0);
+    }
+  });
+
   it('declines invalid or crossed inputs before any value projection', async () => {
     const h = historyFixture(), other = historyFixture();
     await select(h); await select(other);

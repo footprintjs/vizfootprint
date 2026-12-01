@@ -8,23 +8,25 @@ import { recentByteLimit, recentWork, type RecentWork } from './limits.js';
 import { encodeMetadata, readyRecent, RecentFragment, rowRoom, unavailableRecent, type Field, type Scalar } from './wire.js';
 
 type Value = { kind: 'none' | 'omitted' } | { kind: 'present'; data: Scalar | Scalar[] };
+type ProjectedValue = Value | { kind: 'raw-limit' };
 
 function scalar(value: unknown): value is Scalar {
   return value === null || typeof value === 'string' || typeof value === 'boolean' ||
     (typeof value === 'number' && Number.isFinite(value) && !Object.is(value, -0));
 }
 
-function valueOf(value: unknown, work: RecentWork): Value {
+function valueOf(value: unknown, work: RecentWork): ProjectedValue {
   if (scalar(value)) {
     if (typeof value === 'string') {
-      if (value.length > recentByteLimit) return { kind: 'omitted' };
+      if (value.length > recentByteLimit) return { kind: 'raw-limit' };
       work.rawValueUnits += value.length;
     }
     return { kind: 'present', data: value };
   }
   if (!isDetachedValueArray(value)) return { kind: 'omitted' };
   const length = own(value, 'length');
-  if (typeof length !== 'number' || length > recentByteLimit) return { kind: 'omitted' };
+  if (typeof length !== 'number') return { kind: 'omitted' };
+  if (length > recentByteLimit) return { kind: 'raw-limit' };
   const data: Scalar[] = [];
   let units = 0;
   for (let i = 0; i < length; i++) {
@@ -32,7 +34,7 @@ function valueOf(value: unknown, work: RecentWork): Value {
     const member = own(value, i);
     if (!scalar(member)) return { kind: 'omitted' };
     const charge = 1 + (typeof member === 'string' ? member.length : 0);
-    if (charge > recentByteLimit - units) return { kind: 'omitted' };
+    if (charge > recentByteLimit - units) return { kind: 'raw-limit' };
     units += charge;
     work.rawValueUnits += charge;
     data.push(member);
@@ -40,7 +42,7 @@ function valueOf(value: unknown, work: RecentWork): Value {
   return { kind: 'present', data };
 }
 
-function project(candidate: Candidate, work: RecentWork): { fields: Field[]; value: Value } | 'too-large' | undefined {
+function project(candidate: Candidate, work: RecentWork): { fields: Field[]; value: ProjectedValue } | 'too-large' | undefined {
   const { entry, record, grant } = candidate;
   if (!record) {
     const by = own(entry, 'by');
@@ -56,7 +58,7 @@ function project(candidate: Candidate, work: RecentWork): { fields: Field[]; val
   if (viewId.length + field.length + entry.id.length + kind.length + by.length + computedBy.length > recentByteLimit) return 'too-large';
   const verb = verbOf({ viewId, kind: kind as CommitRecord['kind'] }) ?? 'commit';
   const selection = verb === 'select' || verb === 'filter';
-  let value: Value = { kind: 'omitted' };
+  let value: ProjectedValue = { kind: 'omitted' };
   if (grant.value && (!selection || grant.nullState)) {
     work.valueSlots++;
     value = valueOf(own(record, 'value'), work);
@@ -101,6 +103,12 @@ export function projectRecent(history: OrderedHistory, cut: RecentCut, limit: nu
       break;
     }
     if (!row || (row.value.kind === 'omitted' && !candidate.grant.omission)) return unavailable();
+    // An authorized value over a size limit ends the contiguous prefix if a marker cannot be served.
+    if (row.value.kind === 'raw-limit' && !candidate.grant.omission) {
+      if (!rows.length) return unavailable();
+      break;
+    }
+    const projectedValue: Value = row.value.kind === 'raw-limit' ? { kind: 'omitted' } : row.value;
     const raw = row.fields.reduce((sum, [, value]) => sum + (typeof value === 'string' ? value.length : 0), 0);
     if (raw > recentByteLimit) {
       if (!rows.length) return unavailable();
@@ -110,8 +118,8 @@ export function projectRecent(history: OrderedHistory, cut: RecentCut, limit: nu
     const room = rowRoom(bytes, rows.length, remaining(rows.length + 1));
     const meta = encodeMetadata(row.fields, room, work);
     const valueRoom = meta ? room - meta.bytes : -1;
-    const value = meta && (encodeValue(row.value, valueRoom, work) ??
-      (row.value.kind === 'present' && candidate.grant.omission ? encodeValue({ kind: 'omitted' }, valueRoom, work) : undefined));
+    const value = meta && (encodeValue(projectedValue, valueRoom, work) ??
+      (projectedValue.kind === 'present' && candidate.grant.omission ? encodeValue({ kind: 'omitted' }, valueRoom, work) : undefined));
     if (!meta || !value) {
       if (!rows.length) return unavailable();
       break;
