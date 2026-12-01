@@ -24,6 +24,7 @@
  */
 
 import { FlowChartExecutor } from 'footprintjs';
+import { retainScalarRun } from './scalarProvenance/index.js';
 import type { FlowChart } from 'footprintjs';
 import { isPValue, type HypothesisRecord } from '../fdr/index.js';
 import {
@@ -242,6 +243,7 @@ export function defineAnalysis<I = unknown, O extends AnalysisOutput = AnalysisO
       const executor = new FlowChartExecutor(getChart());
       await executor.run({ input: def.toRunInput(input, related) });
       const snapshot = executor.getSnapshot();
+      if (def.produces === 'scalar') retainScalarRun(snapshot);
       const result = def.readOutput({ snapshot, input });
 
       let hypothesis: HypothesisRecord | undefined;

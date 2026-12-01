@@ -52,6 +52,44 @@ describe('scalar kernel provenance', () => {
     });
   });
 
+  it('withholds the writer when readOutput changes the recorded scalar in place', async () => {
+    const s = session();
+    const def = analysis(({ snapshot }) => {
+      const before = snapshot.sharedState.unrounded as number;
+      expect(before).toBe(6.6);
+      snapshot.sharedState.unrounded = Math.round(before);
+      return { ok: true, output: readRecordedScalar(snapshot, 'unrounded', 'Rounded')! };
+    }, false);
+    const act = await s.declareAnalysis('statistic', { def });
+    expect(act.result).toEqual({ ok: true, output: { as: 'scalar', name: 'Rounded', value: 7 } });
+    const why = s.why(target);
+    expect(await vizAsTools(s).call('viz.why', { target })).toEqual(why);
+    expect(why).toMatchObject({
+      ok: true,
+      viz: { commitId: act.commit!.id },
+      kernel: null,
+      misses: expect.arrayContaining([{ tier: 'kernel', missing: 'kernel-key-unresolved' }]),
+    });
+  });
+
+  it.each(['commit log', 'run id'])('withholds the writer when readOutput substitutes the %s', async (field) => {
+    const s = session();
+    const def = analysis(({ snapshot }) => {
+      const output = readRecordedScalar(snapshot, 'recorded', 'Recorded')!;
+      if (field === 'commit log') snapshot.commitLog = [...snapshot.commitLog];
+      else Object.defineProperty(snapshot, 'runId', { value: 'another-run' });
+      return { ok: true, output };
+    });
+    const act = await s.declareAnalysis('statistic', { def });
+    expect(act.result).toEqual({ ok: true, output: { as: 'scalar', name: 'Recorded', value: 7 } });
+    const why = s.why(target);
+    expect(await vizAsTools(s).call('viz.why', { target })).toEqual(why);
+    expect(why).toMatchObject({
+      kernel: null,
+      misses: expect.arrayContaining([{ tier: 'kernel', missing: 'kernel-key-unresolved' }]),
+    });
+  });
+
   it('credits the exact writer when two keys contain the same scalar', async () => {
     const s = session();
     const def = analysis(({ snapshot }) => ({
@@ -85,6 +123,31 @@ describe('scalar kernel provenance', () => {
     expect(await vizAsTools(s).call('viz.why', { target })).toEqual(why);
     expect(why).toMatchObject({
       viz: { commitId: next.commit!.id },
+      kernel: null,
+      misses: expect.arrayContaining([{ tier: 'kernel', missing: 'kernel-key-unresolved' }]),
+    });
+  });
+
+  it('serves an output from a hand-authored module without claiming producer evidence', async () => {
+    const s = session();
+    const def = analysis(({ snapshot }) => ({
+      ok: true,
+      output: readRecordedScalar(snapshot, 'recorded', 'Recorded')!,
+    }));
+    const executor = new FlowChartExecutor(def.build());
+    await executor.run();
+    const snapshot = executor.getSnapshot();
+    s.registerAnalysis('statistic', {
+      id: def.id,
+      kind: def.kind,
+      def,
+      run: async () => ({ snapshot, result: def.readOutput({ snapshot, input: undefined }) }),
+    });
+    const act = await s.declareAnalysis('statistic');
+    expect(act.result).toEqual({ ok: true, output: { as: 'scalar', name: 'Recorded', value: 7 } });
+    const why = s.why(target);
+    expect(await vizAsTools(s).call('viz.why', { target })).toEqual(why);
+    expect(why).toMatchObject({
       kernel: null,
       misses: expect.arrayContaining([{ tier: 'kernel', missing: 'kernel-key-unresolved' }]),
     });

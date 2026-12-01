@@ -1,17 +1,16 @@
 # Scalar provenance
 
-An analysis can return `readRecordedScalar(snapshot, key, name)` from its
-`readOutput` callback when its result is a scalar held directly under a recorded
-state key. Import it from `vizfootprint/analysis`. The helper returns
-`undefined` for absent or nonscalar state, so the callback still owns its
-success and refusal rules. On success return the helper's output object intact.
+Use `readRecordedScalar(snapshot, key, name)` from `vizfootprint/analysis`
+inside a scalar analysis's `defineAnalysis` output callback. It returns
+`undefined` for absent or nonscalar state. On success return the output
+object intact.
 
-Track computed or rounded results by writing the final scalar to a chart key
-and reading that key. Existing callbacks may still return plain scalar
-outputs. Their values continue to serve normally and `why` reports
-`kernel-key-unresolved` when there is a snapshot but no bound key.
+Before any output callback, Viz retains the native run identity and immutable
+commit array. A bound output can name a kernel key only when the value folded
+from that key's recorded writes equals the output. If a callback transforms
+the value, write the final scalar in the chart to give it a recorded source.
+Plain or transformed outputs still serve their value. Without proven kernel
+evidence `why` reports the existing `kernel-key-unresolved` miss.
 
-The key is private to the output and its snapshot. It adds no field to the
-analysis result or recording. The session hands an admitted key to the
-existing Foottrace-backed reader, which owns writer selection, missing
-evidence, and limits.
+The key stays private to the output and its run. The existing Foottrace slice
+continues to own writer selection and evidence limits.
