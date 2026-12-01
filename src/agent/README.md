@@ -622,3 +622,10 @@ Pass the live session object in the grant. Independent dashboards can issue iden
 A host can pass an ordered history reader to `vizAsTools(session, { acts: reader })`. The model can then request `viz.whats_here` with `{ of: ['acts'] }`. The ordinary nine descriptors and state delta use their existing formats. Ask for state and acts in separate calls.
 
 The host qualifies a window, persists the delivery ID from `reader.issue()`, and supplies that ID as `historyDeliveryId` alongside its `toolCallId` in the call context. Serialize the returned page with `JSON.stringify(result, null, 1)` for the reader’s 8,192-byte UTF-8 limit. The host calls `reader.accept(id)` only after its receiver durably accepts that delivery. Reopening requires a trusted checkpoint, a current grant for the restored session and the same reader store. An unqualified, foreign or expired delivery returns an unavailable result.
+
+
+### Static tool discovery
+
+A host can call `vizToolDescriptors()` from `vizfootprint/agent` before a dashboard exists. The result is an independent copy of the same nine descriptors exposed by a default port. To describe the optional scalar history tool, pass `selectionHistory: true` and register the corresponding grant on the live port.
+
+Use `names: 'api-safe'` on discovery and on `vizAsTools` to serve the same provider-compatible spelling. Names fit the 64-character provider limit or construction throws. The default Viz namespace uses bare tool names in this mode. Custom namespaces preserve punctuation and Unicode identities in the encoding. A host converting a dotted source name can use `vizToolNames({ namespace, style: 'api-safe' })`. Its `encode` method accepts a canonical name such as `viz.whats_here`. Its `decode` method returns the canonical name for a member of that menu and `undefined` for other names. Hosts still enforce their read or write policy at dispatch.

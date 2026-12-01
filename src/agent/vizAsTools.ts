@@ -30,6 +30,7 @@ import type { AgentCallIdentity } from '../log/index.js';
 import { parseAgentCall } from '../log/agentCall.js';
 import { orderedActsPart } from './orderedActs.js';
 import type { VizPortRefusal, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
+import { createToolNameMap, type VizToolNameStyle } from './toolNames.js';
 import { selectionHistoryDescriptor, selectionHistoryTool, type SelectionHistoryTool } from './selectionChanges.js';
 export type { VizPortRefusal, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
 import { DISPATCH_VERBS } from '../def/index.js';
@@ -486,9 +487,6 @@ const WHATS_HERE_SCHEMA = {
  */
 export const HIDDEN_NOT_ERASED = 'Hidden, not erased — the statistics remember.';
 
-function sanitize(name: string): string {
-  return name.replace(/[^A-Za-z0-9_.-]/g, '_');
-}
 
 /**
  * How many recent POSITIONS a port remembers the full answer at, so a `since`
@@ -618,6 +616,53 @@ function isValidCellFields(fields: unknown): fields is readonly [string, string]
   return Array.isArray(fields) && fields.length === 2 && fields.every((f) => typeof f === 'string');
 }
 
+const baseDescriptors: readonly VizTool[] = [
+  { name: 'whats_here', description: WHATS_HERE_DESCRIPTION, inputSchema: WHATS_HERE_SCHEMA },
+  { name: 'dispatch', description: DISPATCH_DESCRIPTION, inputSchema: DISPATCH_SCHEMA },
+  { name: 'declare_analysis', description: DECLARE_ANALYSIS_DESCRIPTION, inputSchema: DECLARE_ANALYSIS_SCHEMA },
+  { name: 'why', description: WHY_DESCRIPTION, inputSchema: WHY_SCHEMA },
+  { name: 'fork', description: FORK_DESCRIPTION, inputSchema: FORK_SCHEMA },
+  { name: 'bookmark', description: BOOKMARK_DESCRIPTION, inputSchema: BOOKMARK_SCHEMA },
+  { name: 'paths', description: PATHS_DESCRIPTION, inputSchema: PATHS_SCHEMA },
+  { name: 'compare', description: COMPARE_DESCRIPTION, inputSchema: COMPARE_SCHEMA },
+  { name: 'propose_chart', description: PROPOSE_CHART_DESCRIPTION, inputSchema: PROPOSE_CHART_SCHEMA },
+];
+const historyDescriptors = [...baseDescriptors, selectionHistoryDescriptor('selection_changes')];
+
+export interface VizDescriptorOptions {
+  namespace?: string;
+  names?: VizToolNameStyle;
+  /** Advertise the scalar history tool when the corresponding live port registers a grant. */
+  selectionHistory?: boolean;
+}
+
+function descriptorSet(includeHistory?: boolean): readonly VizTool[] {
+  return includeHistory ? historyDescriptors : baseDescriptors;
+}
+
+function catalog(options: VizDescriptorOptions) {
+  const namespace = options.namespace ?? 'viz';
+  const descriptors = descriptorSet(options.selectionHistory);
+  const names = createToolNameMap(namespace, options.names ?? 'dotted', descriptors);
+  const served = descriptors.map(tool => ({
+    name: names.encode(namespace + '.' + tool.name),
+    description: tool.description,
+    inputSchema: structuredClone(tool.inputSchema),
+  }));
+  return { names, served };
+}
+
+/** Discover the descriptors without constructing a dashboard or granting any tool access. */
+export function vizToolDescriptors(options: VizDescriptorOptions = {}): VizTool[] {
+  return catalog(options).served;
+}
+
+/** Map only the tools in the selected menu. A foreign or unregistered wire name has no inverse. */
+export function vizToolNames(options: { namespace?: string; style?: VizToolNameStyle; selectionHistory?: boolean } = {}) {
+  return createToolNameMap(options.namespace ?? 'viz', options.style ?? 'dotted',
+    descriptorSet(options.selectionHistory));
+}
+
 export function vizAsTools(session: InteractionSession, opts: VizToolsOptions & { selectionHistory: NonNullable<VizToolsOptions['selectionHistory']> }): VizToolsPort & { readonly selectionHistory: SelectionHistoryTool };
 export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions): VizToolsPort;
 export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions): VizToolsPort {
@@ -625,32 +670,10 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   const ns = opts?.namespace ?? 'viz';
   const source: Actor = opts?.as ?? session.defaultActor;
 
-  const NAMES = {
-    whatsHere: sanitize(`${ns}.whats_here`),
-    dispatch: sanitize(`${ns}.dispatch`),
-    declare: sanitize(`${ns}.declare_analysis`),
-    why: sanitize(`${ns}.why`),
-    fork: sanitize(`${ns}.fork`),
-    bookmark: sanitize(`${ns}.bookmark`),
-    paths: sanitize(`${ns}.paths`),
-    compare: sanitize(`${ns}.compare`),
-    proposeChart: sanitize(`${ns}.propose_chart`),
-  };
-
-  const staticTools: VizTool[] = [
-    { name: NAMES.whatsHere, description: WHATS_HERE_DESCRIPTION, inputSchema: structuredClone(WHATS_HERE_SCHEMA) },
-    { name: NAMES.dispatch, description: DISPATCH_DESCRIPTION, inputSchema: structuredClone(DISPATCH_SCHEMA) },
-    { name: NAMES.declare, description: DECLARE_ANALYSIS_DESCRIPTION, inputSchema: structuredClone(DECLARE_ANALYSIS_SCHEMA) },
-    { name: NAMES.why, description: WHY_DESCRIPTION, inputSchema: structuredClone(WHY_SCHEMA) },
-    { name: NAMES.fork, description: FORK_DESCRIPTION, inputSchema: structuredClone(FORK_SCHEMA) },
-    { name: NAMES.bookmark, description: BOOKMARK_DESCRIPTION, inputSchema: structuredClone(BOOKMARK_SCHEMA) },
-    { name: NAMES.paths, description: PATHS_DESCRIPTION, inputSchema: structuredClone(PATHS_SCHEMA) },
-    { name: NAMES.compare, description: COMPARE_DESCRIPTION, inputSchema: structuredClone(COMPARE_SCHEMA) },
-    { name: NAMES.proposeChart, description: PROPOSE_CHART_DESCRIPTION, inputSchema: structuredClone(PROPOSE_CHART_SCHEMA) },
-  ];
-
-  const history = opts?.selectionHistory && selectionHistoryTool(session, source, sanitize(`${ns}.selection_changes`), opts.selectionHistory);
-  if (history) staticTools.push(selectionHistoryDescriptor(history.name));
+  const { names, served: staticTools } = catalog({
+    namespace: ns, names: opts?.names, selectionHistory: Boolean(opts?.selectionHistory),
+  });
+  const history = opts?.selectionHistory && selectionHistoryTool(session, source, names.encode(ns + '.selection_changes'), opts.selectionHistory);
 
   /** Build the two-slot cause from the port's principal + an inert intent (Q8: intent is data). */
   function causeFor(args: Record<string, unknown>): Cause {
@@ -1142,36 +1165,36 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
       if (!identity.ok) return { ok: false, reason: 'PAYLOAD_INVALID', detail: identity.detail, gap: session.gapLedger.file('guard-failed', 'toolCall', identity.detail, name) };
       const agentCall = identity.identity;
       const args = (rawArgs ?? {}) as Record<string, unknown>;
-      switch (name) {
-        case NAMES.whatsHere:
+      switch (names.decode(name)?.slice(ns.length + 1)) {
+        case 'whats_here':
           return orderedActsPart(session, opts?.acts, args, context) ?? callWhatsHere(args);
-        case NAMES.dispatch:
+        case 'dispatch':
           return callDispatch(args, agentCall, context?.correlationId);
-        case NAMES.declare: {
+        case 'declare_analysis': {
           if (typeof args['analysisId'] !== 'string') {
             return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'declare_analysis requires a string analysisId' };
           }
           return callDispatch({ verb: 'analyze', analysisId: args['analysisId'], ...(args['intent'] !== undefined ? { intent: args['intent'] } : {}) }, agentCall, context?.correlationId);
         }
-        case NAMES.why: {
+        case 'why': {
           const target = coerceWhyTarget(args['target']);
           if ('error' in target) return { ok: false, reason: 'PAYLOAD_INVALID', detail: target.error };
           const agentEventLog = context?.agentEventLog ?? opts?.agentEventLog?.();
           return { ...session.why(target, { ...(agentEventLog !== undefined ? { agentEventLog } : {}) }) };
         }
-        case NAMES.fork:
+        case 'fork':
           return callDispatch({ verb: 'fork', ...args }, agentCall, context?.correlationId);
-        case NAMES.bookmark:
+        case 'bookmark':
           return callDispatch({ verb: 'bookmark', ...args }, agentCall, context?.correlationId);
-        case NAMES.paths:
+        case 'paths':
           return await callPaths(args, agentCall, context?.correlationId);
-        case NAMES.compare: {
+        case 'compare': {
           if (typeof args['a'] !== 'string' || typeof args['b'] !== 'string') {
             return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'compare requires string a and b (path names or commit ids)' };
           }
           return { ...(await session.compare(args['a'], args['b'])) };
         }
-        case NAMES.proposeChart:
+        case 'propose_chart':
           return callProposeChart(args, agentCall, context?.correlationId);
         default:
           return { ok: false, reason: 'UNKNOWN_TOOL', tools: staticTools.map((t) => t.name) };
