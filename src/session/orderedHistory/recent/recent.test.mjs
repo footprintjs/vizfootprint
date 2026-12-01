@@ -17,9 +17,9 @@ const cause = { requestedBy: 'user', computedBy: 'user' };
 const cleanups = [];
 afterEach(() => { for (const cleanup of cleanups.splice(0).reverse()) cleanup(); });
 
-function historyFixture() {
+function historyFixture(field = 'category') {
   return openOrderedHistory(buildDashboard({
-    data: { data: { rows: [{ id: 'a', price: 65, rating: 1, category: 'A' },
+    data: { data: { rows: [{ id: 'a', price: 65, rating: 1, category: 'A', [field]: 'A' },
       { id: 'b', price: 80, rating: 2, category: 'B' }] } },
     defaultTable: 'data',
     actors: { scatter: { actor: 'user' }, other: { actor: 'user' } },
@@ -30,8 +30,8 @@ function historyFixture() {
   }).createSession(), identity);
 }
 
-async function select(h, value = 'A') {
-  const result = await h.session.dispatch({ verb: 'select', viewId: 'other', field: 'category', value, cause }, { as: 'user' });
+async function select(h, value = 'A', field = 'category') {
+  const result = await h.session.dispatch({ verb: 'select', viewId: 'other', field, value, cause }, { as: 'user' });
   expect(result.ok).toBe(true);
 }
 async function filter(h, range) {
@@ -232,6 +232,51 @@ describe('native newest-first preview', () => {
       const bounded = projectRecent(h, cut(h, { ...noMarker, through: 1 }), 1);
       expect(bounded.work.rawValueUnits).toBe(0);
     }
+  });
+
+  it.each([8, 8193])('applies value and clear permissions before sizing a %i-unit native field', async (length) => {
+    const field = 'f'.repeat(length);
+    const h = historyFixture(field);
+    await select(h, 'A', field);
+    await select(h, 'B');
+    expect(h.at(0).field).toBe(field);
+    const { host, route, connection } = connect(h);
+    const newer = { id: 's2', value: { status: 'present', data: 'B' } };
+    const read = (grant = {}) => {
+      const snapshot = cut(h, { count: false, rows: { 0: { omission: false, ...grant } } });
+      expect(host.authorize(route, snapshot)).toBe(true);
+      return request(host, route, connection, 2);
+    };
+
+    const allowed = read();
+    const older = { id: 's1', field, value: { status: 'present', data: 'A' } };
+    expect(allowed).toMatchObject({ status: 'ready',
+      acts: length === 8 ? [newer, older] : [newer], remaining: { kind: 'unknown' } });
+    const unavailable = JSON.parse(unavailableRecent);
+    for (const permission of ['value', 'nullState']) {
+      expect(read({ [permission]: false })).toEqual(unavailable);
+      const omission = read({ [permission]: false, omission: true });
+      expect(omission).toMatchObject({ status: 'ready',
+        acts: length === 8 ? [newer, { id: 's1', field, value: { status: 'omitted' } }] : [newer],
+        remaining: { kind: 'unknown' } });
+      const denied = cut(h, { rows: { 0: { [permission]: false, omission: true } } });
+      expect(projectRecent(h, denied, 2).work).toMatchObject({ valueSlots: 1, rawValueUnits: 1, members: 0 });
+    }
+  });
+
+  it('requires no value permission or omission grant for a native side row', async () => {
+    const h = historyFixture();
+    await select(h);
+    expect(h.session.bookmark('saved', undefined, 'user').ok).toBe(true);
+    await select(h, 'B');
+    const { host, route, connection } = connect(h);
+    expect(host.authorize(route, cut(h, { from: 1, rows: {
+      0: { value: false, nullState: false, omission: false },
+    } }))).toBe(true);
+    expect(request(host, route, connection, 2)).toMatchObject({ status: 'ready', acts: [
+      { id: 's2', value: { status: 'present', data: 'B' } },
+      { kind: 'bookmark', value: { status: 'none' } },
+    ], remaining: { kind: 'exact', count: 0 } });
   });
 
   it('declines invalid or crossed inputs before any value projection', async () => {

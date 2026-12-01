@@ -55,11 +55,14 @@ function project(candidate: Candidate, work: RecentWork): { fields: Field[]; val
       !cause || typeof cause !== 'object') return;
   const by = own(cause, 'requestedBy'), computedBy = own(cause, 'computedBy');
   if (!isActor(by) || !isActor(computedBy)) return;
-  if (viewId.length + field.length + entry.id.length + kind.length + by.length + computedBy.length > recentByteLimit) return 'too-large';
   const verb = verbOf({ viewId, kind: kind as CommitRecord['kind'] }) ?? 'commit';
   const selection = verb === 'select' || verb === 'filter';
+  const mayReadValue = grant.value && (!selection || grant.nullState);
+  // A size fallback cannot serve a prefix when this row still requires an unavailable omission.
+  if (!mayReadValue && !grant.omission) return;
+  if (viewId.length + field.length + entry.id.length + kind.length + by.length + computedBy.length > recentByteLimit) return 'too-large';
   let value: ProjectedValue = { kind: 'omitted' };
-  if (grant.value && (!selection || grant.nullState)) {
+  if (mayReadValue) {
     work.valueSlots++;
     value = valueOf(own(record, 'value'), work);
   }
