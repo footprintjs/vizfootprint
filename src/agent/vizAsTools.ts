@@ -34,12 +34,12 @@ import { createToolNameMap, type VizToolNameStyle } from './toolNames.js';
 import { selectionHistoryDescriptor, selectionHistoryTool, type SelectionHistoryTool } from './selectionChanges.js';
 export type { VizPortRefusal, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
 import { DISPATCH_VERBS } from '../def/index.js';
-import { acceptsOf } from '../encoding/index.js';
 import type { InteractionSession } from '../session/index.js';
-import type { CellValues, DispatchAction, DispatchResult, AnalysisCommit, FilterRange, LayerInfo, ProposeChartResult, WalkAsk, WhyTarget } from '../session/index.js';
+import type { CellValues, DispatchAction, DispatchResult, AnalysisCommit, FilterRange, ProposeChartResult, WalkAsk, WhyTarget } from '../session/index.js';
 import { SURFACE_PARTS, SURFACE_PART_NAMES } from './surfaceParts.js';
-import { basisOf } from './basis.js';
-import { overviewReader, type FullOverview } from './overviewReader.js';
+import { overviewReader } from './overviewReader.js';
+import { readBudgetRequest } from './overviewBudget/request.js';
+import { overviewRefusal } from './overviewBudget/wire.js';
 import { analysisResultProjector } from './compactAnalysis.js';
 import type { VizCompactAnalysisResult } from './compactAnalysis.js';
 
@@ -369,18 +369,6 @@ function coerceWhyTarget(raw: unknown): WhyTarget | { error: string } {
       'why requires target: a column name (string), { column }, { analysisId }, { viewId, slot } for a view\'s words, ' +
       '{ kind: "selection", viewId } for what a view holds, or { kind: "chart", viewId } for what a view shows',
   };
-}
-
-/**
- * One LAYER, token-lean: the declared facts as the overview states them, with
- * every column's verdict reduced to the NAMES that fit — the same trade
- * `fullAnswer` makes for a view's own `fits`, and made here too because a
- * layer's verdicts are judged over a whole table of its own. A refusal's
- * sentence arrives with the refusal, when the agent tries the binding.
- */
-function leanLayer(layer: LayerInfo): Record<string, unknown> {
-  const { fits, ...declared } = layer;
-  return { ...declared, ...(fits === undefined ? {} : { accepts: acceptsOf(fits) }) };
 }
 
 const FORK_SCHEMA = {
@@ -1018,32 +1006,8 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     }
   }
 
-  /** The WHOLE answer, before any narrowing: what the session decided, plus the answer's own stamp. */
-  async function fullAnswer(actors: boolean): Promise<FullOverview> {
-    // Token-lean projection of the encoding plane: the NAMES that fit each
-    // channel (`accepts`) instead of every column's verdict — a refusal's
-    // sentence arrives with the refusal, when the agent asks.
-    const o = actors ? await session.overview({ selectionActors: true }) : await session.overview();
-    // `effective.bindings` already rides as `effectiveEncodings`; per view only what FOLLOWS and what was REFUSED stay
-    return {
-      ok: true,
-      ...o,
-      views: o.views.map(({ fits, effective, ...view }) => ({
-        ...view,
-        // a LAYER's verdicts are reduced the same way the view's are, for the same reason
-        // — the spread keeps `layers` where it was, so only the value changes
-        ...(view.layers === undefined ? {} : { layers: view.layers.map(leanLayer) }),
-        ...(fits === undefined ? {} : { accepts: acceptsOf(fits) }),
-        ...(effective === undefined ? {} : { effective: { followed: effective.followed, refused: effective.refused } }),
-      })),
-      // policy as data: what a reader may keep, and for how long (byte-stable, so a delta pays nothing for it)
-      parts: SURFACE_PARTS,
-      // and what all of it was true as of — never omitted, because narrowing is when it matters most
-      basis: basisOf({ asOf: o.asOf, revision: session.revision, session: session.id, sources: o.sources }),
-    };
-  }
-
-  const serveOverview = overviewReader(session, selectionActors, opts?.readPosition, fullAnswer);
+  const overviewMaxBytes = opts?.overviewMaxBytes;
+  const serveOverview = overviewReader(session, selectionActors, opts?.readPosition, overviewMaxBytes);
 
   function callWhatsHere(args: Record<string, unknown>) {
     const asked = readLensArgs(args);
@@ -1057,11 +1021,34 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
       if (history && history.name === name) return JSON.parse(history.read(rawArgs, context)) as VizToolResult;
       // Project ONLY native execution identity; model args cannot stamp it and
       // a richer runtime context cannot smuggle fields onto the saved record.
+      const route = names.decode(name)?.slice(ns.length + 1);
+      const rejectIdentity = (detail: string) => ({
+        ok: false, reason: 'PAYLOAD_INVALID', detail, gap: session.gapLedger.file('guard-failed', 'toolCall', detail, name),
+      });
+      if (overviewMaxBytes !== undefined && route === 'whats_here') {
+        let identity: ReturnType<typeof parseAgentCall>;
+        try {
+          identity = parseAgentCall(context, { optional: true, hostContext: true });
+        } catch {
+          return overviewRefusal();
+        }
+        const input = rawArgs === undefined ? {} : rawArgs;
+        if (input === null || typeof input !== 'object') return overviewRefusal();
+        const args = input as Record<string, unknown>;
+        const historyPage = orderedActsPart(session, opts?.acts, args, context, {
+          unreadableOverview: overviewRefusal,
+          rejectActs: () => identity.ok ? undefined : rejectIdentity(identity.detail),
+        });
+        if (historyPage !== undefined) return historyPage;
+        if (!identity.ok) return overviewRefusal();
+        const asked = readBudgetRequest(args, overviewMaxBytes);
+        return asked === undefined ? overviewRefusal() : serveOverview(asked);
+      }
       const identity = parseAgentCall(context, { optional: true, hostContext: true });
-      if (!identity.ok) return { ok: false, reason: 'PAYLOAD_INVALID', detail: identity.detail, gap: session.gapLedger.file('guard-failed', 'toolCall', identity.detail, name) };
+      if (!identity.ok) return rejectIdentity(identity.detail);
       const agentCall = identity.identity;
       const args = (rawArgs ?? {}) as Record<string, unknown>;
-      switch (names.decode(name)?.slice(ns.length + 1)) {
+      switch (route) {
         case 'whats_here':
           return orderedActsPart(session, opts?.acts, args, context) ?? callWhatsHere(args);
         case 'dispatch':

@@ -1,12 +1,54 @@
-import type { InteractionSession } from '../session/index.js';
-import type { AnswerBasis } from './basis.js';
+import { acceptsOf } from '../encoding/index.js';
+import type { InteractionSession, LayerInfo } from '../session/index.js';
+import { basisOf, type AnswerBasis } from './basis.js';
+import { SURFACE_PARTS } from './surfaceParts.js';
 import { narrowParts, type OverviewPositionDisclosure } from './narrow.js';
 import type { OverviewReadGrant } from './port.js';
+import { planOverview, type PendingOverview } from './overviewBudget/plan.js';
+import type { OverviewRequest } from './overviewBudget/request.js';
+import { MIN_OVERVIEW_BYTES, overviewRefusal } from './overviewBudget/wire.js';
 
 export const LENS_MEMO_DEPTH = 4;
 export type FullOverview = Record<string, unknown> & { asOf: string; basis: AnswerBasis };
-type Request = { readonly of?: ReadonlySet<string>; readonly since?: string };
 const unavailable = () => ({ ok: false, reason: 'READ_POSITION_UNAVAILABLE' });
+
+/**
+ * One LAYER, token-lean: the declared facts as the overview states them, with
+ * every column's verdict reduced to the NAMES that fit — the same trade
+ * `fullAnswer` makes for a view's own `fits`, and made here too because a
+ * layer's verdicts are judged over a whole table of its own. A refusal's
+ * sentence arrives with the refusal, when the agent tries the binding.
+ */
+function leanLayer(layer: LayerInfo): Record<string, unknown> {
+  const { fits, ...declared } = layer;
+  return { ...declared, ...(fits === undefined ? {} : { accepts: acceptsOf(fits) }) };
+}
+
+/** The WHOLE answer, before any narrowing: what the session decided, plus the answer's own stamp. */
+async function fullAnswer(session: InteractionSession, actors: boolean): Promise<FullOverview> {
+  // Token-lean projection of the encoding plane: the NAMES that fit each
+  // channel (`accepts`) instead of every column's verdict — a refusal's
+  // sentence arrives with the refusal, when the agent asks.
+  const o = actors ? await session.overview({ selectionActors: true }) : await session.overview();
+  // `effective.bindings` already rides as `effectiveEncodings`; per view only what FOLLOWS and what was REFUSED stay
+  return {
+    ok: true,
+    ...o,
+    views: o.views.map(({ fits, effective, ...view }) => ({
+      ...view,
+      // a LAYER's verdicts are reduced the same way the view's are, for the same reason
+      // — the spread keeps `layers` where it was, so only the value changes
+      ...(view.layers === undefined ? {} : { layers: view.layers.map(leanLayer) }),
+      ...(fits === undefined ? {} : { accepts: acceptsOf(fits) }),
+      ...(effective === undefined ? {} : { effective: { followed: effective.followed, refused: effective.refused } }),
+    })),
+    // policy as data: what a reader may keep, and for how long (byte-stable, so a delta pays nothing for it)
+    parts: SURFACE_PARTS,
+    // and what all of it was true as of — never omitted, because narrowing is when it matters most
+    basis: basisOf({ asOf: o.asOf, revision: session.revision, session: session.id, sources: o.sources }),
+  };
+}
+
 
 class OverviewMemo {
   // Default readers key by offer stamp. A null value means that stamp described two answers.
@@ -20,13 +62,32 @@ class OverviewMemo {
     this.entries.set(key, bytes);
   }
 
+  private existingPosition(snapshot: string): string | undefined {
+    for (const [position, held] of this.entries) {
+      if (held === snapshot) return position;
+    }
+    return undefined;
+  }
+
+  prepareBudgeted(raw: FullOverview, asked: OverviewRequest, maxBytes: number): PendingOverview | undefined {
+    const snapshot = JSON.stringify(raw);
+    const full = JSON.parse(snapshot) as FullOverview;
+    const held = asked.since === undefined ? undefined : this.entries.get(asked.since);
+    const prior = typeof held === 'string' ? JSON.parse(held) as FullOverview : undefined;
+    return planOverview(full, snapshot, asked, prior,
+      () => this.existingPosition(snapshot) ?? 'r-' + crypto.randomUUID(), maxBytes);
+  }
+
+  publishPosition(position: PendingOverview['position']): void {
+    if (position && !this.entries.has(position.key)) this.insert(position.key, position.snapshot);
+  }
+
   private remember(full: FullOverview, complete: boolean): AnswerBasis {
     if (this.exact && !complete) return full.basis;
     const bytes = JSON.stringify(full);
     if (this.exact) {
-      for (const [position, held] of this.entries) {
-        if (held === bytes) return { ...full.basis, readPosition: position };
-      }
+      const existing = this.existingPosition(bytes);
+      if (existing) return { ...full.basis, readPosition: existing };
       const position = 'r-' + crypto.randomUUID();
       this.insert(position, bytes);
       return { ...full.basis, readPosition: position };
@@ -37,7 +98,7 @@ class OverviewMemo {
     return full.basis;
   }
 
-  serve(full: FullOverview, asked: Request): Record<string, unknown> {
+  serve(full: FullOverview, asked: OverviewRequest): Record<string, unknown> {
     let previous: Record<string, unknown> | undefined;
     let since: OverviewPositionDisclosure | undefined;
     if (asked.since !== undefined) {
@@ -65,12 +126,12 @@ class OverviewMemo {
 }
 
 /** The host supplies one live grant per reader registration. Changing the grant discards the entire registration cache. */
-function scopedMemo(session: InteractionSession, current: () => OverviewReadGrant | undefined, allowActors: boolean) {
+function scopedMemo(session: InteractionSession, current: () => OverviewReadGrant | undefined, allowActors: boolean, needsSizes = false) {
   let live: { grant: OverviewReadGrant; reader: string; revision: string; memo: OverviewMemo } | undefined;
   return () => {
     try {
       const grant = current();
-      if (grant?.session === session) {
+      if (grant?.session === session && (!needsSizes || grant.overviewPartSizes === true)) {
         const { reader, revision } = grant;
         if (typeof reader === 'string' && reader.length > 0 && typeof revision === 'string' && revision.length > 0) {
           const actors = allowActors && grant.selectionActors === true;
@@ -87,21 +148,41 @@ function scopedMemo(session: InteractionSession, current: () => OverviewReadGran
 }
 
 export function overviewReader(session: InteractionSession, allowActors: boolean,
-  current: (() => OverviewReadGrant | undefined) | undefined, fullAnswer: (actors: boolean) => Promise<FullOverview>) {
+  current: (() => OverviewReadGrant | undefined) | undefined, maxBytes?: number) {
+  if (maxBytes !== undefined) {
+    if (!current || !Number.isSafeInteger(maxBytes) || maxBytes < MIN_OVERVIEW_BYTES) {
+      throw new RangeError('An overview budget requires a read grant callback and an integer of at least ' + MIN_OVERVIEW_BYTES + ' bytes.');
+    }
+    const authorized = scopedMemo(session, current, allowActors, true);
+    return async (asked: OverviewRequest) => {
+      const initial = authorized();
+      if (!initial) return overviewRefusal();
+      try {
+        const raw = await fullAnswer(session, initial.memo.selectionActors);
+        if (authorized() !== initial) return overviewRefusal();
+        const pending = initial.memo.prepareBudgeted(raw, asked, maxBytes);
+        if (authorized() !== initial || !pending) return overviewRefusal();
+        initial.memo.publishPosition(pending.position);
+        return pending.reply;
+      } catch {
+        return overviewRefusal();
+      }
+    };
+  }
   if (!current) {
     const ordinary = new OverviewMemo(false, allowActors);
-    return async (asked: Request) => ordinary.serve(await fullAnswer(allowActors), asked);
+    return async (asked: OverviewRequest) => ordinary.serve(await fullAnswer(session, allowActors), asked);
   }
   const authorized = scopedMemo(session, current, allowActors);
-  return async (asked: Request) => {
+  return async (asked: OverviewRequest) => {
     const initial = authorized();
     if (!initial) return unavailable();
     // Each registration captures the reader ID by value, even when the host reuses a grant object.
-    let full = await fullAnswer(initial.memo.selectionActors);
+    let full = await fullAnswer(session, initial.memo.selectionActors);
     const latest = authorized();
     if (!latest || latest.reader !== initial.reader) return unavailable();
     if (latest !== initial) {
-      full = await fullAnswer(latest.memo.selectionActors);
+      full = await fullAnswer(session, latest.memo.selectionActors);
       if (authorized() !== latest) return unavailable();
     }
     return latest.memo.serve(full, asked);
