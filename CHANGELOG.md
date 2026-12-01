@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 2.15.0 — 2026-12-01
+
+A trusted host can set `overviewMaxBytes` to cap the complete `viz.whats_here` reply in compact UTF-8 JSON after authorization. Partial replies identify omitted authorized parts and carry no complete read position. The default overview, tool menu and ordered-acts route keep their existing behavior.
+
+Use `applySurfaceDelta(previous, reply, { budgetedOverview: true })` to adopt a complete reply or apply a delta to the same reader’s exact complete baseline. A complete replacement discards fields absent from the new reply. Partial replies cannot advance a baseline. Retire the old grant and clear its baseline when access changes.
+
 - A trusted Viz host can opt into a UTF-8 budget for the complete overview reply. Budgeted partial replies name oversized authorized parts, and strict delta reconstruction requires the exact held position.
 
 ## 2.14.0 — 2026-12-01
