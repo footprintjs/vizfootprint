@@ -104,6 +104,45 @@ describe('opt-in compare output checker', () => {
     expect(read.count).toBe(0);
   });
 
+  it('refuses malformed closed fields and still accepts a plain null-prototype object', () => {
+    const good = fixture(null);
+    const bad = [
+      { ...good, changed: {} },
+      { ...good, ancestor: [] },
+      { ...good, a: { tip: 'c1', rows: 2 } },
+      { ...good, a: { ...good.a, extra: true } },
+      { ...good, a: { ...good.a, rows: -1 } },
+      { ok: false, gap: { code: 'wrong', op: 'compare', detail: 'missing', ts: 0 } },
+      { ...good, onlyA: [{ key: 'link:one', value: { kind: 'link', edgeId: 'one', commitId: 'c1',
+        link: { source: 'a', target: 'b', kind: 'unknown', response: 'highlight' } } }] },
+    ];
+    for (const value of bad) expect(checkVizResult('compare', value)).toEqual({ ok: false, problems: ['RESULT_INVALID'] });
+    const bare = Object.assign(Object.create(null) as Record<string, string>, { label: 'ordinary' });
+    expect(checkVizResult('compare', fixture(bare))).toEqual({
+      ok: true, value: fixture({ label: 'ordinary' }), personText: [...fixed, prefix + '/label'],
+    });
+  });
+
+  it('refuses non-JSON containers and cyclic references without reading private properties', () => {
+    class ForeignArray extends Array<number> {}
+    const cycle: { next?: object } = {};
+    cycle.next = cycle;
+    const malformed = [new ForeignArray(1), new Date(0), { [Symbol('not a JSON key')]: true }, cycle];
+    for (const value of malformed) {
+      expect(checkVizResult('compare', fixture(value))).toEqual({ ok: false, problems: ['RESULT_INVALID'] });
+    }
+  });
+
+  it('refuses wide arrays, wide objects, and deeply nested open values', () => {
+    const width = 8_193;
+    const many = Array.from({ length: width }, (_, index) => [String(index), null]);
+    let deep: unknown = null;
+    for (let index = 0; index < 65; index++) deep = [deep];
+    for (const value of [Array(width).fill(null), Object.fromEntries(many), deep]) {
+      expect(checkVizResult('compare', fixture(value))).toEqual({ ok: false, problems: ['RESULT_LIMIT'] });
+    }
+  });
+
   it('covers folded analysis, encoding, link and prose records from the existing history owner', async () => {
     const session = buildDashboard(makeDashboardDef()).createSession();
     const common = { actorMeta: { actor: 'system' }, kind: 'point', cause: { requestedBy: 'system', computedBy: 'system' } } as const;

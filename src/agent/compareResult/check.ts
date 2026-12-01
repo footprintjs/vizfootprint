@@ -81,6 +81,7 @@ function copyChecked(value: unknown, maxBytes: number, maxString: number) {
     for (let i = 0; i < length; i++) {
       if (i > 0) spend(1);
       const child = shape.$ref !== undefined ? markedJson : includesTuple(items) ? items[i] : items;
+      /* v8 ignore next -- Every array arm has an item schema or an exact-length tuple. */
       if (child === undefined) throw INVALID;
       output.push(atChild(child, value, String(i), depth));
     }
