@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 2.4.0 — 2026-12-01
+
+Hosts that authorize `discloseSamePageReversal` can receive `nettedOut: true` on an interval brush when its exact ordinary clear immediately follows it on the same native path and in the same delivered, unfiltered page. The reply still holds up to 20 acts and 8,192 UTF-8 bytes. If adding the flag would exceed that byte limit, Viz serves the original ordinary page. An absent flag makes no claim.
+
+Recovery and acknowledgement of an annotated delivery require a current equivalent grant for the acts and the reversal relationship. Authorized redelivery preserves the original ID and bytes. Before opting in, hosts must keep older reader versions away from the protected delivery store. To roll back, retire protected deliveries and resume from the reconciled accepted position under a new policy revision.
+
 - An unfiltered ordered-history reader can opt in to marking a brush when its exact same-path clear appears on the same delivered page. The host grants this relationship separately from access to each act.
 
 ## 2.3.0 — 2026-12-01
