@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Browser hosts can register read-only point selections and path names on an existing Viz port. The registration withholds pending results after disposal or grant replacement. Hosts authorize the full projection and the actual recipient at send.
+
 ## 2.11.0 — 2026-12-01
 
 A trusted local host can opt in to `viz.recent_acts` through `openRecentActs` from `vizfootprint/agent`. The preview shows recorded acts newest first within a host-authorized history cut. It considers at most 256 indexed positions and returns up to 20 acts within an 8,192-byte UTF-8 response. Value omission and an exact remaining count require their own permissions.

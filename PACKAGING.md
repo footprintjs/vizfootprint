@@ -26,7 +26,7 @@ towards publishing.
 
 ## Law 1 — the doors are a list, and the list is the whole surface
 
-Sixteen subpaths, and nothing else:
+Seventeen subpaths, and nothing else:
 
 | door | what it is |
 |---|---|
@@ -45,6 +45,7 @@ Sixteen subpaths, and nothing else:
 | `vizfootprint/log` | the TRACE: `CommitRecord`, the append-only log, the parser |
 | `vizfootprint/branches` | git-style named branching over the log |
 | `vizfootprint/renderer` | the runtime-free chart-spec shape gate |
+| `vizfootprint/browser` | register the two read-only routes on a host-owned Viz port |
 | `vizfootprint/mcp` | the MCP server — the ONLY place the optional SDK peer is imported |
 | `vizfootprint/package.json` | the convention |
 
@@ -301,7 +302,7 @@ Three consequences to know:
 **Why tsc and not esbuild**, given the ui package bundles with esbuild: because
 the two packages ship different things. `vizfootprint-ui` is a component library
 whose consumers want a bundle and a UMD file for a `<script>` tag; this is a
-plain ESM module graph with sixteen entry points, and bundling it would either
+plain ESM module graph with seventeen entry points, and bundling it would either
 duplicate shared code across every entry or force a chunking scheme to avoid it.
 Transpiling the graph in place keeps `source/file` from pulling `node:fs` into
 anything that did not ask for it, which is Law 3's whole point. And tsc emits
@@ -358,7 +359,7 @@ happily mask a resolution bug that a real install would catch. What is enforced
 today: `packaging.test.mjs` keeps the `exports` map and the `DOORS` list
 identical and every entry under `dist/`, and the demo's own typecheck, tests and
 `web:build` resolve the doors it imports through the exports map. No check yet
-resolves ALL sixteen from the demo and reads the path back — the checklist's
+resolves ALL seventeen from the demo and reads the path back — the checklist's
 step 6 is done by hand when a door is added.
 
 ---
