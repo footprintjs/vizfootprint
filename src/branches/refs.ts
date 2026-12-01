@@ -33,6 +33,7 @@
 
 import type { CommitRecord } from '../log/index.js';
 import type { Head, RefEvent, RefState } from './types.js';
+import { detachEvent, switchEvent } from './switchEvent.js';
 import { slugForCommit, uniqueSlug } from './slug.js';
 
 export interface BranchRefsOptions {
@@ -122,8 +123,10 @@ export class BranchRefs {
     return this._events.length;
   }
 
-  private journal(event: RefEvent): void {
-    this._events.push(Object.freeze(event));
+  private journal<T extends RefEvent>(event: T): T {
+    Object.freeze(event);
+    this._events.push(event);
+    return event;
   }
 
   /**
@@ -187,18 +190,25 @@ export class BranchRefs {
    * advance a hidden ref, resurrecting it by accident — restore it first.
    */
   switchTo(name: string): { ok: true; tip: string } | { ok: false; detail: string } {
+    const result = this[switchEvent](name);
+    return result.ok ? { ok: true, tip: result.tip } : result;
+  }
+
+  [switchEvent](name: string) {
     const tip = this._branches.get(name);
-    if (tip === undefined) return { ok: false, detail: `no path named "${name}"` };
-    if (this._archived.has(name)) return { ok: false, detail: `path "${name}" is archived — restore it first` };
+    if (tip === undefined) return { ok: false, detail: `no path named "${name}"` } as const;
+    if (this._archived.has(name)) return { ok: false, detail: `path "${name}" is archived — restore it first` } as const;
     this._head = Object.freeze({ branch: name });
-    this.journal({ type: 'switch', to: name, at: tip, ts: this.ts });
-    return { ok: true, tip };
+    const event = this.journal({ type: 'switch', to: name, at: tip, ts: this.ts });
+    return { ok: true, tip, event } as const;
   }
 
   /** Detach HEAD at a commit (the cursor travelled by id, not by name). Journaled. */
-  detach(commitId: string | null): void {
+  detach(commitId: string | null): void { this[detachEvent](commitId); }
+
+  [detachEvent](commitId: string | null) {
     this._head = Object.freeze({ detached: commitId });
-    this.journal({ type: 'switch', to: null, at: commitId, ts: this.ts });
+    return this.journal({ type: 'switch', to: null, at: commitId, ts: this.ts });
   }
 
   /** Create a ref at a commit and attach HEAD (journaled, `auto:false` — user-named). */

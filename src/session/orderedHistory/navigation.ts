@@ -1,3 +1,5 @@
+import { detachEvent, switchEvent } from '../../branches/switchEvent.js';
+import type { OriginRestore } from './pathOrigin/restore.js';
 import { BranchRefs } from '../../branches/index.js';
 import type { CommitRecord } from '../../log/index.js';
 import type { Entry } from './types.js';
@@ -8,7 +10,8 @@ function valid(ok: unknown): asserts ok {
 }
 
 /** Rebuild refs in their original order on a detached store. No live navigation or new acts. */
-export function restoreNavigation(rows: readonly Entry[], records: readonly CommitRecord[], nativeUndo = false) {
+export function restoreNavigation(rows: readonly Entry[], records: readonly CommitRecord[], nativeUndo = false,
+  origins?: OriginRestore) {
   const refs = new BranchRefs();
   const commits = new Set<string>();
   const ids = new Set<string>();
@@ -41,11 +44,18 @@ export function restoreNavigation(rows: readonly Entry[], records: readonly Comm
     }
     valid(!Object.hasOwn(row, 'undo') && row.at === cursor);
     switch (row.kind) {
-      case 'seek': case 'fork':
-        valid(commits.has(row.to)); refs.detach(row.to); cursor = row.to; break;
-      case 'switch-path':
-        valid(refs.tipOf(row.name) === row.to && refs.switchTo(row.name).ok);
+      case 'seek': case 'fork': {
+        valid(commits.has(row.to));
+        const event = refs[detachEvent](row.to);
+        if (row.kind === 'seek') origins?.verify(position, row, event, cursor);
+        cursor = row.to; break;
+      }
+      case 'switch-path': {
+        const result = refs[switchEvent](row.name);
+        valid(result.ok && result.tip === row.to);
+        origins?.verify(position, row, result.event, cursor);
         head = cursor = row.to; break;
+      }
       case 'new-path':
         valid(commits.has(row.to) && refs.createAt(row.name, row.to).ok);
         head = cursor = row.to; break;

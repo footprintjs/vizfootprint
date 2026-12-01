@@ -6,6 +6,7 @@ import type { BranchRefs } from '../../branches/index.js';
 import type { InteractionSession } from '../session.js';
 import type { Entry, SideAct, UndoWitness } from './types.js';
 
+import { pathRecorder } from './pathOrigin/state.js';
 import { rememberNativeLink } from './link/proof.js';
 import { samePrefix, witnessAtAppend, type UndoOperation } from './undo/operation.js';
 
@@ -67,7 +68,11 @@ export function rememberLinkLanding(session: InteractionSession, record: CommitR
   const entry = active.get(session)?.entries.at(-1);
   if (entry?.kind === 'commit') rememberNativeLink(session.log, entry, record, link);
 }
-export function side(session: InteractionSession, actor: unknown, act: SideAct, at?: string | null): void {
+export function side(session: InteractionSession, actor: unknown, act: SideAct, at?: string | null) {
   const rows = active.get(session)?.entries;
-  if (rows) rows.push({ ...act, witness:crypto.randomUUID(), at: at === undefined ? session.cursor() : at, by: isActor(actor) ? actor : 'unknown', id: crypto.randomUUID() });
+  if (!rows) return;
+  const row = { ...act, witness:crypto.randomUUID(), at: at === undefined ? session.cursor() : at, by: isActor(actor) ? actor : 'unknown', id: crypto.randomUUID() } as const;
+  if ((act.kind === 'seek' || act.kind === 'switch-path') && pathRecorder(session)) Object.freeze(row);
+  rows.push(row);
+  return row;
 }
