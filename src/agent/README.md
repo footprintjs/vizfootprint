@@ -579,6 +579,36 @@ different answers. The port marks that position ambiguous, for good: a reader
 holds one of the two and nothing here can tell which, so a delta from it is
 refused rather than computed against a coin flip.
 
+### Reading the same overview again after a bookmark
+
+A browser host can open a port for one authenticated reader and return its current grant from
+`readPosition`. The grant authorizes the complete ordinary overview of this exact live session.
+An optional `selectionActors: true` must be enabled on both the port and the grant to add actor
+fields. The host owns the reader identity, projection and policy revision.
+
+```ts
+const port = vizAsTools(session, { readPosition: () => currentGrant });
+const first = await port.call('viz.whats_here');
+const basis = first.basis as AnswerBasis;
+const reply = await port.call('viz.whats_here', { since: basis.readPosition });
+```
+
+Keep the supplied grant object stable for its lifetime. Replace it on an authorization change
+and return `undefined` on revocation. A change while an overview is being computed discards
+that projection. A newly authorized projection is computed once. Revocation, an unavailable
+grant or a second change returns `READ_POSITION_UNAVAILABLE` with no overview.
+
+The last four distinct complete answers have opaque positions. An unrestricted delta also
+establishes the new complete answer when applied to its named baseline. A request for specific
+parts (`of`) does not establish a position. On `since.served === 'delta'`, apply the reply to
+the full bytes for that exact marker. On `'full'`, replace the old answer with the new one,
+discarding the delivery metadata (`since`). A foreign marker, a new grant, a new port or eviction
+requires this fresh baseline. For a complete baseline omit `of`. No state persists across reload.
+Use `basis.readPosition` for an opt-in overview delta. Supplying an offer stamp there yields
+the current full overview on an unrestricted request. Continue to use `asOf` when acting on
+a selection offer. The port checks the grant when it produces the answer. A host that queues
+an answer for later transmission owns the permission check at that later handoff.
+
 ---
 
 ## Two-string discipline (unchanged, and it constrains all five clauses)

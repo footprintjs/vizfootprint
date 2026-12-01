@@ -19,6 +19,8 @@ import type { SourceInfo } from '../source/types.js';
 
 /** What an answer was true as of — see the file header. */
 export interface AnswerBasis {
+  /** Exact full overview held by this live reader. Use only for a subsequent overview's since argument. */
+  readonly readPosition?: string;
   /** The position this answer was made at: the id a `select`/`filter` copies back as `asOf`. */
   readonly asOf: string;
   /** The definition this dashboard was built from (`Dashboard.revision`). */

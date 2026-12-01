@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Browser hosts can enable `readPosition` on an individual agent port to reconstruct its complete overview after a bookmark. The position belongs to the live reader and its current grant. A bookmark can change the overview while its selection offer stays valid.
+
 ## 2.5.0 — 2026-12-01
 
 Ordered-history readers can opt into `native-match-v1` to receive native include and exclude selections and the actions that follow them. Each page keeps the existing 8,192-byte UTF-8 limit. The default reader still serves scalars and flat scalar arrays. If the next act it must deliver is an include or exclude match selection, it returns `unsupported-value` and leaves that act unread.
