@@ -374,7 +374,7 @@ describe('mock chat turn drives the real tool surface', () => {
     expect(fdr.ledger.length).toBe(1); // exactly one declared test
     expect(fdr.tests).toBe(1);
 
-    // the activity strip recorded the real six-tool calls it made
+    // the activity strip recorded the three tool calls the agent made
     const tools = state.activity.map((a) => a.tool);
     expect(tools).toEqual(['whats_here', 'dispatch', 'declare_analysis']);
 
