@@ -49,6 +49,7 @@ export interface McpServerOptions extends VizToolsOptions {
  * `vizAsTools(session)` (family dual-surface parity).
  */
 export function mcpServer(session: InteractionSession, opts?: McpServerOptions): Server {
+  if (opts?.pathEventPaging) throw new Error('path-event paging requires a host-authorized delivery port');
   const port = vizAsTools(session, opts);
   const namespace = opts?.namespace ?? 'viz';
   const structuredCompare = opts?.outputSchemas?.includes('compare') === true

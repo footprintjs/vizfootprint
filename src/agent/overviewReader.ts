@@ -1,5 +1,6 @@
 import { canReadOrigins, projectPathOrigins } from '../session/orderedHistory/pathOrigin/grant.js';
 import type { PathsState } from '../session/types.js';
+import type { OverviewProjection } from '../session/pathEventOverview.js';
 import { acceptsOf } from '../encoding/index.js';
 import type { InteractionSession, LayerInfo } from '../session/index.js';
 import { basisOf, type AnswerBasis } from './basis.js';
@@ -28,10 +29,10 @@ function leanLayer(layer: LayerInfo): Record<string, unknown> {
 
 /** The WHOLE answer, before any narrowing: what the session decided, plus the answer's own stamp. */
 async function fullAnswer(session: InteractionSession, actors: boolean): Promise<FullOverview> {
-  // Token-lean projection of the encoding plane: the NAMES that fit each
-  // channel (`accepts`) instead of every column's verdict — a refusal's
-  // sentence arrives with the refusal, when the agent asks.
-  const o = actors ? await session.overview({ selectionActors: true }) : await session.overview();
+  return shapeOverview(session, actors ? await session.overview({ selectionActors: true }) : await session.overview());
+}
+
+export function shapeOverview(session: InteractionSession, o: OverviewProjection): FullOverview {
   // `effective.bindings` already rides as `effectiveEncodings`; per view only what FOLLOWS and what was REFUSED stay
   return {
     ok: true,

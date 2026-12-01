@@ -47,6 +47,7 @@ export interface VizToolCallContext extends AgentCallIdentity {
 export interface VizToolsPort {
   /** Present only when the host registers the scalar selection history tool. */
   readonly selectionHistory?: SelectionHistoryTool;
+  readonly pathEventPaging?: { dispose(): void };
   /** The STATIC tool array — identical bytes for the life of the session. */
   tools(): VizTool[];
   /** Route a tool call by name. Unknown names / verbs return a structured error result. */
@@ -57,6 +58,8 @@ export interface VizToolsPort {
 export interface OverviewReadGrant {
   /** Authorize presence, size and fit decisions for requested parts of this projection. */
   readonly overviewPartSizes?: true;
+  /** Authorize the complete native path-event cut and its count. */
+  readonly pathEvents?: true;
   readonly session: InteractionSession;
   readonly reader: string;
   readonly revision: string;
@@ -67,6 +70,8 @@ export interface OverviewReadGrant {
 export interface VizToolsOptions {
   /** Cap compact UTF-8 overview replies. Requires a current scoped readPosition grant. */
   overviewMaxBytes?: number;
+  /** Enable native path-event paging on a live, budgeted tool port. */
+  pathEventPaging?: true;
   /** Bind exact overview read positions to a host-owned grant. Rotate it when the reader or policy changes. */
   readPosition?: () => OverviewReadGrant | undefined;
   /** Include recorded selection and clear actors in this registration's overview answers. */
