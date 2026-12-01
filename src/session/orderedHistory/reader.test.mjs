@@ -247,10 +247,15 @@ describe('authorized reader delivery', () => {
       const fixture = host([row]);
       fixture.history.session.log = log;
       if (entry !== null) nativeEntries.set(fixture.history,[entry ?? {kind:'commit',id:record.id}]);
-      const reader = fixture.open(undefined,undefined,{format:'native-match-v1',openPartition:()=>true});
+      const receiver = {};
+      let application;
+      const reader = fixture.open(undefined,undefined,{format:'native-match-v1',openPartition:()=>true,receiver,
+        currentReceiver:()=>receiver,hasApplied:(id,body)=>application?.id===id && application.body===body});
       const id = issue(reader);
       if (expected) {
-        expect(page(reader,id).acts).toEqual([{...row,value:expected}]);
+        const body=reader.page(id);
+        expect(JSON.parse(body).acts).toEqual([{...row,value:expected}]);
+        application={id,body};
         expect(reader.accept(id)).toBe('accepted');
       } else {
         expect(page(reader,id)).toEqual({status:'unavailable',reason:'unsupported-value'});

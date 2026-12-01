@@ -12,6 +12,9 @@ function consumer() {
   const {session} = history;
   const rows = new Map();
   const receipts = new Map();
+  const receiver = {};
+  const inbox = new Map();
+  const apply = body => inbox.set(JSON.parse(body).delivery,body);
   const store = {transaction(key, fn) { return fn({
     read: () => rows.get(key), write: state => rows.set(key,state),
     accepted: id => receipts.get(key + id),
@@ -19,7 +22,7 @@ function consumer() {
   }); }};
   function open(h = history, allows = () => true) {
     const grant = {session:h.session, reader:'consumer', revision:'projection-1', allows};
-    const reader = openHistoryReader(h,store,() => grant, undefined, {format:'native-match-v1',openPartition:()=>true});
+    const reader = openHistoryReader(h,store,() => grant, undefined, {format:'native-match-v1',openPartition:()=>true,receiver,currentReceiver:()=>receiver,hasApplied:(id,body)=>inbox.get(id)===body});
     const port = vizAsTools(h.session,{acts:reader});
     const call = id => port.call('viz.whats_here',{of:['acts']},{toolCallId:'reader-call',historyDeliveryId:id});
     return {reader,call};
@@ -31,7 +34,7 @@ function consumer() {
   }
   const select = (args,actor='user') => dispatch({verb:'select',viewId:'bar',field:'category',...args},actor);
   const brush = () => dispatch({verb:'filter',viewId:'scatter',field:'price',range:[60,120]},'user');
-  return {history,open,select,brush,position:()=>Array.from(rows.values())[0].position};
+  return {history,open,select,brush,apply,position:()=>Array.from(rows.values())[0].position};
 }
 
 function issue(reader) {
@@ -51,6 +54,7 @@ describe('native match selections through the ordered-history public reader', ()
       status:'ready',delivery:first,boundary:'done',acts:[{
         id:start.id,at:start.id,kind:'select',viewId:'bar',field:'category',value:'Formal',by:'user',computedBy:'user',
       }]},null,1));
+    host.apply(reader.page(first));
     expect(reader.accept(first)).toBe('accepted');
     expect(host.position()).toBe(1);
     const values = ['Formal','Work','Formal'];
@@ -79,6 +83,7 @@ describe('native match selections through the ordered-history public reader', ()
     const reopened = host.open(cold);
     expect(issue(reopened.reader)).toBe(id);
     expect(reopened.reader.page(id)).toBe(body);
+    host.apply(body);
     expect(reopened.reader.accept(id)).toBe('accepted');
     expect(reopened.reader.accept(id)).toBe('accepted');
     expect(host.position()).toBe(3);
@@ -112,6 +117,7 @@ describe('native match selections through the ordered-history public reader', ()
     const at = await firstMatch(exact);
     expect(Buffer.byteLength(at.body)).toBe(8192);
     expect(JSON.parse(at.body).acts[0].value).toEqual({values:[exact]});
+    at.host.apply(at.body);
     expect(at.reader.accept(at.id)).toBe('accepted');
     const over = await firstMatch(exact+'x');
     expect(JSON.parse(over.body)).toEqual({status:'unavailable',reason:'entry-too-large'});
@@ -129,6 +135,7 @@ describe('native match selections through the ordered-history public reader', ()
     const {reader,call} = host.open();
     const id = issue(reader);
     expect(await call(id)).toMatchObject({status:'ready',boundary:'open',acts:[{id:one.id}]});
+    host.apply(reader.page(id));
     expect(reader.accept(id)).toBe('accepted');
     const next = reader.issue();
     expect(await call(next)).toEqual({status:'unavailable',reason:'entry-too-large'});

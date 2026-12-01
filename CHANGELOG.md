@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Hosts can opt match-capable ordered-history readers into typed include and exclude selections. The host transfers the existing reader position and outstanding delivery to a separate store partition and fences legacy workers. The prior delivery keeps its original boundary. Subsequent acts remain available in order under the existing page limits.
+- Hosts can opt match-capable ordered-history readers into typed include and exclude selections. The host transfers the existing reader position and outstanding delivery to a separate store partition and fences legacy workers. The admitted receiving connection must still be current at handoff and must durably apply the exact page before acknowledgement. The prior delivery keeps its original boundary. The legacy partition stays retired.
 
 ## 2.4.0 — 2026-12-01
 

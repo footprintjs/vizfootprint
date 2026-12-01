@@ -35,6 +35,12 @@ export interface ReaderStore {
 /** Opt-in from a host that knows its receiving consumer's wire format. */
 export interface NativeMatchConsumer {
   readonly format: 'native-match-v1';
+  /** Identity of the authenticated receiving connection for this open. */
+  readonly receiver: object;
+  /** Current match-capable connection for this reader's route, or undefined when unadmitted. */
+  currentReceiver(): object | undefined;
+  /** Durable receiving-inbox evidence for this reader, exact delivery ID and complete bytes. */
+  hasApplied(id: string, body: string): boolean;
   /** Admit the decoder and open its separate store partition. Finish any atomic legacy cutover first. */
   openPartition(legacyKey: string, matchKey: string): boolean;
 }
@@ -112,13 +118,24 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
   const legacyKey = JSON.stringify(['viz.acts/1', ...scope]);
   const matchEnabled = matchConsumer !== undefined;
   const key = matchEnabled ? JSON.stringify(['viz.acts/native-match-v1', ...scope]) : legacyKey;
-  if (matchEnabled && (matchConsumer.format !== 'native-match-v1' || matchConsumer.openPartition(legacyKey, key) !== true)) {
+  const receiver = matchConsumer?.receiver;
+  function receiverIsCurrent(): boolean {
+    if (!matchConsumer) return true;
+    try { return !!receiver && matchConsumer.currentReceiver() === receiver; }
+    catch { return false; }
+  }
+  function applicationRecorded(consumer: NativeMatchConsumer, id: string, body: string): boolean {
+    try { return consumer.hasApplied(id, body) === true; }
+    catch { return false; }
+  }
+  if (matchEnabled && (matchConsumer.format !== 'native-match-v1' || !receiverIsCurrent() ||
+      typeof matchConsumer.hasApplied !== 'function' || matchConsumer.openPartition(legacyKey, key) !== true)) {
     throw new Error('native match consumer or store partition unavailable');
   }
   let disposed = false;
   function authorized(): boolean {
     try {
-      return history.complete && !disposed && filter?.revision === filterRevision && current() === grant && grant.session === history.session &&
+      return history.complete && !disposed && receiverIsCurrent() && filter?.revision === filterRevision && current() === grant && grant.session === history.session &&
         grant.reader === reader && grant.revision === revision && grant.proofIdentity === proof;
     } catch { return false; }
   }
@@ -200,7 +217,7 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
     /** A delayed read can only recover its own outstanding delivery. */
     page(id: string, servingSession: InteractionSession = history.session): string {
       if (servingSession !== history.session || !authorized()) return unavailable;
-      return store.transaction(key, tx => {
+      const result = store.transaction(key, tx => {
         const state = tx.read(), w = state?.window;
         if (!state || !qualified(w) || !id || w.issued !== id) return unavailable;
         if (w.pending) {
@@ -254,17 +271,19 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
         tx.write({...state, window:{...w, pending}});
         return pending.body;
       });
+      return matchConsumer && !authorized() ? unavailable : result;
     },
     /** Host calls only after its own durable inbox/outbox transaction. */
     accept(id: string): 'accepted' | 'unavailable' {
       if (!authorized() || typeof id !== 'string' || id.length !== 36) return 'unavailable';
-      return store.transaction(key, tx => {
+      const outcome = store.transaction<'accepted' | 'unavailable'>(key, tx => {
         const receipt = tx.accepted(id);
         if (receipt) return mayRecover(receipt) ? 'accepted' : 'unavailable';
         const state = tx.read(), w = state?.window, p = w?.pending;
         if (!state || !qualified(w) || !p ||
             p.id !== id || p.from !== state.position || !authorized() ||
             (p.reversal !== undefined && !mayServeProtectedPage(p, state, w))) return 'unavailable';
+        if (matchConsumer && (!applicationRecorded(matchConsumer, id, p.body) || !authorized())) return 'unavailable';
         const position = {position:p.through, anchor:history.witness(p.through)!};
         tx.rememberAcceptance(id, {...position, from:p.from, binding,
           ...(p.reversal === undefined ? {} : {reversal:p.reversal})});
@@ -272,6 +291,7 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
         tx.write(p.through === w.cut ? position : {...position, window:rest});
         return 'accepted';
       });
+      return matchConsumer && !authorized() ? 'unavailable' : outcome;
     },
     dispose() { disposed = true; },
   };
