@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { MessageChannel, receiveMessageOnPort } from 'node:worker_threads';
+import { receiverTransport } from './receiverTransport.fixture.mjs';
 import { openHistoryReader, openOrderedHistory } from 'vizfootprint/session';
 import { buildDashboard } from 'vizfootprint/def';
 import { makeDashboardDef } from '../dashboard.fixture.js';
@@ -93,46 +93,61 @@ function issue(reader) {
   return reader.issue();
 }
 describe('durable acceptance under receiver replacement in the same partition',()=>{
-  it.each(['staged','committed'])('serializes replacement when acknowledgement is %s',async phase=>{
+  it.each(['staged','committed','queued'])('serializes replacement when acknowledgement is %s',async phase=>{
     const h=await host();
     expect(()=>h.open({wrongStore:true})).toThrow('partition unavailable');
     const reader=h.open(), id=issue(reader), body=reader.page(id);
-    expect(h.apply(id,body)).toBe(1);
+    const originalGeneration=h.current();
+    const transport=receiverTransport(h.current);
+    const original=transport.connect(originalGeneration);
+    expect(transport.send(originalGeneration,original.port,body)).toBe(true);
+    const incoming=original.take();
+    expect(incoming).toEqual({message:body});
+    expect(h.apply(id,incoming.message)).toBe(1);
     expect(reader.accept(randomUUID())).toBe('unavailable');
     expect(h.snapshot()).toEqual({position:0,pending:id,receipts:0,applications:1});
-    const originalGeneration=h.current();
-    const channel=new MessageChannel();
-    onTestFinished(()=>{channel.port1.close();channel.port2.close();});
-    // The host sends a reply to its original generation only, even if the acknowledgement committed.
-    function send(generation,result) {
-      if (generation !== h.current()) return false;
-      channel.port1.postMessage(result);
-      return true;
-    }
-    h.hooks[phase]=h.replace;
+    if (phase!=='queued') h.hooks[phase]=h.replace;
     if (phase==='staged') {
       let failure;
       try { reader.accept(id); } catch (error) { failure=error; }
       expect(h.snapshot()).toEqual({position:0,pending:id,receipts:0,applications:1});
       expect(failure?.message).toBe('superseded transaction');
     } else {
-      expect(reader.accept(id)).toBe('unavailable');
+      const outcome=reader.accept(id);
+      if (phase==='queued') {
+        expect(outcome).toBe('accepted');
+        h.replace();
+      } else {
+        expect(outcome).toBe('unavailable');
+      }
+      expect(transport.send(originalGeneration,original.port,outcome)).toBe(false);
       expect(h.snapshot()).toEqual({position:1,pending:undefined,receipts:1,applications:1});
     }
-    expect(send(originalGeneration,'accepted')).toBe(false);
-    expect(receiveMessageOnPort(channel.port2)).toBeUndefined();
+    expect(original.take()).toBeUndefined();
     expect(()=>h.open({match:false})).toThrow('partition unavailable');
     h.replace();
+    const nextGeneration=h.current();
+    const successor=transport.connect(nextGeneration);
     const recovered=h.open();
     if (phase==='staged') {
       expect(issue(recovered)).toBe(id);
-      expect(recovered.page(id)).toBe(body);
+      const page=recovered.page(id);
+      expect(page).toBe(body);
+      expect(transport.send(nextGeneration,original.port,page)).toBe(false);
+      expect(transport.send(nextGeneration,successor.port,page)).toBe(true);
+      expect(original.take()).toBeUndefined();
+      const redelivered=successor.take();
+      expect(redelivered).toEqual({message:body});
+      expect(h.apply(id,redelivered.message)).toBe(0);
     }
-    expect(h.apply(id,body)).toBe(0);
+    const acceptance=recovered.accept(id);
+    expect(acceptance).toBe('accepted');
+    expect(transport.send(nextGeneration,original.port,acceptance)).toBe(false);
+    expect(transport.send(nextGeneration,successor.port,acceptance)).toBe(true);
+    expect(original.take()).toBeUndefined();
+    expect(successor.take()).toEqual({message:acceptance});
+    expect(successor.take()).toBeUndefined();
     expect(recovered.accept(id)).toBe('accepted');
-    expect(recovered.accept(id)).toBe('accepted');
-    expect(send(h.current(),'accepted')).toBe(true);
-    expect(receiveMessageOnPort(channel.port2).message).toBe('accepted');
     expect(h.snapshot()).toEqual({position:1,pending:undefined,receipts:1,applications:1});
   });
   it('refuses an application receipt with a different digest',async()=>{

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { MessageChannel, receiveMessageOnPort } from 'node:worker_threads';
+import { receiverTransport } from './receiverTransport.fixture.mjs';
 import { vizAsTools } from 'vizfootprint/agent';
 import { buildDashboard } from 'vizfootprint/def';
 import * as current from 'vizfootprint/session';
@@ -241,33 +242,31 @@ describe('the receiving host at final handoff', () => {
     const id = issue(reader);
     const call = () => tools.call('viz.whats_here',{of:['acts']},{toolCallId:'public',historyDeliveryId:id});
     const heldBody = reader.page(id);
-    const channel = new MessageChannel();
-    onTestFinished(()=>{channel.port1.close();channel.port2.close();});
-    // This host's serial event loop checks the bound channel generation immediately before posting.
-    function send(bound,body) {
-      if (route.current !== bound) return false;
-      channel.port1.postMessage(body);
-      return true;
-    }
+    const transport=receiverTransport(()=>route.current);
+    const originalEndpoint=transport.connect(capable.receiver);
     expect(reader.accept(id)).toBe('unavailable');
     expect(position()).toBe(0);
     hooks.afterCommit = () => {route.current=undefined;};
     expect(JSON.parse(reader.page(id))).toEqual({status:'unavailable'});
     expect(await call()).toEqual({status:'unavailable'});
-    expect(send(capable.receiver,heldBody)).toBe(false);
-    expect(receiveMessageOnPort(channel.port2)).toBeUndefined();
+    expect(transport.send(capable.receiver,originalEndpoint.port,heldBody)).toBe(false);
+    expect(originalEndpoint.take()).toBeUndefined();
     expect(reader.accept(id)).toBe('unavailable');
     expect(position()).toBe(0);
 
     const successor = {};
     route.current=successor;
+    const nextEndpoint=transport.connect(successor);
     expect(await call()).toEqual({status:'unavailable'});
     const fresh = open({...option,receiver:successor});
     expect(issue(fresh)).toBe(id);
     const body = fresh.page(id);
     expect(body).toBe(heldBody);
-    expect(send(successor,body)).toBe(true);
-    const received = receiveMessageOnPort(channel.port2).message;
+    expect(transport.send(successor,originalEndpoint.port,body)).toBe(false);
+    expect(transport.send(successor,nextEndpoint.port,body)).toBe(true);
+    expect(originalEndpoint.take()).toBeUndefined();
+    const received = nextEndpoint.take().message;
+    expect(nextEndpoint.take()).toBeUndefined();
     expect(received).toBe(body);
     expect(inbox.apply(id,received)).toBe(1);
     expect(inbox.appliedActs()).toMatchObject([{kind:'select',value:{values:['Formal','Work'],exclude:true}}]);
@@ -289,7 +288,15 @@ describe('the receiving host at final handoff', () => {
     const finalReceiver = {};
     route.current=finalReceiver;
     const recover = open({...option,receiver:finalReceiver});
-    expect(recover.accept(id)).toBe('accepted');
+    const finalEndpoint=transport.connect(finalReceiver);
+    const acceptance=recover.accept(id);
+    expect(acceptance).toBe('accepted');
+    expect(transport.send(finalReceiver,originalEndpoint.port,acceptance)).toBe(false);
+    expect(transport.send(finalReceiver,finalEndpoint.port,acceptance)).toBe(true);
+    expect(originalEndpoint.take()).toBeUndefined();
+    expect(nextEndpoint.take()).toBeUndefined();
+    expect(finalEndpoint.take()).toEqual({message:acceptance});
+    expect(finalEndpoint.take()).toBeUndefined();
     expect(inbox.appliedActs()).toHaveLength(1);
     expect(position()).toBe(1);
   });
