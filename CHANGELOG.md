@@ -4,6 +4,8 @@
 
 - Hosts can discover the Viz tool menu without opening a dashboard and opt into reversible provider-safe names for discovery and calls.
 
+- Scalar explanations cite state only when the analysis binds its output to a key in the same run. Custom analysis authors can use `readRecordedScalar` for direct state reads. Other scalar results remain available and report missing kernel evidence.
+
 ## 2.1.0 — 2026-12-01
 
 This GitHub release adds two opt-in reads for dashboard actions and extends the evidence reported by kernel explanations.

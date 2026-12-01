@@ -18,6 +18,7 @@ import { foldOnce, numbers } from '../data/fold.js';
 import { flowChart } from 'footprintjs';
 import type { FlowChart } from 'footprintjs';
 import { defineAnalysis } from './defineAnalysis.js';
+import { readRecordedScalar } from './scalarProvenance/index.js';
 import { mean, normalApproxPValue, ols, pearson, quantileBins } from './stats.js';
 import type {
   AnalysisModule,
@@ -130,11 +131,11 @@ export function correlationAnalysis(opts: {
       return { xs: f.x.values, ys: f.y.values };
     },
     readOutput: ({ snapshot }) => {
-      const r = snapshot.sharedState.r as number;
-      if (!Number.isFinite(r)) {
+      const output = readRecordedScalar(snapshot, 'r', `corr_${opts.x}_${opts.y}`);
+      if (output === undefined || !Number.isFinite(output.value)) {
         return { ok: false, reason: 'degenerate-fit', n: snapshot.sharedState.n as number, fitDegenerate: true };
       }
-      return { ok: true, output: { as: 'scalar', name: `corr_${opts.x}_${opts.y}`, value: r } };
+      return { ok: true, output };
     },
     test: {
       statistic: 'pearson-r',

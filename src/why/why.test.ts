@@ -23,6 +23,7 @@ import {
   normalApproxPValue,
   pearson,
   quantileBins,
+  readRecordedScalar,
   type ColumnsOutput,
   type DataRow,
   type ScalarOutput,
@@ -119,9 +120,9 @@ const corrDecoy = defineAnalysis<readonly DataRow[], ScalarOutput>({
       .build(),
   toRunInput: (rows) => ({ xs: rows.map((r) => Number(r.price)), ys: rows.map((r) => Number(r.rating)) }),
   readOutput: ({ snapshot }) => {
-    const r = snapshot.sharedState.rval as number;
-    if (!Number.isFinite(r)) return { ok: false, reason: 'degenerate-fit', n: snapshot.sharedState.nval as number, fitDegenerate: true };
-    return { ok: true, output: { as: 'scalar', name: 'corr_price_rating', value: r } };
+    const output = readRecordedScalar(snapshot, 'rval', 'corr_price_rating');
+    if (output === undefined || !Number.isFinite(output.value)) return { ok: false, reason: 'degenerate-fit', n: snapshot.sharedState.nval as number, fitDegenerate: true };
+    return { ok: true, output };
   },
   test: {
     statistic: 'pearson-r',
