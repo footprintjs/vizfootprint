@@ -13,9 +13,18 @@ failure aborts the report rather than inventing a compatibility verdict. The
 workflow uploads only the compact report/log files, not consumer installations.
 Viz remains private: a file install of its real pack is not npm publication.
 
-The same workflow runs the original whole-suite command list with AgentFootprint
-16 in an alternate npm-generated graph. It requires every other package entry
-to match the committed graph, retains the original thresholds/browser/control,
-and restores its two temporary metadata edits after testing. This external
-report accompanies the unchanged required Node 22/24 jobs on locked version 15;
-no compatibility claim is made when either graph has a differing test result.
+The same workflow runs the original whole-suite command list with two
+alternate Node 22 graphs. The AgentFootprint 16 row changes only AgentFootprint.
+The host row pins AgentFootprint 20.2.0, FootPrintJS 14.3.0 and Foottrace 2.3.2 in
+temporary metadata. It checks their npm archive identities and physical package
+owners before and after running the suite. Both rows preserve the published
+peer declarations and every unrelated lock entry, run the original
+thresholds and browser controls, and restore the manifest and lock after
+success or failure. The required Node 22/24 jobs certify the committed floor.
+
+Run the host profile from a clean disposable checkout with Node 22 and npm
+11.19.0 on PATH. Use a new proof directory outside the checkout.
+
+```sh
+node scripts/agent-peer-report/suite.mjs af20 /tmp/viz-af20-suite
+```
