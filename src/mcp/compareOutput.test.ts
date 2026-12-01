@@ -126,7 +126,8 @@ describe('MCP compare schema opt-in', () => {
     const { session, args } = await liveCell();
     const original = await session.compare(args.a, args.b);
     const compare = vi.spyOn(session, 'compare');
-    compare.mockResolvedValueOnce({ ...original, extra: 'inert fixture' } as typeof original);
+    const malformed = { ...original, extra: 'inert fixture' };
+    compare.mockResolvedValueOnce(malformed);
     compare.mockRejectedValueOnce(new Error('inert fixture'));
     const client = await connect(mcpServer(session, opt));
     await client.listTools();
