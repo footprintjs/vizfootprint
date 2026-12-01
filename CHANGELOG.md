@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 2.8.0 — 2026-12-01
+
+A trusted same-process host can opt into human approval for one non-null scalar point selection at the current attached tip of a fixed-inline dashboard with `openPointApproval` from `vizfootprint/agent`. While the enrollment and audit grant remain current, the host can recover the in-memory receipt for the exact native append and spent decision after a later step fails.
+
+The host authenticates the human, routes grant replacement and revocation synchronously through the live owner, and checks the receiving connection’s current authority at the actual send. The receipt proves the append and spend. Ref updates, fold settlement, chart rendering and recipient delivery each require separate evidence.
+
 - A trusted same-process Viz host can opt into human approval for one point selection at an attached current tip. The live receipt binds the spent decision to the exact native commit.
 
 ## 2.7.0 — 2026-12-01
