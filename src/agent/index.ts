@@ -17,6 +17,8 @@ export { openPointApproval } from './pointApproval/owner.js';
 export type { PointApprovalAsk, PointAppendReceipt, PointWriteGrant, PointAuditGrant } from './pointApproval/owner.js';
 export type { VizDescriptorOptions } from './vizAsTools.js';
 export { vizAsTools, vizToolDescriptors, vizToolNames, HIDDEN_NOT_ERASED } from './vizAsTools.js';
+export { checkVizResult, VIZ_TOOL_OUTPUT_SCHEMAS } from './compareResult.js';
+export type { VizCompareToolResult, VizResultCheck, VizResultLimits } from './compareResult.js';
 export type {
   VizTool,
   VizToolResult,

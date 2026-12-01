@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Export a result type, schema and bounded text-pointer checker for `compare`. MCP hosts can opt in to checked structured results alongside the existing JSON text.
+
 ## 2.12.0 — 2026-12-01
 
 `registerVizFrontendTools` from `vizfootprint/browser` registers two read-only tools on an existing Viz port. `whats_here` returns the active scalar point selections and their current offer stamp. `paths` returns live path names.
