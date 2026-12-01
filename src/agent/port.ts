@@ -61,6 +61,8 @@ export interface VizToolsOptions {
   agentEventLog?: () => readonly AgentEventFrame[] | undefined;
   /** Namespace prefix for tool names. Default `'viz'`. */
   namespace?: string;
+  /** Opt in to reversible provider names of at most 64 ASCII characters. */
+  names?: import('./toolNames.js').VizToolNameStyle;
   /** Acting principal stamped on dispatches made through this port. Default: the session's default actor. */
   as?: Actor;
   /** Optional compact successful-analysis output; default preserves the complete native result. */

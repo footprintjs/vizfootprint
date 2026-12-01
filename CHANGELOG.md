@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Hosts can discover the Viz tool menu without opening a dashboard and opt into reversible provider-safe names for discovery and calls.
+
 ## 2.1.0 — 2026-12-01
 
 This GitHub release adds two opt-in reads for dashboard actions and extends the evidence reported by kernel explanations.

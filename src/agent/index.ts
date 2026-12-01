@@ -12,7 +12,9 @@
  * imported — so this entry stays SDK-free.
  */
 
-export { vizAsTools, HIDDEN_NOT_ERASED } from './vizAsTools.js';
+export type { VizToolNameStyle } from './toolNames.js';
+export type { VizDescriptorOptions } from './vizAsTools.js';
+export { vizAsTools, vizToolDescriptors, vizToolNames, HIDDEN_NOT_ERASED } from './vizAsTools.js';
 export type {
   VizTool,
   VizToolResult,
