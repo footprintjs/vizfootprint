@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A trusted Viz host can opt into reporting the exact edit restored by a native interval undo when the supporting acts fit in one authorized ordered page.
 - Add an opt-in newest-first preview for a trusted local host to show acts within a bounded, authorized cut. The preview leaves the existing ordered delivery and acknowledgement contract intact.
 
 ## 2.9.0 — 2026-12-01

@@ -26,9 +26,13 @@ export type SideAct =
   | { kind: typeof sideKinds.bookmark; op: 'create' | 'rename' | 'describe' | 'forget'; bookmark: string; name: string }
   | { kind: typeof sideKinds.refused; op: GapOp; code: GapCode; target?: string };
 
-export type Entry = {readonly witness: string} & (
-  | { readonly kind: 'commit'; readonly id: string; readonly routed?: 'start' | 'advance' }
-  | (SideAct & { readonly id: string; readonly at: string | null; readonly by: By }));
+export type UndoWitness = Readonly<{ target: string; targetWitness: string; ref: string }>;
+
+export type CommitEntry = Readonly<{ kind: 'commit'; id: string; witness: string; routed?: 'start' | 'advance'; undo?: UndoWitness }>;
+
+export type Entry =
+  | CommitEntry
+  | (SideAct & { readonly id: string; readonly at: string | null; readonly by: By; readonly witness: string });
 
 export interface StreamIdentity {
   readonly stream: string;

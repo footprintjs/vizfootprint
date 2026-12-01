@@ -24,12 +24,14 @@ export async function digest(body: string): Promise<string> {
   return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, '0')).join('');
 }
 
-function open(session: InteractionSession, identity: StreamIdentity, rows: Entry[], lineage: string) {
+export interface OrderedHistoryOptions { readonly nativeUndo?: true }
+
+function open(session: InteractionSession, identity: StreamIdentity, rows: Entry[], lineage: string, nativeUndo: boolean) {
   for (const key of ['stream', 'generation', 'dataRevision'] as const) {
     if (typeof identity[key] !== 'string' || !identity[key].length || identity[key].length > 256) throw new Error('invalid stream identity');
   }
   const scope = Object.freeze({stream:identity.stream, generation:identity.generation, dataRevision:identity.dataRevision});
-  attach(session, rows);
+  attach(session, rows, nativeUndo);
   const history = {
     session, identity:scope, lineage,
     get complete() { return complete(session); },
@@ -56,11 +58,11 @@ function open(session: InteractionSession, identity: StreamIdentity, rows: Entry
     async checkpoint(): Promise<Checkpoint> {
       if (!complete(session)) throw new Error('ordered history has a missing prefix');
       const records = session.log.records;
-      const nav = restoreNavigation(rows, records);
+      const nav = restoreNavigation(rows, records, nativeUndo);
       if (nav.cursor !== session.cursor() || nav.head !== session.head) throw new Error('untracked session position');
       const bookmarks = session.bookmarks();
       const counter = validateBookmarkCounter((session as InteractionSession & NativeNavigation)[bookmarkCounter], rows, bookmarks);
-      const body = JSON.stringify({version:2, bookmarkCounter:counter, lineage, ...scope, dashboardRevision:session.revision, log:serializeLog(records),
+      const body = JSON.stringify({version:nativeUndo ? 3 : 2, bookmarkCounter:counter, lineage, ...scope, dashboardRevision:session.revision, log:serializeLog(records),
         entries:rows, gaps:session.gaps(), bookmarks, head:nav.head, cursor:nav.cursor});
       return {body, sha256:await digest(body)};
     },
@@ -71,17 +73,17 @@ function open(session: InteractionSession, identity: StreamIdentity, rows: Entry
 }
 export type OrderedHistory = ReturnType<typeof open>;
 
-export function openOrderedHistory(session: InteractionSession, identity: StreamIdentity): OrderedHistory {
+export function openOrderedHistory(session: InteractionSession, identity: StreamIdentity, options?: OrderedHistoryOptions): OrderedHistory {
   if (session.log.records.length || session.gaps().length || session.bookmarks().length || !(hydrateNavigation in session)) {
     throw new Error('ordered history requires a fresh native session');
   }
-  return open(session, identity, [], crypto.randomUUID());
+  return open(session, identity, [], crypto.randomUUID(), options?.nativeUndo === true);
 }
 
 /** The expected digest and identity come from the host's committed checkpoint pointer. */
 export async function restoreOrderedHistory(create: () => InteractionSession, identity: StreamIdentity,
-  body: string, trustedDigest: string): Promise<OrderedHistory> {
-  return restore(create, identity, body, trustedDigest);
+  body: string, trustedDigest: string, options?: OrderedHistoryOptions): Promise<OrderedHistory> {
+  return restore(create, identity, body, trustedDigest, undefined, options?.nativeUndo === true);
 }
 
 /** The column profile has already verified the only source/target data and definition delta. */
@@ -91,16 +93,16 @@ export function restoreVerifiedColumnHistory(create: () => InteractionSession, s
 }
 
 async function restore(create: () => InteractionSession, identity: StreamIdentity, body: string, trustedDigest: string,
-  successor?: { identity: StreamIdentity; dashboardRevision: string }): Promise<OrderedHistory> {
+  successor?: { identity: StreamIdentity; dashboardRevision: string }, nativeUndo = false): Promise<OrderedHistory> {
   if (await digest(body) !== trustedDigest) throw new Error('checkpoint digest mismatch');
   const data = JSON.parse(body);
   if (data.version === 1) throw new Error('version 1 checkpoint lacks the dashboard bookmark allocation counter');
-  if (data.version !== 2 || data.stream !== identity.stream || data.generation !== identity.generation ||
+  if ((data.version !== 2 && !(nativeUndo && data.version === 3)) || data.stream !== identity.stream || data.generation !== identity.generation ||
       data.dataRevision !== identity.dataRevision) throw new Error('checkpoint identity mismatch');
   const counter = validateBookmarkCounter(data.bookmarkCounter, data.entries, data.bookmarks);
   const records = deserializeLog(data.log);
   if (typeof data.lineage !== 'string' || data.lineage.length !== 36) throw new Error('checkpoint lineage missing');
-  const nav = restoreNavigation(data.entries, records);
+  const nav = restoreNavigation(data.entries, records, data.version === 3);
   if (nav.cursor !== data.cursor || nav.head !== data.head) throw new Error('checkpoint cursor mismatch');
   const session = create();
   if (!(hydrateNavigation in session) || session.log.records.length || session.gaps().length || session.bookmarks().length ||
@@ -112,5 +114,5 @@ async function restore(create: () => InteractionSession, identity: StreamIdentit
   for (const gap of data.gaps) session.gapLedger.file(gap.code, gap.op, gap.detail, gap.target);
   const restored = session.restoreBookmarks(data.bookmarks);
   if (restored.refused.length || restored.reidentified.length || restored.restored.length !== data.bookmarks.length) throw new Error('incomplete bookmark restore');
-  return open(session, successor?.identity ?? identity, data.entries, data.lineage);
+  return open(session, successor?.identity ?? identity, data.entries, data.lineage, nativeUndo);
 }
