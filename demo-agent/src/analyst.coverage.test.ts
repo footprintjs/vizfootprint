@@ -21,7 +21,7 @@ import { pauseHere } from 'agentfootprint';
 import { mock, type LLMRequest } from 'agentfootprint/providers';
 import { createAssistant, scriptedCleanupMock } from './analyst.js';
 import { buildAnalystSurface } from './def.js';
-import type { VizToolResult, VizToolsPort } from 'vizfootprint/agent';
+import { vizAsTools, type VizToolResult, type VizToolsPort } from 'vizfootprint/agent';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // demo-agent's own seeded copy (id/category/price/rating + date/region — see gen-data.mjs)
@@ -55,6 +55,20 @@ describe('trace() before any turn has run (analyst.ts:134-136)', () => {
     // no 'ask'/'return'/'answer' beats exist yet since no turn has run.
     expect(trace.steps.map((s) => s.kind)).toEqual(['prompt']);
   });
+});
+
+it('can read and finish a scripted turn when its port already serves provider-safe names', async () => {
+  const { session } = buildAnalystSurface(CSV);
+  const safe = vizAsTools(session, { names: 'api-safe', as: 'agent' });
+  const calls: string[] = [];
+  const port: VizToolsPort = {
+    tools: safe.tools,
+    call: (name, args, context) => { calls.push(name); return safe.call(name, args, context); },
+  };
+  const assistant = createAssistant(port, { provider: scriptedCleanupMock() });
+  await assistant.send('Clean up my dead ends.');
+  expect(calls).toContain('paths');
+  expect(calls.every(name => /^[A-Za-z0-9_-]{1,64}$/.test(name))).toBe(true);
 });
 
 describe('send() — the "Recent conversation" transcript prefix only appears from the SECOND turn (analyst.ts:139-141)', () => {

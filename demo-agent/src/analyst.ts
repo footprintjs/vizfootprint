@@ -17,6 +17,7 @@
 import { Agent, defineTool, isPaused } from 'agentfootprint';
 import { browserAnthropic, mock, type LLMProvider, type LLMRequest, type LLMResponse } from 'agentfootprint/providers';
 import { agentThinkingTrace, type AttTrace } from 'agentfootprint/observe';
+import { vizToolNames } from 'vizfootprint/agent';
 import type { AgentEventFrame, VizToolResult, VizToolsPort } from 'vizfootprint/agent';
 
 const MODEL = process.env['ANTHROPIC_MODEL'] ?? 'claude-opus-4-8';
@@ -81,11 +82,8 @@ export interface Assistant {
   trace(): AttTrace;
 }
 
-/** Anthropic tool names allow [a-zA-Z0-9_-] only — drop the `viz.` namespace. */
-const apiName = (portName: string): string => portName.replace(/^viz\./, '').replace(/[^a-zA-Z0-9_-]/g, '_');
-
 /**
- * Wire the fixed six-tool viz port into agentfootprint `defineTool` wrappers.
+ * Wire the fixed nine-tool Viz port into agentfootprint `defineTool` wrappers.
  * Each execute routes over the port (principal `agent`), records the completed
  * step for the activity strip, and returns the pretty result as the tool body.
  */
@@ -93,16 +91,18 @@ export function createAssistant(port: VizToolsPort, options: AssistantOptions = 
   // Retain frames across turns: old dashboard commits still refer to the call
   // that made them, even when a later run reuses the provider's call id.
   const agentEventLog: AgentEventFrame[] = [];
-  const nameByApi = new Map<string, string>();
   const tools = port.tools().map((tool) => {
-    const name = apiName(tool.name);
-    nameByApi.set(name, tool.name);
+    // A port can already use provider-safe names. For a dotted port, use its actual namespace.
+    const dot = tool.name.lastIndexOf('.');
+    const name = dot < 0 ? tool.name : vizToolNames({
+      namespace: tool.name.slice(0, dot), style: 'api-safe', selectionHistory: Boolean(port.selectionHistory),
+    }).encode(tool.name);
     return defineTool({
       name,
       description: tool.description,
       inputSchema: tool.inputSchema,
       execute: async (args: Record<string, unknown>, ctx) => {
-        const result = await port.call(nameByApi.get(name)!, args, {
+        const result = await port.call(tool.name, args, {
           toolCallId: ctx.toolCallId,
           runId: ctx.runId,
           agentEventLog,
