@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Hosts can opt match-capable ordered-history readers into typed include and exclude selections. The host transfers the existing reader position and outstanding delivery to a separate store partition and fences legacy workers. The admitted receiving connection must still be current at handoff and must durably apply the exact page before acknowledgement. The prior delivery keeps its original boundary. The legacy partition stays retired.
+
 ## 2.4.0 — 2026-12-01
 
 Hosts that authorize `discloseSamePageReversal` can receive `nettedOut: true` on an interval brush when its exact ordinary clear immediately follows it on the same native path and in the same delivered, unfiltered page. The reply still holds up to 20 acts and 8,192 UTF-8 bytes. If adding the flag would exceed that byte limit, Viz serves the original ordinary page. An absent flag makes no claim.

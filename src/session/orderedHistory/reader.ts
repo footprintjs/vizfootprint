@@ -1,3 +1,5 @@
+import { nativeEntries } from './nativeEntries.js';
+import { recordById } from '../../log/log.js';
 import type { InteractionSession } from '../session.js';
 import type { OrderedHistory } from './journal.js';
 import { annotateReversals } from './reversal.js';
@@ -30,6 +32,20 @@ export interface ReaderStore {
   /** Linearizable per key. On error roll back. Commit durably before returning. */
   transaction<T>(key: string, apply: (transaction: ReaderTransaction) => T): T;
 }
+/** Opt-in from a host that knows its receiving consumer's wire format. */
+export interface NativeMatchConsumer {
+  readonly format: 'native-match-v1';
+  /** Identity of the authenticated receiving connection for this open. */
+  readonly receiver: object;
+  /** Current match-capable connection for this reader's route, or undefined when unadmitted. */
+  currentReceiver(): object | undefined;
+  /** Durable receiving-inbox evidence for this reader, exact delivery ID and complete bytes. */
+  hasApplied(id: string, body: string): boolean;
+  /** Admit only this receiver's store when it orders generation replacement with durable acceptance.
+   * Complete any legacy cutover before returning true. */
+  openPartition(legacyKey: string, matchKey: string, servingStore: ReaderStore): boolean;
+}
+
 const unavailable = JSON.stringify({status:'unavailable'}, null, 1);
 const tooLarge = JSON.stringify({status:'unavailable', reason:'entry-too-large'}, null, 1);
 const unsupported = JSON.stringify({status:'unavailable', reason:'unsupported-value'}, null, 1);
@@ -40,30 +56,54 @@ const inspectLimit = 256;
 const readyBody = (id: string, acts: Act[], done: boolean, omittedOwn: number) =>
   JSON.stringify({status:'ready', delivery:id, boundary:done ? 'done' : 'open', acts, ...(omittedOwn ? {omittedOwn} : {})}, null, 1);
 
-// First local consumer supports scalars and arrays of scalars, including interval brushes.
-// Size checks precede JSON encoding, so an oversized value cannot create a large wire draft.
-function admit(act: Act): string | undefined {
-  for (const value of Object.values(act)) {
-    if (typeof value === 'string' && value.length > byteLimit) return tooLarge;
-    if (value === null || value === undefined) continue;
-    if (typeof value === 'number' && (!Number.isFinite(value) || Object.is(value, -0))) return unsupported;
-    if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string') continue;
-    if (typeof value !== 'object') return unsupported;
-    if (!Array.isArray(value)) return unsupported;
-    if (value.length > byteLimit) return tooLarge;
-    let units = value.length;
-    for (const item of value) {
-      if (typeof item === 'string') units += item.length;
-      else if (typeof item === 'number') {
-        if (!Number.isFinite(item) || Object.is(item, -0)) return unsupported;
-      } else if (item !== null && typeof item !== 'boolean') return unsupported;
-      if (units > byteLimit) return tooLarge;
-    }
+// Check flat values before encoding them, so a large input cannot create an unbounded wire draft.
+function flatValueIssue(value: unknown): string | undefined {
+  if (typeof value === 'string' && value.length > byteLimit) return tooLarge;
+  if (value === null || value === undefined) return;
+  if (typeof value === 'number' && (!Number.isFinite(value) || Object.is(value, -0))) return unsupported;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string') return;
+  if (!Array.isArray(value)) return unsupported;
+  if (value.length > byteLimit) return tooLarge;
+  let units = value.length;
+  for (let index = 0; index < value.length; index++) {
+    if (!Object.hasOwn(value, index)) return unsupported;
+    const item: unknown = value[index];
+    if (typeof item === 'string') units += item.length;
+    else if (typeof item === 'number') {
+      if (!Number.isFinite(item) || Object.is(item, -0)) return unsupported;
+    } else if (item !== null && typeof item !== 'boolean') return unsupported;
+    if (units > byteLimit) return tooLarge;
   }
 }
 
+/** Only the indexed native match can introduce a match value on the wire. */
+function projectAct(history: OrderedHistory, position: number, act: Act, matchEnabled: boolean): Act | string {
+  let projected = act;
+  for (const [key, value] of Object.entries(act)) {
+    if (key === 'value' && value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      if (!matchEnabled || act.kind !== 'select') return unsupported;
+      const row = nativeEntries.get(history)?.[position];
+      if (row?.kind !== 'commit' || row.id !== act.id) return unsupported;
+      const record = recordById(history.session.log, row.id);
+      if (record?.kind !== 'match' || record.value !== value) return unsupported;
+      const items: unknown = Object.getOwnPropertyDescriptor(value, 'values')?.value;
+      if (!Array.isArray(items)) return unsupported;
+      const issue = flatValueIssue(items);
+      if (issue) return issue;
+      const polarity = Object.getOwnPropertyDescriptor(value, 'exclude');
+      if (polarity && typeof polarity.value !== 'boolean') return unsupported;
+      // Build the typed wire body explicitly. Never serialize extra properties of the input object.
+      projected = { ...act, value: { values: [...items], ...(polarity && { exclude: polarity.value }) } };
+    } else {
+      const issue = flatValueIssue(value);
+      if (issue) return issue;
+    }
+  }
+  return projected;
+}
+
 export function openHistoryReader(history: OrderedHistory, store: ReaderStore, current: () => HistoryGrant | undefined,
-  filter?: { readonly revision: string; isOwn(act: Readonly<Act>): boolean }) {
+  filter?: { readonly revision: string; isOwn(act: Readonly<Act>): boolean }, matchConsumer?: NativeMatchConsumer) {
   const initial = current();
   const validKey = (value: unknown) => typeof value === 'string' && value.length > 0 && value.length <= 256;
   if (!initial || initial.session !== history.session || !validKey(initial.reader) || !validKey(initial.revision) ||
@@ -75,11 +115,28 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
   const binding = proof ? 'attested:' + proof : 'live:' + crypto.randomUUID();
   const filterRevision = filter?.revision;
   const {stream, generation, dataRevision} = history.identity;
-  const key = JSON.stringify(['viz.acts/1', stream, generation, history.lineage, history.session.revision, dataRevision, reader, revision, filterRevision ?? null]);
+  const scope = [stream, generation, history.lineage, history.session.revision, dataRevision, reader, revision, filterRevision ?? null];
+  const legacyKey = JSON.stringify(['viz.acts/1', ...scope]);
+  const matchEnabled = matchConsumer !== undefined;
+  const key = matchEnabled ? JSON.stringify(['viz.acts/native-match-v1', ...scope]) : legacyKey;
+  const receiver = matchConsumer?.receiver;
+  function receiverIsCurrent(): boolean {
+    if (!matchConsumer) return true;
+    try { return !!receiver && matchConsumer.currentReceiver() === receiver; }
+    catch { return false; }
+  }
+  function applicationRecorded(consumer: NativeMatchConsumer, id: string, body: string): boolean {
+    try { return consumer.hasApplied(id, body) === true; }
+    catch { return false; }
+  }
+  if (matchEnabled && (matchConsumer.format !== 'native-match-v1' || !receiverIsCurrent() ||
+      typeof matchConsumer.hasApplied !== 'function' || matchConsumer.openPartition(legacyKey, key, store) !== true)) {
+    throw new Error('native match consumer or store partition unavailable');
+  }
   let disposed = false;
   function authorized(): boolean {
     try {
-      return history.complete && !disposed && filter?.revision === filterRevision && current() === grant && grant.session === history.session &&
+      return history.complete && !disposed && receiverIsCurrent() && filter?.revision === filterRevision && current() === grant && grant.session === history.session &&
         grant.reader === reader && grant.revision === revision && grant.proofIdentity === proof;
     } catch { return false; }
   }
@@ -161,7 +218,7 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
     /** A delayed read can only recover its own outstanding delivery. */
     page(id: string, servingSession: InteractionSession = history.session): string {
       if (servingSession !== history.session || !authorized()) return unavailable;
-      return store.transaction(key, tx => {
+      const result = store.transaction(key, tx => {
         const state = tx.read(), w = state?.window;
         if (!state || !qualified(w) || !id || w.issued !== id) return unavailable;
         if (w.pending) {
@@ -180,13 +237,13 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
           try { own = act.by !== 'unknown' && filter?.isOwn(act) === true; }
           catch { return unavailable; }
           if (!own) {
-            const issue = admit(act);
-            if (issue) {
+            const projected = projectAct(history, through, act, matchEnabled);
+            if (typeof projected === 'string') {
               if (!authorized()) return unavailable;
-              if (through === state.position) return issue;
+              if (through === state.position) return projected;
               break;
             }
-            acts.push(act);
+            acts.push(projected);
           }
           const nextOmitted = omittedOwn + Number(own);
           const draft = readyBody(id, acts, through + 1 === w.cut, nextOmitted);
@@ -215,17 +272,19 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
         tx.write({...state, window:{...w, pending}});
         return pending.body;
       });
+      return matchConsumer && !authorized() ? unavailable : result;
     },
     /** Host calls only after its own durable inbox/outbox transaction. */
     accept(id: string): 'accepted' | 'unavailable' {
       if (!authorized() || typeof id !== 'string' || id.length !== 36) return 'unavailable';
-      return store.transaction(key, tx => {
+      const outcome = store.transaction<'accepted' | 'unavailable'>(key, tx => {
         const receipt = tx.accepted(id);
         if (receipt) return mayRecover(receipt) ? 'accepted' : 'unavailable';
         const state = tx.read(), w = state?.window, p = w?.pending;
         if (!state || !qualified(w) || !p ||
             p.id !== id || p.from !== state.position || !authorized() ||
             (p.reversal !== undefined && !mayServeProtectedPage(p, state, w))) return 'unavailable';
+        if (matchConsumer && (!applicationRecorded(matchConsumer, id, p.body) || !authorized())) return 'unavailable';
         const position = {position:p.through, anchor:history.witness(p.through)!};
         tx.rememberAcceptance(id, {...position, from:p.from, binding,
           ...(p.reversal === undefined ? {} : {reversal:p.reversal})});
@@ -233,6 +292,7 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
         tx.write(p.through === w.cut ? position : {...position, window:rest});
         return 'accepted';
       });
+      return matchConsumer && !authorized() ? 'unavailable' : outcome;
     },
     dispose() { disposed = true; },
   };

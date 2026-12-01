@@ -1,0 +1,383 @@
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { MessageChannel, receiveMessageOnPort } from 'node:worker_threads';
+import { receiverTransport } from './receiverTransport.fixture.mjs';
+import { vizAsTools } from 'vizfootprint/agent';
+import { buildDashboard } from 'vizfootprint/def';
+import * as current from 'vizfootprint/session';
+
+// The ordinary suite exercises both format routes in the candidate. Supply the previous
+// package's public entries to exercise a real pre-upgrade producer and serving worker.
+const legacy = process.env.VIZ_PREVIOUS_SESSION_ENTRY
+  ? await import(/* @vite-ignore */ process.env.VIZ_PREVIOUS_SESSION_ENTRY) : current;
+const oldBuild = process.env.VIZ_PREVIOUS_DEF_ENTRY
+  ? (await import(/* @vite-ignore */ process.env.VIZ_PREVIOUS_DEF_ENTRY)).buildDashboard : buildDashboard;
+const scope = {stream:'adoption',generation:'one',dataRevision:'rows-1'};
+function create(build) {
+  return build({
+    data:{products:{rows:[{category:'A',price:60},{category:'B',price:100}]}},
+    actors:{bar:{actor:'user',label:'Category'},scatter:{actor:'user',label:'Price'}},
+    encodings:[{viewId:'bar',chartKind:'bar',channels:['x'],initial:{x:'category'}},
+      {viewId:'scatter',chartKind:'point',channels:['x'],initial:{x:'price'}}],defaultTable:'products',
+  }).createSession();
+}
+function storage() {
+  const slots = new Map();
+  const retired = new Set();
+  // These hooks order independent requests at the host's commit and reply boundaries.
+  const hooks = {};
+  function cross(boundary) {
+    const event = hooks[boundary];
+    delete hooks[boundary];
+    event?.();
+  }
+  function requireActive(key) {
+    if (retired.has(key)) throw Error('legacy reader partition retired');
+  }
+  function storeFor(bound) { return { transaction(key, fn) {
+    requireActive(key);
+    const row = structuredClone(slots.get(key) ?? {receipts:{}});
+    const result = fn({
+      read:()=>row.state, write: state=>{row.state=state;},
+      accepted:id=>row.receipts[id], rememberAcceptance:(id,record)=>{row.receipts[id]=record;},
+    });
+    cross('beforeCommit');
+    requireActive(key);
+    if (bound && bound !== route.current) throw Error('receiver transaction retired');
+    slots.set(key,row);
+    cross('afterCommit');
+    requireActive(key);
+    return result;
+  }}; }
+  const db = storeFor(undefined);
+  // This in-process fixture performs the entire move synchronously. A database host needs an atomic transaction.
+  const receiver = {};
+  const route = {current:receiver};
+  const applications = new Map();
+  const apply = body => applications.set(JSON.parse(body).delivery,body);
+  const capable = {receiver, currentReceiver:()=>route.current,
+    hasApplied:(id,body)=>applications.get(id)===body, format:'native-match-v1',openPartition(legacyKey,matchKey) {
+    expect(matchKey).not.toBe(legacyKey);
+    if (retired.has(legacyKey)) return slots.has(matchKey);
+    expect(slots.has(matchKey)).toBe(false);
+    slots.set(matchKey,structuredClone(slots.get(legacyKey) ?? {receipts:{}}));
+    retired.add(legacyKey);
+    slots.delete(legacyKey);
+    return true;
+  }};
+  // This fixture has one authenticated reader scope; its original transport retires with that key.
+  function sendLegacy(port, body) {
+    if (retired.size) return false;
+    port.postMessage(body);
+    return true;
+  }
+  const retiredRows=()=>[...retired].filter(key=>slots.has(key));
+  return {db,storeFor,capable,apply,route,hooks,sendLegacy,retiredRows,position:()=>[...slots.values()][0].state.position};
+}
+const grant = h => {
+  const g = {session:h.session,reader:'consumer',revision:'policy-v1',allows:()=>true};
+  return ()=>g;
+};
+function issue(r) {
+  expect(r.qualify()).toBe('ready');
+  const id = r.issue();
+  expect(id).toHaveLength(36);
+  return id;
+}
+async function dispatch(h, action, by='user') {
+  const result = await h.session.dispatch({...action,cause:{requestedBy:by,computedBy:by}});
+  expect(result.ok).toBe(true);
+  return result.commit.id;
+}
+const select = values => ({verb:'select',viewId:'bar',field:'category',...values});
+const restore = async h => {
+  const checkpoint = await h.checkpoint();
+  return current.restoreOrderedHistory(()=>create(buildDashboard),scope,checkpoint.body,checkpoint.sha256);
+};
+describe('host-negotiated match reader upgrade', () => {
+  it('recovers a real bodyless ID at its frozen cut, then issues the later brush independently',async () => {
+    const h = legacy.openOrderedHistory(create(oldBuild),scope);
+    const {db,capable,apply,position} = storage();
+    const oldReader = legacy.openHistoryReader(h,db,grant(h));
+    const s1 = await dispatch(h,select({value:'A'}));
+    const scalarID = issue(oldReader);
+    expect(JSON.parse(oldReader.page(scalarID)).acts.map(a=>a.id)).toEqual([s1]);
+    expect(oldReader.accept(scalarID)).toBe('accepted');
+    const s2 = await dispatch(h,select({values:['A','B']}),'agent');
+    const pending = issue(oldReader);
+    expect(JSON.parse(oldReader.page(pending))).toEqual({status:'unavailable',reason:'unsupported-value'});
+    expect(position()).toBe(1);
+    const s3 = await dispatch(h,{verb:'filter',viewId:'scatter',field:'price',range:[60,100]});
+    const fresh = await restore(h);
+    const open = () => current.openHistoryReader(fresh,db,grant(fresh),undefined,capable);
+    const upgraded = open();
+    expect(issue(upgraded)).toBe(pending);
+    const body = upgraded.page(pending);
+    expect(JSON.parse(body)).toMatchObject({delivery:pending,boundary:'done',acts:[{id:s2,value:{values:['A','B']}}]});
+    expect(position()).toBe(1);
+    expect(() => oldReader.page(pending)).toThrow('partition retired');
+    expect(() => oldReader.accept(pending)).toThrow('partition retired');
+    const incapable = {...capable,openPartition:()=>false};
+    expect(() => current.openHistoryReader(fresh,db,grant(fresh),undefined,incapable)).toThrow('partition unavailable');
+    expect(position()).toBe(1);
+    const again = open();
+    expect(issue(again)).toBe(pending);
+    expect(again.page(pending)).toBe(body);
+    expect(again.accept(scalarID)).toBe('accepted');
+    expect(position()).toBe(1);
+    apply(body);
+    expect(again.accept(pending)).toBe('accepted');
+    expect(position()).toBe(2);
+    const next = issue(again);
+    expect(next).not.toBe(pending);
+    expect(JSON.parse(again.page(next)).acts.map(a=>a.id)).toEqual([s3]);
+    apply(again.page(next));
+    expect(again.accept(next)).toBe('accepted');
+    expect(again.accept(pending)).toBe('accepted');
+    expect(position()).toBe(3);
+    if (process.env.VIZ_PREVIOUS_SESSION_ENTRY) {
+      console.info('Released producer cutover', JSON.stringify({s1,s2,s3,scalarID,pending,next,
+        pendingBytes:Buffer.byteLength(body), positions:[1,2,3]}));
+    }
+  });
+  it('keeps a saved exclusion away from a rolled-back worker on the same store',async () => {
+    const h = legacy.openOrderedHistory(create(oldBuild),scope);
+    const {db,capable,apply,position} = storage();
+    const s1 = await dispatch(h,select({values:['Formal','Work'],exclude:true}));
+    const previous = legacy.openHistoryReader(h,db,grant(h));
+    const id = issue(previous);
+    expect(JSON.parse(previous.page(id))).toEqual({status:'unavailable',reason:'unsupported-value'});
+    const checkpoint = await h.checkpoint();
+    const fresh = await current.restoreOrderedHistory(()=>create(buildDashboard),scope,checkpoint.body,checkpoint.sha256);
+    const upgraded = current.openHistoryReader(fresh,db,grant(fresh),undefined,capable);
+    expect(issue(upgraded)).toBe(id);
+    const body = upgraded.page(id);
+    expect(JSON.parse(body).acts).toMatchObject([{id:s1,value:{values:['Formal','Work'],exclude:true}}]);
+
+    const rolledBack = await legacy.restoreOrderedHistory(()=>create(oldBuild),scope,checkpoint.body,checkpoint.sha256);
+    const oldAgain = legacy.openHistoryReader(rolledBack,db,grant(rolledBack));
+    expect(() => oldAgain.qualify()).toThrow('partition retired');
+    expect(() => oldAgain.page(id)).toThrow('partition retired');
+    expect(() => oldAgain.accept(id)).toThrow('partition retired');
+    expect(position()).toBe(0);
+
+    const capableAgain = current.openHistoryReader(fresh,db,grant(fresh),undefined,capable);
+    expect(issue(capableAgain)).toBe(id);
+    expect(capableAgain.page(id)).toBe(body);
+    apply(body);
+    expect(capableAgain.accept(id)).toBe('accepted');
+    expect(() => oldAgain.accept(id)).toThrow('partition retired');
+    expect(position()).toBe(1);
+  });
+  it('recovers old scalar bytes and a committed acknowledgement without replaying the act',async () => {
+    const h=legacy.openOrderedHistory(create(oldBuild),scope), {db,capable,apply,position}=storage();
+    const oldReader=legacy.openHistoryReader(h,db,grant(h));
+    await dispatch(h,select({value:'A'}));
+    const id=issue(oldReader), body=oldReader.page(id);
+    const fresh=await restore(h);
+    const upgraded=current.openHistoryReader(fresh,db,grant(fresh),undefined,capable);
+    expect(issue(upgraded)).toBe(id);
+    expect(upgraded.page(id)).toBe(body);
+    apply(body);
+    expect(upgraded.accept(id)).toBe('accepted');
+    const reopened=current.openHistoryReader(fresh,db,grant(fresh),undefined,capable);
+    expect(reopened.accept(id)).toBe('accepted');
+    expect(position()).toBe(1);
+    expect(() => current.openHistoryReader(fresh,db,grant(fresh),undefined,{format:'unknown',openPartition:()=>true})).toThrow('partition unavailable');
+  });
+});
+
+function durableInbox() {
+  const directory = mkdtempSync(join(tmpdir(),'viz-match-inbox-'));
+  const file = join(directory,'inbox.db');
+  onTestFinished(()=>rmSync(directory,{recursive:true,force:true}));
+  function access(fn) {
+    const db = new DatabaseSync(file);
+    try { return fn(db); } finally { db.close(); }
+  }
+  access(db=>db.exec(`
+    CREATE TABLE inbox (id TEXT PRIMARY KEY, digest TEXT NOT NULL);
+    CREATE TABLE applied_act (id TEXT PRIMARY KEY, body TEXT NOT NULL);
+  `));
+  const digest = body => createHash('sha256').update(body).digest('hex');
+  return {
+    apply(id,body) {
+      const page=JSON.parse(body);
+      expect(page.delivery).toBe(id);
+      return access(db=>{
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          const {changes}=db.prepare('INSERT OR IGNORE INTO inbox VALUES (?, ?)').run(id,digest(body));
+          if (changes) {
+            const put=db.prepare('INSERT INTO applied_act VALUES (?, ?)');
+            for (const act of page.acts) put.run(act.id,JSON.stringify(act));
+          }
+          db.exec('COMMIT');
+          return changes;
+        } catch (error) {
+          db.exec('ROLLBACK');
+          throw error;
+        }
+      });
+    },
+    appliedActs:()=>access(db=>db.prepare('SELECT body FROM applied_act ORDER BY rowid').all().map(row=>JSON.parse(row.body))),
+    hasApplied:(id,body)=>access(db=>db.prepare('SELECT digest FROM inbox WHERE id = ?').get(id)?.digest===digest(body)),
+  };
+}
+
+describe('the receiving host at final handoff', () => {
+  it('fences a retained public port, a prepared channel send and an acknowledgement after receiver replacement', async () => {
+    const h = current.openOrderedHistory(create(buildDashboard),scope);
+    const {storeFor,capable,route,hooks,position} = storage();
+    await dispatch(h,select({values:['Formal','Work'],exclude:true}));
+    const inbox = durableInbox();
+    const option = {...capable,hasApplied:inbox.hasApplied};
+    const open = opt => current.openHistoryReader(h,storeFor(opt.receiver),grant(h),undefined,opt);
+    const reader = open(option);
+    const tools = vizAsTools(h.session,{acts:reader});
+    const id = issue(reader);
+    const call = () => tools.call('viz.whats_here',{of:['acts']},{toolCallId:'public',historyDeliveryId:id});
+    const heldBody = reader.page(id);
+    const transport=receiverTransport(()=>route.current);
+    const originalEndpoint=transport.connect(capable.receiver);
+    expect(reader.accept(id)).toBe('unavailable');
+    expect(position()).toBe(0);
+    hooks.afterCommit = () => {route.current=undefined;};
+    expect(JSON.parse(reader.page(id))).toEqual({status:'unavailable'});
+    expect(await call()).toEqual({status:'unavailable'});
+    expect(transport.send(capable.receiver,originalEndpoint.port,heldBody)).toBe(false);
+    expect(originalEndpoint.take()).toBeUndefined();
+    expect(reader.accept(id)).toBe('unavailable');
+    expect(position()).toBe(0);
+
+    const successor = {};
+    route.current=successor;
+    const nextEndpoint=transport.connect(successor);
+    expect(await call()).toEqual({status:'unavailable'});
+    const fresh = open({...option,receiver:successor});
+    expect(issue(fresh)).toBe(id);
+    const body = fresh.page(id);
+    expect(body).toBe(heldBody);
+    expect(transport.send(successor,originalEndpoint.port,body)).toBe(false);
+    expect(transport.send(successor,nextEndpoint.port,body)).toBe(true);
+    expect(originalEndpoint.take()).toBeUndefined();
+    const received = nextEndpoint.take().message;
+    expect(nextEndpoint.take()).toBeUndefined();
+    expect(received).toBe(body);
+    expect(inbox.apply(id,received)).toBe(1);
+    expect(inbox.appliedActs()).toMatchObject([{kind:'select',value:{values:['Formal','Work'],exclude:true}}]);
+    expect(reader.accept(id)).toBe('unavailable');
+    expect(position()).toBe(0);
+    // Replacement wins the commit race. Roll back the provisional state and recover the applied ID.
+    hooks.beforeCommit=()=>{route.current=undefined;};
+    expect(()=>fresh.accept(id)).toThrow('receiver transaction retired');
+    expect(position()).toBe(0);
+    const third = {};
+    route.current=third;
+    const resumed=open({...option,receiver:third});
+    expect(issue(resumed)).toBe(id);
+    // The acceptance commits before the reply, then its receiver disappears.
+    hooks.afterCommit=()=>{route.current=undefined;};
+    expect(resumed.accept(id)).toBe('unavailable');
+    expect(position()).toBe(1);
+    expect(inbox.apply(id,received)).toBe(0);
+    const finalReceiver = {};
+    route.current=finalReceiver;
+    const recover = open({...option,receiver:finalReceiver});
+    const finalEndpoint=transport.connect(finalReceiver);
+    const acceptance=recover.accept(id);
+    expect(acceptance).toBe('accepted');
+    expect(transport.send(finalReceiver,originalEndpoint.port,acceptance)).toBe(false);
+    expect(transport.send(finalReceiver,finalEndpoint.port,acceptance)).toBe(true);
+    expect(originalEndpoint.take()).toBeUndefined();
+    expect(nextEndpoint.take()).toBeUndefined();
+    expect(finalEndpoint.take()).toEqual({message:acceptance});
+    expect(finalEndpoint.take()).toBeUndefined();
+    expect(inbox.appliedActs()).toHaveLength(1);
+    expect(position()).toBe(1);
+  });
+
+  it.each(['beforeCommit','afterCommit'])('orders the already-open legacy acceptance against retirement at %s', async boundary => {
+    const h = legacy.openOrderedHistory(create(oldBuild),scope);
+    const {db,capable,hooks,retiredRows,position} = storage();
+    const old = legacy.openHistoryReader(h,db,grant(h));
+    await dispatch(h,select({value:'Formal'}));
+    const id = issue(old), body = old.page(id);
+    const inbox = durableInbox();
+    expect(inbox.apply(id,body)).toBe(1);
+    const fresh = await restore(h);
+    let updated;
+    const start = () => current.openHistoryReader(fresh,db,grant(fresh),undefined,{...capable,hasApplied:inbox.hasApplied});
+    hooks[boundary] = () => {updated=start();};
+    // The old worker has staged its acceptance. Retire before persistence or after it but before its reply.
+    expect(() => old.accept(id)).toThrow('partition retired');
+    expect(retiredRows()).toEqual([]);
+    if (boundary === 'beforeCommit') {
+      expect(position()).toBe(0);
+      expect(issue(updated)).toBe(id);
+      expect(updated.page(id)).toBe(body);
+    } else {
+      expect(position()).toBe(1);
+      expect(JSON.parse(updated.page(id))).toEqual({status:'unavailable'});
+    }
+    expect(updated.accept(id)).toBe('accepted');
+    expect(start().accept(id)).toBe('accepted');
+    expect(position()).toBe(1);
+    expect(inbox.apply(id,body)).toBe(0);
+    // This rollout is one-way. Even a known terminal receipt never un-retires the original key.
+    expect(() => old.qualify()).toThrow('partition retired');
+    expect(() => old.page(id)).toThrow('partition retired');
+    expect(() => old.accept(id)).toThrow('partition retired');
+  });
+
+  it.each([true,false])('orders the actual send of a staged scalar reply around cutover, send first=%s',async sendFirst => {
+    const h=legacy.openOrderedHistory(create(oldBuild),scope);
+    const {db,capable,sendLegacy,position}=storage();
+    const old=legacy.openHistoryReader(h,db,grant(h));
+    await dispatch(h,select({value:'Formal'}));
+    const id=issue(old), staged=old.page(id);
+    const fresh=await restore(h);
+    const channel=new MessageChannel();
+    onTestFinished(()=>{channel.port1.close();channel.port2.close();});
+    if (sendFirst) expect(sendLegacy(channel.port1,staged)).toBe(true);
+    const newReader=current.openHistoryReader(fresh,db,grant(fresh),undefined,capable);
+    expect(sendLegacy(channel.port1,staged)).toBe(false);
+    if (sendFirst) expect(receiveMessageOnPort(channel.port2).message).toBe(staged);
+    expect(receiveMessageOnPort(channel.port2)).toBeUndefined();
+    expect(issue(newReader)).toBe(id);
+    expect(newReader.page(id)).toBe(staged);
+    expect(position()).toBe(0);
+  });
+
+  it('keeps acceptance pending if application evidence is missing, disagrees or cannot be read',async () => {
+    const h = current.openOrderedHistory(create(buildDashboard),scope);
+    const {db,capable,route,position} = storage();
+    const inbox = durableInbox();
+    let proof = inbox.hasApplied;
+    const options = {...capable,hasApplied:(id,body)=>proof(id,body)};
+    const open = opt=>current.openHistoryReader(h,db,grant(h),undefined,opt);
+    const reader = open(options);
+    await dispatch(h,select({values:['Formal']}));
+    const id = issue(reader), body=reader.page(id);
+    expect(JSON.parse(body).status).toBe('ready');
+    expect(reader.accept(id)).toBe('unavailable');
+    inbox.apply(id,JSON.stringify({delivery:id,acts:[]}));
+    expect(reader.accept(id)).toBe('unavailable');
+    proof=()=>{throw Error('receiver inbox unavailable');};
+    expect(reader.accept(id)).toBe('unavailable');
+    proof=()=>{route.current=undefined;return true;};
+    expect(reader.accept(id)).toBe('unavailable');
+    expect(position()).toBe(0);
+    expect(()=>open(options)).toThrow('partition unavailable');
+    route.current=capable.receiver;
+    expect(()=>open({...options,receiver:undefined})).toThrow('partition unavailable');
+    expect(()=>open({...options,hasApplied:undefined})).toThrow('partition unavailable');
+    expect(()=>open({...options,currentReceiver:()=>{throw Error('no route');}})).toThrow('partition unavailable');
+    const legacy = current.openHistoryReader(h,db,grant(h));
+    expect(()=>legacy.qualify()).toThrow('partition retired');
+  });
+});

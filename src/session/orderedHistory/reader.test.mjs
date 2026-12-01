@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { nativeEntries } from './nativeEntries.js';
+import { registerRecordIndex } from '../../log/recordIndex.js';
 import { openHistoryReader } from './reader.js';
 
 const refused = { status: 'unavailable' };
@@ -24,7 +26,7 @@ function host(acts = []) {
     rememberAcceptance: (id, rec) => receipts.set(key + id, rec),
   }) };
   const grant = { session, reader: 'reader', revision: 'policy', allows: () => true };
-  const open = (live = () => grant, filter) => openHistoryReader(history, store, live, filter);
+  const open = (live = () => grant, filter, consumer) => openHistoryReader(history, store, live, filter, consumer);
   return { history, state, receipts, grant, open };
 }
 function issue(reader) {
@@ -218,6 +220,48 @@ describe('authorized reader delivery', () => {
     expect(page(r, id)).toEqual(refused);
     filter.isOwn = a => a.by === 'agent';
     expect(page(r, id)).toMatchObject({ acts: [act(null, 'unknown')], omittedOwn: 1 });
+  });
+
+  it('projects only native match data and refuses malformed polarity, members or source records', () => {
+    const cases = [
+      { kind:'match', value:{values:['A'], exclude:false, extra:'private'}, expected:{values:['A'], exclude:false} },
+      { kind:'match', value:{values:['A']}, verb:'describe' },
+      { kind:'match', value:{values:'A'} },
+      { kind:'match', value:{values:Array(2)} },
+      { kind:'match', value:{values:[NaN]} },
+      { kind:'match', value:{values:[-0]} },
+      { kind:'match', value:{values:['A']}, entry:{kind:'commit',id:'another'} },
+      { kind:'match', value:{values:['A']}, entry:{kind:'refused',id:'s1'} },
+      { kind:'match', value:{values:['A']}, entry:null },
+      { kind:'match', value:{values:['A'],exclude:'yes'} },
+      { kind:'match', value:{values:[[1]]} },
+      { kind:'match', value:{values:['A']}, copy:true },
+      { kind:'point', value:{values:['A']} },
+    ];
+    for (const {kind,value,verb,copy,expected,entry} of cases) {
+      // Supply an indexed record directly for malformed cases the native selection writer itself refuses.
+      const log = {};
+      const record = {id:'s1',kind,value};
+      registerRecordIndex(log, new Map([[record.id, record]]));
+      const row = {id:record.id,kind:verb ?? 'select',by:'user',value:copy ? structuredClone(record.value) : record.value};
+      const fixture = host([row]);
+      fixture.history.session.log = log;
+      if (entry !== null) nativeEntries.set(fixture.history,[entry ?? {kind:'commit',id:record.id}]);
+      const receiver = {};
+      let application;
+      const reader = fixture.open(undefined,undefined,{format:'native-match-v1',openPartition:()=>true,receiver,
+        currentReceiver:()=>receiver,hasApplied:(id,body)=>application?.id===id && application.body===body});
+      const id = issue(reader);
+      if (expected) {
+        const body=reader.page(id);
+        expect(JSON.parse(body).acts).toEqual([{...row,value:expected}]);
+        application={id,body};
+        expect(reader.accept(id)).toBe('accepted');
+      } else {
+        expect(page(reader,id)).toEqual({status:'unavailable',reason:'unsupported-value'});
+        expect(reader.accept(id)).toBe('unavailable');
+      }
+    }
   });
 
   it('admits only representable values and keeps a preceding good page deliverable', () => {

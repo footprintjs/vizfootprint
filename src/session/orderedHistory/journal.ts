@@ -7,7 +7,7 @@ import type { InteractionSession } from '../session.js';
 import { attach, complete, hydrateNavigation, bookmarkCounter, type NativeNavigation } from './recording.js';
 import { restoreNavigation } from './navigation.js';
 import type { Entry, StreamIdentity } from './types.js';
-import { bindReversalJournal } from './reversal.js';
+import { nativeEntries } from './nativeEntries.js';
 
 export interface Checkpoint { readonly body: string; readonly sha256: string }
 async function digest(body: string): Promise<string> {
@@ -52,7 +52,7 @@ function open(session: InteractionSession, identity: StreamIdentity, rows: Entry
       return {body, sha256:await digest(body)};
     },
   };
-  bindReversalJournal(history, rows);
+  nativeEntries.set(history, rows);
   return history;
 }
 export type OrderedHistory = ReturnType<typeof open>;

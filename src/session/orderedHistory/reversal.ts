@@ -1,17 +1,11 @@
 import type { CommitRecord } from '../../log/index.js';
 import { recordById } from '../../log/recordIndex.js';
 import type { OrderedHistory } from './journal.js';
+import { nativeEntries } from './nativeEntries.js';
 import type { Entry } from './types.js';
 
 type Act = NonNullable<ReturnType<OrderedHistory['at']>>;
 type DeliveredAct = Act & { nettedOut?: true };
-
-// Keep the native positions private. Public at() returns only the ordinary act.
-const journals = new WeakMap<OrderedHistory, readonly Entry[]>();
-
-export function bindReversalJournal(history: OrderedHistory, rows: readonly Entry[]): void {
-  journals.set(history, rows);
-}
 
 function ordinary(record: CommitRecord): boolean {
   const { revertOf, replayedFrom, replacedBy } = record.cause;
@@ -41,7 +35,7 @@ function provesPair(history: OrderedHistory, rows: readonly Entry[], position: n
 
 /** Called only for an authorized, unfiltered page, after ordinary admission. */
 export function annotateReversals(history: OrderedHistory, from: number, body: string): string | undefined {
-  const rows = journals.get(history);
+  const rows = nativeEntries.get(history);
   if (!rows) return undefined;
   const page = JSON.parse(body) as { acts: DeliveredAct[] };
   let marked = false;
