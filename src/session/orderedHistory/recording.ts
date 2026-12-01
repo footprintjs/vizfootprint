@@ -1,10 +1,12 @@
 import { recordCount } from '../../log/recordIndex.js';
+import type { LinkDecl } from '../../links/types.js';
 import type { CommitRecord } from '../../log/index.js';
 import { isActor } from '../../cause/index.js';
 import type { BranchRefs } from '../../branches/index.js';
 import type { InteractionSession } from '../session.js';
 import type { Entry, SideAct, UndoWitness } from './types.js';
 
+import { rememberNativeLink } from './link/proof.js';
 import { samePrefix, witnessAtAppend, type UndoOperation } from './undo/operation.js';
 
 // Kept inside the session package. Only the host opens the optional journal.
@@ -47,15 +49,17 @@ export function prepareUndoLanding(session: InteractionSession, record: CommitRe
   }
 }
 export function landed(session: InteractionSession, record: CommitRecord, advanced: boolean | undefined,
-  operation?: UndoOperation, undo?: UndoWitness): void {
+  operation?: UndoOperation, undo?: UndoWitness, link?: LinkDecl): void {
   const r = active.get(session);
   if (!r) return;
-  r.entries.push({
+  const entry: Extract<Entry, { kind: 'commit' }> = {
     kind: 'commit', id: record.id, witness: crypto.randomUUID(),
     ...(advanced === undefined ? {} : {routed: advanced ? 'advance' : 'start'}),
     ...(operation && undo && advanced && samePrefix(r.entries, operation) &&
       recordCount(session.log) === r.commits + 1 ? { undo } : {}),
-  });
+  };
+  r.entries.push(entry);
+  if (link && !r.imported && recordCount(session.log) === r.commits + 1) rememberNativeLink(session.log, entry, record, link);
   r.commits++;
   if (record.cause.replayed) r.imported = true;
 }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A trusted live Viz host can opt into serving recorded native point/highlight links in ordered history. The host must recheck the current grant and exact delivery or inbox application. The first format serves only links with proof from a live native append.
+
 ## 2.11.0 — 2026-12-01
 
 A trusted local host can opt in to `viz.recent_acts` through `openRecentActs` from `vizfootprint/agent`. The preview shows recorded acts newest first within a host-authorized history cut. It considers at most 256 indexed positions and returns up to 20 acts within an 8,192-byte UTF-8 response. Value omission and an exact remaining count require their own permissions.

@@ -811,7 +811,7 @@ class InteractionSessionImpl implements InteractionSession {
    */
   private landed(record: CommitRecord): void { this.#landRecord(record); }
 
-  #landRecord(record: CommitRecord, operation?: UndoOperation): void {
+  #landRecord(record: CommitRecord, operation?: UndoOperation, link?: LinkDecl): void {
     // Ref routing reads its own HEAD, not these pointers. The assignments in
     // finally keep an already-landed record visible even if routing fails;
     // the owning publication scope then repairs the current fold and reports
@@ -826,7 +826,7 @@ class InteractionSessionImpl implements InteractionSession {
       // Failure finalization folds this current head before announcing it.
       this._head = this._cursor = record.id;
       const proved = undo && routed?.name === undo.ref && this.refs.currentBranch() === undo.ref && this.refs.tipOf(undo.ref) === record.id;
-      recordLanding(this, record, routed && !routed.created, operation, proved ? undo : undefined);
+      recordLanding(this, record, routed && !routed.created, operation, proved ? undo : undefined, link);
     }
   }
 
@@ -3396,7 +3396,7 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   // ── link (layer 4) — edit ONE edge of the graph, as a commit ───────────────────
-  private doLink(action: Extract<DispatchAction, { verb: 'link' }>, as: Actor | undefined, intent: DispatchResult['intent'], agentCall?: AgentCallIdentity): DispatchResult {
+  #doLink(action: Extract<DispatchAction, { verb: 'link' }>, as: Actor | undefined, intent: DispatchResult['intent'], agentCall?: AgentCallIdentity): DispatchResult {
     return this.withPublication('link', (publication) => {
       const { source, kind, target, response, mapping, channels, onClear, fold, cause, correlationId } = action;
       const id = edgeId(source, kind, target);
@@ -3426,7 +3426,7 @@ class InteractionSessionImpl implements InteractionSession {
         value,
         cause: stamped,
       });
-      this.landed(record);
+      this.#landRecord(record, undefined, value ?? undefined);
       if (value === null) {
         this.activeLinks.delete(id);
         this.activeLinkCommits.delete(id); // R4
@@ -3521,7 +3521,7 @@ class InteractionSessionImpl implements InteractionSession {
       case 'annotate':
         return this.doAnnotate(action.target, action.note, action.cause, as, intent, action.correlationId, agentCall);
       case 'link':
-        return this.doLink(action, as, intent, agentCall);
+        return this.#doLink(action, as, intent, agentCall);
       case 'describe':
         // three modes, told apart by the key each REQUIRES (`DispatchAction`): an accept with its key dropped is not a clear
         if ('accept' in action) return this.doAccept(action.viewId, action.slot, action.accept, action.cause, as, intent, action.correlationId, agentCall);
