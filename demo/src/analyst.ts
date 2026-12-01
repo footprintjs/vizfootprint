@@ -596,7 +596,7 @@ export async function mountAnalyst(root: HTMLElement): Promise<void> {
   /**
    * The scripted (NO LLM) agent task — L5's own R4 acceptance shape:
    * filter -> cluster -> filter-by-cluster -> declare correlation -> read
-   * ledger. Every step rides the fixed six-tool Mode-B surface; the activity
+   * ledger. Every step rides the default nine-tool surface; the activity
    * strip renders one row per call as it happens.
    */
   async function runAgentTask(): Promise<void> {
