@@ -25,6 +25,20 @@ async function fixture() {
   const port = vizAsTools(session, options);
   return { session, select, port, options, grant, change: next => { grant = next; } };
 }
+// Hold the completed projection so the test can change the host grant before publication.
+function holdNextOverview(session) {
+  const entered = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const overview = session.overview.bind(session);
+  vi.spyOn(session, 'overview').mockImplementationOnce(async (...args) => {
+    const snapshot = await overview(...args);
+    entered.resolve(snapshot);
+    await release.promise;
+    return snapshot;
+  });
+  return { entered, release };
+}
+
 const marker = answer => {
   expect(answer.basis.readPosition).toMatch(/^r-/);
   return answer.basis.readPosition;
@@ -138,22 +152,15 @@ describe('opt-in live overview positions at the public agent entry', () => {
     const failed=vizAsTools(session,{readPosition:()=>{throw Error('grant unavailable');}});
     expect(await read(failed)).toEqual({ok:false,reason:'READ_POSITION_UNAVAILABLE'});
   });
-  it.each(['narrow', 'revoke'])('rechecks a pending public overview on %s before publishing its baseline', async changeKind => {
+  it.each(['narrow', 'narrow in place', 'revoke'])('rechecks a pending public overview on %s before publishing its baseline', async changeKind => {
     const { session, port, grant, change } = await fixture();
     const original = await read(port);
-    const entered = Promise.withResolvers();
-    const release = Promise.withResolvers();
-    const overview = session.overview.bind(session);
-    vi.spyOn(session, 'overview').mockImplementationOnce(async (...args) => {
-      const snapshot = await overview(...args);
-      entered.resolve(snapshot);
-      await release.promise;
-      return snapshot;
-    });
+    const { entered, release } = holdNextOverview(session);
     const pending = read(port, { since: marker(original) });
     expect((await entered.promise).activeSelections[0].requestedBy).toBe('user');
     const restricted = { ...grant, revision: 'restricted', selectionActors: false };
-    change(changeKind === 'narrow' ? restricted : undefined);
+    if (changeKind === 'narrow in place') Object.assign(grant, restricted);
+    else change(changeKind === 'narrow' ? restricted : undefined);
     release.resolve();
     const delivered = await pending;
     if (changeKind === 'revoke') {
@@ -168,6 +175,27 @@ describe('opt-in live overview positions at the public agent entry', () => {
     missed(fresh);
     expect(fresh.activeSelections[0]).not.toHaveProperty('requestedBy');
     expect(marker(fresh)).not.toBe(marker(original));
+  });
+
+  it.each(['replace grant', 'mutate reader ID'])('refuses the pending read when the host swaps readers (%s)', async mode => {
+    const { session, port, grant, change } = await fixture();
+    const original = await read(port);
+    const { entered, release } = holdNextOverview(session);
+    const pending = read(port, { since: marker(original) });
+    await entered.promise;
+    if (mode === 'replace grant') change({ ...grant, reader: 'successor' });
+    else grant.reader = 'successor';
+    release.resolve();
+
+    expect(await pending).toEqual({ ok: false, reason: 'READ_POSITION_UNAVAILABLE' });
+    expect(session.overview).toHaveBeenCalledTimes(1);
+    const successor = await read(port, { since: marker(original) });
+    missed(successor);
+    expect(successor.activeSelections[0].requestedBy).toBe('user');
+    expect(marker(successor)).not.toBe(marker(original));
+    const full = await read(port);
+    expectCurrent(original, successor, full);
+    expectCurrent(full, await read(port, { since: marker(successor) }), full);
   });
 
   it('a partial first read creates neither a full position nor a cursor baseline for unseen fields', async () => {

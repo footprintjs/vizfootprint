@@ -62,7 +62,7 @@ class OverviewMemo {
 /** The host supplies one live grant per reader registration. Changing the grant discards the entire registration cache. */
 function scopedMemo(session: InteractionSession, current: () => OverviewReadGrant | undefined, allowActors: boolean) {
   let live: { grant: OverviewReadGrant; reader: string; revision: string; memo: OverviewMemo } | undefined;
-  return (): OverviewMemo | undefined => {
+  return () => {
     try {
       const grant = current();
       if (grant?.session === session) {
@@ -72,7 +72,7 @@ function scopedMemo(session: InteractionSession, current: () => OverviewReadGran
           if (!live || grant !== live.grant || reader !== live.reader || revision !== live.revision || actors !== live.memo.selectionActors) {
             live = { grant, reader, revision, memo: new OverviewMemo(true, actors) };
           }
-          return live.memo;
+          return live;
         }
       }
     } catch { /* An unavailable host grant invalidates the registration's former positions. */ }
@@ -89,17 +89,16 @@ export function overviewReader(session: InteractionSession, allowActors: boolean
   }
   const authorized = scopedMemo(session, current, allowActors);
   return async (asked: Request) => {
-    let memo = authorized();
-    if (!memo) return unavailable();
-    let full = await fullAnswer(memo.selectionActors);
+    const initial = authorized();
+    if (!initial) return unavailable();
+    // Each registration captures the reader ID by value, even when the host reuses a grant object.
+    let full = await fullAnswer(initial.memo.selectionActors);
     const latest = authorized();
-    if (latest !== memo) {
-      // Discard the entire former projection. Read the new one only while its grant stays current.
-      if (!latest) return unavailable();
-      memo = latest;
-      full = await fullAnswer(memo.selectionActors);
-      if (authorized() !== memo) return unavailable();
+    if (!latest || latest.reader !== initial.reader) return unavailable();
+    if (latest !== initial) {
+      full = await fullAnswer(latest.memo.selectionActors);
+      if (authorized() !== latest) return unavailable();
     }
-    return memo.serve(full, asked);
+    return latest.memo.serve(full, asked);
   };
 }

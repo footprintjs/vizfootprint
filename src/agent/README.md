@@ -595,8 +595,9 @@ const reply = await port.call('viz.whats_here', { since: basis.readPosition });
 
 Keep the supplied grant object stable for its lifetime. Replace it on an authorization change
 and return `undefined` on revocation. A change while an overview is being computed discards
-that projection. A newly authorized projection is computed once. Revocation, an unavailable
-grant or a second change returns `READ_POSITION_UNAVAILABLE` with no overview.
+that projection. If the reader ID stays the same, the port computes the new projection once.
+A different reader ID, revocation, an unavailable grant or a second change returns
+`READ_POSITION_UNAVAILABLE` to the pending call. A successor reader can start a fresh call.
 
 The last four distinct complete answers have opaque positions. An unrestricted delta also
 establishes the new complete answer when applied to its named baseline. A request for specific
