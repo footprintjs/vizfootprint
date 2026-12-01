@@ -1,0 +1,63 @@
+import type { Actor } from '../cause/index.js';
+import type { AgentCallIdentity } from '../log/index.js';
+import type { SelectionHistoryGrant } from '../session/selectionHistoryReader.js';
+import type { GapRow } from '../session/index.js';
+import type { AgentEventFrame } from '../why/index.js';
+import type { CompactAnalysisOptions } from './compactAnalysis.js';
+import type { SelectionHistoryTool } from './selectionChanges.js';
+
+/** One tool descriptor (shape-compatible with footprintjs `MCPToolDescription` / the MCP SDK `Tool`). */
+export interface VizTool {
+  readonly name: string;
+  readonly description: string;
+  readonly inputSchema: Record<string, unknown>;
+}
+
+/**
+ * A tool result — a plain data object; serialize one as the tool_result body.
+ *
+ * Deliberately open, because the nine tools answer nine different shapes and
+ * `call` is routed by a NAME the caller already knows: a union here would make
+ * every consumer narrow on something it is not in doubt about. What the
+ * openness cost was a consumer having to guess at the ACTS — so the three
+ * results that decide something are named below ({@link VizDispatchResult},
+ * {@link VizAnalysisResult}, {@link VizProposeChartResult}), and the one
+ * question every consumer asked of a bag — *what id did this act land* — has a
+ * door of its own in `whatLanded` (`./landed.ts`), rather than a walk per
+ * caller.
+ */
+export type VizToolResult = Record<string, unknown>;
+
+/** A refusal from the PORT itself, before the session was asked: a payload it could not read, or a name it does not route. */
+export type VizPortRefusal =
+  | { readonly ok: false; readonly reason: 'PAYLOAD_INVALID'; readonly detail: string; readonly gap?: GapRow }
+  | { readonly ok: false; readonly reason: 'UNKNOWN_TOOL'; readonly tools: readonly string[] };
+
+/** Host execution context, NOT part of any model-visible input schema. */
+export interface VizToolCallContext extends AgentCallIdentity {
+  /** Optional host-owned turn/batch label; never used to prove the exact join. */
+  readonly correlationId?: string;
+  readonly agentEventLog?: readonly AgentEventFrame[];
+}
+
+export interface VizToolsPort {
+  /** Present only when the host registers the scalar selection history tool. */
+  readonly selectionHistory?: SelectionHistoryTool;
+  /** The STATIC tool array — identical bytes for the life of the session. */
+  tools(): VizTool[];
+  /** Route a tool call by name. Unknown names / verbs return a structured error result. */
+  call(name: string, args?: unknown, context?: VizToolCallContext): Promise<VizToolResult>;
+}
+
+export interface VizToolsOptions {
+  /** Bind this registration to the current immutable host grant for the session and acting principal. */
+  selectionHistory?: () => SelectionHistoryGrant | undefined;
+  /** Read at why-call time; a live runtime may append frames between calls. */
+  agentEventLog?: () => readonly AgentEventFrame[] | undefined;
+  /** Namespace prefix for tool names. Default `'viz'`. */
+  namespace?: string;
+  /** Acting principal stamped on dispatches made through this port. Default: the session's default actor. */
+  as?: Actor;
+  /** Optional compact successful-analysis output; default preserves the complete native result. */
+  analysisResults?: CompactAnalysisOptions;
+}

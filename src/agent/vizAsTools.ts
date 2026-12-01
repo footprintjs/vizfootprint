@@ -28,44 +28,19 @@ import type { ProseSlot } from '../prose/index.js';
 import type { Actor, Cause } from '../cause/index.js';
 import type { AgentCallIdentity } from '../log/index.js';
 import { parseAgentCall } from '../log/agentCall.js';
-import type { AgentEventFrame } from '../why/index.js';
+import type { VizPortRefusal, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
+import { selectionHistoryDescriptor, selectionHistoryTool, type SelectionHistoryTool } from './selectionChanges.js';
+export type { VizPortRefusal, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
 import { DISPATCH_VERBS } from '../def/index.js';
 import { acceptsOf } from '../encoding/index.js';
 import type { InteractionSession } from '../session/index.js';
-import type { CellValues, DispatchAction, DispatchResult, AnalysisCommit, FilterRange, GapRow, LayerInfo, ProposeChartResult, WalkAsk, WhyTarget } from '../session/index.js';
+import type { CellValues, DispatchAction, DispatchResult, AnalysisCommit, FilterRange, LayerInfo, ProposeChartResult, WalkAsk, WhyTarget } from '../session/index.js';
 import { SURFACE_PARTS, SURFACE_PART_NAMES } from './surfaceParts.js';
 import { basisOf } from './basis.js';
 import { narrowParts } from './narrow.js';
 import type { Omission, SinceDisclosure } from './narrow.js';
 import { analysisResultProjector } from './compactAnalysis.js';
-import type { CompactAnalysisOptions, VizCompactAnalysisResult } from './compactAnalysis.js';
-
-/** One tool descriptor (shape-compatible with footprintjs `MCPToolDescription` / the MCP SDK `Tool`). */
-export interface VizTool {
-  readonly name: string;
-  readonly description: string;
-  readonly inputSchema: Record<string, unknown>;
-}
-
-/**
- * A tool result — a plain data object; serialize one as the tool_result body.
- *
- * Deliberately open, because the nine tools answer nine different shapes and
- * `call` is routed by a NAME the caller already knows: a union here would make
- * every consumer narrow on something it is not in doubt about. What the
- * openness cost was a consumer having to guess at the ACTS — so the three
- * results that decide something are named below ({@link VizDispatchResult},
- * {@link VizAnalysisResult}, {@link VizProposeChartResult}), and the one
- * question every consumer asked of a bag — *what id did this act land* — has a
- * door of its own in `whatLanded` (`./landed.ts`), rather than a walk per
- * caller.
- */
-export type VizToolResult = Record<string, unknown>;
-
-/** A refusal from the PORT itself, before the session was asked: a payload it could not read, or a name it does not route. */
-export type VizPortRefusal =
-  | { readonly ok: false; readonly reason: 'PAYLOAD_INVALID'; readonly detail: string; readonly gap?: GapRow }
-  | { readonly ok: false; readonly reason: 'UNKNOWN_TOOL'; readonly tools: readonly string[] };
+import type { VizCompactAnalysisResult } from './compactAnalysis.js';
 
 /** The successful arm of a dispatch, as the port projects it: every decision the session made, with `analysis` projected and absent keys OMITTED (never `undefined` on the wire). */
 export type VizDispatchOk = Omit<Extract<DispatchResult, { ok: true }>, 'analysis'> & { readonly analysis?: VizAnalysisResult };
@@ -102,31 +77,6 @@ export type VizProposeChartResult =
       readonly fdrStep: Extract<ProposeChartResult, { ok: true }>['fdrStep'];
     }
   | { readonly ok: false; readonly gap: Extract<ProposeChartResult, { ok: false }>['gap'] };
-
-/** Host execution context, NOT part of any model-visible input schema. */
-export interface VizToolCallContext extends AgentCallIdentity {
-  /** Optional host-owned turn/batch label; never used to prove the exact join. */
-  readonly correlationId?: string;
-  readonly agentEventLog?: readonly AgentEventFrame[];
-}
-
-export interface VizToolsPort {
-  /** The STATIC tool array — identical bytes for the life of the session. */
-  tools(): VizTool[];
-  /** Route a tool call by name. Unknown names / verbs return a structured error result. */
-  call(name: string, args?: unknown, context?: VizToolCallContext): Promise<VizToolResult>;
-}
-
-export interface VizToolsOptions {
-  /** Read at why-call time; a live runtime may append frames between calls. */
-  agentEventLog?: () => readonly AgentEventFrame[] | undefined;
-  /** Namespace prefix for tool names. Default `'viz'`. */
-  namespace?: string;
-  /** Acting principal stamped on dispatches made through this port. Default: the session's default actor. */
-  as?: Actor;
-  /** Optional compact successful-analysis output; default preserves the complete native result. */
-  analysisResults?: CompactAnalysisOptions;
-}
 
 // ── authored-constant descriptions (never interpolate runtime data — Q8) ───────
 
@@ -667,6 +617,8 @@ function isValidCellFields(fields: unknown): fields is readonly [string, string]
   return Array.isArray(fields) && fields.length === 2 && fields.every((f) => typeof f === 'string');
 }
 
+export function vizAsTools(session: InteractionSession, opts: VizToolsOptions & { selectionHistory: NonNullable<VizToolsOptions['selectionHistory']> }): VizToolsPort & { readonly selectionHistory: SelectionHistoryTool };
+export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions): VizToolsPort;
 export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions): VizToolsPort {
   const projectAnalysisResult = analysisResultProjector(session.id, opts?.analysisResults);
   const ns = opts?.namespace ?? 'viz';
@@ -695,6 +647,9 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     { name: NAMES.compare, description: COMPARE_DESCRIPTION, inputSchema: structuredClone(COMPARE_SCHEMA) },
     { name: NAMES.proposeChart, description: PROPOSE_CHART_DESCRIPTION, inputSchema: structuredClone(PROPOSE_CHART_SCHEMA) },
   ];
+
+  const history = opts?.selectionHistory && selectionHistoryTool(session, source, sanitize(`${ns}.selection_changes`), opts.selectionHistory);
+  if (history) staticTools.push(selectionHistoryDescriptor(history.name));
 
   /** Build the two-slot cause from the port's principal + an inert intent (Q8: intent is data). */
   function causeFor(args: Record<string, unknown>): Cause {
@@ -1177,8 +1132,10 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   }
 
   return {
+    ...(history && { selectionHistory: history }),
     tools: () => structuredClone(staticTools),
     async call(name: string, rawArgs?: unknown, context?: VizToolCallContext): Promise<VizToolResult> {
+      if (history && history.name === name) return JSON.parse(history.read(rawArgs, context)) as VizToolResult;
       // Project ONLY native execution identity; model args cannot stamp it and
       // a richer runtime context cannot smuggle fields onto the saved record.
       const identity = parseAgentCall(context, { optional: true, hostContext: true });

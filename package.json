@@ -82,6 +82,7 @@
     "dist",
     "src",
     "examples/profile-data.mjs",
+    "examples/selection-history.mjs",
     "examples/group-profile-data.mjs",
     "examples/profile-semantics.mjs",
     "examples/field-namespace.mjs",

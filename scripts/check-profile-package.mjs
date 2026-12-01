@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { checkSelectionHistoryConsumer } from './check-selection-history-consumer.mjs';
 import { checkRoutingPackage } from './routing-package/check.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -24,6 +25,7 @@ try {
   assert.equal(packed.length, 1);
   assert(!packed[0].files.some(file => file.path.startsWith('node_modules/')),
     'The packed library bundles no dependency: ContextFootprint is a host\'s install, never ours');
+  await checkSelectionHistoryConsumer(root, scratch, join(scratch, packed[0].filename), run);
   const consumer = join(scratch, 'consumer');
   const packageDir = join(consumer, 'node_modules', 'vizfootprint');
   await mkdir(packageDir, { recursive: true });

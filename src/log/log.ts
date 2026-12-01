@@ -214,6 +214,13 @@ export interface CommitInput {
   ts?: number;
 }
 
+// Internal readers share the writer's index without adding a method to the public log.
+const canonicalRecords = new WeakMap<CauseSelectionSession, ReadonlyMap<string, CommitRecord>>();
+
+export function recordById(log: CauseSelectionSession, id: string): CommitRecord | undefined {
+  return canonicalRecords.get(log)?.get(id);
+}
+
 /**
  * A live authoring/replay session: a selection port, the registry that owns
  * its source identities, and the growing commit log. Live authoring and replay
@@ -234,16 +241,8 @@ export class CauseSelectionSession {
    * each commit. Undefined = the log moved since the last read.
    */
   #view: readonly CommitRecord[] | undefined;
-  /**
-   * Every id on the trace. WHY the writer keeps it: `parseCommitLog` refuses a
-   * repeated id when it READS a log ("the parent-pointer chain is only navigable
-   * while an id names one commit"), and until this set the WRITER enforced
-   * nothing — so `replayLog(log, ['c1', 'c1'])` built a log this same code
-   * refuses to read back, and every reader that resolves a commit by id (the
-   * cursor, a bookmark, a ref) took the first match while the cursor meant the
-   * second.
-   */
-  readonly #ids = new Set<string>();
+  /** Duplicate detection and direct lookup share the canonical, frozen records from the append boundary. */
+  readonly #byId = new Map<string, CommitRecord>();
   /** Clauses landed by a wider session transition, awaiting its settled publication. */
   readonly #unpublished = new Map<CommitRecord, CauseClause>();
   readonly #publicationQueue: (() => void)[] = [];
@@ -272,6 +271,7 @@ export class CauseSelectionSession {
   onSelectionUpdateFailed?: (error: unknown, record: CommitRecord) => void;
 
   constructor(port: SelectionPort = builtinSelection(), registry = new SourceRegistry()) {
+    canonicalRecords.set(this, this.#byId);
     this.port = port;
     this.registry = registry;
   }
@@ -333,7 +333,7 @@ export class CauseSelectionSession {
     // ── JUDGE ────────────────────────────────────────────────────────────────
     // An id names ONE commit — the law `parseCommitLog` keeps on the way in, kept here on
     // the way out so a log this library writes is one it can read back.
-    if (this.#ids.has(input.id)) {
+    if (this.#byId.has(input.id)) {
       throw new Error(`vizfootprint log: commit id "${input.id}" is already on this log — an id names one commit`);
     }
     // D30, widened by packet 5: a PAIR-KIND commit (a cell's axes, a neighbourhood's
@@ -420,7 +420,7 @@ export class CauseSelectionSession {
     // Pure assignment. Nothing between these two lines can fail, so there is no
     // moment at which the record exists and the snapshot still says otherwise.
     this.#records.push(record);
-    this.#ids.add(record.id);
+    this.#byId.set(record.id, record);
     this.#view = undefined; // the log moved: the next `records` read rebuilds the snapshot
 
     this.#unpublished.set(record, clause);
