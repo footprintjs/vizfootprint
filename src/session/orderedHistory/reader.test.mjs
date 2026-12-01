@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { nativeEntries } from './nativeEntries.js';
 import { registerRecordIndex } from '../../log/recordIndex.js';
-import { openHistoryReader } from './reader.js';
+import { openHistoryReader, openOrdinaryCutReader } from './reader.js';
 
 const refused = { status: 'unavailable' };
 const act = (value, by = 'user') => ({ kind: 'select', by, value });
@@ -27,7 +27,7 @@ function host(acts = []) {
   }) };
   const grant = { session, reader: 'reader', revision: 'policy', allows: () => true };
   const open = (live = () => grant, filter, consumer) => openHistoryReader(history, store, live, filter, consumer);
-  return { history, state, receipts, grant, open };
+  return { history, state, receipts, grant, open, store };
 }
 function issue(reader) {
   expect(reader.qualify()).toBe('ready');
@@ -36,6 +36,37 @@ function issue(reader) {
   return id;
 }
 const page = (r, id) => JSON.parse(r.page(id));
+
+it('opens the public reader with the original methods and without reading the store', () => {
+  const { history, grant } = host();
+  let grantReads = 0;
+  const store = { transaction: () => { throw Error('opening must not read the store'); } };
+  const current = () => { grantReads++; return grant; };
+  const publicReader = openHistoryReader(history, store, current);
+  expect(Object.keys(publicReader)).toEqual(['qualify', 'issue', 'page', 'accept', 'dispose']);
+  expect(grantReads).toBe(1);
+  const privateReader = openOrdinaryCutReader(history, store, current);
+  expect(Object.keys(privateReader.reader)).toEqual(Object.keys(publicReader));
+  expect(typeof privateReader.cut).toBe('function');
+  expect(grantReads).toBe(2);
+});
+
+it('exposes a drained native cut only with a current ordinary attested grant', () => {
+  const { history, state, store, grant } = host([act('one')]);
+  const unproved = openOrdinaryCutReader(history, store, () => grant);
+  const id = issue(unproved.reader);
+  expect(page(unproved.reader, id).status).toBe('ready');
+  expect(unproved.reader.accept(id)).toBe('accepted');
+  expect(state.size).toBe(1);
+  expect(unproved.cut()).toBeUndefined();
+
+  const attested = { ...grant, proofIdentity:'reader-proof' };
+  let current = attested;
+  const ordinary = openOrdinaryCutReader(history, store, () => current);
+  expect(ordinary.cut()).toMatchObject({ position:1, anchor:'anchor-1', proofIdentity:'reader-proof' });
+  current = undefined;
+  expect(ordinary.cut()).toBeUndefined();
+});
 
 describe('authorized reader delivery', () => {
   it('freezes 257 acts, recovers a lost response, and leaves a later append for the next window', () => {

@@ -112,19 +112,16 @@ export type OrdinaryReaderCut = Readonly<Position & { key: string; reader: strin
 
 export function openHistoryReader(history: OrderedHistory, store: ReaderStore, current: () => HistoryGrant | undefined,
   filter?: { readonly revision: string; isOwn(act: Readonly<Act>): boolean }, matchConsumer?: NativeMatchConsumer) {
-  return openReader(history, store, current, filter, matchConsumer);
+  return openReader(history, store, current, filter, matchConsumer).reader;
 }
 
 /** Trusted host enrollment. The ordinary reader's public shape stays the same. */
 export function openOrdinaryCutReader(history: OrderedHistory, store: ReaderStore, current: () => HistoryGrant | undefined) {
-  let cut: () => OrdinaryReaderCut | undefined = () => undefined;
-  const reader = openReader(history, store, current, undefined, undefined, read => { cut = read; });
-  return { reader, cut: () => cut() };
+  return openReader(history, store, current);
 }
 
 function openReader(history: OrderedHistory, store: ReaderStore, current: () => HistoryGrant | undefined,
-  filter?: { readonly revision: string; isOwn(act: Readonly<Act>): boolean }, matchConsumer?: NativeMatchConsumer,
-  bindOrdinaryCut?: (read: () => OrdinaryReaderCut | undefined) => void) {
+  filter?: { readonly revision: string; isOwn(act: Readonly<Act>): boolean }, matchConsumer?: NativeMatchConsumer) {
   const initial = current();
   const validKey = (value: unknown) => typeof value === 'string' && value.length > 0 && value.length <= 256;
   if (!initial || initial.session !== history.session || !validKey(initial.reader) || !validKey(initial.revision) ||
@@ -199,7 +196,7 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
   function qualified(w: Window | undefined): w is Window {
     return !!w && w.binding === binding && !w.denied && w.verified === w.cut && history.witness(w.cut) === w.witness;
   }
-  bindOrdinaryCut?.(() => {
+  function cut(): OrdinaryReaderCut | undefined {
     if (!proof || matchEnabled || filter !== undefined || reversalEnabled || permitsReversal() || !authorized()) return undefined;
     return store.transaction(key, tx => {
       const state = tx.read();
@@ -208,8 +205,8 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
           history.witness(tail) !== state.anchor || !mayReadSpan(0, tail) || !authorized()) return undefined;
       return Object.freeze({ key, reader, revision, proofIdentity: proof, position: state.position, anchor: state.anchor });
     });
-  });
-  return {
+  }
+  const readerDoor = {
     /** Only the trusted host drives this private work step. Progress is never served as a public count. */
     qualify(): 'pending' | 'ready' | 'unavailable' {
       if (!authorized()) return 'unavailable';
@@ -326,4 +323,5 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
     },
     dispose() { disposed = true; },
   };
+  return { reader: readerDoor, cut };
 }

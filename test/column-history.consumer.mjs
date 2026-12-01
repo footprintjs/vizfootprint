@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
-function definition(extra = false) {
+export function definition(extra = false) {
   return {
     data: { cases: { key: 'id', rows: [
       { id: 'case-a', category: 'A', ...(extra && { agentAnswer: 'Healthy' }) },
@@ -18,7 +18,7 @@ function definition(extra = false) {
 const identity = { stream: 'column-test', generation: 'one', dataRevision: 'old-rows' };
 const unavailable = { status: 'unavailable' };
 const cells = [{ key: 'case-a', value: 'Healthy' }, { key: 'case-b', value: 'Investigate' }];
-const extension = () => ({ definition: definition(true), column: 'agentAnswer', cells,
+export const extension = () => ({ definition: definition(true), column: 'agentAnswer', cells,
   dataRevision: 'new-rows', expectedSource: 'old-pointer' });
 const saved = [{
   id: 'p1', name: 'formerly saved',
@@ -27,13 +27,17 @@ const saved = [{
 }];
 const bookmark = id => [{ id, name: 'bookmark ' + id, commitId: 's1', by: 'user', at: '2026-11-21T00:00:00Z' }];
 
-function host() {
+export function host() {
   const grant = { reader: 'fixture', revision: 'policy', proofIdentity: 'approved-policy', allows: () => true };
   const states = new Map(), receipts = new Map();
   let installed;
   let currentGrant = grant;
+  let checkGrant;
   const options = {
-    current: () => currentGrant,
+    current: () => {
+      checkGrant?.();
+      return currentGrant;
+    },
     store: { transaction(key, effect) {
       return effect({
         read: () => structuredClone(states.get(key)),
@@ -44,7 +48,9 @@ function host() {
     } },
   };
   return {
-    options, states, revoke: () => { currentGrant = undefined; }, get installed() { return installed; },
+    options, states, revoke: () => { currentGrant = undefined; },
+    checkGrant: check => { checkGrant = check; },
+    get installed() { return installed; },
     commit: async plan => {
       assert.equal(plan.expectedSource, 'old-pointer');
       for (const [capsule, key] of [[plan.sourceCheckpoint, plan.sourceReader.key],
@@ -72,7 +78,7 @@ async function deliver(owner) {
   return { id, acts: page.acts };
 }
 
-async function setup(api) {
+export async function setup(api) {
   const app = host();
   const owner = api.openColumnHistory(definition(), identity, app.options);
   const selected = await owner.select('category', 'A');
