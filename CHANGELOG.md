@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Browser hosts can register read-only point selections and path names on an existing Viz port. The registration withholds pending results after disposal or grant replacement. Hosts authorize the full projection and the actual recipient at send.
 - A trusted live Viz host can opt into serving recorded native point/highlight links in ordered history. The host must recheck the current grant and exact delivery or inbox application. The first format serves only links with proof from a live native append.
 
 ## 2.11.0 — 2026-12-01
