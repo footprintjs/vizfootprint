@@ -39,8 +39,7 @@ import type { InteractionSession } from '../session/index.js';
 import type { CellValues, DispatchAction, DispatchResult, AnalysisCommit, FilterRange, LayerInfo, ProposeChartResult, WalkAsk, WhyTarget } from '../session/index.js';
 import { SURFACE_PARTS, SURFACE_PART_NAMES } from './surfaceParts.js';
 import { basisOf } from './basis.js';
-import { narrowParts } from './narrow.js';
-import type { Omission, SinceDisclosure } from './narrow.js';
+import { overviewReader, type FullOverview } from './overviewReader.js';
 import { analysisResultProjector } from './compactAnalysis.js';
 import type { VizCompactAnalysisResult } from './compactAnalysis.js';
 
@@ -488,32 +487,7 @@ const WHATS_HERE_SCHEMA = {
 export const HIDDEN_NOT_ERASED = 'Hidden, not erased — the statistics remember.';
 
 
-/**
- * How many recent POSITIONS a port remembers the full answer at, so a `since`
- * from one of them can be proven rather than guessed.
- *
- * Small on purpose. A reader's loop is *ask in full once, then `since` every
- * turn*, and each of those answers is itself remembered at its own position —
- * so four covers that loop with room for a reader that skipped a turn or two,
- * and a reader who has fallen further behind is told so (`not-held`) and
- * served in full. Remembering more would mean holding more copies of the
- * largest thing this library serves in order to help a case the honest answer
- * already handles.
- */
-export const LENS_MEMO_DEPTH = 4;
-
-/** One position this port answered at, and the FULL answer it served there. */
-interface RememberedAnswer {
-  readonly full: Record<string, unknown>;
-  readonly serialized: string;
-  /**
-   * Two DIFFERENT full answers were served at this position — the data
-   * refreshed, or a record beside the log moved, without the cursor moving. A
-   * reader holds one of them and this port cannot tell which, so a delta from
-   * here cannot be proven and is refused rather than guessed.
-   */
-  readonly ambiguous: boolean;
-}
+export { LENS_MEMO_DEPTH } from './overviewReader.js';
 
 /** What the reader asked for: the parts, and the position they already hold. */
 type LensArgs = { readonly of?: ReadonlySet<string>; readonly since?: string } | { readonly error: string };
@@ -1044,44 +1018,12 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     }
   }
 
-  /**
-   * The last few positions this port answered at, so a `since` from one of
-   * them is PROVEN against the answer that was actually served rather than
-   * recomputed from a fold that may have moved for another reason. Keyed by
-   * `asOf`, which is what a reader hands back. See {@link LENS_MEMO_DEPTH}.
-   */
-  const memo = new Map<string, RememberedAnswer>();
-
-  /**
-   * Remember the FULL answer at this position — on every call, narrowed or
-   * not, because after applying a delta a reader HOLDS the full answer at the
-   * position it was made at, and that is exactly what the next `since` names.
-   *
-   * Two different answers at one position mark it ambiguous, for good: a
-   * reader holds one of them and nothing here can say which.
-   */
-  function remember(asOf: string, full: Record<string, unknown>): void {
-    const serialized = JSON.stringify(full);
-    const held = memo.get(asOf);
-    if (held !== undefined) {
-      if (held.serialized !== serialized) memo.set(asOf, { full, serialized, ambiguous: true });
-      return;
-    }
-    memo.set(asOf, { full, serialized, ambiguous: false });
-    // oldest position first out — a Map keeps insertion order, and re-serving at a
-    // position it already holds does not move that position back to the front
-    for (const oldest of memo.keys()) {
-      if (memo.size <= LENS_MEMO_DEPTH) break;
-      memo.delete(oldest);
-    }
-  }
-
   /** The WHOLE answer, before any narrowing: what the session decided, plus the answer's own stamp. */
-  async function fullAnswer(): Promise<Record<string, unknown>> {
+  async function fullAnswer(actors: boolean): Promise<FullOverview> {
     // Token-lean projection of the encoding plane: the NAMES that fit each
     // channel (`accepts`) instead of every column's verdict — a refusal's
     // sentence arrives with the refusal, when the agent asks.
-    const o = selectionActors ? await session.overview({ selectionActors: true }) : await session.overview();
+    const o = actors ? await session.overview({ selectionActors: true }) : await session.overview();
     // `effective.bindings` already rides as `effectiveEncodings`; per view only what FOLLOWS and what was REFUSED stay
     return {
       ok: true,
@@ -1101,59 +1043,12 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     };
   }
 
-  /**
-   * Serve `whats_here`, narrowed to what this reader asked for.
-   *
-   * With no `of` and no `since` the answer is the whole thing, byte for byte —
-   * that is the law the rest of this hangs off, and it is why the narrowing
-   * runs through one path rather than being special-cased away.
-   */
-  async function callWhatsHere(args: Record<string, unknown>): Promise<VizToolResult> {
+  const serveOverview = overviewReader(session, selectionActors, opts?.readPosition, fullAnswer);
+
+  function callWhatsHere(args: Record<string, unknown>) {
     const asked = readLensArgs(args);
     if ('error' in asked) return { ok: false, reason: 'PAYLOAD_INVALID', detail: asked.error };
-    const full = await fullAnswer();
-    const asOf = full['asOf'] as string;
-    // look the reader's position up BEFORE remembering this one: a `since` naming
-    // the CURRENT position must mean the answer served there last, not this one
-    const held = asked.since === undefined ? undefined : memo.get(asked.since);
-    remember(asOf, full);
-
-    let previous: Record<string, unknown> | undefined;
-    let since: SinceDisclosure | undefined;
-    if (asked.since !== undefined) {
-      if (held === undefined) {
-        since = {
-          requested: asked.since,
-          served: 'full',
-          reason: 'not-held',
-          detail: `no answer served at position ${asked.since} is still held — this port remembers the last ${LENS_MEMO_DEPTH} positions it answered at, so what follows is the whole answer`,
-        };
-      } else if (held.ambiguous) {
-        since = {
-          requested: asked.since,
-          served: 'full',
-          reason: 'not-held',
-          detail: `position ${asked.since} named more than one answer in this session — the data or a record beside the log moved while the cursor did not — so a delta from it cannot be proven; what follows is the whole answer`,
-        };
-      } else {
-        previous = held.full;
-        since = { requested: asked.since, served: 'delta' };
-      }
-    }
-
-    const narrowed = narrowParts(full, {
-      ...(asked.of === undefined ? {} : { wanted: asked.of }),
-      ...(previous === undefined ? {} : { previous }),
-    });
-    const omitted: readonly Omission[] = narrowed.omitted;
-    return {
-      ok: true,
-      ...narrowed.parts,
-      basis: full['basis'],
-      ...(since === undefined ? {} : { since }),
-      // absent when nothing was left out, so the whole answer is byte-identical to what it always was
-      ...(omitted.length === 0 ? {} : { omitted }),
-    };
+    return serveOverview(asked);
   }
   return {
     ...(history && { selectionHistory: history }),

@@ -4,6 +4,8 @@
 
 - A trusted same-process Viz host can opt into human approval for one point selection at an attached current tip. The live receipt binds the spent decision to the exact native commit.
 
+- Browser hosts can enable `readPosition` on an individual agent port to reconstruct its complete overview after a bookmark. The position belongs to the live reader and its current grant. A bookmark can change the overview while its selection offer stays valid.
+
 ## 2.6.0 — 2026-12-01
 
 Viz 2.6.0 adds an opt-in way to carry accepted ordered history across one compatible, unused column. The migration supports one exclusive dashboard and session, a fixed keyed inline table, and a drained ordinary ordered-history reader. The existing definition and row values stay intact. The reopened reader retains its accepted position and witness, and the next commit ID follows the source allocator even when a prior reservation is absent from the journal.

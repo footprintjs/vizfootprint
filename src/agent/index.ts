@@ -33,6 +33,7 @@ export type {
   VizProposeChartResult,
   VizPortRefusal,
 } from './vizAsTools.js';
+export type { OverviewReadGrant } from './port.js';
 export type { SelectionHistoryGrant } from '../session/selectionHistoryReader.js';
 export type { SelectionHistoryTool } from './selectionChanges.js';
 export { whatLanded } from './landed.js';
@@ -47,7 +48,7 @@ export type { VizLanded } from './landed.js';
 export { SURFACE_PARTS, SURFACE_PART_NAMES, PART_SCOPES, PART_STABILITIES, CACHE_CLASSES, cacheClassOf } from './surfaceParts.js';
 export type { SurfacePart, PartScope, PartStability, CacheClass } from './surfaceParts.js';
 export { applySurfaceDelta, isListDelta, ENVELOPE_KEYS } from './narrow.js';
-export type { Omission, OmissionReason, SinceDisclosure, ListDelta, ApplyResult } from './narrow.js';
+export type { Omission, OmissionReason, SinceDisclosure, OverviewPositionDisclosure, ListDelta, ApplyResult } from './narrow.js';
 export type { AnswerBasis } from './basis.js';
 
 // Re-export the declare + connect halves so `vizfootprint/agent` is the one L5 entry.
