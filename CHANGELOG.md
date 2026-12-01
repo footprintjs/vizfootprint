@@ -6,6 +6,8 @@
 
 - Kernel explanations preserve reported outside inputs, started calls (including calls with no named targets), and outside-input evidence gaps from supporting readers. The tool description explains these limitations and keeps the warning that a false limit flag does not establish completeness.
 
+- Scalar explanations cite state only when the analysis binds its output to a key in the same run. Custom analysis authors can use `readRecordedScalar` for direct state reads. Other scalar results remain available and report missing kernel evidence.
+
 ## 2.0.0 — 2026-11-27
 
 A major, because a definition that built on 1.0.0 can now be refused: a

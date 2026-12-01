@@ -44,6 +44,7 @@ import { parseAgentCall } from '../log/agentCall.js';
 // no importer outside this package has asked for it — PACKAGING.md, Law 2.
 import { replayInput } from '../log/log.js';
 import { NO_RELATED_ROWS, type AnalysisRunInput, type ColumnsOutput, type RelatedRows, type TableOutput } from '../analysis/index.js';
+import { recordedScalarKey } from '../analysis/scalarProvenance/index.js';
 // The read-across permission: an analysis may read a table beside its own only
 // where a declared relation joins the two (`../def/README.md`, "Relations").
 // Imported from the module that OWNS relations, not the def barrel — the same
@@ -5279,9 +5280,7 @@ class InteractionSessionImpl implements InteractionSession {
         // the test really ran, and its ledger row is right there in `baseProv`.
         if (analysis.kind === 'test') this.noteAnalysisProvenance(id, baseProv);
       } else if (output.as === 'scalar') {
-        // The scalar's kernel key is the (unique) committed state key holding its
-        // value; unresolved (ambiguous/absent) → `why()` reports a kernel miss.
-        const kernelKey = this.resolveScalarKernelKey(run.snapshot, output.value);
+        const kernelKey = recordedScalarKey(run.snapshot, output);
         this.noteAnalysisProvenance(id, { ...baseProv, ...(kernelKey !== undefined ? { kernelKey } : {}) });
       } else {
         // table / geometry — indexed for `why({kind:'hypothesis'})`; no scalar key
@@ -5329,14 +5328,6 @@ class InteractionSessionImpl implements InteractionSession {
       if (onPath.has(prov.declaringCommitId)) return prov;
     }
     return made.length === 1 ? made[0] : undefined;
-  }
-
-  /** The unique committed state key whose value === `value`, or undefined if 0/≥2 match. */
-  private resolveScalarKernelKey(snapshot: RuntimeSnapshot | undefined, value: unknown): string | undefined {
-    if (!snapshot) return undefined;
-    const state = snapshot.sharedState;
-    const hits = Object.keys(state).filter((k) => state[k] === value);
-    return hits.length === 1 ? hits[0] : undefined;
   }
 
   // ── proposeChart (RP-3: ledger-gated agent-authored charts) ──────────────────
