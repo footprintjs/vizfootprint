@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { vizAsTools } from 'vizfootprint/agent';
 import { buildDashboard } from 'vizfootprint/def';
-import { openOrderedHistory, restoreOrderedHistory } from 'vizfootprint/session';
+import { openHistoryReader, openOrderedHistory, restoreOrderedHistory } from 'vizfootprint/session';
 import { registerRecordIndex } from '../../../log/recordIndex.js';
 import { LinkHost } from './host.coverage.helpers.mjs';
 
@@ -96,6 +96,52 @@ it('delivers the native link and later human brush and recovers pending and acce
   expect(JSON.parse(issue(retry).body).acts.map(row=>row.id)).toEqual(['s4']);
 });
 
+it('publishes the proved link once and preserves a failure after landing', async () => {
+  const {history,host,link}=fixture();
+  const {session}=history;
+  const recipient=host.connect();
+  const {reader}=host.open(history,recipient);
+  const failure=new Error('post-land failure');
+  const landed=session.landed.bind(session);
+  const callback=vi.spyOn(session,'landed').mockImplementationOnce(record=>{
+    landed(record);
+    throw failure;
+  });
+  const published=[];
+  session.log.port.listen(()=>{
+    published.push({ head:session.head, cursor:session.cursor(), page:issue(reader) });
+  });
+  try {
+    await expect(link(session)).rejects.toBe(failure);
+  } finally {
+    callback.mockRestore();
+  }
+  expect(session.log.records).toHaveLength(1);
+  expect(session.gaps().at(-1)).toMatchObject({code:'effect-failed',target:'s1'});
+  expect(published).toHaveLength(1);
+  const [release]=published;
+  expect(release).toMatchObject({head:'s1',cursor:'s1'});
+  expect(JSON.parse(release.page.body).acts).toMatchObject([{id:'s1',kind:'link'}]);
+  settle(host,recipient,reader,release.page);
+});
+
+it('does not issue protected proof if the link record has no completed journal landing', async () => {
+  const {history,host,link}=fixture();
+  const recipient=host.connect();
+  const {reader}=host.open(history,recipient);
+  const failure=new Error('before journal landing');
+  const callback=vi.spyOn(history.session,'landed').mockImplementationOnce(()=>{throw failure;});
+  try {
+    await expect(link(history.session)).rejects.toBe(failure);
+  } finally {
+    callback.mockRestore();
+  }
+  expect(history.session.log.records).toHaveLength(1);
+  expect(history.complete).toBe(false);
+  expect(reader.qualify()).toBe('unavailable');
+  expect(reader.issue()).toBeUndefined();
+});
+
 it('revalidates the exact inbox ID and bytes before accepting or recovering', async () => {
   const {host,endpoint,reader,key,page} = await linkWindow();
   const alienId = crypto.randomUUID();
@@ -118,6 +164,12 @@ it('revalidates the exact inbox ID and bytes before accepting or recovering', as
   expect(host.sendAcceptance(reader,endpoint,page.id)).toBe(false);
   host.replaceReceipt(key,page.id,entry=>({...entry, linkApplication:{id:page.id,body:page.body+' '}}));
   expect(host.sendAcceptance(reader,endpoint,page.id)).toBe(false);
+  host.replaceReceipt(key,page.id,entry=>({...entry,link:undefined}));
+  expect(host.sendAcceptance(reader,endpoint,page.id)).toBe(false);
+  for (const body of ['{','x'.repeat(8193)]) {
+    host.replaceReceipt(key,page.id,entry=>({...entry,link:receipt.link,linkApplication:{id:page.id,body}}));
+    expect(host.sendAcceptance(reader,endpoint,page.id)).toBe(false);
+  }
   host.replaceReceipt(key,page.id,()=>receipt);
   host.replaceInbox(key,page.id,alienId,page.body);
   expect(host.sendAcceptance(reader,endpoint,page.id)).toBe(false);
@@ -128,6 +180,53 @@ it('revalidates the exact inbox ID and bytes before accepting or recovering', as
   expect(host.sendAcceptance(reader,endpoint,page.id)).toBe(true);
   expect(host.receive(endpoint)).toEqual({id:page.id,status:'accepted'});
   expect(host.snapshot(key)).toEqual(settled);
+});
+
+it('refuses an unbound protected partition before the reader can issue', () => {
+  const {history}=fixture();
+  const grant={session:history.session,reader:'link',revision:'one',allows:()=>true};
+  const receiver={};
+  const openPartition=vi.fn(()=>false);
+  const consumer={format:'native-link-v1',receiver,currentReceiver:()=>receiver,openPartition,hasApplied:()=>false};
+  const store={transaction:vi.fn()};
+  expect(()=>openHistoryReader(history,store,()=>grant,undefined,consumer))
+    .toThrow('native link consumer or store partition unavailable');
+  expect(openPartition).toHaveBeenCalledTimes(1);
+  expect(store.transaction).not.toHaveBeenCalled();
+});
+
+it('withholds a first page when its grant changes after projection', async () => {
+  const {history,host,link}=fixture();
+  const endpoint=host.connect();
+  let pageReads;
+  const {reader,key}=host.open(history,endpoint,'native-link-v1',()=>{
+    if (pageReads===undefined) return true;
+    return ++pageReads===1;
+  });
+  expect((await link(history.session)).ok).toBe(true);
+  expect(reader.qualify()).toBe('ready');
+  const id=reader.issue();
+  const starting=host.snapshot(key);
+  pageReads=0;
+  expect(JSON.parse(reader.page(id))).toEqual({status:'unavailable'});
+  expect(host.snapshot(key)).toEqual(starting);
+  pageReads=undefined;
+  expect(JSON.parse(reader.page(id)).acts).toMatchObject([{id:'s1',kind:'link'}]);
+});
+
+it('serves the ordinary prefix before a restored link missing live proof', async () => {
+  const f=fixture();
+  expect((await f.pick(f.history.session)).ok).toBe(true);
+  expect((await f.link(f.history.session)).ok).toBe(true);
+  const checkpoint=await f.history.checkpoint();
+  const restored=await restoreOrderedHistory(f.create,identity,checkpoint.body,checkpoint.sha256);
+  const endpoint=f.host.connect();
+  const {reader,key}=f.host.open(restored,endpoint);
+  const page=issue(reader);
+  expect(JSON.parse(page.body)).toMatchObject({status:'ready',boundary:'open',acts:[{id:'s1'}]});
+  settle(f.host,endpoint,reader,page);
+  expect(f.host.snapshot(key).state.position).toBe(1);
+  expect(reader.issue()).toBeUndefined();
 });
 
 it('recovers the original pending page on explicit re-enrollment and fences revoked or replaced sends', async () => {
@@ -369,6 +468,27 @@ it('keeps the ordinary append when the log cannot detach the native link value',
   expect(reader.qualify()).toBe('ready');
   expect(reader.issue()).toBeUndefined();
   expect(f.host.snapshot(key).state.position).toBe(0);
+});
+
+it('keeps a detached but mismatched record value out of the protected reader', async () => {
+  const f=fixture();
+  const originalClone=globalThis.structuredClone;
+  const clone=vi.spyOn(globalThis,'structuredClone').mockImplementation((value,options)=>{
+    const detached=originalClone(value,options);
+    if (value?.source==='bar' && value?.target==='scatter' && value?.response==='highlight') {
+      detached.response='none';
+    }
+    return detached;
+  });
+  try {
+    expect((await f.link(f.history.session)).ok).toBe(true);
+  } finally {
+    clone.mockRestore();
+  }
+  expect(f.history.at(0)).toMatchObject({id:'s1',kind:'link',value:{response:'none'}});
+  const {reader}=f.host.open(f.history,f.host.connect());
+  expect(reader.qualify()).toBe('ready');
+  expect(reader.issue()).toBeUndefined();
 });
 
 it('bounds endpoint work and the full escaped page without advancing past an oversized link', async () => {

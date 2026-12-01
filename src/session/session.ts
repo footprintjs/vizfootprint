@@ -42,7 +42,7 @@ import { parseAgentCall } from '../log/agentCall.js';
 // The record → re-landing input translation, one owner for both replays (the
 // L1 `replayLog` and this session's own `replay`). Not on the `/log` barrel:
 // no importer outside this package has asked for it — PACKAGING.md, Law 2.
-import { landed as recordLanding, side, hydrateNavigation, bookmarkCounter, commitCounter, restoreCommitCounter, savedCounter, undoRows, prepareUndoLanding } from './orderedHistory/recording.js';
+import { landed as recordLanding, side, hydrateNavigation, bookmarkCounter, commitCounter, restoreCommitCounter, savedCounter, undoRows, prepareUndoLanding, rememberLinkLanding } from './orderedHistory/recording.js';
 import { dispatchNativeUndo, takeNativeUndo, type UndoOperation } from './orderedHistory/undo/operation.js';
 import { rowIdOf } from './rowIdentity.js';
 import { listSessionPaths, pathToRewind } from './pathQueries.js';
@@ -811,7 +811,7 @@ class InteractionSessionImpl implements InteractionSession {
    */
   private landed(record: CommitRecord): void { this.#landRecord(record); }
 
-  #landRecord(record: CommitRecord, operation?: UndoOperation, link?: LinkDecl): void {
+  #landRecord(record: CommitRecord, operation?: UndoOperation): void {
     // Ref routing reads its own HEAD, not these pointers. The assignments in
     // finally keep an already-landed record visible even if routing fails;
     // the owning publication scope then repairs the current fold and reports
@@ -826,7 +826,7 @@ class InteractionSessionImpl implements InteractionSession {
       // Failure finalization folds this current head before announcing it.
       this._head = this._cursor = record.id;
       const proved = undo && routed?.name === undo.ref && this.refs.currentBranch() === undo.ref && this.refs.tipOf(undo.ref) === record.id;
-      recordLanding(this, record, routed && !routed.created, operation, proved ? undo : undefined, link);
+      recordLanding(this, record, routed && !routed.created, operation, proved ? undo : undefined);
     }
   }
 
@@ -3426,7 +3426,8 @@ class InteractionSessionImpl implements InteractionSession {
         value,
         cause: stamped,
       });
-      this.#landRecord(record, undefined, value ?? undefined);
+      try { this.landed(record); }
+      finally { rememberLinkLanding(this, record, value); }
       if (value === null) {
         this.activeLinks.delete(id);
         this.activeLinkCommits.delete(id); // R4
@@ -3435,7 +3436,6 @@ class InteractionSessionImpl implements InteractionSession {
         this.activeLinkCommits.set(id, record.id);
       }
       const linked = applyLinkOverrides(this.runtime.links, this.activeLinks).edges.find((e) => e.id === id);
-
       return { ok: true, verb: 'link', intent, commit: record, ...(linked !== undefined ? { linked } : {}) };
     });
   }

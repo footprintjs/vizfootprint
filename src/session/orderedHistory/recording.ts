@@ -49,19 +49,23 @@ export function prepareUndoLanding(session: InteractionSession, record: CommitRe
   }
 }
 export function landed(session: InteractionSession, record: CommitRecord, advanced: boolean | undefined,
-  operation?: UndoOperation, undo?: UndoWitness, link?: LinkDecl): void {
+  operation?: UndoOperation, undo?: UndoWitness): void {
   const r = active.get(session);
   if (!r) return;
-  const entry: Extract<Entry, { kind: 'commit' }> = {
+  r.entries.push({
     kind: 'commit', id: record.id, witness: crypto.randomUUID(),
     ...(advanced === undefined ? {} : {routed: advanced ? 'advance' : 'start'}),
     ...(operation && undo && advanced && samePrefix(r.entries, operation) &&
       recordCount(session.log) === r.commits + 1 ? { undo } : {}),
-  };
-  r.entries.push(entry);
-  if (link && !r.imported && recordCount(session.log) === r.commits + 1) rememberNativeLink(session.log, entry, record, link);
+  });
   r.commits++;
   if (record.cause.replayed) r.imported = true;
+}
+/** Bind the validated link to the completed journal landing before publication releases it. */
+export function rememberLinkLanding(session: InteractionSession, record: CommitRecord, link: LinkDecl | null): void {
+  if (link === null || !complete(session)) return;
+  const entry = active.get(session)?.entries.at(-1);
+  if (entry?.kind === 'commit') rememberNativeLink(session.log, entry, record, link);
 }
 export function side(session: InteractionSession, actor: unknown, act: SideAct, at?: string | null): void {
   const rows = active.get(session)?.entries;

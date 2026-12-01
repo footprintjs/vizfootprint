@@ -100,11 +100,7 @@ function projectAct(history: OrderedHistory, position: number, act: Act, matchEn
     const link = projectNativeLink(history, position, act, byteLimit);
     if (link === undefined) return unsupported;
     if (link === 'too-large') return tooLarge;
-    for (const [key, value] of Object.entries(act)) {
-      if (key === 'value') continue;
-      const issue = flatValueIssue(value);
-      if (issue) return issue;
-    }
+    // The native projection supplies fixed commit metadata and has already bounded the edge ID.
     return { ...act, value: link };
   }
   let projected = act;
