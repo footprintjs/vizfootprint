@@ -124,7 +124,7 @@ export type { RestorableSaved, RestorableBookmark, RestoreResult, SavedClause, S
 export { openOrderedHistory, restoreOrderedHistory, ORDERED_ACT_KINDS } from './orderedHistory/journal.js';
 export type { OrderedHistory, OrderedActKind, Checkpoint, OrderedHistoryOptions } from './orderedHistory/journal.js';
 export { openHistoryReader } from './orderedHistory/reader.js';
-export type { HistoryGrant, NativeMatchConsumer, NativeUndoConsumer, ReaderState, ReaderStore, ReaderTransaction } from './orderedHistory/reader.js';
+export type { HistoryGrant, NativeLinkConsumer, NativeMatchConsumer, NativeUndoConsumer, ReaderState, ReaderStore, ReaderTransaction } from './orderedHistory/reader.js';
 
 export { openColumnHistory, reopenColumnHistory } from './columnHistory/owner.js';
 export type { ColumnHistoryExtension, ColumnHistoryPublication, ColumnHistoryReader, ColumnHistoryTicket } from './columnHistory/owner.js';

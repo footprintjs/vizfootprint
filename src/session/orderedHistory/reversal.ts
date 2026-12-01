@@ -1,4 +1,4 @@
-import type { CommitRecord } from '../../log/index.js';
+import type { CauseSelectionSession, CommitRecord } from '../../log/index.js';
 import { recordById } from '../../log/recordIndex.js';
 import type { OrderedHistory } from './journal.js';
 import { nativeEntries } from './nativeEntries.js';
@@ -17,14 +17,14 @@ function matches(record: CommitRecord, act: Extract<Act, { computedBy: unknown }
     record.cause.requestedBy === act.by && record.cause.computedBy === act.computedBy;
 }
 
-function provesPair(history: OrderedHistory, rows: readonly Entry[], position: number,
+function provesPair(log: CauseSelectionSession, rows: readonly Entry[], position: number,
   brush: DeliveredAct, clear: DeliveredAct): boolean {
   if (brush.kind !== 'filter' || clear.kind !== 'clear') return false;
   const earlier = rows[position], later = rows[position + 1];
   if (earlier?.kind !== 'commit' || later?.kind !== 'commit' ||
       earlier.id !== brush.id || later.id !== clear.id || earlier.routed === undefined || later.routed !== 'advance') return false;
-  const start = recordById(history.session.log, earlier.id);
-  const end = recordById(history.session.log, later.id);
+  const start = recordById(log, earlier.id);
+  const end = recordById(log, later.id);
   if (!start || !end || start.kind !== 'interval' || end.kind !== 'interval' ||
       end.parent !== start.id || end.value !== null || clear.value !== null ||
       start.viewId !== end.viewId || start.field !== end.field || !ordinary(start) || !ordinary(end) ||
@@ -34,14 +34,15 @@ function provesPair(history: OrderedHistory, rows: readonly Entry[], position: n
 }
 
 /** Called only for an authorized, unfiltered page, after ordinary admission. */
-export function annotateReversals(history: OrderedHistory, from: number, body: string): string | undefined {
+export function annotateReversals(history: OrderedHistory, from: number, body: string, canonicalLog?: CauseSelectionSession): string | undefined {
   const rows = nativeEntries.get(history);
   if (!rows) return undefined;
+  const log = canonicalLog ?? history.session.log;
   const page = JSON.parse(body) as { acts: DeliveredAct[] };
   let marked = false;
   for (let i = 0; i + 1 < page.acts.length; i++) {
     const brush = page.acts[i]!;
-    if (provesPair(history, rows, from + i, brush, page.acts[i + 1]!)) {
+    if (provesPair(log, rows, from + i, brush, page.acts[i + 1]!)) {
       brush.nettedOut = true;
       marked = true;
     }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A trusted live Viz host can opt into serving recorded native point/highlight links in ordered history. The host must recheck the current grant and exact delivery or inbox application. The first format serves only links with proof from a live native append.
+
 ## 2.12.0 — 2026-12-01
 
 `registerVizFrontendTools` from `vizfootprint/browser` registers two read-only tools on an existing Viz port. `whats_here` returns the active scalar point selections and their current offer stamp. `paths` returns live path names.
