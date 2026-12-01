@@ -163,7 +163,7 @@ describe('ordered history reversal disclosure', () => {
         const body = r.reader.page(id);
         const bodyWithoutId = body.replace(id, '<same-id>');
         const reads = lookup.mock.calls.map(([, recordID]) => recordID);
-        return { byteLength: bytes(body), reply: JSON.parse(body), bodyWithoutId, reads, state: db.snapshot()[0][1].state };
+        return { history: h, store: db.snapshot(), id, body, byteLength: bytes(body), reply: JSON.parse(body), bodyWithoutId, reads };
       } finally { lookup.mockRestore(); }
     }
     const small = await sample(0);
@@ -175,7 +175,34 @@ describe('ordered history reversal disclosure', () => {
     const overflow = await sample(n + 1);
     const plain = await sample(n + 1, false);
     expect(overflow.bodyWithoutId).toBe(plain.bodyWithoutId);
-    expect(overflow.state.window.pending.through).toBe(plain.state.window.pending.through);
+    expect(overflow.store[0][1].state.window.pending.through).toBe(plain.store[0][1].state.window.pending.through);
+
+    // Both pages contain all three rows. Recovery depends on the actual saved
+    // form, so falling back to the plain body also makes it ordinarily readable.
+    for (const [sampled, needsDisclosure, byteLength] of [[exact, true, 8192], [overflow, false, 8171]]) {
+      const restored = await restore(sampled.history);
+      const saved = database(sampled.store);
+      const ordinary = bind(restored, saved);
+      if (needsDisclosure) {
+        expect(ordinary.reader.qualify()).toBe('unavailable');
+        expect(ordinary.reader.issue()).toBeUndefined();
+        expect(await ordinary.call(sampled.id)).toEqual({ status: 'unavailable' });
+        expect(ordinary.reader.accept(sampled.id)).toBe('unavailable');
+        expect(saved.snapshot()).toEqual(sampled.store);
+      }
+      const recovered = needsDisclosure ? bind(restored, saved, { disclose: true }) : ordinary;
+      expect(sampled.reply.acts).toHaveLength(3);
+      expect(sampled.byteLength).toBe(byteLength);
+      expect(recovered.issue()).toBe(sampled.id);
+      expect(recovered.reader.page(sampled.id)).toBe(sampled.body);
+      expect(await recovered.call(sampled.id)).toEqual(sampled.reply);
+      expect(recovered.reader.accept(sampled.id)).toBe('accepted');
+      expect(recovered.reader.accept(sampled.id)).toBe('accepted');
+      const after = saved.snapshot();
+      expect(after[0][1].state.position).toBe(3);
+      expect(ordinary.reader.accept(sampled.id)).toBe(needsDisclosure ? 'unavailable' : 'accepted');
+      expect(saved.snapshot()).toEqual(after);
+    }
     const spilled = await sample(n + (8192 - plain.byteLength) + 2);
     expect(spilled.reply).toMatchObject({ status: 'ready', boundary: 'open' });
     expect(spilled.reply.acts.map(a => a.kind)).toEqual(['select', 'filter']);
@@ -367,6 +394,59 @@ describe('ordered history reversal disclosure', () => {
     mutate = true;
     expect(await r.call(id)).toEqual({ status: 'unavailable' });
     expect(db.snapshot()[0][1].state.window).not.toHaveProperty('pending');
+  });
+
+  it('withholds the delivery if the base grant changes during the derived grant read', async () => {
+    const h = await pair();
+    const db = database();
+    const r = bind(h, db, { disclose: true });
+    const id = r.issue();
+    const before = db.snapshot();
+    Object.defineProperty(r.grant, 'discloseSamePageReversal', {
+      get() {
+        r.revoke();
+        return true;
+      },
+    });
+    const record = vi.spyOn(index, 'recordById');
+    try {
+      expect(await r.call(id)).toEqual({ status: 'unavailable' });
+      expect(record.mock.calls.map(([, id]) => id)).toEqual(['s1', 's2']);
+      expect(db.snapshot()).toEqual(before);
+    } finally { record.mockRestore(); }
+  });
+
+  it('withholds the plain fallback if the base grant changes during inconclusive native proof', async () => {
+    const h = await pair();
+    const db = database();
+    const r = bind(h, db, { disclose: true });
+    const id = r.issue();
+    const before = db.snapshot();
+    let count = 0;
+    const original = index.recordById;
+    const record = vi.spyOn(index, 'recordById').mockImplementation((log, recordID) => {
+      if (++count === 3) {
+        r.revoke();
+        return undefined;
+      }
+      return original(log, recordID);
+    });
+    try {
+      expect(await r.call(id)).toEqual({ status: 'unavailable' });
+      expect(record.mock.calls.map(([, id]) => id)).toEqual(['s1', 's2', 's1', 's2']);
+      expect(db.snapshot()).toEqual(before);
+    } finally { record.mockRestore(); }
+  });
+
+  it('serves ordinary rows through an ordered history wrapper without native journal identity', async () => {
+    const h = await pair();
+    const wrapper = { ...h, get complete() { return h.complete; } };
+    const ordinary = bind(wrapper, database());
+    const optedIn = bind(wrapper, database(), { disclose: true });
+    const plain = await ordinary.call(ordinary.issue());
+    expect(plain.acts.map(act => act.kind)).toEqual(['filter', 'clear']);
+    expect(plain.acts[0]).not.toHaveProperty('nettedOut');
+    expect(withoutId(await optedIn.call(optedIn.issue()))).toEqual(withoutId(plain));
   });
 
   it('does not write delivery bytes when the base grant is revoked during admission', async () => {
