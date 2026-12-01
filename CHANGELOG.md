@@ -4,6 +4,10 @@
 
 - An unfiltered ordered-history reader can opt in to marking a brush when its exact same-path clear appears on the same delivered page. The host grants this relationship separately from access to each act.
 
+## 2.3.0 — 2026-12-01
+
+The `selectionActors` option is available through `session.overview` and `vizAsTools`. When the source commit is unavailable, its actor fields are omitted.
+
 - Hosts can opt in to recorded selection actors with `selectionActors`. Active selections can name the requester and computer from the landing commit. Cleared selections keep the clearing commit ID and can name its requester.
 
 ## 2.2.0 — 2026-12-01
