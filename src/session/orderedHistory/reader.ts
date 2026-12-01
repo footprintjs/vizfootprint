@@ -102,7 +102,25 @@ function projectAct(history: OrderedHistory, position: number, act: Act, matchEn
   return projected;
 }
 
+export function historyReaderKey(history: OrderedHistory, reader: string, revision: string, filterRevision?: string,
+  format: 'viz.acts/1' | 'viz.acts/native-match-v1' = 'viz.acts/1'): string {
+  const { stream, generation, dataRevision } = history.identity;
+  return JSON.stringify([format, stream, generation, history.lineage, history.session.revision, dataRevision, reader, revision, filterRevision ?? null]);
+}
+
+export type OrdinaryReaderCut = Readonly<Position & { key: string; reader: string; revision: string; proofIdentity: string }>;
+
 export function openHistoryReader(history: OrderedHistory, store: ReaderStore, current: () => HistoryGrant | undefined,
+  filter?: { readonly revision: string; isOwn(act: Readonly<Act>): boolean }, matchConsumer?: NativeMatchConsumer) {
+  return openReader(history, store, current, filter, matchConsumer).reader;
+}
+
+/** Trusted host enrollment. The ordinary reader's public shape stays the same. */
+export function openOrdinaryCutReader(history: OrderedHistory, store: ReaderStore, current: () => HistoryGrant | undefined) {
+  return openReader(history, store, current);
+}
+
+function openReader(history: OrderedHistory, store: ReaderStore, current: () => HistoryGrant | undefined,
   filter?: { readonly revision: string; isOwn(act: Readonly<Act>): boolean }, matchConsumer?: NativeMatchConsumer) {
   const initial = current();
   const validKey = (value: unknown) => typeof value === 'string' && value.length > 0 && value.length <= 256;
@@ -114,11 +132,10 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
   const proof = grant.proofIdentity;
   const binding = proof ? 'attested:' + proof : 'live:' + crypto.randomUUID();
   const filterRevision = filter?.revision;
-  const {stream, generation, dataRevision} = history.identity;
-  const scope = [stream, generation, history.lineage, history.session.revision, dataRevision, reader, revision, filterRevision ?? null];
-  const legacyKey = JSON.stringify(['viz.acts/1', ...scope]);
+  const legacyKey = historyReaderKey(history, reader, revision, filterRevision);
   const matchEnabled = matchConsumer !== undefined;
-  const key = matchEnabled ? JSON.stringify(['viz.acts/native-match-v1', ...scope]) : legacyKey;
+  const key = matchEnabled
+    ? historyReaderKey(history, reader, revision, filterRevision, 'viz.acts/native-match-v1') : legacyKey;
   const receiver = matchConsumer?.receiver;
   function receiverIsCurrent(): boolean {
     if (!matchConsumer) return true;
@@ -179,7 +196,17 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
   function qualified(w: Window | undefined): w is Window {
     return !!w && w.binding === binding && !w.denied && w.verified === w.cut && history.witness(w.cut) === w.witness;
   }
-  return {
+  function cut(): OrdinaryReaderCut | undefined {
+    if (!proof || matchEnabled || filter !== undefined || reversalEnabled || permitsReversal() || !authorized()) return undefined;
+    return store.transaction(key, tx => {
+      const state = tx.read();
+      const tail = history.length;
+      if (!state || state.window !== undefined || state.position !== tail ||
+          history.witness(tail) !== state.anchor || !mayReadSpan(0, tail) || !authorized()) return undefined;
+      return Object.freeze({ key, reader, revision, proofIdentity: proof, position: state.position, anchor: state.anchor });
+    });
+  }
+  const readerDoor = {
     /** Only the trusted host drives this private work step. Progress is never served as a public count. */
     qualify(): 'pending' | 'ready' | 'unavailable' {
       if (!authorized()) return 'unavailable';
@@ -296,4 +323,5 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
     },
     dispose() { disposed = true; },
   };
+  return { reader: readerDoor, cut };
 }

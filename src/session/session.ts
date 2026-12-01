@@ -42,7 +42,8 @@ import { parseAgentCall } from '../log/agentCall.js';
 // The record → re-landing input translation, one owner for both replays (the
 // L1 `replayLog` and this session's own `replay`). Not on the `/log` barrel:
 // no importer outside this package has asked for it — PACKAGING.md, Law 2.
-import { landed as recordLanding, side, hydrateNavigation, bookmarkCounter } from './orderedHistory/recording.js';
+import { landed as recordLanding, side, hydrateNavigation, bookmarkCounter, commitCounter, restoreCommitCounter, savedCounter } from './orderedHistory/recording.js';
+import { rowIdOf } from './rowIdentity.js';
 import { listSessionPaths, pathToRewind } from './pathQueries.js';
 import { recordById, replayInput } from '../log/log.js';
 import { NO_RELATED_ROWS, type AnalysisRunInput, type ColumnsOutput, type RelatedRows, type TableOutput } from '../analysis/index.js';
@@ -641,21 +642,6 @@ type ViewReachRefused = Extract<ViewQueryResult, { ok: false }>;
  */
 type FindDoor = (table: string, clause: PredicateClause | readonly PredicateClause[] | null, options: FindOptions) => Promise<FindResult | DataProviderRejection>;
 
-/**
- * THE ROW IDENTITY, MINTED IN ONE PLACE — the declared key's value, or
- * `<version>#<source index>` on a table that declares none.
- *
- * WHY it is a function and not the same expression at two doors: `viewQuery`
- * names every row of a window and `findInView` names the one it found, and a
- * find that minted identities its own way would send a grid to a row id the grid
- * has never seen. The positional spelling carries the VERSION because a position
- * is only an identity inside one version of the table (`ViewQueryResult.positional`
- * is the flag that says which of the two spellings a caller is holding).
- */
-function rowIdOf(key: string | undefined, version: string | null, row: Row, index: number | undefined): string {
-  return key !== undefined ? String(row[key]) : `${version ?? 'inline'}#${String(index)}`;
-}
-
 /** No column landed — the shared empty slot map an analysis that wrote nothing carries. */
 const EMPTY_SLOTS: ReadonlyMap<string, string> = new Map();
 
@@ -797,6 +783,14 @@ class InteractionSessionImpl implements InteractionSession {
    */
   private refs = new BranchRefs();
   get [bookmarkCounter](): number { return this.runtime.bookmarks.minted; }
+  get [commitCounter](): number { return this.runtime.commitIds.minted; }
+  get [savedCounter](): number { return this.runtime.saved.minted; }
+  [restoreCommitCounter](floor: number): void {
+    if (!Number.isSafeInteger(floor) || floor < this.runtime.commitIds.minted || floor >= Number.MAX_SAFE_INTEGER) {
+      throw new Error('checkpoint commit allocation counter is unavailable');
+    }
+    this.runtime.commitIds.minted = floor;
+  }
   [hydrateNavigation](refs: BranchRefs, head: string | null, cursor: string | null, bookmarkFloor: number): void {
     this.runtime.bookmarks.minted = Math.max(this.runtime.bookmarks.minted, bookmarkFloor);
     this.refs = refs;

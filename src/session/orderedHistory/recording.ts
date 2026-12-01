@@ -14,8 +14,14 @@ export function complete(session: InteractionSession): boolean {
 }
 export const hydrateNavigation = Symbol('hydrate ordered navigation');
 export const bookmarkCounter = Symbol('dashboard bookmark allocation counter');
+export const savedCounter = Symbol('dashboard saved selection allocation counter');
+export const commitCounter = Symbol('dashboard commit allocation counter');
+export const restoreCommitCounter = Symbol('restore dashboard commit allocation counter');
 export interface NativeNavigation {
   readonly [bookmarkCounter]: number;
+  readonly [commitCounter]: number;
+  readonly [savedCounter]: number;
+  [restoreCommitCounter](floor: number): void;
   [hydrateNavigation](refs: BranchRefs, head: string | null, cursor: string | null, bookmarkFloor: number): void;
 }
 

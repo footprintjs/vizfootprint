@@ -10,7 +10,7 @@ import type { Entry, StreamIdentity } from './types.js';
 import { nativeEntries } from './nativeEntries.js';
 
 export interface Checkpoint { readonly body: string; readonly sha256: string }
-async function digest(body: string): Promise<string> {
+export async function digest(body: string): Promise<string> {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body));
   return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, '0')).join('');
 }
@@ -67,6 +67,17 @@ export function openOrderedHistory(session: InteractionSession, identity: Stream
 /** The expected digest and identity come from the host's committed checkpoint pointer. */
 export async function restoreOrderedHistory(create: () => InteractionSession, identity: StreamIdentity,
   body: string, trustedDigest: string): Promise<OrderedHistory> {
+  return restore(create, identity, body, trustedDigest);
+}
+
+/** The column profile has already verified the only source/target data and definition delta. */
+export function restoreVerifiedColumnHistory(create: () => InteractionSession, source: StreamIdentity,
+  target: StreamIdentity, dashboardRevision: string, checkpoint: Checkpoint): Promise<OrderedHistory> {
+  return restore(create, source, checkpoint.body, checkpoint.sha256, { identity: target, dashboardRevision });
+}
+
+async function restore(create: () => InteractionSession, identity: StreamIdentity, body: string, trustedDigest: string,
+  successor?: { identity: StreamIdentity; dashboardRevision: string }): Promise<OrderedHistory> {
   if (await digest(body) !== trustedDigest) throw new Error('checkpoint digest mismatch');
   const data = JSON.parse(body);
   if (data.version === 1) throw new Error('version 1 checkpoint lacks the dashboard bookmark allocation counter');
@@ -79,7 +90,7 @@ export async function restoreOrderedHistory(create: () => InteractionSession, id
   if (nav.cursor !== data.cursor || nav.head !== data.head) throw new Error('checkpoint cursor mismatch');
   const session = create();
   if (!(hydrateNavigation in session) || session.log.records.length || session.gaps().length || session.bookmarks().length ||
-      session.revision !== data.dashboardRevision) throw new Error('checkpoint needs a fresh matching dashboard');
+      session.revision !== (successor?.dashboardRevision ?? data.dashboardRevision)) throw new Error('checkpoint needs a fresh matching dashboard');
   const replay = await session.replay(records);
   if (!replay.ok || session.gaps().length) throw new Error('native replay could not restore this checkpoint');
   const native = session as InteractionSession & NativeNavigation;
@@ -87,5 +98,5 @@ export async function restoreOrderedHistory(create: () => InteractionSession, id
   for (const gap of data.gaps) session.gapLedger.file(gap.code, gap.op, gap.detail, gap.target);
   const restored = session.restoreBookmarks(data.bookmarks);
   if (restored.refused.length || restored.reidentified.length || restored.restored.length !== data.bookmarks.length) throw new Error('incomplete bookmark restore');
-  return open(session, identity, data.entries, data.lineage);
+  return open(session, successor?.identity ?? identity, data.entries, data.lineage);
 }
