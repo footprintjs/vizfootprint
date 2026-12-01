@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An enrolled host can disclose the recorded actor and act ID of an explicit seek or named path switch in an exact-position overview. Each occurrence requires permission for both fields. The host can recover verified associations from a trusted checkpoint.
+
 ## 2.15.0 — 2026-12-01
 
 A trusted host can set `overviewMaxBytes` to cap the complete `viz.whats_here` reply in compact UTF-8 JSON after authorization. Partial replies identify omitted authorized parts and carry no complete read position. The default overview, tool menu and ordered-acts route keep their existing behavior.

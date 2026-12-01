@@ -42,6 +42,7 @@ import { parseAgentCall } from '../log/agentCall.js';
 // The record → re-landing input translation, one owner for both replays (the
 // L1 `replayLog` and this session's own `replay`). Not on the `/log` barrel:
 // no importer outside this package has asked for it — PACKAGING.md, Law 2.
+import { seekMove, namedMove } from './orderedHistory/pathOrigin/move.js';
 import { landed as recordLanding, side, hydrateNavigation, bookmarkCounter, commitCounter, restoreCommitCounter, savedCounter, undoRows, prepareUndoLanding, rememberLinkLanding } from './orderedHistory/recording.js';
 import { dispatchNativeUndo, takeNativeUndo, type UndoOperation } from './orderedHistory/undo/operation.js';
 import { rowIdOf } from './rowIdentity.js';
@@ -885,16 +886,8 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   seek(commitId: string, actor?: Actor): SeekResult {
-    if (!this.log.records.some((r) => r.id === commitId)) {
-      return this.lifecycleGap('seek', `no commit "${commitId}" to seek to`, commitId, actor);
-    }
-    side(this, actor, { kind: 'seek', to: commitId });
-    this.seekTo(commitId);
-    // BR-1 (git parity): travelling BY COMMIT ID detaches HEAD — the next act
-    // either extends a ref's tip (advancing it) or auto-creates a named ref.
-    // Journaled as a ref-event; `switchPath` is the travel-by-NAME that attaches.
-    this.refs.detach(commitId);
-    return { ok: true, cursor: commitId };
+    const result = seekMove(this, this.refs, this._cursor, commitId, actor, id => this.seekTo(id));
+    return result.ok ? result : this.lifecycleGap('seek', `no commit "${commitId}" to seek to`, commitId, actor);
   }
 
   /** One refusal shape for every arm of {@link replay}'s judge — filed, then handed back. */
@@ -1480,16 +1473,11 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   switchPath(name: string, actor?: Actor): SwitchPathResult {
-    const res = this.refs.switchTo(name); // journals the switch only when it succeeds
-    if (!res.ok) {
-      return this.lifecycleGap('switchPath', res.detail, name, actor);
-    }
-    // A named switch ACTIVATES that lineage: cursor AND head move to its tip
-    // (the next linear act extends it — advancing the ref, not branching).
-    side(this, actor, { kind: 'switch-path', name, to: res.tip });
-    this.seekTo(res.tip);
-    this._head = res.tip;
-    return { ok: true, name, cursor: res.tip };
+    const result = namedMove(this, this.refs, this._cursor, name, actor, tip => {
+      this.seekTo(tip);
+      this._head = tip;
+    });
+    return result.ok ? result : this.lifecycleGap('switchPath', result.detail, name, actor);
   }
 
   renamePath(from: string, to: string, actor?: Actor): RenamePathResult {

@@ -61,6 +61,7 @@ export interface OverviewReadGrant {
   readonly reader: string;
   readonly revision: string;
   readonly selectionActors?: true;
+  readonly pathEventOrigins?: import('../session/orderedHistory/pathOrigin/grant.js').PathEventOriginGrant;
 }
 
 export interface VizToolsOptions {
@@ -70,6 +71,8 @@ export interface VizToolsOptions {
   readPosition?: () => OverviewReadGrant | undefined;
   /** Include recorded selection and clear actors in this registration's overview answers. */
   selectionActors?: boolean;
+  /** Enroll this exact-position port for native path origins under the current row grant. */
+  pathEventOrigins?: true;
   /** Serve an ordered acts page only for this live session and the issued host delivery. */
   acts?: Pick<ReturnType<typeof openHistoryReader>, 'page'>;
   /** Bind this registration to the current immutable host grant for the session and acting principal. */

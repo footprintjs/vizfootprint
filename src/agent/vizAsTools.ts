@@ -1007,7 +1007,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   }
 
   const overviewMaxBytes = opts?.overviewMaxBytes;
-  const serveOverview = overviewReader(session, selectionActors, opts?.readPosition, overviewMaxBytes);
+  const serveOverview = overviewReader(session, selectionActors, opts?.readPosition, overviewMaxBytes, opts?.pathEventOrigins);
 
   function callWhatsHere(args: Record<string, unknown>) {
     const asked = readLensArgs(args);

@@ -1,3 +1,5 @@
+import { canReadOrigins, projectPathOrigins } from '../session/orderedHistory/pathOrigin/grant.js';
+import type { PathsState } from '../session/types.js';
 import { acceptsOf } from '../encoding/index.js';
 import type { InteractionSession, LayerInfo } from '../session/index.js';
 import { basisOf, type AnswerBasis } from './basis.js';
@@ -50,12 +52,22 @@ async function fullAnswer(session: InteractionSession, actors: boolean): Promise
 }
 
 
+function withOrigins(full: FullOverview, grant: OverviewReadGrant['pathEventOrigins']): FullOverview {
+  return { ...full, paths: projectPathOrigins(full.paths as PathsState, grant) };
+}
+
 class OverviewMemo {
   // Default readers key by offer stamp. A null value means that stamp described two answers.
   // Opt-in readers key only by the opaque positions issued to this registration.
   private readonly entries = new Map<string, string | null>();
 
   constructor(readonly exact: boolean, readonly selectionActors: boolean) {}
+
+  fork(): OverviewMemo {
+    const next = new OverviewMemo(this.exact, this.selectionActors);
+    for (const [key, bytes] of this.entries) next.entries.set(key, bytes);
+    return next;
+  }
 
   private insert(key: string, bytes: string): void {
     if (this.entries.size === LENS_MEMO_DEPTH) this.entries.delete(this.entries.keys().next().value!);
@@ -126,17 +138,18 @@ class OverviewMemo {
 }
 
 /** The host supplies one live grant per reader registration. Changing the grant discards the entire registration cache. */
-function scopedMemo(session: InteractionSession, current: () => OverviewReadGrant | undefined, allowActors: boolean, needsSizes = false) {
-  let live: { grant: OverviewReadGrant; reader: string; revision: string; memo: OverviewMemo } | undefined;
+function scopedMemo(session: InteractionSession, current: () => OverviewReadGrant | undefined, allowActors: boolean, origins: boolean, needsSizes = false) {
+  let live: { grant: OverviewReadGrant; reader: string; revision: string; origins: OverviewReadGrant['pathEventOrigins']; memo: OverviewMemo } | undefined;
   return () => {
     try {
       const grant = current();
       if (grant?.session === session && (!needsSizes || grant.overviewPartSizes === true)) {
         const { reader, revision } = grant;
+        const token = origins ? grant.pathEventOrigins : undefined;
         if (typeof reader === 'string' && reader.length > 0 && typeof revision === 'string' && revision.length > 0) {
           const actors = allowActors && grant.selectionActors === true;
-          if (!live || grant !== live.grant || reader !== live.reader || revision !== live.revision || actors !== live.memo.selectionActors) {
-            live = { grant, reader, revision, memo: new OverviewMemo(true, actors) };
+          if (!live || grant !== live.grant || reader !== live.reader || revision !== live.revision || actors !== live.memo.selectionActors || live.origins !== token) {
+            live = { grant, reader, revision, origins: token, memo: new OverviewMemo(true, actors) };
           }
           return live;
         }
@@ -148,20 +161,23 @@ function scopedMemo(session: InteractionSession, current: () => OverviewReadGran
 }
 
 export function overviewReader(session: InteractionSession, allowActors: boolean,
-  current: (() => OverviewReadGrant | undefined) | undefined, maxBytes?: number) {
+  current: (() => OverviewReadGrant | undefined) | undefined, maxBytes?: number, origins = false) {
+  if (origins && !current) throw new Error('path origins require an exact-position reader');
   if (maxBytes !== undefined) {
     if (!current || !Number.isSafeInteger(maxBytes) || maxBytes < MIN_OVERVIEW_BYTES) {
       throw new RangeError('An overview budget requires a read grant callback and an integer of at least ' + MIN_OVERVIEW_BYTES + ' bytes.');
     }
-    const authorized = scopedMemo(session, current, allowActors, true);
+    const authorized = scopedMemo(session, current, allowActors, origins, true);
     return async (asked: OverviewRequest) => {
       const initial = authorized();
-      if (!initial) return overviewRefusal();
+      if (!initial || (origins && !canReadOrigins(session, initial.origins))) return overviewRefusal();
+      const stillAuthorized = () => authorized() === initial && (!origins || canReadOrigins(session, initial.origins));
       try {
         const raw = await fullAnswer(session, initial.memo.selectionActors);
-        if (authorized() !== initial) return overviewRefusal();
-        const pending = initial.memo.prepareBudgeted(raw, asked, maxBytes);
-        if (authorized() !== initial || !pending) return overviewRefusal();
+        if (!stillAuthorized()) return overviewRefusal();
+        const full = origins ? withOrigins(raw, initial.origins) : raw;
+        const pending = initial.memo.prepareBudgeted(full, asked, maxBytes);
+        if (!stillAuthorized() || !pending) return overviewRefusal();
         initial.memo.publishPosition(pending.position);
         return pending.reply;
       } catch {
@@ -173,10 +189,21 @@ export function overviewReader(session: InteractionSession, allowActors: boolean
     const ordinary = new OverviewMemo(false, allowActors);
     return async (asked: OverviewRequest) => ordinary.serve(await fullAnswer(session, allowActors), asked);
   }
-  const authorized = scopedMemo(session, current, allowActors);
+  const authorized = scopedMemo(session, current, allowActors, origins);
   return async (asked: OverviewRequest) => {
     const initial = authorized();
     if (!initial) return unavailable();
+    if (origins) {
+      if (!canReadOrigins(session, initial.origins)) return unavailable();
+      const full = await fullAnswer(session, initial.memo.selectionActors);
+      if (authorized() !== initial || !canReadOrigins(session, initial.origins)) return unavailable();
+      const detached = JSON.parse(JSON.stringify(withOrigins(full, initial.origins))) as FullOverview;
+      const proposed = initial.memo.fork();
+      const reply = proposed.serve(detached, asked);
+      if (authorized() !== initial || !canReadOrigins(session, initial.origins)) return unavailable();
+      initial.memo = proposed;
+      return reply;
+    }
     // Each registration captures the reader ID by value, even when the host reuses a grant object.
     let full = await fullAnswer(session, initial.memo.selectionActors);
     const latest = authorized();
