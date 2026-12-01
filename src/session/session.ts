@@ -93,6 +93,7 @@ import type { LinkGraph, TableReach } from '../links/index.js';
 import type { Bindings, EncodingProblem, Fit } from '../encoding/index.js';
 import { GapLedger, messageOf } from './gapLedger.js';
 import { PublicationScope } from './publicationScope.js';
+import { liveWalkQuestion, registerWalkSession, settleWalk } from './walkSelection/source.js';
 import { clausesReaching, mappingsInto, narrowedByDef, narrowToJudgeable, unjudgeableColumn } from './clausesReaching.js';
 import { tablesInfoOf } from './tablesInfo.js';
 import { stampCause } from './stampCause.js';
@@ -738,7 +739,8 @@ class InteractionSessionImpl implements InteractionSession {
   constructor(runtime: DashboardRuntime, opts: SessionOptions = {}) {
     // WHY here and not a field initializer: the port is chosen by the host that runs the engine,
     // once, at session birth — a Mosaic host hands in `mosaicSelection()`, everyone else gets the built-in
-    this.log = new CauseSelectionSession(opts.selection);
+    const log = new CauseSelectionSession(opts.selection);
+    this.log = log;
     this.requireOffer = opts.requireOffer === true;
     this.runtime = runtime;
     // minted from the DASHBOARD's counter, like a commit id: `sess1`, `sess2`, …
@@ -747,6 +749,7 @@ class InteractionSessionImpl implements InteractionSession {
     this.revision = runtime.revision;
     this.defaultActor = opts.as ?? 'agent';
     this.defaultTable = opts.defaultTable ?? runtime.defaultTable;
+    registerWalkSession(this, log, viewId => this.activeFilters.get(viewId)?.kind === 'neighbourhood' ? this.activeFilterCommits.get(viewId) : undefined);
     registerPointSession(this, () => {
       const ref = this.refs.currentBranch();
       const commitId = this._cursor;
@@ -1305,23 +1308,10 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /** A clear remembers what it cleared (only a live clause can be cleared; clearing nothing notes nothing). */
-  /**
-   * The QUESTION a view's live clause was landed with — its commit's own value.
-   *
-   * WHY it is READ and not held: a neighbourhood's clause carries the walked
-   * ids (the answer) and not the seed it walked from (the question), and the
-   * question is already on the record. A second copy beside the fold would be
-   * one more thing to keep in step; the commit id is already there, so the
-   * session projects rather than re-derives. Undefined for every other kind —
-   * their clause IS their whole question.
-   */
   private liveQuestionOf(viewId: string): unknown {
-    if (this.activeFilters.get(viewId)?.kind !== 'neighbourhood') return undefined;
-    const at = this.activeFilterCommits.get(viewId);
-    const rec = this.log.records.find((r) => r.id === at);
-    /* v8 ignore next -- every live clause was landed by a door that records its commit beside it (the law `gatherConditions` states in its own arms); the guard keeps the type honest */
-    if (rec === undefined) return undefined;
-    return rec.value;
+    return this.activeFilters.get(viewId)?.kind === 'neighbourhood'
+      ? liveWalkQuestion(this.log, this.activeFilterCommits.get(viewId))
+      : undefined;
   }
 
   private noteCleared(viewId: string, clearedBy: string): void {
@@ -3772,7 +3762,7 @@ class InteractionSessionImpl implements InteractionSession {
     correlationId: string | undefined,
     agentCall?: AgentCallIdentity,
   ): Promise<DispatchResult> {
-    return this.withPublication('select', async (publication) => {
+    const result = await this.withPublication('select', async (publication): Promise<DispatchResult> => {
       const verb: DispatchVerb = 'select';
       // 1. the view must be declared (R14: needs-view) — a layer address names a declared layer of one.
       if (!this.holdsView(viewId)) {
@@ -3890,6 +3880,8 @@ class InteractionSessionImpl implements InteractionSession {
 
       return { ok: true, verb, intent, commit: record };
     });
+    if (result.ok && result.commit && seed !== null) settleWalk(this, result.commit);
+    return result;
   }
 
   /**
