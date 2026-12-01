@@ -87,6 +87,40 @@ describe('whole-reply overview budget', () => {
     expect(await port.call('viz.whats_here', {}, {})).toEqual(refusal);
   });
 
+  it('admits data-only overview parts and bounds unreadable runtime inputs', async () => {
+    const { port, read } = make();
+    const revocable = Proxy.revocable({}, {});
+    revocable.revoke();
+    expect(await port.call('viz.whats_here', {}, revocable.proxy)).toEqual(refusal);
+    const inaccessible = new Proxy({}, { getPrototypeOf() { throw Error('private argument'); } });
+    const getter = vi.fn(() => 'views');
+    const accessorPart = [];
+    Object.defineProperty(accessorPart, '0', { get: getter });
+    const invalidLength = length => ({ of: new Proxy([], {
+      get(target, key, receiver) { return key === 'length' ? length : Reflect.get(target, key, receiver); },
+    }) });
+    for (const bad of [null, 'views', Object.create(Date.prototype), inaccessible, { of: accessorPart },
+      { get of() { return getter(); } }, invalidLength(-1), invalidLength(1.5)]) {
+      expect(await read(bad)).toEqual(refusal);
+    }
+    expect(getter).not.toHaveBeenCalled();
+    const partial = await read(Object.assign(Object.create(null), { of: ['views'], since: 'prior' }));
+    expect(partial.overviewCoverage).toBe('partial');
+    expect(partial.since).toMatchObject({ requested: 'prior', reason: 'not-held' });
+    expect(partial.views).toHaveLength(1);
+    expect(partial.basis.readPosition).toBeUndefined();
+  });
+
+  it('returns fixed bytes when the authorized native projection fails', async () => {
+    const { session, read } = make();
+    const prior = await read();
+    vi.spyOn(session, 'overview').mockRejectedValueOnce(new Error('private projection failure'));
+    expect(await read({ since: prior.basis.readPosition })).toEqual(refusal);
+    const current = await read({ since: prior.basis.readPosition });
+    expect(current.overviewCoverage).toBe('delta');
+    expect(text(applySurfaceDelta(prior, current, opts).answer)).toBe(text(prior));
+  });
+
   it('admits a real 16000-byte reply and rejects whole-value delivery at 16001 bytes', async () => {
     const { session, read } = make();
     const overview = session.overview.bind(session);
@@ -179,6 +213,10 @@ describe('strict overview reconstruction', () => {
     const { readPosition, ...withoutPosition } = current.basis;
     expect(applySurfaceDelta({ ...current, basis: withoutPosition }, delta, opts).ok).toBe(false);
     expect(applySurfaceDelta(current, { ...delta, omitted: [{ part: 'bookmarks', reason: 'over-budget', bytes: 123 }] }, opts).ok).toBe(false);
+    const missingView = {
+      ...delta, views: { delta: 'by-id', by: 'viewId', order: ['absent-view'], changed: [] },
+    };
+    expect(applySurfaceDelta(current, missingView, opts)).toEqual(applySurfaceDelta(current, refusal, opts));
     expect(applySurfaceDelta(current, refusal, opts).ok).toBe(false);
   });
 
