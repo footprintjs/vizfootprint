@@ -19,7 +19,8 @@ const bytes = s => new TextEncoder().encode(s).length;
 const withoutId = ({ delivery, ...rest }) => rest;
 
 function database(initial = []) {
-  const records = new Map(initial);
+  // Reopening owns a copy of the persisted checkpoint.
+  const records = new Map(structuredClone(initial));
   return {
     snapshot: () => structuredClone([...records]),
     transaction(key, run) {
@@ -213,6 +214,7 @@ describe('ordered history reversal disclosure', () => {
         expect(ordinary.reader.qualify()).toBe('unavailable');
         expect(ordinary.reader.issue()).toBeUndefined();
         expect(await ordinary.call(sampled.id)).toEqual({ status: 'unavailable' });
+        expect(saved.snapshot()).toEqual(sampled.store);
         expect(ordinary.reader.accept(sampled.id)).toBe('unavailable');
         expect(saved.snapshot()).toEqual(sampled.store);
       }
