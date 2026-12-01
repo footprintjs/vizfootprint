@@ -7,6 +7,7 @@ import { bind, digest, example, issue, memoryStore, reopen, response } from './p
 const no = { status: 'unavailable' };
 const formats = { undo: 'native-undo-v1', ordinary: 'scalar' };
 const scopeTag = 'viz.acts/native-undo-v1';
+const ordinaryTag = 'viz.acts/1';
 
 function decode(body, capable) {
   const page = JSON.parse(body);
@@ -24,7 +25,7 @@ function decode(body, capable) {
 class ReceiverHost {
   #db;
   #active;
-  #keys = new WeakMap();
+  #bindings = new WeakMap();
   #file;
   #channels = [];
   beforeCommit;
@@ -68,7 +69,8 @@ class ReceiverHost {
   #current(endpoint) {
     if (endpoint !== this.#active) return false;
     const route = this.#db.prepare('SELECT * FROM route').get();
-    return route.generation === endpoint.generation && route.decoder === endpoint.format && route.permitted === 1;
+    return route.generation === endpoint.generation && route.decoder === endpoint.format &&
+      route.permitted === 1 && route.disclose === Number(endpoint.disclose);
   }
 
   revoke() {
@@ -76,11 +78,30 @@ class ReceiverHost {
   }
 
   open(history, endpoint, crossedStore = false) {
-    const grant = Object.freeze({ session: history.session, reader: 'undo-receiver', revision: 'scope',
-      proofIdentity: 'same-authority', ...(endpoint.disclose && {discloseNativeUndo: true}), allows: () => true });
-    let bound;
+    return this.#open(history, endpoint, formats.undo, crossedStore);
+  }
+
+  openOrdinary(history, endpoint) {
+    return this.#open(history, endpoint, formats.ordinary, false);
+  }
+
+  #open(history, endpoint, format, crossedStore) {
+    const undo = format === formats.undo;
+    const grant = Object.freeze({ session: history.session, reader: undo ? 'undo-receiver' : 'ordinary-receiver',
+      revision: 'scope', proofIdentity: 'same-authority',
+      ...(undo && endpoint.disclose && {discloseNativeUndo: true}), allows: () => true });
+    const current = () => this.#current(endpoint) && endpoint.format === format;
+    let binding;
+    const bindReader = key => {
+      if (!current() || JSON.parse(key)[0] !== (undo ? scopeTag : ordinaryTag)) return false;
+      this.#atomic(() => this.#db.prepare('INSERT OR IGNORE INTO reader VALUES(?,0,NULL,NULL)').run(key));
+      binding = Object.freeze({ key, format });
+      this.#bindings.set(endpoint, binding);
+      return true;
+    };
     const store = { transaction: (key, run) => {
-      assert.equal(key, bound);
+      if (!undo && !binding) assert.ok(bindReader(key), 'ordinary reader binding unavailable');
+      assert.equal(key, binding?.key);
       const before = this.#db.prepare('SELECT revision,state FROM reader WHERE key=?').get(key);
       let state = before.state;
       let staged;
@@ -95,7 +116,7 @@ class ReceiverHost {
       });
       this.beforeCommit?.();
       this.#atomic(() => {
-        assert.ok(this.#current(endpoint), 'stale receiving generation');
+        assert.ok(current() && this.#bindings.get(endpoint) === binding, 'stale receiving generation');
         assert.equal(this.#db.prepare('SELECT revision FROM reader WHERE key=?').get(key).revision, before.revision);
         if (state === before.state && !staged) return;
         const body = state && JSON.parse(state).window?.pending?.body;
@@ -106,21 +127,15 @@ class ReceiverHost {
       this.afterCommit?.();
       return outcome;
     } };
-    const capability = {
+    const capability = undo ? {
       format: formats.undo, receiver: endpoint,
-      currentReceiver: () => this.#current(endpoint) && endpoint.format === formats.undo ? endpoint : undefined,
-      openPartition: (legacy, key, provided) => {
-        if (provided !== store || !this.#current(endpoint) || endpoint.format !== formats.undo ||
-            legacy === key || JSON.parse(key)[0] !== scopeTag) return false;
-        this.#atomic(() => this.#db.prepare('INSERT OR IGNORE INTO reader VALUES(?,0,NULL,NULL)').run(key));
-        bound = key;
-        this.#keys.set(endpoint, key);
-        return true;
-      },
-      hasApplied: (id, body) => this.#applicationMatches(bound, id, body),
-    };
-    const reader = openHistoryReader(history, crossedStore ? { ...store } : store, () => this.#current(endpoint) ? grant : undefined, undefined, capability);
-    return { reader, key: bound };
+      currentReceiver: () => current() ? endpoint : undefined,
+      openPartition: (legacy, key, provided) => provided === store && legacy !== key && bindReader(key),
+      hasApplied: (id, body) => this.#applicationMatches(binding.key, id, body),
+    } : undefined;
+    const reader = openHistoryReader(history, crossedStore ? { ...store } : store,
+      () => (undo ? this.#current(endpoint) : current()) ? grant : undefined, undefined, capability);
+    return { reader, get key() { return binding?.key; } };
   }
 
   #pendingMatches(key, id, body, hash) {
@@ -140,18 +155,28 @@ class ReceiverHost {
 
   finalSend(endpoint, envelope) {
     const { key, id, body, digest: hash, generation, result } = envelope;
+    const binding = this.#bindings.get(endpoint);
     if (!this.#current(endpoint) || generation !== endpoint.generation) return false;
-    if (key && (endpoint.format !== formats.undo || this.#keys.get(endpoint) !== key || !endpoint.disclose)) return false;
-    if (key && body !== undefined && !this.#pendingMatches(key, id, body, hash)) return false;
-    const message = key ? (body === undefined ? {key, id, result, generation} : {key, id, body, digest: hash, generation}) : {body, generation};
-    endpoint.channel.port1.postMessage(message);
+    if (!binding || key !== binding.key || binding.format !== endpoint.format || typeof id !== 'string') return false;
+    if (binding.format === formats.undo && !endpoint.disclose) return false;
+    if (body !== undefined) {
+      if (result !== undefined || !this.#pendingMatches(binding.key, id, body, hash)) return false;
+      endpoint.channel.port1.postMessage({key, id, body, digest: hash, generation});
+      return true;
+    }
+    if (binding.format !== formats.undo || result !== 'accepted' || hash !== undefined) return false;
+    const row = this.#db.prepare('SELECT value FROM receipt WHERE key=? AND id=?').get(binding.key,id);
+    const application = row && JSON.parse(row.value).undoApplication;
+    if (application?.id !== id || typeof application.body !== 'string' ||
+        !this.#applicationMatches(binding.key, id, application.body)) return false;
+    endpoint.channel.port1.postMessage({key, id, result, generation});
     return true;
   }
 
   receive(endpoint) { return receiveMessageOnPort(endpoint.channel.port2)?.message; }
 
   apply(endpoint, envelope) {
-    if (this.#keys.get(endpoint) !== envelope.key || envelope.generation !== endpoint.generation ||
+    if (this.#bindings.get(endpoint)?.key !== envelope.key || envelope.generation !== endpoint.generation ||
         envelope.digest !== digest(envelope.body)) return false;
     const page = decode(envelope.body, endpoint.format === formats.undo);
     if (page.delivery !== envelope.id) return false;
@@ -241,9 +266,12 @@ export async function receiverOrders(directory) {
       assert.equal(host.receive(first), undefined);
       assert.equal(host.receive(scalar), undefined);
       assert.deepEqual(await response(history, reader, id), no);
-      const plain = bind(history, memoryStore(), {mode: 'ordinary'});
-      const ordinaryBody = plain.page(issue(plain));
-      assert.equal(host.finalSend(scalar, {body: ordinaryBody, generation: scalar.generation}), true);
+      const ordinary = host.openOrdinary(history, scalar);
+      const ordinaryId = issue(ordinary.reader);
+      const ordinaryBody = ordinary.reader.page(ordinaryId);
+      const ordinaryPage = { key: ordinary.key, id: ordinaryId, body: ordinaryBody,
+        digest: digest(ordinaryBody), generation: scalar.generation };
+      assert.equal(host.finalSend(scalar, ordinaryPage), true);
       assert.equal(decode(host.receive(scalar).body, false).acts.length, 4);
 
       const restored = await reopen(history);
@@ -373,4 +401,78 @@ export async function recoveryBinding(directory) {
     assert.equal(host.snapshot(key).position, 4);
     return { refusedRecovery: edits.length, successfulReadbacks: edits.length + 1, receipts: 1, applications: 1, inboxRows: 4, recoveryEnqueues: 0 };
   } finally { db.close(); host.close(); }
+}
+
+export async function deliveryOrigin(directory) {
+  const host = new ReceiverHost(directory + '/delivery-origin.sqlite');
+  try {
+    const { history } = await example();
+    const first = host.connect();
+    const protectedReader = host.open(history, first);
+    const protectedId = issue(protectedReader.reader);
+    const protectedBody = protectedReader.reader.page(protectedId);
+    const protectedPage = { key: protectedReader.key, id: protectedId, body: protectedBody,
+      digest: digest(protectedBody), generation: first.generation };
+    assert.equal(host.finalSend(first, protectedPage), true);
+    assert.deepEqual(host.receive(first), protectedPage);
+
+    const scalar = host.connect(formats.ordinary);
+    const independent = bind(history, memoryStore(), { mode: 'ordinary' });
+    const independentId = issue(independent);
+    const independentBody = independent.page(independentId);
+    assert.equal(decode(independentBody, false).acts.length, 4);
+    assert.equal(host.finalSend(scalar, { body: independentBody, generation: scalar.generation }),
+      false, 'an unbound endpoint must refuse even an ordinary page');
+    assert.equal(host.receive(scalar), undefined);
+    const ordinary = host.openOrdinary(history, scalar);
+    const ordinaryId = issue(ordinary.reader);
+    const ordinaryBody = ordinary.reader.page(ordinaryId);
+    assert.notEqual(ordinary.key, protectedReader.key);
+    const { delivery: _outside, ...independentPage } = decode(independentBody, false);
+    const { delivery: _live, ...boundPage } = decode(ordinaryBody, false);
+    assert.deepEqual(boundPage, independentPage);
+    const ordinaryPage = { key: ordinary.key, id: ordinaryId, body: ordinaryBody,
+      digest: digest(ordinaryBody), generation: scalar.generation };
+
+    const protectedAtScalar = { ...protectedPage, generation: scalar.generation };
+    const refusals = [
+      { ...ordinaryPage, key: undefined },
+      { ...ordinaryPage, id: undefined },
+      { ...ordinaryPage, body: independentBody, digest: digest(independentBody) },
+      { ...ordinaryPage, generation: first.generation },
+      { ...protectedAtScalar, key: undefined },
+      protectedAtScalar,
+      { ...protectedAtScalar, key: ordinary.key },
+      { ...protectedAtScalar, key: ordinary.key, id: ordinaryId },
+      { key: ordinary.key, id: ordinaryId, result: 'accepted', generation: scalar.generation },
+    ];
+    const before = host.snapshot(ordinary.key);
+    for (const envelope of refusals) {
+      assert.equal(host.finalSend(scalar, envelope), false, 'missing or crossed reader origin');
+      assert.equal(host.receive(scalar), undefined);
+    }
+    assert.deepEqual(host.snapshot(ordinary.key), before);
+    assert.equal(host.finalSend(scalar, ordinaryPage), true);
+    assert.deepEqual(host.receive(scalar), ordinaryPage);
+    assert.equal(host.receive(scalar), undefined);
+
+    const current = host.connect();
+    const reopened = host.open(history, current);
+    const exact = { ...protectedPage, generation: current.generation };
+    assert.equal(reopened.key, protectedReader.key);
+    assert.equal(host.finalSend(current, { ...exact, key: undefined }), false);
+    assert.equal(host.finalSend(current, { ...ordinaryPage, generation: current.generation }), false);
+    assert.equal(host.receive(current), undefined);
+    assert.equal(host.finalSend(current, exact), true);
+    assert.equal(host.apply(current, host.receive(current)), true);
+    assert.equal(reopened.reader.accept(protectedId), 'accepted');
+    const reply = { key: reopened.key, id: protectedId, result: 'accepted', generation: current.generation };
+    assert.equal(host.finalSend(current, { ...reply, id: ordinaryId }), false);
+    assert.equal(host.receive(current), undefined);
+    assert.equal(host.finalSend(current, reply), true);
+    assert.deepEqual(host.receive(current), reply);
+    assert.deepEqual(host.snapshot(reopened.key).counts, [1, 1, 4]);
+    return { refusedBeforeEnqueue: refusals.length + 4, protectedPages: 2, ordinaryPages: 1,
+      verifiedAcceptanceReplies: 1, applications: 1 };
+  } finally { host.close(); }
 }
