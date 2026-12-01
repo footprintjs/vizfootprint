@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A trusted same-process Viz host can opt into human approval for one point selection at an attached current tip. The live receipt binds the spent decision to the exact native commit.
+
 ## 2.7.0 — 2026-12-01
 
 Browser hosts can opt in to `readPosition` on a reader’s live port. Pass `basis.readPosition` as `since` to reconstruct the overview after a bookmark. If the position is unavailable, an unrestricted read returns the complete authorized overview and a new position. A read with `of` returns only the requested parts, marks the fallback `partial`, and issues no position. Keep the last complete overview until an unrestricted read replaces it.

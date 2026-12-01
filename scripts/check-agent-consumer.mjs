@@ -4,7 +4,7 @@ import { copyFile, lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 /** Install the packed Viz candidate in a fresh consumer, reusing the check's local locked dependencies. */
-export async function checkSelectionHistoryConsumer(root, scratch, archive, run) {
+export async function checkAgentConsumer(root, scratch, archive, run) {
   const consumer = join(scratch, 'selection-consumer');
   await mkdir(consumer);
   const manifest = {
@@ -28,4 +28,12 @@ export async function checkSelectionHistoryConsumer(root, scratch, archive, run)
   const result = JSON.parse(run(process.execPath, ['selection-history.mjs'], consumer));
   assert.deepEqual(result, { tool: 'viz.selection_changes', value: 'Casual', commitId: 's1' });
   console.log('PASS installed scalar history through vizfootprint/agent', JSON.stringify(result));
+  await copyFile(join(root, 'test/point-approval.consumer.mjs'), join(consumer, 'point-approval.consumer.mjs'));
+  const approval = JSON.parse(run(process.execPath, ['--input-type=module', '-e', [
+    "import { openPointApproval } from 'vizfootprint/agent';",
+    "import { runPointApprovalConsumer } from './point-approval.consumer.mjs';",
+    "console.log(JSON.stringify(await runPointApprovalConsumer(openPointApproval)));",
+  ].join('\n')], consumer));
+  assert.deepEqual(approval, { commitId: 's2', commits: 2, spent: true });
+  console.log('PASS installed point approval through vizfootprint/agent', JSON.stringify(approval));
 }
