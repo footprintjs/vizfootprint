@@ -5,10 +5,11 @@ import type { CommitRecord } from '../../../log/index.js';
 import type { OrderedHistory } from '../journal.js';
 import { admitRecent, own, type Candidate, type RecentCut } from './authority.js';
 import { recentByteLimit, recentWork, type RecentWork } from './limits.js';
-import { encodeMetadata, readyRecent, RecentFragment, rowRoom, unavailableRecent, type Field, type Scalar } from './wire.js';
+import { encodeMetadata, readyRecent, RecentFragment, rowRoom, unavailableRecent, type Scalar } from './wire.js';
 
 type Value = { kind: 'none' | 'omitted' } | { kind: 'present'; data: Scalar | Scalar[] };
 type ProjectedValue = Value | { kind: 'raw-limit' };
+type RowField = readonly [name: string, value: string];
 
 function scalar(value: unknown): value is Scalar {
   return value === null || typeof value === 'string' || typeof value === 'boolean' ||
@@ -24,8 +25,8 @@ function valueOf(value: unknown, work: RecentWork): ProjectedValue {
     return { kind: 'present', data: value };
   }
   if (!isDetachedValueArray(value)) return { kind: 'omitted' };
-  const length = own(value, 'length');
-  if (typeof length !== 'number') return { kind: 'omitted' };
+  // A proven native array has an own, non-configurable numeric length.
+  const length = value.length;
   if (length > recentByteLimit) return { kind: 'raw-limit' };
   const data: Scalar[] = [];
   let units = 0;
@@ -42,7 +43,7 @@ function valueOf(value: unknown, work: RecentWork): ProjectedValue {
   return { kind: 'present', data };
 }
 
-function project(candidate: Candidate, work: RecentWork): { fields: Field[]; value: ProjectedValue } | 'too-large' | undefined {
+function project(candidate: Candidate, work: RecentWork): { fields: RowField[]; value: ProjectedValue } | 'too-large' | undefined {
   const { entry, record, grant } = candidate;
   if (!record) {
     const by = own(entry, 'by');
@@ -112,7 +113,7 @@ export function projectRecent(history: OrderedHistory, cut: RecentCut, limit: nu
       break;
     }
     const projectedValue: Value = row.value.kind === 'raw-limit' ? { kind: 'omitted' } : row.value;
-    const raw = row.fields.reduce((sum, [, value]) => sum + (typeof value === 'string' ? value.length : 0), 0);
+    const raw = row.fields.reduce((sum, [, value]) => sum + value.length, 0);
     if (raw > recentByteLimit) {
       if (!rows.length) return unavailable();
       break;

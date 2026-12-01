@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,6 +9,7 @@ import { openRecentActs, vizAsTools } from 'vizfootprint/agent';
 import { openHistoryReader, openOrderedHistory } from 'vizfootprint/session';
 import { copyValue } from '../../../detach/copyValue.js';
 import { registerRecordIndex } from '../../../log/recordIndex.js';
+import { nativeEntries } from '../nativeEntries.js';
 import { projectRecent } from './project.js';
 import { unavailableRecent } from './wire.js';
 
@@ -308,6 +309,156 @@ describe('native newest-first preview', () => {
     });
     expect(host.authorize(route, reversed)).toBe(false);
     expect(request(host, route, connection).status).toBe('unavailable');
+  });
+
+  it('refuses invalid grant shapes and retires the previously admitted decision', async () => {
+    const h = historyFixture();
+    await select(h);
+    const { host, route, connection } = connect(h);
+    const valid = cut(h);
+    const refused = JSON.parse(unavailableRecent);
+    const badRows = [null, { ...valid.rows[0], omission: 'true' }, { ...valid.rows[0], nullState: 1 }];
+    const invalid = [
+      null,
+      { ...valid, from: 2 },
+      { ...valid, throughWitness: '' },
+      { ...valid, count: 1 },
+      { ...valid, rows: [] },
+      ...badRows.map(row => ({ ...valid, rows: [row] })),
+      { ...valid, through: 2, rows: [valid.rows[0], valid.rows[0]] },
+      new Proxy(valid, { getOwnPropertyDescriptor() { throw Error('grant inspection failed'); } }),
+    ];
+    for (const bad of invalid) {
+      expect(host.authorize(route, valid)).toBe(true);
+      expect(host.authorize(route, bad)).toBe(false);
+      expect(request(host, route, connection)).toEqual(refused);
+    }
+  });
+
+  it('rejects retired routes and reports a failed native enqueue without reviving the ticket', async () => {
+    const h = historyFixture();
+    await select(h);
+    const { host, route } = connect(h);
+    const current = endpoint();
+    const active = host.connect('agent', current.port);
+    expect(host.authorize(active, cut(h))).toBe(true);
+    expect(host.authorize(route, cut(h))).toBe(false);
+    host.revoke(route);
+    expect(request(host, active, current).acts[0].id).toBe('s1');
+
+    const invalidEndpoint = Object.create(MessagePort.prototype);
+    const invalid = host.connect('agent', invalidEndpoint);
+    expect(host.authorize(invalid, cut(h))).toBe(true);
+    const ticket = host.prepare(invalid);
+    expect(host.send(ticket)).toBe(false);
+    expect(host.send(ticket)).toBe(false);
+    expect(current.receive()).toBeUndefined();
+  });
+
+  it('does not prepare on a retired route when the host replaces it during argument parsing', async () => {
+    const h = historyFixture();
+    await select(h);
+    const { host, route, connection } = connect(h);
+    const replacement = endpoint();
+    const parse = JSON.parse;
+    const spy = vi.spyOn(JSON, 'parse').mockImplementationOnce(text => {
+      host.connect('agent', replacement.port);
+      return parse(text);
+    });
+    try {
+      expect(host.prepare(route, '{"limit":1}')).toBeUndefined();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(connection.receive()).toBeUndefined();
+    expect(replacement.receive()).toBeUndefined();
+  });
+
+  it('withholds incomplete journal identity and rejects an indexed record missing at its witness', async () => {
+    const h = historyFixture();
+    await select(h);
+    const first = h.session.log.records[0];
+    const { host, route, connection } = connect(h);
+    const grant = cut(h);
+    for (const index of [new Map(), new Map([['other', first]]), new Map([['s1', { ...first, id: 'other' }]])]) {
+      expect(host.authorize(route, grant)).toBe(true);
+      registerRecordIndex(h.session.log, index);
+      expect(request(host, route, connection)).toEqual(JSON.parse(unavailableRecent));
+      registerRecordIndex(h.session.log, new Map([['s1', first]]));
+      expect(request(host, route, connection).acts[0].id).toBe('s1');
+    }
+  });
+
+  it('withholds malformed native metadata while preserving an attributed unknown side act', async () => {
+    const h = historyFixture();
+    await select(h);
+    const original = h.session.log.records[0];
+    const { host, route, connection } = connect(h);
+    for (const change of [{ cause: null }, { cause: { requestedBy: 'user' } }, { field: undefined }]) {
+      registerRecordIndex(h.session.log, new Map([['s1', { ...original, ...change }]]));
+      expect(host.authorize(route, cut(h))).toBe(true);
+      expect(request(host, route, connection)).toEqual(JSON.parse(unavailableRecent));
+    }
+    registerRecordIndex(h.session.log, new Map([['s1', { ...original, viewId: 'chart:generated' }]]));
+    expect(host.authorize(route, cut(h))).toBe(true);
+    expect(request(host, route, connection).acts[0].kind).toBe('commit');
+
+    expect(h.session.bookmark('saved', undefined, 'user').ok).toBe(true);
+    const side = nativeEntries.get(h).at(-1);
+    side.by = 'unknown';
+    expect(host.authorize(route, cut(h, { from: 1 }))).toBe(true);
+    expect(request(host, route, connection).acts[0].by).toBe('unknown');
+    side.by = 'invalid';
+    expect(request(host, route, connection)).toEqual(JSON.parse(unavailableRecent));
+  });
+
+  it('keeps the encoded projection within the budget after native kind classification', async () => {
+    const h = historyFixture();
+    await select(h);
+    const { host, route, connection } = connect(h);
+    const record = h.session.log.records[0];
+    const unitsWithoutField = [record.viewId, record.id, record.kind,
+      record.cause.requestedBy, record.cause.computedBy].reduce((sum, item) => sum + item.length, 0);
+    const field = 'x'.repeat(8192 - unitsWithoutField);
+    expect(record.kind).toBe('point');
+    replaceRecord(h, 's1', row => { row.field = field; });
+    expect(host.authorize(route, cut(h))).toBe(true);
+    expect(request(host, route, connection)).toEqual(JSON.parse(unavailableRecent));
+    await select(h, 'B');
+    replaceRecord(h, 's1', row => { row.field = field; });
+    expect(host.authorize(route, cut(h))).toBe(true);
+    expect(request(host, route, connection)).toMatchObject({ status: 'ready', acts: [{ id: 's2' }],
+      remaining: { kind: 'exact', count: 1 } });
+  });
+
+  it('degrades flat values when cumulative raw units or encoded array members exceed the allowance', async () => {
+    const h = historyFixture();
+    await select(h);
+    const { host, route, connection } = connect(h);
+    for (const value of [['a', true], ['x'.repeat(8192)], Array(8050).fill('')]) {
+      replaceRecord(h, 's1', row => { row.value = copyValue(value); });
+      expect(host.authorize(route, cut(h))).toBe(true);
+      const shown = request(host, route, connection).acts[0].value;
+      if (value.length === 2) expect(shown).toEqual({ status: 'present', data: value });
+      else expect(shown).toEqual({ status: 'omitted' });
+    }
+  });
+
+  it('keeps no partially encoded row when its metadata leaves too few bytes for a value', async () => {
+    const h = historyFixture();
+    await select(h);
+    const reference = projectRecent(h, cut(h), 1).body;
+    const valueSuffix = ',"value":{"status":"present","data":"A"}}';
+    const overhead = Buffer.byteLength(reference) - 'category'.length - valueSuffix.length;
+    const { host, route, connection } = connect(h);
+    for (const room of [-1, 0, valueSuffix.indexOf('"A"')]) {
+      replaceRecord(h, 's1', row => {
+        row.field = 'x'.repeat(8192 - overhead - room);
+        row.value = copyValue([3]);
+      });
+      expect(host.authorize(route, cut(h, { rows: { 0: { omission: false } } }))).toBe(true);
+      expect(request(host, route, connection)).toEqual(JSON.parse(unavailableRecent));
+    }
   });
 
   it('orders actual sends against grant change and replacement, without touching durable forward state', async () => {
