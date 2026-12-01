@@ -1,3 +1,4 @@
+import { nativeEntries } from './nativeEntries.js';
 import { recordById } from '../../log/log.js';
 import type { InteractionSession } from '../session.js';
 import type { OrderedHistory } from './journal.js';
@@ -31,6 +32,13 @@ export interface ReaderStore {
   /** Linearizable per key. On error roll back. Commit durably before returning. */
   transaction<T>(key: string, apply: (transaction: ReaderTransaction) => T): T;
 }
+/** Opt-in from a host that knows its receiving consumer's wire format. */
+export interface NativeMatchConsumer {
+  readonly format: 'native-match-v1';
+  /** Admit the decoder and open its separate store partition. Finish any atomic legacy cutover first. */
+  openPartition(legacyKey: string, matchKey: string): boolean;
+}
+
 const unavailable = JSON.stringify({status:'unavailable'}, null, 1);
 const tooLarge = JSON.stringify({status:'unavailable', reason:'entry-too-large'}, null, 1);
 const unsupported = JSON.stringify({status:'unavailable', reason:'unsupported-value'}, null, 1);
@@ -50,7 +58,9 @@ function flatValueIssue(value: unknown): string | undefined {
   if (!Array.isArray(value)) return unsupported;
   if (value.length > byteLimit) return tooLarge;
   let units = value.length;
-  for (const item of value) {
+  for (let index = 0; index < value.length; index++) {
+    if (!Object.hasOwn(value, index)) return unsupported;
+    const item: unknown = value[index];
     if (typeof item === 'string') units += item.length;
     else if (typeof item === 'number') {
       if (!Number.isFinite(item) || Object.is(item, -0)) return unsupported;
@@ -60,12 +70,14 @@ function flatValueIssue(value: unknown): string | undefined {
 }
 
 /** Only the indexed native match can introduce a match value on the wire. */
-function projectAct(history: OrderedHistory, act: Act): Act | string {
+function projectAct(history: OrderedHistory, position: number, act: Act, matchEnabled: boolean): Act | string {
   let projected = act;
   for (const [key, value] of Object.entries(act)) {
     if (key === 'value' && value !== null && typeof value === 'object' && !Array.isArray(value)) {
-      if (act.kind !== 'select') return unsupported;
-      const record = recordById(history.session.log, act.id);
+      if (!matchEnabled || act.kind !== 'select') return unsupported;
+      const row = nativeEntries.get(history)?.[position];
+      if (row?.kind !== 'commit' || row.id !== act.id) return unsupported;
+      const record = recordById(history.session.log, row.id);
       if (record?.kind !== 'match' || record.value !== value) return unsupported;
       const items: unknown = Object.getOwnPropertyDescriptor(value, 'values')?.value;
       if (!Array.isArray(items)) return unsupported;
@@ -84,7 +96,7 @@ function projectAct(history: OrderedHistory, act: Act): Act | string {
 }
 
 export function openHistoryReader(history: OrderedHistory, store: ReaderStore, current: () => HistoryGrant | undefined,
-  filter?: { readonly revision: string; isOwn(act: Readonly<Act>): boolean }) {
+  filter?: { readonly revision: string; isOwn(act: Readonly<Act>): boolean }, matchConsumer?: NativeMatchConsumer) {
   const initial = current();
   const validKey = (value: unknown) => typeof value === 'string' && value.length > 0 && value.length <= 256;
   if (!initial || initial.session !== history.session || !validKey(initial.reader) || !validKey(initial.revision) ||
@@ -96,7 +108,13 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
   const binding = proof ? 'attested:' + proof : 'live:' + crypto.randomUUID();
   const filterRevision = filter?.revision;
   const {stream, generation, dataRevision} = history.identity;
-  const key = JSON.stringify(['viz.acts/1', stream, generation, history.lineage, history.session.revision, dataRevision, reader, revision, filterRevision ?? null]);
+  const scope = [stream, generation, history.lineage, history.session.revision, dataRevision, reader, revision, filterRevision ?? null];
+  const legacyKey = JSON.stringify(['viz.acts/1', ...scope]);
+  const matchEnabled = matchConsumer !== undefined;
+  const key = matchEnabled ? JSON.stringify(['viz.acts/native-match-v1', ...scope]) : legacyKey;
+  if (matchEnabled && (matchConsumer.format !== 'native-match-v1' || matchConsumer.openPartition(legacyKey, key) !== true)) {
+    throw new Error('native match consumer or store partition unavailable');
+  }
   let disposed = false;
   function authorized(): boolean {
     try {
@@ -201,7 +219,7 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
           try { own = act.by !== 'unknown' && filter?.isOwn(act) === true; }
           catch { return unavailable; }
           if (!own) {
-            const projected = projectAct(history, act);
+            const projected = projectAct(history, through, act, matchEnabled);
             if (typeof projected === 'string') {
               if (!authorized()) return unavailable;
               if (through === state.position) return projected;

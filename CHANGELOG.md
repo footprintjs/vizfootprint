@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Ordered-history pages now deliver native include and exclude match selections with their typed values. A subsequent human act can be read and acknowledged in order under the existing page limits.
+- Hosts can opt match-capable ordered-history readers into typed include and exclude selections. The host transfers the existing reader position and outstanding delivery to a separate store partition and fences legacy workers. The prior delivery keeps its original boundary. Subsequent acts remain available in order under the existing page limits.
 
 ## 2.4.0 — 2026-12-01
 

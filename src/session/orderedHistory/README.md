@@ -11,7 +11,7 @@ Open a fresh session with `openOrderedHistory(session, identity)`. Save the comp
 3. Call `issue()`, persist the returned ID in the receiving host, then request `page(id)`. The response covers the earliest unacknowledged acts. Each page admits up to 20 displayed acts within 8,192 complete UTF-8 bytes. A lost response can be recovered with the same ID.
 4. Atomically store the applied act IDs and a pending acceptance in the receiving host. Then call `accept(id)`. An acceptance receipt retains its original bounded span and grant binding. On reopen, recovering the original outcome requires either equivalent attested authority or a fresh check of every covered act. After acceptance, issue the next delivery or qualify a new window if the page ended the current one.
 
-The trusted host implements serialized, non-reentrant `ReaderStore.transaction` operations, with durable atomic updates for positions and receipts. It owns authority revocation, proof equivalence and the current checkpoint pointer. If the host restores a shorter history, it must fence the old generation before serving readers. Each saved endpoint carries a witness to detect a changed prefix. This first slice supports scalar and scalar-array values. A single oversized or unsupported value leaves the acknowledgment at the prior position.
+The trusted host implements serialized, non-reentrant `ReaderStore.transaction` operations, with durable atomic updates for positions and receipts. It owns authority revocation, proof equivalence and the current checkpoint pointer. If the host restores a shorter history, it must fence the old generation before serving readers. Each saved endpoint carries a witness to detect a changed prefix. The default reader supports scalar and scalar-array values. A single oversized or unsupported value leaves the acknowledgment at the prior position.
 
 With the normal dependencies installed, run `npm run build` and `node test/ordered-history.consumer.mjs` to exercise the two-process host fixture.
 
@@ -45,4 +45,18 @@ position under a new policy revision.
 
 ## Native match selections
 
-A delivered native match keeps its selection commit ID, actor and field. Its value carries the ordered list in `values` and the native `exclude` polarity when present. Empty lists and duplicate values retain their meaning. A clear still carries `null`. The reader admits JSON scalars and flat scalar lists in a match, and measures the complete UTF-8 page including that value. An oversized first unread match returns `entry-too-large`. A fitting prefix can be acknowledged separately. Only an acknowledged page advances the reader.
+Hosts can enable native match values for a receiver that understands the `native-match-v1` format. Pass a capability from the trusted host when opening the reader. Establish the receiver's decoder support independently of its current history grant. The same session and agent entry points serve the resulting reader.
+
+```ts
+const reader = openHistoryReader(history, store, currentGrant, undefined, {
+  format: 'native-match-v1',
+  openPartition: (legacyKey, matchKey) =>
+    host.admitMatchPartition(receiver, legacyKey, matchKey),
+});
+```
+
+The host supplies `admitMatchPartition`. Before returning `true`, check the receiving client's decoder, fence legacy transactions for this reader, and atomically transfer its state, outstanding ID and frozen cut, pending body, and acceptance receipts into the supplied match partition. Keep the receiver's persisted inbox/outbox associated with the same delivery IDs. Reopening that partition must be idempotent. On a failed admission return `false` and preserve the old state. On every request, route only the admitted receiver to this partition. A database shared by multiple workers must enforce the legacy fence across all workers, including ones already serving. A retired key must refuse transactions even when a worker attempts to initialize a reader from zero.
+
+A 2.4.0 worker uses the legacy key. During rollback, keep the fence and the match partition until a capable receiver reconciles the outstanding delivery. A rolled-back worker cannot deliver or acknowledge it. To resume legacy service after reconciliation, the host must establish a separate legacy reader position from its trusted accepted checkpoint and coordinate the receiver's receipts. Keep pending match bytes out of that reader.
+
+A match keeps its native commit ID, actor and field. Its value carries the ordered scalar list in `values` and the optional boolean `exclude`. Empty include and exclude lists, duplicate members, and a clear with value `null` retain their respective meanings. The complete page must fit in 8,192 UTF-8 bytes. An oversized first unread match returns `entry-too-large`. A fitting prefix can be acknowledged separately. A legacy ID issued before cutover still ends at its original cut. Later acts enter the next delivery.

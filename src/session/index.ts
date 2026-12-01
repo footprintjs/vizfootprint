@@ -124,4 +124,4 @@ export type { RestorableSaved, RestorableBookmark, RestoreResult, SavedClause, S
 export { openOrderedHistory, restoreOrderedHistory } from './orderedHistory/journal.js';
 export type { OrderedHistory, Checkpoint } from './orderedHistory/journal.js';
 export { openHistoryReader } from './orderedHistory/reader.js';
-export type { HistoryGrant, ReaderState, ReaderStore, ReaderTransaction } from './orderedHistory/reader.js';
+export type { HistoryGrant, NativeMatchConsumer, ReaderState, ReaderStore, ReaderTransaction } from './orderedHistory/reader.js';

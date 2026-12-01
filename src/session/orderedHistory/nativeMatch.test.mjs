@@ -19,7 +19,7 @@ function consumer() {
   }); }};
   function open(h = history, allows = () => true) {
     const grant = {session:h.session, reader:'consumer', revision:'projection-1', allows};
-    const reader = openHistoryReader(h,store,() => grant);
+    const reader = openHistoryReader(h,store,() => grant, undefined, {format:'native-match-v1',openPartition:()=>true});
     const port = vizAsTools(h.session,{acts:reader});
     const call = id => port.call('viz.whats_here',{of:['acts']},{toolCallId:'reader-call',historyDeliveryId:id});
     return {reader,call};
@@ -88,11 +88,12 @@ describe('native match selections through the ordered-history public reader', ()
     const {select,open} = consumer();
     const values = [false,null,0,'0','漢'];
     await select({values});
+    await select({values:[]});
     await select({values:[],exclude:true});
     await select({values:null});
     const {reader,call} = open();
     expect((await call(issue(reader))).acts.map(a => [a.kind,a.value])).toEqual([
-      ['select',{values}], ['select',{values:[],exclude:true}], ['clear',null],
+      ['select',{values}], ['select',{values:[]}], ['select',{values:[],exclude:true}], ['clear',null],
     ]);
   });
 
