@@ -98,6 +98,8 @@ import { branchPathOf, commitsElsewhereThan, stepsSinceAncestor } from './branch
 import { clauseOfLive, clearAction, copyClause, kindOfAct, probeClause, selectionAction, selectionInfoOf, walkAsked } from './wire.js';
 import { ANALYSIS_FIELD, ANNOTATION_FIELD, CHART_FIELD, DASHBOARD_ACTOR_META, LAYOUT_SOURCE_META, LAYOUT_VALUE_MAX, NOTE_ACTOR_META, RESERVED_PROBE_FIELDS, analysisActOf, chartViewId, encodingViewId, linkViewId, type AnalysisAct } from './namespaces.js';
 import { why } from '../why/index.js';
+import { bindPointAppend, registerPointSession } from './pointApproval/native.js';
+import type { FindDoor, ReadRefusal, ViewReach, ViewReachRefused } from './viewReadTypes.js';
 import type { RuntimeSnapshot } from 'footprintjs';
 import type { AgentEventFrame, CommitResponse, RelatedCommit, WhyResult, WhyTarget } from '../why/index.js';
 import {
@@ -584,64 +586,6 @@ const EMPTY_DERIVED: ReadonlyMap<string, DerivedColumn> = new Map();
 const EMPTY_DERIVED_TABLES: ReadonlyMap<string, DerivedTable> = new Map();
 const EMPTY_FILLED_TABLES: ReadonlyMap<string, FilledTable> = new Map();
 
-/**
- * A read that did not answer: the sentence a gap quotes, and the engine's own
- * rejection when there WAS an engine to reject it.
- *
- * The second half is what tells the two failures apart. An engine that refused
- * the rows means the act was never performed and nothing is known — UNAVAILABLE
- * (`../analysis/types.ts`). No provider at all means there was nothing to ask,
- * which is the judge's business, not the data's.
- */
-interface ReadRefusal {
-  readonly rejected: string;
-  readonly rejection?: DataProviderRejection;
-}
-/**
- * WHAT A VIEW SEES, resolved once by `viewClauses` and read by every door that
- * asks a question ABOUT a view's rows (`viewQuery`, `findInView`).
- *
- * WHY the provider and the version travel together: they are read in the same
- * instant, and the version is re-checked after the answer — a refresh that
- * landed in between is a moved version (`version-moved`), never a misdated
- * answer.
- */
-interface ViewReach {
-  readonly ok: true;
-  readonly table: string;
-  readonly provider: DataProvider;
-  readonly version: string | null;
-  /** Whether the ask carries a real order — the one place that judges it, so two doors cannot disagree about what "no sort" is. */
-  readonly sorted: boolean;
-  /**
-   * The table's columns AT THE CURSOR, read ONCE here — or the engine's
-   * refusal. WHY it rides the reach: the narrowing law below is judged against
-   * this reading, and both read doors project their window from it, so a
-   * second read could describe a table the clauses were never judged against.
-   */
-  readonly columns: readonly ColumnInfo[] | ReadRefusal;
-  /** Every clause that reached the consumer, with its response — narrowed ones carrying their reason (law 3). */
-  readonly clauses: readonly ReachingClause[];
-  /** Just the ones that RESTRICT the rows, as the engine takes them — a narrowed clause restricts nothing. */
-  readonly filters: readonly PredicateClause[];
-  /** The declared (or act-minted) row key, when the table has one. */
-  readonly key?: string;
-}
-
-/** …and the refusal, in `ViewQueryResult`'s own words — a vocabulary `FindInViewResult` also speaks, so either door can hand it straight back. */
-type ViewReachRefused = Extract<ViewQueryResult, { ok: false }>;
-
-/**
- * The data port's FIND door, already bound to the provider that owns it.
- *
- * WHY bound and passed rather than reached through the provider inside
- * `askFind`: the method is OPTIONAL on the port, so the only place that may
- * decide a provider has one is the door that refuses the providers that do not
- * (`findInView`). Binding keeps a host's own provider working whether its
- * methods close over their state or read `this`.
- */
-type FindDoor = (table: string, clause: PredicateClause | readonly PredicateClause[] | null, options: FindOptions) => Promise<FindResult | DataProviderRejection>;
-
 /** No column landed — the shared empty slot map an analysis that wrote nothing carries. */
 const EMPTY_SLOTS: ReadonlyMap<string, string> = new Map();
 
@@ -813,6 +757,12 @@ class InteractionSessionImpl implements InteractionSession {
     this.revision = runtime.revision;
     this.defaultActor = opts.as ?? 'agent';
     this.defaultTable = opts.defaultTable ?? runtime.defaultTable;
+    registerPointSession(this, () => {
+      const ref = this.refs.currentBranch();
+      const commitId = this._cursor;
+      return ref !== null && commitId !== null && this._head === commitId && this.refs.tipOf(ref) === commitId
+        ? { ref, commitId } : undefined;
+    });
     // every commit says which data it was true of: the version the default table's source vouched for at that
     // moment (the table selections, filters and analyses act on) — never every table, so an unrelated refresh
     // does not mark every commit as moved
@@ -3671,7 +3621,7 @@ class InteractionSessionImpl implements InteractionSession {
       // 4. land the cause-tagged clause commit (commit-on-intent) + update the active filter set.
       //    Parent is the CURSOR: a probe from a past cursor branches (R8 branch-on-act).
       const stamped = stampCause(cause, verb, as);
-      const { record, clause } = publication.commit({
+      const { record, clause } = publication.commit(bindPointAppend(this, cause, {
         ...(agentCall !== undefined ? { agentCall } : {}),
         id: this.nextId(),
         parent: this._cursor,
@@ -3682,7 +3632,7 @@ class InteractionSessionImpl implements InteractionSession {
         field,
         value,
         cause: stamped,
-      }, ({ record, clause }) => this.notifyAdapter(viewId, clause, verb, record.id));
+      }), ({ record, clause }) => this.notifyAdapter(viewId, clause, verb, record.id));
       this.landed(record);
       if (landing === null) {
         if (record.cause.revertOf === undefined && record.cause.replacedBy === undefined) this.noteCleared(viewId, record.id); // an undo takes the selection back, it does not "clear" it; nor does a clear that makes room for a saved picture
