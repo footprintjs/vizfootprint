@@ -2,12 +2,13 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { it } from 'vitest';
-import { nativeAndPages, byteBoundary, privateIssuerSurface } from './public.fixture.mjs';
+import { nativeAndPages, actKindsWithUndo, byteBoundary, privateIssuerSurface } from './public.fixture.mjs';
 import { receiverOrders, sendBinding, recoveryBinding, deliveryOrigin } from './receiver.fixture.mjs';
 import { checkpointOrders } from './checkpoint.fixture.mjs';
 
 it('keeps native undo issuance off the public JavaScript session surface', privateIssuerSurface);
 it('reports genuine native undo across two trusted reopens and leaves ordinary and filtered pages intact', nativeAndPages);
+it('retains the public ordered kinds and the native undo link together after reopening', actKindsWithUndo);
 it('keeps the exact UTF-8 budget and prior adjacent disclosure', byteBoundary);
 it.each([
   ['the receiving endpoint and durable acceptance', receiverOrders],

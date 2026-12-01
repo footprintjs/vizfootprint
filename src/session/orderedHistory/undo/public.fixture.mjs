@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { buildDashboard } from 'vizfootprint/def';
 import { vizAsTools } from 'vizfootprint/agent';
-import { openHistoryReader, openOrderedHistory, restoreOrderedHistory } from 'vizfootprint/session';
+import { openHistoryReader, openOrderedHistory, ORDERED_ACT_KINDS, restoreOrderedHistory } from 'vizfootprint/session';
 
 export const identity = { stream: 'undo-witness', generation: 'one', dataRevision: 'inline-1' };
 export const optIn = { nativeUndo: true };
@@ -186,6 +186,25 @@ export async function nativeAndPages() {
   const invalid = JSON.stringify(crossed);
   await assert.rejects(restoreOrderedHistory(create, identity, invalid, digest(invalid), optIn), /inconsistent/);
   return { undo: positive.undo, original: positive.target, twiceReopened: true, unmarkedControls: 3, filteredOmissions: 1, splitPages: [20, 1] };
+}
+
+export async function actKindsWithUndo() {
+  const {history, undo, target} = await example();
+  assert.ok((await filter(history.session, null)).ok);
+  assert.ok(history.session.bookmark('after undo', undefined, 'user').ok);
+  const reopened = await reopen(await reopen(history));
+  const kinds = Array.from({length: reopened.length}, (_, index) => reopened.at(index).kind);
+  assert.deepEqual(kinds, ['filter', 'filter', 'select', 'filter', 'clear', 'bookmark']);
+  assert.ok(kinds.every(kind => ORDERED_ACT_KINDS.includes(kind)));
+  assert.equal(ORDERED_ACT_KINDS.includes('undo'), false);
+
+  const ordinary = getPage(reopened, {mode: 'ordinary'});
+  const protectedPage = getPage(reopened);
+  assert.deepEqual(ordinary.acts.map(row => row.kind), kinds);
+  assert.deepEqual(protectedPage.acts.map(row => row.kind), kinds);
+  assert.deepEqual(marked(ordinary), []);
+  assert.deepEqual(marked(protectedPage).map(row => [row.id, row.kind, row.undoOf]), [[undo, 'filter', target]]);
+  return { kindCount: ORDERED_ACT_KINDS.length, projectedKinds: kinds, undo, target };
 }
 
 export async function byteBoundary() {
