@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 2.7.0 — 2026-12-01
+
+Browser hosts can opt in to `readPosition` on a reader’s live port. Pass `basis.readPosition` as `since` to reconstruct the overview after a bookmark. If the position is unavailable, an unrestricted read returns the complete authorized overview and a new position. A read with `of` returns only the requested parts, marks the fallback `partial`, and issues no position. Keep the last complete overview until an unrestricted read replaces it.
+
+Positions are scoped to the reader and its current grant and expire on reload. Selection offers still use the cursor’s `asOf` stamp. Saving a bookmark leaves the cursor in place, so a selection can still use the earlier offer. Once that selection moves the cursor, an immediate retry with the earlier stamp returns `stale-offer`.
+
 - Browser hosts can enable `readPosition` on an individual agent port to reconstruct its complete overview after a bookmark. The position belongs to the live reader and its current grant. A bookmark can change the overview while its selection offer stays valid.
 
 ## 2.6.0 — 2026-12-01
