@@ -1,5 +1,6 @@
 import type { InteractionSession } from '../session.js';
 import type { OrderedHistory } from './journal.js';
+import { annotateReversals } from './reversal.js';
 
 type Act = NonNullable<ReturnType<OrderedHistory['at']>>;
 export interface HistoryGrant {
@@ -10,11 +11,14 @@ export interface HistoryGrant {
   /** Optional immutable identity of an equivalent authorization proof, attested by the trusted host on reopen. */
   readonly proofIdentity?: string;
   allows(act: Readonly<Act>): boolean;
+  /** Permit the derived relationship between two already allowed native rows in this policy revision. */
+  readonly discloseSamePageReversal?: true;
 }
-type Page = { id: string; from: number; through: number; body: string };
+type ReversalSpan = { fromAnchor: string; throughAnchor: string };
+type Page = { id: string; from: number; through: number; body: string; reversal?: ReversalSpan };
 type Window = { binding: string; cut: number; witness: string; verified: number; denied: boolean; issued?: string; pending?: Page };
 type Position = {position: number; anchor: string};
-type Acceptance = Position & {from: number; binding: string};
+type Acceptance = Position & {from: number; binding: string; reversal?: ReversalSpan};
 export type ReaderState = Position & { window?: Window };
 export interface ReaderTransaction {
   read(): ReaderState | undefined;
@@ -80,7 +84,7 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
     } catch { return false; }
   }
   function allowed(act: Act): boolean {
-    try { return grant.allows(act) === true; } catch { return false; }
+    try { return grant.allows(Object.freeze(act)) === true; } catch { return false; }
   }
   function mayReadSpan(from: number, through: number): boolean {
     for (let i = from; i < through; i++) {
@@ -89,12 +93,31 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
     }
     return true;
   }
+  function permitsReversal(): boolean {
+    try { return filter === undefined && grant.discloseSamePageReversal === true; }
+    catch { return false; }
+  }
+  const reversalEnabled = permitsReversal();
+  function mayDisclose(): boolean {
+    return reversalEnabled && permitsReversal();
+  }
+  function matchesReversalSpan(span: ReversalSpan, from: number, through: number): boolean {
+    return history.witness(from) === span.fromAnchor && history.witness(through) === span.throughAnchor;
+  }
+  function mayServeProtectedPage(page: Page, state: ReaderState, window: Window): boolean {
+    const span = page.reversal!;
+    return page.id === window.issued && page.from === state.position && page.through > page.from &&
+      page.through <= window.cut && span.fromAnchor === state.anchor &&
+      matchesReversalSpan(span, page.from, page.through) && mayDisclose() && authorized();
+  }
   function mayRecover(receipt: Acceptance): boolean {
     if (!Number.isSafeInteger(receipt.from) || !Number.isSafeInteger(receipt.position) ||
         receipt.from < 0 || receipt.position < receipt.from || receipt.position - receipt.from > inspectLimit ||
         history.witness(receipt.position) !== receipt.anchor) return false;
     // A new live binding must establish permission for the ORIGINAL offered span, including filtered acts.
-    return (receipt.binding === binding || mayReadSpan(receipt.from, receipt.position)) && authorized();
+    return (receipt.binding === binding || mayReadSpan(receipt.from, receipt.position)) &&
+      (receipt.reversal === undefined ||
+        (matchesReversalSpan(receipt.reversal, receipt.from, receipt.position) && mayDisclose())) && authorized();
   }
   function qualified(w: Window | undefined): w is Window {
     return !!w && w.binding === binding && !w.denied && w.verified === w.cut && history.witness(w.cut) === w.witness;
@@ -107,7 +130,8 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
         const state = tx.read() ?? {position:0, anchor:history.witness(0)!};
         if (history.witness(state.position) !== state.anchor) return 'unavailable';
         let w = state.window ?? {binding, cut:history.length, witness:history.witness(history.length)!, verified:state.position, denied:false};
-        if (history.witness(w.cut) !== w.witness) return 'unavailable';
+        if (history.witness(w.cut) !== w.witness ||
+            (w.pending?.reversal !== undefined && !mayServeProtectedPage(w.pending, state, w))) return 'unavailable';
         if (w.binding !== binding) w = {...w, binding, verified:state.position, denied:false};
         if (w.denied) return 'unavailable';
         const end = Math.min(w.verified + inspectLimit, w.cut);
@@ -126,7 +150,9 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
       return store.transaction(key, tx => {
         const state = tx.read();
         if (!state || !qualified(state.window)) return undefined;
-        if (state.window.issued) return state.window.issued;
+        const { pending, issued } = state.window;
+        if (pending?.reversal !== undefined && !mayServeProtectedPage(pending, state, state.window)) return undefined;
+        if (issued) return issued;
         const id = crypto.randomUUID();
         tx.write({...state, window:{...state.window, issued:id}});
         return id;
@@ -138,7 +164,10 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
       return store.transaction(key, tx => {
         const state = tx.read(), w = state?.window;
         if (!state || !qualified(w) || !id || w.issued !== id) return unavailable;
-        if (w.pending) return authorized() ? w.pending.body : unavailable;
+        if (w.pending) {
+          const permitted = w.pending.reversal === undefined ? authorized() : mayServeProtectedPage(w.pending, state, w);
+          return permitted ? w.pending.body : unavailable;
+        }
         const acts: Act[] = [];
         let through = state.position;
         let omittedOwn = 0;
@@ -170,9 +199,21 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
           body = draft;
         }
         if (!authorized()) return unavailable;
-        const pending = {id, from:state.position, through, body};
+        const pending: Page = {id, from:state.position, through, body};
+        // Only the last successful serialization contains exactly the delivered rows.
+        if (mayDisclose()) {
+          if (!authorized()) return unavailable;
+          const annotated = annotateReversals(history, state.position, body);
+          if (annotated !== undefined && encoder.encode(annotated).length <= byteLimit) {
+            const throughAnchor = history.witness(through)!;
+            pending.reversal = {fromAnchor:state.anchor, throughAnchor};
+            if (!mayServeProtectedPage(pending, state, w)) return unavailable;
+            pending.body = annotated;
+          }
+        }
+        if (!authorized()) return unavailable;
         tx.write({...state, window:{...w, pending}});
-        return body;
+        return pending.body;
       });
     },
     /** Host calls only after its own durable inbox/outbox transaction. */
@@ -183,9 +224,11 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
         if (receipt) return mayRecover(receipt) ? 'accepted' : 'unavailable';
         const state = tx.read(), w = state?.window, p = w?.pending;
         if (!state || !qualified(w) || !p ||
-            p.id !== id || p.from !== state.position || !authorized()) return 'unavailable';
+            p.id !== id || p.from !== state.position || !authorized() ||
+            (p.reversal !== undefined && !mayServeProtectedPage(p, state, w))) return 'unavailable';
         const position = {position:p.through, anchor:history.witness(p.through)!};
-        tx.rememberAcceptance(id, {...position, from:p.from, binding});
+        tx.rememberAcceptance(id, {...position, from:p.from, binding,
+          ...(p.reversal === undefined ? {} : {reversal:p.reversal})});
         const {pending:_, issued:_issued, ...rest} = w;
         tx.write(p.through === w.cut ? position : {...position, window:rest});
         return 'accepted';

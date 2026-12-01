@@ -883,14 +883,14 @@ class InteractionSessionImpl implements InteractionSession {
     // finally keep an already-landed record visible even if routing fails;
     // the owning publication scope then repairs the current fold and reports
     // the failure before attempting its outward effects.
+    let advanced: boolean | undefined;
     try {
-      this.refs.noteCommit(record);
+      advanced = !this.refs.noteCommit(record).created;
     } finally {
       // The record is already immutable history even if ref routing fails.
       // Failure finalization folds this current head before announcing it.
-      this._head = record.id;
-      this._cursor = record.id;
-      recordLanding(this, record);
+      this._head = this._cursor = record.id;
+      recordLanding(this, record, advanced);
     }
   }
 

@@ -23,7 +23,8 @@ export function restoreNavigation(rows: readonly Entry[], records: readonly Comm
     if (row.kind === 'commit') {
       const record = records[offset++];
       valid(record && record.id === row.id);
-      refs.noteCommit(record);
+      const routing = refs.noteCommit(record);
+      valid(row.routed === undefined || row.routed === (routing.created ? 'start' : 'advance'));
       commits.add(record.id);
       head = cursor = record.id;
       continue;

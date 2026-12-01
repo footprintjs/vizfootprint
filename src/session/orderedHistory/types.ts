@@ -12,7 +12,7 @@ export type SideAct =
   | { kind: 'refused'; op: GapOp; code: GapCode; target?: string };
 
 export type Entry = {readonly witness: string} & (
-  | { readonly kind: 'commit'; readonly id: string }
+  | { readonly kind: 'commit'; readonly id: string; readonly routed?: 'start' | 'advance' }
   | (SideAct & { readonly id: string; readonly at: string | null; readonly by: By }));
 
 export interface StreamIdentity {
