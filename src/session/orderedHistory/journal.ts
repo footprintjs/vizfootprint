@@ -7,7 +7,7 @@ import type { InteractionSession } from '../session.js';
 import { attach, complete, hydrateNavigation, bookmarkCounter, type NativeNavigation } from './recording.js';
 import { restoreNavigation } from './navigation.js';
 import { SIDE_ACT_KINDS, type Entry, type StreamIdentity } from './types.js';
-import { nativeEntries } from './nativeEntries.js';
+import { nativeEntries, nativeHistoryOwners } from './nativeEntries.js';
 
 const CLEARED_KIND = 'clear';
 const UNCLASSIFIED_COMMIT_KIND = 'commit';
@@ -66,6 +66,7 @@ function open(session: InteractionSession, identity: StreamIdentity, rows: Entry
     },
   };
   nativeEntries.set(history, rows);
+  nativeHistoryOwners.set(history, Object.freeze({ session, log: session.log, entries: rows, lineage }));
   return history;
 }
 export type OrderedHistory = ReturnType<typeof open>;

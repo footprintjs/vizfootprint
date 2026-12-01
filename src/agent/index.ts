@@ -128,3 +128,6 @@ export type {
   ChartView,
   ChartInfo,
 } from '../session/index.js';
+
+export { openRecentActs } from './recentActs.js';
+export type { PreparedRecentActs, RecentActsRoute, RecentCut, RecentRowGrant } from './recentActs.js';

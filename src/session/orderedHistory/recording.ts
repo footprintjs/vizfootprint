@@ -9,8 +9,11 @@ import type { Entry, SideAct } from './types.js';
 interface Recording { entries: Entry[]; commits: number; imported: boolean }
 const active = new WeakMap<InteractionSession, Recording>();
 export function complete(session: InteractionSession): boolean {
+  return completeNative(session, session.log);
+}
+export function completeNative(session: InteractionSession, log: InteractionSession['log']): boolean {
   const r = active.get(session);
-  return !!r && !r.imported && r.commits === recordCount(session.log);
+  return !!r && !r.imported && r.commits === recordCount(log);
 }
 export const hydrateNavigation = Symbol('hydrate ordered navigation');
 export const bookmarkCounter = Symbol('dashboard bookmark allocation counter');

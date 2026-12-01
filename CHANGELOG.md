@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an opt-in newest-first preview for a trusted local host to show acts within a bounded, authorized cut. The preview leaves the existing ordered delivery and acknowledgement contract intact.
+
 ## 2.9.0 — 2026-12-01
 
 Import the frozen `ORDERED_ACT_KINDS` list and its `OrderedActKind` TypeScript union from `vizfootprint/session`. The 20 names describe projected ordered-history rows, including selections, filters, clears, branch moves, bookmarks, and refusals. Each reader still applies its current grant and delivery format’s value rules.
