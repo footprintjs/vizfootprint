@@ -191,7 +191,7 @@ export function createAssistant(port: VizToolsPort, options: AssistantOptions = 
 // ── The scripted MOCK analyst (NO API key) — drives a real tool sequence ───────
 
 /**
- * A deterministic mock provider that drives the SAME six-tool surface end-to-end
+ * A deterministic mock provider that uses the default nine-tool surface end to end
  * without any network call: it inspects the running message list and returns the
  * next scripted tool call, keyed off how many tool results are already present
  * this turn. The sequence — whats_here → dispatch(filter) → declare_analysis
@@ -232,8 +232,8 @@ export function scriptedAnalystMock(): LLMProvider {
 }
 
 /**
- * A third scripted mock — drives the FILTER-1 date-filter path end to end: the
- * SAME six-tool surface, but the scripted sequence is whats_here →
+ * A third scripted mock drives the FILTER-1 date-filter path through the
+ * default nine-tool surface. The sequence is whats_here →
  * dispatch(filter, an ISO-8601 date range on the line view's 'date' field) → a
  * grounded reply. Proves the "Filter to May and tell me what changed" chip
  * (previously a gap — the filter tool validated range as numbers-only) now
@@ -264,9 +264,9 @@ export function scriptedDateFilterMock(): LLMProvider {
 }
 
 /**
- * A second scripted mock — drives the reencode path end to end (UI-2): the SAME
- * six-tool surface, but the scripted sequence is whats_here → dispatch(reencode
- * x -> rating on the scatter) → a grounded reply. Used by the agent-path E2E
+ * A second scripted mock drives the reencode path end to end (UI-2) through the
+ * default nine-tool surface. The sequence is whats_here →
+ * dispatch(reencode x to rating on the scatter) → a grounded reply. Used by the agent-path E2E
  * test (the chat's "change the x axis of the scatter to rating" flow) with the
  * LLM stubbed — it exercises the exact tool boundary the real chat uses.
  */
@@ -295,8 +295,8 @@ export function scriptedReencodeMock(): LLMProvider {
 }
 
 /**
- * LY-2 — the layout-control path end to end: the SAME six-tool surface, but
- * the scripted sequence is whats_here → dispatch(navigate, layout:dashboard,
+ * LY-2 drives the layout-control path through the default nine-tool surface.
+ * The sequence is whats_here → dispatch(navigate, layout:dashboard,
  * preset:focus) → dispatch(navigate, layout:dashboard, focus:scatter) → a
  * grounded reply that also narrates ("presents") the story so far in plain
  * words. Drives the exact tool boundary the "Focus the scatter, then present

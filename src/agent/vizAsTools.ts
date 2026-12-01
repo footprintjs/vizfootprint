@@ -1,8 +1,8 @@
 /**
- * vizAsTools(session) — the FIXED agent tool surface (Mode B, mirroring
- * hcifootprint's `skillsAsTools`). The tool array NEVER changes for the life of
- * a session: `whats_here`, `dispatch`, `declare_analysis`, `why`, `fork`,
- * `bookmark`, `paths`, `compare` (BR-1), `propose_chart` (RP-3). Disclosure rides the RESULT channel
+ * vizAsTools(session) — the fixed agent tool surface (Mode B, following the tool-port
+ * pattern of hcifootprint's `serveToAgent`). The default tool array stays fixed:
+ * `whats_here`, `dispatch`, `declare_analysis`, `why`, `fork`, `bookmark`, `paths`,
+ * `compare` (BR-1), `propose_chart` (RP-3). Disclosure rides the RESULT channel
  * (`whats_here` returns the current views/selections/analyses-with-readiness
  * plus the named paths), never the tool channel — so the byte-identical tool
  * list keeps prompt caches stable and the library is a PLAIN MCP server for
