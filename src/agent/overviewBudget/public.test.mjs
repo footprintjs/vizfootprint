@@ -1,0 +1,331 @@
+import { describe, it, expect, vi } from 'vitest';
+import { applySurfaceDelta, buildDashboard, vizAsTools } from 'vizfootprint/agent';
+import { makeDashboard, REALISTIC } from '../../../bench/surface/shapes.js';
+
+const cap = 16000;
+const opts = { budgetedOverview: true };
+const refusal = { ok: false, reason: 'OVERVIEW_REPLY_UNAVAILABLE' };
+const bytes = value => Buffer.byteLength(JSON.stringify(value), 'utf8');
+const text = JSON.stringify;
+const small = () => buildDashboard({
+  data: { data: { rows: [{ category: 'A' }] } }, defaultTable: 'data',
+  actors: { bar: { actor: 'user' } },
+  encodings: [{ viewId: 'bar', chartKind: 'bar', channels: ['x'], initial: { x: 'category' } }],
+}).createSession();
+const grantFor = (session, extra = {}) => Object.freeze({
+  session, reader: 'reader', revision: session.revision, overviewPartSizes: true, ...extra,
+});
+const make = (session = small(), limits = cap) => {
+  const grant = grantFor(session);
+  const port = vizAsTools(session, { overviewMaxBytes: limits, readPosition: () => grant });
+  return { session, port, read: args => port.call('viz.whats_here', args) };
+};
+const pick = async port => {
+  const reply = await port.call('viz.dispatch', { verb: 'select', viewId: 'bar', field: 'category', value: 'A' });
+  expect(reply.ok).toBe(true);
+};
+const bookmark = async port => expect((await port.call('viz.bookmark', { label: 'back here' })).ok).toBe(true);
+
+describe('whole-reply overview budget', () => {
+  it('caps the nine-view public reply including omission metadata and leaves ordinary bytes and history routing intact', async () => {
+    const session = makeDashboard(REALISTIC).createSession();
+    const { port, read } = make(session);
+    const ordinary = vizAsTools(session);
+    const released = await ordinary.call('viz.whats_here');
+    expect(bytes(released)).toBe(49055);
+    expect(port.tools()).toEqual(ordinary.tools());
+    const reply = await read();
+    expect(reply.overviewCoverage).toBe('partial');
+    expect(bytes(reply)).toBeLessThanOrEqual(16000);
+    expect(reply.basis).toEqual(released.basis);
+    expect(reply.omitted).toEqual([
+      { part: 'links', reason: 'over-budget', bytes: 20511 },
+      { part: 'views', reason: 'over-budget', bytes: 19514 },
+    ]);
+    for (const [part, value] of Object.entries(released)) {
+      if (part !== 'views' && part !== 'links') expect(reply[part]).toEqual(value);
+    }
+    const cold = await read({ since: 'foreign-position' });
+    expect(cold.since).toMatchObject({ served: 'partial', reason: 'not-held' });
+    expect(cold.basis.readPosition).toBeUndefined();
+    expect(bytes(cold)).toBeLessThanOrEqual(cap);
+    expect(text(await ordinary.call('viz.whats_here'))).toBe(text(released));
+
+    const acts = { page: vi.fn(() => text({ status: 'ready', acts: ['test-only history fixture'] })) };
+    const history = vizAsTools(session, { overviewMaxBytes: 50, readPosition: () => grantFor(session), acts });
+    const context = { toolCallId: 'owner-call', historyDeliveryId: 'd'.repeat(36) };
+    expect(await history.call('viz.whats_here', { of: ['acts'] }, context)).toEqual(
+      await vizAsTools(session, { acts }).call('viz.whats_here', { of: ['acts'] }, context),
+    );
+    expect(await history.call('viz.whats_here', { of: ['acts'] })).toEqual({ status: 'unavailable' });
+    expect(await history.call('viz.whats_here', { get of() { throw Error('hidden'); } })).toEqual(refusal);
+  });
+
+  it('requires authorization and bounds malformed arguments and the minimum envelope', async () => {
+    const session = small();
+    const grant = grantFor(session);
+    expect(() => vizAsTools(session, { overviewMaxBytes: cap })).toThrow();
+    for (const limit of [49, 50.5, Number.MAX_SAFE_INTEGER + 1, NaN]) {
+      expect(() => vizAsTools(session, { overviewMaxBytes: limit, readPosition: () => grant })).toThrow();
+    }
+    expect(bytes(refusal)).toBe(50);
+    expect(await make(session, 50).read()).toEqual(refusal);
+    const ungranted = vizAsTools(session, {
+      overviewMaxBytes: cap, readPosition: () => grantFor(session, { overviewPartSizes: undefined }),
+    });
+    expect(await ungranted.call('viz.whats_here')).toEqual(refusal);
+    const thrown = vizAsTools(session, { overviewMaxBytes: cap, readPosition: () => { throw Error('private'); } });
+    expect(await thrown.call('viz.whats_here')).toEqual(refusal);
+    const { port, read } = make(session);
+    for (const args of [
+      { since: 'é'.repeat(17000) }, { of: ['a'.repeat(17000)] }, { of: ['unknown'] },
+      { of: 'views' }, { since: 7 }, { maxBytes: cap }, [],
+      { get since() { throw Error('getter'); } }, { of: new Array(1) },
+    ]) {
+      expect(await read(args)).toEqual(refusal);
+    }
+    expect(await port.call('viz.whats_here', {}, {})).toEqual(refusal);
+  });
+
+  it('admits data-only overview parts and bounds unreadable runtime inputs', async () => {
+    const { port, read } = make();
+    const revocable = Proxy.revocable({}, {});
+    revocable.revoke();
+    expect(await port.call('viz.whats_here', {}, revocable.proxy)).toEqual(refusal);
+    const inaccessible = new Proxy({}, { getPrototypeOf() { throw Error('private argument'); } });
+    const getter = vi.fn(() => 'views');
+    const accessorPart = [];
+    Object.defineProperty(accessorPart, '0', { get: getter });
+    const invalidLength = length => ({ of: new Proxy([], {
+      get(target, key, receiver) { return key === 'length' ? length : Reflect.get(target, key, receiver); },
+    }) });
+    for (const bad of [null, 'views', Object.create(Date.prototype), inaccessible, { of: accessorPart },
+      { get of() { return getter(); } }, invalidLength(-1), invalidLength(1.5)]) {
+      expect(await read(bad)).toEqual(refusal);
+    }
+    expect(getter).not.toHaveBeenCalled();
+    const partial = await read(Object.assign(Object.create(null), { of: ['views'], since: 'prior' }));
+    expect(partial.overviewCoverage).toBe('partial');
+    expect(partial.since).toMatchObject({ requested: 'prior', reason: 'not-held' });
+    expect(partial.views).toHaveLength(1);
+    expect(partial.basis.readPosition).toBeUndefined();
+  });
+
+  it('returns fixed bytes when the authorized native projection fails', async () => {
+    const { session, read } = make();
+    const prior = await read();
+    vi.spyOn(session, 'overview').mockRejectedValueOnce(new Error('private projection failure'));
+    expect(await read({ since: prior.basis.readPosition })).toEqual(refusal);
+    const current = await read({ since: prior.basis.readPosition });
+    expect(current.overviewCoverage).toBe('delta');
+    expect(text(applySurfaceDelta(prior, current, opts).answer)).toBe(text(prior));
+  });
+
+  it('admits a real 16000-byte reply and rejects whole-value delivery at 16001 bytes', async () => {
+    const { session, read } = make();
+    const overview = session.overview.bind(session);
+    let data = '';
+    vi.spyOn(session, 'overview').mockImplementation(async () => ({ ...await overview(), sample: data }));
+    const blank = await read();
+    const remainder = cap - bytes(blank);
+    data = 'é'.repeat(Math.floor(remainder / 2)) + 'a'.repeat(remainder % 2);
+    const exact = await read();
+    expect(exact.overviewCoverage).toBe('complete');
+    expect(bytes(exact)).toBe(16000);
+    const exactField = data;
+    data += 'a';
+    expect(bytes({ ...exact, sample: data })).toBe(16001);
+    const over = await read();
+    expect(over.overviewCoverage).toBe('partial');
+    expect(over.basis.readPosition).toBeUndefined();
+    expect(over.omitted).toContainEqual({ part: 'sample', reason: 'over-budget', bytes: bytes(data) });
+    expect(over.sample).toBeUndefined();
+    expect(bytes(over)).toBeLessThanOrEqual(cap);
+    data = exactField;
+    expect((await read()).basis.readPosition).toBe(exact.basis.readPosition);
+  });
+
+  it('refuses oversized native bookmark changes and keeps the earlier complete position', async () => {
+    const { port, read } = make();
+    await pick(port);
+    const first = await read();
+    for (let i = 0; i < 36; i++) {
+      const result = await port.call('viz.bookmark', { label: '界'.repeat(150) + i });
+      expect(result.ok).toBe(true);
+    }
+    const reply = await read({ since: first.basis.readPosition });
+    expect(reply).toEqual(refusal);
+    const retained = await read({ since: first.basis.readPosition, of: [] });
+    expect(retained.since.reason).toBe('subset-requested');
+    expect(retained.basis.readPosition).toBeUndefined();
+    const now = await read();
+    expect(now.omitted.find(row => row.part === 'bookmarks').bytes).toBeGreaterThan(cap);
+  });
+
+  it('holds reply bytes constant when only a concealed optional value changes', async () => {
+    const session = small();
+    const native = session.overview.bind(session);
+    let concealed = 'one';
+    vi.spyOn(session, 'overview').mockImplementation(async options => ({
+      ...await native(options), ...(options?.selectionActors && { concealed }),
+    }));
+    const { read } = make(session);
+    const first = await read({ of: [] });
+    concealed = '界'.repeat(20000);
+    expect(text(await read({ of: [] }))).toBe(text(first));
+    expect(first.omitted.some(row => row.part === 'concealed')).toBe(false);
+  });
+});
+
+describe('strict overview reconstruction', () => {
+  it('admits the genuine HCI bookmark pair only against the exact held position', async () => {
+    const session = small();
+    const grant = grantFor(session);
+    const native = vizAsTools(session, { readPosition: () => grant });
+    const { port, read } = make(session);
+    await pick(port);
+    const oldOrdinary = await native.call('viz.whats_here');
+    const earlier = await read();
+    await bookmark(port);
+    const ordinary = await native.call('viz.whats_here');
+    const current = await read();
+    const uncappedDelta = await native.call('viz.whats_here', { since: ordinary.basis.readPosition });
+    expect(bytes(uncappedDelta)).toBe(1841);
+    expect(applySurfaceDelta(oldOrdinary, uncappedDelta).answer.bookmarks).toHaveLength(0);
+    expect(text(applySurfaceDelta(ordinary, uncappedDelta).answer)).toBe(text(ordinary));
+
+    const delta = await read({ since: current.basis.readPosition });
+    expect(delta.overviewCoverage).toBe('delta');
+    expect(earlier.asOf).toBe(current.asOf);
+    expect(earlier.basis.readPosition).not.toBe(current.basis.readPosition);
+    expect(current.bookmarks).toHaveLength(1);
+    const exact = applySurfaceDelta(current, delta, opts);
+    expect(exact.ok).toBe(true);
+    expect(text(exact.answer)).toBe(text(current));
+
+    const unchanged = text(earlier);
+    expect(applySurfaceDelta(earlier, delta, opts).ok).toBe(false); // token-check negative control
+    expect(text(earlier)).toBe(unchanged);
+    const other = vizAsTools(session, { overviewMaxBytes: cap, readPosition: () => grantFor(session, { reader: 'other' }) });
+    expect(applySurfaceDelta(await other.call('viz.whats_here'), delta, opts).ok).toBe(false);
+    const { overviewCoverage, activeSelections, ...subset } = current;
+    expect(applySurfaceDelta(subset, delta, opts).ok).toBe(false);
+    const { readPosition, ...withoutPosition } = current.basis;
+    expect(applySurfaceDelta({ ...current, basis: withoutPosition }, delta, opts).ok).toBe(false);
+    expect(applySurfaceDelta(current, { ...delta, omitted: [{ part: 'bookmarks', reason: 'over-budget', bytes: 123 }] }, opts).ok).toBe(false);
+    const missingView = {
+      ...delta, views: { delta: 'by-id', by: 'viewId', order: ['absent-view'], changed: [] },
+    };
+    expect(applySurfaceDelta(current, missingView, opts)).toEqual(applySurfaceDelta(current, refusal, opts));
+    expect(applySurfaceDelta(current, refusal, opts).ok).toBe(false);
+  });
+
+  it('retains the original 1959-byte nine-view delta and reconstructs its budgeted counterpart', async () => {
+    const session = makeDashboard(REALISTIC).createSession();
+    const grant = grantFor(session);
+    const ordinary = vizAsTools(session, { readPosition: () => grant });
+    const { port, read } = make(session, 64000);
+    expect((await port.call('viz.dispatch', {
+      verb: 'select', viewId: 'bar_01', field: 'dim_01', value: 'dim_01_v1',
+    })).ok).toBe(true);
+    const old = await ordinary.call('viz.whats_here');
+    const held = await read();
+    expect(held.overviewCoverage).toBe('complete');
+    expect((await port.call('viz.bookmark', { label: 'budget fixture' })).ok).toBe(true);
+    const releasedDelta = await ordinary.call('viz.whats_here', { since: old.basis.readPosition });
+    expect(bytes(releasedDelta)).toBe(1959);
+    const ordinaryFull = await ordinary.call('viz.whats_here');
+    expect(text(applySurfaceDelta(old, releasedDelta).answer)).toBe(text(ordinaryFull));
+
+    const boundedDelta = await read({ since: held.basis.readPosition });
+    const current = await read();
+    expect(boundedDelta.overviewCoverage).toBe('delta');
+    expect(text(applySurfaceDelta(held, boundedDelta, opts).answer)).toBe(text(current));
+    const { bookmarks, ...withoutChange } = boundedDelta;
+    expect(applySurfaceDelta(held, {
+      ...withoutChange, omitted: [...boundedDelta.omitted, { part: 'bookmarks', reason: 'over-budget', bytes: bytes(bookmarks) }],
+    }, opts).ok).toBe(false);
+  });
+
+  it('takes a complete not-held replacement and actually removes a formerly present field', async () => {
+    const { session, read } = make();
+    const native = session.overview.bind(session);
+    let show = true;
+    vi.spyOn(session, 'overview').mockImplementation(async () => ({
+      ...await native(), ...(show && { sample: 'old optional field' }),
+    }));
+    const previous = await read();
+    expect(previous.sample).toBe('old optional field');
+    show = false;
+    expect(await read({ since: previous.basis.readPosition })).toEqual(refusal);
+    const full = await read({ since: 'unknown-token' });
+    expect(full.since).toMatchObject({ served: 'full', reason: 'not-held' });
+    const replacement = applySurfaceDelta(previous, full, opts);
+    expect(replacement.ok).toBe(true);
+    expect(replacement.answer).not.toHaveProperty('sample');
+    expect(text(replacement.answer)).toBe(text(await read()));
+    expect(applySurfaceDelta(undefined, full, opts)).toEqual(replacement);
+    const partial = await read({ of: [], since: full.basis.readPosition });
+    expect(partial.since).toMatchObject({ served: 'partial', reason: 'subset-requested' });
+    expect(applySurfaceDelta(previous, partial, opts).ok).toBe(false);
+    expect(partial.basis.readPosition).toBeUndefined();
+  });
+});
+
+describe('overview grant lifetime', () => {
+  it.each(['same-reader', 'actor-reduced', 'size-revoked'])('refuses a held projection on %s retirement', async change => {
+    const session = small();
+    let grant = grantFor(session, { selectionActors: true });
+    const port = vizAsTools(session, { overviewMaxBytes: cap, readPosition: () => grant, selectionActors: true });
+    const read = args => port.call('viz.whats_here', args);
+    await pick(port);
+    const previous = await read();
+    const pendingPosition = previous.basis.readPosition;
+    const native = session.overview.bind(session);
+    let release;
+    let entered;
+    const waiting = new Promise(resolve => { release = resolve; });
+    const started = new Promise(resolve => { entered = resolve; });
+    vi.spyOn(session, 'overview').mockImplementationOnce(async value => {
+      entered();
+      await waiting;
+      return native(value);
+    });
+    const held = read({ since: pendingPosition });
+    await started;
+    grant = grantFor(session, {
+      selectionActors: change === 'actor-reduced' ? undefined : true,
+      overviewPartSizes: change === 'size-revoked' ? undefined : true,
+    });
+    release();
+    expect(await held).toEqual(refusal);
+    const fresh = await read({ since: pendingPosition });
+    if (change === 'size-revoked') expect(fresh).toEqual(refusal);
+    else {
+      expect(fresh.since).toMatchObject({ served: 'full', reason: 'not-held' });
+      expect(fresh.basis.readPosition).not.toBe(pendingPosition);
+      if (change === 'actor-reduced') expect(fresh.activeSelections[0]).not.toHaveProperty('requestedBy');
+    }
+  });
+
+  it('checks retirement after serialization before a proposed position is remembered', async () => {
+    const session = small();
+    let grant = grantFor(session);
+    let checks = 0;
+    const port = vizAsTools(session, { overviewMaxBytes: cap, readPosition: () => {
+      if (++checks === 3) grant = grantFor(session);
+      return grant;
+    } });
+    const uuid = '7047d91c-c07c-4c24-8287-f7d795de3b4a';
+    const allocate = vi.spyOn(globalThis.crypto, 'randomUUID').mockReturnValueOnce(uuid);
+    try {
+      expect(await port.call('viz.whats_here')).toEqual(refusal);
+      expect(allocate).toHaveBeenCalledOnce();
+      const fresh = await port.call('viz.whats_here', { since: 'r-' + uuid });
+      expect(fresh.since).toMatchObject({ served: 'full', reason: 'not-held' });
+      expect(fresh.basis.readPosition).not.toBe('r-' + uuid);
+    } finally {
+      allocate.mockRestore();
+    }
+  });
+});

@@ -37,6 +37,8 @@
  * and there is nothing honest to be gained by it.
  */
 
+import { consumeOverview } from './overviewBudget/consume.js';
+
 /**
  * The three reasons a reader did not get something. `not-asked` and
  * `unchanged-since` name a PART that was left out; `not-held` names a DELTA
@@ -213,7 +215,16 @@ function applyValue(previous: unknown, next: unknown, problems: string[], path: 
  * delta, not the answer — so what comes back is a full answer, ready to be the
  * `previous` of the next one.
  */
-export function applySurfaceDelta(previous: Record<string, unknown>, delta: Record<string, unknown>): ApplyResult {
+export function applySurfaceDelta(previous: Record<string, unknown>, delta: Record<string, unknown>): ApplyResult;
+export function applySurfaceDelta(previous: Record<string, unknown> | undefined, delta: Record<string, unknown>,
+  options: { readonly budgetedOverview: true }): ApplyResult;
+export function applySurfaceDelta(previous: Record<string, unknown> | undefined, delta: Record<string, unknown>,
+  options?: { readonly budgetedOverview: true }): ApplyResult {
+  if (options?.budgetedOverview) return consumeOverview(previous, delta, overlaySurfaceDelta);
+  return overlaySurfaceDelta(previous!, delta);
+}
+
+function overlaySurfaceDelta(previous: Record<string, unknown>, delta: Record<string, unknown>): ApplyResult {
   const problems: string[] = [];
   const out: Record<string, unknown> = {};
   for (const [key, held] of Object.entries(previous)) {

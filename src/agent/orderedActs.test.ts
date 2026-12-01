@@ -51,6 +51,39 @@ describe('opt-in ordered acts at the agent entry', () => {
     expect(await read()).toEqual(unavailable);
   });
 
+  it('keeps native identity validation and audit gaps on an enrolled acts route with a budgeted overview', async () => {
+    const ordinary = setup();
+    const { session, reader, issue } = setup();
+    const budgeted = vizAsTools(session, {
+      acts: reader, overviewMaxBytes: 50,
+      readPosition: () => ({ session, reader: 'local-agent', revision: '1', overviewPartSizes: true }),
+    });
+    const context = issue();
+    const empty = { ...context, toolCallId: '' };
+    const left = await ordinary.port.call(name, request, { ...ordinary.issue(), toolCallId: '' });
+    const right = await budgeted.call(name, request, empty);
+    expect(right).toEqual(left);
+    expect(right).toMatchObject({ reason: 'PAYLOAD_INVALID', gap: { code: 'guard-failed', op: 'toolCall' } });
+    expect(session.gaps()).toEqual([right.gap]);
+    expect(reader.issue()).toBe(context.historyDeliveryId);
+
+    const ambiguous = { of: ['acts', 'views'] };
+    expect(await budgeted.call(name, ambiguous, empty)).toEqual(
+      await ordinary.port.call(name, ambiguous, { ...ordinary.issue(), toolCallId: '' }),
+    );
+    expect(await budgeted.call(name, ambiguous, context)).toEqual(unavailable);
+    const reply = await budgeted.call(name, request, context);
+    expect(reply).toMatchObject({ status: 'ready', delivery: context.historyDeliveryId });
+    expect(JSON.stringify(reply, null, 1)).toBe(reader.page(context.historyDeliveryId));
+
+    for (const args of [{ of: ['views'] }, { since: 'x'.repeat(51) }]) {
+      const refusal = await budgeted.call(name, args, empty);
+      expect(refusal).toEqual({ ok: false, reason: 'OVERVIEW_REPLY_UNAVAILABLE' });
+      expect(new TextEncoder().encode(JSON.stringify(refusal))).toHaveLength(50);
+    }
+    expect(session.gaps()).toHaveLength(2);
+  });
+
   it('preserves complete UTF-8 page admission through the public tool', async () => {
     async function probe(target: string) {
       const { session, reader, port, issue } = setup();
