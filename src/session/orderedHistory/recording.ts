@@ -1,0 +1,36 @@
+import { recordCount } from '../../log/recordIndex.js';
+import type { CommitRecord } from '../../log/index.js';
+import { isActor } from '../../cause/index.js';
+import type { BranchRefs } from '../../branches/index.js';
+import type { InteractionSession } from '../session.js';
+import type { Entry, SideAct } from './types.js';
+
+// Kept inside the session package. Only the host opens the optional journal.
+interface Recording { entries: Entry[]; commits: number; imported: boolean }
+const active = new WeakMap<InteractionSession, Recording>();
+export function complete(session: InteractionSession): boolean {
+  const r = active.get(session);
+  return !!r && !r.imported && r.commits === recordCount(session.log);
+}
+export const hydrateNavigation = Symbol('hydrate ordered navigation');
+export const bookmarkCounter = Symbol('dashboard bookmark allocation counter');
+export interface NativeNavigation {
+  readonly [bookmarkCounter]: number;
+  [hydrateNavigation](refs: BranchRefs, head: string | null, cursor: string | null, bookmarkFloor: number): void;
+}
+
+export function attach(session: InteractionSession, entries: Entry[]): void {
+  if (active.has(session)) throw new Error('ordered history already attached');
+  active.set(session, { entries, commits: entries.filter(row => row.kind === 'commit').length, imported: false });
+}
+export function landed(session: InteractionSession, record: CommitRecord): void {
+  const r = active.get(session);
+  if (!r) return;
+  r.entries.push({ kind: 'commit', id: record.id, witness: crypto.randomUUID() });
+  r.commits++;
+  if (record.cause.replayed) r.imported = true;
+}
+export function side(session: InteractionSession, actor: unknown, act: SideAct, at?: string | null): void {
+  const rows = active.get(session)?.entries;
+  if (rows) rows.push({ ...act, witness:crypto.randomUUID(), at: at === undefined ? session.cursor() : at, by: isActor(actor) ? actor : 'unknown', id: crypto.randomUUID() });
+}

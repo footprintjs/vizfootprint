@@ -101,12 +101,12 @@ export interface SessionLike {
   gaps(): readonly GapRow[];
   branches(): readonly BranchInfo[];
   bookmarkViews(): readonly SessionBookmarkView[];
-  seek(commitId: string): SeekResult;
+  seek(commitId: string, actor?: Actor): SeekResult;
   dispatch(action: DispatchAction, opts?: { as?: Actor }): Promise<DispatchResult> | DispatchResult;
   // ── named paths (BR-1) — a rejected call files a typed gap; the next refresh shows it ──
-  switchPath(name: string): SwitchPathResult;
-  renamePath(from: string, to: string): RenamePathResult;
-  newPathAt(commitId: string, name?: string): NewPathResult;
+  switchPath(name: string, actor?: Actor): SwitchPathResult;
+  renamePath(from: string, to: string, actor?: Actor): RenamePathResult;
+  newPathAt(commitId: string, name?: string, actor?: Actor): NewPathResult;
   compare(aRef: string, bRef: string): Promise<CompareResult> | CompareResult;
   bringOver(commitId: string, opts?: { as?: Actor }): Promise<BringOverResult> | BringOverResult;
   undo(commitId: string, opts?: { as?: Actor }): Promise<BringOverResult> | BringOverResult;
@@ -2147,7 +2147,7 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
       // rule the library already owns (README, law 3). It is carried now, over both sources.
       const outcome: DescribeOutcome =
         source.kind === 'session'
-          ? ((answer) => (answer.ok ? { ok: true } : { ok: false, sentence: answer.gap.detail }))(source.session.seek(commitId))
+          ? ((answer) => (answer.ok ? { ok: true } : { ok: false, sentence: answer.gap.detail }))(source.session.seek(commitId, as))
           : await postForOutcome(endpoints.seek, { commitId });
       await afterAction();
       return outcome;
@@ -2219,19 +2219,19 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
     // poll source POSTs to the OWN endpoints (see the PollEndpoints contract).
     // A rejected call lands as a typed gap in the next snapshot — never a throw.
     async switchPath(name) {
-      if (source.kind === 'session') source.session.switchPath(name);
+      if (source.kind === 'session') source.session.switchPath(name, as);
       else await postJson(endpoints.paths, { action: 'switch', name });
       await afterAction();
     },
 
     async renamePath(from, to) {
-      if (source.kind === 'session') source.session.renamePath(from, to);
+      if (source.kind === 'session') source.session.renamePath(from, to, as);
       else await postJson(endpoints.paths, { action: 'rename', from, to });
       await afterAction();
     },
 
     async newPathAt(commitId, name) {
-      if (source.kind === 'session') source.session.newPathAt(commitId, name);
+      if (source.kind === 'session') source.session.newPathAt(commitId, name, as);
       else await postJson(endpoints.paths, { action: 'new', commitId, name });
       await afterAction();
     },
