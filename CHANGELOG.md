@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 2.14.0 — 2026-12-01
+
+An MCP host can opt into a draft-07 output schema for `viz.compare`. With that option, a checked structured result accompanies the existing JSON text. The default tool menu and text replies keep their existing bytes.
+
+`checkVizResult` from `vizfootprint/agent` validates and detaches the compare result and identifies runtime text with RFC 6901 pointers. The pointer list is limited to 1,024 entries and 65,536 UTF-8 bytes as compact JSON. Invalid or over-limit results are refused.
+
 - Export a result type, schema and bounded text-pointer checker for `compare`. MCP hosts can opt in to checked structured results alongside the existing JSON text.
 
 ## 2.13.0 — 2026-12-01
