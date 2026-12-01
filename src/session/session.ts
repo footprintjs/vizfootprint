@@ -42,7 +42,8 @@ import { parseAgentCall } from '../log/agentCall.js';
 // The record → re-landing input translation, one owner for both replays (the
 // L1 `replayLog` and this session's own `replay`). Not on the `/log` barrel:
 // no importer outside this package has asked for it — PACKAGING.md, Law 2.
-import { landed as recordLanding, side, hydrateNavigation, bookmarkCounter, commitCounter, restoreCommitCounter, savedCounter } from './orderedHistory/recording.js';
+import { landed as recordLanding, side, hydrateNavigation, bookmarkCounter, commitCounter, restoreCommitCounter, savedCounter, undoRows, prepareUndoLanding } from './orderedHistory/recording.js';
+import { dispatchNativeUndo, takeNativeUndo, type UndoOperation } from './orderedHistory/undo/operation.js';
 import { rowIdOf } from './rowIdentity.js';
 import { listSessionPaths, pathToRewind } from './pathQueries.js';
 import { recordById, replayInput } from '../log/log.js';
@@ -62,6 +63,7 @@ import { isPValue, isTestAnalogCommit, ledgerRowDifferences, ledgerRowToRecord, 
 import { gateChartSpec } from '../renderer/index.js';
 import { canNameSlot, cellFieldLabel, clauseFields, derivedColumnName, isPairKind, isRejection, notOnePlainValue, mintDerivedTable, mintFilledTable, neighbourhoodFieldLabel, renameClauseFields, renameRowSlots, resolveDerived, type CellClause, type ColumnInfo, type ResolvedColumn, type DataProvider, type DerivedColumn, type DerivedTable, type EvaluateOptions, type FilledTable, type EvaluateResult, type DataProviderRejection, type MatchClause, type MatchValue, type NeighbourhoodClause, type NeighbourhoodValue, type NeighbourhoodValueBody, type FindOptions, type FindResult, type PredicateClause, type Row, type SortSpec } from '../data/index.js';
 import { isClearedSelection } from '../branches/fold.js';
+import { relationEnds, sameRelation } from './projectedRelations.js';
 import { applyLinkOverrides, columnStanding, edgeId, impliedKinds, unmappedColumnWords, validateLinks, type LinkDecl, type ReachRelation } from '../links/index.js';
 
 import type { ActorMeta, CauseClause } from '../selection/index.js';
@@ -589,21 +591,6 @@ const EMPTY_FILLED_TABLES: ReadonlyMap<string, FilledTable> = new Map();
 /** No column landed — the shared empty slot map an analysis that wrote nothing carries. */
 const EMPTY_SLOTS: ReadonlyMap<string, string> = new Map();
 
-/**
- * A relation's two ends as ONE side sees them: `near` is the column on `table`,
- * `far` the column on the other table. A relation on an edge's `via` always has
- * exactly one end on each of the edge's tables (`../links/reach.ts` ·
- * `relationPath`), whichever way round it was declared — so this is total.
- */
-function relationEnds(r: ReachRelation, table: string): { readonly near: string; readonly far: string } {
-  return r.from.table === table ? { near: r.from.column, far: r.to.column } : { near: r.to.column, far: r.from.column };
-}
-
-/** The same relation, end for end — how a `via` entry (two ends, nothing else) finds its declaration (`RelationEdge`, which carries the `label`). */
-function sameRelation(a: ReachRelation, b: ReachRelation): boolean {
-  return a.from.table === b.from.table && a.from.column === b.from.column && a.to.table === b.to.table && a.to.column === b.to.column;
-}
-
 /** What the engine folded a clause to over the source's rows: the distinct near-column values, and how many rows they came from. */
 interface NearFold {
   readonly values: readonly unknown[];
@@ -822,19 +809,22 @@ class InteractionSessionImpl implements InteractionSession {
    * through the refs — act-at-tip advances the current ref; act-while-detached
    * auto-creates a NAMED ref (today's branch-on-act, now named) — journaled.
    */
-  private landed(record: CommitRecord): void {
+  private landed(record: CommitRecord, operation?: UndoOperation): void {
     // Ref routing reads its own HEAD, not these pointers. The assignments in
     // finally keep an already-landed record visible even if routing fails;
     // the owning publication scope then repairs the current fold and reports
     // the failure before attempting its outward effects.
-    let advanced: boolean | undefined;
+    let routed: ReturnType<BranchRefs['noteCommit']> | undefined;
+    const attached = operation && this._head === this._cursor && this._cursor === record.parent ? this.refs.currentBranch() : null;
+    const undo = prepareUndoLanding(this, record, operation, attached, attached === null ? undefined : this.refs.tipOf(attached));
     try {
-      advanced = !this.refs.noteCommit(record).created;
+      routed = this.refs.noteCommit(record);
     } finally {
       // The record is already immutable history even if ref routing fails.
       // Failure finalization folds this current head before announcing it.
       this._head = this._cursor = record.id;
-      recordLanding(this, record, advanced);
+      const proved = undo && routed?.name === undo.ref && this.refs.currentBranch() === undo.ref && this.refs.tipOf(undo.ref) === record.id;
+      recordLanding(this, record, routed && !routed.created, operation, proved ? undo : undefined);
     }
   }
 
@@ -1793,7 +1783,9 @@ class InteractionSessionImpl implements InteractionSession {
       stamped = { ...action, asOf: this.offerStamp() };
     }
     const correlated = attribution?.correlationId === undefined ? stamped : { ...stamped, correlationId: attribution.correlationId };
-    const result = await this.dispatch(correlated, { as: actor, ...(attribution?.agentCall !== undefined ? { agentCall: attribution.agentCall } : {}) });
+    const invoke = () => this.dispatch(correlated, { as: actor, ...(attribution?.agentCall !== undefined ? { agentCall: attribution.agentCall } : {}) });
+    const rows = op === 'undo' && plan.conflicts.length === 0 ? undoRows(this) : undefined;
+    const result = await dispatchNativeUndo(this, rows, correlated, rows ? this.refs.currentBranch() : null, this._cursor, actor, invoke);
     if (!result.ok) return { ok: false, gap: result.rejection };
     // An analyze recipe's record rides inside the AnalysisCommit (absent only
     // for a degenerate run, which honestly lands nothing); every other recipe
@@ -3520,6 +3512,7 @@ class InteractionSessionImpl implements InteractionSession {
           intent,
           action.correlationId,
           agentCall,
+          takeNativeUndo(this, action),
         );
       }
       case 'annotate':
@@ -3562,6 +3555,7 @@ class InteractionSessionImpl implements InteractionSession {
     intent: DispatchResult['intent'],
     correlationId: string | undefined,
     agentCall?: AgentCallIdentity,
+    undo?: UndoOperation,
   ): Promise<DispatchResult> {
     return this.withPublication(kind === 'interval' ? 'filter' : 'select', async (publication) => {
       const verb: DispatchVerb = kind === 'interval' ? 'filter' : 'select';
@@ -3633,7 +3627,7 @@ class InteractionSessionImpl implements InteractionSession {
         value,
         cause: stamped,
       }), ({ record, clause }) => this.notifyAdapter(viewId, clause, verb, record.id));
-      this.landed(record);
+      this.landed(record, undo);
       if (landing === null) {
         if (record.cause.revertOf === undefined && record.cause.replacedBy === undefined) this.noteCleared(viewId, record.id); // an undo takes the selection back, it does not "clear" it; nor does a clear that makes room for a saved picture
         this.activeFilters.delete(viewId);

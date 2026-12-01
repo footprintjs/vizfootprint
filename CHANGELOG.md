@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A trusted Viz host can opt into reporting the exact edit restored by a native interval undo when the supporting acts fit in one authorized ordered page.
+
 ## 2.9.0 — 2026-12-01
 
 Import the frozen `ORDERED_ACT_KINDS` list and its `OrderedActKind` TypeScript union from `vizfootprint/session`. The 20 names describe projected ordered-history rows, including selections, filters, clears, branch moves, bookmarks, and refusals. Each reader still applies its current grant and delivery format’s value rules.

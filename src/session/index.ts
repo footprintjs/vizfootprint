@@ -122,9 +122,9 @@ export type { ExportFormat, ExportWindow, ExportRefusal, ExportWalkRefusal, Expo
 export type { RestorableSaved, RestorableBookmark, RestoreResult, SavedClause, SavedSelection, SavedStore, Bookmark, BookmarkStore } from '../def/types.js';
 
 export { openOrderedHistory, restoreOrderedHistory, ORDERED_ACT_KINDS } from './orderedHistory/journal.js';
-export type { OrderedHistory, OrderedActKind, Checkpoint } from './orderedHistory/journal.js';
+export type { OrderedHistory, OrderedActKind, Checkpoint, OrderedHistoryOptions } from './orderedHistory/journal.js';
 export { openHistoryReader } from './orderedHistory/reader.js';
-export type { HistoryGrant, NativeMatchConsumer, ReaderState, ReaderStore, ReaderTransaction } from './orderedHistory/reader.js';
+export type { HistoryGrant, NativeMatchConsumer, NativeUndoConsumer, ReaderState, ReaderStore, ReaderTransaction } from './orderedHistory/reader.js';
 
 export { openColumnHistory, reopenColumnHistory } from './columnHistory/owner.js';
 export type { ColumnHistoryExtension, ColumnHistoryPublication, ColumnHistoryReader, ColumnHistoryTicket } from './columnHistory/owner.js';
