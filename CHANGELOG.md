@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Scalar explanations cite state only when the analysis binds its output to a key in the same run. Custom analysis authors can use `readRecordedScalar` for direct state reads. Other scalar results remain available and report missing kernel evidence.
+
 ## 2.1.0 — 2026-12-01
 
 This GitHub release adds two opt-in reads for dashboard actions and extends the evidence reported by kernel explanations.
@@ -11,8 +13,6 @@ This GitHub release adds two opt-in reads for dashboard actions and extends the 
 - Hosts can opt into a bounded committed-selection history tool on the agent and MCP entries. It preserves scalar values and recorded actors, and its markers belong to one live registration.
 
 - Kernel explanations preserve reported outside inputs, started calls (including calls with no named targets), and outside-input evidence gaps from supporting readers. The tool description explains these limitations and keeps the warning that a false limit flag does not establish completeness.
-
-- Scalar explanations cite state only when the analysis binds its output to a key in the same run. Custom analysis authors can use `readRecordedScalar` for direct state reads. Other scalar results remain available and report missing kernel evidence.
 
 ## 2.0.0 — 2026-11-27
 
