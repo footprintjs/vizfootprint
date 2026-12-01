@@ -117,18 +117,34 @@ class ReceiverHost {
         this.#keys.set(endpoint, key);
         return true;
       },
-      hasApplied: (id, body) => this.#db.prepare('SELECT digest FROM applied WHERE key=? AND id=?').get(bound,id)?.digest === digest(body),
+      hasApplied: (id, body) => this.#applicationMatches(bound, id, body),
     };
     const reader = openHistoryReader(history, crossedStore ? { ...store } : store, () => this.#current(endpoint) ? grant : undefined, undefined, capability);
     return { reader, key: bound };
   }
 
+  #pendingMatches(key, id, body, hash) {
+    const row = this.#db.prepare('SELECT state,digest FROM reader WHERE key=?').get(key);
+    const pending = row?.state && JSON.parse(row.state).window?.pending;
+    return typeof body === 'string' && pending && pending.id === id && pending.body === body &&
+      row.digest === hash && hash === digest(body);
+  }
+
+  #applicationMatches(key, id, body) {
+    const applied = this.#db.prepare('SELECT digest FROM applied WHERE key=? AND id=?').get(key,id);
+    if (applied?.digest !== digest(body)) return false;
+    const page = decode(body, true);
+    const inbox = this.#db.prepare('SELECT body FROM inbox WHERE key=? AND act=?');
+    return page.delivery === id && page.acts.every(act => inbox.get(key,act.id)?.body === JSON.stringify(act));
+  }
+
   finalSend(endpoint, envelope) {
-    if (!this.#current(endpoint) || envelope.generation !== endpoint.generation) return false;
-    if (envelope.key && (endpoint.format !== formats.undo || this.#keys.get(endpoint) !== envelope.key || !endpoint.disclose)) return false;
-    if (envelope.key && envelope.body !== undefined &&
-        this.#db.prepare('SELECT digest FROM reader WHERE key=?').get(envelope.key)?.digest !== envelope.digest) return false;
-    endpoint.channel.port1.postMessage(envelope);
+    const { key, id, body, digest: hash, generation, result } = envelope;
+    if (!this.#current(endpoint) || generation !== endpoint.generation) return false;
+    if (key && (endpoint.format !== formats.undo || this.#keys.get(endpoint) !== key || !endpoint.disclose)) return false;
+    if (key && body !== undefined && !this.#pendingMatches(key, id, body, hash)) return false;
+    const message = key ? (body === undefined ? {key, id, result, generation} : {key, id, body, digest: hash, generation}) : {body, generation};
+    endpoint.channel.port1.postMessage(message);
     return true;
   }
 
@@ -141,10 +157,9 @@ class ReceiverHost {
     if (page.delivery !== envelope.id) return false;
     return this.#atomic(() => {
       if (!this.#current(endpoint) || endpoint.format !== formats.undo) return false;
-      const prior = this.#db.prepare('SELECT digest FROM applied WHERE key=? AND id=?').get(envelope.key, envelope.id);
-      if (prior) return prior.digest === envelope.digest;
-      const row = this.#db.prepare('SELECT digest FROM reader WHERE key=?').get(envelope.key);
-      if (row?.digest !== envelope.digest) return false;
+      const prior = this.#db.prepare('SELECT 1 FROM applied WHERE key=? AND id=?').get(envelope.key, envelope.id);
+      if (prior) return this.#applicationMatches(envelope.key, envelope.id, envelope.body);
+      if (!this.#pendingMatches(envelope.key, envelope.id, envelope.body, envelope.digest)) return false;
       const insert = this.#db.prepare('INSERT INTO inbox VALUES(?,?,?)');
       for (const act of page.acts) insert.run(envelope.key, act.id, JSON.stringify(act));
       this.#db.prepare('INSERT INTO applied VALUES(?,?,?)').run(envelope.key, envelope.id, envelope.digest);
@@ -258,4 +273,104 @@ export async function receiverOrders(directory) {
     } finally { host.close(); }
   }
   return checked;
+}
+
+export async function sendBinding(directory) {
+  const host = new ReceiverHost(directory + '/send-binding.sqlite');
+  try {
+    const { history } = await example();
+    const endpoint = host.connect();
+    const { reader, key } = host.open(history, endpoint);
+    const id = issue(reader);
+    const body = reader.page(id);
+    const envelope = { key, body, id, digest: digest(body), generation: endpoint.generation };
+    const before = host.snapshot(key);
+    const wrongBody = body + ' ';
+    const wrongId = '00000000-0000-4000-8000-000000000000';
+    const crossed = [
+      { ...envelope, body: wrongBody },
+      { ...envelope, id: wrongId },
+      { ...envelope, body: wrongBody, digest: digest(wrongBody) },
+      { ...envelope, body: body.replace(id, wrongId), id: wrongId },
+    ];
+    for (const candidate of crossed) {
+      assert.equal(host.finalSend(endpoint, candidate), false, 'crossed delivery must refuse at send');
+      assert.equal(host.receive(endpoint), undefined);
+    }
+    assert.deepEqual(host.snapshot(key), before);
+    assert.equal(host.finalSend(endpoint, envelope), true);
+    assert.deepEqual(host.receive(endpoint), envelope);
+    return { refusedBeforeEnqueue: crossed.length, enqueued: 1 };
+  } finally { host.close(); }
+}
+
+export async function recoveryBinding(directory) {
+  const file = directory + '/recovery-binding.sqlite';
+  const host = new ReceiverHost(file);
+  const db = new DatabaseSync(file);
+  try {
+    const { history } = await example();
+    const first = host.connect();
+    const { reader, key } = host.open(history, first);
+    const id = issue(reader);
+    const body = reader.page(id);
+    const hash = digest(body);
+    const envelope = { key, body, id, digest: hash, generation: first.generation };
+    assert.equal(host.finalSend(first, envelope), true);
+    assert.equal(host.apply(first, host.receive(first)), true);
+    host.afterCommit = () => host.revoke();
+    assert.equal(reader.accept(id), 'unavailable');
+    host.afterCommit = undefined;
+    assert.deepEqual(host.snapshot(key).counts, [1, 1, 4]);
+    assert.equal(host.snapshot(key).position, 4);
+    const restored = await reopen(await reopen(history));
+    const current = host.connect();
+    const recovery = host.open(restored, current);
+    assert.equal(recovery.key, key);
+    assert.equal(recovery.reader.accept(id), 'accepted');
+
+    const edits = [
+      ['missing application', () => db.prepare('DELETE FROM applied WHERE key=? AND id=?').run(key,id),
+        () => db.prepare('INSERT INTO applied VALUES(?,?,?)').run(key,id,hash)],
+      ['crossed application', () => db.prepare('UPDATE applied SET digest=? WHERE key=? AND id=?').run(digest(body + ' '),key,id),
+        () => db.prepare('UPDATE applied SET digest=? WHERE key=? AND id=?').run(hash,key,id)],
+    ];
+    const firstAct = JSON.parse(body).acts[0];
+    const actBody = JSON.stringify(firstAct);
+    edits.push(
+      ['missing inbox row', () => db.prepare('DELETE FROM inbox WHERE key=? AND act=?').run(key,firstAct.id),
+        () => db.prepare('INSERT INTO inbox VALUES(?,?,?)').run(key,firstAct.id,actBody)],
+      ['crossed inbox row', () => db.prepare('UPDATE inbox SET body=? WHERE key=? AND act=?').run(actBody + ' ',key,firstAct.id),
+        () => db.prepare('UPDATE inbox SET body=? WHERE key=? AND act=?').run(actBody,key,firstAct.id)],
+    );
+    const receipt = db.prepare('SELECT value FROM receipt WHERE key=? AND id=?').get(key,id).value;
+    const originalReceipt = JSON.parse(receipt);
+    const saveReceipt = value => db.prepare('UPDATE receipt SET value=? WHERE key=? AND id=?').run(value,key,id);
+    edits.push(
+      ['missing receipt body', () => saveReceipt(JSON.stringify({...originalReceipt, undoApplication: undefined})),
+        () => saveReceipt(receipt)],
+      ['crossed receipt body', () => saveReceipt(JSON.stringify({...originalReceipt, undoApplication: {id, body: body + ' '}})),
+        () => saveReceipt(receipt)],
+      ['crossed receipt ID', () => saveReceipt(JSON.stringify({...originalReceipt, undoApplication: {id: 'other-delivery', body}})),
+        () => saveReceipt(receipt)],
+    );
+    for (const [label, corrupt, restore] of edits) {
+      corrupt();
+      const before = host.snapshot(key);
+      const savedReader = db.prepare('SELECT revision,state FROM reader WHERE key=?');
+      const savedReceipt = db.prepare('SELECT value FROM receipt WHERE key=? AND id=?');
+      const priorReader = savedReader.get(key);
+      const priorReceipt = savedReceipt.get(key,id);
+      assert.equal(recovery.reader.accept(id), 'unavailable', label);
+      assert.deepEqual(savedReader.get(key), priorReader, label);
+      assert.deepEqual(savedReceipt.get(key,id), priorReceipt, label);
+      assert.deepEqual(host.snapshot(key), before, label);
+      restore();
+      assert.equal(recovery.reader.accept(id), 'accepted', label);
+    }
+    assert.equal(host.receive(current), undefined);
+    assert.deepEqual(host.snapshot(key).counts, [1, 1, 4]);
+    assert.equal(host.snapshot(key).position, 4);
+    return { refusedRecovery: edits.length, successfulReadbacks: edits.length + 1, receipts: 1, applications: 1, inboxRows: 4, recoveryEnqueues: 0 };
+  } finally { db.close(); host.close(); }
 }

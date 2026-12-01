@@ -25,7 +25,8 @@ type Disclosure = { reversal?: ReversalSpan; undo?: ReversalSpan };
 type Page = { id: string; from: number; through: number; body: string } & Disclosure;
 type Window = { binding: string; cut: number; witness: string; verified: number; denied: boolean; issued?: string; pending?: Page };
 type Position = {position: number; anchor: string};
-type Acceptance = Position & {from: number; binding: string} & Disclosure;
+type AcceptedUndoApplication = { readonly id: string; readonly body: string };
+type Acceptance = Position & {from: number; binding: string; undoApplication?: AcceptedUndoApplication} & Disclosure;
 export type ReaderState = Position & { window?: Window };
 export interface ReaderTransaction {
   read(): ReaderState | undefined;
@@ -359,6 +360,11 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
         const receipt = tx.accepted(id);
         if (receipt) {
           if (!mayRecover(receipt)) return 'unavailable';
+          if (consumer?.format === 'native-undo-v1') {
+            const application = receipt.undoApplication;
+            if (application?.id !== id || typeof application.body !== 'string' || application.body.length > byteLimit ||
+                encoder.encode(application.body).length > byteLimit || !applicationRecorded(consumer, id, application.body)) return 'unavailable';
+          }
           served = receipt;
           return 'accepted';
         }
@@ -370,6 +376,8 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
         if (undoEnabled && !mayDiscloseSpan(p, p.from, p.through)) return 'unavailable';
         const position = {position:p.through, anchor:history.witness(p.through)!};
         served = {...position, from:p.from, binding,
+          // Only the separate undo partition retains the bounded body needed to recheck its inbox.
+          ...(undoEnabled && {undoApplication:{id:p.id, body:p.body}}),
           ...(p.reversal === undefined ? {} : {reversal:p.reversal}),
           ...(p.undo === undefined ? {} : {undo:p.undo})};
         tx.rememberAcceptance(id, served);

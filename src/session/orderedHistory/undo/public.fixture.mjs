@@ -116,6 +116,17 @@ export async function reopen(h, options = optIn) {
   return restoreOrderedHistory(create, identity, body, sha256, options);
 }
 
+export function privateIssuerSurface() {
+  const session = create();
+  assert.equal(typeof session.undo, 'function');
+  assert.equal(typeof session.dispatch, 'function');
+  for (const name of ['executePlan', 'actionForRecipe', 'doProbe', 'landRecord']) {
+    assert.equal(Reflect.has(session, name), false, name);
+    assert.equal(Object.getOwnPropertyDescriptor(Object.getPrototypeOf(session), name), undefined, name);
+  }
+  return { nativeUndo: true, ordinaryDispatch: true, privateIssuer: true };
+}
+
 export async function nativeAndPages() {
   const positive = await example();
   const v2 = await example('native', { native: false });
