@@ -125,6 +125,8 @@ it('rejects malformed and foreign positions before accessing the native prefix',
     { action: 'events', after: token, max: 0 }, { action: 'events', after: token, max: 1.5 },
     { action: 'events', after: 'x'.repeat(37) },
     { action: 'events', get after() { return getter(); } },
+    { after: token },
+    { get action() { return getter(); }, after: token },
     new Proxy({}, { getOwnPropertyDescriptor: getter })];
   for (const args of malformed) expect(await f.port.call('viz.paths', args)).toStrictEqual(unavailable);
   expect(getter).toHaveBeenCalledTimes(1);
