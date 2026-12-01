@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 2.13.0 — 2026-12-01
+
+A trusted Viz host can opt in to ordered history for live native point/highlight links with `openHistoryReader` and a `native-link-v1` consumer. An authorized page can show the recorded agent link followed by a later human brush, each with its own act ID and actor. A visible highlight requires separate evidence from the destination view.
+
+The host uses a separate store partition and checks the current grant, recipient, and exact pending ID and bytes immediately before sending. Pending retries recover the same page. Acknowledgement requires the exact durable inbox application. After acceptance, a retry can recover the receipt while the current grant and live journal proof still hold. Cold restore retains recorded link data without the live proof required for protected delivery or acceptance recovery. A new native append can establish its own proof.
+
 - A trusted live Viz host can opt into serving recorded native point/highlight links in ordered history. The host must recheck the current grant and exact delivery or inbox application. The first format serves only links with proof from a live native append.
 
 ## 2.12.0 — 2026-12-01
