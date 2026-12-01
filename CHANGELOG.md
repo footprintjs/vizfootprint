@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an opt-in newest-first preview for a trusted local host to show acts within a bounded, authorized cut. The preview leaves the existing ordered delivery and acknowledgement contract intact.
+
 ## 2.10.0 — 2026-12-01
 
 A trusted Viz host can opt into `nativeUndo` for ordered-history checkpoints and enroll a `native-undo-v1` reader. An eligible interval undo on its original attached branch still appears as a `filter`. Its `undoOf` field names the exact edit it undoes when the preceding interval, the edit, the intervening point and the undo all fit on one authorized unfiltered page. The reader needs a separate current `discloseNativeUndo` grant.

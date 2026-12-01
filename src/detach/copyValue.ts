@@ -1,3 +1,10 @@
+const detachedArrays = new WeakSet<object>();
+
+/** Positive provenance from this module's successful native clone, never a fallback. */
+export function isDetachedValueArray(value: unknown): value is unknown[] {
+  return !!value && typeof value === 'object' && detachedArrays.has(value);
+}
+
 /**
  * The COPY half of the detach law (see ./README.md and ./deepFreeze.ts).
  *
@@ -14,7 +21,9 @@
  */
 export function copyValue<T>(value: T): T {
   try {
-    return structuredClone(value);
+    const copy = structuredClone(value);
+    if (Array.isArray(copy)) detachedArrays.add(copy);
+    return copy;
   } catch {
     /* v8 ignore next -- unreachable through the JSON-shaped doors: only a hand-built value with a function or symbol refuses to clone */
     return value;
