@@ -1,10 +1,12 @@
 import { recordCount } from '../../log/recordIndex.js';
+import type { LinkDecl } from '../../links/types.js';
 import type { CommitRecord } from '../../log/index.js';
 import { isActor } from '../../cause/index.js';
 import type { BranchRefs } from '../../branches/index.js';
 import type { InteractionSession } from '../session.js';
 import type { Entry, SideAct, UndoWitness } from './types.js';
 
+import { rememberNativeLink } from './link/proof.js';
 import { samePrefix, witnessAtAppend, type UndoOperation } from './undo/operation.js';
 
 // Kept inside the session package. Only the host opens the optional journal.
@@ -58,6 +60,12 @@ export function landed(session: InteractionSession, record: CommitRecord, advanc
   });
   r.commits++;
   if (record.cause.replayed) r.imported = true;
+}
+/** Bind the validated link to the completed journal landing before publication releases it. */
+export function rememberLinkLanding(session: InteractionSession, record: CommitRecord, link: LinkDecl | null): void {
+  if (link === null || !complete(session)) return;
+  const entry = active.get(session)?.entries.at(-1);
+  if (entry?.kind === 'commit') rememberNativeLink(session.log, entry, record, link);
 }
 export function side(session: InteractionSession, actor: unknown, act: SideAct, at?: string | null): void {
   const rows = active.get(session)?.entries;

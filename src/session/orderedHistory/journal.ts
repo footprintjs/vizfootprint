@@ -4,7 +4,7 @@ import { recordById } from '../../log/log.js';
 import { COMMIT_VERBS, verbOf } from '../../branches/features.js';
 import { isClearedSelection } from '../../branches/fold.js';
 import type { InteractionSession } from '../session.js';
-import { attach, complete, hydrateNavigation, bookmarkCounter, type NativeNavigation } from './recording.js';
+import { attach, complete, completeNative, hydrateNavigation, bookmarkCounter, type NativeNavigation } from './recording.js';
 import { restoreNavigation } from './navigation.js';
 import { SIDE_ACT_KINDS, type Entry, type StreamIdentity } from './types.js';
 import { nativeEntries, nativeHistoryOwners } from './nativeEntries.js';
@@ -26,35 +26,38 @@ export async function digest(body: string): Promise<string> {
 
 export interface OrderedHistoryOptions { readonly nativeUndo?: true }
 
+function projectAct(log: InteractionSession['log'], row: Entry | undefined) {
+  if (!row) return undefined;
+  if (row.kind !== 'commit') {
+    const {witness:_, ...act} = row;
+    return act;
+  }
+  const r = recordById(log, row.id);
+  if (!r) return undefined;
+  const verb = verbOf(r);
+  const projectedKind: OrderedActKind = (verb === 'select' || verb === 'filter') && isClearedSelection(r)
+    ? CLEARED_KIND : verb ?? UNCLASSIFIED_COMMIT_KIND;
+  // Keep the existing host-facing row type open to string discriminators.
+  const kind: string = projectedKind;
+  return { id:r.id, at:r.id, kind,
+    viewId:r.viewId, field:r.field, value:r.value, by:r.cause.requestedBy, computedBy:r.cause.computedBy };
+}
+
 function open(session: InteractionSession, identity: StreamIdentity, rows: Entry[], lineage: string, nativeUndo: boolean) {
   for (const key of ['stream', 'generation', 'dataRevision'] as const) {
     if (typeof identity[key] !== 'string' || !identity[key].length || identity[key].length > 256) throw new Error('invalid stream identity');
   }
   const scope = Object.freeze({stream:identity.stream, generation:identity.generation, dataRevision:identity.dataRevision});
   attach(session, rows, nativeUndo);
+  const log = session.log;
+  const witness = (position: number) => position === 0 ? lineage : rows[position - 1]?.witness;
   const history = {
     session, identity:scope, lineage,
     get complete() { return complete(session); },
-    witness(position: number) { return position === 0 ? lineage : rows[position - 1]?.witness; },
+    witness,
     get length() { return rows.length; },
     /** Trusted host projection. Record references resolve through the canonical log index. */
-    at(index: number) {
-      const row = rows[index];
-      if (!row) return undefined;
-      if (row.kind !== 'commit') {
-        const {witness:_, ...act} = row;
-        return act;
-      }
-      const r = recordById(session.log, row.id);
-      if (!r) return undefined;
-      const verb = verbOf(r);
-      const projectedKind: OrderedActKind = (verb === 'select' || verb === 'filter') && isClearedSelection(r)
-        ? CLEARED_KIND : verb ?? UNCLASSIFIED_COMMIT_KIND;
-      // Keep the existing host-facing row type open to string discriminators.
-      const kind: string = projectedKind;
-      return { id:r.id, at:r.id, kind,
-        viewId:r.viewId, field:r.field, value:r.value, by:r.cause.requestedBy, computedBy:r.cause.computedBy };
-    },
+    at(index: number) { return projectAct(session.log, rows[index]); },
     async checkpoint(): Promise<Checkpoint> {
       if (!complete(session)) throw new Error('ordered history has a missing prefix');
       const records = session.log.records;
@@ -68,7 +71,12 @@ function open(session: InteractionSession, identity: StreamIdentity, rows: Entry
     },
   };
   nativeEntries.set(history, rows);
-  nativeHistoryOwners.set(history, Object.freeze({ session, log: session.log, entries: rows, lineage }));
+  nativeHistoryOwners.set(history, Object.freeze({
+    session, log, entries: rows, lineage, identity: scope, witness,
+    get complete() { return completeNative(session, log); },
+    get length() { return rows.length; },
+    at(index: number) { return projectAct(log, rows[index]); },
+  }));
   return history;
 }
 export type OrderedHistory = ReturnType<typeof open>;

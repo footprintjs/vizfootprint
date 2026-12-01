@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A trusted live Viz host can opt into serving recorded native point/highlight links in ordered history. The host must recheck the current grant and exact delivery or inbox application. The first format serves only links with proof from a live native append.
 - Export a result type, schema and bounded text-pointer checker for `compare`. MCP hosts can opt in to checked structured results alongside the existing JSON text.
 
 ## 2.12.0 — 2026-12-01
