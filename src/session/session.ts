@@ -43,9 +43,11 @@ import { parseAgentCall } from '../log/agentCall.js';
 // L1 `replayLog` and this session's own `replay`). Not on the `/log` barrel:
 // no importer outside this package has asked for it — PACKAGING.md, Law 2.
 import { seekMove, namedMove } from './orderedHistory/pathOrigin/move.js';
+import { pathMoveInProgress } from './orderedHistory/pathOrigin/state.js';
 import { landed as recordLanding, side, hydrateNavigation, bookmarkCounter, commitCounter, restoreCommitCounter, savedCounter, undoRows, prepareUndoLanding, rememberLinkLanding } from './orderedHistory/recording.js';
 import { dispatchNativeUndo, takeNativeUndo, type UndoOperation } from './orderedHistory/undo/operation.js';
 import { rowIdOf } from './rowIdentity.js';
+import { capturePathEventOverview, pathEventOverview, projectPaths, type OverviewProjection } from './pathEventOverview.js';
 import { listSessionPaths, pathToRewind } from './pathQueries.js';
 import { recordById, replayInput } from '../log/log.js';
 import { NO_RELATED_ROWS, type AnalysisRunInput, type ColumnsOutput, type RelatedRows, type TableOutput } from '../analysis/index.js';
@@ -5864,7 +5866,16 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   // ── the whats_here projection ────────────────────────────────────────────────
-  async overview(options?: OverviewOptions): Promise<Overview> {
+  overview(options?: OverviewOptions): Promise<Overview> { return this.buildOverview(options); }
+
+  [pathEventOverview](actors: boolean, includePaths: boolean, authorized: () => boolean) {
+    return capturePathEventOverview(() => this.refs, refs => listSessionPaths(refs, this.log.records, id => this.branchPath(id), {}),
+      readPaths => this.buildOverview({ selectionActors: actors }, readPaths), includePaths, authorized, () => !pathMoveInProgress(this));
+  }
+
+  private buildOverview(options?: OverviewOptions): Promise<Overview>;
+  private buildOverview(options: OverviewOptions, readPaths: () => PathsState | undefined): Promise<OverviewProjection>;
+  private async buildOverview(options?: OverviewOptions, readPaths?: () => PathsState | undefined): Promise<OverviewProjection> {
     await this.retravelStale(); // a set the rows moved from under is folded again here, where an engine can be asked — before any row below reads it
     const selCount = await this.selectedCount(this.defaultTable, await this.clausesOn(this.defaultTable)); // a layer's clause on another table is that table's, not this count's
 
@@ -6024,18 +6035,7 @@ class InteractionSessionImpl implements InteractionSession {
       viewingPast: this._cursor !== this._head,
     };
 
-    // BR-1: the named-paths surface (refs, HEAD, journal) — whats_here reads this.
-    const refHead = this.refs.head;
-    const paths: PathsState = {
-      current: this.refs.currentBranch(),
-      detachedAt: 'detached' in refHead ? refHead.detached : null,
-      list: this.paths(),
-      // TL-1: archived paths are HIDDEN from `list`, so say how many there are —
-      // an agent must be able to see that dead ends exist without listing them,
-      // and the FDR ledger below still counts every test they ran.
-      archived: this.refs.archivedNames().length,
-      events: this.refs.events(), // already a frozen copy of the journal
-    };
+    const paths = readPaths ? readPaths() : projectPaths(this.refs, () => this.paths(), () => this.refs.events());
 
     // RP-3: the agent-authored charts + ledger status (token-lean — the SPEC
     // itself never rides whats_here; the host reads it via `session.charts()`).

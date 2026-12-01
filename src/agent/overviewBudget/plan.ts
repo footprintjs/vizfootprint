@@ -37,11 +37,18 @@ export function planOverview(full: FullOverview, snapshot: string, asked: Overvi
     if (reply) return { reply, position: { key, snapshot } };
   }
 
+  const reply = planPartialOverview(full, asked, prior, maxBytes);
+  return reply && { reply };
+}
+
+export function planPartialOverview(full: FullOverview, asked: OverviewRequest, prior: FullOverview | undefined,
+  maxBytes: number, extra?: Reply): Reply | undefined {
+  const requested = asked.since;
   const { parts, omitted } = narrowParts(full, { wanted: asked.of });
   const since = requested === undefined ? undefined : prior === undefined
     ? { ...fallback(requested), served: 'partial' }
     : { requested, served: 'partial', reason: 'subset-requested', detail: 'This reply contains only the requested parts.' };
-  const envelope = { ok: true, basis: full.basis, ...(since && { since }), overviewCoverage: 'partial' };
-  const reply = fitReply(packPartial(envelope, parts, omitted, maxBytes, asked.of !== undefined), maxBytes);
-  return reply && { reply };
+  const envelope = { ok: true, basis: full.basis, ...(since && { since }), overviewCoverage: 'partial', ...extra };
+  const canKeepAllParts = asked.of !== undefined || extra !== undefined;
+  return fitReply(packPartial(envelope, parts, omitted, maxBytes, canKeepAllParts), maxBytes);
 }

@@ -34,6 +34,7 @@
 import type { CommitRecord } from '../log/index.js';
 import type { Head, RefEvent, RefState } from './types.js';
 import { detachEvent, switchEvent } from './switchEvent.js';
+import { pathEventAt, pathEventCount } from './pathEventAccess.js';
 import { slugForCommit, uniqueSlug } from './slug.js';
 
 export interface BranchRefsOptions {
@@ -89,6 +90,9 @@ export class BranchRefs {
     // list rather than the list itself.
     return Object.freeze([...this._events]);
   }
+
+  [pathEventCount](): number { return this._events.length; }
+  [pathEventAt](index: number): RefEvent { return this._events[index]!; }
 
   /** Every ref name, archived or not — an archived name still OWNS the namespace. */
   has(name: string): boolean {

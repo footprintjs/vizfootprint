@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A trusted in-process Viz host can opt into bounded pages of exact native path events. A fixed authorized cut can be reconstructed without advancing ordered delivery.
+
 ## 2.16.0 — 2026-12-01
 
 Hosts that opt into `pathEventOrigins` when recording and serving a session can show who performed an explicit seek or named path switch. In a `viz.whats_here` reply, an eligible event carries `origin: { actId, by }` when the current reader may see both fields for that occurrence. An event without a verified association keeps its ordinary shape.

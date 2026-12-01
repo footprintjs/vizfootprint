@@ -37,6 +37,10 @@ import { DISPATCH_VERBS } from '../def/index.js';
 import type { InteractionSession } from '../session/index.js';
 import type { CellValues, DispatchAction, DispatchResult, AnalysisCommit, FilterRange, ProposeChartResult, WalkAsk, WhyTarget } from '../session/index.js';
 import { SURFACE_PARTS, SURFACE_PART_NAMES } from './surfaceParts.js';
+import { openPathEventPager } from './pathEventPaging/pager.js';
+import { pathEventDescriptor } from './pathEventPaging/request.js';
+import { callPaths } from './pathActions.js';
+export { HIDDEN_NOT_ERASED } from './pathActions.js';
 import { overviewReader } from './overviewReader.js';
 import { readBudgetRequest } from './overviewBudget/request.js';
 import { overviewRefusal } from './overviewBudget/wire.js';
@@ -472,7 +476,6 @@ const WHATS_HERE_SCHEMA = {
  * shows the same sentence on its confirm dialogs, so the human and the model are
  * told exactly the same truth.
  */
-export const HIDDEN_NOT_ERASED = 'Hidden, not erased — the statistics remember.';
 
 
 export { LENS_MEMO_DEPTH } from './overviewReader.js';
@@ -930,84 +933,11 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     };
   }
 
-  /**
-   * Route the `paths` tool — mutations go through the SESSION methods (never
-   * the refs directly). TL-1: the lifecycle actions (archive / restore /
-   * discard / adopt) hide and move refs; not one of them deletes a step, and
-   * the results say so in plain words the model reads back.
-   */
-  async function callPaths(args: Record<string, unknown>, agentCall?: AgentCallIdentity, correlationId?: string): Promise<VizToolResult> {
-    switch (args['action']) {
-      case 'list': {
-        const list = session.paths({ includeArchived: args['includeArchived'] === true });
-        return {
-          ok: true,
-          current: list.find((p) => p.active)?.name ?? null,
-          paths: list,
-          archived: session.paths({ includeArchived: true }).filter((p) => p.archived === true).length,
-        };
-      }
-      case 'switch': {
-        if (typeof args['name'] !== 'string') {
-          return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths switch requires a string name' };
-        }
-        return { ...session.switchPath(args['name'], source) };
-      }
-      case 'rename': {
-        if (typeof args['name'] !== 'string' || typeof args['newName'] !== 'string') {
-          return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths rename requires string name and newName' };
-        }
-        return { ...session.renamePath(args['name'], args['newName'], source) };
-      }
-      case 'new': {
-        const commitId = args['commitId'];
-        const name = args['name'];
-        if (typeof commitId !== 'string') {
-          return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths new requires a string commitId' };
-        }
-        if (name !== undefined && typeof name !== 'string') {
-          return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths new name, if present, must be a string' };
-        }
-        return { ...session.newPathAt(commitId, name, source) };
-      }
-      case 'archive': {
-        if (typeof args['name'] !== 'string') {
-          return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths archive requires a string name' };
-        }
-        const res = session.archivePath(args['name'], { as: source });
-        return res.ok ? { ...res, note: HIDDEN_NOT_ERASED } : { ...res };
-      }
-      case 'restore': {
-        if (typeof args['name'] !== 'string') {
-          return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths restore requires a string name' };
-        }
-        return { ...session.restorePath(args['name'], { as: source }) };
-      }
-      case 'discard': {
-        const commitId = args['commitId'];
-        if (commitId !== undefined && typeof commitId !== 'string') {
-          return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths discard commitId, if present, must be a string' };
-        }
-        const res = session.discardFromHere({ ...(commitId !== undefined ? { at: commitId } : {}), as: source });
-        return res.ok ? { ...res, note: HIDDEN_NOT_ERASED } : { ...res };
-      }
-      case 'adopt': {
-        if (typeof args['name'] !== 'string') {
-          return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths adopt requires a string name' };
-        }
-        return { ...(await session.adoptPath(args['name'], { as: source, ...(agentCall !== undefined ? { agentCall } : {}), ...(correlationId !== undefined ? { correlationId } : {}) })) };
-      }
-      default:
-        return {
-          ok: false,
-          reason: 'PAYLOAD_INVALID',
-          detail: 'paths action must be one of list|switch|rename|new|archive|restore|discard|adopt',
-        };
-    }
-  }
-
   const overviewMaxBytes = opts?.overviewMaxBytes;
-  const serveOverview = overviewReader(session, selectionActors, opts?.readPosition, overviewMaxBytes, opts?.pathEventOrigins);
+  const pathPaging = opts?.pathEventPaging && openPathEventPager(session, opts.readPosition, overviewMaxBytes, selectionActors);
+  const servedTools = pathPaging ? staticTools.map(tool =>
+    tool.name === names.encode(ns + '.paths') ? pathEventDescriptor(tool) : tool) : staticTools;
+  const serveOverview = pathPaging ? pathPaging.overview : overviewReader(session, selectionActors, opts?.readPosition, overviewMaxBytes, opts?.pathEventOrigins);
 
   function callWhatsHere(args: Record<string, unknown>) {
     const asked = readLensArgs(args);
@@ -1016,7 +946,8 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   }
   return {
     ...(history && { selectionHistory: history }),
-    tools: () => structuredClone(staticTools),
+    ...(pathPaging && { pathEventPaging: { dispose: pathPaging.dispose } }),
+    tools: () => structuredClone(servedTools),
     async call(name: string, rawArgs?: unknown, context?: VizToolCallContext): Promise<VizToolResult> {
       if (history && history.name === name) return JSON.parse(history.read(rawArgs, context)) as VizToolResult;
       // Project ONLY native execution identity; model args cannot stamp it and
@@ -1070,7 +1001,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
         case 'bookmark':
           return callDispatch({ verb: 'bookmark', ...args }, agentCall, context?.correlationId);
         case 'paths':
-          return await callPaths(args, agentCall, context?.correlationId);
+          return pathPaging?.pageIfRequested(args) ?? await callPaths(session, source, args, agentCall, context?.correlationId);
         case 'compare': {
           if (typeof args['a'] !== 'string' || typeof args['b'] !== 'string') {
             return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'compare requires string a and b (path names or commit ids)' };
