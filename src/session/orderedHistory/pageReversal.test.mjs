@@ -4,6 +4,7 @@ import { buildDashboard } from 'vizfootprint/def';
 import { vizAsTools } from 'vizfootprint/agent';
 import { openHistoryReader, openOrderedHistory, restoreOrderedHistory } from 'vizfootprint/session';
 import { makeDashboardDef } from '../dashboard.fixture.js';
+import { BranchRefs } from '../../branches/index.js';
 import * as index from '../../log/recordIndex.js';
 
 const identity = { stream: 'brushes', generation: 'one', dataRevision: 'fixtures' };
@@ -128,6 +129,31 @@ describe('ordered history reversal disclosure', () => {
       } finally { lookup.mockRestore(); }
     }
     expect(twins[0]).toEqual(twins[1]);
+  });
+
+  it('keeps a landed brush unmarked if routing failed before certifying it', async () => {
+    const h = open();
+    const noteCommit = BranchRefs.prototype.noteCommit;
+    const lostResult = new Error('native route did not return');
+    const router = vi.spyOn(BranchRefs.prototype, 'noteCommit').mockImplementationOnce(function (record) {
+      noteCommit.call(this, record);
+      throw lostResult;
+    });
+    try {
+      await expect(brush(h.session)).rejects.toBe(lostResult);
+    } finally { router.mockRestore(); }
+    const first = h.session.log.records[0];
+    expect(h.session.gaps().at(-1)).toMatchObject({ code: 'effect-failed', target: first.id });
+    const clear = await brush(h.session, null);
+    expect(clear.ok).toBe(true);
+    expect(clear.commit.parent).toBe(first.id);
+
+    for (const history of [h, await restore(h)]) {
+      const r = bind(history, database(), { disclose: true });
+      const answer = await r.call(r.issue());
+      expect(answer.acts).toMatchObject([{ id: first.id, kind: 'filter' }, { id: clear.commit.id, kind: 'clear' }]);
+      expect(answer.acts[0]).not.toHaveProperty('nettedOut');
+    }
   });
 
   it('serves ordinary rows when exact native source proof is unavailable at the admitted position', async () => {
