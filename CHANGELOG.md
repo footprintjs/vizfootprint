@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 2.12.0 — 2026-12-01
+
+`registerVizFrontendTools` from `vizfootprint/browser` registers two read-only tools on an existing Viz port. `whats_here` returns the active scalar point selections and their current offer stamp. `paths` returns live path names.
+
+The helper returns results to the invoking page callback. It limits the complete reply to 8,192 UTF-8 bytes and withholds a pending result after disposal or grant replacement. The host authorizes the full projection and checks the actual recipient at send.
+
 - Browser hosts can register read-only point selections and path names on an existing Viz port. The registration withholds pending results after disposal or grant replacement. Hosts authorize the full projection and the actual recipient at send.
 - A trusted live Viz host can opt into serving recorded native point/highlight links in ordered history. The host must recheck the current grant and exact delivery or inbox application. The first format serves only links with proof from a live native append.
 
