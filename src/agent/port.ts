@@ -53,6 +53,8 @@ export interface VizToolsPort {
 }
 
 export interface VizToolsOptions {
+  /** Include recorded selection and clear actors in this registration's overview answers. */
+  selectionActors?: boolean;
   /** Serve an ordered acts page only for this live session and the issued host delivery. */
   acts?: Pick<ReturnType<typeof openHistoryReader>, 'page'>;
   /** Bind this registration to the current immutable host grant for the session and acting principal. */

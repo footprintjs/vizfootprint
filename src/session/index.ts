@@ -34,6 +34,7 @@ export type {
   SessionOptions,
   DeclareAnalysisOptions,
   Overview,
+  OverviewOptions,
   ReachingClause,
   ViewQuery,
   ViewQueryResult,

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Hosts can opt in to recorded selection actors with `selectionActors`. Active selections can name the requester and computer from the landing commit. Cleared selections keep the clearing commit ID and can name its requester.
+
 ## 2.2.0 — 2026-12-01
 
 Hosts can discover dashboard tools before opening a session and opt into reversible names for provider calls. Scalar explanations now check direct reads against the recorded value before citing a writer.

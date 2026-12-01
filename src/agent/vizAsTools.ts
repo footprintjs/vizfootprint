@@ -667,6 +667,7 @@ export function vizAsTools(session: InteractionSession, opts: VizToolsOptions & 
 export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions): VizToolsPort;
 export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions): VizToolsPort {
   const projectAnalysisResult = analysisResultProjector(session.id, opts?.analysisResults);
+  const selectionActors = opts?.selectionActors === true;
   const ns = opts?.namespace ?? 'viz';
   const source: Actor = opts?.as ?? session.defaultActor;
 
@@ -1080,7 +1081,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     // Token-lean projection of the encoding plane: the NAMES that fit each
     // channel (`accepts`) instead of every column's verdict — a refusal's
     // sentence arrives with the refusal, when the agent asks.
-    const o = await session.overview();
+    const o = selectionActors ? await session.overview({ selectionActors: true }) : await session.overview();
     // `effective.bindings` already rides as `effectiveEncodings`; per view only what FOLLOWS and what was REFUSED stay
     return {
       ok: true,
