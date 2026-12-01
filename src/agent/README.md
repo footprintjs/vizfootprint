@@ -562,8 +562,8 @@ together, and the rule for doing that must be the library's, not each reader's
 own.
 
 **And when a delta cannot be proven, it is not guessed.** The port remembers
-the full answer at the last four positions it answered at. A `since` naming any
-other position is served in FULL, and says so:
+the full answer at the last four positions it answered at. Without `of`, a `since`
+naming any other position returns the whole overview and says so:
 
 ```ts
 delta.since;
@@ -578,6 +578,45 @@ moves the answer without moving the cursor makes one position name two
 different answers. The port marks that position ambiguous, for good: a reader
 holds one of the two and nothing here can tell which, so a delta from it is
 refused rather than computed against a coin flip.
+
+### Reading the same overview again after a bookmark
+
+A browser host can open a port for one authenticated reader and return its current grant from
+`readPosition`. The grant authorizes the complete ordinary overview of this exact live session.
+An optional `selectionActors: true` must be enabled on both the port and the grant to add actor
+fields. The host owns the reader identity, projection and policy revision.
+
+```ts
+const port = vizAsTools(session, { readPosition: () => currentGrant });
+const first = await port.call('viz.whats_here');
+const basis = first.basis as AnswerBasis;
+const reply = await port.call('viz.whats_here', { since: basis.readPosition });
+```
+
+Keep the supplied grant object stable for its lifetime. Replace it on an authorization change
+and return `undefined` on revocation. A change while an overview is being computed discards
+that projection. If the reader ID stays the same, the port computes the new projection once.
+A different reader ID, revocation, an unavailable grant or a second change returns
+`READ_POSITION_UNAVAILABLE` to the pending call. A successor reader can start a fresh call.
+
+The last four distinct complete answers have opaque positions. Use `basis.readPosition`
+in `since` for overview deltas and `asOf` for selection offers. Positions expire on a
+new grant, a new port, eviction or reload.
+
+When you omit `of`, a `delta` applies to the complete baseline named by `since`. On a
+miss (including a foreign position or an offer stamp), `since.served` is `full`.
+Replace your baseline with that full reply after removing its `since` metadata, and
+keep its `basis.readPosition` for the next read.
+
+An explicit `of` returns only the requested parts and issues no position. If the position
+is unavailable, `since.served` is `partial` and `since.reason` is `not-held`. For example,
+`{ of: ['time'], since: missingPosition }` returns the time part and the omission list.
+Use that reply for the requested fields and keep your existing complete baseline.
+A subset delta from a held position also updates only the requested fields. To establish
+a new complete baseline, request an unrestricted overview (omit `of`).
+
+The port checks the grant when it produces the answer. A host that queues
+an answer for later transmission owns the permission check at that later handoff.
 
 ---
 

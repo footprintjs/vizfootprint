@@ -1,4 +1,5 @@
 import type { openHistoryReader } from '../session/orderedHistory/reader.js';
+import type { InteractionSession } from '../session/index.js';
 import type { Actor } from '../cause/index.js';
 import type { AgentCallIdentity } from '../log/index.js';
 import type { SelectionHistoryGrant } from '../session/selectionHistoryReader.js';
@@ -52,7 +53,17 @@ export interface VizToolsPort {
   call(name: string, args?: unknown, context?: VizToolCallContext): Promise<VizToolResult>;
 }
 
+/** Host authorization for this live reader's complete ordinary overview and optional attribution. */
+export interface OverviewReadGrant {
+  readonly session: InteractionSession;
+  readonly reader: string;
+  readonly revision: string;
+  readonly selectionActors?: true;
+}
+
 export interface VizToolsOptions {
+  /** Bind exact overview read positions to a host-owned grant. Rotate it when the reader or policy changes. */
+  readPosition?: () => OverviewReadGrant | undefined;
   /** Include recorded selection and clear actors in this registration's overview answers. */
   selectionActors?: boolean;
   /** Serve an ordered acts page only for this live session and the issued host delivery. */

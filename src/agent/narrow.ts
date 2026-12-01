@@ -52,13 +52,18 @@ export interface Omission {
 }
 
 /**
- * What became of a `since` the reader asked for. `delta` — the answer carries
- * only what moved. `full` — this port could not prove a delta from that
- * position, so the answer is complete and says why, rather than guessing one.
+ * The ordinary reader's disclosure. A delta carries changes from a held position.
+ * On a miss, `full` means values are served without a delta. An explicit `of`
+ * still limits which parts the reader receives.
  */
 export type SinceDisclosure =
   | { readonly requested: string; readonly served: 'delta' }
   | { readonly requested: string; readonly served: 'full'; readonly reason: Extract<OmissionReason, 'not-held'>; readonly detail: string };
+
+/** An opt-in position miss with an explicit `of` returns only the requested parts. */
+export type OverviewPositionDisclosure =
+  | SinceDisclosure
+  | { readonly requested: string; readonly served: 'partial'; readonly reason: 'not-held'; readonly detail: string };
 
 /** A list served as an overlay — see "the shape of a narrowed list" in the file header. */
 export interface ListDelta {

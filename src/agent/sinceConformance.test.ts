@@ -51,15 +51,15 @@ interface Step {
  * back — each captured twice: once in full, and once as the delta a reader who
  * held the previous answer would have been served.
  */
-async function walk(p: VizToolsPort): Promise<Step[]> {
+async function walk(p: VizToolsPort, positionOf = (answer: Record<string, unknown>) => answer['asOf'] as string): Promise<Step[]> {
   const steps: Step[] = [];
-  let previousAsOf = ((await here(p))['asOf']) as string;
+  let previousPosition = positionOf(await here(p));
 
   const capture = async (act: string): Promise<void> => {
     // the delta FIRST, from the position the reader was standing at
-    const delta = await here(p, { since: previousAsOf });
+    const delta = await here(p, { since: previousPosition });
     const full = await here(p);
-    previousAsOf = full['asOf'] as string;
+    previousPosition = positionOf(full);
     steps.push({ act, full, delta });
   };
   const landed = async (act: string, args: Record<string, unknown>): Promise<string> => {
@@ -104,6 +104,22 @@ describe('conformance: a delta applied to the previous answer IS the current ans
           .toEqual({ at: index, act: step.act, answer: JSON.stringify(step.full) });
       }
       held = step.full;
+    }
+  });
+
+  it('reconstructs the same twelve-act walk from the live reader’s exact positions', async () => {
+    const session = buildDashboard(walkDef()).createSession({ as: 'agent' });
+    const grant = { session, reader: 'walk', revision: '1' };
+    const port = vizAsTools(session, { readPosition: () => grant });
+    const initial = await here(port);
+    let held = initial;
+    for (const step of await walk(port, answer => (answer['basis'] as { readPosition: string }).readPosition)) {
+      expect(step.delta['since']).toMatchObject({ served: 'delta' });
+      const applied = applySurfaceDelta(held, step.delta);
+      expect(applied.ok).toBe(true);
+      if (!applied.ok) throw new Error(applied.detail);
+      held = applied.answer;
+      expect(JSON.stringify(held), step.act).toBe(JSON.stringify(step.full));
     }
   });
 
