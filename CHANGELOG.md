@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-- An exclusive fixed-inline dashboard can opt into carrying a drained ordinary ordered-history reader across one unused additive column. The successor preserves the accepted prefix and the native commit allocation floor. Ordinary checkpoint restore keeps its same-definition requirement.
+## 2.6.0 — 2026-12-01
+
+Viz 2.6.0 adds an opt-in way to carry accepted ordered history across one compatible, unused column. The migration supports one exclusive dashboard and session, a fixed keyed inline table, and a drained ordinary ordered-history reader. The existing definition and row values stay intact. The reopened reader retains its accepted position and witness, and the next commit ID follows the source allocator even when a prior reservation is absent from the journal.
+
+The host owns the durable cutover. It verifies the current authority, source checkpoint pointer and reader state, reconciles pending delivery and inbox work, and installs the successor checkpoint and reader position in one transaction. If the acknowledgement is lost, the source stays fenced while the host reads back the durable result. Ordinary v2 restore still requires the same definition.
+
+- Hosts can opt into carrying a drained ordinary ordered-history reader across one compatible, unused column on an exclusive fixed-inline dashboard. The successor preserves the accepted prefix and continues the source commit allocator. The host owns durable cutover and recovery.
 
 ## 2.5.0 — 2026-12-01
 
