@@ -616,3 +616,9 @@ Forward `body` unchanged as the tool-result text. The MCP adapter forwards the s
 A ready reply returns the complete granted interval of supported point selections, including repeated values, in commit order. `changedByOthers` lists commits requested by actor classes other than the host's reader class. The complete body is bounded at 8,192 UTF-8 bytes and 20 entries, with a 256-record lookup bound. A refusal reports availability of an explicit reset. A successful reset acknowledges that past history was skipped. An unavailable interval supplies no partial rows.
 
 Pass the live session object in the grant. Independent dashboards can issue identical session labels. Markers belong to one live port, session, revision and ancestor path. Each port retains its last eight issued markers. A new port or reload requires a fresh baseline. Supply the same immutable grant object while permission continues, withdraw it or replace it when permissions change, and create a new port for a new grant. Dispose of the historical read with `history.dispose()` when its registration ends.
+
+### Returning to ordered acts
+
+A host can pass an ordered history reader to `vizAsTools(session, { acts: reader })`. The model can then request `viz.whats_here` with `{ of: ['acts'] }`. The ordinary nine descriptors and state delta use their existing formats. Ask for state and acts in separate calls.
+
+The host qualifies a window, persists the delivery ID from `reader.issue()`, and supplies that ID as `historyDeliveryId` alongside its `toolCallId` in the call context. Serialize the returned page with `JSON.stringify(result, null, 1)` for the reader’s 8,192-byte UTF-8 limit. The host calls `reader.accept(id)` only after its receiver durably accepts that delivery. Reopening requires a trusted checkpoint, a current grant for the restored session and the same reader store. An unqualified, foreign or expired delivery returns an unavailable result.

@@ -1,3 +1,4 @@
+import type { openHistoryReader } from '../session/orderedHistory/reader.js';
 import type { Actor } from '../cause/index.js';
 import type { AgentCallIdentity } from '../log/index.js';
 import type { SelectionHistoryGrant } from '../session/selectionHistoryReader.js';
@@ -37,6 +38,8 @@ export type VizPortRefusal =
 export interface VizToolCallContext extends AgentCallIdentity {
   /** Optional host-owned turn/batch label; never used to prove the exact join. */
   readonly correlationId?: string;
+  /** Previously issued by this reader. Only the trusted host supplies this id. */
+  readonly historyDeliveryId?: string;
   readonly agentEventLog?: readonly AgentEventFrame[];
 }
 
@@ -50,6 +53,8 @@ export interface VizToolsPort {
 }
 
 export interface VizToolsOptions {
+  /** Serve an ordered acts page only for this live session and the issued host delivery. */
+  acts?: Pick<ReturnType<typeof openHistoryReader>, 'page'>;
   /** Bind this registration to the current immutable host grant for the session and acting principal. */
   selectionHistory?: () => SelectionHistoryGrant | undefined;
   /** Read at why-call time; a live runtime may append frames between calls. */

@@ -42,6 +42,8 @@ import { parseAgentCall } from '../log/agentCall.js';
 // The record → re-landing input translation, one owner for both replays (the
 // L1 `replayLog` and this session's own `replay`). Not on the `/log` barrel:
 // no importer outside this package has asked for it — PACKAGING.md, Law 2.
+import { landed as recordLanding, side, hydrateNavigation, bookmarkCounter } from './orderedHistory/recording.js';
+import { listSessionPaths, pathToRewind } from './pathQueries.js';
 import { replayInput } from '../log/log.js';
 import { NO_RELATED_ROWS, type AnalysisRunInput, type ColumnsOutput, type RelatedRows, type TableOutput } from '../analysis/index.js';
 import { recordedScalarKey } from '../analysis/scalarProvenance/index.js';
@@ -230,7 +232,7 @@ export interface InteractionSession {
    * mutation, and refunds no alpha. The NEXT act parents from the cursor, so a
    * dispatch/declareAnalysis from a past cursor branches (see the file header).
    */
-  seek(commitId: string): SeekResult;
+  seek(commitId: string, actor?: Actor): SeekResult;
 
   /** The current read-only cursor position (the parent the next act commits from). */
   cursor(): string | null;
@@ -277,17 +279,17 @@ export interface InteractionSession {
    * that lineage ACTIVE (HEAD attaches to the ref; the next act advances it).
    * Journaled as a ref-event. Unknown name → typed gap.
    */
-  switchPath(name: string): SwitchPathResult;
+  switchPath(name: string, actor?: Actor): SwitchPathResult;
 
   /** Rename a path (HEAD follows if attached). Journaled. Unknown/collision/invalid → typed gap. */
-  renamePath(from: string, to: string): RenamePathResult;
+  renamePath(from: string, to: string, actor?: Actor): RenamePathResult;
 
   /**
    * Start a NEW named path at a prior commit: creates the ref there (name
    * auto-slugged from that commit's cause when omitted), attaches HEAD, and
    * seeks the cursor to it — the next act extends the new path. Journaled.
    */
-  newPathAt(commitId: string, name?: string): NewPathResult;
+  newPathAt(commitId: string, name?: string, actor?: Actor): NewPathResult;
 
   /**
    * Compare two positions — path names or commit ids. Returns the common
@@ -523,7 +525,7 @@ export interface InteractionSession {
   describeBookmark(name: string, description: string | null, as?: Actor): BookmarkResult;
   /** Rename a bookmark — free: a note links its `id`, so the link survives (only the words it shows may go stale). */
   renameBookmark(from: string, to: string, as?: Actor): BookmarkResult;
-  forgetBookmark(name: string): BookmarkResult;
+  forgetBookmark(name: string, as?: Actor): BookmarkResult;
   restoreBookmarks(list: readonly RestorableBookmark[]): RestoreResult;
 
   /**
@@ -792,7 +794,15 @@ class InteractionSessionImpl implements InteractionSession {
    * the ref, act-while-detached auto-creates a cause-slugged one; every
    * create/advance/switch/rename is journaled as a ref-event.
    */
-  private readonly refs = new BranchRefs();
+  private refs = new BranchRefs();
+  get [bookmarkCounter](): number { return this.runtime.bookmarks.minted; }
+  [hydrateNavigation](refs: BranchRefs, head: string | null, cursor: string | null, bookmarkFloor: number): void {
+    this.runtime.bookmarks.minted = Math.max(this.runtime.bookmarks.minted, bookmarkFloor);
+    this.refs = refs;
+    this._head = head;
+    this._cursor = cursor;
+    this.rebuildFold(cursor);
+  }
   private testClock = 0;
   private _currentView: string | null = null;
 
@@ -879,6 +889,7 @@ class InteractionSessionImpl implements InteractionSession {
       // Failure finalization folds this current head before announcing it.
       this._head = record.id;
       this._cursor = record.id;
+      recordLanding(this, record);
     }
   }
 
@@ -936,10 +947,11 @@ class InteractionSessionImpl implements InteractionSession {
     this.rebuildFold(commitId);
   }
 
-  seek(commitId: string): SeekResult {
+  seek(commitId: string, actor?: Actor): SeekResult {
     if (!this.log.records.some((r) => r.id === commitId)) {
-      return { ok: false, gap: this.gapLedger.file('guard-failed', 'seek', `no commit "${commitId}" to seek to`, commitId) };
+      return this.lifecycleGap('seek', `no commit "${commitId}" to seek to`, commitId, actor);
     }
+    side(this, actor, { kind: 'seek', to: commitId });
     this.seekTo(commitId);
     // BR-1 (git parity): travelling BY COMMIT ID detaches HEAD — the next act
     // either extends a ref's tip (advancing it) or auto-creates a named ref.
@@ -1348,15 +1360,15 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /** The act door's half of the offer: the named offer must be current, and its node must have that voice; a session may require one. */
-  private offerGuard(verb: DispatchVerb, viewId: string, kind: EmissionKind, asOf: string | undefined, intent: DispatchResult['intent']): DispatchResult | null {
+  private offerGuard(verb: DispatchVerb, viewId: string, kind: EmissionKind, asOf: string | undefined, intent: DispatchResult['intent'], actor?: Actor): DispatchResult | null {
     if (asOf === undefined && !this.requireOffer) return null;
     const voiced = this.offersNow().some((o) => o.viewId === viewId && o.kind === kind);
     const current = this.offerStamp();
     if (asOf === undefined) {
-      return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, `this session requires the \`asOf\` from whats_here${voiced ? ` — the current position is ${current}` : ` — and view "${viewId}" has no ${kind} voice`}`, viewId));
+      return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, `this session requires the \`asOf\` from whats_here${voiced ? ` — the current position is ${current}` : ` — and view "${viewId}" has no ${kind} voice`}`, viewId), actor);
     }
-    if (!voiced) return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, `asOf ${asOf} names view "${viewId}" ${kind} — view "${viewId}" has no ${kind} voice`, viewId));
-    if (asOf !== current) return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, `asOf ${asOf} is stale — the position moved since whats_here answered; the current position is ${current}`, viewId));
+    if (!voiced) return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, `asOf ${asOf} names view "${viewId}" ${kind} — view "${viewId}" has no ${kind} voice`, viewId), actor);
+    if (asOf !== current) return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, `asOf ${asOf} is stale — the position moved since whats_here answered; the current position is ${current}`, viewId), actor);
     return null;
   }
 
@@ -1527,52 +1539,42 @@ class InteractionSessionImpl implements InteractionSession {
   // ── named paths (BR-1: refs + HEAD beside the log; journaled ref-events) ────
 
   paths(opts: PathsListOptions = {}): readonly PathInfo[] {
-    const byId = new Map(this.log.records.map((r) => [r.id, r]));
-    const current = this.refs.currentBranch();
-    return Object.entries(this.refs.branches({ includeArchived: opts.includeArchived === true })).map(([name, tip]) => ({
-      name,
-      tip,
-      steps: this.branchPath(tip).length,
-      // Session-authored refs only ever point at commits in THIS log (noteCommit
-      // routes landed records; newPathAt validates the id first), so the tip is
-      // always resolvable.
-      lastTs: (byId.get(tip) as CommitRecord).ts,
-      active: name === current,
-      // TL-1: flagged only when hidden, so a plain listing keeps its old shape.
-      ...(this.refs.isArchived(name) ? { archived: true as const } : {}),
-    }));
+    return listSessionPaths(this.refs, this.log.records, id => this.branchPath(id), opts);
   }
 
-  switchPath(name: string): SwitchPathResult {
+  switchPath(name: string, actor?: Actor): SwitchPathResult {
     const res = this.refs.switchTo(name); // journals the switch only when it succeeds
     if (!res.ok) {
-      return { ok: false, gap: this.gapLedger.file('guard-failed', 'switchPath', res.detail, name) };
+      return this.lifecycleGap('switchPath', res.detail, name, actor);
     }
     // A named switch ACTIVATES that lineage: cursor AND head move to its tip
     // (the next linear act extends it — advancing the ref, not branching).
+    side(this, actor, { kind: 'switch-path', name, to: res.tip });
     this.seekTo(res.tip);
     this._head = res.tip;
     return { ok: true, name, cursor: res.tip };
   }
 
-  renamePath(from: string, to: string): RenamePathResult {
+  renamePath(from: string, to: string, actor?: Actor): RenamePathResult {
     const res = this.refs.rename(from, to);
     if (!res.ok) {
-      return { ok: false, gap: this.gapLedger.file('guard-failed', 'renamePath', res.detail, from) };
+      return this.lifecycleGap('renamePath', res.detail, from, actor);
     }
+    side(this, actor, { kind: 'rename-path', from, name: to });
     return { ok: true, name: to };
   }
 
-  newPathAt(commitId: string, name?: string): NewPathResult {
+  newPathAt(commitId: string, name?: string, actor?: Actor): NewPathResult {
     const record = this.log.records.find((r) => r.id === commitId);
     if (!record) {
-      return { ok: false, gap: this.gapLedger.file('guard-failed', 'newPathAt', `no commit "${commitId}" to start a path at`, commitId) };
+      return this.lifecycleGap('newPathAt', `no commit "${commitId}" to start a path at`, commitId, actor);
     }
     const chosen = name ?? uniqueSlug(slugForCommit(record), (n) => this.refs.has(n));
     const res = this.refs.createAt(chosen, commitId);
     if (!res.ok) {
-      return { ok: false, gap: this.gapLedger.file('guard-failed', 'newPathAt', res.detail, chosen) };
+      return this.lifecycleGap('newPathAt', res.detail, chosen, actor);
     }
+    side(this, actor, { kind: 'new-path', name: res.name, to: commitId });
     // The new path is the active lineage: the next act extends its tip.
     this.seekTo(commitId);
     this._head = commitId;
@@ -1582,59 +1584,36 @@ class InteractionSessionImpl implements InteractionSession {
   // ── the trail lifecycle (TL-1: refs move, commits are forever) ─────────────
 
   /** File a lifecycle rejection as a typed gap (R14) — never a silent no-op. */
-  private lifecycleGap(op: GapOp, detail: string, target: string): { ok: false; gap: GapRow } {
-    return { ok: false, gap: this.gapLedger.file('guard-failed', op, detail, target) };
+  private lifecycleGap(op: GapOp, detail: string, target: string, actor?: Actor): { ok: false; gap: GapRow } {
+    const gap = this.gapLedger.file('guard-failed', op, detail, target);
+    side(this, actor, { kind: 'refused', op, code: gap.code, target });
+    return { ok: false, gap };
   }
 
   archivePath(name: string, opts: { as?: Actor } = {}): ArchivePathResult {
     const res = this.refs.archive(name, opts.as ?? this.defaultActor);
-    if (!res.ok) return this.lifecycleGap('archivePath', res.detail, name);
+    if (!res.ok) return this.lifecycleGap('archivePath', res.detail, name, opts.as ?? this.defaultActor);
     // The cursor does NOT move: hiding a path is a change of VIEW, not of
     // position — you are still standing exactly where you were standing.
+    side(this, opts.as ?? this.defaultActor, { kind: 'archive', name });
     return { ok: true, name, tip: res.tip, detached: res.detached };
   }
 
   restorePath(name: string, opts: { as?: Actor } = {}): RestorePathResult {
     const res = this.refs.restore(name, opts.as ?? this.defaultActor);
-    if (!res.ok) return this.lifecycleGap('restorePath', res.detail, name);
+    if (!res.ok) return this.lifecycleGap('restorePath', res.detail, name, opts.as ?? this.defaultActor);
+    side(this, opts.as ?? this.defaultActor, { kind: 'restore', name });
     return { ok: true, name, tip: res.tip };
-  }
-
-  /**
-   * Which path's ref `discardFromHere` would move, or the honest reason none
-   * can. On a named path it is THAT path (and `at` must be on it — only your
-   * own future is discardable); while detached it is the single visible path
-   * that continues past `at`.
-   */
-  private pathToRewind(at: string): { name: string; tip: string } | { detail: string } {
-    const current = this.refs.currentBranch();
-    if (current !== null) {
-      const tip = this.refs.tipOf(current) as string; // an attached HEAD always names a born ref
-      if (!this.branchPath(tip).some((r) => r.id === at)) {
-        return { detail: `commit "${at}" is not on your path "${current}" — only your own future is discardable; switch to the path it lives on first` };
-      }
-      if (tip === at) return { detail: `you are already at the end of "${current}" — there is nothing after here to discard` };
-      return { name: current, tip };
-    }
-    const heirs = Object.entries(this.refs.branches()).filter(
-      ([, tip]) => tip !== at && this.branchPath(tip).some((r) => r.id === at),
-    );
-    if (heirs.length === 0) return { detail: `no path continues past commit "${at}" — there is nothing to discard` };
-    if (heirs.length > 1) {
-      return { detail: `commit "${at}" branches into ${heirs.length} paths (${heirs.map(([n]) => n).join(', ')}) — switch to the one you mean first` };
-    }
-    const [name, tip] = heirs[0] as [string, string];
-    return { name, tip };
   }
 
   discardFromHere(opts: { at?: string; as?: Actor } = {}): DiscardResult {
     const at = opts.at ?? this._cursor;
-    if (at === null) return this.lifecycleGap('discardFromHere', 'there are no steps yet — nothing to discard', '');
+    if (at === null) return this.lifecycleGap('discardFromHere', 'there are no steps yet — nothing to discard', '', opts.as ?? this.defaultActor);
     if (!this.log.records.some((r) => r.id === at)) {
-      return this.lifecycleGap('discardFromHere', `no commit "${at}" to discard from`, at);
+      return this.lifecycleGap('discardFromHere', `no commit "${at}" to discard from`, at, opts.as ?? this.defaultActor);
     }
-    const target = this.pathToRewind(at);
-    if ('detail' in target) return this.lifecycleGap('discardFromHere', target.detail, at);
+    const target = pathToRewind(this.refs, id => this.branchPath(id), at);
+    if ('detail' in target) return this.lifecycleGap('discardFromHere', target.detail, at, opts.as ?? this.defaultActor);
 
     // The abandoned future is NAMED from the tip it ends at, so it reads back as
     // itself in the archived list ("discarded-premium-focus"), and is unique.
@@ -1642,8 +1621,9 @@ class InteractionSessionImpl implements InteractionSession {
     const keepAs = uniqueSlug(`discarded-${slugForCommit(tipRecord)}`, (n) => this.refs.has(n));
     const res = this.refs.discardTo(target.name, at, keepAs, opts.as ?? this.defaultActor);
     /* v8 ignore next 2 -- refs.discardTo re-checks what pathToRewind + uniqueSlug already guarantee: a live, non-archived ref whose tip differs from `at` (the attached arm can only name a ref HEAD rides, and the frozen-ref rule keeps HEAD off archived refs — refs.ts's `_archived ⊆ _branches` + rename-refuses-archived invariants, both pinned in src/branches/lifecycle.test.ts; the detached arm draws heirs from `branches()`, visible only), and a free, valid keepAs. The arm is a belt on the ref layer's own contract, unreachable through this method. */
-    if (!res.ok) return this.lifecycleGap('discardFromHere', res.detail, target.name);
+    if (!res.ok) return this.lifecycleGap('discardFromHere', res.detail, target.name, opts.as ?? this.defaultActor);
 
+    side(this, opts.as ?? this.defaultActor, { kind: 'discard', name: target.name, to: at, kept: keepAs });
     // The path now ends here: head AND cursor sit at `at`, fold rebuilt there.
     this._head = at;
     this.seekTo(at);
@@ -1653,12 +1633,12 @@ class InteractionSessionImpl implements InteractionSession {
 
   async adoptPath(name: string, opts: { as?: Actor; agentCall?: AgentCallIdentity; correlationId?: string } = {}): Promise<AdoptPathResult> {
     const identity = parseAgentCall(opts.agentCall, { optional: true });
-    if (!identity.ok) return this.lifecycleGap('adoptPath', identity.detail, name);
+    if (!identity.ok) return this.lifecycleGap('adoptPath', identity.detail, name, opts.as ?? this.defaultActor);
     opts = { ...opts, agentCall: identity.identity };
     const sourceTip = this.refs.tipOf(name); // archived paths answer too — adopting from one is fair
-    if (sourceTip === undefined) return this.lifecycleGap('adoptPath', `no path named "${name}"`, name);
+    if (sourceTip === undefined) return this.lifecycleGap('adoptPath', `no path named "${name}"`, name, opts.as ?? this.defaultActor);
     if (name === this.refs.currentBranch()) {
-      return this.lifecycleGap('adoptPath', `"${name}" is the path you are on — there is nothing to adopt`, name);
+      return this.lifecycleGap('adoptPath', `"${name}" is the path you are on — there is nothing to adopt`, name, opts.as ?? this.defaultActor);
     }
     const { ancestor, steps } = stepsSinceAncestor(this.log.records, sourceTip, this._cursor);
     // Every plan is measured against where the adopt STARTED, so a conflict
@@ -2996,6 +2976,7 @@ class InteractionSessionImpl implements InteractionSession {
     if (words !== undefined && words.length > 2000) return { ok: false, rejected: 'a bookmark description is at most 2000 characters' };
     const bookmark: Bookmark = { id: mintRecordId(BOOKMARK_ID_PREFIX, this.runtime.bookmarks), name: trimmed, commitId: target, ...(words !== undefined && words.length > 0 ? { description: words } : {}), by: as, at: new Date().toISOString() };
     this.runtime.bookmarks.list.push(bookmark);
+    side(this, as, { kind: 'bookmark', op: 'create', bookmark: bookmark.id, name: bookmark.name });
     return { ok: true, bookmark };
   }
 
@@ -3010,6 +2991,7 @@ class InteractionSessionImpl implements InteractionSession {
     // renaming is free: a note links the bookmark's id, so no link can break — only the words it shows may go stale
     const renamed: Bookmark = { ...current, name: next, editedBy: as, editedAt: new Date().toISOString() };
     this.replaceBookmark(current.id, renamed);
+    side(this, as, { kind: 'bookmark', op: 'rename', bookmark: current.id, name: renamed.name });
     return { ok: true, bookmark: renamed };
   }
 
@@ -3021,16 +3003,18 @@ class InteractionSessionImpl implements InteractionSession {
     const { description: _old, ...rest } = current;
     const next: Bookmark = { ...rest, ...(words !== undefined && words.length > 0 ? { description: words } : {}), editedBy: as, editedAt: new Date().toISOString() };
     this.replaceBookmark(current.id, next);
+    side(this, as, { kind: 'bookmark', op: 'describe', bookmark: current.id, name: next.name });
     return { ok: true, bookmark: next };
   }
 
-  forgetBookmark(name: string): BookmarkResult {
+  forgetBookmark(name: string, as?: Actor): BookmarkResult {
     const current = this.bookmarks().find((t) => t.name === name);
     if (current === undefined) return { ok: false, rejected: `no bookmark "${name}" — the bookmarks are ${this.bookmarkNames()}` };
     // forgetting really would break a link: the words point at this id and nothing would answer
     const linked = this.wordsLinking('bookmark', current.id);
     if (linked.length > 0) return { ok: false, rejected: `"${name}" is linked from ${linked.join(', ')} — change the link in the words first` };
     this.replaceBookmark(current.id, null);
+    side(this, as, { kind: 'bookmark', op: 'forget', bookmark: current.id, name: current.name });
     return { ok: true, bookmark: current };
   }
 
@@ -3040,8 +3024,7 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   private bookmarkNames(): string {
-    const names = this.bookmarks().map((t) => `"${t.name}"`);
-    return names.length === 0 ? 'none' : names.join(', ');
+    return this.bookmarks().map(b => `"${b.name}"`).join(', ') || 'none';
   }
 
   // ── saved selections: saved logic beside the log ─────────────────────────────
@@ -3487,7 +3470,7 @@ class InteractionSessionImpl implements InteractionSession {
       // `../def/tableReach.ts`), not a second derivation.
       validateLinks([probe], undefined, this.runtime.links.views, problems, tableReachOf(this.runtime.def));
       if (problems.length > 0) {
-        return this.reject('link', intent, this.gapLedger.file('guard-failed', 'link', problems.map((p) => p.replace(/^links\[0\]/, `link ${id}`)).join('; '), id));
+        return this.reject('link', intent, this.gapLedger.file('guard-failed', 'link', problems.map((p) => p.replace(/^links\[0\]/, `link ${id}`)).join('; '), id), as);
       }
       const value: LinkDecl | null = response === null ? null : probe;
       const stamped = stampCause(cause, 'link', as);
@@ -3532,11 +3515,11 @@ class InteractionSessionImpl implements InteractionSession {
     const intent = this.runtime.intentOf(verb);
     const as = opts.as;
     const identity = parseAgentCall(opts.agentCall, { optional: true });
-    if (!identity.ok) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, identity.detail));
+    if (!identity.ok) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, identity.detail), as);
     const agentCall = identity.identity;
     switch (action.verb) {
       case 'select': {
-        const stale = this.offerGuard('select', action.viewId, kindOfAct(action), action.asOf, intent);
+        const stale = this.offerGuard('select', action.viewId, kindOfAct(action), action.asOf, intent, as);
         if (stale !== null) return stale;
         // D30: the cell form of `select` (fields+values) is the compound-cell
         // gesture — one gesture, ONE commit; the plain form stays the point probe.
@@ -3546,7 +3529,7 @@ class InteractionSessionImpl implements InteractionSession {
         if ('seed' in action) {
           // the point form's law, and for the same reason: a walk must name the node it starts from, or say `null`
           if (action.seed === undefined) {
-            return this.reject('select', intent, this.gapLedger.file('guard-failed', 'select', 'select.seed is missing — a neighbourhood names the node it walks from, or `null` to clear it (the one spelling of cleared; `undefined` does not survive JSON)', action.field));
+            return this.reject('select', intent, this.gapLedger.file('guard-failed', 'select', 'select.seed is missing — a neighbourhood names the node it walks from, or `null` to clear it (the one spelling of cleared; `undefined` does not survive JSON)', action.field), as);
           }
           return this.doNeighbourhoodProbe(action.viewId, action.field, action.seed, action.walk, action.cause, as, intent, action.correlationId, agentCall);
         }
@@ -3557,7 +3540,7 @@ class InteractionSessionImpl implements InteractionSession {
           // SET-1: the MATCH form — many values on one field, optional exclude; `values: null` clears.
           // ONE shape guard at the boundary (the doors need not each re-check): a typed gap, never a raw TypeError.
           if (action.values !== null && !Array.isArray(action.values)) {
-            return this.reject('select', intent, this.gapLedger.file('guard-failed', 'select', 'select.values must be an array of values, or null to clear the match', action.field));
+            return this.reject('select', intent, this.gapLedger.file('guard-failed', 'select', 'select.values must be an array of values, or null to clear the match', action.field), as);
           }
           const value: MatchValue = action.values === null ? null : { values: action.values, ...(action.exclude === true ? { exclude: true } : {}) };
           return this.doProbe(action.viewId, action.field, value, 'match', action.cause, as, intent, action.correlationId, agentCall);
@@ -3569,18 +3552,18 @@ class InteractionSessionImpl implements InteractionSession {
         // missing value is refused rather than read as a clear: a point must
         // name what it selects, or say `null`.
         if (action.value === undefined) {
-          return this.reject('select', intent, this.gapLedger.file('guard-failed', 'select', 'select.value is missing — a point names the value it selects, or `null` to clear it (the one spelling of cleared; `undefined` does not survive JSON)', action.field));
+          return this.reject('select', intent, this.gapLedger.file('guard-failed', 'select', 'select.value is missing — a point names the value it selects, or `null` to clear it (the one spelling of cleared; `undefined` does not survive JSON)', action.field), as);
         }
         return this.doProbe(action.viewId, action.field, action.value, 'point', action.cause, as, intent, action.correlationId, agentCall);
       }
       case 'filter': {
-        const stale = this.offerGuard('filter', action.viewId, 'interval', action.asOf, intent);
+        const stale = this.offerGuard('filter', action.viewId, 'interval', action.asOf, intent, as);
         if (stale !== null) return stale;
         // The point form's law, for the interval: `undefined` is the one value the selection port
         // (which mints it as CLEARED) and the fold (which keeps it as LIVE) disagree about, and a live
         // clause with no bounds breaks every read after it — so it reaches neither.
         if (action.range === undefined) {
-          return this.reject('filter', intent, this.gapLedger.file('guard-failed', 'filter', 'filter.range is missing — an interval names its bounds, or `null` to clear it (the one spelling of cleared; `undefined` does not survive JSON)', action.field));
+          return this.reject('filter', intent, this.gapLedger.file('guard-failed', 'filter', 'filter.range is missing — an interval names its bounds, or `null` to clear it (the one spelling of cleared; `undefined` does not survive JSON)', action.field), as);
         }
         return this.doProbe(
           action.viewId,
@@ -3609,7 +3592,7 @@ class InteractionSessionImpl implements InteractionSession {
       case 'analyze':
         return this.doAnalyze(action, as, intent, agentCall);
       case 'fork':
-        return this.doFork(action.fromCommitId, intent);
+        return this.doFork(action.fromCommitId, intent, as);
       case 'bookmark':
         return this.doBookmark(action.label, action.cause, as, intent);
       case 'reencode':
@@ -3619,7 +3602,8 @@ class InteractionSessionImpl implements InteractionSession {
     }
   }
 
-  private reject(verb: DispatchVerb, intent: DispatchResult['intent'], gap: GapRow): DispatchResult {
+  private reject(verb: DispatchVerb, intent: DispatchResult['intent'], gap: GapRow, actor: Actor | undefined): DispatchResult {
+    side(this, actor, { kind: 'refused', op: gap.op, code: gap.code, target: gap.target });
     return { ok: false, verb, intent, rejection: gap };
   }
 
@@ -3638,33 +3622,33 @@ class InteractionSessionImpl implements InteractionSession {
       const verb: DispatchVerb = kind === 'interval' ? 'filter' : 'select';
       // 1. the view must be declared (R14: needs-view) — a layer address names a declared layer of one.
       if (!this.holdsView(viewId)) {
-        return this.reject(verb, intent, this.gapLedger.file('needs-view', verb, `no declared view "${viewId}"`, viewId));
+        return this.reject(verb, intent, this.gapLedger.file('needs-view', verb, `no declared view "${viewId}"`, viewId), as);
       }
       // 2. the view's own door (R14): what it DECLARES (`guard-failed`) and whether the table it draws is
       //    here yet (`needs-act`) — one guard, and it says which code it is refused under.
       const guard = this.probeGuard(viewId, kind);
-      if (guard) return this.reject(verb, intent, this.gapLedger.file(guard.code, verb, guard.detail, viewId));
+      if (guard) return this.reject(verb, intent, this.gapLedger.file(guard.code, verb, guard.detail, viewId), as);
       // 2b. a probe may not target a reserved session field (R6: keep the log's
       //     test-analog channel uncorruptible by an ordinary select/filter).
       if (RESERVED_PROBE_FIELDS.has(field)) {
-        return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `field "${field}" is reserved by the session and cannot be selected on`, field));
+        return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `field "${field}" is reserved by the session and cannot be selected on`, field), as);
       }
       // 2c. what the clause compares the column with is ONE PLAIN VALUE each. Anything else — an array
       //     as a point's value above all — has no single literal: the recorded SQL used to carry its
       //     text unquoted, and the rows it kept were not the rows that SQL names.
       const unplain = notOnePlainValue(kind, value);
-      if (unplain !== null) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `${verb} on "${field}": ${unplain}`, field));
+      if (unplain !== null) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `${verb} on "${field}": ${unplain}`, field), as);
       // 3. the field must be a column VISIBLE on this branch (R14: needs-column /
       //    needs-backend-data). A materialized column absent from the cursor's
       //    branch fold is honestly `needs-column` here — branch isolation.
       const table = this.tableFor(viewId); // a layer's own table; the default for a view
       const cols = await this.effectiveColumnsOf(table);
       if ('rejected' in cols) {
-        return this.reject(verb, intent, this.gapLedger.file('needs-backend-data', verb, cols.rejected, field));
+        return this.reject(verb, intent, this.gapLedger.file('needs-backend-data', verb, cols.rejected, field), as);
       }
       const column = cols.find((c) => c.name === field);
       if (column === undefined) {
-        return this.reject(verb, intent, this.gapLedger.file('needs-column', verb, `no column "${field}" in table "${table}"`, field));
+        return this.reject(verb, intent, this.gapLedger.file('needs-column', verb, `no column "${field}" in table "${table}"`, field), as);
       }
       // 3c. …AND THE VALUES MUST BE ABLE TO ADDRESS IT. A clause of the wrong quantity keeps no row, and
       //     until this step it LANDED: a drag across a band drawn over a column of numbers emitted a set
@@ -3684,7 +3668,7 @@ class InteractionSessionImpl implements InteractionSession {
       const unaddressable = unaddressableClause(kind, value, scale);
       if (unaddressable !== null) {
         // `scale` is defined here by construction: `unaddressableClause` answers null for an unfolded one
-        return this.reject(verb, intent, this.gapLedger.file('unaddressable-value', verb, unaddressableValueRefusal(`view "${viewId}"`, field, kind, scale!, unaddressable.delivered), field));
+        return this.reject(verb, intent, this.gapLedger.file('unaddressable-value', verb, unaddressableValueRefusal(`view "${viewId}"`, field, kind, scale!, unaddressable.delivered), field), as);
       }
       // 3b. the clause TRAVELS the relations its edges carry, BEFORE the commit is written (`travelFor`): an engine
       //     read, like step 3's, that cannot fail the act — a refusal is filed beside it. Nothing to travel for a clear.
@@ -3753,37 +3737,37 @@ class InteractionSessionImpl implements InteractionSession {
       const verb: DispatchVerb = 'select';
       // 1. the view must be declared (R14: needs-view) — a layer address names a declared layer of one.
       if (!this.holdsView(viewId)) {
-        return this.reject(verb, intent, this.gapLedger.file('needs-view', verb, `no declared view "${viewId}"`, viewId));
+        return this.reject(verb, intent, this.gapLedger.file('needs-view', verb, `no declared view "${viewId}"`, viewId), as);
       }
       // 2. the view's own door (R14, the two codes of `probeGuard`) — a cell must be a
       //    DECLARED emission kind (the classic charts honestly do not emit cells).
       const guard = this.probeGuard(viewId, 'cell');
-      if (guard) return this.reject(verb, intent, this.gapLedger.file(guard.code, verb, guard.detail, viewId));
+      if (guard) return this.reject(verb, intent, this.gapLedger.file(guard.code, verb, guard.detail, viewId), as);
       // 2b. a cell is a TWO-field gesture — the same field twice is almost
       //     certainly a caller bug, refused honestly rather than landing a
       //     double constraint that looks like a heatmap cell but is not one.
       if (fields[0] === fields[1]) {
-        return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `a cell selects on two DIFFERENT fields — got "${fields[0]}" twice`, fields[0]));
+        return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `a cell selects on two DIFFERENT fields — got "${fields[0]}" twice`, fields[0]), as);
       }
       // 2c. neither side may target a reserved session field (R6, both sides).
       for (const field of fields) {
         if (RESERVED_PROBE_FIELDS.has(field)) {
-          return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `field "${field}" is reserved by the session and cannot be selected on`, field));
+          return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `field "${field}" is reserved by the session and cannot be selected on`, field), as);
         }
       }
       // 2d. each side compares its column with one plain value, or a [low, high] pair of them (`doProbe`, 2c).
       const unplain = notOnePlainValue('cell', values);
-      if (unplain !== null) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `select on "${cellFieldLabel(fields)}": ${unplain}`, fields[0]));
+      if (unplain !== null) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `select on "${cellFieldLabel(fields)}": ${unplain}`, fields[0]), as);
       // 3. BOTH fields must be columns VISIBLE on this branch (R14: needs-column
       //    / needs-backend-data) — the doProbe guard, applied to each side.
       const table = this.tableFor(viewId); // a layer's own table; the default for a view
       const cols = await this.effectiveColumnsOf(table);
       if ('rejected' in cols) {
-        return this.reject(verb, intent, this.gapLedger.file('needs-backend-data', verb, cols.rejected, fields[0]));
+        return this.reject(verb, intent, this.gapLedger.file('needs-backend-data', verb, cols.rejected, fields[0]), as);
       }
       for (const field of fields) {
         if (!cols.some((c) => c.name === field)) {
-          return this.reject(verb, intent, this.gapLedger.file('needs-column', verb, `no column "${field}" in table "${table}"`, field));
+          return this.reject(verb, intent, this.gapLedger.file('needs-column', verb, `no column "${field}" in table "${table}"`, field), as);
         }
       }
       // 3b. the cell TRAVELS the relations its edges carry, before the commit — the point door's step, the same law
@@ -3859,19 +3843,19 @@ class InteractionSessionImpl implements InteractionSession {
       const verb: DispatchVerb = 'select';
       // 1. the view must be declared (R14: needs-view) — a layer address names a declared layer of one.
       if (!this.holdsView(viewId)) {
-        return this.reject(verb, intent, this.gapLedger.file('needs-view', verb, `no declared view "${viewId}"`, viewId));
+        return this.reject(verb, intent, this.gapLedger.file('needs-view', verb, `no declared view "${viewId}"`, viewId), as);
       }
       // 2. the view's own door (R14, the two codes of `probeGuard`) — a walk is a DECLARED
       //    emission kind, implied by nothing (`../links/voice.ts`).
       const guard = this.probeGuard(viewId, 'neighbourhood');
-      if (guard) return this.reject(verb, intent, this.gapLedger.file(guard.code, verb, guard.detail, viewId));
+      if (guard) return this.reject(verb, intent, this.gapLedger.file(guard.code, verb, guard.detail, viewId), as);
       // 2b. a walk may not start from a reserved session field (R6), like every other probe.
       if (RESERVED_PROBE_FIELDS.has(field)) {
-        return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `field "${field}" is reserved by the session and cannot be selected on`, field));
+        return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `field "${field}" is reserved by the session and cannot be selected on`, field), as);
       }
       // 2c'. the node the walk starts from, and the node a path runs to, are each ONE PLAIN VALUE (`doProbe`, 2c)
       const unplainAsk = notOnePlainValue('neighbourhood', { seed, to: walk?.to });
-      if (unplainAsk !== null) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `select on "${field}": ${unplainAsk}`, field));
+      if (unplainAsk !== null) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `select on "${field}": ${unplainAsk}`, field), as);
       // 2c. the WALK QUESTION must be ASKABLE (R3) — the walk's own door owns those
       //     laws (`./neighbourhood.ts`, `walkRefusal`), and it is read HERE so an
       //     unaskable question is refused before an engine is asked for a single row.
@@ -3881,25 +3865,25 @@ class InteractionSessionImpl implements InteractionSession {
       //     quietly move the act — the node the act named is the node that is walked from and recorded.
       const unaskable = walkRefusal({ ...walk, seed });
       if (unaskable !== null) {
-        return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, unaskable, field));
+        return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, unaskable, field), as);
       }
       // 3. the EDGE: two declared relations at one identity (law 7). Read off the
       //    MAP, in declaration order, so either end names the same walk.
       const table = this.tableFor(viewId); // a layer's own table; the default for a view
       const ends = neighbourhoodEndpoints(this.relationsAt(), table, field);
       if ('rejected' in ends) {
-        return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, ends.rejected, field));
+        return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, ends.rejected, field), as);
       }
       const fields = ends.fields;
       // 4. BOTH endpoint columns must be VISIBLE on this branch (R14: needs-column
       //    / needs-backend-data) — the doProbe guard, applied to the pair the map named.
       const cols = await this.effectiveColumnsOf(table);
       if ('rejected' in cols) {
-        return this.reject(verb, intent, this.gapLedger.file('needs-backend-data', verb, cols.rejected, field));
+        return this.reject(verb, intent, this.gapLedger.file('needs-backend-data', verb, cols.rejected, field), as);
       }
       for (const end of fields) {
         if (!cols.some((c) => c.name === end)) {
-          return this.reject(verb, intent, this.gapLedger.file('needs-column', verb, `no column "${end}" in table "${table}"`, end));
+          return this.reject(verb, intent, this.gapLedger.file('needs-column', verb, `no column "${end}" in table "${table}"`, end), as);
         }
       }
       // 5. the WALK — once, now, at the cursor. A clear reads no rows: there is no
@@ -3922,7 +3906,7 @@ class InteractionSessionImpl implements InteractionSession {
         const here = (await this.clausesOn(table)).filter((c) => c !== own);
         const rows = await this.allRows(table, here);
         if ('rejected' in rows) {
-          return this.reject(verb, intent, this.gapLedger.file('needs-backend-data', verb, rows.rejected, field));
+          return this.reject(verb, intent, this.gapLedger.file('needs-backend-data', verb, rows.rejected, field), as);
         }
         // ONE door for the live act and a saved picture's re-ask alike — so the CEILING
         // (`NEIGHBOURHOOD_ID_CEILING`) refuses the same walk in both. The question was
@@ -3930,12 +3914,12 @@ class InteractionSessionImpl implements InteractionSession {
         // an answer too big to record, which nothing about the declaration can repair.
         const walked = walkNeighbourhood(rows, fields, { ...walk, seed }); // the ACT's seed wins over any the payload carries (step 2c)
         if (!walked.ok) {
-          return this.reject(verb, intent, this.gapLedger.file('result-too-large', verb, walked.rejected, field));
+          return this.reject(verb, intent, this.gapLedger.file('result-too-large', verb, walked.rejected, field), as);
         }
         // …and so is every id it reached. The ids come from the DATA: an endpoint column holding a list
         // put that list's text into the recorded SQL, unquoted, with no caller involved at all.
         const unplainAnswer = notOnePlainValue('neighbourhood', { ids: walked.body.ids });
-        if (unplainAnswer !== null) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `select on "${field}": ${unplainAnswer}`, field));
+        if (unplainAnswer !== null) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `select on "${field}": ${unplainAnswer}`, field), as);
         value = walked.body;
       }
       // 5b. the walk's clause TRAVELS the relations its edges carry, before the commit — the point door's step, the same law
@@ -4080,7 +4064,7 @@ class InteractionSessionImpl implements InteractionSession {
   ): Promise<DispatchResult> {
     return this.withPublication('reencode', async (publication) => {
       const guarded = await this.reencodeGuards(viewId, [[channel, field]]);
-      if ('gap' in guarded) return this.reject('reencode', intent, guarded.gap);
+      if ('gap' in guarded) return this.reject('reencode', intent, guarded.gap, as);
       // 5. the encoding plane's ONE validator (src/encoding): the channel's
       //    requirement, the built-in absence law and the def's business rules,
       //    judged on the RESULTING bindings (so a two-column rule sees the whole
@@ -4089,7 +4073,7 @@ class InteractionSessionImpl implements InteractionSession {
       //    throws and the picker greys with. Under the coerce policy a named
       //    coercer may take the binding instead; the coercion rides the result.
       const judged = this.judgeBindings(viewId, { ...this.viewEncodings(viewId), [channel]: field }, [channel], guarded.cols);
-      if (refuses(judged)) return this.reject('reencode', intent, this.refusalGap(judged, field));
+      if (refuses(judged)) return this.reject('reencode', intent, this.refusalGap(judged, field), as);
       // 6. land ONE cause-tagged commit (commit-on-intent).
       const record = this.landEncoding(publication, viewId, channel, field, { [channel]: field }, cause, as, correlationId, agentCall);
       return { ok: true, verb: 'reencode', intent, commit: record, reencoded: { viewId, channel, field }, ...(judged.length > 0 ? { coerced: judged } : {}) };
@@ -4114,12 +4098,12 @@ class InteractionSessionImpl implements InteractionSession {
     return this.withPublication('reencode', async (publication) => {
       const pairs = Object.entries(bindings).map(([channel, field]) => [channel, field] as const);
       if (pairs.some(([, field]) => typeof field !== 'string')) {
-        return this.reject('reencode', intent, this.gapLedger.file('guard-failed', 'reencode', `a binding set maps every channel to a column name`, viewId));
+        return this.reject('reencode', intent, this.gapLedger.file('guard-failed', 'reencode', `a binding set maps every channel to a column name`, viewId), as);
       }
       const guarded = await this.reencodeGuards(viewId, pairs);
-      if ('gap' in guarded) return this.reject('reencode', intent, guarded.gap);
+      if ('gap' in guarded) return this.reject('reencode', intent, guarded.gap, as);
       const judged = this.judgeBindings(viewId, { ...this.viewEncodings(viewId), ...bindings }, Object.keys(bindings), guarded.cols);
-      if (refuses(judged)) return this.reject('reencode', intent, this.refusalGap(judged, viewId));
+      if (refuses(judged)) return this.reject('reencode', intent, this.refusalGap(judged, viewId), as);
       const record = this.landEncoding(publication, viewId, ENCODING_SET_FIELD, { ...bindings }, bindings, cause, as, correlationId, agentCall);
       return { ok: true, verb: 'reencode', intent, commit: record, reencoded: { viewId, bindings }, ...(judged.length > 0 ? { coerced: judged } : {}) };
     });
@@ -4245,12 +4229,12 @@ class InteractionSessionImpl implements InteractionSession {
   private async doPropose(viewId: string, slot: ProseSlot, record: ProseRecord | null, cause: Cause, as: Actor | undefined, intent: DispatchResult['intent'], correlationId: string | undefined, agentCall?: AgentCallIdentity): Promise<DispatchResult> {
     return this.withPublication('describe', async (publication) => {
       const gap = this.proseGuards(viewId, slot, 'describe');
-      if (gap !== null) return this.reject('describe', intent, gap);
-      if (record === null) return this.reject('describe', intent, this.gapLedger.file('guard-failed', 'describe', `a proposal for "${viewId}".${slot} needs a record — null is not a proposal`, slot));
+      if (gap !== null) return this.reject('describe', intent, gap, as);
+      if (record === null) return this.reject('describe', intent, this.gapLedger.file('guard-failed', 'describe', `a proposal for "${viewId}".${slot} needs a record — null is not a proposal`, slot), as);
       const cols = await this.effectiveColumnsOf(this.tableFor(viewId)); // a layer's words are judged against the columns it reads
-      if ('rejected' in cols) return this.reject('describe', intent, this.gapLedger.file('needs-backend-data', 'describe', cols.rejected, viewId));
+      if ('rejected' in cols) return this.reject('describe', intent, this.gapLedger.file('needs-backend-data', 'describe', cols.rejected, viewId), as);
       const problems = validateProseRecord(viewId, slot, record, this.proseWorld(cols, 'proposal'));
-      if (proseRefuses(problems)) return this.reject('describe', intent, this.gapLedger.file('guard-failed', 'describe', problems.map((p) => p.sentence).join('; '), slot));
+      if (proseRefuses(problems)) return this.reject('describe', intent, this.gapLedger.file('guard-failed', 'describe', problems.map((p) => p.sentence).join('; '), slot), as);
       const by = stampCause(cause, 'describe', as).requestedBy;
       const value: ProseProposal = { record, status: 'open', by };
       const commit = this.landProse(publication, viewId, `${slot}${PROPOSAL_LANE}`, value, cause, as, correlationId, agentCall);
@@ -4265,18 +4249,18 @@ class InteractionSessionImpl implements InteractionSession {
   private async doAccept(viewId: string, slot: ProseSlot, proposalId: string, cause: Cause, as: Actor | undefined, intent: DispatchResult['intent'], correlationId: string | undefined, agentCall?: AgentCallIdentity): Promise<DispatchResult> {
     return this.withPublication('describe', async (publication) => {
       const gap = this.proseGuards(viewId, slot, 'describe');
-      if (gap !== null) return this.reject('describe', intent, gap);
+      if (gap !== null) return this.reject('describe', intent, gap, as);
       const open = this.activeProposals.get(viewId)?.get(slot);
       const derived = this.proposalsOf(viewId).find((p) => p.slot === slot)?.status; // accepted is derived from the live words
       if (open === undefined || open.proposal !== proposalId || derived !== 'open') {
-        return this.reject('describe', intent, this.gapLedger.file('guard-failed', 'describe', fillProse(PROSE_SENTENCES.noProposal, { view: viewId, slot, proposal: proposalId }), slot));
+        return this.reject('describe', intent, this.gapLedger.file('guard-failed', 'describe', fillProse(PROSE_SENTENCES.noProposal, { view: viewId, slot, proposal: proposalId }), slot), as);
       }
       const acceptedBy = stampCause(cause, 'describe', as).requestedBy;
       const record: ProseRecord = { ...open.record, author: { ...open.record.author, acceptedFrom: proposalId, acceptedBy } };
       const table = this.tableFor(viewId); // the same table the propose door judged against — a layer's words are judged against the columns it reads
       const cols = await this.effectiveColumnsOf(table);
       /* v8 ignore next 2 -- an open proposal exists only where the columns could be listed when it was proposed; a provider that answered then and refuses now is a mid-session engine failure this door cannot exercise */
-      if ('rejected' in cols) return this.reject('describe', intent, this.gapLedger.file('needs-backend-data', 'describe', cols.rejected, viewId));
+      if ('rejected' in cols) return this.reject('describe', intent, this.gapLedger.file('needs-backend-data', 'describe', cols.rejected, viewId), as);
       const commit = this.landProse(publication, viewId, slot, record, cause, as, correlationId, agentCall);
       this.foldProse(viewId, slot, record);
       const described = this.proseOf(viewId, this.runtime.encoding.facetsOf(table, cols)).find((p) => p.slot === slot)!; // the slot was just set
@@ -4290,14 +4274,14 @@ class InteractionSessionImpl implements InteractionSession {
   private async doDecline(viewId: string, slot: ProseSlot, decline: { readonly proposal: string; readonly reason: string }, cause: Cause, as: Actor | undefined, intent: DispatchResult['intent'], correlationId: string | undefined, agentCall?: AgentCallIdentity): Promise<DispatchResult> {
     return this.withPublication('describe', async (publication) => {
       const gap = this.proseGuards(viewId, slot, 'describe');
-      if (gap !== null) return this.reject('describe', intent, gap);
+      if (gap !== null) return this.reject('describe', intent, gap, as);
       const open = this.activeProposals.get(viewId)?.get(slot);
       const derived = this.proposalsOf(viewId).find((p) => p.slot === slot)?.status;
       if (open === undefined || open.proposal !== decline.proposal || derived !== 'open') {
-        return this.reject('describe', intent, this.gapLedger.file('guard-failed', 'describe', fillProse(PROSE_SENTENCES.noProposal, { view: viewId, slot, proposal: decline.proposal }), slot));
+        return this.reject('describe', intent, this.gapLedger.file('guard-failed', 'describe', fillProse(PROSE_SENTENCES.noProposal, { view: viewId, slot, proposal: decline.proposal }), slot), as);
       }
       if (typeof decline.reason !== 'string' || decline.reason.trim().length === 0) {
-        return this.reject('describe', intent, this.gapLedger.file('guard-failed', 'describe', fillProse(PROSE_SENTENCES.declineReason, { view: viewId, slot }), slot));
+        return this.reject('describe', intent, this.gapLedger.file('guard-failed', 'describe', fillProse(PROSE_SENTENCES.declineReason, { view: viewId, slot }), slot), as);
       }
       const by = stampCause(cause, 'describe', as).requestedBy;
       const value: ProseProposal = { record: open.record, status: 'declined', proposal: decline.proposal, by, reason: decline.reason };
@@ -4377,10 +4361,10 @@ class InteractionSessionImpl implements InteractionSession {
   ): Promise<DispatchResult> {
     return this.withPublication('describe', async (publication) => {
       const gap = this.proseGuards(viewId, slot, 'describe');
-      if (gap !== null) return this.reject('describe', intent, gap);
+      if (gap !== null) return this.reject('describe', intent, gap, as);
       const table = this.tableFor(viewId); // a layer's words are judged against the columns it reads
       const cols = await this.effectiveColumnsOf(table);
-      if ('rejected' in cols) return this.reject('describe', intent, this.gapLedger.file('needs-backend-data', 'describe', cols.rejected, viewId));
+      if ('rejected' in cols) return this.reject('describe', intent, this.gapLedger.file('needs-backend-data', 'describe', cols.rejected, viewId), as);
       if (record !== null && record.author.kind === 'humanEdited' && record.basis !== undefined) {
         // a person edited an agent's words looking at THIS screen: the basis keeps the keys the agent stated,
         // re-stamped to what is on screen now — so the edit is judged fresh, and goes stale on its own terms
@@ -4400,7 +4384,7 @@ class InteractionSessionImpl implements InteractionSession {
       if (record !== null) {
         const problems = validateProseRecord(viewId, slot, record, this.proseWorld(cols, 'set'));
         if (proseRefuses(problems)) {
-          return this.reject('describe', intent, this.gapLedger.file('guard-failed', 'describe', problems.map((p) => p.sentence).join('; '), slot));
+          return this.reject('describe', intent, this.gapLedger.file('guard-failed', 'describe', problems.map((p) => p.sentence).join('; '), slot), as);
         }
       }
       const commit = this.landProse(publication, viewId, slot, record, cause, as, correlationId, agentCall);
@@ -4590,7 +4574,7 @@ class InteractionSessionImpl implements InteractionSession {
       return this.doLayoutNote(viewId, field, value, cause, as, intent, correlationId, agentCall);
     }
     if (!this.holdsView(viewId)) {
-      return this.reject('navigate', intent, this.gapLedger.file('needs-view', 'navigate', `no declared view "${viewId}"`, viewId));
+      return this.reject('navigate', intent, this.gapLedger.file('needs-view', 'navigate', `no declared view "${viewId}"`, viewId), as);
     }
     // A declared-view navigate (pan/zoom) is the RP-1 contract: recorded as the
     // verb itself, deliberately NO commit — `field`/`value`, if sent, are ignored.
@@ -4621,16 +4605,16 @@ class InteractionSessionImpl implements InteractionSession {
     return this.withPublication('navigate', (publication) => {
       const scope = viewId.slice(LAYOUT_VIEW_PREFIX.length);
       if (scope.length === 0) {
-        return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', 'a layout navigate needs a scope — use "layout:dashboard", not bare "layout:"', viewId));
+        return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', 'a layout navigate needs a scope — use "layout:dashboard", not bare "layout:"', viewId), as);
       }
       if (typeof field !== 'string' || field.trim().length === 0) {
-        return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `a layout navigate on "${viewId}" needs a field naming the arrangement prop (e.g. preset / order / focus)`, viewId));
+        return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `a layout navigate on "${viewId}" needs a field naming the arrangement prop (e.g. preset / order / focus)`, viewId), as);
       }
       if (typeof value !== 'string') {
-        return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `a layout navigate on "${viewId}" needs a plain-string value for "${field}"`, field));
+        return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `a layout navigate on "${viewId}" needs a plain-string value for "${field}"`, field), as);
       }
       if (value.length > LAYOUT_VALUE_MAX) {
-        return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `layout value too long (max ${LAYOUT_VALUE_MAX} chars)`, field));
+        return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `layout value too long (max ${LAYOUT_VALUE_MAX} chars)`, field), as);
       }
       const stamped = stampCause(cause, 'navigate', as);
       const { record } = publication.commit({
@@ -4670,11 +4654,11 @@ class InteractionSessionImpl implements InteractionSession {
       try {
         this.registerAnalysis(analysisId, def);
       } catch (error) {
-        return this.reject('analyze', intent, this.gapLedger.file('guard-failed', 'analyze', `analysis "${analysisId}" could not be declared: ${messageOf(error)}`, analysisId));
+        return this.reject('analyze', intent, this.gapLedger.file('guard-failed', 'analyze', `analysis "${analysisId}" could not be declared: ${messageOf(error)}`, analysisId), as);
       }
     }
     if (!this.hasAnalysis(analysisId)) {
-      return this.reject('analyze', intent, this.gapLedger.file('needs-analysis-kind', 'analyze', `no declared analysis "${analysisId}"`, analysisId));
+      return this.reject('analyze', intent, this.gapLedger.file('needs-analysis-kind', 'analyze', `no declared analysis "${analysisId}"`, analysisId), as);
     }
     const analysis = await this.declareAnalysis(analysisId, {
       ...(agentCall !== undefined ? { agentCall } : {}),
@@ -4690,15 +4674,15 @@ class InteractionSessionImpl implements InteractionSession {
     // the truth — the one thing law 1 is about. The gap is already on the
     // ledger; this carries its sentence back out of the door the caller used.
     if (analysis.commit === undefined && analysis.gap !== undefined) {
-      return this.reject('analyze', intent, analysis.gap);
+      return this.reject('analyze', intent, analysis.gap, as);
     }
     return { ok: true, verb: 'analyze', intent, analysis };
   }
 
-  private doFork(fromCommitId: string, intent: DispatchResult['intent']): DispatchResult {
+  private doFork(fromCommitId: string, intent: DispatchResult['intent'], as?: Actor): DispatchResult {
     const exists = this.log.records.some((r) => r.id === fromCommitId);
     if (!exists) {
-      return this.reject('fork', intent, this.gapLedger.file('guard-failed', 'fork', `no commit "${fromCommitId}" to fork from`, fromCommitId));
+      return this.reject('fork', intent, this.gapLedger.file('guard-failed', 'fork', `no commit "${fromCommitId}" to fork from`, fromCommitId), as);
     }
     // R8 (DEMO-2 fix): `fork` is an EXPLICIT branch-at-cursor. It moves the
     // read-only CURSOR to the fork point and rebuilds the fold there; the active
@@ -4712,6 +4696,7 @@ class InteractionSessionImpl implements InteractionSession {
     // the resolved selection at the fork point, so `overview()` still reported
     // the pre-fork selection. `fork` and `seek` now share `seekTo` (act-from-past
     // is the IMPLICIT fork; `fork` is the explicit one).
+    side(this, as, { kind: 'fork', to: fromCommitId });
     this.seekTo(fromCommitId);
     this.refs.detach(fromCommitId); // BR-1: an explicit fork detaches HEAD too — the sibling act will auto-name its ref
     return { ok: true, verb: 'fork', intent };
@@ -4726,10 +4711,10 @@ class InteractionSessionImpl implements InteractionSession {
     // R12: the label is validated as inert data — a non-empty, length-capped
     // string, stored VERBATIM and never parsed or dispatched on.
     if (typeof label !== 'string' || label.trim().length === 0) {
-      return this.reject('bookmark', intent, this.gapLedger.file('guard-failed', 'bookmark', 'bookmark label must be a non-empty string', ''));
+      return this.reject('bookmark', intent, this.gapLedger.file('guard-failed', 'bookmark', 'bookmark label must be a non-empty string', ''), as);
     }
     if (label.length > 200) {
-      return this.reject('bookmark', intent, this.gapLedger.file('guard-failed', 'bookmark', 'bookmark label too long (max 200 chars)', label.slice(0, 40)));
+      return this.reject('bookmark', intent, this.gapLedger.file('guard-failed', 'bookmark', 'bookmark label too long (max 200 chars)', label.slice(0, 40)), as);
     }
     // A bookmark is a NAME ON THE MOMENT the cursor stands on. It lands NO
     // commit and starts no branch (before this it landed a `bookmark:` commit,
@@ -4737,7 +4722,7 @@ class InteractionSessionImpl implements InteractionSession {
     // past). The cause still says who named it.
     const stamped = stampCause(cause, 'bookmark', as);
     const made = this.bookmark(label, undefined, stamped.requestedBy);
-    if (!made.ok) return this.reject('bookmark', intent, this.gapLedger.file('guard-failed', 'bookmark', made.rejected, label.slice(0, 40)));
+    if (!made.ok) return this.reject('bookmark', intent, this.gapLedger.file('guard-failed', 'bookmark', made.rejected, label.slice(0, 40)), as);
     const bookmark = this.bookmarkViews().find((c) => c.id === made.bookmark.id) as BookmarkView;
     return { ok: true, verb: 'bookmark', intent, bookmark };
   }

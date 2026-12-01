@@ -28,6 +28,7 @@ import type { ProseSlot } from '../prose/index.js';
 import type { Actor, Cause } from '../cause/index.js';
 import type { AgentCallIdentity } from '../log/index.js';
 import { parseAgentCall } from '../log/agentCall.js';
+import { orderedActsPart } from './orderedActs.js';
 import type { VizPortRefusal, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
 import { selectionHistoryDescriptor, selectionHistoryTool, type SelectionHistoryTool } from './selectionChanges.js';
 export type { VizPortRefusal, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
@@ -964,13 +965,13 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
         if (typeof args['name'] !== 'string') {
           return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths switch requires a string name' };
         }
-        return { ...session.switchPath(args['name']) };
+        return { ...session.switchPath(args['name'], source) };
       }
       case 'rename': {
         if (typeof args['name'] !== 'string' || typeof args['newName'] !== 'string') {
           return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths rename requires string name and newName' };
         }
-        return { ...session.renamePath(args['name'], args['newName']) };
+        return { ...session.renamePath(args['name'], args['newName'], source) };
       }
       case 'new': {
         const commitId = args['commitId'];
@@ -981,7 +982,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
         if (name !== undefined && typeof name !== 'string') {
           return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths new name, if present, must be a string' };
         }
-        return { ...session.newPathAt(commitId, name) };
+        return { ...session.newPathAt(commitId, name, source) };
       }
       case 'archive': {
         if (typeof args['name'] !== 'string') {
@@ -1130,7 +1131,6 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
       ...(omitted.length === 0 ? {} : { omitted }),
     };
   }
-
   return {
     ...(history && { selectionHistory: history }),
     tools: () => structuredClone(staticTools),
@@ -1144,7 +1144,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
       const args = (rawArgs ?? {}) as Record<string, unknown>;
       switch (name) {
         case NAMES.whatsHere:
-          return callWhatsHere(args);
+          return orderedActsPart(session, opts?.acts, args, context) ?? callWhatsHere(args);
         case NAMES.dispatch:
           return callDispatch(args, agentCall, context?.correlationId);
         case NAMES.declare: {

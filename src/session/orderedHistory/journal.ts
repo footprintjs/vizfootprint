@@ -1,0 +1,88 @@
+import { validateBookmarkCounter } from './bookmarkAllocation.js';
+import { serializeLog, deserializeLog } from '../../log/index.js';
+import { recordById } from '../../log/log.js';
+import { verbOf } from '../../branches/features.js';
+import { isClearedSelection } from '../../branches/fold.js';
+import type { InteractionSession } from '../session.js';
+import { attach, complete, hydrateNavigation, bookmarkCounter, type NativeNavigation } from './recording.js';
+import { restoreNavigation } from './navigation.js';
+import type { Entry, StreamIdentity } from './types.js';
+
+export interface Checkpoint { readonly body: string; readonly sha256: string }
+async function digest(body: string): Promise<string> {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body));
+  return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, '0')).join('');
+}
+
+function open(session: InteractionSession, identity: StreamIdentity, rows: Entry[], lineage: string) {
+  for (const key of ['stream', 'generation', 'dataRevision'] as const) {
+    if (typeof identity[key] !== 'string' || !identity[key].length || identity[key].length > 256) throw new Error('invalid stream identity');
+  }
+  const scope = Object.freeze({stream:identity.stream, generation:identity.generation, dataRevision:identity.dataRevision});
+  attach(session, rows);
+  return {
+    session, identity:scope, lineage,
+    get complete() { return complete(session); },
+    witness(position: number) { return position === 0 ? lineage : rows[position - 1]?.witness; },
+    get length() { return rows.length; },
+    /** Trusted host projection. Record references resolve through the canonical log index. */
+    at(index: number) {
+      const row = rows[index];
+      if (!row) return undefined;
+      if (row.kind !== 'commit') {
+        const {witness:_, ...act} = row;
+        return act;
+      }
+      const r = recordById(session.log, row.id);
+      if (!r) return undefined;
+      const verb = verbOf(r);
+      return { id:r.id, at:r.id, kind:(verb === 'select' || verb === 'filter') && isClearedSelection(r) ? 'clear' : verb ?? 'commit',
+        viewId:r.viewId, field:r.field, value:r.value, by:r.cause.requestedBy, computedBy:r.cause.computedBy };
+    },
+    async checkpoint(): Promise<Checkpoint> {
+      if (!complete(session)) throw new Error('ordered history has a missing prefix');
+      const records = session.log.records;
+      const nav = restoreNavigation(rows, records);
+      if (nav.cursor !== session.cursor() || nav.head !== session.head) throw new Error('untracked session position');
+      const bookmarks = session.bookmarks();
+      const counter = validateBookmarkCounter((session as InteractionSession & NativeNavigation)[bookmarkCounter], rows, bookmarks);
+      const body = JSON.stringify({version:2, bookmarkCounter:counter, lineage, ...scope, dashboardRevision:session.revision, log:serializeLog(records),
+        entries:rows, gaps:session.gaps(), bookmarks, head:nav.head, cursor:nav.cursor});
+      return {body, sha256:await digest(body)};
+    },
+  };
+}
+export type OrderedHistory = ReturnType<typeof open>;
+
+export function openOrderedHistory(session: InteractionSession, identity: StreamIdentity): OrderedHistory {
+  if (session.log.records.length || session.gaps().length || session.bookmarks().length || !(hydrateNavigation in session)) {
+    throw new Error('ordered history requires a fresh native session');
+  }
+  return open(session, identity, [], crypto.randomUUID());
+}
+
+/** The expected digest and identity come from the host's committed checkpoint pointer. */
+export async function restoreOrderedHistory(create: () => InteractionSession, identity: StreamIdentity,
+  body: string, trustedDigest: string): Promise<OrderedHistory> {
+  if (await digest(body) !== trustedDigest) throw new Error('checkpoint digest mismatch');
+  const data = JSON.parse(body);
+  if (data.version === 1) throw new Error('version 1 checkpoint lacks the dashboard bookmark allocation counter');
+  if (data.version !== 2 || data.stream !== identity.stream || data.generation !== identity.generation ||
+      data.dataRevision !== identity.dataRevision) throw new Error('checkpoint identity mismatch');
+  const counter = validateBookmarkCounter(data.bookmarkCounter, data.entries, data.bookmarks);
+  const records = deserializeLog(data.log);
+  if (typeof data.lineage !== 'string' || data.lineage.length !== 36) throw new Error('checkpoint lineage missing');
+  const nav = restoreNavigation(data.entries, records);
+  if (nav.cursor !== data.cursor || nav.head !== data.head) throw new Error('checkpoint cursor mismatch');
+  const session = create();
+  if (!(hydrateNavigation in session) || session.log.records.length || session.gaps().length || session.bookmarks().length ||
+      session.revision !== data.dashboardRevision) throw new Error('checkpoint needs a fresh matching dashboard');
+  const replay = await session.replay(records);
+  if (!replay.ok || session.gaps().length) throw new Error('native replay could not restore this checkpoint');
+  const native = session as InteractionSession & NativeNavigation;
+  native[hydrateNavigation](nav.refs, nav.head, nav.cursor, counter);
+  for (const gap of data.gaps) session.gapLedger.file(gap.code, gap.op, gap.detail, gap.target);
+  const restored = session.restoreBookmarks(data.bookmarks);
+  if (restored.refused.length || restored.reidentified.length || restored.restored.length !== data.bookmarks.length) throw new Error('incomplete bookmark restore');
+  return open(session, identity, data.entries, data.lineage);
+}
