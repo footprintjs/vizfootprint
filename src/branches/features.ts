@@ -84,7 +84,9 @@ export const UNSEEN_VERBS: Readonly<Record<UnseenVerb, string>> = Object.freeze(
  * these prefixes, because `../def/validate.ts` refuses a declared view that
  * squats any of them.
  */
-const VERB_BY_PREFIX: readonly (readonly [string, LogVerb])[] = [
+const SELECT_VERB = 'select';
+const FILTER_VERB = 'filter';
+const VERB_BY_PREFIX = [
   [ANNOTATION_VIEW_PREFIX, 'annotate'],
   [ANALYSIS_VIEW_PREFIX, 'analyze'],
   [ENCODING_VIEW_PREFIX, 'reencode'],
@@ -92,7 +94,10 @@ const VERB_BY_PREFIX: readonly (readonly [string, LogVerb])[] = [
   [PROSE_VIEW_PREFIX, 'describe'],
   // the ONE form of navigate that lands: a cockpit arrangement (LY-1). A pan/zoom lands nothing — see UNSEEN_VERBS.
   [LAYOUT_VIEW_PREFIX, 'navigate'],
-];
+] as const satisfies readonly (readonly [string, LogVerb])[];
+
+// The ordered journal asks this classifier which verbs can label a commit.
+export const COMMIT_VERBS = Object.freeze([SELECT_VERB, FILTER_VERB, ...VERB_BY_PREFIX.map(([, verb]) => verb)] as const);
 
 /**
  * The namespaces NO dispatch verb lands: an agent-authored chart is registered
@@ -209,7 +214,7 @@ export function verbOf(record: Pick<CommitRecord, 'viewId' | 'kind'>): LogVerb |
   const named = VERB_BY_PREFIX.find(([prefix]) => record.viewId.startsWith(prefix));
   if (named !== undefined) return named[1];
   if (NOT_A_VERB.some((prefix) => record.viewId.startsWith(prefix))) return null;
-  return record.kind === 'interval' ? 'filter' : 'select';
+  return record.kind === 'interval' ? FILTER_VERB : SELECT_VERB;
 }
 
 /** Every verb some commit on this trace landed. */

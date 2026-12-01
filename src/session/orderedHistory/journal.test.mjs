@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import { buildDashboard } from 'vizfootprint/def';
-import { openOrderedHistory, restoreOrderedHistory } from 'vizfootprint/session';
+import { openOrderedHistory, ORDERED_ACT_KINDS, restoreOrderedHistory } from 'vizfootprint/session';
 import { saveTwins, reopenTwins } from '../../../test/ordered-history.twins.mjs';
 import { makeDashboardDef } from '../dashboard.fixture.js';
 import { recordById, recordCount, registerRecordIndex } from '../../log/recordIndex.js';
@@ -20,6 +20,15 @@ function restore(data, factory = create) {
   const digest = createHash('sha256').update(body).digest('hex');
   return restoreOrderedHistory(factory, identity, body, digest);
 }
+it('exports only the represented ordered-history names as a readonly inventory', () => {
+  expect([...ORDERED_ACT_KINDS].sort()).toEqual([
+    'analyze', 'annotate', 'archive', 'bookmark', 'clear', 'commit', 'describe', 'discard',
+    'filter', 'fork', 'link', 'navigate', 'new-path', 'reencode', 'refused', 'rename-path',
+    'restore', 'seek', 'select', 'switch-path',
+  ]);
+  expect(Object.isFrozen(ORDERED_ACT_KINDS)).toBe(true);
+});
+
 it('retains attribution for callers and the bookmark allocator on both sides of reopening', async () => {
   const saved = await saveTwins(dashboard, identity);
   const result = await reopenTwins(create, identity, saved);

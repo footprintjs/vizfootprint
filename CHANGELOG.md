@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Hosts can import `ORDERED_ACT_KINDS` and its `OrderedActKind` type from `vizfootprint/session`. The list describes projected ordered-history names. Each reader still applies its own grant and value rules.
+
 ## 2.8.0 — 2026-12-01
 
 A trusted same-process host can opt into human approval for one non-null scalar point selection at the current attached tip of a fixed-inline dashboard with `openPointApproval` from `vizfootprint/agent`. While the enrollment and audit grant remain current, the host can recover the in-memory receipt for the exact native append and spent decision after a later step fails.

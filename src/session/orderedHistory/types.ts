@@ -1,15 +1,30 @@
 import type { Actor } from '../../cause/index.js';
 import type { GapCode, GapOp } from '../types.js';
 
+const sideKinds = {
+  move: ['seek', 'fork'],
+  namedMove: ['switch-path', 'new-path'],
+  rename: 'rename-path',
+  lifecycle: ['archive', 'restore'],
+  discard: 'discard',
+  bookmark: 'bookmark',
+  refused: 'refused',
+} as const;
+
+export const SIDE_ACT_KINDS = Object.freeze([
+  ...sideKinds.move, ...sideKinds.namedMove, sideKinds.rename, ...sideKinds.lifecycle,
+  sideKinds.discard, sideKinds.bookmark, sideKinds.refused,
+] as const);
+
 export type By = Actor | 'unknown';
 export type SideAct =
-  | { kind: 'seek' | 'fork'; to: string }
-  | { kind: 'switch-path' | 'new-path'; name: string; to: string }
-  | { kind: 'rename-path'; from: string; name: string }
-  | { kind: 'archive' | 'restore'; name: string }
-  | { kind: 'discard'; name: string; to: string; kept: string }
-  | { kind: 'bookmark'; op: 'create' | 'rename' | 'describe' | 'forget'; bookmark: string; name: string }
-  | { kind: 'refused'; op: GapOp; code: GapCode; target?: string };
+  | { kind: (typeof sideKinds.move)[number]; to: string }
+  | { kind: (typeof sideKinds.namedMove)[number]; name: string; to: string }
+  | { kind: typeof sideKinds.rename; from: string; name: string }
+  | { kind: (typeof sideKinds.lifecycle)[number]; name: string }
+  | { kind: typeof sideKinds.discard; name: string; to: string; kept: string }
+  | { kind: typeof sideKinds.bookmark; op: 'create' | 'rename' | 'describe' | 'forget'; bookmark: string; name: string }
+  | { kind: typeof sideKinds.refused; op: GapOp; code: GapCode; target?: string };
 
 export type Entry = {readonly witness: string} & (
   | { readonly kind: 'commit'; readonly id: string; readonly routed?: 'start' | 'advance' }
