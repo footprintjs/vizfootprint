@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 2.2.0 — 2026-12-01
+
+Hosts can discover dashboard tools before opening a session and opt into reversible names for provider calls. Scalar explanations now check direct reads against the recorded value before citing a writer.
+
 - Hosts can discover the Viz tool menu without opening a dashboard and opt into reversible provider-safe names for discovery and calls.
 
 - Scalar explanations cite state only when the analysis binds its output to a key in the same run. Custom analysis authors can use `readRecordedScalar` for direct state reads. Other scalar results remain available and report missing kernel evidence.
