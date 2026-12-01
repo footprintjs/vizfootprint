@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 2.5.0 — 2026-12-01
+
+Ordered-history readers can opt into `native-match-v1` to receive native include and exclude selections and the actions that follow them. Each page keeps the existing 8,192-byte UTF-8 limit. The default reader still serves scalars and flat scalar arrays. If the next act it must deliver is an include or exclude match selection, it returns `unsupported-value` and leaves that act unread.
+
+The host must admit a compatible receiver, bind each send to its current endpoint, and record durable application of the exact delivery before acknowledging it. Its store must order receiver replacement with the acceptance commit. On upgrade, the host atomically transfers the reader position, outstanding delivery, receipts and associated inbox/outbox state while permanently retiring the old scalar key.
+
 - Hosts can opt match-capable ordered-history readers into typed include and exclude selections. The host transfers the existing reader position and outstanding delivery to a separate store partition and fences legacy workers. The admitted receiving connection must still be current at handoff and must durably apply the exact page before acknowledgement. The prior delivery keeps its original boundary. The legacy partition stays retired.
 
 ## 2.4.0 — 2026-12-01
