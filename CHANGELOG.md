@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ordered-history pages now deliver native include and exclude match selections with their typed values. A subsequent human act can be read and acknowledged in order under the existing page limits.
+
 ## 2.4.0 — 2026-12-01
 
 Hosts that authorize `discloseSamePageReversal` can receive `nettedOut: true` on an interval brush when its exact ordinary clear immediately follows it on the same native path and in the same delivered, unfiltered page. The reply still holds up to 20 acts and 8,192 UTF-8 bytes. If adding the flag would exceed that byte limit, Viz serves the original ordinary page. An absent flag makes no claim.

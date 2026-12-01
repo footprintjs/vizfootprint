@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { registerRecordIndex } from '../../log/recordIndex.js';
 import { openHistoryReader } from './reader.js';
 
 const refused = { status: 'unavailable' };
@@ -218,6 +219,36 @@ describe('authorized reader delivery', () => {
     expect(page(r, id)).toEqual(refused);
     filter.isOwn = a => a.by === 'agent';
     expect(page(r, id)).toMatchObject({ acts: [act(null, 'unknown')], omittedOwn: 1 });
+  });
+
+  it('projects only native match data and refuses malformed polarity, members or source records', () => {
+    const cases = [
+      { kind:'match', value:{values:['A'], exclude:false, extra:'private'}, expected:{values:['A'], exclude:false} },
+      { kind:'match', value:{values:['A']}, verb:'describe' },
+      { kind:'match', value:{values:'A'} },
+      { kind:'match', value:{values:['A'],exclude:'yes'} },
+      { kind:'match', value:{values:[[1]]} },
+      { kind:'match', value:{values:['A']}, copy:true },
+      { kind:'point', value:{values:['A']} },
+    ];
+    for (const {kind,value,verb,copy,expected} of cases) {
+      // Supply an indexed record directly for malformed cases the native selection writer itself refuses.
+      const log = {};
+      const record = {id:'s1',kind,value};
+      registerRecordIndex(log, new Map([[record.id, record]]));
+      const row = {id:record.id,kind:verb ?? 'select',by:'user',value:copy ? structuredClone(record.value) : record.value};
+      const fixture = host([row]);
+      fixture.history.session.log = log;
+      const reader = fixture.open();
+      const id = issue(reader);
+      if (expected) {
+        expect(page(reader,id).acts).toEqual([{...row,value:expected}]);
+        expect(reader.accept(id)).toBe('accepted');
+      } else {
+        expect(page(reader,id)).toEqual({status:'unavailable',reason:'unsupported-value'});
+        expect(reader.accept(id)).toBe('unavailable');
+      }
+    }
   });
 
   it('admits only representable values and keeps a preceding good page deliverable', () => {

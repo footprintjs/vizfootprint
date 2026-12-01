@@ -1,3 +1,4 @@
+import { recordById } from '../../log/log.js';
 import type { InteractionSession } from '../session.js';
 import type { OrderedHistory } from './journal.js';
 import { annotateReversals } from './reversal.js';
@@ -40,26 +41,46 @@ const inspectLimit = 256;
 const readyBody = (id: string, acts: Act[], done: boolean, omittedOwn: number) =>
   JSON.stringify({status:'ready', delivery:id, boundary:done ? 'done' : 'open', acts, ...(omittedOwn ? {omittedOwn} : {})}, null, 1);
 
-// First local consumer supports scalars and arrays of scalars, including interval brushes.
-// Size checks precede JSON encoding, so an oversized value cannot create a large wire draft.
-function admit(act: Act): string | undefined {
-  for (const value of Object.values(act)) {
-    if (typeof value === 'string' && value.length > byteLimit) return tooLarge;
-    if (value === null || value === undefined) continue;
-    if (typeof value === 'number' && (!Number.isFinite(value) || Object.is(value, -0))) return unsupported;
-    if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string') continue;
-    if (typeof value !== 'object') return unsupported;
-    if (!Array.isArray(value)) return unsupported;
-    if (value.length > byteLimit) return tooLarge;
-    let units = value.length;
-    for (const item of value) {
-      if (typeof item === 'string') units += item.length;
-      else if (typeof item === 'number') {
-        if (!Number.isFinite(item) || Object.is(item, -0)) return unsupported;
-      } else if (item !== null && typeof item !== 'boolean') return unsupported;
-      if (units > byteLimit) return tooLarge;
+// Check flat values before encoding them, so a large input cannot create an unbounded wire draft.
+function flatValueIssue(value: unknown): string | undefined {
+  if (typeof value === 'string' && value.length > byteLimit) return tooLarge;
+  if (value === null || value === undefined) return;
+  if (typeof value === 'number' && (!Number.isFinite(value) || Object.is(value, -0))) return unsupported;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string') return;
+  if (!Array.isArray(value)) return unsupported;
+  if (value.length > byteLimit) return tooLarge;
+  let units = value.length;
+  for (const item of value) {
+    if (typeof item === 'string') units += item.length;
+    else if (typeof item === 'number') {
+      if (!Number.isFinite(item) || Object.is(item, -0)) return unsupported;
+    } else if (item !== null && typeof item !== 'boolean') return unsupported;
+    if (units > byteLimit) return tooLarge;
+  }
+}
+
+/** Only the indexed native match can introduce a match value on the wire. */
+function projectAct(history: OrderedHistory, act: Act): Act | string {
+  let projected = act;
+  for (const [key, value] of Object.entries(act)) {
+    if (key === 'value' && value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      if (act.kind !== 'select') return unsupported;
+      const record = recordById(history.session.log, act.id);
+      if (record?.kind !== 'match' || record.value !== value) return unsupported;
+      const items: unknown = Object.getOwnPropertyDescriptor(value, 'values')?.value;
+      if (!Array.isArray(items)) return unsupported;
+      const issue = flatValueIssue(items);
+      if (issue) return issue;
+      const polarity = Object.getOwnPropertyDescriptor(value, 'exclude');
+      if (polarity && typeof polarity.value !== 'boolean') return unsupported;
+      // Build the typed wire body explicitly. Never serialize extra properties of the input object.
+      projected = { ...act, value: { values: [...items], ...(polarity && { exclude: polarity.value }) } };
+    } else {
+      const issue = flatValueIssue(value);
+      if (issue) return issue;
     }
   }
+  return projected;
 }
 
 export function openHistoryReader(history: OrderedHistory, store: ReaderStore, current: () => HistoryGrant | undefined,
@@ -180,13 +201,13 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
           try { own = act.by !== 'unknown' && filter?.isOwn(act) === true; }
           catch { return unavailable; }
           if (!own) {
-            const issue = admit(act);
-            if (issue) {
+            const projected = projectAct(history, act);
+            if (typeof projected === 'string') {
               if (!authorized()) return unavailable;
-              if (through === state.position) return issue;
+              if (through === state.position) return projected;
               break;
             }
-            acts.push(act);
+            acts.push(projected);
           }
           const nextOmitted = omittedOwn + Number(own);
           const draft = readyBody(id, acts, through + 1 === w.cut, nextOmitted);

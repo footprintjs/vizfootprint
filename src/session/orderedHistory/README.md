@@ -42,3 +42,7 @@ predating this grant cannot enforce it on an annotated saved delivery. Fence
 such readers before enabling the grant. To roll back a host version, retire
 its protected deliveries and restart from the host's reconciled accepted
 position under a new policy revision.
+
+## Native match selections
+
+A delivered native match keeps its selection commit ID, actor and field. Its value carries the ordered list in `values` and the native `exclude` polarity when present. Empty lists and duplicate values retain their meaning. A clear still carries `null`. The reader admits JSON scalars and flat scalar lists in a match, and measures the complete UTF-8 page including that value. An oversized first unread match returns `entry-too-large`. A fitting prefix can be acknowledged separately. Only an acknowledged page advances the reader.
