@@ -3,22 +3,23 @@ import { OriginPairs } from './pairs.js';
 
 export class OriginRecorder {
   readonly pairs = new OriginPairs();
-  private phase: 'ready' | 'writing' | 'incomplete' = 'ready';
+  private depth = 0;
+  private incomplete = false;
   constructor(readonly prefix: number) {}
 
-  get eligible(): boolean { return this.phase === 'ready'; }
+  get moveInProgress(): boolean { return this.depth > 0; }
+  get eligible(): boolean { return !this.incomplete && !this.moveInProgress; }
 
   move<T>(write: (pairs?: OriginPairs) => T): T {
-    if (this.phase === 'writing') throw new Error('path move already in progress');
-    if (this.phase === 'incomplete') return write();
-    this.phase = 'writing';
+    if (!this.incomplete && this.moveInProgress) throw new Error('path move already in progress');
+    this.depth++;
     try {
-      const result = write(this.pairs);
-      this.phase = 'ready';
-      return result;
+      return this.incomplete ? write() : write(this.pairs);
     } catch (error) {
-      this.phase = 'incomplete';
+      this.incomplete = true;
       throw error;
+    } finally {
+      this.depth--;
     }
   }
 }
@@ -28,3 +29,8 @@ export function enroll(session: InteractionSession, recorder: OriginRecorder): v
   owners.set(session, recorder);
 }
 export function pathRecorder(session: InteractionSession) { return owners.get(session); }
+
+/** Private to the native session. Incomplete recorders still run ordinary moves. */
+export function pathMoveInProgress(session: InteractionSession): boolean {
+  return owners.get(session)?.moveInProgress ?? false;
+}

@@ -14,4 +14,6 @@ To cap an enriched overview, set `overviewMaxBytes` and include `overviewPartSiz
 
 `move.ts` preserves the two native write orders. `pairs.ts` binds the returned frozen event to the actual side row. `state.ts` fences partially written cuts. After a partial move the ordinary session remains usable. Origin-enriched reads and new authoritative checkpoints refuse for the lifetime of that recorder.
 
+Before issuing a new raw path prefix, check the private `pathMoveInProgress(session)` before reading the event count and again at synchronous capture. It stays true through nested ordinary moves on an incomplete recorder and becomes false on outer unwind. Existing immutable raw prefixes keep their journal and grant checks.
+
 Keep the last accepted checkpoint and a trusted pointer containing its digest, stream, generation, data revision, profile version, dashboard revision and lineage. Supply the expected stream identity and digest to `restoreOrderedHistory`, and the expected version, dashboard revision and lineage through its `pathEventOrigins` option. Preserve the native-undo setting. A new session must obtain its own reader grant. Version 4 validates private pairs against replayed native events. Promotion of v2/v3 leaves every event in the legacy prefix unattributed.
