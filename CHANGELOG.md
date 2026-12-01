@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 2.17.0 — 2026-12-01
+
+A trusted in-process host can opt into `pathEventPaging` with a budgeted overview and a grant for the whole raw cut. `viz.whats_here` returns a standalone partial that can carry a recent inline tail and a reference for older rows. Use `viz.paths` with `action: 'events'` to retrieve those rows in order. New cuts are unavailable during native moves. Held cuts remain readable under their current grant, and ordered delivery retains its position.
+
+A cut covers up to 1,024 native events. Each page returns up to 20 complete rows within 8,192 UTF-8 bytes. A host that forwards the reply rechecks the current grant and recipient immediately before enqueue.
+
 - A trusted in-process Viz host can opt into bounded pages of exact native path events. A fixed authorized cut can be reconstructed without advancing ordered delivery.
 
 ## 2.16.0 — 2026-12-01
