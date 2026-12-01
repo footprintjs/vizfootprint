@@ -3,10 +3,12 @@ import type { CommitRecord } from '../../log/index.js';
 import { isActor } from '../../cause/index.js';
 import type { BranchRefs } from '../../branches/index.js';
 import type { InteractionSession } from '../session.js';
-import type { Entry, SideAct } from './types.js';
+import type { Entry, SideAct, UndoWitness } from './types.js';
+
+import { samePrefix, witnessAtAppend, type UndoOperation } from './undo/operation.js';
 
 // Kept inside the session package. Only the host opens the optional journal.
-interface Recording { entries: Entry[]; commits: number; imported: boolean }
+interface Recording { entries: Entry[]; commits: number; imported: boolean; nativeUndo: boolean }
 const active = new WeakMap<InteractionSession, Recording>();
 export function complete(session: InteractionSession): boolean {
   const r = active.get(session);
@@ -25,16 +27,31 @@ export interface NativeNavigation {
   [hydrateNavigation](refs: BranchRefs, head: string | null, cursor: string | null, bookmarkFloor: number): void;
 }
 
-export function attach(session: InteractionSession, entries: Entry[]): void {
+export function attach(session: InteractionSession, entries: Entry[], nativeUndo: boolean): void {
   if (active.has(session)) throw new Error('ordered history already attached');
-  active.set(session, { entries, commits: entries.filter(row => row.kind === 'commit').length, imported: false });
+  active.set(session, { entries, commits: entries.filter(row => row.kind === 'commit').length, imported: false, nativeUndo });
 }
-export function landed(session: InteractionSession, record: CommitRecord, advanced: boolean | undefined): void {
+export function undoRows(session: InteractionSession): readonly Entry[] | undefined {
+  const journal = active.get(session);
+  return journal?.nativeUndo && complete(session) ? journal.entries : undefined;
+}
+export function prepareUndoLanding(session: InteractionSession, record: CommitRecord, operation: UndoOperation | undefined,
+  ref: string | null, tip: string | undefined): UndoWitness | undefined {
+  if (!operation) return;
+  const journal = active.get(session);
+  if (journal?.nativeUndo && !journal.imported) {
+    return witnessAtAppend(session, journal.entries, journal.commits, record, operation, ref, tip);
+  }
+}
+export function landed(session: InteractionSession, record: CommitRecord, advanced: boolean | undefined,
+  operation?: UndoOperation, undo?: UndoWitness): void {
   const r = active.get(session);
   if (!r) return;
   r.entries.push({
     kind: 'commit', id: record.id, witness: crypto.randomUUID(),
     ...(advanced === undefined ? {} : {routed: advanced ? 'advance' : 'start'}),
+    ...(operation && undo && advanced && samePrefix(r.entries, operation) &&
+      recordCount(session.log) === r.commits + 1 ? { undo } : {}),
   });
   r.commits++;
   if (record.cause.replayed) r.imported = true;

@@ -1,13 +1,14 @@
 import { BranchRefs } from '../../branches/index.js';
 import type { CommitRecord } from '../../log/index.js';
 import type { Entry } from './types.js';
+import { undoPrefix, verifiesUndo } from './undo/proof.js';
 
 function valid(ok: unknown): asserts ok {
   if (!ok) throw new Error('ordered checkpoint is inconsistent');
 }
 
 /** Rebuild refs in their original order on a detached store. No live navigation or new acts. */
-export function restoreNavigation(rows: readonly Entry[], records: readonly CommitRecord[]) {
+export function restoreNavigation(rows: readonly Entry[], records: readonly CommitRecord[], nativeUndo = false) {
   const refs = new BranchRefs();
   const commits = new Set<string>();
   const ids = new Set<string>();
@@ -15,7 +16,7 @@ export function restoreNavigation(rows: readonly Entry[], records: readonly Comm
   let head: string | null = null;
   let cursor: string | null = null;
   let offset = 0;
-  for (const row of rows) {
+  for (const [position, row] of rows.entries()) {
     valid(typeof row.id === 'string' && !ids.has(row.id));
     ids.add(row.id);
     valid(typeof row.witness === 'string' && row.witness.length === 36 && !witnesses.has(row.witness));
@@ -23,13 +24,22 @@ export function restoreNavigation(rows: readonly Entry[], records: readonly Comm
     if (row.kind === 'commit') {
       const record = records[offset++];
       valid(record && record.id === row.id);
+      const before = row.undo === undefined ? null : refs.currentBranch();
+      const tip = before === null ? undefined : refs.tipOf(before);
       const routing = refs.noteCommit(record);
       valid(row.routed === undefined || row.routed === (routing.created ? 'start' : 'advance'));
+      if (Object.hasOwn(row, 'undo')) {
+        valid(nativeUndo && offset >= 4);
+        const preceding = records.slice(offset - 4, offset - 1);
+        const prefix = undoPrefix(rows, position, id => preceding.find(item => item.id === id));
+        valid(verifiesUndo(row, record, prefix) && before === row.undo?.ref &&
+          tip === record.parent && cursor === record.parent && !routing.created && routing.name === before);
+      }
       commits.add(record.id);
       head = cursor = record.id;
       continue;
     }
-    valid(row.at === cursor);
+    valid(!Object.hasOwn(row, 'undo') && row.at === cursor);
     switch (row.kind) {
       case 'seek': case 'fork':
         valid(commits.has(row.to)); refs.detach(row.to); cursor = row.to; break;
