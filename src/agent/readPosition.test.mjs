@@ -11,6 +11,7 @@ function expectCurrent(previous, response, current) {
     const { since, ...replacement } = response;
     expect(JSON.stringify(replacement)).toBe(JSON.stringify(current));
   } else {
+    expect(response.since.served).toBe('delta');
     const rebuilt = applySurfaceDelta(previous, response);
     expect(rebuilt.ok).toBe(true);
     expect(JSON.stringify(rebuilt.answer)).toBe(JSON.stringify(current));
@@ -196,6 +197,46 @@ describe('opt-in live overview positions at the public agent entry', () => {
     const full = await read(port);
     expectCurrent(original, successor, full);
     expectCurrent(full, await read(port, { since: marker(successor) }), full);
+  });
+
+  it('labels a missing position with an explicit subset and recovers a full baseline on the unrestricted twin', async () => {
+    const { session, port, grant } = await fixture();
+    const foreignOverview = await read(port);
+    const since = marker(foreignOverview);
+    const narrowGrant = { ...grant, reader: 'B', selectionActors: false };
+    const second = vizAsTools(session, { selectionActors: true, readPosition: () => narrowGrant });
+    const held = await read(second);
+    for (const ofParts of [['time'], []]) {
+      const subset = await read(second, { since, of: ofParts });
+      expect(subset.since).toMatchObject({ requested: since, served: 'partial', reason: 'not-held' });
+      expect(subset.since.detail).toContain('omit `of`');
+      expect(subset).not.toHaveProperty('activeSelections');
+      expect(subset.omitted).toContainEqual({ part: 'activeSelections', reason: 'not-asked' });
+      expect(subset.basis).not.toHaveProperty('readPosition');
+      expect(subset.time).toEqual(ofParts.length ? held.time : undefined);
+    }
+
+    const replacement = await read(second, { since });
+    missed(replacement);
+    expect(replacement.activeSelections[0]).not.toHaveProperty('requestedBy');
+    expect(marker(replacement)).toBe(marker(held));
+    expectCurrent(foreignOverview, replacement, held);
+    const delta = await read(second, { since: marker(replacement) });
+    expectCurrent(held, delta, held);
+  });
+
+  it('preserves the ordinary disclosure for a missing offer stamp with a subset', async () => {
+    const { session } = await fixture();
+    const ordinary = vizAsTools(session);
+    const since = 'o-not-in-memory';
+    const answer = await read(ordinary, { since, of: ['time'] });
+    expect(answer.since).toEqual({
+      requested: since, served: 'full', reason: 'not-held',
+      detail: `no answer served at position ${since} is still held — this port remembers the last 4 positions it answered at, so what follows is the whole answer`,
+    });
+    expect(answer).toHaveProperty('time');
+    expect(answer).not.toHaveProperty('activeSelections');
+    expect(answer.basis).not.toHaveProperty('readPosition');
   });
 
   it('a partial first read creates neither a full position nor a cursor baseline for unseen fields', async () => {

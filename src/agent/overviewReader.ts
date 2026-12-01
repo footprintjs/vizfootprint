@@ -1,6 +1,6 @@
 import type { InteractionSession } from '../session/index.js';
 import type { AnswerBasis } from './basis.js';
-import { narrowParts, type SinceDisclosure } from './narrow.js';
+import { narrowParts, type OverviewPositionDisclosure } from './narrow.js';
 import type { OverviewReadGrant } from './port.js';
 
 export const LENS_MEMO_DEPTH = 4;
@@ -39,13 +39,18 @@ class OverviewMemo {
 
   serve(full: FullOverview, asked: Request): Record<string, unknown> {
     let previous: Record<string, unknown> | undefined;
-    let since: SinceDisclosure | undefined;
+    let since: OverviewPositionDisclosure | undefined;
     if (asked.since !== undefined) {
       const requested = asked.since;
       const held = this.entries.get(requested);
       if (typeof held === 'string') {
         previous = JSON.parse(held);
         since = { requested, served: 'delta' };
+      } else if (this.exact && asked.of !== undefined) {
+        since = {
+          requested, served: 'partial', reason: 'not-held',
+          detail: 'The requested position is unavailable. This reply contains only the requested parts. To establish a complete baseline, omit `of`.',
+        };
       } else {
         const detail = held === null
           ? `position ${requested} named more than one answer in this session — the data or a record beside the log moved while the cursor did not — so a delta from it cannot be proven; what follows is the whole answer`

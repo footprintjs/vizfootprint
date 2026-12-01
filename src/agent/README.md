@@ -562,8 +562,8 @@ together, and the rule for doing that must be the library's, not each reader's
 own.
 
 **And when a delta cannot be proven, it is not guessed.** The port remembers
-the full answer at the last four positions it answered at. A `since` naming any
-other position is served in FULL, and says so:
+the full answer at the last four positions it answered at. Without `of`, a `since`
+naming any other position returns the whole overview and says so:
 
 ```ts
 delta.since;
@@ -599,15 +599,23 @@ that projection. If the reader ID stays the same, the port computes the new proj
 A different reader ID, revocation, an unavailable grant or a second change returns
 `READ_POSITION_UNAVAILABLE` to the pending call. A successor reader can start a fresh call.
 
-The last four distinct complete answers have opaque positions. An unrestricted delta also
-establishes the new complete answer when applied to its named baseline. A request for specific
-parts (`of`) does not establish a position. On `since.served === 'delta'`, apply the reply to
-the full bytes for that exact marker. On `'full'`, replace the old answer with the new one,
-discarding the delivery metadata (`since`). A foreign marker, a new grant, a new port or eviction
-requires this fresh baseline. For a complete baseline omit `of`. No state persists across reload.
-Use `basis.readPosition` for an opt-in overview delta. Supplying an offer stamp there yields
-the current full overview on an unrestricted request. Continue to use `asOf` when acting on
-a selection offer. The port checks the grant when it produces the answer. A host that queues
+The last four distinct complete answers have opaque positions. Use `basis.readPosition`
+in `since` for overview deltas and `asOf` for selection offers. Positions expire on a
+new grant, a new port, eviction or reload.
+
+When you omit `of`, a `delta` applies to the complete baseline named by `since`. On a
+miss (including a foreign position or an offer stamp), `since.served` is `full`.
+Replace your baseline with that full reply after removing its `since` metadata, and
+keep its `basis.readPosition` for the next read.
+
+An explicit `of` returns only the requested parts and issues no position. If the position
+is unavailable, `since.served` is `partial` and `since.reason` is `not-held`. For example,
+`{ of: ['time'], since: missingPosition }` returns the time part and the omission list.
+Use that reply for the requested fields and keep your existing complete baseline.
+A subset delta from a held position also updates only the requested fields. To establish
+a new complete baseline, request an unrestricted overview (omit `of`).
+
+The port checks the grant when it produces the answer. A host that queues
 an answer for later transmission owns the permission check at that later handoff.
 
 ---
