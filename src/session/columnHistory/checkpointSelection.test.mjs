@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { sameRestoredSource } from './checkpoint.js';
 import { openJoinHistory, reopenJoinWithOmission } from './join.js';
 import { apply, extension, identity, offer, source, unavailable } from './joinCase.fixture.mjs';
 import { host, trialInbox } from './joinHost.fixture.mjs';
@@ -59,4 +60,11 @@ it.each(['missing', 'unreadable'])('preserves an existing delivery when checkpoi
   expect(await current.accept(id)).toBe('accepted');
   expect(app.position().position).toBe(4);
   expect(app.applied()).toEqual([...before.applied]);
+});
+
+it('recognizes an exactly identical durable source checkpoint', async () => {
+  const app=host();
+  const original=openJoinHistory(source(),identity,app.options);
+  const checkpoint=await original.checkpoint();
+  expect(sameRestoredSource(checkpoint,structuredClone(checkpoint))).toBe(true);
 });

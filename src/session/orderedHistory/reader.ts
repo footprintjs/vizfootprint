@@ -158,17 +158,18 @@ export function openValueOmissionReader(history: OrderedHistory, store: ReaderSt
 
 // Called inside the verified join owner's host gate after durable publication.
 export function openJoinedValueOmissionReader(history: OrderedHistory, store: ReaderStore,
-  current: () => ValueOmissionGrant | undefined, consumer: ValueOmissionConsumer, custody: OmissionJoinCustody) {
-  return openReader(history, store, current, undefined, consumer, undefined, custody).reader;
+  current: () => ValueOmissionGrant | undefined, consumer: ValueOmissionConsumer, custody: OmissionJoinCustody, recovery: OrdinaryRecovery) {
+  const {reader, pendingApplication} = openReader(history, store, current, undefined, consumer, recovery, custody);
+  return {...reader, pendingApplication};
 }
 
 type OrdinarySpan = Readonly<{
   key: string; id: string; from: number; through: number; fromAnchor: string; anchor: string;
 }>;
-type OrdinaryApplication = OrdinarySpan & Readonly<{ body: string }>;
+export type OrdinaryApplication = OrdinarySpan & Readonly<{ body: string }>;
 
 export interface OrdinaryRecovery {
-  /** The joined owner verifies exact application before accepting or recovering a receipt. */
+  /** The enrolled host verifies exact application before accepting or recovering a receipt. */
   readonly hasApplied: (delivery: OrdinaryApplication) => boolean;
   /** Authoritative inbox absence before a previously issued ID can gain its first body. */
   readonly mayCreatePage: (delivery: OrdinarySpan) => boolean;
@@ -211,7 +212,7 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
     : omission ? historyReaderKey(view, reader, revision, undefined, 'viz.acts/value-omission-v1') : legacyKey;
   const receiver = consumer?.receiver;
   const joined = joinCustody && omission && bindOmissionJoin(joinCustody, view, key, reader, proof, omission.inboxId, receiver);
-  if (joinCustody && !joined) throw new Error('joined omission transition unavailable');
+  if (joinCustody && (!joined || typeof recovery?.hasApplied !== 'function')) throw new Error('joined omission transition unavailable');
   function receiverIsCurrent(): boolean {
     if (!consumer) return true;
     try { return !!receiver && consumer.currentReceiver() === receiver && (!omission || omissionConsumer?.inboxId === omission.inboxId); }
@@ -332,7 +333,7 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
     const span = ordinarySpan(id, from, through);
     return span && readyBodyMatches(id, body) ? { ...span, body } : undefined;
   }
-  function recoverOrdinary(id: string, receipt: Acceptance): boolean {
+  function recoverApplication(id: string, receipt: Acceptance): boolean {
     if (!recovery) return true;
     const saved = receipt.ordinaryApplication;
     const expected = ordinaryApplication(id, receipt.from, receipt.position, saved?.body);
@@ -435,7 +436,7 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
           served = w.pending;
           return w.pending.body;
         }
-        if (recovery && !verifyOrdinary(recovery.mayCreatePage, ordinarySpan(id, state.position, w.cut))) return unavailable;
+        if (recovery && !joined && !verifyOrdinary(recovery.mayCreatePage, ordinarySpan(id, state.position, w.cut))) return unavailable;
         const acts: object[] = [];
         const proofRows: OmissionSpan['rows'][number][] = [];
         let through = state.position;
@@ -536,7 +537,7 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
             const state = tx.read();
             if (!state || !currentPosition(state) || state.position < receipt.position) return 'unavailable';
           }
-          if (!mayRecover(receipt) || !recoverOrdinary(id, receipt)) return 'unavailable';
+          if (!mayRecover(receipt) || !recoverApplication(id, receipt)) return 'unavailable';
           if (consumer?.format === 'native-undo-v1') {
             const application = receipt.undoApplication;
             if (application?.id !== id || typeof application.body !== 'string' || application.body.length > byteLimit ||
@@ -548,7 +549,7 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
                 !applicationRecorded(consumer, id, application.body) ||
                 !mayDiscloseSpan(receipt, receipt.from, receipt.position)) return 'unavailable';
           }
-          if (omissionConsumer) {
+          if (omissionConsumer && !joined) {
             const application = receipt.omissionApplication;
             if (application?.id !== id || !readyBodyMatches(id, application.body) ||
                 !applicationRecorded(omissionConsumer, id, application.body)) return 'unavailable';
@@ -562,7 +563,7 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
             (protectedPage(p) && !mayServeProtectedPage(p, state, w))) return 'unavailable';
         const application = recovery && ordinaryApplication(id, p.from, p.through, p.body);
         if (recovery && !verifyOrdinary(recovery.hasApplied, application)) return 'unavailable';
-        if (consumer && (!applicationRecorded(consumer, id, p.body) || !authorized())) return 'unavailable';
+        if (consumer && ((!joined && !applicationRecorded(consumer, id, p.body)) || !authorized())) return 'unavailable';
         if (protectReturn && !mayDiscloseSpan(p, p.from, p.through)) return 'unavailable';
         const position = positionAt(p.through);
         served = {...position, from:p.from, binding,
@@ -570,7 +571,7 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
           ...(application && {ordinaryApplication:application}),
           ...(undoEnabled && {undoApplication:{id:p.id, body:p.body}}),
           ...(linkEnabled && {linkApplication:{id:p.id, body:p.body}, link:p.link}),
-          ...(omission && {omissionApplication:{id:p.id, body:p.body}, omission:p.omission}),
+          ...(omission && {omission:p.omission, ...(!joined && {omissionApplication:{id:p.id, body:p.body}})}),
           ...(p.reversal === undefined ? {} : {reversal:p.reversal}),
           ...(p.undo === undefined ? {} : {undo:p.undo})};
         tx.rememberAcceptance(id, served);
@@ -583,5 +584,17 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
     },
     dispose() { disposed = true; },
   };
-  return { reader: readerDoor, cut };
+  function pendingApplication(id: string): Readonly<OrdinaryApplication> | undefined {
+    if (!recovery || !authorized()) return;
+    const delivery = store.transaction(key, tx => {
+      const state = tx.read(), window = state?.window, page = window?.pending;
+      if (!state || !currentPosition(state) || !qualified(window) || !page ||
+          window.issued !== id || page.id !== id || page.from !== state.position ||
+          view.witness(page.from) !== state.anchor ||
+          (protectedPage(page) ? !mayServeProtectedPage(page, state, window) : !mayReadSpan(page.from, page.through))) return;
+      return ordinaryApplication(id, page.from, page.through, page.body);
+    });
+    return delivery && authorized() ? Object.freeze(delivery) : undefined;
+  }
+  return { reader: readerDoor, cut, pendingApplication };
 }

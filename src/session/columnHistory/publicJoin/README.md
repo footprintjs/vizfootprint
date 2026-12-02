@@ -1,0 +1,5 @@
+# Public dashboard join custody
+
+The session entry uses the existing native join and the witnessed ordered reader. This folder names the host callbacks and compares the selected identities. The host owns the conditional genesis claim, pending attempt, publication and inbox transactions.
+
+Treat checkpoints as opaque. Use the selected holder, epoch, reader key and inbox. An unavailable read cannot establish absence. The migration admits one drained owned source and one declared join. Ordinary open and restore continue separately. See the [public dashboard join guide](../PUBLIC-JOIN.md) for the runtime contract.

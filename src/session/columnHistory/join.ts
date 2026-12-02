@@ -7,14 +7,15 @@ import { bookmarkCounter, commitCounter, savedCounter, type NativeNavigation } f
 import type { StreamIdentity } from '../orderedHistory/types.js';
 import { joinedReceiver, type JoinedReceiver, type JoinedReader } from './joinReceiver.js';
 import { canAllocate, canReserveCommits, canRestoreRecordIds } from './allocation.js';
-import { reopenNative } from './checkpoint.js';
+import { captureCheckpoint, reopenNative } from './checkpoint.js';
+import { historyReaderKey, type OrdinaryApplication } from '../orderedHistory/reader.js';
 import { ownContinuity, unavailable, type ColumnHistoryReader, type JoinCustody } from './continuity.js';
 import { joinProfile } from './joinProfile.js';
 import { copyData, MAX_HISTORY, MAX_ROWS, requireProof } from './profile.js';
 
-interface JoinHost extends ColumnHistoryReader, JoinCustody {}
+export interface JoinHost extends ColumnHistoryReader, JoinCustody {}
 
-interface JoinExtension {
+export interface JoinExtension {
   readonly definition: DashboardDef;
   readonly dataRevision: string;
   readonly expectedSource: string;
@@ -94,6 +95,12 @@ function ownJoin(profile: ReturnType<typeof joinProfile>, history: OrderedHistor
       })) : unavailable);
     },
     ...reader,
+    applyPending(id: string, apply: (delivery: Readonly<OrdinaryApplication>) => Promise<boolean>) {
+      return runNative(async () => {
+        const delivery = joined ? joined.reader.pendingApplication(id) : owner.pendingApplication(id);
+        return delivery && await apply(delivery) === true ? 'applied' as const : unavailable;
+      });
+    },
     checkpoint: () => owner.checkpoint(joined?.isCurrent),
     stage(input: JoinExtension) { return stage(input); },
     stageOmission(input: JoinExtension, inboxId: string) {
@@ -104,6 +111,16 @@ function ownJoin(profile: ReturnType<typeof joinProfile>, history: OrderedHistor
   });
 }
 
+/** A detached source and the exact genesis coordinates for conditional host enrollment. */
+export async function prepareJoinSource(definition: DashboardDef, identity: StreamIdentity,
+  reader: string, revision: string) {
+  const profile = joinProfile(definition);
+  requireProof(!profile.addition);
+  const history = openOrderedHistory(buildDashboard(profile.def).createSession(), identity);
+  return {checkpoint: await captureCheckpoint(profile.proof, history),
+    readerKey: historyReaderKey(history, reader, revision)};
+}
+
 /** Local opt-in owner. The host must retain exclusive custody of its reader and durable publication. */
 export function openJoinHistory(definition: DashboardDef, identity: StreamIdentity, host: JoinHost) {
   const profile = joinProfile(definition);
@@ -111,10 +128,14 @@ export function openJoinHistory(definition: DashboardDef, identity: StreamIdenti
   return ownJoin(profile, openOrderedHistory(buildDashboard(profile.def).createSession(), identity), host);
 }
 
-export async function reopenJoinHistory(definition: DashboardDef, identity: StreamIdentity, host: JoinHost, capsule: Checkpoint) {
+export async function reopenJoinHistory(definition: DashboardDef, identity: StreamIdentity, host: JoinHost, capsule: Checkpoint, expectedReaderKey?: string) {
   const profile = joinProfile(definition);
   const detachedIdentity = Object.freeze(copyData(identity)) as unknown as StreamIdentity;
   const history = await reopenNative(profile.proof, buildDashboard(profile.def), detachedIdentity, capsule);
+  if (expectedReaderKey !== undefined) {
+    const grant = host.current();
+    requireProof(grant && historyReaderKey(history, grant.reader, grant.revision) === expectedReaderKey);
+  }
   return ownJoin(profile, history, host);
 }
 

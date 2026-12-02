@@ -1,6 +1,6 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { openJoinHistory, reopenJoinHistory, reopenJoinWithOmission } from './join.js';
 import { apply, extension, identity, offer, source, unavailable } from './joinCase.fixture.mjs';
 import { host, native, trialInbox } from './joinHost.fixture.mjs';
@@ -43,8 +43,7 @@ async function publish(app,mark) {
   expect(state.checkpoint.sha256).toBe(state.marker.targetCheckpoint);
 }
 
-async function reopen(app,mark) {
-  const recipient = app.markerReceiver();
+async function reopen(app,mark,recipient=app.markerReceiver()) {
   expect(recipient.custody.transition.transitionId).toBe(mark.attempted);
   const target = app.target();
   const owner = await reopenJoinWithOmission(extension().definition,target.identity,app.options,currentCheckpoint(app),recipient);
@@ -80,7 +79,17 @@ async function send(app,mark) {
   expect(page.acts[0]).not.toHaveProperty('value');
   expect(page.acts[1].value).toEqual([3,6]);
   expect(await owner.accept(id)).toBe('unavailable');
+  const bodyOnlyProof = vi.fn(() => true);
+  const {owner: crossed} = await reopen(app,mark,{
+    ...recipient, consumer:{...recipient.consumer,hasApplied:bodyOnlyProof},
+  });
+  const before = app.snapshot();
+  expect(await crossed.accept(id)).toBe('unavailable');
+  expect(bodyOnlyProof).not.toHaveBeenCalled();
+  expect(app.snapshot()).toEqual(before);
+
   await app.options.withAuthority(() => app.apply(id,body,recipient.consumer.receiver));
+  expect(recipient.consumer.hasApplied(id,body)).toBe(false);
   expect(app.position().position).toBe(3);
   expect(app.applied()).toEqual([...mark.oldApplied,'s2','s3']);
   mark.delivery = {id,body};

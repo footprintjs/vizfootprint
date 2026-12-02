@@ -74,6 +74,18 @@ function normalizedCheckpoint(body: string) {
   return stableJson({ journal, commits });
 }
 
+/** A native restore adds replay provenance; that alone does not advance the selected source. */
+export function sameRestoredSource(left: Checkpoint, right: Checkpoint) {
+  if (left.sha256 === right.sha256 && left.body === right.body) return true;
+  const {original: a, ...outerA} = JSON.parse(left.body) as Payload;
+  const {original: b, ...outerB} = JSON.parse(right.body) as Payload;
+  const {dashboardRevision, dataRevision} = JSON.parse(a.body);
+  const other = JSON.parse(b.body);
+  return stableJson(outerA) === stableJson(outerB) &&
+    dashboardRevision === other.dashboardRevision && dataRevision === other.dataRevision &&
+    normalizedCheckpoint(a.body) === normalizedCheckpoint(b.body);
+}
+
 export async function stageNativeSuccessor(original: CheckpointProfile, target: CheckpointProfile, dashboard: Dashboard,
   identity: StreamIdentity, source: OrderedHistory, capsule: Checkpoint) {
   const saved = await admitted(capsule, original);

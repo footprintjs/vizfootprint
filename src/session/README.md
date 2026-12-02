@@ -1995,3 +1995,5 @@ replayed.seek(back.commitId).ok;           // true
 
 Pinned by `replay.test.ts`, and by `conformance.test.ts`, which is this door's
 first consumer: law 3 is now stated through law 6's door rather than around it.
+
+See [Continue a drained dashboard reader across a declared join](columnHistory/PUBLIC-JOIN.md) for the opt-in host contract.

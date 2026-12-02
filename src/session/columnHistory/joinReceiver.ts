@@ -1,5 +1,5 @@
 import type { OrderedHistory } from '../orderedHistory/journal.js';
-import { openJoinedValueOmissionReader, type ReaderStore, type ValueOmissionConsumer } from '../orderedHistory/reader.js';
+import { openJoinedValueOmissionReader, type OrdinaryRecovery, type ReaderStore, type ValueOmissionConsumer } from '../orderedHistory/reader.js';
 import type { OmissionJoinCustody } from '../orderedHistory/valueOmission/joinAdmission.js';
 import type { ValueOmissionGrant } from '../orderedHistory/valueOmission/projection.js';
 import { requireProof } from './profile.js';
@@ -14,7 +14,7 @@ export interface JoinedReceiver {
 
 export type JoinedReader = ReturnType<typeof openJoinedValueOmissionReader>;
 
-export function joinedReceiver(history: OrderedHistory, host: {readonly store: ReaderStore},
+export function joinedReceiver(history: OrderedHistory, host: {readonly store: ReaderStore} & OrdinaryRecovery,
   { custody, consumer, current }: Omit<JoinedReceiver, 'currentCheckpoint'>, isCurrent: () => boolean): JoinedReader {
   const initial = current();
   requireProof(initial);
@@ -24,5 +24,5 @@ export function joinedReceiver(history: OrderedHistory, host: {readonly store: R
     const live = current();
     return live === initial && live.reader === reader && live.revision === revision &&
       live.proofIdentity === proofIdentity && live.decide === decide && isCurrent() ? grant : undefined;
-  }, consumer, custody);
+  }, consumer, custody, host);
 }

@@ -48,7 +48,7 @@ export function host(data = {keys:{}, inbox:{}, receipts:{}, versions:{}, pointe
   function hasApplied(offer) {
     if (!current() || offer.key !== currentKey()) return false;
     const entry = data.inbox[receiptKey(offer.key,offer.id)];
-    return !!entry && entry.key === offer.key && entry.id === offer.id &&
+    return !!entry && (!data.marker || entry.inboxId === data.marker.inboxId) && entry.key === offer.key && entry.id === offer.id &&
       entry.from === offer.from && entry.through === offer.through &&
       entry.fromAnchor === offer.fromAnchor && entry.anchor === offer.anchor && entry.body === offer.body;
   }
@@ -162,12 +162,8 @@ export function host(data = {keys:{}, inbox:{}, receipts:{}, versions:{}, pointe
           format:'value-omission-v1', inboxId:expected.inboxId, receiver,
           currentReceiver:() => current() ? endpoint : undefined,
           openPartition:() => { throw Error('joined partition must come from publication'); },
-          hasApplied(id,body) {
-            const key = currentKey(), entry = data.inbox[receiptKey(key,id)];
-            return !!current() && receiver === endpoint && entry?.inboxId === expected.inboxId &&
-              entry?.key === key && entry?.id === id && entry?.body === body &&
-              entry.fromAnchor === anchor(entry.from) && entry.anchor === anchor(entry.through);
-          },
+          // The shared receiver shape requires this callback. Joined acknowledgements use the exact host proof.
+          hasApplied: () => false,
         },
         custody: { transition:structuredClone(expected), readCurrent },
         currentCheckpoint: (id,recipient) => readCurrent(id,recipient) ? data.checkpoint.sha256 : undefined,

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Newly enrolled Viz dashboards can opt into `openDashboardJoin` from `vizfootprint/session`. A trusted host with one exclusive writer can continue an already-drained reader across a supported additive join that adds a table with explicit columns, a relation, a grouped analysis, and a view. The successor reopens at the same witnessed position. The host owns the durable checkpoint, exclusive inbox reservation, exact page application and acknowledgement recovery. A pending page must drain under its original owner before cutover. This route is for sequential hosts with prospective enrollment.
+
 - Breaking: a layered chart that previously drew after silently dropping a bound shared axis's settings now refuses to draw when that axis has no folded domain. Give the named channel values the shared axis can place so the host can fold its shared domain. Plain views and fully folded stacks retain their behavior.
 
 ## 2.19.0 — 2026-12-01
