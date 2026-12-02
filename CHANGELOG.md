@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 2.19.0 — 2026-12-01
+
+Trusted in-process hosts can use `openValueOmissionReader` from `vizfootprint/session` to read complete native ordered history from the beginning in a separate inbox partition. An authorized act can carry `valueOmitted: true` when its value is withheld, too large, or unsupported and the marker is separately permitted. The reason and exact byte count each require permission. Pages retain the limits of 20 acts and 8,192 UTF-8 bytes.
+
+The sequential reference tests recovered the original delivery and acknowledgment after restart without applying the page twice. The host must order grant and recipient changes with delivery and prove that the exact delivery ID and bytes were applied durably before acknowledging. Dashboard join and checkpoint cutover use internal interfaces. Concurrent writers and network delivery require separate qualification.
+
 - An opt-in ordered-history receiver can acknowledge an authorized act with a value-omitted marker and continue to later acts. The host separately authorizes the marker, reason and exact byte count.
 
 ## 2.18.0 — 2026-12-01
