@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An opt-in ordered-history receiver can acknowledge an authorized act with a value-omitted marker and continue to later acts. The host separately authorizes the marker, reason and exact byte count.
+
 ## 2.18.0 — 2026-12-01
 
 A trusted in-process host can enroll an exact walk-selection reader. It can grant access to the count and up to three sample IDs for the active native walk independently of access to the full committed selection. The reader returns the original IDs in order across bounded pages. An older selection stays readable only while the host authorizes that exact commit.

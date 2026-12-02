@@ -3,34 +3,14 @@ import type { DashboardDef, RestorableBookmark, RestorableSaved } from '../../de
 import { BOOKMARK_ID_PREFIX, PICTURE_ID_PREFIX } from '../../def/recordIds.js';
 import { bookmarkCounter, commitCounter, savedCounter, type NativeNavigation } from '../orderedHistory/recording.js';
 import { canAllocate, canReserveCommits, canRestoreRecordIds } from './allocation.js';
-import { mayPublishColumn } from './publishChart.js';
 import type { Cause } from '../../cause/index.js';
-import { stableJson } from '../../def/revision.js';
 import { openOrderedHistory, type Checkpoint, type OrderedHistory } from '../orderedHistory/journal.js';
-import { historyReaderKey, openOrdinaryCutReader, type HistoryGrant, type OrdinaryReaderCut, type ReaderStore } from '../orderedHistory/reader.js';
 import type { StreamIdentity } from '../orderedHistory/types.js';
-import { captureColumnCheckpoint, reopenNative, stageNativeSuccessor } from './checkpoint.js';
+import { inlineCheckpointProfile, reopenNative } from './checkpoint.js';
+import { ownContinuity, unavailable, type ColumnHistoryReader, type ColumnHistoryPublication, type ColumnHistoryTicket } from './continuity.js';
 import { copyData, fixedInlineProfile, MAX_HISTORY, MAX_ROWS, requireProof, verifyAddedColumn, type AddedCell, type FixedProfile } from './profile.js';
 
-export interface ColumnHistoryReader {
-  readonly store: ReaderStore;
-  /** A stable host-owned descriptor. Changing it requires reopening the owner. */
-  readonly current: () => (Omit<HistoryGrant, 'session' | 'discloseSamePageReversal'> & { readonly proofIdentity: string }) | undefined;
-}
-
-export interface ColumnHistoryPublication {
-  /** Trusted host pointer to the source checkpoint/epoch checked by the host transaction. */
-  readonly expectedSource: string;
-  readonly sourceCheckpoint: Checkpoint;
-  readonly sourceReader: OrdinaryReaderCut;
-  readonly target: Readonly<{
-    identity: StreamIdentity;
-    checkpoint: Checkpoint;
-    readerKey: string;
-    position: number;
-    anchor: string;
-  }>;
-}
+export type { ColumnHistoryReader, ColumnHistoryPublication, ColumnHistoryTicket } from './continuity.js';
 
 export interface ColumnHistoryExtension {
   readonly definition: DashboardDef;
@@ -40,55 +20,9 @@ export interface ColumnHistoryExtension {
   readonly expectedSource: string;
 }
 
-declare const ticketBrand: unique symbol;
-export interface ColumnHistoryTicket { readonly [ticketBrand]: true }
-
-const unavailable = Object.freeze({ status: 'unavailable' } as const);
-const uncertain = Object.freeze({ status: 'uncertain' } as const);
-const published = Object.freeze({ status: 'published' } as const);
-
 function ownedHistory(profile: FixedProfile, dashboard: Dashboard, history: OrderedHistory, options: ColumnHistoryReader) {
-  const { store, current } = options;
-  const initial = current();
-  requireProof(initial && typeof initial.allows === 'function' && initial.proofIdentity);
-  const grant: HistoryGrant = Object.freeze({
-    session: history.session, reader: initial.reader, revision: initial.revision,
-    proofIdentity: initial.proofIdentity, allows: initial.allows,
-  });
-  let retired = false;
-  let tail: Promise<void> = Promise.resolve();
-  const plans = new WeakMap<ColumnHistoryTicket, ColumnHistoryPublication>();
-  const activeGrant = () => {
-    try {
-      const live = current();
-      return !retired && live === initial && live.reader === grant.reader && live.revision === grant.revision &&
-        live.proofIdentity === grant.proofIdentity && live.allows === grant.allows ? grant : undefined;
-    } catch {
-      return undefined;
-    }
-  };
-  const gate = <T>(effect: () => T | Promise<T>): Promise<T> => {
-    const result = tail.then(effect);
-    tail = result.then(() => undefined, () => undefined);
-    return result;
-  };
-  const run = <T>(effect: () => T | Promise<T>): Promise<T | typeof unavailable> =>
-    gate(() => activeGrant() ? effect() : unavailable);
-  const { reader, cut } = openOrdinaryCutReader(history, store, activeGrant);
-
-  async function liveCut() {
-    if (history.length > MAX_HISTORY || !activeGrant()) return undefined;
-    try {
-      const before = cut();
-      if (!before) return undefined;
-      const checkpoint = await captureColumnCheckpoint(profile, history);
-      const after = cut();
-      return after && stableJson(before) === stableJson(after) ? { reader: after, checkpoint } : undefined;
-    } catch {
-      return undefined;
-    }
-  }
-
+  const owner = ownContinuity(inlineCheckpointProfile(profile), history, options);
+  const { run } = owner;
   const native = history.session as typeof history.session & NativeNavigation;
   const canAppend = () => history.complete && history.length < MAX_HISTORY;
   const fits = (count: number, added: number) => count + added <= MAX_ROWS;
@@ -145,72 +79,17 @@ function ownedHistory(profile: FixedProfile, dashboard: Dashboard, history: Orde
         table: profile.table, viewId: null, columns: profile.columns, limit: profile.rows.length,
       })));
     },
-    qualify() {
-      return run(() => reader.qualify());
-    },
-    issue() {
-      return run(() => reader.issue());
-    },
-    page(id: string) {
-      return run(() => reader.page(id));
-    },
-    accept(id: string) {
-      return run(() => reader.accept(id));
-    },
-    checkpoint() {
-      return run(async () => {
-        const checkpoint = await captureColumnCheckpoint(profile, history);
-        return activeGrant() ? checkpoint : unavailable;
-      });
-    },
+    ...owner.readerDoor,
     stage(input: ColumnHistoryExtension) {
       const target = fixedInlineProfile(input.definition);
       const cells = copyData(input.cells) as unknown as readonly AddedCell[];
       const { column, dataRevision, expectedSource } = input;
-      requireProof(typeof column === 'string' && typeof dataRevision === 'string' && dataRevision.length > 0 &&
-        dataRevision.length <= 256 && dataRevision !== history.identity.dataRevision &&
-        typeof expectedSource === 'string' && expectedSource.length > 0 && expectedSource.length <= 256);
+      requireProof(typeof column === 'string');
       verifyAddedColumn(profile, target, column, cells);
-      return run(async () => {
-        const original = await liveCut();
-        if (!original) return unavailable;
-        const identity = Object.freeze({ ...history.identity, dataRevision });
-        const staged = await stageNativeSuccessor(profile, target, buildDashboard(target.def), identity, history, original.checkpoint);
-        if (!activeGrant()) return unavailable;
-        const { reader: name, revision, position, anchor } = original.reader;
-        const ticket = Object.freeze({}) as ColumnHistoryTicket;
-        plans.set(ticket, Object.freeze({
-          expectedSource, sourceCheckpoint: original.checkpoint, sourceReader: original.reader,
-          target: Object.freeze({ identity, checkpoint: staged.checkpoint,
-            readerKey: historyReaderKey(staged.successor, name, revision), position, anchor }),
-        }));
-        return ticket;
-      });
+      return owner.stage(inlineCheckpointProfile(target), () => buildDashboard(target.def), dataRevision, expectedSource);
     },
-    /** The host owns the atomic pointer/reader/inbox/authority write and its acknowledgement. */
     publish(ticket: ColumnHistoryTicket, commit: (plan: ColumnHistoryPublication) => Promise<'committed' | 'refused'>) {
-      return run(async () => {
-        const plan = plans.get(ticket);
-        if (!plan) return unavailable;
-        plans.delete(ticket);
-        const live = await liveCut();
-        const permitted = await mayPublishColumn({
-          checkpointMatches: live?.checkpoint.sha256 === plan.sourceCheckpoint.sha256,
-          readerMatches: live !== undefined && stableJson(live.reader) === stableJson(plan.sourceReader),
-        });
-        // No await between the fresh authority check and entry to the host transaction.
-        if (!permitted || !activeGrant()) return unavailable;
-        try {
-          const result = await commit(plan);
-          if (result === 'refused') return unavailable;
-          // A lost or malformed acknowledgement cannot leave the old local owner live.
-          retired = true;
-          return result === 'committed' ? published : uncertain;
-        } catch {
-          retired = true;
-          return uncertain;
-        }
-      });
+      return owner.publish(ticket, commit);
     },
   });
 }
@@ -227,5 +106,5 @@ export async function reopenColumnHistory(definition: DashboardDef, identity: St
   const profile = fixedInlineProfile(definition);
   const dashboard = buildDashboard(profile.def);
   const detachedIdentity = Object.freeze(copyData(identity)) as unknown as StreamIdentity;
-  return ownedHistory(profile, dashboard, await reopenNative(profile, dashboard, detachedIdentity, capsule), options);
+  return ownedHistory(profile, dashboard, await reopenNative(inlineCheckpointProfile(profile), dashboard, detachedIdentity, capsule), options);
 }

@@ -125,8 +125,10 @@ export { grantPathEventOrigins } from './orderedHistory/pathOrigin/grant.js';
 export type { PathEventOriginGrant } from './orderedHistory/pathOrigin/grant.js';
 export { openOrderedHistory, restoreOrderedHistory, ORDERED_ACT_KINDS } from './orderedHistory/journal.js';
 export type { OrderedHistory, OrderedActKind, Checkpoint, OrderedHistoryOptions, OrderedHistoryOpenOptions, OrderedHistoryRestoreOptions } from './orderedHistory/journal.js';
-export { openHistoryReader } from './orderedHistory/reader.js';
-export type { HistoryGrant, NativeLinkConsumer, NativeMatchConsumer, NativeUndoConsumer, ReaderState, ReaderStore, ReaderTransaction } from './orderedHistory/reader.js';
+export { openHistoryReader, openValueOmissionReader } from './orderedHistory/reader.js';
+export type { HistoryGrant, NativeLinkConsumer, NativeMatchConsumer, NativeUndoConsumer, ValueOmissionConsumer, ReaderState, ReaderStore, ReaderTransaction } from './orderedHistory/reader.js';
+
+export type { ValueOmissionGrant, ValueOmissionPermissions } from './orderedHistory/valueOmission/projection.js';
 
 export { openColumnHistory, reopenColumnHistory } from './columnHistory/owner.js';
 export type { ColumnHistoryExtension, ColumnHistoryPublication, ColumnHistoryReader, ColumnHistoryTicket } from './columnHistory/owner.js';

@@ -6,6 +6,8 @@ import { annotateReversals } from './reversal.js';
 import { undoRows } from './recording.js';
 import { annotateNativeUndo } from './undo/projection.js';
 import { linkNeedsProof, projectNativeLink } from './link/projection.js';
+import { openOmissionProjection, type OmissionSpan, type ValueOmissionGrant } from './valueOmission/projection.js';
+import { bindOmissionJoin, type OmissionJoinCustody } from './valueOmission/joinAdmission.js';
 
 type Act = NonNullable<ReturnType<OrderedHistory['at']>>;
 export interface HistoryGrant {
@@ -22,12 +24,13 @@ export interface HistoryGrant {
   readonly discloseNativeUndo?: true;
 }
 type ReversalSpan = { fromAnchor: string; throughAnchor: string };
-type Disclosure = { reversal?: ReversalSpan; undo?: ReversalSpan; link?: ReversalSpan };
+type Disclosure = { reversal?: ReversalSpan; undo?: ReversalSpan; link?: ReversalSpan; omission?: OmissionSpan };
 type Page = { id: string; from: number; through: number; body: string } & Disclosure;
 type Window = { binding: string; cut: number; witness: string; verified: number; denied: boolean; issued?: string; pending?: Page };
-type Position = {position: number; anchor: string};
+type Position = { position: number; anchor: string; omissionInbox?: string; omissionBinding?: string; omissionTransition?: string };
 type AcceptedApplication = { readonly id: string; readonly body: string };
-type Acceptance = Position & {from: number; binding: string; undoApplication?: AcceptedApplication; linkApplication?: AcceptedApplication} & Disclosure;
+type Acceptance = Position & {from: number; binding: string; ordinaryApplication?: OrdinaryApplication; undoApplication?: AcceptedApplication;
+  linkApplication?: AcceptedApplication; omissionApplication?: AcceptedApplication} & Disclosure;
 export type ReaderState = Position & { window?: Window };
 export interface ReaderTransaction {
   read(): ReaderState | undefined;
@@ -63,6 +66,12 @@ export interface NativeLinkConsumer extends OrderedReceiver {
   readonly format: 'native-link-v1';
 }
 type Consumer = NativeMatchConsumer | NativeUndoConsumer | NativeLinkConsumer;
+export interface ValueOmissionConsumer extends OrderedReceiver {
+  readonly format: 'value-omission-v1';
+  /** Durable inbox identity. Replacing the current connection does not replace its inbox. */
+  readonly inboxId: string;
+}
+type ServingConsumer = Consumer | ValueOmissionConsumer;
 
 const unavailable = JSON.stringify({status:'unavailable'}, null, 1);
 const tooLarge = JSON.stringify({status:'unavailable', reason:'entry-too-large'}, null, 1);
@@ -71,7 +80,7 @@ const encoder = new TextEncoder();
 const byteLimit = 8192;
 const entryLimit = 20;
 const inspectLimit = 256;
-const readyBody = (id: string, acts: Act[], done: boolean, omittedOwn: number) =>
+const readyBody = (id: string, acts: readonly object[], done: boolean, omittedOwn: number) =>
   JSON.stringify({status:'ready', delivery:id, boundary:done ? 'done' : 'open', acts, ...(omittedOwn ? {omittedOwn} : {})}, null, 1);
 
 // Check flat values before encoding them, so a large input cannot create an unbounded wire draft.
@@ -128,7 +137,7 @@ function projectAct(history: OrderedHistory, position: number, act: Act, matchEn
 }
 
 export function historyReaderKey(history: Pick<OrderedHistory, 'session' | 'identity' | 'lineage'>, reader: string, revision: string, filterRevision?: string,
-  format: 'viz.acts/1' | 'viz.acts/native-match-v1' | 'viz.acts/native-undo-v1' | 'viz.acts/native-link-v1' = 'viz.acts/1'): string {
+  format: 'viz.acts/1' | 'viz.acts/native-match-v1' | 'viz.acts/native-undo-v1' | 'viz.acts/native-link-v1' | 'viz.acts/value-omission-v1' = 'viz.acts/1'): string {
   const { stream, generation, dataRevision } = history.identity;
   return JSON.stringify([format, stream, generation, history.lineage, history.session.revision, dataRevision, reader, revision, filterRevision ?? null]);
 }
@@ -140,21 +149,53 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
   return openReader(history, store, current, filter, consumer).reader;
 }
 
-/** Trusted host enrollment. The ordinary reader's public shape stays the same. */
-export function openOrdinaryCutReader(history: OrderedHistory, store: ReaderStore, current: () => HistoryGrant | undefined) {
-  return openReader(history, store, current);
+/** Standalone enrollment on an exact native history. A new partition starts at genesis. */
+export function openValueOmissionReader(history: OrderedHistory, store: ReaderStore,
+  current: () => ValueOmissionGrant | undefined, consumer: ValueOmissionConsumer) {
+  if (consumer.format !== 'value-omission-v1') throw new Error('value omission receiver format unavailable');
+  return openReader(history, store, current, undefined, consumer).reader;
 }
 
-function openReader(history: OrderedHistory, store: ReaderStore, current: () => HistoryGrant | undefined,
-  filter?: { readonly revision: string; isOwn(act: Readonly<Act>): boolean }, consumer?: Consumer) {
+// Called inside the verified join owner's host gate after durable publication.
+export function openJoinedValueOmissionReader(history: OrderedHistory, store: ReaderStore,
+  current: () => ValueOmissionGrant | undefined, consumer: ValueOmissionConsumer, custody: OmissionJoinCustody) {
+  return openReader(history, store, current, undefined, consumer, undefined, custody).reader;
+}
+
+type OrdinarySpan = Readonly<{
+  key: string; id: string; from: number; through: number; fromAnchor: string; anchor: string;
+}>;
+type OrdinaryApplication = OrdinarySpan & Readonly<{ body: string }>;
+
+export interface OrdinaryRecovery {
+  /** The joined owner verifies exact application before accepting or recovering a receipt. */
+  readonly hasApplied: (delivery: OrdinaryApplication) => boolean;
+  /** Authoritative inbox absence before a previously issued ID can gain its first body. */
+  readonly mayCreatePage: (delivery: OrdinarySpan) => boolean;
+}
+
+/** Trusted host enrollment. The ordinary reader's public shape stays the same. */
+export function openOrdinaryCutReader(history: OrderedHistory, store: ReaderStore, current: () => HistoryGrant | undefined,
+  recovery?: OrdinaryRecovery) {
+  return openReader(history, store, current, undefined, undefined, recovery);
+}
+
+function openReader(history: OrderedHistory, store: ReaderStore, current: () => HistoryGrant | ValueOmissionGrant | undefined,
+  filter?: { readonly revision: string; isOwn(act: Readonly<Act>): boolean }, consumer?: ServingConsumer,
+  recovery?: OrdinaryRecovery, joinCustody?: OmissionJoinCustody) {
   const linkEnabled = consumer?.format === 'native-link-v1';
   const linkOwner = linkEnabled ? nativeHistoryOwners.get(history) : undefined;
-  const view = linkOwner ?? history;
   const initial = current();
-  const validKey = (value: unknown) => typeof value === 'string' && value.length > 0 && value.length <= 256;
+  const validKey = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 256;
+  const omissionConsumer = consumer?.format === 'value-omission-v1' ? consumer : undefined;
+  const omission = omissionConsumer && initial && 'decide' in initial && typeof initial.decide === 'function' &&
+    validKey(initial.proofIdentity) && validKey(omissionConsumer.inboxId)
+    ? openOmissionProjection(history, initial, omissionConsumer.inboxId, byteLimit) : undefined;
+  if (omissionConsumer && (!omission || filter)) throw new Error('value omission grant or native history unavailable');
+  const view = omission?.owner ?? linkOwner ?? history;
   if (!initial || initial.session !== view.session || !validKey(initial.reader) || !validKey(initial.revision) ||
       (initial.proofIdentity !== undefined && !validKey(initial.proofIdentity))) throw new Error('history grant unavailable');
-  const grant: HistoryGrant = initial;
+  const grant = initial;
   const reader = grant.reader, revision = grant.revision;
   if (filter && !validKey(filter.revision)) throw new Error('history filter needs a revision');
   const proof = grant.proofIdentity;
@@ -166,44 +207,55 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
   const key = matchEnabled
     ? historyReaderKey(view, reader, revision, filterRevision, 'viz.acts/native-match-v1')
     : undoEnabled ? historyReaderKey(view, reader, revision, filterRevision, 'viz.acts/native-undo-v1')
-    : linkEnabled ? historyReaderKey(view, reader, revision, filterRevision, 'viz.acts/native-link-v1') : legacyKey;
+    : linkEnabled ? historyReaderKey(view, reader, revision, filterRevision, 'viz.acts/native-link-v1')
+    : omission ? historyReaderKey(view, reader, revision, undefined, 'viz.acts/value-omission-v1') : legacyKey;
   const receiver = consumer?.receiver;
+  const joined = joinCustody && omission && bindOmissionJoin(joinCustody, view, key, reader, proof, omission.inboxId, receiver);
+  if (joinCustody && !joined) throw new Error('joined omission transition unavailable');
   function receiverIsCurrent(): boolean {
     if (!consumer) return true;
-    try { return !!receiver && consumer.currentReceiver() === receiver; }
+    try { return !!receiver && consumer.currentReceiver() === receiver && (!omission || omissionConsumer?.inboxId === omission.inboxId); }
     catch { return false; }
   }
-  function applicationRecorded(consumer: Consumer, id: string, body: string): boolean {
+  function applicationRecorded(consumer: ServingConsumer, id: string, body: string): boolean {
     try { return consumer.hasApplied(id, body) === true; }
     catch { return false; }
   }
-  if (consumer && ((!matchEnabled && !undoEnabled && !linkEnabled) ||
+  if (consumer && ((!matchEnabled && !undoEnabled && !linkEnabled && !omission) ||
       (linkEnabled && (filter !== undefined || !linkOwner)) ||
       (undoEnabled && (filter !== undefined || nativeEntries.get(history) !== undoRows(view.session) ||
         nativeEntries.get(history) === undefined)) || !receiverIsCurrent() ||
-      typeof consumer.hasApplied !== 'function' || consumer.openPartition(legacyKey, key, store) !== true)) {
+      typeof consumer.hasApplied !== 'function' || (!joined && consumer.openPartition(legacyKey, key, store) !== true))) {
     throw new Error(undoEnabled ? 'native undo consumer or store partition unavailable' :
-      linkEnabled ? 'native link consumer or store partition unavailable' : 'native match consumer or store partition unavailable');
+      linkEnabled ? 'native link consumer or store partition unavailable' :
+      omission ? 'value omission consumer or store partition unavailable' : 'native match consumer or store partition unavailable');
   }
   let disposed = false;
   function authorized(): boolean {
     try {
-      return view.complete && !disposed && receiverIsCurrent() && filter?.revision === filterRevision && current() === grant && grant.session === view.session &&
-        grant.reader === reader && grant.revision === revision && grant.proofIdentity === proof;
+      // Omission readers can be disposed synchronously by a host lookup.
+      return view.complete && !disposed && (!joined || joined.current()) &&
+        receiverIsCurrent() && filter?.revision === filterRevision && current() === grant &&
+        grant.session === view.session && grant.reader === reader && grant.revision === revision && grant.proofIdentity === proof &&
+        (!omission || !disposed);
     } catch { return false; }
   }
   function allowed(act: Act): boolean {
-    try { return grant.allows(Object.freeze(act)) === true; } catch { return false; }
+    try { return 'allows' in grant && grant.allows(Object.freeze(act)) === true; } catch { return false; }
   }
   function mayReadSpan(from: number, through: number): boolean {
     for (let i = from; i < through; i++) {
-      const act = view.at(i);
-      if (!act || !allowed(act)) return false;
+      if (omission) {
+        if (!omission.permits(i)) return false;
+      } else {
+        const act = view.at(i);
+        if (!act || !allowed(act)) return false;
+      }
     }
     return true;
   }
   function permitsReversal(): boolean {
-    try { return filter === undefined && grant.discloseSamePageReversal === true; }
+    try { return filter === undefined && 'discloseSamePageReversal' in grant && grant.discloseSamePageReversal === true; }
     catch { return false; }
   }
   const reversalEnabled = permitsReversal();
@@ -211,7 +263,7 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
     return reversalEnabled && permitsReversal();
   }
   function permitsUndo(): boolean {
-    try { return undoEnabled && grant.discloseNativeUndo === true; }
+    try { return undoEnabled && 'discloseNativeUndo' in grant && grant.discloseNativeUndo === true; }
     catch { return false; }
   }
   const undoDisclosedAtOpen = permitsUndo();
@@ -222,7 +274,7 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
     return view.witness(from) === span.fromAnchor && view.witness(through) === span.throughAnchor;
   }
   function protectedPage(page: Disclosure | undefined): boolean {
-    return linkEnabled || page?.reversal !== undefined || page?.undo !== undefined;
+    return !!omission || linkEnabled || page?.reversal !== undefined || page?.undo !== undefined;
   }
   function mayServeLinkSpan(span: ReversalSpan | undefined, from: number, through: number): boolean {
     if (!span || !Number.isSafeInteger(from) || !Number.isSafeInteger(through) ||
@@ -237,7 +289,7 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
     }
     return true;
   }
-  function linkBodyMatches(id: string, body: unknown): body is string {
+  function readyBodyMatches(id: string, body: unknown): body is string {
     if (typeof body !== 'string' || body.length > byteLimit || encoder.encode(body).length > byteLimit) return false;
     try {
       const page = JSON.parse(body);
@@ -245,13 +297,15 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
     } catch { return false; }
   }
   function mayDiscloseSpan(page: Disclosure, from: number, through: number): boolean {
-    return (!linkEnabled || mayServeLinkSpan(page.link, from, through)) &&
+    return (!omission || omission.recheck(from, through, page.omission, entryLimit)) &&
+      (!linkEnabled || mayServeLinkSpan(page.link, from, through)) &&
       (page.reversal === undefined || (matchesReversalSpan(page.reversal, from, through) && mayDisclose())) &&
       (page.undo === undefined || (matchesReversalSpan(page.undo, from, through) && mayDiscloseUndo())) && authorized();
   }
   function mayServeProtectedPage(page: Page, state: ReaderState, window: Window): boolean {
-    return page.id === window.issued && page.from === state.position && (linkEnabled ? page.through >= page.from : page.through > page.from) &&
-      (!linkEnabled || linkBodyMatches(page.id, page.body)) &&
+    return page.id === window.issued && page.from === state.position &&
+      ((linkEnabled || omission) ? page.through >= page.from : page.through > page.from) &&
+      ((!linkEnabled && !omission) || readyBodyMatches(page.id, page.body)) &&
       page.through <= window.cut && view.witness(page.from) === state.anchor &&
       mayDiscloseSpan(page, page.from, page.through);
   }
@@ -260,9 +314,45 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
         receipt.from < 0 || receipt.position < receipt.from || receipt.position - receipt.from > inspectLimit ||
         view.witness(receipt.position) !== receipt.anchor) return false;
     // A new live binding must establish permission for the ORIGINAL offered span, including filtered acts.
-    return (receipt.binding === binding || mayReadSpan(receipt.from, receipt.position)) &&
+    return (omission ? receipt.binding === binding && currentPosition(receipt) &&
+        (!joined || receipt.from >= joined.position)
+      : receipt.binding === binding || mayReadSpan(receipt.from, receipt.position)) &&
       mayDiscloseSpan(receipt, receipt.from, receipt.position);
   }
+  function ordinarySpan(id: string, from: number, through: number): OrdinarySpan | undefined {
+    const fromAnchor = view.witness(from), anchor = view.witness(through);
+    return fromAnchor && anchor ? { key, id, from, through, fromAnchor, anchor } : undefined;
+  }
+  function verifyOrdinary<T extends OrdinarySpan>(verify: (delivery: T) => boolean, delivery: T | undefined): boolean {
+    try {
+      return delivery !== undefined && verify(Object.freeze(delivery)) === true && authorized();
+    } catch { return false; }
+  }
+  function ordinaryApplication(id: string, from: number, through: number, body: unknown): OrdinaryApplication | undefined {
+    const span = ordinarySpan(id, from, through);
+    return span && readyBodyMatches(id, body) ? { ...span, body } : undefined;
+  }
+  function recoverOrdinary(id: string, receipt: Acceptance): boolean {
+    if (!recovery) return true;
+    const saved = receipt.ordinaryApplication;
+    const expected = ordinaryApplication(id, receipt.from, receipt.position, saved?.body);
+    return !!saved && !!expected && saved.key === key && saved.id === id &&
+      saved.from === expected.from && saved.through === expected.through &&
+      saved.fromAnchor === expected.fromAnchor && saved.anchor === expected.anchor &&
+      verifyOrdinary(recovery.hasApplied, expected);
+  }
+  const protectReturn = undoEnabled || linkEnabled || !!omission;
+  const positionAt = (position: number): Position => ({position, anchor:view.witness(position)!,
+    ...(omission && {omissionInbox:omission.inboxId, omissionBinding:binding}),
+    ...(joined && {omissionTransition:joined.transitionId})});
+  const currentPosition = (state: Position) => !omission ||
+    (state.omissionInbox === omission.inboxId && state.omissionBinding === binding && state.omissionTransition === joined?.transitionId &&
+      Number.isSafeInteger(state.position) && state.position >= (joined?.position ?? 0) &&
+      state.position <= view.length && view.witness(state.position) === state.anchor);
+  if (joined && (!authorized() || !store.transaction(key, tx => {
+    const state = tx.read();
+    return state !== undefined && currentPosition(state);
+  }) || !authorized())) throw new Error('joined omission partition unavailable');
   function qualified(w: Window | undefined): w is Window {
     return !!w && w.binding === binding && !w.denied && w.verified === w.cut && view.witness(w.cut) === w.witness;
   }
@@ -280,23 +370,27 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
     /** Only the trusted host drives this private work step. Progress is never served as a public count. */
     qualify(): 'pending' | 'ready' | 'unavailable' {
       if (!authorized()) return 'unavailable';
-      return store.transaction(key, tx => {
-        const state = tx.read() ?? {position:0, anchor:view.witness(0)!};
-        if (view.witness(state.position) !== state.anchor) return 'unavailable';
+      const outcome = store.transaction<'pending' | 'ready' | 'unavailable'>(key, tx => {
+        const state: ReaderState | undefined = tx.read() ?? (joined ? undefined : positionAt(0));
+        if (!state || !currentPosition(state) || view.witness(state.position) !== state.anchor) return 'unavailable';
         let w = state.window ?? {binding, cut:view.length, witness:view.witness(view.length)!, verified:state.position, denied:false};
         if (view.witness(w.cut) !== w.witness ||
             (w.pending && protectedPage(w.pending) && !mayServeProtectedPage(w.pending, state, w))) return 'unavailable';
-        if (w.binding !== binding) w = {...w, binding, verified:state.position, denied:false};
+        if (w.binding !== binding) {
+          if (omission) return 'unavailable';
+          w = {...w, binding, verified:state.position, denied:false};
+        }
         if (w.denied) return 'unavailable';
         const end = Math.min(w.verified + inspectLimit, w.cut);
         if (!mayReadSpan(w.verified, end)) {
-          tx.write({...state, window:{...w, denied:true}});
+          if (!omission || (!disposed && (!joined || authorized()))) tx.write({...state, window:{...w, denied:true}});
           return 'unavailable';
         }
         if (!authorized()) return 'unavailable';
         tx.write({...state, window:{...w, verified:end}});
         return end === w.cut ? 'ready' : 'pending';
       });
+      return omission && disposed ? 'unavailable' : outcome;
     },
     /** The trusted host persists this identity before the receiver requests its page. */
     issue(): string | undefined {
@@ -304,7 +398,7 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
       let protectedDelivery: Page | undefined;
       const id = store.transaction(key, tx => {
         const state = tx.read();
-        if (!state || !qualified(state.window)) return undefined;
+        if (!state || !currentPosition(state) || !qualified(state.window)) return undefined;
         const { pending, issued } = state.window;
         if (pending && protectedPage(pending)) {
           if (!mayServeProtectedPage(pending, state, state.window)) return undefined;
@@ -316,12 +410,15 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
               (linkNeedsProof(first) && projectNativeLink(history, state.position, first, byteLimit) === undefined) ||
               !authorized()) return undefined;
         }
+        if (omission && !pending && state.position < state.window.cut &&
+            (!omission.permits(state.position) || !authorized())) return undefined;
         if (issued) return issued;
+        if (omission && (disposed || (joined && state.position === state.window.cut && !authorized()))) return undefined;
         const id = crypto.randomUUID();
         tx.write({...state, window:{...state.window, issued:id}});
         return id;
       });
-      if ((undoEnabled || linkEnabled) && (!authorized() || (protectedDelivery &&
+      if (protectReturn && (!authorized() || (protectedDelivery &&
           !mayDiscloseSpan(protectedDelivery, protectedDelivery.from, protectedDelivery.through)))) return undefined;
       return id;
     },
@@ -331,19 +428,41 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
       let served: Page | undefined;
       const result = store.transaction(key, tx => {
         const state = tx.read(), w = state?.window;
-        if (!state || !qualified(w) || !id || w.issued !== id) return unavailable;
+        if (!state || !currentPosition(state) || !qualified(w) || !id || w.issued !== id) return unavailable;
         if (w.pending) {
           const permitted = protectedPage(w.pending) ? mayServeProtectedPage(w.pending, state, w) : authorized();
           if (!permitted) return unavailable;
           served = w.pending;
           return w.pending.body;
         }
-        const acts: Act[] = [];
+        if (recovery && !verifyOrdinary(recovery.mayCreatePage, ordinarySpan(id, state.position, w.cut))) return unavailable;
+        const acts: object[] = [];
+        const proofRows: OmissionSpan['rows'][number][] = [];
         let through = state.position;
         let omittedOwn = 0;
         let body = readyBody(id, acts, through === w.cut, omittedOwn);
         const stop = Math.min(w.cut, through + inspectLimit);
         while (through < stop && acts.length < entryLimit) {
+          if (omission) {
+            const done = through + 1 === w.cut;
+            const fits = (row: object) => Object.entries(row).every(([key, value]) =>
+              key === 'value' || value === null || value === undefined || typeof value === 'boolean' ||
+              (typeof value === 'number' && Number.isSafeInteger(value)) ||
+              (typeof value === 'string' && value.length <= byteLimit)) &&
+              encoder.encode(readyBody(id, [row], done, 0)).length <= byteLimit;
+            const projected = omission.project(through, fits, authorized);
+            if (projected === 'unavailable') return unavailable;
+            const draft = projected && fits(projected.act) ? readyBody(id, [...acts, projected.act], done, 0) : undefined;
+            if (!projected || !draft || encoder.encode(draft).length > byteLimit) {
+              if (through === state.position) return unavailable;
+              break;
+            }
+            acts.push(projected.act);
+            proofRows.push(projected.proof);
+            through++;
+            body = draft;
+            continue;
+          }
           const act = view.at(through);
           if (!act || !allowed(act)) return unavailable;
           let own = false;
@@ -370,6 +489,10 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
         }
         if (!authorized()) return unavailable;
         const pending: Page = {id, from:state.position, through, body};
+        if (omission) {
+          pending.omission = omission.span(state.position, through, proofRows);
+          if (!mayServeProtectedPage(pending, state, w)) return unavailable;
+        }
         if (linkEnabled) {
           pending.link = {fromAnchor:state.anchor, throughAnchor:view.witness(through)!};
           if (!mayServeProtectedPage(pending, state, w)) return unavailable;
@@ -399,7 +522,7 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
         served = pending;
         return pending.body;
       });
-      if ((undoEnabled || linkEnabled) && served && !mayDiscloseSpan(served, served.from, served.through)) return unavailable;
+      if (protectReturn && served && !mayDiscloseSpan(served, served.from, served.through)) return unavailable;
       return consumer && !authorized() ? unavailable : result;
     },
     /** Host calls only after its own durable inbox/outbox transaction. */
@@ -409,7 +532,11 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
       const outcome = store.transaction<'accepted' | 'unavailable'>(key, tx => {
         const receipt = tx.accepted(id);
         if (receipt) {
-          if (!mayRecover(receipt)) return 'unavailable';
+          if (joined) {
+            const state = tx.read();
+            if (!state || !currentPosition(state) || state.position < receipt.position) return 'unavailable';
+          }
+          if (!mayRecover(receipt) || !recoverOrdinary(id, receipt)) return 'unavailable';
           if (consumer?.format === 'native-undo-v1') {
             const application = receipt.undoApplication;
             if (application?.id !== id || typeof application.body !== 'string' || application.body.length > byteLimit ||
@@ -417,24 +544,33 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
           }
           if (consumer?.format === 'native-link-v1') {
             const application = receipt.linkApplication;
-            if (application?.id !== id || !linkBodyMatches(id, application.body) ||
+            if (application?.id !== id || !readyBodyMatches(id, application.body) ||
                 !applicationRecorded(consumer, id, application.body) ||
                 !mayDiscloseSpan(receipt, receipt.from, receipt.position)) return 'unavailable';
+          }
+          if (omissionConsumer) {
+            const application = receipt.omissionApplication;
+            if (application?.id !== id || !readyBodyMatches(id, application.body) ||
+                !applicationRecorded(omissionConsumer, id, application.body)) return 'unavailable';
           }
           served = receipt;
           return 'accepted';
         }
         const state = tx.read(), w = state?.window, p = w?.pending;
-        if (!state || !qualified(w) || !p ||
+        if (!state || !currentPosition(state) || !qualified(w) || !p ||
             p.id !== id || p.from !== state.position || !authorized() ||
             (protectedPage(p) && !mayServeProtectedPage(p, state, w))) return 'unavailable';
+        const application = recovery && ordinaryApplication(id, p.from, p.through, p.body);
+        if (recovery && !verifyOrdinary(recovery.hasApplied, application)) return 'unavailable';
         if (consumer && (!applicationRecorded(consumer, id, p.body) || !authorized())) return 'unavailable';
-        if ((undoEnabled || linkEnabled) && !mayDiscloseSpan(p, p.from, p.through)) return 'unavailable';
-        const position = {position:p.through, anchor:view.witness(p.through)!};
+        if (protectReturn && !mayDiscloseSpan(p, p.from, p.through)) return 'unavailable';
+        const position = positionAt(p.through);
         served = {...position, from:p.from, binding,
-          // These isolated partitions retain the bounded body for exact inbox readback.
+          // Only opted-in recovery retains the bounded body for exact inbox readback.
+          ...(application && {ordinaryApplication:application}),
           ...(undoEnabled && {undoApplication:{id:p.id, body:p.body}}),
           ...(linkEnabled && {linkApplication:{id:p.id, body:p.body}, link:p.link}),
+          ...(omission && {omissionApplication:{id:p.id, body:p.body}, omission:p.omission}),
           ...(p.reversal === undefined ? {} : {reversal:p.reversal}),
           ...(p.undo === undefined ? {} : {undo:p.undo})};
         tx.rememberAcceptance(id, served);
@@ -442,7 +578,7 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
         tx.write(p.through === w.cut ? position : {...position, window:rest});
         return 'accepted';
       });
-      if ((undoEnabled || linkEnabled) && served && !mayDiscloseSpan(served, served.from, served.position)) return 'unavailable';
+      if (protectReturn && served && !mayDiscloseSpan(served, served.from, served.position)) return 'unavailable';
       return consumer && !authorized() ? 'unavailable' : outcome;
     },
     dispose() { disposed = true; },
