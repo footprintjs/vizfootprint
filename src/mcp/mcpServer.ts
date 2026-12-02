@@ -24,7 +24,8 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
-import { vizAsTools, type VizToolCallContext, type VizToolsOptions } from '../agent/vizAsTools.js';
+import { vizAsTools, vizToolNames, type VizToolCallContext, type VizToolsOptions } from '../agent/vizAsTools.js';
+import { checkVizResult, VIZ_TOOL_OUTPUT_SCHEMAS } from '../agent/compareResult.js';
 import type { InteractionSession } from '../session/index.js';
 
 export interface McpServerOptions extends VizToolsOptions {
@@ -34,6 +35,8 @@ export interface McpServerOptions extends VizToolsOptions {
    * Absent => records honestly remain unlinked to an agent runtime.
    */
   executionContext?: (request: { readonly name: string; readonly requestId: string | number; readonly sessionId?: string }) => VizToolCallContext | undefined | Promise<VizToolCallContext | undefined>;
+  /** Advertise and check the structured result for selected tools. Off by default. */
+  outputSchemas?: readonly 'compare'[];
   /** Server name advertised over MCP. Default 'vizfootprint'. */
   name?: string;
   /** Server version advertised over MCP. Default '0.1.0'. */
@@ -46,15 +49,25 @@ export interface McpServerOptions extends VizToolsOptions {
  * `vizAsTools(session)` (family dual-surface parity).
  */
 export function mcpServer(session: InteractionSession, opts?: McpServerOptions): Server {
+  if (opts?.pathEventPaging) throw new Error('path-event paging requires a host-authorized delivery port');
   const port = vizAsTools(session, opts);
+  const namespace = opts?.namespace ?? 'viz';
+  const structuredCompare = opts?.outputSchemas?.includes('compare') === true
+    ? vizToolNames({ namespace, style: opts.names }).encode(namespace + '.compare')
+    : undefined;
   const server = new Server(
     { name: opts?.name ?? 'vizfootprint', version: opts?.version ?? '0.1.0' },
     { capabilities: { tools: {} } },
   );
 
+  const history = port.selectionHistory;
+  if (history) server.onclose = history.dispose;
+
   // Fixed tool list — identical bytes every request (Mode B), so no list_changed.
   server.setRequestHandler(ListToolsRequestSchema, () => ({
-    tools: port.tools() as unknown as Tool[],
+    tools: port.tools().map((tool) => tool.name === structuredCompare
+      ? { ...tool, outputSchema: structuredClone(VIZ_TOOL_OUTPUT_SCHEMAS.compare) }
+      : tool) as Tool[],
   }));
 
   // Route a call to the port. A domain rejection (a typed gap, a not-implemented
@@ -64,19 +77,40 @@ export function mcpServer(session: InteractionSession, opts?: McpServerOptions):
     const { name, arguments: args } = request.params;
     try {
       const context = await opts?.executionContext?.({ name, requestId: extra.requestId, ...(extra.sessionId !== undefined ? { sessionId: extra.sessionId } : {}) });
+      if (history && name === history.name) {
+        return { content: [{ type: 'text' as const, text: history.read(args, context) }] };
+      }
       const result = await port.call(name, args ?? {}, context);
+      if (name === structuredCompare) {
+        const checked = checkVizResult('compare', result);
+        if (!checked.ok) return compareUnavailable();
+        return {
+          content: [{ type: 'text' as const, text: JSON.stringify(checked.value) }],
+          structuredContent: checked.value,
+        };
+      }
       const misused = result['reason'] === 'UNKNOWN_TOOL';
       return {
         content: [{ type: 'text' as const, text: JSON.stringify(result) }],
         ...(misused ? { isError: true } : {}),
       };
     } catch (error) {
+      if (name === structuredCompare) return compareUnavailable();
       return {
-        content: [{ type: 'text' as const, text: `vizfootprint: tool '${name}' failed: ${String(error)}` }],
+        content: [{ type: 'text' as const, text: history?.name === name
+          ? 'Selection history is unavailable.'
+          : `vizfootprint: tool '${name}' failed: ${String(error)}` }],
         isError: true,
       };
     }
   });
 
   return server;
+}
+
+function compareUnavailable() {
+  return {
+    content: [{ type: 'text' as const, text: 'Viz compare result is unavailable.' }],
+    isError: true as const,
+  };
 }

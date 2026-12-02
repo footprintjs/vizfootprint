@@ -1,8 +1,8 @@
 /**
- * vizAsTools(session) — the FIXED agent tool surface (Mode B, mirroring
- * hcifootprint's `skillsAsTools`). The tool array NEVER changes for the life of
- * a session: `whats_here`, `dispatch`, `declare_analysis`, `why`, `fork`,
- * `bookmark`, `paths`, `compare` (BR-1), `propose_chart` (RP-3). Disclosure rides the RESULT channel
+ * vizAsTools(session) — the fixed agent tool surface (Mode B, following the tool-port
+ * pattern of hcifootprint's `serveToAgent`). The default tool array stays fixed:
+ * `whats_here`, `dispatch`, `declare_analysis`, `why`, `fork`, `bookmark`, `paths`,
+ * `compare` (BR-1), `propose_chart` (RP-3). Disclosure rides the RESULT channel
  * (`whats_here` returns the current views/selections/analyses-with-readiness
  * plus the named paths), never the tool channel — so the byte-identical tool
  * list keeps prompt caches stable and the library is a PLAIN MCP server for
@@ -28,44 +28,24 @@ import type { ProseSlot } from '../prose/index.js';
 import type { Actor, Cause } from '../cause/index.js';
 import type { AgentCallIdentity } from '../log/index.js';
 import { parseAgentCall } from '../log/agentCall.js';
-import type { AgentEventFrame } from '../why/index.js';
+import { orderedActsPart } from './orderedActs.js';
+import type { VizPortRefusal, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
+import { createToolNameMap, type VizToolNameStyle } from './toolNames.js';
+import { selectionHistoryDescriptor, selectionHistoryTool, type SelectionHistoryTool } from './selectionChanges.js';
+export type { VizPortRefusal, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
 import { DISPATCH_VERBS } from '../def/index.js';
-import { acceptsOf } from '../encoding/index.js';
 import type { InteractionSession } from '../session/index.js';
-import type { CellValues, DispatchAction, DispatchResult, AnalysisCommit, FilterRange, GapRow, LayerInfo, ProposeChartResult, WalkAsk, WhyTarget } from '../session/index.js';
+import type { CellValues, DispatchAction, DispatchResult, AnalysisCommit, FilterRange, ProposeChartResult, WalkAsk, WhyTarget } from '../session/index.js';
 import { SURFACE_PARTS, SURFACE_PART_NAMES } from './surfaceParts.js';
-import { basisOf } from './basis.js';
-import { narrowParts } from './narrow.js';
-import type { Omission, SinceDisclosure } from './narrow.js';
+import { openPathEventPager } from './pathEventPaging/pager.js';
+import { pathEventDescriptor } from './pathEventPaging/request.js';
+import { callPaths } from './pathActions.js';
+export { HIDDEN_NOT_ERASED } from './pathActions.js';
+import { overviewReader } from './overviewReader.js';
+import { readBudgetRequest } from './overviewBudget/request.js';
+import { overviewRefusal } from './overviewBudget/wire.js';
 import { analysisResultProjector } from './compactAnalysis.js';
-import type { CompactAnalysisOptions, VizCompactAnalysisResult } from './compactAnalysis.js';
-
-/** One tool descriptor (shape-compatible with footprintjs `MCPToolDescription` / the MCP SDK `Tool`). */
-export interface VizTool {
-  readonly name: string;
-  readonly description: string;
-  readonly inputSchema: Record<string, unknown>;
-}
-
-/**
- * A tool result — a plain data object; serialize one as the tool_result body.
- *
- * Deliberately open, because the nine tools answer nine different shapes and
- * `call` is routed by a NAME the caller already knows: a union here would make
- * every consumer narrow on something it is not in doubt about. What the
- * openness cost was a consumer having to guess at the ACTS — so the three
- * results that decide something are named below ({@link VizDispatchResult},
- * {@link VizAnalysisResult}, {@link VizProposeChartResult}), and the one
- * question every consumer asked of a bag — *what id did this act land* — has a
- * door of its own in `whatLanded` (`./landed.ts`), rather than a walk per
- * caller.
- */
-export type VizToolResult = Record<string, unknown>;
-
-/** A refusal from the PORT itself, before the session was asked: a payload it could not read, or a name it does not route. */
-export type VizPortRefusal =
-  | { readonly ok: false; readonly reason: 'PAYLOAD_INVALID'; readonly detail: string; readonly gap?: GapRow }
-  | { readonly ok: false; readonly reason: 'UNKNOWN_TOOL'; readonly tools: readonly string[] };
+import type { VizCompactAnalysisResult } from './compactAnalysis.js';
 
 /** The successful arm of a dispatch, as the port projects it: every decision the session made, with `analysis` projected and absent keys OMITTED (never `undefined` on the wire). */
 export type VizDispatchOk = Omit<Extract<DispatchResult, { ok: true }>, 'analysis'> & { readonly analysis?: VizAnalysisResult };
@@ -102,31 +82,6 @@ export type VizProposeChartResult =
       readonly fdrStep: Extract<ProposeChartResult, { ok: true }>['fdrStep'];
     }
   | { readonly ok: false; readonly gap: Extract<ProposeChartResult, { ok: false }>['gap'] };
-
-/** Host execution context, NOT part of any model-visible input schema. */
-export interface VizToolCallContext extends AgentCallIdentity {
-  /** Optional host-owned turn/batch label; never used to prove the exact join. */
-  readonly correlationId?: string;
-  readonly agentEventLog?: readonly AgentEventFrame[];
-}
-
-export interface VizToolsPort {
-  /** The STATIC tool array — identical bytes for the life of the session. */
-  tools(): VizTool[];
-  /** Route a tool call by name. Unknown names / verbs return a structured error result. */
-  call(name: string, args?: unknown, context?: VizToolCallContext): Promise<VizToolResult>;
-}
-
-export interface VizToolsOptions {
-  /** Read at why-call time; a live runtime may append frames between calls. */
-  agentEventLog?: () => readonly AgentEventFrame[] | undefined;
-  /** Namespace prefix for tool names. Default `'viz'`. */
-  namespace?: string;
-  /** Acting principal stamped on dispatches made through this port. Default: the session's default actor. */
-  as?: Actor;
-  /** Optional compact successful-analysis output; default preserves the complete native result. */
-  analysisResults?: CompactAnalysisOptions;
-}
 
 // ── authored-constant descriptions (never interpolate runtime data — Q8) ───────
 
@@ -199,9 +154,11 @@ const WHY_DESCRIPTION =
   'binding, arrangement, link edit and the act that computed each derived column it draws — an ' +
   'untouched chart answers declared-in-def). Tiers that were not threaded come back as typed misses, ' +
   'never faked. When a kernel chain is returned, kernel.limits says where its proof stops (cut by a ' +
-  'budget, reads not recorded, untracked input, a value from before the run, uncertain edges) and ' +
+  'budget, reads not recorded, untracked input, a value from before the run, uncertain edges, ' +
+  'reported outside inputs or calls, or unavailable outside-input evidence) and ' +
   'flags.kernelLimitsReported is true when any applies: report such a chain as partial, never as complete. ' +
-  'false is NOT proof the chain is complete (closures, constants and outside calls leave no mark), and it is ' +
+  'A reported started call counts even with no named targets. ' +
+  'false is NOT proof the chain is complete (undeclared closures, constants or outside work may leave no recorded mark), and it is ' +
   'also false when no kernel chain was returned (see misses).';
 
 const FORK_DESCRIPTION =
@@ -418,18 +375,6 @@ function coerceWhyTarget(raw: unknown): WhyTarget | { error: string } {
   };
 }
 
-/**
- * One LAYER, token-lean: the declared facts as the overview states them, with
- * every column's verdict reduced to the NAMES that fit — the same trade
- * `fullAnswer` makes for a view's own `fits`, and made here too because a
- * layer's verdicts are judged over a whole table of its own. A refusal's
- * sentence arrives with the refusal, when the agent tries the binding.
- */
-function leanLayer(layer: LayerInfo): Record<string, unknown> {
-  const { fits, ...declared } = layer;
-  return { ...declared, ...(fits === undefined ? {} : { accepts: acceptsOf(fits) }) };
-}
-
 const FORK_SCHEMA = {
   type: 'object',
   properties: { fromCommitId: { type: 'string', description: 'The commit id to branch off.' }, ...OPTIONAL_INTENT },
@@ -531,38 +476,9 @@ const WHATS_HERE_SCHEMA = {
  * shows the same sentence on its confirm dialogs, so the human and the model are
  * told exactly the same truth.
  */
-export const HIDDEN_NOT_ERASED = 'Hidden, not erased — the statistics remember.';
 
-function sanitize(name: string): string {
-  return name.replace(/[^A-Za-z0-9_.-]/g, '_');
-}
 
-/**
- * How many recent POSITIONS a port remembers the full answer at, so a `since`
- * from one of them can be proven rather than guessed.
- *
- * Small on purpose. A reader's loop is *ask in full once, then `since` every
- * turn*, and each of those answers is itself remembered at its own position —
- * so four covers that loop with room for a reader that skipped a turn or two,
- * and a reader who has fallen further behind is told so (`not-held`) and
- * served in full. Remembering more would mean holding more copies of the
- * largest thing this library serves in order to help a case the honest answer
- * already handles.
- */
-export const LENS_MEMO_DEPTH = 4;
-
-/** One position this port answered at, and the FULL answer it served there. */
-interface RememberedAnswer {
-  readonly full: Record<string, unknown>;
-  readonly serialized: string;
-  /**
-   * Two DIFFERENT full answers were served at this position — the data
-   * refreshed, or a record beside the log moved, without the cursor moving. A
-   * reader holds one of them and this port cannot tell which, so a delta from
-   * here cannot be proven and is refused rather than guessed.
-   */
-  readonly ambiguous: boolean;
-}
+export { LENS_MEMO_DEPTH } from './overviewReader.js';
 
 /** What the reader asked for: the parts, and the position they already hold. */
 type LensArgs = { readonly of?: ReadonlySet<string>; readonly since?: string } | { readonly error: string };
@@ -665,34 +581,65 @@ function isValidCellFields(fields: unknown): fields is readonly [string, string]
   return Array.isArray(fields) && fields.length === 2 && fields.every((f) => typeof f === 'string');
 }
 
+const baseDescriptors: readonly VizTool[] = [
+  { name: 'whats_here', description: WHATS_HERE_DESCRIPTION, inputSchema: WHATS_HERE_SCHEMA },
+  { name: 'dispatch', description: DISPATCH_DESCRIPTION, inputSchema: DISPATCH_SCHEMA },
+  { name: 'declare_analysis', description: DECLARE_ANALYSIS_DESCRIPTION, inputSchema: DECLARE_ANALYSIS_SCHEMA },
+  { name: 'why', description: WHY_DESCRIPTION, inputSchema: WHY_SCHEMA },
+  { name: 'fork', description: FORK_DESCRIPTION, inputSchema: FORK_SCHEMA },
+  { name: 'bookmark', description: BOOKMARK_DESCRIPTION, inputSchema: BOOKMARK_SCHEMA },
+  { name: 'paths', description: PATHS_DESCRIPTION, inputSchema: PATHS_SCHEMA },
+  { name: 'compare', description: COMPARE_DESCRIPTION, inputSchema: COMPARE_SCHEMA },
+  { name: 'propose_chart', description: PROPOSE_CHART_DESCRIPTION, inputSchema: PROPOSE_CHART_SCHEMA },
+];
+const historyDescriptors = [...baseDescriptors, selectionHistoryDescriptor('selection_changes')];
+
+export interface VizDescriptorOptions {
+  namespace?: string;
+  names?: VizToolNameStyle;
+  /** Advertise the scalar history tool when the corresponding live port registers a grant. */
+  selectionHistory?: boolean;
+}
+
+function descriptorSet(includeHistory?: boolean): readonly VizTool[] {
+  return includeHistory ? historyDescriptors : baseDescriptors;
+}
+
+function catalog(options: VizDescriptorOptions) {
+  const namespace = options.namespace ?? 'viz';
+  const descriptors = descriptorSet(options.selectionHistory);
+  const names = createToolNameMap(namespace, options.names ?? 'dotted', descriptors);
+  const served = descriptors.map(tool => ({
+    name: names.encode(namespace + '.' + tool.name),
+    description: tool.description,
+    inputSchema: structuredClone(tool.inputSchema),
+  }));
+  return { names, served };
+}
+
+/** Discover the descriptors without constructing a dashboard or granting any tool access. */
+export function vizToolDescriptors(options: VizDescriptorOptions = {}): VizTool[] {
+  return catalog(options).served;
+}
+
+/** Map only the tools in the selected menu. A foreign or unregistered wire name has no inverse. */
+export function vizToolNames(options: { namespace?: string; style?: VizToolNameStyle; selectionHistory?: boolean } = {}) {
+  return createToolNameMap(options.namespace ?? 'viz', options.style ?? 'dotted',
+    descriptorSet(options.selectionHistory));
+}
+
+export function vizAsTools(session: InteractionSession, opts: VizToolsOptions & { selectionHistory: NonNullable<VizToolsOptions['selectionHistory']> }): VizToolsPort & { readonly selectionHistory: SelectionHistoryTool };
+export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions): VizToolsPort;
 export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions): VizToolsPort {
   const projectAnalysisResult = analysisResultProjector(session.id, opts?.analysisResults);
+  const selectionActors = opts?.selectionActors === true;
   const ns = opts?.namespace ?? 'viz';
   const source: Actor = opts?.as ?? session.defaultActor;
 
-  const NAMES = {
-    whatsHere: sanitize(`${ns}.whats_here`),
-    dispatch: sanitize(`${ns}.dispatch`),
-    declare: sanitize(`${ns}.declare_analysis`),
-    why: sanitize(`${ns}.why`),
-    fork: sanitize(`${ns}.fork`),
-    bookmark: sanitize(`${ns}.bookmark`),
-    paths: sanitize(`${ns}.paths`),
-    compare: sanitize(`${ns}.compare`),
-    proposeChart: sanitize(`${ns}.propose_chart`),
-  };
-
-  const staticTools: VizTool[] = [
-    { name: NAMES.whatsHere, description: WHATS_HERE_DESCRIPTION, inputSchema: structuredClone(WHATS_HERE_SCHEMA) },
-    { name: NAMES.dispatch, description: DISPATCH_DESCRIPTION, inputSchema: structuredClone(DISPATCH_SCHEMA) },
-    { name: NAMES.declare, description: DECLARE_ANALYSIS_DESCRIPTION, inputSchema: structuredClone(DECLARE_ANALYSIS_SCHEMA) },
-    { name: NAMES.why, description: WHY_DESCRIPTION, inputSchema: structuredClone(WHY_SCHEMA) },
-    { name: NAMES.fork, description: FORK_DESCRIPTION, inputSchema: structuredClone(FORK_SCHEMA) },
-    { name: NAMES.bookmark, description: BOOKMARK_DESCRIPTION, inputSchema: structuredClone(BOOKMARK_SCHEMA) },
-    { name: NAMES.paths, description: PATHS_DESCRIPTION, inputSchema: structuredClone(PATHS_SCHEMA) },
-    { name: NAMES.compare, description: COMPARE_DESCRIPTION, inputSchema: structuredClone(COMPARE_SCHEMA) },
-    { name: NAMES.proposeChart, description: PROPOSE_CHART_DESCRIPTION, inputSchema: structuredClone(PROPOSE_CHART_SCHEMA) },
-  ];
+  const { names, served: staticTools } = catalog({
+    namespace: ns, names: opts?.names, selectionHistory: Boolean(opts?.selectionHistory),
+  });
+  const history = opts?.selectionHistory && selectionHistoryTool(session, source, names.encode(ns + '.selection_changes'), opts.selectionHistory);
 
   /** Build the two-slot cause from the port's principal + an inert intent (Q8: intent is data). */
   function causeFor(args: Record<string, unknown>): Cause {
@@ -986,233 +933,82 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     };
   }
 
-  /**
-   * Route the `paths` tool — mutations go through the SESSION methods (never
-   * the refs directly). TL-1: the lifecycle actions (archive / restore /
-   * discard / adopt) hide and move refs; not one of them deletes a step, and
-   * the results say so in plain words the model reads back.
-   */
-  async function callPaths(args: Record<string, unknown>, agentCall?: AgentCallIdentity, correlationId?: string): Promise<VizToolResult> {
-    switch (args['action']) {
-      case 'list': {
-        const list = session.paths({ includeArchived: args['includeArchived'] === true });
-        return {
-          ok: true,
-          current: list.find((p) => p.active)?.name ?? null,
-          paths: list,
-          archived: session.paths({ includeArchived: true }).filter((p) => p.archived === true).length,
-        };
-      }
-      case 'switch': {
-        if (typeof args['name'] !== 'string') {
-          return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths switch requires a string name' };
-        }
-        return { ...session.switchPath(args['name']) };
-      }
-      case 'rename': {
-        if (typeof args['name'] !== 'string' || typeof args['newName'] !== 'string') {
-          return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths rename requires string name and newName' };
-        }
-        return { ...session.renamePath(args['name'], args['newName']) };
-      }
-      case 'new': {
-        const commitId = args['commitId'];
-        const name = args['name'];
-        if (typeof commitId !== 'string') {
-          return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths new requires a string commitId' };
-        }
-        if (name !== undefined && typeof name !== 'string') {
-          return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths new name, if present, must be a string' };
-        }
-        return { ...session.newPathAt(commitId, name) };
-      }
-      case 'archive': {
-        if (typeof args['name'] !== 'string') {
-          return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths archive requires a string name' };
-        }
-        const res = session.archivePath(args['name'], { as: source });
-        return res.ok ? { ...res, note: HIDDEN_NOT_ERASED } : { ...res };
-      }
-      case 'restore': {
-        if (typeof args['name'] !== 'string') {
-          return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths restore requires a string name' };
-        }
-        return { ...session.restorePath(args['name'], { as: source }) };
-      }
-      case 'discard': {
-        const commitId = args['commitId'];
-        if (commitId !== undefined && typeof commitId !== 'string') {
-          return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths discard commitId, if present, must be a string' };
-        }
-        const res = session.discardFromHere({ ...(commitId !== undefined ? { at: commitId } : {}), as: source });
-        return res.ok ? { ...res, note: HIDDEN_NOT_ERASED } : { ...res };
-      }
-      case 'adopt': {
-        if (typeof args['name'] !== 'string') {
-          return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths adopt requires a string name' };
-        }
-        return { ...(await session.adoptPath(args['name'], { as: source, ...(agentCall !== undefined ? { agentCall } : {}), ...(correlationId !== undefined ? { correlationId } : {}) })) };
-      }
-      default:
-        return {
-          ok: false,
-          reason: 'PAYLOAD_INVALID',
-          detail: 'paths action must be one of list|switch|rename|new|archive|restore|discard|adopt',
-        };
-    }
-  }
+  const overviewMaxBytes = opts?.overviewMaxBytes;
+  const pathPaging = opts?.pathEventPaging && openPathEventPager(session, opts.readPosition, overviewMaxBytes, selectionActors);
+  const servedTools = pathPaging ? staticTools.map(tool =>
+    tool.name === names.encode(ns + '.paths') ? pathEventDescriptor(tool) : tool) : staticTools;
+  const serveOverview = pathPaging ? pathPaging.overview : overviewReader(session, selectionActors, opts?.readPosition, overviewMaxBytes, opts?.pathEventOrigins);
 
-  /**
-   * The last few positions this port answered at, so a `since` from one of
-   * them is PROVEN against the answer that was actually served rather than
-   * recomputed from a fold that may have moved for another reason. Keyed by
-   * `asOf`, which is what a reader hands back. See {@link LENS_MEMO_DEPTH}.
-   */
-  const memo = new Map<string, RememberedAnswer>();
-
-  /**
-   * Remember the FULL answer at this position — on every call, narrowed or
-   * not, because after applying a delta a reader HOLDS the full answer at the
-   * position it was made at, and that is exactly what the next `since` names.
-   *
-   * Two different answers at one position mark it ambiguous, for good: a
-   * reader holds one of them and nothing here can say which.
-   */
-  function remember(asOf: string, full: Record<string, unknown>): void {
-    const serialized = JSON.stringify(full);
-    const held = memo.get(asOf);
-    if (held !== undefined) {
-      if (held.serialized !== serialized) memo.set(asOf, { full, serialized, ambiguous: true });
-      return;
-    }
-    memo.set(asOf, { full, serialized, ambiguous: false });
-    // oldest position first out — a Map keeps insertion order, and re-serving at a
-    // position it already holds does not move that position back to the front
-    for (const oldest of memo.keys()) {
-      if (memo.size <= LENS_MEMO_DEPTH) break;
-      memo.delete(oldest);
-    }
-  }
-
-  /** The WHOLE answer, before any narrowing: what the session decided, plus the answer's own stamp. */
-  async function fullAnswer(): Promise<Record<string, unknown>> {
-    // Token-lean projection of the encoding plane: the NAMES that fit each
-    // channel (`accepts`) instead of every column's verdict — a refusal's
-    // sentence arrives with the refusal, when the agent asks.
-    const o = await session.overview();
-    // `effective.bindings` already rides as `effectiveEncodings`; per view only what FOLLOWS and what was REFUSED stay
-    return {
-      ok: true,
-      ...o,
-      views: o.views.map(({ fits, effective, ...view }) => ({
-        ...view,
-        // a LAYER's verdicts are reduced the same way the view's are, for the same reason
-        // — the spread keeps `layers` where it was, so only the value changes
-        ...(view.layers === undefined ? {} : { layers: view.layers.map(leanLayer) }),
-        ...(fits === undefined ? {} : { accepts: acceptsOf(fits) }),
-        ...(effective === undefined ? {} : { effective: { followed: effective.followed, refused: effective.refused } }),
-      })),
-      // policy as data: what a reader may keep, and for how long (byte-stable, so a delta pays nothing for it)
-      parts: SURFACE_PARTS,
-      // and what all of it was true as of — never omitted, because narrowing is when it matters most
-      basis: basisOf({ asOf: o.asOf, revision: session.revision, session: session.id, sources: o.sources }),
-    };
-  }
-
-  /**
-   * Serve `whats_here`, narrowed to what this reader asked for.
-   *
-   * With no `of` and no `since` the answer is the whole thing, byte for byte —
-   * that is the law the rest of this hangs off, and it is why the narrowing
-   * runs through one path rather than being special-cased away.
-   */
-  async function callWhatsHere(args: Record<string, unknown>): Promise<VizToolResult> {
+  function callWhatsHere(args: Record<string, unknown>) {
     const asked = readLensArgs(args);
     if ('error' in asked) return { ok: false, reason: 'PAYLOAD_INVALID', detail: asked.error };
-    const full = await fullAnswer();
-    const asOf = full['asOf'] as string;
-    // look the reader's position up BEFORE remembering this one: a `since` naming
-    // the CURRENT position must mean the answer served there last, not this one
-    const held = asked.since === undefined ? undefined : memo.get(asked.since);
-    remember(asOf, full);
-
-    let previous: Record<string, unknown> | undefined;
-    let since: SinceDisclosure | undefined;
-    if (asked.since !== undefined) {
-      if (held === undefined) {
-        since = {
-          requested: asked.since,
-          served: 'full',
-          reason: 'not-held',
-          detail: `no answer served at position ${asked.since} is still held — this port remembers the last ${LENS_MEMO_DEPTH} positions it answered at, so what follows is the whole answer`,
-        };
-      } else if (held.ambiguous) {
-        since = {
-          requested: asked.since,
-          served: 'full',
-          reason: 'not-held',
-          detail: `position ${asked.since} named more than one answer in this session — the data or a record beside the log moved while the cursor did not — so a delta from it cannot be proven; what follows is the whole answer`,
-        };
-      } else {
-        previous = held.full;
-        since = { requested: asked.since, served: 'delta' };
-      }
-    }
-
-    const narrowed = narrowParts(full, {
-      ...(asked.of === undefined ? {} : { wanted: asked.of }),
-      ...(previous === undefined ? {} : { previous }),
-    });
-    const omitted: readonly Omission[] = narrowed.omitted;
-    return {
-      ok: true,
-      ...narrowed.parts,
-      basis: full['basis'],
-      ...(since === undefined ? {} : { since }),
-      // absent when nothing was left out, so the whole answer is byte-identical to what it always was
-      ...(omitted.length === 0 ? {} : { omitted }),
-    };
+    return serveOverview(asked);
   }
-
   return {
-    tools: () => structuredClone(staticTools),
+    ...(history && { selectionHistory: history }),
+    ...(pathPaging && { pathEventPaging: { dispose: pathPaging.dispose } }),
+    tools: () => structuredClone(servedTools),
     async call(name: string, rawArgs?: unknown, context?: VizToolCallContext): Promise<VizToolResult> {
+      if (history && history.name === name) return JSON.parse(history.read(rawArgs, context)) as VizToolResult;
       // Project ONLY native execution identity; model args cannot stamp it and
       // a richer runtime context cannot smuggle fields onto the saved record.
+      const route = names.decode(name)?.slice(ns.length + 1);
+      const rejectIdentity = (detail: string) => ({
+        ok: false, reason: 'PAYLOAD_INVALID', detail, gap: session.gapLedger.file('guard-failed', 'toolCall', detail, name),
+      });
+      if (overviewMaxBytes !== undefined && route === 'whats_here') {
+        let identity: ReturnType<typeof parseAgentCall>;
+        try {
+          identity = parseAgentCall(context, { optional: true, hostContext: true });
+        } catch {
+          return overviewRefusal();
+        }
+        const input = rawArgs === undefined ? {} : rawArgs;
+        if (input === null || typeof input !== 'object') return overviewRefusal();
+        const args = input as Record<string, unknown>;
+        const historyPage = orderedActsPart(session, opts?.acts, args, context, {
+          unreadableOverview: overviewRefusal,
+          rejectActs: () => identity.ok ? undefined : rejectIdentity(identity.detail),
+        });
+        if (historyPage !== undefined) return historyPage;
+        if (!identity.ok) return overviewRefusal();
+        const asked = readBudgetRequest(args, overviewMaxBytes);
+        return asked === undefined ? overviewRefusal() : serveOverview(asked);
+      }
       const identity = parseAgentCall(context, { optional: true, hostContext: true });
-      if (!identity.ok) return { ok: false, reason: 'PAYLOAD_INVALID', detail: identity.detail, gap: session.gapLedger.file('guard-failed', 'toolCall', identity.detail, name) };
+      if (!identity.ok) return rejectIdentity(identity.detail);
       const agentCall = identity.identity;
       const args = (rawArgs ?? {}) as Record<string, unknown>;
-      switch (name) {
-        case NAMES.whatsHere:
-          return callWhatsHere(args);
-        case NAMES.dispatch:
+      switch (route) {
+        case 'whats_here':
+          return orderedActsPart(session, opts?.acts, args, context) ?? callWhatsHere(args);
+        case 'dispatch':
           return callDispatch(args, agentCall, context?.correlationId);
-        case NAMES.declare: {
+        case 'declare_analysis': {
           if (typeof args['analysisId'] !== 'string') {
             return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'declare_analysis requires a string analysisId' };
           }
           return callDispatch({ verb: 'analyze', analysisId: args['analysisId'], ...(args['intent'] !== undefined ? { intent: args['intent'] } : {}) }, agentCall, context?.correlationId);
         }
-        case NAMES.why: {
+        case 'why': {
           const target = coerceWhyTarget(args['target']);
           if ('error' in target) return { ok: false, reason: 'PAYLOAD_INVALID', detail: target.error };
           const agentEventLog = context?.agentEventLog ?? opts?.agentEventLog?.();
           return { ...session.why(target, { ...(agentEventLog !== undefined ? { agentEventLog } : {}) }) };
         }
-        case NAMES.fork:
+        case 'fork':
           return callDispatch({ verb: 'fork', ...args }, agentCall, context?.correlationId);
-        case NAMES.bookmark:
+        case 'bookmark':
           return callDispatch({ verb: 'bookmark', ...args }, agentCall, context?.correlationId);
-        case NAMES.paths:
-          return await callPaths(args, agentCall, context?.correlationId);
-        case NAMES.compare: {
+        case 'paths':
+          return pathPaging?.pageIfRequested(args) ?? await callPaths(session, source, args, agentCall, context?.correlationId);
+        case 'compare': {
           if (typeof args['a'] !== 'string' || typeof args['b'] !== 'string') {
             return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'compare requires string a and b (path names or commit ids)' };
           }
           return { ...(await session.compare(args['a'], args['b'])) };
         }
-        case NAMES.proposeChart:
+        case 'propose_chart':
           return callProposeChart(args, agentCall, context?.correlationId);
         default:
           return { ok: false, reason: 'UNKNOWN_TOOL', tools: staticTools.map((t) => t.name) };

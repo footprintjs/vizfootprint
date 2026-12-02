@@ -4,6 +4,156 @@
 
 - Breaking: a layered chart that previously drew after silently dropping a bound shared axis's settings now refuses to draw when that axis has no folded domain. Give the named channel values the shared axis can place so the host can fold its shared domain. Plain views and fully folded stacks retain their behavior.
 
+## 2.19.0 — 2026-12-01
+
+Trusted in-process hosts can use `openValueOmissionReader` from `vizfootprint/session` to read complete native ordered history from the beginning in a separate inbox partition. An authorized act can carry `valueOmitted: true` when its value is withheld, too large, or unsupported and the marker is separately permitted. The reason and exact byte count each require permission. Pages retain the limits of 20 acts and 8,192 UTF-8 bytes.
+
+The sequential reference tests recovered the original delivery and acknowledgment after restart without applying the page twice. The host must order grant and recipient changes with delivery and prove that the exact delivery ID and bytes were applied durably before acknowledging. Dashboard join and checkpoint cutover use internal interfaces. Concurrent writers and network delivery require separate qualification.
+
+- An opt-in ordered-history receiver can acknowledge an authorized act with a value-omitted marker and continue to later acts. The host separately authorizes the marker, reason and exact byte count.
+
+## 2.18.0 — 2026-12-01
+
+A trusted in-process host can enroll an exact walk-selection reader. It can grant access to the count and up to three sample IDs for the active native walk independently of access to the full committed selection. The reader returns the original IDs in order across bounded pages. An older selection stays readable only while the host authorizes that exact commit.
+
+The qualification reconstructed 10,000 original IDs across 40 pages. Each page fits within 8,192 UTF-8 bytes. The reader checks the current grant and issued handle at direct return or at delivery to its private in-process inbox.
+
+- Add a separately enrolled local walk-selection reader for trusted Viz hosts. Hosts can authorize the current walk count and sample independently from bounded pages of the exact native commit. A prepared page must still belong to its issued handle when delivered.
+
+## 2.17.0 — 2026-12-01
+
+A trusted in-process host can opt into `pathEventPaging` with a budgeted overview and a grant for the whole raw cut. `viz.whats_here` returns a standalone partial that can carry a recent inline tail and a reference for older rows. Use `viz.paths` with `action: 'events'` to retrieve those rows in order. New cuts are unavailable during native moves. Held cuts remain readable under their current grant, and ordered delivery retains its position.
+
+A cut covers up to 1,024 native events. Each page returns up to 20 complete rows within 8,192 UTF-8 bytes. A host that forwards the reply rechecks the current grant and recipient immediately before enqueue.
+
+- A trusted in-process Viz host can opt into bounded pages of exact native path events. A fixed authorized cut can be reconstructed without advancing ordered delivery.
+
+## 2.16.0 — 2026-12-01
+
+Hosts that opt into `pathEventOrigins` when recording and serving a session can show who performed an explicit seek or named path switch. In a `viz.whats_here` reply, an eligible event carries `origin: { actId, by }` when the current reader may see both fields for that occurrence. An event without a verified association keeps its ordinary shape.
+
+After restoring a trusted checkpoint on a matching dashboard, the host can serve verified associations under a fresh reader grant. Older checkpoints leave earlier switches unattributed. Viz checks the reader and grant before returning the in-page reply. A host that forwards it must recheck the recipient and current grant immediately before sending.
+
+- An enrolled host can disclose the recorded actor and act ID of an explicit seek or named path switch in an exact-position overview. Each occurrence requires permission for both fields. The host can recover verified associations from a trusted checkpoint.
+
+## 2.15.0 — 2026-12-01
+
+A trusted host can set `overviewMaxBytes` to cap the complete `viz.whats_here` reply in compact UTF-8 JSON after authorization. Partial replies identify omitted authorized parts and carry no complete read position. The default overview, tool menu and ordered-acts route keep their existing behavior.
+
+Use `applySurfaceDelta(previous, reply, { budgetedOverview: true })` to adopt a complete reply or apply a delta to the same reader’s exact complete baseline. A complete replacement discards fields absent from the new reply. Partial replies cannot advance a baseline. Retire the old grant and clear its baseline when access changes.
+
+- A trusted Viz host can opt into a UTF-8 budget for the complete overview reply. Budgeted partial replies name oversized authorized parts, and strict delta reconstruction requires the exact held position.
+
+## 2.14.0 — 2026-12-01
+
+An MCP host can opt into a draft-07 output schema for `viz.compare`. With that option, a checked structured result accompanies the existing JSON text. The default tool menu and text replies keep their existing bytes.
+
+`checkVizResult` from `vizfootprint/agent` validates and detaches the compare result and identifies runtime text with RFC 6901 pointers. The pointer list is limited to 1,024 entries and 65,536 UTF-8 bytes as compact JSON. Invalid or over-limit results are refused.
+
+- Export a result type, schema and bounded text-pointer checker for `compare`. MCP hosts can opt in to checked structured results alongside the existing JSON text.
+
+## 2.13.0 — 2026-12-01
+
+A trusted Viz host can opt in to ordered history for live native point/highlight links with `openHistoryReader` and a `native-link-v1` consumer. An authorized page can show the recorded agent link followed by a later human brush, each with its own act ID and actor. A visible highlight requires separate evidence from the destination view.
+
+The host uses a separate store partition and checks the current grant, recipient, and exact pending ID and bytes immediately before sending. Pending retries recover the same page. Acknowledgement requires the exact durable inbox application. After acceptance, a retry can recover the receipt while the current grant and live journal proof still hold. Cold restore retains recorded link data without the live proof required for protected delivery or acceptance recovery. A new native append can establish its own proof.
+
+- A trusted live Viz host can opt into serving recorded native point/highlight links in ordered history. The host must recheck the current grant and exact delivery or inbox application. The first format serves only links with proof from a live native append.
+
+## 2.12.0 — 2026-12-01
+
+`registerVizFrontendTools` from `vizfootprint/browser` registers two read-only tools on an existing Viz port. `whats_here` returns the active scalar point selections and their current offer stamp. `paths` returns live path names.
+
+The helper returns results to the invoking page callback. It limits the complete reply to 8,192 UTF-8 bytes and withholds a pending result after disposal or grant replacement. The host authorizes the full projection and checks the actual recipient at send.
+
+- Browser hosts can register read-only point selections and path names on an existing Viz port. The registration withholds pending results after disposal or grant replacement. Hosts authorize the full projection and the actual recipient at send.
+
+## 2.11.0 — 2026-12-01
+
+A trusted local host can opt in to `viz.recent_acts` through `openRecentActs` from `vizfootprint/agent`. The preview shows recorded acts newest first within a host-authorized history cut. It considers at most 256 indexed positions and returns up to 20 acts within an 8,192-byte UTF-8 response. Value omission and an exact remaining count require their own permissions.
+
+The host binds the preview to its receiving port and the current cut when sending. Previewing leaves the forward reader's position, pending delivery and acknowledgement unchanged.
+
+- Add an opt-in newest-first preview for a trusted local host to show acts within a bounded, authorized cut. The preview leaves the existing ordered delivery and acknowledgement contract intact.
+
+## 2.10.0 — 2026-12-01
+
+A trusted Viz host can opt into `nativeUndo` for ordered-history checkpoints and enroll a `native-undo-v1` reader. An eligible interval undo on its original attached branch still appears as a `filter`. Its `undoOf` field names the exact edit it undoes when the preceding interval, the edit, the intervening point and the undo all fit on one authorized unfiltered page. The reader needs a separate current `discloseNativeUndo` grant.
+
+The host verifies the v3 checkpoint against its trusted pointer and fences older writers before publishing it. It binds the current compatible receiver to its reader and separate durable inbox, checks the exact delivery ID and bytes at enqueue, and verifies inbox application before accepting or recovering the receipt. Existing ordinary readers and v2 restore keep their behavior. Promoting a v2 checkpoint supplies no undo witnesses for earlier acts.
+
+- A trusted Viz host can opt into reporting the exact edit restored by a native interval undo when the supporting acts fit in one authorized ordered page.
+
+## 2.9.0 — 2026-12-01
+
+Import the frozen `ORDERED_ACT_KINDS` list and its `OrderedActKind` TypeScript union from `vizfootprint/session`. The 20 names describe projected ordered-history rows, including selections, filters, clears, branch moves, bookmarks, and refusals. Each reader still applies its current grant and delivery format’s value rules.
+
+- Hosts can import `ORDERED_ACT_KINDS` and its `OrderedActKind` type from `vizfootprint/session`. The list describes projected ordered-history names. Each reader still applies its own grant and value rules.
+
+## 2.8.0 — 2026-12-01
+
+A trusted same-process host can opt into human approval for one non-null scalar point selection at the current attached tip of a fixed-inline dashboard with `openPointApproval` from `vizfootprint/agent`. While the enrollment and audit grant remain current, the host can recover the in-memory receipt for the exact native append and spent decision after a later step fails.
+
+The host authenticates the human, routes grant replacement and revocation synchronously through the live owner, and checks the receiving connection’s current authority at the actual send. The receipt proves the append and spend. Ref updates, fold settlement, chart rendering and recipient delivery each require separate evidence.
+
+- A trusted same-process Viz host can opt into human approval for one point selection at an attached current tip. The live receipt binds the spent decision to the exact native commit.
+
+## 2.7.0 — 2026-12-01
+
+Browser hosts can opt in to `readPosition` on a reader’s live port. Pass `basis.readPosition` as `since` to reconstruct the overview after a bookmark. If the position is unavailable, an unrestricted read returns the complete authorized overview and a new position. A read with `of` returns only the requested parts, marks the fallback `partial`, and issues no position. Keep the last complete overview until an unrestricted read replaces it.
+
+Positions are scoped to the reader and its current grant and expire on reload. Selection offers still use the cursor’s `asOf` stamp. Saving a bookmark leaves the cursor in place, so a selection can still use the earlier offer. Once that selection moves the cursor, an immediate retry with the earlier stamp returns `stale-offer`.
+
+- Browser hosts can enable `readPosition` on an individual agent port to reconstruct its complete overview after a bookmark. The position belongs to the live reader and its current grant. A bookmark can change the overview while its selection offer stays valid.
+
+## 2.6.0 — 2026-12-01
+
+Viz 2.6.0 adds an opt-in way to carry accepted ordered history across one compatible, unused column. The migration supports one exclusive dashboard and session, a fixed keyed inline table, and a drained ordinary ordered-history reader. The existing definition and row values stay intact. The reopened reader retains its accepted position and witness, and the next commit ID follows the source allocator even when a prior reservation is absent from the journal.
+
+The host owns the durable cutover. It verifies the current authority, source checkpoint pointer and reader state, reconciles pending delivery and inbox work, and installs the successor checkpoint and reader position in one transaction. If the acknowledgement is lost, the source stays fenced while the host reads back the durable result. Ordinary v2 restore still requires the same definition.
+
+- Hosts can opt into carrying a drained ordinary ordered-history reader across one compatible, unused column on an exclusive fixed-inline dashboard. The successor preserves the accepted prefix and continues the source commit allocator. The host owns durable cutover and recovery.
+
+## 2.5.0 — 2026-12-01
+
+Ordered-history readers can opt into `native-match-v1` to receive native include and exclude selections and the actions that follow them. Each page keeps the existing 8,192-byte UTF-8 limit. The default reader still serves scalars and flat scalar arrays. If the next act it must deliver is an include or exclude match selection, it returns `unsupported-value` and leaves that act unread.
+
+The host must admit a compatible receiver, bind each send to its current endpoint, and record durable application of the exact delivery before acknowledging it. Its store must order receiver replacement with the acceptance commit. On upgrade, the host atomically transfers the reader position, outstanding delivery, receipts and associated inbox/outbox state while permanently retiring the old scalar key.
+
+- Hosts can opt match-capable ordered-history readers into typed include and exclude selections. The host transfers the existing reader position and outstanding delivery to a separate store partition and fences legacy workers. The admitted receiving connection must still be current at handoff and must durably apply the exact page before acknowledgement. The prior delivery keeps its original boundary. The legacy partition stays retired.
+
+## 2.4.0 — 2026-12-01
+
+Hosts that authorize `discloseSamePageReversal` can receive `nettedOut: true` on an interval brush when its exact ordinary clear immediately follows it on the same native path and in the same delivered, unfiltered page. The reply still holds up to 20 acts and 8,192 UTF-8 bytes. If adding the flag would exceed that byte limit, Viz serves the original ordinary page. An absent flag makes no claim.
+
+Recovery and acknowledgement of an annotated delivery require a current equivalent grant for the acts and the reversal relationship. Authorized redelivery preserves the original ID and bytes. Before opting in, hosts must keep older reader versions away from the protected delivery store. To roll back, retire protected deliveries and resume from the reconciled accepted position under a new policy revision.
+
+- An unfiltered ordered-history reader can opt in to marking a brush when its exact same-path clear appears on the same delivered page. The host grants this relationship separately from access to each act.
+
+## 2.3.0 — 2026-12-01
+
+The `selectionActors` option is available through `session.overview` and `vizAsTools`. When the source commit is unavailable, its actor fields are omitted.
+
+- Hosts can opt in to recorded selection actors with `selectionActors`. Active selections can name the requester and computer from the landing commit. Cleared selections keep the clearing commit ID and can name its requester.
+
+## 2.2.0 — 2026-12-01
+
+Hosts can discover dashboard tools before opening a session and opt into reversible names for provider calls. Scalar explanations now check direct reads against the recorded value before citing a writer.
+
+- Hosts can discover the Viz tool menu without opening a dashboard and opt into reversible provider-safe names for discovery and calls.
+
+- Scalar explanations cite state only when the analysis binds its output to a key in the same run. Custom analysis authors can use `readRecordedScalar` for direct state reads. Other scalar results remain available and report missing kernel evidence.
+
+## 2.1.0 — 2026-12-01
+
+This GitHub release adds two opt-in reads for dashboard actions and extends the evidence reported by kernel explanations.
+
+- Hosts can now serve ordered dashboard actions through the optional `acts` part of `viz.whats_here`. The reader reports selections, interval brushes, clears and axis changes with their recorded actors. It also records cursor and path changes, bookmarks and refusals. Pages hold up to 20 actions and 8,192 UTF-8 bytes. After reload, a host can recover an unacknowledged page by restoring a trusted checkpoint, reopening the reader with a current grant for that session, and retaining the reader’s durable delivery state and outstanding delivery ID.
+
+- Hosts can opt into a bounded committed-selection history tool on the agent and MCP entries. It preserves scalar values and recorded actors, and its markers belong to one live registration.
+
+- Kernel explanations preserve reported outside inputs, started calls (including calls with no named targets), and outside-input evidence gaps from supporting readers. The tool description explains these limitations and keeps the warning that a false limit flag does not establish completeness.
+
 ## 2.0.0 — 2026-11-27
 
 A major, because a definition that built on 1.0.0 can now be refused: a

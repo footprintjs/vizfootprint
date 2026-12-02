@@ -475,7 +475,7 @@ describe('declareAnalysis — a "table" output (groupby) reaches the else arm of
 });
 
 describe('declareAnalysis — an ambiguous scalar value resolves to an honest missing kernelKey', () => {
-  it('two committed state keys sharing the same value make resolveScalarKernelKey report undefined (never a guess)', async () => {
+  it('withholds kernel provenance for a scalar without a bound key', async () => {
     const s = freshSession();
     const ambiguous: AnalysisDef<void, ScalarOutput> = {
       id: 'ambiguous',
@@ -498,12 +498,15 @@ describe('declareAnalysis — an ambiguous scalar value resolves to an honest mi
     expect(res.result.ok).toBe(true);
     const w = s.why({ kind: 'hypothesis', analysisId: 'ambiguous' });
     expect(w.ok).toBe(true);
-    if (w.ok) expect(w.kernel?.writerId === undefined || w.key).toBeDefined(); // honest either way, never a crash
+    expect(w).toMatchObject({
+      kernel: null,
+      misses: expect.arrayContaining([{ tier: 'kernel', missing: 'kernel-key-unresolved' }]),
+    });
   });
 });
 
 describe('declareAnalysis — a hand-authored AnalysisModule with NO snapshot (bypasses defineAnalysis entirely)', () => {
-  it('resolveScalarKernelKey short-circuits on a missing snapshot; why() reports the tier honestly absent', async () => {
+  it('why() reports when a custom module returns no snapshot', async () => {
     const s = freshSession();
     const rawDef: AnalysisDef<void, ScalarOutput> = {
       id: 'no-snap',
@@ -531,7 +534,7 @@ describe('declareAnalysis — a hand-authored AnalysisModule with NO snapshot (b
     expect(w.ok).toBe(true);
     if (w.ok) {
       expect(w.kernel).toBeNull(); // no snapshot -> no kernel tier
-      expect(w.misses.some((m) => m.tier === 'kernel')).toBe(true);
+      expect(w.misses).toContainEqual({ tier: 'kernel', missing: 'no-kernel-snapshot' });
     }
   });
 });

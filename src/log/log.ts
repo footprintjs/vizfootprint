@@ -34,7 +34,12 @@
  *        on (proven out-of-hot-path at bench/x4).
  */
 
-import { ACTORS, isActor, markReplayed, parseCause, validateCause, type Cause } from '../cause/index.js';
+import { registerRecordIndex } from './recordIndex.js';
+import { NativeAppendRefused, registerGuardedWriter, type NativeAppendGuard } from './appendGuard.js';
+import { replayInput } from './replayInput.js';
+export { replayInput } from './replayInput.js';
+export { recordById } from './recordIndex.js';
+import { ACTORS, isActor, parseCause, validateCause, type Cause } from '../cause/index.js';
 import { copyValue, deepFreeze } from '../detach/index.js';
 import { parseAgentCall, type AgentCallIdentity } from './agentCall.js';
 export type { AgentCallIdentity } from './agentCall.js';
@@ -214,6 +219,8 @@ export interface CommitInput {
   ts?: number;
 }
 
+
+
 /**
  * A live authoring/replay session: a selection port, the registry that owns
  * its source identities, and the growing commit log. Live authoring and replay
@@ -234,16 +241,8 @@ export class CauseSelectionSession {
    * each commit. Undefined = the log moved since the last read.
    */
   #view: readonly CommitRecord[] | undefined;
-  /**
-   * Every id on the trace. WHY the writer keeps it: `parseCommitLog` refuses a
-   * repeated id when it READS a log ("the parent-pointer chain is only navigable
-   * while an id names one commit"), and until this set the WRITER enforced
-   * nothing — so `replayLog(log, ['c1', 'c1'])` built a log this same code
-   * refuses to read back, and every reader that resolves a commit by id (the
-   * cursor, a bookmark, a ref) took the first match while the cursor meant the
-   * second.
-   */
-  readonly #ids = new Set<string>();
+  /** Duplicate detection and direct lookup share the canonical, frozen records from the append boundary. */
+  readonly #byId = new Map<string, CommitRecord>();
   /** Clauses landed by a wider session transition, awaiting its settled publication. */
   readonly #unpublished = new Map<CommitRecord, CauseClause>();
   readonly #publicationQueue: (() => void)[] = [];
@@ -272,6 +271,8 @@ export class CauseSelectionSession {
   onSelectionUpdateFailed?: (error: unknown, record: CommitRecord) => void;
 
   constructor(port: SelectionPort = builtinSelection(), registry = new SourceRegistry()) {
+    registerRecordIndex(this, this.#byId);
+    registerGuardedWriter(this, (input, guard) => this.#commit(input, { deferPublication: true }, guard));
     this.port = port;
     this.registry = registry;
   }
@@ -328,12 +329,16 @@ export class CauseSelectionSession {
    * is on screen would no longer be derived from the trace.
    */
   commit(input: CommitInput, opts: { deferPublication?: boolean } = {}): { record: CommitRecord; clause: CauseClause } {
+    return this.#commit(input, opts);
+  }
+
+  #commit(input: CommitInput, opts: { deferPublication?: boolean }, guard?: NativeAppendGuard): { record: CommitRecord; clause: CauseClause } {
     const offeredIdentity = input.agentCall;
     const identity = offeredIdentity === undefined ? undefined : copyAgentCall(offeredIdentity);
     // ── JUDGE ────────────────────────────────────────────────────────────────
     // An id names ONE commit — the law `parseCommitLog` keeps on the way in, kept here on
     // the way out so a log this library writes is one it can read back.
-    if (this.#ids.has(input.id)) {
+    if (this.#byId.has(input.id)) {
       throw new Error(`vizfootprint log: commit id "${input.id}" is already on this log — an id names one commit`);
     }
     // D30, widened by packet 5: a PAIR-KIND commit (a cell's axes, a neighbourhood's
@@ -419,11 +424,13 @@ export class CauseSelectionSession {
     // ── APPLY ────────────────────────────────────────────────────────────────
     // Pure assignment. Nothing between these two lines can fail, so there is no
     // moment at which the record exists and the snapshot still says otherwise.
+    if (guard && (!guard.prepare() || !guard.current(record) || this.#byId.has(record.id))) throw new NativeAppendRefused();
     this.#records.push(record);
-    this.#ids.add(record.id);
+    this.#byId.set(record.id, record);
     this.#view = undefined; // the log moved: the next `records` read rebuilds the snapshot
 
     this.#unpublished.set(record, clause);
+    guard?.appended(record);
     if (opts.deferPublication !== true) this.publish([record]);
     return { record, clause };
   }
@@ -740,53 +747,6 @@ export function deserializeLog(json: string): CommitRecord[] {
   const result = parseCommitLog(JSON.parse(json));
   if (!result.ok) throw new CommitLogParseError(result.problems);
   return result.records;
-}
-
-/**
- * THE ONE TRANSLATION from a landed record back to the input that re-lands it.
- *
- * Every field rides verbatim and the id is kept, so a bookmark, a saved
- * picture or a prose ref that names a commit id still resolves after the
- * replay. The single difference is R2's additive marker on the cause.
- *
- * It is a function rather than a shape written out at each call site because
- * there are two call sites — {@link replayLog}, which rebuilds a log into a
- * FRESH selection, and the session's own `replay`, which rebuilds one into a
- * whole session (fold, refs, stores, derived columns). Two hand-kept copies of
- * "how a record re-lands" is exactly the drift this folder has laws about:
- * they would agree until a field was added to {@link CommitRecord}, and then
- * one of the two replays would silently drop it.
- *
- * Not on the barrel: no importer outside this package has asked for it
- * (PACKAGING.md, Law 2). The session takes the intra-package path.
- */
-export function replayInput(rec: CommitRecord): CommitInput {
-  return {
-    id: rec.id,
-    parent: rec.parent,
-    // Preserve the cross-tier join key verbatim — a replayed commit still
-    // answers to the same correlationId (no markReplayed analog: the key
-    // is an ADDRESS, not provenance).
-    ...(rec.correlationId !== undefined && { correlationId: rec.correlationId }),
-    ...(rec.agentCall !== undefined && { agentCall: rec.agentCall }),
-    viewId: rec.viewId,
-    actorMeta: rec.actorMeta,
-    kind: rec.kind,
-    field: rec.field,
-    value: rec.value,
-    // D30: a pair-kind record's authoritative field pair — a cell's axes, a
-    // neighbourhood's endpoints — replays verbatim.
-    ...(rec.fields !== undefined && { fields: rec.fields }),
-    // the data a commit was true of is provenance: it replays verbatim (commit() prefers an explicit `data` over the hook)
-    ...(rec.data !== undefined && { data: rec.data }),
-    // …and the resources it was true of, on the same reasoning and through the same door
-    ...(rec.resources !== undefined && { resources: rec.resources }),
-    // …and the extent it was true of, which is provenance in exactly the same sense
-    ...(rec.extents !== undefined && { extents: rec.extents }),
-    clientViewIds: rec.clientViewIds,
-    cause: markReplayed(rec.cause), // R2: additive replay marker
-    ts: rec.ts,
-  };
 }
 
 /**

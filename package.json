@@ -1,6 +1,6 @@
 {
   "name": "vizfootprint",
-  "version": "2.0.0",
+  "version": "2.19.0",
   "private": true,
   "description": "Experimental Beta: Causal/agent provenance layer for coordinated interactive visualization — cause-tagged clauses on a selection port (built-in, or Mosaic behind an optional adapter), append-only branching provenance, declared analyses with online FDR. Part of the footprintjs family.",
   "type": "module",
@@ -15,6 +15,10 @@
     ".": {
       "types": "./dist/agent/index.d.ts",
       "default": "./dist/agent/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser/index.d.ts",
+      "default": "./dist/browser/index.js"
     },
     "./agent": {
       "types": "./dist/agent/index.d.ts",
@@ -82,6 +86,7 @@
     "dist",
     "src",
     "examples/profile-data.mjs",
+    "examples/selection-history.mjs",
     "examples/group-profile-data.mjs",
     "examples/profile-semantics.mjs",
     "examples/field-namespace.mjs",

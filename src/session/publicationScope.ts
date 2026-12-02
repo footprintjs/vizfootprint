@@ -1,3 +1,4 @@
+import { commitForPublication } from '../log/appendGuard.js';
 import type { CauseSelectionSession, CommitInput, CommitRecord } from '../log/index.js';
 import type { CauseClause } from '../selection/index.js';
 
@@ -31,7 +32,7 @@ export class PublicationScope {
 
   commit(input: CommitInput, afterPublication?: (landed: Landed) => void): Landed {
     if (this.#closed) throw new Error('vizfootprint: a closed publication scope cannot land another record');
-    const landed = this.log.commit(input, { deferPublication: true });
+    const landed = commitForPublication(this.log, input);
     // Ownership precedes every caller's landed/ref/fold callback.
     this.#records.push(landed.record);
     if (afterPublication !== undefined) this.#effects.push(() => afterPublication(landed));

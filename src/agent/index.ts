@@ -1,7 +1,7 @@
 /**
  * vizfootprint/agent (L5) — the agent-driving surface. The three-beat grammar,
- * family-symmetric with hcifootprint (`buildNavigationGraph → createSession →
- * skillsAsTools`): **declare → connect → serve**.
+ * shared with hcifootprint (`buildNavigationGraph → createSession →
+ * serveToAgent`): **declare → connect → serve**.
  *
  *   buildDashboard(def)          → Dashboard          // declare (offline, no API key)
  *     .createSession(opts?)      → InteractionSession  // connect (one live session)
@@ -12,7 +12,16 @@
  * imported — so this entry stays SDK-free.
  */
 
-export { vizAsTools, HIDDEN_NOT_ERASED } from './vizAsTools.js';
+export type { VizToolNameStyle } from './toolNames.js';
+export { openWalkSelectionReader } from './walkSelection/reader.js';
+export type { PreparedWalkSelection, WalkSelectionOptions } from './walkSelection/reader.js';
+export type { WalkSelectionAsk, WalkSelectionGrant } from './walkSelection/authority.js';
+export { openPointApproval } from './pointApproval/owner.js';
+export type { PointApprovalAsk, PointAppendReceipt, PointWriteGrant, PointAuditGrant } from './pointApproval/owner.js';
+export type { VizDescriptorOptions } from './vizAsTools.js';
+export { vizAsTools, vizToolDescriptors, vizToolNames, HIDDEN_NOT_ERASED } from './vizAsTools.js';
+export { checkVizResult, VIZ_TOOL_OUTPUT_SCHEMAS } from './compareResult.js';
+export type { VizCompareToolResult, VizResultCheck, VizResultLimits } from './compareResult.js';
 export type {
   VizTool,
   VizToolResult,
@@ -29,6 +38,9 @@ export type {
   VizProposeChartResult,
   VizPortRefusal,
 } from './vizAsTools.js';
+export type { OverviewReadGrant } from './port.js';
+export type { SelectionHistoryGrant } from '../session/selectionHistoryReader.js';
+export type { SelectionHistoryTool } from './selectionChanges.js';
 export { whatLanded } from './landed.js';
 export type { CompactAnalysisOptions, CompactAnalysisProjection, CompactAnalysisOutput, VizCompactAnalysisResult,
   AnalysisOutputDescriptor, AnalysisRetrievalReference } from './compactAnalysis.js';
@@ -41,7 +53,7 @@ export type { VizLanded } from './landed.js';
 export { SURFACE_PARTS, SURFACE_PART_NAMES, PART_SCOPES, PART_STABILITIES, CACHE_CLASSES, cacheClassOf } from './surfaceParts.js';
 export type { SurfacePart, PartScope, PartStability, CacheClass } from './surfaceParts.js';
 export { applySurfaceDelta, isListDelta, ENVELOPE_KEYS } from './narrow.js';
-export type { Omission, OmissionReason, SinceDisclosure, ListDelta, ApplyResult } from './narrow.js';
+export type { Omission, OmissionReason, SinceDisclosure, OverviewPositionDisclosure, ListDelta, ApplyResult } from './narrow.js';
 export type { AnswerBasis } from './basis.js';
 
 // Re-export the declare + connect halves so `vizfootprint/agent` is the one L5 entry.
@@ -121,3 +133,6 @@ export type {
   ChartView,
   ChartInfo,
 } from '../session/index.js';
+
+export { openRecentActs } from './recentActs.js';
+export type { PreparedRecentActs, RecentActsRoute, RecentCut, RecentRowGrant } from './recentActs.js';

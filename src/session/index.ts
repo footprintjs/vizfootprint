@@ -34,6 +34,7 @@ export type {
   SessionOptions,
   DeclareAnalysisOptions,
   Overview,
+  OverviewOptions,
   ReachingClause,
   ViewQuery,
   ViewQueryResult,
@@ -119,3 +120,15 @@ export { VIEW_QUERY_DEFAULT_LIMIT } from './session.js';
 export { exportWindows, exportFromSession, tabularText, cellString, EXPORT_PAGE_ROWS, EXPORT_ROW_CEILING } from './export.js';
 export type { ExportFormat, ExportWindow, ExportRefusal, ExportWalkRefusal, ExportAsk, ExportReceipt, ExportOptions, ExportResult } from './export.js';
 export type { RestorableSaved, RestorableBookmark, RestoreResult, SavedClause, SavedSelection, SavedStore, Bookmark, BookmarkStore } from '../def/types.js';
+
+export { grantPathEventOrigins } from './orderedHistory/pathOrigin/grant.js';
+export type { PathEventOriginGrant } from './orderedHistory/pathOrigin/grant.js';
+export { openOrderedHistory, restoreOrderedHistory, ORDERED_ACT_KINDS } from './orderedHistory/journal.js';
+export type { OrderedHistory, OrderedActKind, Checkpoint, OrderedHistoryOptions, OrderedHistoryOpenOptions, OrderedHistoryRestoreOptions } from './orderedHistory/journal.js';
+export { openHistoryReader, openValueOmissionReader } from './orderedHistory/reader.js';
+export type { HistoryGrant, NativeLinkConsumer, NativeMatchConsumer, NativeUndoConsumer, ValueOmissionConsumer, ReaderState, ReaderStore, ReaderTransaction } from './orderedHistory/reader.js';
+
+export type { ValueOmissionGrant, ValueOmissionPermissions } from './orderedHistory/valueOmission/projection.js';
+
+export { openColumnHistory, reopenColumnHistory } from './columnHistory/owner.js';
+export type { ColumnHistoryExtension, ColumnHistoryPublication, ColumnHistoryReader, ColumnHistoryTicket } from './columnHistory/owner.js';

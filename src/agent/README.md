@@ -413,6 +413,16 @@ dashboard with no links in it — and the model will write the sentence *"nothin
 is linked here"* with complete confidence. `omitted` is what makes those two
 different.
 
+### Recorded selection actors
+
+A host can set `vizAsTools(session, { selectionActors: true })` to include actors
+in the ordinary `activeSelections` and `clearedSelections` parts of
+`whats_here`. Active rows take `requestedBy` and `computedBy` from their
+landing commit. Cleared rows keep `clearedBy` as the clearing commit ID and
+add its requester as `clearedByActor`. If the corresponding commit is
+unavailable, its actor fields are absent. Hosts reading the session directly can
+use `session.overview({ selectionActors: true })`.
+
 ### `of` — the parts this reader wants
 
 ```ts
@@ -552,8 +562,8 @@ together, and the rule for doing that must be the library's, not each reader's
 own.
 
 **And when a delta cannot be proven, it is not guessed.** The port remembers
-the full answer at the last four positions it answered at. A `since` naming any
-other position is served in FULL, and says so:
+the full answer at the last four positions it answered at. Without `of`, a `since`
+naming any other position returns the whole overview and says so:
 
 ```ts
 delta.since;
@@ -568,6 +578,45 @@ moves the answer without moving the cursor makes one position name two
 different answers. The port marks that position ambiguous, for good: a reader
 holds one of the two and nothing here can tell which, so a delta from it is
 refused rather than computed against a coin flip.
+
+### Reading the same overview again after a bookmark
+
+A browser host can open a port for one authenticated reader and return its current grant from
+`readPosition`. The grant authorizes the complete ordinary overview of this exact live session.
+An optional `selectionActors: true` must be enabled on both the port and the grant to add actor
+fields. The host owns the reader identity, projection and policy revision.
+
+```ts
+const port = vizAsTools(session, { readPosition: () => currentGrant });
+const first = await port.call('viz.whats_here');
+const basis = first.basis as AnswerBasis;
+const reply = await port.call('viz.whats_here', { since: basis.readPosition });
+```
+
+Keep the supplied grant object stable for its lifetime. Replace it on an authorization change
+and return `undefined` on revocation. A change while an overview is being computed discards
+that projection. If the reader ID stays the same, the port computes the new projection once.
+A different reader ID, revocation, an unavailable grant or a second change returns
+`READ_POSITION_UNAVAILABLE` to the pending call. A successor reader can start a fresh call.
+
+The last four distinct complete answers have opaque positions. Use `basis.readPosition`
+in `since` for overview deltas and `asOf` for selection offers. Positions expire on a
+new grant, a new port, eviction or reload.
+
+When you omit `of`, a `delta` applies to the complete baseline named by `since`. On a
+miss (including a foreign position or an offer stamp), `since.served` is `full`.
+Replace your baseline with that full reply after removing its `since` metadata, and
+keep its `basis.readPosition` for the next read.
+
+An explicit `of` returns only the requested parts and issues no position. If the position
+is unavailable, `since.served` is `partial` and `since.reason` is `not-held`. For example,
+`{ of: ['time'], since: missingPosition }` returns the time part and the omission list.
+Use that reply for the requested fields and keep your existing complete baseline.
+A subset delta from a held position also updates only the requested fields. To establish
+a new complete baseline, request an unrestricted overview (omit `of`).
+
+The port checks the grant when it produces the answer. A host that queues
+an answer for later transmission owns the permission check at that later handoff.
 
 ---
 
@@ -587,3 +636,45 @@ be parsed or dispatched on.
 Pinned by `servedAnswer.test.ts` (the first four clauses, one describe block
 each), by `lens.test.ts` and `sinceConformance.test.ts` (the fifth), and by the
 menu-stability row in `bench/surface`.
+
+## Reading committed scalar selections
+
+Install the candidate Viz archive and its FootPrintJS peer in the consumer. The runnable example imports only `vizfootprint/agent` and uses one live dashboard session. With an archive at `./vizfootprint-2.0.0.tgz`, run:
+
+```sh
+npm install ./vizfootprint-2.0.0.tgz footprintjs@14.0.0
+node node_modules/vizfootprint/examples/selection-history.mjs
+```
+
+Register the extra tool when the host can authorize historical reads of specific fields:
+
+```ts
+const grant = Object.freeze({
+  session, revision: 'catalog-v1', reader: 'agent' as const,
+  allows: (view: string, field: string) => view === 'bar' && field === 'category',
+});
+const port = vizAsTools(session, { as: 'agent', selectionHistory: () => grant });
+const history = port.selectionHistory;
+const baseline = JSON.parse(history.read({ mode: 'rebaseline' })).baseline;
+// Later, after a human or agent has selected a value in this session:
+const body = history.read({ after: baseline });
+```
+
+Forward `body` unchanged as the tool-result text. The MCP adapter forwards the same admitted representation. A host that needs structured data can call `await port.call(history.name, args)`. Registering this option adds one fixed descriptor, normally `viz.selection_changes`. To expose only the read to a remote caller, register just that descriptor and forward calls to `history.read`. The ordinary port also exposes mutating tools.
+
+A ready reply returns the complete granted interval of supported point selections, including repeated values, in commit order. `changedByOthers` lists commits requested by actor classes other than the host's reader class. The complete body is bounded at 8,192 UTF-8 bytes and 20 entries, with a 256-record lookup bound. A refusal reports availability of an explicit reset. A successful reset acknowledges that past history was skipped. An unavailable interval supplies no partial rows.
+
+Pass the live session object in the grant. Independent dashboards can issue identical session labels. Markers belong to one live port, session, revision and ancestor path. Each port retains its last eight issued markers. A new port or reload requires a fresh baseline. Supply the same immutable grant object while permission continues, withdraw it or replace it when permissions change, and create a new port for a new grant. Dispose of the historical read with `history.dispose()` when its registration ends.
+
+### Returning to ordered acts
+
+A host can pass an ordered history reader to `vizAsTools(session, { acts: reader })`. The model can then request `viz.whats_here` with `{ of: ['acts'] }`. The ordinary nine descriptors and state delta use their existing formats. Ask for state and acts in separate calls.
+
+The host qualifies a window, persists the delivery ID from `reader.issue()`, and supplies that ID as `historyDeliveryId` alongside its `toolCallId` in the call context. Serialize the returned page with `JSON.stringify(result, null, 1)` for the reader’s 8,192-byte UTF-8 limit. The host calls `reader.accept(id)` only after its receiver durably accepts that delivery. Reopening requires a trusted checkpoint, a current grant for the restored session and the same reader store. An unqualified, foreign or expired delivery returns an unavailable result.
+
+
+### Static tool discovery
+
+A host can call `vizToolDescriptors()` from `vizfootprint/agent` before a dashboard exists. The result is an independent copy of the same nine descriptors exposed by a default port. To describe the optional scalar history tool, pass `selectionHistory: true` and register the corresponding grant on the live port.
+
+Use `names: 'api-safe'` on discovery and on `vizAsTools` to serve the same provider-compatible spelling. Names fit the 64-character provider limit or construction throws. The default Viz namespace uses bare tool names in this mode. Custom namespaces preserve punctuation and Unicode identities in the encoding. A host converting a dotted source name can use `vizToolNames({ namespace, style: 'api-safe' })`. Its `encode` method accepts a canonical name such as `viz.whats_here`. Its `decode` method returns the canonical name for a member of that menu and `undefined` for other names. Hosts still enforce their read or write policy at dispatch.

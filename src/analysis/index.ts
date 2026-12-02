@@ -13,6 +13,7 @@
  */
 
 export { defineAnalysis, validateAnalysisDef, AnalysisDefError } from './defineAnalysis.js';
+export { readRecordedScalar } from './scalarProvenance/index.js';
 export {
   formulaAnalysis,
   parseFormula,

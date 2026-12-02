@@ -244,4 +244,28 @@ describe('D30 — cell-select MCP parity (the compound cell rides the same wire)
     expect(selections[0]!.kind).toBe('cell');
     expect(selections[0]!.fields).toEqual(['price', 'category']);
   });
+
+  it('serves the exact admitted history text and keeps a failed host lookup bounded', async () => {
+    const session = freshSession();
+    const grant = { session, reader: 'agent' as const, revision: '1', allows: () => true };
+    let fail = false;
+    const client = await connectClient(session, { as: 'agent', selectionHistory: () => grant,
+      executionContext() { if (fail) throw Error('private host detail'); return { toolCallId:'history-read' }; },
+    });
+    try {
+      expect((await client.listTools()).tools.at(-1)?.name).toBe('viz.selection_changes');
+      const call = () => client.callTool({name:'viz.selection_changes'});
+      const response = await call();
+      const content = response.content as {type:string; text:string}[];
+      const body = content[0]!.text;
+      expect(JSON.parse(body)).toMatchObject({status:'ready',entries:[]});
+      expect(body).toBe(JSON.stringify(JSON.parse(body),null,1));
+      fail = true;
+      const refused = await call();
+      expect(refused.isError).toBe(true);
+      expect(refused.content).toEqual([{type:'text',text:'Selection history is unavailable.'}]);
+    } finally {
+      await client.close();
+    }
+  });
 });

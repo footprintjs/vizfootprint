@@ -43,10 +43,10 @@ scorer completed merely because it was cancelled.
 ## Importing it
 
 The library is `private` and always will be, but it is importable by name.
-`npm run build` emits `dist/`, and sixteen doors are declared in `package.json`'s
+`npm run build` emits `dist/`, and seventeen doors are declared in `package.json`'s
 `exports` map — `vizfootprint` (the L5 entry) plus `/agent`, `/def`, `/session`,
 `/analysis`, `/source`, `/source/file`, `/data`, `/cause`, `/selection`, `/mosaic`,
-`/prose`, `/log`, `/branches`, `/renderer` and `/mcp`.
+`/prose`, `/log`, `/branches`, `/renderer`, `/mcp` and `/browser`.
 
 ```ts
 import { buildDashboard, vizAsTools } from 'vizfootprint';
@@ -57,6 +57,12 @@ A relative path into `src/` is not a door and stops resolving the moment it
 crosses out of this package. Which symbol belongs on a barrel, which earns a
 subpath, and why the two resolutions (`dist/` outside, `src/` in a test run) are
 one list twice: [`PACKAGING.md`](PACKAGING.md).
+
+For a browser registrar, use `registerVizFrontendTools` from
+`vizfootprint/browser` with an existing port and the current host grant.
+It exposes scalar point selections and live path names. The host authorizes
+the full projection and rechecks authority at send. See the
+[browser registration contract](src/browser/README.md).
 
 Node.js 22 or newer is required. The host supplies the required `footprintjs ^14.0.0`
 peer; development uses engine 14.0.0. Viz executes the host's analysis charts, so

@@ -1135,6 +1135,9 @@ export interface SelectionInfo {
   readonly fields?: readonly [string, string];
   /** The commit that landed this selection (a live selection only) — what a note, a bring-over or a saved selection names. */
   readonly commitId?: string;
+  /** Recorded requester and computer from the live selection's landing commit, if opted in. */
+  readonly requestedBy?: Actor;
+  readonly computedBy?: Actor;
   /**
    * THE CONSUMERS THIS CLAUSE REACHED AND COULD NOT BE JUDGED ON — keyed by the
    * consumer's ADDRESS (a viewId, or `view~layer`), one {@link NarrowedAt} each.
@@ -1202,6 +1205,8 @@ export interface Offer {
 export interface ClearedSelectionInfo extends SelectionInfo {
   /** The commit that cleared it. */
   readonly clearedBy: string;
+  /** Recorded requester from the clearing commit, if opted in. */
+  readonly clearedByActor?: Actor;
 }
 
 /** An analysis's readiness (D12 guards+skills framing): can it run at the current cursor? */
@@ -1555,6 +1560,11 @@ export interface TableInfo {
     readonly measures: readonly string[];
     readonly at: string;
   };
+}
+
+export interface OverviewOptions {
+  /** Include the recorded actors when the selection's landing or clearing commit is available. */
+  readonly selectionActors?: boolean;
 }
 
 /** The structured payload `whats_here` projects. All app content lives in DATA fields. */
