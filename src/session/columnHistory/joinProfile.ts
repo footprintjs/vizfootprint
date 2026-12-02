@@ -1,3 +1,4 @@
+import { holdsLayerMarker, layerAddress } from '../../def/layerAddress.js';
 import type { DashboardDef } from '../../def/types.js';
 import { stableJson } from '../../def/revision.js';
 import { digest } from '../orderedHistory/journal.js';
@@ -39,7 +40,7 @@ export function joinProfile(input: DashboardDef) {
   const layer = layers[0]!;
   requireProof(only(layer, ['layerId', 'table', 'chartKind', 'channels', 'initial']) &&
     layer.table === addedTable && typeof layer.layerId === 'string' && layer.layerId.length > 0 &&
-    ![baseView, addedView].some(view => view.includes('~')) && !layer.layerId.includes('~'));
+    ![baseView, addedView].some(holdsLayerMarker) && !holdsLayerMarker(layer.layerId));
   const added = fixedInlineProfile({
     data: { [addedTable]: def.data[addedTable]! }, actors: { [addedView]: def.actors[addedView]! },
     encodings: [{ viewId: addedView, chartKind: layer.chartKind, channels: layer.channels, initial: layer.initial }],
@@ -56,7 +57,7 @@ export function joinProfile(input: DashboardDef) {
     analysis.builtin === 'groupBy' && (analysis.id === undefined || analysis.id === analysisId) &&
     added.columns.includes(analysis.by) &&
     added.columns.includes(analysis.measure));
-  const layerView = addedView + '~' + layer.layerId;
+  const layerView = layerAddress(addedView, layer.layerId);
   const names = [baseTable, addedTable, baseView, addedView, layerView, analysisId, analysis.name ?? 'by_' + analysis.by];
   requireProof(new Set(names).size === names.length);
   return { def, original, prefix: prefixOf(original), proof: checkpointProfile(def, [original, added]),

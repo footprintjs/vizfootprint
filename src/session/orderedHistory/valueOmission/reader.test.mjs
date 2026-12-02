@@ -539,3 +539,42 @@ describe('value omission at the native ordered-reader genesis', () => {
     ]);
   });
 });
+
+it('validates the enrolled native input and the exact durable window policy', async () => {
+  const history = openOrderedHistory(create(), identity);
+  await select(history, { value: 'Formal' });
+  const store = memoryStore();
+  const transport = host();
+  const endpoint = {};
+  const consumer = {
+    format: 'value-omission-v1', inboxId: 'inbox', receiver: endpoint,
+    currentReceiver: () => endpoint, hasApplied: () => false, openPartition: () => true,
+  };
+  expect(() => openValueOmissionReader(history, store, () => undefined, { ...consumer, format: 'wrong' }))
+    .toThrow('value omission receiver format unavailable');
+  expect(() => openValueOmissionReader(history, store, () => undefined, consumer))
+    .toThrow('value omission grant or native history unavailable');
+
+  let allows = true;
+  const { reader } = transport.open(history, store, () => allows ? allowed : {});
+  expect(reader.qualify()).toBe('ready');
+  allows = false;
+  expect(reader.issue()).toBeUndefined();
+  allows = true;
+  const id = reader.issue();
+  const body = reader.page(id);
+  transport.apply(id, body);
+  expect(reader.accept(id)).toBe('accepted');
+  const done = store.snapshot();
+  const [key, durable] = done[0];
+
+  const crossed = memoryStore([[key, {
+    ...durable,
+    receipts: { ...durable.receipts, [id]: {
+      ...durable.receipts[id], omissionApplication: { id, body: '{}' },
+    } },
+  }]]);
+  const after = crossed.snapshot();
+  expect(transport.open(history, crossed).reader.accept(id)).toBe('unavailable');
+  expect(crossed.snapshot()).toEqual(after);
+});

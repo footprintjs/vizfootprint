@@ -2,9 +2,8 @@ import type { CommitRecord } from '../../../log/log.js';
 
 type Scalar = null | boolean | number | string;
 type WireValue = Scalar | Scalar[] | { values: Scalar[]; exclude?: boolean } | undefined;
-type ValueProjection =
-  | { value: WireValue }
-  | { issue: 'unsupported' | 'too-large' };
+type ValueIssue = { issue: 'unsupported' | 'too-large' };
+type ValueProjection = { value: WireValue } | ValueIssue;
 
 function scalar(input: unknown): input is Scalar {
   return input === null || typeof input === 'boolean' || typeof input === 'string' ||
@@ -17,7 +16,10 @@ function flat(input: unknown, limit: number): ValueProjection {
     if (typeof input === 'string' && input.length > limit) return { issue: 'too-large' };
     return { value: input };
   }
-  if (!Array.isArray(input)) return { issue: 'unsupported' };
+  return Array.isArray(input) ? flatArray(input, limit) : { issue: 'unsupported' };
+}
+
+function flatArray(input: readonly unknown[], limit: number): { value: Scalar[] } | ValueIssue {
   const length = Object.getOwnPropertyDescriptor(input, 'length')?.value;
   if (typeof length !== 'number' || !Number.isSafeInteger(length) || length < 0) return { issue: 'unsupported' };
   if (length > limit) return { issue: 'too-large' };
@@ -43,8 +45,7 @@ export function projectValue(record: CommitRecord, value: unknown, kind: string,
   const exclude = Object.getOwnPropertyDescriptor(value, 'exclude');
   if (!items || !('value' in items) || !Array.isArray(items.value) ||
       (exclude && (!('value' in exclude) || typeof exclude.value !== 'boolean'))) return { issue: 'unsupported' };
-  const projected = flat(items.value, limit);
+  const projected = flatArray(items.value, limit);
   if ('issue' in projected) return projected;
-  if (!Array.isArray(projected.value)) return { issue: 'unsupported' };
   return { value: { values: projected.value, ...(exclude && { exclude: exclude.value as boolean }) } };
 }

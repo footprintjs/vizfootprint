@@ -217,3 +217,92 @@ describe('ordered omission admitted by a committed join', () => {
     expect(store.snapshot()).toEqual(before);
   });
 });
+
+it('refuses a malformed source key without admitting a partition', async () => {
+  const { history, transition } = await fixture({ suffix: false });
+  const hostWithUnreadableKey = host({ ...transition, sourceReaderKey: '{' });
+  const store = memoryStore(saved(transition));
+  expect(() => open(history, store, hostWithUnreadableKey.bind(history)))
+    .toThrow('joined omission transition unavailable');
+  expect(store.snapshot()).toEqual(saved(transition));
+});
+
+it('refuses a lost joined row during qualification and accepted receipt recovery', async () => {
+  const { history, transition } = await fixture();
+  const transport = host(transition);
+  const original = memoryStore(saved(transition));
+  let active = original;
+  const store = { transaction: (...args) => active.transaction(...args) };
+  const reader = open(history, store, transport.bind(history));
+  const missing = memoryStore();
+  active = missing;
+  expect(reader.qualify()).toBe('unavailable');
+  expect(missing.snapshot()).toEqual([]);
+  active = original;
+  expect(reader.qualify()).toBe('ready');
+  const id = reader.issue();
+  const body = reader.page(id);
+  transport.inbox.set(id, body);
+  expect(reader.accept(id)).toBe('accepted');
+
+  const accepted = original.snapshot();
+  const [key, durable] = accepted[0];
+  for (const replacement of [
+    undefined,
+    { ...durable.state, position: transition.position, anchor: transition.anchor },
+  ]) {
+    active = memoryStore([[key, { ...durable, state: replacement }]]);
+    const before = active.snapshot();
+    expect(reader.accept(id)).toBe('unavailable');
+    expect(active.snapshot()).toEqual(before);
+  }
+  active = original;
+  expect(reader.accept(id)).toBe('accepted');
+  expect(original.snapshot()).toEqual(accepted);
+});
+
+it('withholds a denied joined cut when the decision ends its current custody', async () => {
+  const { history, transition } = await fixture();
+  const transport = host(transition);
+  const store = memoryStore(saved(transition));
+  const connection = transport.bind(history);
+  let suspend = false;
+  const grant = { ...connection.current(), decide() {
+    if (suspend) {
+      transport.publish(undefined);
+      return {};
+    }
+    return allowed;
+  } };
+  const reader = open(history, store, { ...connection, current:() => grant });
+  const before = store.snapshot();
+  suspend = true;
+  expect(reader.qualify()).toBe('unavailable');
+  expect(store.snapshot()).toEqual(before);
+  suspend = false;
+  transport.publish(transition);
+  expect(reader.qualify()).toBe('ready');
+});
+
+it('does not issue a new empty joined window if custody ends during the store read', async () => {
+  const { history, transition } = await fixture({ suffix:false });
+  const transport = host(transition);
+  const original = memoryStore(saved(transition));
+  let suspend = false;
+  const store = { transaction(key, apply) {
+    return original.transaction(key, tx => apply({ ...tx, read() {
+      if (suspend) transport.publish(undefined);
+      return tx.read();
+    } }));
+  } };
+  const reader = open(history, store, transport.bind(history));
+  expect(reader.qualify()).toBe('ready');
+  const before = original.snapshot();
+  suspend = true;
+  expect(reader.issue()).toBeUndefined();
+  expect(original.snapshot()).toEqual(before);
+  suspend = false;
+  transport.publish(transition);
+  const id = reader.issue();
+  expect(JSON.parse(reader.page(id))).toMatchObject({status:'ready', delivery:id, acts:[]});
+});

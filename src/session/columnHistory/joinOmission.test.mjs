@@ -143,6 +143,21 @@ if (phase) {
     }
   });
 
+  it('leaves the joined fixture without genesis admission or a stale grant', async () => {
+    let app = host(await original());
+    await publish(app, {});
+    app = app.cold();
+    const endpoint = app.markerReceiver();
+    expect(endpoint.current()).toBeDefined();
+    expect(endpoint.consumer.currentReceiver()).toBe(endpoint.consumer.receiver);
+    expect(() => endpoint.consumer.openPartition()).toThrow('joined partition must come from publication');
+    app.replaceEndpoint();
+    expect(endpoint.current()).toBeUndefined();
+    expect(endpoint.consumer.currentReceiver()).not.toBe(endpoint.consumer.receiver);
+    app.cold();
+    expect(endpoint.consumer.currentReceiver()).toBeUndefined();
+  });
+
   it('refuses a used marker inbox and a mismatched publication on reopen',async () => {
     const snapshot = await original();
     const blocked = host({...structuredClone(snapshot),inboxes:{[trialInbox]:'elsewhere'}});

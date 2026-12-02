@@ -251,5 +251,6 @@ if (process.env.VIZ_JOIN_PHASE) {
     const reopened = await reopenJoinHistory(update.definition,target.identity,reopenedApp.options,target.checkpoint);
     expect((await reopened.select('category','B')).commit.id).toBe('s42');
     expect(await reopened.restoreSaved([saved])).toEqual(unavailable);
+    expect(await reopened.forgetSaved('spent')).toEqual(unavailable);
   });
 }
