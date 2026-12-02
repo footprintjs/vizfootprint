@@ -13,6 +13,9 @@
  */
 
 export type { VizToolNameStyle } from './toolNames.js';
+export { openWalkSelectionReader } from './walkSelection/reader.js';
+export type { PreparedWalkSelection, WalkSelectionOptions } from './walkSelection/reader.js';
+export type { WalkSelectionAsk, WalkSelectionGrant } from './walkSelection/authority.js';
 export { openPointApproval } from './pointApproval/owner.js';
 export type { PointApprovalAsk, PointAppendReceipt, PointWriteGrant, PointAuditGrant } from './pointApproval/owner.js';
 export type { VizDescriptorOptions } from './vizAsTools.js';

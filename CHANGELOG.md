@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add a separately enrolled local walk-selection reader for trusted Viz hosts. Hosts can authorize the current walk count and sample independently from bounded pages of the exact native commit. A prepared page must still belong to its issued handle when delivered.
 - An opt-in ordered-history receiver can acknowledge an authorized act with a value-omitted marker and continue to later acts. The host separately authorizes the marker, reason and exact byte count.
 
 ## 2.17.0 — 2026-12-01
