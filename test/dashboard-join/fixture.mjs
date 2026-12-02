@@ -236,6 +236,126 @@ async function recover(h) {
   return {position:23,applications:before.applications.length,publications:before.publications,
     receipts:Object.keys(before.receipts).length,bytes:Buffer.byteLength(delivery.body),delivery:delivery.id};
 }
+async function refuseEnrollment(h) {
+  const initial=h.read();
+  const current=h.api.current;
+  h.api.current=()=>undefined;
+  assert.deepEqual(await create(h),unavailable);
+  h.api.current=()=>{throw Error('grant lookup failed');};
+  assert.deepEqual(await create(h),unavailable);
+  h.api.current=current;
+  const gate=h.api.withAuthority;
+  h.api.withAuthority=effect=>gate(()=>{
+    h.api.current=()=>undefined;
+    return effect();
+  });
+  assert.deepEqual(await create(h),unavailable);
+  h.api.withAuthority=gate;
+  h.api.current=current;
+  const claim=h.api.claimSource;
+  h.api.claimSource=async()=>false;
+  assert.deepEqual(await create(h),unavailable);
+  h.api.claimSource=async()=>true;
+  assert.deepEqual(await create(h),unavailable);
+  h.api.claimSource=claim;
+  assert.deepEqual(h.read(),initial);
+}
+async function refuseApplication(h) {
+  const {owner}=await restore(h);
+  const delivery=Object.values(h.read().inbox).at(-1);
+  const before=h.read();
+  const apply=h.api.applyPage;
+  h.api.applyPage=async()=>{throw Error('application outcome unavailable');};
+  assert.deepEqual(await owner.applyPending(delivery.id),unavailable);
+  h.api.applyPage=apply;
+  assert.deepEqual(await owner.applyPending('missing-delivery'),unavailable);
+  const custody=h.api.readCustody;
+  const transaction=h.api.store.transaction;
+  let remaining;
+  h.api.readCustody=stream=>remaining!==undefined && --remaining<0 ? undefined : custody(stream);
+  remaining=1;
+  assert.deepEqual(await owner.applyPending(delivery.id),unavailable);
+  assert.equal(remaining,-1);
+  for (const readsAfterTransaction of [0,1]) {
+    remaining=undefined;
+    h.api.store.transaction=(key,callback)=>{
+      const result=transaction(key,callback);
+      remaining=readsAfterTransaction;
+      return result;
+    };
+    assert.deepEqual(await owner.applyPending(delivery.id),unavailable);
+    assert.equal(remaining,-1);
+    h.api.store.transaction=transaction;
+  }
+  h.api.readCustody=custody;
+  assert.deepEqual(h.read(),before);
+}
+async function refusePublication(h) {
+  const {owner}=await restore(h);
+  const stage=async()=>{
+    const ticket=await owner.stage({definition:extended(),dataRevision:next.dataRevision},'target');
+    assert.notDeepEqual(ticket,unavailable);
+    return ticket;
+  };
+  const before=h.read();
+  const gate=h.api.withAuthority;
+  const prepare=h.api.beginPublication;
+  let ticket=await stage();
+  h.api.withAuthority=async()=>{throw Error('host gate unavailable');};
+  assert.deepEqual(await owner.publish(ticket),unavailable);
+  h.api.withAuthority=gate;
+  ticket=await stage();
+  h.api.beginPublication=async()=>false;
+  assert.deepEqual(await owner.publish(ticket),unavailable);
+  assert.deepEqual(h.read(),before);
+  h.api.beginPublication=prepare;
+
+  // The reader drains a new side act while the selected durable checkpoint stays put.
+  await owner.bookmark('unpersisted');
+  const id=await issue(owner);
+  assert.equal(JSON.parse(await owner.page(id)).acts.length,1);
+  assert.equal(await owner.applyPending(id),'applied');
+  assert.equal(await owner.accept(id),'accepted');
+  ticket=await stage();
+  const changed=h.read();
+  assert.deepEqual(await owner.publish(ticket),unavailable);
+  assert.deepEqual(h.read(),changed);
+}
+async function mismatchedFence(h, outcome) {
+  const {owner}=await restore(h);
+  const ticket=await owner.stage({definition:extended(),dataRevision:next.dataRevision},'target');
+  assert.notDeepEqual(ticket,unavailable);
+  const before=h.read();
+  let commits=0;
+  if (outcome==='missing') h.api.beginPublication=async()=>true;
+  h.api.commitPublication=async()=>{
+    commits++;
+    return 'refused';
+  };
+  assert.deepEqual(await owner.publish(ticket),unavailable);
+  const after=h.read();
+  assert.equal(after.publications,0);
+  if (outcome==='missing') {
+    assert.equal(commits,0);
+    assert.deepEqual(after,before);
+  } else {
+    assert.equal(commits,1);
+    assert.deepEqual(after.selected.source,before.selected);
+    assert.deepEqual(await restore(h,before.selected.checkpoint),unavailable);
+    assert.deepEqual(h.read(),after);
+  }
+  assert.deepEqual(await owner.qualify(),unavailable);
+}
+async function refuseSuccessor(h) {
+  const before=h.read();
+  const options={mode:'reopen-successor',definition:extended(),identity:next,host:h.api,
+    checkpoint:before.selected.checkpoint,receiver:h.receiver()};
+  const binding=options.receiver;
+  const crossed={...binding,custody:{...binding.custody,transition:{...binding.custody.transition,transitionId:'crossed'}}};
+  assert.deepEqual(await openDashboardJoin({...options,receiver:crossed}),unavailable);
+  assert.deepEqual(await openDashboardJoin({...options,identity:{...next,generation:'other'}}),unavailable);
+  assert.deepEqual(h.read(),before);
+}
 export async function phase(path, name) {
   const host=openHost(path);
   try {
@@ -244,7 +364,8 @@ export async function phase(path, name) {
     if (name==='crashAccept') {host.exitAfter('ack');return await send(host);}
     const phases={first,drain,resolvePending:pending,handoff,append,send,recover,applySuccessor,acceptSuccessor,
       crossFirst:h=>crossedSuccessor(h,false),crossRecover:h=>crossedSuccessor(h,true),
-      occupied:h=>occupied(h,true),bound:h=>occupied(h,false)};
+      occupied:h=>occupied(h,true),bound:h=>occupied(h,false),refuseEnrollment,refuseApplication,refusePublication,refuseSuccessor,
+      missingFence:h=>mismatchedFence(h,'missing'),unresolvedRefusal:h=>mismatchedFence(h,'unresolved')};
     return await (phases[name]?.(host) ?? publish(host,name));
   } finally {host.close();}
 }

@@ -40,3 +40,18 @@ it('reopens the exact applied prefix and joined suffix without duplicate applica
     for (const stage of ['first','drain','immediate','handoff']) await phase(success,stage);
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+it.each([
+  ['unproved enrollment', ['refuseEnrollment']],
+  ['unproved application', ['first','refuseApplication']],
+  ['stale publication', ['first','drain','refusePublication']],
+  ['crossed successor', ['first','drain','immediate','refuseSuccessor']],
+  ['missing publication fence', ['first','drain','missingFence']],
+  ['unresolved publication refusal', ['first','drain','unresolvedRefusal']],
+])('withholds %s at the public door', async (_case, stages) => {
+  const dir=mkdtempSync(join(tmpdir(),'viz-join-refusals-'));
+  try {
+    const path=join(dir,'case.sqlite');
+    for (const stage of stages) await phase(path,stage);
+  } finally {rmSync(dir,{recursive:true,force:true});}
+});
