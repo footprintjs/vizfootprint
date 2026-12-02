@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import * as sessionExports from 'vizfootprint/session';
 import { buildDashboard } from 'vizfootprint/def';
@@ -61,6 +62,10 @@ function host(transition) {
   const policyIds = [];
   return {
     admissions, policyIds, inbox,
+    apply(history, id, body) {
+      inbox.set(id, {key:transition.targetReaderKey, id, body, from:3, through:5,
+        fromAnchor:history.witness(3), anchor:history.witness(5)});
+    },
     bind(history, expected = transition) {
       const receiver = {};
       endpoint = receiver;
@@ -76,8 +81,12 @@ function host(transition) {
         current: () => grant,
         consumer: {
           format: 'value-omission-v1', receiver, inboxId, currentReceiver: () => endpoint,
-          hasApplied: (id, body) => inbox.get(id) === body,
+          hasApplied: (id, body) => inbox.get(id)?.body === body,
           openPartition: () => { admissions.push('genesis'); return true; },
+        },
+        recovery: {
+          hasApplied: page => isDeepStrictEqual(inbox.get(page.id), page),
+          mayCreatePage: () => { throw Error('joined pages use omission admission'); },
         },
         custody: {
           transition: expected,
@@ -90,8 +99,8 @@ function host(transition) {
   };
 }
 
-function open(history, store, { current, consumer, custody }) {
-  return openJoinedValueOmissionReader(history, store, current, consumer, custody);
+function open(history, store, { current, consumer, custody, recovery }) {
+  return openJoinedValueOmissionReader(history, store, current, consumer, custody, recovery);
 }
 const state = store => store.snapshot()[0][1];
 
@@ -100,7 +109,11 @@ describe('ordered omission admitted by a committed join', () => {
     const { history, transition } = await fixture();
     const store = memoryStore(saved(transition));
     const transport = host(transition);
-    const reader = open(history, store, transport.bind(history));
+    const connection = transport.bind(history);
+    expect(() => open(history, store, { ...connection, recovery: undefined }))
+      .toThrow('joined omission transition unavailable');
+    expect(store.snapshot()).toEqual(saved(transition));
+    const reader = open(history, store, connection);
     expect(transport.admissions).toEqual([]);
     expect(reader.qualify()).toBe('ready');
     const id = reader.issue();
@@ -113,10 +126,10 @@ describe('ordered omission admitted by a committed join', () => {
     expect(new Set(transport.policyIds)).toEqual(new Set([history.at(3).id, history.at(4).id]));
     expect(reader.page(id)).toBe(body);
     expect(state(store).state.position).toBe(3);
-    transport.inbox.set(id, body + ' ');
+    transport.apply(history, id, body + ' ');
     expect(reader.accept(id)).toBe('unavailable');
     expect(state(store).receipts).toEqual({});
-    transport.inbox.set(id, body);
+    transport.apply(history, id, body);
     expect(reader.accept(id)).toBe('accepted');
     expect(state(store).state).toMatchObject({ position: 5, anchor: history.witness(5), omissionTransition: transition.transitionId });
     expect(Object.keys(state(store).receipts)).toEqual([id]);
@@ -128,7 +141,8 @@ describe('ordered omission admitted by a committed join', () => {
     expect(reader.accept(id)).toBe('unavailable');
     expect(readback.accept(id)).toBe('accepted');
     expect(restoredStore.snapshot()).toEqual(store.snapshot());
-    expect([...transport.inbox.entries()]).toEqual([[id, body]]);
+    expect([...transport.inbox.keys()]).toEqual([id]);
+    expect(transport.inbox.get(id).body).toBe(body);
   });
 
   it.each([
@@ -184,7 +198,7 @@ describe('ordered omission admitted by a committed join', () => {
     const id = reader.issue();
     const body = reader.page(id);
     expect(JSON.parse(body).status).toBe('ready');
-    transport.inbox.set(id, body);
+    transport.apply(history, id, body);
     const before = store.snapshot();
     transport.publish({ ...transition, targetCheckpoint: 'e'.repeat(64) });
     expect(JSON.parse(reader.page(id))).toEqual(unavailable);
@@ -205,7 +219,7 @@ describe('ordered omission admitted by a committed join', () => {
     const id = reader.issue();
     const body = reader.page(id);
     expect(JSON.parse(body).status).toBe('ready');
-    transport.inbox.set(id, body);
+    transport.apply(history, id, body);
     expect(reader.accept(id)).toBe('accepted');
     const before = store.snapshot();
 
@@ -242,7 +256,7 @@ it('refuses a lost joined row during qualification and accepted receipt recovery
   expect(reader.qualify()).toBe('ready');
   const id = reader.issue();
   const body = reader.page(id);
-  transport.inbox.set(id, body);
+  transport.apply(history, id, body);
   expect(reader.accept(id)).toBe('accepted');
 
   const accepted = original.snapshot();

@@ -122,6 +122,18 @@ async function publish(h, mode) {
   assert.equal(state.publications,1);
   return {published:state.publications,position:21,anchor:state.selected.transition.anchor};
 }
+async function occupied(h, withDelivery) {
+  const {owner}=await restore(h);
+  const ticket=await owner.stage({definition:extended(),dataRevision:next.dataRevision},'target');
+  assert.notDeepEqual(ticket,unavailable);
+  h.occupyTargetInbox(withDelivery);
+  const before=h.read();
+  assert.equal(before.selected.kind,'source');
+  assert.deepEqual(await owner.publish(ticket),unavailable);
+  assert.deepEqual(h.read(),before);
+  assert.equal((await restore(h)).status,'source');
+  return {retained:before.keys[before.selected.readerKey].position,withDelivery};
+}
 async function pending(h) {
   const before=h.read();
   assert.deepEqual(await restore(h,before.selected.source.checkpoint),unavailable);
@@ -163,7 +175,7 @@ async function append(h) {
   assert.deepEqual(h.read(),before);
   return {position:before.keys[before.selected.readerKey].position};
 }
-async function send(h) {
+async function applySuccessor(h) {
   const {owner}=await successor(h);
   const id=await issue(owner);
   const body=await owner.page(id), page=JSON.parse(body);
@@ -172,6 +184,11 @@ async function send(h) {
   assert.equal(Object.hasOwn(page.acts[0],'value'),false);
   assert.equal(await owner.accept(id),'unavailable');
   assert.equal(await owner.applyPending(id),'applied');
+  return {id,body};
+}
+async function acceptSuccessor(h) {
+  const {owner}=await successor(h);
+  const {id,body}=Object.values(h.read().inbox).at(-1);
   assert.equal(await owner.accept(id),'accepted');
   const s=h.read(), d=Object.values(s.inbox).at(-1);
   assert.equal(d.from,21);
@@ -179,6 +196,27 @@ async function send(h) {
   assert.equal(d.fromAnchor,s.selected.transition.anchor);
   assert.equal(s.applications.length,23);
   return {id,body,position:s.keys[s.selected.readerKey].position};
+}
+async function send(h) {
+  await applySuccessor(h);
+  return acceptSuccessor(h);
+}
+async function crossedSuccessor(h, recovering) {
+  const {owner}=await successor(h);
+  const d=Object.values(h.read().inbox).at(-1);
+  assert.deepEqual([d.from,d.through],[21,23]);
+  assert.equal(h.read().keys[d.key].position,recovering ? 23 : 21);
+  const exact=h.read();
+  for (const [field,value] of [['fromAnchor','other-start'],['anchor','other-end'],['from',22],['through',22]]) {
+    await h.withCrossedInbox(async ()=>{
+      const before=h.read();
+      if (!recovering) assert.deepEqual(await owner.applyPending(d.id),unavailable);
+      assert.equal(await owner.accept(d.id),'unavailable',field);
+      assert.deepEqual(h.read(),before);
+    },d.id,field,value);
+  }
+  assert.deepEqual(h.read(),exact);
+  return {position:exact.keys[d.key].position,receipts:Object.keys(exact.receipts).length,applications:exact.applications.length};
 }
 async function recover(h) {
   const {owner}=await successor(h);
@@ -204,7 +242,9 @@ export async function phase(path, name) {
     if (name==='crashPublish') {host.exitAfter('publication');return await publish(host,'publish');}
     if (name==='crashPending') {host.exitAfter('pending');return await publish(host,'pending');}
     if (name==='crashAccept') {host.exitAfter('ack');return await send(host);}
-    const phases={first,drain,resolvePending:pending,handoff,append,send,recover};
+    const phases={first,drain,resolvePending:pending,handoff,append,send,recover,applySuccessor,acceptSuccessor,
+      crossFirst:h=>crossedSuccessor(h,false),crossRecover:h=>crossedSuccessor(h,true),
+      occupied:h=>occupied(h,true),bound:h=>occupied(h,false)};
     return await (phases[name]?.(host) ?? publish(host,name));
   } finally {host.close();}
 }

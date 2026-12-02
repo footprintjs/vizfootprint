@@ -48,7 +48,7 @@ export function host(data = {keys:{}, inbox:{}, receipts:{}, versions:{}, pointe
   function hasApplied(offer) {
     if (!current() || offer.key !== currentKey()) return false;
     const entry = data.inbox[receiptKey(offer.key,offer.id)];
-    return !!entry && entry.key === offer.key && entry.id === offer.id &&
+    return !!entry && (!data.marker || entry.inboxId === data.marker.inboxId) && entry.key === offer.key && entry.id === offer.id &&
       entry.from === offer.from && entry.through === offer.through &&
       entry.fromAnchor === offer.fromAnchor && entry.anchor === offer.anchor && entry.body === offer.body;
   }

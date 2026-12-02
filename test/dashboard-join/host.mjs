@@ -3,13 +3,13 @@ import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { isDeepStrictEqual as equal } from 'node:util';
 
-const sameDelivery = (left, right) => equal(left, right);
+const inboxSlot = id => JSON.stringify(id);
 
 export function openHost(path) {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY, body TEXT NOT NULL)');
   db.prepare('INSERT OR IGNORE INTO state VALUES (1, ?)').run(JSON.stringify({
-    selected: {kind:'unused', stream:'join'}, keys:{}, receipts:{}, inbox:{}, applications:[], publications:0, claims:0,
+    selected: {kind:'unused', stream:'join'}, keys:{}, receipts:{}, inbox:{}, inboxBindings:{}, applications:[], publications:0, claims:0,
   }));
   const read = () => JSON.parse(db.prepare('SELECT body FROM state WHERE id=1').get().body);
   function update(effect) {
@@ -34,14 +34,15 @@ export function openHost(path) {
   let afterNextRead, afterCheckpointRead, hardExit;
   const currentRecipient = () => !revoked ? endpoint : undefined;
   const inboxKey = ({key,id}) => JSON.stringify([key,id]);
-  const applied = (s, d) => sameDelivery(s.inbox[inboxKey(d)],d);
+  const ownsInbox = (s, selection) => s.inboxBindings[inboxSlot(selection.inboxId)]===selection.readerKey;
+  const applied = (s, d) => ownsInbox(s,s.selected) && equal(s.inbox[inboxKey(d)],{...d,inboxId:s.selected.inboxId});
   const selected = (s, key) => !revoked && (s.selected.kind==='source' || s.selected.kind==='successor') && s.selected.readerKey===key;
   function cutStamp(s,cut) {
     if (!selected(s,cut.key) || s.keys[cut.key]?.position!==cut.position || s.keys[cut.key]?.anchor!==cut.anchor ||
         s.keys[cut.key]?.window) return;
     const oldInbox=Object.entries(s.inbox).filter(([,x])=>x.key===cut.key);
     const oldReceipts=Object.entries(s.receipts).filter(([key])=>JSON.parse(key)[0]===cut.key);
-    if (oldReceipts.length!==oldInbox.length || oldReceipts.some(([key,r])=>!sameDelivery(s.inbox[key],r.ordinaryApplication))) return;
+    if (oldReceipts.length!==oldInbox.length || oldReceipts.some(([key,r])=>!r.ordinaryApplication || inboxKey(r.ordinaryApplication)!==key || !applied(s,r.ordinaryApplication))) return;
     return createHash('sha256').update(JSON.stringify([
       s.selected.holder,s.selected.pointer,s.selected.epoch,s.keys[cut.key],oldReceipts,grant.revision,
     ])).digest('hex');
@@ -79,8 +80,9 @@ export function openHost(path) {
     async claimSource(genesis) {
       return update(s=>{
         if (revoked || s.selected.kind!=='unused' || s.selected.stream!==genesis.identity.stream ||
-            Object.hasOwn(s.keys,genesis.readerKey) || Object.values(s.inbox).some(x=>x.inboxId===genesis.inboxId)) return false;
+            Object.hasOwn(s.keys,genesis.readerKey) || Object.hasOwn(s.inboxBindings,inboxSlot(genesis.inboxId))) return false;
         s.selected={kind:'source', ...genesis, pointer:genesis.checkpoint.sha256, holder:'old',epoch:'one'};
+        s.inboxBindings[inboxSlot(genesis.inboxId)]=genesis.readerKey;
         s.claims++;
         return true;
       });
@@ -91,10 +93,10 @@ export function openHost(path) {
     async applyPage(selection, delivery) {
       assert.ok(Object.isFrozen(delivery));
       return update(s=>{
-        if (!currentRecipient() || !equal(s.selected,selection) || delivery.key!==selection.readerKey) return false;
+        if (!currentRecipient() || !equal(s.selected,selection) || !ownsInbox(s,selection) || delivery.key!==selection.readerKey) return false;
         const key=inboxKey(delivery);
         if (Object.hasOwn(s.inbox,key)) return applied(s,delivery);
-        s.inbox[key]=delivery;
+        s.inbox[key]={...delivery,inboxId:selection.inboxId};
         s.applications.push(...JSON.parse(delivery.body).acts.map(x=>x.id));
         return true;
       });
@@ -113,17 +115,23 @@ export function openHost(path) {
     async commitPublication(plan) {
       const result=update(s=>{
         if (revoked || s.selected.kind!=='pending' || s.selected.transitionId!==plan.transition.transitionId ||
-            !equal(s.selected.source,plan.source) || Object.hasOwn(s.keys,plan.target.readerKey) ||
-            plan.transition.inboxId===plan.source.inboxId) return false;
+            !equal(s.selected.source,plan.source)) return false;
         const source=s.selected.source;
-        if (cutStamp({...s,selected:source},plan.sourceReader)!==plan.sourceStamp) return false;
+        if (Object.hasOwn(s.keys,plan.target.readerKey) || Object.hasOwn(s.inboxBindings,inboxSlot(plan.transition.inboxId)) ||
+            cutStamp({...s,selected:source},plan.sourceReader)!==plan.sourceStamp) {
+          s.selected=source;
+          delete s.attempt;
+          return 'refused';
+        }
         s.selected={kind:'successor', identity:plan.target.identity,checkpoint:plan.target.checkpoint,
           pointer:plan.target.checkpoint.sha256, holder:'new',epoch:'two',readerKey:plan.target.readerKey,
           inboxId:plan.transition.inboxId,transition:plan.transition};
+        s.inboxBindings[inboxSlot(plan.transition.inboxId)]=plan.target.readerKey;
         s.keys[plan.target.readerKey]=plan.seed;
         s.publications++;
         return true;
       });
+      if (result==='refused') return result;
       assert.equal(result,true);
       if (hardExit==='publication') process.exit(73);
       if (revokeAfterCommit) revoked=true;
@@ -148,10 +156,17 @@ export function openHost(path) {
       update(s=>{s.inbox={};});
       return Promise.resolve().then(check).finally(()=>update(s=>{s.inbox=before;}));
     },
-    withCrossedInbox(check) {
+    withCrossedInbox(check, id=Object.values(read().inbox)[0].id, field='anchor', value='other-witness') {
       const before=read().inbox;
-      update(s=>{Object.values(s.inbox)[0].anchor='other-witness';});
+      update(s=>{Object.values(s.inbox).find(page=>page.id===id)[field]=value;});
       return Promise.resolve().then(check).finally(()=>update(s=>{s.inbox=before;}));
+    },
+    occupyTargetInbox(withDelivery) {
+      update(s=>{
+        const key='foreign-reader';
+        s.inboxBindings[inboxSlot('target')]=key;
+        if (withDelivery) s.inbox[inboxKey({key,id:'foreign-delivery'})]={key,id:'foreign-delivery',inboxId:'target'};
+      });
     },
     rejectPending() {update(s=>{assert.equal(s.selected.kind,'pending');s.selected=s.selected.source;delete s.attempt;});},
     checkpoint(checkpoint) {update(s=>{assert.ok(selected(s,s.selected.readerKey));s.selected.checkpoint=checkpoint;s.selected.pointer=checkpoint.sha256;});},
@@ -159,9 +174,9 @@ export function openHost(path) {
       const admitted=endpoint;
       const transition=read().selected.transition;
       const current = (id, recipient) => {
-        const s=read().selected;
+        const state=read(), s=state.selected;
         return currentRecipient()===admitted && recipient===admitted && s.kind==='successor' &&
-          s.transition.transitionId===id ? s : undefined;
+          ownsInbox(state,s) && s.transition.transitionId===id ? s : undefined;
       };
       return {
         custody:{transition,readCurrent:(id,r)=>current(id,r)?.transition},

@@ -9,6 +9,23 @@ it('offers the owned join only through the opt-in session entry', () => {
   expect(publicSession.openDashboardJoin).toBeTypeOf('function');
   expect(publicSession.openJoinedValueOmissionReader).toBeUndefined();
 });
+it('requires the entire applied successor page on first acknowledgement and recovery', async () => {
+  const dir=mkdtempSync(join(tmpdir(),'viz-join-application-'));
+  try {
+    const path=join(dir,'crossed.sqlite');
+    for (const stage of ['first','drain','immediate','append','applySuccessor','crossFirst',
+      'acceptSuccessor','crossRecover','recover']) await phase(path,stage);
+  } finally {rmSync(dir,{recursive:true,force:true});}
+});
+it('requires a fresh inbox across reader keys even when there are no deliveries', async () => {
+  const dir=mkdtempSync(join(tmpdir(),'viz-join-inbox-'));
+  try {
+    for (const mode of ['occupied','bound']) {
+      const path=join(dir,mode+'.sqlite');
+      for (const stage of ['first','drain',mode]) await phase(path,stage);
+    }
+  } finally {rmSync(dir,{recursive:true,force:true});}
+});
 it('reopens the exact applied prefix and joined suffix without duplicate application', async () => {
   const dir=mkdtempSync(join(tmpdir(),'viz-public-join-'));
   try {

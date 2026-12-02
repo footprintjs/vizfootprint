@@ -24,7 +24,11 @@ try {
   const pending = sequence('pending',['first','drain','crashPending','resolvePending']);
   const revoked = sequence('revoked',['first','drain','revoked','handoff']);
   const immediate = sequence('immediate',['first','drain','immediate','handoff']);
-  console.log(JSON.stringify({runtime:process.version,normal,pending,revoked,immediate},null,2));
+  const proof = sequence('proof',['first','drain','immediate','append','applySuccessor','crossFirst',
+    'acceptSuccessor','crossRecover','recover']);
+  const occupied = sequence('occupied',['first','drain','occupied']);
+  const bound = sequence('bound',['first','drain','bound']);
+  console.log(JSON.stringify({runtime:process.version,normal,pending,revoked,immediate,proof,occupied,bound},null,2));
 } finally {
   rmSync(dir,{recursive:true,force:true});
 }

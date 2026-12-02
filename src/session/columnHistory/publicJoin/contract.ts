@@ -39,6 +39,8 @@ export interface DashboardJoinPublication extends ColumnHistoryPublication {
 
 /** The installed host orders every callback and writer with current grant and custody. */
 export interface DashboardJoinHost extends JoinHost {
+  /** Verify the complete applied delivery in the selected inbox for either reader. */
+  hasApplied(delivery: Readonly<OrdinaryApplication>): boolean;
   /** Undefined means unavailable. Only an authoritative unused result permits first enrollment. */
   readCustody(stream: string): DashboardJoinCustody | undefined;
   /** Stable identity of the authorized recipient/generation for this request. */
@@ -48,7 +50,8 @@ export interface DashboardJoinHost extends JoinHost {
   /** Durably fence both openings before starting the exact conditional publication. */
   beginPublication(plan: DashboardJoinPublication): Promise<boolean>;
   /** Atomically compare the source and pending attempt, move the pointer, fence the old holder,
-   * insert the fresh seed and inbox, and record the transition. Refused must exclude a late commit. */
+   * insert the fresh seed and reserve an inbox unused by any reader key, and record the transition.
+   * Refused must exclude a late commit. */
   commitPublication(plan: DashboardJoinPublication): Promise<'committed' | 'refused'>;
   /** Check exact current custody and recipient at durable application. Compare or insert by key/ID. */
   applyPage(selection: DashboardJoinSelection, delivery: Readonly<OrdinaryApplication>): Promise<boolean>;
