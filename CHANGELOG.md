@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 2.18.0 — 2026-12-01
+
+A trusted in-process host can enroll an exact walk-selection reader. It can grant access to the count and up to three sample IDs for the active native walk independently of access to the full committed selection. The reader returns the original IDs in order across bounded pages. An older selection stays readable only while the host authorizes that exact commit.
+
+The qualification reconstructed 10,000 original IDs across 40 pages. Each page fits within 8,192 UTF-8 bytes. The reader checks the current grant and issued handle at direct return or at delivery to its private in-process inbox.
+
 - Add a separately enrolled local walk-selection reader for trusted Viz hosts. Hosts can authorize the current walk count and sample independently from bounded pages of the exact native commit. A prepared page must still belong to its issued handle when delivered.
 
 ## 2.17.0 — 2026-12-01
