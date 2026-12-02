@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a separately enrolled local walk-selection reader for trusted Viz hosts. Hosts can authorize the current walk count and sample independently from bounded pages of the exact native commit. A prepared page must still belong to its issued handle when delivered.
+
 ## 2.17.0 — 2026-12-01
 
 A trusted in-process host can opt into `pathEventPaging` with a budgeted overview and a grant for the whole raw cut. `viz.whats_here` returns a standalone partial that can carry a recent inline tail and a reference for older rows. Use `viz.paths` with `action: 'events'` to retrieve those rows in order. New cuts are unavailable during native moves. Held cuts remain readable under their current grant, and ordered delivery retains its position.
