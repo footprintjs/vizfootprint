@@ -1,0 +1,182 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import { isDeepStrictEqual as equal } from 'node:util';
+
+const sameDelivery = (left, right) => equal(left, right);
+
+export function openHost(path) {
+  const db = new DatabaseSync(path);
+  db.exec('PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY, body TEXT NOT NULL)');
+  db.prepare('INSERT OR IGNORE INTO state VALUES (1, ?)').run(JSON.stringify({
+    selected: {kind:'unused', stream:'join'}, keys:{}, receipts:{}, inbox:{}, applications:[], publications:0, claims:0,
+  }));
+  const read = () => JSON.parse(db.prepare('SELECT body FROM state WHERE id=1').get().body);
+  function update(effect) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const state = read(), before = JSON.stringify(state);
+      const result = effect(state), after = JSON.stringify(state);
+      if (result !== false && before !== after) db.prepare('UPDATE state SET body=? WHERE id=1').run(after);
+      db.exec(result === false ? 'ROLLBACK' : 'COMMIT');
+      return result;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  let endpoint = Object.freeze({});
+  const grant = Object.freeze({reader:'test-reader', revision:'policy', proofIdentity:'attested', allows:()=>true});
+  const marker = Object.freeze({reader:grant.reader, revision:grant.revision, proofIdentity:grant.proofIdentity,
+    decide:()=>({act:true,value:true,marker:true,reason:false})});
+  let revoked = false, tail = Promise.resolve(), loseReply = false, pause = false, revokeAfterCommit = false;
+  let afterNextRead, afterCheckpointRead, hardExit;
+  const currentRecipient = () => !revoked ? endpoint : undefined;
+  const inboxKey = ({key,id}) => JSON.stringify([key,id]);
+  const applied = (s, d) => sameDelivery(s.inbox[inboxKey(d)],d);
+  const selected = (s, key) => !revoked && (s.selected.kind==='source' || s.selected.kind==='successor') && s.selected.readerKey===key;
+  function cutStamp(s,cut) {
+    if (!selected(s,cut.key) || s.keys[cut.key]?.position!==cut.position || s.keys[cut.key]?.anchor!==cut.anchor ||
+        s.keys[cut.key]?.window) return;
+    const oldInbox=Object.entries(s.inbox).filter(([,x])=>x.key===cut.key);
+    const oldReceipts=Object.entries(s.receipts).filter(([key])=>JSON.parse(key)[0]===cut.key);
+    if (oldReceipts.length!==oldInbox.length || oldReceipts.some(([key,r])=>!sameDelivery(s.inbox[key],r.ordinaryApplication))) return;
+    return createHash('sha256').update(JSON.stringify([
+      s.selected.holder,s.selected.pointer,s.selected.epoch,s.keys[cut.key],oldReceipts,grant.revision,
+    ])).digest('hex');
+  }
+  const api = {
+    readCustody(stream) {
+      const state = read().selected;
+      const hook = afterNextRead;
+      afterNextRead = undefined;
+      hook?.();
+      return (state.stream ?? state.source?.identity.stream ?? state.identity.stream) === stream ? state : undefined;
+    },
+    currentRecipient,
+    current: () => revoked ? undefined : grant,
+    withAuthority(effect) {
+      const result = tail.then(effect);
+      tail = result.then(()=>undefined,()=>undefined);
+      return result;
+    },
+    store: {transaction(key,effect) {
+      let recordedAcceptance = false;
+      const result = update(s=>{
+        assert.ok(selected(s,key),'unselected reader transaction');
+        return effect({
+          read:()=>structuredClone(s.keys[key]), write:x=>{s.keys[key]=structuredClone(x);},
+          accepted:id=>structuredClone(s.receipts[inboxKey({key,id})]),
+          rememberAcceptance:(id,receipt)=>{
+            recordedAcceptance=true; s.receipts[inboxKey({key,id})]=structuredClone(receipt);
+          },
+        });
+      });
+      if (recordedAcceptance && hardExit==='ack') process.exit(73);
+      return result;
+    }},
+    async claimSource(genesis) {
+      return update(s=>{
+        if (revoked || s.selected.kind!=='unused' || s.selected.stream!==genesis.identity.stream ||
+            Object.hasOwn(s.keys,genesis.readerKey) || Object.values(s.inbox).some(x=>x.inboxId===genesis.inboxId)) return false;
+        s.selected={kind:'source', ...genesis, pointer:genesis.checkpoint.sha256, holder:'old',epoch:'one'};
+        s.claims++;
+        return true;
+      });
+    },
+    mayCreatePage(span) {const s=read(); return selected(s,span.key) && !Object.hasOwn(s.inbox,inboxKey(span));},
+    hasApplied(delivery) { const s=read(); return selected(s,delivery.key) && applied(s,delivery); },
+    cutStamp(cut) {return cutStamp(read(),cut);},
+    async applyPage(selection, delivery) {
+      assert.ok(Object.isFrozen(delivery));
+      return update(s=>{
+        if (!currentRecipient() || !equal(s.selected,selection) || delivery.key!==selection.readerKey) return false;
+        const key=inboxKey(delivery);
+        if (Object.hasOwn(s.inbox,key)) return applied(s,delivery);
+        s.inbox[key]=delivery;
+        s.applications.push(...JSON.parse(delivery.body).acts.map(x=>x.id));
+        return true;
+      });
+    },
+    async beginPublication(plan) {
+      const fenced = update(s=>{
+        if (revoked || !equal(s.selected,plan.source) || cutStamp(s,plan.sourceReader)!==plan.sourceStamp) return false;
+        s.selected={kind:'pending',source:s.selected,transitionId:plan.transition.transitionId};
+        s.attempt=plan.transition.transitionId;
+        return true;
+      });
+      if (fenced && hardExit==='pending') process.exit(73);
+      if (fenced && pause) throw new Error('worker stopped before it observed the outcome');
+      return fenced;
+    },
+    async commitPublication(plan) {
+      const result=update(s=>{
+        if (revoked || s.selected.kind!=='pending' || s.selected.transitionId!==plan.transition.transitionId ||
+            !equal(s.selected.source,plan.source) || Object.hasOwn(s.keys,plan.target.readerKey) ||
+            plan.transition.inboxId===plan.source.inboxId) return false;
+        const source=s.selected.source;
+        if (cutStamp({...s,selected:source},plan.sourceReader)!==plan.sourceStamp) return false;
+        s.selected={kind:'successor', identity:plan.target.identity,checkpoint:plan.target.checkpoint,
+          pointer:plan.target.checkpoint.sha256, holder:'new',epoch:'two',readerKey:plan.target.readerKey,
+          inboxId:plan.transition.inboxId,transition:plan.transition};
+        s.keys[plan.target.readerKey]=plan.seed;
+        s.publications++;
+        return true;
+      });
+      assert.equal(result,true);
+      if (hardExit==='publication') process.exit(73);
+      if (revokeAfterCommit) revoked=true;
+      if (loseReply) throw new Error('response lost');
+      return 'committed';
+    },
+  };
+  return {
+    api, read, close:()=>db.close(),
+    exitAfter(effect) {hardExit=effect;},
+    losePublicationReply() { loseReply=true; },
+    pauseAfterFence() {pause=true;},
+    revokeAfterPublication() {revokeAfterCommit=true;},
+    revokeAfterCustodyRead() {afterNextRead=()=>{revoked=true;};},
+    revokeOnLastRestoreCheck() {
+      let remaining=2;
+      afterCheckpointRead=()=>{if (--remaining===0) revoked=true;};
+    },
+    grant() {revoked=false; endpoint=Object.freeze({});},
+    withoutInbox(check) {
+      const before=read().inbox;
+      update(s=>{s.inbox={};});
+      return Promise.resolve().then(check).finally(()=>update(s=>{s.inbox=before;}));
+    },
+    withCrossedInbox(check) {
+      const before=read().inbox;
+      update(s=>{Object.values(s.inbox)[0].anchor='other-witness';});
+      return Promise.resolve().then(check).finally(()=>update(s=>{s.inbox=before;}));
+    },
+    rejectPending() {update(s=>{assert.equal(s.selected.kind,'pending');s.selected=s.selected.source;delete s.attempt;});},
+    checkpoint(checkpoint) {update(s=>{assert.ok(selected(s,s.selected.readerKey));s.selected.checkpoint=checkpoint;s.selected.pointer=checkpoint.sha256;});},
+    receiver() {
+      const admitted=endpoint;
+      const transition=read().selected.transition;
+      const current = (id, recipient) => {
+        const s=read().selected;
+        return currentRecipient()===admitted && recipient===admitted && s.kind==='successor' &&
+          s.transition.transitionId===id ? s : undefined;
+      };
+      return {
+        custody:{transition,readCurrent:(id,r)=>current(id,r)?.transition},
+        currentCheckpoint(id,r) {
+          const checkpoint=current(id,r)?.checkpoint.sha256; afterCheckpointRead?.(); return checkpoint;
+        },
+        current:()=>currentRecipient()===admitted ? marker : undefined,
+        consumer:{format:'value-omission-v1', receiver:admitted,currentReceiver:currentRecipient,inboxId:transition.inboxId,
+          hasApplied(id,body) {
+            const s=read();
+            return currentRecipient()===admitted && s.inbox[inboxKey({key:s.selected.readerKey,id})]?.body===body;
+          },
+          openPartition() {throw new Error('joined partition must already be published');},
+        },
+      };
+    },
+  };
+}

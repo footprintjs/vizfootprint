@@ -132,3 +132,6 @@ export type { ValueOmissionGrant, ValueOmissionPermissions } from './orderedHist
 
 export { openColumnHistory, reopenColumnHistory } from './columnHistory/owner.js';
 export type { ColumnHistoryExtension, ColumnHistoryPublication, ColumnHistoryReader, ColumnHistoryTicket } from './columnHistory/owner.js';
+
+export { openDashboardJoin } from './columnHistory/publicJoin.js';
+export type { DashboardJoinApplication, DashboardJoinCustody, DashboardJoinGenesis, DashboardJoinHost, DashboardJoinOptions, DashboardJoinPublication, DashboardJoinReceiver, DashboardJoinSelection } from './columnHistory/publicJoin.js';

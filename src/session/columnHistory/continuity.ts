@@ -77,7 +77,7 @@ export function ownContinuity(profile: CheckpointProfile, history: OrderedHistor
     const admitted = () => activeGrant() ? effect() : unavailable;
     return gate(() => join ? join.withAuthority(admitted) : admitted());
   };
-  const { reader, cut } = openOrdinaryCutReader(history, store, activeGrant, join);
+  const { reader, cut, pendingApplication } = openOrdinaryCutReader(history, store, activeGrant, join);
 
   async function liveCut() {
     if (history.length > MAX_HISTORY || !activeGrant()) return undefined;
@@ -112,7 +112,7 @@ export function ownContinuity(profile: CheckpointProfile, history: OrderedHistor
   };
 
   return {
-    run, readerDoor, checkpoint,
+    run, readerDoor, checkpoint, pendingApplication,
     stage(target: CheckpointProfile, build: () => Dashboard, dataRevision: string, expectedSource: string, inboxId?: string) {
       requireProof(typeof dataRevision === 'string' && dataRevision.length > 0 &&
         dataRevision.length <= 256 && dataRevision !== history.identity.dataRevision &&

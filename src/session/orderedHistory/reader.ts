@@ -159,13 +159,14 @@ export function openValueOmissionReader(history: OrderedHistory, store: ReaderSt
 // Called inside the verified join owner's host gate after durable publication.
 export function openJoinedValueOmissionReader(history: OrderedHistory, store: ReaderStore,
   current: () => ValueOmissionGrant | undefined, consumer: ValueOmissionConsumer, custody: OmissionJoinCustody) {
-  return openReader(history, store, current, undefined, consumer, undefined, custody).reader;
+  const {reader, pendingApplication} = openReader(history, store, current, undefined, consumer, undefined, custody);
+  return {...reader, pendingApplication};
 }
 
 type OrdinarySpan = Readonly<{
   key: string; id: string; from: number; through: number; fromAnchor: string; anchor: string;
 }>;
-type OrdinaryApplication = OrdinarySpan & Readonly<{ body: string }>;
+export type OrdinaryApplication = OrdinarySpan & Readonly<{ body: string }>;
 
 export interface OrdinaryRecovery {
   /** The joined owner verifies exact application before accepting or recovering a receipt. */
@@ -583,5 +584,17 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
     },
     dispose() { disposed = true; },
   };
-  return { reader: readerDoor, cut };
+  function pendingApplication(id: string): Readonly<OrdinaryApplication> | undefined {
+    if ((!recovery && !joined) || !authorized()) return;
+    const delivery = store.transaction(key, tx => {
+      const state = tx.read(), window = state?.window, page = window?.pending;
+      if (!state || !currentPosition(state) || !qualified(window) || !page ||
+          window.issued !== id || page.id !== id || page.from !== state.position ||
+          view.witness(page.from) !== state.anchor ||
+          (protectedPage(page) ? !mayServeProtectedPage(page, state, window) : !mayReadSpan(page.from, page.through))) return;
+      return ordinaryApplication(id, page.from, page.through, page.body);
+    });
+    return delivery && authorized() ? Object.freeze(delivery) : undefined;
+  }
+  return { reader: readerDoor, cut, pendingApplication };
 }
