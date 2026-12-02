@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An opt-in ordered-history receiver can acknowledge an authorized act with a value-omitted marker and continue to later acts. The host separately authorizes the marker, reason and exact byte count.
+
 ## 2.17.0 — 2026-12-01
 
 A trusted in-process host can opt into `pathEventPaging` with a budgeted overview and a grant for the whole raw cut. `viz.whats_here` returns a standalone partial that can carry a recent inline tail and a reference for older rows. Use `viz.paths` with `action: 'events'` to retrieve those rows in order. New cuts are unavailable during native moves. Held cuts remain readable under their current grant, and ordered delivery retains its position.

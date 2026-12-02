@@ -1,0 +1,219 @@
+import { describe, expect, it } from 'vitest';
+import * as sessionExports from 'vizfootprint/session';
+import { buildDashboard } from 'vizfootprint/def';
+import { makeDashboardDef } from '../../dashboard.fixture.js';
+import { restoreVerifiedColumnHistory } from '../journal.js';
+import { historyReaderKey, openJoinedValueOmissionReader } from '../reader.js';
+import { memoryStore } from '../undo/public.fixture.mjs';
+import { omissionJoinSeed } from './joinAdmission.js';
+
+const { openOrderedHistory, openValueOmissionReader, restoreOrderedHistory } = sessionExports;
+const format = 'viz.acts/value-omission-v1';
+const originalIdentity = { stream: 'join', generation: 'one', dataRevision: 'original' };
+const successorIdentity = { ...originalIdentity, dataRevision: 'wider' };
+const create = () => buildDashboard(makeDashboardDef()).createSession();
+const readerName = 'same-logical-recipient';
+const revision = 'policy-two';
+const proofIdentity = 'joined-authority';
+const inboxId = 'fresh-inbox';
+const allowed = Object.freeze({ act: true, value: true, marker: true });
+const unavailable = { status: 'unavailable' };
+
+async function dispatch(history, action, by = 'user') {
+  const result = await history.session.dispatch({ ...action, cause: { requestedBy: by, computedBy: by } }, { as: by });
+  expect(result.ok).toBe(true);
+}
+const select = (history, value) => dispatch(history, { verb: 'select', viewId: 'bar', field: 'category', value });
+
+async function fixture({ suffix = true } = {}) {
+  const old = openOrderedHistory(create(), originalIdentity);
+  await select(old, 'Formal');
+  expect(old.session.seek(old.at(0).id, 'user').ok).toBe(true);
+  expect(old.session.bookmark('kept', undefined, 'user').ok).toBe(true);
+  expect(old.length).toBe(3);
+  const original = await old.checkpoint();
+  const history = await restoreVerifiedColumnHistory(create, originalIdentity, successorIdentity, old.session.revision, original);
+  const joined = await history.checkpoint();
+  const transition = Object.freeze({
+    transitionId: 'committed-join', sourceReaderKey: historyReaderKey(old, readerName, 'policy-one'),
+    sourceCheckpoint: original.sha256, targetReaderKey: historyReaderKey(history, readerName, revision, undefined, format),
+    targetCheckpoint: joined.sha256, position: 3, anchor: history.witness(3), inboxId, proofIdentity,
+  });
+  expect(transition.anchor).toBe(old.witness(3));
+  if (suffix) {
+    await dispatch(history, { verb: 'analyze', analysisId: 'groupby' }, 'agent');
+    await dispatch(history, { verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 100] });
+    expect(history.length).toBe(5);
+  }
+  return { history, transition };
+}
+
+function saved(transition, changes = {}) {
+  return [[transition.targetReaderKey, { state: { ...omissionJoinSeed(transition), ...changes }, receipts: {} }]];
+}
+
+// This models only the trusted host's installed row and current transition query.
+function host(transition) {
+  const inbox = new Map();
+  let active = transition;
+  let endpoint;
+  const admissions = [];
+  const policyIds = [];
+  return {
+    admissions, policyIds, inbox,
+    bind(history, expected = transition) {
+      const receiver = {};
+      endpoint = receiver;
+      const grant = Object.freeze({
+        session: history.session, reader: readerName, revision, proofIdentity,
+        decide(row) {
+          expect(Reflect.ownKeys(row)).toEqual(['id']);
+          policyIds.push(row.id);
+          return allowed;
+        },
+      });
+      return {
+        current: () => grant,
+        consumer: {
+          format: 'value-omission-v1', receiver, inboxId, currentReceiver: () => endpoint,
+          hasApplied: (id, body) => inbox.get(id) === body,
+          openPartition: () => { admissions.push('genesis'); return true; },
+        },
+        custody: {
+          transition: expected,
+          readCurrent(id, recipient) { return active?.transitionId === id && recipient === endpoint ? active : undefined; },
+        },
+      };
+    },
+    publish(record) { active = record; },
+    retireEndpoint() { endpoint = {}; },
+  };
+}
+
+function open(history, store, { current, consumer, custody }) {
+  return openJoinedValueOmissionReader(history, store, current, consumer, custody);
+}
+const state = store => store.snapshot()[0][1];
+
+describe('ordered omission admitted by a committed join', () => {
+  it('admits a position-3 row and delivers only the suffix, preserving original seed custody after acknowledgement', async () => {
+    const { history, transition } = await fixture();
+    const store = memoryStore(saved(transition));
+    const transport = host(transition);
+    const reader = open(history, store, transport.bind(history));
+    expect(transport.admissions).toEqual([]);
+    expect(reader.qualify()).toBe('ready');
+    const id = reader.issue();
+    expect(id).toHaveLength(36);
+    const body = reader.page(id);
+    expect(JSON.parse(body)).toMatchObject({ boundary: 'done', acts: [
+      { id: history.at(3).id, kind: 'analyze', valueOmitted: true },
+      { id: history.at(4).id, kind: 'filter' },
+    ] });
+    expect(new Set(transport.policyIds)).toEqual(new Set([history.at(3).id, history.at(4).id]));
+    expect(reader.page(id)).toBe(body);
+    expect(state(store).state.position).toBe(3);
+    transport.inbox.set(id, body + ' ');
+    expect(reader.accept(id)).toBe('unavailable');
+    expect(state(store).receipts).toEqual({});
+    transport.inbox.set(id, body);
+    expect(reader.accept(id)).toBe('accepted');
+    expect(state(store).state).toMatchObject({ position: 5, anchor: history.witness(5), omissionTransition: transition.transitionId });
+    expect(Object.keys(state(store).receipts)).toEqual([id]);
+
+    const { body: checkpoint, sha256 } = await history.checkpoint();
+    const resumed = await restoreOrderedHistory(create, successorIdentity, checkpoint, sha256);
+    const restoredStore = memoryStore(store.snapshot());
+    const readback = open(resumed, restoredStore, transport.bind(resumed));
+    expect(reader.accept(id)).toBe('unavailable');
+    expect(readback.accept(id)).toBe('accepted');
+    expect(restoredStore.snapshot()).toEqual(store.snapshot());
+    expect([...transport.inbox.entries()]).toEqual([[id, body]]);
+  });
+
+  it.each([
+    ['source format', { sourceReaderKey: '["viz.acts/native-match-v1"]' }],
+    ['witness', { anchor: 'other-witness' }],
+    ['target key', { targetReaderKey: 'other-key' }],
+    ['fresh inbox binding', { inboxId: 'used-inbox' }],
+    ['authority proof', { proofIdentity: 'other-policy' }],
+  ])('rejects an attestation with the wrong %s even if the host echoes it', async (_name, change) => {
+    const { history, transition } = await fixture({ suffix: false });
+    const crossed = Object.freeze({ ...transition, ...change });
+    const transport = host(crossed);
+    const store = memoryStore(saved(transition));
+    const before = store.snapshot();
+    expect(() => open(history, store, transport.bind(history))).toThrow('joined omission transition unavailable');
+    expect(store.snapshot()).toEqual(before);
+    expect(transport.admissions).toEqual([]);
+  });
+
+  it.each(['missing', 'crossed', 'retired recipient'])('refuses a %s current handoff before admission', async problem => {
+    const { history, transition } = await fixture({ suffix: false });
+    const transport = host(transition);
+    const seed = saved(transition);
+    const store = memoryStore(seed);
+    const connection = transport.bind(history);
+    if (problem === 'missing') transport.publish(undefined);
+    if (problem === 'crossed') transport.publish({ ...transition, sourceCheckpoint: 'f'.repeat(64) });
+    if (problem === 'retired recipient') transport.retireEndpoint();
+    expect(() => open(history, store, connection)).toThrow();
+    expect(store.snapshot()).toEqual(seed);
+    expect(transport.admissions).toEqual([]);
+  });
+
+  it.each(['missing', 'unattested', 'below cut'])('never creates or accepts a %s joined partition', async problem => {
+    const { history, transition } = await fixture({ suffix: false });
+    const changes = problem === 'unattested'
+      ? { omissionTransition: undefined }
+      : { position: 2, anchor: history.witness(2) };
+    const seed = problem === 'missing' ? [] : saved(transition, changes);
+    const transport = host(transition);
+    const store = memoryStore(seed);
+    expect(() => open(history, store, transport.bind(history))).toThrow('joined omission partition unavailable');
+    expect(store.snapshot()).toEqual(seed);
+    expect(transport.admissions).toEqual([]);
+  });
+
+  it('fences a live pending page after the committed transition stops being current', async () => {
+    const { history, transition } = await fixture();
+    const transport = host(transition);
+    const store = memoryStore(saved(transition));
+    const reader = open(history, store, transport.bind(history));
+    expect(reader.qualify()).toBe('ready');
+    const id = reader.issue();
+    const body = reader.page(id);
+    expect(JSON.parse(body).status).toBe('ready');
+    transport.inbox.set(id, body);
+    const before = store.snapshot();
+    transport.publish({ ...transition, targetCheckpoint: 'e'.repeat(64) });
+    expect(JSON.parse(reader.page(id))).toEqual(unavailable);
+    expect(reader.accept(id)).toBe('unavailable');
+    expect(store.snapshot()).toEqual(before);
+    transport.publish(transition);
+    expect(reader.page(id)).toBe(body);
+    expect(reader.accept(id)).toBe('accepted');
+    expect(state(store).state.position).toBe(5);
+  });
+
+  it('keeps the joined opener private and blocks the standalone reader on a joined row and receipt', async () => {
+    const { history, transition } = await fixture();
+    const transport = host(transition);
+    const store = memoryStore(saved(transition));
+    const reader = open(history, store, transport.bind(history));
+    expect(reader.qualify()).toBe('ready');
+    const id = reader.issue();
+    const body = reader.page(id);
+    expect(JSON.parse(body).status).toBe('ready');
+    transport.inbox.set(id, body);
+    expect(reader.accept(id)).toBe('accepted');
+    const before = store.snapshot();
+
+    expect(sessionExports.openJoinedValueOmissionReader).toBeUndefined();
+    const { current, consumer } = transport.bind(history);
+    const standalone = openValueOmissionReader(history, store, current, consumer);
+    expect(standalone.qualify()).toBe('unavailable');
+    expect(standalone.accept(id)).toBe('unavailable');
+    expect(store.snapshot()).toEqual(before);
+  });
+});

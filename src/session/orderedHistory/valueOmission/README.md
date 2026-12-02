@@ -1,0 +1,9 @@
+# Ordered-history value omission
+
+Use `openValueOmissionReader` from `vizfootprint/session` with a complete native ordered history, an immutable attested grant and a receiver advertising `value-omission-v1`. The new reader is unfiltered and has its own partition. A fresh reader starts at the native genesis witness. Reopening requires the same durable inbox and equivalent attested grant under the current authenticated endpoint.
+
+The policy receives only a frozen `{ id }` for the native row. A denied row leaves the fixed cut unavailable. A permitted row whose value is withheld or too large or has an unsupported shape can carry `valueOmitted: true` if the marker is separately permitted. The marker and the original value are mutually exclusive. A withheld value whose kind depends on nullness omits the kind. An admitted null keeps `value: null`. Size and reason need their own permissions.
+
+Path ownership is split between the native identity and projection in `projection.ts`, bounded wire values in `value.ts`, and the existing ordered delivery transactions in `../reader.ts`. Qualification, pending retries and acknowledgement read identity and permissions, with no value lookup. An authorized value may first be read when building a new page. The same page can include a small native match or flat value and an omitted act. It retains the original 20-act and 8,192 UTF-8 byte limits.
+
+The host binds its exact receiving inbox and serializes grant and receiver changes with enqueue, application and acknowledgement. `hasApplied` attests the exact delivery ID and complete bytes from durable storage. A refusal with an issued ID but no stored page cannot be acknowledged. A persisted page keeps its original bytes and witnesses through retry, and its acknowledgement receipt preserves the original inbox proof. Raw reader repositioning and seeding a new reader from a joined prefix are outside this standalone opener.
