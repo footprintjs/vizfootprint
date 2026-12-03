@@ -75,7 +75,7 @@ return await port.call('viz.whats_here', { of: ['veiws'] });
 |---|---|---|
 | the arguments are not one plain object of plain values | `OVERVIEW_REPLY_UNAVAILABLE`, `PATH_EVENTS_UNAVAILABLE` | send JSON data |
 | a key the route does not take | both | which keys, and the keys it takes |
-| `since` is not a plain string, or is longer than the budget | `OVERVIEW_REPLY_UNAVAILABLE` | the rule for `since` |
+| `since` is not a plain string, or is longer than a position (38 UTF-16 code units) | `OVERVIEW_REPLY_UNAVAILABLE` | the rule for `since` |
 | `of` is not a plain list of strings | the same | the parts that exist |
 | `of` names a part that does not exist | the same | the name, and the parts that exist |
 | the host's call context is not a call identity | the same | only the host can correct it |
@@ -102,6 +102,25 @@ refusal is the bare one. A budget is accepted from 50 bytes, which is the
 bare refusal and nothing more, so a port opened that low never says why. A
 refusal with its sentence is under 3,000 bytes whatever the caller sent, and
 under 700 bytes when it quotes none of the caller's text.
+
+**A `since` is at most as long as a position.** Every position a port issues
+(`basis.readPosition`) is "r-" and a UUID, 38 UTF-16 code units
+(`position.ts`), and a reply repeats `since`. So a longer `since` names no
+answer the port holds, and on 3.0.0, where it was admitted up to
+`overviewMaxBytes` code units, one long enough could never fit and was told
+the budget sentence. It is refused with the rule for `since`:
+
+```js
+return await port.call('viz.whats_here', { since: 'x'.repeat(3900) });
+// → { ok: false, reason: 'OVERVIEW_REPLY_UNAVAILABLE', detail: 'The argument `since` must be a plain string of at most 38 UTF-16 code units: …' }
+```
+
+Sent again without `since`, or with a string of at most 38 code units such as
+a position the port issued (a paging port issues none), the call is judged
+like any other; on the test dashboard at 4,000 bytes both are served
+(`since.test.mjs` follows both). A `since` of at most 38 code units at a
+budget that the request fits only without it is refused with the budget
+sentence, which is true of it: no reply to that request fits.
 
 **The budget cause, exactly.** A partial reply names in `omitted` every
 part it does not carry, a part that `of` does not ask for too, and a name

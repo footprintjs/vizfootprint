@@ -24,8 +24,9 @@ const SENTENCES = [
     'This call does not take the argument "bogus". It takes only: of, since. Send it again without it.'],
   [{ why: 'unlisted', keys: ['a', Symbol('b')], takes: ['action', 'after', 'max'] },
     'This call does not take the arguments "a", a symbol key. It takes only: action, after, max. Send it again without them.'],
-  [{ why: 'since', maxLength: 16000 },
-    'The argument `since` must be a plain string of at most 16000 UTF-16 code units. Send it again with such a string, or without `since`.'],
+  [{ why: 'since', maxLength: 38 },
+    'The argument `since` must be a plain string of at most 38 UTF-16 code units: no position an overview of this library issues (`basis.readPosition`) is longer, ' +
+    'so a longer string names no answer this port holds. Send it again with such a string, or without `since`.'],
   [{ why: 'of' }, `The argument \`of\` must be a plain list of part names. The parts are: ${PARTS}.`],
   [{ why: 'part', sent: 'bogus' }, `The argument \`of\` names "bogus", which is not a part. The parts are: ${PARTS}.`],
   [{ why: 'budget', maxBytes: 700 },

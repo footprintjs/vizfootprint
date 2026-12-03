@@ -80,7 +80,7 @@ describe('whole-reply overview budget', () => {
     const thrown = vizAsTools(session, { overviewMaxBytes: cap, readPosition: () => { throw Error('private'); } });
     expect(await thrown.call('viz.whats_here')).toEqual(refusal);
     const { port, read } = make(session);
-    const since = { why: 'since', maxLength: cap };
+    const since = { why: 'since', maxLength: 38 };
     for (const [args, cause] of [
       [{ since: 'é'.repeat(17000) }, since], [{ of: ['a'.repeat(17000)] }, { why: 'part', sent: 'a'.repeat(17000) }],
       [{ of: ['unknown'] }, { why: 'part', sent: 'unknown' }],

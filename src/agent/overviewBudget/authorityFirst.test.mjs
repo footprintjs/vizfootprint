@@ -17,7 +17,8 @@
  * | B, P, E | no grant, and each malformed input of the rows below                          | bare; B, P and E judged the arguments before they read the grant | bare; the grant is read first and the arguments are not judged |
  * | B, P    | the arguments are not one plain object (null, a string, a number, an array, a class instance, a Proxy that throws) | bare | `detail`: send JSON data                  |
  * | B, P    | an extra key                                                                  | bare                  | `detail`: which keys (quoted, at most five), and the keys taken   |
- * | B, P    | `since` is not a plain string, or is longer than the budget                   | bare                  | `detail`: the rule for `since`                                   |
+ * | B, P    | `since` is not a plain string, or is longer than a position (38)              | bare                  | `detail`: the rule for `since`                                   |
+ * | B, P    | `since` of 39 to `overviewMaxBytes` code units (3,900 at 4,000 bytes)         | served when it fit, else bare | `detail`: the rule for `since`, not the budget sentence  |
  * | B, P    | `of` is not a plain list of strings                                           | bare                  | `detail`: the parts that exist                                   |
  * | B, P    | `of` names an unknown part                                                    | bare                  | `detail`: the name (quoted), and the parts that exist            |
  * | B, P    | the host's call context has no `toolCallId`                                   | bare, no gap row      | `detail`: only the host can correct it; no gap row               |
@@ -64,7 +65,7 @@ async function open(cap = 16000) {
 
 const unreadable = { why: 'arguments' };
 const list = { why: 'of' };
-const since = { why: 'since', maxLength: 16000 };
+const since = { why: 'since', maxLength: 38 };
 const extra = { why: 'unlisted', keys: ['bogus'], takes: ['of', 'since'] };
 const throwing = () => new Proxy({}, { getPrototypeOf() { throw new Error('private'); } });
 const accessorEntry = () => Object.defineProperty([], '0', { get: () => 'views', enumerable: true });
@@ -80,6 +81,7 @@ const MALFORMED = [
   ['an extra key', () => ({ bogus: 1 }), extra],
   ['an extra key beside a part', () => ({ of: ['views'], bogus: 1 }), extra],
   ['`since` that is a number', () => ({ since: 7 }), since],
+  ['`since` longer than a position', () => ({ since: 'x'.repeat(39) }), since],
   ['`since` longer than the budget', () => ({ since: 'x'.repeat(16001) }), since],
   ['`since` that is a getter', () => ({ get since() { return 'x'; } }), since],
   ['`of` that is a string', () => ({ of: 'views' }), list],

@@ -20,6 +20,7 @@ export type Cause =
   | { readonly why: 'arguments' }
   /** Keys the route does not take. `takes` is the route's own list. */
   | { readonly why: 'unlisted'; readonly keys: readonly (string | symbol)[]; readonly takes: readonly string[] }
+  /** `since` is not a plain string, or is longer than every position (`./position.ts`). */
   | { readonly why: 'since'; readonly maxLength: number }
   | { readonly why: 'of' }
   /** A string in `of` that is not a part name. `sent` is the caller's own text. */
@@ -62,7 +63,8 @@ export function refusalSentence(cause: Cause): string {
       return `This call does not take ${named}. It takes only: ${cause.takes.join(', ')}. Send it again without ${cause.keys.length === 1 ? 'it' : 'them'}.`;
     }
     case 'since':
-      return `The argument \`since\` must be a plain string of at most ${cause.maxLength} UTF-16 code units. Send it again with such a string, or without \`since\`.`;
+      return `The argument \`since\` must be a plain string of at most ${cause.maxLength} UTF-16 code units: no position an overview of this library issues (\`basis.readPosition\`) is longer, ` +
+        'so a longer string names no answer this port holds. Send it again with such a string, or without `since`.';
     case 'of':
       return `The argument \`of\` must be a plain list of part names. The parts are: ${PARTS}.`;
     case 'part':

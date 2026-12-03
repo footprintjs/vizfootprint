@@ -9,6 +9,7 @@ import { SURFACE_PARTS } from './surfaceParts.js';
 import { narrowParts, type OverviewPositionDisclosure } from './narrow.js';
 import type { OverviewReadGrant } from './port.js';
 import { planOverview, type PendingOverview } from './overviewBudget/plan.js';
+import { newPosition } from './overviewBudget/position.js';
 import { refusalSentence, type Cause } from './overviewBudget/refusal.js';
 import type { OverviewAsk, OverviewRequest } from './overviewBudget/request.js';
 import { MIN_OVERVIEW_BYTES, overviewRefusal, withDetail } from './overviewBudget/wire.js';
@@ -96,7 +97,7 @@ class OverviewMemo {
     const held = asked.since === undefined ? undefined : this.entries.get(asked.since);
     const prior = typeof held === 'string' ? JSON.parse(held) as FullOverview : undefined;
     const planned = planOverview(full, snapshot, asked, prior,
-      () => this.existingPosition(snapshot) ?? 'r-' + crypto.randomUUID(), maxBytes);
+      () => this.existingPosition(snapshot) ?? newPosition(), maxBytes);
     if (planned) return planned;
     const deltaAsked = asked.of === undefined && prior !== undefined;
     return { refused: deltaAsked ? undefined : { why: 'budget', maxBytes } };
@@ -112,7 +113,7 @@ class OverviewMemo {
     if (this.exact) {
       const existing = this.existingPosition(bytes);
       if (existing) return { ...full.basis, readPosition: existing };
-      const position = 'r-' + crypto.randomUUID();
+      const position = newPosition();
       this.insert(position, bytes);
       return { ...full.basis, readPosition: position };
     }

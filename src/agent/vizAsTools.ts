@@ -100,7 +100,6 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   const admitArguments = argumentAdmission(servedTools);
   // A port has one overview reader. With a byte budget it reads its grant before it judges the request.
   const budgeted = overviewMaxBytes === undefined ? undefined : {
-    maxBytes: overviewMaxBytes,
     overview: pathPaging ? pathPaging.overview
       : overviewReader(session, selectionActors, opts?.readPosition, overviewMaxBytes, opts?.pathEventOrigins),
   };
@@ -142,7 +141,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
         });
         if (historyPage !== undefined) return historyPage;
         if (!identity.ok) return refuse('context');
-        return budgeted.overview(() => readBudgetRequest(args, budgeted.maxBytes));
+        return budgeted.overview(() => readBudgetRequest(args));
       }
       const identity = parseAgentCall(context, { optional: true, hostContext: true });
       if (!identity.ok) return rejectIdentity(identity.detail);

@@ -62,18 +62,19 @@ describe('`./README.md`', () => {
 describe('`../overviewBudget/README.md`', () => {
   const blocks = jsBlocks('../overviewBudget/README.md');
 
-  it('has the one block this file runs', () => expect(blocks).toHaveLength(1));
+  it('has the two blocks this file runs', () => expect(blocks).toHaveLength(2));
 
-  it('a misspelt part: the reply is the one the comment shows, as far as the comment goes', async () => {
-    const f = await fixture(1);
-    const expected = shown(blocks[0]);
-    expect(expected.detail.endsWith('…')).toBe(true);
-    const start = expected.detail.slice(0, -1);
-    for (const port of [readmePort(f), vizAsTools(f.session, { overviewMaxBytes: 16000, readPosition: f.current })]) {
-      const reply = await run(blocks[0], port);
-      expect(reply).toStrictEqual({ ok: false, reason: expected.reason, detail: expect.any(String) });
-      expect(reply.detail.startsWith(start)).toBe(true);
-      expect(reply.detail.length).toBeGreaterThan(start.length);
-    }
-  });
+  it.each([[0, 'a misspelt part'], [1, 'a `since` longer than a position']])(
+    'block %i, %s: the reply is the one the comment shows, as far as the comment goes', async index => {
+      const f = await fixture(1);
+      const expected = shown(blocks[index]);
+      expect(expected.detail.endsWith('…')).toBe(true);
+      const start = expected.detail.slice(0, -1);
+      for (const port of [readmePort(f), vizAsTools(f.session, { overviewMaxBytes: 16000, readPosition: f.current })]) {
+        const reply = await run(blocks[index], port);
+        expect(reply).toStrictEqual({ ok: false, reason: expected.reason, detail: expect.any(String) });
+        expect(reply.detail.startsWith(start)).toBe(true);
+        expect(reply.detail.length).toBeGreaterThan(start.length);
+      }
+    });
 });
