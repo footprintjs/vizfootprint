@@ -836,7 +836,31 @@ await view.describe('map', 'title', { text: 'Reported cases by state', author: {
 await view.describe('map', 'title', null); // back to the declaration
 ```
 
-A `describe` lands one commit per slot, so undo and time travel carry the words like any act; an agent's record must state a basis and may never claim a cause — the session refuses it with the sentence. The **author port** rides the same verb: `view.propose(...)` puts an agent's draft on the table (`state.views[].proposals`), `view.acceptProposal(id, slot, proposal)` lands it as the words, `view.declineProposal(id, slot, proposal, reason)` answers it; the editor's Proposals section offers both. A slot's `refs` (spans pointing at a commit by its id, or at a bookmark or a saved selection by ITS id) render as small anchors with `<ProseText>`: the anchor's words come from the ref's own `label`, and a click hands the host the id to resolve (`seek`, `applySaved`) — so renaming a bookmark or a picture never breaks a note.
+A `describe` lands one commit per slot, so undo and time travel carry the words like any act; an agent's record must state a basis and may never claim a cause — the session refuses it with the sentence. The **author port** rides the same verb: `view.propose(...)` puts an agent's draft on the table (`state.views[].proposals`), `view.acceptProposal(id, slot, proposal)` lands it as the words, `view.declineProposal(id, slot, proposal, reason)` answers it; the editor's Proposals section offers both. A slot's `refs` (spans pointing at a commit by its id, or at a bookmark or a saved selection by ITS id) render with `<ProseText>`: each cited phrase is its own link (`<PhraseLink>`), and a click hands the host the id to resolve (`seek`, `applySaved`) — so renaming a bookmark or a picture never breaks a note.
+
+### A cited phrase is its own link
+
+The phrase's own words are the control: a real button, so Tab reaches it and Enter or Space acts. What it does is what its ref does — a commit calls `onSeek`, a bookmark `onBookmark`, a saved selection `onSaved`, each with the id — and nothing else acts. **Pointing at a phrase or focusing it never moves the cursor**: the screen is shared with an agent, and a cursor that followed the pointer would move under it. It only tells the host, through the optional `onPoint(ref)` (then `onPoint(null)` when the pointer or the focus leaves), so a host can light up the cited chart; the cockpit and the studio do not wire `onPoint` yet.
+
+What the record says about the phrase is written beside it in words, from the `check` the session served on the ref (`src/session/claims/README.md`), never recomputed here; the sentence is part of the control's one accessible name, and nothing is announced when it changes.
+
+| `check.status` | the phrase | the words beside it |
+|---|---|---|
+| (none: the record carries no claim, or an older wire) | a link | nothing — missing is shown as missing, never as "holds" |
+| `holds` | a link, solid underline | `holds at #s2` |
+| `differs` | a link, the author's words unchanged under a wavy mark | `record holds 3 at #s1` |
+| `cites` | a link | `cites #s1` (a saved selection: its name) |
+| `not-held` | plain words, no link | `cited #s9, not held` |
+| `off-branch` | plain words, no link | `cites #s5, on another path` |
+| `not-checked` | a link, dashed underline | `not checked: <why>`, one phrase per reason; a reason this build does not know reads `not checked` |
+
+Only `holds` says "holds at", and a number from the record is printed only where it differs from the words. A check whose status this build does not know is dropped by the adapter, so the phrase says nothing about the record rather than guess. The words are the author's: rendered as text, never as HTML, and never cut, however long.
+
+**"Here".** Pass `cursor={state.cursor}` (to `ProseText` or `NoteCell`) and a phrase whose cited commit is the cursor is marked `aria-current="true"` with a tint and a bar. A bookmark phrase knows its commit only from a served check. In a note or a chart's words served at the cursor the mark does not light: those words are served only at or after their own commit, which comes after every commit they cite, so seeking to the cited commit takes the words off the screen. It lights in a host that keeps the words on screen while the cursor moves (a reply panel, a pinned copy).
+
+A commit or bookmark phrase carries `data-vzf-seek`, so Present mode leaves it working; a saved-selection phrase applies a selection, an act, and is paused with every other act.
+
+A person cannot yet ask the record to check a number from a note: the only commit mention a person types is `#s12`, and its span is that mention, whose only digits are the commit's id (see `src/notes/README.md`). A claim is written through the `describe` door (`refs[i].claim`, commit refs only, `measure: 'rows'` only), as an agent writes one.
 
 ## The encoding plane — which column may sit on which channel
 
