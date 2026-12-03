@@ -28,14 +28,15 @@ The bar chart is the worked example, and it is a real one — it used to fail
 this law in the honest direction and now passes it in code rather than in
 prose.
 
-`<VizBar>` can draw a Layer-4 **highlight share**: a narrower inner bar saying
-"this much of it is bright" under another view's `highlight` edge. The demo
-drives that prop directly and it works. But bound through the contract, the
-chart receives rows the HOST already aggregated — one row per category, with
-its count — and the transform-ownership rule forbids it from counting anything
-itself. It has no rows on screen to dim and no way to recompute a share. So
-the bright share can only arrive the way every other aggregate arrives: as a
-second host-computed number on the row.
+`<VizBar>` can draw the **highlighted part** of each bar: the total muted, and
+"this much of it is highlighted" solid over it, under another view's
+`highlight` edge (the gallery's `/highlight` page shows the drawing). But bound
+through the contract, the chart receives rows the HOST already aggregated — one
+row per category, with its count — and the transform-ownership rule forbids it
+from counting anything itself. It has no rows on screen to dim and no way to
+recompute a part. So the highlighted count can only arrive the way every other
+aggregate arrives: as a second host-computed number on the row. The histogram
+is the same case and reads the same option.
 
 Which makes the flag a *consequence*, not a decision:
 
@@ -44,24 +45,32 @@ Which makes the flag a *consequence*, not a decision:
 barRenderer();
 //   hello.capabilities.canHighlight === false
 
-// the host names the field it aggregates the bright share into
+// the host names the field it aggregates the highlighted count into
 barRenderer({ countField: 'cases', highlightCountField: 'brightCases' });
+histogramRenderer({ highlightCountField: 'brightCases' });
 //   hello.capabilities.canHighlight === true
-//   update() draws rect.vzf-barhl over each bar, to scale
+//   update() draws each total muted and the highlighted part solid over it, to scale
 ```
 
 ```ts
-canHighlight: highlightField !== undefined,   // renderers.tsx — the law, in one line
+canHighlight: namedField(options.highlightCountField) !== undefined,   // renderers.tsx — the law, in one line
 ```
+
+The option names a field only when it is a non-empty string, and the flag is
+decided from the options alone, before any row exists.
 
 Two details that are part of the law, not decoration. **The flag is computed at
 the factory**, so the declaration cannot drift from the wiring — you cannot flip
-one without the other. And a frame whose rows carry no share draws **no
-overlay at all** rather than an overlay of zeros: an absent highlight is an
-absence, and a bar reading "none of this is bright" would be a claim the host
-never made.
+one without the other. And a frame whose rows carry no highlighted count draws
+**the ordinary chart** rather than a part of zero on every mark: an absent
+highlight is an absence, and a bar reading "0 of 9 highlighted" would be a
+claim the host never made. Once one row carries a count, a mark whose count is
+missing or unreadable says so (`? of 9`, a dashed outline) instead of saying
+zero. So a host sends the field only while a highlight is live and leaves it
+off every row on clear. The rule, the words and the drawing have one owner:
+`src/charts/share/README.md`.
 
-The pinning test (`capabilities.test.tsx`) asserts both halves of each
+The pinning tests (`capabilities.test.tsx`, `highlightedPart.test.tsx`) assert both halves of each
 declaration together — the flag AND what the mount does when a host pushes a
 live highlight clause. They fail together on purpose.
 

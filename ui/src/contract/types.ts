@@ -224,9 +224,9 @@ export interface RendererCapabilities {
   /**
    * Can visually mark the rows under the crossfilter selection: a ROW chart
    * DIMS the rows a non-self clause excludes (scatter, table); an AGGREGATE
-   * chart draws the bright SHARE of each mark (the bar's inner overlay),
+   * chart draws the HIGHLIGHTED PART of each mark (bar, histogram bin),
    * since it has no rows on screen to dim. True only when THIS bound
-   * renderer does it — an aggregate chart needs the share as a second
+   * renderer does it — an aggregate chart needs the part as a second
    * host-computed number on the row, so its factory derives the flag from
    * the option that names that field (see `barRenderer`).
    */
