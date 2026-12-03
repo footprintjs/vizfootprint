@@ -177,7 +177,7 @@ describe('the review\'s laws', () => {
     expect((await sync.refresh()).tables).toEqual(expected);
     expect((await async_.refresh()).tables).toEqual(expected);
   });
-  it('lintData judges the key against the engine\'s columns; the overview carries the keys; the stamp names the default table only', async () => {
+  it('lintData judges the key against the engine\'s columns; the overview carries the keys; the stamp names every sourced table', async () => {
     const bad = buildDashboard({ ...makeDashboardDef(), data: { data: { rows: SAMPLE_ROWS, key: 'ghost' } } });
     const lint = await bad.lintData();
     expect(lint).toHaveLength(1);
@@ -187,7 +187,7 @@ describe('the review\'s laws', () => {
     const s = good.createSession();
     expect((await s.overview()).keys).toEqual({ data: 'id', other: 'a' });
     const pick = await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause: userCause('pick') });
-    expect(pick.ok && pick.commit?.data).toBeUndefined(); // the default table is inline rows: nothing to stamp, even though `other` has a source
+    expect(pick.ok && pick.commit?.data).toEqual({ other: good.sources['other']!.version }); // the default table is inline rows with no source, so only `other` is stamped (a count may read it through a relation)
     const stub = buildDashboard({ ...makeDashboardDef(), data: { data: { rows: [], engine: 'wasm', key: 'id' } } }, { availableEngines: ['memory', 'wasm'], ...noSqlConnection });
     expect((await stub.lintData())[0]).toMatch(/^data\["data"\]\.key "id": the engine cannot list this table's columns — /);
   });

@@ -26,6 +26,7 @@ each file's own header carries the reasoning:
 | `branchPath.ts` | the parent chain, read three ways — law 5's substrate. Each takes the whole log first and the position second, so a caller has to name the position it means |
 | `clausesReaching.ts` | which gestures reach a view through the link graph (`carryingEdges`: which edge carries which source in), what a mapping renamed them to, and which arrive TRAVELLED (the session's sets, `travelledTo`) — the engine-side twin of the renderer's crossfilter law |
 | `nearFold.ts` | what the source's engine said about one clause's rows (`NearFold`: the distinct near values and the count; on a stamped table each value's first position, and its size the values plus one count per position where the clause is in force), `nearAt` (the read at one position), `foldGrown` / `growStep` (how a door extends it) and `extentsInForce` (how far a replay folds each landing) |
+| `travelFoldKey.ts` | the key a replay pass shares one travel fold under (`foldEveryLanding`): the table, the physical table and derived slots at the cursor, the clause, the extent and marks, the data versions, each value written with its type; a value it cannot tell apart has no key and is folded on its own |
 | `travelPosition.ts` | the key one position's relation travel is reused under (`travelledSets`): every input the answer depends on — the cursor, the rows the position names, the edited edges, each live source and its landing commit, the data versions, the record writes — and never the moment a selection landed |
 | `reaches.ts` | which charts a selection's links reach, as the overview lists them (`SelectionInfo.reaches`, `ClearedSelectionInfo.released`), from the same `carryingEdges` answer ("Which charts a selection reaches", below) |
 | `rowCount.ts` | when a chart's `rowCount` is served (`countOf`: the window's count, or nothing where the window would not answer) and the counts kept for ONE position (`RowCounts`), asked only under `overview({ rowCounts: true })`. It reaches the session only through the port the session hands it (`RowCountPort`: the position key, `clausesFor`, `viewClauses`, `ask`, the data version, and whether a table's count may be kept), so the memo's KEY stays the session's ("How many rows a linked chart keeps", below) |
@@ -583,8 +584,11 @@ resolves — and by a replay, for every selection the log landed, at its own
 commit, in one forward pass over the log (`foldEveryLanding`: the clause and
 the extent are the record's own, so only the cursor moves to each landing,
 for the columns there; a seek per landing rebuilt the whole fold each time
-and made a replay grow with the square of the log), so a seek after an
-import reads what a seek on the walk reads. Every read then derives the sets
+and made a replay grow with the square of the log; two landings that ask
+the same question — the same table, physical table and derived slots at
+the cursor, clause, extent and data versions, `travelFoldKey.ts` — share one
+fold, kept only for the pass), so a seek after an import reads what a seek
+on the walk reads. Every read then derives the sets
 (`travelledSets` → `travelOf`, synchronous), worked out ONCE per position
 and reused by every read there (the overview reads every chart) under
 `travelPosition.ts`'s key — the cursor, the edited edges, each live source
@@ -598,13 +602,18 @@ knowledge every synchronous judge reads (`tableReachAt` · `columnStanding` =
 `absent`; `undeclared` is ignorance, and ignorance travels nothing), the
 clause travels — by the strategy its KIND has (below). The semi-join: the
 FIRST relation on the edge whose far column the table HAS is travelled. The
-source table's provider was asked ONCE per near column — `evaluate(source,
-clause, { columns: [near] })`, through the same door every read takes
-(`ask`) — and the rows' near values, deduplicated with `null`/`undefined`
-dropped (a null key joins nothing), are the far column's IN-list; the
-engine's own `count` rides as `via.rows`. Two consumers over one far table
-share one ask. So one gesture costs one projection per near column on the
-source's engine — the number the bench in `bench/via/README.md` produced,
+source table's provider was asked ONCE for every near column together —
+`evaluate(source, clause, { columns: nears })`, through the same door every
+read takes (`ask`), so each column's values and the count come from one scan
+cut at one extent — and each column's near values, deduplicated with
+`null`/`undefined` dropped (a null key joins nothing), are that far column's
+IN-list; the engine's own `count` rides as `via.rows`. When the engine
+refuses that joint ask (a near column is not there yet, say a formula that
+lands later), each near column is asked on its own, so each relation gets the
+answer it gets alone: the absent column's relation is refused in the engine's
+words, naming it, and every other relation travels. Two consumers over one
+far table share one ask. So one gesture costs one projection on the
+source's engine (one more per near column when the joint ask is refused) — the number the bench in `bench/via/README.md` produced,
 quoted there and nowhere else. The near columns asked are those of EVERY
 relation the source's table has (`projectedRelations.ts` · `nearColumnsOf`),
 whether or not an edge carries the clause at that moment: a later `link`
@@ -879,12 +888,56 @@ every read and never kept. A runtime built by hand without `hostTables` keeps
 no count over any table with no data version. Reading a count moves no cursor and adds no commit
 (`rowCount.bytes.test.ts`). `bench/row-count` measures the cost.
 
-**Behind the head over replaced data**, the count is over the rows the table
-holds when it is read: at a past position after the data was replaced, it is
-the count of the new rows under that position's filters, as `selectedRowCount`
-and `analyses[i].selectedRows` are, and nothing in the answer marks that yet.
-None of the three is withheld; the only rule that says so today is a claim's
-(`claims/position.ts` · `standAt`, `'data-replaced'`).
+**Behind the head, a count is read at the rows that position saw** — or not
+judged at all. Every commit stamps the data version of EVERY sourced table
+(`CommitRecord.data`, the default table first), and a count reads more than
+its own table: its view's table AND the source table of every filter that
+travelled a relation into it. One rule decides each of them, for the counts
+here and for a claim alike (`positionRows.ts` · `rowsAt`): the commit's version
+equals the table's now (or neither has one), or the source is `growing` now
+and the commit stamped its extent (a growing reading only appends, so the
+extent still names the same rows). A count is judged only where every table it
+reads passes. Otherwise none of it is a guess: that view's `rowCount` is
+absent (over the default table `selectedRowCount` is `null` and
+`analyses[i].selectedRows` absent too, and an analysis with a `minPoints` floor
+is not `ready`, `guardNotJudged` saying why), and `time.notJudged` lists each
+table the counts read that does not pass, in the claim reader's words
+(`data-replaced`; `version-unknown` when the commit names no version for a
+table that has one — every second table of a log recorded before every table
+was stamped). A refresh that brings the same version back is not a
+replacement; neither is a formula column; an earlier version brought back
+whole is read again. A `viewQuery` window there serves today's rows under that
+position's clauses and lists the same tables in `notJudged` (the sheet does
+not withhold its grid). At the head nothing changes; behind it over the same
+data the answer is byte-identical to one from before this rule except for the
+stamp itself, which now names every sourced table, a `minPoints` analysis
+whose count the engine refused (not `ready`, `count-refused`, at every
+position), and `unread: true` on the `tables` row of a sourced table nothing
+on the dashboard reads (`pastCounts.bytes.test.ts`,
+`pastCounts.relation.test.ts`); live and replay agree
+(`pastCounts.property.test.ts`, `pastCounts.relation.property.test.ts`).
+
+A table no source answers (inline rows, a derived or act-filled table) has no
+version to compare and is read as before. A table a host answers through
+`providers` has no version either: its count behind the head is served as
+before, over the rows it answers now, with nothing to say they moved. Still
+open, served over today's rows with no mark: `compare` (a count at a named
+commit), `findInView`, `selectedRows()`, and the sheet's block cache and HTTP
+sheet (which drop a window's mark); a plain `rows` table rebuilt with other
+rows and the log replayed over it is served unmarked, as before (it has no
+version). A growing log replayed over different data that still grows cannot
+be told from growth by the version alone.
+
+The record stamps every sourced table, but the screen's commit log marks a
+commit `dataMoved` only for a table the dashboard reads
+(`tablesTheDashboardReads`: every view's and layer's table, the declared
+parent of a derived or act-filled table one of those is, both ends of every
+declared relation). A sourced table outside it is `TableInfo.unread`; every
+table a count reads at a position is inside it, because a travelled source is
+a relation's end. A replay ends
+on the last lineage it landed (the exported log does not carry the path), so a
+replayed session can stand on another head than the live one; on the same head
+the two serve the same.
 
 ## Find is a read too, and it moves where you STAND (`findInView`)
 
@@ -1708,7 +1761,8 @@ the replayed `s3` would start meaning two acts.
 true of *at the moment it happened*; a record that carries one replays it
 verbatim, and a record that carries none never made that claim. Writing today's
 version onto it would be the replay inventing provenance, so the hook is
-suppressed for the landing and put back after it.
+suppressed for the landing and put back after it — and so is `stampExtents`: a
+record that holds no extent was true of no extent it can be read at.
 
 The cursor, the head and the named paths come back where the walk left them:
 each record is routed through the refs as it lands, so a fork in the log

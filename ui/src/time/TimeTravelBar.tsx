@@ -32,6 +32,8 @@ import type { ExploreModel, PresentModel, TimeTravelModel } from './model.js';
 import { useRailTicks, railScope } from './rail.js';
 import { railKeyTarget, railTabStop } from './railKeys.js';
 import { BookmarkModal } from './BookmarkModal.js';
+import { notJudgedSentence } from './notJudgedWords.js';
+import type { NotJudgedView } from '../adapter/types.js';
 
 export type TimeMode = 'explore' | 'present';
 
@@ -52,6 +54,8 @@ export interface TimeTravelBarProps {
   /** What to draw: `timeTravelModel(…)`, or `useTimeTravel(view).model`. */
   readonly model: TimeTravelModel;
   readonly viewingPast?: boolean;
+  /** Behind the head: the tables whose data moved since this point (`useTimeTravel`'s, from `time.notJudged`); the past banner says so. */
+  readonly notJudged?: readonly NotJudgedView[];
   readonly onSeek?: (commitId: string) => void;
   readonly onStepBack?: () => void;
   readonly onStepForward?: () => void;
@@ -68,6 +72,8 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
   const mode = props.mode ?? internalMode;
   const [bookmarkModalOpen, setBookmarkModalOpen] = useState(false);
   const compact = props.compact ?? false;
+  const moved = (props.notJudged ?? []).map(notJudgedSentence);
+  const past = ['Viewing the past — act now (or step forward) to branch here.', ...moved].join(' ');
 
   const setMode = (next: TimeMode): void => {
     if (props.mode === undefined) setInternalMode(next);
@@ -101,13 +107,13 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
         !readOnly &&
         (compact ? (
           // one row, always: in the compact strip the fact is a mark with the sentence on hover and for assistive tech, never a banner that takes the rail's room
-          <span className="vzf-past-mark" role="status" data-vzf="past-mark" title="Viewing the past — act now (or step forward) to branch here.">
+          <span className="vzf-past-mark" role="status" data-vzf="past-mark" title={past}>
             <span aria-hidden="true">⏱</span>
-            <span className="vzf-sr-only">Viewing the past — act now (or step forward) to branch here.</span>
+            <span className="vzf-sr-only">{past}</span>
           </span>
         ) : (
           <div className="vzf-past-banner" role="status">
-            ⏱ Viewing the past — act now (or step forward) to branch here.
+            ⏱ {past}
           </div>
         ))}
 

@@ -72,7 +72,12 @@ export function deltaByKey(before: readonly Row[], after: readonly Row[], key: s
     if (prior === undefined) added.push(k);
     else if (!same(prior, row)) updated.push(k);
   }
-  for (const k of was.map.keys()) if (!now.map.has(k)) removed.push(k);
+  // A block body on purpose: with a bare `if` as the loop body, the `if` starts at the offset where the loop
+  // header's v8 range ends, and the coverage converter (ast-v8-to-istanbul, lookup by start offset with inclusive
+  // ends) can read the header's count for it, so the not-removed arm reads keyed calls minus removals (negative).
+  for (const k of was.map.keys()) {
+    if (!now.map.has(k)) removed.push(k);
+  }
   return {
     keyed: true,
     key,

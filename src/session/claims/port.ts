@@ -6,13 +6,10 @@
 import type { CommitRecord } from '../../log/index.js';
 import type { PredicateClause } from '../../data/index.js';
 import type { ClaimMeasure, NotCheckedReason, ProseClaim } from '../../prose/index.js';
+import type { TableData } from '../positionRows.js';
 
-/** What a table is NOW, for the judgement of whether an old position can be read again. */
-export interface TableNow {
-  /** The data version the table's source vouches for now; absent = nothing versions the table, and its rows never move. */
-  readonly version?: string;
-  /** The source declares `arrival: 'growing'`: a new reading only appends, so a recorded extent still names the same rows. */
-  readonly growing: boolean;
+/** What a table is NOW, for the judgement of whether an old position can be read again: its data (`../positionRows.ts`), and what an act computed on it. */
+export interface TableNow extends TableData {
   /** The table is not a declared one with its own rows: an aggregate cut it, or an act fills it. */
   readonly computed: boolean;
   /** The names of the columns an act computed on this table. */

@@ -152,7 +152,7 @@ function panels(state: SessionViewState): Record<string, string> {
   const parts: Record<string, string> = {
     'selection chips': markup(createElement(SelectionChips, { selections: state.selections, cleared: state.cleared ?? [], ...(state.links !== undefined ? { links: state.links } : {}), labels })),
     'commit log': markup(createElement(CommitLog, { commits: state.commits })),
-    'time bar': markup(createElement(TimeTravelBar, { model: timeTravelOf(state), viewingPast: state.viewingPast })),
+    'time bar': markup(createElement(TimeTravelBar, { model: timeTravelOf(state), viewingPast: state.viewingPast, ...(state.notJudged !== undefined ? { notJudged: state.notJudged } : {}) })),
     // the same bar in Present mode, the guided tour, which is where a bookmark's name is drawn
     'bookmark tour': markup(createElement(TimeTravelBar, { model: timeTravelOf(state), viewingPast: state.viewingPast, mode: 'present' })),
     'branch map': markup(createElement(BranchMap, { commits: state.commits, cursor: state.cursor, head: state.head, bookmarks: state.bookmarks, paths: state.paths.list, archivedPaths: state.paths.archivedList ?? [], showArchived: true })),

@@ -29,7 +29,7 @@ const HOWS: ReadonlySet<unknown> = new Set(['direct', 'travelled', 'narrowed']);
 const HELD: ReadonlySet<unknown> = new Set(['leave', 'excludeAll']);
 
 /** The object's own value under `key`, or undefined — an inherited value is not on the wire. */
-function own(raw: unknown, key: string): unknown {
+export function own(raw: unknown, key: string): unknown {
   return typeof raw === 'object' && raw !== null && Object.prototype.hasOwnProperty.call(raw, key) ? (raw as Record<string, unknown>)[key] : undefined;
 }
 

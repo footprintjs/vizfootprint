@@ -110,6 +110,7 @@ async function withRowCounts(world: World, linked: readonly Reach[]): Promise<Re
   return Promise.all(linked.map(async (reach) => {
     if (!reach.response.split('+').includes('filter')) return reach;
     const window = await world.session.viewQuery({ viewId: reach.viewId });
+    if (window.ok && window.notJudged !== undefined) return { ...reach, notJudged: window.notJudged.map((n) => n.table) };
     return { ...reach, rowCount: window.ok ? window.count : null };
   }));
 }

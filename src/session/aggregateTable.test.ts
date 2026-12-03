@@ -144,9 +144,33 @@ describe('one act, one commit, one table', () => {
     const s = dash.createSession();
     const made = await s.declareAnalysis('by_disease', { table: 'other', cause });
     expect(made.commit!.data).toEqual({ other: dash.sources['other']!.version });
-    // …and the SESSION's default is what an act over that table still says, byte-identically
+    // …and an act over the default table carries the session's own stamp: every sourced table's version (`cells`
+    // carries inline rows with no source, so there is no version to claim for it)
     const home = await s.declareAnalysis('by_disease', { cause });
-    expect(home.commit!.data).toBeUndefined(); // `cells` carries inline rows: there is no version to claim
+    expect(home.commit!.data).toEqual({ other: dash.sources['other']!.version });
+  });
+
+  it('an act over a DERIVED table stamps every sourced table beside it, and back at that act nothing is marked — a derived table has no source to be replaced', async () => {
+    const sourced: DashboardDef = {
+      ...defWith({
+        ...byDisease(),
+        grand: { builtin: 'aggregate', table: 'by_disease', name: 'grand', ops: 1, groupBy: [], measures: [{ as: 'everything', expr: sum('total') }] },
+        by_kind: { builtin: 'aggregate', table: 'cells', name: 'by_kind', ops: 1, groupBy: ['kind'], measures: [TOTAL] },
+      }),
+      data: { cells: { source: { format: 'rows', via: 'inline', at: [...ROWS] as unknown as Record<string, unknown>[] }, key: 'id' } },
+    };
+    const dash = buildDashboard(sourced);
+    const s = dash.createSession();
+    const v = dash.sources['cells']!.version;
+    await s.declareAnalysis('by_disease', { cause });
+    const made = await s.declareAnalysis('grand', { table: 'by_disease', cause });
+    // the table it read is stamped with the version of the parent it was cut from, and the default table rides beside it
+    expect(made.commit!.data).toEqual({ cells: v, by_disease: v });
+    await s.declareAnalysis('by_kind', { cause });
+    s.seek(made.commit!.id);
+    const win = await s.viewQuery({ table: 'by_disease' });
+    expect(win.ok && [win.count, win.notJudged]).toEqual([2, undefined]);
+    expect((await s.overview()).time.notJudged).toBeUndefined();
   });
 });
 

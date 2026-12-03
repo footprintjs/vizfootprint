@@ -58,16 +58,16 @@ Three things the measurement leaves out on purpose, so that they are not mistake
 
 <!-- loop-table:start (printed from table.ts by readme.ts: do not edit by hand) -->
 
-## The table: 64 rows
+## The table: 65 rows
 
 | | yes | no | not applicable |
 |---|---|---|---|
-| recorded | 45 | 17 | 2 |
-| reaches the agent | 55 | 7 | 2 |
-| the agent can do it | 44 | 18 | 2 |
-| shows on screen | 41 | 20 | 3 |
+| recorded | 45 | 18 | 2 |
+| reaches the agent | 56 | 7 | 2 |
+| the agent can do it | 45 | 18 | 2 |
+| shows on screen | 42 | 20 | 3 |
 
-Gaps by card: L2 0, L3 30, L4 0, new 32.
+Gaps by card: L2 0, L3 31, L4 0, new 32.
 
 | row | what a person does | recorded | reaches the agent | the agent can do it | shows on screen |
 |---|---|---|---|---|---|
@@ -115,6 +115,7 @@ Gaps by card: L2 0, L3 30, L4 0, new 32.
 | `add-aggregate` | Add a grouped summary table | yes | yes | **no** (new) | **no** (new) |
 | `propose-chart` | Propose a new chart | yes | yes | yes | yes |
 | `go-back` | Go back to an earlier step | **no** (L3) | yes | yes | yes |
+| `go-back-replaced` | Go back to a step whose data was replaced since | **no** (L3) | yes | yes | yes |
 | `step-back` | Step back one | **no** (L3) | yes | yes | yes |
 | `go-forward` | Step forward one | **no** (L3) | yes | yes | yes |
 | `return-to-now` | Return to the latest step | **no** (L3) | yes | yes | yes |
@@ -446,6 +447,13 @@ Gaps by card: L2 0, L3 30, L4 0, new 32.
 - the agent can do it: yes. 1 call (viz.fork) ends in the person's state; no entry it added names who acted, as none of the person's does
 - shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
 
+**`go-back-replaced`** Go back to a step whose data was replaced since
+
+- recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user, the only record that names who acted: a host opens it with openOrderedHistory
+- reaches the agent: yes. acts page: seek by user; recent acts: seek by user; selection changes: unavailable before the gesture (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them); row counts not judged: products, grid (time.notJudged: sales replaced since)
+- the agent can do it: yes. 1 call (viz.fork) ends in the person's state; no entry it added names who acted, as none of the person's does
+- shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
+
 **`step-back`** Step back one
 
 - recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user, the only record that names who acted: a host opens it with openOrderedHistory
@@ -599,7 +607,7 @@ Gaps by card: L2 0, L3 30, L4 0, new 32.
 | enum: every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...) | `the same descriptors · every `enum` of every tool's inputSchema` | 39 | 31 | 3 | 5 |
 | act: the kinds of act the ordered journal names | `vizfootprint/session · ORDERED_ACT_KINDS` | 20 | 19 | 1 | 0 |
 
-Rows with no registry member filed under them (see "Parts with no registry"): `vertical-drag`, `legend-click`, `table-sort`, `reencode-after-many`, `link-words`, `uncheck-number`.
+Rows with no registry member filed under them (see "Parts with no registry"): `vertical-drag`, `legend-click`, `table-sort`, `reencode-after-many`, `link-words`, `uncheck-number`, `go-back-replaced`.
 
 ### Registry members that are not an act
 

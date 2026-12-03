@@ -483,10 +483,18 @@ linked chart keeps"). It is absent where no filter reaches the chart (read
 `sources[table].rows` there) or the count could not be read. When a gesture
 lands while counts are out, that answer has no counts and the next read counts
 again; under a steady stream of gestures every answer can be without counts.
-It counts the rows
-the table holds when it is read: at a past position after the data was
-replaced it counts the new rows, as `selectedRowCount` does, and nothing in the
-answer marks that yet.
+Behind the head
+it counts the rows that position saw. A count reads its chart's table and the
+table of every filter that travelled a relation into it; where any of them was
+replaced since (or the record names no version for it, as a log recorded
+before every table was stamped does not), that count is not judged: its
+`rowCount` is absent (over the default table `analyses[i].selectedRows` is
+absent too and `selectedRowCount` is `null`), and `time.notJudged` lists each
+such table and why (`data-replaced`, `version-unknown`). The fact rides the
+part `time` in every form (`of`, `since`, `applySurfaceDelta`, a byte budget
+drops it only with `time`), and no count over such a table is served beside it
+(`pastCounts.agent.test.ts`). `compare` still serves a count at a named commit
+over today's rows, unmarked.
 
 Who pays: `viz.whats_here` always asks the session for counts
 (`overview({ rowCounts: true })`), in every form, because the agent is the
