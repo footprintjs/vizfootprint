@@ -40,7 +40,7 @@ const NOTE: NoteView = {
   id: 'n1',
   prose: [
     { slot: 'title', text: 'Formal wear', status: 'current', changed: [], author: { kind: 'human', by: 'me' }, levels: [] },
-    { slot: 'caption', text: 'See #s1 and @[coastal].', status: 'stale', changed: ['filters'], author: { kind: 'agent', model: 'm' }, levels: ['statistic'], refs: [{ span: [4, 7], commit: 's1', label: 'pick formal' }, { span: [12, 22], commit: 's1', label: 'coastal' }] },
+    { slot: 'caption', text: 'See #s1 and @[coastal].', status: 'stale', changed: ['filters'], author: { kind: 'agent', model: 'm' }, levels: ['statistic'], refs: [{ span: [4, 7], commit: 's1', label: 'pick formal' }, { span: [12, 22], saved: 'p1', label: 'coastal' }] }, // `@[coastal]` names the saved selection p1, as the grammar resolves it
   ],
   proposals: [],
 };
