@@ -7,6 +7,8 @@
  * selections the same answer was worked out once per chart per read. The
  * session now works it out once per position and reuses it, and this key
  * names everything that answer depends on: the cursor (the columns there),
+ * the rows the position names (its extent: the commit's stamp behind the
+ * head, every landed row at it — one cursor can be either, so it is named),
  * the link graph there (each edited edge's commit), each live or remembered
  * source and the commit that landed its clause, the data versions (the rows
  * and the columns a source landed), and how many times a travel record was
@@ -15,6 +17,8 @@
  */
 export interface TravelPosition {
   readonly cursor: string | null;
+  /** The extents the position names (its commit's stamp; `undefined` at the head, where every landed row is read): the rows a travel is folded over there. */
+  readonly extents: Readonly<Record<string, number>> | undefined;
   /** The commit of each edited edge in force (`activeLinkCommits`): the link graph at the cursor, beside the declared one. */
   readonly links: Iterable<string>;
   /** Each live source and the commit that landed its clause. */
@@ -29,5 +33,5 @@ export interface TravelPosition {
 
 /** The key, as one string (JSON, so no id can be mistaken for a separator); two positions share it only when every input above is the same. */
 export function travelPositionKey(p: TravelPosition): string {
-  return JSON.stringify([p.cursor, p.writes, p.versions, [...p.links], [...p.live], [...p.cleared]]);
+  return JSON.stringify([p.cursor, p.extents ?? null, p.writes, p.versions, [...p.links], [...p.live], [...p.cleared]]);
 }

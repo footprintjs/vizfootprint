@@ -3,6 +3,7 @@ import { travelPositionKey, type TravelPosition } from './travelPosition.js';
 
 const base: TravelPosition = {
   cursor: 's4',
+  extents: { sales: 4 },
   links: ['s2'],
   live: [['A', 's3']],
   cleared: [['B', 's1']],
@@ -18,6 +19,8 @@ describe('travelPositionKey: one key per set of inputs a position\'s travel depe
   it.each([
     ['the cursor', { cursor: 's5' }],
     ['no cursor', { cursor: null }],
+    ['the rows the position names (one cursor is the head, then behind it)', { extents: undefined }],
+    ['a longer extent', { extents: { sales: 6 } }],
     ['an edited edge', { links: ['s2', 's6'] }],
     ['a live source', { live: [['A', 's7']] }],
     ['a remembered source', { cleared: [] }],

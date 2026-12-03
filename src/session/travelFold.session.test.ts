@@ -1,19 +1,22 @@
 /**
  * WHAT A TRAVEL IS FOLDED OVER — the engine's part of a relation travel
  * (`session.ts` · `foldTravel`) is one fold per landing commit and near
- * column, and every input to it is read off the record: the clause the commit
- * landed, the columns at that commit, and the rows that commit names. So the
- * walk, a seek back and a replay of the exported log fold one clause to one
- * set. `./travelReplay.session.test.ts` holds the reading side and the
+ * column, read off the record (the clause the commit landed, the columns at
+ * that commit), and a position reads it over the rows THAT POSITION names
+ * (`./nearFold.ts` · `nearAt`: its commit's extent, every landed row at the
+ * head). So the walk, a seek and a replay of the exported log give one
+ * position one set. `./travelReplay.session.test.ts` holds the reading side and the
  * generated property; this file pins each input of the fold.
  *
  * | case | before this fix | after (live and replayed) |
  * |---|---|---|
- * | E1 a growing table: brush, rows arrive, brush at the head, seek back, brush there (a branch) | live R~L 2 rows (folded over the cursor's 4 rows); replay 4 rows (the commit's 6) | 4 rows on both: folded over the 6 rows its commit names |
+ * | E1 a growing table: brush, rows arrive, brush at the head, seek back, brush there (a branch) | live R~L 2 rows (folded over the cursor's 4 rows); replay 4 rows (the commit's 6) | 4 rows on both: read over the 6 rows its commit names |
  * | E2 the same log read at every commit, synchronously and after an engine-side door | differs at the branch | equal at every commit |
- * | E3 a brush at the head, then rows arrive with no commit | live, after an engine-side door: folded over all 6; replay: all 6 | both: the 4 rows its commit names (a later selection folds the new rows) |
+ * | E3 a brush at the head, then rows arrive with no commit, then a later commit | live, after an engine-side door: folded over all 6; replay: all 6 | at the head and at the later commit (stamped 6): the 6 rows; at the brush's own commit (stamped 4): its 4 rows — live and replayed |
  * | N1 a source table with two relations on two near columns | travels on both | travels on both (pinned: folding one near column fails it) |
  * | F1 a brush on a column a formula landed on the source, then a replay | equal | equal (pinned: a replay that folds before it re-performs the formula fails it) |
+ * | P1 the last landing is on a branch the head is not on; replay, seek there | — | the walk's set (the pass folds the last landing too) |
+ * | P2 one formula name, defined two ways on two branches; a brush on it; replay, seek to the brush | — | the walk's set (each landing is folded at its own commit's columns) |
  * | M1 the travel is worked out once per position and reused; then a refresh lands a `units` column on the consumer's table | — | the next synchronous read judges the clause on that column (the reuse is keyed by the data versions) |
  * | W1 brush 1, brush 2, a refresh that moves `k`, an engine-side door at the tip, then a seek back to brush 1 | — | the window, as stated: a synchronous read serves brush 1's set over the old rows (a door folds again only the selections live where it runs) and a replay serves the new; an engine-side door at brush 1 ends it, and both agree |
  */
@@ -109,21 +112,34 @@ describe('E a growing table: a travel is folded over the rows its own commit nam
     expect(travelledKeys(s)).toEqual([{ kind: 'match', field: 'k', values: ['k1'] }]); // the first brush, over its own 4 rows
   });
 
-  it('E3 a brush at the head, then rows arrive with no commit: the travel stays over the 4 rows its commit names, live and replayed — a later selection folds the new rows', async () => {
+  it('E3 a brush at the head, then rows arrive with no commit: the travel holds them from the first position whose extent does — the head and a later commit — and the brush\'s own commit keeps its 4 rows, live and replayed', async () => {
     const { carrier, land } = carrierOf({ sales: FIRST });
     const d = growingDef();
     const dash = await buildDashboardAsync(d, { sources: [carrier] });
     const s = dash.createSession();
-    await act(s, brush([20, 40]));
+    const b = await act(s, brush([20, 40]));
+    expect(travelledKeys(s)).toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3'] }]);
     land('sales', [...FIRST, ...MORE]);
     await dash.refresh(['sales']);
-    await s.overview(); // an engine-side door folds the moved version again, over the commit's extent
-    expect(travelledKeys(s)).toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3'] }]);
+    await s.overview(); // an engine-side door folds the moved version again
+    expect(travelledKeys(s)).toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3', 'k4', 'k5'] }]); // the head names every landed row
+    expect(await layerRows(s)).toEqual(['k2', 'k3', 'k4', 'k5']);
+    // a later commit (an edge the travel does not use), stamped with the 6 rows; then one more so it is not the head
+    const later = await act(s, { verb: 'link', source: 'R~L', kind: 'point', target: 'A', response: 'highlight', cause });
+    await act(s, { verb: 'link', source: 'R~L', kind: 'point', target: 'A', response: 'none', cause });
+    expect(s.log.records.find((r) => r.id === b)?.extents).toEqual({ sales: 4 });
+    expect(s.log.records.find((r) => r.id === later)?.extents).toEqual({ sales: 6 });
     const f = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
-    expect(travelledKeys(f)).toEqual(travelledKeys(s));
-    await act(s, brush([20, 40])); // the same brush, landed again: its commit names 6 rows
-    expect(travelledKeys(s)).toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3', 'k4', 'k5'] }]);
+    for (const [at, keys] of [[b, ['k2', 'k3']], [later, ['k2', 'k3', 'k4', 'k5']]] as const) {
+      s.seek(at);
+      f.seek(at);
+      expect(travelledKeys(s), `live, at ${at}`).toEqual([{ kind: 'match', field: 'k', values: keys }]);
+      expect(travelledKeys(f), `replayed, at ${at}`).toEqual(travelledKeys(s));
+      expect(await layerRows(s), `viewQuery, at ${at}`).toEqual(keys);
+      expect(await layerRows(f)).toEqual(keys);
+      expect(s.clausesFor('R~L')[0]?.via?.rows, `the rows under the brush there, at ${at}`).toBe(keys.length);
+    }
   });
 });
 
@@ -175,6 +191,40 @@ describe('F a replay folds each landing after it re-performs the acts', () => {
     const f = buildDashboard(d).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
     expect(f.clausesFor('R~L')).toEqual(s.clausesFor('R~L'));
+  });
+});
+
+describe('P the replay folds every landing in one forward pass, each at its own commit', () => {
+  it('P1 the last landing is on a branch the head is not on: a seek there after a replay serves what the walk serves (the pass reaches every landing, the last too)', async () => {
+    const d = threeTables([SALES_REGIONS]);
+    const s = buildDashboard(d).createSession();
+    const s1 = await act(s, brush([20, 40]));
+    const s2 = await act(s, brush([0, 15])); // the last landing in the log
+    s.seek(s1);
+    await act(s, { verb: 'link', source: 'A', kind: 'interval', target: 'R~L', response: 'highlight', cause }); // the head moves to s1's other branch
+    const f = buildDashboard(d).createSession();
+    expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
+    s.seek(s2);
+    f.seek(s2);
+    expect(travelledKeys(s)).toEqual([{ kind: 'match', field: 'k', values: ['k1'] }]);
+    expect(travelledKeys(f)).toEqual(travelledKeys(s));
+  });
+
+  it('P2 one formula name defined two ways on two branches: each landing is folded over the columns at ITS commit (the pass moves the cursor to it)', async () => {
+    const d = threeTables([SALES_REGIONS]);
+    const pop = (expression: string): DispatchAction => ({ verb: 'analyze', analysisId: 'p', table: 'sales', def: { builtin: 'formula', expression, name: 'pop', table: 'sales' }, cause } as unknown as DispatchAction);
+    const s = buildDashboard(d).createSession();
+    const s1 = await act(s, brush([0, 5]));
+    await act(s, pop('units * 1'));
+    const s3 = await act(s, { verb: 'filter', viewId: 'A', field: 'pop', range: [20, 40], cause });
+    s.seek(s1);
+    await act(s, pop('units * 0')); // the head's branch: the same name, every row 0
+    const f = buildDashboard(d).createSession();
+    expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
+    s.seek(s3);
+    f.seek(s3);
+    expect(travelledKeys(s)).toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3'] }]);
+    expect(travelledKeys(f)).toEqual(travelledKeys(s));
   });
 });
 
