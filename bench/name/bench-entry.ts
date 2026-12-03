@@ -2,9 +2,9 @@
  * NAME BENCH — what the strong content name costs, beside the 32-bit check it
  * replaces, on the same input.
  *
- * TWO SHAPES of content per size: a TEXT (`contentName` encodes it to UTF-8 as
- * it hashes; `fnv1a` reads UTF-16 units) and BYTES (`contentName` and
- * `fnv1aBytes` both read them as they are). THREE SIZES: 1 KB, 100 KB, 10 MB.
+ * TWO SHAPES of content per size: a TEXT (`contentNameOfText` encodes it to
+ * UTF-8 as it hashes; `fnv1a` reads UTF-16 units) and BYTES
+ * (`contentNameOfBytes` and `fnv1aBytes` both read them as they are). THREE SIZES: 1 KB, 100 KB, 10 MB.
  * The text is ASCII JSON with one two-byte and one three-byte character in
  * every 64, so the encoder's multi-byte arms run too.
  *
@@ -12,12 +12,12 @@
  * `performance.now()` around it, warm-ups discarded, median and max over the
  * repetitions.
  *
- * THE CONTROL COMES FIRST: before a size is timed, `contentName` must equal the
+ * THE CONTROL COMES FIRST: before a size is timed, both doors must equal the
  * SHA-256 node:crypto computes over the same bytes (the kind's prefix, U+0000,
  * the content). A fast wrong answer is not a measurement.
  */
 import { createHash } from 'node:crypto';
-import { contentName } from '../../src/name/index.js';
+import { contentNameOfBytes, contentNameOfText } from '../../src/name/index.js';
 import { fnv1a, fnv1aBytes } from '../../src/source/hash.js';
 
 const SIZES = [
@@ -54,13 +54,13 @@ const measures: unknown[] = [];
 for (const size of SIZES) {
   const text = textOf(size.bytes);
   const bytes = new TextEncoder().encode(text);
-  if (contentName('data', text) !== reference(bytes) || contentName('data', bytes) !== reference(bytes)) {
-    throw new Error(`control failed at ${size.label}: contentName is not the SHA-256 of the kind and the content`);
+  if (contentNameOfText('data', text) !== reference(bytes) || contentNameOfBytes('data', bytes) !== reference(bytes)) {
+    throw new Error(`control failed at ${size.label}: a content door is not the SHA-256 of the kind and the content`);
   }
   measures.push(
-    { size: size.label, utf8Bytes: bytes.length, shape: 'text', arm: 'contentName', ...time(() => contentName('data', text), size.reps) },
+    { size: size.label, utf8Bytes: bytes.length, shape: 'text', arm: 'contentNameOf…', ...time(() => contentNameOfText('data', text), size.reps) },
     { size: size.label, utf8Bytes: bytes.length, shape: 'text', arm: 'fnv1a (today)', ...time(() => fnv1a(text), size.reps) },
-    { size: size.label, utf8Bytes: bytes.length, shape: 'bytes', arm: 'contentName', ...time(() => contentName('data', bytes), size.reps) },
+    { size: size.label, utf8Bytes: bytes.length, shape: 'bytes', arm: 'contentNameOf…', ...time(() => contentNameOfBytes('data', bytes), size.reps) },
     { size: size.label, utf8Bytes: bytes.length, shape: 'bytes', arm: 'fnv1aBytes (today)', ...time(() => fnv1aBytes(bytes), size.reps) },
   );
 }
