@@ -20,8 +20,8 @@ delta is applied only over the complete answer it was made from: the reply
 names that answer on `since.madeFrom`, the helper names the held answer from
 its content (`../answerName.ts`), and the two must be equal. So a held answer
 with a part taken out or changed by hand, which this form took before 3.0.0,
-is refused, in this form's one sentence. A partial or refusal leaves the
-existing baseline untouched. Oversized parts
+is refused. A partial or refusal leaves the existing baseline untouched, and
+each refusal says its own cause (below, "The door says why"). Oversized parts
 remain named in omission metadata. Future item readers own their retrieval.
 
 The ordinary form, `applySurfaceDelta(held, reply)` without options, rebuilds
@@ -131,8 +131,11 @@ Sent again without `since`, or with a string of at most 38 code units such as
 a position the port issued (a paging port issues none), the call is judged
 like any other; on the test dashboard at 4,000 bytes both are served
 (`since.test.mjs` follows both). A `since` of at most 38 code units at a
-budget that the request fits only without it is refused with the budget
-sentence, which is true of it: no reply to that request fits.
+budget that the request fits only without it is answered, on a port with
+`overviewMaxBytes`, with the reply the request gets without it (below). A
+port with `pathEventPaging` refuses it with the budget sentence, which is true
+there: no reply to that request repeats `since` and fits, and that port issues
+no position, so no reader holds one of its own.
 
 **The budget cause, exactly.** A partial reply names in `omitted` every
 part it does not carry, a part that `of` does not ask for too, and a name
@@ -152,9 +155,66 @@ path-event reference at its widest (`../pathEventPaging/README.md`), so there
 the sentence also says how many bytes the port keeps free for it, and that it
 does so for the number of path events never to change whether a reply is served.
 
-**Still bare.** Besides a request that needs path events under a grant
-without `pathEvents` (above), one refusal of a caller whose grant stands has
-no `detail` yet: `since` naming a position this port holds, without `of`, when the delta
-is not served (it does not fit the budget, or it does not rebuild the whole
-answer exactly). That door is changed in its own pull request.
+**Still bare.** A request that needs path events under a grant without
+`pathEvents` (above). Every other refusal of a caller whose grant stands
+says why.
+
+## A held position is never worse
+
+A reader that sends `since` is never answered worse than the same call
+without it. On a port with `overviewMaxBytes`:
+
+- A delta from a position the port holds that fits the budget and rebuilds
+  the answer exactly is served as before, byte for byte.
+- When no delta is served, because it does not fit or because it would not
+  rebuild the answer (a part that is gone cannot be said by a delta), the
+  reply is what the same call without `since` gets: the whole answer when it
+  fits (with `since` when that fits too), else a partial one. Its `since`
+  says it is not a delta: `served` is `"full"` or `"partial"` and `reason` is
+  `"delta-not-served"`, with a `detail` naming which of the two it was.
+  `"not-held"` would be false here: the port does hold the position.
+- When no reply that repeats `since` fits, the reply is the one the same call
+  gets without `since`, and carries none (also for a position the port does
+  not hold, and with `of`); its `overviewCoverage` says what it is.
+- So a call with `since` is refused only when the same call without it is
+  refused too, and then with the same budget sentence.
+
+```ts
+const held = await port.call('viz.whats_here', {});         // complete, at 11,260 bytes on the test dashboard
+// … a caption 9,000 bytes long lands on one view …
+await port.call('viz.whats_here', { since: held.basis.readPosition });
+// → { ok: true, basis, since: { requested, served: 'partial', reason: 'delta-not-served',
+//      detail: 'A delta from the requested position does not fit the reply budget.' },
+//     overviewCoverage: 'partial', …, omitted: [{ part: 'views', reason: 'over-budget', bytes: 19205 }] }
+```
+
+On 3.0.0 that call was refused bare while `{}` was served. `heldPosition.test.mjs`
+holds the cases and a seeded property over 400 generated calls.
+
+## The door says why
+
+`applySurfaceDelta(held, reply, { budgetedOverview: true })` gives each
+refusal its own sentence, owned by `doorRefusal.ts`, with advice that leads
+somewhere when it is followed (`doorRefusal.test.mjs` follows each). Before,
+every refusal was "The held overview does not match this reply. Request a
+fresh unrestricted overview.", and on a port whose every reply is partial
+that advice gave the same refusal again.
+
+| Reply, and what is held | What the sentence says |
+|---|---|
+| `ok` is not `true` | not an answer; the held answer is as good as it was |
+| partial, from a port with `pathEventPaging` | every reply of that port is partial, so none rebuilds a whole answer; read each as it is, and page the path events from `pathEventsPage.after` |
+| partial, any other | which parts it leaves out and why; it is read as it is and the held answer is still good; when a port serves a whole answer or a delta; for "over-budget", that only the host can raise the budget |
+| no `overviewCoverage` | not this form's reply; hand it to the form without options |
+| another `overviewCoverage` | read as it is |
+| complete or delta with a `basis`, `since` or `omitted` no port serves | which field; hand the reply as served |
+| a delta, and nothing held, or no complete answer, or a reply that still carries `since`, or no `basis.readPosition` | which; apply it to the complete answer read at its position, or ask again with no arguments |
+| a delta made by another session, from another position, or from another content | "The held overview does not match this reply", why, and advice that works for that cause |
+| a delta that names the held answer and still does not lay over it | not a delta a port made from that answer |
+
+What the door accepts did not change, except that it reads the new reply: a
+complete reply whose `since.reason` is `"delta-not-served"` is taken as a
+`"not-held"` one is. A value it quotes (a part name, a position, a session) is
+printed through `../quoted.ts`, cut and escaped as the form without options
+prints it.
 

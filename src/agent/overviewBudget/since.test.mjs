@@ -21,7 +21,7 @@
  * | B, P  | the advice followed: no `since`; a string of 38; B: a position it issued | served                           | served                                       |
  * | B, P  | no grant, a long `since`                                          | bare                                    | bare, the same bytes                         |
  * | B     | every position the port issues                                    | 38 code units                           | 38 code units                                |
- * | B, P  | a `since` of at most 38 at a budget it alone does not fit         | refused, the budget sentence            | the same: no reply to that request fits      |
+ * | B, P  | a `since` of at most 38 at a budget it alone does not fit         | refused, the budget sentence            | P: the same. B: the reply the request gets without `since` (`./heldPosition.test.mjs`) |
  */
 import { describe, expect, it } from 'vitest';
 import { vizAsTools } from 'vizfootprint/agent';
@@ -102,8 +102,8 @@ describe('authority first', () => {
   });
 });
 
-describe('what is left to the budget sentence', () => {
-  it.each(['B', 'P'])('%s: a `since` of 38 at a budget that serves the request only without it', async route => {
+describe('a `since` at a budget that serves the request only without it', () => {
+  it.each(['B', 'P'])('%s: a `since` of 38 code units', async route => {
     const f = await ports(16000);
     const args = { of: ['asOf'] };
     const portAt = cap => route === 'B' ? vizAsTools(f.session, { overviewMaxBytes: cap, readPosition: f.current }) : f.portFor(cap);
@@ -111,7 +111,13 @@ describe('what is left to the budget sentence', () => {
     while (!(await portAt(cap).call('viz.whats_here', args)).ok) cap++;
     const port = portAt(cap);
     expect((await port.call('viz.whats_here', args)).ok).toBe(true);
-    // no reply to the request with `since` fits: the budget sentence is true of it
-    expect(await port.call('viz.whats_here', { ...args, since: 'x'.repeat(38) })).toStrictEqual(budget(cap));
+    const asked = await port.call('viz.whats_here', { ...args, since: 'x'.repeat(38) });
+    if (route === 'B') {
+      // a `since` never costs a reply on this port: the reply is the one the request gets without it, and carries no `since`
+      expect(JSON.stringify(asked)).toBe(JSON.stringify(await port.call('viz.whats_here', args)));
+    } else {
+      // a paging port issues no position, so no reader holds one; no reply to the request with `since` fits there
+      expect(asked).toStrictEqual(budget(cap));
+    }
   });
 });

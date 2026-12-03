@@ -86,21 +86,18 @@ class OverviewMemo {
   }
 
   /**
-   * The planned reply, or why there is none. A delta from a held position
-   * that is not served keeps its refusal bare for now (`refused: undefined`):
-   * the delta door is being changed elsewhere. Anything else the planner
-   * cannot serve is a request whose answer does not fit the budget.
+   * The planned reply, or why there is none. The planner refuses a request
+   * only when no reply to it fits the budget, with `since` or without it
+   * (`./overviewBudget/plan.ts`), so a refusal always has that cause.
    */
-  prepareBudgeted(raw: FullOverview, asked: OverviewRequest, maxBytes: number): PendingOverview | { readonly refused: Cause | undefined } {
+  prepareBudgeted(raw: FullOverview, asked: OverviewRequest, maxBytes: number): PendingOverview | { readonly refused: Cause } {
     const snapshot = JSON.stringify(raw);
     const full = JSON.parse(snapshot) as FullOverview;
     const held = asked.since === undefined ? undefined : this.entries.get(asked.since);
     const prior = typeof held === 'string' ? JSON.parse(held) as FullOverview : undefined;
     const planned = planOverview(full, snapshot, asked, prior,
       () => this.existingPosition(snapshot) ?? newPosition(), maxBytes);
-    if (planned) return planned;
-    const deltaAsked = asked.of === undefined && prior !== undefined;
-    return { refused: deltaAsked ? undefined : { why: 'budget', maxBytes } };
+    return planned ?? { refused: { why: 'budget', maxBytes } };
   }
 
   publishPosition(position: PendingOverview['position']): void {
@@ -208,7 +205,7 @@ export function overviewReader(session: InteractionSession, allowActors: boolean
         const full = origins ? withOrigins(raw, initial.origins) : raw;
         const pending = initial.memo.prepareBudgeted(full, asked, maxBytes);
         if (!stillAuthorized()) return overviewRefusal();
-        if ('refused' in pending) return pending.refused ? saying(pending.refused) : overviewRefusal();
+        if ('refused' in pending) return saying(pending.refused);
         initial.memo.publishPosition(pending.position);
         return pending.reply;
       } catch {

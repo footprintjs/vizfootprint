@@ -116,8 +116,10 @@ export const WHATS_HERE_SCHEMA = {
         'since that position, and lists the rest on `omitted` with reason "unchanged-since". `views` and ' +
         'links.edges come back narrowed to the entries that changed, as { delta: "by-id", by, order, changed }: ' +
         'take what you hold, replace the entries in `changed` by their id, and emit them in `order`. If this ' +
-        'port cannot prove a delta from that position it serves the WHOLE answer and says so on `since` — it ' +
-        'never guesses one.',
+        'port serves no delta from that position, the reply says so and never guesses one: `since.served` is ' +
+        '"full" or "partial", not "delta". On a port with a reply budget that reply may be partial ' +
+        '(`overviewCoverage: "partial"`, read it as it is), and when `since` itself does not fit, the reply leaves ' +
+        '`since` out and `overviewCoverage` says what it is (a port with path-event paging refuses such a call instead).',
     },
   },
   additionalProperties: false,

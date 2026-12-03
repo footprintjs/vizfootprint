@@ -605,7 +605,9 @@ after the example.
   answer `since` from that answer's position with a `delta`, while it
   remembers that position (the last four it answered at) and the delta itself
   fits the budget; the budgeted form rebuilds the whole answer from such a
-  delta. Otherwise the port serves a partial reply or refuses.
+  delta. Otherwise the port serves what the same call without `since` gets: a
+  partial reply, or the refusal that call gets (`overviewBudget/README.md`,
+  "A held position is never worse").
 - A held answer that carries `overviewCoverage` is refused under a delta that
   carries none: the sentence says to ask the reply's own port for a whole
   answer.
@@ -699,7 +701,8 @@ same way, and rebuilds only when the two names are equal.
   budgeted port twice: it also checks the delta it is about to send through
   this door). The door names the held answer once, as its last check, for a
   delta that passed every other one (`answerName.cost.test.ts`).
-- **The budgeted form runs the same check** and keeps its one sentence. A held
+- **The budgeted form runs the same check**, and says the cause of each of
+  its refusals in its own sentence (`overviewBudget/doorRefusal.ts`). A held
   complete answer with a part taken out, which that form took before, is
   another answer now and is refused. A held answer it cannot name, because a
   part throws when read or the answer is nested too deep to walk, is refused
