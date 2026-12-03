@@ -1,0 +1,153 @@
+/**
+ * WHERE EVERY REGISTRY MEMBER BELONGS. Each name `registries.ts` reads out of the code is in
+ * exactly one of three places here: under the row (or rows) of the table that measure it, in
+ * `NOT_ACTS` with the reason it is not a gesture or an act, or in `NOT_MEASURED` with the reason
+ * and the smallest change that would measure it. `loopTable.test.tsx` fails when the code has a
+ * name this file does not, and when this file has a name the code lost.
+ *
+ * Every member is named in full. There is no wildcard: a name that stood for "every member
+ * starting with this" would take in a value added to the code later without anyone placing it.
+ */
+
+const charts = (prop: string): string[] => ['VizBar', 'VizBoxPlot', 'VizHeatmap', 'VizHistogram', 'VizLine', 'VizScatter'].map((chart) => `prop.${chart}Props.${prop}`);
+
+/** Row id → the registry members that row measures. */
+export const DOORS: Readonly<Record<string, readonly string[]>> = {
+  'select': [
+    'store.emit', 'callback.emit', 'emission.point', 'act.select', 'viz.dispatch.verb.select', 'viz.dispatch.kind.point', 'session.dispatch', 'tool.viz.dispatch',
+    ...charts('onEmit'), 'prop.VizMapProps.onEmit', 'prop.VizTableProps.onEmit', 'prop.SheetProps.onSelect', 'prop.SheetRowProps.onPick', 'prop.HorizontalBrushOptions.onTap',
+  ],
+  'select-many': ['emission.match', 'viz.dispatch.kind.match'],
+  'exclude': ['store.setPolarity', 'prop.SelectionChipsProps.onSetPolarity'],
+  'brush': [
+    'emission.interval', 'act.filter', 'viz.dispatch.verb.filter', 'viz.dispatch.kind.interval', 'prop.HorizontalBrushOptions.onEmit',
+    'prop.BrushHandlers.onPointerDown', 'prop.BrushHandlers.onPointerMove', 'prop.BrushHandlers.onPointerUp', 'prop.BrushHandlers.onPointerCancel',
+  ],
+  'select-cell': ['emission.cell', 'viz.dispatch.kind.cell'],
+  'select-neighbourhood': ['emission.neighbourhood', 'prop.VizNetworkProps.onEmit'],
+  'clear': ['store.clear', 'act.clear', 'prop.SelectionChipsProps.onClear', 'prop.CockpitChart.onClear'],
+  'clear-all': ['store.clearAll', 'prop.SelectionChipsProps.onClearAll'],
+  'zoom-pan': ['callback.navigate'],
+  'zoom-pan-host': ['store.navigate', 'viz.dispatch.verb.navigate'],
+  'hover': ['callback.hover'],
+  'export-rows': ['prop.ExportRowsProps.onDeliver'],
+  'sheet-sort': ['store.setSheetSort', 'act.navigate', 'prop.SheetProps.onSort', 'prop.HeaderCellProps.onToggle'],
+  'sheet-arrange': ['store.setSheetArrangement', 'prop.SheetProps.onArrange'],
+  'layout': ['store.setLayout', 'store.setLayoutNote', 'prop.VizCockpitProps.onLayoutChange'],
+  'linked-filter': ['viz.dispatch.response.filter'],
+  'linked-highlight': ['viz.dispatch.response.highlight'],
+  'linked-navigate': ['viz.dispatch.response.navigate'],
+  'linked-mirror': ['viz.dispatch.response.mirror'],
+  'linked-none': ['viz.dispatch.response.none'],
+  'linked-follow': ['viz.dispatch.kind.encoding'],
+  'reencode': [
+    'store.reencode', 'act.reencode', 'viz.dispatch.verb.reencode', 'callback.reencodeRequest',
+    ...charts('onReencode'), ...charts('onReencodeRequest'), 'prop.EncodingPickerProps.onReencode', 'prop.ChartEditorProps.onReencode',
+  ],
+  'reencode-several': ['store.reencodeSet'],
+  'link-edit': ['store.link', 'act.link', 'viz.dispatch.verb.link', 'prop.LinkMatrixProps.onChange', 'prop.ChartEditorProps.onLink'],
+  'describe': [
+    'store.describe', 'act.describe', 'viz.dispatch.verb.describe', 'prop.ChartEditorProps.onDescribe', 'prop.SlotField.onDescribe',
+    'viz.dispatch.slot.title', 'viz.dispatch.slot.caption', 'viz.dispatch.slot.altShort', 'viz.dispatch.slot.altLong', 'viz.dispatch.slot.howToRead',
+  ],
+  'propose-words': ['store.propose'],
+  'accept-proposal': ['store.acceptProposal', 'prop.ChartEditorProps.onAccept', 'prop.ProposalRow.onAccept'],
+  'decline-proposal': ['store.declineProposal', 'prop.ChartEditorProps.onDecline', 'prop.ProposalRow.onDecline'],
+  'note': ['prop.NoteCellProps.onDescribe'],
+  'annotate': ['act.annotate', 'viz.dispatch.verb.annotate'],
+  'analyze': ['store.analyze', 'act.analyze', 'viz.dispatch.verb.analyze', 'session.declareAnalysis', 'tool.viz.declare_analysis', 'prop.ReadinessPanelProps.onAnalyze'],
+  'add-column': ['store.addColumn', 'prop.AddColumnProps.onAdd'],
+  'add-aggregate': ['store.addAggregate', 'prop.AddAggregateProps.onAdd'],
+  'propose-chart': ['session.proposeChart', 'tool.viz.propose_chart', 'act.commit'],
+  'go-back': [
+    'store.seek', 'session.seek', 'act.seek', 'act.fork', 'tool.viz.fork',
+    'prop.CommitLogProps.onSeek', 'prop.BranchMapProps.onSeek', 'prop.TimeTravelBarProps.onSeek', 'prop.ExploreBodyProps.onSeek', 'prop.PresentBodyProps.onSeek',
+    'prop.NoteCellProps.onSeek', 'prop.ProseTextProps.onSeek', 'prop.NoteCellProps.onBookmark', 'prop.ProseTextProps.onBookmark',
+  ],
+  'step-back': ['store.stepBack', 'viz.dispatch.verb.fork', 'prop.TimeTravelBarProps.onStepBack', 'prop.ExploreBodyProps.onStepBack'],
+  'go-forward': ['store.stepForward', 'prop.TimeTravelBarProps.onStepForward', 'prop.ExploreBodyProps.onStepForward'],
+  'return-to-now': ['store.returnToNow', 'prop.TimeTravelBarProps.onReturnToNow', 'prop.ExploreBodyProps.onReturnToNow'],
+  'undo': ['store.undo', 'session.undo', 'prop.BranchMapProps.onUndo'],
+  'bring-over': ['store.bringOver', 'session.bringOver', 'prop.BranchMapProps.onBringOver'],
+  'bookmark': ['store.bookmark', 'session.bookmark', 'act.bookmark', 'tool.viz.bookmark', 'prop.BookmarkModalProps.onSave', 'prop.TimeTravelBarProps.onNameBookmark'],
+  'bookmark-rename': ['session.renameBookmark'],
+  'bookmark-describe': ['session.describeBookmark'],
+  'bookmark-forget': ['session.forgetBookmark'],
+  'new-path': ['store.newPathAt', 'session.newPathAt', 'act.new-path', 'viz.paths.action.new', 'tool.viz.paths', 'prop.PathsModalProps.onNewPath', 'prop.BranchMapProps.onNewPath'],
+  'switch-path': ['store.switchPath', 'session.switchPath', 'act.switch-path', 'viz.paths.action.switch', 'prop.PathsModalProps.onSwitch'],
+  'rename-path': ['store.renamePath', 'session.renamePath', 'act.rename-path', 'viz.paths.action.rename', 'prop.PathsModalProps.onRename'],
+  'archive-path': ['store.archivePath', 'session.archivePath', 'act.archive', 'viz.paths.action.archive', 'prop.PathsModalProps.onArchive'],
+  'restore-path': ['store.restorePath', 'session.restorePath', 'act.restore', 'viz.paths.action.restore', 'prop.PathsModalProps.onRestore'],
+  'discard': ['store.discardFromHere', 'session.discardFromHere', 'act.discard', 'viz.paths.action.discard', 'prop.DiscardModalProps.onConfirm', 'prop.BranchMapProps.onDiscardFrom'],
+  'adopt-path': ['store.adoptPath', 'session.adoptPath', 'viz.paths.action.adopt', 'prop.BranchMapProps.onAdoptPath'],
+  'save-selection': ['store.saveSelection', 'session.saveSelection', 'prop.SelectionChipsProps.onSave'],
+  'rename-saved': ['store.renameSaved', 'session.renameSaved'],
+  'apply-saved': ['store.applySaved', 'session.applySaved', 'prop.SavedSelectionsProps.onApply', 'prop.NoteCellProps.onSaved', 'prop.ProseTextProps.onSaved'],
+  'forget-saved': ['session.forgetSaved'],
+};
+
+export interface Aside {
+  readonly why: string;
+  readonly members: readonly string[];
+}
+
+/** Members that are not a gesture and not an act, each group with its reason. */
+export const NOT_ACTS: readonly Aside[] = [
+  {
+    why: 'a read: it answers and changes nothing',
+    members: [
+      'store.getState', 'store.subscribe', 'store.refresh', 'store.compare', 'store.dispose',
+      'session.log', 'session.id', 'session.revision', 'session.defaultTable', 'session.defaultActor', 'session.head', 'session.cursor', 'session.branches', 'session.paths',
+      'session.compare', 'session.charts', 'session.hasAnalysis', 'session.analysisIds', 'session.why', 'session.commits', 'session.gaps', 'session.gapLedger', 'session.ledger',
+      'session.bookmarkViews', 'session.selectedRows', 'session.clausesFor', 'session.viewQuery', 'session.findInView', 'session.tablesAt', 'session.saved', 'session.bookmarks',
+      'session.viewEncodings', 'session.overview',
+      'tool.viz.whats_here', 'tool.viz.why', 'tool.viz.compare', 'tool.viz.selection_changes', 'tool.viz.recent_acts',
+      'viz.paths.action.list', 'viz.selection_changes.mode.changes', 'viz.selection_changes.mode.rebaseline',
+      'prop.CompareModalProps.onCompare', 'prop.BranchMapProps.onCompare',
+    ],
+  },
+  {
+    why: "a host's set-up, made before anybody acts: restoring what was stored, declaring an analysis in code, telling the session a chart is on the screen",
+    members: ['session.replay', 'session.restoreSaved', 'session.restoreBookmarks', 'session.registerAnalysis', 'session.mountView'],
+  },
+  {
+    why: 'it opens, closes or folds a surface of the screen and touches neither the data, a selection, a chart nor the record',
+    members: [
+      'prop.AdoptToastProps.onDismiss', 'prop.BranchPillProps.onClick', 'prop.CompareModalProps.onClose', 'prop.DiscardModalProps.onClose', 'prop.ForkToastProps.onOpenPaths',
+      'prop.PathsModalProps.onClose', 'prop.EncodingPickerProps.onClose', 'prop.EditorDrawerProps.onClose', 'prop.CockpitChart.onEdit', 'prop.CockpitMenuItem.onSelect',
+      'prop.CockpitAside.onClose', 'prop.VizModalProps.onClose', 'prop.VizPanelProps.onToggle', 'prop.AxisLabelProps.onOpen', 'prop.HeaderCellProps.onMenu',
+      'prop.BookmarkModalProps.onClose', 'prop.MenuItem.onPick',
+    ],
+  },
+  {
+    why: 'a mode of the screen the host keeps (explore or present, read-only, a slide show and its place): the session moves only through the going back the host makes for it, which is the row go-back',
+    members: [
+      'prop.TimeTravelBarProps.onModeChange', 'prop.TimeTravelBarProps.onReadOnlyChange', 'prop.TimeTravelBarProps.onPlay', 'prop.PresentBodyProps.onPlay',
+      'prop.CockpitSlideshow.onPrev', 'prop.CockpitSlideshow.onNext', 'prop.CockpitSlideshow.onExit',
+    ],
+  },
+  {
+    why: 'nothing was landed: a new note cancelled before its first save, and a cell edit the sheet refuses',
+    members: ['prop.NoteCellProps.onDiscard', 'prop.SheetRowProps.onRefuseEdit'],
+  },
+  {
+    why: 'what the journal writes when an act is refused: a refusal is the absence of the act, and no row is about failing',
+    members: ['act.refused'],
+  },
+];
+
+/** Acts the table does not measure yet: the reason, and the smallest change that would measure each. */
+export const NOT_MEASURED: readonly Aside[] = [
+  {
+    why: 'refreshing the data is a door of the dashboard, not of a session or a tool, and the fixture holds fixed rows in memory, which a refresh reads back unchanged. To measure: a world whose table has a source that changes, and one row',
+    members: ['prop.SourcesProps.onRefresh', 'prop.TableRow.onRefresh'],
+  },
+  {
+    why: 'what a linked chart does when its source clears, and taking a link edit back, are settings of the row link-edit, which is measured once, setting a response. To measure: one row for each value',
+    members: ['viz.dispatch.onClear.leave', 'viz.dispatch.onClear.showAll', 'viz.dispatch.onClear.excludeAll', 'viz.dispatch.response.null'],
+  },
+  {
+    why: "the generic door's bookmark verb is a second way to the act the row bookmark makes through viz.bookmark. To measure: a second agent call in that row",
+    members: ['viz.dispatch.verb.bookmark'],
+  },
+];
