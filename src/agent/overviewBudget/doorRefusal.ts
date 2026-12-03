@@ -100,9 +100,16 @@ const HELD = {
 
 function mismatch(cause: Extract<DoorCause, { why: 'mismatch' }>): string {
   switch (cause.by) {
-    case 'session':
-      return `was made by session ${quoted(cause.made[0])}, revision ${quoted(cause.made[1])}; the answer you hold names session ${quoted(cause.holds[0])}, ` +
-        `revision ${quoted(cause.holds[1])}. A delta applies only to an answer of the session that made it. Nothing was applied: ${ASK_COMPLETE}.`;
+    case 'session': {
+      const [session, revision] = cause.made;
+      const [heldSession, heldRevision] = cause.holds;
+      const differs = session === heldSession
+        ? `was made at revision ${quoted(revision)} of session ${quoted(session)}; the answer you hold names revision ${quoted(heldRevision)} of that session. ` +
+          'A delta applies only to an answer of the revision that made it.'
+        : `was made by session ${quoted(session)}, revision ${quoted(revision)}; the answer you hold names session ${quoted(heldSession)}, ` +
+          `revision ${quoted(heldRevision)}. A delta applies only to an answer of the session that made it.`;
+      return `${differs} Nothing was applied: ${ASK_COMPLETE}.`;
+    }
     case 'position':
       return `the answer you hold was read at position ${quoted(cause.heldAt)}. Nothing was applied. Apply the reply to the answer read at ${quoted(cause.requested)}, ` +
         `or ask again with \`since\` set to ${quoted(cause.heldAt)} and no \`of\`.`;

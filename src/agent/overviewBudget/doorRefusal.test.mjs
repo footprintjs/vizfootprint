@@ -20,7 +20,7 @@
  * | another `overviewCoverage` value | anything | the one sentence | read as it is |
  * | complete or delta, `basis`, `since` or `omitted` not as a port serves it | anything | the one sentence | which field; hand the door the reply as served |
  * | a delta | nothing, not a complete answer (also a partial reply that carries `since`), a complete reply with `since`, no `readPosition` | the one sentence | which of them; apply it to the answer read at that position, or ask again |
- * | a delta | another session, another position, another content | the one sentence | "The held overview does not match this reply", why, and advice that works |
+ * | a delta | another session, another revision of the same session, another position, another content | the one sentence | "The held overview does not match this reply", why (for a revision: the two revisions), and advice that works |
  * | a delta that names the held answer and does not lay over it | that answer | the one sentence | not a delta a port made from that answer |
  */
 import { describe, expect, it } from 'vitest';
@@ -78,6 +78,8 @@ const SENTENCES = [
     `so it cannot be shown to be the answer the delta was asked from. ${APPLY}`],
   [{ why: 'mismatch', requested: 'r-1', by: 'session', made: ['s1', 'v1'], holds: ['s2', 'v2'] }, `${DOES_NOT_MATCH} was made by session "s1", revision "v1"; ` +
     `the answer you hold names session "s2", revision "v2". A delta applies only to an answer of the session that made it. Nothing was applied: ${ASK}.`],
+  [{ why: 'mismatch', requested: 'r-1', by: 'session', made: ['s1', 'v1'], holds: ['s1', 'v2'] }, `${DOES_NOT_MATCH} was made at revision "v1" of session "s1"; ` +
+    `the answer you hold names revision "v2" of that session. A delta applies only to an answer of the revision that made it. Nothing was applied: ${ASK}.`],
   [{ why: 'mismatch', requested: 'r-1', by: 'position', heldAt: 'r-2' }, `${DOES_NOT_MATCH} the answer you hold was read at position "r-2". Nothing was applied. ` +
     'Apply the reply to the answer read at "r-1", or ask again with `since` set to "r-2" and no `of`.'],
   [{ why: 'mismatch', requested: 'r-1', by: 'content', base: 'a-1-0' }, `${DOES_NOT_MATCH} names the answer it was made from, "a-1-0". The answer you hold names that position too, ` +
@@ -297,6 +299,21 @@ describe('each refusal, its advice followed', () => {
       made: [delta.basis.session, delta.basis.revision], holds: [theirs.basis.session, theirs.basis.revision] }));
     const again = await one.read();
     expect(applySurfaceDelta(theirs, again, opts)).toEqual({ ok: true, answer: again });
+  });
+
+  it('the same session at another revision: the sentence names the two revisions, and a complete answer asked for again is kept', async () => {
+    const { read, move } = await dashboard();
+    const held = await read();
+    await move('Formal');
+    const delta = await read({ since: held.basis.readPosition });
+    const elsewhere = { ...held, basis: { ...held.basis, revision: `${held.basis.revision}-other` } };
+    const refusal = applySurfaceDelta(elsewhere, delta, opts);
+    expect(refusal).toEqual(refusedWith({ why: 'mismatch', requested: held.basis.readPosition, by: 'session',
+      made: [delta.basis.session, delta.basis.revision], holds: [held.basis.session, elsewhere.basis.revision] }));
+    expect(refusal.detail).toContain(`the answer you hold names revision "${elsewhere.basis.revision}" of that session`);
+    expect(refusal.detail).not.toContain('of the session that made it');
+    const again = await read();
+    expect(applySurfaceDelta(elsewhere, again, opts)).toEqual({ ok: true, answer: again });
   });
 
   it('another position: asked again with `since` set to the held answer’s position, the delta rebuilds it', async () => {
