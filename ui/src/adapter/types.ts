@@ -15,6 +15,7 @@
 import type { Actor } from 'vizfootprint/cause';
 // the frame's DECLARATION shape — the library's own, never a twin (the frame door folds it)
 import type { ChannelResolution } from 'vizfootprint/def';
+import type { CheckStatus, NotCheckedReason } from 'vizfootprint/prose';
 // the cockpit's arrangement codec — ONE owner of what `layout:dashboard.order` carries
 import { cellOrderFromLayoutValue } from '../layout/arrangement.js';
 
@@ -232,6 +233,19 @@ export interface ProseRefView {
   readonly label?: string;
   /** A saved selection by its ID (`p1`, …) — a click applies the saved logic, it never seeks. */
   readonly saved?: string;
+  /** What the read said about the ref (src/prose `ClaimCheck`), as served. Absent when the record carries no claim, or on an older wire: nothing is said about the record then. */
+  readonly check?: ClaimCheckView;
+}
+
+/** A ref's check as the wire serves it, derived by the session at every read and never recomputed here. */
+export interface ClaimCheckView {
+  readonly status: CheckStatus;
+  /** The count the record holds at `at` (`holds`, `differs`). */
+  readonly recorded?: number;
+  /** The commit the ref's position stands at. */
+  readonly at?: string;
+  /** Why the count was not read (`not-checked`). Absent when the wire sent a reason this build does not know. */
+  readonly reason?: NotCheckedReason;
 }
 
 export interface EffectiveEncodingView {

@@ -7,24 +7,73 @@
  * judges NOTHING again: a row that is not a span plus exactly one target is
  * dropped, never invented, and nothing else is inspected.
  *
+ * The CHECK the session serves on a ref (whether the record holds the number
+ * the phrase states, `src/session/claims/README.md`) is carried as served and
+ * never recomputed: a check whose `status` this build does not know is
+ * dropped whole, so the screen says nothing about the record rather than
+ * guess; a `reason` it does not know is dropped alone, so the ref still reads
+ * "not checked".
+ *
+ * The two readers share one rule for the ref itself: `mapServedRefs` (a
+ * slot at the cursor, carries the check) and `mapProseRefs` (a stored
+ * commit's value, which never holds one).
+ *
  * It lives in its own file because two consumers need it and a second copy is
  * the adapter's Law 3 in miniature: `sessionView` reads the refs the wire
  * serves for a slot AT THE CURSOR, and the story bridge reads the refs a
  * `describe` commit carried AT ITS OWN MOMENT. One rule, one implementation —
  * and a small module the story entry point can bundle without the adapter.
  */
-import type { ProseRefView } from './types.js';
+import { CHECK_STATUSES, NOT_CHECKED_REASONS } from 'vizfootprint/prose';
+import type { ClaimCheckView, ProseRefView } from './types.js';
 
-/** A slot's refs — a span plus exactly one target; anything else is dropped, never invented. */
+/** A ref's check as served: its known parts kept, nothing derived; undefined when there is none, or its status is not one this build knows. */
+export function mapClaimCheck(raw: unknown): ClaimCheckView | undefined {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+  const x = raw as { status?: unknown; recorded?: unknown; at?: unknown; reason?: unknown };
+  const status = CHECK_STATUSES.find((s) => s === x.status);
+  if (status === undefined) return undefined;
+  const reason = NOT_CHECKED_REASONS.find((r) => r === x.reason);
+  return {
+    status,
+    ...(typeof x.recorded === 'number' && Number.isSafeInteger(x.recorded) && x.recorded >= 0 ? { recorded: x.recorded } : {}),
+    ...(typeof x.at === 'string' ? { at: x.at } : {}),
+    ...(reason !== undefined ? { reason } : {}),
+  };
+}
+
+/** One ref as stored — a span plus exactly one target — or undefined for anything else. */
+function storedRef(r: unknown): ProseRefView | undefined {
+  const x = r as { span?: unknown; commit?: unknown; bookmark?: unknown; saved?: unknown; label?: unknown } | null;
+  if (typeof x !== 'object' || x === null || !Array.isArray(x.span) || x.span.length !== 2 || !x.span.every((n) => typeof n === 'number')) return undefined;
+  const commit = typeof x.commit === 'string' ? x.commit : undefined;
+  const bookmark = typeof x.bookmark === 'string' ? x.bookmark : undefined;
+  const saved = typeof x.saved === 'string' ? x.saved : undefined; // a saved selection by its id: a click applies its logic, never seeks
+  if (Number(commit !== undefined) + Number(bookmark !== undefined) + Number(saved !== undefined) !== 1) return undefined;
+  return { span: [x.span[0] as number, x.span[1] as number] as const, ...(commit !== undefined ? { commit } : {}), ...(bookmark !== undefined ? { bookmark } : {}), ...(saved !== undefined ? { saved } : {}), ...(typeof x.label === 'string' ? { label: x.label } : {}) };
+}
+
+/**
+ * A record's refs AS STORED (a `describe` commit's value, read by the story
+ * bridge) — a span plus exactly one target; anything else is dropped, never
+ * invented. A check is never stored, so none is read here: one a hand-written
+ * log carries is not the session's and is left behind.
+ */
 export function mapProseRefs(raw: unknown): ProseRefView[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((r) => {
-    const x = r as { span?: unknown; commit?: unknown; bookmark?: unknown; saved?: unknown; label?: unknown } | null;
-    if (typeof x !== 'object' || x === null || !Array.isArray(x.span) || x.span.length !== 2 || !x.span.every((n) => typeof n === 'number')) return [];
-    const commit = typeof x.commit === 'string' ? x.commit : undefined;
-    const bookmark = typeof x.bookmark === 'string' ? x.bookmark : undefined;
-    const saved = typeof x.saved === 'string' ? x.saved : undefined; // a saved selection by its id: a click applies its logic, never seeks
-    if (Number(commit !== undefined) + Number(bookmark !== undefined) + Number(saved !== undefined) !== 1) return [];
-    return [{ span: [x.span[0] as number, x.span[1] as number] as const, ...(commit !== undefined ? { commit } : {}), ...(bookmark !== undefined ? { bookmark } : {}), ...(saved !== undefined ? { saved } : {}), ...(typeof x.label === 'string' ? { label: x.label } : {}) }];
+    const ref = storedRef(r);
+    return ref === undefined ? [] : [ref];
+  });
+}
+
+/** A slot's refs AS A READ SERVES THEM at the cursor: the stored refs, each with the check the session derived for it, when it served one. */
+export function mapServedRefs(raw: unknown): ProseRefView[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((r) => {
+    const ref = storedRef(r);
+    if (ref === undefined) return [];
+    const check = mapClaimCheck((r as { check?: unknown }).check);
+    return [check !== undefined ? { ...ref, check } : ref];
   });
 }
