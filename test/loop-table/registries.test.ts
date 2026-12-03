@@ -22,15 +22,21 @@ describe('the prop reader reads every way a component is written', () => {
     ['memo of a named function, with P inline', 'MemoNamed.onToggle'],
     ['a class, Component<P> with P inline', 'ClassSwitch.onFlip'],
     ['a .ts file that calls createElement', 'PanelProps.onShut'],
+    ['an unnamed arrow as the default export, filed under its file', 'AnonArrow.onWave'],
+    ['an unnamed function as the default export, filed under its file', 'AnonFunction.onNod'],
+    ['a component a factory function returns', 'SoftChip.onDismiss'],
   ])('%s', (_form, prop) => {
     expect(read.props).toContain(prop);
   });
 
   it('reads no other handler prop than those', () => {
-    expect([...read.props].sort()).toEqual(['BadgeProps.onPress', 'CardProps.onOpen', 'ClassSwitch.onFlip', 'ForwardRefField.onCommit', 'MemoNamed.onToggle', 'PanelProps.onShut', 'TileProps.onPick']);
+    expect([...read.props].sort()).toEqual(['AnonArrow.onWave', 'AnonFunction.onNod', 'BadgeProps.onPress', 'CardProps.onOpen', 'ClassSwitch.onFlip', 'ForwardRefField.onCommit', 'MemoNamed.onToggle', 'PanelProps.onShut', 'SoftChip.onDismiss', 'TileProps.onPick']);
   });
 
-  it('names, with its file, the one component it cannot read, and says why', () => {
-    expect(read.unreadable).toEqual(['test/loop-table/fixtures/Untyped.tsx · Untyped: its props are typed `any` or `unknown`, so their handlers cannot be listed']);
+  it('names, with its file, each component it cannot read, and says why: props typed `any`, and a value from a call the checker cannot type', () => {
+    expect(read.unreadable).toEqual([
+      'test/loop-table/fixtures/Untyped.tsx · Untyped: its props are typed `any` or `unknown`, so their handlers cannot be listed',
+      'test/loop-table/fixtures/UntypedFactory.tsx · Mystery: it is made by a call whose result is typed `any` or `unknown`, so the reader cannot tell whether it is a component',
+    ]);
   });
 });

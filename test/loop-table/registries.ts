@@ -9,7 +9,7 @@
  * with the TypeScript compiler's parser.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { openRecentActs, vizToolDescriptors } from 'vizfootprint/agent';
@@ -90,19 +90,46 @@ function draws(node: ts.Node): boolean {
 /** `memo(…)`, `forwardRef(…)`, `React.memo(…)`: a call that makes a component of what it is handed. */
 const wraps = (node: ts.Expression): boolean => ts.isCallExpression(node) && /(^|\.)(memo|forwardRef)$/.test(node.expression.getText());
 
+/** The name a file's unnamed default export is filed under: the file's own name (`AnonArrow.tsx` gives `AnonArrow`). */
+const fileName = (node: ts.Node): string => basename(node.getSourceFile().fileName).replace(/\.tsx?$/, '');
+
+/** True for a declaration written `export default …`. */
+const isDefault = (node: ts.Node): boolean => ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword);
+
 /**
- * A component: a function, a class, or a variable whose value is a function or a call, named
- * with a capital, that draws (or wraps a component with `memo` or `forwardRef`). The answer is
- * the node whose type the checker is asked for its call (or construct) signatures.
+ * A component, or a value that may be one. The answer is the name it is filed under, the node
+ * whose type the checker is asked for its call (or construct) signatures, and `made` when its
+ * value comes from a call the text cannot judge (a factory), so that the checker decides.
+ *
+ *   - a function, a class, or a variable whose value is a function or a call, named with a
+ *     capital, that draws (or wraps a component with `memo` or `forwardRef`);
+ *   - an unnamed default export (`export default function (…) {…}`, `export default (…) => …`,
+ *     `export default memo(…)`) that draws or wraps: filed under the file's name;
+ *   - a variable named with a capital whose value is any other call (`makeChip('soft')`): `made`.
  */
-function componentOf(node: ts.Node): { readonly name: string; readonly at: ts.Node } | undefined {
+function componentOf(node: ts.Node): { readonly name: string; readonly at: ts.Node; readonly made?: true } | undefined {
   let name: string | undefined;
   let body: ts.Node | undefined;
-  if ((ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isClassDeclaration(node)) && node.name !== undefined) [name, body] = [node.name.text, node];
+  if ((ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) && node.name === undefined && isDefault(node)) [name, body] = [fileName(node), node];
+  else if (ts.isExportAssignment(node) && node.isExportEquals !== true) [name, body] = [fileName(node), node.expression];
+  else if ((ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isClassDeclaration(node)) && node.name !== undefined) [name, body] = [node.name.text, node];
   else if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined && (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer) || ts.isCallExpression(node.initializer))) [name, body] = [node.name.text, node.initializer];
   if (name === undefined || body === undefined || !/^[A-Z]/.test(name)) return undefined;
-  if (!draws(body) && !(ts.isExpression(body) && wraps(body))) return undefined;
-  return { name, at: ts.isClassDeclaration(node) || ts.isFunctionDeclaration(node) || ts.isVariableDeclaration(node) ? (node.name as ts.Node) : node };
+  const at = (ts.isClassDeclaration(node) || ts.isFunctionDeclaration(node) || ts.isVariableDeclaration(node)) && node.name !== undefined ? node.name : body;
+  if (draws(body) || (ts.isExpression(body) && wraps(body))) return { name, at };
+  if (ts.isVariableDeclaration(node) && ts.isCallExpression(body)) return { name, at, made: true };
+  return undefined;
+}
+
+/**
+ * Whether a value made by a call is a component: its type can be called (or constructed) and
+ * gives back what React draws. `unknown` when the checker types the call `any` or `unknown`.
+ */
+function madeComponent(checker: ts.TypeChecker, at: ts.Node): boolean | 'unknown' {
+  const type = checker.getTypeAtLocation(at);
+  if ((type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0) return 'unknown';
+  const signatures = [...type.getCallSignatures(), ...type.getConstructSignatures()];
+  return signatures.some((signature) => /\b(?:Element|ReactNode|ReactElement|Component)\b/.test(checker.typeToString(signature.getReturnType())));
 }
 
 /** The props type of each signature a component's value can be called (or, for a class, constructed) with. */
@@ -131,10 +158,13 @@ export interface HandlerProps {
  * type is written (declared in another file, inherited through `extends`, joined by `&`, picked
  * by `Omit`/`Pick`, in one arm of a union, inline on the parameter) and however the component
  * is written: a function or an arrow, `FC<P>` / `FunctionComponent<P>`, `memo(…)` of an arrow
- * or a named function, `forwardRef(…)`, a class, in a `.tsx` file or a `.ts` file that calls
- * `createElement`. Two sources, both kept: the props of every component, and every interface
+ * or a named function, `forwardRef(…)`, a class, an unnamed default export (filed under its
+ * file's name), a value a factory function returns (the checker decides: it can be called and
+ * gives back what React draws), in a `.tsx` file or a `.ts` file that calls `createElement`. Two sources, both kept: the props of every component, and every interface
  * declared in a `.tsx` file (the options and handlers its hooks take, such as `BrushHandlers`).
- * A component whose props the checker cannot give is listed in `unreadable`, never skipped.
+ * A component whose props the checker cannot give, and a value from a call the checker types
+ * `any` (so that nobody can tell whether it is a component), is listed in `unreadable`, never
+ * skipped.
  */
 export function handlerProps(dir: string, tsconfig: string): HandlerProps {
   const files = sourcesUnder(dir);
@@ -152,7 +182,9 @@ export function handlerProps(dir: string, tsconfig: string): HandlerProps {
     const visit = (node: ts.Node): void => {
       if (ts.isInterfaceDeclaration(node) && file.endsWith('.tsx')) add(checker.getTypeAtLocation(node), node.name.text);
       const component = componentOf(node);
-      if (component !== undefined) {
+      const kind = component?.made === true ? madeComponent(checker, component.at) : true;
+      if (component !== undefined && kind === 'unknown') unreadable.push(`${relative(ROOT, file)} · ${component.name}: it is made by a call whose result is typed \`any\` or \`unknown\`, so the reader cannot tell whether it is a component`);
+      else if (component !== undefined && kind) {
         const props = propsTypesOf(checker, component.at);
         if (typeof props === 'string') unreadable.push(`${relative(ROOT, file)} · ${component.name}: ${props}`);
         else for (const type of props) add(type, component.name);
