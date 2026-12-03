@@ -73,3 +73,35 @@ describe('a linked chart is named on the row of the selection that changed it, n
     expect(judgeReaches(delta({ activeSelections: [] }), quiet, quiet, ready, [], [products('sizes', 'filter')], 0, held).is).toBe('no');
   });
 });
+
+describe('a chart a filter reaches: the agent reads the rows it keeps, as its window counts them', () => {
+  const named = { activeSelections: [{ viewId: 'sizes', reaches: [{ view: 'products', response: 'filter', how: 'direct' }] }] };
+  const counted = (rowCount: number | null): Reach => ({ ...products('sizes', 'filter'), rowCount });
+  const viewsHeld = { views: [{ viewId: 'sizes' }, { viewId: 'products', rowCount: 9 }] };
+
+  it('read off the `views` the agent holds after `since`: a by-id overlay, a list served whole, or the held list when `views` did not move', () => {
+    const overlay = { delta: 'by-id', by: 'viewId', order: ['sizes', 'products'], changed: [{ viewId: 'products', rowCount: 4 }] };
+    const read = judgeReaches(delta({ ...named, views: overlay }), quiet, quiet, ready, [], [counted(4)], 0, viewsHeld);
+    expect(read.is).toBe('yes');
+    expect(read.evidence).toContain('row counts read: products 4');
+    expect(judgeReaches(delta({ ...named, views: [{ viewId: 'products', rowCount: 4 }] }), quiet, quiet, ready, [], [counted(4)], 0, viewsHeld).is).toBe('yes');
+    expect(judgeReaches(delta(named), quiet, quiet, ready, [], [counted(9)], 0, viewsHeld).is).toBe('yes');
+    // served whole: the answer's own `views`, never the held list
+    const whole = { ok: true, ...named, views: [{ viewId: 'products', rowCount: 4 }] };
+    expect(judgeReaches(whole, { status: 'ready', acts: [{ id: 'x', kind: 'filter', by: 'user' }] }, quiet, ready, [], [counted(4)], 0, viewsHeld).is).toBe('yes');
+  });
+
+  it('a count the agent does not hold, or holds stale, is not read; where the window refuses, no count is owed', () => {
+    const stale = judgeReaches(delta(named), quiet, quiet, ready, [], [counted(4)], 0, viewsHeld);
+    expect(stale.is).toBe('no');
+    expect(stale.evidence).toContain('row counts not read: products (read 9, its window counts 4)');
+    const none = judgeReaches(delta({ ...named, views: { delta: 'by-id', by: 'viewId', order: ['sizes'], changed: [] } }), quiet, quiet, ready, [], [counted(4)], 0, viewsHeld);
+    expect(none.evidence).toContain('products (read none, its window counts 4)');
+    const refused = judgeReaches(delta({ ...named, views: [{ viewId: 'products' }] }), quiet, quiet, ready, [], [counted(null)], 0);
+    expect(refused.is).toBe('yes');
+    expect(refused.evidence).toContain('row counts read: products none (its window refuses)');
+    expect(judgeReaches(delta({ ...named, views: [{ viewId: 'products', rowCount: 3 }] }), quiet, quiet, ready, [], [counted(null)], 0).evidence).toContain('products (read 3, its window refuses)');
+    // a chart no filter reaches owes no count, and says nothing about counts
+    expect(judged(named, [products('sizes', 'filter')]).evidence).not.toContain('row count');
+  });
+});

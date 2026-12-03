@@ -22,6 +22,11 @@
  *   2. the replies, whole, equal what main `fa7bd8e` served for this same
  *      scenario (its sha256, written by this scenario run in a clone at
  *      `fa7bd8e`) — this branch adds nothing to a record without a claim.
+ *
+ * LATER STILL, MAIN GAINED `rowCount` on a `views` row (the rows a chart
+ * keeps under the filters that reach it, `../rowCount.ts`). This scenario's
+ * pick filters three charts, so both comparisons take that one key off the
+ * `views` rows first, and nothing else.
  */
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -42,12 +47,16 @@ const person = (intent: string): Cause => ({ requestedBy: 'user', computedBy: 'u
 const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 const masked = (value: unknown): string =>
   JSON.stringify(value, (key, v: unknown) => (key === 'ts' && typeof v === 'number' ? 0 : typeof v === 'string' && ISO.test(v) ? '<time>' : v), 1);
-/** Only the keys main added since 3.1.0, and only on `activeSelections` rows; everything else as served. */
-const without310Additions = (value: unknown): unknown =>
+/** `keys` taken off every row of the list under `list`, and nothing else. */
+const withoutKeys = (value: unknown, list: string, keys: ReadonlySet<string>): unknown =>
   JSON.parse(JSON.stringify(value, (key, v: unknown) =>
-    key === 'activeSelections' && Array.isArray(v)
-      ? v.map((row: unknown) => (row !== null && typeof row === 'object' ? Object.fromEntries(Object.entries(row).filter(([k]) => !ADDED_SINCE_3_1_0.has(k))) : row))
+    key === list && Array.isArray(v)
+      ? v.map((row: unknown) => (row !== null && typeof row === 'object' ? Object.fromEntries(Object.entries(row).filter(([k]) => !keys.has(k))) : row))
       : v));
+/** Main's later key on a `views` row (`../rowCount.ts`): what main `fa7bd8e` did not serve. */
+const withoutRowCount = (value: unknown): unknown => withoutKeys(value, 'views', new Set(['rowCount']));
+/** Only the keys main added since 3.1.0, and only on `activeSelections` and `views` rows; everything else as served. */
+const without310Additions = (value: unknown): unknown => withoutKeys(withoutRowCount(value), 'activeSelections', ADDED_SINCE_3_1_0);
 
 async function scenario(): Promise<Record<string, unknown>> {
   const s = buildDashboard(makeDashboardDef()).createSession();
@@ -89,7 +98,7 @@ describe('a record with no claim keeps its bytes, and so does every reply about 
     expect(served.some((ref) => Object.hasOwn(ref, 'check'))).toBe(false);
   });
 
-  it('describe replies, a refusal, the overview and whats_here equal what 3.1.0 served, but for the `reaches` main added on a selection row', async () => {
+  it('describe replies, a refusal, the overview and whats_here equal what 3.1.0 served, but for the `reaches` main added on a selection row and the `rowCount` on a view row', async () => {
     const served = await scenario();
     if (process.env.VZF_WRITE_BYTES === '1') writeFileSync(FIXTURE, masked(served));
     const now = masked(without310Additions(served));
@@ -97,7 +106,9 @@ describe('a record with no claim keeps its bytes, and so does every reply about 
     expect(masked(served)).not.toBe(now); // this scenario's selections DO reach charts, so the narrowing is not idle
   });
 
-  it('the same replies, whole, equal what main `fa7bd8e` served: the branch adds nothing to a record without a claim', async () => {
-    expect(createHash('sha256').update(masked(await scenario())).digest('hex')).toBe(MAIN_SHA256);
+  it('the same replies, whole but for `views[].rowCount`, equal what main `fa7bd8e` served: the branch adds nothing to a record without a claim', async () => {
+    const served = await scenario();
+    expect(createHash('sha256').update(masked(withoutRowCount(served))).digest('hex')).toBe(MAIN_SHA256);
+    expect(masked(served)).not.toBe(masked(withoutRowCount(served))); // the pick DOES filter charts, so the narrowing is not idle
   });
 });

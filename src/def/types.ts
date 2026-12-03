@@ -1032,6 +1032,15 @@ export interface DashboardRuntime {
   /** The data-source layer: what each declared source vouched for when it was read (absent for `rows` / `csv` tables). */
   readonly sources: Readonly<Record<string, SourceInfo>>;
   /**
+   * The tables a host answers through `BuildDashboardOptions.providers`. Their
+   * rows can move with no data version to say so (no `sources` entry), so a
+   * reader that keeps an answer per position must not keep one over them
+   * (`../session/rowCount.ts`). Optional, so a runtime built by hand still
+   * compiles and runs: absent, no count is kept for any table with no data
+   * version (the safe side), and nothing throws.
+   */
+  readonly hostTables?: ReadonlySet<string>;
+  /**
    * The same, for the declared RESOURCES — FACTS only (format, via, locator,
    * version, retrieval time, SIZE). The BYTES are deliberately not here: the
    * runtime is what every session holds, and a session serves an overview, so a

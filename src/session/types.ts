@@ -944,6 +944,32 @@ export interface ViewInfo {
   readonly silent?: ViewSilence;
   readonly mounted: boolean;
   /**
+   * Rows this chart keeps under the filters that reach it; absent when no
+   * filter reaches it or it could not be read. Worked out only when the
+   * caller asks (`overview({ rowCounts: true })`); `viz.whats_here` always
+   * asks, the screen's adapter does not.
+   *
+   * It is what `viewQuery({ viewId })` counts at the cursor — the same
+   * clauses, a filter on a column the table lacks dropped, a filter that
+   * travelled a relation applied as it arrived — the full count under that
+   * position's filters, not a screen's window. Present only where at least one
+   * filter reaches the view (a live selection, or a cleared one a `leave` or
+   * `excludeAll` link holds); a view nothing filters keeps the table's rows
+   * (`Overview.sources[table].rows`). Absent, never guessed, wherever the
+   * window would not answer: a frame, a mapped column the table lacks, an
+   * engine that refused, a refresh or a gesture during the read. A 0 is a
+   * real 0. The count is over the rows the table holds when it is read: at a
+   * past position after the data was replaced, it is the count of the new
+   * rows, as `selectedRowCount` is, and nothing in the answer marks that yet.
+   *
+   * Cost: one engine count per reached view on the first read at a position,
+   * none on a repeat (a table a host answers through `providers` is counted
+   * on every read); an overview that does not ask pays nothing. Reading it
+   * moves nothing and lands nothing. See `./README.md`, "How many rows a
+   * linked chart keeps".
+   */
+  readonly rowCount?: number;
+  /**
    * The current CHANNEL→field visual-encoding map at the cursor (the
    * `reencode` verb's fold; SPEC Q6 8th-verb). Empty if the view declares no
    * encoding surface. Seeking the cursor back in time restores the OLD map.
@@ -1626,6 +1652,13 @@ export interface TableInfo {
 export interface OverviewOptions {
   /** Include the recorded actors when the selection's landing or clearing commit is available. */
   readonly selectionActors?: boolean;
+  /**
+   * Work out `views[].rowCount`: one engine count per view a filter reaches on
+   * the first read at a position, none on a repeat. Without it the overview
+   * asks the engine nothing more and awaits nothing more, and no view carries
+   * the key. `viz.whats_here` always asks.
+   */
+  readonly rowCounts?: boolean;
 }
 
 /** The structured payload `whats_here` projects. All app content lives in DATA fields. */
@@ -1686,7 +1719,7 @@ export interface Overview {
    * transient and rides no wire a session serves.
    */
   readonly resources?: Readonly<Record<string, ResourceInfo>>;
-  /** How many rows of the default table the live selection keeps — counted by the engine in one query, no row materialised; `null` when the engine could not answer (never a fake 0). */
+  /** How many rows of the default table the live selection keeps — counted by the engine in one query, no row materialised; `null` when the engine could not answer (never a fake 0). It ignores links: every live selection the default table can judge filters it, whatever the links send; `views[].rowCount` is the per-chart number. */
   readonly selectedRowCount: number | null;
   /** The declared row key per table — with one a refresh's delta is exact; without, a refreshed table is replaced. */
   readonly keys: Readonly<Record<string, string>>;

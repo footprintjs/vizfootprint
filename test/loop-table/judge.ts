@@ -152,6 +152,12 @@ export interface Reach {
   readonly response: string;
   /** Each source whose clause into the chart changed, with the response its clause now has there (`cleared` when it no longer reaches it). */
   readonly sources: readonly { readonly from: string; readonly response: string }[];
+  /**
+   * For a chart a filter now reaches: the rows its own window keeps (`viewQuery({ viewId }).count`
+   * in the person's world after the gesture), or `null` when the window refuses (then no count is
+   * owed). Absent for a chart no filter reaches: there is no count to read.
+   */
+  readonly rowCount?: number | null;
 }
 
 /** Per chart, per source: the clauses that source's selection sends the chart now, without who made them or when. */
@@ -249,6 +255,38 @@ const unnamedSources = (rows: Readable, reach: Reach): readonly string[] =>
 const namedIn = (rows: Readable, reach: Reach): boolean => unnamedSources(rows, reach).length === 0;
 const viaHeld = (rows: Readable, linked: readonly Reach[]): string[] => unique(linked.flatMap((reach) => reach.sources.filter(({ from }) => !rows.now.has(from) && rows.gone.has(from)).map(({ from }) => from)));
 
+const viewRows = (value: unknown): ReadonlyMap<string, Readonly<Record<string, unknown>>> =>
+  new Map((Array.isArray(value) ? value : []).filter((row): row is Record<string, unknown> => typeof row === 'object' && row !== null && typeof (row as Record<string, unknown>)['viewId'] === 'string').map((row) => [row['viewId'] as string, row] as const));
+
+/**
+ * The `views` the agent holds after asking `since`: the answer's own when it was served whole;
+ * the held list when `views` did not move; the held list overlaid with a by-id delta (`order`,
+ * each changed row whole) or replaced by a list served whole when it did.
+ */
+export function viewsRead(delta: Record<string, unknown>, held: unknown, whole: boolean): ReadonlyMap<string, Readonly<Record<string, unknown>>> {
+  const heldViews = viewRows(typeof held === 'object' && held !== null ? (held as Record<string, unknown>)['views'] : undefined);
+  if (whole) return viewRows(delta['views']);
+  if (!('views' in delta)) return heldViews;
+  const part = delta['views'];
+  if (Array.isArray(part)) return viewRows(part);
+  const overlay = part as { order?: unknown; changed?: unknown };
+  const changed = viewRows(overlay.changed);
+  return new Map((Array.isArray(overlay.order) ? overlay.order : []).flatMap((id) => {
+    const row = changed.get(String(id)) ?? heldViews.get(String(id));
+    return row === undefined ? [] : [[String(id), row] as const];
+  }));
+}
+
+/** A filter-reached chart whose count the agent cannot read as its window counts it, with what it read. */
+const uncounted = (views: ReadonlyMap<string, Readonly<Record<string, unknown>>>, linked: readonly Reach[]): string[] =>
+  linked
+    .filter((reach) => reach.rowCount !== undefined)
+    .flatMap((reach) => {
+      const read = views.get(reach.viewId)?.['rowCount'];
+      const owed = reach.rowCount ?? undefined;
+      return read === owed ? [] : [`${reach.viewId} (read ${read === undefined ? 'none' : String(read)}, its window ${owed === undefined ? 'refuses' : `counts ${String(owed)}`})`];
+    });
+
 /**
  * REACHES THE AGENT. The agent asks four ways, each the way an agent asks: `viz.whats_here`
  * with `since` (the parts that moved), the acts page (`viz.whats_here { of: ['acts'] }`, under a
@@ -257,7 +295,10 @@ const viaHeld = (rows: Readable, linked: readonly Reach[]): string[] => unique(l
  * four has news, every fact in `tells` is in one of them, and every chart the gesture reached
  * through a link is named in one of them (`namedIn`: on the row of each source whose clause into
  * the chart changed, in a `reaches` entry with the response that clause has, or in `released` when
- * it no longer reaches the chart; a source whose row is gone, by the row the agent held before). What `viz.why { kind: 'chart' }` answers when the
+ * it no longer reaches the chart; a source whose row is gone, by the row the agent held before),
+ * and, for every linked chart a filter now reaches, the `views` the agent holds after `since`
+ * carry that chart's `rowCount` equal to its own window's count (absent where the window refuses;
+ * `viewsRead`). What `viz.why { kind: 'chart' }` answers when the
  * agent asks about each linked chart in turn is said in the evidence and does not change the
  * answer: that is a question per chart the agent has to know to ask, not what it is told.
  */
@@ -286,8 +327,12 @@ export function judgeReaches(delta: Record<string, unknown>, page: ActsPage, rec
   const gone = viaHeld(named, linked);
   if (linked.length > 0) said.push(unnamed.length === 0 ? `linked charts named: ${linked.map((r) => r.viewId).join(', ')}${gone.length > 0 ? ` (${gone.join(', ')}: the row is gone, and the row held before lists them)` : ''}` : `linked charts not named: ${unnamed.map((r) => `${r.viewId} (${unnamedSources(named, r).join('; ')})`).join(', ')}`);
   if (unnamed.length > 0) said.push(`viz.why, asked chart by chart, names a reaching commit for ${String(whyNames)} of ${String(linked.length)}`);
+  const counted = linked.filter((reach) => reach.rowCount !== undefined);
+  const views = viewsRead(delta, held, whole);
+  const miscounted = uncounted(views, linked);
+  if (counted.length > 0) said.push(miscounted.length === 0 ? `row counts read: ${counted.map((r) => `${r.viewId} ${r.rowCount === null ? 'none (its window refuses)' : String(r.rowCount)}`).join(', ')}` : `row counts not read: ${miscounted.join(', ')}`);
   const hasNews = (!whole && moved.length > 0) || page.acts.length > 0 || recent.acts.length > 0 || entries.length > 0;
-  const yes = hasNews && untold.length === 0 && unnamed.length === 0;
+  const yes = hasNews && untold.length === 0 && unnamed.length === 0 && miscounted.length === 0;
   if (yes) {
     // the default port is `since`; the other three are opened by the host (README: "What the harness turns on")
     const sinceNews = whole ? '' : JSON.stringify(moved.map((key) => [key, delta[key]]));
