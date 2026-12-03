@@ -66,17 +66,14 @@ export function openPathEventPager(session: InteractionSession, current: (() => 
         }
         if (!prefix.current()) return why({ why: 'journal' });
         const id = crypto.randomUUID();
+        // One plan, made with the reference at its widest, decides served or refused and which parts are
+        // carried, so neither depends on the number of path events. The reply then states its own reference.
+        const widest = widestReference(id);
+        const planned = planPartialOverview(full, asked, undefined, limit, { pathEventsPage: widest });
+        if (!planned) return why({ why: 'budget-reference', maxBytes: limit, reservedBytes: utf8(JSON.stringify(widest)) });
         const ref: PathReference = { cut: id, eventsTotal: prefix.end, tailFrom: prefix.end,
           after: prefix.end > 0 ? reservedToken : null };
-        // Served or refused is decided at the widest reference; a reply that is served is planned with its own.
-        const widest = widestReference(id);
-        if (!planPartialOverview(full, asked, undefined, limit, { pathEventsPage: widest })) {
-          return why({ why: 'budget-reference', maxBytes: limit, reservedBytes: utf8(JSON.stringify(widest)) });
-        }
-        const base = planPartialOverview(full, asked, undefined, limit, { pathEventsPage: ref });
-        /* v8 ignore next -- a reference no wider than the widest one fits wherever that one did. */
-        if (!base) return why(tooSmall);
-        const projected = inlineTail(base, prefix, ref, limit);
+        const projected = inlineTail({ ...planned, pathEventsPage: ref }, prefix, ref, limit);
         const end = projected.reference.tailFrom;
         const after = end === 0 ? null : crypto.randomUUID();
         const reply = fitReply({ ...projected.reply, pathEventsPage: { ...projected.reference, after } }, limit);

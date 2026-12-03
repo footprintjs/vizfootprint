@@ -9,8 +9,9 @@
  * at N events stopped fitting at N + 1, and since events only grow, stayed
  * refused for the rest of the session: `viz.paths rename` alone brought that
  * about. Now the overview is planned with the widest reference
- * (`packing.ts · widestReference`): whether it fits is decided there, and a
- * reply that is served is the one main served.
+ * (`packing.ts · widestReference`): whether it fits is decided there. Which
+ * parts a served reply carries is decided by the same plan since
+ * `partsAtWidest.test.mjs`, which holds that and says what it changed.
  *
  * "today" is main `ab17416`; "cap" is `overviewMaxBytes`; the numbers are the
  * test dashboard's, sessions grown by `viz.paths rename` as in the review.
@@ -24,7 +25,7 @@
  * | that cap at 10, 100, 1,000 events, on a new port and after renames      | refused                        | served                                     |
  * | a fixed overview at 0 to 1,000,000 events, budgets around the edge, every argument shape (generated) | outcome moves with the count | one outcome |
  * | one session grown by renames from 1 to 1,000,000 events, the same ports (generated)            | outcome moves with the count | one outcome |
- * | a served reply                                                          | its bytes                      | the same bytes (`pager.ts` plans it with the reference as it is) |
+ * | a served reply                                                          | its bytes                      | the same bytes, until its parts too were chosen at the widest reference (`partsAtWidest.test.mjs`) |
  *
  * The cost, from this run: the widest reference is 152 bytes, so a budget up
  * to 64 bytes above the smallest one main served at 0 events (30 at 1 to 9
