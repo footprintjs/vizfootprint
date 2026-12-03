@@ -1,3 +1,4 @@
+import { answerName } from '../answerName.js';
 import type { FullOverview } from '../overviewReader.js';
 import { applySurfaceDelta, narrowParts } from '../narrow.js';
 import { packPartial } from './pack.js';
@@ -25,7 +26,7 @@ export function planOverview(full: FullOverview, snapshot: string, asked: Overvi
     const current = complete(full, key);
     if (requested !== undefined && prior !== undefined) {
       const { parts, omitted } = narrowParts(full, { previous: prior });
-      const delta = { ok: true, ...parts, basis: current.basis, since: { requested, served: 'delta' },
+      const delta = { ok: true, ...parts, basis: current.basis, since: { requested, served: 'delta', madeFrom: answerName(prior) },
         ...(omitted.length && { omitted }), overviewCoverage: 'delta' };
       const rebuilt = applySurfaceDelta(complete(prior, requested), delta, { budgetedOverview: true });
       if (!rebuilt.ok || JSON.stringify(rebuilt.answer) !== JSON.stringify(current)) return undefined;

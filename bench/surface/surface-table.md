@@ -1,31 +1,31 @@
-node v22.16.0 · darwin arm64 · 2026-09-16T17:23:00.954Z
+node v24.21.0 · darwin arm64 · 2026-12-03T04:49:27.022Z
 
 **Unit: UTF-8 bytes.** Tokens NOT counted (not requested — run with --tokens to count real tokens).
 
 ### 1 · menu — the fixed cost paid every turn
 
-Whole menu: **21,946 bytes**, 9 tools. Byte-stability: **HOLDS** — byte-identical across all three shapes and across a session that acted — the documented claim holds
+Whole menu: **22,548 bytes**, 9 tools. Byte-stability: **HOLDS** — byte-identical across all three shapes and across a session that acted — the documented claim holds
 
 | tool | shape | bytes | of which description | of which schema |
 |---|---|---:|---:|---:|
 | `viz.whats_here` | any (shape-independent) | 2,632 | 1,599 | 978 |
 | `viz.dispatch` | any (shape-independent) | 12,077 | 3,055 | 8,969 |
 | `viz.declare_analysis` | any (shape-independent) | 645 | 312 | 272 |
-| `viz.why` | any (shape-independent) | 1,274 | 883 | 343 |
+| `viz.why` | any (shape-independent) | 1,876 | 1,485 | 343 |
 | `viz.fork` | any (shape-independent) | 799 | 469 | 281 |
 | `viz.bookmark` | any (shape-independent) | 518 | 200 | 265 |
 | `viz.paths` | any (shape-independent) | 1,926 | 1,038 | 838 |
 | `viz.compare` | any (shape-independent) | 612 | 320 | 240 |
 | `viz.propose_chart` | any (shape-independent) | 1,453 | 857 | 538 |
-| **total** | any (shape-independent) | **21,946** | | |
+| **total** | any (shape-independent) | **22,548** | | |
 
 ### 2 · whats_here — the per-call answer
 
 | shape | views | table cols | link edges | analyses | prose slots | whats_here bytes | × the menu |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| small | 3 | 8 | 12 | 2 | 1 | 10,043 | 0.46× |
-| realistic | 9 | 30 | 132 | 6 | 3 | 49,055 | 2.24× |
-| large | 20 | 80 | 674 | 12 | 5 | 194,742 | 8.87× |
+| small | 3 | 8 | 12 | 2 | 1 | 10,043 | 0.45× |
+| realistic | 9 | 30 | 132 | 6 | 3 | 49,055 | 2.18× |
+| large | 20 | 80 | 674 | 12 | 5 | 194,742 | 8.64× |
 
 ### 3 · composition — where the answer's bytes go
 
@@ -109,15 +109,15 @@ Split checks out: unattributed residual (braces + commas beyond what the split c
 
 | shape | act | full answer | `since` answer | share of the full | parts omitted (unchanged) | served |
 |---|---|---:|---:|---:|---:|---|
-| small (3v/8c/12e) | select (point value on a bar) | 10,310 | 2,161 | 20.96% | 27 of 34 | delta |
-| small (3v/8c/12e) | filter (interval on a scatter) | 10,308 | 2,159 | 20.94% | 27 of 34 | delta |
-| small (3v/8c/12e) | reencode (rebind one channel) | 10,173 | 3,141 | 30.88% | 28 of 34 | delta |
-| realistic (9v/30c/132e) | select (point value on a bar) | 49,318 | 2,543 | 5.16% | 27 of 34 | delta |
-| realistic (9v/30c/132e) | filter (interval on a scatter) | 49,316 | 2,541 | 5.15% | 27 of 34 | delta |
-| realistic (9v/30c/132e) | reencode (rebind one channel) | 49,176 | 5,107 | 10.39% | 28 of 34 | delta |
-| large (20v/80c/674e) | select (point value on a bar) | 194,999 | 3,121 | 1.6% | 27 of 34 | delta |
-| large (20v/80c/674e) | filter (interval on a scatter) | 194,984 | 3,106 | 1.59% | 27 of 34 | delta |
-| large (20v/80c/674e) | reencode (rebind one channel) | 194,908 | 8,669 | 4.45% | 28 of 34 | delta |
+| small (3v/8c/12e) | select (point value on a bar) | 10,310 | 2,191 | 21.25% | 27 of 34 | delta |
+| small (3v/8c/12e) | filter (interval on a scatter) | 10,308 | 2,189 | 21.24% | 27 of 34 | delta |
+| small (3v/8c/12e) | reencode (rebind one channel) | 10,173 | 3,171 | 31.17% | 28 of 34 | delta |
+| realistic (9v/30c/132e) | select (point value on a bar) | 49,318 | 2,573 | 5.22% | 27 of 34 | delta |
+| realistic (9v/30c/132e) | filter (interval on a scatter) | 49,316 | 2,571 | 5.21% | 27 of 34 | delta |
+| realistic (9v/30c/132e) | reencode (rebind one channel) | 49,176 | 5,137 | 10.45% | 28 of 34 | delta |
+| large (20v/80c/674e) | select (point value on a bar) | 194,999 | 3,152 | 1.62% | 27 of 34 | delta |
+| large (20v/80c/674e) | filter (interval on a scatter) | 194,984 | 3,137 | 1.61% | 27 of 34 | delta |
+| large (20v/80c/674e) | reencode (rebind one channel) | 194,908 | 8,700 | 4.46% | 28 of 34 | delta |
 
 ### 5 · floor — the smallest answer that still supports a first correct act
 

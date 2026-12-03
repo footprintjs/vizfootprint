@@ -1,11 +1,13 @@
 /**
  * THE ORDINARY DOOR ADMITS A REPLY ONLY WHEN IT CAN CHECK IT AGAINST THE HELD
- * ANSWER — `applySurfaceDelta(held, reply)` without options. Row q is what the
- * check cannot see.
+ * ANSWER — `applySurfaceDelta(held, reply)` without options.
  *
  * "Before" is main at 04d827b, where the ordinary door laid any reply over any
  * held value, and refused only when a narrowed list named an entry that
- * neither side carried.
+ * neither side carried. Rows q, u, v and w are the name check: a delta names
+ * the answer it was made from, and the door rebuilds only from that answer
+ * (their own table, against main at cedc811, is at the top of
+ * `admitDelta.names.test.ts`).
  *
  * | #  | held value                                         | reply                                              | before                                    | now                                              |
  * |----|----------------------------------------------------|----------------------------------------------------|-------------------------------------------|--------------------------------------------------|
@@ -39,27 +41,37 @@
  * | o  | the answer read at `readPosition` R (a read grant) | a delta asked `{ since: R }` / `{ since: R' }`     | ok / ok                                   | ok / refused                                     |
  * | p  | answer i of a generated walk                       | the delta asked since answer j                     | ok for pairs with i ≠ j too               | ok exactly when i = j, and then the full answer  |
  * |    | (`admitDelta.walks.test.ts`)                       |                                                    |                                           |                                                  |
- * | q  | with no read grant, two answers that carry ONE     | a delta computed from the other one                | ok, wrong part                            | STILL ok, wrong part: a known limit, pinned in   |
- * |    | position: one cursor read through two ports; one   |                                                    |                                           | `admitDelta.limits.test.ts` and told in the      |
- * |    | port that forgot the position and came back to it  |                                                    |                                           | README                                           |
- * |    | (by any act that puts the cursor there again); two |                                                    |                                           |                                                  |
+ * | q  | with no read grant, two answers that carry ONE     | a delta made from the other one                    | ok, wrong part                            | refused when their content differs; ok, and the  |
+ * |    | position: one cursor read through two ports; one   |                                                    |                                           | whole answer, when it is equal                   |
+ * |    | port that forgot the position and came back to it  |                                                    |                                           | (`admitDelta.onePosition.test.ts`, and generated |
+ * |    | (by any act that puts the cursor there again); two |                                                    |                                           | in `admitDelta.names.test.ts`)                   |
  * |    | dashboards built from one definition               |                                                    |                                           |                                                  |
- * | r  | the budgeted form, `{ budgetedOverview: true }`    | every reply                                        | its own rule and its one sentence         | unchanged                                        |
+ * | r  | the budgeted form, `{ budgetedOverview: true }`    | every reply                                        | its own rule and its one sentence         | its own rule, the same name check, its one       |
+ * |    |                                                    |                                                    |                                           | sentence (`overviewBudget/public.test.mjs`); a   |
+ * |    |                                                    |                                                    |                                           | read that throws: the sentence of case s         |
  * | s  | a value with a getter where the door reads data,   | the same                                           | the getter ran; a throw left the door     | refused in a sentence; no getter runs            |
  * |    | or a Proxy that throws (`admitDelta.hostile…`)     |                                                    |                                           |                                                  |
  * | t  | names, reasons, positions of any length; any       | the same                                           | (the sentences are new)                   | a sentence names at most 5, each cut to 60       |
  * |    | number of rows                                     |                                                    |                                           | characters and escaped, and counts the rest      |
+ * | u  | anything                                           | a delta with no `since.madeFrom`, or with one that | ok                                        | refused: the reply does not name its base        |
+ * |    |                                                    | is not a name                                      |                                           |                                                  |
+ * | v  | the answer at P, with a part changed, added or     | a delta asked `{ since: P }`                       | ok, the edit kept or lost                 | refused: not the answer the reply names          |
+ * |    | (where the reply carries it) taken out by hand     |                                                    |                                           |                                                  |
+ * | w  | the answer at P with its keys in another order, or | a delta asked `{ since: P }`                       | ok                                        | ok: key order and delivery keys are not content  |
+ * |    | with delivery keys on it (`since`, `omitted: []`)  |                                                    |                                           |                                                  |
  */
 import { describe, it, expect, vi } from 'vitest';
 import { buildDashboard, vizAsTools, applySurfaceDelta } from './index.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
+import { answerName } from './answerName.js';
 import { act, auditWalk, basisOf, detailOf, here, refusedWith, text, untypedDef, BAND, PICK, REBIND, type Answer } from './admitDelta.coverage.helpers.js';
 
 describe('the ordinary door: what it still accepts', () => {
   it('1 · a delta applied to the answer it was asked from is the full answer, byte for byte', async () => {
     const { port, b } = await auditWalk();
     const delta = await here(port, { since: b['asOf'] });
-    expect(delta['since']).toEqual({ requested: b['asOf'], served: 'delta' });
+    // the delta names the answer it was made from, which is the answer this reader holds
+    expect(delta['since']).toEqual({ requested: b['asOf'], served: 'delta', madeFrom: answerName(b) });
     const rebuilt = applySurfaceDelta(b, delta);
     expect(detailOf(rebuilt)).toMatch(/^ACCEPTED/);
     expect(text(rebuilt.ok && rebuilt.answer)).toBe(text(await here(port)));
@@ -122,7 +134,7 @@ describe('the ordinary door: the four inputs of the audit, through the real sess
     await act(port, 'viz.dispatch', { ...PICK, value: 'Casual' });
     const allBut = Object.keys(b).filter((key) => key !== 'ok' && key !== 'basis' && key !== 'activeSelections');
     const narrowed = await here(port, { since: b['asOf'], of: allBut });
-    expect(narrowed['since']).toEqual({ requested: b['asOf'], served: 'delta' });
+    expect(narrowed['since']).toEqual({ requested: b['asOf'], served: 'delta', madeFrom: answerName(b) });
     const refused = applySurfaceDelta(b, narrowed);
     refusedWith(refused, 'leaves out 1 part whose value at its position is not known: "activeSelections" ("not-asked").', 'Nothing was applied.');
     // the advice: ask again without `of`
@@ -272,20 +284,21 @@ describe('the ordinary door: the held value must be a whole answer of the same s
     const native = session.overview.bind(session);
     let show = true;
     vi.spyOn(session, 'overview').mockImplementation((async (...args: Parameters<typeof native>) => ({
-      ...(await native(...args)), ...(show && { sample: 'a part that will be gone' }),
+      ...(await native(...args)), ...(show && { sample: 'a part that will be gone', toString: 'one named like a member every object inherits' }),
     })) as typeof session.overview);
     const port = vizAsTools(session);
     const held = await here(port);
-    expect(held['sample']).toBe('a part that will be gone');
+    expect([held['sample'], held['toString']]).toEqual(['a part that will be gone', 'one named like a member every object inherits']);
     show = false;
     await act(port, 'viz.dispatch', BAND);
     const delta = await here(port, { since: held['asOf'] });
     expect(delta['since']).toMatchObject({ served: 'delta' });
     // the reply neither carries the part nor lists it: the port lists every part it leaves out, so it is not in the answer now
     expect(text(delta)).not.toContain('sample');
+    expect(Object.hasOwn(delta, 'toString')).toBe(false);
     const rebuilt = applySurfaceDelta(held, delta);
     expect(text(rebuilt)).toBe(text({ ok: true, answer: await here(port) }));
-    expect(rebuilt.ok && rebuilt.answer).not.toHaveProperty('sample');
+    expect(rebuilt.ok && [Object.hasOwn(rebuilt.answer, 'sample'), Object.hasOwn(rebuilt.answer, 'toString')]).toEqual([false, false]);
   });
 });
 

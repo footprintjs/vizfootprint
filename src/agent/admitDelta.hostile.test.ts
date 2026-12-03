@@ -1,11 +1,14 @@
 /**
  * Cases s and t of the table in `admitDelta.test.ts`: values no port serves and a host can still hand the door.
  * s — a getter where the door reads data, or a Proxy that throws (whatever it throws): a sentence, never a throw, and no getter runs.
+ *     Naming the held answer reads every part of it: a part that is a getter is run, and one that throws, or an answer
+ *     nested too deep to walk, is a sentence too.
  * t — text of any length and any number of rows: a sentence names at most five, each cut, with its control characters escaped.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { applySurfaceDelta } from './index.js';
-import { auditWalk, basisOf, detailOf, here, refusedWith, text, type Answer } from './admitDelta.coverage.helpers.js';
+import { applySurfaceDelta, buildDashboard, vizAsTools } from './index.js';
+import { makeDashboardDef } from '../session/dashboard.fixture.js';
+import { act, auditWalk, basisOf, detailOf, here, refusedWith, text, BAND, PICK, type Answer } from './admitDelta.coverage.helpers.js';
 import { LISTED_ITEMS, QUOTED_CHARACTERS, quoted, unquoted } from './quoted.js';
 
 const PLAIN_DATA = 'Nothing was applied. Hand this door plain data, such as the parsed JSON of each answer.';
@@ -34,6 +37,7 @@ describe('s · the ordinary door never throws, and runs no getter where it reads
       ['since', (g) => [b, g(delta, 'since')]],
       ['since.served', (g) => [b, { ...delta, since: g(delta['since'] as Answer, 'served') }]],
       ['since.requested', (g) => [b, { ...delta, since: g(delta['since'] as Answer, 'requested') }]],
+      ['since.madeFrom', (g) => [b, { ...delta, since: g(delta['since'] as Answer, 'madeFrom') }]],
       ['omitted', (g) => [b, g(delta, 'omitted')]],
       ['omitted.1', (g) => [b, { ...delta, omitted: g(rows as unknown as Answer, '1') }]],
       ['omitted.0.part', (g) => [b, { ...delta, omitted: [g(rows[0]!, 'part'), ...rows.slice(1)] }]],
@@ -113,6 +117,73 @@ describe('s · the ordinary door never throws, and runs no getter where it reads
   });
 });
 
+describe('s · the name check: `since.madeFrom` and the held answer it reads whole', () => {
+  it('`since.madeFrom` that is a number, an object or 2,000,000 characters is not a name: refused in a short sentence', async () => {
+    const { port, b } = await auditWalk();
+    const delta = await here(port, { since: b['asOf'] });
+    const since = delta['since'] as Answer;
+    const long = `a-${'7'.repeat(2_000_000)}`;
+    for (const [madeFrom, printed] of [
+      [7, 'a value that is not a string'], [{ toString: () => since['madeFrom'] }, 'a value that is not a string'], [[since['madeFrom']], 'a value that is not a string'],
+      [long, `"${long.slice(0, QUOTED_CHARACTERS)}" (the first ${QUOTED_CHARACTERS} of 2000002 characters)`],
+    ] as ReadonlyArray<readonly [unknown, string]>) {
+      const result = applySurfaceDelta(b, { ...delta, since: { ...since, madeFrom } });
+      refusedWith(result, `its \`since.madeFrom\` is ${printed}: not the name of the answer it was made from`, 'Nothing was applied. Ask again with no arguments');
+      expect(detailOf(result).length).toBeLessThan(500);
+    }
+  });
+
+  it('a part of the held answer that is a getter is run to name the answer and again to build it', async () => {
+    const { port, b } = await auditWalk();
+    const delta = await here(port, { since: b['asOf'] });
+    expect(delta['omitted']).toContainEqual({ part: 'filters', reason: 'unchanged-since' });
+    const honest = withGetter(b, 'filters', b['filters']);
+    expect(text(applySurfaceDelta(honest.value, delta))).toBe(text({ ok: true, answer: await here(port) }));
+    expect(honest.ran.mock.calls.length).toBe(2);
+    // a live value that answers the first read one way and the next another way is named as one answer and built as
+    // another: the README's "Hand the door plain data" is about this, and parsed JSON cannot do it
+    let reads = 0;
+    const live = Object.defineProperty({ ...b }, 'filters', { enumerable: true, get: () => ((reads += 1) === 1 ? b['filters'] : 'what it said the second time') }) as Answer;
+    expect(applySurfaceDelta(live, delta)).toMatchObject({ ok: true, answer: { filters: 'what it said the second time' } });
+  });
+
+  it('a held answer nested 20,000 deep, in objects or in lists, cannot be named: the sentence says so, and nothing is thrown', async () => {
+    const { port, b } = await auditWalk();
+    const delta = await here(port, { since: b['asOf'] });
+    let objects: unknown = 'the bottom';
+    let lists: unknown = 'the bottom';
+    for (let level = 0; level < 20_000; level += 1) [objects, lists] = [{ inner: objects }, [lists]];
+    for (const [part, deep] of [['filters', objects], ['filters', lists], ['a part the reply does not speak of', objects], ['a part the reply does not speak of', lists]] as const) {
+      expect(applySurfaceDelta({ ...b, [part]: deep }, delta)).toEqual({ ok: false, detail: STOPPED });
+    }
+    // the same values at a depth that can be walked are named, and are another answer
+    refusedWith(applySurfaceDelta({ ...b, filters: { inner: { inner: 'the bottom' } } }, delta), 'its content gives another name');
+  });
+
+  it('the budgeted form does not throw on such a held answer either: it answers in the same sentence', async () => {
+    const session = buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
+    const grant = Object.freeze({ session, reader: 'reader', revision: session.revision, overviewPartSizes: true as const });
+    const port = vizAsTools(session, { overviewMaxBytes: 200_000, readPosition: () => grant });
+    await act(port, 'viz.dispatch', PICK);
+    const served = await here(port);
+    await act(port, 'viz.dispatch', BAND);
+    const delta = await here(port, { since: basisOf(served)['readPosition'] as string });
+    expect(delta['since']).toMatchObject({ served: 'delta' });
+    const budgeted = { budgetedOverview: true } as const;
+    let objects: unknown = 'the bottom';
+    let lists: unknown = 'the bottom';
+    for (let level = 0; level < 20_000; level += 1) [objects, lists] = [{ inner: objects }, [lists]];
+    for (const deep of [objects, lists]) {
+      expect(applySurfaceDelta({ ...served, filters: deep }, delta, budgeted)).toEqual({ ok: false, detail: STOPPED });
+    }
+    // a part that throws when it is read
+    const thrower = Object.defineProperty({ ...served }, 'filters', { enumerable: true, get: () => { throw new Error('a part that throws'); } }) as Answer;
+    expect(applySurfaceDelta(thrower, delta, budgeted)).toEqual({ ok: false, detail: STOPPED });
+    // the answer as it was served is admitted by the same call
+    expect(applySurfaceDelta(served, delta, budgeted)).toMatchObject({ ok: true });
+  });
+});
+
 describe('t · no sentence prints untrusted text whole, or a control character of it as itself', () => {
   const LONG = 'x'.repeat(200_000);
   const CUT = `"${'x'.repeat(QUOTED_CHARACTERS)}" (the first ${QUOTED_CHARACTERS} of 200000 characters)`;
@@ -126,7 +197,7 @@ describe('t · no sentence prints untrusted text whole, or a control character o
       [b, { ...delta, omitted: [...rows, { part: LONG, reason: 'not-asked' }] }],
       [b, { ...delta, omitted: [...rows, { part: 'views', reason: LONG }] }],
       [b, { ...delta, omitted: [...rows, { part: LONG, reason: 'unchanged-since' }] }],
-      [b, { ...delta, since: { served: 'delta', requested: LONG } }],
+      [b, { ...delta, since: { ...(delta['since'] as Answer), requested: LONG } }],
       [{ ...b, basis: { ...basisOf(b), asOf: LONG } }, delta],
       [{ ...b, basis: { ...basisOf(b), session: LONG } }, delta],
       [b, { ...delta, basis: { ...basisOf(delta), revision: LONG } }],
@@ -176,7 +247,7 @@ describe('t · no sentence prints untrusted text whole, or a control character o
     const escaped = '"views (unchanged-since).\\nNothing was applied. \\u001b[2K\\""';
     for (const [held, reply] of [
       [b, { ...delta, omitted: [...rows, { part: sly, reason: sly }] }],
-      [b, { ...delta, since: { served: 'delta', requested: sly } }],
+      [b, { ...delta, since: { ...(delta['since'] as Answer), requested: sly } }],
       [{ ...b, basis: { ...basisOf(b), session: sly } }, delta],
       [b, { ...delta, omitted: [...rows, { part: sly, reason: 'unchanged-since' }] }],
     ] as ReadonlyArray<readonly [Answer, Answer]>) {
@@ -215,15 +286,5 @@ describe('t · no sentence prints untrusted text whole, or a control character o
     expect(quoted('a\\\u202eb')).toBe('"a\\\\\\u202eb"');
     // every such character of a name, not only the first
     expect(quoted('a\u202eb\u200bc\u202e')).toBe('"a\\u202eb\\u200bc\\u202e"');
-  });
-});
-
-describe('a part the held answer carries and the reply does not speak of', () => {
-  it('is not in the result, even when it is named like a member every object inherits', async () => {
-    const { port, b } = await auditWalk();
-    const delta = await here(port, { since: b['asOf'] });
-    const rebuilt = applySurfaceDelta({ ...b, toString: 'a part of the held answer', sample: 'another' }, delta);
-    expect(text(rebuilt)).toBe(text({ ok: true, answer: await here(port) }));
-    expect(rebuilt.ok && [Object.hasOwn(rebuilt.answer, 'toString'), Object.hasOwn(rebuilt.answer, 'sample')]).toEqual([false, false]);
   });
 });

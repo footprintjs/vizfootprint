@@ -1,5 +1,5 @@
 import type { DashboardDef } from '../../def/types.js';
-import { stableJson } from '../../def/revision.js';
+import { stableJson } from '../../source/stableJson.js';
 import { keyedRowId } from '../rowIdentity.js';
 import type { InteractionSession } from '../session.js';
 import { digest } from '../orderedHistory/journal.js';

@@ -1,6 +1,6 @@
 import { holdsLayerMarker, layerAddress } from '../../def/layerAddress.js';
 import type { DashboardDef } from '../../def/types.js';
-import { stableJson } from '../../def/revision.js';
+import { stableJson } from '../../source/stableJson.js';
 import { digest } from '../orderedHistory/journal.js';
 import type { CheckpointProfile } from './checkpoint.js';
 import { copyData, fixedInlineProfile, MAX_ROWS, requireProof, verifyInlineRows } from './profile.js';
