@@ -48,11 +48,12 @@ function unionOf(file: string, name: string): string[] {
   return out;
 }
 
+/** The source files under a folder, `.ts` and `.tsx`: not a test, a browser check, a fixture or a declaration file. */
 function sourcesUnder(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir).sort()) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) sourcesUnder(path, out);
-    else if (name.endsWith('.tsx') && !/\.(test|browser)\.|fixture/.test(name)) out.push(path);
+    else if (/\.tsx?$/.test(name) && !name.endsWith('.d.ts') && !/\.(test|browser)\.|fixture/.test(name)) out.push(path);
   }
   return out;
 }
@@ -62,8 +63,9 @@ const isHandler = (name: string): boolean => /^on[A-Z]/.test(name);
 /**
  * The name a prop is filed under: the interface or type alias that declares it, wherever that
  * is (`VizBarProps.onEmit` is declared in `charts/barProps.ts`, a `.ts` file beside the
- * component). A prop declared in a type written inline on a component's parameter is filed
- * under the component (`ProposalRow.onAccept`).
+ * component). A prop declared in a type written inline (on a component's parameter, in
+ * `forwardRef<…, { … }>`, in `Component<{ … }>`) is filed under the component
+ * (`ProposalRow.onAccept`).
  */
 function ownerOf(prop: ts.Symbol, component: string): string {
   for (let node: ts.Node | undefined = prop.declarations?.[0]?.parent; node !== undefined; node = node.parent) {
@@ -78,32 +80,69 @@ function propertiesOf(type: ts.Type): ts.Symbol[] {
   return type.isUnion() ? type.types.flatMap(propertiesOf) : type.getProperties();
 }
 
-/** A component: a function (declared, expressed or arrow) named with a capital whose first parameter is typed. */
-function componentOf(node: ts.Node): { readonly name: string; readonly props: ts.TypeNode } | undefined {
-  let fn: ts.SignatureDeclaration | undefined;
+/** True when a node draws: it holds JSX or a `createElement` call. */
+function draws(node: ts.Node): boolean {
+  if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node)) return true;
+  if (ts.isCallExpression(node) && /(^|\.)createElement$/.test(node.expression.getText())) return true;
+  return ts.forEachChild(node, draws) ?? false;
+}
+
+/** `memo(…)`, `forwardRef(…)`, `React.memo(…)`: a call that makes a component of what it is handed. */
+const wraps = (node: ts.Expression): boolean => ts.isCallExpression(node) && /(^|\.)(memo|forwardRef)$/.test(node.expression.getText());
+
+/**
+ * A component: a function, a class, or a variable whose value is a function or a call, named
+ * with a capital, that draws (or wraps a component with `memo` or `forwardRef`). The answer is
+ * the node whose type the checker is asked for its call (or construct) signatures.
+ */
+function componentOf(node: ts.Node): { readonly name: string; readonly at: ts.Node } | undefined {
   let name: string | undefined;
-  if ((ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node)) && node.name !== undefined) [fn, name] = [node, node.name.text];
-  else if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined && (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))) [fn, name] = [node.initializer, node.name.text];
-  const props = fn?.parameters[0]?.type;
-  return name !== undefined && /^[A-Z]/.test(name) && props !== undefined ? { name, props } : undefined;
+  let body: ts.Node | undefined;
+  if ((ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isClassDeclaration(node)) && node.name !== undefined) [name, body] = [node.name.text, node];
+  else if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined && (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer) || ts.isCallExpression(node.initializer))) [name, body] = [node.name.text, node.initializer];
+  if (name === undefined || body === undefined || !/^[A-Z]/.test(name)) return undefined;
+  if (!draws(body) && !(ts.isExpression(body) && wraps(body))) return undefined;
+  return { name, at: ts.isClassDeclaration(node) || ts.isFunctionDeclaration(node) || ts.isVariableDeclaration(node) ? (node.name as ts.Node) : node };
+}
+
+/** The props type of each signature a component's value can be called (or, for a class, constructed) with. */
+function propsTypesOf(checker: ts.TypeChecker, at: ts.Node): ts.Type[] | string {
+  const symbol = checker.getSymbolAtLocation(at);
+  const type = symbol !== undefined ? checker.getTypeOfSymbolAtLocation(symbol, at) : checker.getTypeAtLocation(at);
+  const signatures = [...type.getCallSignatures(), ...type.getConstructSignatures()];
+  if (signatures.length === 0) return `its type (${checker.typeToString(type)}) has no call or construct signature`;
+  const props = signatures.flatMap((signature) => (signature.parameters[0] === undefined ? [] : [checker.getTypeOfSymbolAtLocation(signature.parameters[0], at)]));
+  if (props.some((prop) => (prop.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0)) return 'its props are typed `any` or `unknown`, so their handlers cannot be listed';
+  return props;
+}
+
+export interface HandlerProps {
+  /** Every handler prop read, as `<declaring type>.<prop>`. */
+  readonly props: readonly string[];
+  /** Every component whose props could not be read, as `<file> · <component>: <why>`. */
+  readonly unreadable: readonly string[];
 }
 
 /**
- * Every handler prop (`on` + a capital) a component of `ui/src` can be given, as
+ * Every handler prop (`on` + a capital) a component under `dir` can be given, as
  * `<declaring type>.<prop>`: the list of everything a component can tell its host a person did.
  *
  * Read with the TypeScript checker, not by the text of one file, so a prop is seen however its
- * type is written: declared in another file, inherited through `extends`, joined by `&`, picked
- * by `Omit`/`Pick`, in one arm of a union, or inline on the parameter. Two sources, both kept:
- * the props type of every component function in a `.tsx` file, and every interface declared in
- * a `.tsx` file (the options and handlers its hooks take, such as `BrushHandlers`).
+ * type is written (declared in another file, inherited through `extends`, joined by `&`, picked
+ * by `Omit`/`Pick`, in one arm of a union, inline on the parameter) and however the component
+ * is written: a function or an arrow, `FC<P>` / `FunctionComponent<P>`, `memo(…)` of an arrow
+ * or a named function, `forwardRef(…)`, a class, in a `.tsx` file or a `.ts` file that calls
+ * `createElement`. Two sources, both kept: the props of every component, and every interface
+ * declared in a `.tsx` file (the options and handlers its hooks take, such as `BrushHandlers`).
+ * A component whose props the checker cannot give is listed in `unreadable`, never skipped.
  */
-function handlerProps(): string[] {
-  const files = sourcesUnder(UI);
-  const config = ts.getParsedCommandLineOfConfigFile(join(ROOT, 'ui', 'tsconfig.json'), {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: (problem) => { throw new Error(ts.flattenDiagnosticMessageText(problem.messageText, '\n')); } });
+export function handlerProps(dir: string, tsconfig: string): HandlerProps {
+  const files = sourcesUnder(dir);
+  const config = ts.getParsedCommandLineOfConfigFile(tsconfig, {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: (problem) => { throw new Error(ts.flattenDiagnosticMessageText(problem.messageText, '\n')); } });
   const program = ts.createProgram(files, config?.options ?? {});
   const checker = program.getTypeChecker();
   const out = new Set<string>();
+  const unreadable: string[] = [];
   const add = (type: ts.Type, component: string): void => {
     for (const prop of propertiesOf(type)) if (isHandler(prop.name)) out.add(`${ownerOf(prop, component)}.${prop.name}`);
   };
@@ -111,15 +150,21 @@ function handlerProps(): string[] {
     const source = program.getSourceFile(file);
     if (source === undefined) throw new Error(`the TypeScript program did not load ${relative(ROOT, file)}`);
     const visit = (node: ts.Node): void => {
-      if (ts.isInterfaceDeclaration(node)) add(checker.getTypeAtLocation(node), node.name.text);
+      if (ts.isInterfaceDeclaration(node) && file.endsWith('.tsx')) add(checker.getTypeAtLocation(node), node.name.text);
       const component = componentOf(node);
-      if (component !== undefined) add(checker.getTypeFromTypeNode(component.props), component.name);
+      if (component !== undefined) {
+        const props = propsTypesOf(checker, component.at);
+        if (typeof props === 'string') unreadable.push(`${relative(ROOT, file)} · ${component.name}: ${props}`);
+        else for (const type of props) add(type, component.name);
+      }
       ts.forEachChild(node, visit);
     };
     visit(source);
   }
-  return [...out];
+  return { props: [...out], unreadable: unique(unreadable) };
 }
+
+const unique = (list: readonly string[]): string[] => [...new Set(list)];
 
 /** Every `enum` in a tool's input schema, as `<tool>.<property>.<value>`. */
 function enumsOf(tool: string, schema: unknown, path: readonly string[] = []): string[] {
@@ -143,51 +188,62 @@ export interface Registry {
   /** Where it lives. */
   readonly where: string;
   readonly members: readonly string[];
+  /** What the reader met and could not read, each with the file, the name and why: empty, or the registry is not whole. */
+  readonly unreadable: readonly string[];
 }
 
 /** Every registry, each member under a name no other registry uses. */
 export function readRegistries(journal: OrderedHistory): Readonly<Record<string, Registry>> {
   const tools = [...vizToolDescriptors({ selectionHistory: true }), openRecentActs(journal).descriptor()];
+  const props = handlerProps(UI, join(ROOT, 'ui', 'tsconfig.json'));
   return {
     store: {
       what: "the screen store's doors: what a panel or a chart can ask of the session for a person",
       where: 'ui/src/adapter/sessionView.ts · interface SessionView',
       members: membersOf(join(UI, 'adapter', 'sessionView.ts'), 'SessionView').map((member) => `store.${member}`),
+      unreadable: [],
     },
     session: {
       what: "the session's own doors",
       where: 'src/session/session.ts · interface InteractionSession',
       members: membersOf(join(ROOT, 'src', 'session', 'session.ts'), 'InteractionSession').map((member) => `session.${member}`),
+      unreadable: [],
     },
     callback: {
       what: 'what a renderer can say to its host',
       where: 'ui/src/contract/types.ts · interface RendererCallbacks',
       members: membersOf(join(UI, 'contract', 'types.ts'), 'RendererCallbacks').map((member) => `callback.${member}`),
+      unreadable: [],
     },
     emission: {
       what: 'the kinds of selection a renderer can emit',
       where: 'ui/src/contract/types.ts · type EmissionKind',
       members: unionOf(join(UI, 'contract', 'types.ts'), 'EmissionKind').map((kind) => `emission.${kind}`),
+      unreadable: [],
     },
     prop: {
       what: 'the handler props of every component',
-      where: 'ui/src/**/*.tsx · every `on…` prop of every component, and of every interface declared there, read by the TypeScript checker',
-      members: handlerProps().map((prop) => `prop.${prop}`),
+      where: 'ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker',
+      members: props.props.map((prop) => `prop.${prop}`),
+      unreadable: props.unreadable,
     },
     tool: {
       what: "the agent's tools",
       where: 'vizfootprint/agent · vizToolDescriptors({ selectionHistory: true }) and openRecentActs(...).descriptor()',
       members: tools.map((tool) => `tool.${tool.name}`),
+      unreadable: [],
     },
     enum: {
       what: "every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...)",
       where: "the same descriptors · every `enum` of every tool's inputSchema",
       members: tools.flatMap((tool) => enumsOf(tool.name, tool.inputSchema)),
+      unreadable: [],
     },
     act: {
       what: 'the kinds of act the ordered journal names',
       where: 'vizfootprint/session · ORDERED_ACT_KINDS',
       members: ORDERED_ACT_KINDS.map((kind) => `act.${kind}`),
+      unreadable: [],
     },
   };
 }

@@ -538,7 +538,7 @@ Gaps by card: L2 23, L3 23, L4 0, new 20.
 | session: the session's own doors | `src/session/session.ts · interface InteractionSession` | 54 | 21 | 33 | 0 |
 | callback: what a renderer can say to its host | `ui/src/contract/types.ts · interface RendererCallbacks` | 4 | 4 | 0 | 0 |
 | emission: the kinds of selection a renderer can emit | `ui/src/contract/types.ts · type EmissionKind` | 5 | 5 | 0 | 0 |
-| prop: the handler props of every component | `ui/src/**/*.tsx · every `on…` prop of every component, and of every interface declared there, read by the TypeScript checker` | 114 | 84 | 28 | 2 |
+| prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker` | 114 | 84 | 28 | 2 |
 | tool: the agent's tools | `vizfootprint/agent · vizToolDescriptors({ selectionHistory: true }) and openRecentActs(...).descriptor()` | 11 | 6 | 5 | 0 |
 | enum: every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...) | `the same descriptors · every `enum` of every tool's inputSchema` | 39 | 31 | 3 | 5 |
 | act: the kinds of act the ordered journal names | `vizfootprint/session · ORDERED_ACT_KINDS` | 20 | 19 | 1 | 0 |
@@ -598,6 +598,7 @@ This part can go stale. A new gesture kept inside a component adds no member to 
 | `table.ts` | the table: the rows and their cells. The one owner |
 | `doors.ts` | where each registry member belongs: a row, or a reason |
 | `registries.ts` | reads the registries out of the code |
+| `registries.test.ts`, `fixtures/` | the prop reader, read against one small component of each form a component is written in |
 | `acts.ts`, `actsOnCharts.ts`, `actsOnWords.ts`, `actsOnHistory.ts`, `hand.ts` | how each row is performed, by the person and by the agent |
 | `world.ts` | one world: session, screen store, agent port |
 | `screen.tsx` | the screen, from real components |

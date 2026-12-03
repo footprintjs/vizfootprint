@@ -9,6 +9,8 @@
  *
  * | # | case                                                        | the test fails when                                              |
  * |---|-------------------------------------------------------------|------------------------------------------------------------------|
+ * | 0 | every registry is read whole                                | the prop reader meets a component whose props it cannot read     |
+ * |   |                                                             | (named with its file); `registries.test.ts` holds each form it reads |
  * | 1 | every member of every registry has one home                  | the code gains a verb, a door, a tool, an enum value, an act kind |
  * |   |                                                             | or a handler prop that `doors.ts` does not place                 |
  * | 2 | no home names a member the code does not have               | the code loses one that `doors.ts` still places                  |
@@ -53,8 +55,10 @@ const asideNames = (): string[] => [...NOT_ACTS, ...NOT_MEASURED].flatMap((aside
 const underAsides = (): string[] => [...NOT_ACTS, ...NOT_MEASURED].flatMap((aside) => covered(aside, members));
 
 describe('the rows cannot go stale: the registries in the code decide what the table must hold', () => {
-  it('reads every registry, and none is empty', () => {
+  it('0 · reads every registry whole, and none is empty', () => {
     for (const [name, registry] of Object.entries(registries)) expect(registry.members.length, `the registry "${name}" (${registry.where}) reads as empty`).toBeGreaterThan(0);
+    const unread = Object.values(registries).flatMap((registry) => registry.unreadable);
+    expect(unread, 'the reader met these and cannot read them, so their members would drop out of the table: write each in a form registries.ts reads, or teach registries.ts the form (and add one to fixtures/ with its case in registries.test.ts)').toEqual([]);
     expect(new Set(members).size, 'two registries use one name').toBe(members.length);
   });
 
