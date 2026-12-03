@@ -24,7 +24,8 @@
  *    `Buffer`, known by what it is (`./binary.ts`), never by `instanceof`.
  *    Only a `Uint8Array`: any other view or a raw buffer is refused with the
  *    way to wrap it in one, so no bytes are read under a reading the caller
- *    did not choose.
+ *    did not choose. A `Uint8Array` whose bytes are gone (its buffer detached,
+ *    or a resizable buffer shrunk past it) is refused: gone is not empty.
  *
  * THE LAWS: `contentName(k, v) === contentNameOfText(k, canonicalText(v))`; a
  * text and the bytes of its UTF-8 have one name; and the two content doors are
@@ -77,6 +78,7 @@ export function contentNameFold(kind: ContentKind): ContentNameFold {
       refuseAfterName('bytes');
       const view = asUint8Array(chunk);
       if (view === undefined) throw notBytes('contentNameFold: bytes() takes', chunk, 'pass text to text()');
+      if (view === 'gone') throw goneBytes('contentNameFold: bytes() was given');
       encoder.end();
       digest.bytes(view);
     },
@@ -115,6 +117,12 @@ function notBytes(door: string, value: unknown, otherwise: string): TypeError {
   return new TypeError(`${door} the bytes of a Uint8Array, and was given ${given(value)}; ${wrap}.`);
 }
 
+/** The refusal of a `Uint8Array` whose bytes are gone: no name is given for bytes nobody can read, and none for empty content in their place. */
+const goneBytes = (door: string): TypeError =>
+  new TypeError(
+    `${door} a Uint8Array whose bytes are gone: its buffer was detached (transferred), or shrank past the view. Bytes that are gone are not empty content; name them before the buffer is transferred or resized.`,
+  );
+
 /**
  * The content name of a VALUE: always the name of its canonical text, a string
  * value included (quoted). Bytes of any kind and any realm (a typed array, a
@@ -145,6 +153,7 @@ export function contentNameOfBytes(kind: ContentKind, bytes: Uint8Array): string
   if (!isContentKind(kind)) throw unknownKind('contentNameOfBytes', kind);
   const view = asUint8Array(bytes);
   if (view === undefined) throw notBytes('contentNameOfBytes: names', bytes, 'to name a value, use contentName; to name a text, use contentNameOfText');
+  if (view === 'gone') throw goneBytes('contentNameOfBytes: was given');
   const fold = contentNameFold(kind);
   fold.bytes(view);
   return fold.name();

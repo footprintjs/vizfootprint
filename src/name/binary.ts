@@ -21,6 +21,8 @@ const typedArrayKind = getterOf(TYPED_ARRAY, Symbol.toStringTag);
 const typedArrayBuffer = getterOf(TYPED_ARRAY, 'buffer');
 const typedArrayOffset = getterOf(TYPED_ARRAY, 'byteOffset');
 const typedArrayLength = getterOf(TYPED_ARRAY, 'byteLength');
+/** The built-in `values`: it refuses a view whose bytes are gone (a detached buffer, or a resizable one that shrank past the view), and runs no code of the value's. */
+const typedArrayValues = (TYPED_ARRAY as { values: (this: unknown) => unknown }).values;
 
 /** The raw buffers, by name, with the getter that refuses anything else. `SharedArrayBuffer` is absent from a page that is not cross-origin isolated. */
 const BUFFERS = [
@@ -53,14 +55,18 @@ export function binaryKind(value: unknown): string | undefined {
 /**
  * A `Uint8Array` of any realm as a view made in this one, over the same bytes
  * (no copy), so nothing the caller's object overrides is asked again.
- * `undefined` when the value is not a `Uint8Array`.
+ * `undefined` when the value is not a `Uint8Array`; `'gone'` when it is one
+ * whose bytes are gone: its buffer was detached (transferred), or a resizable
+ * buffer shrank past it. Bytes that are gone are not empty content.
  */
-export function asUint8Array(value: unknown): Uint8Array | undefined {
+export function asUint8Array(value: unknown): Uint8Array | 'gone' | undefined {
   if (!ArrayBuffer.isView(value) || typedArrayKind.call(value) !== 'Uint8Array') return undefined;
-  const length = typedArrayLength.call(value) as number;
-  // a view over a detached buffer holds no bytes, and no view can be made over that buffer
-  if (length === 0) return new Uint8Array(0);
-  return new Uint8Array(typedArrayBuffer.call(value) as ArrayBuffer, typedArrayOffset.call(value) as number, length);
+  try {
+    typedArrayValues.call(value);
+  } catch {
+    return 'gone';
+  }
+  return new Uint8Array(typedArrayBuffer.call(value) as ArrayBuffer, typedArrayOffset.call(value) as number, typedArrayLength.call(value) as number);
 }
 
 /** `a Uint8Array`, `an ArrayBuffer`: the article goes by sound (a `U` here sounds as "you"). */

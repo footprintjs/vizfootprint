@@ -190,7 +190,7 @@ describe('rule 3: everything with no rule is refused, with a sentence naming whe
     ['a typed array', { t: new Uint16Array(2) }, 'the value at $.t is a Uint16Array (bytes), which has no canonical text; name bytes with contentNameOfBytes, or write them as a string first.'],
     ['a boxed number', { n: Object(1) as unknown }, 'the value at $.n is an object of the kind "Number"'],
     ['an object made from another object', { o: Object.create({ inherited: 1 }) as unknown }, "the value at $.o is an object whose prototype is not this realm's Object.prototype or null"],
-    ['a class instance', { p: new (class Point { x = 1; })() }, "the value at $.p is an object whose prototype is not this realm's Object.prototype or null (a class instance, or a plain object made in another realm), which has no canonical text;"],
+    ['a class instance', { p: new (class Point { x = 1; })() }, "the value at $.p is an object whose prototype is not this realm's Object.prototype or null (a class instance, a proxy of anything but a plain object or an array, or a plain object made in another realm), which has no canonical text; write it as a string, a number, a boolean, null, a plain object or an array first, or leave it out; bytes behind a proxy are not read as bytes, so pass the bytes themselves to contentNameOfBytes."],
     ['undefined as the whole value', undefined, 'canonicalText: the value is undefined, which has no canonical text; pass null, or a value; inside an object a key holding undefined is dropped, and inside an array undefined is null.'],
   ])('%s', (_name, value, sentence) => {
     expect(() => canonicalText(value)).toThrow(TypeError);
@@ -221,7 +221,7 @@ describe('rule 3: everything with no rule is refused, with a sentence naming whe
 
   it('a plain object or bytes made in another realm: refused, each with a true sentence', () => {
     const foreign = vm.runInNewContext('({ a: 1 })') as unknown;
-    expect(() => canonicalText({ o: foreign })).toThrow("canonicalText: the value at $.o is an object whose prototype is not this realm's Object.prototype or null (a class instance, or a plain object made in another realm), which has no canonical text;");
+    expect(() => canonicalText({ o: foreign })).toThrow("canonicalText: the value at $.o is an object whose prototype is not this realm's Object.prototype or null (a class instance, a proxy of anything but a plain object or an array, or a plain object made in another realm), which has no canonical text;");
     expect(() => canonicalText([vm.runInNewContext('new Uint8Array(2)')])).toThrow('canonicalText: the value at $[0] is a Uint8Array (bytes), which has no canonical text; name bytes with contentNameOfBytes');
     expect(() => canonicalText({ b: new ArrayBuffer(1) })).toThrow('the value at $.b is an ArrayBuffer (bytes)');
   });
@@ -357,6 +357,12 @@ describe('rule 7: caller code that throws is refused with a sentence, never a ra
     expect(words(throwing({ get message(): never { throw new Error('again'); } }))).toContain('reading it threw "a thrown value whose message could not be read";');
     expect(words(throwing(new Error('m'.repeat(300))))).toContain(`reading it threw "${'m'.repeat(200)}"… (300 characters);`);
     expect(words(throwing(new Error('safe\u202eevil')))).toContain('reading it threw "safe\\u202eevil";');
+  });
+
+  it('caller code that throws undefined or null still gets the sentence with its path, never the bare value', () => {
+    expect(words([{ toJSON(): never { throw undefined; } }])).toBe('canonicalText: the value at $[0] could not be read: calling its toJSON method threw "undefined"; pass a copy made of plain data.');
+    expect(words({ a: { get b(): never { throw undefined; } } })).toBe('canonicalText: the value at $.a.b could not be read: reading it threw "undefined"; pass a copy made of plain data.');
+    expect(words({ a: { get b(): never { throw null; } } })).toBe('canonicalText: the value at $.a.b could not be read: reading it threw "null"; pass a copy made of plain data.');
   });
 
   it('a refusal of its own is never wrapped, even raised under caller code', () => {

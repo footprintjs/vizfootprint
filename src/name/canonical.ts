@@ -25,8 +25,8 @@
  *     `null`) and arrays are containers. Everything with no rule above is
  *     REFUSED, with a sentence naming where it is: a bigint, a symbol, a function, a cycle, any
  *     other object (a `Map`, a `Set`, a class instance, a typed array or any
- *     other bytes, a plain object made in another realm…), and `undefined` as
- *     the whole value. A function is refused here; a caller that
+ *     other bytes, a proxy of anything but a plain object or an array, a plain
+ *     object made in another realm…), and `undefined` as the whole value. A function is refused here; a caller that
  *     needs to name one gives it a text of its own before it calls this.
  *  4. What is read is what ordinary property reads see: own enumerable string
  *     keys, read once each in sorted order (a getter runs). Keys such as
@@ -103,6 +103,10 @@ function tagOf(value: object): string | undefined {
   }
 }
 
+/** An object that is neither plain nor an array, nor names itself otherwise: a proxy of bytes lands here, its traps unasked. */
+const NOT_PLAIN =
+  "an object whose prototype is not this realm's Object.prototype or null (a class instance, a proxy of anything but a plain object or an array, or a plain object made in another realm)";
+
 /** What a value with no text is, in the words of a sentence. */
 function describe(value: unknown): string {
   if (typeof value === 'bigint') return 'a bigint';
@@ -113,19 +117,20 @@ function describe(value: unknown): string {
   if (bytes !== undefined) return `${withArticle(bytes)} (bytes)`;
   const tag = tagOf(value as object);
   return tag === undefined || tag === 'Object'
-    ? "an object whose prototype is not this realm's Object.prototype or null (a class instance, or a plain object made in another realm)"
+    ? NOT_PLAIN
     : `an object of the kind ${quote(tag)}`;
 }
 
 /** The refusal for a value with no text, with the advice a caller can follow. */
 function noText(value: unknown, segments: readonly Segment[]): TypeError {
+  const what = describe(value);
   const advice =
     value === undefined
       ? 'pass null, or a value; inside an object a key holding undefined is dropped, and inside an array undefined is null'
       : binaryKind(value) !== undefined
         ? 'name bytes with contentNameOfBytes, or write them as a string first'
-        : 'write it as a string, a number, a boolean, null, a plain object or an array first, or leave it out';
-  return new TypeError(`canonicalText: ${whereIs(segments)} is ${describe(value)}, which has no canonical text; ${advice}.`);
+        : `write it as a string, a number, a boolean, null, a plain object or an array first, or leave it out${what === NOT_PLAIN ? '; bytes behind a proxy are not read as bytes, so pass the bytes themselves to contentNameOfBytes' : ''}`;
+  return new TypeError(`canonicalText: ${whereIs(segments)} is ${what}, which has no canonical text; ${advice}.`);
 }
 
 /** `the value`, or `the value at $.a[2]`. */
@@ -182,10 +187,11 @@ export function canonicalText(value: unknown): string {
   // where the walk is and what it is doing there, for the sentence when caller code throws (rule 7)
   let at: Segment | undefined;
   let doing = 'reading it';
-  // this call's own refusal, so the catch below never mistakes it for a throw of caller code (a nested call's refusal IS caller code)
-  let refused: unknown;
+  // set when this call refuses, so the catch below never mistakes its own refusal for a throw of caller code (a
+  // nested call's refusal IS caller code). A flag, not the error kept for comparison: caller code may throw undefined.
+  let refusing = false;
   const refuse = <E extends Error>(error: E): E => {
-    refused = error;
+    refusing = true;
     return error;
   };
 
@@ -314,7 +320,7 @@ export function canonicalText(value: unknown): string {
       }
     }
   } catch (thrown) {
-    if (thrown === refused) throw thrown;
+    if (refusing) throw thrown;
     throw unreadable(pathTo(at), doing, thrown);
   }
   if (written > MAX_TEXT_LENGTH) throw tooLong([], 'has a text that passes');

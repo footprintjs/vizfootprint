@@ -80,8 +80,18 @@ not bytes (`./binary.ts`). Only a `Uint8Array`: a `DataView`, another typed
 array, an `ArrayBuffer` or a `SharedArrayBuffer` is refused with the way to
 wrap it in one (`new Uint8Array(buffer)`, or `new Uint8Array(view.buffer,
 view.byteOffset, view.byteLength)`), so no bytes are read under a reading the
-caller did not choose. A `Uint8Array` over a detached buffer holds no bytes and
-is named as empty content.
+caller did not choose. A `Uint8Array` whose bytes are gone is refused with a
+plain sentence, at the bytes door and at the fold: one over a detached
+(transferred) buffer, and one left out of bounds after its resizable buffer
+shrank past it. Bytes that are gone are not empty content, so they get no name,
+and certainly not the name of empty content. A view that tracks a resizable
+buffer and still fits is named by the bytes it holds now.
+
+At the value door a `Proxy` around a `Uint8Array` is not bytes (nothing here
+runs a proxy's traps to find out what is behind it) and not data: it is refused
+as an object that is not plain, a sentence that names "a proxy of anything but
+a plain object or an array" and says to pass the bytes themselves to
+`contentNameOfBytes`.
 
 The three laws, each a test in `./contentName.test.ts` ("the three laws"):
 `contentName(k, v) === contentNameOfText(k, canonicalText(v))`; a text and the
@@ -117,7 +127,8 @@ same name.
 3. Only plain objects (prototype exactly this realm's `Object.prototype` or
    `null`) and arrays are containers. A bigint, a symbol, a function, a cycle,
    any other object (`Map`, `Set`, a class instance, a typed array or other
-   bytes, a plain object made in another realm…) and `undefined` as the whole
+   bytes, a proxy of anything but a plain object or an array, a plain object
+   made in another realm…) and `undefined` as the whole
    value are refused with a sentence that names the path (`$.rows[3].when`). A function is refused here: the definition revision will
    give a function a text of its own, as an option of its own pull request.
 4. What is read is what property reads see: own enumerable string keys, each

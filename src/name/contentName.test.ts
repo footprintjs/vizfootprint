@@ -192,6 +192,14 @@ describe('refusals', () => {
     expect(() => contentNameFold(kind as ContentKind)).toThrow(`contentNameFold: ${words}`);
   });
 
+  it('a Proxy around a Uint8Array is not read as bytes, and its sentence says where bytes go', () => {
+    const proxied = new Proxy(utf8('x'), {});
+    expect(() => contentName('data', proxied)).toThrow(
+      "canonicalText: the value is an object whose prototype is not this realm's Object.prototype or null (a class instance, a proxy of anything but a plain object or an array, or a plain object made in another realm), which has no canonical text; write it as a string, a number, a boolean, null, a plain object or an array first, or leave it out; bytes behind a proxy are not read as bytes, so pass the bytes themselves to contentNameOfBytes.",
+    );
+    expect(() => contentNameOfBytes('data', proxied)).toThrow('contentNameOfBytes: names the bytes of a Uint8Array, and was given a value of type object;');
+  });
+
   it('the kind is asked before the content', () => {
     expect(() => contentName('nope' as ContentKind, 1n)).toThrow(`contentName: "nope" ${sentence}`);
   });
@@ -222,6 +230,15 @@ describe('refusals', () => {
 
   it('a value with no canonical text is refused by canonicalText’s sentence', () => {
     expect(() => contentName('row', { at: 1n })).toThrow('canonicalText: the value at $.at is a bigint, which has no canonical text;');
+    // caught by hand: vitest's toThrow(message) passes when the thrown value is undefined, so it cannot pin this
+    let caught: unknown = 'nothing was thrown';
+    try {
+      contentName('row', [{ toJSON(): never { throw undefined; } }]);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(TypeError);
+    expect((caught as Error).message).toBe('canonicalText: the value at $[0] could not be read: calling its toJSON method threw "undefined"; pass a copy made of plain data.');
     expect(() => contentName('row', undefined)).toThrow('canonicalText: the value is undefined');
   });
 });
@@ -259,12 +276,30 @@ describe('bytes are known by what they are, never by this realm’s constructor'
     expect(contentNameOfBytes('data', liar)).toBe(contentNameOfText('data', 'hi'));
   });
 
-  it('a Uint8Array over a detached buffer holds no bytes, from either realm, and is named as empty content', () => {
+  const gone = 'a Uint8Array whose bytes are gone: its buffer was detached (transferred), or shrank past the view. Bytes that are gone are not empty content; name them before the buffer is transferred or resized.';
+
+  it('a Uint8Array over a detached buffer is refused, from either realm, at the door and the fold: gone is not empty', () => {
     const here = new Uint8Array(new ArrayBuffer(4), 1);
     structuredClone(here.buffer, { transfer: [here.buffer] });
-    expect(contentNameOfBytes('data', here)).toBe(contentNameOfText('data', ''));
     const foreign = there<Uint8Array>('const b = new ArrayBuffer(4); const v = new Uint8Array(b, 1); b.transfer(); v');
-    expect(contentNameOfBytes('data', foreign)).toBe(contentNameOfText('data', ''));
+    for (const view of [here, foreign]) {
+      expect(() => contentNameOfBytes('data', view)).toThrow(TypeError);
+      expect(() => contentNameOfBytes('data', view)).toThrow(`contentNameOfBytes: was given ${gone}`);
+      expect(() => contentNameFold('data').bytes(view)).toThrow(`contentNameFold: bytes() was given ${gone}`);
+    }
+  });
+
+  it('a view a resizable buffer shrank past is refused; a view that still fits, and a real empty one, are named', () => {
+    const buffer = new ArrayBuffer(8, { maxByteLength: 16 });
+    new Uint8Array(buffer).set([0, 0, 104, 105, 0, 0, 0, 0]);
+    const fixed = new Uint8Array(buffer, 4, 2);
+    const tracking = new Uint8Array(buffer, 2);
+    buffer.resize(4);
+    expect(() => contentNameOfBytes('data', fixed)).toThrow(`contentNameOfBytes: was given ${gone}`);
+    expect(() => contentNameFold('data').bytes(fixed)).toThrow(`contentNameFold: bytes() was given ${gone}`);
+    expect(contentNameOfBytes('data', tracking)).toBe(contentNameOfText('data', 'hi'));
+    expect(contentNameOfBytes('data', new Uint8Array(0))).toBe(contentNameOfText('data', ''));
+    expect(contentNameOfBytes('data', there<Uint8Array>('new Uint8Array(new ArrayBuffer(4), 4)'))).toBe(contentNameOfText('data', ''));
   });
 
   it.each([
