@@ -64,7 +64,7 @@ The door (`validate.ts`, rules in `claimDoor.ts`) refuses, each in its own sente
 - a `measure` that is not one of `CLAIM_MEASURES`;
 - a `value` that is not a whole number from 0 to 2^53 − 1;
 - a `table` that is not a name, or that the dashboard does not hold; and no `table` on a dashboard with more than one;
-- a span whose digits disagree with the value. **The digit rule** (`claim.ts` · `spanDigitsAgree`): remove each `,` or space that has a digit on both sides; if what is left holds one or more runs of the digits 0–9, one run must equal `value` written in decimal. A span with no digit is accepted ("three orders" may carry a claim of 3): the library does not read words, and nothing else in the text is parsed.
+- a span whose digits disagree with the value. **The digit rule** (`claim.ts` · `spanDigitsAgree`): a digit is any Unicode decimal digit (0–9, Arabic-Indic `٣`, Persian `۳`, full-width `３`, Devanagari …), read by its numeric value. A `,`, a space, a no-break space or a thin space joins two runs of digits only when it stands between a digit and a run of exactly three digits, so `1,204` and `1 204` are 1204; anywhere else it ends the run, so `8 9` is 8 and 9 and `in 2024 12 orders` holds 2024 and 12. If the span holds one or more runs, one must equal `value`. A span with no digit is accepted ("three orders" may carry a claim of 3): the library does not read words, and nothing else in the text is parsed.
 
 A person and an agent write a claim through the same door; the commit's cause says who.
 

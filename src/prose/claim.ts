@@ -98,15 +98,37 @@ export const isWholeValue = (value: unknown): value is number => typeof value ==
 export const isProseClaim = (claim: unknown): claim is ProseClaim => claimFaults(claim).length === 0;
 
 /**
- * THE DIGIT RULE: do a span's digits agree with a claim's value? Grouping
- * separators are removed — a `,` or a space with a digit on each side — then,
- * when what is left holds one or more runs of the digits 0–9, one run must
- * equal `value` written in decimal. A span with no digit agrees with any
- * value: the library does not read words ("three orders"), and nothing else
- * in the text is parsed.
+ * THE DIGIT RULE: do a span's digits agree with a claim's value? A digit is
+ * any Unicode decimal digit (`\p{Nd}`: 0–9, Arabic-Indic, Persian,
+ * full-width, Devanagari …), read by its numeric value. A grouping separator
+ * — a `,`, a space, a no-break space or a thin space — joins two digit runs
+ * only when it stands between a digit and a run of EXACTLY three digits
+ * (`1,204` and `1 204` are 1204); anywhere else it ends the run (`8 9` is 8
+ * and 9). When the span then holds one or more runs, one must equal `value`;
+ * a span with no digit agrees with any value: the library does not read
+ * words ("three orders"), and nothing else in the text is parsed.
  */
 export function spanDigitsAgree(span: string, value: number): boolean {
-  const joined = span.replace(/(?<=[0-9])[, ](?=[0-9])/g, '');
-  const runs = joined.match(/[0-9]+/g);
-  return runs === null || runs.includes(String(value));
+  const runs = digitRuns(span);
+  return runs.length === 0 || runs.some((run) => run === BigInt(value));
+}
+
+/** The numbers a span's digit runs read as, under the grouping rule of {@link spanDigitsAgree}. */
+export function digitRuns(span: string): readonly bigint[] {
+  const joined = span.replace(/(?<=\p{Nd})[, \u00A0\u2009](?=\p{Nd}{3}(?!\p{Nd}))/gu, '');
+  return (joined.match(/\p{Nd}+/gu) ?? []).map((run) => BigInt([...run].map(digitValue).join('')));
+}
+
+/**
+ * The value of one decimal digit. Unicode encodes every set of decimal digits
+ * as a contiguous run of code points from its 0 to its 9, and neighbouring
+ * sets (the mathematical digits) follow one another whole — so a digit's value
+ * is its distance from the start of the unbroken stretch of digits it stands
+ * in, modulo 10.
+ */
+function digitValue(digit: string): number {
+  const code = digit.codePointAt(0)!;
+  let start = code;
+  while (start > 0 && /^\p{Nd}$/u.test(String.fromCodePoint(start - 1))) start--;
+  return (code - start) % 10;
 }

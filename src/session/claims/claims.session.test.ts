@@ -96,6 +96,17 @@ describe('rows 2–5: a claim on a commit is read at the commit it cites', () =>
   });
 });
 
+describe('the digit rule through describe: every script\'s digits are numbers', () => {
+  it.each([['٣ formal'], ['۳ formal'], ['３ formal']])('%j claiming 8 is refused — those words say 3; claiming 3 is read and differs from the 8 the record holds', async (text) => {
+    const s = buildDashboard(makeDashboardDef()).createSession();
+    const pick = await pickFormal(s);
+    const refused = await s.dispatch({ verb: 'describe', viewId: 'note:n1', slot: 'caption', record: { text, author: human, refs: [{ span: [0, 1], commit: pick, claim: { measure: 'rows', value: 8 } }] }, cause: person() });
+    expect(!refused.ok && refused.rejection.detail).toContain('claims 8, but no number in its span is 8');
+    const refs = await noteRefs(s, { text, author: human, refs: [{ span: [0, 1], commit: pick, claim: { measure: 'rows', value: 3 } }] });
+    expect(refs[0]!.check).toEqual({ status: 'differs', recorded: 8, at: pick });
+  });
+});
+
 describe('rows 6–9: bookmarks and saved selections', () => {
   it('a bookmark is read at the commit it marks; forgotten by another session it is not held', async () => {
     const dash = buildDashboard(makeDashboardDef());

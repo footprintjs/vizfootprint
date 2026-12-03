@@ -10,7 +10,7 @@
  * | claim on a saved selection                       | admitted                              | `claim-saved`                           |
  * | unknown measure                                  | admitted                              | `claim-measure`                         |
  * | value -1, 1.5, "3", NaN, 2^53                    | admitted                              | `claim-value`                           |
- * | digits in the span disagree with the value       | admitted                              | `claim-digits`                          |
+ * | digits in the span disagree with the value (any script's digits; `8 9` is two numbers, `1,204` one) | admitted | `claim-digits`                |
  * | table not a string                               | admitted                              | `claim-table` (must be a table name)    |
  * | table the dashboard does not hold                | admitted                              | `claim-table` (lists the tables)        |
  * | no table on a dashboard with several             | admitted                              | `claim-table` (name one)                |
@@ -52,7 +52,7 @@ describe('each refusal in its own sentence', () => {
     }
   });
   it('a span whose digits disagree with the value', () => {
-    expect(judge(rows(3))).toEqual([['claim-digits', '"note:n1".caption.refs[0] claims 3, but the digits in its span disagree — the span must hold 3 among its numbers, or no digit at all']]);
+    expect(judge(rows(3))).toEqual([['claim-digits', '"note:n1".caption.refs[0] claims 3, but no number in its span is 3 — each run of digits is one number, and a comma or space before exactly three digits joins them into it (1,204 is 1204; 8 9 is 8 and 9): make the span hold 3, or no digit at all']]);
   });
   it('a table that is not a name, one the dashboard does not hold, and none on a dashboard with several', () => {
     expect(judge(rows(8, { table: 7 }))).toEqual([['claim-table', '"note:n1".caption.refs[0].claim.table must be a table name']]);
@@ -73,19 +73,59 @@ describe('THE DIGIT RULE', () => {
     ['three orders', 3, true], // no digit: the library does not read words
     ['8 orders', 8, true],
     ['8 orders', 9, false],
-    ['1,234 rows', 1234, true], // a comma between digits groups them
+    ['1,234 rows', 1234, true], // a comma before exactly three digits groups them
     ['1 234 rows', 1234, true], // so does a space
+    ['1\u00A0234 rows', 1234, true], // a no-break space
+    ['1\u2009234 rows', 1234, true], // a thin space
+    ['1,234,567', 1234567, true], // every group of three
     ['1,234 rows', 234, false],
-    ['3, 4 and 5', 4, true], // ", " is not between two digits: three runs, one is 4
+    ['8 9', 8, true], // a space before ONE digit ends the run: 8 and 9
+    ['8 9', 89, false],
+    ['8,9', 89, false],
+    ['12,3456', 3456, true], // four digits after it: not a group
+    ['12,3456', 123456, false],
+    ['8 123', 8, false], // three digits after it: one number, 8123
+    ['8 123', 8123, true],
+    ['1, 000', 1000, false], // a comma then a space is not one separator
+    ['3, 4 and 5', 4, true],
     ['3, 4 and 5', 34, false],
     ['up 2.5 to 12', 12, true],
-    ['007', 7, false], // written in decimal, the value is "7"
+    ['007', 7, true], // read by its value
     ['0 left', 0, true],
     ['in 2026, 14 orders', 14, true], // one run must equal — a year beside it does not matter
-    ['in 2026, 14 orders', 202614, false], // ", " is a comma then a space: not between two digits
-    ['١٤ طلبًا', 14, true], // digits other than 0–9 are words to this rule
+    ['in 2024 12 orders', 12, true], // two digits after the space: two numbers
+    ['in 2024 12 orders', 202412, false],
+    ['١٤ طلبًا', 14, true], // Arabic-Indic digits, read by their value
+    ['٣ formal', 3, true],
+    ['٣ formal', 8, false], // the review's span: Arabic-Indic 3 is not 8
+    ['۳ formal', 8, false], // Persian 3
+    ['３ formal', 8, false], // full-width 3
+    ['３ formal', 3, true],
+    ['१,२३४', 1234, true], // Devanagari, grouped
+    ['𝟖 orders', 8, true], // a mathematical digit: its set follows four others without a gap
+    ['9007199254740993', 9007199254740991, false], // compared exactly, never through a rounded float
   ];
   it.each(CASES)('%j with %i → %s', (span, value, agrees) => {
     expect(spanDigitsAgree(span, value)).toBe(agrees);
+  });
+
+  it('generated: every set of decimal digits Unicode holds is read like 0–9, grouped or not', () => {
+    const zeros: number[] = [];
+    for (let code = 0; code <= 0x10ffff; code++) {
+      if (code >= 0xd800 && code <= 0xdfff) continue;
+      // the first of each set of ten: a digit whose code point is 10 past a set's zero, or one with no digit before it
+      if (/^\p{Nd}$/u.test(String.fromCodePoint(code)) && (zeros.length === 0 || code - zeros.at(-1)! >= 10)) zeros.push(code);
+    }
+    expect(zeros.length).toBeGreaterThan(60);
+    for (const [i, zero] of zeros.entries()) {
+      const value = 1000 + i * 7919; // four or more digits, a different number per set
+      const written = (ascii: string) => [...ascii].map((d) => String.fromCodePoint(zero + Number(d))).join('');
+      const grouped = `${written(String(Math.floor(value / 1000)))},${written(String(value % 1000).padStart(3, '0'))}`;
+      expect([spanDigitsAgree(`${written(String(value))} rows`, value), spanDigitsAgree(grouped, value), spanDigitsAgree(written(String(value)), value + 1)]).toEqual([true, true, false]);
+    }
+  });
+
+  it('the refusal is true for the span it refuses: a script\'s digits are numbers too', () => {
+    expect(validateProseRecord('note:n1', 'caption', { text: '٣ formal', author: { kind: 'human' }, refs: [{ span: [0, 1], commit: 's1', claim: { measure: 'rows', value: 8 } }] }, WORLD).map((p) => p.rule)).toEqual(['claim-digits']);
   });
 });
