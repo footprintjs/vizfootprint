@@ -17,7 +17,7 @@
  *
  * | case                                                                    | today                          | after                                      |
  * |-------------------------------------------------------------------------|--------------------------------|--------------------------------------------|
- * | `{ of: ['paths'] }`, cap 1684: 9 events, then 10                        | served, then refused for good  | refused at both (the budget sentence)      |
+ * | `{ of: ['paths'] }`, cap 1684: 9 events, then 10                        | served, then refused for good  | refused at both (says the widest reference)|
  * | `{ of: ['paths'] }`, cap 1686 / 1688: 99 then 100 / 999 then 1,000      | served, then refused for good  | refused at both                            |
  * | `{}`, cap 1376 / 1378 / 1380: 9/10, 99/100, 999/1,000 events            | served, then refused for good  | refused at both                            |
  * | the smallest cap that serves 9, 99 or 999 events                        | 1684 / 1686 / 1688             | 1714 at every count from 1 on (`{}`: 1406) |
@@ -35,6 +35,7 @@ import { mulberry32 } from '../../fdr/rng.js';
 import { pathEventOverview } from '../../session/pathEventOverview.js';
 import { SURFACE_PART_NAMES } from '../surfaceParts.js';
 import { MIN_OVERVIEW_BYTES } from '../overviewBudget/wire.js';
+import { refusalSentence } from '../overviewBudget/refusal.js';
 import { openPathEventPager } from './pager.js';
 import { widestReference } from './packing.js';
 import { bytes, fixture, overview, pathsOnly } from './public.coverage.helpers.mjs';
@@ -190,6 +191,20 @@ describe("the review's cases: a tight budget at 9/10, 99/100 and 999/1,000 event
       grow(fa.session, b - a, fa.name);
       expect((await overview(port, args)).ok).toBe(true);
     });
+
+  it('the refusal says the widest reference, in bytes, and does not claim that no reply fits', async () => {
+    // cap 1700, `{ of: ['paths'] }`, 9 events: main served 1,684 bytes here; the port keeps 152 bytes free for the reference
+    const f = await withEvents(9);
+    const reply = await overview(f.portFor(1700), pathsOnly);
+    const reserved = bytes(widestReference(crypto.randomUUID()));
+    expect(reserved).toBe(152);
+    expect(reply).toStrictEqual({ ok: false, reason: 'OVERVIEW_REPLY_UNAVAILABLE', detail: refusalSentence(
+      { why: 'budget-reference', maxBytes: 1700, reservedBytes: reserved }) });
+    expect(reply.detail).toContain(`once ${reserved} bytes are kept free`);
+    expect(reply.detail).toContain('at its widest');
+    // the same request, once the host has raised the budget by the 14 bytes it was short, is served
+    expect((await overview(f.portFor(1714), pathsOnly)).ok).toBe(true);
+  });
 
   it('from 1 event on, the smallest cap that serves is the same at every count', async () => {
     for (const args of [pathsOnly, {}]) {

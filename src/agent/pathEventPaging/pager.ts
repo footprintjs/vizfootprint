@@ -69,7 +69,10 @@ export function openPathEventPager(session: InteractionSession, current: (() => 
         const ref: PathReference = { cut: id, eventsTotal: prefix.end, tailFrom: prefix.end,
           after: prefix.end > 0 ? reservedToken : null };
         // Served or refused is decided at the widest reference; a reply that is served is planned with its own.
-        if (!planPartialOverview(full, asked, undefined, limit, { pathEventsPage: widestReference(id) })) return why(tooSmall);
+        const widest = widestReference(id);
+        if (!planPartialOverview(full, asked, undefined, limit, { pathEventsPage: widest })) {
+          return why({ why: 'budget-reference', maxBytes: limit, reservedBytes: utf8(JSON.stringify(widest)) });
+        }
         const base = planPartialOverview(full, asked, undefined, limit, { pathEventsPage: ref });
         /* v8 ignore next -- a reference no wider than the widest one fits wherever that one did. */
         if (!base) return why(tooSmall);

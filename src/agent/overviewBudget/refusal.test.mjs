@@ -35,6 +35,12 @@ const SENTENCES = [
     'A reply names in `omitted` every part it does not carry, each part that `of` does not ask for too, and each name costs bytes, ' +
     'so asking for fewer parts can make a reply larger: a request without `of` can carry a small part in place of naming it. ' +
     'Only the host can raise the budget (`overviewMaxBytes`).'],
+  [{ why: 'budget-reference', maxBytes: 1700, reservedBytes: 152 },
+    'No reply to this request fits this port\'s reply budget of 1700 bytes once 152 bytes are kept free ' +
+    'for the path-event reference at its widest (the port keeps them free so that the number of path events never changes whether a reply is served). ' +
+    'A reply names in `omitted` every part it does not carry, each part that `of` does not ask for too, and each name costs bytes, ' +
+    'so asking for fewer parts can make a reply larger: a request without `of` can carry a small part in place of naming it. ' +
+    'Only the host can raise the budget (`overviewMaxBytes`).'],
   [{ why: 'journal' },
     'The path journal was being changed or was replaced while this reply was made, so no cut was opened. Ask again.'],
   [{ why: 'failed' },
@@ -60,7 +66,7 @@ describe('every sentence, word for word', () => {
 
   it('the table has a row for every cause the file names', () => {
     expect(new Set(SENTENCES.map(([cause]) => cause.why))).toEqual(new Set([
-      'context', 'arguments', 'unlisted', 'since', 'of', 'part', 'budget', 'journal', 'failed',
+      'context', 'arguments', 'unlisted', 'since', 'of', 'part', 'budget', 'budget-reference', 'journal', 'failed',
       'action', 'after', 'max', 'not-held', 'stale-cut', 'row',
     ]));
   });
@@ -124,7 +130,7 @@ describe('text the caller sent is printed only through `../quoted.ts`', () => {
     expect(envelope({ why: 'unlisted', keys: worst, takes: ['action', 'after', 'max'] })).toBeLessThan(3000);
     expect(envelope({ why: 'part', sent: worst[0] })).toBeLessThan(3000);
     const quotesNothing = SENTENCES.map(([cause]) => cause).filter(cause => cause.why !== 'unlisted' && cause.why !== 'part');
-    expect(quotesNothing).toHaveLength(13);
+    expect(quotesNothing).toHaveLength(14);
     for (const cause of quotesNothing) expect(envelope(cause), cause.why).toBeLessThan(700);
   });
 

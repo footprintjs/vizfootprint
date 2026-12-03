@@ -8,9 +8,10 @@ import { SURFACE_PARTS } from '../surfaceParts.js';
  * these three routes put in a refusal's `detail` once they have read the
  * grant is written here, once. A caller that holds no grant is never given
  * a sentence of this file (`./README.md`, "A refusal says why"). Two
- * refusals keep their own words: `viz.paths` refuses a call context that is
- * not a call identity before it reads the grant, in the words of
- * `../../log/agentCall.ts`, as it did before this file; and an acts page
+ * refusals keep their own words: `viz.paths`, and `viz.whats_here` with `of`
+ * naming `acts` on a port opened with `acts`, refuse a call context that is
+ * not a call identity before they read the grant, in the words of
+ * `../../log/agentCall.ts`, as they did before this file; and an acts page
  * answers in its own.
  *
  * Text the caller sent reaches a sentence only through `../quoted.ts`: an
@@ -31,6 +32,11 @@ export type Cause =
   | { readonly why: 'part'; readonly sent: string }
   /** No reply to this request fits: not with every part it may leave out named in `omitted` either. */
   | { readonly why: 'budget'; readonly maxBytes: number }
+  /**
+   * The same, on a paging port, which decides served or refused with the path-event reference at its widest:
+   * `reservedBytes` is the byte length of that reference. A reply may fit with the reference it really has.
+   */
+  | { readonly why: 'budget-reference'; readonly maxBytes: number; readonly reservedBytes: number }
   /** The path journal moved under the reply. */
   | { readonly why: 'journal' }
   | { readonly why: 'failed' }
@@ -50,6 +56,10 @@ export interface Refused {
 }
 
 const PARTS = SURFACE_PARTS.map((row) => row.part).join(', ');
+const BUDGET_ADVICE =
+  'A reply names in `omitted` every part it does not carry, each part that `of` does not ask for too, and each name costs bytes, ' +
+  'so asking for fewer parts can make a reply larger: a request without `of` can carry a small part in place of naming it. ' +
+  'Only the host can raise the budget (`overviewMaxBytes`).';
 const newCut = (overview: string): string => `Open a new cut with ${overview} { "of": ["paths"] }.`;
 const key = (name: string | symbol): string => (typeof name === 'string' ? quoted(name) : 'a symbol key');
 
@@ -74,10 +84,11 @@ export function refusalSentence(cause: Cause): string {
     case 'part':
       return `The argument \`of\` names ${quoted(cause.sent)}, which is not a part. The parts are: ${PARTS}.`;
     case 'budget':
-      return `No reply to this request fits this port's reply budget of ${cause.maxBytes} bytes. ` +
-        'A reply names in `omitted` every part it does not carry, each part that `of` does not ask for too, and each name costs bytes, ' +
-        'so asking for fewer parts can make a reply larger: a request without `of` can carry a small part in place of naming it. ' +
-        'Only the host can raise the budget (`overviewMaxBytes`).';
+      return `No reply to this request fits this port's reply budget of ${cause.maxBytes} bytes. ${BUDGET_ADVICE}`;
+    case 'budget-reference':
+      return `No reply to this request fits this port's reply budget of ${cause.maxBytes} bytes once ${cause.reservedBytes} bytes are kept free ` +
+        'for the path-event reference at its widest (the port keeps them free so that the number of path events never changes whether a reply is served). ' +
+        BUDGET_ADVICE;
     case 'journal':
       return 'The path journal was being changed or was replaced while this reply was made, so no cut was opened. Ask again.';
     case 'failed':

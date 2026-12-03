@@ -245,10 +245,12 @@ describe('a caller whose grant stands is told why', () => {
   it.each(['B', 'P'])('%s: an answer that cannot fit says the budget, and a sentence that does not fit the budget is left out', async route => {
     const tight = (await open(700)).ports[route];
     const tooSmall = because(BARE_OVERVIEW, { why: 'budget', maxBytes: 700 });
+    // a paging port decides a request that needs path events with their reference at its widest, and says so (152 bytes)
+    const widest = because(BARE_OVERVIEW, { why: 'budget-reference', maxBytes: 700, reservedBytes: 152 });
     expect(tooSmall.detail).toContain('budget of 700 bytes');
     for (const args of [{ of: ['asOf'] }, {}, { of: [] }]) {
       const reply = await tight.call('viz.whats_here', args);
-      expect(reply).toStrictEqual(tooSmall);
+      expect(reply).toStrictEqual(route === 'P' && Object.keys(args).length === 0 ? widest : tooSmall);
       expect(Buffer.byteLength(text(reply))).toBeLessThanOrEqual(700);
     }
     // a malformed call on the same port is told its own cause, not the budget's
@@ -269,6 +271,16 @@ describe('a caller whose grant stands is told why', () => {
     expect(fits.slice(-3)).toEqual([true, true, true]);
     // "Only the host can raise the budget": the same request on a port the host opened with more
     expect((await (await open(16000)).ports[route].call('viz.whats_here', { of: ['asOf'] })).ok).toBe(true);
+  });
+
+  it('B: a port without paging keeps its budget sentence, word for word', async () => {
+    const reply = await (await open(700)).ports.B.call('viz.whats_here', {});
+    expect(reply).toStrictEqual({ ok: false, reason: 'OVERVIEW_REPLY_UNAVAILABLE', detail:
+      'No reply to this request fits this port\'s reply budget of 700 bytes. ' +
+      'A reply names in `omitted` every part it does not carry, each part that `of` does not ask for too, and each name costs bytes, ' +
+      'so asking for fewer parts can make a reply larger: a request without `of` can carry a small part in place of naming it. ' +
+      'Only the host can raise the budget (`overviewMaxBytes`).' });
+    expect(reply.detail).not.toContain('widest');
   });
 
   it('B: at 1,400 bytes `{ of: ["asOf"] }` does not fit and `{}` does, for the reason the sentence gives', async () => {

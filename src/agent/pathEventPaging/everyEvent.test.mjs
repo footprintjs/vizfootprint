@@ -204,8 +204,9 @@ describe('generated: the number of events, the page size and the byte budget', (
     const drawn = JSON.stringify({ seed, events, max, cap, args });
     expect(bytes(reply), drawn).toBeLessThanOrEqual(cap);
     if (!reply.ok) {
-      // never the number of events: the only refusal a granted, well-formed request can get here is the budget's
-      const why = { ...refused, detail: refusalSentence({ why: 'budget', maxBytes: cap }) };
+      // never the number of events: the only refusal a granted, well-formed request can get here is the budget's,
+      // said with the path-event reference at its widest (152 bytes), the way this port decides
+      const why = { ...refused, detail: refusalSentence({ why: 'budget-reference', maxBytes: cap, reservedBytes: 152 }) };
       expect(reply, drawn).toStrictEqual(bytes(why) <= cap ? why : refused);
       return;
     }
