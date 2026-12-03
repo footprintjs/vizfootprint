@@ -6,8 +6,11 @@ import { CHART_SPEC, dispatch, draft, pickSouth, proposalOf, words } from './han
 import type { Performance } from './measure.js';
 import { personCause } from './world.js';
 
-/** A rebind of y to `units`, as the commit log writes it. */
-const REENCODE_WORDS = { '"y":"units"': 'y = units' };
+/** A rebind of y to `units` on `sizes`, as the commit log writes it: the chart's id in its line, not its label, which was on the screen already. */
+const REENCODE_WORDS = { '"y":"units"': 'y = units', '"sizes"': 'reencode sizes' };
+/** Words for `sizes`, as the commit log names the chart they were written (or proposed) for. */
+const DESCRIBE_WORDS = { '"sizes"': 'describe sizes' };
+const PROPOSE_WORDS = { '"sizes"': 'propose sizes' };
 
 export const WORD_ACTS: Readonly<Record<string, Performance>> = {
   // ── what a chart shows, what drives what, and the words ──
@@ -16,7 +19,7 @@ export const WORD_ACTS: Readonly<Record<string, Performance>> = {
     givesReason: true,
     tells: ['"sizes"', '"y":"units"'],
     drawn: REENCODE_WORDS,
-    shows: { 'chart sizes': ['"sizes"'], 'commit log': ['"y":"units"'] },
+    shows: { 'chart sizes': [], 'commit log': ['"sizes"', '"y":"units"'] },
     agent: (w, why) => dispatch(w, { verb: 'reencode', viewId: 'sizes', channel: 'y', field: 'units', intent: why }),
   },
   'reencode-after-many': {
@@ -28,36 +31,40 @@ export const WORD_ACTS: Readonly<Record<string, Performance>> = {
     givesReason: true,
     tells: ['"sizes"', '"y":"units"'],
     drawn: REENCODE_WORDS,
-    shows: { 'chart sizes': ['"sizes"'], 'commit log': ['"y":"units"'] },
+    shows: { 'chart sizes': [], 'commit log': ['"sizes"', '"y":"units"'] },
     agent: (w, why) => dispatch(w, { verb: 'reencode', viewId: 'sizes', channel: 'y', field: 'units', intent: why }),
   },
   'reencode-several': {
     person: async (w) => void (await w.store.reencodeSet('sizes', { x: 'price', y: 'units' })),
     givesReason: true,
     tells: ['"sizes"', '"x":"price"', '"y":"units"'],
-    drawn: { '"x":"price"': 'x → price', '"y":"units"': 'y → units' },
-    shows: { 'chart sizes': ['"sizes"'], 'commit log': ['"x":"price"', '"y":"units"'] },
+    drawn: { '"x":"price"': 'x → price', '"y":"units"': 'y → units', '"sizes"': 'reencode sizes' },
+    shows: { 'chart sizes': [], 'commit log': ['"sizes"', '"x":"price"', '"y":"units"'] },
     agent: (w, why) => dispatch(w, { verb: 'reencode', viewId: 'sizes', bindings: { x: 'price', y: 'units' }, intent: why }),
   },
   'link-edit': {
     person: async (w) => void (await w.store.link({ source: 'regions', kind: 'point', target: 'products', response: 'highlight' })),
     givesReason: true,
     tells: ['"regions"', '"products"', '"highlight"'],
-    shows: { 'link matrix': ['"regions"', '"products"', '"highlight"'] },
+    // the matrix's labels were on the screen already: the commit log's line names the two charts
+    drawn: { '"regions"': 'regions point →', '"products"': '→ products' },
+    shows: { 'link matrix': ['"highlight"'], 'commit log': ['"regions"', '"products"'] },
     agent: (w, why) => dispatch(w, { verb: 'link', source: 'regions', kind: 'point', target: 'products', response: 'highlight', intent: why }),
   },
   'describe': {
     person: async (w) => void (await w.store.describe('sizes', 'caption', words('human', 'Orders by size and price.'))),
     givesReason: true,
     tells: ['"sizes"', 'Orders by size and price.'],
-    shows: { 'editor of sizes': ['"sizes"', 'Orders by size and price.'] },
+    drawn: DESCRIBE_WORDS,
+    shows: { 'editor of sizes': ['Orders by size and price.'], 'commit log': ['"sizes"'] },
     agent: (w, why) => dispatch(w, { verb: 'describe', viewId: 'sizes', slot: 'caption', record: words('agent', 'Orders by size and price.'), intent: why }),
   },
   'propose-words': {
     person: async (w) => void (await w.store.propose('sizes', 'caption', words('human', 'Orders by size and price.'))),
     givesReason: true,
     tells: ['"sizes"', 'Orders by size and price.'],
-    shows: { 'editor of sizes': ['"sizes"', 'Orders by size and price.'] },
+    drawn: PROPOSE_WORDS,
+    shows: { 'editor of sizes': ['Orders by size and price.'], 'commit log': ['"sizes"'] },
     agent: (w, why) => dispatch(w, { verb: 'describe', viewId: 'sizes', slot: 'caption', record: words('agent', 'Orders by size and price.'), proposal: true, intent: why }),
   },
   'accept-proposal': {

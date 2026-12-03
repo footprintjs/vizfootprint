@@ -13,11 +13,11 @@ One row is one gesture a person can make, or one act a door or a tool can perfor
 | recorded | the gesture adds an entry to the record every session keeps with no set-up by the host (the commit log, the bookmark store, the saved-selection store, the path events), the entry names the person, no entry it added names anyone else, and it keeps the reason whenever a door for the act is handed one. That holds for the agent's door too: when the agent's tool call for the same act is handed a reason and the agent's session keeps it nowhere, the cell is `no`. |
 | reaches the agent | one of the agent's four reading ports has news after the gesture, every fact the row lists (its `tells`) is in that news, and every chart the gesture reached through a link is named in it. The ports are `viz.whats_here` with `since` (the one a host gets by default), and three a host turns on: the acts page (`viz.whats_here` with `of: ['acts']`), `viz.recent_acts` and `viz.selection_changes`. A `yes` that only those three give says so. |
 | the agent can do it | the one rule below. |
-| shows on screen | the gesture changes at least one part of the person's screen; every fact the row tells is said, in the screen's words, by a part that changed; every part the row says the gesture is about changed and says the facts the row names for it; the agent's calls reached the act (the column before is `yes`); and after them and the host's re-read every part of the agent's screen is the same as the person's, who acted aside. |
+| shows on screen | the gesture changes at least one part of the person's screen; every fact the row tells is said, in the screen's words, by a part that changed, and said there by the gesture: the part says it more often than it did before (a word the part already said does not count); every part the row says the gesture is about changed and says the facts the row names for it; the agent's calls reached the act (the column before is `yes`); and after them and the host's re-read every part of the agent's screen is the same as the person's, who acted aside. |
 
 **The one rule for "the agent can do it".** The cell is `yes` when the port's existing tools, in any number of calls, leave in the record everything the person's gesture leaves. The record is the session's overview and every commit, compared whole, field by field at every depth (`compare.ts`). Who acted and when differ by nature: a field that names who acted (`requestedBy`, `computedBy`, `by`, `editedBy`, `authoredBy`, `author`), a time and the read position `asOf` must be on both sides, and their values may differ; no entry the calls add may name anyone but `agent`. A field the library demands only of an agent may be on the agent's side alone. That list is `compare.ts · AGENT_ONLY`, each field with its reason, and today it holds one: `basis`, since the library refuses an agent's words that state no basis and asks none of a person; the evidence then shows the two records. The cell is `no` when anything the person's gesture leaves is missing from what the calls leave, and the evidence names what is missing: a field (a commit's `cause.replayedFrom` when it brings a step over, `cause.revertOf` when it undoes one, `correlationId` when it applies a saved selection), a part of the overview, the call that is refused, or, when there is no call to make, what no tool can do (the row's `missing`, which every row without an agent performance must give). A field on the agent's side that the person's lacks and the list does not name has no answer under this rule: the test fails and asks for a ruling. Whether the record names who acted at all is the column `recorded`'s question; this column only asks that the agent's record names the agent wherever the person's names the person. When the row says what the act must leave (`holds`) and the person's gesture does not leave it (the gesture is read as another act), the end state is those facts. The evidence says how many calls and which. Every row was measured against this rule, the nearest sequence tried where one exists.
 
-**What "said" means on the screen.** A part says what a person reads in it: its text, the values of its fields, and the labels a screen reader reads out (`aria-label`, `title`); not its markup, classes or data attributes. A fact is written as the screen writes it: a chart's id as the chart's label, a range `[a,b]` as `a – b`, a quoted value without its quotes, and otherwise in the words the row gives (`drawn`, such as `cursor #s1` for `"cursor":"s1"`). A chart's own part and its editor are read under the chart's label, as a host draws them under one title. A picture that is not words (a brush band, a highlighted bar) is not read as a fact; it is held by the comparison of the two screens.
+**What "said" means on the screen.** A part says what a person reads in it: its text, the values of its fields, and the labels a screen reader reads out (`aria-label`, `title`); not its markup, classes or data attributes. A fact is written as the screen writes it: a chart's id as the chart's label, a range `[a,b]` as `a – b`, a quoted value without its quotes, and otherwise in the words the row gives (`drawn`, such as `cursor #s1` for `"cursor":"s1"`). A chart's own part and its editor are read under the chart's label, as a host draws them under one title; that label was there before the gesture, so it never counts as the gesture's words, and a row names the chart by the words the gesture adds (`reencode sizes` in the commit log's line, say). A picture that is not words (a brush band, a highlighted bar) is not read as a fact; it is held by the comparison of the two screens.
 
 A cell is one of three things, each with the one line of evidence the measurement gave.
 
@@ -299,7 +299,7 @@ Gaps by card: L2 23, L3 25, L4 0, new 17.
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: reencode by user
 - reaches the agent: yes. acts page: reencode by user; recent acts: reencode by user; selection changes: none; since: views, encodings, effectiveEncodings, time, paths moved
 - the agent can do it: yes. 1 call (viz.dispatch reencode) ends in the person's state; every entry it added names agent
-- shows on screen: yes. the same 5 parts change: chart sizes, commit log, time bar, branch map, editor of grid; chart sizes, editor of grid say what was done
+- shows on screen: yes. the same 5 parts change: chart sizes, commit log, time bar, branch map, editor of grid; chart sizes, commit log, editor of grid say what was done
 
 **`reencode`** Put another column on an axis
 
@@ -327,21 +327,21 @@ Gaps by card: L2 23, L3 25, L4 0, new 17.
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: link by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: link by user; selection changes: none; since: links, time, paths moved
 - the agent can do it: yes. 1 call (viz.dispatch link) ends in the person's state; every entry it added names agent
-- shows on screen: yes. the same 6 parts change: commit log, time bar, branch map, link matrix, editor of regions, editor of products; link matrix says what was done
+- shows on screen: yes. the same 6 parts change: commit log, time bar, branch map, link matrix, editor of regions, editor of products; link matrix, commit log say what was done
 
 **`describe`** Write a chart's words
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: views, time, paths moved
 - the agent can do it: yes. 1 call (viz.dispatch describe) ends in the person's state; every entry it added names agent
-- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, editor of sizes; editor of sizes says what was done
+- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, editor of sizes; editor of sizes, commit log say what was done
 
 **`propose-words`** Propose words for a chart, for someone to accept
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: views, time, paths moved
 - the agent can do it: yes. 1 call (viz.dispatch describe) ends in the person's state; every entry it added names agent
-- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, editor of sizes; editor of sizes says what was done
+- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, editor of sizes; editor of sizes, commit log say what was done
 
 **`accept-proposal`** Accept proposed words
 

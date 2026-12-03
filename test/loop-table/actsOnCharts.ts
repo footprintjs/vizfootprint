@@ -33,7 +33,9 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     person: async (_w, s) => void (await onChart(s, 'regions', (el) => fireEvent.click(bar(el, 'East'), { shiftKey: true }))),
     givesReason: true,
     tells: ['"regions"', '"South"', '"East"'],
-    shows: { 'selection chips': ['"regions"', '"South"', '"East"'] },
+    // the chip names its chart only beside the selection it already had: the chip as a whole, label and new selection read as one text, is what the gesture put there
+    drawn: { '"regions"': 'Orders by regionregion in {South, East}' },
+    shows: { 'selection chips': ['"regions"', '"East"'] },
     agent: (w, why) => dispatch(w, { verb: 'select', viewId: 'regions', field: 'region', values: ['South', 'East'], intent: why }),
   },
   'exclude': {
@@ -41,8 +43,9 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     person: async (w) => void (await w.store.setPolarity('regions', true)),
     givesReason: true,
     tells: ['"regions"', '"South"', '"exclude":true'],
-    drawn: { '"exclude":true': 'not in' },
-    shows: { 'selection chips': ['"regions"', '"South"', '"exclude":true'] },
+    // the chip as a whole, label and flipped selection read as one text, is what the gesture put there
+    drawn: { '"exclude":true': 'not in', '"regions"': 'Orders by regionregion not in {South}' },
+    shows: { 'selection chips': ['"regions"', '"exclude":true'] },
     agent: (w, why) => dispatch(w, { verb: 'select', viewId: 'regions', field: 'region', values: ['South'], exclude: true, intent: why }),
   },
   'brush': {
@@ -217,8 +220,9 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     person: async (w) => void (await w.store.reencode('sizes', 'x', 'price')),
     givesReason: true,
     tells: ['"sizes"', '"x":"price"', '"grid"'],
-    drawn: { '"x":"price"': 'x = price' },
-    shows: { 'chart sizes': ['"sizes"'], 'editor of grid': ['"grid"'] },
+    // the commit log names the chart it rebinds; the grid's editor says what the grid did with the binding it follows
+    drawn: { '"x":"price"': 'x = price', '"sizes"': 'reencode sizes', '"grid"': 'refused to follow "price"' },
+    shows: { 'chart sizes': [], 'commit log': ['"sizes"'], 'editor of grid': ['"grid"'] },
     agent: (w, why) => dispatch(w, { verb: 'reencode', viewId: 'sizes', channel: 'x', field: 'price', intent: why }),
   },
 };

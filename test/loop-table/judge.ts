@@ -348,7 +348,8 @@ export function screenWords(fact: string, labels: Readonly<Record<string, string
 /**
  * SHOWS ON SCREEN. Both screens stay open through the act. `yes` when the person's gesture
  * changes at least one part of the person's screen; every fact the row tells (in the screen's
- * words) is said by a part that changed; every part the row says the gesture is about
+ * words) is said by a part that changed, and said there by the gesture (the part says it more
+ * often than before, so a word the screen held anyway cannot pass); every part the row says the gesture is about
  * (`shows`) changed and says the facts the row names for it; the agent's calls reached the act;
  * and after them (and the host's re-read) every part of the agent's screen is the person's,
  * who acted aside. A chart's own part and its editor are read with the chart's label as their
@@ -362,19 +363,23 @@ export interface AgentAct {
   readonly reached: boolean;
 }
 
+/** How many times a text says a fact. */
+const times = (text: string, fact: string): number => (fact === '' ? 0 : text.split(fact).length - 1);
+
 export function judgeOnScreen(before: Screen, person: Screen, act: AgentAct, local: string | undefined, words: readonly string[], shows: Readonly<Record<string, readonly string[]>>, titles: Readonly<Record<string, string>>): Measured {
   const changed = Object.keys(person).filter((part) => person[part] !== before[part]);
   const own = local === undefined ? '' : `; ${local}`;
   const agent = act.screen;
   if (agent === undefined) return { is: 'no', evidence: `no tool call to show${own}` };
   if (act.refused) return { is: 'no', evidence: `the tool call is refused, so there is nothing to show${own}` };
-  const says = (part: string): string => `${titles[part] ?? ''}\n${textOf(person[part])}`;
+  // a part says a fact only when the gesture put it there: what the part already said before does not count, so it must say the fact more often than it did
+  const says = (part: string, fact: string): boolean => times(`${titles[part] ?? ''}\n${textOf(person[part])}`, fact) > times(`${titles[part] ?? ''}\n${textOf(before[part])}`, fact);
   if (changed.length === 0) return { is: 'no', evidence: `the person's gesture changes no part of the screen${own}` };
   const still = Object.keys(shows).filter((part) => !changed.includes(part));
   if (still.length > 0) return { is: 'no', evidence: `the part the gesture is about does not change: ${still.join(', ')} (changed: ${changed.join(', ')})${own}` };
-  const unsaid = words.filter((fact) => !changed.some((part) => says(part).includes(fact)));
+  const unsaid = words.filter((fact) => !changed.some((part) => says(part, fact)));
   if (unsaid.length > 0) return { is: 'no', evidence: `no part the gesture changed says: ${unsaid.join(', ')} (changed: ${changed.join(', ')})${own}` };
-  const blank = Object.entries(shows).flatMap(([part, facts]) => facts.filter((fact) => !says(part).includes(fact)).map((fact) => `${part} does not say ${fact}`));
+  const blank = Object.entries(shows).flatMap(([part, facts]) => facts.filter((fact) => !says(part, fact)).map((fact) => `${part} does not say ${fact}`));
   if (blank.length > 0) return { is: 'no', evidence: `${blank.join('; ')}${own}` };
   if (!act.reached) return { is: 'no', evidence: `the tool calls do not reach the act, so they make nothing of it to show${own}` };
   const a = comparable(person);
