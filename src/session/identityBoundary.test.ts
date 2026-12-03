@@ -9,6 +9,8 @@ import { SAMPLE_ROWS } from './dashboard.fixture.js';
 
 const cause = { requestedBy: 'agent', computedBy: 'agent' } as const;
 const pick = { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause } as const;
+/** The same act as the agent port takes it: the port stamps the cause itself, so `cause` is not an argument there. */
+const asked = { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' } as const;
 const proposal = { id: 'proposal', spec: { mark: 'point', encoding: { x: { field: 'price' }, y: { field: 'rating' } } } };
 const invalid = [null, [], {}, { runId: 'r' }, { toolCallId: '' }, { toolCallId: ' ' }, { toolCallId: 9 }, { toolCallId: null }, { toolCallId: 't', runId: '' }, { toolCallId: 't', runId: ' ' }, { toolCallId: 't', runId: 9 }, { toolCallId: 't', runId: null }];
 
@@ -19,7 +21,7 @@ function state(s: ReturnType<typeof fresh>) {
 
 describe('B1 — native identity is judged before any domain mutation', () => {
   it.each(invalid)('port rejects malformed host identity %j with a typed gap and no FDR or log change', async (identity) => {
-    for (const [tool, args] of [['viz.propose_chart', proposal], ['viz.declare_analysis', { analysisId: 'correlation' }], ['viz.dispatch', pick], ['viz.paths', { action: 'new', commitId: 's1', name: 'unwanted' }]] as const) {
+    for (const [tool, args] of [['viz.propose_chart', proposal], ['viz.declare_analysis', { analysisId: 'correlation' }], ['viz.dispatch', asked], ['viz.paths', { action: 'new', commitId: 's1', name: 'unwanted' }]] as const) {
       const s = fresh();
       const before = state(s);
       const result = await vizAsTools(s).call(tool, args, identity as never);
@@ -69,7 +71,7 @@ describe('B1 — native identity is judged before any domain mutation', () => {
     const result = await s.dispatch(pick, { agentCall: { toolCallId: 't', extra: 'smuggled' } as never });
     expect(result).toMatchObject({ ok: false, rejection: { code: 'guard-failed' } });
     const context = { toolCallId: 'native', runId: 'r', correlationId: 'turn', runtimeStageId: 'tool#1', agentEventLog: [] };
-    const pending = vizAsTools(s).call('viz.dispatch', pick, context);
+    const pending = vizAsTools(s).call('viz.dispatch', asked, context);
     context.toolCallId = 'changed';
     context.runId = 'changed';
     await pending;
@@ -81,7 +83,7 @@ describe('B1 — native identity is judged before any domain mutation', () => {
     const s = fresh();
     const port = vizAsTools(s, { agentEventLog: () => [{ toolCallId: 'native', runId: 'r', runtimeStageId: 'tool#1' }] });
     for (const context of [{ toolCallId: 'native' }, { toolCallId: 'native', runId: undefined }]) {
-      expect((await port.call('viz.dispatch', pick, context)).ok).toBe(true);
+      expect((await port.call('viz.dispatch', asked, context)).ok).toBe(true);
       expect(s.log.records.at(-1)!.agentCall).toEqual({ toolCallId: 'native' });
       const why = await port.call('viz.why', { target: { kind: 'selection', viewId: 'bar' } });
       expect(why.threaded).toBe(false);

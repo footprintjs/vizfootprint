@@ -16,7 +16,12 @@ not change the overview materializer or the separately enrolled acts reader.
 Use `applySurfaceDelta(held, reply, { budgetedOverview: true })` for the opted-in
 port and retain only its complete answer. The first call can pass `undefined`.
 The helper recognizes a complete replacement and exact-position delta. A
-partial or refusal leaves the existing baseline untouched. Oversized parts
+delta is applied only over the complete answer it was made from: the reply
+names that answer on `since.madeFrom`, the helper names the held answer from
+its content (`../answerName.ts`), and the two must be equal. So a held answer
+with a part taken out or changed by hand, which this form took before 3.0.0,
+is refused, in this form's one sentence. A partial or refusal leaves the
+existing baseline untouched. Oversized parts
 remain named in omission metadata. Future item readers own their retrieval.
 
 The ordinary form, `applySurfaceDelta(held, reply)` without options, rebuilds
@@ -28,5 +33,5 @@ answer that carries the field, under a delta that carries none, it says to ask
 the delta's own port for a whole answer, and names no form. Both forms ask
 whether two answers were made by one session of one definition, and whether
 every omitted part is declared `unchanged-since`, through the same functions
-in `../admitDelta.ts`. Each compares the position itself: this form takes
-`basis.readPosition` alone.
+in `../admitDelta.ts`, and both run its one name check (`isMadeFrom`). Each
+compares the position itself: this form takes `basis.readPosition` alone.

@@ -1,10 +1,10 @@
 {
- "node": "v22.16.0",
+ "node": "v24.21.0",
  "platform": "darwin arm64",
- "generatedAt": "2026-09-16T17:23:00.954Z",
+ "generatedAt": "2026-12-03T04:49:27.022Z",
  "unit": "UTF-8 bytes of the JSON serialization (Buffer.byteLength). Tokens only ever come from the optional --tokens pass.",
  "menu": {
-  "bytes": 21946,
+  "bytes": 22548,
   "tools": [
    {
     "name": "viz.whats_here",
@@ -26,8 +26,8 @@
    },
    {
     "name": "viz.why",
-    "bytes": 1274,
-    "descriptionBytes": 883,
+    "bytes": 1876,
+    "descriptionBytes": 1485,
     "schemaBytes": 343
    },
    {
@@ -68,9 +68,9 @@
    "ok": true,
    "note": "byte-identical across all three shapes and across a session that acted — the documented claim holds",
    "perShapeBytes": {
-    "small": 21946,
-    "realistic": 21946,
-    "large": 21946
+    "small": 22548,
+    "realistic": 22548,
+    "large": 22548
    }
   }
  },
@@ -1118,8 +1118,8 @@
      "afterBytes": 74
     }
    ],
-   "sinceBytes": 2161,
-   "sincePct": 20.96,
+   "sinceBytes": 2191,
+   "sincePct": 21.25,
    "sinceServed": "delta",
    "sinceOmitted": 27,
    "partCount": 34
@@ -1175,8 +1175,8 @@
      "afterBytes": 73
     }
    ],
-   "sinceBytes": 2159,
-   "sincePct": 20.94,
+   "sinceBytes": 2189,
+   "sincePct": 21.24,
    "sinceServed": "delta",
    "sinceOmitted": 27,
    "partCount": 34
@@ -1227,8 +1227,8 @@
      "afterBytes": 19
     }
    ],
-   "sinceBytes": 3141,
-   "sincePct": 30.88,
+   "sinceBytes": 3171,
+   "sincePct": 31.17,
    "sinceServed": "delta",
    "sinceOmitted": 28,
    "partCount": 34
@@ -1284,8 +1284,8 @@
      "afterBytes": 74
     }
    ],
-   "sinceBytes": 2543,
-   "sincePct": 5.16,
+   "sinceBytes": 2573,
+   "sincePct": 5.22,
    "sinceServed": "delta",
    "sinceOmitted": 27,
    "partCount": 34
@@ -1341,8 +1341,8 @@
      "afterBytes": 73
     }
    ],
-   "sinceBytes": 2541,
-   "sincePct": 5.15,
+   "sinceBytes": 2571,
+   "sincePct": 5.21,
    "sinceServed": "delta",
    "sinceOmitted": 27,
    "partCount": 34
@@ -1393,8 +1393,8 @@
      "afterBytes": 19
     }
    ],
-   "sinceBytes": 5107,
-   "sincePct": 10.39,
+   "sinceBytes": 5137,
+   "sincePct": 10.45,
    "sinceServed": "delta",
    "sinceOmitted": 28,
    "partCount": 34
@@ -1450,8 +1450,8 @@
      "afterBytes": 74
     }
    ],
-   "sinceBytes": 3121,
-   "sincePct": 1.6,
+   "sinceBytes": 3152,
+   "sincePct": 1.62,
    "sinceServed": "delta",
    "sinceOmitted": 27,
    "partCount": 34
@@ -1507,8 +1507,8 @@
      "afterBytes": 73
     }
    ],
-   "sinceBytes": 3106,
-   "sincePct": 1.59,
+   "sinceBytes": 3137,
+   "sincePct": 1.61,
    "sinceServed": "delta",
    "sinceOmitted": 27,
    "partCount": 34
@@ -1559,8 +1559,8 @@
      "afterBytes": 19
     }
    ],
-   "sinceBytes": 8669,
-   "sincePct": 4.45,
+   "sinceBytes": 8700,
+   "sincePct": 4.46,
    "sinceServed": "delta",
    "sinceOmitted": 28,
    "partCount": 34

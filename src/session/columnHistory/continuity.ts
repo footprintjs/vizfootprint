@@ -1,5 +1,5 @@
 import type { Dashboard } from '../../def/buildDashboard.js';
-import { stableJson } from '../../def/revision.js';
+import { stableJson } from '../../source/stableJson.js';
 import type { Checkpoint, OrderedHistory } from '../orderedHistory/journal.js';
 import { historyReaderKey } from '../orderedHistory/readerKey.js';
 import { openOrdinaryCutReader, type HistoryGrant, type OrdinaryReaderCut, type OrdinaryRecovery, type ReaderStore } from '../orderedHistory/reader.js';

@@ -48,6 +48,8 @@ import { actionBuilder } from './toolCall/action.js';
 import type { VizServedDispatchResult } from './toolCall/results.js';
 import { dispatchProjector } from './toolCall/project.js';
 import { proposeChartCall } from './toolCall/proposeChart.js';
+import { analyzeArguments, bookmarkArguments, forkArguments } from './toolCall/ownVerb.js';
+import { argumentAdmission } from './toolArguments/admission.js';
 export type { VizAnalysisResult, VizDispatchOk, VizDispatchRefusal, VizDispatchResult, VizProposeChartResult, VizServedAnalysisResult, VizServedDispatchResult } from './toolCall/results.js';
 export { vizToolDescriptors, vizToolNames } from './toolMenu/catalog.js';
 export type { VizDescriptorOptions } from './toolMenu/catalog.js';
@@ -96,6 +98,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   const pathPaging = opts?.pathEventPaging && openPathEventPager(session, opts.readPosition, overviewMaxBytes, selectionActors);
   const servedTools = pathPaging ? staticTools.map(tool =>
     tool.name === names.encode(ns + '.paths') ? pathEventDescriptor(tool) : tool) : staticTools;
+  const admitArguments = argumentAdmission(servedTools);
   const serveOverview = pathPaging ? pathPaging.overview : overviewReader(session, selectionActors, opts?.readPosition, overviewMaxBytes, opts?.pathEventOrigins);
 
   function callWhatsHere(args: Record<string, unknown>) {
@@ -137,17 +140,24 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
       const identity = parseAgentCall(context, { optional: true, hostContext: true });
       if (!identity.ok) return rejectIdentity(identity.detail);
       const agentCall = identity.identity;
-      const args = (rawArgs ?? {}) as Record<string, unknown>;
+      // An acts page and a path-event page refuse in their own fixed words, as before.
+      const sent = (rawArgs ?? {}) as Record<string, unknown>;
+      const page = route === 'whats_here' ? orderedActsPart(session, opts?.acts, sent, context)
+        : route === 'paths' ? pathPaging?.pageIfRequested(sent) : undefined;
+      if (page !== undefined) return page;
+      const admitted = admitArguments(name, rawArgs);
+      if ('refusal' in admitted) return admitted.refusal;
+      const args = admitted.args;
       switch (route) {
         case 'whats_here':
-          return orderedActsPart(session, opts?.acts, args, context) ?? callWhatsHere(args);
+          return callWhatsHere(args);
         case 'dispatch':
           return callDispatch(args, agentCall, context?.correlationId);
         case 'declare_analysis': {
           if (typeof args['analysisId'] !== 'string') {
             return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'declare_analysis requires a string analysisId' };
           }
-          return callDispatch({ verb: 'analyze', analysisId: args['analysisId'], ...(args['intent'] !== undefined ? { intent: args['intent'] } : {}) }, agentCall, context?.correlationId);
+          return callDispatch(analyzeArguments(args), agentCall, context?.correlationId);
         }
         case 'why': {
           const target = coerceWhyTarget(args['target']);
@@ -156,11 +166,11 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
           return { ...session.why(target, { ...(agentEventLog !== undefined ? { agentEventLog } : {}) }) };
         }
         case 'fork':
-          return callDispatch({ verb: 'fork', ...args }, agentCall, context?.correlationId);
+          return callDispatch(forkArguments(args), agentCall, context?.correlationId);
         case 'bookmark':
-          return callDispatch({ verb: 'bookmark', ...args }, agentCall, context?.correlationId);
+          return callDispatch(bookmarkArguments(args), agentCall, context?.correlationId);
         case 'paths':
-          return pathPaging?.pageIfRequested(args) ?? await callPaths(session, source, args, agentCall, context?.correlationId);
+          return callPaths(session, source, args, agentCall, context?.correlationId);
         case 'compare': {
           if (typeof args['a'] !== 'string' || typeof args['b'] !== 'string') {
             return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'compare requires string a and b (path names or commit ids)' };

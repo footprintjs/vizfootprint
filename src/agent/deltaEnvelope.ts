@@ -1,12 +1,15 @@
 /**
  * THE ENVELOPE, READ ONCE — the fields the ordinary delta door decides from.
  *
- * A host can hand the door a live object, not only parsed JSON. So the door's
- * decision reads `ok`, `overviewCoverage`, `since`, `omitted` and `basis`
- * once, here, off their own data descriptors, into a plain copy, and is made
- * from that copy. (The answer is built afterwards from the values as they
- * were handed in: `narrow.ts`.) A getter is never run: an accessor is not data, and the read stops
- * there with an error this file made. A Proxy that throws while it is read
+ * A host can hand the door a live object, not only parsed JSON. So the door
+ * reads `ok`, `overviewCoverage`, `since` (with the name a delta gives its
+ * base, `madeFrom`), `omitted` and `basis` once, here, off their own data
+ * descriptors, into a plain copy, and every check but the last is made from
+ * that copy. The last one names the held answer (`./answerName.ts`), and that
+ * reads the held answer itself, every part of it, by ordinary property reads;
+ * the answer is built afterwards from the values as they were handed in
+ * (`narrow.ts`). In THIS file a getter is never run: an accessor is not data,
+ * and the read stops there with an error this file made. A Proxy that throws while it is read
  * throws through here too. `applySurfaceDelta` catches both and answers in a
  * sentence, and it tells the two apart by {@link accessorPathOf}, which knows
  * this file's own errors by identity. The catch never asks a thrown value what
@@ -67,7 +70,7 @@ function rowsOf(list: readonly unknown[]): unknown[] {
 }
 
 const INNER: ReadonlyArray<readonly [string, readonly string[]]> = [
-  ['since', ['served', 'requested']],
+  ['since', ['served', 'requested', 'madeFrom']],
   ['basis', ['session', 'revision', 'readPosition', 'asOf']],
 ];
 

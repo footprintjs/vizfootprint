@@ -190,7 +190,9 @@ describe('strict overview reconstruction', () => {
     const ordinary = await native.call('viz.whats_here');
     const current = await read();
     const uncappedDelta = await native.call('viz.whats_here', { since: ordinary.basis.readPosition });
-    expect(bytes(uncappedDelta)).toBe(1841);
+    // 1,841 bytes before a delta named its base; the name on `since.madeFrom` is the other 29
+    expect(bytes(uncappedDelta)).toBe(1870);
+    expect(bytes({ ...uncappedDelta, since: { requested: uncappedDelta.since.requested, served: 'delta' } })).toBe(1841);
     // the ordinary door refuses the older answer too: with a read grant its position is `basis.readPosition`
     expect(oldOrdinary.asOf).toBe(ordinary.asOf);
     expect(applySurfaceDelta(oldOrdinary, uncappedDelta)).toMatchObject({ ok: false, detail: expect.stringContaining(oldOrdinary.basis.readPosition) });
@@ -226,6 +228,21 @@ describe('strict overview reconstruction', () => {
     expect(applySurfaceDelta(current, delta, opts).ok).toBe(true);
     // this form's position is `basis.readPosition` alone: a delta said to be asked since the held `asOf` is refused
     expect(applySurfaceDelta(current, { ...delta, since: { ...delta.since, requested: current.basis.asOf } }, opts).ok).toBe(false);
+    // this form runs the ordinary form's name check: the delta names the answer it was made from, and only that answer is a base.
+    // A held answer with a part taken out, which this form took before a delta named its base, is another answer now.
+    const mismatch = { ok: false, detail: 'The held overview does not match this reply. Request a fresh unrestricted overview.' };
+    const { rules, ...stripped } = current;
+    expect(rules).toBeDefined();
+    expect(delta.omitted).toContainEqual({ part: 'rules', reason: 'unchanged-since' });
+    expect(applySurfaceDelta(stripped, delta, opts)).toEqual(mismatch);
+    expect(applySurfaceDelta({ ...current, rules: [...rules, 'one more'] }, delta, opts)).toEqual(mismatch);
+    const { madeFrom, ...unnamed } = delta.since;
+    for (const since of [unnamed, { ...unnamed, madeFrom: 7 }, { ...unnamed, madeFrom: madeFrom.replace(/.$/, last => (last === '0' ? '1' : '0')) }]) {
+      expect(applySurfaceDelta(current, { ...delta, since }, opts)).toEqual(mismatch);
+    }
+    // key order is not content: the same answer with its keys the other way round is still the base
+    const reversed = Object.fromEntries(Object.entries(current).reverse());
+    expect(applySurfaceDelta(reversed, delta, opts).ok).toBe(true);
     const missingView = {
       ...delta, views: { delta: 'by-id', by: 'viewId', order: ['absent-view'], changed: [] },
     };
@@ -233,7 +250,7 @@ describe('strict overview reconstruction', () => {
     expect(applySurfaceDelta(current, refusal, opts).ok).toBe(false);
   });
 
-  it('retains the original 1959-byte nine-view delta and reconstructs its budgeted counterpart', async () => {
+  it('keeps the nine-view delta at 1,959 bytes and the name of its base, and reconstructs its budgeted counterpart', async () => {
     const session = makeDashboard(REALISTIC).createSession();
     const grant = grantFor(session);
     const ordinary = vizAsTools(session, { readPosition: () => grant });
@@ -246,7 +263,9 @@ describe('strict overview reconstruction', () => {
     expect(held.overviewCoverage).toBe('complete');
     expect((await port.call('viz.bookmark', { label: 'budget fixture' })).ok).toBe(true);
     const releasedDelta = await ordinary.call('viz.whats_here', { since: old.basis.readPosition });
-    expect(bytes(releasedDelta)).toBe(1959);
+    const { madeFrom, ...unnamed } = releasedDelta.since;
+    expect(madeFrom).toMatch(/^a-[1-9][0-9]*-[0-9a-f]{8}$/);
+    expect([bytes({ ...releasedDelta, since: unnamed }), bytes(releasedDelta)]).toEqual([1959, 1989]);
     const ordinaryFull = await ordinary.call('viz.whats_here');
     expect(text(applySurfaceDelta(old, releasedDelta).answer)).toBe(text(ordinaryFull));
 

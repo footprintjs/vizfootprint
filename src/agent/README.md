@@ -17,7 +17,9 @@ metadata `runId` and `runtimeStageId`. The getter is read when `viz.why` runs,
 not when the port is created. A host that receives an already-created port
 can instead pass the current frames as `context.agentEventLog`. A host-owned
 `context.correlationId` may also group a turn, but never proves attribution.
-Model-supplied ids, `agentCall`, or correlation labels are ignored.
+A model cannot supply any of it: no tool lists `toolCallId`, `runId`,
+`agentCall` or `correlationId`, and a call that sends an argument its tool
+does not list is refused (`toolArguments/README.md`).
 The same identity reaches annotations, analyses, both proposal records and
 new commits made by `paths adopt`; `cause.replayedFrom` separately names the
 old source. Read-only calls do not create a new attribution.
@@ -515,7 +517,7 @@ const first = await port.call('viz.whats_here');
 await port.call('viz.dispatch', { verb: 'reencode', viewId: 'scatter', channel: 'color', field: 'category' });
 
 const delta = await port.call('viz.whats_here', { since: first.asOf });
-delta.since;    // { requested: 'o-1f3a…', served: 'delta' }
+delta.since;    // { requested: 'o-1f3a…', served: 'delta', madeFrom: 'a-11344-…' }   ← the answer it was made from
 delta.views;    // { delta: 'by-id', by: 'viewId',
                 //   order: ['scatter', 'bar', 'cluster', 'display'],   ← every view, in the order they come
                 //   changed: [ { viewId: 'scatter', … } ] }            ← only the one that moved
@@ -531,7 +533,7 @@ top-level KEY granularity — because the moved bytes are inside `views`, and
 almost nothing. So the two containers that carry the answer narrow one level
 further (`views` per view, `links.edges` per edge) and everything else is
 served per key, where a key-level delta already saves nearly all of it. The
-measured result: a `since` answer is **5.1%** of the full answer after a select
+measured result: a `since` answer is **5.2%** of the full answer after a select
 at the realistic shape and **1.6%** at the large one.
 
 `order` is what makes an overlay exact rather than approximate. It names every
@@ -566,16 +568,21 @@ from. Laid over any other value it gives the new `basis` on top of old parts,
 and that reads exactly like a current answer. So `applySurfaceDelta(held, reply)`
 rebuilds an answer only from a reply and a held answer that it can check
 against each other, and refuses everything else in one sentence per cause
-(`admitDelta.ts` owns the rule, `narrow.ts` keeps the overlay). What the check
-cannot see is told after the example.
+(`admitDelta.ts` owns the rule, `narrow.ts` keeps the overlay). Position is not
+identity, so the last check is on content: every delta names the answer it was
+made from, and the door rebuilds only from that answer. That rule is told
+after the example.
 
 - A reply that is not a delta and omits nothing is a whole answer. It becomes
   the answer, without `since`, and the held value is not read.
 - A delta (`since.served` is `'delta'`) is applied only over a held value that
   is a whole answer (`ok: true`, nothing on `omitted`, not itself an unapplied
   delta) of the same `basis.session` and `basis.revision`, whose own position
-  equals `since.requested`. The position is `basis.readPosition` when the port
-  gave one (a port opened with `readPosition`), and `basis.asOf` otherwise.
+  equals `since.requested`, and whose content has the name the reply gives on
+  `since.madeFrom`. The position is `basis.readPosition` when the port gave
+  one (a port opened with `readPosition`), and `basis.asOf` otherwise. A delta
+  that carries no `since.madeFrom`, or one that is not a name, is refused
+  whatever is held: a port of this release puts the name on every delta.
 - A part is carried over from the held answer only when the reply declares it
   `unchanged-since`. A part the reply lists as `not-asked` is not known at the
   new position, so a reply to `of` that leaves a part out is refused, with or
@@ -602,15 +609,22 @@ cannot see is told after the example.
 - A held answer that carries `overviewCoverage` is refused under a delta that
   carries none: the sentence says to ask the reply's own port for a whole
   answer.
-- Called without options, the door never throws. It DECIDES from one read of
-  `ok`, `overviewCoverage`, `since`, `omitted` and `basis`, and of the fields
-  it needs inside `since`, `basis` and each row, taken off own data properties
-  into a plain copy (`deltaEnvelope.ts`). A getter on one of them is not run,
-  and a getter there or a read that throws (a Proxy, whatever it throws) is
-  refused in a sentence. The answer is then built from the two values as they
-  were handed in, which is a second read: a live object that answers one read
-  one way and the next another way (parsed JSON cannot) gets a result made of
-  what it said the second time. Hand the door plain data.
+- Neither form throws: whatever a read of the two values throws, the door
+  answers in a sentence. Called without options, it DECIDES in two steps.
+  First from one read of `ok`, `overviewCoverage`, `since`, `omitted` and
+  `basis`, and of the fields it needs inside `since`, `basis` and each row,
+  taken off own data properties into a plain copy (`deltaEnvelope.ts`). A
+  getter on one of them is not run, and a getter there or a read that throws
+  (a Proxy, whatever it throws) is refused in a sentence. Then, for a delta
+  that passed every check on that copy, from the name of the held answer, and
+  naming reads the held answer itself: every part of it at every depth, by
+  ordinary property reads, much as `JSON.stringify` reads a value (one
+  difference: the stable text leaves a hole in a list out). A getter on
+  a part is run there, a part that throws is refused in a sentence, and so is
+  an answer nested too deep to walk. The answer is then built from the two
+  values as they were handed in, which is one more read of both: a live object
+  that answers one read one way and the next another way (parsed JSON cannot)
+  can be named as one answer and built as another. Hand the door plain data.
 - A sentence names at most five parts, and prints at most the first 60
   characters of any name, reason, position, session or revision, each written
   as a JSON string (a newline is printed as `\n`), with every other control,
@@ -633,31 +647,95 @@ applySurfaceDelta(a, delta);
 //    at "o-0851b8c9", or ask again with `since` set to "o-20fd0e45" and no `of`.' }
 ```
 
-One limit remains, and it is the port's kind of position, not the door's rule.
+**A delta names the answer it was made from.** Position is not identity.
 Without a read grant the position is `asOf`, which names the cursor. A bookmark
 or a gap row moves the answer and leaves the cursor where it was, so two
-different answers can carry one position, and the door cannot tell them apart:
-it admits a delta over either, and over the wrong one the result is `ok: true`
-with a stale part. A port knows that it served two answers at one position only
-while it remembers that position, and it remembers four (below). So a reader
-can hold the wrong one of two such answers in three ways, each pinned with its
-exact input in `admitDelta.limits.test.ts`:
+different answers can carry one position. A port knows that it served two
+answers at one position only while it remembers that position, and it
+remembers four (below). A reader can therefore hold the other one of two such
+answers in three ways: they came from two ports of one session; they came from
+one port that answered at four further positions in between and was then put
+back on that commit (`viz.fork`, a new path at it, a discard back to it, a
+switch to a path whose tip it is, a seek in the host); they came from two
+dashboards built from one definition, whose sessions, revisions and cursors
+are named alike. Until 3.0.0 the door admitted the delta over either answer,
+and over the wrong one it answered `ok: true` with a stale part.
 
-- The two answers came from two ports of one session.
-- They came from one port. It answered at four further positions in between,
-  so it forgot the first answer, and the cursor was put on that commit again
-  by any act that can put it there: `viz.fork`, a new path at that commit, a
-  discard back to it, a switch to a path whose tip it is, or a seek in the
-  host.
-- They came from two dashboards built from one definition, whose sessions,
-  revisions and cursors are named alike.
+So every delta, from every port, carries `since.madeFrom`: the name of the
+answer the port made it from. The door names the answer it is handed in the
+same way, and rebuilds only when the two names are equal.
+
+- **The name is computed, not issued.** One function makes it from the
+  answer's own content (`answerName.ts`). The port names the base it kept, the
+  door names what the caller holds, and no port remembers more than it did.
+- **Content is the whole answer without its delivery keys**: `since`,
+  `omitted` and `overviewCoverage` at the top, and `basis.readPosition`. Key
+  order does not matter. So three values always carry one name: the whole reply
+  as a port served it (plain, with a read grant, with a byte budget), the base
+  that port keeps for it, and an answer this door rebuilt from an earlier
+  delta. Equal content has one name whichever port served it: an answer read
+  through another port of the session, or from another dashboard that stands
+  in the same state, has the same name. The door admits a delta over it when
+  the position is equal too, which holds between ports with no read grant. A
+  port with a read grant issues its own positions, so an equal answer read
+  through another port is refused there by the position check.
+  Everything else is content. A port opened with `selectionActors` says who
+  made each selection, so its answer is another answer once a selection
+  exists.
+- **What the name is.** `a-<length>-<hash>`: the length of the content's
+  stable text (`../source/stableJson.ts`) and the repository's one hash over
+  it (FNV-1a, 32 bits, `../source/hash.ts`). It catches a held answer that is
+  the wrong one by mistake, and it does not stop intent. It is a 32-bit check,
+  not a cryptographic hash. By chance, two different answers of one length
+  share a name about once in 4.3 billion pairs (measured: 1,048,576 labels
+  gave 113 to 135 shared hashes, where an even 32-bit hash gives 128), and
+  over such a pair the door would admit the wrong one. On purpose it is easy:
+  whoever writes one free text the answer carries (a bookmark label, a note, a
+  path name) and knows the rest of both answers can choose that text so the
+  two share a name; a search found such a label in 64 ms. A caller who builds
+  a held answer by hand can do the same.
+- **What it costs.** A whole answer gains no field, and nothing is named when
+  one is served. A port names its base once for each delta it serves (a
+  budgeted port twice: it also checks the delta it is about to send through
+  this door). The door names the held answer once, as its last check, for a
+  delta that passed every other one (`answerName.cost.test.ts`).
+- **The budgeted form runs the same check** and keeps its one sentence. A held
+  complete answer with a part taken out, which that form took before, is
+  another answer now and is refused. A held answer it cannot name, because a
+  part throws when read or the answer is nested too deep to walk, is refused
+  in the sentence the form without options gives for that.
+
+```ts
+const one = vizAsTools(session);
+const two = vizAsTools(session);
+// … a select lands …
+const early = await one.call('viz.whats_here');
+await one.call('viz.compare', { a: 'no such path', b: 'main' }); // refused: files a gap row, the cursor stays
+const late = await two.call('viz.whats_here');                   // late.asOf === early.asOf; late.gaps is 1
+// … a filter lands …
+const delta = await two.call('viz.whats_here', { since: late.asOf });
+delta.since; // { requested: 'o-0851b8c9', served: 'delta', madeFrom: 'a-11344-1aa47054' }
+
+applySurfaceDelta(late, delta);  // { ok: true, answer: … }
+applySurfaceDelta(early, delta);
+// { ok: false, detail:
+//   'The reply holds what moved since position "o-0851b8c9" and names the answer it was made from,
+//    "a-11344-1aa47054". The answer you hold names that position too, but its content gives another
+//    name, so it is not that answer. Nothing was applied. Apply the reply to the answer it was made
+//    from, or ask the port that made the reply again with no arguments and keep that whole answer.' }
+```
+
+Each of the three ways is pinned with its exact input in
+`admitDelta.onePosition.test.ts`: the answer of other content is refused, an answer
+of equal content is admitted, and what is admitted is the whole answer.
+`admitDelta.names.test.ts` runs every kind of port at once and tries every
+held answer against every delta.
 
 A port opened with `readPosition` gives each distinct whole answer that it
-serves without `of` its own position, `basis.readPosition`, and there the door
-refuses the wrong one. A reply to `of` carries no `readPosition` on that port
-either: asked with every part named it is a whole answer whose position is its
-`asOf`. Closing the three cases is the next task: a delta will name the answer
-it was made from.
+serves without `of` its own position, `basis.readPosition`, so there the
+position check already refuses the other answer, in its own sentence. A reply
+to `of` carries no `readPosition` on that port either: asked with every part
+named it is a whole answer whose position is its `asOf`.
 
 **And when a delta cannot be proven, it is not guessed.** The port remembers
 the full answer at the last four positions it answered at. Without `of`, a `since`
@@ -678,7 +756,9 @@ remembers it: a reader holds one of the two and nothing here can tell which, so
 the port serves the whole answer rather than a delta computed against a coin
 flip. The mark is one of the four positions the port keeps. After four further
 positions it is gone, and the next answer at that cursor counts as the first
-one there (the limit told under "What the door admits").
+one there. A delta the port then serves from it names that answer, so a reader
+who still holds the earlier one is refused by the door ("What the door
+admits").
 
 ### Reading the same overview again after a bookmark
 
@@ -785,11 +865,21 @@ Use `names: 'api-safe'` on discovery and on `vizAsTools` to serve the same provi
 
 `vizAsTools.ts` is the facade: it builds one port from the files below and
 keeps the routing of a call. Each file below has one job. Two jobs take two
-files each: the input schemas and the fire-time validators. A check of one
+files each (the input schemas and the fire-time validators) and one takes
+three (holding a call to the arguments its tool lists). A check of one
 tool's own arguments sits with that tool (`whyTarget.ts`, `lensArgs.ts`,
 `proposeChart.ts`), and two checks stay in the routing switch of
 `vizAsTools.ts` (for `declare_analysis` and for `compare`). So a change to
 argument checking can touch more than one file: read the table first.
+
+One check comes before any of those: a tool takes only the arguments its
+menu entry lists (`toolArguments/`). A call with any other argument is
+refused whole, and what a tool is handed is a new plain object. Four routes
+of this port had a check of their own before this one existed and keep it,
+with its own words: the budgeted `whats_here`, an acts page, a path-event
+page and `selection_changes`. `toolArguments/README.md` has the table. `fork`, `bookmark` and
+`declare_analysis` hand `dispatch` their own verb and their listed arguments,
+each read by name (`toolCall/ownVerb.ts`).
 
 | Job | File | Top-level declarations |
 |---|---|---|
@@ -799,6 +889,10 @@ argument checking can touch more than one file: read the table first.
 | Catalogue and names | `toolMenu/catalog.ts` | `baseDescriptors`, `historyDescriptors`, `VizDescriptorOptions`, `descriptorSet`, `catalog`, `vizToolDescriptors`, `vizToolNames` |
 | Fire-time validators | `toolCall/shapes.ts` | `RawBound`, `isValidFilterRange`, `walkPayloadError`, `isScalarValue`, `isValidCellSide`, `CellValuesSide`, `isValidCellFields` |
 | Fire-time validators | `toolCall/action.ts` | `actionBuilder`, holding `causeFor` and `buildAction` |
+| Listed arguments only | `toolArguments/admit.ts` | `Refused`, `Admitted`, `walked`, `admit` |
+| Listed arguments only | `toolArguments/refusal.ts` | `refusalSentence` |
+| Listed arguments only | `toolArguments/admission.ts` | `ArgumentAdmission`, `argumentAdmission` |
+| What `fork`, `bookmark` and `declare_analysis` hand to `dispatch` | `toolCall/ownVerb.ts` | `forkArguments`, `bookmarkArguments`, `analyzeArguments` |
 | The `why` target | `toolCall/whyTarget.ts` | `coerceWhyTarget` |
 | The `whats_here` arguments | `toolCall/lensArgs.ts` | `LensArgs`, `PART_LIST`, `readLensArgs` |
 | Result projection | `toolCall/project.ts` | `dispatchProjector`, holding `projectDispatch` and `projectAnalysis` |
@@ -806,4 +900,5 @@ argument checking can touch more than one file: read the table first.
 | Public result types | `toolCall/results.ts` | `VizDispatchOk`, `VizDispatchRefusal`, `VizDispatchResult`, `VizAnalysisResult`, `VizServedAnalysisResult`, `VizServedDispatchResult`, `VizProposeChartResult` |
 | Identity admission, the budgeted `whats_here`, routing | `vizAsTools.ts` | `vizAsTools`, holding `callDispatch` and `callWhatsHere`; the re-exports |
 
-`toolMenu/README.md` and `toolCall/README.md` say what each file owns.
+`toolMenu/README.md`, `toolCall/README.md` and `toolArguments/README.md` say
+what each file owns.
