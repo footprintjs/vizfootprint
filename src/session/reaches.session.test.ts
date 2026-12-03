@@ -23,6 +23,7 @@
  * | 13 seek, undo, a path switch | no chart named | re-derived at the cursor |
  * | 13b export, import and seek to each commit | — | the same answer, except after a selection and then a link across a relation: live `narrowed`, replayed `travelled` (a known fault of the travel cache, older than `reaches`; pinned below so its fix changes the test on purpose) |
  * | 14 order | — | the order the definition lists the views in: those `encodings` lists, in its order, then any view only `actors` names, in its key order; each view, then its layers. Not edge order, not name order, not the map's integer-first key order |
+ * | 14b cleared and live sources into one chart | `clausesFor` lists the cleared source first | the same, pinned (`clausesReaching.ts` · `carryingEdges`) |
  * | 15 a consumer with no declared label | — | no `label` key |
  * | 16 view ids that are names on every object (`__proto__`, `constructor`) | — | listed like any other id; no property is ever keyed by a view id |
  * | 17 the same act by an agent and by a person | — | equal answers |
@@ -232,6 +233,17 @@ describe('cases 14–16: order, labels, and view ids that are names on every obj
     await brushA(s);
     // `encodings` lists C, A, B; `z` and `7` have none, and the `actors` object iterates `7` before `z`
     expect((await rows(s)).active[0]?.reaches?.map((r) => r.view)).toEqual(['C', 'B', '7', 'z']);
+  });
+
+  it('a chart reached by a cleared source and a live one lists the cleared source\'s clause first (`carryingEdges`)', async () => {
+    const s = open(def([
+      { source: 'A', kind: 'interval', target: 'C', response: 'filter', onClear: 'leave' },
+      { source: 'B', kind: 'point', target: 'C', response: 'highlight' },
+    ]));
+    await pickB(s); // B lands first, so a list in landing order would start with B
+    await brushA(s);
+    await brushA(s, null as never);
+    expect(s.clausesFor('C').map((c) => [c.from, c.response])).toEqual([['A', 'filter'], ['B', 'highlight']]);
   });
 
   it('a consumer with a label carries it; one with none carries no key', async () => {
