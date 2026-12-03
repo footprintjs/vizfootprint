@@ -95,7 +95,7 @@ import { GapLedger, messageOf } from './gapLedger.js';
 import { PublicationScope } from './publicationScope.js';
 import { liveWalkQuestion, registerWalkSession, settleWalk } from './walkSelection/source.js';
 import { clausesReaching, mappingsInto, narrowedByDef, narrowToJudgeable, unjudgeableColumn } from './clausesReaching.js';
-import { noteHow, reachesBySource, type ReachesBySource, type ReachesFragment, type ReachHows } from './reaches.js';
+import { definitionOrder, noteHow, reachesBySource, type ReachesBySource, type ReachesFragment, type ReachHows } from './reaches.js';
 import { tablesInfoOf } from './tablesInfo.js';
 import { stampCause } from './stampCause.js';
 import { addressesOf, labelAt, layerAddressesOf, layerInfosOf, metaOf, placeOf, surfaceOf, surfacedAddressesOf, tableOf, type Place } from './layers.js';
@@ -5720,7 +5720,7 @@ class InteractionSessionImpl implements InteractionSession {
       }
     }
     const labelOf = (address: string): string | undefined => labelAt(this.runtime.views, address);
-    return { narrowedFor, travelled, ...reachesBySource({ consumers: addressesOf(this.runtime.views.values()), graph: this.currentGraph(), live: this.activeFilters, cleared: this.clearedFilters, hows, labelOf }) };
+    return { narrowedFor, travelled, ...reachesBySource({ consumers: definitionOrder(this.runtime.views, this.runtime.def.encodings), graph: this.currentGraph(), live: this.activeFilters, cleared: this.clearedFilters, hows, labelOf }) };
   }
 
   /**

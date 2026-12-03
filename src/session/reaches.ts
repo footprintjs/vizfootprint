@@ -21,6 +21,8 @@
  * id is the caller's text and never becomes a property name.
  */
 import { carryingEdges, type ClearedSelection } from './clausesReaching.js';
+import { addressesOf } from './layers.js';
+import type { ViewDecl } from '../def/types.js';
 import type { LinkGraph } from '../links/index.js';
 import type { PredicateClause } from '../data/index.js';
 import type { ReachedView } from './types.js';
@@ -38,7 +40,30 @@ export function noteHow(hows: ReachHows, from: string, consumer: string, how: Re
   hows.set(from, at);
 }
 
-/** Per source address: the charts it reaches, and (a cleared source) the charts its clear let go. Both lists in consumer order. */
+/**
+ * THE ORDER THE DEFINITION LISTS ITS VIEWS IN, each followed by its layers in
+ * their declared order: the order `reaches` and `released` are listed in.
+ *
+ * WHY not the map's own order: the views map is built from `actors`, an
+ * object, and JavaScript lists an object's integer-like keys first and in
+ * numeric order (`{ b, 10, a, 2 }` iterates `2, 10, b, a`), so that order is
+ * not the one the author wrote. The definition's one ordered list of views is
+ * `encodings`, an array; it keeps the author's order. So: the views
+ * `encodings` lists, in its order (a view listed twice counts once), then any
+ * view that only `actors` names, in `actors`' key order. The views are fixed
+ * when the dashboard is built (no act adds one), so there is no third kind.
+ */
+export function definitionOrder(views: ReadonlyMap<string, ViewDecl>, encodings: readonly { readonly viewId: string }[] | undefined): string[] {
+  const ordered = new Map<string, ViewDecl>();
+  for (const { viewId } of encodings ?? []) {
+    const view = views.get(viewId);
+    if (view !== undefined && !ordered.has(viewId)) ordered.set(viewId, view);
+  }
+  for (const [viewId, view] of views) if (!ordered.has(viewId)) ordered.set(viewId, view);
+  return addressesOf(ordered.values());
+}
+
+/** Per source address: the charts it reaches, and (a cleared source) the views a `showAll` link in force at the cursor connects to it. Both lists in consumer order. */
 export interface ReachesBySource {
   readonly reaches: ReadonlyMap<string, readonly ReachedView[]>;
   readonly released: ReadonlyMap<string, readonly string[]>;
@@ -51,8 +76,8 @@ export interface ReachesFragment {
 }
 
 /**
- * Walk every consumer, in the order given (the definition's: each view, then
- * its layers), and list each source's charts. An entry for a source exists
+ * Walk every consumer, in the order given ({@link definitionOrder}), and list
+ * each source's charts. An entry for a source exists
  * only when its list is not empty.
  */
 export function reachesBySource(input: {

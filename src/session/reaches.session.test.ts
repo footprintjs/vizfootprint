@@ -20,7 +20,7 @@
  * | 11 clear A, edge `leave` / `excludeAll` | `clearedSelections` row | `reaches: [{ …, held: 'leave' }]` / `held: 'excludeAll'` |
  * | 12 an edge edited to `none` after the brush | no chart named | B leaves A's `reaches` from that commit; a seek back brings it again |
  * | 13 seek, undo, a path switch | no chart named | re-derived at the cursor |
- * | 14 order | — | the definition's view order (each view, then its layers), not edge or name order |
+ * | 14 order | — | the order the definition lists the views in: those `encodings` lists, in its order, then any view only `actors` names, in its key order; each view, then its layers. Not edge order, not name order, not the map's integer-first key order |
  * | 15 a consumer with no declared label | — | no `label` key |
  * | 16 view ids that are names on every object (`__proto__`, `constructor`) | — | listed like any other id; no property is ever keyed by a view id |
  * | 17 the same act by an agent and by a person | — | equal answers |
@@ -197,6 +197,26 @@ describe('cases 14–16: order, labels, and view ids that are names on every obj
     const s = open(def([], 'crossfilter'));
     await pickB(s);
     expect((await rows(s)).active[0]?.reaches?.map((r) => r.view)).toEqual(['C', 'A']);
+  });
+
+  it('integer-like ids keep the order the definition lists them in (`encodings`: S, b, 10, a, 2), not the map\'s (2, 10, …)', async () => {
+    const bar = (viewId: string) => ({ viewId, chartKind: 'bar', channels: ['category'], initial: { category: 'region' } });
+    const actors = Object.fromEntries(['S', 'b', '10', 'a', '2'].map((v) => [v, { actor: 'user' }]));
+    expect(Object.keys(actors)).toEqual(['2', '10', 'S', 'b', 'a']); // what any reader of the `actors` object sees
+    const d = { ...def([], 'crossfilter'), actors, encodings: [{ viewId: 'S', chartKind: 'scatter', channels: ['x', 'y'], initial: { x: 'units', y: 'price' } }, bar('b'), bar('10'), bar('a'), bar('2')] } as unknown as DashboardDef;
+    const s = open(d);
+    await brushA(s, [20, 40], 'user', 'S');
+    expect((await rows(s)).active[0]?.reaches?.map((r) => r.view)).toEqual(['b', '10', 'a', '2']);
+    await brushA(s, null as never, 'user', 'S');
+    expect((await rows(s)).cleared[0]?.released).toEqual(['b', '10', 'a', '2']);
+  });
+
+  it('a view only `actors` names comes after the ones `encodings` lists, in `actors`\' key order', async () => {
+    const actors = Object.fromEntries(['A', 'B', 'C', 'z', '7'].map((v) => [v, { actor: 'user' }]));
+    const s = open({ ...def([], 'crossfilter'), actors } as unknown as DashboardDef);
+    await brushA(s);
+    // `encodings` lists C, A, B; `z` and `7` have none, and the `actors` object iterates `7` before `z`
+    expect((await rows(s)).active[0]?.reaches?.map((r) => r.view)).toEqual(['C', 'B', '7', 'z']);
   });
 
   it('a consumer with a label carries it; one with none carries no key', async () => {
