@@ -34,8 +34,11 @@ export type CheckStatus = (typeof CHECK_STATUSES)[number];
  * - `version-unknown`: the table's rows can be replaced, and the cited commit did not record which version it was true of.
  * - `computed`: the count would read a table or a column an act computed, which a read does not rebuild at an old position.
  * - `unreadable`: the engine did not answer the count.
+ * - `claim-not-read`: the stored claim is not one the door admits ({@link claimFaults}): a log written before
+ *   claims had a meaning (3.1.0 stored a ref's `claim` as given) or by hand. It is never read as a number.
+ * - `table-missing`: the claim names a table the dashboard does not hold, or names none on a dashboard with several.
  */
-export const NOT_CHECKED_REASONS = ['limit', 'data-replaced', 'version-unknown', 'computed', 'unreadable'] as const;
+export const NOT_CHECKED_REASONS = ['limit', 'data-replaced', 'version-unknown', 'computed', 'unreadable', 'claim-not-read', 'table-missing'] as const;
 export type NotCheckedReason = (typeof NOT_CHECKED_REASONS)[number];
 
 /**
@@ -57,10 +60,42 @@ export interface ClaimCheck {
   readonly reason?: NotCheckedReason;
 }
 
-/** Does any ref of this record carry a claim? A record with none is served exactly as it was stored. */
-export function carriesClaim(refs: readonly { readonly claim?: unknown }[] | undefined): boolean {
-  return refs !== undefined && refs.some((ref) => ref.claim !== undefined);
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * Does any ref of this record carry a claim? A record with none is served
+ * exactly as it was stored. Asked of stored records too, which a replay does
+ * not judge, so it reads anything without throwing.
+ */
+export function carriesClaim(refs: unknown): boolean {
+  return Array.isArray(refs) && refs.some((ref) => isObject(ref) && ref.claim !== undefined);
 }
+
+/** A part of a claim's SHAPE that is wrong, named by the door rule that refuses it. */
+export type ClaimFault = 'claim' | 'claim-measure' | 'claim-value' | 'claim-table';
+
+/**
+ * THE SHAPE RULE of a claim, the one both sides ask: the door refuses each
+ * fault in its own sentence (`./claimDoor.ts`), and the reader serves a stored
+ * claim with any fault as `not-checked` with `claim-not-read`, never reading it
+ * (`../session/claims/checkClaims.ts`). A claim is a record whose `measure` is
+ * one of {@link CLAIM_MEASURES}, whose `value` is a whole number from 0 to
+ * 2^53 − 1, and whose `table`, when present, is a string. Empty = the shape holds.
+ */
+export function claimFaults(claim: unknown): readonly ClaimFault[] {
+  if (!isObject(claim)) return ['claim'];
+  const faults: ClaimFault[] = [];
+  if (!(CLAIM_MEASURES as readonly unknown[]).includes(claim.measure)) faults.push('claim-measure');
+  if (!isWholeValue(claim.value)) faults.push('claim-value');
+  if (claim.table !== undefined && typeof claim.table !== 'string') faults.push('claim-table');
+  return faults;
+}
+
+/** A claim's `value`: a whole number from 0 to 2^53 − 1. */
+export const isWholeValue = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+/** Does this stored value have a claim's shape? The reader's question; the door asks {@link claimFaults} for the sentences. */
+export const isProseClaim = (claim: unknown): claim is ProseClaim => claimFaults(claim).length === 0;
 
 /**
  * THE DIGIT RULE: do a span's digits agree with a claim's value? Grouping

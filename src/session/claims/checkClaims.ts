@@ -5,7 +5,7 @@
  * claim past that is served `not-checked` with the reason `limit` — never
  * left out.
  */
-import { carriesClaim, type ClaimCheck, type ProseRef } from '../../prose/index.js';
+import { carriesClaim, isProseClaim, type ClaimCheck } from '../../prose/index.js';
 import { CountCache } from './cache.js';
 import { standAt } from './position.js';
 import { MEASURE_READERS } from './readers.js';
@@ -24,9 +24,14 @@ export const CLAIMS_PER_READ = 16;
 export interface ClaimSubject {
   /** Where the checks are served: `subject` and `slot` joined by {@link claimKey}. */
   readonly key: string;
-  readonly refs: readonly ProseRef[];
+  /** The refs AS STORED: a replay does not judge them, so each is read as unknown data (`#checkRef`). */
+  readonly refs: readonly unknown[];
   readonly lineage: ReadonlySet<string>;
 }
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** A stored ref or claim the door would not admit: served, never read as a number. */
+const NOT_READ = 'claim-not-read';
 
 /** The key a slot's checks are served under. */
 export const claimKey = (subject: string, slot: string): string => `${subject}\u0000${slot}`;
@@ -48,18 +53,33 @@ export class ClaimChecker {
     return out;
   }
 
-  async #checkRef(ref: ProseRef, lineage: ReadonlySet<string>, port: ClaimPort, admit: () => boolean): Promise<ClaimCheck> {
-    if (ref.saved !== undefined) return { status: port.savedHeld(ref.saved) ? 'cites' : 'not-held' }; // a saved selection has no position
-    const id = ref.commit ?? port.bookmarkCommit(ref.bookmark!); // the door admits exactly one target
+  /**
+   * One ref's check. A STORED CLAIM IS NEVER TRUSTED: a log written before
+   * claims had a meaning (3.1.0 stored a ref's `claim` as given) or by hand
+   * reaches here unjudged, so the ref and its claim are judged with the door's
+   * own shape rule (`../../prose/claim.ts` · `claimFaults`) before anything is
+   * read, and a table the dashboard does not hold is named as that.
+   */
+  async #checkRef(ref: unknown, lineage: ReadonlySet<string>, port: ClaimPort, admit: () => boolean): Promise<ClaimCheck> {
+    if (!isObject(ref)) return { status: 'not-checked', reason: NOT_READ };
+    if (ref.saved !== undefined) {
+      // a saved selection has no position: cited, never counted (the door refuses a claim on one)
+      if (!port.savedHeld(ref.saved)) return { status: 'not-held' };
+      return ref.claim === undefined ? { status: 'cites' } : { status: 'not-checked', reason: NOT_READ };
+    }
+    const id = ref.commit ?? port.bookmarkCommit(ref.bookmark); // the door admits exactly one target
     const commit = id === undefined ? undefined : port.commit(id);
     if (commit === undefined) return { status: 'not-held' };
     const at = commit.id;
     if (!lineage.has(at)) return { status: 'off-branch', at };
     const claim = ref.claim;
     if (claim === undefined) return { status: 'cites', at };
+    if (!isProseClaim(claim)) return { status: 'not-checked', at, reason: NOT_READ };
+    // no table named: the dashboard's only table — with several, the claim does not say which (the door refuses it)
+    const table = claim.table ?? (port.tables.length > 1 ? undefined : port.defaultTable);
+    const now = table === undefined ? undefined : port.tableNow(table);
+    if (table === undefined || now === undefined) return { status: 'not-checked', at, reason: 'table-missing' };
     if (!admit()) return { status: 'not-checked', at, reason: 'limit' }; // judged before any fold or count: past the limit a claim costs nothing
-    const table = claim.table ?? port.defaultTable;
-    const now = port.tableNow(table);
     const stand = standAt(commit, table, now, port.clausesAt(at, table));
     if ('reason' in stand) return { status: 'not-checked', at, reason: stand.reason };
     const key = CountCache.key(claim.measure, table, at, stand.extent, now.version);

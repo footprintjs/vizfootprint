@@ -19,16 +19,24 @@ export interface TableNow {
   readonly derivedColumns: ReadonlySet<string>;
 }
 
+/**
+ * Every id below is asked AS STORED: a replay does not judge a ref, so an id
+ * may be any value, and the answer for one the store does not hold is
+ * `undefined` / `false`, never a throw.
+ */
 export interface ClaimPort {
-  /** The table a claim that names none counts: the dashboard's only table when the claim was admitted. */
+  /** The table a claim that names none counts, when the dashboard declares only one ({@link ClaimPort.tables}). */
   readonly defaultTable: string;
+  /** The tables the dashboard declares. */
+  readonly tables: readonly string[];
   /** The commit with this id, when the log holds it. */
-  commit(id: string): CommitRecord | undefined;
+  commit(id: unknown): CommitRecord | undefined;
   /** The commit a bookmark marks, when the store holds that bookmark. */
-  bookmarkCommit(id: string): string | undefined;
+  bookmarkCommit(id: unknown): string | undefined;
   /** Does the store hold this saved selection? */
-  savedHeld(id: string): boolean;
-  tableNow(table: string): TableNow;
+  savedHeld(id: unknown): boolean;
+  /** The table now; `undefined` = the dashboard holds no table of that name (none declared, and no act cut one on any branch). */
+  tableNow(table: string): TableNow | undefined;
   /** The clauses in force at that commit that reach the table. */
   clausesAt(commitId: string, table: string): readonly PredicateClause[];
   /** How many rows those clauses keep, bounded by an extent; null = the engine did not answer. */

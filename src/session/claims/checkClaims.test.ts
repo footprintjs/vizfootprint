@@ -14,13 +14,16 @@
  * | the commit names a version, the table now has none     | `data-replaced`                            |
  * | neither names a version                                | read                                       |
  * | a computed table                                       | `computed`                                 |
+ * | a stored claim the door would refuse: not a record, an unknown measure, a value that is not a whole number, a table that is not a name | `not-checked`, `claim-not-read`; nothing counted, the limit not used |
+ * | a stored ref that is not a record; a stored claim on a saved selection | `not-checked`, `claim-not-read` (a saved one not held is `not-held`) |
+ * | a stored claim on a table the dashboard does not hold, or with no table where there are several | `not-checked`, `table-missing` |
  */
 import { describe, expect, it } from 'vitest';
 import type { CommitRecord } from '../../log/index.js';
 import type { PredicateClause } from '../../data/index.js';
 import type { ProseRef } from '../../prose/index.js';
 import { CACHED_COUNTS, CountCache } from './cache.js';
-import { ClaimChecker, claimKey } from './checkClaims.js';
+import { ClaimChecker, CLAIMS_PER_READ, claimKey } from './checkClaims.js';
 import type { ClaimPort, TableNow } from './port.js';
 import { standAt } from './position.js';
 
@@ -32,7 +35,8 @@ function portWith(answers: (number | null)[], now: TableNow = PLAIN): ClaimPort 
   const port = {
     asked: 0,
     defaultTable: 't',
-    commit: (id: string) => commit(id),
+    tables: ['t'],
+    commit: (id: unknown) => commit(id as string),
     bookmarkCommit: () => undefined,
     savedHeld: () => false,
     tableNow: () => now,
@@ -61,7 +65,7 @@ describe('the one engine read', () => {
     const port = portWith([5, 6]);
     await checker.check(subject([claimed(5), claimed(5)]), port);
     expect(port.asked).toBe(1);
-    const moved = { ...port, tableNow: () => ({ ...PLAIN, version: 'v2' }), commit: (id: string) => commit(id, { data: { t: 'v2' } }) };
+    const moved = { ...port, tableNow: () => ({ ...PLAIN, version: 'v2' }), commit: (id: unknown) => commit(id as string, { data: { t: 'v2' } }) };
     expect((await checker.check(subject([claimed(5)]), moved)).get(claimKey('note:n1', 'caption'))![0]).toEqual({ status: 'differs', recorded: 6, at: 's1' });
     expect(port.asked).toBe(2);
   });
@@ -75,9 +79,9 @@ describe('the status table, one ref of each kind in one record', () => {
   it('holds, differs, cites (commit and saved), not-held (commit, bookmark, saved), off-branch, not-checked', async () => {
     const port = {
       ...portWith([4, 4]),
-      commit: (id: string) => (id === 'gone' ? undefined : commit(id, id === 's9' ? { data: { t: 'v0' } } : {})),
-      bookmarkCommit: (id: string) => (id === 'b1' ? 's2' : id === 'b2' ? 's7' : undefined),
-      savedHeld: (id: string) => id === 'p1',
+      commit: (id: unknown) => (id === 'gone' ? undefined : commit(id as string, id === 's9' ? { data: { t: 'v0' } } : {})),
+      bookmarkCommit: (id: unknown) => (id === 'b1' ? 's2' : id === 'b2' ? 's7' : undefined),
+      savedHeld: (id: unknown) => id === 'p1',
       tableNow: (): TableNow => ({ ...PLAIN, version: undefined }),
     };
     const refs: ProseRef[] = [
@@ -103,6 +107,42 @@ describe('the status table, one ref of each kind in one record', () => {
       { status: 'off-branch', at: 's7' },
       { status: 'not-checked', at: 's9', reason: 'data-replaced' },
     ]);
+  });
+});
+
+describe('a stored claim is never trusted: judged with the door\'s own shape rule before anything is read', () => {
+  it('each shape the door refuses is not-checked with claim-not-read, counts nothing and uses none of the limit', async () => {
+    const port = portWith([8]);
+    const odd: unknown[] = [
+      { span: [0, 1], commit: 's1', claim: 5 },
+      { span: [0, 1], commit: 's1', claim: { measure: 'sum', value: 1 } },
+      { span: [0, 1], commit: 's1', claim: { measure: 'rows', value: '8' } },
+      { span: [0, 1], commit: 's1', claim: { measure: 'rows', value: 8, table: 7 } },
+      { span: [0, 1], commit: 's1', claim: null },
+      null,
+      'a ref',
+    ];
+    const many = Array.from({ length: CLAIMS_PER_READ }, () => odd[0]);
+    const checks = (await new ClaimChecker().check([{ key: 'k', refs: [...odd, ...many, claimed(8)], lineage: new Set(['s1']) }], port)).get('k')!;
+    expect(checks.slice(0, 5)).toEqual(Array.from({ length: 5 }, () => ({ status: 'not-checked', at: 's1', reason: 'claim-not-read' })));
+    expect(checks.slice(5, 7)).toEqual([{ status: 'not-checked', reason: 'claim-not-read' }, { status: 'not-checked', reason: 'claim-not-read' }]);
+    expect(checks.at(-1)).toEqual({ status: 'holds', recorded: 8, at: 's1' }); // past 16 malformed claims: none of them used the limit
+    expect(port.asked).toBe(1);
+  });
+
+  it('a stored claim on a saved selection is not read; on one not held, not-held', async () => {
+    const port = { ...portWith([]), savedHeld: (id: unknown) => id === 'p1' };
+    const refs = [{ span: [0, 1], saved: 'p1', claim: { measure: 'rows', value: 8 } }, { span: [0, 1], saved: 'p0', claim: { measure: 'rows', value: 8 } }];
+    expect((await new ClaimChecker().check([{ key: 'k', refs, lineage: new Set() }], port)).get('k')).toEqual([{ status: 'not-checked', reason: 'claim-not-read' }, { status: 'not-held' }]);
+  });
+
+  it('a table the dashboard does not hold — or none named where there are several — is table-missing, never computed or unreadable', async () => {
+    const port = { ...portWith([]), tableNow: (table: string) => (table === 't' ? PLAIN : undefined) };
+    const refs = [claimed(8), { span: [0, 1], commit: 's1', claim: { measure: 'rows', value: 8, table: 'nope' } }];
+    expect((await new ClaimChecker().check([{ key: 'k', refs: [refs[1]], lineage: new Set(['s1']) }], port)).get('k')).toEqual([{ status: 'not-checked', at: 's1', reason: 'table-missing' }]);
+    const several = { ...port, tables: ['t', 'u'] };
+    expect((await new ClaimChecker().check([{ key: 'k', refs: [refs[0]], lineage: new Set(['s1']) }], several)).get('k')).toEqual([{ status: 'not-checked', at: 's1', reason: 'table-missing' }]);
+    expect(port.asked).toBe(0);
   });
 });
 

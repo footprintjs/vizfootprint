@@ -4251,10 +4251,13 @@ class InteractionSessionImpl implements InteractionSession {
     let byId: ReadonlyMap<string, CommitRecord> | undefined;
     return {
       defaultTable: this.defaultTable,
-      commit: (id) => (byId ??= new Map(this.log.records.map((r) => [r.id, r]))).get(id),
+      tables: this.runtime.tables,
+      commit: (id) => (byId ??= new Map(this.log.records.map((r) => [r.id, r]))).get(id as string),
       bookmarkCommit: (id) => this.runtime.bookmarks.list.find((b) => b.id === id)?.commitId,
       savedHeld: (id) => this.runtime.saved.list.some((p) => p.id === id),
       tableNow: (table) => {
+        // a name no table has: not declared, and no act cut one on any branch
+        if (!this.runtime.tables.includes(table) && !this.runtime.derivedTables.all().some((t) => t.name === table)) return undefined;
         const source = this.runtime.sources[table];
         return {
           ...(source?.version !== undefined ? { version: source.version } : {}),
