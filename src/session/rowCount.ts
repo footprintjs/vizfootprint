@@ -52,13 +52,22 @@ export async function countOf(port: RowCountPort, viewId: string): Promise<numbe
   return res.count;
 }
 
+/**
+ * The views in `viewIds` a filter reaches, in that order. Asked BEFORE any
+ * count and synchronously, so an overview at a position no filter reaches
+ * awaits nothing for counts: it costs what it cost before the key existed.
+ */
+export function reachedViews(viewIds: Iterable<string>, port: Pick<RowCountPort, 'reachedByFilter'>): string[] {
+  return [...viewIds].filter((viewId) => port.reachedByFilter(viewId));
+}
+
 /** The counts kept for ONE position: a read at another key starts again. */
 export class RowCounts {
   #key: string | undefined;
   #counts = new Map<string, number>();
 
-  /** The count of every view in `viewIds` a filter reaches, in that order; a view not judged is left out. */
-  async read(viewIds: Iterable<string>, port: RowCountPort): Promise<ReadonlyMap<string, number>> {
+  /** The count of every view in `reached` (see {@link reachedViews}), in that order; a view not judged is left out. */
+  async read(reached: readonly string[], port: RowCountPort): Promise<ReadonlyMap<string, number>> {
     const key = port.key();
     if (key !== this.#key) {
       this.#key = key;
@@ -66,8 +75,7 @@ export class RowCounts {
     }
     const kept = this.#counts; // this position's map, even if another read moves the key while this one waits
     const out = new Map<string, number>();
-    for (const viewId of viewIds) {
-      if (!port.reachedByFilter(viewId)) continue;
+    for (const viewId of reached) {
       let count = kept.get(viewId);
       if (count === undefined) {
         count = await countOf(port, viewId);

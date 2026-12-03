@@ -68,7 +68,7 @@ import { canNameSlot, cellFieldLabel, clauseFields, derivedColumnName, isPairKin
 import { isClearedSelection } from '../branches/fold.js';
 import { nearColumnsOf, relationEnds, sameRelation } from './projectedRelations.js';
 import { travelPositionKey } from './travelPosition.js';
-import { RowCounts, columnsOncePerVersion, type RowCountPort } from './rowCount.js';
+import { RowCounts, columnsOncePerVersion, reachedViews, type RowCountPort } from './rowCount.js';
 import { extentsInForce, foldGrown, growStep, nearAt, type NearFold, type SelectionStep } from './nearFold.js';
 import { applyLinkOverrides, columnStanding, edgeId, impliedKinds, unmappedColumnWords, validateLinks, type LinkDecl, type ReachRelation } from '../links/index.js';
 
@@ -6176,7 +6176,9 @@ class InteractionSessionImpl implements InteractionSession {
     // a layer's are its own (`layerInfosAt`), and this is the world its `others` are judged in.
     const defaultFacets = columns[this.defaultTable] ?? [];
     const checks = await this.claimChecksHere(); // every ref of a record that carries a claim, read at its own position
-    const rowCounts = await this.rowCounts.read(this.runtime.views.keys(), this.rowCountPort()); // only views a filter reaches (`./rowCount.ts`)
+    const counting = this.rowCountPort();
+    const filtered = reachedViews(this.runtime.views.keys(), counting); // only views a filter reaches (`./rowCount.ts`)
+    const rowCounts: ReadonlyMap<string, number> = filtered.length === 0 ? new Map() : await this.rowCounts.read(filtered, counting);
 
     const views = [...this.runtime.views.values()].map((view) => {
       const cap = this.probeCapability(view.viewId);

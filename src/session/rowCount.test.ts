@@ -4,7 +4,7 @@
  * `./rowCount.session.test.ts`; this file holds each branch to one answer.
  */
 import { describe, expect, it } from 'vitest';
-import { RowCounts, columnsOncePerVersion, countOf, type RowCountPort } from './rowCount.js';
+import { RowCounts, columnsOncePerVersion, countOf, reachedViews, type RowCountPort } from './rowCount.js';
 import type { ViewReach, ViewReachRefused } from './viewReadTypes.js';
 
 const REACH = { ok: true, table: 't', provider: {} as never, version: 'first', sorted: false, columns: [], clauses: [], filters: [] } as unknown as ViewReach;
@@ -52,9 +52,12 @@ describe('countOf: a count, or nothing wherever the window would not answer', ()
 });
 
 describe('RowCounts: one position kept, only numbers kept', () => {
-  it('counts only the views a filter reaches, in the order given', async () => {
+  it('counts only the views a filter reaches, in the order given; the reach is asked before, and without, any count', async () => {
     const p = port({ reached: ['C', 'A'] });
-    expect([...(await new RowCounts().read(['A', 'B', 'C'], p))]).toEqual([['A', 3], ['C', 3]]);
+    const reached = reachedViews(['A', 'B', 'C'], p);
+    expect(reached).toEqual(['A', 'C']);
+    expect(p.asked).toEqual([]);
+    expect([...(await new RowCounts().read(reached, p))]).toEqual([['A', 3], ['C', 3]]);
     expect(p.asked).toEqual(['A', 'C']);
   });
 
