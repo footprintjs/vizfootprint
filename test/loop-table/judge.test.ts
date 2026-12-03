@@ -104,4 +104,20 @@ describe('a chart a filter reaches: the agent reads the rows it keeps, as its wi
     // a chart no filter reaches owes no count, and says nothing about counts
     expect(judged(named, [products('sizes', 'filter')]).evidence).not.toContain('row count');
   });
+
+  it('where the window marks its rows as replaced since, no count is owed: the agent reads none, and the `time` it holds names the table', () => {
+    const replaced: Reach = { ...products('sizes', 'filter'), notJudged: 'sales' };
+    const fact = { viewingPast: true, notJudged: [{ table: 'sales', reason: 'data-replaced' }] };
+    const told = judgeReaches(delta({ ...named, views: [{ viewId: 'products' }], time: fact }), quiet, quiet, ready, [], [replaced], 0);
+    expect(told.is).toBe('yes');
+    expect(told.evidence).toContain('row counts not judged: products (time.notJudged: sales replaced since)');
+    // `time` did not move: the one held before answers
+    expect(judgeReaches(delta({ ...named, views: [{ viewId: 'products' }] }), quiet, quiet, ready, [], [replaced], 0, { time: fact }).is).toBe('yes');
+    const counts = judgeReaches(delta({ ...named, views: [{ viewId: 'products', rowCount: 3 }], time: fact }), quiet, quiet, ready, [], [replaced], 0);
+    expect(counts.is).toBe('no');
+    expect(counts.evidence).toContain('row counts not read: products (read 3, not judged: sales was replaced since)');
+    const untold = judgeReaches(delta({ ...named, views: [{ viewId: 'products' }], time: { viewingPast: true } }), quiet, quiet, ready, [], [replaced], 0);
+    expect(untold.is).toBe('no');
+    expect(untold.evidence).toContain('products (no count, and time.notJudged does not name sales)');
+  });
 });

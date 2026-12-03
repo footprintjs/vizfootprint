@@ -11,7 +11,7 @@ One row is one gesture a person can make, or one act a door or a tool can perfor
 | column | the cell is `yes` when |
 |---|---|
 | recorded | the gesture adds an entry to the record every session keeps with no set-up by the host (the commit log, the bookmark store, the saved-selection store, the path events), the entry names the person, no entry it added names anyone else, and it keeps the reason whenever a door for the act is handed one. That holds for the agent's door too: when the agent's tool call for the same act is handed a reason and the agent's session keeps it nowhere, the cell is `no`. |
-| reaches the agent | one of the agent's four reading ports has news after the gesture, every fact the row lists (its `tells`) is in that news, and every chart the gesture reached through a link is named in it on the row of the selection that changed it: for each source whose clause into the chart changed, that source's newest row lists the chart in `reaches` with the response that clause now has, or, when the clause no longer reaches the chart, in `released` (a cleared row), or, when the news shows the row gone (a seek, an undo or a path move took the selection away), in the `reaches` of the row the agent held before the gesture, the answer `since` is asked of (`judge.ts · namedIn`); and every linked chart a filter now reaches carries, in the `views` the agent holds after `since`, a `rowCount` equal to that chart's own window count (`viewQuery`; absent where the window refuses; `judge.ts · viewsRead`). Another selection's row naming the chart, or the chart's id said anywhere else, does not count. The ports are `viz.whats_here` with `since` (the one a host gets by default), and three a host turns on: the acts page (`viz.whats_here` with `of: ['acts']`), `viz.recent_acts` and `viz.selection_changes`. A `yes` that only those three give says so. |
+| reaches the agent | one of the agent's four reading ports has news after the gesture, every fact the row lists (its `tells`) is in that news, and every chart the gesture reached through a link is named in it on the row of the selection that changed it: for each source whose clause into the chart changed, that source's newest row lists the chart in `reaches` with the response that clause now has, or, when the clause no longer reaches the chart, in `released` (a cleared row), or, when the news shows the row gone (a seek, an undo or a path move took the selection away), in the `reaches` of the row the agent held before the gesture, the answer `since` is asked of (`judge.ts · namedIn`); and every linked chart a filter now reaches carries, in the `views` the agent holds after `since`, a `rowCount` equal to that chart's own window count (`viewQuery`; absent where the window refuses; `judge.ts · viewsRead`), or, where that window marks its rows as not the rows the position saw (the data was replaced since, `notJudged`), no `rowCount` at all and a `time` that names the table in `notJudged` (`judge.ts · notJudgedRead`). Another selection's row naming the chart, or the chart's id said anywhere else, does not count. The ports are `viz.whats_here` with `since` (the one a host gets by default), and three a host turns on: the acts page (`viz.whats_here` with `of: ['acts']`), `viz.recent_acts` and `viz.selection_changes`. A `yes` that only those three give says so. |
 | the agent can do it | the one rule below. |
 | shows on screen | the gesture changes at least one part of the person's screen; every fact the row tells is said, in the screen's words, by a part that changed, and said there by the gesture: the part says it more often than it did before (a word the part already said does not count); every part the row says the gesture is about changed and says the facts the row names for it; the agent's calls reached the act (the column before is `yes`); and after them and the host's re-read every part of the agent's screen is the same as the person's, who acted aside. |
 
@@ -58,16 +58,16 @@ Three things the measurement leaves out on purpose, so that they are not mistake
 
 <!-- loop-table:start (printed from table.ts by readme.ts: do not edit by hand) -->
 
-## The table: 61 rows
+## The table: 62 rows
 
 | | yes | no | not applicable |
 |---|---|---|---|
-| recorded | 42 | 17 | 2 |
-| reaches the agent | 52 | 7 | 2 |
-| the agent can do it | 41 | 18 | 2 |
-| shows on screen | 38 | 20 | 3 |
+| recorded | 42 | 18 | 2 |
+| reaches the agent | 53 | 7 | 2 |
+| the agent can do it | 42 | 18 | 2 |
+| shows on screen | 39 | 20 | 3 |
 
-Gaps by card: L2 0, L3 30, L4 0, new 32.
+Gaps by card: L2 0, L3 31, L4 0, new 32.
 
 | row | what a person does | recorded | reaches the agent | the agent can do it | shows on screen |
 |---|---|---|---|---|---|
@@ -112,6 +112,7 @@ Gaps by card: L2 0, L3 30, L4 0, new 32.
 | `add-aggregate` | Add a grouped summary table | yes | yes | **no** (new) | **no** (new) |
 | `propose-chart` | Propose a new chart | yes | yes | yes | yes |
 | `go-back` | Go back to an earlier step | **no** (L3) | yes | yes | yes |
+| `go-back-replaced` | Go back to a step whose data was replaced since | **no** (L3) | yes | yes | yes |
 | `step-back` | Step back one | **no** (L3) | yes | yes | yes |
 | `go-forward` | Step forward one | **no** (L3) | yes | yes | yes |
 | `return-to-now` | Return to the latest step | **no** (L3) | yes | yes | yes |
@@ -422,6 +423,13 @@ Gaps by card: L2 0, L3 30, L4 0, new 32.
 - the agent can do it: yes. 1 call (viz.fork) ends in the person's state; no entry it added names who acted, as none of the person's does
 - shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
 
+**`go-back-replaced`** Go back to a step whose data was replaced since
+
+- recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user, the only record that names who acted: a host opens it with openOrderedHistory
+- reaches the agent: yes. acts page: seek by user; recent acts: seek by user; selection changes: unavailable before the gesture (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them); row counts not judged: products, grid (time.notJudged: sales replaced since)
+- the agent can do it: yes. 1 call (viz.fork) ends in the person's state; no entry it added names who acted, as none of the person's does
+- shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
+
 **`step-back`** Step back one
 
 - recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user, the only record that names who acted: a host opens it with openOrderedHistory
@@ -575,7 +583,7 @@ Gaps by card: L2 0, L3 30, L4 0, new 32.
 | enum: every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...) | `the same descriptors · every `enum` of every tool's inputSchema` | 39 | 31 | 3 | 5 |
 | act: the kinds of act the ordered journal names | `vizfootprint/session · ORDERED_ACT_KINDS` | 20 | 19 | 1 | 0 |
 
-Rows with no registry member filed under them (see "Parts with no registry"): `vertical-drag`, `legend-click`, `table-sort`, `reencode-after-many`.
+Rows with no registry member filed under them (see "Parts with no registry"): `vertical-drag`, `legend-click`, `table-sort`, `reencode-after-many`, `go-back-replaced`.
 
 ### Registry members that are not an act
 
