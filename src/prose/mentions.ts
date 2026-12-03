@@ -67,7 +67,7 @@ export function mentionsToRefs(text: string, world: MentionWorld): Mentions {
       continue;
     }
     const name = (m[2] ?? m[3])!.trim();
-    // the ref carries the id; the words the person typed ride along as the label, so the anchor still reads as they wrote it
+    // the ref carries the id; the words the person typed ride along as the label, so the link still names its target as they wrote it
     const savedId = world.saved.get(name);
     const bookmarkId = world.bookmarks.get(name);
     if (savedId !== undefined) refs.push({ span, saved: savedId, label: name });

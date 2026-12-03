@@ -92,10 +92,10 @@ export interface ProseBasis {
 }
 
 /**
- * A REF: a span of the text that points at a saved interaction — a commit, or
- * a bookmark by its label — so a reader can hover to see the act and click to go
- * there, and an agent's summary carries the position each sentence was
- * computed at. Rendered as a small corner anchor in the text.
+ * A REF: a span of the text that points at a saved interaction — a commit, a
+ * bookmark or a saved selection, each by its id — so a reader can see the act
+ * and click to go there, and an agent's summary carries the position each sentence was
+ * computed at. In the UI the cited phrase is its own link (`PhraseLink`).
  */
 export interface ProseRef {
   /** Character span `[start, end)` within `text`. */

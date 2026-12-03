@@ -14,8 +14,8 @@ describe('ProseText — a saved-selection ref', () => {
     const ref = container.querySelector('[data-ref-saved="coastal"]') as HTMLElement;
     expect(ref).not.toBeNull();
     expect(ref.textContent).toContain('@[coastal]');
-    const clickable = (ref.querySelector('button, a') ?? ref) as HTMLElement;
-    fireEvent.click(clickable);
+    expect(ref.tagName).toBe('BUTTON'); // the phrase itself is the control
+    fireEvent.click(ref);
     expect(onSaved).toHaveBeenCalledWith('coastal');
     expect(onSeek).not.toHaveBeenCalled();
     expect(container.innerHTML).toContain('saved selection &quot;coastal&quot;'); // the target is named in the hover words
@@ -24,7 +24,7 @@ describe('ProseText — a saved-selection ref', () => {
   // The marker a paused surface reads (VizCockpit's read-only): a commit or a
   // bookmark anchor GOES somewhere and keeps working while acting is paused; a
   // saved-selection anchor APPLIES a selection, which is an act, so it does not.
-  it('marks a commit and a bookmark anchor as seek-only, and a saved-selection anchor as not', () => {
+  it('marks a commit and a bookmark phrase as seek-only, and a saved-selection phrase as not', () => {
     const { container } = render(
       <ProseText
         text="at #c7 and @[the spike] and @[coastal]"
@@ -35,7 +35,7 @@ describe('ProseText — a saved-selection ref', () => {
         ]}
       />,
     );
-    const anchorIn = (sel: string): HTMLElement => container.querySelector(`${sel} .vzf-prosetext-anchor`) as HTMLElement;
+    const anchorIn = (sel: string): HTMLElement => container.querySelector(`button${sel}`) as HTMLElement;
     expect(anchorIn('[data-ref-commit="c7"]').hasAttribute('data-vzf-seek'), 'a commit anchor only ever seeks').toBe(true);
     expect(anchorIn('[data-ref-bookmark="b1"]').hasAttribute('data-vzf-seek'), 'so does a bookmark anchor').toBe(true);
     expect(anchorIn('[data-ref-saved="p1"]').hasAttribute('data-vzf-seek'), 'applying a saved selection is an act, not a seek').toBe(false);

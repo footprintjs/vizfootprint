@@ -6,7 +6,7 @@ import { dispatch, need, paths, pickSouth, savedBig, twoPaths, twoSteps } from '
 import type { Performance } from './measure.js';
 
 /** Where the cursor is said: the time bar's own words, and the pill that says the past is being viewed. */
-const cursorAt = (id: string): Pick<Performance, 'drawn' | 'shows'> => ({ drawn: { [`"cursor":"${id}"`]: `cursor #${id}` }, shows: { 'time bar': [`"cursor":"${id}"`], 'path pill': [] } });
+export const cursorAt = (id: string): Pick<Performance, 'drawn' | 'shows'> => ({ drawn: { [`"cursor":"${id}"`]: `cursor #${id}` }, shows: { 'time bar': [`"cursor":"${id}"`], 'path pill': [] } });
 
 export const HISTORY_ACTS: Readonly<Record<string, Performance>> = {
   // ── the history ──

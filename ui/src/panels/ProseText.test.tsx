@@ -19,7 +19,7 @@ describe('pieces', () => {
 });
 
 describe('ProseText', () => {
-  it('renders anchors that describe and go to their target; a bookmark goes to onBookmark by its bookmark ID; a label overrides the words', () => {
+  it('each cited phrase is its own link: its words are the button, it goes to its target, the tooltip names what it reaches; a bookmark goes to onBookmark by its bookmark ID', () => {
     const onSeek = vi.fn();
     const onBookmark = vi.fn();
     render(
@@ -31,25 +31,31 @@ describe('ProseText', () => {
         onBookmark={onBookmark}
       />,
     );
-    const a1 = screen.getByRole('button', { name: 'go to commit #c1' });
+    const a1 = screen.getByRole('button', { name: 'Oklahoma' });
     expect(a1.getAttribute('title')).toBe('commit #c1: select kind = state');
     fireEvent.click(a1);
     expect(onSeek).toHaveBeenCalledWith('c1');
-    fireEvent.click(screen.getByRole('button', { name: 'go to bookmark "week 1"' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Texas' }));
     expect(onBookmark).toHaveBeenCalledWith('b1'); // the ID travels, never the name
-    expect(screen.getByRole('button', { name: 'go to commit #c2' }).getAttribute('title')).toBe('see the run');
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['1', '2', '3']);
+    expect(screen.getByRole('button', { name: 'Texas' }).getAttribute('title')).toBe('bookmark "week 1"');
+    expect(screen.getByRole('button', { name: 'follows' }).getAttribute('title')).toBe('commit #c2: see the run'); // the label the link was made with wins over the host's words
+    // one control per ref, and no numbered anchor beside it any more: the phrase IS the link
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Oklahoma', 'Texas', 'follows']);
+    expect(document.querySelector('.vzf-prosetext')?.textContent).toBe('Oklahoma leads; Texas follows.');
   });
-  it('a ref with no target still renders, as an anchor that goes nowhere', () => {
+  it('a ref with no target still renders, as a link that goes nowhere', () => {
     const onSeek = vi.fn();
     render(<ProseText text="ab" refs={[{ span: [0, 1] }]} onSeek={onSeek} />);
-    fireEvent.click(screen.getByRole('button', { name: 'go to bookmark ""' }));
+    const a = screen.getByRole('button', { name: 'a' });
+    expect(a.getAttribute('title')).toBe('bookmark ""');
+    expect(a.hasAttribute('data-vzf-seek')).toBe(false); // it goes nowhere, so it promises no navigation
+    fireEvent.click(a);
     expect(onSeek).not.toHaveBeenCalled();
   });
-  it('without handlers the anchors are inert', () => {
+  it('without handlers the links are inert', () => {
     render(<ProseText text="ab" refs={[{ span: [0, 1], commit: 'c' }, { span: [1, 2], bookmark: 'b' }]} className="mine" />);
-    fireEvent.click(screen.getByRole('button', { name: 'go to commit #c' }));
-    fireEvent.click(screen.getByRole('button', { name: 'go to bookmark "b"' }));
+    fireEvent.click(screen.getByRole('button', { name: 'a' }));
+    fireEvent.click(screen.getByRole('button', { name: 'b' }));
     expect(document.querySelector('.vzf-prosetext.mine')).toBeTruthy();
   });
 });
@@ -118,20 +124,20 @@ describe('ProseText with markdown on', () => {
     // the model wrote **South Atlantic** and cited "South Atlantic" — the span sits inside the markers
     render(<ProseText markdown text="**South Atlantic** leads." refs={[{ span: [2, 16], commit: 's67' }]} />);
     const root = document.querySelector('.vzf-prosetext') as HTMLElement;
-    expect(root.textContent).toBe('South Atlantic1 leads.'); // no asterisks anywhere
-    expect(root.querySelector('.vzf-prosetext-ref strong')?.textContent).toBe('South Atlantic');
+    expect(root.textContent).toBe('South Atlantic leads.'); // no asterisks anywhere
+    expect(root.querySelector('button.vzf-phrase strong')?.textContent).toBe('South Atlantic');
   });
   it('a span that INCLUDES the markers reads the same way', () => {
     render(<ProseText markdown text="**South Atlantic** leads." refs={[{ span: [0, 18], commit: 's67' }]} />);
     const root = document.querySelector('.vzf-prosetext') as HTMLElement;
-    expect(root.textContent).toBe('South Atlantic1 leads.');
-    expect(root.querySelector('.vzf-prosetext-ref strong')?.textContent).toBe('South Atlantic');
+    expect(root.textContent).toBe('South Atlantic leads.');
+    expect(root.querySelector('button.vzf-phrase strong')?.textContent).toBe('South Atlantic');
   });
   it('a link inside `code`, and the marks outside a ref', () => {
     render(<ProseText markdown text="I ran `casesByArea` over the **present cells**." refs={[{ span: [7, 18], commit: 's70' }]} />);
     const root = document.querySelector('.vzf-prosetext') as HTMLElement;
-    expect(root.textContent).toBe('I ran casesByArea1 over the present cells.');
-    expect(root.querySelector('.vzf-prosetext-ref code')?.textContent).toBe('casesByArea');
+    expect(root.textContent).toBe('I ran casesByArea over the present cells.');
+    expect(root.querySelector('button.vzf-phrase code')?.textContent).toBe('casesByArea');
     expect(root.querySelector('strong')?.textContent).toBe('present cells');
   });
   it('off by default: the markers stay on the screen exactly as the author wrote them', () => {

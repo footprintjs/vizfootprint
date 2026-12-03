@@ -58,16 +58,16 @@ Three things the measurement leaves out on purpose, so that they are not mistake
 
 <!-- loop-table:start (printed from table.ts by readme.ts: do not edit by hand) -->
 
-## The table: 59 rows
+## The table: 61 rows
 
 | | yes | no | not applicable |
 |---|---|---|---|
-| recorded | 42 | 16 | 1 |
-| reaches the agent | 51 | 7 | 1 |
-| the agent can do it | 40 | 18 | 1 |
-| shows on screen | 37 | 20 | 2 |
+| recorded | 42 | 17 | 2 |
+| reaches the agent | 52 | 7 | 2 |
+| the agent can do it | 41 | 18 | 2 |
+| shows on screen | 38 | 20 | 3 |
 
-Gaps by card: L2 0, L3 29, L4 0, new 32.
+Gaps by card: L2 0, L3 30, L4 0, new 32.
 
 | row | what a person does | recorded | reaches the agent | the agent can do it | shows on screen |
 |---|---|---|---|---|---|
@@ -104,6 +104,8 @@ Gaps by card: L2 0, L3 29, L4 0, new 32.
 | `accept-proposal` | Accept proposed words | yes | yes | **no** (new) | **no** (new) |
 | `decline-proposal` | Decline proposed words, with a reason | yes | yes | **no** (new) | **no** (new) |
 | `note` | Write a note on the dashboard | yes | yes | yes | yes |
+| `phrase-seek` | Click a cited phrase in a note | **no** (L3) | yes | yes | yes |
+| `point-phrase` | Point at a cited phrase in a note | not applicable | not applicable | not applicable | not applicable |
 | `annotate` | Leave an annotation on a chart | yes | yes | yes | yes |
 | `analyze` | Run a declared analysis | yes | yes | yes | yes |
 | `add-column` | Add a computed column | yes | yes | **no** (new) | **no** (new) |
@@ -364,6 +366,20 @@ Gaps by card: L2 0, L3 29, L4 0, new 32.
 - the agent can do it: yes. 1 call (viz.dispatch describe) ends in the person's state; every entry it added names agent; it also leaves basis (what an agent's words rest on, which the library demands of an agent only): notes.prose.record is {"text":"Coffee sells in bigger orders.","author":"who"} for the person and {"text":"Coffee sells in bigger orders.","author":"who","basis":{"columns":["units"]}} for the agent (the same at commits.value)
 - shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, note n1; note n1 says what was done
 
+**`phrase-seek`** Click a cited phrase in a note
+
+- recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user, the only record that names who acted: a host opens it with openOrderedHistory
+- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: seek by user; selection changes: unavailable before the gesture (unsupported-value); since: notes, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them)
+- the agent can do it: yes. 1 call (viz.fork) ends in the person's state; no entry it added names who acted, as none of the person's does
+- shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
+
+**`point-phrase`** Point at a cited phrase in a note
+
+- recorded: not applicable: pointing at a cited phrase is never an act on a screen shared with an agent: it tells the host (`ProseTextProps.onPoint`) and moves nothing (`ui/src/panels/PhraseLink.tsx`). Measured: nothing in the log, the stores or the path events; opt-in journal: nothing
+- reaches the agent: not applicable: pointing at a cited phrase is never an act on a screen shared with an agent: it tells the host (`ProseTextProps.onPoint`) and moves nothing (`ui/src/panels/PhraseLink.tsx`). Measured: acts page: unavailable (unsupported-value); recent acts: no new act; selection changes: unavailable before the gesture (unsupported-value); since: nothing moved; not told: point
+- the agent can do it: not applicable: pointing at a cited phrase is never an act on a screen shared with an agent: it tells the host (`ProseTextProps.onPoint`) and moves nothing (`ui/src/panels/PhraseLink.tsx`). Measured: no sequence of the port's tools reaches it: pointing is not an act a tool can make
+- shows on screen: not applicable: pointing at a cited phrase is never an act on a screen shared with an agent: it tells the host (`ProseTextProps.onPoint`) and moves nothing (`ui/src/panels/PhraseLink.tsx`). Measured: no tool call to show; a pointer and the focus on a cited phrase: the host is told 2 times, and nothing seeks
+
 **`annotate`** Leave an annotation on a chart
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: annotate by user
@@ -554,7 +570,7 @@ Gaps by card: L2 0, L3 29, L4 0, new 32.
 | session: the session's own doors | `src/session/session.ts · interface InteractionSession` | 54 | 21 | 33 | 0 |
 | callback: what a renderer can say to its host | `ui/src/contract/types.ts · interface RendererCallbacks` | 4 | 4 | 0 | 0 |
 | emission: the kinds of selection a renderer can emit | `ui/src/contract/types.ts · type EmissionKind` | 5 | 5 | 0 | 0 |
-| prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker` | 114 | 84 | 28 | 2 |
+| prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker` | 119 | 89 | 28 | 2 |
 | tool: the agent's tools | `vizfootprint/agent · vizToolDescriptors({ selectionHistory: true }) and openRecentActs(...).descriptor()` | 11 | 6 | 5 | 0 |
 | enum: every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...) | `the same descriptors · every `enum` of every tool's inputSchema` | 39 | 31 | 3 | 5 |
 | act: the kinds of act the ordered journal names | `vizfootprint/session · ORDERED_ACT_KINDS` | 20 | 19 | 1 | 0 |
