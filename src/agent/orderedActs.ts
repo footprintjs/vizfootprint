@@ -4,7 +4,8 @@ import type { VizToolCallContext, VizToolResult, VizToolsOptions } from './port.
 type ActsRequest = 'overview' | 'unreadable' | 'invalid-acts' | 'acts';
 
 interface ActsAdmission {
-  readonly unreadableOverview: () => VizToolResult;
+  /** The overview route's own answer to arguments it cannot read: it reads its grant first, so it may be a promise. */
+  readonly unreadableOverview: () => VizToolResult | Promise<VizToolResult>;
   readonly rejectActs: () => VizToolResult | undefined;
 }
 
@@ -36,7 +37,7 @@ function classify(args: Record<string, unknown>): ActsRequest {
 
 /** Only the host can name a delivery. Ordinary state projections keep their existing handler. */
 export function orderedActsPart(session: InteractionSession, reader: VizToolsOptions['acts'],
-  args: Record<string, unknown>, context?: VizToolCallContext, admission?: ActsAdmission): VizToolResult | undefined {
+  args: Record<string, unknown>, context?: VizToolCallContext, admission?: ActsAdmission): VizToolResult | Promise<VizToolResult> | undefined {
   if (!reader) return undefined;
   const request = classify(args);
   if (request === 'overview') return undefined;

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
 import { vizAsTools, applySurfaceDelta } from 'vizfootprint/agent';
-import { bytes, fixture, nativeCounters, overview, page, readAll, refused, unavailable } from './public.coverage.helpers.mjs';
+import { bytes, fixture, nativeCounters, notHeld, overview, page, readAll, refused, unavailable } from './public.coverage.helpers.mjs';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -48,7 +48,7 @@ it('reconstructs exactly 500 native events and preserves an actual outstanding o
   const wireDigest = createHash('sha256').update(normalized).digest('hex');
   console.log(JSON.stringify({ fixture: 500, initialWork, pageVisits: 480, wireDigest,
     overviewBytes: bytes(reply), maxPageBytes: Math.max(...all.pages.map(bytes)), pages: all.pages.length }));
-  expect(initialWork).toEqual({ copies: 0, copiedRows: 0, visits: 20, lengths: 2 });
+  expect(initialWork).toEqual({ copies: 0, copiedRows: 0, visits: 20, lengths: 1 });
 });
 
 it('interleaves two actual planned tails and keeps their paging boundaries and retry bytes', async () => {
@@ -91,17 +91,17 @@ it('retires a live reference on grant replacement, eviction, disposal and foreig
   const first = await overview(port);
   const token = first.pathEventsPage.after;
   expect((await page(port, token, 1)).events).toHaveLength(1);
-  expect(await page(portFor(16000), token)).toStrictEqual(unavailable);
+  expect(await page(portFor(16000), token)).toStrictEqual(notHeld);
   const counters = nativeCounters();
   const original = current();
   f.grant(Object.freeze({ ...original }));
-  expect(await page(port, token)).toStrictEqual(unavailable);
+  expect(await page(port, token)).toStrictEqual(notHeld);
   f.grant(original);
-  expect(await page(port, token)).toStrictEqual(unavailable);
+  expect(await page(port, token)).toStrictEqual(notHeld);
   expect(counters.snapshot()).toEqual({ copies: 0, copiedRows: 0, visits: 0, lengths: 0 });
   const next = await overview(port);
   for (let i = 0; i < 4; i++) await overview(port);
-  expect(await page(port, next.pathEventsPage.after)).toStrictEqual(unavailable);
+  expect(await page(port, next.pathEventsPage.after)).toStrictEqual(notHeld);
   const last = await overview(port);
   port.pathEventPaging.dispose();
   expect(await page(port, last.pathEventsPage.after)).toStrictEqual(unavailable);
@@ -125,5 +125,5 @@ it('leaves opt-out descriptors and path actions unchanged', async () => {
   const output = await overview(port);
   expect(output.pathEventsPage.after).toBeNull();
   expect(output.paths.events).toHaveLength(2);
-  expect(await page(port, '00000000-0000-4000-8000-000000000000')).toStrictEqual(unavailable);
+  expect(await page(port, '00000000-0000-4000-8000-000000000000')).toStrictEqual(notHeld);
 });

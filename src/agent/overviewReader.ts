@@ -9,8 +9,10 @@ import { SURFACE_PARTS } from './surfaceParts.js';
 import { narrowParts, type OverviewPositionDisclosure } from './narrow.js';
 import type { OverviewReadGrant } from './port.js';
 import { planOverview, type PendingOverview } from './overviewBudget/plan.js';
-import type { OverviewRequest } from './overviewBudget/request.js';
-import { MIN_OVERVIEW_BYTES, overviewRefusal } from './overviewBudget/wire.js';
+import { newPosition } from './overviewBudget/position.js';
+import { refusalSentence, type Cause } from './overviewBudget/refusal.js';
+import type { OverviewAsk, OverviewRequest } from './overviewBudget/request.js';
+import { MIN_OVERVIEW_BYTES, overviewRefusal, withDetail } from './overviewBudget/wire.js';
 
 export const LENS_MEMO_DEPTH = 4;
 export type FullOverview = Record<string, unknown> & { asOf: string; basis: AnswerBasis };
@@ -83,13 +85,22 @@ class OverviewMemo {
     return undefined;
   }
 
-  prepareBudgeted(raw: FullOverview, asked: OverviewRequest, maxBytes: number): PendingOverview | undefined {
+  /**
+   * The planned reply, or why there is none. A delta from a held position
+   * that is not served keeps its refusal bare for now (`refused: undefined`):
+   * the delta door is being changed elsewhere. Anything else the planner
+   * cannot serve is a request whose answer does not fit the budget.
+   */
+  prepareBudgeted(raw: FullOverview, asked: OverviewRequest, maxBytes: number): PendingOverview | { readonly refused: Cause | undefined } {
     const snapshot = JSON.stringify(raw);
     const full = JSON.parse(snapshot) as FullOverview;
     const held = asked.since === undefined ? undefined : this.entries.get(asked.since);
     const prior = typeof held === 'string' ? JSON.parse(held) as FullOverview : undefined;
-    return planOverview(full, snapshot, asked, prior,
-      () => this.existingPosition(snapshot) ?? 'r-' + crypto.randomUUID(), maxBytes);
+    const planned = planOverview(full, snapshot, asked, prior,
+      () => this.existingPosition(snapshot) ?? newPosition(), maxBytes);
+    if (planned) return planned;
+    const deltaAsked = asked.of === undefined && prior !== undefined;
+    return { refused: deltaAsked ? undefined : { why: 'budget', maxBytes } };
   }
 
   publishPosition(position: PendingOverview['position']): void {
@@ -102,7 +113,7 @@ class OverviewMemo {
     if (this.exact) {
       const existing = this.existingPosition(bytes);
       if (existing) return { ...full.basis, readPosition: existing };
-      const position = 'r-' + crypto.randomUUID();
+      const position = newPosition();
       this.insert(position, bytes);
       return { ...full.basis, readPosition: position };
     }
@@ -163,6 +174,18 @@ function scopedMemo(session: InteractionSession, current: () => OverviewReadGran
   };
 }
 
+type Served = Promise<Record<string, unknown>>;
+
+/**
+ * With a byte budget the reader takes the request as a question it asks
+ * itself, AFTER it has read the grant: a caller with no grant is refused
+ * before its arguments are judged, and bare. Every other refusal says why,
+ * when the sentence fits the budget (`./overviewBudget/refusal.ts`).
+ */
+export function overviewReader(session: InteractionSession, allowActors: boolean,
+  current: (() => OverviewReadGrant | undefined) | undefined, maxBytes: number, origins?: boolean): (ask: OverviewAsk) => Served;
+export function overviewReader(session: InteractionSession, allowActors: boolean,
+  current: (() => OverviewReadGrant | undefined) | undefined, maxBytes?: undefined, origins?: boolean): (asked: OverviewRequest) => Served;
 export function overviewReader(session: InteractionSession, allowActors: boolean,
   current: (() => OverviewReadGrant | undefined) | undefined, maxBytes?: number, origins = false) {
   if (origins && !current) throw new Error('path origins require an exact-position reader');
@@ -171,20 +194,25 @@ export function overviewReader(session: InteractionSession, allowActors: boolean
       throw new RangeError('An overview budget requires a read grant callback and an integer of at least ' + MIN_OVERVIEW_BYTES + ' bytes.');
     }
     const authorized = scopedMemo(session, current, allowActors, origins, true);
-    return async (asked: OverviewRequest) => {
+    return async (ask: OverviewAsk) => {
       const initial = authorized();
       if (!initial || (origins && !canReadOrigins(session, initial.origins))) return overviewRefusal();
       const stillAuthorized = () => authorized() === initial && (!origins || canReadOrigins(session, initial.origins));
+      const saying = (cause: Cause) => withDetail(overviewRefusal(), refusalSentence(cause), maxBytes);
+      const why = (cause: Cause) => stillAuthorized() ? saying(cause) : overviewRefusal();
+      const asked = ask();
+      if ('refused' in asked) return why(asked.refused);
       try {
         const raw = await fullAnswer(session, initial.memo.selectionActors);
         if (!stillAuthorized()) return overviewRefusal();
         const full = origins ? withOrigins(raw, initial.origins) : raw;
         const pending = initial.memo.prepareBudgeted(full, asked, maxBytes);
-        if (!stillAuthorized() || !pending) return overviewRefusal();
+        if (!stillAuthorized()) return overviewRefusal();
+        if ('refused' in pending) return pending.refused ? saying(pending.refused) : overviewRefusal();
         initial.memo.publishPosition(pending.position);
         return pending.reply;
       } catch {
-        return overviewRefusal();
+        return why({ why: 'failed' });
       }
     };
   }

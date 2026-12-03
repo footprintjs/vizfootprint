@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { BranchRefs } from 'vizfootprint/branches';
 import { pathEventAt } from '../../branches/pathEventAccess.js';
-import { bytes, fixture, nativeCounters, overview, page, refused, unavailable } from './public.coverage.helpers.mjs';
+import { because, bytes, fixture, nativeCounters, notHeld, overview, page, refused, tooLarge, unavailable } from './public.coverage.helpers.mjs';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -23,7 +23,7 @@ it('does no native work under withheld permission or when paths are excluded', a
   expect(counts.snapshot()).toEqual(work(0));
 });
 
-it('checks the native count before overview work and at the final capture', async () => {
+it('reads the native count once, at the capture, whatever it is', async () => {
   const { session, port } = await fixture(1);
   let name = 'main';
   function rename() {
@@ -35,20 +35,20 @@ it('checks the native count before overview work and at the final capture', asyn
   const counts = nativeCounters();
   const eligible = await overview(port);
   expect(eligible.pathEventsPage.eventsTotal).toBe(1024);
-  expect(counts.snapshot()).toEqual(work(2, 20));
+  expect(counts.snapshot()).toEqual(work(1, 20));
   counts.reset();
   const undergoing = overview(port);
-  expect(counts.snapshot()).toEqual(work(1));
+  expect(counts.snapshot()).toEqual(work(0));
   rename();
-  expect(await undergoing).toStrictEqual(refused);
-  expect(counts.snapshot()).toEqual(work(2));
+  // the cut is taken at the capture, so it covers the event that landed while the overview was built
+  expect((await undergoing).pathEventsPage).toMatchObject({ eventsTotal: 1025, tailFrom: 1005 });
+  expect(counts.snapshot()).toEqual(work(1, 20));
   counts.reset();
-  expect(await overview(port)).toStrictEqual(refused);
-  expect(counts.snapshot()).toEqual(work(1));
+  expect((await overview(port)).pathEventsPage.eventsTotal).toBe(1025);
+  expect(counts.snapshot()).toEqual(work(1, 20));
   counts.reset();
   expect((await page(port, eligible.pathEventsPage.after, 1)).events).toHaveLength(1);
   expect(counts.snapshot()).toEqual(work(0, 1));
-  console.log(JSON.stringify({ limit: 1024, overLimit: work(1), growthDuringBuild: work(2) }));
 });
 
 it('publishes a reference with no indexed work when path metadata does not fit', async () => {
@@ -62,7 +62,7 @@ it('publishes a reference with no indexed work when path metadata does not fit',
   expect(reply.paths).toBeUndefined();
   expect(reply.pathEventsPage).toMatchObject({ eventsTotal: 86, tailFrom: 86 });
   expect(bytes(reply)).toBeLessThanOrEqual(cap);
-  expect(counts.snapshot()).toEqual(work(2));
+  expect(counts.snapshot()).toEqual(work(1));
   expect((await page(port, reply.pathEventsPage.after)).events).toHaveLength(20);
   console.log(JSON.stringify({ noInlineTail: true, cap, overviewBytes: bytes(reply), rowVisits: 0 }));
 });
@@ -88,10 +88,10 @@ it('charges the escaped whole envelope before serving an intact raw row', async 
   expect(visits).toHaveBeenCalledTimes(1);
   bytesAdded += 'a';
   visits.mockClear();
-  expect(await page(port, after)).toStrictEqual({ ok: false, reason: 'PATH_EVENT_TOO_LARGE' });
+  expect(await page(port, after)).toStrictEqual(tooLarge(0));
   expect(visits).toHaveBeenCalledTimes(1);
   bytesAdded = 'x'.repeat(8193);
-  expect(await page(port, after)).toStrictEqual({ ok: false, reason: 'PATH_EVENT_TOO_LARGE' });
+  expect(await page(port, after)).toStrictEqual(tooLarge(0));
   bytesAdded = extra;
   expect(await page(port, after)).toStrictEqual(exact);
   console.log(JSON.stringify({ exactEnvelopeBytes: bytes(exact), firstOversizeVisits: 1 }));
@@ -110,7 +110,7 @@ it('stops at the first later row that fails packing and retains its exact positi
   expect(first.events).toHaveLength(1);
   expect(first.next).not.toBeNull();
   visits.mockClear();
-  expect(await page(port, first.next)).toStrictEqual({ ok: false, reason: 'PATH_EVENT_TOO_LARGE' });
+  expect(await page(port, first.next)).toStrictEqual(tooLarge(1));
   expect(visits.mock.calls).toStrictEqual([[1]]);
   expect(await page(port, after)).toStrictEqual(first);
 });
@@ -121,16 +121,21 @@ it('rejects malformed and foreign positions before accessing the native prefix',
   const { after: token } = (await overview(f.port)).pathEventsPage;
   const counters = nativeCounters();
   const getter = vi.fn(() => { throw new Error('read'); });
-  const malformed = [{ action: 'events', after: token, extra: true }, { action: 'events', after: token, max: 21 },
-    { action: 'events', after: token, max: 0 }, { action: 'events', after: token, max: 1.5 },
-    { action: 'events', after: 'x'.repeat(37) },
-    { action: 'events', get after() { return getter(); } },
-    { after: token },
-    { get action() { return getter(); }, after: token },
-    new Proxy({}, { getOwnPropertyDescriptor: getter })];
-  for (const args of malformed) expect(await f.port.call('viz.paths', args)).toStrictEqual(unavailable);
+  const takes = ['action', 'after', 'max'];
+  const malformed = [
+    [{ action: 'events', after: token, extra: true }, { why: 'unlisted', keys: ['extra'], takes }],
+    [{ action: 'events', after: token, max: 21 }, { why: 'max', most: 20 }],
+    [{ action: 'events', after: token, max: 0 }, { why: 'max', most: 20 }],
+    [{ action: 'events', after: token, max: 1.5 }, { why: 'max', most: 20 }],
+    [{ action: 'events', after: 'x'.repeat(37) }, { why: 'after' }],
+    [{ action: 'events', get after() { return getter(); } }, { why: 'after' }],
+    [{ after: token }, { why: 'action' }],
+    [{ get action() { return getter(); }, after: token }, { why: 'action' }],
+    [new Proxy({}, { getOwnPropertyDescriptor: getter }), { why: 'action' }],
+  ];
+  for (const [args, cause] of malformed) expect(await f.port.call('viz.paths', args)).toStrictEqual(because(unavailable, cause));
   expect(getter).toHaveBeenCalledTimes(1);
-  expect(await page(g.port, token)).toStrictEqual(unavailable);
+  expect(await page(g.port, token)).toStrictEqual(notHeld);
   expect(counters.snapshot()).toEqual(work(0));
   expect((await f.port.call('viz.paths', { action: 'events', after: token })).events).toHaveLength(5);
 });

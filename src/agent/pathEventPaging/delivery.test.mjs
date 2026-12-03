@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { mcpServer } from 'vizfootprint/mcp';
 import { BranchRefs } from 'vizfootprint/branches';
 import { hydrateNavigation } from '../../session/orderedHistory/recording.js';
-import { fixture, nativeCounters, overview, page, readAll, refused, unavailable } from './public.coverage.helpers.mjs';
+import { fixture, nativeCounters, notHeld, overview, page, readAll, refused, staleCut, unavailable } from './public.coverage.helpers.mjs';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -43,9 +43,10 @@ it('refuses an overview when the grant is withdrawn during its awaited build', a
   const inFlight = overview(f.port);
   f.grant(undefined);
   expect(await inFlight).toStrictEqual(refused);
-  expect(counts.snapshot()).toEqual({ copies: 0, copiedRows: 0, visits: 0, lengths: 1 });
+  expect(counts.snapshot()).toEqual({ copies: 0, copiedRows: 0, visits: 0, lengths: 0 });
   f.grant(grant);
-  expect(await page(f.port, after)).toStrictEqual(unavailable);
+  // the grant stands again, so the refusal says why: the withdrawal dropped the continuation
+  expect(await page(f.port, after)).toStrictEqual(notHeld);
 });
 
 it('uses the original recipient and grant at an actual host enqueue', async () => {
@@ -85,13 +86,13 @@ it('uses the original recipient and grant at an actual host enqueue', async () =
     expect(receiveMessageOnPort(channels[1].port2)).toBeUndefined();
     const old = after;
     f.grant(Object.freeze({ ...grant, revision: '2' }));
-    expect(await page(f.port, old)).toStrictEqual(unavailable);
+    expect(await page(f.port, old)).toStrictEqual(notHeld);
     after = (await overview(f.port)).pathEventsPage.after;
     const replacedGrant = await prepare();
     f.grant(Object.freeze({ ...f.current() }));
     expect(replacedGrant.enqueue()).toBe(false);
     expect(receiveMessageOnPort(channels[1].port2)).toBeUndefined();
-    expect(await page(f.port, after)).toStrictEqual(unavailable);
+    expect(await page(f.port, after)).toStrictEqual(notHeld);
     after = (await overview(f.port)).pathEventsPage.after;
     const sentFirst = await prepare();
     expect(sentFirst.enqueue()).toBe(true);
@@ -126,8 +127,8 @@ it('retires a cut after same-session native journal replacement with the same he
   for (const record of session.log.records) replacement.noteCommit(record);
   expect(replacement.events()).toHaveLength(27);
   session[hydrateNavigation](replacement, ids.at(-1), ids.at(-1), 0);
-  expect(await page(port, reply.pathEventsPage.after)).toStrictEqual(unavailable);
-  const fresh = await overview(port);
+  expect(await page(port, reply.pathEventsPage.after)).toStrictEqual(staleCut);
+  const fresh = await overview(port); // what the refusal says to do
   expect(fresh.pathEventsPage.eventsTotal).toBe(reply.pathEventsPage.eventsTotal);
   expect(fresh.pathEventsPage.cut).not.toBe(reply.pathEventsPage.cut);
   expect((await readAll(port, fresh)).events).toEqual(replacement.events());
