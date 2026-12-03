@@ -49,7 +49,9 @@ let members: readonly string[];
 beforeAll(async () => {
   registries = readRegistries((await openWorld()).journal);
   members = Object.values(registries).flatMap((registry) => registry.members);
-});
+  // Reading the registries type-checks `ui/src` once (seconds alone, longer inside the whole suite under coverage),
+  // so the hook gets two minutes, not the 10 s a hook gets by default (one hosted run timed out there).
+}, 120_000);
 
 const underRows = (): string[] => Object.values(DOORS).flat();
 const asideNames = (): string[] => [...NOT_ACTS, ...NOT_MEASURED].flatMap((aside) => aside.members);
