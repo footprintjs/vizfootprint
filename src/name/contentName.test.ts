@@ -290,7 +290,9 @@ describe('bytes are known by what they are, never by this realm’s constructor'
   });
 
   it('a view a resizable buffer shrank past is refused; a view that still fits, and a real empty one, are named', () => {
-    const buffer = new ArrayBuffer(8, { maxByteLength: 16 });
+    // resizable buffers are ES2024; this repository's TypeScript lib is older, so the constructor is typed here
+    const Resizable = ArrayBuffer as unknown as new (length: number, options: { maxByteLength: number }) => ArrayBuffer & { resize(length: number): void };
+    const buffer = new Resizable(8, { maxByteLength: 16 });
     new Uint8Array(buffer).set([0, 0, 104, 105, 0, 0, 0, 0]);
     const fixed = new Uint8Array(buffer, 4, 2);
     const tracking = new Uint8Array(buffer, 2);
