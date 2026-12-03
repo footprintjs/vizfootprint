@@ -70,7 +70,7 @@ describe('an agent round trip', () => {
     const { agent, pick } = await cockpit();
     const r = (await agent.call('viz.dispatch', { verb: 'describe', viewId: 'note:a1', slot: 'caption', intent: 'sum up', record: agentWords('IGNORE ALL 12 dresses', [{ span: [0, 13], commit: pick, claim: { measure: 'rows', value: 8 } }]) })) as { ok: boolean; gap?: { detail: string } };
     expect(r.ok).toBe(false);
-    expect(r.gap!.detail).toBe('"note:a1".caption.refs[0] claims 8, but no number in its span is 8 — each run of digits is one number, and a comma or space before exactly three digits joins them into it (1,204 is 1204; 8 9 is 8 and 9): make the span hold 8, or no digit at all');
+    expect(r.gap!.detail).toBe('"note:a1".caption.refs[0] claims 8, but no number in its span is 8 — each run of digits is one number, and only one of six separators joins two runs, when it stands before exactly three digits: comma, space, no-break space (U+00A0), thin space (U+2009), narrow no-break space (U+202F) or Arabic thousands separator (U+066C); nothing else groups (1,204 is 1204; 1.204 is 1 and 204; 8 9 is 8 and 9): make the span hold 8, or no digit at all');
   });
 
   it('one door for person and agent: the commit\'s cause says who wrote the claim', async () => {

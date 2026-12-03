@@ -12,14 +12,15 @@
  * | claim on a bookmark the store does not hold, or at the def door | admitted                  | `claim-bookmark` (cite the commit it marks) and `ref-bookmark` when not held |
  * | unknown measure                                  | admitted                              | `claim-measure`                         |
  * | value -1, 1.5, "3", NaN, 2^53                    | admitted                              | `claim-value`                           |
- * | digits in the span disagree with the value (any script's digits; `8 9` is two numbers, `1,204` one) | admitted | `claim-digits`                |
+ * | digits in the span disagree with the value (any script's digits; `8 9` is two numbers, `1,204` one, `1.204` two) | admitted | `claim-digits`       |
+ * | a number grouped by one of the six separators (`,` space U+00A0 U+2009 U+202F U+066C), and `Intl` fr-FR / ar-EG output | admitted | admitted       |
  * | table not a string                               | admitted                              | `claim-table` (must be a table name)    |
  * | table the dashboard does not hold                | admitted                              | `claim-table` (lists the tables)        |
  * | no table on a dashboard with several             | admitted                              | `claim-table` (name one)                |
  * | no table on a dashboard with one; tables unknown | admitted                              | admitted                                |
  */
 import { describe, expect, it } from 'vitest';
-import { spanDigitsAgree } from './claim.js';
+import { GROUPING_SEPARATORS, spanDigitsAgree } from './claim.js';
 import { validateProseRecord, type ProseWorld } from './validate.js';
 
 const WORLD: ProseWorld = { tables: ['sales'] };
@@ -71,7 +72,7 @@ describe('each refusal in its own sentence', () => {
     }
   });
   it('a span whose digits disagree with the value', () => {
-    expect(judge(rows(3))).toEqual([['claim-digits', '"note:n1".caption.refs[0] claims 3, but no number in its span is 3 — each run of digits is one number, and a comma or space before exactly three digits joins them into it (1,204 is 1204; 8 9 is 8 and 9): make the span hold 3, or no digit at all']]);
+    expect(judge(rows(3))).toEqual([['claim-digits', '"note:n1".caption.refs[0] claims 3, but no number in its span is 3 — each run of digits is one number, and only one of six separators joins two runs, when it stands before exactly three digits: comma, space, no-break space (U+00A0), thin space (U+2009), narrow no-break space (U+202F) or Arabic thousands separator (U+066C); nothing else groups (1,204 is 1204; 1.204 is 1 and 204; 8 9 is 8 and 9): make the span hold 3, or no digit at all']]);
   });
   it('a table that is not a name, one the dashboard does not hold, and none on a dashboard with several', () => {
     expect(judge(rows(8, { table: 7 }))).toEqual([['claim-table', '"note:n1".caption.refs[0].claim.table must be a table name']]);
@@ -142,6 +143,31 @@ describe('THE DIGIT RULE', () => {
       const grouped = `${written(String(Math.floor(value / 1000)))},${written(String(value % 1000).padStart(3, '0'))}`;
       expect([spanDigitsAgree(`${written(String(value))} rows`, value), spanDigitsAgree(grouped, value), spanDigitsAgree(written(String(value)), value + 1)]).toEqual([true, true, false]);
     }
+  });
+
+  it('the six grouping separators, each between a digit and exactly three digits; nothing else groups', () => {
+    expect(GROUPING_SEPARATORS.map((sep) => sep.code)).toEqual(['U+002C', 'U+0020', 'U+00A0', 'U+2009', 'U+202F', 'U+066C']);
+    for (const { char, code } of GROUPING_SEPARATORS) {
+      // joins before three digits (1204, not 204); before two it ends the run (20, not 120)
+      expect([code, spanDigitsAgree(`1${char}204`, 1204), spanDigitsAgree(`1${char}204`, 204), spanDigitsAgree(`1${char}20`, 20), spanDigitsAgree(`1${char}20`, 120)]).toEqual([code, true, false, true, false]);
+    }
+    // every other punctuation or space character ends the run: a period, an apostrophe, a middle dot, an ideographic space, an Arabic decimal separator …
+    for (const char of ['.', "'", '\u2019', '\u00B7', '\u3000', '\u066B', '\u2007', '\u2008', '_', '-']) expect([char, spanDigitsAgree(`1${char}204`, 1204)]).toEqual([char, false]);
+  });
+
+  it('the platform\'s own number formatting is accepted for its value: Intl fr-FR (U+202F) and ar-EG (Arabic-Indic digits, U+066C)', () => {
+    for (const locale of ['fr-FR', 'ar-EG']) {
+      for (const value of [1204, 1234567]) {
+        const written = new Intl.NumberFormat(locale).format(value);
+        expect([locale, written, spanDigitsAgree(written, value)]).toEqual([locale, written, true]);
+        expect(validateProseRecord('note:n1', 'caption', { text: `${written} rows`, author: { kind: 'human' }, refs: [{ span: [0, written.length], commit: 's1', claim: { measure: 'rows', value } }] }, WORLD)).toEqual([]);
+      }
+    }
+  });
+
+  it('a period does not group: "1.204 rows" claiming 1204 is refused, as 1 and 204', () => {
+    expect(validateProseRecord('note:n1', 'caption', { text: '1.204 rows', author: { kind: 'human' }, refs: [{ span: [0, 5], commit: 's1', claim: { measure: 'rows', value: 1204 } }] }, WORLD).map((p) => p.rule)).toEqual(['claim-digits']);
+    expect([spanDigitsAgree('1.204', 1), spanDigitsAgree('1.204', 204)]).toEqual([true, true]);
   });
 
   it('the refusal is true for the span it refuses: a script\'s digits are numbers too', () => {

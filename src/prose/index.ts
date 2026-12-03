@@ -7,7 +7,7 @@ export { DASHBOARD_PROSE_ID, NOTE_PROSE_PREFIX, isNoteSubject, PROSE_SLOTS, CLAI
 export { mentionsToRefs } from './mentions.js';
 export type { MentionWorld, Mentions, UnresolvedMention } from './mentions.js';
 export type { ProseSlot, ClaimLevel, AuthorKind, ProseAuthor, ProseBasis, ProseRef, ServedRef, ProseRecord, ProseProposal, ProposalStatus, ProseDecl, ProseStatus, ProseProblem, ProseSurface } from './types.js';
-export { CLAIM_MEASURES, CHECK_STATUSES, NOT_CHECKED_REASONS, carriesClaim, claimFaults, isProseClaim, spanDigitsAgree, storedClaimReadable } from './claim.js';
+export { CLAIM_MEASURES, CHECK_STATUSES, NOT_CHECKED_REASONS, carriesClaim, claimFaults, isProseClaim, spanDigitsAgree, storedClaimReadable, GROUPING_SEPARATORS } from './claim.js';
 export type { ClaimMeasure, ProseClaim, ClaimFault, CheckStatus, NotCheckedReason, ClaimCheck, ReadableClaimRef } from './claim.js';
 export { PROSE_SENTENCES, fillProse } from './sentences.js';
 export { validateProseRecord, validateProseDecls, proseRefuses } from './validate.js';

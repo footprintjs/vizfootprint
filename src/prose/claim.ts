@@ -134,15 +134,36 @@ export function storedClaimReadable(ref: Record<string, unknown>, text: unknown)
 }
 
 /**
+ * THE GROUPING SEPARATORS, a closed list of six: the only characters that
+ * join two runs of digits into one number, and only between a digit and a
+ * run of EXACTLY three digits. Nothing else groups: a period does not, so
+ * `1.204` is 1 and 204. The narrow no-break space is what
+ * `Intl.NumberFormat('fr-FR')` writes, the Arabic thousands separator what
+ * `ar-EG` writes.
+ */
+export const GROUPING_SEPARATORS = Object.freeze([
+  { char: ',', code: 'U+002C', name: 'comma' },
+  { char: ' ', code: 'U+0020', name: 'space' },
+  { char: '\u00A0', code: 'U+00A0', name: 'no-break space' },
+  { char: '\u2009', code: 'U+2009', name: 'thin space' },
+  { char: '\u202F', code: 'U+202F', name: 'narrow no-break space' },
+  { char: '\u066C', code: 'U+066C', name: 'Arabic thousands separator' },
+] as const);
+
+/** A separator of {@link GROUPING_SEPARATORS} between a digit and a run of exactly three digits. */
+const GROUPING = new RegExp(`(?<=\\p{Nd})[${GROUPING_SEPARATORS.map((s) => s.char).join('')}](?=\\p{Nd}{3}(?!\\p{Nd}))`, 'gu');
+
+/**
  * THE DIGIT RULE: do a span's digits agree with a claim's value? A digit is
  * any Unicode decimal digit (`\p{Nd}`: 0–9, Arabic-Indic, Persian,
- * full-width, Devanagari …), read by its numeric value. A grouping separator
- * — a `,`, a space, a no-break space or a thin space — joins two digit runs
- * only when it stands between a digit and a run of EXACTLY three digits
- * (`1,204` and `1 204` are 1204); anywhere else it ends the run (`8 9` is 8
- * and 9). When the span then holds one or more runs, one must equal `value`;
- * a span with no digit agrees with any value: the library does not read
- * words ("three orders"), and nothing else in the text is parsed.
+ * full-width, Devanagari …), read by its numeric value. One of the six
+ * {@link GROUPING_SEPARATORS} joins two digit runs only when it stands
+ * between a digit and a run of EXACTLY three digits (`1,204` and `1 204` are
+ * 1204); anywhere else it ends the run (`8 9` is 8 and 9), and every other
+ * character ends it too (`1.204` is 1 and 204). When the span then holds one
+ * or more runs, one must equal `value`; a span with no digit agrees with any
+ * value: the library does not read words ("three orders"), and nothing else
+ * in the text is parsed.
  */
 export function spanDigitsAgree(span: string, value: number): boolean {
   const runs = digitRuns(span);
@@ -151,7 +172,7 @@ export function spanDigitsAgree(span: string, value: number): boolean {
 
 /** The numbers a span's digit runs read as, under the grouping rule of {@link spanDigitsAgree}. */
 export function digitRuns(span: string): readonly bigint[] {
-  const joined = span.replace(/(?<=\p{Nd})[, \u00A0\u2009](?=\p{Nd}{3}(?!\p{Nd}))/gu, '');
+  const joined = span.replace(GROUPING, '');
   return (joined.match(/\p{Nd}+/gu) ?? []).map((run) => BigInt([...run].map(digitValue).join('')));
 }
 
