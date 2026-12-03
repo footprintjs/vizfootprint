@@ -92,7 +92,7 @@ describe('the one engine read', () => {
 });
 
 describe('the status table, one ref of each kind in one record', () => {
-  it('holds, differs, cites (commit, bookmark and saved), not-held (commit, bookmark, saved), off-branch, not-checked', async () => {
+  it('holds, differs, cites (commit, bookmark and saved), not-held (commit, bookmark, saved), off-branch (bookmark, claimed commit), not-checked', async () => {
     const port = {
       ...portWith([4, 5]),
       commit: (id: unknown) => (id === 'gone' ? undefined : commit(id as string, id === 's9' ? { data: { t: 'v0' } } : {})),
@@ -110,6 +110,7 @@ describe('the status table, one ref of each kind in one record', () => {
       { span: [0, 1], bookmark: 'b0' },
       { span: [0, 1], saved: 'p0' },
       { span: [0, 1], bookmark: 'b2' },
+      claimed(4, 's7'), // a stored claim on a commit off the words' lineage (the door refuses one when written)
       claimed(4, 's9'),
     ];
     const lineage = new Set(['s1', 's2', 's9']);
@@ -122,6 +123,7 @@ describe('the status table, one ref of each kind in one record', () => {
       { status: 'not-held' },
       { status: 'not-held' },
       { status: 'not-held' },
+      { status: 'off-branch', at: 's7' },
       { status: 'off-branch', at: 's7' },
       { status: 'not-checked', at: 's9', reason: 'data-replaced' },
     ]);
