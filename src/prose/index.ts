@@ -4,10 +4,14 @@
  * staleness derived at read. See ./README.md.
  */
 export { DASHBOARD_PROSE_ID, NOTE_PROSE_PREFIX, isNoteSubject, PROSE_SLOTS, CLAIM_LEVELS, AUTHOR_KINDS, PROPOSAL_LANE } from './types.js';
-export { mentionsToRefs } from './mentions.js';
-export type { MentionWorld, Mentions, UnresolvedMention } from './mentions.js';
+export { mentionsToRefs, mentionAt, resolveMention } from './mentions.js';
+export type { MentionWorld, Mentions, UnresolvedMention, MentionTarget } from './mentions.js';
+export { readLinks, parseLinks, unparseLinks, targetMention } from './link.js';
+export type { TypedPiece, TypedText, TypedLink, ParsedLinks, Unparsed } from './link.js';
+export { NO_NUMBER_REASONS, wordsNumber, claimAfterEdit } from './linkClaim.js';
+export type { NoNumberReason, WordsNumber, LinkNow, LinkBefore } from './linkClaim.js';
 export type { ProseSlot, ClaimLevel, AuthorKind, ProseAuthor, ProseBasis, ProseRef, ServedRef, ProseRecord, ProseProposal, ProposalStatus, ProseDecl, ProseStatus, ProseProblem, ProseSurface } from './types.js';
-export { CLAIM_MEASURES, CHECK_STATUSES, NOT_CHECKED_REASONS, carriesClaim, claimFaults, isProseClaim, spanDigitsAgree, storedClaimReadable, GROUPING_SEPARATORS } from './claim.js';
+export { CLAIM_MEASURES, CHECK_STATUSES, NOT_CHECKED_REASONS, carriesClaim, claimFaults, isProseClaim, spanDigitsAgree, digitRuns, storedClaimReadable, GROUPING_SEPARATORS } from './claim.js';
 export type { ClaimMeasure, ProseClaim, ClaimFault, CheckStatus, NotCheckedReason, ClaimCheck, ReadableClaimRef } from './claim.js';
 export { PROSE_SENTENCES, fillProse } from './sentences.js';
 export { validateProseRecord, validateProseDecls, proseRefuses } from './validate.js';
