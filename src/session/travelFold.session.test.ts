@@ -15,6 +15,7 @@
  * | N1 a source table with two relations on two near columns | travels on both | travels on both (pinned: folding one near column fails it) |
  * | F1 a brush on a column a formula landed on the source, then a replay | equal | equal (pinned: a replay that folds before it re-performs the formula fails it) |
  * | M1 the travel is worked out once per position and reused; then a refresh lands a `units` column on the consumer's table | — | the next synchronous read judges the clause on that column (the reuse is keyed by the data versions) |
+ * | W1 brush 1, brush 2, a refresh that moves `k`, an engine-side door at the tip, then a seek back to brush 1 | — | the window, as stated: a synchronous read serves brush 1's set over the old rows (a door folds again only the selections live where it runs) and a replay serves the new; an engine-side door at brush 1 ends it, and both agree |
  */
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, buildDashboardAsync } from '../def/index.js';
@@ -191,5 +192,30 @@ describe('M the travel is worked out once per position, under a key of everythin
     await dash.refresh(['regions']);
     expect(s.clausesFor('R~L')).toMatchObject([{ clause: { kind: 'interval', field: 'units', value: [20, 40] } }]);
     expect(s.clausesFor('R~L')[0]?.via).toBeUndefined(); // the table has the column now: the direct path, no travel
+  });
+});
+
+describe('W the window after the rows re-land, exactly as `./README.md` states it', () => {
+  it('W1 a door at the tip folds again only what is live there: a seek back serves the old set until an engine-side door runs at that position', async () => {
+    const sales: readonly Row[] = [{ id: 'a', units: 12, k: 'k1' }, { id: 'b', units: 30, k: 'k2' }, { id: 'c', units: 7, k: 'k1' }, { id: 'd', units: 22, k: 'k3' }];
+    const { carrier, land } = carrierOf({ sales });
+    const base = threeTables([SALES_REGIONS]) as unknown as { data: Record<string, unknown> };
+    const d = { ...base, data: { ...base.data, sales: { source: { format: 'rows', via: 'http', at: 'https://example.test/sales' }, key: 'id' } } } as unknown as DashboardDef;
+    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const s = dash.createSession();
+    const b1 = await act(s, brush([20, 40]));
+    await act(s, brush([0, 15]));
+    land('sales', sales.map((r) => (r['id'] === 'b' ? { ...r, k: 'k1' } : r)));
+    await dash.refresh(['sales']);
+    await s.overview(); // a door at the tip: brush 2 is live there, brush 1 is not
+    s.seek(b1);
+    const f = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
+    expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
+    f.seek(b1);
+    const keys = (x: InteractionSession): unknown => x.clausesFor('R~L').map((c) => c.clause);
+    expect(keys(s)).toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3'] }]); // the window: folded over the rows before the refresh
+    expect(keys(f)).toEqual([{ kind: 'match', field: 'k', values: ['k1', 'k3'] }]); // the replay folded every landing over the rows it was replayed onto
+    expect(await layerRows(s)).toEqual(['k1', 'k3']); // an engine-side door at this position folds brush 1 again, and answers over the new set
+    expect(keys(s)).toEqual(keys(f)); // the window is over
   });
 });

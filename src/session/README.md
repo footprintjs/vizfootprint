@@ -25,6 +25,7 @@ each file's own header carries the reasoning:
 | `wire.ts` | the translations between a clause, a commit's flat triple, a saved condition and the act that lands one. The reason walk-equals-replay (law 3) holds: `doProbe` writes through one of these and `rebuildFold` reads back through another |
 | `branchPath.ts` | the parent chain, read three ways — law 5's substrate. Each takes the whole log first and the position second, so a caller has to name the position it means |
 | `clausesReaching.ts` | which gestures reach a view through the link graph (`carryingEdges`: which edge carries which source in), what a mapping renamed them to, and which arrive TRAVELLED (the session's sets, `travelledTo`) — the engine-side twin of the renderer's crossfilter law |
+| `travelPosition.ts` | the key one position's relation travel is reused under (`travelledSets`): every input the answer depends on — the cursor, the edited edges, each live source and its landing commit, the data versions, the record writes — and never the moment a selection landed |
 | `reaches.ts` | which charts a selection's links reach, as the overview lists them (`SelectionInfo.reaches`, `ClearedSelectionInfo.released`), from the same `carryingEdges` answer ("Which charts a selection reaches", below) |
 | `effectiveEncodings.ts` | what a view SHOWS once the encoding edges are read through, and the ONE-HOP law that keeps two views pointing at each other from becoming a solver |
 | `offers.ts` | the offers list and the position stamp — and the line between them, which is why `offers` stopped churning on every act |
@@ -544,10 +545,16 @@ half-kept, and exactly what the map law forbids.
 a position is derived there — from its clause, the link graph and the columns
 at the cursor — and the only thing kept is what the source's engine said about
 the clause's rows: one fold per landing commit and near column, stamped with
-the data versions. So the answer at a position is a function of the record up
-to that position and of the rows, never of how the session got there: a
-selection made BEFORE a `link` commit added its edge travels from that commit
-on, exactly as one made after it, live and after export, import and a seek.
+the data versions. The rows folded are the ones the landing commit names: on
+a `growing` source every commit is stamped with how many rows had arrived
+(`CommitRecord.extents`), and the fold reads exactly those, whatever cursor
+the selection was made from (`foldTravel`'s `extent`) — so rows that arrive
+later travel with the next selection, not with this one, even at the head.
+So the answer at a position is a function of the record up to that position
+and of the rows, never of how the session got there — save the one window
+after the rows re-land, below: a selection made BEFORE a `link` commit added
+its edge travels from that commit on, exactly as one made after it, live and
+after export, import and a seek.
 Three commit kinds can change a travel — a selection (it lands or drops the
 clause), a `link` (edges, responses, mappings) and an `analyze` that lands a
 column or a table (the columns at the cursor) — and none of them refolds
@@ -563,9 +570,16 @@ three probe doors (`session.ts` · `doProbe`, `doCellProbe`,
 the clause is judged and BEFORE the commit is written, so the log's cursor and
 the folds move together and `clausesFor` is right the moment the act's promise
 resolves — and by a replay, for every selection the log landed, at its own
-commit (`foldEveryLanding`), so a seek after an import reads what a seek on
-the walk reads. Every read then derives the sets (`travelledSets` →
-`travelOf`, synchronous): per edge out of
+commit, in one forward pass over the log (`foldEveryLanding`: the clause and
+the extent are the record's own, so only the cursor moves to each landing,
+for the columns there; a seek per landing rebuilt the whole fold each time
+and made a replay grow with the square of the log), so a seek after an
+import reads what a seek on the walk reads. Every read then derives the sets
+(`travelledSets` → `travelOf`, synchronous), worked out ONCE per position
+and reused by every read there (the overview reads every chart) under
+`travelPosition.ts`'s key — the cursor, the edited edges, each live source
+and its landing commit, the data versions and a count of record writes;
+never the moment a selection landed: per edge out of
 the source at the cursor that carries `LinkEdge.via`, reaches (a response
 other than `none`) and renamed none of the clause's fields (a `mapping` is the
 author's aim, and the aim stands hit or miss — "an aim that missed" above):
@@ -696,9 +710,17 @@ nothing to ask) is stale by definition. `retravelStale` folds every stale LIVE
 record again, and it runs at the doors that can ask an engine: `overview()`
 (which is also how `replay` closes),
 the read door `viewClauses` (so a window never judges a set folded over rows
-that are gone), and every probe door before its own travel. The WINDOW: a
-synchronous read between a re-land and the next such door serves the record
-as it stood — stated here because it is a fact, not a bug. WHY a version
+that are gone), and every probe door before its own travel. The WINDOW: such
+a door folds again only the selections live (or remembered by a `leave`
+edge) where the cursor stands when it runs. Until one runs there, a
+synchronous read (`clausesFor`, `why()`) at a position serves the set as it
+was folded over the old rows — after a door at the tip too, for a selection
+that is live only behind the tip: a seek back to it serves the old set, and
+a replay of the log, which folds every landing over the rows it is replayed
+onto, serves the new. An engine-side door at that position (`overview()`,
+`viewQuery`, a selection) ends the window there
+(`travelFold.session.test.ts`, W1) — stated here because it is a fact, not a
+bug. WHY a version
 stamp and not a registry of open sessions the refresh door would call:
 `createSession` returns and forgets, and the version is already the one fact
 a re-land moves and every read door reads (`version-moved`) — one owner.
