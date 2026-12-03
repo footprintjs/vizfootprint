@@ -27,12 +27,12 @@ function issuesOf(spec: TopLevelSpec): string[] {
 
 describe('multi-view composition and mark', () => {
   it.each(['facet', 'repeat', 'layer', 'concat', 'hconcat', 'vconcat', 'spec'])(
-    'a %s spec is refused as unsupported-in-bridge-v1',
+    'a %s spec is refused as unsupported-in-bridge',
     (key) => {
       const res = validateVegaLiteSpec({ [key]: {}, mark: 'circle' } as unknown as TopLevelSpec);
       expect(res.ok).toBe(false);
       if (!res.ok) {
-        expect(res.issues[0]!.code).toBe('unsupported-in-bridge-v1');
+        expect(res.issues[0]!.code).toBe('unsupported-in-bridge');
         expect(res.issues[0]!.detail).toContain(key);
         expect(res.issues[0]!.detail).toContain('multi-view');
       }

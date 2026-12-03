@@ -1,6 +1,6 @@
 # Native link projection
 
-A trusted host can pass a `NativeLinkConsumer` with format `native-link-v1` to `openHistoryReader(history, store, currentGrant, undefined, consumer)`. Keep its store partition separate from ordinary and other protected formats, and bind it to the current authorized recipient.
+A trusted host can pass a `NativeLinkConsumer` with `format: 'native-link'` and `version: 1` to `openHistoryReader(history, store, currentGrant, undefined, consumer)`. Keep its store partition separate from ordinary and other protected formats, and bind it to the current authorized recipient.
 
 The session's native append binds one canonical point/highlight creation to the actual journal entry. The same private journal supplies row classification, grant input and witnesses for projection and recovery. The reader copies only the four declared link fields after checking the endpoint length and exact entry. The full page uses the existing 8,192-byte UTF-8 budget. The link row shows a recorded act. Visual application requires its own evidence.
 

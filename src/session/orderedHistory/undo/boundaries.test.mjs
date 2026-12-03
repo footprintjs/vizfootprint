@@ -21,7 +21,7 @@ function readerControls(history) {
     state.afterCommit();
     return result;
   } };
-  const consumer = { format: 'native-undo-v1', receiver: endpoint, currentReceiver: () => endpoint,
+  const consumer = { format: 'native-undo', version: 1, receiver: endpoint, currentReceiver: () => endpoint,
     openPartition: (oldKey, newKey, actualStore) => oldKey !== newKey && actualStore === store,
     hasApplied: (id, body) => state.applied(id, body) };
   const reader = openHistoryReader(history, store, () => state.current ? grant : undefined, undefined, consumer);

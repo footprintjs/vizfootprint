@@ -114,7 +114,7 @@ export function host(data = {keys:{}, inbox:{}, receipts:{}, versions:{}, pointe
       const {readerKey,position,anchor} = plan.target;
       const marker = plan.omission;
       if (marker && (marker.inboxId !== trialInbox || data.inboxes?.[marker.inboxId] ||
-          !readerKey.startsWith('["viz.acts/value-omission-v1",') ||
+          !readerKey.startsWith('["viz.acts",{"format":"value-omission","version":1},') ||
           marker.transitionId !== plan.transitionId || marker.sourceReaderKey !== plan.sourceReader.key ||
           marker.sourceCheckpoint !== plan.sourceCheckpoint.sha256 || marker.targetReaderKey !== readerKey ||
           marker.targetCheckpoint !== plan.target.checkpoint.sha256 ||
@@ -159,7 +159,7 @@ export function host(data = {keys:{}, inbox:{}, receipts:{}, versions:{}, pointe
       return {
         current: () => current() && receiver === endpoint ? markerGrant : undefined,
         consumer: {
-          format:'value-omission-v1', inboxId:expected.inboxId, receiver,
+          format:'value-omission',version:1, inboxId:expected.inboxId, receiver,
           currentReceiver:() => current() ? endpoint : undefined,
           openPartition:() => { throw Error('joined partition must come from publication'); },
           // The shared receiver shape requires this callback. Joined acknowledgements use the exact host proof.

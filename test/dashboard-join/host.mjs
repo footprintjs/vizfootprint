@@ -4,6 +4,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { isDeepStrictEqual as equal } from 'node:util';
 
 const inboxSlot = id => JSON.stringify(id);
+const EARLIER_KEY = /^\["viz\.acts\/(1|value-omission-v1)",/;
+const sealed = body => ({body, sha256:createHash('sha256').update(body).digest('hex')});
 
 export function openHost(path) {
   const db = new DatabaseSync(path);
@@ -151,6 +153,46 @@ export function openHost(path) {
       afterCheckpointRead=()=>{if (--remaining===0) revoked=true;};
     },
     grant() {revoked=false; endpoint=Object.freeze({});},
+    // The durable state as a build before the public-name change wrote it. Every stored reader key (custody,
+    // positions, receipts, inbox and its bindings) in the earlier spelling, and a custody checkpoint whose
+    // native body names no reader records. Beside the generated names test, this file and
+    // `earlierSpelling.fixture.ts` are the only two that spell an earlier name.
+    writtenBefore:()=>EARLIER_KEY.test(read().selected.readerKey),
+    spelledBefore:key=>EARLIER_KEY.test(key),
+    // The reader key inside the stored acceptance of one delivery.
+    acceptanceKey(id,value) {update(s=>{s.receipts[inboxKey({key:s.selected.readerKey,id})].ordinaryApplication.key=value;});},
+    // One of the three reader keys a custody record names: `readerKey`, or a key of the successor's `transition`.
+    custodyKey(field,value) {update(s=>{(field==='readerKey'?s.selected:s.selected.transition)[field]=value;});},
+    asWrittenBefore() {
+      const body=db.prepare('SELECT body FROM state WHERE id=1').get().body;
+      const earlier=body.replace(/(\\+)"viz\.acts\1",null,/g,'$1"viz.acts/1$1",')
+        .replace(/(\\+)"viz\.acts\1",\{\1"format\1":\1"value-omission\1",\1"version\1":1\},/g,'$1"viz.acts/value-omission-v1$1",');
+      assert.notEqual(earlier,body);
+      db.prepare('UPDATE state SET body=? WHERE id=1').run(earlier);
+      update(s=>{
+        const capsule=JSON.parse(s.selected.checkpoint.body), {readerRecords,...native}=JSON.parse(capsule.original.body);
+        assert.deepEqual(readerRecords,{name:'viz.acts',version:1});
+        const original=sealed(JSON.stringify(native));
+        s.selected.checkpoint=sealed(JSON.stringify({...capsule,original}));
+        s.selected.pointer=s.selected.checkpoint.sha256;
+      });
+    },
+    // The recipe of the CHANGELOG table "Stored reader keys", applied to everything this host keyed by a reader key.
+    // `custody:false` leaves the custody record's own keys as they were.
+    respellStoredKeys({custody=true}={}) {
+      const before=read().selected;
+      const body=db.prepare('SELECT body FROM state WHERE id=1').get().body;
+      const respelled=body.replace(/(\\+)"viz\.acts\/1\1",/g,'$1"viz.acts$1",null,')
+        .replace(/(\\+)"viz\.acts\/value-omission-v1\1",/g,'$1"viz.acts$1",{$1"format$1":$1"value-omission$1",$1"version$1":1},');
+      assert.notEqual(respelled,body);
+      db.prepare('UPDATE state SET body=? WHERE id=1').run(respelled);
+      if (!custody) update(s=>{
+        s.selected.readerKey=before.readerKey;
+        if (before.transition) s.selected.transition=before.transition;
+      });
+    },
+    earlierFormat:format=>format+'-v1',
+    namesReaderRecords:()=>JSON.parse(JSON.parse(read().selected.checkpoint.body).original.body).readerRecords,
     withoutInbox(check) {
       const before=read().inbox;
       update(s=>{s.inbox={};});
@@ -184,7 +226,7 @@ export function openHost(path) {
           const checkpoint=current(id,r)?.checkpoint.sha256; afterCheckpointRead?.(); return checkpoint;
         },
         current:()=>currentRecipient()===admitted ? marker : undefined,
-        consumer:{format:'value-omission-v1', receiver:admitted,currentReceiver:currentRecipient,inboxId:transition.inboxId,
+        consumer:{format:'value-omission',version:1, receiver:admitted,currentReceiver:currentRecipient,inboxId:transition.inboxId,
           hasApplied(id,body) {
             const s=read();
             return currentRecipient()===admitted && s.inbox[inboxKey({key:s.selected.readerKey,id})]?.body===body;

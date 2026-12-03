@@ -1,10 +1,12 @@
 import { stableJson } from '../../def/revision.js';
 import { omissionJoinSeed } from '../orderedHistory/valueOmission/joinAdmission.js';
+import { OMISSION_READER_FORMATS, receiverRefusal, storeRefusal } from '../orderedHistory/versionRefusal.js';
 import { sameRestoredSource } from './checkpoint.js';
 import { unavailable, type ContinuityPublication } from './continuity.js';
 import { prepareJoinSource, reopenJoinHistory, reopenJoinWithOmission, type JoinExtension } from './join.js';
 import type { DashboardJoinHost, DashboardJoinOptions, DashboardJoinSelection } from './publicJoin/contract.js';
 import { sameCheckpoint, sameIdentity, sameSelection, type SourceSelection } from './publicJoin/selection.js';
+import { custodyKeyRefusal, statementRefusal } from './publicJoin/statement.js';
 
 export type {
   DashboardJoinApplication, DashboardJoinCustody, DashboardJoinGenesis, DashboardJoinHost, DashboardJoinOptions,
@@ -16,7 +18,22 @@ async function protectedRun<T>(host: DashboardJoinHost, effect: () => T | Promis
   catch { return unavailable; }
 }
 
+/** A refusal this door says in words. It is thrown once the host's gate has been left. */
+class Refusal { constructor(readonly words: string) {} }
+
 export async function openDashboardJoin(options: DashboardJoinOptions) {
+  const {host, mode} = options;
+  // Said in words before the store or any custody is read. Every refusal of this door that has no words is `unavailable`.
+  const refusal = storeRefusal(host?.store) ?? statementRefusal(options) ??
+    (mode === 'reopen-successor' ? receiverRefusal(options.receiver?.consumer, OMISSION_READER_FORMATS) : undefined);
+  if (refusal) throw new Error(refusal);
+  const moved = mode === 'create-source' ? undefined : options.earlierReaderRecords;
+  const opened = await openJoin(options, moved);
+  if (opened instanceof Refusal) throw new Error(opened.words);
+  return opened;
+}
+
+async function openJoin(options: DashboardJoinOptions, moved: 'moved' | undefined) {
   const {host, definition, mode} = options;
   const identity = Object.freeze({...options.identity});
   const {stream} = identity;
@@ -44,6 +61,8 @@ export async function openDashboardJoin(options: DashboardJoinOptions) {
       !sameCheckpoint(current.checkpoint, options.checkpoint)) return unavailable;
     if (!current || (current.kind !== 'source' && current.kind !== 'successor') ||
         !sameIdentity(current.identity, identity) || !mayReturn()) return unavailable;
+    const misspelled = custodyKeyRefusal(current);
+    if (misspelled) return new Refusal(misspelled);
     const selection = Object.freeze({ ...current, identity: Object.freeze({...current.identity}),
       checkpoint: Object.freeze({...current.checkpoint}),
       ...(current.kind === 'successor' ? {transition: Object.freeze({...current.transition})} : {}),
@@ -61,11 +80,11 @@ export async function openDashboardJoin(options: DashboardJoinOptions) {
       return opening ? Promise.resolve(effect()) : host.withAuthority(effect);
     }};
     const native = selection.kind === 'source'
-      ? await reopenJoinHistory(definition, identity, restoreHost, selection.checkpoint, selection.readerKey)
+      ? await reopenJoinHistory(definition, identity, restoreHost, selection.checkpoint, selection.readerKey, moved)
       : mode === 'reopen-successor' &&
         stableJson(selection.transition) === stableJson(options.receiver.custody.transition) &&
         options.receiver.consumer.inboxId === selection.inboxId && options.receiver.consumer.receiver === recipient
-        ? await reopenJoinWithOmission(definition, identity, restoreHost, selection.checkpoint, options.receiver)
+        ? await reopenJoinWithOmission(definition, identity, restoreHost, selection.checkpoint, options.receiver, moved)
         : undefined;
     opening = false;
     if (!native || (mode === 'reopen-successor' && options.receiver.consumer.currentReceiver() !== recipient) ||

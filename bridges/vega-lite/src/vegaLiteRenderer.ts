@@ -4,8 +4,8 @@
  * bridge the renderer-protocol panel mandated (D27 §2).
  *
  * How the pieces land:
- *   - the SPEC GATE runs at the factory (specGate.ts): unsupported-in-v1
- *     specs THROW a typed {@link VegaLiteSpecError}; transform-carrying specs
+ *   - the SPEC GATE runs at the factory (specGate.ts): specs that bridge v1
+ *     does not support THROW a typed {@link VegaLiteSpecError}; transform-carrying specs
  *     return a renderer whose hello DECLARES the transforms, so the host's
  *     `bindRenderer` refuses with the contract's typed `transforms-not-owned`
  *     gap — the bridge never lies about a spec it cannot honestly serve.
@@ -42,7 +42,7 @@ import { compile } from 'vega-lite';
 import type { TopLevelSpec } from 'vega-lite';
 import { changeset, parse, View, type Spec } from 'vega';
 import type { Renderer, RenderRow, RenderSelection } from 'vizfootprint-ui';
-import { validateVegaLiteSpec, VegaLiteSpecError, type GatedSpec } from './specGate.js';
+import { UNSUPPORTED_IN_BRIDGE, validateVegaLiteSpec, VegaLiteSpecError, type GatedSpec } from './specGate.js';
 import { deriveCapabilities } from './capabilities.js';
 import { createGestureCompletion, type GestureCompletion } from './completion.js';
 import { intervalRawValue, navigateViewState, pointRawValue, type DateFormat } from './emission.js';
@@ -140,7 +140,7 @@ function transformsDeclaringRenderer(gated: GatedSpec): Renderer {
         update() {
           throw new VegaLiteSpecError([
             {
-              code: 'unsupported-in-bridge-v1',
+              code: UNSUPPORTED_IN_BRIDGE,
               detail:
                 `this spec declares internal data transforms (${gated.internalTransforms.join(', ')}) — ` +
                 'the host owns aggregation/decimation; bindRenderer refuses this hello, so update() must never be driven',

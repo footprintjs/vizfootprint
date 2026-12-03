@@ -9,7 +9,7 @@ function host(history, store, decide) {
   const grant = { session:history.session, reader:'reader', revision:'policy', proofIdentity:'proof', decide };
   const endpoint = {};
   return openValueOmissionReader(history, store, () => grant, {
-    format:'value-omission-v1', receiver:endpoint, currentReceiver:() => endpoint,
+    format:'value-omission',version:1, receiver:endpoint, currentReceiver:() => endpoint,
     inboxId:'inbox', hasApplied:() => false, openPartition:() => true,
   });
 }
