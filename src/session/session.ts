@@ -2739,18 +2739,27 @@ class InteractionSessionImpl implements InteractionSession {
   /**
    * A REPLAY FOLDS WHAT THE WALK FOLDED: every selection the log landed on a
    * table a relation touches gets its {@link TravelRecord}, read at its own
-   * commit (the clause the fold holds there, the columns there), exactly as
-   * the probe door wrote one when the walk landed it — so a seek after an
-   * import reads what a seek on the walk reads, with no engine in the room.
-   * A clear, an inert commit and a source no relation touches have nothing to
-   * ask and are passed over. The caller restores the cursor (`withPublication`'s
-   * `restoreHead`). Notes nothing: a replay re-reads, it does not act.
+   * commit, exactly as the probe door wrote one when the walk landed it — so a
+   * seek after an import reads what a seek on the walk reads, with no engine
+   * in the room. A clear, an inert commit and a source no relation touches
+   * have nothing to ask and are passed over. Notes nothing: a replay re-reads,
+   * it does not act.
+   *
+   * ONE FORWARD PASS, never a seek per landing (a seek rebuilds the whole
+   * fold, so a log of N brushes cost N folds of up to N records): every input
+   * of the fold is the record's own — its clause (`recordClause`, the lift the
+   * fold reads), its extent (`CommitRecord.extents`) — except the columns at
+   * that commit, which `ask` reads at the cursor. So the cursor alone is moved
+   * to each landing and the fold maps are not rebuilt; the caller restores
+   * the head and its fold (`withPublication`'s `restoreHead`).
    */
   private async foldEveryLanding(records: readonly CommitRecord[]): Promise<void> {
     for (const rec of records) {
-      if (!this.holdsView(rec.viewId) || nearColumnsOf(this.runtime.relations, this.tableFor(rec.viewId)).length === 0) continue;
-      this.seekTo(rec.id);
-      if (this.activeFilterCommits.get(rec.viewId) === rec.id) this.travelledByCommit.set(rec.id, await this.foldTravel(rec.viewId, this.activeFilters.get(rec.viewId)!, rec.extents?.[this.tableFor(rec.viewId)]));
+      if (!this.holdsView(rec.viewId) || RESERVED_PROBE_FIELDS.has(rec.field) || isClearedSelection(rec)) continue; // `rebuildFold`'s own test of a landing
+      const table = this.tableFor(rec.viewId);
+      if (nearColumnsOf(this.runtime.relations, table).length === 0) continue;
+      this._cursor = rec.id;
+      this.travelledByCommit.set(rec.id, await this.foldTravel(rec.viewId, recordClause(rec), rec.extents?.[table]));
     }
   }
 
