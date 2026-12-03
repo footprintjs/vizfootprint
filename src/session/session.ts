@@ -2208,9 +2208,11 @@ class InteractionSessionImpl implements InteractionSession {
     const physical = this.physicalTableOf(table); // a derived table answers under its act's own slot
     const slots = this.derivedSlotsOf(table);
     // THE EXTENT THIS READ IS ANSWERED OVER (`extentHere`). A caller that named one itself
-    // — the read at a commit, `rowsAtTip` — keeps it; everything else is bounded by where
-    // the cursor stands, which is `undefined` unless something declared it grows.
-    const extent = options.extent ?? this.extentHere(table);
+    // — the read at a commit, `rowsAtTip`, or a travel's fold at its landing commit, where
+    // an `extent` key holding `undefined` says "that commit named none: read what has
+    // landed" — keeps it; everything else is bounded by where the cursor stands, which is
+    // `undefined` unless something declared it grows.
+    const extent = 'extent' in options ? options.extent : this.extentHere(table);
     const bounded: EvaluateOptions = extent === undefined ? options : { ...options, extent };
     if (slots.size === 0) return provider.evaluate(physical, clauses.length === 0 ? null : clauses, bounded);
     const here = this.derivedAt(table);
@@ -2574,12 +2576,20 @@ class InteractionSessionImpl implements InteractionSession {
    * edges in force now: a later `link` commit may add the edge, and the answer
    * at that position must not depend on whether the clause landed before or
    * after it.
+   *
+   * OVER THE ROWS ITS OWN COMMIT NAMES (`extent`, the landing commit's
+   * `CommitRecord.extents` entry for the source's table; `undefined` when it
+   * names none): on a `growing` source the commit is stamped with how many rows
+   * had arrived when it landed, and the fold reads exactly those — never the
+   * extent of the cursor the act was made from, and never rows that arrived
+   * later. So the fold is a function of the record, and the walk, a seek and a
+   * replay of the log fold one clause to one set.
    */
-  private async foldTravel(from: string, clause: PredicateClause): Promise<TravelRecord> {
+  private async foldTravel(from: string, clause: PredicateClause, extent: number | undefined): Promise<TravelRecord> {
     const at = this.versionsNow();
     const near = new Map<string, NearFold | ReadRefusal>();
     const table = this.tableFor(from);
-    if (clause.kind !== 'neighbourhood') for (const column of nearColumnsOf(this.runtime.relations, table)) near.set(column, await this.nearValues(table, clause, column));
+    if (clause.kind !== 'neighbourhood') for (const column of nearColumnsOf(this.runtime.relations, table)) near.set(column, await this.nearValues(table, clause, column, extent));
     return { at, near };
   }
 
@@ -2676,13 +2686,13 @@ class InteractionSessionImpl implements InteractionSession {
    * SQL's `IN (NULL)` is never true. A refusal or a throw is answered as a
    * `ReadRefusal` in the engine's words, never thrown on.
    */
-  private async nearValues(table: string, clause: PredicateClause, near: string): Promise<NearFold | ReadRefusal> {
+  private async nearValues(table: string, clause: PredicateClause, near: string, extent: number | undefined): Promise<NearFold | ReadRefusal> {
     const provider = this.providerOf(table);
     /* v8 ignore next -- the act's own door read this table's columns through the same provider a moment ago (`effectiveColumnsOf`), so it resolves here too */
     if (provider === undefined) return { rejected: `no provider for table "${table}"` };
     let res: EvaluateResult | DataProviderRejection;
     try {
-      res = await this.ask(table, provider, [clause], { mode: 'rows', columns: [near] });
+      res = await this.ask(table, provider, [clause], { mode: 'rows', columns: [near], extent }); // the landing commit's extent, even when it names none (`ask`)
     } catch (error) {
       return { rejected: `the ${provider.engine} engine threw: ${messageOf(error)}` };
     }
@@ -2723,7 +2733,7 @@ class InteractionSessionImpl implements InteractionSession {
     const live: (readonly [from: string, commitId: string, clause: PredicateClause])[] = [];
     for (const [from, commitId] of this.activeFilterCommits) live.push([from, commitId, this.activeFilters.get(from)!]); // the two live maps are written together
     for (const [from, rec] of this.clearedFilters) live.push([from, rec.landedBy, rec.clause]);
-    for (const [from, commitId, clause] of live) if (stale(commitId)) this.travelledByCommit.set(commitId, await this.foldTravel(from, clause));
+    for (const [from, commitId, clause] of live) if (stale(commitId)) this.travelledByCommit.set(commitId, await this.foldTravel(from, clause, this.extentStampedAt(this.tableFor(from), commitId)));
   }
 
   /**
@@ -2740,7 +2750,7 @@ class InteractionSessionImpl implements InteractionSession {
     for (const rec of records) {
       if (!this.holdsView(rec.viewId) || nearColumnsOf(this.runtime.relations, this.tableFor(rec.viewId)).length === 0) continue;
       this.seekTo(rec.id);
-      if (this.activeFilterCommits.get(rec.viewId) === rec.id) this.travelledByCommit.set(rec.id, await this.foldTravel(rec.viewId, this.activeFilters.get(rec.viewId)!));
+      if (this.activeFilterCommits.get(rec.viewId) === rec.id) this.travelledByCommit.set(rec.id, await this.foldTravel(rec.viewId, this.activeFilters.get(rec.viewId)!, rec.extents?.[this.tableFor(rec.viewId)]));
     }
   }
 
@@ -2755,7 +2765,8 @@ class InteractionSessionImpl implements InteractionSession {
    */
   private async travelFor(viewId: string, clause: PredicateClause, verb: DispatchVerb): Promise<{ readonly clause: PredicateClause; readonly travel: TravelRecord }> {
     await this.retravelStale();
-    const travel = await this.foldTravel(viewId, clause);
+    // the extent the commit this act is about to write will be stamped with (`../log/log.ts` · `stampExtents`)
+    const travel = await this.foldTravel(viewId, clause, this.log.stampExtents?.()?.[this.tableFor(viewId)]);
     this.travelOf(viewId, clause, travel.near, { edges: this.currentGraph().edges, reach: () => this.tableReachAt() }, (sentence) => {
       this.gapLedger.file('needs-backend-data', verb, sentence, viewId);
     });
