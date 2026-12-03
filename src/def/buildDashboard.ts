@@ -677,8 +677,8 @@ export function buildDashboard(def: DashboardDef, options: BuildDashboardOptions
   // the host's own options — the providers it brought and the engines it says it has — judged with the def, before a table is built
   const hostProblems = [...judgeProviders(def, options.providers), ...judgeAvailableEngines(options.availableEngines)];
   if (hostProblems.length) throw new DashboardDefError(hostProblems);
-  // ONCE, over the validated def, before a table is built or an engine opened: a def with no canonical text is refused here
-  const revision = defRevision(def);
+  // ONCE, over the validated def, frozen first, before a table is built or an engine opened: a def with no canonical text is refused here
+  const revision = sealDefinition(def);
   // What this door cannot do for a source table, one sentence per table: its bytes
   // must be FETCHED (an await), or LANDED in a SQL backend (also an await).
   const asyncOnly: string[] = [];
@@ -792,8 +792,9 @@ export async function buildDashboardAsync(def: DashboardDef, options: BuildDashb
   if (problems.length) throw new DashboardDefError(problems);
   const hostProblems = [...judgeProviders(def, options.providers), ...judgeAvailableEngines(options.availableEngines)];
   if (hostProblems.length) throw new DashboardDefError(hostProblems);
-  // ONCE, over the validated def, before the first await: a def with no canonical text is refused before anything is fetched or opened
-  const revision = defRevision(def);
+  // ONCE, over the validated def, frozen first, before the first await: nothing an adapter runs can edit the def under its revision,
+  // and a def with no canonical text is refused before anything is fetched or opened
+  const revision = sealDefinition(def);
   const available = options.availableEngines ?? DEFAULT_AVAILABLE;
   const notes: string[] = [];
   const sources: Record<string, SourceInfo> = {};
@@ -1146,6 +1147,19 @@ function freezeDefinition(def: DashboardDef): void {
   }
   Object.freeze(def.data); // …and `deepFreeze` below stops here, as its short-circuit promises
   deepFreeze(def);
+}
+
+/**
+ * The def frozen, then named: the one step both builders take, so the revision
+ * is computed over exactly the def the dashboard holds. Freezing first closes
+ * the window an await opens (a source adapter's `open`, or any caller code that
+ * runs while the async builder waits, could otherwise edit the def after it was
+ * named). A def is frozen once it passes validation, so one whose revision is
+ * then refused stays frozen: write the corrected def as a new object.
+ */
+function sealDefinition(def: DashboardDef): string {
+  freezeDefinition(def);
+  return defRevision(def);
 }
 
 /**
@@ -1581,7 +1595,6 @@ const unjudgedBindings = (viewId: string, initial: Readonly<Record<string, strin
  * that way.
  */
 function assemble(def: DashboardDef, revision: string, options: BuildDashboardOptions, providers: Map<string, DataProvider>, engines: Record<string, Engine>, sources: Record<string, SourceInfo>, store: ResourceStore, notes: readonly string[], journal: RefreshRecord[], derived: DerivedColumnStore, derivedTables: DerivedTableSlots, filled: FilledTableSlots, landedColumns: LandedColumns, wasm: WasmBackend, refresh?: Dashboard['refresh']): Dashboard {
-  freezeDefinition(def);
   const saved: SavedStore = { list: [], minted: 0 }; // saved selections: logic beside the log, shared by every session (the counter rides the store: it outlives every session)
   const bookmarks: BookmarkStore = { list: [], minted: 0 }; // bookmarks: names on moments beside the log, shared by every session
   // the commit-id counter: beside those two stores because those two stores POINT AT commit ids

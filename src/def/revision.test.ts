@@ -24,6 +24,7 @@
  * | a def holding a `Map` (or a class instance) | built, the `Map` read as `{}` | refused at build: one problem, the sentence naming the path |
  * | a def holding a bigint | a raw `TypeError` from the build | refused at build: one problem, naming the path |
  * | the same, at the async builder | read the sources first | refused before any source is read |
+ * | an adapter (or any code the async builder awaits) edits the def | the revision named the def as frozen at the end, after the edit | the def is frozen before it is named: the edit is refused, and the revision is the held def's |
  */
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, buildDashboardAsync, DashboardDefError, type DashboardDef } from './index.js';
@@ -204,5 +205,57 @@ describe('a def with no canonical text is refused at build, in words, before any
     await expect(buildDashboardAsync(def, { sources: [adapter] })).rejects.toThrow(
       'invalid DashboardDef: the definition\'s revision: the value at $.meta.when is an object of the kind "Map"');
     expect(opened).toEqual([]);
+  });
+});
+
+describe('the revision names exactly the def the dashboard holds: frozen first, then named, in both builders', () => {
+  it('an adapter that edits the def while the async builder waits cannot: the def is frozen before it is named, so the edit is refused', async () => {
+    const def = { ...untypedDef(), meta: { title: 'before' }, data: { data: { source: { format: 'csv', via: 'http', at: 'https://example.invalid/rows.csv' } } } } as DashboardDef;
+    let edit: unknown;
+    const adapter: SourceAdapter = {
+      via: 'http',
+      open: async () => {
+        try {
+          (def.meta as { title: string }).title = 'EDITED WHILE THE BUILD WAITED';
+        } catch (error) {
+          edit = error;
+        }
+        return {
+          capabilities: { live: false, pushdown: false as const },
+          close: async () => {},
+          snapshot: async () => ({ rows: [{ id: 'd1', category: 'a', price: 2, rating: 3 }], version: 'v1', retrievedAt: new Date(0).toISOString() }),
+        };
+      },
+    };
+    const dashboard = await buildDashboardAsync(def, { sources: [adapter] });
+    expect(edit).toBeInstanceOf(TypeError);
+    expect((dashboard.def.meta as { title: string }).title).toBe('before');
+    expect(dashboard.revision).toBe(defRevision(dashboard.def));
+  });
+
+  // a value that reads differently before and after the freeze: the revision must be the one the frozen def gives
+  const watching = (): DashboardDef => {
+    const meta: Record<string, unknown> = {};
+    Object.defineProperty(meta, 'state', { enumerable: true, get: () => (Object.isFrozen(meta) ? 'frozen' : 'open') });
+    return { ...untypedDef(), meta };
+  };
+
+  it('the sync builder: the revision is the frozen def\'s', () => {
+    const dashboard = buildDashboard(watching());
+    expect(Object.isFrozen(dashboard.def.meta)).toBe(true);
+    expect(canonicalDefinitionText(dashboard.def)).toContain('"state":"frozen"');
+    expect(dashboard.revision).toBe(defRevision(dashboard.def));
+  });
+
+  it('the async builder: the same', async () => {
+    const dashboard = await buildDashboardAsync(watching());
+    expect(dashboard.revision).toBe(defRevision(dashboard.def));
+  });
+
+  it('a def refused for its revision was frozen first, so a corrected def is written as a new object', () => {
+    const def = { ...untypedDef(), meta: { when: new Map() } } as DashboardDef;
+    expect(() => buildDashboard(def)).toThrow(DashboardDefError);
+    expect(Object.isFrozen(def.meta)).toBe(true);
+    expect(built({ ...def, meta: { when: 'now' } })).toMatch(/^r-sha256:/);
   });
 });
