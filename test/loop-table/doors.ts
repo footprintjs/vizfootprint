@@ -54,6 +54,8 @@ export const DOORS: Readonly<Record<string, readonly string[]>> = {
   'accept-proposal': ['store.acceptProposal', 'prop.ChartEditorProps.onAccept', 'prop.ProposalRow.onAccept'],
   'decline-proposal': ['store.declineProposal', 'prop.ChartEditorProps.onDecline', 'prop.ProposalRow.onDecline'],
   'note': ['prop.NoteCellProps.onDescribe'],
+  'phrase-seek': ['prop.NoteCellProps.onSeek', 'prop.ProseTextProps.onSeek', 'prop.PhraseLinkProps.onSeek'],
+  'point-phrase': ['prop.NoteCellProps.onPoint', 'prop.ProseTextProps.onPoint', 'prop.PhraseLinkProps.onPoint'],
   'annotate': ['act.annotate', 'viz.dispatch.verb.annotate'],
   'analyze': ['store.analyze', 'act.analyze', 'viz.dispatch.verb.analyze', 'session.declareAnalysis', 'tool.viz.declare_analysis', 'prop.ReadinessPanelProps.onAnalyze'],
   'add-column': ['store.addColumn', 'prop.AddColumnProps.onAdd'],
@@ -62,7 +64,7 @@ export const DOORS: Readonly<Record<string, readonly string[]>> = {
   'go-back': [
     'store.seek', 'session.seek', 'act.seek', 'act.fork', 'tool.viz.fork',
     'prop.CommitLogProps.onSeek', 'prop.BranchMapProps.onSeek', 'prop.TimeTravelBarProps.onSeek', 'prop.ExploreBodyProps.onSeek', 'prop.PresentBodyProps.onSeek',
-    'prop.NoteCellProps.onSeek', 'prop.ProseTextProps.onSeek', 'prop.NoteCellProps.onBookmark', 'prop.ProseTextProps.onBookmark',
+    'prop.NoteCellProps.onBookmark', 'prop.ProseTextProps.onBookmark', 'prop.PhraseLinkProps.onBookmark',
   ],
   'step-back': ['store.stepBack', 'viz.dispatch.verb.fork', 'prop.TimeTravelBarProps.onStepBack', 'prop.ExploreBodyProps.onStepBack'],
   'go-forward': ['store.stepForward', 'prop.TimeTravelBarProps.onStepForward', 'prop.ExploreBodyProps.onStepForward'],
@@ -82,7 +84,7 @@ export const DOORS: Readonly<Record<string, readonly string[]>> = {
   'adopt-path': ['store.adoptPath', 'session.adoptPath', 'viz.paths.action.adopt', 'prop.BranchMapProps.onAdoptPath'],
   'save-selection': ['store.saveSelection', 'session.saveSelection', 'prop.SelectionChipsProps.onSave'],
   'rename-saved': ['store.renameSaved', 'session.renameSaved'],
-  'apply-saved': ['store.applySaved', 'session.applySaved', 'prop.SavedSelectionsProps.onApply', 'prop.NoteCellProps.onSaved', 'prop.ProseTextProps.onSaved'],
+  'apply-saved': ['store.applySaved', 'session.applySaved', 'prop.SavedSelectionsProps.onApply', 'prop.NoteCellProps.onSaved', 'prop.ProseTextProps.onSaved', 'prop.PhraseLinkProps.onSaved'],
   'forget-saved': ['session.forgetSaved'],
 };
 
