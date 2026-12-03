@@ -1690,22 +1690,29 @@ class InteractionSessionImpl implements InteractionSession {
    * is `clauseReaches` — a view's clause reaches every table, a layer's only its own.
    */
   private clausesAtTip(tip: string, table: string): PredicateClause[] {
-    const clauses: PredicateClause[] = [];
+    // a layer's clause on another table is that table's (clausesOn)
+    return this.selectionsAtTip(tip).filter(({ viewId }) => this.clauseReaches(viewId, table)).map(({ clause }) => clause);
+  }
+
+  /** Every selection in force at one commit, by the address that made it: the fold at that tip, each clause rebuilt with the builder the live path uses. */
+  private selectionsAtTip(tip: string): { readonly viewId: string; readonly clause: PredicateClause }[] {
+    const out: { readonly viewId: string; readonly clause: PredicateClause }[] = [];
     for (const entry of foldStateAt(this.log.records, tip).values()) {
       if (entry.kind !== 'selection') continue;
-      if (!this.clauseReaches(entry.viewId, table)) continue; // a layer's clause on another table is that table's (clausesOn)
-      clauses.push(
-        entry.clause.kind === 'cell'
-          ? // a cell fold entry always carries its pair (fold.ts sets it from the record)
-            { kind: 'cell', fields: entry.clause.fields!, value: entry.clause.value as CellClause['value'] }
-          : entry.clause.kind === 'neighbourhood'
-            ? // a neighbourhood entry carries its endpoint pair the same way — the walked ids are the predicate
-              probeClause('neighbourhood', entry.clause.field, entry.clause.value, entry.clause.fields!)
-            : // point, interval, match — the same builder the live path uses, so a match keeps its kind
-              probeClause(entry.clause.kind, entry.clause.field, entry.clause.value),
-      );
+      out.push({
+        viewId: entry.viewId,
+        clause:
+          entry.clause.kind === 'cell'
+            ? // a cell fold entry always carries its pair (fold.ts sets it from the record)
+              { kind: 'cell', fields: entry.clause.fields!, value: entry.clause.value as CellClause['value'] }
+            : entry.clause.kind === 'neighbourhood'
+              ? // a neighbourhood entry carries its endpoint pair the same way — the walked ids are the predicate
+                probeClause('neighbourhood', entry.clause.field, entry.clause.value, entry.clause.fields!)
+              : // point, interval, match — the same builder the live path uses, so a match keeps its kind
+                probeClause(entry.clause.kind, entry.clause.field, entry.clause.value),
+      });
     }
-    return clauses;
+    return out;
   }
 
   async compare(aRef: string, bRef: string): Promise<CompareResult> {
