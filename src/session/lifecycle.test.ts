@@ -23,7 +23,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { buildDashboard } from '../def/index.js';
-import { makeDashboardDef } from './dashboard.fixture.js';
+import { makeDashboardDef, REACHES_FROM_BAR } from './dashboard.fixture.js';
 import { foldStateAt } from '../branches/index.js';
 import type { Cause } from '../cause/index.js';
 import type { AnalysisDef, AnalysisModule, ScalarOutput } from '../analysis/index.js';
@@ -401,7 +401,7 @@ describe('TL-1 adoptPath — merge by replay, in order, honestly', () => {
     // and its work is now live here
     const ov = await s.overview();
     expect(ov.activeSelections.map(({ commitId: _c, ...sel }) => sel)).toEqual(
-      expect.arrayContaining([{ viewId: 'bar', field: 'category', kind: 'point', value: 'Party' }]),
+      expect.arrayContaining([{ viewId: 'bar', field: 'category', kind: 'point', value: 'Party', reaches: REACHES_FROM_BAR }]),
     );
     expect(ov.encodings['scatter']).toMatchObject({ color: 'rating' });
   });

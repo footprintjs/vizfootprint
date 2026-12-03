@@ -106,6 +106,7 @@ export type {
   ViewInfo,
   LayerInfo,
   SelectionInfo,
+  ReachedView,
   AnalysisReadiness,
   FdrSummary,
   ColumnFacet,

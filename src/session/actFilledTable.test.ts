@@ -292,6 +292,7 @@ describe('TWO relations to one parent — the capability this door exists for', 
         value: 'viral',
         commitId: id(pick),
         travelled: { [TIES_AT]: { clause: { kind: 'match', field: 'source', values: ['flu', 'cold'] }, via, label: 'The ties' } },
+        reaches: [{ view: TIES_AT, response: 'filter', how: 'travelled', label: 'The ties' }],
       },
     ]);
 

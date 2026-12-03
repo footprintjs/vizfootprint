@@ -1566,6 +1566,17 @@ value by hand has to narrow by the same rule or its dashboard says a link is
 off while the view moves anyway, so the demo restated the line. It is exported
 now and `keepPredicate` calls it: one rule, one spelling, one answer.
 
+`selectionForView` and the session's `clausesReaching` are the one place a
+rule is still written twice: which views a selection reaches, and with which
+response, is decided here for the pixels and in `src/session` for the record
+(the session's overview now lists it per selection as `reaches`). Both are
+pure functions of the link graph and the fold, so
+`selection.reachLaw.test.ts` holds them to one answer: 3,000 seeded link
+graphs (both defaults, every response including `none`, cycles, run-time
+edits, relations, mappings, every clause kind and every `onClear`) and, on the
+real path, generated dashboards and acts read through the person's store. A
+change to either function that the other does not make fails there.
+
 ### Protocol 1.12: observed date-order disagreement
 
 The same unreleased minor adds optional positive

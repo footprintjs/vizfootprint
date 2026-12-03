@@ -148,21 +148,106 @@ const ENVELOPE = new Set(['ok', 'asOf', 'basis', 'since', 'omitted', 'parts']);
 
 export interface Reach {
   readonly viewId: string;
+  /** What every clause now reaching the chart does to it, joined: `filter+highlight`; `cleared` when none reaches it now. */
   readonly response: string;
+  /** Each source whose clause into the chart changed, with the response its clause now has there (`cleared` when it no longer reaches it). */
+  readonly sources: readonly { readonly from: string; readonly response: string }[];
 }
 
-export function clausesByView(world: World): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const view of world.store.getState().views) out[view.viewId] = JSON.stringify(world.session.clausesFor(view.viewId), withoutWho);
+/** Per chart, per source: the clauses that source's selection sends the chart now, without who made them or when. */
+export type ClausesBySource = Record<string, ReadonlyMap<string, string>>;
+
+export function clausesByView(world: World): ClausesBySource {
+  const out: ClausesBySource = {};
+  for (const view of world.store.getState().views) {
+    const bySource = new Map<string, unknown[]>();
+    for (const clause of world.session.clausesFor(view.viewId)) bySource.set(clause.from, [...(bySource.get(clause.from) ?? []), clause]);
+    out[view.viewId] = new Map([...bySource].map(([from, clauses]) => [from, JSON.stringify(clauses, withoutWho)] as const));
+  }
   return out;
 }
 
-/** The charts whose reaching clauses changed, with what each now does. A chart that only lost a clause answers `cleared`. */
-export function linkedCharts(world: World, before: Record<string, string>, after: Record<string, string>, own: readonly string[]): Reach[] {
+/** The charts whose reaching clauses changed, with what each now does and which sources changed it. A chart that only lost a clause answers `cleared`. */
+export function linkedCharts(world: World, before: ClausesBySource, after: ClausesBySource, own: readonly string[]): Reach[] {
+  const responseOf = (viewId: string, from?: string): string =>
+    unique(world.session.clausesFor(viewId).filter((clause) => from === undefined || clause.from === from).map((clause) => String(clause.response))).join('+') || 'cleared';
   return Object.keys(after)
-    .filter((viewId) => after[viewId] !== before[viewId] && !own.includes(viewId))
-    .map((viewId) => ({ viewId, response: unique(world.session.clausesFor(viewId).map((clause) => String(clause.response))).join('+') || 'cleared' }));
+    .filter((viewId) => !own.includes(viewId))
+    .map((viewId) => {
+      const was = before[viewId] ?? new Map<string, string>();
+      const now = after[viewId]!;
+      const changed = unique([...was.keys(), ...now.keys()]).filter((from) => was.get(from) !== now.get(from));
+      return { viewId, response: responseOf(viewId), sources: changed.map((from) => ({ from, response: responseOf(viewId, from) })) };
+    })
+    .filter((reach) => reach.sources.length > 0);
 }
+
+/** A selection row as a port said it, and the list it sits in (`activeSelections` or `clearedSelections`). */
+export interface SelectionRow {
+  readonly row: Readonly<Record<string, unknown>>;
+  readonly list: string;
+}
+
+/**
+ * The selection rows a port's news carries, by source: the newest row for each `viewId` under an
+ * `activeSelections` or `clearedSelections` list, at any depth of what the port said (a later row
+ * for the same source replaces an earlier one). These are the rows that can name a linked chart:
+ * a row's `reaches` (with the response the link sends) and a cleared row's `released`.
+ */
+export function selectionRows(news: unknown): ReadonlyMap<string, SelectionRow> {
+  const rows = new Map<string, SelectionRow>();
+  const walk = (value: unknown, list: string | undefined): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) walk(item, list);
+      return;
+    }
+    if (typeof value !== 'object' || value === null) return;
+    const record = value as Record<string, unknown>;
+    if (list !== undefined && typeof record['viewId'] === 'string') rows.set(record['viewId'], { row: record, list });
+    for (const [key, inner] of Object.entries(record)) walk(inner, key === 'activeSelections' || key === 'clearedSelections' ? key : undefined);
+  };
+  walk(news, undefined);
+  return rows;
+}
+
+/**
+ * What the agent can read about each source: its newest row in the news; or, for a source the
+ * news has no row for although the list its row stood in moved (a seek, an undo or a path move
+ * took the selection away, so the agent sees the row gone), the row it held before the gesture
+ * (`since` is asked of that answer, and the agent holds it). That held row's `reaches` names the
+ * charts the selection no longer reaches.
+ */
+export interface Readable {
+  readonly now: ReadonlyMap<string, SelectionRow>;
+  readonly gone: ReadonlyMap<string, SelectionRow>;
+}
+
+export function readable(now: ReadonlyMap<string, SelectionRow>, held: ReadonlyMap<string, SelectionRow>, moved: readonly string[]): Readable {
+  return { now, gone: new Map([...held].filter(([from, { list }]) => !now.has(from) && moved.includes(list))) };
+}
+
+const listed = (row: Readonly<Record<string, unknown>>, key: string): readonly unknown[] => (Array.isArray(row[key]) ? (row[key] as readonly unknown[]) : []);
+const reachesTo = (row: Readonly<Record<string, unknown>>, viewId: string, response?: string): boolean =>
+  listed(row, 'reaches').some((entry) => typeof entry === 'object' && entry !== null && (entry as { view?: unknown }).view === viewId && (response === undefined || (entry as { response?: unknown }).response === response));
+
+/**
+ * A linked chart is named when, for EVERY source whose clause into it changed, that source's own
+ * newest row names it: in `reaches` with the response that source's clause now has there, or, when
+ * the clause no longer reaches the chart, in `released` (a cleared row), or in the `reaches` of the
+ * row the agent held when that row is now gone (`Readable.gone`). Another source's row naming the
+ * chart does not count: it says what that other selection sends, not what this gesture changed.
+ */
+const unnamedSources = (rows: Readable, reach: Reach): readonly string[] =>
+  reach.sources
+    .filter(({ from, response }) => {
+      const now = rows.now.get(from);
+      if (now === undefined) return !(response === 'cleared' && rows.gone.has(from) && reachesTo(rows.gone.get(from)!.row, reach.viewId));
+      if (response === 'cleared') return !listed(now.row, 'released').includes(reach.viewId);
+      return !response.split('+').every((r) => reachesTo(now.row, reach.viewId, r));
+    })
+    .map(({ from, response }) => `${from}: ${response}${rows.now.has(from) ? '' : rows.gone.has(from) ? ', its row gone and the held row does not list it' : ', no row'}`);
+const namedIn = (rows: Readable, reach: Reach): boolean => unnamedSources(rows, reach).length === 0;
+const viaHeld = (rows: Readable, linked: readonly Reach[]): string[] => unique(linked.flatMap((reach) => reach.sources.filter(({ from }) => !rows.now.has(from) && rows.gone.has(from)).map(({ from }) => from)));
 
 /**
  * REACHES THE AGENT. The agent asks four ways, each the way an agent asks: `viz.whats_here`
@@ -170,11 +255,13 @@ export function linkedCharts(world: World, before: Record<string, string>, after
  * host delivery), `viz.recent_acts` (the newest acts, values granted) and
  * `viz.selection_changes` (the selections committed after its marker). `yes` when one of the
  * four has news, every fact in `tells` is in one of them, and every chart the gesture reached
- * through a link is named in one of them. What `viz.why { kind: 'chart' }` answers when the
+ * through a link is named in one of them (`namedIn`: on the row of each source whose clause into
+ * the chart changed, in a `reaches` entry with the response that clause has, or in `released` when
+ * it no longer reaches the chart; a source whose row is gone, by the row the agent held before). What `viz.why { kind: 'chart' }` answers when the
  * agent asks about each linked chart in turn is said in the evidence and does not change the
  * answer: that is a question per chart the agent has to know to ask, not what it is told.
  */
-export function judgeReaches(delta: Record<string, unknown>, page: ActsPage, recent: ActsPage, changes: Readonly<Record<string, unknown>>, tells: readonly string[], linked: readonly Reach[], whyNames: number): Measured {
+export function judgeReaches(delta: Record<string, unknown>, page: ActsPage, recent: ActsPage, changes: Readonly<Record<string, unknown>>, tells: readonly string[], linked: readonly Reach[], whyNames: number, held: unknown = {}): Measured {
   const moved = Object.keys(delta).filter((key) => !ENVELOPE.has(key));
   const whole = (delta['since'] as { served?: string } | undefined)?.served !== 'delta';
   const entries = Array.isArray(changes['entries']) ? (changes['entries'] as readonly unknown[]) : [];
@@ -192,18 +279,24 @@ export function judgeReaches(delta: Record<string, unknown>, page: ActsPage, rec
   said.push(whole ? 'since: the whole answer, no delta' : moved.length === 0 ? 'since: nothing moved' : `since: ${moved.join(', ')} moved`);
   const untold = tells.filter((fact) => !news.includes(fact));
   if (untold.length > 0) said.push(`not told: ${untold.join(', ')}`);
-  const unnamed = linked.filter((reach) => !news.includes(JSON.stringify(reach.viewId)));
-  if (linked.length > 0) said.push(unnamed.length === 0 ? `linked charts named: ${linked.map((r) => r.viewId).join(', ')}` : `linked charts not named: ${unnamed.map((r) => `${r.viewId} (${r.response})`).join(', ')}`);
+  const parts = Object.fromEntries(moved.map((key) => [key, delta[key]])); // keyed by part, so a row is seen under its list's name
+  const heldRows = selectionRows(held);
+  const named = readable(selectionRows([parts, page.acts, recent.acts, entries]), heldRows, whole ? [] : moved);
+  const unnamed = linked.filter((reach) => !namedIn(named, reach));
+  const gone = viaHeld(named, linked);
+  if (linked.length > 0) said.push(unnamed.length === 0 ? `linked charts named: ${linked.map((r) => r.viewId).join(', ')}${gone.length > 0 ? ` (${gone.join(', ')}: the row is gone, and the row held before lists them)` : ''}` : `linked charts not named: ${unnamed.map((r) => `${r.viewId} (${unnamedSources(named, r).join('; ')})`).join(', ')}`);
   if (unnamed.length > 0) said.push(`viz.why, asked chart by chart, names a reaching commit for ${String(whyNames)} of ${String(linked.length)}`);
   const hasNews = (!whole && moved.length > 0) || page.acts.length > 0 || recent.acts.length > 0 || entries.length > 0;
   const yes = hasNews && untold.length === 0 && unnamed.length === 0;
   if (yes) {
     // the default port is `since`; the other three are opened by the host (README: "What the harness turns on")
     const sinceNews = whole ? '' : JSON.stringify(moved.map((key) => [key, delta[key]]));
-    const needed = [...tells, ...linked.map((reach) => JSON.stringify(reach.viewId))];
-    const notBySince = needed.filter((fact) => !sinceNews.includes(fact));
+    const sinceNamed = readable(selectionRows(whole ? [] : parts), heldRows, whole ? [] : moved);
+    const notBySince = [...tells.filter((fact) => !sinceNews.includes(fact)), ...linked.filter((reach) => !namedIn(sinceNamed, reach)).map((reach) => JSON.stringify(reach.viewId))];
     if (whole || moved.length === 0 || notBySince.length > 0) {
-      const optIn = ([['acts page', JSON.stringify(page.acts)], ['recent acts', JSON.stringify(recent.acts)], ['selection changes', JSON.stringify(entries)]] as const).filter(([, text]) => text !== '[]' && notBySince.every((fact) => text.includes(fact))).map(([port]) => port);
+      const optIn = ([['acts page', page.acts], ['recent acts', recent.acts], ['selection changes', entries]] as const)
+        .filter(([, said]) => said.length > 0 && tells.every((fact) => sinceNews.includes(fact) || JSON.stringify(said).includes(fact)) && linked.every((reach) => namedIn(sinceNamed, reach) || namedIn(readable(selectionRows(said), new Map(), []), reach)))
+        .map(([port]) => port);
       said.push(`the default port alone does not tell it (${whole ? 'since serves the whole answer' : moved.length === 0 ? 'nothing moved' : `since does not say ${notBySince.join(', ')}`}); the opt-in ${optIn.length > 0 ? optIn.join(', ') : 'ports together'} ${optIn.length === 1 ? 'does' : 'do'}`);
     }
   }

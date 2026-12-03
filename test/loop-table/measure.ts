@@ -188,7 +188,7 @@ export async function measure(row: Performance): Promise<MeasuredRow> {
   const titles = Object.fromEntries(Object.entries(labels).flatMap(([viewId, label]) => [[`chart ${viewId}`, label], [`editor of ${viewId}`, label]]));
   return {
     recorded: judgeRecorded(recordBefore, recordAfter, how.givesReason, how.records ?? [], agentReasonLost),
-    reaches: judgeReaches(delta, page, recent, changes, how.tells, linked, whyNames),
+    reaches: judgeReaches(delta, page, recent, changes, how.tells, linked, whyNames, look),
     agentCan,
     onScreen: judgeOnScreen(
       screenBefore,

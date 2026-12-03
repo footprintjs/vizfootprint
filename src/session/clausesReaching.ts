@@ -35,7 +35,7 @@
  */
 import { copyClause } from './wire.js';
 import { columnStanding } from '../links/index.js';
-import type { FieldMapping, LinkEdge, LinkGraph, TableReach } from '../links/index.js';
+import type { FieldMapping, LinkEdge, LinkGraph, LinkOnClear, TableReach } from '../links/index.js';
 // the ONE renamer and the ONE column reader — a two-column kind is renamed and
 // read here the day it is added there, never by a second spelling of the rule
 import { clauseFields, renameClauseFields, type PredicateClause } from '../data/index.js';
@@ -56,10 +56,71 @@ export interface ClearedSelection {
 }
 
 /**
+ * One source whose clause an edge carries INTO a consumer: the reach law
+ * itself, before any clause is re-phrased for that consumer.
+ *
+ * WHY it is its own answer: two readers need the same edge. `clausesReaching`
+ * re-phrases the clause the edge carries (mapping, relation, `onClear`), and
+ * the overview's `reaches` (`./reaches.ts`) names the consumer, the response
+ * and the policy. Each asks this function, so they cannot disagree about which
+ * edge carries which source.
+ */
+export interface CarryingEdge {
+  readonly from: string;
+  /** The edge from `from` into the consumer for the clause's kind. Its response is never `none` or `follow`: such an edge carries nothing. */
+  readonly edge: LinkEdge;
+  /** The source's clause as the fold holds it — the live one, or the remembered one of a cleared source. Never handed out: a reader copies it. */
+  readonly clause: PredicateClause;
+  /**
+   * Present exactly when the source CLEARED: the edge's `onClear`, its default
+   * written out. `showAll` means the clear let this consumer go — the edge
+   * carries nothing now, and the entry says so; `leave` and `excludeAll` keep
+   * something in force.
+   */
+  readonly onClear?: LinkOnClear;
+}
+
+/**
+ * Which sources reach `viewId`, along which edge — cleared sources first, then
+ * the live ones, which is the order the caller's own maps produce and the
+ * order a consumer reads them in. One lookup per (source, kind) into the
+ * consumer, the same law the renderer contract applies
+ * (`ui/src/contract/selection.ts` · `selectionForView`).
+ */
+export function carryingEdges(input: {
+  readonly viewId: string;
+  readonly graph: LinkGraph;
+  readonly live: ReadonlyMap<string, PredicateClause>;
+  readonly cleared: ReadonlyMap<string, ClearedSelection>;
+}): CarryingEdge[] {
+  const { viewId, graph, live, cleared } = input;
+  const into = new Map<string, LinkEdge>();
+  for (const e of graph.edges) if (e.target === viewId) into.set(`${e.source}|${e.kind}`, e);
+  const reaches = (from: string, kind: string): LinkEdge | undefined => {
+    if (from === viewId) return undefined; // never its own clause
+    const edge = into.get(`${from}|${kind}`);
+    // an encoding edge never matches a clause's kind, so `follow` cannot reach here; the guard keeps the type honest
+    return edge === undefined || edge.response === 'none' || edge.response === 'follow' ? undefined : edge;
+  };
+  const out: CarryingEdge[] = [];
+  for (const [from, rec] of cleared) {
+    /* v8 ignore next -- every select door drops the view's cleared record when a live clause lands, so the two maps are disjoint; the guard enforces here what the doors maintain */
+    if (live.has(from)) continue; // it is selecting again — the live clause speaks, and it is listed once
+    const edge = reaches(from, rec.clause.kind);
+    if (edge !== undefined) out.push({ from, edge, clause: rec.clause, onClear: edge.onClear ?? 'showAll' });
+  }
+  for (const [from, clause] of live) {
+    const edge = reaches(from, clause.kind);
+    if (edge !== undefined) out.push({ from, edge, clause });
+  }
+  return out;
+}
+
+/**
  * The clauses that reach `viewId` under `graph` — its own excluded, each edge's
  * response and mapping applied, a cleared source honoured per its `onClear`.
- * Cleared sources are listed first, then the live ones, which is the order the
- * caller's own maps produce and the order a consumer reads them in.
+ * Which edge carries which source is {@link carryingEdges}'s answer; this
+ * function re-phrases each clause for the consumer, in that order.
  */
 export function clausesReaching(input: {
   readonly viewId: string;
@@ -69,16 +130,7 @@ export function clausesReaching(input: {
   /** Source address → consumer address → the clause as it TRAVELLED a relation to that consumer. Absent = nothing travelled (every caller before the sets existed). */
   readonly travelled?: ReadonlyMap<string, Readonly<Record<string, TravelledClause>>>;
 }): ReachingClause[] {
-  const { viewId, graph, live, cleared, travelled } = input;
-  // one lookup per (source, kind) INTO this consumer — the same law the renderer contract applies (ui/src/contract/selection.ts)
-  const into = new Map<string, LinkEdge>();
-  for (const e of graph.edges) if (e.target === viewId) into.set(`${e.source}|${e.kind}`, e);
-  const reaches = (from: string, kind: string): LinkEdge | undefined => {
-    if (from === viewId) return undefined; // never its own clause
-    const edge = into.get(`${from}|${kind}`);
-    // an encoding edge never matches a clause's kind, so `follow` cannot reach here; the guard keeps the type honest
-    return edge === undefined || edge.response === 'none' || edge.response === 'follow' ? undefined : edge;
-  };
+  const { viewId, travelled } = input;
   // the consumer gets its own copy: a clause handed out is never the session's live object
   const mapped = (edge: LinkEdge, clause: PredicateClause): PredicateClause => {
     const own = copyClause(clause);
@@ -113,31 +165,18 @@ export function clausesReaching(input: {
     return { clause: copyClause(set.clause), via: { ...set.via, from: copyClause(clause) } };
   };
   const out: ReachingClause[] = [];
-  // a source that CLEARED still reaches a consumer whose edge says so: `leave` keeps the last clause, `excludeAll` keeps nothing, `showAll` (the default) = gone
-  for (const [from, rec] of cleared) {
-    /* v8 ignore next -- every select door drops the view's cleared record when a live clause lands, so the two maps are disjoint; the guard enforces here what the doors maintain */
-    if (live.has(from)) continue; // it is selecting again — the live clause speaks, and it is listed once
-    const edge = reaches(from, rec.clause.kind);
-    if (edge === undefined) continue;
-    const policy = edge.onClear ?? 'showAll';
-    if (policy === 'showAll') continue;
-    const clause = mapped(edge, rec.clause);
-    const mappedFields = authorMapped(edge, rec.clause);
-    // `excludeAll` keeps nothing: an empty IN-list on the clause's first column — whatever kind it was, asked once (`clauseFields`).
-    // A `leave` keeps the clause AS IT REACHED: travelled where it travelled (the set is held under its landing commit).
-    out.push({
-      from,
-      response: edge.response,
-      clause: policy === 'leave' ? clause : { kind: 'match', field: clauseFields(clause)[0]!, values: [] },
-      ...(mappedFields !== undefined ? { mappedFields } : {}),
-      ...(policy === 'leave' ? travelledTo(edge, from, rec.clause, mappedFields) : {}),
-    });
-  }
-  for (const [from, clause] of live) {
-    const edge = reaches(from, clause.kind);
-    if (edge === undefined) continue;
-    const mappedFields = authorMapped(edge, clause);
-    out.push({ from, response: edge.response, clause: mapped(edge, clause), ...(mappedFields !== undefined ? { mappedFields } : {}), ...travelledTo(edge, from, clause, mappedFields) });
+  for (const { from, edge, clause: source, onClear } of carryingEdges(input)) {
+    // a source that CLEARED still reaches a consumer whose edge says so: `leave` keeps the last clause, `excludeAll` keeps nothing, `showAll` (the default) = gone
+    if (onClear === 'showAll') continue;
+    const clause = mapped(edge, source);
+    const mappedFields = authorMapped(edge, source);
+    if (onClear === 'excludeAll') {
+      // `excludeAll` keeps nothing: an empty IN-list on the clause's first column — whatever kind it was, asked once (`clauseFields`)
+      out.push({ from, response: edge.response, clause: { kind: 'match', field: clauseFields(clause)[0]!, values: [] }, ...(mappedFields !== undefined ? { mappedFields } : {}) });
+      continue;
+    }
+    // a live clause, or a `leave` that keeps the clause AS IT REACHED: travelled where it travelled (the set is held under its landing commit)
+    out.push({ from, response: edge.response, clause, ...(mappedFields !== undefined ? { mappedFields } : {}), ...travelledTo(edge, from, source, mappedFields) });
   }
   return out;
 }

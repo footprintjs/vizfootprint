@@ -82,3 +82,25 @@ export function makeDashboardDef(opts: FixtureOptions = {}): DashboardDef {
     defaultTable: 'data',
   };
 }
+
+/**
+ * What a selection on `bar` reaches under this fixture's default rule
+ * (`crossfilter`: every view filters every other), written out by hand in the
+ * order the definition lists the views in — the oracle `Overview.activeSelections[].reaches`
+ * is compared with, never computed from the law it checks.
+ */
+export const REACHES_FROM_BAR = [
+  { view: 'scatter', response: 'filter', how: 'direct', label: 'Price × rating' },
+  { view: 'cluster', response: 'filter', how: 'direct', label: 'Cluster picker' },
+  { view: 'display', response: 'filter', how: 'direct', label: 'Readout (display only)' },
+] as const;
+
+/** {@link REACHES_FROM_BAR}'s twin for a selection on `scatter`. */
+export const REACHES_FROM_SCATTER = [
+  { view: 'bar', response: 'filter', how: 'direct', label: 'Category' },
+  { view: 'cluster', response: 'filter', how: 'direct', label: 'Cluster picker' },
+  { view: 'display', response: 'filter', how: 'direct', label: 'Readout (display only)' },
+] as const;
+
+/** The views `released` lists for a cleared `bar` under the default rule (every default edge is in force and `showAll`). */
+export const RELEASED_BY_BAR = ['scatter', 'cluster', 'display'] as const;

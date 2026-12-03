@@ -14,7 +14,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { buildDashboard } from '../def/index.js';
-import { makeDashboardDef } from './dashboard.fixture.js';
+import { makeDashboardDef, REACHES_FROM_BAR, REACHES_FROM_SCATTER } from './dashboard.fixture.js';
 import { serializeLog, deserializeLog } from '../log/index.js';
 import { validateCause } from '../cause/index.js';
 import type { Cause } from '../cause/index.js';
@@ -105,8 +105,8 @@ describe('BR-1 — switchPath / renamePath / newPathAt (plain names, typed gaps)
     expect((await s.overview()).time.viewingPast).toBe(false);
     // the fold is main's: Formal + the price band
     expect((await s.overview()).activeSelections.map(({ commitId: _c, ...s }) => s)).toMatchObject(expect.arrayContaining([
-        { viewId: 'bar', field: 'category', kind: 'point', value: 'Formal' },
-        { viewId: 'scatter', field: 'price', kind: 'interval', value: [60, 130] },
+        { viewId: 'bar', field: 'category', kind: 'point', value: 'Formal', reaches: REACHES_FROM_BAR },
+        { viewId: 'scatter', field: 'price', kind: 'interval', value: [60, 130], reaches: REACHES_FROM_SCATTER },
       ]),
     );
 
@@ -226,8 +226,8 @@ describe('BR-1 — bringOver(): plan via branches/, execute via NORMAL dispatch,
 
     // the branch now filters Casual ∧ [60,130] — the fold applied it for real
     expect((await s.overview()).activeSelections.map(({ commitId: _c, ...s }) => s)).toMatchObject(expect.arrayContaining([
-        { viewId: 'bar', field: 'category', kind: 'point', value: 'Casual' },
-        { viewId: 'scatter', field: 'price', kind: 'interval', value: [60, 130] },
+        { viewId: 'bar', field: 'category', kind: 'point', value: 'Casual', reaches: REACHES_FROM_BAR },
+        { viewId: 'scatter', field: 'price', kind: 'interval', value: [60, 130], reaches: REACHES_FROM_SCATTER },
       ]),
     );
     // the ref ADVANCED (an ordinary commit on the named path)
@@ -255,7 +255,7 @@ describe('BR-1 — bringOver(): plan via branches/, execute via NORMAL dispatch,
     expect(res.commit?.cause.conflicts).toEqual([cId]); // …and the landed cause carries it (audited forever)
     expect(res.commit?.cause.replayedFrom).toBe(aId);
     // …and the plan still executed: bar is Formal again on this path
-    expect((await s.overview()).activeSelections.map(({ commitId: _c, ...s }) => s)).toMatchObject(expect.arrayContaining([{ viewId: 'bar', field: 'category', kind: 'point', value: 'Formal' }]),
+    expect((await s.overview()).activeSelections.map(({ commitId: _c, ...s }) => s)).toMatchObject(expect.arrayContaining([{ viewId: 'bar', field: 'category', kind: 'point', value: 'Formal', reaches: REACHES_FROM_BAR }]),
     );
 
     // the conflict note survives the wire byte-for-byte

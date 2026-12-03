@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDashboard } from '../def/index.js';
 import type { DashboardDef } from '../def/index.js';
-import { makeDashboardDef } from './dashboard.fixture.js';
+import { makeDashboardDef, RELEASED_BY_BAR } from './dashboard.fixture.js';
 import type { Cause } from '../cause/index.js';
 
 const userCause = (intent?: string): Cause => ({ requestedBy: 'user', computedBy: 'user', ...(intent ? { intent } : {}) });
@@ -23,7 +23,7 @@ describe('the cleared ledger', () => {
     expect(cleared.ok).toBe(true);
     const o = await s.overview();
     expect(o.activeSelections).toMatchObject([]);
-    expect(o.clearedSelections).toEqual([{ viewId: 'bar', field: 'category', kind: 'point', value: 'Formal', clearedBy: id(cleared) }]);
+    expect(o.clearedSelections).toEqual([{ viewId: 'bar', field: 'category', kind: 'point', value: 'Formal', clearedBy: id(cleared), released: [...RELEASED_BY_BAR] }]);
     await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Party', cause: userCause('pick again') });
     expect((await s.overview()).clearedSelections).toEqual([]);
     // clearing a view that holds nothing notes nothing
@@ -35,7 +35,7 @@ describe('the cleared ledger', () => {
     const s = buildDashboard(def()).createSession();
     const pick = await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', values: ['Formal', 'Party'], exclude: true, cause: userCause('exclude two') });
     const clear = await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', values: null, cause: userCause('clear') });
-    expect((await s.overview()).clearedSelections).toEqual([{ viewId: 'bar', field: 'category', kind: 'match', value: { values: ['Formal', 'Party'], exclude: true }, clearedBy: id(clear) }]);
+    expect((await s.overview()).clearedSelections).toEqual([{ viewId: 'bar', field: 'category', kind: 'match', value: { values: ['Formal', 'Party'], exclude: true }, clearedBy: id(clear), released: [...RELEASED_BY_BAR] }]);
     s.seek(id(pick));
     expect((await s.overview()).clearedSelections).toEqual([]);
     expect((await s.overview()).activeSelections).toHaveLength(1);

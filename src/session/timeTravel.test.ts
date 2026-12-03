@@ -17,7 +17,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { buildDashboard } from '../def/index.js';
-import { makeDashboardDef } from './dashboard.fixture.js';
+import { makeDashboardDef, REACHES_FROM_BAR, REACHES_FROM_SCATTER } from './dashboard.fixture.js';
 import { serializeLog, replayLog } from '../log/index.js';
 import type { Cause } from '../cause/index.js';
 import type { DataRow } from '../analysis/index.js';
@@ -50,8 +50,8 @@ describe('R8 — seek is a read-only cursor; the fold is the pure root→cursor 
     const atHead = (await s.overview()).activeSelections;
     expect(atHead.map(({ commitId: _c, ...sel }) => sel)).toEqual(
       expect.arrayContaining([
-        { viewId: 'bar', field: 'category', kind: 'point', value: 'Formal' },
-        { viewId: 'scatter', field: 'price', kind: 'interval', value: [60, 120] },
+        { viewId: 'bar', field: 'category', kind: 'point', value: 'Formal', reaches: REACHES_FROM_BAR },
+        { viewId: 'scatter', field: 'price', kind: 'interval', value: [60, 120], reaches: REACHES_FROM_SCATTER },
       ]),
     );
     expect(atHead).toHaveLength(2);
