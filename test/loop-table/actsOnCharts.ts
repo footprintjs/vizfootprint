@@ -11,6 +11,9 @@ import type { Performance } from './measure.js';
 import { settle } from './screen.js';
 import { DEFINITION, TABLE, openWorld } from './world.js';
 
+/** Where a drag of 20 to 40 on `sizes` is said: the chip of the selection it made. */
+const DRAG_SHOWS = { 'selection chips': ['"sizes"', '[20,40]'] };
+
 /** The range the person's drag emitted, kept so the agent's call can name the same one. */
 let dragged: unknown = null;
 
@@ -22,6 +25,7 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     person: async (_w, s) => void (await onChart(s, 'regions', (el) => fireEvent.click(bar(el, 'South')))),
     givesReason: true,
     tells: ['"regions"', '"South"'],
+    shows: { 'selection chips': ['"regions"', '"South"'] },
     agent: (w, why) => dispatch(w, { verb: 'select', viewId: 'regions', field: 'region', value: 'South', intent: why }),
   },
   'select-many': {
@@ -29,6 +33,7 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     person: async (_w, s) => void (await onChart(s, 'regions', (el) => fireEvent.click(bar(el, 'East'), { shiftKey: true }))),
     givesReason: true,
     tells: ['"regions"', '"South"', '"East"'],
+    shows: { 'selection chips': ['"regions"', '"South"', '"East"'] },
     agent: (w, why) => dispatch(w, { verb: 'select', viewId: 'regions', field: 'region', values: ['South', 'East'], intent: why }),
   },
   'exclude': {
@@ -36,6 +41,8 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     person: async (w) => void (await w.store.setPolarity('regions', true)),
     givesReason: true,
     tells: ['"regions"', '"South"', '"exclude":true'],
+    drawn: { '"exclude":true': 'not in' },
+    shows: { 'selection chips': ['"regions"', '"South"', '"exclude":true'] },
     agent: (w, why) => dispatch(w, { verb: 'select', viewId: 'regions', field: 'region', values: ['South'], exclude: true, intent: why }),
   },
   'brush': {
@@ -49,13 +56,14 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     },
     givesReason: true,
     tells: ['"sizes"', '"units"'],
-    shows: ['chart sizes'],
+    shows: { 'chart sizes': [], 'selection chips': ['"sizes"', '"units"'] },
     agent: (w, why) => dispatch(w, { verb: 'filter', viewId: 'sizes', field: 'units', range: dragged, intent: why }),
   },
   'select-cell': {
     person: async (_w, s) => void (await onChart(s, 'grid', (el) => fireEvent.click(need(el.querySelector('rect.vzf-heatcell[data-cell="6|South"]'), 'cell')))),
     givesReason: true,
     tells: ['"grid"', '"South"', '[6,8]'],
+    shows: { 'selection chips': ['"grid"', '"South"', '[6,8]'] },
     agent: (w, why) => dispatch(w, { verb: 'select', viewId: 'grid', fields: ['price', 'region'], values: [[6, 8], 'South'], intent: why }),
   },
   'select-neighbourhood': {
@@ -63,6 +71,7 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     person: async (w) => void (await w.store.emit('net~edges' as never, { rawValue: 'flu', encoding: { kind: 'neighbourhood', field: 'source' } })),
     givesReason: true,
     tells: ['"net~edges"', '"flu"', '"cold"'],
+    shows: { 'selection chips': ['"net~edges"', '"flu"'] },
     agent: (w, why) => dispatch(w, { verb: 'select', viewId: 'net~edges', field: 'source', seed: 'flu', intent: why }),
   },
   'clear': {
@@ -70,6 +79,8 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     person: async (w) => void (await w.store.clear('regions' as never)),
     givesReason: true,
     tells: ['"regions"'],
+    drawn: { '"regions"': 'region = ∅' },
+    shows: { 'selection chips': [], 'commit log': ['"regions"'] },
     agent: (w, why) => dispatch(w, { verb: 'select', viewId: 'regions', field: 'region', value: null, intent: why }),
   },
   'clear-all': {
@@ -77,6 +88,8 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     person: async (w) => void (await w.store.clearAll()),
     givesReason: true,
     tells: ['"regions"', '"sizes"'],
+    drawn: { '"regions"': 'region = ∅', '"sizes"': 'units = (cleared)' },
+    shows: { 'selection chips': [], 'commit log': ['"regions"', '"sizes"'] },
     agent: async (w, why) => {
       await dispatch(w, { verb: 'select', viewId: 'regions', field: 'region', value: null, intent: why });
       return dispatch(w, { verb: 'filter', viewId: 'sizes', field: 'units', range: null, intent: why });
@@ -96,6 +109,9 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     givesReason: true,
     tells: ['"price"'],
     records: ['"price"'],
+    holds: ['"kind":"interval","field":"price"'],
+    // the act a drag down the plot asks for: a range on y, which the agent makes with the range filter
+    agent: (w, why) => dispatch(w, { verb: 'filter', viewId: 'sizes', field: 'price', range: [5, 6], intent: why }),
   },
   'zoom-pan': {
     person: async (_w, s) => {
@@ -108,13 +124,15 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     },
     givesReason: true,
     tells: ['[10,20]'],
+    holds: ['[10,20]'],
+    agent: (w, why) => dispatch(w, { verb: 'navigate', viewId: 'sizes', intent: why }),
   },
   'zoom-pan-host': {
     person: async (w) => void (await w.store.navigate('sizes', { x: [10, 20] })),
     givesReason: true,
     tells: ['[10,20]'],
     holds: ['[10,20]'],
-    shows: ['chart sizes'],
+    shows: { 'chart sizes': [] },
     agent: (w, why) => dispatch(w, { verb: 'navigate', viewId: 'sizes', intent: why }),
   },
   'legend-click': {
@@ -124,6 +142,7 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     },
     givesReason: false,
     tells: ['legend'],
+    missing: 'no door and no tool takes a pick from a legend',
   },
   'table-sort': {
     person: async (_w, s) => {
@@ -132,6 +151,7 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     },
     givesReason: false,
     tells: ['"units"', 'sort'],
+    missing: 'no tool sorts the table chart: its order is the component\'s own state, and `VizTableProps` takes no sort from its host',
   },
   'hover': {
     person: async (_w, s) => {
@@ -145,6 +165,7 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     },
     givesReason: false,
     tells: ['hover'],
+    missing: 'pointing is not an act a tool can make',
   },
   'export-rows': {
     setup: pickSouth,
@@ -159,6 +180,7 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     },
     givesReason: false,
     tells: ['export'],
+    missing: 'no tool exports rows',
   },
 
   // ── the desk ──
@@ -166,32 +188,37 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     person: async (w) => void (await w.store.setSheetSort('products', [{ field: 'units', dir: 'desc' }])),
     givesReason: true,
     tells: ['units', 'desc'],
+    shows: { 'sheet arrangement': ['units', 'desc'] },
     agent: (w, why) => dispatch(w, { verb: 'navigate', viewId: sheetLayoutViewId('products'), field: 'sort', value: arrangementToLayoutValue('sort', [{ field: 'units', dir: 'desc' }]), intent: why }),
   },
   'sheet-arrange': {
     person: async (w) => void (await w.store.setSheetArrangement('products', 'hidden', ['price'])),
     givesReason: true,
     tells: ['hidden', 'price'],
+    shows: { 'sheet arrangement': ['hidden', 'price'] },
     agent: (w, why) => dispatch(w, { verb: 'navigate', viewId: sheetLayoutViewId('products'), field: 'hidden', value: arrangementToLayoutValue('hidden', ['price']), intent: why }),
   },
   'layout': {
     person: async (w) => void (await w.store.setLayout({ preset: 'grid' })),
     givesReason: true,
     tells: ['preset', 'grid'],
+    shows: { 'layout': [], 'commit log': ['preset', 'grid'] },
     agent: (w, why) => dispatch(w, { verb: 'navigate', viewId: 'layout:dashboard', field: 'preset', value: 'grid', intent: why }),
   },
 
   // ── one drag, and what each kind of link makes the linked chart do ──
-  'linked-filter': { open: linked('filter'), person: async (w) => void (await dragSizes(w)), givesReason: true, tells: ['"sizes"', '[20,40]'], agent: agentDrag },
-  'linked-highlight': { open: linked('highlight'), person: async (w) => void (await dragSizes(w)), givesReason: true, tells: ['"sizes"', '[20,40]'], agent: agentDrag },
-  'linked-navigate': { open: linked('navigate'), person: async (w) => void (await dragSizes(w)), givesReason: true, tells: ['"sizes"', '[20,40]'], agent: agentDrag },
-  'linked-mirror': { open: linked('mirror'), person: async (w) => void (await dragSizes(w)), givesReason: true, tells: ['"sizes"', '[20,40]'], agent: agentDrag },
-  'linked-none': { open: linked('none'), person: async (w) => void (await dragSizes(w)), givesReason: true, tells: ['"sizes"', '[20,40]'], agent: agentDrag },
+  'linked-filter': { open: linked('filter'), person: async (w) => void (await dragSizes(w)), givesReason: true, tells: ['"sizes"', '[20,40]'], shows: DRAG_SHOWS, agent: agentDrag },
+  'linked-highlight': { open: linked('highlight'), person: async (w) => void (await dragSizes(w)), givesReason: true, tells: ['"sizes"', '[20,40]'], shows: DRAG_SHOWS, agent: agentDrag },
+  'linked-navigate': { open: linked('navigate'), person: async (w) => void (await dragSizes(w)), givesReason: true, tells: ['"sizes"', '[20,40]'], shows: DRAG_SHOWS, agent: agentDrag },
+  'linked-mirror': { open: linked('mirror'), person: async (w) => void (await dragSizes(w)), givesReason: true, tells: ['"sizes"', '[20,40]'], shows: DRAG_SHOWS, agent: agentDrag },
+  'linked-none': { open: linked('none'), person: async (w) => void (await dragSizes(w)), givesReason: true, tells: ['"sizes"', '[20,40]'], shows: DRAG_SHOWS, agent: agentDrag },
   'linked-follow': {
     open: () => openWorld({ ...DEFINITION, links: [...DEFINITION.links, { source: 'sizes', kind: 'encoding', target: 'grid', response: 'follow' }] }),
     person: async (w) => void (await w.store.reencode('sizes', 'x', 'price')),
     givesReason: true,
     tells: ['"sizes"', '"x":"price"', '"grid"'],
+    drawn: { '"x":"price"': 'x = price' },
+    shows: { 'chart sizes': ['"sizes"'], 'editor of grid': ['"grid"'] },
     agent: (w, why) => dispatch(w, { verb: 'reencode', viewId: 'sizes', channel: 'x', field: 'price', intent: why }),
   },
 };

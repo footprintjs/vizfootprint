@@ -5,9 +5,10 @@
  * A row is measured in two worlds that start the same:
  *   - the PERSON's world, where the gesture is made through the screen store (or the session
  *     door, or a mounted component, when the store has no door for it), as `user`;
- *   - the AGENT's world, where a tool call is made, as `agent`.
+ *   - the AGENT's world, where the agent's tool calls are made, as `agent`.
  */
 import {
+  actorsNamed,
   clausesByView,
   gained,
   journalKinds,
@@ -19,8 +20,10 @@ import {
   reasonOf,
   recordNow,
   refusal,
+  screenWords,
   stateOf,
   unique,
+  type Call,
   type Measured,
 } from './judge.js';
 import { openScreen, type LiveScreen, type Screen } from './screen.js';
@@ -56,15 +59,32 @@ export interface Performance {
   readonly tells: readonly string[];
   /** What the record has to hold for the entry to be this gesture and not another: each must be in an added entry. */
   readonly records?: readonly string[];
-  /** The parts of the screen the gesture is about: each must be among the parts that change. */
-  readonly shows?: readonly string[];
+  /**
+   * The parts of the screen the gesture is about, each with the facts of `tells` it must say
+   * (none: it must change). A fact of `tells` named here and not in `tells` is refused.
+   */
+  readonly shows?: Readonly<Record<string, readonly string[]>>;
+  /** A fact of `tells` in the words the screen writes it in, where the default rule (`judge.ts · screenWords`) does not give them. */
+  readonly drawn?: Readonly<Record<string, string>>;
   /** What the session has to hold after the gesture for it to have happened at all: each must be in the person's state. */
   readonly holds?: readonly string[];
   /**
-   * The agent's tool call (or calls). Absent: no tool performs this act. `reason` is the reason
-   * the person's gesture recorded, so that the agent can give the same one.
+   * The agent's tool calls: the shortest sequence of the port's existing tools that reaches the
+   * person's end state, or the nearest one when none does. `reason` is the reason the person's
+   * gesture recorded, so that the agent can give the same one. Stop at the first refused call.
    */
-  readonly agent?: (world: World, reason: string) => Promise<ToolResult>;
+  readonly agent?: (world: World, reason: string) => Promise<unknown>;
+  /** With no `agent`: what no existing tool can do, so that no sequence of them reaches the act. */
+  readonly missing?: string;
+}
+
+/** A row's own words refused before it runs: a fact named for the screen that the row does not tell, or no word on a missing tool. */
+function checked(how: Performance): Performance {
+  const told = new Set(how.tells);
+  const strays = [...Object.values(how.shows ?? {}).flat(), ...Object.keys(how.drawn ?? {})].filter((fact) => !told.has(fact));
+  if (strays.length > 0) throw new Error(`the row names for the screen what it does not tell: ${strays.join(', ')}`);
+  if ((how.agent === undefined) === (how.missing === undefined)) throw new Error('a row has either an agent performance or the sentence `missing`, never both or neither');
+  return how;
 }
 
 // ── one row, measured ───────────────────────────────────────────────────────────
@@ -84,7 +104,8 @@ const newActs = (before: ActsPage, after: ActsPage): ActsPage => {
   return { status: after.status, acts: after.acts.filter((act) => !seen.has(String(act['id']))) };
 };
 
-export async function measure(how: Performance): Promise<MeasuredRow> {
+export async function measure(row: Performance): Promise<MeasuredRow> {
+  const how = checked(row);
   const open = how.open ?? (() => openWorld());
   const opened = await open();
   await how.setup?.(opened);
@@ -116,10 +137,13 @@ export async function measure(how: Performance): Promise<MeasuredRow> {
     if (answer.ok === true && (answer.commits?.length ?? 0) > 0) whyNames += 1;
   }
   const personState = await stateOf(person);
+  const labels = Object.fromEntries(person.store.getState().views.map((view) => [view.viewId, view.label ?? view.viewId]));
+  const words = (fact: string): string => screenWords(fact, labels, how.drawn ?? {});
   personLive.close();
   person.store.dispose();
 
-  let result: ToolResult | undefined;
+  let calls: Call[] | undefined;
+  let actors: string[] = [];
   let agentState: Record<string, string> | undefined;
   let agentScreen: Screen | undefined;
   let agentKinds: string[] = [];
@@ -131,33 +155,50 @@ export async function measure(how: Performance): Promise<MeasuredRow> {
     await agentLive.draw();
     const agentBefore = await recordNow(agent);
     const handed: string[] = [];
+    const made: Call[] = [];
     const heardAgent: World = {
       ...agent,
       agent: {
         tools: () => agent.agent.tools(),
-        call: (...given: Parameters<World['agent']['call']>) => {
-          const reason = (given[1] as { intent?: unknown } | undefined)?.intent;
-          if (typeof reason === 'string') handed.push(reason);
-          return agent.agent.call(...given);
+        call: async (...given: Parameters<World['agent']['call']>) => {
+          const args = (given[1] ?? {}) as { intent?: unknown; verb?: unknown; action?: unknown };
+          if (typeof args.intent === 'string') handed.push(args.intent);
+          const answer = (await agent.agent.call(...given)) as ToolResult;
+          const refused = refusal(answer);
+          const what = args.verb ?? args.action;
+          made.push({ name: `${given[0]}${typeof what === 'string' ? ` ${what}` : ''}`, ...(refused !== undefined ? { refused } : {}) });
+          return answer;
         },
       } as World['agent'],
     };
-    result = await how.agent(heardAgent, reasonOf(recordBefore, recordAfter));
+    await how.agent(heardAgent, reasonOf(recordBefore, recordAfter));
+    calls = made;
     agentScreen = await agentLive.draw();
     agentState = await stateOf(agent);
     const agentAfter = await recordNow(agent);
     const kept = gained(agentBefore, agentAfter);
-    agentReasonLost = refusal(result) === undefined && handed.some((reason) => !kept.includes(JSON.stringify(reason)));
+    agentReasonLost = made.every((call) => call.refused === undefined) && handed.some((reason) => !kept.includes(JSON.stringify(reason)));
     agentKinds = journalKinds(agentBefore, agentAfter);
+    actors = actorsNamed(agentBefore, agentAfter, true);
     agentLive.close();
     agent.store.dispose();
   }
 
+  const agentCan = judgeAgentCan(calls, how.missing, personState, agentState, how.holds ?? [], actors);
+  const titles = Object.fromEntries(Object.entries(labels).flatMap(([viewId, label]) => [[`chart ${viewId}`, label], [`editor of ${viewId}`, label]]));
   return {
     recorded: judgeRecorded(recordBefore, recordAfter, how.givesReason, how.records ?? [], agentReasonLost),
     reaches: judgeReaches(delta, page, recent, changes, how.tells, linked, whyNames),
-    agentCan: judgeAgentCan(result, personState, agentState, how.holds ?? []),
-    onScreen: judgeOnScreen(screenBefore, personScreen, agentScreen, result !== undefined && refusal(result) !== undefined, local, how.shows ?? []),
+    agentCan,
+    onScreen: judgeOnScreen(
+      screenBefore,
+      personScreen,
+      { screen: agentScreen, refused: calls?.some((call) => call.refused !== undefined) ?? false, reached: agentCan.is === 'yes' },
+      local,
+      how.tells.map(words),
+      Object.fromEntries(Object.entries(how.shows ?? {}).map(([part, facts]) => [part, facts.map(words)])),
+      titles,
+    ),
     journalKinds: unique([...journalKinds(recordBefore, recordAfter), ...agentKinds]).sort(),
     emitted: unique(emitted).sort(),
   };

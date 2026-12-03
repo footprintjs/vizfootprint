@@ -64,10 +64,26 @@ export const gained = (before: RecordNow, after: RecordNow): string =>
 export const journalKinds = (before: RecordNow, after: RecordNow): string[] => unique(added(before.journal, after.journal).map((act) => String(act['kind'])));
 
 /**
+ * WHO ACTED, as the entries a gesture or a call added name it: a commit's `cause.requestedBy`, a
+ * bookmark's or a saved selection's `editedBy` (or `by`), a path event's `by` (or `actor`) and
+ * a journal act's `by`. `kept` reads the record every session keeps; with the journal, every
+ * record the world opened. An entry that names nobody adds nothing here.
+ */
+export function actorsNamed(before: RecordNow, after: RecordNow, journal: boolean): string[] {
+  const named = [
+    ...added(before.commits, after.commits).map((c) => (c['cause'] as { requestedBy?: unknown } | undefined)?.requestedBy),
+    ...[...added(before.bookmarks, after.bookmarks), ...added(before.saved, after.saved)].map((e) => e['editedBy'] ?? e['by']),
+    ...added(before.events, after.events).map((e) => e['by'] ?? e['actor']),
+    ...(journal ? added(before.journal, after.journal).map((act) => act['by']) : []),
+  ];
+  return unique(named.filter((who): who is string => typeof who === 'string'));
+}
+
+/**
  * RECORDED. Judged on the record EVERY session keeps with no host opt-in: the commit log, the
  * bookmark store, the saved-selection store and the path events. `yes` when the gesture added
- * an entry there that names the person, and that keeps the reason whenever the door was handed
- * one. What the opt-in ordered journal holds is said in the evidence and does not change the
+ * an entry there that names the person (and no entry it added names anyone else), and that
+ * keeps the reason whenever the door was handed one. What the opt-in ordered journal holds is said in the evidence and does not change the
  * answer: a host has to open that journal, and the promise is about every session. A row may
  * name facts the entry must hold (`records`), for a gesture the library reads as another one.
  * `agentReasonLost` is true when the agent's tool call for the same act was handed a reason and
@@ -112,7 +128,9 @@ export function judgeRecorded(before: RecordNow, after: RecordNow, givesReason: 
   if (agentReasonLost) said.push("the reason an agent's call gives is not kept");
   const journal = added(before.journal, after.journal);
   said.push(journal.length === 0 ? 'opt-in journal: nothing' : `opt-in journal: ${unique(journal.map((j) => String(j['kind']))).join('+')} by ${unique(journal.map((j) => String(j['by']))).join('+')}`);
-  const yes = kept && who && (!givesReason || why) && absent.length === 0 && !agentReasonLost;
+  const others = actorsNamed(before, after, false).filter((name) => name !== 'user');
+  if (others.length > 0) said.splice(said.length - 1, 0, `an entry names ${others.join('+')}, not the person`);
+  const yes = kept && who && others.length === 0 && (!givesReason || why) && absent.length === 0 && !agentReasonLost;
   return { is: yes ? 'yes' : 'no', evidence: said.join('; ') };
 }
 
@@ -184,7 +202,10 @@ export function judgeReaches(delta: Record<string, unknown>, page: ActsPage, rec
 // ── the same state, the same picture ────────────────────────────────────────────
 
 
-/** The session's own overview, without who acted and when: two worlds in the same state answer the same. */
+/**
+ * The session's own overview and every commit whole (its cause included: a replay or a revert
+ * says so there), without who acted and when: two worlds in the same state answer the same.
+ */
 export async function stateOf(world: World): Promise<Record<string, string>> {
   const overview = (await world.session.overview()) as unknown as Record<string, unknown>;
   const out: Record<string, string> = {};
@@ -192,11 +213,28 @@ export async function stateOf(world: World): Promise<Record<string, string>> {
     if (WHO_KEYS.has(part)) continue;
     out[part] = anyone(JSON.stringify(value, withoutWho));
   }
-  out['commits'] = anyone(JSON.stringify(world.session.commits('anywhere').map((c) => [c.id, c.viewId, c.kind, c.field, c.value]), withoutWho));
+  out['commits'] = anyone(JSON.stringify(world.session.commits('anywhere'), withoutWho));
   return out;
 }
 
 const differing = (a: Record<string, string>, b: Record<string, string>): string[] => unique([...Object.keys(a), ...Object.keys(b)]).filter((key) => a[key] !== b[key]);
+
+/** Where two lists of commits differ, by field (`cause.replayedFrom`), so that a `no` says what the calls did not leave. */
+function commitFields(a: string | undefined, b: string | undefined): string[] {
+  const left = JSON.parse(a ?? '[]') as Record<string, unknown>[];
+  const right = JSON.parse(b ?? '[]') as Record<string, unknown>[];
+  if (left.length !== right.length) return [`${String(left.length)} against ${String(right.length)}`];
+  const flat = (commit: Record<string, unknown> | undefined): Record<string, string> =>
+    Object.fromEntries(Object.entries(commit ?? {}).flatMap(([key, value]) => (key === 'cause' && value !== null && typeof value === 'object' ? Object.entries(value).map(([inner, v]) => [`cause.${inner}`, JSON.stringify(v)]) : [[key, JSON.stringify(value)]])));
+  return unique(left.flatMap((commit, at) => {
+    const [x, y] = [flat(commit), flat(right[at])];
+    return unique([...Object.keys(x), ...Object.keys(y)]).filter((key) => x[key] !== y[key]);
+  }));
+}
+
+/** The parts two states differ in, the commits with the fields they differ in. */
+const statesDiffer = (a: Record<string, string>, b: Record<string, string>): string[] =>
+  differing(a, b).map((part) => (part === 'commits' ? `commits (${commitFields(a[part], b[part]).join(', ')})` : part));
 
 /**
  * A screen with who acted, and React's generated ids, taken out. Who acted is drawn in four
@@ -221,40 +259,116 @@ export function refusal(result: ToolResult): string | undefined {
 
 const short = (text: string): string => (text.length > 110 ? `${text.slice(0, 107)}...` : text);
 
+/** One tool call the agent made: the tool and its verb or action, and the refusal when it was refused. */
+export interface Call {
+  readonly name: string;
+  readonly refused?: string;
+}
+
+/** `1 call (viz.dispatch select) ends`, `2 calls (…) end`: how many calls and which, with the verb that agrees. */
+const theCalls = (calls: readonly Call[], one: string, many: string): string =>
+  `${String(calls.length)} call${calls.length === 1 ? '' : 's'} (${calls.map((call) => call.name).join(', ')}) ${calls.length === 1 ? one : many}`;
+
 /**
- * THE AGENT CAN DO IT. `yes` when a tool call is accepted and leaves the agent's session in the
- * state the person's gesture left the person's session in (the session's overview and its
- * commits, without who acted and when). A row may name what the session must hold for the
- * gesture to have happened at all (`holds`): two sessions that both lost it are not a match.
+ * THE AGENT CAN DO IT. One rule for every row: `yes` when the port's existing tools, in any
+ * number of calls, leave the agent's session in the state the person's gesture left the
+ * person's session in (the session's overview and its commits, without who acted and when), and
+ * every entry the calls added that names an actor names `agent`. A row may name what the
+ * session must hold for the act to have happened at all (`holds`): when the person's gesture
+ * does not leave it, the act's end state is those facts, and the calls must leave them. `no`
+ * only when no sequence reaches it: a call is refused, the state differs, or (with no calls)
+ * the row's `missing` says what no tool can do. The evidence says how many calls and which.
  */
-export function judgeAgentCan(result: ToolResult | undefined, person: Record<string, string>, agent: Record<string, string> | undefined, holds: readonly string[]): Measured {
-  if (result === undefined || agent === undefined) return { is: 'no', evidence: 'no tool performs it' };
-  const refused = refusal(result);
-  if (refused !== undefined) return { is: 'no', evidence: `the tool call is refused: ${short(refused)}` };
-  const held = Object.values(person).join(' ');
-  const lost = holds.filter((fact) => !held.includes(fact));
-  if (lost.length > 0) return { is: 'no', evidence: `the tool call is accepted and matches the person's state, which does not hold ${lost.join(', ')} either` };
-  const differs = differing(person, agent);
-  return differs.length === 0 ? { is: 'yes', evidence: "the tool call ends in the person's state" } : { is: 'no', evidence: `the tool call is accepted and the state differs in: ${differs.join(', ')}` };
+export function judgeAgentCan(calls: readonly Call[] | undefined, missing: string | undefined, person: Record<string, string>, agent: Record<string, string> | undefined, holds: readonly string[], actors: readonly string[]): Measured {
+  if (calls === undefined || agent === undefined) return { is: 'no', evidence: `no sequence of the port's tools reaches it: ${missing ?? 'the row does not say what is missing'}` };
+  const refused = calls.find((call) => call.refused !== undefined);
+  if (refused !== undefined) {
+    const which = calls.length === 1 ? '' : ` (call ${String(calls.indexOf(refused) + 1)} of ${String(calls.length)})`;
+    return { is: 'no', evidence: `the call ${refused.name} is refused${which}: ${short(refused.refused ?? '')}` };
+  }
+  const strangers = actors.filter((name) => name !== 'agent');
+  const they = calls.length === 1 ? 'it' : 'they';
+  const named = strangers.length > 0 ? `an entry ${they} added names ${strangers.join('+')}, not the agent` : actors.length === 0 ? `no entry ${they} added names who acted` : `every entry ${they} added names agent`;
+  const lost = holds.filter((fact) => !Object.values(person).join(' ').includes(fact));
+  if (lost.length > 0) {
+    const missed = holds.filter((fact) => !Object.values(agent).join(' ').includes(fact));
+    if (missed.length > 0) return { is: 'no', evidence: `neither the person's gesture nor ${theCalls(calls, 'leaves', 'leave')} ${missed.join(', ')}` };
+    return { is: strangers.length === 0 && actors.length > 0 ? 'yes' : 'no', evidence: `the person's gesture does not leave ${lost.join(', ')}, and ${theCalls(calls, 'does', 'do')}; ${named}` };
+  }
+  const differs = statesDiffer(person, agent);
+  if (differs.length > 0) return { is: 'no', evidence: `${theCalls(calls, 'is', 'are')} accepted and the state differs in: ${differs.join(', ')}` };
+  return { is: strangers.length === 0 && actors.length > 0 ? 'yes' : 'no', evidence: `${theCalls(calls, 'ends', 'end')} in the person's state; ${named}` };
+}
+
+// ── what the screen says ────────────────────────────────────────────────────────
+
+/**
+ * What a part of the screen says, as a person reads it: its text, the value of its fields, and
+ * the labels a screen reader reads out (`aria-label`, `title`). Markup, classes and data
+ * attributes are not read: a fact hidden there is not on the screen.
+ */
+export function textOf(html: string | undefined): string {
+  if (html === undefined) return '';
+  const holder = document.createElement('template');
+  holder.innerHTML = html;
+  const labels = [...holder.content.querySelectorAll('[aria-label], [title], input[value]')].flatMap((el) => ['aria-label', 'title', 'value'].map((name) => el.getAttribute(name) ?? ''));
+  return [holder.content.textContent ?? '', ...labels].join('\n');
+}
+
+/**
+ * A fact as the screen writes it. A row may give the words itself (`drawn`); else a chart's id
+ * is the chart's label, a range `[a,b]` is `a – b`, and a JSON string loses its quotes.
+ */
+export function screenWords(fact: string, labels: Readonly<Record<string, string>>, drawn: Readonly<Record<string, string>>): string {
+  const given = drawn[fact];
+  if (given !== undefined) return given;
+  let value: unknown;
+  try {
+    value = JSON.parse(fact);
+  } catch {
+    return fact;
+  }
+  if (typeof value === 'string') return labels[value] ?? value;
+  if (Array.isArray(value) && value.length === 2 && value.every((bound) => typeof bound === 'number')) return `${String(value[0])} – ${String(value[1])}`;
+  return fact;
 }
 
 /**
  * SHOWS ON SCREEN. Both screens stay open through the act. `yes` when the person's gesture
- * changes at least one part of the person's screen (and every part the row says it is about),
- * and after the agent's call (and the host's re-read) every part of the agent's screen is the
- * person's, who acted aside.
+ * changes at least one part of the person's screen; every fact the row tells (in the screen's
+ * words) is said by a part that changed; every part the row says the gesture is about
+ * (`shows`) changed and says the facts the row names for it; the agent's calls reached the act;
+ * and after them (and the host's re-read) every part of the agent's screen is the person's,
+ * who acted aside. A chart's own part and its editor are read with the chart's label as their
+ * title (`titles`), as a host draws them under one.
  */
-export function judgeOnScreen(before: Screen, person: Screen, agent: Screen | undefined, refused: boolean, local: string | undefined, shows: readonly string[]): Measured {
+export interface AgentAct {
+  /** The agent's screen after its calls, or nothing when no tool call is made. */
+  readonly screen: Screen | undefined;
+  readonly refused: boolean;
+  /** True when the calls reached the act (the column before measured yes). */
+  readonly reached: boolean;
+}
+
+export function judgeOnScreen(before: Screen, person: Screen, act: AgentAct, local: string | undefined, words: readonly string[], shows: Readonly<Record<string, readonly string[]>>, titles: Readonly<Record<string, string>>): Measured {
   const changed = Object.keys(person).filter((part) => person[part] !== before[part]);
   const own = local === undefined ? '' : `; ${local}`;
+  const agent = act.screen;
   if (agent === undefined) return { is: 'no', evidence: `no tool call to show${own}` };
-  if (refused) return { is: 'no', evidence: `the tool call is refused, so there is nothing to show${own}` };
+  if (act.refused) return { is: 'no', evidence: `the tool call is refused, so there is nothing to show${own}` };
+  const says = (part: string): string => `${titles[part] ?? ''}\n${textOf(person[part])}`;
   if (changed.length === 0) return { is: 'no', evidence: `the person's gesture changes no part of the screen${own}` };
-  const still = shows.filter((part) => !changed.includes(part));
+  const still = Object.keys(shows).filter((part) => !changed.includes(part));
   if (still.length > 0) return { is: 'no', evidence: `the part the gesture is about does not change: ${still.join(', ')} (changed: ${changed.join(', ')})${own}` };
+  const unsaid = words.filter((fact) => !changed.some((part) => says(part).includes(fact)));
+  if (unsaid.length > 0) return { is: 'no', evidence: `no part the gesture changed says: ${unsaid.join(', ')} (changed: ${changed.join(', ')})${own}` };
+  const blank = Object.entries(shows).flatMap(([part, facts]) => facts.filter((fact) => !says(part).includes(fact)).map((fact) => `${part} does not say ${fact}`));
+  if (blank.length > 0) return { is: 'no', evidence: `${blank.join('; ')}${own}` };
+  if (!act.reached) return { is: 'no', evidence: `the tool calls do not reach the act, so they make nothing of it to show${own}` };
   const a = comparable(person);
   const b = comparable(agent);
   const differs = differing(a, b);
   if (differs.length > 0) return { is: 'no', evidence: `after the agent's call the screen differs from the person's in: ${differs.join(', ')}` };
-  return { is: 'yes', evidence: `the same ${String(changed.length)} parts change: ${changed.join(', ')}` };
+  const about = Object.keys(shows);
+  return { is: 'yes', evidence: `the same ${String(changed.length)} parts change: ${changed.join(', ')}${about.length > 0 ? `; ${about.join(', ')} say${about.length === 1 ? 's' : ''} what was done` : ''}` };
 }

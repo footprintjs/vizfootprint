@@ -10,10 +10,14 @@ One row is one gesture a person can make, or one act a door or a tool can perfor
 
 | column | the cell is `yes` when |
 |---|---|
-| recorded | the gesture adds an entry to the record every session keeps with no set-up by the host (the commit log, the bookmark store, the saved-selection store, the path events), the entry names the person, and it keeps the reason whenever a door for the act is handed one. That holds for the agent's door too: when the agent's tool call for the same act is handed a reason and the agent's session keeps it nowhere, the cell is `no`. |
-| reaches the agent | one of the agent's four reading ports has news after the gesture, every fact the row lists is in that news, and every chart the gesture reached through a link is named in it. The ports are `viz.whats_here` with `since`, the acts page (`viz.whats_here` with `of: ['acts']`), `viz.recent_acts` and `viz.selection_changes`. |
-| the agent can do it | a tool call is accepted and leaves the agent's session in the state the person's gesture left the person's session in: the session's overview and its commits, without who acted and when. |
-| shows on screen | the gesture changes at least one part of the person's screen, and after the agent's call and the host's re-read every part of the agent's screen is the same as the person's, who acted aside. |
+| recorded | the gesture adds an entry to the record every session keeps with no set-up by the host (the commit log, the bookmark store, the saved-selection store, the path events), the entry names the person, no entry it added names anyone else, and it keeps the reason whenever a door for the act is handed one. That holds for the agent's door too: when the agent's tool call for the same act is handed a reason and the agent's session keeps it nowhere, the cell is `no`. |
+| reaches the agent | one of the agent's four reading ports has news after the gesture, every fact the row lists (its `tells`) is in that news, and every chart the gesture reached through a link is named in it. The ports are `viz.whats_here` with `since`, the acts page (`viz.whats_here` with `of: ['acts']`), `viz.recent_acts` and `viz.selection_changes`. |
+| the agent can do it | the one rule below. |
+| shows on screen | the gesture changes at least one part of the person's screen; every fact the row tells is said, in the screen's words, by a part that changed; every part the row says the gesture is about changed and says the facts the row names for it; the agent's calls reached the act (the column before is `yes`); and after them and the host's re-read every part of the agent's screen is the same as the person's, who acted aside. |
+
+**The one rule for "the agent can do it".** The cell is `yes` when the port's existing tools, in any number of calls, reach the end state the person's gesture reaches, and every entry those calls add that names an actor names `agent`. The end state is the session's overview and every commit whole, who acted and when aside: a commit's cause says when it replays a step from another path or reverts one, and a commit says when it applies a saved selection, so a plain call that lands the same selection does not reach a bring-over, an undo or an applied saved selection. When the row says what the act must leave (`holds`) and the person's gesture does not leave it (the gesture is read as another act), the end state is those facts. The evidence says how many calls and which. The cell is `no` only when no sequence of existing tools reaches the end state, and the evidence says what is missing: the call that is refused, where the nearest sequence's state differs, or, when there is no call to make, what no tool can do (the row's `missing`, which every row without an agent performance must give). Every row was measured against this rule, the nearest sequence tried where one exists.
+
+**What "said" means on the screen.** A part says what a person reads in it: its text, the values of its fields, and the labels a screen reader reads out (`aria-label`, `title`); not its markup, classes or data attributes. A fact is written as the screen writes it: a chart's id as the chart's label, a range `[a,b]` as `a – b`, a quoted value without its quotes, and otherwise in the words the row gives (`drawn`, such as `cursor #s1` for `"cursor":"s1"`). A chart's own part and its editor are read under the chart's label, as a host draws them under one title. A picture that is not words (a brush band, a highlighted bar) is not read as a fact; it is held by the comparison of the two screens.
 
 A cell is one of three things, each with the one line of evidence the measurement gave.
 
@@ -30,8 +34,8 @@ No cell carries `L4`. The table asks whether an agent can do an act. It does not
 Every cell is measured by running the real thing. Nothing is decided by reading code.
 
 - **The world** (`world.ts`). `buildDashboard(...).createSession()`, the person's screen store over it acting as `user`, and `vizAsTools` over it acting as `agent`. The host opens the ordered journal and gives the agent every permission its reading ports take. The data is six sales rows. There are four charts: a scatter plot (`sizes`), a bar chart (`regions`), a table (`products`) and a heat map (`grid`). One link is declared, from `sizes` to `products`.
-- **The screen** (`screen.tsx`). Real components of `ui/src`, mounted in jsdom. A chart goes the whole way: `session.viewQuery`, `viewFrameFor`, `selectionForView`, `bindRenderer(...).update(state)`. Each chart is mounted once and stays mounted through the act, as on a person's screen, so what a chart keeps for itself is on the picture. The panels are the real components rendered from the store's state.
-- **A row** (`measure.ts`). Two worlds start the same. In the first the person makes the gesture. In the second the agent makes a tool call. The four cells are read from the two.
+- **The screen** (`screen.tsx`). Real components of `ui/src`, mounted in jsdom. A chart goes the whole way: `session.viewQuery`, `viewFrameFor`, `selectionForView`, `bindRenderer(...).update(state)`. Each chart is mounted once and stays mounted through the act, as on a person's screen, so what a chart keeps for itself is on the picture. The panels are the real components rendered from the store's state. The time bar is drawn in both of its modes: Explore (`time bar`) and Present (`bookmark tour`, the only place a bookmark's name is drawn).
+- **A row** (`measure.ts`). Two worlds start the same. In the first the person makes the gesture. In the second the agent makes its tool calls. The four cells are read from the two, and who acted is read from every entry each world gained: the person's entries must name the person, the agent's must name `agent`.
 - **The gesture** (`acts.ts`). The person acts through the real thing nearest the hand: a pointer event on a mounted chart where the gesture is one, the screen store where a panel calls it, the session door where the store has none.
 
 Three things the measurement leaves out on purpose, so that they are not mistaken for answers:
@@ -48,10 +52,10 @@ Three things the measurement leaves out on purpose, so that they are not mistake
 |---|---|---|---|
 | recorded | 42 | 16 | 1 |
 | reaches the agent | 28 | 30 | 1 |
-| the agent can do it | 39 | 18 | 2 |
-| shows on screen | 38 | 2 | 19 |
+| the agent can do it | 40 | 17 | 2 |
+| shows on screen | 37 | 2 | 20 |
 
-Gaps by card: L2 23, L3 23, L4 0, new 20.
+Gaps by card: L2 23, L3 22, L4 0, new 20.
 
 | row | what a person does | recorded | reaches the agent | the agent can do it | shows on screen |
 |---|---|---|---|---|---|
@@ -60,10 +64,10 @@ Gaps by card: L2 23, L3 23, L4 0, new 20.
 | `exclude` | Flip a selection to "all but these" | yes | **no** (L2) | yes | yes |
 | `brush` | Drag across a scatter plot (a range on x) | yes | **no** (L2) | yes | **no** (new) |
 | `select-cell` | Click a heat-map cell | yes | **no** (L2) | yes | yes |
-| `select-neighbourhood` | Pick a node and its neighbours in a node-link chart | yes | yes | yes | yes |
+| `select-neighbourhood` | Pick a node and its neighbours in a node-link chart | yes | yes | yes | not applicable |
 | `clear` | Clear one chart's selection | yes | **no** (L2) | yes | yes |
 | `clear-all` | Clear every selection | yes | **no** (L2) | yes | yes |
-| `vertical-drag` | Drag down a scatter plot (a range on y) | **no** (L3) | **no** (L3) | **no** (L3) | not applicable |
+| `vertical-drag` | Drag down a scatter plot (a range on y) | **no** (L3) | **no** (L3) | yes | not applicable |
 | `zoom-pan` | Zoom or pan, asked of the chart | **no** (L3) | **no** (L3) | **no** (L3) | not applicable |
 | `zoom-pan-host` | Zoom or pan, asked of the store by a host with its own zoom control | **no** (L3) | **no** (L3) | **no** (L3) | **no** (L3) |
 | `legend-click` | Click a legend entry | **no** (L3) | **no** (L3) | **no** (L3) | not applicable |
@@ -121,414 +125,414 @@ Gaps by card: L2 23, L3 23, L4 0, new 20.
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: select by user
 - reaches the agent: **no**, gap L2. acts page: select by user; recent acts: select by user; selection changes: 1; since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: sizes (filter), products (filter), grid (filter); viz.why, asked chart by chart, names a reaching commit for 3 of 3
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map
+- the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`select-many`** Shift-click a second mark
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: select by user
 - reaches the agent: **no**, gap L2. acts page: unavailable (unsupported-value); recent acts: select by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: sizes (filter), products (filter), grid (filter); viz.why, asked chart by chart, names a reaching commit for 3 of 3
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map
+- the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`exclude`** Flip a selection to "all but these"
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: select by user
 - reaches the agent: **no**, gap L2. acts page: unavailable (unsupported-value); recent acts: select by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, time, paths moved; linked charts not named: sizes (filter), products (filter), grid (filter); viz.why, asked chart by chart, names a reaching commit for 3 of 3
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map
+- the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`brush`** Drag across a scatter plot (a range on x)
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: filter by user
 - reaches the agent: **no**, gap L2. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: regions (filter), products (highlight), grid (filter); viz.why, asked chart by chart, names a reaching commit for 3 of 3
-- the agent can do it: yes. the tool call ends in the person's state
+- the agent can do it: yes. 1 call (viz.dispatch filter) ends in the person's state; every entry it added names agent
 - shows on screen: **no**, gap new. after the agent's call the screen differs from the person's in: chart sizes
 
 **`select-cell`** Click a heat-map cell
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: select by user
 - reaches the agent: **no**, gap L2. acts page: unavailable (unsupported-value); recent acts: select by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: sizes (filter), regions (filter), products (filter); viz.why, asked chart by chart, names a reaching commit for 3 of 3
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map
+- the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`select-neighbourhood`** Pick a node and its neighbours in a node-link chart
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: select by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: select by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, time, paths moved
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 4 parts change: selection chips, commit log, time bar, branch map
+- the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
+- shows on screen: not applicable: this screen does not draw the node-link chart (a stack of two layers), and the panels name the seed and the number of its neighbours, not the neighbours: whether the chart shows them is not measured. Measured: no part the gesture changed says: cold (changed: selection chips, commit log, time bar, branch map)
 
 **`clear`** Clear one chart's selection
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: clear by user
 - reaches the agent: **no**, gap L2. acts page: clear by user; recent acts: clear by user; selection changes: 1; since: activeSelections, filters, clearedSelections, selectedRowCount, analyses, time, paths moved; linked charts not named: sizes (cleared), products (cleared), grid (cleared); viz.why, asked chart by chart, names a reaching commit for 0 of 3
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map
+- the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips, commit log say what was done
 
 **`clear-all`** Clear every selection
 
 - recorded: yes. 2 commits by user, with the reason; opt-in journal: clear by user
 - reaches the agent: **no**, gap L2. acts page: clear+clear by user; recent acts: clear+clear by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, clearedSelections, selectedRowCount, analyses, time, paths moved; linked charts not named: products (cleared), grid (cleared); viz.why, asked chart by chart, names a reaching commit for 0 of 2
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map
+- the agent can do it: yes. 2 calls (viz.dispatch select, viz.dispatch filter) end in the person's state; every entry they added names agent
+- shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips, commit log say what was done
 
 **`vertical-drag`** Drag down a scatter plot (a range on y)
 
 - recorded: **no**, gap L3. 1 commit by user, with the reason; the entry does not hold: "price"; opt-in journal: clear by user
 - reaches the agent: **no**, gap L3. acts page: clear by user; recent acts: clear by user; selection changes: unavailable (unsupported-value); since: time, paths moved; not told: "price"
-- the agent can do it: **no**, gap L3. no tool performs it
-- shows on screen: not applicable: no tool performs the act, so an agent has made nothing to show. Measured: no tool call to show; a drag down the plot is read as a click: it emits interval null
+- the agent can do it: yes. the person's gesture does not leave "kind":"interval","field":"price", and 1 call (viz.dispatch filter) does; every entry it added names agent
+- shows on screen: not applicable: the person's drag does not make the act it asks for (it lands a clear, see recorded), so there is no picture of the act to match. Measured: no part the gesture changed says: price (changed: commit log, time bar, branch map); a drag down the plot is read as a click: it emits interval null
 
 **`zoom-pan`** Zoom or pan, asked of the chart
 
-- recorded: **no**, gap L3. nothing in the log, the stores or the path events; opt-in journal: nothing
+- recorded: **no**, gap L3. nothing in the log, the stores or the path events; the reason an agent's call gives is not kept; opt-in journal: nothing
 - reaches the agent: **no**, gap L3. acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: [10,20]
-- the agent can do it: **no**, gap L3. no tool performs it
-- shows on screen: not applicable: no tool performs the act, so an agent has made nothing to show. Measured: no tool call to show; the chart refuses to zoom (navigate-unsupported)
+- the agent can do it: **no**, gap L3. neither the person's gesture nor 1 call (viz.dispatch navigate) leaves [10,20]
+- shows on screen: not applicable: the chart refuses the zoom and no tool zooms (the columns before), so there is no zoom to show. Measured: no part the gesture changed says: 10 – 20 (changed: time bar); the chart refuses to zoom (navigate-unsupported)
 
 **`zoom-pan-host`** Zoom or pan, asked of the store by a host with its own zoom control
 
 - recorded: **no**, gap L3. nothing in the log, the stores or the path events; the reason an agent's call gives is not kept; opt-in journal: nothing
 - reaches the agent: **no**, gap L3. acts page: no new act; recent acts: no new act; selection changes: none; since: currentView moved; not told: [10,20]
-- the agent can do it: **no**, gap L3. the tool call is accepted and matches the person's state, which does not hold [10,20] either
+- the agent can do it: **no**, gap L3. neither the person's gesture nor 1 call (viz.dispatch navigate) leaves [10,20]
 - shows on screen: **no**, gap L3. the part the gesture is about does not change: chart sizes (changed: time bar)
 
 **`legend-click`** Click a legend entry
 
 - recorded: **no**, gap L3. nothing in the log, the stores or the path events; opt-in journal: nothing
 - reaches the agent: **no**, gap L3. acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: legend
-- the agent can do it: **no**, gap L3. no tool performs it
-- shows on screen: not applicable: no tool performs the act, so an agent has made nothing to show. Measured: no tool call to show; a click on the legend: it emits nothing, and the chart does not change
+- the agent can do it: **no**, gap L3. no sequence of the port's tools reaches it: no door and no tool takes a pick from a legend
+- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: no tool call to show; a click on the legend: it emits nothing, and the chart does not change
 
 **`table-sort`** Click a column header of the table chart
 
 - recorded: **no**, gap L3. nothing in the log, the stores or the path events; opt-in journal: nothing
 - reaches the agent: **no**, gap L3. acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: "units", sort
-- the agent can do it: **no**, gap L3. no tool performs it
-- shows on screen: not applicable: no tool performs the act, so an agent has made nothing to show. Measured: no tool call to show; a click on the units header: it emits nothing, and the table re-orders its rows
+- the agent can do it: **no**, gap L3. no sequence of the port's tools reaches it: no tool sorts the table chart: its order is the component's own state, and `VizTableProps` takes no sort from its host
+- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: no tool call to show; a click on the units header: it emits nothing, and the table re-orders its rows
 
 **`hover`** Point at a mark
 
 - recorded: not applicable: the renderer contract keeps pointing out of the record on purpose (`RendererCallbacks.hover`: it "never reaches the trace"). Measured: nothing in the log, the stores or the path events; opt-in journal: nothing
 - reaches the agent: not applicable: the renderer contract keeps pointing out of the record on purpose (`RendererCallbacks.hover`: it "never reaches the trace"). Measured: acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: hover
-- the agent can do it: not applicable: the renderer contract keeps pointing out of the record on purpose (`RendererCallbacks.hover`: it "never reaches the trace"). Measured: no tool performs it
+- the agent can do it: not applicable: the renderer contract keeps pointing out of the record on purpose (`RendererCallbacks.hover`: it "never reaches the trace"). Measured: no sequence of the port's tools reaches it: pointing is not an act a tool can make
 - shows on screen: not applicable: the renderer contract keeps pointing out of the record on purpose (`RendererCallbacks.hover`: it "never reaches the trace"). Measured: no tool call to show; a pointer over a mark: the chart calls hover 0 times and it emits nothing
 
 **`export-rows`** Export the selected rows as files
 
 - recorded: **no**, gap new. nothing in the log, the stores or the path events; opt-in journal: nothing
 - reaches the agent: **no**, gap new. acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: export
-- the agent can do it: not applicable: an export changes neither the session nor the screen, so there is no state and no picture for a tool call to match. Measured: no tool performs it
+- the agent can do it: not applicable: an export changes neither the session nor the screen, so there is no state and no picture for a tool call to match. Measured: no sequence of the port's tools reaches it: no tool exports rows
 - shows on screen: not applicable: an export changes neither the session nor the screen, so there is no state and no picture for a tool call to match. Measured: no tool call to show; the export hands over 2 files
 
 **`sheet-sort`** Sort the sheet by a column
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: navigate by user
 - reaches the agent: yes. acts page: navigate by user; recent acts: navigate by user; selection changes: none; since: layouts, time, paths moved
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, sheet arrangement
+- the agent can do it: yes. 1 call (viz.dispatch navigate) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, sheet arrangement; sheet arrangement says what was done
 
 **`sheet-arrange`** Hide, reorder or freeze sheet columns
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: navigate by user
 - reaches the agent: yes. acts page: navigate by user; recent acts: navigate by user; selection changes: none; since: layouts, time, paths moved
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, sheet arrangement
+- the agent can do it: yes. 1 call (viz.dispatch navigate) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, sheet arrangement; sheet arrangement says what was done
 
 **`layout`** Rearrange the dashboard
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: navigate by user
 - reaches the agent: yes. acts page: navigate by user; recent acts: navigate by user; selection changes: none; since: layouts, time, paths moved
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, layout
+- the agent can do it: yes. 1 call (viz.dispatch navigate) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, layout; layout, commit log say what was done
 
 **`linked-filter`** Drag on a chart whose link makes another chart filter
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: filter by user
 - reaches the agent: **no**, gap L2. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: regions (filter), products (filter), grid (filter); viz.why, asked chart by chart, names a reaching commit for 3 of 3
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 7 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map
+- the agent can do it: yes. 1 call (viz.dispatch filter) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 7 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`linked-highlight`** Drag on a chart whose link makes another chart highlight
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: filter by user
 - reaches the agent: **no**, gap L2. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: regions (filter), products (highlight), grid (filter); viz.why, asked chart by chart, names a reaching commit for 3 of 3
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 7 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map
+- the agent can do it: yes. 1 call (viz.dispatch filter) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 7 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`linked-navigate`** Drag on a chart whose link makes another chart move its view
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: filter by user
 - reaches the agent: **no**, gap L2. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: regions (filter), products (navigate), grid (filter); viz.why, asked chart by chart, names a reaching commit for 3 of 3
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 6 parts change: chart regions, chart grid, selection chips, commit log, time bar, branch map
+- the agent can do it: yes. 1 call (viz.dispatch filter) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 6 parts change: chart regions, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`linked-mirror`** Drag on a chart whose link makes another chart mirror the range
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: filter by user
 - reaches the agent: **no**, gap L2. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: regions (filter), products (mirror), grid (filter); viz.why, asked chart by chart, names a reaching commit for 3 of 3
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 6 parts change: chart regions, chart grid, selection chips, commit log, time bar, branch map
+- the agent can do it: yes. 1 call (viz.dispatch filter) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 6 parts change: chart regions, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`linked-none`** Drag on a chart whose link to another chart is turned off
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: filter by user
 - reaches the agent: **no**, gap L2. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: regions (filter), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 6 parts change: chart regions, chart grid, selection chips, commit log, time bar, branch map
+- the agent can do it: yes. 1 call (viz.dispatch filter) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 6 parts change: chart regions, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`linked-follow`** Rebind an axis on a chart that another chart follows
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: reencode by user
 - reaches the agent: yes. acts page: reencode by user; recent acts: reencode by user; selection changes: none; since: views, encodings, effectiveEncodings, time, paths moved
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 5 parts change: chart sizes, commit log, time bar, branch map, editor of grid
+- the agent can do it: yes. 1 call (viz.dispatch reencode) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 5 parts change: chart sizes, commit log, time bar, branch map, editor of grid; chart sizes, editor of grid say what was done
 
 **`reencode`** Put another column on an axis
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: reencode by user
 - reaches the agent: yes. acts page: reencode by user; recent acts: reencode by user; selection changes: none; since: views, encodings, effectiveEncodings, time, paths moved
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 4 parts change: chart sizes, commit log, time bar, branch map
+- the agent can do it: yes. 1 call (viz.dispatch reencode) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 4 parts change: chart sizes, commit log, time bar, branch map; chart sizes, commit log say what was done
 
 **`reencode-after-many`** Put another column on an axis, after an earlier multi-select
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: reencode by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: reencode by user; selection changes: unavailable before the gesture (unsupported-value); since: views, encodings, effectiveEncodings, time, paths moved
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 4 parts change: chart sizes, commit log, time bar, branch map
+- the agent can do it: yes. 1 call (viz.dispatch reencode) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 4 parts change: chart sizes, commit log, time bar, branch map; chart sizes, commit log say what was done
 
 **`reencode-several`** Rebind several axes in one act
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: reencode by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: reencode by user; selection changes: none; since: views, encodings, effectiveEncodings, time, paths moved
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 4 parts change: chart sizes, commit log, time bar, branch map
+- the agent can do it: yes. 1 call (viz.dispatch reencode) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 4 parts change: chart sizes, commit log, time bar, branch map; chart sizes, commit log say what was done
 
 **`link-edit`** Change what one chart's selection does to another
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: link by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: link by user; selection changes: none; since: links, time, paths moved
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 6 parts change: commit log, time bar, branch map, link matrix, editor of regions, editor of products
+- the agent can do it: yes. 1 call (viz.dispatch link) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 6 parts change: commit log, time bar, branch map, link matrix, editor of regions, editor of products; link matrix says what was done
 
 **`describe`** Write a chart's words
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: views, time, paths moved
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, editor of sizes
+- the agent can do it: yes. 1 call (viz.dispatch describe) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, editor of sizes; editor of sizes says what was done
 
 **`propose-words`** Propose words for a chart, for someone to accept
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: views, time, paths moved
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, editor of sizes
+- the agent can do it: yes. 1 call (viz.dispatch describe) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, editor of sizes; editor of sizes says what was done
 
 **`accept-proposal`** Accept proposed words
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: views, time, paths moved
-- the agent can do it: **no**, gap new. the tool call is refused: viz.dispatch does not take the argument "accept". It takes only: verb, viewId, field, value, seed, walk, va...
+- the agent can do it: **no**, gap new. the call viz.dispatch describe is refused: viz.dispatch does not take the argument "accept". It takes only: verb, viewId, field, value, seed, walk, va...
 - shows on screen: not applicable: the tool call is refused, so an agent has made nothing to show. Measured: the tool call is refused, so there is nothing to show
 
 **`decline-proposal`** Decline proposed words, with a reason
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: views, time, paths moved
-- the agent can do it: **no**, gap new. the tool call is refused: viz.dispatch does not take the argument "decline". It takes only: verb, viewId, field, value, seed, walk, v...
+- the agent can do it: **no**, gap new. the call viz.dispatch describe is refused: viz.dispatch does not take the argument "decline". It takes only: verb, viewId, field, value, seed, walk, v...
 - shows on screen: not applicable: the tool call is refused, so an agent has made nothing to show. Measured: the tool call is refused, so there is nothing to show
 
 **`note`** Write a note on the dashboard
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: notes, time, paths moved
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, note n1
+- the agent can do it: yes. 1 call (viz.dispatch describe) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, note n1; note n1 says what was done
 
 **`annotate`** Leave an annotation on a chart
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: annotate by user
 - reaches the agent: yes. acts page: annotate by user; recent acts: annotate by user; selection changes: none; since: time, paths moved
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 3 parts change: commit log, time bar, branch map
+- the agent can do it: yes. 1 call (viz.dispatch annotate) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 3 parts change: commit log, time bar, branch map; commit log says what was done
 
 **`analyze`** Run a declared analysis
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: analyze by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: analyze by user; selection changes: none; since: views, columns, time, paths moved
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 6 parts change: commit log, time bar, branch map, editor of sizes, editor of regions, editor of grid
+- the agent can do it: yes. 1 call (viz.declare_analysis) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 6 parts change: commit log, time bar, branch map, editor of sizes, editor of regions, editor of grid; editor of sizes says what was done
 
 **`add-column`** Add a computed column
 
 - recorded: yes. 1 commit by user, with the reason; gap needs-backend-data; opt-in journal: analyze by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: analyze by user; selection changes: none; since: analyses, gaps, time, paths moved
-- the agent can do it: **no**, gap new. the tool call is refused: viz.dispatch does not take the argument "def". It takes only: verb, viewId, field, value, seed, walk, value...
+- the agent can do it: **no**, gap new. the call viz.dispatch analyze is refused: viz.dispatch does not take the argument "def". It takes only: verb, viewId, field, value, seed, walk, value...
 - shows on screen: not applicable: the tool call is refused, so an agent has made nothing to show. Measured: the tool call is refused, so there is nothing to show
 
 **`add-aggregate`** Add a grouped summary table
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: analyze by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: analyze by user; selection changes: none; since: tables, relations, analyses, columns, time, paths moved
-- the agent can do it: **no**, gap new. the tool call is refused: viz.dispatch does not take the argument "def". It takes only: verb, viewId, field, value, seed, walk, value...
+- the agent can do it: **no**, gap new. the call viz.dispatch analyze is refused: viz.dispatch does not take the argument "def". It takes only: verb, viewId, field, value, seed, walk, value...
 - shows on screen: not applicable: the tool call is refused, so an agent has made nothing to show. Measured: the tool call is refused, so there is nothing to show
 
 **`propose-chart`** Propose a new chart
 
 - recorded: yes. 2 commits by user, no reason; opt-in journal: commit by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: commit+commit by user; selection changes: none; since: fdr, time, paths, charts moved
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, ledger
+- the agent can do it: yes. 1 call (viz.propose_chart) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, ledger; ledger says what was done
 
 **`go-back`** Go back to an earlier step
 
 - recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user
 - reaches the agent: **no**, gap L2. acts page: seek by user; recent acts: seek by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: products (filter), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill
+- the agent can do it: yes. 1 call (viz.fork) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
 
 **`step-back`** Step back one
 
 - recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user
 - reaches the agent: **no**, gap L2. acts page: seek by user; recent acts: seek by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: products (filter), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill
+- the agent can do it: yes. 1 call (viz.dispatch fork) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
 
 **`go-forward`** Step forward one
 
 - recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user
 - reaches the agent: **no**, gap L2. acts page: seek by user; recent acts: seek by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: products (filter+highlight), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill
+- the agent can do it: yes. 1 call (viz.fork) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
 
 **`return-to-now`** Return to the latest step
 
 - recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user
 - reaches the agent: **no**, gap L2. acts page: seek by user; recent acts: seek by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: products (filter+highlight), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill
+- the agent can do it: yes. 1 call (viz.fork) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
 
 **`undo`** Undo one step
 
 - recorded: yes. 1 commit by user, no reason; opt-in journal: clear by user
 - reaches the agent: **no**, gap L2. acts page: clear by user; recent acts: clear by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: products (filter), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2
-- the agent can do it: **no**, gap new. no tool performs it
-- shows on screen: not applicable: no tool performs the act, so an agent has made nothing to show. Measured: no tool call to show
+- the agent can do it: **no**, gap new. 1 call (viz.dispatch filter) is accepted and the state differs in: clearedSelections, commits (cause.revertOf)
+- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: the tool calls do not reach the act, so they make nothing of it to show
 
 **`bring-over`** Bring a step over from another path
 
 - recorded: yes. 1 commit by user, no reason; opt-in journal: select by user
 - reaches the agent: **no**, gap L2. acts page: select by user; recent acts: select by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: grid (filter); viz.why, asked chart by chart, names a reaching commit for 1 of 1
-- the agent can do it: **no**, gap new. no tool performs it
-- shows on screen: not applicable: no tool performs the act, so an agent has made nothing to show. Measured: no tool call to show
+- the agent can do it: **no**, gap new. 1 call (viz.dispatch select) is accepted and the state differs in: commits (cause.replayedFrom)
+- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: the tool calls do not reach the act, so they make nothing of it to show
 
 **`bookmark`** Bookmark the current step
 
 - recorded: **no**, gap L3. bookmark store: 1 entry by user, no reason; the reason an agent's call gives is not kept; opt-in journal: bookmark by user
 - reaches the agent: yes. acts page: bookmark by user; recent acts: bookmark by user; selection changes: none; since: bookmarks, time moved
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 2 parts change: time bar, branch map
+- the agent can do it: yes. 1 call (viz.bookmark) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 3 parts change: time bar, bookmark tour, branch map; bookmark tour says what was done
 
 **`bookmark-rename`** Rename a bookmark
 
 - recorded: yes. bookmark store: 1 entry by user, no reason; opt-in journal: bookmark by user
 - reaches the agent: yes. acts page: bookmark by user; recent acts: bookmark by user; selection changes: none; since: bookmarks moved
-- the agent can do it: **no**, gap new. no tool performs it
-- shows on screen: not applicable: no tool performs the act, so an agent has made nothing to show. Measured: no tool call to show
+- the agent can do it: **no**, gap new. 1 call (viz.bookmark) is accepted and the state differs in: bookmarks, time
+- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: the tool calls do not reach the act, so they make nothing of it to show
 
 **`bookmark-describe`** Write a bookmark's description
 
 - recorded: yes. bookmark store: 1 entry by user, no reason; opt-in journal: bookmark by user
 - reaches the agent: yes. acts page: bookmark by user; recent acts: bookmark by user; selection changes: none; since: bookmarks moved
-- the agent can do it: **no**, gap new. no tool performs it
-- shows on screen: not applicable: no tool performs the act, so an agent has made nothing to show. Measured: no tool call to show
+- the agent can do it: **no**, gap new. no sequence of the port's tools reaches it: no tool writes a bookmark's description (viz.bookmark takes a label)
+- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: no tool call to show
 
 **`bookmark-forget`** Forget a bookmark
 
 - recorded: **no**, gap L3. bookmark store: 1 entry gone, and nothing says who took it; opt-in journal: bookmark by user
 - reaches the agent: yes. acts page: bookmark by user; recent acts: bookmark by user; selection changes: none; since: bookmarks, time moved
-- the agent can do it: **no**, gap new. no tool performs it
-- shows on screen: not applicable: no tool performs the act, so an agent has made nothing to show. Measured: no tool call to show
+- the agent can do it: **no**, gap new. no sequence of the port's tools reaches it: no tool forgets a bookmark
+- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: no tool call to show
 
 **`new-path`** Start a named path from an earlier step
 
 - recorded: **no**, gap new. path event create, no who, no reason; opt-in journal: new-path by user
 - reaches the agent: **no**, gap L2. acts page: new-path by user; recent acts: new-path by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: products (filter), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill
+- the agent can do it: yes. 1 call (viz.paths new) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; path pill says what was done
 
 **`switch-path`** Switch to another path
 
 - recorded: **no**, gap new. path event switch, no who, no reason; opt-in journal: switch-path by user
 - reaches the agent: **no**, gap L2. acts page: switch-path by user; recent acts: switch-path by user; selection changes: unavailable (not-ancestor); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: grid (filter); viz.why, asked chart by chart, names a reaching commit for 1 of 1
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 9 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill
+- the agent can do it: yes. 1 call (viz.paths switch) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 9 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; path pill says what was done
 
 **`rename-path`** Rename a path
 
 - recorded: **no**, gap L3. path event rename, no who, no reason; opt-in journal: rename-path by user
 - reaches the agent: yes. acts page: rename-path by user; recent acts: rename-path by user; selection changes: none; since: paths moved
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 3 parts change: time bar, branch map, path pill
+- the agent can do it: yes. 1 call (viz.paths rename) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 3 parts change: time bar, branch map, path pill; path pill says what was done
 
 **`archive-path`** Archive a path
 
 - recorded: yes. path event archive, with who, no reason; opt-in journal: archive by user
 - reaches the agent: yes. acts page: archive by user; recent acts: archive by user; selection changes: none; since: paths moved
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 2 parts change: time bar, branch map
+- the agent can do it: yes. 1 call (viz.paths archive) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 2 parts change: time bar, branch map; branch map says what was done
 
 **`restore-path`** Restore an archived path
 
 - recorded: yes. path event restore, with who, no reason; opt-in journal: restore by user
 - reaches the agent: yes. acts page: restore by user; recent acts: restore by user; selection changes: none; since: paths moved
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 2 parts change: time bar, branch map
+- the agent can do it: yes. 1 call (viz.paths restore) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 2 parts change: time bar, branch map; branch map says what was done
 
 **`discard`** Discard everything after a step
 
 - recorded: yes. path event create+archive+discard, with who, no reason; opt-in journal: discard by user
 - reaches the agent: **no**, gap L2. acts page: discard by user; recent acts: discard by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: products (filter), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 7 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map
+- the agent can do it: yes. 1 call (viz.paths discard) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 7 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; time bar says what was done
 
 **`adopt-path`** Adopt another path's steps into this one
 
 - recorded: yes. 1 commit by user, no reason; opt-in journal: select by user
 - reaches the agent: **no**, gap L2. acts page: select by user; recent acts: select by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: grid (filter); viz.why, asked chart by chart, names a reaching commit for 1 of 1
-- the agent can do it: yes. the tool call ends in the person's state
-- shows on screen: yes. the same 7 parts change: chart sizes, chart regions, chart grid, selection chips, commit log, time bar, branch map
+- the agent can do it: yes. 1 call (viz.paths adopt) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 7 parts change: chart sizes, chart regions, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`save-selection`** Save the current selection under a name
 
 - recorded: yes. saved-selection store: 1 entry by user, no reason; opt-in journal: nothing
 - reaches the agent: yes. acts page: no new act; recent acts: no new act; selection changes: unavailable before the gesture (unsupported-value); since: saved moved
-- the agent can do it: **no**, gap new. no tool performs it
-- shows on screen: not applicable: no tool performs the act, so an agent has made nothing to show. Measured: no tool call to show
+- the agent can do it: **no**, gap new. no sequence of the port's tools reaches it: no tool writes the saved-selection store
+- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: no tool call to show
 
 **`rename-saved`** Rename a saved selection
 
 - recorded: yes. saved-selection store: 1 entry by user, no reason; opt-in journal: nothing
 - reaches the agent: yes. acts page: no new act; recent acts: no new act; selection changes: unavailable before the gesture (unsupported-value); since: saved moved
-- the agent can do it: **no**, gap new. no tool performs it
-- shows on screen: not applicable: no tool performs the act, so an agent has made nothing to show. Measured: no tool call to show
+- the agent can do it: **no**, gap new. no sequence of the port's tools reaches it: no tool writes the saved-selection store
+- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: no tool call to show
 
 **`apply-saved`** Apply a saved selection
 
 - recorded: yes. 2 commits by user, with the reason; opt-in journal: select+filter by user
 - reaches the agent: **no**, gap L2. acts page: select+filter by user; recent acts: filter+select by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, clearedSelections, selectedRowCount, analyses, time, paths moved; linked charts not named: products (filter+highlight), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2
-- the agent can do it: **no**, gap new. no tool performs it
-- shows on screen: not applicable: no tool performs the act, so an agent has made nothing to show. Measured: no tool call to show
+- the agent can do it: **no**, gap new. 2 calls (viz.dispatch select, viz.dispatch filter) are accepted and the state differs in: commits (correlationId)
+- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: the tool calls do not reach the act, so they make nothing of it to show
 
 **`forget-saved`** Forget a saved selection
 
 - recorded: **no**, gap new. saved-selection store: 1 entry gone, and nothing says who took it; opt-in journal: nothing
 - reaches the agent: **no**, gap new. acts page: no new act; recent acts: no new act; selection changes: unavailable before the gesture (unsupported-value); since: saved moved; not told: big in the South
-- the agent can do it: **no**, gap new. no tool performs it
-- shows on screen: not applicable: no tool performs the act, so an agent has made nothing to show. Measured: no tool call to show
+- the agent can do it: **no**, gap new. no sequence of the port's tools reaches it: no tool writes the saved-selection store
+- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: no tool call to show
 
 ## Where the rows come from
 
@@ -584,6 +588,8 @@ This part can go stale. A new gesture kept inside a component adds no member to 
 - **The node-link chart.** The row `select-neighbourhood` runs in a second world with a node-link chart. That chart is a stack of two layers, which this screen does not draw. Its `shows on screen` cell compares the panels only.
 - **The journal's other receivers.** The acts page is read through the ordinary reader. The enrolled receivers for the journal's other formats (match, link, undo, value omission) need a host that keeps an inbox and custody of its own. They are not opened here, so an evidence line that says `acts page: unavailable (unsupported-value)` is about the ordinary reader.
 - **One form per row.** A row is measured in one form. `describe` writes a caption, not the four other slots. `brush` drags a closed range. `select-neighbourhood` takes the default walk. Removing words, an open-ended range and the other walks are not run.
+- **The neighbours of a node-link pick on the screen.** The panels say "flu and its 1 neighbour"; the chart that would show which one is not drawn here, so the `select-neighbourhood` screen cell is `not applicable` with that reason.
+- **What the linked table does with `navigate` and `mirror`.** The declared link's target is the table chart, and it draws nothing different under those two responses. The `linked-navigate` and `linked-mirror` screen cells hold the drag's own facts (its chip), not the target's response.
 - **A polled host.** The agent's screen is drawn after the host re-reads the session. A host that polls a server sees the act on its next poll, which is not timed here.
 - The registry members listed above under "an act this table does not measure yet".
 
@@ -602,8 +608,8 @@ This part can go stale. A new gesture kept inside a component adds no member to 
 | `acts.ts`, `actsOnCharts.ts`, `actsOnWords.ts`, `actsOnHistory.ts`, `hand.ts` | how each row is performed, by the person and by the agent |
 | `world.ts` | one world: session, screen store, agent port |
 | `screen.tsx` | the screen, from real components |
-| `judge.ts` | the four rules |
-| `measure.ts` | one row measured: two worlds, one gesture, one tool call |
+| `judge.ts` | the four rules, and who acted |
+| `measure.ts` | one row measured: two worlds, one gesture, the agent's tool calls |
 | `readme.ts` | prints the table for this file |
 | `loopTable.test.tsx` | the test |
 
