@@ -15,17 +15,7 @@ import { buildDashboard, vizAsTools, applySurfaceDelta } from './index.js';
 import type { VizToolsPort } from './index.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
 import { basisOf, here, text, untypedDef, type Answer } from './admitDelta.coverage.helpers.js';
-
-/** A small seeded generator, so a failing walk can be run again from its seed. */
-function seeded(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import { seeded } from './admitDelta.generated.coverage.helpers.js';
 
 type Change = readonly [tool: string, args: (n: number) => Record<string, unknown>];
 /** State changes: ones that land a commit, and three that move an answer without moving the cursor. */
