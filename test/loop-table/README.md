@@ -369,7 +369,7 @@ Gaps by card: L2 0, L3 30, L4 0, new 32.
 **`phrase-seek`** Click a cited phrase in a note
 
 - recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user, the only record that names who acted: a host opens it with openOrderedHistory
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: seek by user; selection changes: unavailable before the gesture (unsupported-value); since: notes, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them)
+- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: seek by user; selection changes: unavailable before the gesture (unsupported-value); since: views, notes, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them); row counts read: products 3, grid 3
 - the agent can do it: yes. 1 call (viz.fork) ends in the person's state; no entry it added names who acted, as none of the person's does
 - shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
 
