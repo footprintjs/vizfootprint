@@ -2605,10 +2605,17 @@
 :where(.vzf) .vzf-family-analysis { color: #5e5aa8; }
 :where(.vzf) .vzf-family-story { color: #a8661a; }
 
-/* ── prose refs: a small corner anchor after the span it points from ── */
-:where(.vzf) .vzf-prosetext-ref { text-decoration: underline dotted; text-underline-offset: 2px; }
-:where(.vzf) .vzf-prosetext-anchor { font: inherit; font-size: 0.7em; vertical-align: super; line-height: 1; margin-left: 1px; padding: 0 3px; border: 1px solid var(--vzf-line, #d8dee4); border-radius: 3px; background: transparent; color: #0e6f69; cursor: pointer; }
-:where(.vzf) .vzf-prosetext-anchor:hover, :where(.vzf) .vzf-prosetext-anchor:focus-visible { background: #dcefec; outline: none; }
+/* ── prose refs: the cited phrase IS the link (PhraseLink); what the record says is in words beside it, and every state differs by more than colour ── */
+:where(.vzf) .vzf-phrase { font: inherit; color: inherit; background: transparent; border: 0; padding: 0; margin: 0; text-align: inherit; white-space: inherit; overflow-wrap: anywhere; display: inline; cursor: pointer; border-radius: 2px; text-decoration: underline dotted var(--vzf-brand); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+:where(.vzf) button.vzf-phrase:hover { text-decoration-thickness: 2px; }
+:where(.vzf) button.vzf-phrase:focus-visible { outline: none; box-shadow: var(--vzf-focus); }
+:where(.vzf) .vzf-phrase-holds { text-decoration-style: solid; }
+:where(.vzf) .vzf-phrase-differs { text-decoration: underline wavy var(--vzf-clay); text-decoration-thickness: 1px; }
+:where(.vzf) .vzf-phrase-not-checked { text-decoration-style: dashed; text-decoration-color: var(--vzf-ink-soft); }
+:where(.vzf) .vzf-phrase-plain { cursor: text; text-decoration: none; }
+:where(.vzf) .vzf-phrase-here { background: var(--vzf-brand-tint); box-shadow: inset 0 -2px 0 var(--vzf-brand); } /* the cursor stands at the cited commit: a tint AND a bar, beside aria-current */
+:where(.vzf) .vzf-phrase-status { font-size: 0.8em; color: var(--vzf-ink-soft); text-decoration: none; display: inline-block; }
+:where(.vzf) .vzf-phrase-differs .vzf-phrase-status { color: var(--vzf-clay); }
 
 :where(.vzf) .vzf-editor-draft { font-size: 13px; padding: 6px 8px; border-left: 3px solid #0e6f69; background: rgba(14, 111, 105, 0.06); margin: 2px 0; }
 :where(.vzf) .vzf-editor-proposal-declined .vzf-editor-draft { border-left-color: #a8661a; opacity: 0.7; }

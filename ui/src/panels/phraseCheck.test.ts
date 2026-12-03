@@ -1,0 +1,39 @@
+/**
+ * The words for a ref's check, read from what the session served and never
+ * recomputed — table-driven, so a sibling case cannot drift from its row.
+ */
+import { describe, it, expect } from 'vitest';
+import { NOT_CHECKED_REASONS } from 'vizfootprint/prose';
+import { REASON_WORDS, citedWords, phraseCheck } from './phraseCheck.js';
+import type { ProseRefView } from '../adapter/types.js';
+
+describe('phraseCheck', () => {
+  const rows: readonly [string, ProseRefView, ReturnType<typeof phraseCheck>][] = [
+    ['a commit, no check', { span: [0, 1], commit: 's2' }, { linked: true, tone: 'quiet', position: 's2' }],
+    ['a bookmark, no check: no position is known', { span: [0, 1], bookmark: 'b1' }, { linked: true, tone: 'quiet' }],
+    ['a saved selection, no check', { span: [0, 1], saved: 'p1' }, { linked: true, tone: 'quiet' }],
+    ['holds', { span: [0, 1], commit: 's2', check: { status: 'holds', recorded: 8, at: 's2' } }, { linked: true, tone: 'holds', sentence: 'holds at #s2', position: 's2' }],
+    ['differs', { span: [0, 1], commit: 's2', check: { status: 'differs', recorded: 3, at: 's2' } }, { linked: true, tone: 'differs', sentence: 'record holds 3 at #s2', position: 's2' }],
+    ['differs with no number served (by hand): no number is invented', { span: [0, 1], commit: 's2', check: { status: 'differs', at: 's2' } }, { linked: true, tone: 'differs', sentence: 'the record differs at #s2', position: 's2' }],
+    ['a bookmark that cites its commit', { span: [0, 1], bookmark: 'b1', check: { status: 'cites', at: 's3' } }, { linked: true, tone: 'cites', sentence: 'cites #s3', position: 's3' }],
+    ['a saved selection cited: no position, so its name', { span: [0, 1], saved: 'p1', label: 'coastal', check: { status: 'cites' } }, { linked: true, tone: 'cites', sentence: 'cites saved selection "coastal"' }],
+    ['a commit not held', { span: [0, 1], commit: 's9', check: { status: 'not-held' } }, { linked: false, tone: 'not-held', sentence: 'cited #s9, not held' }],
+    ['a saved selection not held, named by its id when it carried no name', { span: [0, 1], saved: 'p4', check: { status: 'not-held' } }, { linked: false, tone: 'not-held', sentence: 'cited saved selection "p4", not held' }],
+    ['off the path', { span: [0, 1], commit: 's5', check: { status: 'off-branch', at: 's5' } }, { linked: false, tone: 'off-branch', sentence: 'cites #s5, on another path' }],
+    ['off the path with no position served (by hand)', { span: [0, 1], bookmark: 'b2', label: 'Later', check: { status: 'off-branch' } }, { linked: false, tone: 'off-branch', sentence: 'cites bookmark "Later", on another path' }],
+    ['not checked, a reason', { span: [0, 1], commit: 's2', check: { status: 'not-checked', at: 's2', reason: 'data-replaced' } }, { linked: true, tone: 'not-checked', sentence: 'not checked: the data was replaced since', position: 's2' }],
+    ['not checked, no reason', { span: [0, 1], commit: 's2', check: { status: 'not-checked' } }, { linked: true, tone: 'not-checked', sentence: 'not checked', position: 's2' }],
+  ];
+  for (const [name, ref, want] of rows) it(name, () => expect(phraseCheck(ref)).toEqual(want));
+
+  it('names every reason the session lists, and no other', () => {
+    expect(Object.keys(REASON_WORDS).sort()).toEqual([...NOT_CHECKED_REASONS].sort());
+  });
+
+  it('names what a ref cites', () => {
+    expect(citedWords({ span: [0, 1], commit: 's1' })).toBe('#s1');
+    expect(citedWords({ span: [0, 1], bookmark: 'b1' })).toBe('bookmark "b1"');
+    expect(citedWords({ span: [0, 1], bookmark: 'b1', label: 'Start' })).toBe('bookmark "Start"');
+    expect(citedWords({ span: [0, 1] })).toBe('bookmark ""');
+  });
+});

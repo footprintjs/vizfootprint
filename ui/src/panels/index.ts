@@ -11,5 +11,9 @@ export { SelectionChips, chipWords, keptClauses, narrowedWords, travelledWords }
 export type { SelectionChipsProps } from './SelectionChips.js';
 export { ProseText, pieces, marks, runs } from './ProseText.js';
 export type { ProseTextProps, Mark, Run } from './ProseText.js';
+export { PhraseLink } from './PhraseLink.js';
+export type { PhraseLinkProps } from './PhraseLink.js';
+export { phraseCheck } from './phraseCheck.js';
+export type { PhraseCheck, PhraseTone } from './phraseCheck.js';
 export { SavedSelections } from './SavedSelections.js';
 export type { SavedSelectionsProps } from './SavedSelections.js';
