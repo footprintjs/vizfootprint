@@ -170,7 +170,7 @@ describe('the note cell: typed links and "check this number"', () => {
     cleanup();
 
     const door = '"note:n1".caption.refs[0] claims a count of rows but names no table, and the dashboard holds 2 tables — name one of a, b in claim.table';
-    const second = editing(undefined, vi.fn(async () => ({ ok: false as const, sentence: door })));
+    const second = editing(undefined, vi.fn(async () => ({ ok: false as const, sentence: door })) as unknown as ReturnType<typeof landed>);
     second.type('[3](#s1)');
     fireEvent.click(screen.getByRole('checkbox'));
     second.save();
@@ -195,6 +195,7 @@ describe('through the real path: buildDashboard → session → the cockpit view
   ])('%s: a saved [n](#at) with the check on lands with the person as the cause and reads the served status', async (_name, def, pick, count) => {
     const session = buildDashboard(def).createSession();
     const picked = await session.dispatch({ verb: 'select', ...pick, cause } as never);
+    if (!picked.ok) throw new Error('the pick was refused');
     const at = picked.commit!.id;
     const view = createSessionView(sessionSource(session), { as: 'user' });
     await view.refresh();
