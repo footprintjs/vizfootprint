@@ -86,8 +86,10 @@ describe('bandOrder — the frame’s slots, and what a chart does with one it h
     );
     // three slots, two bars: "Sporty" is a silence, and a zero-height bar with a tooltip saying 0 would be a claim
     expect(container.querySelectorAll('text.vzf-tick')).toHaveLength(3);
-    expect(Array.from(container.querySelectorAll('rect.vzf-barrect')).map((r) => r.getAttribute('aria-label'))).toEqual(['select Casual (4)', 'select Formal (9)']);
-    expect(container.querySelectorAll('rect.vzf-barhl')).toHaveLength(2); // one per BAR — the empty slot has no share either
+    expect(Array.from(container.querySelectorAll('rect.vzf-barrect')).map((r) => r.getAttribute('aria-label'))).toEqual(['select Casual (2 of 4 highlighted)', 'select Formal (9, highlighted part not known)']);
+    expect(container.querySelectorAll('rect.vzf-share-context')).toHaveLength(2); // one per BAR — the empty slot has no highlighted part either
+    // …and the empty slot is not a bar the count is unknown FOR: one of the two bars, not one of three slots
+    expect(container.querySelector('svg')!.getAttribute('aria-label')).toBe('count by category — highlighted part not known for 1 of 2 bars');
     // …and the slots are in the frame's order: Formal is third, not second
     const ticks = Array.from(container.querySelectorAll('text.vzf-tick')).map((t) => t.textContent);
     expect(ticks).toEqual(['Casual', 'Sporty', 'Formal']);

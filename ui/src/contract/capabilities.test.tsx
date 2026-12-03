@@ -91,31 +91,32 @@ describe('canHighlight is a promise about the BOUND renderer (the bar)', () => {
     expect(m.hello.capabilities.canHighlight).toBe(false);
     m.update(state(ROWS, highlightFromOther()));
     // the declaration and the behaviour agree: an aggregate chart has no rows to
-    // dim, and with no host-computed share there is nothing to overlay
+    // dim, and with no field named the count on the rows is not read at all
     expect(el.querySelectorAll('.vzf-dim')).toHaveLength(0);
-    expect(el.querySelectorAll('.vzf-barhl')).toHaveLength(0);
+    expect(el.querySelectorAll('[class^="vzf-share"]')).toHaveLength(0);
     expect(el.querySelectorAll('rect.vzf-barrect')).toHaveLength(2);
     m.unmount();
   });
 
-  it('with highlightCountField: declares TRUE — and draws the host-aggregated bright share as an inner bar', () => {
+  it('with highlightCountField: declares TRUE — and draws the host-aggregated highlighted part solid over each muted total', () => {
     const { el, m } = mounted(barRenderer({ highlightCountField: 'bright' }));
     expect(m.hello.capabilities.canHighlight).toBe(true);
     m.update(state(ROWS, highlightFromOther()));
-    const overlays = el.querySelectorAll('rect.vzf-barhl');
-    expect(overlays).toHaveLength(2);
-    // the share is drawn to scale: 4 of a 10-max bar is shorter than its base bar
-    const share = Number(overlays[0]!.getAttribute('height'));
+    expect(el.querySelectorAll('rect.vzf-share-context')).toHaveLength(2);
+    // the part is drawn to scale: 4 of 10 is four tenths of its bar; 0 of 6 is known, and has no solid part
+    const parts = el.querySelectorAll('rect.vzf-share-part');
+    expect(parts).toHaveLength(1);
     const base = Number(el.querySelectorAll('rect.vzf-barrect')[0]!.getAttribute('height'));
-    expect(share).toBeGreaterThan(0);
-    expect(share).toBeLessThan(base);
+    expect(Number(parts[0]!.getAttribute('height'))).toBeCloseTo(base * 0.4, 9);
+    expect([...el.querySelectorAll('text.vzf-barval')].map((t) => t.textContent)).toEqual(['4 of 10', '0 of 6']);
     m.unmount();
   });
 
-  it('a frame whose rows carry no share draws NO overlay: an absent highlight stays an absence, never a bar of zeros', () => {
+  it('rows that carry nothing on the named field draw an ORDINARY chart: an absent highlight stays an absence, never a bar of zeros', () => {
     const { el, m } = mounted(barRenderer({ highlightCountField: 'bright' }));
-    m.update(state([{ category: 'A', count: 10 }, { category: 'B', count: 6 }]));
-    expect(el.querySelectorAll('rect.vzf-barhl')).toHaveLength(0);
+    m.update(state([{ category: 'A', count: 10 }, { category: 'B', count: 6, bright: null }]));
+    expect(el.querySelectorAll('[class^="vzf-share"]')).toHaveLength(0);
+    expect([...el.querySelectorAll('text.vzf-barval')].map((t) => t.textContent)).toEqual(['10', '6']);
     m.unmount();
   });
 

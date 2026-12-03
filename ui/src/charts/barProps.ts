@@ -29,10 +29,11 @@ export interface VizBarProps {
   readonly viewId?: string;
   readonly data: readonly BarDatum[];
   /**
-   * Layer 4 `highlight`: the SAME categories counted over the rows a highlight
-   * edge keeps bright — drawn as a narrower inner bar over each base bar, so a
-   * highlight reads as "this much of it" instead of dropping rows. Host-computed,
-   * like `data`. Absent = no overlay.
+   * THE HIGHLIGHTED PART of each bar: the same categories, each `count` the part
+   * of that bar's total a highlight keeps. Host-computed, like `data`. Absent, or
+   * naming no bar of this chart = an ordinary chart. Once it names any bar, a
+   * count that is not a number from 0 to the bar's total (and a bar it does not
+   * name) is drawn as not known (`./share/README.md`, the one rule).
    */
   readonly highlight?: readonly BarDatum[];
   /** The DATA field the category axis encodes (also the emit field) — a default, overridden by `encoding.category`. */

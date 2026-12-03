@@ -76,6 +76,7 @@ import type { MarkDraw } from './markDraw.js';
 import { num, edge } from './rowValues.js';
 import { barMark, type BarRendererOptions } from './barMark.js';
 import { histogramMark, type HistogramRendererOptions } from './histogramMark.js';
+import { namedField } from '../charts/share/index.js';
 import { lineCellIsNumber } from '../primitives/lineCell.js';
 import { foldedDateOrder, frameDateOrderNotes } from '../dateOrder/index.js';
 import { stackSpan } from '../frameSpan/index.js';
@@ -378,25 +379,24 @@ function lineMark(d: MarkDraw, options: LineRendererOptions): JSX.Element {
 export type { BarRendererOptions } from './barMark.js';
 
 /**
- * Point select on the category · axis re-encode requests · the Layer-4
- * highlight overlay when the host names its field. Rows arrive
+ * Point select on the category · axis re-encode requests · the highlighted
+ * part of each bar when the host names its field. Rows arrive
  * host-AGGREGATED: one row per category, its count on `countField` (and its
- * bright share on `highlightCountField`, if the host sends one) — the chart
- * never counts (the transform-ownership rule).
+ * highlighted count on `highlightCountField`, while a highlight is live) — the
+ * chart never counts (the transform-ownership rule).
  *
  * `canHighlight` is COMPUTED, not asserted: this chart has no rows on screen
- * to dim, so the only highlight it can draw is the share the host aggregated
- * for it. With no `highlightCountField` the wrapper delivers nothing and the
- * flag is false; naming the field makes both true at once, which is the
- * capability-honesty law in one line of code.
+ * to dim, so the only highlight it can draw is the part the host aggregated
+ * for it. It is decided from the OPTIONS, before any row exists: true exactly
+ * when `highlightCountField` names a field (`namedField`, the one reading the
+ * mark uses too), so the flag and the drawing cannot disagree about the name.
  */
 export function barRenderer(options: BarRendererOptions = {}): Renderer {
-  const highlightField = options.highlightCountField;
   return reactRenderer({
     capabilities: {
       canBrush: false,
       canPointSelect: true,
-      canHighlight: highlightField !== undefined,
+      canHighlight: namedField(options.highlightCountField) !== undefined,
       canReencode: true,
       canPanZoom: false,
       emissionKinds: ['point', 'match'], // SET-1: shift-click adds to the view's own set
@@ -474,17 +474,19 @@ function rowCell(v: unknown): number | string | boolean | undefined {
 
 /**
  * Bucket-snapping interval brush on x (a bar click = that bucket's interval;
- * click-again clears) · axis re-encode requests. Rows arrive host-BINNED:
- * one row per bucket carrying its edges and count (`src/data`'s
+ * click-again clears) · axis re-encode requests · the highlighted part of each
+ * bucket when the host names its field. Rows arrive host-BINNED: one row per
+ * bucket carrying its edges and count (`src/data`'s
  * `equalWidthBins`/`recountBins` shape) — the chart never bins or counts
- * (the transform-ownership rule).
+ * (the transform-ownership rule). `canHighlight` is the bar's law: true exactly
+ * when `highlightCountField` names a field, decided from the options.
  */
 export function histogramRenderer(options: HistogramRendererOptions = {}): Renderer {
   return reactRenderer({
     capabilities: {
       canBrush: true,
       canPointSelect: false,
-      canHighlight: false,
+      canHighlight: namedField(options.highlightCountField) !== undefined,
       canReencode: true,
       canPanZoom: false,
       emissionKinds: ['interval'],
@@ -1096,7 +1098,7 @@ export interface LayeredLayerSpec {
   readonly idField?: string;
   /** bar · histogram: the row field carrying the host-aggregated count. Default `'count'`. */
   readonly countField?: string;
-  /** bar: the row field carrying the host-aggregated BRIGHT count (the Layer-4 highlight share). */
+  /** bar · histogram: the row field carrying the host-aggregated HIGHLIGHTED count (the part of each mark a highlight keeps). */
   readonly highlightCountField?: string;
   /** histogram: the row fields carrying the host-computed bucket edges. Default `'x0'`/`'x1'`. */
   readonly x0Field?: string;
@@ -1216,10 +1218,10 @@ function runXWords(f: FramedLayer, frame: Readonly<Record<string, ResolvedChanne
  * does not brush; a frame with a line in it does.
  *
  * The capability-honesty law of this file, one level up: a capability is a
- * promise about the BOUND renderer. `bar`'s highlight is the one that is also a
- * promise about the SPEC — a bar can only draw the bright SHARE its host
- * aggregated, so it stays false until `highlightCountField` names it, exactly
- * as in `barRenderer`.
+ * promise about the BOUND renderer. A bar's and a histogram's highlight is the
+ * one that is also a promise about the SPEC — each can only draw the
+ * highlighted PART its host aggregated, so it stays false until
+ * `highlightCountField` names a field, exactly as in `barRenderer`.
  */
 const MARK_CAPABILITIES: Readonly<Record<FrameChartKind, { readonly brush: boolean; readonly point: boolean; readonly highlight: boolean; readonly kinds: readonly EmissionKind[] }>> = Object.freeze({
   // a line's drag lands an interval over a run and a MATCH over a band (law 13), and its TAP on a band
@@ -1244,7 +1246,7 @@ function frameCapabilities(options: LayeredRendererOptions): RendererCapabilitie
   return {
     canBrush: marks.some((m) => MARK_CAPABILITIES[m.kind].brush),
     canPointSelect: marks.some((m) => MARK_CAPABILITIES[m.kind].point),
-    canHighlight: marks.some((m) => (m.kind === 'bar' ? m.spec.highlightCountField !== undefined : MARK_CAPABILITIES[m.kind].highlight)),
+    canHighlight: marks.some((m) => (m.kind === 'bar' || m.kind === 'histogram' ? namedField(m.spec.highlightCountField) !== undefined : MARK_CAPABILITIES[m.kind].highlight)),
     canReencode: false, // the merged guide's labels are TEXT: a click would have to ask WHICH layer to re-encode
     canPanZoom: false,
     // which layer emits which kind is the layer's own business, and the host reads it off the commit's address

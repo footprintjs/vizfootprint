@@ -251,16 +251,21 @@ describe('SET-1 — deselect, shift-click sets, drag runs (VizBar)', () => {
     expect(onEmit).toHaveBeenLastCalledWith({ rawValue: { values: ['Casual', 'Formal', 'Party'] }, encoding: { kind: 'match', field: 'category' } });
   });
 
-  it('a highlight overlay draws the bright share as an inner bar per category, clipped to the base and absent when no overlay is given', () => {
+  it('a highlight draws each named bar’s part solid over its muted total; a bar it does not name, or names over its total, is not known; none when no highlight is given', () => {
     const { container, rerender } = render(<VizBar viewId="bar" data={data} field="category" highlight={[{ category: 'Formal', count: 3 }, { category: 'Party', count: 99 }]} width={360} height={340} />);
-    const hl = [...container.querySelectorAll('rect.vzf-barhl')];
-    expect(hl).toHaveLength(3); // one per base bar, zero-height where the highlight has nothing
-    const heights = hl.map((r) => Number(r.getAttribute('height')));
-    expect(heights[0]).toBe(0); // Casual: not in the overlay
-    expect(heights[1]).toBeGreaterThan(0); // Formal: 3 of 9
-    expect(heights[2]).toBeCloseTo(Number(container.querySelectorAll('rect.vzf-barrect')[2]!.getAttribute('height')), 5); // Party: clipped to its base (2), never taller
+    const totals = [...container.querySelectorAll('rect.vzf-barrect')].map((r) => Number(r.getAttribute('height')));
+    const contexts = [...container.querySelectorAll('rect.vzf-share-context')];
+    expect(contexts).toHaveLength(3); // one per bar: the total stays, muted
+    expect(contexts.map((r) => Number(r.getAttribute('height')))).toEqual(totals);
+    // Casual: not named while others are — not known, never zero. Party: 99 of 2 — not known, never clamped to 2
+    expect(contexts.map((r) => r.classList.contains('vzf-share-unknown'))).toEqual([true, false, true]);
+    const parts = [...container.querySelectorAll('rect.vzf-share-part')];
+    expect(parts).toHaveLength(1); // Formal alone has a known part: 3 of 9, a third of its total
+    expect(Number(parts[0]!.getAttribute('height'))).toBeCloseTo(totals[1]! / 3, 9);
+    expect([...container.querySelectorAll('text.vzf-barval')].map((t) => t.textContent)).toEqual(['? of 4', '3 of 9', '? of 2']);
     rerender(<VizBar viewId="bar" data={data} field="category" width={360} height={340} />);
-    expect(container.querySelectorAll('rect.vzf-barhl')).toHaveLength(0);
+    expect(container.querySelectorAll('[class^="vzf-share"]')).toHaveLength(0);
+    expect([...container.querySelectorAll('text.vzf-barval')].map((t) => t.textContent)).toEqual(['4', '9', '2']);
   });
 });
 

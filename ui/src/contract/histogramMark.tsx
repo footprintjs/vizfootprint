@@ -2,6 +2,7 @@ import { boundField } from '../charts/binding.js';
 import { VizHistogram } from '../charts/VizHistogram.js';
 import type { MarkDraw } from './markDraw.js';
 import { edge, num } from './rowValues.js';
+import { namedField, sentCount } from '../charts/share/index.js';
 
 export interface HistogramRendererOptions {
   /** The row field carrying the HOST-computed lower bucket edge. Default `'x0'`. */
@@ -10,6 +11,14 @@ export interface HistogramRendererOptions {
   readonly x1Field?: string;
   /** The row field carrying the HOST-computed bucket count. Default `'count'`. */
   readonly countField?: string;
+  /**
+   * The row field carrying the HOST-computed HIGHLIGHTED count of the same
+   * bucket (`recountBins` over the rows a highlight keeps, on the same edges).
+   * Naming it (a non-empty string) makes this renderer's `canHighlight` TRUE.
+   * Send the field only while a highlight is live and leave it off every row
+   * on clear. Absent = an ordinary chart, and `canHighlight: false`.
+   */
+  readonly highlightCountField?: string;
   /** The unit word for tooltips. Default `'rows'`. */
   readonly countLabel?: string;
 }
@@ -20,7 +29,9 @@ export function histogramMark(d: MarkDraw, options: HistogramRendererOptions): J
   const x0Field = options.x0Field ?? 'x0';
   const x1Field = options.x1Field ?? 'x1';
   const countField = options.countField ?? 'count';
-  const data = d.rows.map((r) => ({ x0: edge(r[x0Field]), x1: edge(r[x1Field]), count: num(r[countField]) }));
+  const highlightField = namedField(options.highlightCountField);
+  // what the host sent on the row, as sent (`sentCount`): the chart's one rule reads it (`../charts/share`)
+  const data = d.rows.map((r) => ({ x0: edge(r[x0Field]), x1: edge(r[x1Field]), count: num(r[countField]), ...(highlightField === undefined ? {} : { highlightCount: sentCount(r[highlightField]) }) }));
   return (
     <VizHistogram
       viewId={d.viewId}

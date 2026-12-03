@@ -39,6 +39,7 @@ import { announce } from '../primitives/announce.js';
 import { inSet, markClass, selectedSet } from '../primitives/useSelection.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
+import { ShareMark, countWords, highlightedParts, shareCover, shareTip } from './share/index.js';
 import { EncodingPicker } from './EncodingPicker.js';
 import type { VizBarProps } from './barProps.js';
 
@@ -144,6 +145,10 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // whose marks already clear the floor is byte-identical to the one before this packet.
   const hitWidth = pointerTargetWidth(band);
   const crowded = crowdedMarksNote(band);
+  // THE HIGHLIGHTED PART of each bar, by the one rule every chart reads it with (`./share`): what the
+  // host sent for the bar's category (the first entry naming it), its total, and the band its label has
+  const hl = highlightedParts(bands.map((b) => b.datum && { sent: highlight?.find((h) => h.category === b.category)?.count, total: b.datum.count, slot: band }), ['bar', 'bars']);
+  const notes = [...outside, ...hl.notes];
 
   // plain click: read against the view's own set (a member of an exclude-set leaves it; the single
   // kept value clears; anything else selects a point); shift/⌘/ctrl-click: toggle in the SET — SET-1.
@@ -218,7 +223,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         ref={svgRef}
         role="group"
-        aria-label={(props.ariaLabel ?? `count by ${label}`) + crowded + outside.map((note) => ` — ${note}`).join('')}
+        aria-label={(props.ariaLabel ?? `count by ${label}`) + crowded + notes.map((note) => ` — ${note}`).join('')}
         onPointerMove={moveRun}
         onPointerUp={endRun}
         onPointerCancel={cancelRun}
@@ -242,6 +247,9 @@ export function VizBar(props: VizBarProps): JSX.Element {
           const isSel = inSet(category, set);
           const tx = bandCentre(PAD.l, band, i);
           const tick = fitTick(category, band, tickRoom, tx);
+          const { share, label: shareLabel } = hl.parts[i]!;
+          const colour = colorOf ? colorOf(category) : markInk;
+          const tip = `click to select ${category}${shareTip(share)}`;
           return (
             <g key={category}>
               {/* THE POINTER TARGET — transparent, over the mark's whole slot column, and UNDER the marks
@@ -269,14 +277,11 @@ export function VizBar(props: VizBarProps): JSX.Element {
                   onClick={(e) => emit(category, e.shiftKey || e.metaKey || e.ctrlKey)}
                   onPointerDown={() => beginRun(category)}
                 >
-                  <title>{`click to select ${category}`}</title>
+                  <title>{tip}</title>
                 </rect>
               )}
-              {d !== undefined && highlight !== undefined && (() => {
-                const hl = highlight.find((h) => h.category === category)?.count ?? 0;
-                const hh = (Math.min(hl, d.count) / max) * plot;
-                return <rect className="vzf-barhl" x={cx + band * 0.3} y={axisY - hh} width={Math.max(0, band * 0.4)} height={hh} rx={2} aria-hidden="true" />;
-              })()}
+              {/* the highlighted part, UNDER the bar: the bar then wears no fill and stays the one button, its outline on top */}
+              <ShareMark share={share} x={cx + band * 0.12} y={barY} width={band * 0.76} height={h} rx={3} colour={colour} />
               {d === undefined ? null : <rect
                 className={`vzf-barrect${markClass(category, set)}`}
                 x={cx + band * 0.12}
@@ -284,11 +289,12 @@ export function VizBar(props: VizBarProps): JSX.Element {
                 width={band * 0.76}
                 height={h}
                 rx={3}
-                fill={colorOf ? colorOf(category) : markInk}
+                fill={colour}
+                {...shareCover(share)}
                 role="button"
                 tabIndex={0}
                 aria-pressed={isSel && !set.exclude}
-                aria-label={`select ${category} (${d.count})${isSel && set.exclude ? ' — excluded' : ''}`}
+                aria-label={`select ${category} (${countWords(share, d.count)})${isSel && set.exclude ? ' — excluded' : ''}`}
                 style={{ cursor: 'pointer' }}
                 onClick={(e) => emit(category, e.shiftKey || e.metaKey || e.ctrlKey)}
                 onKeyDown={(e) => {
@@ -298,11 +304,11 @@ export function VizBar(props: VizBarProps): JSX.Element {
                 }}
                 onPointerDown={() => beginRun(category)}
               >
-                <title>{`click to select ${category}`}</title>
+                <title>{tip}</title>
               </rect>}
               {showValues && d !== undefined ? (
                 <text className="vzf-barval" x={tx} y={barY - 5} textAnchor="middle">
-                  {d.count}
+                  {shareLabel ?? d.count}
                 </text>
               ) : null}
               {!drawX ? null : tick.rotate ? (
@@ -326,7 +332,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
             {crowded.replace(/^ — /, '')}
           </text>
         )}
-        <NoteLines className="vzf-outside-note" notes={outside} x={PAD.l} y={PAD.t - 6} />
+        <NoteLines className="vzf-outside-note" notes={notes} x={PAD.l} y={PAD.t - 6} />
         {drawX && <AxisLabel x={width / 2} y={height - 8} text={label} channel="category" onOpen={openPicker} />}
       </svg>
       <EncodingPicker

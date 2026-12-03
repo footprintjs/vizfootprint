@@ -54,6 +54,7 @@ import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { keyActivates } from '../primitives/pointSelect.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
+import { ShareMark, countWords, highlightedParts, shareCover } from './share/index.js';
 import { EncodingPicker } from './EncodingPicker.js';
 
 export type { HistogramBinDatum } from './histogramBins.js';
@@ -164,6 +165,10 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   ]);
   const plot = height - PAD.t - PAD.b;
   const plotBottom = height - PAD.b;
+  // THE HIGHLIGHTED PART of each bin, by the one rule every chart reads it with (`./share`): what the
+  // host sent on the bin, its total, and the pixels between its edges, which is the room its label has
+  const hl = highlightedParts(geoms.map((g) => ({ sent: g.highlightCount, total: g.count, slot: x(g.p1) - x(g.p0) })), ['bin', 'bins']);
+  const notes = [...outside, ...hl.notes];
 
   // the view's OWN live interval, from the addressable fold — the outline and
   // the click-again-clear comparison both ride it (never local state)
@@ -246,21 +251,25 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         className={`vzf-chart vzf-histogram${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + excludedNote(excluded) + outside.map((note) => ` — ${note}`).join('')}
+        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + excludedNote(excluded) + notes.map((note) => ` — ${note}`).join('')}
         {...handlers}
       >
         {/* baseline */}
         {axes && <line className="vzf-axis" x1={PAD.l} y1={plotBottom} x2={width - PAD.r} y2={plotBottom} />}
         {/* buckets: a full-height HIT area (keyboard + tooltip) + the count bar */}
-        {geoms.map((g) => {
+        {geoms.map((g, i) => {
           const px0 = x(g.p0);
           const px1 = x(g.p1);
           const h = (g.count / max) * plot;
           const barY = plotBottom - h;
           const sel = isSelected(g);
           const range = `${edgeLabel(g.x0)}–${edgeLabel(g.x1)}`;
+          const { share, label: shareLabel } = hl.parts[i]!;
+          const said = countWords(share, g.count, countLabel);
           return (
             <g key={`${g.x0}`}>
+              {/* the highlighted part, UNDER the bar: the bar then wears no fill and keeps its selection outline on top */}
+              <ShareMark share={share} x={px0 + 1} y={barY} width={Math.max(1, px1 - px0 - 2)} height={h} colour="var(--vzf-brand)" />
               <rect
                 className={`vzf-histbar${sel ? ' vzf-selected' : ''}`}
                 x={px0 + 1}
@@ -268,11 +277,12 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
                 width={Math.max(1, px1 - px0 - 2)}
                 height={h}
                 fill="var(--vzf-brand)"
+                {...shareCover(share)}
                 aria-hidden="true"
               />
               {g.count > 0 && (
                 <text className="vzf-barval" x={(px0 + px1) / 2} y={barY - 5} textAnchor="middle" aria-hidden="true">
-                  {g.count}
+                  {shareLabel ?? g.count}
                 </text>
               )}
               {/* the full-height transparent HIT area rides on top: hover
@@ -287,11 +297,11 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
                 role="button"
                 tabIndex={0}
                 aria-pressed={sel}
-                aria-label={`${label} ${range} (${g.count} ${countLabel})`}
+                aria-label={`${label} ${range} (${said})`}
                 data-bucket={`${g.x0}`}
                 onKeyDown={keyActivates(() => emitBin(g))}
               >
-                <title>{`${range} · ${g.count} ${countLabel} · click to ${sel ? 'clear' : 'select'}`}</title>
+                <title>{`${range} · ${said} · click to ${sel ? 'clear' : 'select'}`}</title>
               </rect>
             </g>
           );
@@ -317,7 +327,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
           </text>
         )}
         {/* on the line under the excluded note where there is one: the two would be written across each other */}
-        <NoteLines className="vzf-outside-note" notes={outside} x={PAD.l} y={PAD.t - 6 + (excluded > 0 ? 11 : 0)} />
+        <NoteLines className="vzf-outside-note" notes={notes} x={PAD.l} y={PAD.t - 6 + (excluded > 0 ? 11 : 0)} />
       </svg>
       <EncodingPicker
         open={pickerChannel !== null}

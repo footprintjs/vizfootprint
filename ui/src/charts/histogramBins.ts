@@ -12,6 +12,13 @@ export interface HistogramBinDatum {
   /** Upper edge (the host's counting is right-open except the last bucket). */
   readonly x1: number | string;
   readonly count: number;
+  /**
+   * THE HIGHLIGHTED PART of this bin: the host's count, on these same edges, of
+   * the rows a highlight keeps. Leave it out (or `null`) on every bin for an
+   * ordinary chart. Once any bin carries one, a count that is not a number from
+   * 0 to `count` (and a bin without one) is drawn as not known (`./share/README.md`).
+   */
+  readonly highlightCount?: number | null;
 }
 
 /** A bucket edge's position on the linear axis — numbers as-is, ISO dates by epoch. */
