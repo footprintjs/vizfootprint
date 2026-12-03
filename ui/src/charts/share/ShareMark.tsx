@@ -6,7 +6,10 @@
  * chart's. The FILL says the highlighted part, and this file draws all of it:
  *
  *   - the mark's total as CONTEXT: its own colour at a fifth of its strength,
- *     with a thin edge in that colour, the same in every state;
+ *     with a thin edge in that colour, the same in every state. A mark too
+ *     THIN for an edge to leave an interior (under `EDGE_ROOM` wide or tall)
+ *     has no edge: there the edge would be the whole mark, at full strength,
+ *     and a known zero would be drawn as a full part;
  *   - a known part above zero, SOLID in the full colour, the same width,
  *     rising from the baseline on the total's own scale and ending at a LEVEL
  *     LINE in the theme's ink;
@@ -33,6 +36,8 @@ import type { Share } from './rule.js';
 export const CONTEXT_OPACITY = 0.2;
 /** The ink of what the fill says about the part, the level line and the hatch: the theme's text ink, which stands against the page in both themes. */
 export const SHARE_INK = 'var(--vzf-ink)';
+/** A mark under this many pixels wide or tall has no room for the context's edge: a 1px edge centred on its outline would cover a third of it or more, in the full colour. */
+const EDGE_ROOM = 3;
 /** What a stroke of this drawing is where its colour token is not defined: the text colour around the chart. Not a colour chosen here. */
 const NO_TOKEN_STROKE = 'currentColor';
 
@@ -80,9 +85,10 @@ export function ShareMark({ share, x, y, width, height, rx, colour }: ShareMarkP
   const part = partHeight(share, height);
   const level = y + height - part;
   const hatch = share.state === 'unknown' ? hatchPath(x, y, width, height) : '';
+  const edge = width >= EDGE_ROOM && height >= EDGE_ROOM ? colour : 'none';
   return (
     <g className="vzf-share" stroke={NO_TOKEN_STROKE} aria-hidden="true">
-      <rect className="vzf-share-context" x={x} y={y} width={width} height={height} rx={rx} fill={colour} fillOpacity={CONTEXT_OPACITY} stroke={colour} strokeWidth={1} aria-hidden="true" style={INERT} />
+      <rect className="vzf-share-context" x={x} y={y} width={width} height={height} rx={rx} fill={colour} fillOpacity={CONTEXT_OPACITY} stroke={edge} strokeWidth={1} aria-hidden="true" style={INERT} />
       {hatch !== '' && <path className="vzf-share-unknown" d={hatch} fill="none" stroke={SHARE_INK} strokeWidth={1} aria-hidden="true" style={INERT} />}
       {part > 0 && <rect className="vzf-share-part" x={x} y={level} width={width} height={part} rx={rx} fill={colour} stroke="none" aria-hidden="true" style={INERT} />}
       {part > 0 && <line className="vzf-share-level" x1={x} y1={level} x2={x + width} y2={level} stroke={SHARE_INK} strokeWidth={1} aria-hidden="true" style={INERT} />}

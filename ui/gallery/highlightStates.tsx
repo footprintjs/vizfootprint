@@ -96,10 +96,11 @@ function ThemeBlock({ name, mode, tokens }: { readonly name: string; readonly mo
   return (
     <VizTheme tokens={tokens} mode={mode}>
       <section className="vzf" data-theme-block={mode} style={{ padding: '16px 20px 24px' }}>
-        <h2 style={{ margin: '0 0 12px', fontSize: '1.1em' }}>{name}</h2>
+        {/* every line height is a whole number of pixels, so each chart stands on a whole pixel and its 1px lines are drawn on the pixel grid */}
+        <h2 style={{ margin: '0 0 12px', fontSize: '1.1em', lineHeight: '24px' }}>{name}</h2>
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${String(STATES.length)}, ${String(SIZE.width)}px)`, gap: '8px 24px' }}>
           {STATES.map((state) => (
-            <div key={state.id} data-state-heading={state.id}>
+            <div key={state.id} data-state-heading={state.id} style={{ lineHeight: '20px' }}>
               <strong>{state.title}</strong>
               <div style={{ color: 'var(--vzf-ink-soft)', fontSize: '0.85em' }}>{state.said}</div>
             </div>
@@ -107,19 +108,19 @@ function ThemeBlock({ name, mode, tokens }: { readonly name: string; readonly mo
           {STATES.map((state, i) => (
             <figure key={state.id} data-figure={`bar-${state.id}`} style={{ margin: 0 }}>
               <Figure renderer={RENDERERS.bar} rows={ROWS[i]!.bars} encodings={CATEGORY} />
-              <figcaption style={{ fontSize: '0.8em', color: 'var(--vzf-ink-soft)' }}>bar · sent: {sentWords(state.bars)}</figcaption>
+              <figcaption style={{ fontSize: '0.8em', lineHeight: '18px', color: 'var(--vzf-ink-soft)' }}>bar · sent: {sentWords(state.bars)}</figcaption>
             </figure>
           ))}
           {STATES.map((state, i) => (
             <figure key={state.id} data-figure={`histogram-${state.id}`} style={{ margin: 0 }}>
               <Figure renderer={RENDERERS.histogram} rows={ROWS[i]!.bins} encodings={X} />
-              <figcaption style={{ fontSize: '0.8em', color: 'var(--vzf-ink-soft)' }}>histogram · sent: {sentWords(state.bins)}</figcaption>
+              <figcaption style={{ fontSize: '0.8em', lineHeight: '18px', color: 'var(--vzf-ink-soft)' }}>histogram · sent: {sentWords(state.bins)}</figcaption>
             </figure>
           ))}
           {STATES.map((state, i) => (
             <figure key={state.id} data-figure={`palette-${state.id}`} style={{ margin: 0 }}>
               <Figure renderer={RENDERERS.palette} rows={ROWS[i]!.bars} encodings={CATEGORY} />
-              <figcaption style={{ fontSize: '0.8em', color: 'var(--vzf-ink-soft)' }}>bar, host palette · sent: {sentWords(state.bars)}</figcaption>
+              <figcaption style={{ fontSize: '0.8em', lineHeight: '18px', color: 'var(--vzf-ink-soft)' }}>bar, host palette · sent: {sentWords(state.bars)}</figcaption>
             </figure>
           ))}
         </div>

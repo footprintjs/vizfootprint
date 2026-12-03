@@ -12,6 +12,7 @@
  * | 1 of 100000    | the same                            | 1 px, never less                           | at its top | not drawn        |
  * | 99999 of 100000 | the same                           | 1 px short of the top, never full          | at its top | not drawn        |
  * | a total 0.4 px tall | the box                        | 0.4 px, never taller than its total        | at its top | not drawn        |
+ * | a THIN mark (under 3 px wide or tall) | the box, fill 0.2, NO edge: the edge would be the whole mark at full strength | as above | as above | as above |
  * | no colour token defined | every stroke falls back to the text colour around the chart: the group's stroke is `currentColor` |
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -117,8 +118,8 @@ describe('<ShareMark>', () => {
     expect(hatch!.tagName).toBe('path');
     expect([hatch!.getAttribute('stroke'), hatch!.getAttribute('stroke-width'), hatch!.getAttribute('fill'), hatch!.hasAttribute('stroke-dasharray')]).toEqual(['var(--vzf-ink)', '1', 'none', false]);
     expect(hatch!.getAttribute('d')!.match(/M/g)).toHaveLength(21);
-    expect(hatch!.getAttribute('d')!.startsWith('M11,24L14,21M11,30L20,21M11,36L26,21')).toBe(true);
-    expect(hatch!.getAttribute('d')!.endsWith('M30,119L39,110M36,119L39,116')).toBe(true);
+    expect(hatch!.getAttribute('d')!.startsWith('M11,25L15,21M11,31L21,21M11,37L27,21')).toBe(true);
+    expect(hatch!.getAttribute('d')!.endsWith('M31,119L39,111M37,119L39,117')).toBe(true);
     // …and it is the ONE difference from a known zero
     expect(group!.innerHTML).not.toBe(zero);
     expect(group!.innerHTML).toBe(zero + hatch!.outerHTML);
@@ -138,6 +139,33 @@ describe('<ShareMark>', () => {
     expect(unknown.group!.getAttribute('stroke')).toBe('currentColor');
     // every element that draws a line is a child of that group, so an undefined `var()` in its own stroke inherits it
     for (const el of [unknown.context, unknown.hatch, known.context, known.level]) expect(el!.parentElement!.getAttribute('class')).toBe('vzf-share');
+  });
+
+  it('A THIN MARK has no edge, so a known zero is never drawn as a full part: under 3 px wide or tall the context is the muted fill alone', () => {
+    const paint = (box: typeof BOX, share: Share = { state: 'known', part: 0, total: 4 }): (string | null)[] => {
+      const { context } = draw(share, box);
+      const read = [context!.getAttribute('fill'), context!.getAttribute('fill-opacity'), context!.getAttribute('stroke')];
+      cleanup();
+      return read;
+    };
+    // room for an edge at 3 px each way; none under it, in either direction
+    expect(paint({ ...BOX, width: 3, height: 3 })).toEqual(['#123456', '0.2', '#123456']);
+    expect(paint({ ...BOX, width: 2.9 })).toEqual(['#123456', '0.2', 'none']);
+    expect(paint({ ...BOX, height: 2.9 })).toEqual(['#123456', '0.2', 'none']);
+    expect(paint({ ...BOX, width: 1 })).toEqual(['#123456', '0.2', 'none']);
+    // "none" is written: an edge left unsaid would take the group's fallback stroke
+    for (const share of [{ state: 'known', part: 4, total: 4 }, { state: 'unknown', total: 4 }] as const) expect(paint({ ...BOX, width: 1 }, share)[2]).toBe('none');
+    // a bin 1 px wide: zero is the muted fill and nothing else; full is that and the solid part with its line; not known is that and its hatch
+    const thin = { ...BOX, width: 1 };
+    const zero = draw({ state: 'known', part: 0, total: 4 }, thin).group!.innerHTML;
+    cleanup();
+    expect(zero).toBe('<rect class="vzf-share-context" x="10" y="20" width="1" height="100" rx="3" fill="#123456" fill-opacity="0.2" stroke="none" stroke-width="1" aria-hidden="true" style="pointer-events: none;"></rect>');
+    const full = draw({ state: 'known', part: 4, total: 4 }, thin);
+    expect([full.num(full.part, 'width'), full.num(full.part, 'height'), full.part!.getAttribute('fill'), full.level === null]).toEqual([1, 100, '#123456', false]);
+    cleanup();
+    const unknown = draw({ state: 'unknown', total: 4 }, thin);
+    expect(unknown.group!.innerHTML).toBe(zero + unknown.hatch!.outerHTML);
+    expect(unknown.hatch!.getAttribute('d')).toBe('M10,26L11,25M10,32L11,31M10,38L11,37M10,44L11,43M10,50L11,49M10,56L11,55M10,62L11,61M10,68L11,67M10,74L11,73M10,80L11,79M10,86L11,85M10,92L11,91M10,98L11,97M10,104L11,103M10,110L11,109M10,116L11,115');
   });
 
   it('a tiny part is one pixel on the baseline; a part of a total under a pixel is that total', () => {

@@ -35,6 +35,7 @@
  * THIS FILE: every share state × chart × door, and the geometry. Beside it:
  * `highlightedPart.notLive.test.tsx` (not live, the bar's list, `canHighlight`),
  * `highlightedPart.ownState.test.tsx` (the mark's own state, fit, colour),
+ * `highlightedPart.look.test.tsx` (one hatch lattice per chart, thin marks),
  * `highlightedPart.gestures.test.tsx` (pointer and keyboard), and
  * `highlightedPart.linked.test.tsx` (the real path: a `highlight` link between
  * two views and the host's recount). The fixture is
@@ -267,6 +268,17 @@ describe.each(CHARTS)('%s — every share state through every door', (chart) => 
       expect(num(a.own, 'height')).toBe(0);
       expect(a.label).toBe(chart === 'bar' ? '0' : null);
       expect(svg.getAttribute('aria-label')).not.toContain('not known');
+      reset();
+    }
+  });
+
+  it('…but a total that IS a number and not a finite one (NaN, ±Infinity) is NOT KNOWN through every door, the renderers included', () => {
+    for (const door of DOORS) for (const total of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      const { svg } = draw(chart, door, [{ name: 'A', total, sent: 2 }, { name: 'B', total: 2, sent: 1 }, { name: 'C', total: 1, sent: 0 }]);
+      const a = read(chart, svg, 0);
+      expect(a.name).toBe(chart === 'bar' ? `select A (${String(total)}, highlighted part not known)` : `t 0–2 (${String(total)} rows, highlighted part not known)`);
+      expect([a.share === null, a.part]).toEqual([false, null]);
+      expect(svg.getAttribute('aria-label')!.endsWith(` — highlighted part not known for 1 of 3 ${NOUN[chart]}`)).toBe(true);
       reset();
     }
   });

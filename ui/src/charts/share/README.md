@@ -93,6 +93,9 @@ highlighted part, so nothing the reader does to a mark can hide it.
 - The **total** stays as context: the mark's own colour at 20% strength, with
   a 1px edge of the same colour. The edge is the same in every state and says
   nothing about the part.
+- **A thin mark has no edge.** Under 3px wide or tall, a 1px edge would cover
+  a third of the mark or more at full strength, and a known zero would be
+  drawn as a full part; there the muted fill stands alone.
 - A **known part above zero** is solid, in the full colour, the same width,
   standing on the same baseline and the same scale. It ends at a 1px **level
   line** in the theme's ink. Where the total is 2px or taller, a part above
@@ -101,9 +104,17 @@ highlighted part, so nothing the reader does to a mark can hide it.
   nothing or as all. A part is never taller than its total.
 - A **known zero** is the muted total alone.
 - A part that is **not known** is the muted total under a **hatch**: 1px lines
-  in the theme's ink, rising to the right at 45°, 6px apart, over the mark's
-  whole area. It has no solid part. The hatch is the one sign; the outline
-  does not change.
+  in the theme's ink, rising to the right at 45°, 6px apart along either axis
+  (4.24px between neighbours, measured across them), over the mark's whole
+  area. It has no solid part. The hatch is the one sign; the outline does not
+  change.
+- **One lattice per chart, not one per mark.** Every hatch line lies on
+  `x + y = 6k` in the chart's own coordinates, and a mark shows the part of
+  that lattice inside its box. Where the chart is drawn at its own size, every
+  line meets the pixel grid the same way, so two marks in the same state carry
+  a hatch of the same strength and neighbours read as one texture. A mark too
+  small for the lattice to be sure of crossing it (under 12 of width plus
+  height) carries one line of its own through its middle, on a whole number.
 - Paint order: context, hatch, solid part, level line, then the chart's own
   mark with no fill, so its selection outline is on top and it remains the
   single pointer and keyboard target. The share's elements take no pointer and
@@ -111,10 +122,11 @@ highlighted part, so nothing the reader does to a mark can hide it.
 
 **The hatch is arithmetic, not a pattern.** Each line is cut to the mark's box
 by `hatchPath` and all of them are one `<path>`. An SVG `<pattern>` or
-`<clipPath>` needs an id, and this library draws none: two charts on one page,
-or a server render beside a client one, would have to agree on it. One line
-always runs through the middle of the box, so a mark of any size carries at
-least one.
+`<clipPath>` needs an id, and no chart of this library draws one: a chart's
+markup has no `id`, `<defs>`, `<pattern>` or `<clipPath>`, and two charts on
+one page would have to agree on it. (Other parts of the library, its dialogs
+and forms, make ids with React's `useId`.) A mark of any size carries at
+least one line.
 
 **Where no colour token is defined** (a mount without the stylesheet's `.vzf`
 root or a `<VizTheme>`), the chart's own bar is black, because an undefined
@@ -175,8 +187,10 @@ panel and a raised panel):
   ink. On the fourth ground, the sunken surface, the light theme holds (3.18
   at worst) and the dark theme is just under for a few colours (2.98 at
   worst): not claimed there.
-- The hatch stands at 6:1 or better against the muted total it lies on, for
-  every colour, on all four grounds of both themes (6.12 at worst).
+- The hatch's ink stands at 6:1 or better against the muted total it lies on,
+  for every colour, on all four grounds of both themes (6.12 at worst). That
+  is the colour; a line's pixels reach it where the chart is drawn at its own
+  size.
 - The muted fill of the total never reaches 3:1 against the page, so the
   total's shape rests on its edge. For the default brand the edge reaches 3:1
   on the three grounds of both themes.
@@ -227,17 +241,23 @@ highlight keeps, on the same fixed edges as the totals.
 - The count of unknown marks is in the chart's accessible name only. A
   sighted reader counts the hatched marks. A visible sentence waits for notes
   to get a row of their own in the plot.
-- **A total that is not a number, through a renderer.** `barRenderer` and
-  `histogramRenderer` read a total that is not a number as 0 before the rule
-  sees it, as they do on main, so a row with `count: '4'` is an empty mark
-  there, with no part and no words about one. At the charts' own props the
-  same total is "not known". Reading it as "not known" through a renderer
-  means changing how the renderers read every total, which is its own job.
+- **A total that is not of the number type, through a renderer.**
+  `barRenderer` and `histogramRenderer` read a total that is a string, `null`,
+  absent, a boolean or an object as 0 before the rule sees it, as they do on
+  main, so a row with `count: '4'` is an empty mark there, with no part and
+  no words about one. At the charts' own props the same total is "not known".
+  Reading it as "not known" through a renderer means changing how the
+  renderers read every total, which is its own job. A total that is `NaN` or
+  an infinity is a number to them and is "not known" through every door.
+- A total the chart cannot size (`NaN`, an infinity, text that is not a
+  number) has no height: the mark is said and counted as "not known", its
+  words print the value as it came, and no hatch is drawn for it.
 - A part that is not a whole number and has more than 12 significant digits
   is written rounded to 12.
-- The hatch's lines are not snapped to the pixel grid. In the gallery's light
-  histogram one hatched bin looks lighter than its neighbours; anti-aliasing
-  of lines that fall between pixels is the expected cause, not measured.
+- The one lattice gives every mark the same hatch where the chart is drawn at
+  its own size, one unit to one pixel (measured in Chromium at device scale 1
+  and 2). A chart drawn scaled, its width not that of its `viewBox`, was not
+  measured: there no line can be placed on the pixel grid.
 - The focus ring over the hatch was measured in Chromium only.
 - No screen reader was run. The names and the hidden share elements are
   checked in the markup only.

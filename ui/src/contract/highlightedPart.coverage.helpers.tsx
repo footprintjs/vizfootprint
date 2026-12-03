@@ -143,28 +143,43 @@ export function hatchLines(path: Element | null | undefined): number[][] {
 /**
  * THE SIGN OF "NOT KNOWN", said by what it is in the markup, with literals:
  * a path of straight lines in the theme's ink, one unit thick, each rising to
- * the right at 45°, six units apart, all inside the mark's own box, and enough
- * of them to cover it. Nothing here is read from the library's constants.
+ * the right at 45°, all inside the mark's own box, and ON THE CHART'S ONE
+ * LATTICE: both ends of a line have the same x + y, a multiple of six, in the
+ * svg's own coordinates, with a line for every multiple the box holds. A SMALL
+ * mark (under 12 of width plus height, inside the 1 the lines keep from an
+ * edge with room) carries one line of its own instead, through its middle, on
+ * a whole number. Nothing here is read from the library's constants. Returns
+ * each line's x + y, and whether the mark is a small one.
  */
-export function expectHatchOver(hatch: Element | null | undefined, own: Element): void {
+export function expectHatchOver(hatch: Element | null | undefined, own: Element): { readonly sums: number[]; readonly small: boolean } {
   expect(hatch).not.toBeNull();
   expect(hatch!.tagName).toBe('path');
   expect([hatch!.getAttribute('stroke'), hatch!.getAttribute('stroke-width'), hatch!.getAttribute('fill')]).toEqual(['var(--vzf-ink)', '1', 'none']);
   const [x, y, width, height] = box(own) as [number, number, number, number];
-  const lines = hatchLines(hatch);
-  for (const [x1, y1, x2, y2] of lines as [number, number, number, number][]) {
+  const lines = hatchLines(hatch) as [number, number, number, number][];
+  expect(lines.length).toBeGreaterThanOrEqual(1);
+  const sums = lines.map(([x1, y1, x2, y2]) => {
     expect(x2 - x1).toBeGreaterThan(0);
-    expect(x2 - x1).toBeCloseTo(y1 - y2, 1); // 45°, rising to the right
+    expect(x2 - x1).toBeCloseTo(y1 - y2, 9); // 45°, rising to the right: one x + y at both ends
     for (const px of [x1, x2]) expect(px >= x - 0.01 && px <= x + width + 0.01, `x ${px} in ${x}…${x + width}`).toBe(true);
     for (const py of [y1, y2]) expect(py >= y - 0.01 && py <= y + height + 0.01, `y ${py} in ${y}…${y + height}`).toBe(true);
+    return Math.round((x1 + y1) * 100) / 100;
+  });
+  const [roomX, roomY] = [width > 4 ? 1 : 0, height > 4 ? 1 : 0];
+  const low = x + roomX + (y + roomY);
+  const high = low + (width - 2 * roomX) + (height - 2 * roomY);
+  const small = width - 2 * roomX + (height - 2 * roomY) < 12;
+  if (small) {
+    expect(sums).toHaveLength(1);
+    expect(Math.abs(sums[0]! - (low + high) / 2)).toBeLessThanOrEqual(0.51);
+    if (high - low > 1.04) expect(Number.isInteger(sums[0])).toBe(true);
+  } else {
+    // every multiple of six the box holds, and nothing else: no part of the total is left bare, and no line is the mark's own
+    const held: number[] = [];
+    for (let s = Math.ceil((low + 0.02) / 6) * 6; s <= high - 0.02; s += 6) held.push(s); // a multiple of six that only touches a corner is no line
+    expect(sums).toEqual(held);
   }
-  // six apart, counted along either axis: each line's (x + y) is six more than the one before
-  const offsets = (lines as [number, number, number, number][]).map(([x1, y1]) => x1 + y1);
-  for (let i = 1; i < offsets.length; i++) expect(offsets[i]! - offsets[i - 1]!).toBeCloseTo(6, 1);
-  // …and they run from one corner of the box to the opposite one, so no part of the total is left bare
-  expect(lines.length).toBeGreaterThanOrEqual(1);
-  expect(offsets[0]! - (x + y)).toBeLessThanOrEqual(8.01);
-  expect(x + width + y + height - offsets[offsets.length - 1]!).toBeLessThanOrEqual(8.01);
+  return { sums, small };
 }
 
 export const noteOf = (svg: SVGSVGElement): string[] => [...svg.querySelectorAll('.vzf-outside-note')].map((t) => t.textContent!);
