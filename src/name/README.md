@@ -14,15 +14,17 @@ crypto, and every API is synchronous, so the synchronous paths that name things
 (`buildDashboard`, the delta door, one row at a time) stay synchronous.
 
 ```ts
-import { contentName, contentNameFold, canonicalText } from 'vizfootprint/def';
+import { contentName, contentNameOfText, contentNameOfBytes, contentNameFold, canonicalText } from 'vizfootprint/def';
 
 contentName('answer', { b: 1, a: [2, 3] });   // 'a-sha256:…' (64 hex), the same for { a: [2, 3], b: 1 }
 canonicalText({ b: 1, a: [2, 3] });           // '{"a":[2,3],"b":1}'
+contentNameOfText('data', body);              // a served body: the text itself is the content
+contentNameOfBytes('data', bytes);            // the same content as bytes: the same name
 
 const fold = contentNameFold('resource');     // a body that is never held whole
 fold.text('first piece, ');
 fold.text('second piece');
-fold.name();                                  // === contentName('resource', 'first piece, second piece')
+fold.name();                                  // === contentNameOfText('resource', 'first piece, second piece')
 ```
 
 **Nothing calls it yet.** The callers move one per pull request of 4.0.0, in
@@ -56,16 +58,26 @@ names (Git hashes `blob <length>\0` before a file for the same reason). The
 algorithm is written in the name, so the function can change again without one
 string having two meanings (Subresource Integrity writes `sha256-`).
 
-**The content's bytes:** a `string` is its UTF-8; a lone surrogate, which UTF-8
-cannot carry, is written as the three bytes its code unit would take (never
-U+FFFD, which would give two strings one name). A `Uint8Array` is its bytes as
-they are. Any other value is the UTF-8 of its canonical text. So a value shares
-its name with its canonical text (the number `5` with the string `'5'`), and a
-string with the bytes of its UTF-8.
+**Three doors, and the caller says which.** No door guesses from the
+JavaScript type whether it was handed content or a value: if it did, a party
+who can choose whether a caller sees the string `'5'` or the number `5` (or the
+string `'{"a":1}'` or the object `{ a: 1 }`) could make two different things
+share a name.
+
+| door | the content's bytes |
+|---|---|
+| `contentName(kind, value)` | always the UTF-8 of the value's canonical text, a string value included (quoted and escaped, so `'5'` and `5` have two names). A `Uint8Array`, another typed array, a `DataView` or an `ArrayBuffer` is refused with a sentence naming `contentNameOfBytes`, never written as an object of indexes |
+| `contentNameOfText(kind, text)` | the text itself (a served body, or a canonical text the caller already holds), as UTF-8; a lone surrogate, which UTF-8 cannot carry, is written as the three bytes its code unit would take (never U+FFFD, which would give two strings one name) |
+| `contentNameOfBytes(kind, bytes)` | the bytes, as they are |
+
+The three laws, each a test in `./contentName.test.ts` ("the three laws"):
+`contentName(k, v) === contentNameOfText(k, canonicalText(v))`; a text and the
+bytes of its UTF-8 have one name; the value door never takes a string as the
+text it spells.
 
 `contentNameFold(kind)` takes `text(piece)` and `bytes(chunk)` in arrival order
-and gives the name the whole content would: `contentName` is the fold run to
-the end. A surrogate pair split between two pieces is joined. After `name()`
+and gives the name the whole content would: `contentNameOfText` and
+`contentNameOfBytes` are the fold run to the end. A surrogate pair split between two pieces is joined. After `name()`
 the fold refuses more input with a sentence; asked again, `name()` gives the
 same name.
 
@@ -92,7 +104,8 @@ same name.
 5. Up to 10,000 nested objects and arrays are written (the walk keeps its own
    stack, so the call stack cannot overflow); one more level is refused.
 
-**Which different values share a text** — the complete list:
+**Which different values share a text, and so a name at the value door** —
+the complete list, all of it the canonical rule's own merging:
 (a) the order of an object's keys; (b) `-0` and `0`; (c) a key holding
 `undefined` and no key; (d) in an array, a hole, `undefined` and `null`; (e) a
 value with `toJSON` and what its `toJSON` returns (a `Date` and its ISO
@@ -106,6 +119,26 @@ copies). Every other difference changes the text, and so the name.
 On JSON data with finite numbers the text equals RFC 8785, foottrace's
 `canonicalizeJson`, and the library's older `stableJson` (all three are tested
 as properties in `./canonical.test.ts`).
+
+**Where it differs from the old check's text** (`stableJson`), for the callers'
+pull requests to name:
+
+- a hole in an array is `null`; `stableJson` wrote nothing there (`[1,,2]`, not JSON);
+- `NaN`, `Infinity` and `-Infinity` are bare tokens; `stableJson` wrote `null`,
+  so `NaN` and `null` shared a text;
+- a symbol, and `undefined` as the whole value, are refused; `stableJson` wrote
+  `null` for both;
+- a function is refused; `stableJson` wrote `"[function <name>]"` (the revision
+  will bring that rule back as its own explicit option);
+- an object that is not plain (`Map`, `Set`, a class instance, a typed array) is
+  refused; `stableJson` wrote its own enumerable keys, so a `Map` was `{}`;
+- a bigint and a cycle are refused with a sentence naming the path;
+  `stableJson` threw a `TypeError` without a path, or overflowed the stack;
+- `toJSON` is asked once per position; `stableJson` asked again of what it
+  returned;
+- and at the name, a string value is quoted (`contentName`), where today's
+  callers hash a text as it is: a caller that holds a text uses
+  `contentNameOfText`.
 
 ## What a strong name does not promise
 
@@ -123,5 +156,5 @@ included, which only a key (a MAC or a signature) would catch.
 | `utf8.ts` | text to bytes, folded, a split surrogate pair joined |
 | `canonical.ts` | the canonical text, by the rule above |
 | `kinds.ts` | the closed list of kinds and their prefixes |
-| `contentName.ts` | the name and its fold |
+| `contentName.ts` | the three doors and the fold |
 | `quote.ts` | caller text in a sentence, quoted and bounded |

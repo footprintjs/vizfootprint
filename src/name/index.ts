@@ -4,7 +4,7 @@
  * no platform crypto (`./architecture.test.ts` reads the imports). See
  * `./README.md`.
  */
-export { contentName, contentNameFold } from './contentName.js';
+export { contentName, contentNameFold, contentNameOfBytes, contentNameOfText } from './contentName.js';
 export type { ContentNameFold } from './contentName.js';
 export { canonicalText, MAX_DEPTH } from './canonical.js';
 export { CONTENT_KINDS } from './kinds.js';

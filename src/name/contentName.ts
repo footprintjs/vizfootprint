@@ -4,16 +4,27 @@
  *
  *     the UTF-8 of `vizfootprint:<kind>`, one U+0000 byte, then the content's bytes
  *
- * where the content's bytes are a string's UTF-8 (`./utf8.ts`: a lone surrogate
- * as its own three bytes), a `Uint8Array` as it is, and any other value as the
- * UTF-8 of its canonical text (`./canonical.ts`). The kind in the hashed bytes
- * keeps two kinds of one text apart, as Git hashes `blob <length>\0` before a
- * file; the algorithm in the written name lets the function change again
- * without two meanings for one string, as Subresource Integrity writes
- * `sha256-`. Never truncated.
+ * The kind in the hashed bytes keeps two kinds of one content apart, as Git
+ * hashes `blob <length>\0` before a file; the algorithm in the written name
+ * lets the function change again without two meanings for one string, as
+ * Subresource Integrity writes `sha256-`. Never truncated.
  *
- * ONE NAME, TWO DOORS: {@link contentName} is {@link contentNameFold} run to the
- * end, so a body folded as it arrives gets the name the whole body would.
+ * THREE DOORS, AND THE CALLER SAYS WHICH. The door never guesses from the
+ * JavaScript type whether it was handed content or a value: a party who could
+ * choose whether a caller sees the string `'5'` or the number `5` would
+ * otherwise make two different things share a name.
+ *  - {@link contentName}: a VALUE. Always its canonical text (`./canonical.ts`);
+ *    a string value is quoted and escaped like any other, so `'5'` and `5`
+ *    have two names. Bytes are refused here, naming the bytes door.
+ *  - {@link contentNameOfText}: a TEXT that is itself the content (a served
+ *    body, a canonical text the caller already holds), as UTF-8 (`./utf8.ts`:
+ *    a lone surrogate as its own three bytes).
+ *  - {@link contentNameOfBytes}: BYTES that are the content, as they are.
+ *
+ * THE LAWS: `contentName(k, v) === contentNameOfText(k, canonicalText(v))`; a
+ * text and the bytes of its UTF-8 have one name; and the two content doors are
+ * {@link contentNameFold} run to the end, so a body folded as it arrives gets
+ * the name the whole body would.
  */
 import { canonicalText } from './canonical.js';
 import { CONTENT_KINDS, isContentKind, unknownKind, type ContentKind } from './kinds.js';
@@ -74,15 +85,47 @@ export function contentNameFold(kind: ContentKind): ContentNameFold {
   };
 }
 
+/** Is this bytes, of any view, or a raw buffer? The value door refuses them all. */
+const isBinary = (value: unknown): boolean => ArrayBuffer.isView(value) || value instanceof ArrayBuffer;
+
+/** Describe a value a door refuses, in the words of a sentence. */
+const given = (value: unknown): string => {
+  if (value === null) return 'null';
+  if (!isBinary(value)) return `a value of type ${typeof value}`;
+  const tag = Object.prototype.toString.call(value).slice('[object '.length, -1);
+  // the article goes by sound: an ArrayBuffer, a Uint8Array
+  return `${/^[AEIO]/.test(tag) ? 'an' : 'a'} ${tag}`;
+};
+
 /**
- * The content name of a string, of bytes, or of any other value (by its
- * canonical text). A value and its canonical text therefore share a name, and
- * so do a string and the bytes that are its UTF-8.
+ * The content name of a VALUE: always the name of its canonical text, a string
+ * value included (quoted). Bytes, a typed array or a buffer are refused: they
+ * are content, named by {@link contentNameOfBytes}.
  */
-export function contentName(kind: ContentKind, content: unknown): string {
+export function contentName(kind: ContentKind, value: unknown): string {
   if (!isContentKind(kind)) throw unknownKind('contentName', kind);
+  if (isBinary(value)) {
+    throw new TypeError(
+      `contentName: names a value by its canonical text, and was given ${given(value)}; to name bytes as they are, use contentNameOfBytes (a Uint8Array).`,
+    );
+  }
+  return contentNameOfText(kind, canonicalText(value));
+}
+
+/** The content name of a TEXT that is itself the content, as its UTF-8. */
+export function contentNameOfText(kind: ContentKind, text: string): string {
+  if (!isContentKind(kind)) throw unknownKind('contentNameOfText', kind);
+  if (typeof text !== 'string') throw new TypeError(`contentNameOfText: takes the text that is the content, and was given ${given(text)}; to name a value, use contentName; to name bytes, use contentNameOfBytes.`);
   const fold = contentNameFold(kind);
-  if (content instanceof Uint8Array) fold.bytes(content);
-  else fold.text(typeof content === 'string' ? content : canonicalText(content));
+  fold.text(text);
+  return fold.name();
+}
+
+/** The content name of BYTES that are the content, as they are. */
+export function contentNameOfBytes(kind: ContentKind, bytes: Uint8Array): string {
+  if (!isContentKind(kind)) throw unknownKind('contentNameOfBytes', kind);
+  if (!(bytes instanceof Uint8Array)) throw new TypeError(`contentNameOfBytes: takes a Uint8Array, and was given ${given(bytes)}; to name a value, use contentName; to name a text, use contentNameOfText.`);
+  const fold = contentNameFold(kind);
+  fold.bytes(bytes);
   return fold.name();
 }

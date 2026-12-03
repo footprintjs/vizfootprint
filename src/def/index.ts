@@ -237,7 +237,7 @@ export type {
 export { SOURCE_FORMATS, SOURCE_VIAS, SOURCE_ARRIVALS, SOURCE_REFUSALS, CAPABILITY_REFUSALS, SourceRefusal, isSourceRefusal, isUnchanged, deltaByKey, decodeRows, inlineSource, inlineVersion, openSource } from '../source/index.js';
 export type { SourceFormat, SourceVia, SourceArrival, SourceRefusalReason, SourceUnchanged, RefreshDelta, SourceDecl, SourceCapabilities, SnapshotOptions, SourceSnapshot, SourceHandle, SourceAdapter, SourceInfo, SourceRejection } from '../source/index.js';
 // The one content name, beside `inlineVersion` (owned by src/name, a leaf and not a door; see its README).
-export { contentName, contentNameFold, canonicalText } from '../name/index.js';
+export { contentName, contentNameOfText, contentNameOfBytes, contentNameFold, canonicalText } from '../name/index.js';
 export type { ContentKind, ContentNameFold } from '../name/index.js';
 export type { RestorableSaved, RestorableBookmark, RestoreResult, SavedClause, SavedSelection, SavedStore, Bookmark, BookmarkStore, CommitIdStore } from './types.js';
 

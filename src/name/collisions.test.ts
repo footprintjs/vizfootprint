@@ -15,7 +15,7 @@ import { buildDashboard, vizAsTools } from 'vizfootprint/agent';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
 import { stableJson } from '../source/stableJson.js';
 import { canonicalText } from './canonical.js';
-import { contentName } from './contentName.js';
+import { contentName, contentNameOfText } from './contentName.js';
 
 const SEED = 0x811c9dc5;
 const PRIME = 0x01000193;
@@ -101,7 +101,7 @@ describe('three collisions on the old check, three different content names', () 
     expect(oldCheck(other)).toBe(oldCheck(text));
     expect(other.length).toBe(text.length);
     expect(contentName('answer', otherContent)).not.toBe(contentName('answer', content));
-    expect(contentName('answer', other)).not.toBe(contentName('answer', text));
+    expect(contentNameOfText('answer', other)).not.toBe(contentNameOfText('answer', text));
   });
 
   it('a definition and the same definition with a chosen title (row 2 of the note)', () => {
@@ -114,7 +114,7 @@ describe('three collisions on the old check, three different content names', () 
 
     expect(stableJson(chosen)).toBe(other);
     expect(oldCheck(other)).toBe(oldCheck(text));
-    expect(contentName('revision', other)).not.toBe(contentName('revision', text));
+    expect(contentNameOfText('revision', other)).not.toBe(contentNameOfText('revision', text));
   });
 
   it('a landed row and the same row with a chosen label (row 5 of the note)', () => {
