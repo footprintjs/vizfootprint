@@ -67,7 +67,18 @@ export interface Stand {
 /** What a measure read: the number, or why there is none. */
 export type Reading = { readonly value: number } | { readonly reason: NotCheckedReason };
 
-/** ONE STRATEGY PER MEASURE: how to read a claim's number at a position. A new measure is a new file and one entry in `./readers.ts`. */
+/**
+ * ONE STRATEGY PER MEASURE: how to read a claim's number at a position.
+ * A second measure needs, exactly: its word in `CLAIM_MEASURES`
+ * (`../../prose/claim.ts`; `ProseClaim.measure`, the door and its sentence
+ * read that list); a reader in its own file here and its entry in
+ * `./readers.ts` (the compiler asks for it); and its word in the
+ * `viz.dispatch` schema text (`../../agent/toolMenu/dispatchSchema.ts`),
+ * which moves the tool menu's pinned digest. A measure that is not a count
+ * of rows also needs a read this port does not have (`count` is its only
+ * read), provided by `session.ts` · `claimPort` — and, if its value need
+ * not be a whole number, a change of the door's value rule.
+ */
 export interface MeasureReader {
   readonly measure: ClaimMeasure;
   read(claim: ProseClaim, stand: Stand, port: ClaimPort): Promise<Reading>;

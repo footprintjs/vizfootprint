@@ -50,22 +50,34 @@ An agent reads the same `check` in `viz.whats_here` (in `views[].prose`, `dashbo
 
 ## The limit
 
-One read judges at most `CLAIMS_PER_READ` = **16** claims whose position is held on the words' lineage. Every claim past them is served `not-checked` with `reason: 'limit'`, never left out. They are taken in a fixed order — the subject's name, then slot order, then ref order — so the same position serves the same checks however the session reached it, and a claim whose count is cached still counts against the limit.
+One read judges at most `CLAIMS_PER_READ` = **16** claims whose position is held on the words' lineage, whose shape the door admits and whose table the dashboard holds. Every claim past them is served `not-checked` with `reason: 'limit'`, never left out. They are taken in a fixed order — the subject's name, then slot order, then ref order — so the same position serves the same checks however the session reached it, and a claim whose count is cached still counts against the limit.
 
 Measured through the real path on the memory engine (a fresh dashboard per run, an interval clause, a `describe` with 32 claims on 32 commits minus the same `describe` without them, median of 7): one check not yet cached takes 0.047 ms over 1,000 rows and 2.6 ms over 100,000. So 16 add at most about 42 ms to a read over 100,000 rows. Counts are cached by measure, table, commit, extent and the table's data version now (`cache.ts`, at most 256 kept), so a later read of the same position costs no count.
 
 ## One strategy per measure
 
-`port.ts` · `MeasureReader` is the one interface; `rows.ts` is the reader of `rows` (one engine count of the clauses in force, bounded by the commit's extent). A second measure is a new file and one entry in `readers.ts` (and its word in `CLAIM_MEASURES`), not an edit of the session. The session hands the reader a `ClaimPort` (`port.ts`): the few facts of the record a check needs and the one count — never the session itself.
+`port.ts` · `MeasureReader` is the one interface; `rows.ts` is the reader of `rows` (one engine count of the clauses in force, bounded by the commit's extent). The session hands the reader a `ClaimPort` (`port.ts`): the few facts of the record a check needs and the one count — never the session itself.
+
+What a second measure needs, exactly:
+
+- its word in `CLAIM_MEASURES` (`../../prose/claim.ts`): `ProseClaim.measure`, the door and its refusal sentence read that list;
+- a reader in its own file here and its entry in `readers.ts` (the compiler asks for the entry);
+- its word in the `viz.dispatch` schema text (`../../agent/toolMenu/dispatchSchema.ts`), which moves the tool menu's pinned digest;
+- for a measure that is not a count of rows, a new read on `ClaimPort` (`count` is the only one), provided by `session.ts` · `claimPort`: an edit of the session after all; and, for a value that need not be a whole number, a change of the door's value rule (`claimFaults`) and of the digit rule.
 
 ## Limits
 
 - The library does not scan prose for numbers: a phrase with no ref has no check, and a ref with no claim only says what it cites.
 - A claim does not change `basis` or `stale`: those still ask whether the words match the screen.
-- Proposals carry their claims as written and are not checked until accepted.
-- A layer's words (`viewId~layerId`) are checked and count against the limit, though the overview does not serve a layer's prose (`../README.md`, "Not in this version"); the `describe` reply for a layer carries its checks.
-- Only `rows` exists. A sum or an analysis value at a commit has no reader yet.
-- A host that changes a provider's rows behind the library, on a table nothing versions, is outside what the record can see.
+
+What is NOT checked, plainly:
+
+- **Proposals.** A proposal carries its claims as written, with no check; it is checked once it is accepted and becomes the words.
+- **A layer's words** (`viewId~layerId`). The overview does not serve a layer's prose (`../README.md`, "Not in this version"), so no read shows their checks; only the `describe` reply for a layer carries them. They are still checked on every read and count against the limit, so a layer with many claims can use up the 16 and leave a note's claim `not-checked` with `limit` while nothing the overview serves shows what used it.
+- **A claim past the limit**: `not-checked`, `limit` — named, never left out.
+- **Only `rows` exists.** A sum or an analysis value at a commit has no reader.
+- **The object the door was handed** is the object the commit stores, as given: the door judges the claim it reads, and keys beside `measure`, `value` and `table` are stored and echoed; a getter can answer the door one value and the stored record another. A read judges what was stored.
+- **Rows the record cannot see change.** A host that changes a provider's rows behind the library, on a table nothing versions, is outside what the record can see — and so is a REPLAY into a dashboard whose inline rows differ from those the log was written over: an inline table carries no version, so the claim is read over the rows there now and can be `differs` though it held when it was written.
 
 ## Files
 

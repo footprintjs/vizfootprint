@@ -16,7 +16,8 @@ export type ClaimMeasure = (typeof CLAIM_MEASURES)[number];
  * force, of the named table or of the dashboard's only table.
  */
 export interface ProseClaim {
-  readonly measure: 'rows';
+  /** One of {@link CLAIM_MEASURES}: the type follows the list, so a second measure is one word there, not an edit here. */
+  readonly measure: ClaimMeasure;
   /** The number the words state: a non-negative safe integer. */
   readonly value: number;
   /** The table counted. Required when the dashboard holds more than one table; absent = the dashboard's only table. */
