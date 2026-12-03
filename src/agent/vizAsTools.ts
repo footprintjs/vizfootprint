@@ -31,7 +31,7 @@ import type { VizPortRefusal, VizToolCallContext, VizToolResult, VizToolsOptions
 import { selectionHistoryTool, type SelectionHistoryTool } from './selectionChanges.js';
 export type { VizPortRefusal, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
 import type { InteractionSession } from '../session/index.js';
-import type { DispatchAction, ProposeChartResult } from '../session/index.js';
+import type { DispatchAction } from '../session/index.js';
 import { openPathEventPager } from './pathEventPaging/pager.js';
 import { pathEventDescriptor } from './pathEventPaging/request.js';
 import { callPaths } from './pathActions.js';
@@ -45,8 +45,9 @@ import { coerceWhyTarget } from './toolCall/whyTarget.js';
 import { readLensArgs } from './toolCall/lensArgs.js';
 export { readLensArgs } from './toolCall/lensArgs.js';
 import { actionBuilder } from './toolCall/action.js';
-import type { VizProposeChartResult, VizServedDispatchResult } from './toolCall/results.js';
+import type { VizServedDispatchResult } from './toolCall/results.js';
 import { dispatchProjector } from './toolCall/project.js';
+import { proposeChartCall } from './toolCall/proposeChart.js';
 export type { VizAnalysisResult, VizDispatchOk, VizDispatchRefusal, VizDispatchResult, VizProposeChartResult, VizServedAnalysisResult, VizServedDispatchResult } from './toolCall/results.js';
 export { vizToolDescriptors, vizToolNames } from './toolMenu/catalog.js';
 export type { VizDescriptorOptions } from './toolMenu/catalog.js';
@@ -89,46 +90,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     return projectDispatch(result);
   }
 
-  /**
-   * Route `propose_chart` (RP-3). Fire-time validates the payload (Mode B) then
-   * runs the governed pipeline. The result is LEAN — the ledger status + the
-   * honest untested-hypothesis marker, never the spec echoed back (the agent
-   * already sent it; whats_here later lists the chart, the host renders it).
-   * A gate refusal comes back as the typed gap the agent reads and repairs.
-   *
-   * `commitId`, not the commit: the spec-registration commit's VALUE is the
-   * spec payload, so handing the record back would echo the spec after all.
-   * The id alone is what a reader needs — it is the MOMENT the claim was made,
-   * the same one `whats_here.charts[].commitId` carries, and the anchor a reply
-   * cites or a person seeks to. Without it a proposal was the one act on this
-   * surface that landed a commit and told nobody which.
-   */
-  async function callProposeChart(args: Record<string, unknown>, agentCall?: AgentCallIdentity, correlationId?: string): Promise<VizProposeChartResult | VizPortRefusal> {
-    if (typeof args['id'] !== 'string') {
-      return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'propose_chart requires a string id' };
-    }
-    if (args['spec'] === null || typeof args['spec'] !== 'object' || Array.isArray(args['spec'])) {
-      return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'propose_chart requires spec to be a Vega-Lite spec object' };
-    }
-    const claim = typeof args['rationale'] === 'string' ? args['rationale'] : undefined;
-    const result: ProposeChartResult = await session.proposeChart(
-      { id: args['id'], spec: args['spec'], ...(claim !== undefined ? { claim } : {}), ...(correlationId !== undefined ? { correlationId } : {}) },
-      { as: source, ...(agentCall !== undefined ? { agentCall } : {}) },
-    );
-    if (!result.ok) return { ok: false, gap: result.gap };
-    return {
-      ok: true,
-      chartId: result.chartId,
-      viewId: result.view.viewId,
-      commitId: result.commit.id,
-      claim: result.view.claim,
-      authoredBy: result.view.authoredBy,
-      ledgered: true,
-      tested: result.hypothesis.tested,
-      ledgerStep: result.fdrStep.step,
-      fdrStep: result.fdrStep,
-    };
-  }
+  const callProposeChart = proposeChartCall(session, source);
 
   const overviewMaxBytes = opts?.overviewMaxBytes;
   const pathPaging = opts?.pathEventPaging && openPathEventPager(session, opts.readPosition, overviewMaxBytes, selectionActors);
