@@ -154,6 +154,18 @@ describe('each way a delta from a held position is not served', () => {
     }
   });
 
+  it('a partial reply that repeats `since` has its keys in the port\u2019s order: `ok`, `basis`, `since`, then the rest', async () => {
+    const { port, since } = await holding(6000, () => {}, state => { state.version = 'v'.repeat(3500); });
+    const reply = await port.call('viz.whats_here', { since });
+    const without = await port.call('viz.whats_here', {});
+    expect([reply.overviewCoverage, reply.since?.served]).toEqual(['partial', 'partial']);
+    const { ok, basis, ...rest } = without;
+    const said = { requested: since, served: 'partial', reason: 'delta-not-served', detail: DOES_NOT_FIT };
+    // the whole text, not `toEqual`: `since` after `basis` and before the rest is what a port served before this change
+    expect(text(reply)).toBe(text({ ok, basis, since: said, ...rest }));
+    expect(Object.keys(reply).slice(0, 3)).toEqual(['ok', 'basis', 'since']);
+  });
+
   it('the review’s input: repeating `since` would cost `paths`, so the reply is the partial `{}` gets, with no `since`', async () => {
     const { port, since } = await holding(6000, () => {}, state => { state.version = 'v'.repeat(3749); });
     const reply = await port.call('viz.whats_here', { since });
