@@ -6,6 +6,16 @@ import type { InteractionSession } from './session.js';
 import { readCommittedWindow, validCommitId } from './committedWindow.js';
 
 const scope = 'committed-selections';
+
+/**
+ * The longest policy revision a grant may carry, in UTF-16 units. The reader
+ * holds the grant's revision for its whole registration and compares it on
+ * every read, so the cap keeps an unbounded host string out of that loop; it
+ * is never stored or served. 128 is the smallest round bound that admits this
+ * library's own names: a host that passes `session.revision`
+ * (`r-sha256:` and 64 hex, 73 units) as its policy revision is admitted.
+ */
+export const MAX_POLICY_REVISION_LENGTH = 128;
 const encoder = new TextEncoder();
 
 type HistorySource = Pick<InteractionSession, 'cursor' | 'log'>;
@@ -63,7 +73,7 @@ export function createSelectionHistoryReader<Session extends HistorySource>(
     if (disposed) return false;
     const current = readGrant();
     if (grant && current === grant &&
-        typeof revision === 'string' && revision.length > 0 && revision.length <= 64 && grant.revision === revision &&
+        typeof revision === 'string' && revision.length > 0 && revision.length <= MAX_POLICY_REVISION_LENGTH && grant.revision === revision &&
         isActor(reader) && grant.reader === reader) return true;
     dispose();
     return false;
