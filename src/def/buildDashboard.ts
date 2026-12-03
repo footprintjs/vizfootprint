@@ -1666,6 +1666,7 @@ function assemble(def: DashboardDef, options: BuildDashboardOptions, providers: 
     },
     prose: new Map((def.prose ?? []).map((p) => [p.viewId, p.slots] as const)),
     sources,
+    hostTables: new Set(Object.keys(def.data).filter((table) => options.providers?.[table] !== undefined)),
     // the FACTS only — the runtime is what every session holds, and a session serves an overview (`./types.ts` · `DashboardRuntime.resources`)
     resources: store.info,
     notes,

@@ -144,7 +144,7 @@ describe('rowCount is present exactly where a filter reaches, and equals an inde
     for (const at of positions) {
       s.seek(at);
       const served: Record<string, number> = {};
-      for (const v of (await s.overview()).views) if (v.rowCount !== undefined) served[v.viewId] = v.rowCount;
+      for (const v of (await s.overview({ rowCounts: true })).views) if (v.rowCount !== undefined) served[v.viewId] = v.rowCount;
       expect(served, `seed ${seed} at ${at}`).toEqual(expected(stateAt.get(at)!));
       for (const [viewId, n] of Object.entries(served)) {
         const q = await s.viewQuery({ viewId });

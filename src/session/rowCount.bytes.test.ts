@@ -1,31 +1,31 @@
 /**
- * READING A COUNT CHANGES NOTHING ELSE. The fixture beside this file was
- * written by THIS scenario run against main `9b3280b`, before `views[].rowCount`
- * existed; the test replays it now, takes `rowCount` off every `views` row
- * (and nothing else), and compares the JSON character for character. Only
- * clock readings are masked (ISO times and commit `ts`), never a shape.
+ * READING A COUNT CHANGES NOTHING ELSE, AND NOT ASKING COSTS NOTHING. This
+ * scenario was run against main `9b3280b`, before `views[].rowCount` existed;
+ * the SHA-256 below is of its JSON there (clock readings masked: ISO times and
+ * commit `ts`, never a shape). The test runs it now and hashes it again:
+ *
+ *   - `overview()` is read WITHOUT the option, so it must be main's bytes as
+ *     they are, with no key taken off (an overview that does not ask is the
+ *     overview it was);
+ *   - the whole `viz.whats_here` answer, which always asks, is compared with
+ *     `rowCount` taken off every `views` row, and nothing else.
  *
  * The scenario reads at every kind of position the count can be asked at: a
  * brush, a pick, a seek behind the head and back, a clear under each
- * `onClear`, and a link edit. At each it records the cursor, the log's length,
- * `overview()` and the whole `viz.whats_here` answer, so a count that moved
- * the cursor, landed a commit or changed any other part fails here.
- *
- * THE FIXTURE IS PINNED by its sha256, so it cannot be rewritten silently.
- * Re-generate only against `9b3280b`:
- * VZF_WRITE_BYTES=1 npx vitest run src/session/rowCount.bytes.test.ts
+ * `onClear`, and a link edit. At each it records the cursor and the log's
+ * length before and after, so a count that moved the cursor, landed a commit
+ * or changed any other part fails here. To see the bytes the hash stands for,
+ * run this scenario on `9b3280b` and print `masked(served)`.
  */
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
 import { buildDashboard } from '../def/index.js';
 import { vizAsTools } from '../agent/vizAsTools.js';
 import { linkedDef, person } from './rowCount.fixture.js';
 import type { InteractionSession } from './index.js';
 
-const FIXTURE = new URL('./rowCount.bytes.test.json', import.meta.url);
-/** Main `9b3280b`'s bytes for this scenario (written there, before the count existed). */
-const FIXTURE_SHA256 = '23a801c2cf66f1a822b4b94cd476a194726ab516cc50b3265117095f80f764a2';
+/** Main `9b3280b`'s bytes for this scenario (hashed there, before the count existed). */
+const MAIN_SHA256 = '23a801c2cf66f1a822b4b94cd476a194726ab516cc50b3265117095f80f764a2';
 const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 const masked = (value: unknown): string =>
   JSON.stringify(value, (key, v: unknown) => (key === 'ts' && typeof v === 'number' ? 0 : typeof v === 'string' && ISO.test(v) ? '<time>' : v), 1);
@@ -73,15 +73,11 @@ async function scenario(): Promise<Record<string, unknown>> {
 }
 
 describe('a count read changes no other part of the overview, and moves nothing', () => {
-  it('the fixture is still main `9b3280b`\'s bytes: its sha256 is the pinned one', () => {
-    expect(createHash('sha256').update(readFileSync(FIXTURE)).digest('hex')).toBe(FIXTURE_SHA256);
-  });
-
-  it('with `rowCount` taken off the `views` rows, every reading equals what main served; the cursor and the log are the same before and after each read', async () => {
+  it('the overview not asked carries no count; with `rowCount` taken off the agent\'s `views` rows, every reading hashes to what main served; the cursor and the log are the same before and after each read', async () => {
     const served = await scenario();
-    if (process.env.VZF_WRITE_BYTES === '1') writeFileSync(FIXTURE, masked(served));
-    expect(masked(withoutRowCount(served))).toBe(readFileSync(FIXTURE, 'utf8'));
-    expect(masked(served)).not.toBe(masked(withoutRowCount(served))); // this scenario's charts ARE counted, so the comparison is not idle
+    for (const r of Object.values(served) as { overview: unknown }[]) expect(JSON.stringify(r.overview)).not.toContain('"rowCount"');
+    expect(createHash('sha256').update(masked(withoutRowCount(served))).digest('hex')).toBe(MAIN_SHA256);
+    expect(masked(served)).not.toBe(masked(withoutRowCount(served))); // the agent's answers ARE counted, so the comparison is not idle
     for (const r of Object.values(served) as { before: unknown; after: unknown }[]) expect(r.after).toEqual(r.before);
   });
 });

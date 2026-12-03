@@ -28,7 +28,7 @@ each file's own header carries the reasoning:
 | `nearFold.ts` | what the source's engine said about one clause's rows (`NearFold`: the distinct near values and the count; on a stamped table each value's first position, and its size the values plus one count per position where the clause is in force), `nearAt` (the read at one position), `foldGrown` / `growStep` (how a door extends it) and `extentsInForce` (how far a replay folds each landing) |
 | `travelPosition.ts` | the key one position's relation travel is reused under (`travelledSets`): every input the answer depends on — the cursor, the rows the position names, the edited edges, each live source and its landing commit, the data versions, the record writes — and never the moment a selection landed |
 | `reaches.ts` | which charts a selection's links reach, as the overview lists them (`SelectionInfo.reaches`, `ClearedSelectionInfo.released`), from the same `carryingEdges` answer ("Which charts a selection reaches", below) |
-| `rowCount.ts` | when a chart's `rowCount` is served (`countOf`: the window's count, or nothing where the window would not answer) and the counts kept for ONE position (`RowCounts`). It reaches the session only through the port the session hands it (`RowCountPort`: the position key, `clausesFor`, `viewClauses`, `ask`, the data version), so the memo's KEY stays the session's ("How many rows a linked chart keeps", below) |
+| `rowCount.ts` | when a chart's `rowCount` is served (`countOf`: the window's count, or nothing where the window would not answer) and the counts kept for ONE position (`RowCounts`), asked only under `overview({ rowCounts: true })`. It reaches the session only through the port the session hands it (`RowCountPort`: the position key, `clausesFor`, `viewClauses`, `ask`, the data version, and whether a table's count may be kept), so the memo's KEY stays the session's ("How many rows a linked chart keeps", below) |
 | `effectiveEncodings.ts` | what a view SHOWS once the encoding edges are read through, and the ONE-HOP law that keeps two views pointing at each other from becoming a solver |
 | `offers.ts` | the offers list and the position stamp — and the line between them, which is why `offers` stopped churning on every act |
 | `layers.ts` | a layer address (`viewId~layerId`) resolved against the map — which view, which layer, which TABLE an act is gated on, whose meta it lands with. Every guard that read `this.defaultTable` reads `tableFor(address)`; every reader of a view's SURFACE reads `surfaceOf(place)` (the prose plane's construction line and staleness); a plain viewId resolves to what it always did ([`../def/README.md`](../def/README.md), "Layers") |
@@ -825,48 +825,62 @@ await s.dispatch({ verb: 'filter', viewId: 'A', field: 'units', range: null, cau
 `reaches` says a brush on A filters B; it does not say what B now shows. The
 answer is a count, and the session already makes it: `viewQuery({ viewId: 'B'
 }).count`. An agent should not have to ask for a window per chart to learn it,
-so the overview states it on the view: `views[i].rowCount`, the rows that chart
-keeps under the filters that reach it.
+so the overview states it on the view when asked: `views[i].rowCount`, the
+rows that chart keeps under the filters that reach it.
 
 ```ts
 // links: A→B filter (linkDefault 'none'), 12 rows
 await s.dispatch({ verb: 'filter', viewId: 'A', field: 'units', range: [10, 40], cause });
-(await s.overview()).views.map((v) => [v.viewId, v.rowCount]);
+(await s.overview({ rowCounts: true })).views.map((v) => [v.viewId, v.rowCount]);
 // [['A', undefined], ['B', 7], …] — A is not filtered by a link; B keeps 7
 ```
+
+**Who pays, and when.** Counts are asked for, not always paid. `overview()`
+works them out only under `{ rowCounts: true }`; without it the overview asks
+the engine nothing more, awaits nothing more and serves the bytes it served
+before the key existed. `viz.whats_here` always asks, in every form, because
+the agent is the reader this fact is for. The screen's adapter does not ask (no
+component reads the count); it carries the key when a host's own overview has
+it. When asked, the cost is one engine count per chart a filter reaches on the
+first read at a position, and none on a repeat read there; a position no
+filter reaches costs nothing and awaits nothing. There is no batch count on
+`DataProvider`, so on a Worker or server engine each count is its own round
+trip; a table's columns are read once per table and data version within a
+pass.
 
 It is **the window's count, by the window's path** (`rowCount.ts`, asking
 `viewClauses`, the one law `viewQuery` reads): direct, narrowed and travelled
 clauses alike, a cleared source held by `leave` (its last clause) or
-`excludeAll` (nothing kept, so `0`). The overview is read on the engine side,
-so the count is the full answer at that position, never the size of a
-screen's window. It is **present only where at least one filter clause reaches
-the chart**, live or held; a chart nothing filters keeps its table, so read
-`sources[table].rows` there (and `selectedRowCount` for the default table under
-every live selection). It is **absent, not guessed**, for a frame's own address
-(it has no clauses), a mapped column the table lacks, an engine refusal, or a
-data refresh during the read; a `0` is a real count. A layer is not a `views`
-row, so a layer's count is not served; ask `viewQuery({ viewId: 'net~edges' })`.
+`excludeAll` (nothing kept, so `0`). It is the full count under that
+position's filters, never the size of a screen's window. It is **present only
+where at least one filter clause reaches the chart**, live or held; a chart
+nothing filters keeps its table, so read `sources[table].rows` there (and
+`selectedRowCount` for the default table under every live selection). It is
+**absent, not guessed**, for a frame's own address (it has no clauses), a
+mapped column the table lacks, an engine refusal, a data refresh during the
+read, or a gesture that landed while a count was out (that answer serves no
+count, never one from the position before); a `0` is a real count. A layer is
+not a `views` row, so a layer's count is not served; ask
+`viewQuery({ viewId: 'net~edges' })`.
 
 `selectedRowCount` is a different number: it ignores links (every live
 selection the default table can judge filters it). `views[i].rowCount` is the
 per-chart one.
 
-**Cost.** There is no batch count on `DataProvider`, so the overview asks one
-count per reached chart; a table's columns are read once per table and data
-version within a pass. The counts are kept for ONE position (the cursor, the
-extents of growing sources, the links and clauses in force, the data versions
-and the travel writes, the same key the travelled sets use), so an overview
-read twice at a position asks the engine nothing the second time; a seek, a
-gesture, a link edit or a refresh counts again. A count read while the position
-moved is served but not kept. Reading it moves no cursor and adds no commit;
-everything else the overview says is byte-equal with and without it
+**Kept per position.** The counts are kept for ONE position, under
+`positionKey` (the same key the travelled sets use): the cursor, the cursor
+commit's own extents, the links and clauses in force, each table's data
+version and the record writes. A seek, a gesture, a link edit or a refresh
+counts again. A table a host answers through `providers` has no data version,
+so its rows can move with nothing in the key to say so: its count is asked on
+every read and never kept. Reading a count moves no cursor and adds no commit
 (`rowCount.bytes.test.ts`). `bench/row-count` measures the cost.
 
-**Behind the head over replaced data**, it counts as `selectedRowCount` and
-`analyses[i].selectedRows` do: against the data loaded now, under the clauses
-of the commit you stand on. None of the three is withheld when the data was
-replaced since; the only rule that says so today is a claim's
+**Behind the head over replaced data**, the count is over the rows the table
+holds when it is read: at a past position after the data was replaced, it is
+the count of the new rows under that position's filters, as `selectedRowCount`
+and `analyses[i].selectedRows` are, and nothing in the answer marks that yet.
+None of the three is withheld; the only rule that says so today is a claim's
 (`claims/position.ts` · `standAt`, `'data-replaced'`).
 
 ## Find is a read too, and it moves where you STAND (`findInView`)

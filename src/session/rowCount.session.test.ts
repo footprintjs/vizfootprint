@@ -3,7 +3,8 @@
  * the real path: `buildDashboard` → session → `dispatch` / `seek` → `overview()`.
  *
  * "today" is main `9b3280b`: no view row carries a count, and the only number
- * is `selectedRowCount`, which ignores links. Every expected number below is
+ * is `selectedRowCount`, which ignores links. Every count below is read with
+ * `overview({ rowCounts: true })` (rows 24 and 25 read without it too). Every expected number below is
  * the test's own filter over the rows (`keep`), and each served count is also
  * held to what the chart's own window counts (`viewQuery({ viewId }).count`).
  *
@@ -30,8 +31,12 @@
  * | 19 | brush A                         | filter                      | the engine refuses the count               | head                           | absent | absent, never 0                                   |
  * | 20 | the same position read twice    | filter                      | normal                                     | head                           | —      | counted once; again after the data moves          |
  * | 21 | pick on a plain view            | filter                      | a frame (reads only through its layers)    | head                           | absent | absent: no clause reaches its own address         |
+ * | 22 | pick, the host's rows move      | filter                      | a table a host answers (no data version)   | head                           | absent | counted on every read, as the window counts       |
+ * | 23 | a clear lands while a count is out | filter                   | normal                                     | moved during the read          | absent | that answer: no count; the next: C none, D 3, E 0 |
+ * | 24 | overview() without the option   | filter                      | normal                                     | head                           | absent | absent, and no engine call beyond today's         |
+ * | 25 | asked where no filter reaches   | highlight                   | normal                                     | head                           | absent | absent, and no await beyond today's               |
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildDashboard, buildDashboardAsync, layerAddress } from '../def/index.js';
 import type { DashboardDef, SourceAdapter } from '../def/index.js';
 import { memoryProvider, type DataProvider, type EvaluateOptions, type Row } from '../data/index.js';
@@ -47,10 +52,33 @@ async function act(s: InteractionSession, action: DispatchAction): Promise<strin
 const brushA = (lo: number, hi: number): DispatchAction => ({ verb: 'filter', viewId: 'A', field: 'units', range: [lo, hi], cause: person('brush') });
 const pickB = (region: string | null): DispatchAction => ({ verb: 'select', viewId: 'B', field: 'region', value: region, cause: person('pick') });
 
+/** The option every count below is read with: an overview works counts out only when asked. */
+const COUNTED = { rowCounts: true } as const;
+
+/** Count asks and columns reads on the def's OWN `sales` engine (not a host's), by watching the provider the dashboard built. */
+function spied(s: InteractionSession): { counts: () => number; columns: () => number } {
+  const provider = (s as unknown as { runtime: { providerFor(table: string): DataProvider } }).runtime.providerFor('sales');
+  const evaluate = vi.spyOn(provider, 'evaluate');
+  const columns = vi.spyOn(provider, 'columns');
+  return { counts: () => evaluate.mock.calls.filter(([, , options]) => options?.mode === 'count').length, columns: () => columns.mock.calls.length };
+}
+
+/** How many microtask turns a promise takes to settle: the same code path, the same number, every run. */
+async function turns(promise: Promise<unknown>): Promise<number> {
+  let settled = false;
+  void promise.then(() => { settled = true; });
+  let n = 0;
+  while (!settled) {
+    n += 1;
+    await Promise.resolve();
+  }
+  return n;
+}
+
 /** Each view's served count; a view with none is absent from the map. */
 async function counts(s: InteractionSession): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
-  for (const v of (await s.overview()).views) if (v.rowCount !== undefined) out[v.viewId] = v.rowCount;
+  for (const v of (await s.overview(COUNTED)).views) if (v.rowCount !== undefined) out[v.viewId] = v.rowCount;
   return out;
 }
 /** What the chart's own window counts — the same law, asked through the read door. */
@@ -70,7 +98,7 @@ describe('rows 1–9: one table, a link of every response', () => {
     expect(await counts(s)).toEqual({ B: keep(SALES, unitsIn(10, 40)) });
     expect(keep(SALES, unitsIn(10, 40))).toBe(7);
     await agreesWithWindows(s);
-    const views = (await s.overview()).views;
+    const views = (await s.overview(COUNTED)).views;
     for (const v of views.filter((v) => v.viewId !== 'B')) expect('rowCount' in v, v.viewId).toBe(false);
   });
 
@@ -232,7 +260,7 @@ describe('rows 16–18: behind the head', () => {
     land(SALES.slice(0, 6));
     expect((await dash.refresh()).tables['sales']).toMatchObject({ changed: true });
     s.seek(pick);
-    const o = await s.overview();
+    const o = await s.overview(COUNTED);
     expect(o.time.viewingPast).toBe(true);
     expect(o.views.find((v) => v.viewId === 'C')?.rowCount).toBe(keep(SALES.slice(0, 6), regionIs('North')));
     expect(s.log.records.find((r) => r.id === pick)?.data?.['sales']).not.toBe(o.sources['sales']?.version); // the commit was made over other rows
@@ -287,7 +315,7 @@ describe('rows 19–20: an engine that refuses, and a position read twice', () =
     const s = buildDashboard(linkedDef(), { providers: { sales: asks.provider } }).createSession();
     await act(s, brushA(10, 40));
     asks.refuse(true);
-    const o = await s.overview();
+    const o = await s.overview(COUNTED);
     expect(o.views.some((v) => 'rowCount' in v)).toBe(false);
     expect(o.selectedRowCount).toBeNull(); // the same engine, the same refusal
     asks.refuse(false);
@@ -295,8 +323,8 @@ describe('rows 19–20: an engine that refuses, and a position read twice', () =
   });
 
   it('row 20: the same position is counted once; after the data moves it is counted again; one columns read per table per pass', async () => {
-    const asks = countingSales();
-    const s = buildDashboard(linkedDef(), { providers: { sales: asks.provider } }).createSession();
+    const s = buildDashboard(linkedDef()).createSession(); // the def's own rows: every change to them moves the position's key
+    const asks = spied(s);
     await act(s, pickB('North')); // reaches C, D, E with a filter
     let before = asks.counts();
     let described = asks.columns();
@@ -342,5 +370,74 @@ describe('row 21: a frame', () => {
     await act(s, { verb: 'select', viewId: 'list', field: 'group', value: 'viral', cause: person() });
     expect(s.clausesFor('net')).toEqual([]);
     expect(await counts(s)).toEqual({ list: NODES.filter((n) => n.group === 'viral').length });
+  });
+});
+
+describe('rows 22–25: who pays, when, and a count from another position', () => {
+  it('row 22: a table a host answers (no data version) is counted on every read, so rows moved behind the host are counted as the window counts them', async () => {
+    let inner = memoryProvider(SALES, { tableName: 'sales' });
+    const host = new Proxy(inner, { get: (_target, key) => { const value = (inner as unknown as Record<PropertyKey, unknown>)[key]; return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(inner) : value; } });
+    const s = buildDashboard(linkedDef(), { providers: { sales: host } }).createSession();
+    await act(s, pickB('North'));
+    expect(await counts(s)).toEqual({ C: 3, D: 3, E: 3 });
+    inner = memoryProvider([...SALES, { id: 'r13', region: 'North', units: 65, price: 10 }], { tableName: 'sales' }); // the host's rows move; no version says so
+    expect(await counts(s)).toEqual({ C: 4, D: 4, E: 4 });
+    expect(await windowCount(s, 'C')).toBe(4);
+    expect((await s.overview(COUNTED)).selectedRowCount).toBe(4);
+  });
+
+  it('row 23: a gesture that lands while a count is out: that answer serves no count from the old position; the next read counts the new one', async () => {
+    const real = memoryProvider(SALES, { tableName: 'sales' });
+    let passed = 0;
+    let held: () => void = () => {};
+    let holding: () => void = () => {};
+    const isHolding = new Promise<void>((resolve) => { holding = resolve; });
+    const host: DataProvider = {
+      ...real,
+      evaluate: async (table, clause, options?: EvaluateOptions) => {
+        // after the pick, let the overview's own `selectedRowCount` through, then hold the first chart's count
+        if (options?.mode === 'count' && armed && passed++ === 1) {
+          holding();
+          await new Promise<void>((resolve) => { held = resolve; });
+        }
+        return real.evaluate(table, clause, options);
+      },
+    };
+    let armed = false;
+    const s = buildDashboard(linkedDef(), { providers: { sales: host } }).createSession();
+    await act(s, pickB('North')); // C (showAll), D (leave), E (excludeAll) are filtered by B
+    armed = true;
+    const pending = s.overview(COUNTED);
+    await isHolding;
+    await act(s, pickB(null)); // the clear lands while C's count is out
+    held();
+    const o = await pending;
+    expect(o.views.filter((v) => v.rowCount !== undefined)).toEqual([]); // never C 3, D 3, E 3 from the pick
+    expect(await counts(s)).toEqual({ D: 3, E: 0 }); // after the clear: C released, D held by `leave`, E keeps nothing
+  });
+
+  it('row 24: an overview that does not ask carries no count and asks the engine nothing more', async () => {
+    const s = buildDashboard(linkedDef()).createSession();
+    const asks = spied(s);
+    await act(s, pickB('North'));
+    let before = asks.counts();
+    const plain = await s.overview();
+    expect(plain.views.some((v) => 'rowCount' in v)).toBe(false);
+    expect(asks.counts() - before).toBe(1); // `selectedRowCount`'s, as before the key existed
+    before = asks.counts();
+    await s.overview(COUNTED);
+    expect(asks.counts() - before).toBe(1 + 3);
+  });
+
+  it('row 25: asked at a position no filter reaches, the overview awaits nothing for counts: it settles in the turns an overview that does not ask takes', async () => {
+    const s = buildDashboard(linkedDef()).createSession();
+    await act(s, brushA(10, 40)); // reaches B …
+    await act(s, { verb: 'link', source: 'A', kind: 'interval', target: 'B', response: 'highlight', cause: person() }); // … and no longer with a filter
+    expect(await counts(s)).toEqual({});
+    const plain = await turns(s.overview());
+    const asked = await turns(s.overview(COUNTED));
+    expect(asked).toBe(plain);
+    await act(s, { verb: 'link', source: 'A', kind: 'interval', target: 'B', response: 'filter', cause: person() });
+    expect(await turns(s.overview(COUNTED))).toBeGreaterThan(await turns(s.overview())); // the control: a count IS awaited where one is owed
   });
 });

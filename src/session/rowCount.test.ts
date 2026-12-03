@@ -16,6 +16,7 @@ interface Script {
   reach?: (viewId: string) => ViewReach | ViewReachRefused;
   count?: (viewId: string) => number | 'refused';
   version?: () => string | null;
+  keeps?: (table: string) => boolean;
 }
 function port(script: Script = {}): RowCountPort & { asked: string[] } {
   const asked: string[] = [];
@@ -34,13 +35,14 @@ function port(script: Script = {}): RowCountPort & { asked: string[] } {
       return n === 'refused' ? { ok: false, engine: 'memory', operation: 'evaluate', reason: 'no-backend-connection' } : { sql: '', count: n };
     },
     versionOf: script.version ?? (() => 'first'),
+    keeps: script.keeps ?? (() => true),
   };
 }
 
 describe('countOf: a count, or nothing wherever the window would not answer', () => {
   it('serves the engine\'s count, a 0 included', async () => {
-    expect(await countOf(port(), 'B')).toBe(3);
-    expect(await countOf(port({ count: () => 0 }), 'B')).toBe(0);
+    expect(await countOf(port(), 'B')).toEqual({ count: 3, table: 't' });
+    expect(await countOf(port({ count: () => 0 }), 'B')).toEqual({ count: 0, table: 't' });
   });
 
   it('leaves it out when the read is refused, the columns could not be read, the engine refuses, or the version moved during the read', async () => {
@@ -73,7 +75,7 @@ describe('RowCounts: one position kept, only numbers kept', () => {
     expect(p.asked).toEqual(['A', 'B', 'A', 'B']);
   });
 
-  it('a view not judged is left out and asked again next read; a count read while the key moved is served but not kept', async () => {
+  it('a view not judged is left out and asked again next read; a pass during which the key moved serves nothing and keeps nothing', async () => {
     let refuse = true;
     const p = port({ count: () => (refuse ? 'refused' : 4) });
     const counts = new RowCounts();
@@ -91,13 +93,37 @@ describe('RowCounts: one position kept, only numbers kept', () => {
       return 3;
     } });
     const kept = new RowCounts();
-    expect([...(await kept.read(['B'], moving))]).toEqual([['B', 3]]);
+    expect([...(await kept.read(['B'], moving))]).toEqual([]); // counted at `a`, answered at `b`: never served
     key = 'a';
     moves = false;
     expect([...(await kept.read(['B'], moving))]).toEqual([['B', 3]]);
     expect(moving.asked).toEqual(['B', 'B']); // the first count was not kept, so the second read at `a` asked again
     expect([...(await kept.read(['B'], moving))]).toEqual([['B', 3]]);
     expect(moving.asked).toEqual(['B', 'B']); // the second was, so a third read at `a` asks nothing
+  });
+});
+
+describe('RowCounts: a table whose rows move with no version is never kept', () => {
+  it('a count over a table the port will not keep is served and asked again on every read; a kept table is asked once', async () => {
+    const hosted = port({ keeps: (table) => table !== 't' });
+    const counts = new RowCounts();
+    expect([...(await counts.read(['B'], hosted))]).toEqual([['B', 3]]);
+    expect([...(await counts.read(['B'], hosted))]).toEqual([['B', 3]]);
+    expect(hosted.asked).toEqual(['B', 'B']);
+    const owned = port();
+    const again = new RowCounts();
+    await again.read(['B'], owned);
+    await again.read(['B'], owned);
+    expect(owned.asked).toEqual(['B']);
+  });
+
+  it('a pass whose position moves partway serves none of its counts, those before the move included', async () => {
+    let key = 'a';
+    const p = port({ reached: ['A', 'B'], key: () => key, count: (viewId) => {
+      if (viewId === 'B') key = 'b';
+      return 3;
+    } });
+    expect([...(await new RowCounts().read(['A', 'B'], p))]).toEqual([]);
   });
 });
 

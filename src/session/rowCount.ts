@@ -1,5 +1,7 @@
 /**
- * HOW MANY ROWS EACH LINKED CHART KEEPS — the overview's `views[].rowCount`.
+ * HOW MANY ROWS EACH LINKED CHART KEEPS — the overview's `views[].rowCount`,
+ * worked out only when the caller asks (`OverviewOptions.rowCounts`; the
+ * agent's `viz.whats_here` always asks, the screen's adapter does not).
  *
  * ONE LAW. A count is what `viewQuery({ viewId })` would answer for that view
  * at the cursor, counted: the clauses are resolved by the same door the
@@ -7,22 +9,31 @@
  * a clause on a column the table lacks dropped, a mapped column that is
  * missing refused), and the rows are counted through the same `ask`, under the
  * same version check. Nothing here combines clauses; it only says when a
- * count is served.
+ * count is served. The count is over the rows the table holds when it is
+ * read: at a past position after the data was replaced, it counts the new
+ * rows under that position's filters, as `selectedRowCount` does.
  *
  * WHERE. Only for a view at least one FILTER clause reaches at the cursor (a
  * live selection, or a cleared one a `leave` or `excludeAll` link still holds
  * in force). A view nothing filters keeps the table's rows, which the
- * overview already says (`sources[table].rows`), so the cost is one count per
- * reached view per read, and none on a dashboard no filter reaches.
+ * overview already says (`sources[table].rows`), so the cost is one engine
+ * count per reached view on the first read at a position, none on a repeat,
+ * and none at all on a position no filter reaches.
  *
  * ABSENT MEANS NOT JUDGED. A refused read (`viewQuery` would refuse it: no
  * columns, a mapped column missing, a frame, the engine refusing the count, a
- * refresh landing during the read) serves no count. A 0 is a real 0.
+ * refresh landing during the read) serves no count, and neither does a pass
+ * during which the position moved (a gesture landing while a count was out):
+ * a count from another position is never served. A 0 is a real 0.
  *
- * KEPT PER POSITION. A position read twice is counted once: the counts are
- * kept under the position's key (`./travelPosition.ts`, every input the
- * answer depends on) and dropped when the key moves. Only a number is kept;
- * an engine that did not answer is asked again at the next read.
+ * KEPT PER POSITION, ONLY WHERE THE DATA CAN BE SEEN TO MOVE. A position read
+ * twice is counted once: the counts are kept under the position's key
+ * (`session.ts` · `positionKey`: the cursor, the cursor commit's own extents,
+ * the links and clauses in force, each table's data version and the record
+ * writes) and dropped when the key moves. A table whose rows can move with no
+ * version to say so (one a host answers through `providers`) is never kept:
+ * its count is asked on every read (`RowCountPort.keeps`). Only a number is
+ * kept; an engine that did not answer is asked again at the next read.
  */
 import { isRejection, type DataProviderRejection, type EvaluateResult } from '../data/index.js';
 import type { ReadRefusal, ViewReach, ViewReachRefused } from './viewReadTypes.js';
@@ -39,17 +50,25 @@ export interface RowCountPort {
   count(reach: ViewReach): Promise<EvaluateResult | DataProviderRejection>;
   /** The table's data version now: a count read while a refresh landed is not served (`viewQuery` · `version-moved`). */
   versionOf(table: string): string | null;
+  /** May a count over this table be kept for its position? Only when every change to its rows moves the key. */
+  keeps(table: string): boolean;
+}
+
+/** One view's count and the table it was counted over. */
+export interface Counted {
+  readonly count: number;
+  readonly table: string;
 }
 
 /** One view's count, or `undefined` wherever `viewQuery` would not have answered. */
-export async function countOf(port: RowCountPort, viewId: string): Promise<number | undefined> {
+export async function countOf(port: RowCountPort, viewId: string): Promise<Counted | undefined> {
   const reach = await port.reach(viewId);
   if (!reach.ok) return undefined;
   if ('rejected' in reach.columns) return undefined; // the window refuses `no-columns` here
   const res = await port.count(reach);
   if (isRejection(res)) return undefined;
   if (port.versionOf(reach.table) !== reach.version) return undefined;
-  return res.count;
+  return { count: res.count, table: reach.table };
 }
 
 /**
@@ -66,7 +85,13 @@ export class RowCounts {
   #key: string | undefined;
   #counts = new Map<string, number>();
 
-  /** The count of every view in `reached` (see {@link reachedViews}), in that order; a view not judged is left out. */
+  /**
+   * The count of every view in `reached` (see {@link reachedViews}), in that
+   * order; a view not judged is left out. When the position moved while a
+   * count was out, nothing is served: every count of the pass is either of the
+   * position it started at or of the one it ended at, and the overview around
+   * it is built at the second.
+   */
   async read(reached: readonly string[], port: RowCountPort): Promise<ReadonlyMap<string, number>> {
     const key = port.key();
     if (key !== this.#key) {
@@ -78,9 +103,11 @@ export class RowCounts {
     for (const viewId of reached) {
       let count = kept.get(viewId);
       if (count === undefined) {
-        count = await countOf(port, viewId);
-        if (count === undefined) continue;
-        if (port.key() === key) kept.set(viewId, count); // the data did not move during the read
+        const counted = await countOf(port, viewId);
+        if (port.key() !== key) return new Map(); // the position moved during the read: no count from another position
+        if (counted === undefined) continue;
+        count = counted.count;
+        if (port.keeps(counted.table)) kept.set(viewId, count);
       }
       out.set(viewId, count);
     }

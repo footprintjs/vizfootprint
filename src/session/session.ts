@@ -191,6 +191,9 @@ import type {
   ReplayedTests,
 } from './types.js';
 
+/** The overview's counts when none is asked for, or none is reached: one shared empty map, never written. */
+const NO_ROW_COUNTS: ReadonlyMap<string, number> = new Map();
+
 /**
  * Per-invocation provenance the session captures DURING a `declareAnalysis` (the
  * L6 `why()` inputs — gathered live, never post-processed). One record per
@@ -2549,15 +2552,23 @@ class InteractionSessionImpl implements InteractionSession {
     });
   }
 
+  /** Every view a filter reaches, with its count (`./rowCount.ts`); `undefined` where none is reached, so that overview awaits nothing for counts. */
+  private rowCountsHere(): Promise<ReadonlyMap<string, number>> | undefined {
+    const counting = this.rowCountPort();
+    const filtered = reachedViews(this.runtime.views.keys(), counting);
+    return filtered.length === 0 ? undefined : this.rowCounts.read(filtered, counting);
+  }
+
   /** What `views[].rowCount` may ask (`./rowCount.ts`): the window door's resolution and `ask`, at the cursor, with one columns read per table and version. */
   private rowCountPort(): RowCountPort {
     const columnsOf = columnsOncePerVersion((table) => this.effectiveColumnsOf(table), (table) => this.runtime.sources[table]?.version ?? null);
     return {
-      key: () => this.positionKey(), // rows that land under the same cursor move `versions`, so the key moves with them
+      key: () => this.positionKey(), // rows a source lands under the same cursor move its version, so the key moves with them
       reachedByFilter: (viewId) => this.clausesFor(viewId).some((c) => c.response === 'filter'),
       reach: (viewId) => this.viewClauses({ viewId }, columnsOf),
       count: (reach) => this.ask(reach.table, reach.provider, reach.filters, { mode: 'count' }),
       versionOf: (table) => this.runtime.sources[table]?.version ?? null,
+      keeps: (table) => !this.runtime.hostTables.has(table), // a host's rows move with no version to say so: counted on every read
     };
   }
 
@@ -6141,7 +6152,7 @@ class InteractionSessionImpl implements InteractionSession {
 
   [pathEventOverview](actors: boolean, includePaths: boolean, authorized: () => boolean) {
     return capturePathEventOverview(() => this.refs, refs => listSessionPaths(refs, this.log.records, id => this.branchPath(id), {}),
-      readPaths => this.buildOverview({ selectionActors: actors }, readPaths), includePaths, authorized, () => !pathMoveInProgress(this));
+      readPaths => this.buildOverview({ selectionActors: actors, rowCounts: true }, readPaths), includePaths, authorized, () => !pathMoveInProgress(this));
   }
 
   private buildOverview(options?: OverviewOptions): Promise<Overview>;
@@ -6176,9 +6187,9 @@ class InteractionSessionImpl implements InteractionSession {
     // a layer's are its own (`layerInfosAt`), and this is the world its `others` are judged in.
     const defaultFacets = columns[this.defaultTable] ?? [];
     const checks = await this.claimChecksHere(); // every ref of a record that carries a claim, read at its own position
-    const counting = this.rowCountPort();
-    const filtered = reachedViews(this.runtime.views.keys(), counting); // only views a filter reaches (`./rowCount.ts`)
-    const rowCounts: ReadonlyMap<string, number> = filtered.length === 0 ? new Map() : await this.rowCounts.read(filtered, counting);
+    // `views[].rowCount` only when the caller asks (`./rowCount.ts`): without it the overview asks the engine nothing more and awaits nothing more
+    const counting = options?.rowCounts === true ? this.rowCountsHere() : undefined; // a promise only where a filter reaches
+    const rowCounts = counting === undefined ? NO_ROW_COUNTS : await counting;
 
     const views = [...this.runtime.views.values()].map((view) => {
       const cap = this.probeCapability(view.viewId);
