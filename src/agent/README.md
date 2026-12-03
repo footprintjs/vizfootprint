@@ -171,8 +171,8 @@ now* — not an absence.
 claim, `{ measure: 'rows', value, table? }`: the number its words state about
 the COMMIT it cites — the rows selected there with every filter then in force
 (the whole-dashboard count: a filter on a column the table lacks is dropped, as
-on the screen, and a filter that reaches the table only across a relation is not
-applied). A claim on a bookmark is refused, and the sentence names the commit
+on the screen; while a filter in force there reaches the table across a
+relation, the check is `not-checked` with `relation-filter`, and no number). A claim on a bookmark is refused, and the sentence names the commit
 the bookmark marks, to cite instead. The agent writes it through `viz.dispatch` like any other part
 of the record, through the same door a person uses, and the commit's cause
 says who wrote it. Every read then serves `check` on each ref of that record —

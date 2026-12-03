@@ -46,8 +46,11 @@ export type CheckStatus = (typeof CHECK_STATUSES)[number];
  *   (3.1.0 stored a ref's `claim` as given), by another build (a claim on a bookmark) or by hand. It is never
  *   read as a number.
  * - `table-missing`: the claim names a table the dashboard does not hold, or names none on a dashboard with several.
+ * - `relation-filter`: a filter in force at the cited commit reaches the table across a declared relation (its
+ *   source's table is joined to this one, and this table lacks a column it names). A chart on the table applies
+ *   it and the count does not, so no count is served.
  */
-export const NOT_CHECKED_REASONS = ['limit', 'data-replaced', 'version-unknown', 'computed', 'unreadable', 'claim-not-read', 'table-missing'] as const;
+export const NOT_CHECKED_REASONS = ['limit', 'data-replaced', 'version-unknown', 'computed', 'unreadable', 'claim-not-read', 'table-missing', 'relation-filter'] as const;
 export type NotCheckedReason = (typeof NOT_CHECKED_REASONS)[number];
 
 /**

@@ -3,3 +3,4 @@ export { ClaimChecker, CLAIMS_PER_READ, claimKey } from './checkClaims.js';
 export type { ClaimSubject } from './checkClaims.js';
 export type { ClaimPort, TableNow } from './port.js';
 export { claimSubjectsAt } from './subjects.js';
+export { filterTravelsTo } from './relationFilter.js';

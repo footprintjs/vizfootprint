@@ -46,6 +46,13 @@ export interface ClaimPort {
    * cursor apply one law.
    */
   judgeable(table: string, clauses: readonly PredicateClause[]): Promise<readonly PredicateClause[]>;
+  /**
+   * Does any clause in force at that commit — every view's and every layer's,
+   * not only those {@link ClaimPort.clausesAt} gives — reach the table across
+   * a declared relation (`./relationFilter.ts` · `filterTravelsTo`)? A chart
+   * on the table applies such a clause and the count here does not.
+   */
+  relationFilterAt(commitId: string, table: string): Promise<boolean>;
   /** How many rows those clauses keep, bounded by an extent; null = the engine did not answer. */
   count(table: string, clauses: readonly PredicateClause[], extent: number | undefined): Promise<number | null>;
 }

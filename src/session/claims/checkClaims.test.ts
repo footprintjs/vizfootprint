@@ -47,6 +47,7 @@ function portWith(answers: (number | null)[], now: TableNow = PLAIN): ClaimPort 
     tableNow: () => now,
     clausesAt: () => [point],
     judgeable: async (_table: string, clauses: readonly PredicateClause[]) => clauses,
+    relationFilterAt: async () => false,
     count: async () => {
       port.asked++;
       return answers.shift() ?? null;

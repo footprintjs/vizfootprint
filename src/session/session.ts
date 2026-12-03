@@ -89,7 +89,7 @@ import { frameScaleOf, unaddressableClause, unaddressableValueRefusal } from '..
 import { ENCODING_KIND } from '../links/index.js';
 import { DASHBOARD_PROSE_ID, NOTE_PROSE_PREFIX, isNoteSubject, PROPOSAL_LANE, PROSE_SLOTS, fillProse, PROSE_SENTENCES, proseRefuses, proseStatus, validateProseRecord } from '../prose/index.js';
 import type { ClaimCheck, ProseProposal, ProseRecord, ProseSlot, ProseStatus, ProposalStatus, ProseWorld } from '../prose/index.js';
-import { ClaimChecker, claimKey, claimSubjectsAt, type ClaimPort } from './claims/index.js';
+import { ClaimChecker, claimKey, claimSubjectsAt, filterTravelsTo, type ClaimPort } from './claims/index.js';
 import type { LinkGraph, TableReach } from '../links/index.js';
 import type { Bindings, EncodingProblem, Fit } from '../encoding/index.js';
 import { GapLedger, messageOf } from './gapLedger.js';
@@ -4289,6 +4289,9 @@ class InteractionSessionImpl implements InteractionSession {
         };
       },
       clausesAt: (id, table) => this.clausesAtTip(id, table),
+      // every selection in force there, a layer's on another table too: a relation can carry it to this table
+      relationFilterAt: (id, table) =>
+        filterTravelsTo(table, this.selectionsAtTip(id).map(({ viewId, clause }) => ({ table: this.tableFor(viewId), clause })), this.relationsAt(), (t, c) => this.judgeableOn(t, [...c])),
       judgeable: (table, clauses) => this.judgeableOn(table, [...clauses]),
       count: (table, clauses, extent) => this.selectedCount(table, clauses, extent),
     };

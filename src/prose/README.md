@@ -55,7 +55,7 @@ A ref that cites a **commit** may carry a **claim**: the number its words state 
 refs: [{ span: [10, 11], commit: 's4', claim: { measure: 'rows', value: 8 } }]   // "There are 8 formal dresses."
 ```
 
-**`rows`** is the only measure: the rows selected at the cited commit with every filter then in force, of the named table or of the dashboard's only table — the whole-dashboard count (`selectedRows`), not one chart's: a filter on a column the table lacks is dropped, as on the screen, and a filter that reaches the table only by travelling a relation is not applied (a chart on that table the relation reaches does apply it). `measure` is the discriminant; each measure has one reader, in its own file (`../session/claims/`). The word "claim" here is the number on a ref; `levels` (`CLAIM_LEVELS`) is a different thing, the kind of claim a whole record makes.
+**`rows`** is the only measure: the rows selected at the cited commit with every filter then in force, of the named table or of the dashboard's only table — the whole-dashboard count (`selectedRows`), not one chart's: a filter on a column the table lacks is dropped, as on the screen. While a filter in force there reaches the table by travelling a relation (a chart on that table applies it, the count would not), no number is served: the check is `not-checked` with `relation-filter`. `measure` is the discriminant; each measure has one reader, in its own file (`../session/claims/`). The word "claim" here is the number on a ref; `levels` (`CLAIM_LEVELS`) is a different thing, the kind of claim a whole record makes.
 
 The door (`validate.ts`, rules in `claimDoor.ts`) refuses, each in its own sentence, and prints no text the caller sent:
 

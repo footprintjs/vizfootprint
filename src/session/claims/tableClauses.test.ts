@@ -16,7 +16,7 @@
  * | bar: category = Formal                   | holds, 8               | holds, 2 (stock has category)             |
  * | + scatter: price in a range              | holds, the recount     | holds, 2 (price dropped: stock has none)  |
  * | seeded walk (select, filter, clear, step back): at each cursor | equals `selectedRows('data').length` | equals `selectedRows('stock').length` |
- * | a relation stock → data, scatter: price in a range | —                 | holds, 12: the whole-dashboard count (`selectedRows`) does not apply a filter that only travels a relation; the stock layer's window, which the relation reaches, does (8) |
+ * | a filter that reaches the table only across a relation | — | `not-checked`, `relation-filter`: pinned in ./relationFilter.test.ts |
  */
 import { describe, expect, it } from 'vitest';
 import { buildDashboard } from '../../def/index.js';
@@ -102,31 +102,5 @@ describe('PROPERTY: the count the claim reader gets at the cursor equals the liv
     if (at === null || !acts.includes(at)) return; // the cursor stands on no act of this walk
     const live = { data: (await s.selectedRows('data')).length, stock: (await s.selectedRows('stock')).length };
     expect(await claimBoth(s, at, live)).toEqual([{ status: 'holds', recorded: live.data, at }, { status: 'holds', recorded: live.stock, at }]);
-  });
-});
-
-describe('a filter that reaches the table only across a relation: the whole-dashboard count, not one chart\'s', () => {
-  it('the claim counts what selectedRows counts (12) and the stock layer\'s window, reached by the relation, keeps 8 — the words say exactly this', async () => {
-    const base = makeDashboardDef();
-    const stock = Array.from({ length: 12 }, (_, i) => ({ sku: `k${i}`, qty: i % 4, ref: `d${i * 3}` }));
-    const def = {
-      ...base,
-      data: { ...base.data, data: { ...(base.data as Record<string, object>)['data'], key: 'id' }, stock: { rows: stock, key: 'sku' } },
-      encodings: [
-        { viewId: 'scatter', chartKind: 'point', channels: ['x', 'y', 'color'], initial: { x: 'price', y: 'rating' } },
-        { viewId: 'bar', chartKind: 'bar', channels: ['x', 'color'], initial: { x: 'category' }, layers: [{ layerId: 'sl', table: 'stock', chartKind: 'bar', channels: ['x'], initial: { x: 'qty' } }] },
-      ],
-      relations: [{ from: { table: 'stock', column: 'ref' }, to: { table: 'data', column: 'id' } }],
-    } as unknown as DashboardDef;
-    const s = buildDashboard(def).createSession();
-    const unfiltered = await s.viewQuery({ viewId: 'bar~sl' });
-    expect(unfiltered.ok && unfiltered.rows.length).toBe(12); // the window is not cut short: all 12 before the filter
-    const priced = await act(s, { verb: 'filter', viewId: 'scatter', field: 'price', range: [50, 100], cause });
-    const window = await s.viewQuery({ viewId: 'bar~sl' });
-    expect(window.ok && window.rows.length).toBe(8); // the chart applies the travelled filter
-    expect(s.clausesFor('bar~sl')[0]!.via).toBeDefined(); // …because it travelled the relation
-    expect((await s.selectedRows('stock')).length).toBe(12); // the whole-dashboard count does not
-    const r = await s.dispatch({ verb: 'describe', viewId: 'note:n1', slot: 'caption', cause, record: { text: '12 skus', author: { kind: 'human' }, refs: [{ span: [0, 2], commit: priced, claim: { measure: 'rows', value: 12, table: 'stock' } }] } });
-    expect(r.ok && r.described?.refs[0]!.check).toEqual({ status: 'holds', recorded: 12, at: priced });
   });
 });

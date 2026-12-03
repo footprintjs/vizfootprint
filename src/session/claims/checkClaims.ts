@@ -83,6 +83,9 @@ export class ClaimChecker {
     // on another branch is absent at the cursor, and dropping its clause would count the wrong rows
     const found = standAt(commit, table, now, port.clausesAt(at, table));
     if ('reason' in found) return { status: 'not-checked', at, reason: found.reason };
+    // a filter that travels a relation to this table is applied by a chart on it and not by this count:
+    // `holds` and `differs` are served only when the two counts are one
+    if (await port.relationFilterAt(at, table)) return { status: 'not-checked', at, reason: 'relation-filter' };
     const stand = { ...found, clauses: await port.judgeable(table, found.clauses) };
     const key = CountCache.key(claim.measure, table, at, stand.extent, now.version);
     let recorded = this.#cache.get(key);
