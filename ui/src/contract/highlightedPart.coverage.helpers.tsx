@@ -130,6 +130,8 @@ export function read(chart: Chart, svg: SVGSVGElement, index: number) {
 }
 
 export const noteOf = (svg: SVGSVGElement): string[] => [...svg.querySelectorAll('.vzf-outside-note')].map((t) => t.textContent!);
+/** Every DRAWN text of the chart that speaks of a highlight in a sentence (a mark's `N of T` label is not one). */
+export const drawnWords = (svg: SVGSVGElement): string[] => [...svg.querySelectorAll('text')].map((t) => t.textContent!).filter((words) => /highlight|not known/.test(words));
 export const shareElements = (root: ParentNode): number => root.querySelectorAll('.vzf-share-context, .vzf-share-part, .vzf-share-level').length;
 export const labelsOf = (svg: ParentNode): (string | null)[] => [...svg.querySelectorAll('.vzf-barval')].map((t) => t.textContent);
 

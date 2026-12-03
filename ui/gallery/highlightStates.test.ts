@@ -9,7 +9,7 @@
  * |---------|-------------------------------------------|--------------------------------------------|
  * | none    | no share element; labels 40, 30, 22, 9    | no share element; labels 4, 9, 14, 11, 6   |
  * | known   | `12 of 40`, `30 of 30`, `0 of 22`, `1 of 9`; three solid parts | `1 of 4` … ; four solid parts |
- * | unknown | `12 of 40`, `? of 30`, `? of 22`, `? of 9`; three dashed; one sentence | `1 of 4`, `? of 9`, `14 of 14`, `? of 11`, `? of 6`; three dashed; one sentence |
+ * | unknown | `12 of 40`, `? of 30`, `? of 22`, `? of 9`; three dashed; the count in the chart's name, no note drawn | `1 of 4`, `? of 9`, `14 of 14`, `? of 11`, `? of 6`; three dashed; the same |
  */
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -52,14 +52,15 @@ describe('the gallery highlight page', () => {
       expect([count(figure('histogram-known'), '.vzf-share-context'), count(figure('histogram-known'), '.vzf-share-part'), count(figure('histogram-known'), '.vzf-share-unknown')]).toEqual([5, 4, 0]);
       expect(count(figure('bar-known'), '.vzf-outside-note')).toBe(0);
 
-      // UNKNOWN: dashed, `?`, and one counted sentence in the picture and in the chart's name
+      // UNKNOWN: dashed, `?`, and one counted sentence in the chart's name; none in the picture
       expect(labels(figure('bar-unknown'))).toEqual(['12 of 40', '? of 30', '? of 22', '? of 9']);
       expect([count(figure('bar-unknown'), '.vzf-share-unknown'), count(figure('bar-unknown'), '.vzf-share-part')]).toEqual([3, 1]);
-      expect(figure('bar-unknown').querySelector('.vzf-outside-note')!.textContent).toBe('highlighted part not known for 3 of 4 bars');
+      expect(count(figure('bar-unknown'), '.vzf-outside-note')).toBe(0);
       expect(figure('bar-unknown').querySelector('svg.vzf-chart')!.getAttribute('aria-label')).toBe('count by category — highlighted part not known for 3 of 4 bars');
       expect(labels(figure('histogram-unknown'))).toEqual(['1 of 4', '? of 9', '14 of 14', '? of 11', '? of 6']);
       expect([count(figure('histogram-unknown'), '.vzf-share-unknown'), count(figure('histogram-unknown'), '.vzf-share-part')]).toEqual([3, 2]);
-      expect(figure('histogram-unknown').querySelector('.vzf-outside-note')!.textContent).toBe('highlighted part not known for 3 of 5 bins');
+      expect(count(figure('histogram-unknown'), '.vzf-outside-note')).toBe(0);
+      expect(figure('histogram-unknown').querySelector('svg.vzf-chart')!.getAttribute('aria-label')).toBe('histogram of price — highlighted part not known for 3 of 5 bins');
 
       // the host palette: the part and its total in the bar's own colour, the level line in ink
       const yellow = figure('palette-known').querySelector('.vzf-share-part')!;

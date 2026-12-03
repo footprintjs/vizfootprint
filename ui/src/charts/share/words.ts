@@ -34,8 +34,13 @@ export function shareTip(share: Share): string {
   return share.state === 'none' ? '' : ` · ${countWords(share, share.total)}`;
 }
 
-/** The one counted sentence a chart owes when it cannot show some mark's part: none when every part is known. */
-export function unknownNotes(shares: Shares, noun: readonly [one: string, many: string]): readonly string[] {
+/**
+ * The one counted sentence a chart owes IN ITS ACCESSIBLE NAME when some mark's part is not known (none
+ * when every part is known). In the name, because a reader who cannot scan the marks at once has no other
+ * way to learn how many say `?`. Not drawn: each such mark already shows `? of T` and a dashed outline, and
+ * a chart has no row of its own for a note (the note line is the tallest mark's label line).
+ */
+export function unknownInName(shares: Shares, noun: readonly [one: string, many: string]): readonly string[] {
   if (shares.unknown === 0) return [];
   return [`highlighted part not known for ${shares.unknown} of ${shares.marks} ${shares.marks === 1 ? noun[0] : noun[1]}`];
 }

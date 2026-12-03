@@ -15,7 +15,7 @@
  * | known 0                                                           | bar: a zero-height hidden rect; total-only words                      | muted total, solid outline, no solid part; `0 of 4`; `0 of 4 highlighted`                               |
  * | known all                                                         | hidden                                                                | the solid part fills the total; `4 of 4`                                                                |
  * | a fraction (1.5 of 4, 0.1 + 0.2 of 4)                             | hidden                                                                | known: `1.5 of 4`, `0.3 of 4` (no float tail)                                                           |
- * | unknown: absent on this mark while another carries one; `null`    | bar: read as 0, hidden                                                | muted total, DASHED outline, no solid part; `? of 4`; `4, highlighted part not known`; the chart says `highlighted part not known for 1 of 3 bars` in its name and as a note |
+ * | unknown: absent on this mark while another carries one; `null`    | bar: read as 0, hidden                                                | muted total, DASHED outline, no solid part; `? of 4`; `4, highlighted part not known`; the chart's ACCESSIBLE NAME ends `— highlighted part not known for 1 of 3 bars`, and no such sentence is drawn |
  * | unknown: a string, a boolean                                      | bar: read as 0                                                        | the same                                                                                                |
  * | unknown: NaN, ±Infinity, negative                                 | bar: a hidden rect of NaN or negative height                          | the same; no such rect                                                                                  |
  * | unknown: over the total (5 of 4)                                  | bar: clamped to the total, hidden                                     | the same; never `4 of 4`                                                                                |
@@ -37,7 +37,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CONTEXT_OPACITY, LEVEL_INK, UNKNOWN_DASH } from '../charts/share/index.js';
-import { ABSENT, CHARTS, DOORS, NOUN, state, draw, num, box, read, noteOf, marksWith, wordsOf, reset, resetAfterEach } from './highlightedPart.coverage.helpers.js';
+import { ABSENT, CHARTS, DOORS, NOUN, state, draw, num, box, read, noteOf, drawnWords, marksWith, wordsOf, reset, resetAfterEach } from './highlightedPart.coverage.helpers.js';
 
 resetAfterEach();
 
@@ -93,8 +93,8 @@ describe.each(CHARTS)('%s — every share state through every door', (chart) => 
       // PAINT ORDER: context, solid part, level line, then the mark's own outline and target on top
       const share = sent === 0 ? ['vzf-share-context'] : ['vzf-share-context', 'vzf-share-part', 'vzf-share-level'];
       expect(a.order).toEqual(chart === 'bar' ? ['vzf-mark-hit', ...share, 'vzf-barrect', 'vzf-barval', 'vzf-tick'].slice(0, door === 'frame' ? -1 : undefined) : [...share, 'vzf-histbar', 'vzf-barval', 'vzf-hist-hit']);
-      // nothing is unknown, so the chart adds no sentence
-      expect(noteOf(svg)).toEqual([]);
+      // nothing is unknown, so the chart's name gains no sentence
+      expect(drawnWords(svg)).toEqual([]);
       expect(svg.getAttribute('aria-label')).not.toContain('highlighted');
     });
 
@@ -110,11 +110,19 @@ describe.each(CHARTS)('%s — every share state through every door', (chart) => 
       expect(num(a.own, 'fill-opacity')).toBe(0);
       // no attribute anywhere in the chart is NaN or negative: the bad number is never drawn
       for (const el of svg.querySelectorAll('rect, line')) for (const attr of ['x', 'y', 'width', 'height', 'y1', 'y2']) if (el.hasAttribute(attr)) expect(num(el, attr), `${el.getAttribute('class')} ${attr}`).toBeGreaterThanOrEqual(0);
-      // the other two marks are still known, and the chart counts the one that is not, in its name and in the picture
+      // the other two marks are still known, and the chart counts the one that is not, in its name
       expect([read(chart, svg, 1).label, read(chart, svg, 2).label]).toEqual(['1 of 2', '0 of 1']);
-      const sentence = `highlighted part not known for 1 of 3 ${NOUN[chart]}`;
-      expect(noteOf(svg)).toEqual([sentence]);
-      expect(svg.getAttribute('aria-label')!.endsWith(` — ${sentence}`)).toBe(true);
+      expect(svg.getAttribute('aria-label')!.endsWith(` — highlighted part not known for 1 of 3 ${NOUN[chart]}`)).toBe(true);
+    });
+
+    it('NO VISIBLE NOTE for unknown marks: the accessible label carries the count, and the picture says it mark by mark', () => {
+      const { svg } = draw(chart, door, [{ name: 'A', total: 4, sent: 'x' }, { name: 'B', total: 2, sent: 9 }, { name: 'C', total: 1, sent: 0 }]);
+      expect(svg.getAttribute('aria-label')).toBe(`${chart === 'bar' ? 'count by category' : 'histogram of t'} — highlighted part not known for 2 of 3 ${NOUN[chart]}`);
+      // not as a note, and not as any other drawn text: nothing visible but the marks' own labels speaks of it
+      expect(noteOf(svg)).toEqual([]);
+      expect(drawnWords(svg)).toEqual([]);
+      expect([0, 1, 2].map((i) => read(chart, svg, i).label)).toEqual(['? of 4', '? of 2', '0 of 1']);
+      expect(svg.querySelectorAll('.vzf-share-unknown')).toHaveLength(2);
     });
   });
 
@@ -156,7 +164,7 @@ describe.each(CHARTS)('%s — every share state through every door', (chart) => 
       reset();
       const lone = draw(chart, door, [{ name: 'A', total: 4, sent: 9 }]);
       expect(read(chart, lone.svg, 0).label).toBe('? of 4');
-      expect(noteOf(lone.svg)).toEqual([`highlighted part not known for 1 of 1 ${chart === 'bar' ? 'bar' : 'bin'}`]);
+      expect(lone.svg.getAttribute('aria-label')!.endsWith(` — highlighted part not known for 1 of 1 ${chart === 'bar' ? 'bar' : 'bin'}`)).toBe(true);
     }
   });
 
@@ -170,7 +178,7 @@ describe.each(CHARTS)('%s — every share state through every door', (chart) => 
         // what main says for an empty mark, to the letter: a bar is labelled 0, an empty bin has no label
         expect(z.label).toBe(chart === 'bar' ? '0' : null);
         expect(z).toMatchObject(chart === 'bar' ? { name: 'select Z (0)', tips: ['click to select Z', 'click to select Z'] } : { name: 't 2–4 (0 rows)', tips: ['2–4 · 0 rows · click to select'] });
-        expect(noteOf(svg)).toEqual([`highlighted part not known for 1 of 3 ${NOUN[chart]}`]);
+        expect(svg.getAttribute('aria-label')!.endsWith(` — highlighted part not known for 1 of 3 ${NOUN[chart]}`)).toBe(true);
         reset();
       }
     }

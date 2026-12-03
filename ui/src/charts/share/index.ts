@@ -4,11 +4,11 @@
  * one call a chart makes; see README.md.
  */
 import { sharesOf, type MarkInput, type Share } from './rule.js';
-import { shareLabels, unknownNotes } from './words.js';
+import { shareLabels, unknownInName } from './words.js';
 
 export { namedField, sentCount, shareOf, sharesOf } from './rule.js';
 export type { MarkInput, Share, Shares } from './rule.js';
-export { countText, countWords, shareLabel, shareLabels, shareTip, unknownNotes } from './words.js';
+export { countText, countWords, shareLabel, shareLabels, shareTip, unknownInName } from './words.js';
 export { ShareMark, shareCover, partHeight, CONTEXT_OPACITY, UNKNOWN_DASH, LEVEL_INK } from './ShareMark.js';
 export type { ShareMarkProps } from './ShareMark.js';
 
@@ -27,8 +27,8 @@ export interface MarkPart {
 export interface HighlightedParts {
   /** One per slot handed in, in order. */
   readonly parts: readonly MarkPart[];
-  /** The chart's own sentences: one, counted, when some mark's part is not known. */
-  readonly notes: readonly string[];
+  /** For the chart's ACCESSIBLE NAME only, never drawn: one counted sentence when some mark's part is not known. */
+  readonly inName: readonly string[];
 }
 
 /**
@@ -39,5 +39,5 @@ export interface HighlightedParts {
 export function highlightedParts(slots: readonly (MarkSlot | undefined)[], noun: readonly [one: string, many: string]): HighlightedParts {
   const shares = sharesOf(slots);
   const labels = shareLabels(shares.shares, slots.map((slot) => slot?.slot ?? 0));
-  return { parts: shares.shares.map((share, i) => ({ share, label: labels[i] })), notes: unknownNotes(shares, noun) };
+  return { parts: shares.shares.map((share, i) => ({ share, label: labels[i] })), inName: unknownInName(shares, noun) };
 }

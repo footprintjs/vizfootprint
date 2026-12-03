@@ -58,7 +58,13 @@ The word is "highlighted", never "selected": a mark's own selected state
 | label on the mark | `3 of 9` | `? of 9` |
 | name and tooltip, bar | `3 of 9 highlighted` | `9, highlighted part not known` |
 | name and tooltip, histogram | `3 of 9 rows highlighted` | `9 rows, highlighted part not known` |
-| the chart (name, and a note in the picture) | nothing | `highlighted part not known for 2 of 9 bars` |
+| the chart's accessible name (not drawn) | nothing | ends `— highlighted part not known for 2 of 9 bars` |
+
+The counted sentence is in the chart's accessible name because a reader who
+cannot scan the marks at once has no other way to learn how many say `?`. It is
+**not drawn**: each unknown mark already shows `? of T` and a dashed outline,
+and a chart has no row of its own for a note (its note line is the line of the
+tallest mark's label, so a sentence there prints over that label).
 
 Numbers are printed without a float tail (`0.1 + 0.2` is `0.3`). **Fit** uses
 the charts' one width rule (`../tickFit.ts · fitsBand`): when every `N of T`
@@ -110,11 +116,18 @@ colours, on the page and both panel grounds of the light and the dark theme):
   total's shape rests on its outline. For the default brand the outline reaches
   3:1 on every ground of both themes.
 - **Not claimed:** a colour that is itself faint on the page (a pale yellow on
-  white, 1.4:1; a near-black on the dark page) has an equally faint outline,
-  solid or dashed. Its ordinary bar is as faint. For such a colour the
-  unknown state is carried by the `?` label, the name and the chart's
-  sentence, not by the dashes. The dashes stay in the mark's colour because
-  an ink dashed outline is what an excluded bar already wears.
+  white, 1.4:1) has an equally faint outline, solid or dashed. Its ordinary
+  bar is as faint. For such a colour the unknown state is carried by the `?`
+  label and the mark's name, not by the dashes.
+- **A host colour that equals the page** (a near-black bar on the dark theme):
+  an unknown mark in that colour has no visible shape at all. The host sees
+  its `? of 30` label standing over an empty slot, because the muted fill and
+  the dashed outline are both in the mark's colour. A known part there still
+  shows its ink level line. The colour is the host's choice (`colorOf`), and
+  the plain bar in that colour is just as invisible without a highlight. The
+  library does not swap a host's colour for another: the dashes stay in the
+  mark's colour, because an ink dashed outline is what an excluded bar wears,
+  and the chart cannot measure a colour it is given as a CSS variable.
 
 ## One example per chart
 
@@ -151,11 +164,8 @@ highlight keeps, on the same fixed edges as the totals.
 - The two charts take the part in two shapes (`VizBar` a list by category,
   `VizHistogram` a field on the bin), because that is how each already takes
   its data. Both reach the same rule.
-- The counted sentence is drawn through the charts' existing note line at the
-  top left of the plot. The tallest mark's label is on the same line, so the
-  two overlap whenever that mark stands within the sentence's width (measured
-  in Chromium on the gallery's `/highlight` page). The notes an out-of-range
-  value produces have the same limit; the sentence is whole in the chart's
-  name.
+- The count of unknown marks is in the chart's accessible name only. A
+  sighted reader counts the `?` labels. A visible sentence waits for notes to
+  get a row of their own in the plot.
 - No screen reader was run. The names and the hidden share elements are
   checked in the markup only.

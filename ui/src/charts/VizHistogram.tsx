@@ -168,7 +168,8 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // THE HIGHLIGHTED PART of each bin, by the one rule every chart reads it with (`./share`): what the
   // host sent on the bin, its total, and the pixels between its edges, which is the room its label has
   const hl = highlightedParts(geoms.map((g) => ({ sent: g.highlightCount, total: g.count, slot: x(g.p1) - x(g.p0) })), ['bin', 'bins']);
-  const notes = [...outside, ...hl.notes];
+  // said in the chart's name, not drawn: the note line is the tallest bin's label line (`./share` · `unknownInName`)
+  const named = [...outside, ...hl.inName];
 
   // the view's OWN live interval, from the addressable fold — the outline and
   // the click-again-clear comparison both ride it (never local state)
@@ -251,7 +252,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         className={`vzf-chart vzf-histogram${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + excludedNote(excluded) + notes.map((note) => ` — ${note}`).join('')}
+        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + excludedNote(excluded) + named.map((note) => ` — ${note}`).join('')}
         {...handlers}
       >
         {/* baseline */}
@@ -327,7 +328,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
           </text>
         )}
         {/* on the line under the excluded note where there is one: the two would be written across each other */}
-        <NoteLines className="vzf-outside-note" notes={notes} x={PAD.l} y={PAD.t - 6 + (excluded > 0 ? 11 : 0)} />
+        <NoteLines className="vzf-outside-note" notes={outside} x={PAD.l} y={PAD.t - 6 + (excluded > 0 ? 11 : 0)} />
       </svg>
       <EncodingPicker
         open={pickerChannel !== null}

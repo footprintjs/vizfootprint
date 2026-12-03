@@ -148,7 +148,8 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // THE HIGHLIGHTED PART of each bar, by the one rule every chart reads it with (`./share`): what the
   // host sent for the bar's category (the first entry naming it), its total, and the band its label has
   const hl = highlightedParts(bands.map((b) => b.datum && { sent: highlight?.find((h) => h.category === b.category)?.count, total: b.datum.count, slot: band }), ['bar', 'bars']);
-  const notes = [...outside, ...hl.notes];
+  // said in the chart's name, not drawn: the note line is the tallest bar's label line (`./share` · `unknownInName`)
+  const named = [...outside, ...hl.inName];
 
   // plain click: read against the view's own set (a member of an exclude-set leaves it; the single
   // kept value clears; anything else selects a point); shift/⌘/ctrl-click: toggle in the SET — SET-1.
@@ -223,7 +224,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         ref={svgRef}
         role="group"
-        aria-label={(props.ariaLabel ?? `count by ${label}`) + crowded + notes.map((note) => ` — ${note}`).join('')}
+        aria-label={(props.ariaLabel ?? `count by ${label}`) + crowded + named.map((note) => ` — ${note}`).join('')}
         onPointerMove={moveRun}
         onPointerUp={endRun}
         onPointerCancel={cancelRun}
@@ -332,7 +333,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
             {crowded.replace(/^ — /, '')}
           </text>
         )}
-        <NoteLines className="vzf-outside-note" notes={notes} x={PAD.l} y={PAD.t - 6} />
+        <NoteLines className="vzf-outside-note" notes={outside} x={PAD.l} y={PAD.t - 6} />
         {drawX && <AxisLabel x={width / 2} y={height - 8} text={label} channel="category" onOpen={openPicker} />}
       </svg>
       <EncodingPicker

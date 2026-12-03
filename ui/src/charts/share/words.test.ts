@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { VALUE_CHAR_PX } from '../tickFit.js';
 import { sharesOf, type Share } from './rule.js';
-import { countText, countWords, shareLabel, shareLabels, shareTip, unknownNotes } from './words.js';
+import { countText, countWords, shareLabel, shareLabels, shareTip, unknownInName } from './words.js';
 
 const none: Share = { state: 'none' };
 const known = (part: number, total: number): Share => ({ state: 'known', part, total });
@@ -60,17 +60,17 @@ describe('the words of one mark', () => {
   });
 });
 
-describe('unknownNotes — the chart’s one counted sentence', () => {
+describe('unknownInName — the one counted sentence for the chart’s accessible name', () => {
   const bars = ['bar', 'bars'] as const;
   it('none while every part is known, or the chart is not live', () => {
-    expect(unknownNotes(sharesOf([{ sent: 1, total: 3 }, { sent: 0, total: 2 }]), bars)).toEqual([]);
-    expect(unknownNotes(sharesOf([{ sent: undefined, total: 3 }]), bars)).toEqual([]);
+    expect(unknownInName(sharesOf([{ sent: 1, total: 3 }, { sent: 0, total: 2 }]), bars)).toEqual([]);
+    expect(unknownInName(sharesOf([{ sent: undefined, total: 3 }]), bars)).toEqual([]);
   });
   it('counts the marks it is not known for, of the marks the chart has', () => {
     const nine = Array.from({ length: 9 }, (_, i) => ({ sent: i < 7 ? 1 : 'x', total: 3 }));
-    expect(unknownNotes(sharesOf(nine), bars)).toEqual(['highlighted part not known for 2 of 9 bars']);
-    expect(unknownNotes(sharesOf([{ sent: 9, total: 3 }]), bars)).toEqual(['highlighted part not known for 1 of 1 bar']);
-    expect(unknownNotes(sharesOf([{ sent: 9, total: 3 }, undefined, { sent: 1, total: 3 }]), ['bin', 'bins'])).toEqual(['highlighted part not known for 1 of 2 bins']);
+    expect(unknownInName(sharesOf(nine), bars)).toEqual(['highlighted part not known for 2 of 9 bars']);
+    expect(unknownInName(sharesOf([{ sent: 9, total: 3 }]), bars)).toEqual(['highlighted part not known for 1 of 1 bar']);
+    expect(unknownInName(sharesOf([{ sent: 9, total: 3 }, undefined, { sent: 1, total: 3 }]), ['bin', 'bins'])).toEqual(['highlighted part not known for 1 of 2 bins']);
   });
 });
 
