@@ -531,7 +531,7 @@ top-level KEY granularity — because the moved bytes are inside `views`, and
 almost nothing. So the two containers that carry the answer narrow one level
 further (`views` per view, `links.edges` per edge) and everything else is
 served per key, where a key-level delta already saves nearly all of it. The
-measured result: a `since` answer is **5.1%** of the full answer after a select
+measured result: a `since` answer is **5.2%** of the full answer after a select
 at the realistic shape and **1.6%** at the large one.
 
 `order` is what makes an overlay exact rather than approximate. It names every
