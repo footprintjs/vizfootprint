@@ -10,11 +10,19 @@
  * marks; the ones between
  * keep theirs by place when their number did not change, and start fresh
  * when it did. So typing inside a link's words keeps its check, and adding or
- * removing a link elsewhere moves nobody's check onto another link.
+ * removing a link elsewhere moves nobody's check onto another link. One
+ * change that reorders several links (a paste over them) matches the middle
+ * by place, so a check can move with it; the box shows where it sits.
+ *
+ * `tables` is what the cell knows of the dashboard's tables at the cursor
+ * (absent = not known). A check must name a table on a dashboard with
+ * several, which a note cannot do yet: there a link offers no box unless the
+ * check it opened with already names one.
  */
-import { claimAfterEdit, unparseLinks, wordsNumber } from 'vizfootprint/prose';
+import { claimAfterEdit, readLinks, unparseLinks, wordsNumber } from 'vizfootprint/prose';
 import type { LinkBefore, MentionWorld, NoNumberReason, ParsedLinks, ProseClaim, ProseRef, TypedLink, TypedText } from 'vizfootprint/prose';
 import type { ProseRefView } from '../adapter/types.js';
+import { storedCheckFault } from './storedCheck.js';
 
 /** One link's mark: the stored ref it opened from (absent for a link typed now) and whether its number is checked. */
 export interface LinkMark {
@@ -27,12 +35,22 @@ const FRESH: LinkMark = { checked: false };
 /** A note opened for editing: its typed words and a mark per link, or the writer's sentence when it cannot open. */
 export type OpenedDraft = { readonly ok: true; readonly typed: string; readonly marks: readonly LinkMark[] } | { readonly ok: false; readonly sentence: string };
 
-/** Open stored words for editing: each ref's mark remembers it, checked when it carries a claim. */
-export function openDraft(text: string, refs: readonly ProseRefView[], world: MentionWorld): OpenedDraft {
+/**
+ * Open stored words for editing: each ref's mark remembers it, checked when
+ * it carries a check the door would keep; a word the record leaves unlinked
+ * that the reading takes as a mention (one that names nothing, which the save
+ * then refuses as it always did) gets a fresh mark.
+ */
+export function openDraft(text: string, refs: readonly ProseRefView[], world: MentionWorld, tables?: readonly string[]): OpenedDraft {
   const out = unparseLinks(text, refs, world);
   if (!out.ok) return out;
-  // the writer hands the refs back in the order it wrote them, which is the order the reader finds the links in
-  const marks = (out.refs as readonly ProseRefView[]).map((ref) => ({ from: { words: text.slice(ref.span[0], ref.span[1]), ref }, checked: ref.claim !== undefined }));
+  const byStart = new Map((out.refs as readonly ProseRefView[]).map((ref) => [ref.span[0], ref]));
+  const marks = readLinks(out.typed).pieces.map((piece): LinkMark => {
+    const ref = byStart.get(piece.span[0]);
+    if (ref === undefined) return FRESH;
+    const words = text.slice(ref.span[0], ref.span[1]);
+    return { from: { words, ref }, checked: ref.claim !== undefined && storedCheckFault(ref, words, tables) === undefined };
+  });
   return { ok: true, typed: out.typed, marks };
 }
 
@@ -52,13 +70,23 @@ export function followMarks(before: TypedText, marks: readonly LinkMark[], after
   return [...marks.slice(0, head), ...middle, ...marks.slice(marks.length - tail)];
 }
 
-/** What "check this number" is for one link: a toggle with the number it would claim, or nothing (with why, when the words hold digits). */
-export type NumberOffer = { readonly kind: 'toggle'; readonly value: number; readonly checked: boolean } | { readonly kind: 'none'; readonly reason?: Exclude<NoNumberReason, 'no-digits'> };
+/**
+ * What "check this number" is for one link: a toggle with the number it would
+ * claim (and the table, when the check names one), or nothing, with why when
+ * the words hold digits (`tables`: the dashboard has several tables and the
+ * check would name none).
+ */
+export type NumberOffer =
+  | { readonly kind: 'toggle'; readonly value: number; readonly table?: string; readonly checked: boolean }
+  | { readonly kind: 'none'; readonly reason?: Exclude<NoNumberReason, 'no-digits'> | 'tables' };
 
-/** The stored link a claim follows from, when the mark opened from a commit ref that carried one. */
-function claimBefore(mark: LinkMark | undefined): LinkBefore | undefined {
-  const ref = mark?.from?.ref;
-  return ref?.claim !== undefined && ref.commit !== undefined ? { words: mark!.from!.words, commit: ref.commit, claim: ref.claim } : undefined;
+/** The stored link a claim follows from: a commit ref whose check the door would keep, or whose only fault is words that no longer state its value. */
+function claimBefore(mark: LinkMark | undefined, tables: readonly string[] | undefined): LinkBefore | undefined {
+  const from = mark?.from;
+  const claim = from?.ref.claim;
+  if (from === undefined || claim === undefined || from.ref.commit === undefined) return undefined;
+  const fault = storedCheckFault(from.ref, from.words, tables);
+  return fault === undefined || fault.kind === 'mismatch' ? { words: from.words, commit: from.ref.commit, claim } : undefined;
 }
 
 /**
@@ -67,13 +95,14 @@ function claimBefore(mark: LinkMark | undefined): LinkBefore | undefined {
  * check, because its only digits are the commit's id; it offers the toggle
  * only to take off a claim it already carried.
  */
-export function offerFor(link: TypedLink, mark: LinkMark | undefined): NumberOffer {
+export function offerFor(link: TypedLink, mark: LinkMark | undefined, tables?: readonly string[]): NumberOffer {
   const commit = link.ref?.commit;
   if (commit === undefined) return { kind: 'none' };
-  const before = claimBefore(mark);
+  const before = claimBefore(mark, tables);
   const claim = claimAfterEdit({ words: link.words, commit }, before);
   if (link.form === 'mention' && (claim === undefined || claim !== before?.claim)) return { kind: 'none' };
-  if (claim !== undefined) return { kind: 'toggle', value: claim.value, checked: mark?.checked === true };
+  if (claim?.table === undefined && tables !== undefined && tables.length > 1 && claim !== undefined) return { kind: 'none', reason: 'tables' };
+  if (claim !== undefined) return { kind: 'toggle', value: claim.value, ...(claim.table !== undefined ? { table: claim.table } : {}), checked: mark?.checked === true };
   const number = wordsNumber(link.words);
   return 'reason' in number && number.reason !== 'no-digits' ? { kind: 'none', reason: number.reason } : { kind: 'none' };
 }
@@ -86,14 +115,14 @@ const sameTarget = (a: ProseRef, b: ProseRef): boolean => a.commit === b.commit 
  * those it opened with keeps its stored label; a checked offer carries the
  * claim `claimAfterEdit` gives.
  */
-export function refsToSave(parsed: ParsedLinks, marks: readonly LinkMark[]): ProseRef[] {
+export function refsToSave(parsed: ParsedLinks, marks: readonly LinkMark[], tables?: readonly string[]): ProseRef[] {
   return parsed.links.map((link, index) => {
     const ref = link.ref!;
     const mark = marks[index];
     const from = mark?.from;
     const label = from !== undefined && from.words === link.words && sameTarget(from.ref, ref) ? from.ref.label : ref.label;
-    const offer = offerFor(link, mark);
-    const claim: ProseClaim | undefined = offer.kind === 'toggle' && offer.checked ? claimAfterEdit({ words: link.words, commit: ref.commit! }, claimBefore(mark)) : undefined;
+    const offer = offerFor(link, mark, tables);
+    const claim: ProseClaim | undefined = offer.kind === 'toggle' && offer.checked ? claimAfterEdit({ words: link.words, commit: ref.commit! }, claimBefore(mark, tables)) : undefined;
     const { label: _resolved, ...target } = ref;
     return { ...target, ...(label !== undefined ? { label } : {}), ...(claim !== undefined ? { claim } : {}) };
   });

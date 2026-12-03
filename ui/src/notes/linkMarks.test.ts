@@ -46,6 +46,12 @@ describe('openDraft', () => {
     expect(opened).toEqual({ ok: true, typed: '[3 orders](#s1) and #s2', marks: [{ from: { words: '3 orders', ref: { span: [0, 8], commit: 's1', claim } }, checked: true }, { from: { words: '#s2', ref: { span: [13, 16], commit: 's2' } }, checked: false }] });
     expect(openDraft('ab', [{ span: [0, 2], commit: 's1' }, { span: [1, 2], commit: 's2' }], WORLD)).toMatchObject({ ok: false, sentence: expect.stringContaining('overlap') });
   });
+  it('a stored check the door would not keep opens unchecked; an unlinked word the reading takes as a mention gets a fresh mark', () => {
+    const ref = { span: [0, 8] as const, commit: 's1', claim: { measure: 'rows' as const, value: 3 } };
+    expect(openDraft('5 orders', [ref], WORLD)).toMatchObject({ ok: true, marks: [{ checked: false }] }); // the words do not state 3
+    expect(openDraft('3 orders', [ref], WORLD, ['a', 'b'])).toMatchObject({ ok: true, marks: [{ checked: false }] }); // several tables, no table named
+    expect(openDraft('ranked #1 and 3 orders', [{ ...ref, span: [14, 22] }], WORLD)).toEqual({ ok: true, typed: 'ranked #1 and [3 orders](#s1)', marks: [{ checked: false }, { from: { words: '3 orders', ref: { ...ref, span: [14, 22] } }, checked: true }] });
+  });
 });
 
 describe('offerFor', () => {
@@ -60,6 +66,15 @@ describe('offerFor', () => {
     expect(offerFor(link('[3 coast](@coastal)'), ON)).toEqual({ kind: 'none' }); // or on a saved selection
     expect(offerFor(link('[3](#zz)'), ON)).toEqual({ kind: 'none' }); // a target that names nothing
     expect(offerFor(link('#s1'), undefined)).toEqual({ kind: 'none' }); // a bare mention's digits are the commit's id
+  });
+  it('several tables: no box unless the check it opened with names one; one table or tables not known: the box', () => {
+    const claim = { measure: 'rows' as const, value: 3, table: 'b' };
+    expect(offerFor(link('[3 orders](#s1)'), undefined, ['a', 'b'])).toEqual({ kind: 'none', reason: 'tables' });
+    expect(offerFor(link('[three](#s1)'), undefined, ['a', 'b'])).toEqual({ kind: 'none' }); // no number: nothing to say
+    expect(offerFor(link('[3 of 4](#s1)'), undefined, ['a', 'b'])).toEqual({ kind: 'none', reason: 'several' });
+    expect(offerFor(link('[3 orders](#s1)'), { from: { words: '3 orders', ref: { span: [0, 8], commit: 's1', claim } }, checked: true }, ['a', 'b'])).toEqual({ kind: 'toggle', value: 3, table: 'b', checked: true });
+    expect(offerFor(link('[3 orders](#s1)'), undefined, ['a'])).toEqual({ kind: 'toggle', value: 3, checked: false });
+    expect(offerFor(link('[3 orders](#s1)'), { from: { words: '3 orders', ref: { span: [0, 8], commit: 's1', claim: { measure: 'rows', value: 3, table: 'gone' } } }, checked: true }, ['a'])).toEqual({ kind: 'toggle', value: 3, checked: true }); // a stored check on a table gone starts over
   });
   it('a bare mention that already carried a claim offers the toggle only to take it off', () => {
     const claim = { measure: 'rows' as const, value: 1 };
@@ -78,6 +93,8 @@ describe('refsToSave', () => {
     expect(refsToSave(parseLinks('[3 orders](#s1)', WORLD), [{ from, checked: false }])).toEqual([{ span: [0, 8], commit: 's1', label: 'big orders' }]);
     expect(refsToSave(parseLinks('[4 of 5](#s1)', WORLD), [{ from, checked: true }])).toEqual([{ span: [0, 6], commit: 's1', label: 'one' }]);
     expect(refsToSave(parseLinks('[3 orders](#s1)', WORLD), [{ from: { words: '3 orders', ref: { span: [0, 8], commit: 's1' } }, checked: false }])).toEqual([{ span: [0, 8], commit: 's1' }]); // a stored ref with no label stays without one
+    expect(refsToSave(parseLinks('[3 orders](#s1)', WORLD), [{ from, checked: true }], ['orders', 'stores'])).toEqual([{ span: [0, 8], commit: 's1', label: 'big orders', claim }]); // it names one of several
+    expect(refsToSave(parseLinks('[3 orders](#s1)', WORLD), [ON], ['orders', 'stores'])).toEqual([{ span: [0, 8], commit: 's1', label: 'one' }]); // a fresh check cannot name one
     expect(refsToSave(parseLinks('[5](#s2) @Start', WORLD), [ON, OFF])).toEqual([{ span: [0, 1], commit: 's2', label: 'two', claim: { measure: 'rows', value: 5 } }, { span: [2, 8], bookmark: 'b1', label: 'Start' }]);
   });
 });

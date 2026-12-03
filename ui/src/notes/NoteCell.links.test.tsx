@@ -12,10 +12,18 @@
  * | `[3 starts](@[Start])`, bare `#s1`, `[three](#s1)` | no checkbox, nothing said                                        |
  * | an agent's link with a claim, opened            | `[3 orders](#s1)`, checkbox on; Save unchanged sends the same ref   |
  * | words edited to 4 / to "4 of 5" / check off     | claim 4 / no claim (the reason shows) / no claim                    |
+ * | "3 orders" (claim 3) edited to "3 of 4 orders"  | no box, "holds more than one number"; no claim sent (as typed fresh)|
+ * | `ranked #1 in sales`, no refs (B1)              | opens as stored; Save refused with the sentence and the escape;     |
+ * |                                                 | `\#1` saves the words plain                                         |
+ * | `see #s1`, no refs: a word that names something | opens `see \#s1`; Save sends the words with no ref                  |
+ * | a stored check on a bookmark ref (B3)           | a line before any save; Save sends the ref without it               |
+ * | a stored check of 3 on "5 orders" (B3)          | box for 5, OFF, a line; Save sends no claim; ticking sends 5        |
+ * | a stored check the build cannot read            | a line before any save                                              |
  * | an agent's overlapping refs                     | Edit opens nothing; the writer's sentence is shown                  |
  * | stored literal `[a](#s1)` + ref on `#s1`        | opens as `\[a](#s1)`; Save sends the same text and ref              |
  * | `[w](#zz)`                                      | Save refused with the resolver's sentence; no describe              |
- * | the door refuses                                | its sentence, unchanged; the editor stays open                      |
+ * | REAL two-table session, tables known (B4)       | no box, one line; Save lands with no claim                          |
+ * | REAL two-table session, tables not known        | the box; Save refused with the door's own sentence, draft kept      |
  * | a link added before a checked one               | the check stays on its own link                                     |
  * | REAL PATH: buildDashboard → session → the cell  | the claim lands through describe with the person as the cause, and  |
  * |   (typed rows, untyped inline rows)             | the phrase "3" reads the served status                              |
@@ -85,9 +93,10 @@ describe('the note cell: typed links and "check this number"', () => {
 
   it('an agent\'s link with a claim opens in the notation, checked; saved unchanged it sends the same ref, label and claim', async () => {
     const ref = { span: [0, 8] as const, commit: 's1', label: 'big orders', claim: { measure: 'rows' as const, value: 3, table: 'orders' } };
-    const { area, save, onDescribe } = editing(noteOf('3 orders came', [ref]));
+    const { area, save, onDescribe, container } = editing(noteOf('3 orders came', [ref]));
     expect(area!.value).toBe('[3 orders](#s1) came');
-    expect((screen.getByRole('checkbox', { name: 'check this number: 3 in “3 orders”' }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole('checkbox', { name: 'check this number: 3 in “3 orders” on table “orders”' }) as HTMLInputElement).checked).toBe(true);
+    expect(container.querySelector('.vzf-note-checks')!.textContent).not.toContain('kept'); // nothing to name: the save keeps it
     save();
     await waitFor(() => expect(onDescribe).toHaveBeenCalledTimes(1));
     expect(sent(onDescribe).refs).toEqual([ref]);
@@ -116,6 +125,74 @@ describe('the note cell: typed links and "check this number"', () => {
     three.save();
     await waitFor(() => expect(three.onDescribe).toHaveBeenCalledTimes(1));
     expect(sent(three.onDescribe).refs).toEqual([{ span: [0, 8], commit: 's1' }]);
+  });
+
+  it('edited words follow the rule fresh words follow: "3 orders" (claim 3) edited to "3 of 4 orders" ticks no box and sends no claim', async () => {
+    const ref = { span: [0, 8] as const, commit: 's1', claim: { measure: 'rows' as const, value: 3 } };
+    const { type, save, onDescribe, container } = editing(noteOf('3 orders', [ref]));
+    type('[3 of 4 orders](#s1)');
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(container.querySelector('.vzf-note-checks')!.textContent).toBe('Ask the record to check a number“3 of 4 orders” holds more than one number, so no single one can be checked');
+    save();
+    await waitFor(() => expect(onDescribe).toHaveBeenCalledTimes(1));
+    expect(sent(onDescribe).refs).toEqual([{ span: [0, 13], commit: 's1', label: LABEL }]);
+  });
+
+  it('B1 · a note with a mention-shaped word that names nothing opens as stored; the save refuses it with the escape as advice, and the escape saves it plain', async () => {
+    const { area, type, save, onDescribe } = editing(noteOf('ranked #1 in sales', [], 'human'));
+    expect(area!.value).toBe('ranked #1 in sales');
+    save();
+    expect(onDescribe).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe('#1 names no commit the log holds — to keep it as plain words, type \\#1');
+    type('ranked \\#1 in sales');
+    save();
+    await waitFor(() => expect(onDescribe).toHaveBeenCalledTimes(1));
+    expect(sent(onDescribe)).toEqual({ text: 'ranked #1 in sales', author: { kind: 'human', by: 'you' } });
+    cleanup();
+    const team = editing(noteOf('ask @team about it', [], 'human'));
+    expect(team.area!.value).toBe('ask @team about it');
+  });
+
+  it('B1 · an unlinked word that names something opens escaped, so the save keeps it plain words', async () => {
+    const { area, save, onDescribe } = editing(noteOf('see #s1 and @Start', [], 'human'));
+    expect(area!.value).toBe('see \\#s1 and \\@Start');
+    save();
+    await waitFor(() => expect(onDescribe).toHaveBeenCalledTimes(1));
+    expect(sent(onDescribe)).toEqual({ text: 'see #s1 and @Start', author: { kind: 'human', by: 'you' } });
+  });
+
+  it('B3 · a stored check the door refuses (on a bookmark) is named before any save; the save sends the ref without it', async () => {
+    const ref = { span: [0, 8] as const, bookmark: 'b1', label: 'Start', claim: { measure: 'rows' as const, value: 3 } };
+    const { area, save, onDescribe, container } = editing(noteOf('3 starts', [ref]));
+    expect(area!.value).toBe('[3 starts](@[Start])');
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(container.querySelector('.vzf-note-checks li')!.textContent).toBe('“3 starts”: the check of 3 it carried cannot be kept: a number is checked only on a link to a commit, and this one links a bookmark; saving keeps the link without it');
+    save();
+    await waitFor(() => expect(onDescribe).toHaveBeenCalledTimes(1));
+    expect(sent(onDescribe).refs).toEqual([{ span: [0, 8], bookmark: 'b1', label: 'Start' }]);
+  });
+
+  it('B3 · a stored check of 3 on "5 orders" opens OFF with a line; nothing is rewritten by itself, and ticking is the person\'s act', async () => {
+    const ref = { span: [0, 8] as const, commit: 's1', claim: { measure: 'rows' as const, value: 3 } };
+    const untouched = editing(noteOf('5 orders', [ref]));
+    const box = screen.getByRole('checkbox', { name: 'check this number: 5 in “5 orders”' }) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    expect(untouched.container.querySelector('.vzf-note-checks li')!.textContent).toBe('“5 orders”: the stored check (3) does not match the words, so saving drops it');
+    untouched.save();
+    await waitFor(() => expect(untouched.onDescribe).toHaveBeenCalledTimes(1));
+    expect(sent(untouched.onDescribe).refs).toEqual([{ span: [0, 8], commit: 's1' }]);
+    cleanup();
+    const ticked = editing(noteOf('5 orders', [ref]));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'check this number: 5 in “5 orders”' }));
+    ticked.save();
+    await waitFor(() => expect(ticked.onDescribe).toHaveBeenCalledTimes(1));
+    expect(sent(ticked.onDescribe).refs).toEqual([{ span: [0, 8], commit: 's1', claim: { measure: 'rows', value: 5 } }]);
+  });
+
+  it('B3 · a stored check this build cannot read (served claim-not-read, no claim) is named before any save', () => {
+    const ref = { span: [0, 8] as const, commit: 's1', check: { status: 'not-checked' as const, reason: 'claim-not-read' as const } };
+    const { container } = editing(noteOf('3 orders', [ref]));
+    expect(container.querySelector('.vzf-note-checks li')!.textContent).toBe('“3 orders”: the check it carried cannot be read by this build; saving keeps the link without it');
   });
 
   it('a link added before a checked one leaves the check on its own link', async () => {
@@ -161,21 +238,12 @@ describe('the note cell: typed links and "check this number"', () => {
     expect(sent(onDescribe)).toMatchObject({ text: '[a](#s1)', refs: [ref] });
   });
 
-  it('a target that names nothing is refused with the resolver\'s sentence; a refusal from the door is shown unchanged', async () => {
+  it('a target that names nothing is refused with the resolver\'s sentence', () => {
     const first = editing(undefined);
     first.type('[w](#zz)');
     first.save();
     expect(first.onDescribe).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toBe('#zz names no commit the log holds');
-    cleanup();
-
-    const door = '"note:n1".caption.refs[0] claims a count of rows but names no table, and the dashboard holds 2 tables — name one of a, b in claim.table';
-    const second = editing(undefined, vi.fn(async () => ({ ok: false as const, sentence: door })) as unknown as ReturnType<typeof landed>);
-    second.type('[3](#s1)');
-    fireEvent.click(screen.getByRole('checkbox'));
-    second.save();
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(door));
-    expect(second.container.querySelector('form')).not.toBeNull();
   });
 });
 
@@ -187,6 +255,48 @@ const INLINE: DashboardDef = {
   actors: { regions: { actor: 'user', label: 'Regions' } },
   encodings: [{ viewId: 'regions', chartKind: 'bar', channels: ['x'], initial: { x: 'region' } }],
 } as unknown as DashboardDef;
+
+/** The same rows, and a second table: a check must name one of two. */
+const TWO_TABLES: DashboardDef = { ...INLINE, data: { ...(INLINE as unknown as { data: object }).data, stores: { rows: [{ store: 'a' }, { store: 'b' }] } }, defaultTable: 'orders' } as unknown as DashboardDef;
+
+describe('B4 · a real two-table session: a check must name a table, which a note cannot do yet', () => {
+  async function twoTables() {
+    const session = buildDashboard(TWO_TABLES).createSession();
+    const picked = await session.dispatch({ verb: 'select', viewId: 'regions', field: 'region', value: 'South', cause } as never);
+    if (!picked.ok) throw new Error('the pick was refused');
+    const view = createSessionView(sessionSource(session), { as: 'user' });
+    await view.refresh();
+    return { session, view, at: picked.commit!.id, state: view.getState() };
+  }
+  it('the tables known: no box for any link, one line; the save lands with no claim', async () => {
+    const { session, view, at, state } = await twoTables();
+    const tables = state.tables!.map((t) => t.name);
+    expect(tables).toEqual(['orders', 'stores']);
+    const { container } = render(<NoteCell note={{ id: 'n1', prose: [], proposals: [] }} fresh world={mentionWorldOf(state)} linkables={linkablesOf(state)} tables={tables} by="you" onDescribe={(id, slot, record) => view.describe(`note:${id}`, slot, record)} />);
+    fireEvent.change(container.querySelector('textarea')!, { target: { value: `[3](#${at}) of [6 orders](#${at})` } });
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(container.querySelector('.vzf-note-checks ul')!.textContent).toBe('this dashboard has several tables; a check must name one, which a note cannot do yet');
+    await act(async () => {
+      fireEvent.submit(container.querySelector('form')!);
+    });
+    await waitFor(() => expect(container.querySelector('form')).toBeNull());
+    expect((session.commits('anywhere').at(-1)!.value as { refs: readonly { claim?: unknown }[] }).refs.map((r) => r.claim)).toEqual([undefined, undefined]);
+    view.dispose();
+  });
+  it('the tables not known (an older host): the box is offered, the save is refused with the door\'s own sentence, and the draft and the box stay', async () => {
+    const { view, at, state } = await twoTables();
+    const { container } = render(<NoteCell note={{ id: 'n1', prose: [], proposals: [] }} fresh world={mentionWorldOf(state)} linkables={linkablesOf(state)} by="you" onDescribe={(id, slot, record) => view.describe(`note:${id}`, slot, record)} />);
+    fireEvent.change(container.querySelector('textarea')!, { target: { value: `[3](#${at})` } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'check this number: 3 in “3”' }));
+    await act(async () => {
+      fireEvent.submit(container.querySelector('form')!);
+    });
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('claims a count of rows but names no table, and the dashboard holds 2 tables'));
+    expect((container.querySelector('textarea') as HTMLTextAreaElement).value).toBe(`[3](#${at})`);
+    expect((screen.getByRole('checkbox', { name: 'check this number: 3 in “3”' }) as HTMLInputElement).checked).toBe(true);
+    view.dispose();
+  });
+});
 
 describe('through the real path: buildDashboard → session → the cockpit view → the note cell', () => {
   it.each([

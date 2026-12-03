@@ -118,7 +118,7 @@ describe('NoteCell', () => {
     fireEvent.submit(container.querySelector('form')!);
     expect(onDescribe).not.toHaveBeenCalled();
     const alert = container.querySelector('[role="alert"]')!;
-    expect(alert.textContent).toBe('@ghost is neither a saved selection nor a bookmark');
+    expect(alert.textContent).toBe('@ghost is neither a saved selection nor a bookmark — to keep it as plain words, type \\@ghost');
     expect(area.getAttribute('aria-invalid')).toBe('true');
     expect(area.getAttribute('aria-describedby')).toBe(alert.id); // the refusal is tied to the field it is about
     expect(document.activeElement).toBe(area); // and the writer is put back in the words
