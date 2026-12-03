@@ -859,7 +859,9 @@ nothing filters keeps its table, so read `sources[table].rows` there (and
 **absent, not guessed**, for a frame's own address (it has no clauses), a
 mapped column the table lacks, an engine refusal, a data refresh during the
 read, or a gesture that landed while a count was out (that answer serves no
-count, never one from the position before); a `0` is a real count. A layer is
+count, never one from the position before); a `0` is a real count. The next
+read counts again, but under a steady stream of gestures, each landing while
+counts are out, every answer can come back without counts. A layer is
 not a `views` row, so a layer's count is not served; ask
 `viewQuery({ viewId: 'net~edges' })`.
 
@@ -873,7 +875,8 @@ commit's own extents, the links and clauses in force, each table's data
 version and the record writes. A seek, a gesture, a link edit or a refresh
 counts again. A table a host answers through `providers` has no data version,
 so its rows can move with nothing in the key to say so: its count is asked on
-every read and never kept. Reading a count moves no cursor and adds no commit
+every read and never kept. A runtime built by hand without `hostTables` keeps
+no count over any table with no data version. Reading a count moves no cursor and adds no commit
 (`rowCount.bytes.test.ts`). `bench/row-count` measures the cost.
 
 **Behind the head over replaced data**, the count is over the rows the table

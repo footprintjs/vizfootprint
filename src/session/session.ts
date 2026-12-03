@@ -2539,7 +2539,16 @@ class InteractionSessionImpl implements InteractionSession {
     return out;
   }
 
-  /** Every input one position's derived answers depend on, as one key (`./travelPosition.ts`). */
+  /**
+   * Every input one position's derived answers depend on, as one key
+   * (`./travelPosition.ts`). The extents are not a function of the cursor
+   * alone: the same commit reads with no extents as the head and with its
+   * stamp behind it. They add nothing the key lacks, though: a cursor turns
+   * from the head into a commit behind it, or back, only through a door that
+   * rebuilds the fold (a seek, a discard, a path switch, a new path), and every
+   * rebuild moves `writes` (`rebuildFold`); an act moves the cursor itself.
+   * That is why a mutant that drops them from the key survives.
+   */
   private positionKey(extents = this.extentsHere()): string {
     return travelPositionKey({
       cursor: this._cursor,
@@ -2568,8 +2577,19 @@ class InteractionSessionImpl implements InteractionSession {
       reach: (viewId) => this.viewClauses({ viewId }, columnsOf),
       count: (reach) => this.ask(reach.table, reach.provider, reach.filters, { mode: 'count' }),
       versionOf: (table) => this.runtime.sources[table]?.version ?? null,
-      keeps: (table) => !this.runtime.hostTables.has(table), // a host's rows move with no version to say so: counted on every read
+      keeps: (table) => this.keepsCountOver(table),
     };
+  }
+
+  /**
+   * May a count over this table be kept for its position? Not over a table a
+   * host answers (`DashboardRuntime.hostTables`): its rows move with no version
+   * to say so. A runtime built by hand without that field keeps no count over
+   * any table with no data version: the safe side, never a throw.
+   */
+  private keepsCountOver(table: string): boolean {
+    const host = this.runtime.hostTables;
+    return host === undefined ? (this.runtime.sources[table]?.version ?? null) !== null : !host.has(table);
   }
 
   /** Write one {@link TravelRecord}, and count the write — a position's kept travel is keyed by the count ({@link travelledSets}). */

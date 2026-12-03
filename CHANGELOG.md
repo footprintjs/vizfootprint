@@ -8,7 +8,7 @@
 - Who pays: `session.overview()` without the option is unchanged (the same engine calls, the same awaits, the same bytes). `viz.whats_here` always asks. Asked, the first read at a position costs one engine count per chart a filter reaches (there is no batch count) and a repeat read there costs none; a table a host answers through `providers` has no data version, so its count is asked on every read and never kept. `bench/row-count` (`npm run bench:row-count`) measures both reads.
 - `selectedRowCount` is unchanged; its description now says that it ignores links and that `views[].rowCount` is the per-chart number.
 - The screen's adapter (`vizfootprint-ui`) carries what the session states: `SelectionView.reaches`, `SelectionView.released` and `ViewView.rowCount`, each optional, an entry it cannot read dropped, never guessed (a `rowCount` must be a safe whole number at or above zero). Its in-process path does not ask for counts, so `rowCount` arrives only from a host whose own overview asks. No component reads them yet.
-- `DashboardRuntime.hostTables` names the tables a host answers through `providers`.
+- `DashboardRuntime.hostTables` names the tables a host answers through `providers`. It is optional, so a runtime built by hand still compiles and runs: without it, no row count is kept for any table with no data version.
 - Because the `viz.whats_here` description changed, the tool-menu digest pinned by the ordered-history consumer, the ordered-agent browser fixture, `toolDiscovery.test.ts` and `readPosition.test.mjs` is re-pinned, and the agent README's worked `since` example names a new answer (`a-11640-9ce8aaf9`), since its views now carry counts.
 
 ## 3.2.0 — 2026-12-03

@@ -480,7 +480,10 @@ What a filter leaves on the chart it reaches is in `views`: `views[i].rowCount`,
 the rows that chart keeps under the filters that reach it, the count the
 chart's `viewQuery` window answers (`../session/README.md`, "How many rows a
 linked chart keeps"). It is absent where no filter reaches the chart (read
-`sources[table].rows` there) or the count could not be read. It counts the rows
+`sources[table].rows` there) or the count could not be read. When a gesture
+lands while counts are out, that answer has no counts and the next read counts
+again; under a steady stream of gestures every answer can be without counts.
+It counts the rows
 the table holds when it is read: at a past position after the data was
 replaced it counts the new rows, as `selectedRowCount` does, and nothing in the
 answer marks that yet.

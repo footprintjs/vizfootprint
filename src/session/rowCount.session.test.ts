@@ -35,6 +35,8 @@
  * | 23 | a clear lands while a count is out | filter                   | normal                                     | moved during the read          | absent | that answer: no count; the next: C none, D 3, E 0 |
  * | 24 | overview() without the option   | filter                      | normal                                     | head                           | absent | absent, and no engine call beyond today's         |
  * | 25 | asked where no filter reaches   | highlight                   | normal                                     | head                           | absent | absent, and no await beyond today's               |
+ * | 26 | pick, a runtime built by hand   | filter                      | no `hostTables` on the runtime             | head                           | absent | the window's count, asked on every read, kept never |
+ * | 27 | `rowCounts` not exactly `true`  | filter                      | normal                                     | head                           | absent | absent for `1`, `'true'`, `{}`; served for `true` |
  */
 import { describe, expect, it, vi } from 'vitest';
 import { buildDashboard, buildDashboardAsync, layerAddress } from '../def/index.js';
@@ -42,7 +44,8 @@ import type { DashboardDef, SourceAdapter } from '../def/index.js';
 import { memoryProvider, type DataProvider, type EvaluateOptions, type Row } from '../data/index.js';
 import { makeNetworkDef, nodesLayer, edgesLayer, NODES } from '../def/network.fixture.js';
 import { keep, linkedDef, person, regionIs, SALES, unitsIn } from './rowCount.fixture.js';
-import type { DispatchAction, InteractionSession } from './index.js';
+import { createInteractionSession, type DispatchAction, type InteractionSession, type OverviewOptions } from './index.js';
+import type { DashboardRuntime } from '../def/index.js';
 
 async function act(s: InteractionSession, action: DispatchAction): Promise<string> {
   const r = await s.dispatch(action);
@@ -439,5 +442,32 @@ describe('rows 22–25: who pays, when, and a count from another position', () =
     expect(asked).toBe(plain);
     await act(s, { verb: 'link', source: 'A', kind: 'interval', target: 'B', response: 'filter', cause: person() });
     expect(await turns(s.overview(COUNTED))).toBeGreaterThan(await turns(s.overview())); // the control: a count IS awaited where one is owed
+  });
+});
+
+describe('rows 26–27: a runtime built by hand, and the option only when it is `true`', () => {
+  it('row 26: a runtime without `hostTables` still compiles and counts: the window\'s count, asked on every read, kept never', async () => {
+    const built = (buildDashboard(linkedDef()).createSession() as unknown as { runtime: DashboardRuntime }).runtime;
+    const { hostTables: _dropped, ...byHand } = built; // compiles only while the field is optional
+    expect('hostTables' in byHand).toBe(false);
+    const s = createInteractionSession(byHand);
+    const asks = spied(s);
+    await act(s, pickB('North'));
+    for (let read = 0; read < 2; read += 1) {
+      const before = asks.counts();
+      expect(await counts(s)).toEqual({ C: 3, D: 3, E: 3 });
+      expect(asks.counts() - before, `read ${read + 1}`).toBe(1 + 3); // the def's inline rows carry no data version: nothing is kept
+    }
+    await agreesWithWindows(s);
+  });
+
+  it('row 27: only `rowCounts: true` counts; `1`, `\'true\'` and `{}` do not', async () => {
+    const s = buildDashboard(linkedDef()).createSession();
+    await act(s, pickB('North'));
+    for (const rowCounts of [1, 'true', {}]) {
+      const o = await s.overview({ rowCounts } as unknown as OverviewOptions);
+      expect(o.views.some((v) => 'rowCount' in v), JSON.stringify(rowCounts)).toBe(false);
+    }
+    expect((await s.overview({ rowCounts: true })).views.filter((v) => v.rowCount !== undefined).length).toBe(3);
   });
 });
