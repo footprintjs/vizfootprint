@@ -13,13 +13,21 @@
  * | a partition that is text, a number or a list | no |
  * | nine or eleven pieces | no |
  * | text that is not JSON, JSON that is not a list, a value that is not text | no |
+ *
+ * A stored acceptance names the key of its reader. When a reader recovers one:
+ *
+ * | the acceptance names | the reader |
+ * |---|---|
+ * | the reader's own key | says nothing (the acceptance is then checked as before) |
+ * | another key of this release, or no key | says nothing (the acceptance is not this reader's: `unavailable`, as before) |
+ * | a key in its earlier spelling | says in words that the key inside stored acceptances was not respelled |
  */
 import { describe, expect, it } from 'vitest';
 import { buildDashboard } from '../../def/index.js';
 import { makeDashboardDef } from '../dashboard.fixture.js';
 import { openHistoryReader, openOrderedHistory, openValueOmissionReader, type ReaderStore } from '../index.js';
 import { earlierKey } from './earlierSpelling.fixture.js';
-import { isReaderKey } from './readerKey.js';
+import { acceptanceKeyRefusal, isReaderKey } from './readerKey.js';
 
 const FORMATS = ['native-match', 'native-undo', 'native-link', 'value-omission'] as const;
 
@@ -81,5 +89,21 @@ describe('a reader key of this release', () => {
 
   it.each([[undefined], [null], [10], [{}]])('is not the value %j, which is not text', value => {
     expect(isReaderKey(value)).toBe(false);
+  });
+});
+
+describe('the key inside a stored acceptance', () => {
+  it.each(FORMATS)('is refused in words in its earlier spelling, and passes as the %s reader\'s own key or another key of this release', format => {
+    const { ordinary, partition } = keysFromTheDoor(format);
+    const words = 'The stored acceptance of this delivery names a reader key that is not spelled as this release spells reader keys, ' +
+      'so it cannot be matched to this reader, and nothing was accepted. ' +
+      'Respell `key` inside each stored acceptance as the table "Stored reader keys" in CHANGELOG.md of this package says.';
+    for (const key of [ordinary, partition]) {
+      expect(acceptanceKeyRefusal(earlierKey(key), key)).toBe(words);
+      expect(acceptanceKeyRefusal(key, key)).toBeUndefined();
+    }
+    expect(acceptanceKeyRefusal(ordinary, partition)).toBeUndefined();
+    expect(acceptanceKeyRefusal(undefined, partition)).toBeUndefined();
+    expect(acceptanceKeyRefusal(7, partition)).toBeUndefined();
   });
 });

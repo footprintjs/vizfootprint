@@ -1,5 +1,6 @@
 import { ACTS_RECORDS, RECEIVER_FORMATS, type ReceiverFormat } from '../formatNames.js';
 import type { OrderedHistory } from './journal.js';
+import { STORED_KEYS_RECIPE } from './readerRecords.js';
 
 /**
  * The key of one reader's records in the host's store. Its first piece is the
@@ -33,4 +34,14 @@ export function isReaderKey(key: unknown): boolean {
   if (partition === null) return true;
   return typeof partition === 'object' && typeof partition.format === 'string' && Object.hasOwn(RECEIVER_FORMATS, partition.format) &&
     partition.version === RECEIVER_FORMATS[partition.format as ReceiverFormat];
+}
+
+/**
+ * Why a stored acceptance cannot be matched to the reader of `key`: the key it names is in a spelling this
+ * release does not write. Undefined for the reader's own key and for any other key of this release.
+ */
+export function acceptanceKeyRefusal(stored: unknown, key: string): string | undefined {
+  if (typeof stored !== 'string' || stored === key || isReaderKey(stored)) return undefined;
+  return 'The stored acceptance of this delivery names a reader key that is not spelled as this release spells reader keys, ' +
+    `so it cannot be matched to this reader, and nothing was accepted. Respell \`key\` inside each stored acceptance as ${STORED_KEYS_RECIPE} says.`;
 }

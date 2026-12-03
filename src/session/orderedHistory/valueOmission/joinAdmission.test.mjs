@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import * as sessionExports from 'vizfootprint/session';
 import { buildDashboard } from 'vizfootprint/def';
 import { makeDashboardDef } from '../../dashboard.fixture.js';
+import { earlierKey } from '../earlierSpelling.fixture.js';
 import { restoreVerifiedColumnHistory } from '../journal.js';
 import { openJoinedValueOmissionReader } from '../reader.js';
 import { historyReaderKey } from '../readerKey.js';
@@ -151,8 +152,7 @@ describe('ordered omission admitted by a committed join', () => {
     ['source partition', t => ({ sourceReaderKey: JSON.stringify(
       Object.assign(JSON.parse(t.sourceReaderKey), { 1: { format: 'native-match', version: 1 } })) })],
     ['source records name', t => ({ sourceReaderKey: JSON.stringify(Object.assign(JSON.parse(t.sourceReaderKey), { 0: 'other' })) })],
-    ['source key, spelled as before the rename', t => ({ sourceReaderKey: JSON.stringify(
-      ['viz.acts/1', ...JSON.parse(t.sourceReaderKey).slice(2)]) })],
+    ['source key, spelled as before the rename', t => ({ sourceReaderKey: earlierKey(t.sourceReaderKey) })],
     ['witness', { anchor: 'other-witness' }],
     ['target key', { targetReaderKey: 'other-key' }],
     ['fresh inbox binding', { inboxId: 'used-inbox' }],

@@ -8,10 +8,10 @@ import { annotateNativeUndo } from './undo/projection.js';
 import { linkNeedsProof, projectNativeLink } from './link/projection.js';
 import { openOmissionProjection, type OmissionSpan, type ValueOmissionGrant } from './valueOmission/projection.js';
 import { bindOmissionJoin, type OmissionJoinCustody } from './valueOmission/joinAdmission.js';
-import { historyReaderKey } from './readerKey.js';
+import { acceptanceKeyRefusal, historyReaderKey } from './readerKey.js';
 import type { Consumer, ServingConsumer, ValueOmissionConsumer } from './receivers.js';
-import { HISTORY_READER_FORMATS, OMISSION_READER_FORMATS, receiverRefusal, storeRefusal } from './versionRefusal.js';
-import { waitingRefusal } from './readerRecords.js';
+import { HISTORY_READER_FORMATS, OMISSION_READER_FORMATS, receiverRefusal, refuse, storeRefusal } from './versionRefusal.js';
+import { viewRefusal } from './readerRecords.js';
 import type { ReceiverFormat } from '../formatNames.js';
 import type { Acceptance, Disclosure, OrdinaryApplication, OrdinarySpan, Page, Position, ReaderState, ReaderStore, ReversalSpan, Window } from './readerStore.js';
 
@@ -132,10 +132,9 @@ function openReader(accepts: readonly ReceiverFormat[], history: OrderedHistory,
   current: () => HistoryGrant | ValueOmissionGrant | undefined,
   filter?: { readonly revision: string; isOwn(act: Readonly<Act>): boolean }, consumer?: ServingConsumer,
   recovery?: OrdinaryRecovery, joinCustody?: OmissionJoinCustody, needsReceiver = false) {
-  // In words, and before the store is touched: a history that waits for the host's statement, no store, a receiver this door does not serve.
-  const refusal = waitingRefusal(history) ?? storeRefusal(store) ??
-    (consumer || needsReceiver ? receiverRefusal(consumer, accepts) : undefined);
-  if (refusal) throw new Error(refusal);
+  // In words, and before the store is touched: a view that cannot be placed or that waits, no store, a receiver this door does not serve.
+  refuse(viewRefusal(history) ?? storeRefusal(store) ??
+    (consumer || needsReceiver ? receiverRefusal(consumer, accepts) : undefined));
   const linkEnabled = consumer?.format === 'native-link';
   const linkOwner = linkEnabled ? nativeHistoryOwners.get(history) : undefined;
   const initial = current();
@@ -284,6 +283,7 @@ function openReader(accepts: readonly ReceiverFormat[], history: OrderedHistory,
   function recoverApplication(id: string, receipt: Acceptance): boolean {
     if (!recovery) return true;
     const saved = receipt.ordinaryApplication;
+    refuse(acceptanceKeyRefusal(saved?.key, key));
     const expected = ordinaryApplication(id, receipt.from, receipt.position, saved?.body);
     return !!saved && !!expected && saved.key === key && saved.id === id &&
       saved.from === expected.from && saved.through === expected.through &&

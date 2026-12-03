@@ -6,7 +6,8 @@ import { canAllocate, canReserveCommits, canRestoreRecordIds } from './allocatio
 import type { Cause } from '../../cause/index.js';
 import { openOrderedHistory, type Checkpoint, type OrderedHistory } from '../orderedHistory/journal.js';
 import type { StreamIdentity } from '../orderedHistory/types.js';
-import type { EarlierReaderRecordsStatement } from '../orderedHistory/readerRecords.js';
+import { refuseMisplacedStatement, refuseStatementOnNewHistory, statementIn, type EarlierReaderRecords,
+  type EarlierReaderRecordsStatement } from '../orderedHistory/readerRecords.js';
 import { inlineCheckpointProfile, reopenNative } from './checkpoint.js';
 import { ownContinuity, unavailable, type ColumnHistoryReader, type ColumnHistoryPublication, type ColumnHistoryTicket } from './continuity.js';
 import { copyData, fixedInlineProfile, MAX_HISTORY, MAX_ROWS, requireProof, verifyAddedColumn, type AddedCell, type FixedProfile } from './profile.js';
@@ -97,6 +98,7 @@ function ownedHistory(profile: FixedProfile, dashboard: Dashboard, history: Orde
 
 /** Creates a native fixed-inline dashboard with one owned session and no escaped writers. */
 export function openColumnHistory(definition: DashboardDef, identity: StreamIdentity, options: ColumnHistoryReader) {
+  refuseStatementOnNewHistory(options, 'The reader options of `openColumnHistory` are');
   const profile = fixedInlineProfile(definition);
   const dashboard = buildDashboard(profile.def);
   return ownedHistory(profile, dashboard, openOrderedHistory(dashboard.createSession(), identity), options);
@@ -108,9 +110,11 @@ export function openColumnHistory(definition: DashboardDef, identity: StreamIden
  */
 export async function reopenColumnHistory(definition: DashboardDef, identity: StreamIdentity, options: ColumnHistoryReader, capsule: Checkpoint,
   restored?: EarlierReaderRecordsStatement) {
+  refuseMisplacedStatement(options);
+  const statement = statementIn(restored, 'The last argument of `reopenColumnHistory` is') as EarlierReaderRecords | undefined;
   const profile = fixedInlineProfile(definition);
   const dashboard = buildDashboard(profile.def);
   const detachedIdentity = Object.freeze(copyData(identity)) as unknown as StreamIdentity;
   return ownedHistory(profile, dashboard, await reopenNative(inlineCheckpointProfile(profile), dashboard, detachedIdentity, capsule,
-    restored?.earlierReaderRecords), options);
+    statement), options);
 }

@@ -84,17 +84,66 @@ export const RESTORE_REFUSALS = Object.freeze({ unread, 'not-needed': notNeeded,
 export const NEW_HISTORY_REFUSAL = newHistory;
 export const STORED_KEYS_RECIPE = RECIPE;
 
-/** A new history has nothing stored before it: the statement is refused there. */
-export function refuseStatementOnNewHistory(options: object | undefined): void {
-  if (options && (options as EarlierReaderRecordsStatement).earlierReaderRecords !== undefined) throw new Error(newHistory);
+const misplaced =
+  '`earlierReaderRecords` was given among the reader options of `reopenColumnHistory`, where it is not read. ' +
+  'Say it as the field `earlierReaderRecords` of an object given as the last argument.';
+
+/**
+ * The statement in the object a host gave at a restore or open door. A bare
+ * value in place of the object is refused in words, so that an untyped host's
+ * statement is never left unread. `where` begins the sentence: it names the
+ * argument, as in 'The options of `restoreOrderedHistory` are'.
+ */
+export function statementIn(given: unknown, where: string): unknown {
+  if (given === undefined || given === null) return undefined;
+  if (typeof given !== 'object' || Array.isArray(given)) {
+    throw new Error(`${where} an object, and a bare value was given in its place, so nothing was read from it. ` +
+      'A statement about earlier reader records is the field `earlierReaderRecords` of that object.');
+  }
+  return (given as EarlierReaderRecordsStatement).earlierReaderRecords;
 }
 
-const histories = new WeakSet<object>();
+/** The reader options of a column history carry no statement: one found there is refused in words, never left unread. */
+export function refuseMisplacedStatement(readerOptions: unknown): void {
+  if (statementIn(readerOptions, 'The reader options of `reopenColumnHistory` are') !== undefined) throw new Error(misplaced);
+}
 
-/** Marks a history restored from an earlier checkpoint without the host's statement. */
-export function awaitStatement(history: object): void { histories.add(history); }
+/** A new history has nothing stored before it: the statement is refused there. */
+export function refuseStatementOnNewHistory(options: unknown, where: string): void {
+  if (statementIn(options, where) !== undefined) throw new Error(newHistory);
+}
 
-/** Why no reader may open on this history yet, or undefined. Asked by every door that takes a history and a reader store. */
-export function waitingRefusal(history: object): string | undefined {
-  return histories.has(history) ? waiting : undefined;
+const notMade =
+  'What this door was given as its history has no `session` and `lineage` of a history this package opened or restored. ' +
+  'It cannot tell which reader records were stored for such a history, so no reader is opened and the store is not read. ' +
+  'Pass the history that `openOrderedHistory` or `restoreOrderedHistory` returned, or a view of it that forwards `session` and `lineage` unchanged.';
+
+/**
+ * For each session a history was made on: the lineage of that history, and
+ * whether its reader records still wait for the host's statement.
+ *
+ * A reader door reads `session` and `lineage` from whatever it is given as
+ * the history: the grant must name that very session, and the lineage is a
+ * piece of every reader key. So the wait is kept with those two, and it
+ * reaches the door through a copy, a proxy, an object that inherits from the
+ * history, or a hand-written view that forwards its fields. A host cannot
+ * write the pair down: only the journal names one here.
+ */
+const made = new WeakMap<object, Map<string, boolean>>();
+
+/** Called by the journal for every history it makes. */
+export function nameHistory(session: object, lineage: string, waiting: boolean): void {
+  const lineages = made.get(session) ?? new Map<string, boolean>();
+  made.set(session, lineages.set(lineage, waiting));
+}
+
+/**
+ * Why no reader may open on what a door was given as its history, or undefined.
+ * Asked first by every door that takes a history and a reader store. A view
+ * this package cannot place is refused: the door denies by default.
+ */
+export function viewRefusal(view: unknown): string | undefined {
+  const { session, lineage } = (view ?? {}) as { readonly session?: unknown; readonly lineage?: unknown };
+  const waits = (typeof session === 'object' && session !== null ? made.get(session) : undefined)?.get(lineage as string);
+  return waits === undefined ? notMade : waits ? waiting : undefined;
 }

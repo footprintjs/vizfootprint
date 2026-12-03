@@ -155,9 +155,14 @@ export function openHost(path) {
     grant() {revoked=false; endpoint=Object.freeze({});},
     // The durable state as a build before the public-name change wrote it. Every stored reader key (custody,
     // positions, receipts, inbox and its bindings) in the earlier spelling, and a custody checkpoint whose
-    // native body names no reader records. This file and `earlierSpelling.fixture.ts` are the only two
-    // that spell an earlier name.
+    // native body names no reader records. Beside the generated names test, this file and
+    // `earlierSpelling.fixture.ts` are the only two that spell an earlier name.
     writtenBefore:()=>EARLIER_KEY.test(read().selected.readerKey),
+    spelledBefore:key=>EARLIER_KEY.test(key),
+    // The reader key inside the stored acceptance of one delivery.
+    acceptanceKey(id,value) {update(s=>{s.receipts[inboxKey({key:s.selected.readerKey,id})].ordinaryApplication.key=value;});},
+    // One of the three reader keys a custody record names: `readerKey`, or a key of the successor's `transition`.
+    custodyKey(field,value) {update(s=>{(field==='readerKey'?s.selected:s.selected.transition)[field]=value;});},
     asWrittenBefore() {
       const body=db.prepare('SELECT body FROM state WHERE id=1').get().body;
       const earlier=body.replace(/(\\+)"viz\.acts\1",null,/g,'$1"viz.acts/1$1",')

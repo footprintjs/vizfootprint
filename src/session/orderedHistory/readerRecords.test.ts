@@ -26,6 +26,9 @@
  * | a checkpoint that names records this release does not read | refused in words that say what it reads | - |
  * | column history given no reader store | - | refused in words at open and at reopen; a store then reopens the same capsule |
  * | the recipe the sentences point to | - | CHANGELOG.md prints it under "Stored reader keys", one row for each earlier key start |
+ * | a bare value (`'moved'`, `true`, a list) in place of the options, or of column history's last argument | refused in words: the statement is a field of an object | - |
+ * | a statement among column history's reader options | refused in words at open (a new history) and at reopen (say it as the last argument) | - |
+ * | a copy of an earlier column capsule (spread, through JSON, frozen) | - | refused as the capsule itself; the store is not called |
  * | a typed host | nothing forces a value: the store is `{ transaction }` and the option is optional (compile probe at the end) | - |
  *
  * The dashboard join's cases are in `test/dashboard-join/earlierKeys.mjs`.
@@ -34,7 +37,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { DashboardDef } from '../../def/index.js';
 import {
-  openColumnHistory, openOrderedHistory, reopenColumnHistory,
+  openColumnHistory, openOrderedHistory, reopenColumnHistory, restoreOrderedHistory,
   type Checkpoint, type ColumnHistoryReader, type DashboardJoinHost, type DashboardJoinOptions,
   type OrderedHistoryRestoreOptions, type ReaderStore,
 } from '../index.js';
@@ -44,6 +47,9 @@ import {
   create, deliver, DOORS, durable, first20, hostBefore, identity, open, restore, selects,
   NEW_HISTORY, NO_STORE, NOT_NEEDED, OTHER_VALUE, UNREAD, WAITING,
 } from './readerHost.coverage.helpers.js';
+
+const bareValue = (where: string) => where + ' an object, and a bare value was given in its place, so nothing was read from it. ' +
+  'A statement about earlier reader records is the field `earlierReaderRecords` of that object.';
 
 describe('a new history and a checkpoint of this release need no statement', () => {
   it('opens every door on a new history, and refuses the statement in words when the history is opened', async () => {
@@ -188,6 +194,19 @@ describe('an earlier checkpoint waits for the host to say what became of its rea
   });
 });
 
+describe('a statement given as a bare value is never left unread', () => {
+  it.each([['moved'], ['dropped'], [true], [1], [['moved']]])('refuses %j in place of the options in words, at restore and at open', async bare => {
+    const { host, checkpoint } = await hostBefore();
+    await expect(restoreOrderedHistory(create, identity, checkpoint.body, checkpoint.sha256, bare as never))
+      .rejects.toThrow(bareValue('The options of `restoreOrderedHistory` are'));
+    expect(() => openOrderedHistory(create(), identity, bare as never)).toThrow(bareValue('The options of `openOrderedHistory` are'));
+    // The sentence's advice, followed: the statement as the field of an object. The keys were respelled first.
+    host.respell(respelledKey);
+    const history = await restoreOrderedHistory(create, identity, checkpoint.body, checkpoint.sha256, { nativeUndo: true, earlierReaderRecords: 'moved' });
+    expect(deliver('ordinary', open('ordinary', history, host), host).acts).toEqual(['s21', 's22']);
+  });
+});
+
 describe('a receiver under its earlier format name', () => {
   it.each(DOORS.filter(door => door !== 'ordinary'))('%s is refused in words by its door', async door => {
     const history = openOrderedHistory(create(), identity, { nativeUndo: true });
@@ -264,6 +283,44 @@ describe('column history', () => {
       .rejects.toThrow(OTHER_VALUE);
   });
 
+  it.each([
+    ['a spread copy of the capsule', (capsule: Checkpoint) => ({ ...capsule })],
+    ['a copy made through JSON', (capsule: Checkpoint) => JSON.parse(JSON.stringify(capsule)) as Checkpoint],
+    ['a frozen copy', (capsule: Checkpoint) => Object.freeze({ body: capsule.body, sha256: capsule.sha256 })],
+  ])('refuses %s as it refuses the capsule itself: the wait is in the capsule\'s body', async (_what, copy) => {
+    const { host, options, capsule } = await columnBefore();
+    const before = host.snapshot();
+    host.counted.transactions = 0;
+    await expect(reopenColumnHistory(columnDefinition(), column, options, copy(capsule))).rejects.toThrow(WAITING);
+    expect(host.counted.transactions).toBe(0);
+    expect(host.snapshot()).toBe(before);
+  });
+
+  it.each([['moved'], ['dropped'], [true], [1], [['moved']]])('refuses the bare value %j given as the last argument in words, and takes the object after it', async bare => {
+    const { host, options, capsule } = await columnBefore();
+    host.counted.transactions = 0;
+    await expect(reopenColumnHistory(columnDefinition(), column, options, capsule, bare as never)).rejects.toThrow(bareValue('The last argument of `reopenColumnHistory` is'));
+    expect(host.counted.transactions).toBe(0);
+    host.respell(respelledKey);
+    // The sentence's advice, followed: the statement as the field of an object.
+    expect(await owed(await reopenColumnHistory(columnDefinition(), column, options, capsule, { earlierReaderRecords: 'moved' }))).toEqual(['s3']);
+  });
+
+  it('refuses a statement put among the reader options in words, at open and at reopen, and takes it as the last argument', async () => {
+    const { host, options, capsule } = await columnBefore();
+    const among = { ...options, earlierReaderRecords: 'moved' } as ColumnHistoryReader;
+    host.counted.transactions = 0;
+    expect(() => openColumnHistory(columnDefinition(), column, among)).toThrow(NEW_HISTORY);
+    await expect(reopenColumnHistory(columnDefinition(), column, among, capsule)).rejects.toThrow(
+      '`earlierReaderRecords` was given among the reader options of `reopenColumnHistory`, where it is not read. ' +
+      'Say it as the field `earlierReaderRecords` of an object given as the last argument.');
+    expect(host.counted.transactions).toBe(0);
+    host.respell(respelledKey);
+    expect(await owed(await reopenColumnHistory(columnDefinition(), column, options, capsule, { earlierReaderRecords: 'moved' }))).toEqual(['s3']);
+    // A new column history, opened without the option as the sentence says.
+    expect(typeof openColumnHistory(columnDefinition(), column, options).select).toBe('function');
+  });
+
   it('refuses a column history that is given no reader store, in words, at open and at reopen', async () => {
     const noStore = { current: () => grant } as unknown as ColumnHistoryReader;
     expect(() => openColumnHistory(columnDefinition(), column, noStore)).toThrow(NO_STORE);
@@ -307,7 +364,7 @@ describe('a typed host is asked for nothing', () => {
     const dropped: OrderedHistoryRestoreOptions = { earlierReaderRecords: 'dropped' };
     // @ts-expect-error another word is not a statement
     const kept: OrderedHistoryRestoreOptions = { earlierReaderRecords: 'kept' };
-    // @ts-expect-error a dashboard join has no start from the first act
+    // @ts-expect-error a dashboard join takes only 'moved'
     const joinDropped: DashboardJoinOptions = { mode: 'reopen-source', definition, identity, host, checkpoint, earlierReaderRecords: 'dropped' };
     // @ts-expect-error a new join source has no earlier reader records
     const created: DashboardJoinOptions = { mode: 'create-source', definition, identity, host, inboxId: 'inbox', earlierReaderRecords: 'moved' };

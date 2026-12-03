@@ -11,7 +11,7 @@ import { restoreNavigation } from './navigation.js';
 import { SIDE_ACT_KINDS, type Entry, type StreamIdentity } from './types.js';
 import { nativeEntries, nativeHistoryOwners } from './nativeEntries.js';
 import { ACTS_RECORDS } from '../formatNames.js';
-import { awaitStatement, refuseStatementOnNewHistory, RESTORE_REFUSALS, ruleReaderRecords, type EarlierReaderRecordsStatement } from './readerRecords.js';
+import { nameHistory, refuseStatementOnNewHistory, RESTORE_REFUSALS, ruleReaderRecords, statementIn, type EarlierReaderRecordsStatement } from './readerRecords.js';
 
 const CLEARED_KIND = 'clear';
 const UNCLASSIFIED_COMMIT_KIND = 'commit';
@@ -83,7 +83,7 @@ function open(session: InteractionSession, identity: StreamIdentity, rows: Entry
       return {body, sha256};
     },
   };
-  if (waiting) awaitStatement(history);
+  nameHistory(session, lineage, waiting);
   nativeEntries.set(history, rows);
   nativeHistoryOwners.set(history, Object.freeze({
     session, log, entries: rows, lineage, identity: scope, witness,
@@ -99,7 +99,7 @@ export function openOrderedHistory(session: InteractionSession, identity: Stream
   if (session.log.records.length || session.gaps().length || session.bookmarks().length || !(hydrateNavigation in session)) {
     throw new Error('ordered history requires a fresh native session');
   }
-  refuseStatementOnNewHistory(options);
+  refuseStatementOnNewHistory(options, 'The options of `openOrderedHistory` are');
   return open(session, identity, [], crypto.randomUUID(), options?.nativeUndo === true,
     options?.pathEventOrigins === true ? new OriginRecorder(0) : undefined);
 }
@@ -108,7 +108,7 @@ export function openOrderedHistory(session: InteractionSession, identity: Stream
 export async function restoreOrderedHistory(create: () => InteractionSession, identity: StreamIdentity,
   body: string, trustedDigest: string, options?: OrderedHistoryRestoreOptions): Promise<OrderedHistory> {
   return restore(create, identity, body, trustedDigest, undefined, options?.nativeUndo === true, options?.pathEventOrigins,
-    options?.earlierReaderRecords);
+    statementIn(options, 'The options of `restoreOrderedHistory` are'));
 }
 
 /** The column profile has already verified the only source/target data and definition delta. */

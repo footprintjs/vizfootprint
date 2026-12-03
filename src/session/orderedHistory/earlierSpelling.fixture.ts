@@ -3,9 +3,10 @@
  * in the earlier spelling, a checkpoint whose body names no reader records, and
  * receivers opened under the earlier format names.
  *
- * Tests take every earlier spelling from this file. The package source spells
- * none (`publicNames.test.mjs` at the root holds that), so this file and the
- * dashboard-join host fixture are exempt there by name.
+ * Tests take every earlier spelling from this file, and the dashboard-join
+ * tests from their host fixture. The package source spells none
+ * (`publicNames.test.mjs` at the root holds that), so these two files are
+ * exempt there by name.
  */
 import { digest, type Checkpoint } from './journal.js';
 

@@ -43,7 +43,7 @@ A door that is given no store, or one without a `transaction` method, is refused
 
 A reader finds its record only under its exact key. A key holds the history's lineage, and only a checkpoint carries a lineage from one process to the next, so a stored record is found again only after a restore. The checkpoint is therefore where this package learns which spelling the host's store was written under: its body names the reader records stored for its history, as `"readerRecords":{"name":"viz.acts","version":1}`. A body without the field was written by a release that spelled reader keys in another way. A reader opened on it without a check would look under the new spelling, find nothing and deliver every act again.
 
-A history restored from such a checkpoint waits. Every door that takes it and a reader store refuses in words before the store is read, and a checkpoint taken while it waits is still an earlier one. The host says once, where it restores, what became of the stored records:
+A history restored from such a checkpoint waits. Every door that takes it and a reader store refuses in words before the store is read, and a checkpoint taken while it waits is still an earlier one. The wait is kept with the two things a door reads to find a reader's record, the history's `session` and its `lineage`. A copy, a proxy or a host's own view of the history forwards both, so it waits as the history does. For the same reason a door refuses in words anything given as its history whose `session` and `lineage` are not those of one history this package opened or restored: it could not tell which reader records were stored for it. The host says once, where it restores, what became of the stored records:
 
 ```ts
 // The host respelled its stored keys as the table "Stored reader keys" in CHANGELOG.md says,
@@ -54,7 +54,7 @@ const reader = openHistoryReader(history, store, current);   // continues from i
 host.installPointer(await history.checkpoint());             // names its reader records: restore it with no option
 ```
 
-`'dropped'` says that the stored reader records were deleted and every receiver was emptied. Each reader then starts from the first act. This package cannot check either statement, because it finds a record only by its key. A host that says `'moved'` and did not respell its keys gets readers that find nothing and deliver every act again from the first one. The statement is refused in words on a new history, on a checkpoint that already names its reader records, and with any other value, so it does not stay in a host's code. `reopenColumnHistory` takes the same statement as its last argument. A dashboard join takes only `'moved'` (see `../columnHistory/publicJoin/README.md`).
+`'dropped'` says that the stored reader records were deleted and every receiver was emptied. Each reader then starts from the first act. This package cannot check either statement, because it finds a record only by its key. A host that says `'moved'` and did not respell its keys gets readers that find nothing and deliver every act again from the first one. The statement is refused in words on a new history, on a checkpoint that already names its reader records, and with any other value, so it does not stay in a host's code. It is the field of an object: a bare `'moved'` in place of the options is refused in words, never read as no statement. `reopenColumnHistory` takes the same statement as its last argument. A dashboard join takes only `'moved'` (see `../columnHistory/publicJoin/README.md`).
 
 ## Same-page selection reversal
 

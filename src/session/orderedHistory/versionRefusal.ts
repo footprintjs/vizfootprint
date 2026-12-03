@@ -4,6 +4,11 @@ import { RECEIVER_FORMATS, type ReceiverFormat } from '../formatNames.js';
 export const HISTORY_READER_FORMATS = Object.freeze(['native-match', 'native-undo', 'native-link'] as const);
 export const OMISSION_READER_FORMATS = Object.freeze(['value-omission'] as const);
 
+/** A refusal in words is thrown; undefined is no refusal. */
+export function refuse(words: string | undefined): void {
+  if (words) throw new Error(words);
+}
+
 /** Why a door cannot use what it was given as its reader store, or undefined when it has a `transaction` to call. */
 export function storeRefusal(store: unknown): string | undefined {
   if (typeof (store as { readonly transaction?: unknown } | null | undefined)?.transaction === 'function') return undefined;

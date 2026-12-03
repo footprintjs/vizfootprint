@@ -61,7 +61,9 @@ interface RespelledKeys {
   /**
    * Said once, with a checkpoint written before reader keys were spelled as this release spells them:
    * every stored reader key was respelled as the table "Stored reader keys" in CHANGELOG.md says.
-   * Refused in words with any other checkpoint and any other value. See `publicJoin/README.md`.
+   * Refused in words with any other checkpoint and any other value. The door cannot check the statement: said while
+   * the reader store still has its earlier keys, it opens a source whose reader finds no position and delivers every
+   * act again from the first one. See `publicJoin/README.md`.
    */
   readonly earlierReaderRecords?: 'moved';
 }

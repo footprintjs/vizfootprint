@@ -5,9 +5,12 @@
  * | host state | options | the door |
  * |---|---|---|
  * | earlier checkpoint and keys (source, successor) | no statement | rejects in words; store and custody not read; state equal |
+ * | the same, the checkpoint given as a spread copy, a copy through JSON, a frozen copy | no statement | the same |
  * | the same | 'dropped', another value | rejects in words: this door takes only 'moved' |
  * | the same | 'moved', nothing respelled, or the store respelled and the custody record not | rejects in words: the custody key |
+ * | a successor with everything respelled but one of `readerKey`, `transition.sourceReaderKey`, `transition.targetReaderKey` | 'moved' | rejects in words: the custody key (each of the three alone) |
  * | the same | 'moved', every stored key respelled | opens at the stored position, recovers the last acceptance, publishes |
+ * | a source with everything respelled but `key` inside one stored acceptance | 'moved' | opens; `accept` of that delivery rejects in words and accepts nothing; respelled, it is accepted |
  * | a checkpoint taken after the statement | 'moved' | rejects in words: not needed |
  * | a checkpoint of this release, or a new source | 'moved' | rejects in words |
  * | a checkpoint naming reader records of another version | any | rejects in words that say what this release reads |
@@ -31,7 +34,9 @@ const WAITING=says('The checkpoint given to this dashboard join was written befo
   RESPELL+" Then open the join again with `earlierReaderRecords: 'moved'`. "+
   'Until then the join is not opened, and neither the store nor the custody record is read.');
 const ONLY_MOVED=says("`earlierReaderRecords` at a dashboard join is 'moved', and another value was given. "+
-  'This door does not start a joined reader from the first act. '+RESPELL+" Then say 'moved'.");
+  'This door takes no statement that the stored reader records were dropped. '+RESPELL+" Then say 'moved'. "+
+  "Said while the reader store still has its earlier keys, 'moved' opens a source whose reader finds no position "+
+  'and delivers every act again from the first one.');
 const CUSTODY_KEY=says('The custody record of this stream names a reader key that is not spelled as this release spells reader keys, '+
   'so this release cannot match it to a stored reader. '+RESPELL);
 const NOT_NEEDED=says('`earlierReaderRecords` was given, and this checkpoint already names its reader records as viz.acts version 1, the ones this release reads. '+
@@ -59,7 +64,11 @@ async function earlierSource(h) {
   const open=(host,extra)=>openDashboardJoin({mode:'reopen-source',definition:def(),identity,host,checkpoint,...extra});
   // No statement: the words, and nothing read.
   await refusedUnread(h,host=>open(host),WAITING);
-  // This door has no start from the first act, and takes no other word.
+  // The wait is in the checkpoint's body: a copy of the checkpoint waits as the checkpoint does.
+  for (const copy of [{...checkpoint},JSON.parse(JSON.stringify(checkpoint)),Object.freeze({body:checkpoint.body,sha256:checkpoint.sha256})]) {
+    await refusedUnread(h,host=>open(host,{checkpoint:copy}),WAITING);
+  }
+  // This door takes only 'moved'.
   for (const earlierReaderRecords of ['dropped','kept',true]) await refusedUnread(h,host=>open(host,{earlierReaderRecords}),ONLY_MOVED);
   // 'moved' said before anything was respelled, then with the store respelled and the custody record not: the reason, in words.
   await assert.rejects(open(h.api,moved),CUSTODY_KEY);
@@ -75,6 +84,13 @@ async function earlierSource(h) {
   const reopened=await open(h.api,moved);
   assert.equal(reopened.status,'source');
   const last=Object.values(respelled.inbox).at(-1);
+  // One place left out of the respelling, the key inside a stored acceptance: the reader says so, and accepts nothing.
+  h.acceptanceKey(last.id,before.selected.readerKey);
+  const left=h.read();
+  await assert.rejects(reopened.owner.accept(last.id),says('The stored acceptance of this delivery names a reader key that is not spelled as this release spells reader keys, '+
+    'so it cannot be matched to this reader, and nothing was accepted. Respell `key` inside each stored acceptance as the table "Stored reader keys" in CHANGELOG.md of this package says.'));
+  assert.deepEqual(h.read(),left);
+  h.acceptanceKey(last.id,respelled.selected.readerKey);
   assert.equal(await reopened.owner.accept(last.id),'accepted');
   assert.deepEqual(h.read(),respelled);
   // The join publishes from it, and the successor's checkpoint names its reader records.
@@ -106,6 +122,18 @@ async function earlierSuccessor(h) {
   // Following the advice. The successor opens, and its next checkpoint needs no statement.
   h.respellStoredKeys();
   const respelled=h.read();
+  // Each of the three keys a successor's custody names is checked on its own: one left in its earlier spelling is refused in words.
+  for (const field of ['readerKey','sourceReaderKey','targetReaderKey']) {
+    const named=state=>field==='readerKey'?state.selected.readerKey:state.selected.transition[field];
+    assert.ok(h.spelledBefore(named(before)));
+    assert.ok(!h.spelledBefore(named(respelled)));
+    h.custodyKey(field,named(before));
+    const left=h.read();
+    await assert.rejects(open(h.api,moved),CUSTODY_KEY);
+    assert.deepEqual(h.read(),left);
+    h.custodyKey(field,named(respelled));
+    assert.deepEqual(h.read(),respelled);
+  }
   const admitted=await open(h.api,moved);
   assert.equal(admitted.status,'successor');
   assert.deepEqual(h.read(),respelled);

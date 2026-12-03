@@ -6,10 +6,15 @@ import type { DashboardJoinOptions, DashboardJoinSelection } from './contract.js
 /**
  * What this door says in words about reader keys stored before this release.
  *
- * A dashboard join has one way forward where a reader door has two. Its custody
- * record names the reader key, and its reader continues from the position that
- * record and the store fix, so the stored keys are respelled and the host says
- * `'moved'`. This door has no start from the first act.
+ * A dashboard join has one way forward where a reader door has two: the stored
+ * keys are respelled and the host says `'moved'`. Its custody record names the
+ * reader key, and this door takes no statement that the records were dropped.
+ *
+ * The door cannot check the statement. A source's position is only in the
+ * reader store, so `'moved'` said while the store still has its earlier keys
+ * opens a source whose reader finds no position and delivers every act again.
+ * A successor in that state is `unavailable`: its position is in the custody
+ * record's transition, and the store has to agree with it.
  */
 const respell = `Respell every stored reader key as ${STORED_KEYS_RECIPE} says, wherever the host wrote one: ` +
   'the keys of the reader store, `key` inside each stored acceptance and each stored delivery, ' +
@@ -22,7 +27,9 @@ const waiting =
   'Until then the join is not opened, and neither the store nor the custody record is read.';
 const onlyMoved =
   "`earlierReaderRecords` at a dashboard join is 'moved', and another value was given. " +
-  `This door does not start a joined reader from the first act. ${respell} Then say 'moved'.`;
+  `This door takes no statement that the stored reader records were dropped. ${respell} Then say 'moved'. ` +
+  "Said while the reader store still has its earlier keys, 'moved' opens a source whose reader finds no position " +
+  'and delivers every act again from the first one.';
 const custodyKey =
   'The custody record of this stream names a reader key that is not spelled as this release spells reader keys, ' +
   `so this release cannot match it to a stored reader. ${respell}`;
