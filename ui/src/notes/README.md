@@ -7,7 +7,8 @@ import { NoteCell, linkablesOf, mentionWorldOf } from 'vizfootprint-ui';
 
 const world = mentionWorldOf(state);
 const linkables = linkablesOf(state);
-{state.notes?.map((n) => <NoteCell key={n.id} note={n} world={world} linkables={linkables} by="you" onDescribe={(id, slot, record) => view.describe(`note:${id}`, slot, record)} /* answers { ok } or { ok: false, sentence } */ onSeek={(c) => view.seek(c)} />)}
+const tables = state.tables?.map((t) => t.name); // optional: lets the cell know a dashboard has several tables
+{state.notes?.map((n) => <NoteCell key={n.id} note={n} world={world} linkables={linkables} tables={tables} by="you" onDescribe={(id, slot, record) => view.describe(`note:${id}`, slot, record)} /* answers { ok } or { ok: false, sentence } */ onSeek={(c) => view.seek(c)} />)}
 ```
 
 ## The laws
@@ -21,8 +22,62 @@ const linkables = linkablesOf(state);
 - **The analyst's words can become a note.** "Add to dashboard" on a reply is a describe with the reply's text and refs, the analyst and its model as author, and a basis of the cursor and the live selections — so the note goes stale honestly when the selection moves, exactly like a caption. No claim level is invented for it: a level is the writer's, never the button's.
 - **Judged like the dashboard's words.** Nothing of a note is derived and its basis never states encodings; a note binds nothing.
 
+## Your own words as a link
+
+Type `[words](target)` and the words become the link: on save the brackets and the target leave the text, and one ref spans the words with that target — the shape an agent stores, through the same `describe` door; the commit's cause says who wrote it. The target is any mention the grammar above reads: `[the South](#s12)`, `[a good week](@[Start])`, `[coast](@coastal)`.
+
+```
+typed:   [3 orders](#s12) came from the South.
+stored:  text "3 orders came from the South."   refs [{ span: [0, 8], commit: 's12', label: … }]
+```
+
+- **Words** are one or more characters on one line, with no unescaped `[` or `]`. Inside them a backslash before `[`, `]`, `\`, `#` or `@` stands for that character.
+- **Outside a link, a backslash escapes the three characters that can start something: `[`, `#` and `@`.** `\[` is a literal bracket, and `\#1` or `\@team` are plain words that never become a link. A run of backslashes before one of them is halved (`\\[` is a backslash before a bracket that may open a link). A backslash anywhere else is itself.
+- **Anything that is not the whole form stays as typed**: `[x]`, `[](#s1)` (empty words), `[x] (#s1)`, `[x](#s1` are plain text, and a mention inside them is still a mention, as before. A link never sits inside a mention or another link.
+- A bare mention (`#s12`, `@[name]`) works exactly as before and still spans itself. One typed that names nothing is refused at save, as before, and the sentence now says how to keep it as words: "#1 names no commit the log holds — to keep it as plain words, type \#1".
+- Spans count UTF-16 code units, as the library's prose door does (an emoji is two).
+
+**Editing gives the notation back.** Opening a note writes each ref whose words are not a bare mention of its target as `[words](target)`, built from the record, so a note the analyst wrote opens the way a person types one. Literal brackets in stored words are escaped (`\[`), and so is a backslash before a `#` or `@`, so nothing turns into a link by itself. A renamed bookmark or saved selection is written by the name that reaches it now.
+
+**A note that opens can be saved unchanged, except for what a line named when it opened.** Every mention-shaped word the note leaves unlinked opens escaped (`ranked \#1 in sales`, `see \#s12`), because unescaped the save would link it or refuse it; the backslash is the honest price of a `#` that is not a link.
+
+**A link whose target no typed name reaches opens as plain words, with a line that names it, and the save keeps the words without it.** That is a commit this log does not hold, a bookmark no longer held, or one whose only name a saved selection takes or a link cannot type (`a]b`, after a rename). The line sits with the checks, in their words: "“@Gone”: the link it carried to bookmark “b9” cannot be kept: no name a link can type reaches it here; saving keeps the words without it". Nothing is rewritten until you save; Cancel leaves the note as it was.
+
+**Saving an opened note unchanged sends the same text and refs, except a link or a check the door refuses, which the cell names before the save** (see "A check the note already carried").
+
+**A note the notation cannot say does not open for editing.** That covers two cases:
+- two links that overlap (the library accepts them from an agent, and a typed link cannot sit inside another);
+- a link across a line.
+
+The cell says which one in a sentence. What a person can still do with such a note: read it, click each cited phrase (a click seeks the commit or applies the saved selection), and Remove it. What they cannot do: edit its words in this cell. To write it again, Remove it and type a new note.
+
+**Check this number.** For a link to a COMMIT whose words state one number, a checkbox "check this number: 3 in “3 orders”" sits under the words (a real checkbox, keyboard reachable, named with the number and the words). On, the saved ref carries `claim: { measure: 'rows', value }`, the value read from the words by the library's own digit rule (`vizfootprint/prose` · `wordsNumber`, over `digitRuns`), and every read then says whether the record holds it (`PhraseLink`). The digit rule reads digits, not signs, so `-3 change` offers a check of 3.
+
+Some words get a line instead of a checkbox:
+- words that hold two different numbers (`3 of 4`, `1.204`): "holds more than one number, so no single one can be checked";
+- words with no digit, a link to a bookmark or a saved selection, and a bare mention (whose only digits are the commit's id): nothing at all.
+
+A refusal from the session is shown as its own sentence, unchanged.
+
+**A claim follows its words, by one rule.** Untouched words keep the stored claim as stored, as long as the door reads them as agreeing (`3 of 4` keeps a stored 3). Edited words follow the rule freshly typed words follow:
+- no number, or several numbers, means no claim, and the same line shows ("3 orders" checked, edited to "3 of 4 orders": no box, no claim);
+- one number means a claim of it: the stored claim itself when it already says that number, otherwise the new value, keeping the stored table.
+
+Unchecking removes a claim. The checks follow their links while you type (the same words and target at the start and the end keep their checks), so adding a link elsewhere moves no check onto another link. Two exceptions:
+- one change that reorders several links at once (a paste over them) matches the links between by place, so a check can move with it, and the box shows where it now sits;
+- deleting a link and typing it again makes a new link: it starts unchecked, and an agent's own label on the old one is not carried.
+
+**A check the note already carried.** When a stored check is one the door would refuse, the cell shows one line for that link before any save, and the save sends the link without it:
+- a check on a bookmark or saved-selection link: "the check of 3 it carried cannot be kept: a number is checked only on a link to a commit, and this one links a bookmark; saving keeps the link without it";
+- a check naming no table on a dashboard with several, or naming a table it no longer holds;
+- a check this build cannot read.
+
+A stored check whose value the words do not state (3 on "5 orders") opens with its box OFF and the line "the stored check (3) does not match the words, so saving drops it". Nothing is rewritten to 5 by itself: ticking the box is the person's act, and it sends 5.
+
+**Several tables.** A check must name a table on a dashboard with more than one, which this cell cannot do yet. Where the host passes `tables` (`state.tables`, by name), the box is absent for every link, with one line: "this dashboard has several tables; a check must name one, which a note cannot do yet". A link whose stored check already names one of them keeps its box, labelled with the table. Where the host does not pass it (an older wire), the box is offered and the session refuses the save with its own sentence; the draft and the box are kept.
+
+**Limits.** Commit refs only, rows only, one number per link, no table chosen from the cell. Each change reads the draft once. One case stays slow: a draft of `@[` repeated, because the library's mention grammar (unchanged here, and what main ran at save) takes about 30 ms per read at 10,000 characters and 2 s at 100,000.
+
 ## Not here, on purpose
 
-No rich text, no per-cell formulas, no right-click linking yet (the picker and the mention grammar are the two doors).
-
-No "check this number" yet. A claim states a number about the commit a ref cites, and the door reads the number in the ref's span. A person's commit link is the mention `#s12`, and its span is the mention itself, whose only digits are the commit's id: a claim read from it would claim 12 rows for `#s12`, never the number the person wrote beside it. Offering it needs a way to tie the person's own words to the commit first (a span wider than the mention), which the mention grammar does not have.
+No rich text, no per-cell formulas, no right-click linking yet (the picker, the mention grammar and the typed link are the doors).

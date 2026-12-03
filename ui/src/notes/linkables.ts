@@ -17,6 +17,7 @@
  * from a wire that predates bookmark ids has no id to link, so it is offered by
  * its commit instead of by its name: the picker and the world stay in step.
  */
+import { bracketSafe } from 'vizfootprint/prose';
 import type { MentionWorld } from 'vizfootprint/prose';
 import type { SavedSelectionView, SessionViewState } from '../adapter/types.js';
 
@@ -33,10 +34,8 @@ function savedWords(s: SavedSelectionView): string {
   return s.conditions.map((c) => `${c.viewId}: ${c.field} ${c.kind}`).join(', ');
 }
 
-/** Can `@[name]` carry this name back out unchanged? The grammar stops at the first `]` or line break and trims the name. */
-export function bracketSafe(name: string): boolean {
-  return name.length > 0 && name === name.trim() && !/[\]\n]/.test(name);
-}
+/** Can `@[name]` carry this name back out unchanged? The prose door owns the rule (`vizfootprint/prose` · `bracketSafe`); the picker asks it. */
+export { bracketSafe };
 
 /** How many recent commits the picker lists (placeholder — the log is the full list, the picker is a reach). */
 export const RECENT_COMMITS = 12;

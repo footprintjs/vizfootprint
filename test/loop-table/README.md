@@ -11,7 +11,7 @@ One row is one gesture a person can make, or one act a door or a tool can perfor
 | column | the cell is `yes` when |
 |---|---|
 | recorded | the gesture adds an entry to the record every session keeps with no set-up by the host (the commit log, the bookmark store, the saved-selection store, the path events), the entry names the person, no entry it added names anyone else, and it keeps the reason whenever a door for the act is handed one. That holds for the agent's door too: when the agent's tool call for the same act is handed a reason and the agent's session keeps it nowhere, the cell is `no`. |
-| reaches the agent | one of the agent's four reading ports has news after the gesture, every fact the row lists (its `tells`) is in that news, and every chart the gesture reached through a link is named in it on the row of the selection that changed it: for each source whose clause into the chart changed, that source's newest row lists the chart in `reaches` with the response that clause now has, or, when the clause no longer reaches the chart, in `released` (a cleared row), or, when the news shows the row gone (a seek, an undo or a path move took the selection away), in the `reaches` of the row the agent held before the gesture, the answer `since` is asked of (`judge.ts · namedIn`); and every linked chart a filter now reaches carries, in the `views` the agent holds after `since`, a `rowCount` equal to that chart's own window count (`viewQuery`; absent where the window refuses; `judge.ts · viewsRead`), or, where that window marks its rows as not the rows the position saw (the data was replaced since, `notJudged`), no `rowCount` at all and a `time` that names the table in `notJudged` (`judge.ts · notJudgedRead`). Another selection's row naming the chart, or the chart's id said anywhere else, does not count. The ports are `viz.whats_here` with `since` (the one a host gets by default), and three a host turns on: the acts page (`viz.whats_here` with `of: ['acts']`), `viz.recent_acts` and `viz.selection_changes`. A `yes` that only those three give says so. |
+| reaches the agent | one of the agent's four reading ports has news after the gesture, every fact the row lists (its `tells`) is in that news, and every chart the gesture reached through a link is named in it on the row of the selection that changed it: for each source whose clause into the chart changed, that source's newest row lists the chart in `reaches` with the response that clause now has, or, when the clause no longer reaches the chart, in `released` (a cleared row), or, when the news shows the row gone (a seek, an undo or a path move took the selection away), in the `reaches` of the row the agent held before the gesture, the answer `since` is asked of (`judge.ts · namedIn`); and every linked chart a filter now reaches carries, in the `views` the agent holds after `since`, a `rowCount` equal to that chart's own window count (`viewQuery`; absent where the window refuses; `judge.ts · viewsRead`). Another selection's row naming the chart, or the chart's id said anywhere else, does not count. The ports are `viz.whats_here` with `since` (the one a host gets by default), and three a host turns on: the acts page (`viz.whats_here` with `of: ['acts']`), `viz.recent_acts` and `viz.selection_changes`. A `yes` that only those three give says so. |
 | the agent can do it | the one rule below. |
 | shows on screen | the gesture changes at least one part of the person's screen; every fact the row tells is said, in the screen's words, by a part that changed, and said there by the gesture: the part says it more often than it did before (a word the part already said does not count); every part the row says the gesture is about changed and says the facts the row names for it; the agent's calls reached the act (the column before is `yes`); and after them and the host's re-read every part of the agent's screen is the same as the person's, who acted aside. |
 
@@ -58,14 +58,14 @@ Three things the measurement leaves out on purpose, so that they are not mistake
 
 <!-- loop-table:start (printed from table.ts by readme.ts: do not edit by hand) -->
 
-## The table: 62 rows
+## The table: 65 rows
 
 | | yes | no | not applicable |
 |---|---|---|---|
-| recorded | 42 | 18 | 2 |
-| reaches the agent | 53 | 7 | 2 |
-| the agent can do it | 42 | 18 | 2 |
-| shows on screen | 39 | 20 | 3 |
+| recorded | 45 | 18 | 2 |
+| reaches the agent | 56 | 7 | 2 |
+| the agent can do it | 45 | 18 | 2 |
+| shows on screen | 42 | 20 | 3 |
 
 Gaps by card: L2 0, L3 31, L4 0, new 32.
 
@@ -106,6 +106,9 @@ Gaps by card: L2 0, L3 31, L4 0, new 32.
 | `note` | Write a note on the dashboard | yes | yes | yes | yes |
 | `phrase-seek` | Click a cited phrase in a note | **no** (L3) | yes | yes | yes |
 | `point-phrase` | Point at a cited phrase in a note | not applicable | not applicable | not applicable | not applicable |
+| `link-words` | Link words of a note to a commit, typing [words](#s1) | yes | yes | yes | yes |
+| `check-number` | Ask the record to check a number a linked phrase states | yes | yes | yes | yes |
+| `uncheck-number` | Take that check off | yes | yes | yes | yes |
 | `annotate` | Leave an annotation on a chart | yes | yes | yes | yes |
 | `analyze` | Run a declared analysis | yes | yes | yes | yes |
 | `add-column` | Add a computed column | yes | yes | **no** (new) | **no** (new) |
@@ -381,6 +384,27 @@ Gaps by card: L2 0, L3 31, L4 0, new 32.
 - the agent can do it: not applicable: pointing at a cited phrase is never an act on a screen shared with an agent: it tells the host (`ProseTextProps.onPoint`) and moves nothing (`ui/src/panels/PhraseLink.tsx`). Measured: no sequence of the port's tools reaches it: pointing is not an act a tool can make
 - shows on screen: not applicable: pointing at a cited phrase is never an act on a screen shared with an agent: it tells the host (`ProseTextProps.onPoint`) and moves nothing (`ui/src/panels/PhraseLink.tsx`). Measured: no tool call to show; a pointer and the focus on a cited phrase: the host is told 2 times, and nothing seeks
 
+**`link-words`** Link words of a note to a commit, typing [words](#s1)
+
+- recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
+- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: unavailable before the gesture (unsupported-value); since: notes, time, paths moved
+- the agent can do it: yes. 1 call (viz.dispatch describe) ends in the person's state; every entry it added names agent; it also leaves basis (what an agent's words rest on, which the library demands of an agent only): notes.prose.record is {"text":"3 orders came from the South.","author":"who","refs":[{"span":[0,8],"commit":"s1","label":"region — the South"}]} for the person and {"text":"3 orders came from the South.","author":"who","basis":{},"refs":[{"span":[0,8],"commit":"s1","label":"region — the South"}]} for the agent (the same at commits.value)
+- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, note n1; note n1 says what was done
+
+**`check-number`** Ask the record to check a number a linked phrase states
+
+- recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
+- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: unavailable before the gesture (unsupported-value); since: notes, time, paths moved
+- the agent can do it: yes. 1 call (viz.dispatch describe) ends in the person's state; every entry it added names agent; it also leaves basis (what an agent's words rest on, which the library demands of an agent only): notes.prose.record is {"text":"3 orders came from the South.","author":"who","refs":[{"span":[0,8],"commit":"s1","claim":{"measure":"rows","value":3}}]} for the person and {"text":"3 orders came from the South.","author":"who","basis":{},"refs":[{"span":[0,8],"commit":"s1","claim":{"measure":"rows","value":3}}]} for the agent (the same at commits.value)
+- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, note n1; note n1 says what was done
+
+**`uncheck-number`** Take that check off
+
+- recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
+- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: unavailable before the gesture (unsupported-value); since: notes, time, paths moved
+- the agent can do it: yes. 1 call (viz.dispatch describe) ends in the person's state; every entry it added names agent; it also leaves basis (what an agent's words rest on, which the library demands of an agent only): notes.prose.record is {"text":"3 orders came from the South.","author":"who","refs":[{"span":[0,8],"commit":"s1"}]} for the person and {"text":"3 orders came from the South.","author":"who","basis":{},"refs":[{"span":[0,8],"commit":"s1"}]} for the agent (the same at commits.value)
+- shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, note n1; note n1, commit log say what was done
+
 **`annotate`** Leave an annotation on a chart
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: annotate by user
@@ -578,12 +602,12 @@ Gaps by card: L2 0, L3 31, L4 0, new 32.
 | session: the session's own doors | `src/session/session.ts · interface InteractionSession` | 54 | 21 | 33 | 0 |
 | callback: what a renderer can say to its host | `ui/src/contract/types.ts · interface RendererCallbacks` | 4 | 4 | 0 | 0 |
 | emission: the kinds of selection a renderer can emit | `ui/src/contract/types.ts · type EmissionKind` | 5 | 5 | 0 | 0 |
-| prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker` | 119 | 89 | 28 | 2 |
+| prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker` | 120 | 90 | 28 | 2 |
 | tool: the agent's tools | `vizfootprint/agent · vizToolDescriptors({ selectionHistory: true }) and openRecentActs(...).descriptor()` | 11 | 6 | 5 | 0 |
 | enum: every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...) | `the same descriptors · every `enum` of every tool's inputSchema` | 39 | 31 | 3 | 5 |
 | act: the kinds of act the ordered journal names | `vizfootprint/session · ORDERED_ACT_KINDS` | 20 | 19 | 1 | 0 |
 
-Rows with no registry member filed under them (see "Parts with no registry"): `vertical-drag`, `legend-click`, `table-sort`, `reencode-after-many`, `go-back-replaced`.
+Rows with no registry member filed under them (see "Parts with no registry"): `vertical-drag`, `legend-click`, `table-sort`, `reencode-after-many`, `link-words`, `uncheck-number`, `go-back-replaced`.
 
 ### Registry members that are not an act
 

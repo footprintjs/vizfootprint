@@ -49,12 +49,14 @@ export function useNoteCells(input: {
   // the world and the picker list are keyed on the slices they read, so an idle poll does not rebuild them
   const world = useMemo(() => mentionWorldOf(state), [state.commits, state.bookmarks, state.saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const linkables = useMemo(() => linkablesOf(state), [state.commits, state.bookmarks, state.saved, state.selections]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the tables at the cursor, by name: a check must name one on a dashboard with several, which a note cannot do yet
+  const tables = useMemo(() => state.tables?.map((t) => t.name), [state.tables]);
   const [fresh, setFresh] = useState<readonly string[]>([]);
 
   const describeNote = (id: string, slot: 'title' | 'caption', record: Readonly<Record<string, unknown>> | null) =>
     view.describe(`note:${id}`, slot, record, record === null ? `clear the ${slot} of note ${id}` : `write note ${id}`);
 
-  const shared = { world, linkables, readOnly, by, describeCommit: anchors.describeCommit, onSeek: anchors.onSeek, onBookmark: anchors.onBookmark, onSaved: anchors.onSaved };
+  const shared = { world, linkables, tables, readOnly, by, describeCommit: anchors.describeCommit, onSeek: anchors.onSeek, onBookmark: anchors.onBookmark, onSaved: anchors.onSaved };
   const saved = new Set((state.notes ?? []).map((n) => n.id));
 
   const cells: CockpitChart[] = [
