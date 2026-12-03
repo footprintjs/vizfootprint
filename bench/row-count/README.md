@@ -35,9 +35,9 @@ the max under 20 samples, the p95 above it.
 `table.md` beside this file is the last run, stamped with the commit it ran
 against. On that run, a count over 100,000 rows cost about 4 ms on the memory
 engine, so the first read after a brush grew by roughly N × 4 ms: 21 ms
-against 4 ms at 4 charts, 65 ms against 4 ms at 16, 251 ms against 5 ms at
-64. At 1,000 rows the same reads were 0.5 against 0.4 ms, 1.1 against 0.4 ms
-and 5.2 against 2.0 ms. The second read at a position cost the same with
+against 4 ms at 4 charts, 66 ms against 4 ms at 16, 267 ms against 6 ms at
+64. At 1,000 rows the same reads were 0.5 against 0.4 ms, 1.2 against 0.4 ms
+and 5.0 against 2.2 ms. The second read at a position cost the same with
 counts as without, at every shape. These are one laptop's numbers under node,
 with a garbage collection between samples; a browser's or a server's will
 differ, and the ratio between two rows is the finding.
