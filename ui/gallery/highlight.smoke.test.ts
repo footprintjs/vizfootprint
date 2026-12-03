@@ -17,6 +17,15 @@
  *
  * The numbers the hatch was chosen by are in `src/charts/share/README.md`;
  * this file keeps two placements of them from drifting.
+ *
+ * THE BROWSER IS LAUNCHED FOR GPU RASTER ({@link GPU_RASTER}). The uneven hatch
+ * at 45° is a GPU raster defect: in Chromium's software raster, which the
+ * headless shell uses by default, the old hatch passes every evenness line
+ * below. In GPU raster this hatch reads 44.7 to 47.4 against the known zero; in
+ * software raster at device scale 1 it reads 39.1 to 40.5 (a 1px line is drawn
+ * lighter there), so a run that fell back to software raster fails the floor
+ * of 40 and says so with its numbers. A hatch at half strength reads 19.4 to
+ * 23.8 in both.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { chromium, type Browser } from 'playwright-core';
@@ -26,6 +35,9 @@ import { readHatches, type HatchRead } from './hatchPixels.js';
 
 const CHROME = process.env['VZF_CHROME']; // unset ⇒ playwright-core launches the headless shell it installed
 
+/** GPU raster through SwiftShader, so the run needs no graphics card. */
+const GPU_RASTER = ['--use-angle=swiftshader', '--enable-gpu-rasterization', '--ignore-gpu-blocklist'];
+
 const spread = (values: readonly number[]): number => Math.max(...values) - Math.min(...values);
 
 describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('the hatch of a part that is not known, in pixels (real headless Chromium)', () => {
@@ -34,7 +46,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('the hatch of a par
 
   beforeAll(async () => {
     handle = await startGallery({ port: 0 });
-    browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
+    browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true, args: GPU_RASTER });
   }, 180_000);
 
   afterAll(async () => {

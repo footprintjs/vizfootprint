@@ -246,7 +246,10 @@ highlight keeps, on the same fixed edges as the totals.
 
 ## The hatch in pixels
 
-Measured in Chromium, by screenshot, for this folder's drawing as it is. Luma
+Measured in Chrome with GPU raster, by screenshot, for this folder's drawing
+as it is. Chromium's software raster, which `chrome-headless-shell` uses
+unless it is launched for GPU raster, reads differently at device scale 1:
+see Known limits. Luma
 is 0.2126 R + 0.7152 G + 0.0722 B of 255; a mark's area is taken 2px inside
 its box. Bar chart and histogram, light and dark, 240, 420 and 760px wide,
 eight marks (`40, 31, 22, 37, 26, 34, 29, 38`), the first sent `0` and seven
@@ -255,11 +258,12 @@ not known.
 | what | measured |
 |---|---|
 | placements | 20 per chart: offsets of 0, 0.25, 0.5 and 0.75px in x and in y at its own size, and scales of 0.99, 0.998, 1.002 and 1.01; each at device scale 1, 1.25, 1.5 and 2 |
-| mean luma of two hatched marks of one chart, furthest apart | 0.42 or less in every histogram and in the bar charts of 420 and 760px; 1.00 to 1.21 in the 240px bar chart (bars 17px wide) |
+| mean luma of two hatched marks of one chart, furthest apart | 0.42 or less in every histogram and in the bar charts of 420 and 760px; 1.00 to 1.21 in the 240px bar chart, which is not the hatch: that chart prints its note about crowded marks across the foot of its bars, and with no hatch at all its bars read 0.97 to 1.09 apart |
 | mean luma of one mark in two placements, furthest apart | 0.49 |
 | every hatched mark, every placement, all four device scales | 173.4 to 174.7 light, 80.1 to 81.5 dark |
 | a hatched mark against the known zero beside it | 45 to 46 light, 46 to 48 dark |
 | the strongest hatch pixel of a mark against that mark's fill | 12.95:1 light, 13.29:1 dark, in every one of the 6,720 marks read |
+| the strongest pixel of each pixel row of a hatched mark, device scale 1 | 3.13:1 in the weakest row and 6.60:1 in the median row, light; 4.39:1 and 8.03:1, dark. From device scale 1.25 up every row reaches 12.95:1 light and 13.29:1 dark |
 | a chart under one line of this library's text (15px on a 22.5px line), half a pixel down | 174.1 to 174.3, 12.95:1; the same chart on a whole pixel 174.1 to 174.4 |
 | a chart in `<ChartFrame>`, box 322.66 by 257.5px (three fluid columns of 1000px under that caption), device scale 1 | furthest apart inside one chart 0.14 to 0.43; 12.95:1 light, 13.29:1 dark |
 
@@ -276,7 +280,9 @@ more.
 
 `ui/gallery/highlight.smoke.test.ts` holds two of these placements (half a
 pixel down, and the frame) against a chart on a whole pixel, at device scale
-1 and 2, on the gallery's `/highlight` page.
+1 and 2, on the gallery's `/highlight` page. It launches the browser for GPU
+raster, because the uneven hatch at 45° shows there and not in the software
+raster.
 
 ## Known limits
 
@@ -314,3 +320,12 @@ pixel down, and the frame) against a chart on a whole pixel, at device scale
 - The focus ring over the hatch was measured in Chromium only.
 - No screen reader was run. The names and the hidden share elements are
   checked in the markup only.
+- In Chromium's software raster a 1px line is drawn lighter at device scale 1
+  while the chart is drawn at its own size or under it. A hatched mark reads
+  179.5 to 179.8 there (73.5 to 73.9 dark) and 173.4 to 174.0 (79.3 to 80.6
+  dark) on a chart drawn a little over its size; against the known zero that
+  is 39.1 to 40.5 at its own size, not 45.1 to 47.1. Marks of one chart stay
+  within 1.4 of each other; two charts either side of their own size are 5 to
+  7 apart. At device scale 1.25, 1.5 and 2 there is no such step.
+- On marks under about 10px wide a mark holds too few lines to average:
+  histogram bins 6px wide read 2.9 to 5.1 apart inside one chart.
