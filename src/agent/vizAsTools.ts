@@ -23,8 +23,6 @@
  * data and never reaches the instruction channel.
  */
 
-import { PROSE_SLOTS } from '../prose/index.js';
-import type { ProseSlot } from '../prose/index.js';
 import type { Actor, Cause } from '../cause/index.js';
 import type { AgentCallIdentity } from '../log/index.js';
 import { parseAgentCall } from '../log/agentCall.js';
@@ -34,7 +32,7 @@ import { selectionHistoryTool, type SelectionHistoryTool } from './selectionChan
 export type { VizPortRefusal, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
 import { DISPATCH_VERBS } from '../def/index.js';
 import type { InteractionSession } from '../session/index.js';
-import type { CellValues, DispatchAction, DispatchResult, AnalysisCommit, FilterRange, ProposeChartResult, WalkAsk, WhyTarget } from '../session/index.js';
+import type { CellValues, DispatchAction, DispatchResult, AnalysisCommit, FilterRange, ProposeChartResult, WalkAsk } from '../session/index.js';
 import { SURFACE_PARTS, SURFACE_PART_NAMES } from './surfaceParts.js';
 import { openPathEventPager } from './pathEventPaging/pager.js';
 import { pathEventDescriptor } from './pathEventPaging/request.js';
@@ -46,6 +44,7 @@ import { overviewRefusal } from './overviewBudget/wire.js';
 import { analysisResultProjector } from './compactAnalysis.js';
 import type { VizCompactAnalysisResult } from './compactAnalysis.js';
 import { catalog } from './toolMenu/catalog.js';
+import { coerceWhyTarget } from './toolCall/whyTarget.js';
 export { vizToolDescriptors, vizToolNames } from './toolMenu/catalog.js';
 export type { VizDescriptorOptions } from './toolMenu/catalog.js';
 
@@ -84,29 +83,6 @@ export type VizProposeChartResult =
       readonly fdrStep: Extract<ProposeChartResult, { ok: true }>['fdrStep'];
     }
   | { readonly ok: false; readonly gap: Extract<ProposeChartResult, { ok: false }>['gap'] };
-
-/** Coerce a raw tool `target` into a typed {@link WhyTarget} (Mode B fire-time validation). */
-function coerceWhyTarget(raw: unknown): WhyTarget | { error: string } {
-  if (typeof raw === 'string') return { kind: 'column', column: raw };
-  if (raw !== null && typeof raw === 'object') {
-    const o = raw as Record<string, unknown>;
-    if (typeof o['column'] === 'string') return { kind: 'column', column: o['column'] };
-    if (typeof o['analysisId'] === 'string') return { kind: 'hypothesis', analysisId: o['analysisId'] };
-    if (typeof o['viewId'] === 'string' && typeof o['slot'] === 'string' && (PROSE_SLOTS as readonly string[]).includes(o['slot'])) {
-      return { kind: 'prose', viewId: o['viewId'], slot: o['slot'] as ProseSlot };
-    }
-    // the two view-shaped kinds name themselves: a bare { viewId } is ambiguous
-    // between what a view HOLDS and what it SHOWS, and a door does not guess
-    if (typeof o['viewId'] === 'string' && (o['kind'] === 'selection' || o['kind'] === 'chart')) {
-      return { kind: o['kind'], viewId: o['viewId'] };
-    }
-  }
-  return {
-    error:
-      'why requires target: a column name (string), { column }, { analysisId }, { viewId, slot } for a view\'s words, ' +
-      '{ kind: "selection", viewId } for what a view holds, or { kind: "chart", viewId } for what a view shows',
-  };
-}
 
 /**
  * TL-1 — the one honesty line every hiding action carries back, verbatim (an
