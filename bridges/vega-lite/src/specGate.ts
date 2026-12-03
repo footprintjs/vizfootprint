@@ -128,7 +128,7 @@ interface SpecShape {
   readonly data?: unknown;
 }
 
-/** Format the core gate's detected transforms into bridge-v1 hello names (`bin`, `bin(x)`, …). */
+/** Format the core gate's detected transforms into the hello names of bridge v1 (`bin`, `bin(x)`, …). */
 function transformNames(facts: SpecShapeFacts): string[] {
   return facts.transforms.map((t) => (t.channel ? `${t.op}(${t.channel})` : t.op));
 }
@@ -165,7 +165,7 @@ export function validateVegaLiteSpec(spec: TopLevelSpec): SpecGateResult {
   const notes: string[] = [];
 
   // The SHAPE facts (composition / transforms / mark / opacity / inline-data)
-  // come from the CORE gate — single detection, bridge-v1 wording (D28).
+  // come from the CORE gate — single detection, the wording of bridge v1 (D28).
   const facts = analyzeSpecShape(spec);
 
   // ── multi-view composition: honestly out of v1, never a silent subset ──
