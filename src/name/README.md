@@ -193,9 +193,14 @@ properties, what `Object.prototype` holds, an array's non-index properties,
 which of the two plain prototypes an object has, an array subclass against an
 array, a getter against the value it returns, a proxy against the object its
 traps describe, and identity (one object reached twice against two equal
-copies). Under a definition's reading (rule 8) one merge more: (g) two
-functions of one name, whatever their bodies (the revision's stated limit).
-Every other difference changes the text, and so the name.
+copies). Under a definition's reading (rule 8) two more, and (e) never
+reaches bytes: (g) two functions of one name: only `name` is read, never the
+body (the revision's stated limit), the function's other own properties or its
+prototype (a function that carries a callable `toJSON` is what that returns,
+by (e)); (h) two `Uint8Array`s that hold the same bytes: their realm, a Node
+`Buffer` against a `Uint8Array`, a view into a larger buffer against a copy,
+their own non-index properties and any `toJSON` are not read. Every other
+difference changes the text, and so the name.
 
 On JSON data with finite numbers the text equals RFC 8785, foottrace's
 `canonicalizeJson`, and the library's older `stableJson` (all three are tested
