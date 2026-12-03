@@ -607,9 +607,13 @@ source table's provider was asked ONCE for every near column together —
 read takes (`ask`), so each column's values and the count come from one scan
 cut at one extent — and each column's near values, deduplicated with
 `null`/`undefined` dropped (a null key joins nothing), are that far column's
-IN-list; the engine's own `count` rides as `via.rows`. Two consumers over one
+IN-list; the engine's own `count` rides as `via.rows`. When the engine
+refuses that joint ask (a near column is not there yet, say a formula that
+lands later), each near column is asked on its own, so each relation gets the
+answer it gets alone: the absent column's relation is refused in the engine's
+words, naming it, and every other relation travels. Two consumers over one
 far table share one ask. So one gesture costs one projection on the
-source's engine — the number the bench in `bench/via/README.md` produced,
+source's engine (one more per near column when the joint ask is refused) — the number the bench in `bench/via/README.md` produced,
 quoted there and nowhere else. The near columns asked are those of EVERY
 relation the source's table has (`projectedRelations.ts` · `nearColumnsOf`),
 whether or not an edge carries the clause at that moment: a later `link`

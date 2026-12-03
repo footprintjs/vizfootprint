@@ -8,9 +8,9 @@
  * the physical table and derived slots `ask` reads at the cursor, the clause,
  * how far a stamped source is folded and where it keeps counts, and the data
  * versions. Every value is written with its type (`1` and `'1'`, a Date and
- * its ISO text, `null` and `NaN` are different keys). A value that is not a
- * primitive, a plain object, an array or a Date gets a key no other landing
- * shares: the pass folds that landing on its own rather than guess.
+ * its ISO text, `null` and `NaN` are different keys). Any other value (a
+ * symbol, a Map, a RegExp, a function, a class instance) gets a key no other
+ * landing shares: the pass folds that landing on its own rather than guess.
  */
 import type { PredicateClause } from '../data/index.js';
 
@@ -29,6 +29,7 @@ class NoKey extends Error {}
 
 /** One value with its type, keys sorted; throws {@link NoKey} on a value it cannot tell apart from another. */
 function typed(v: unknown): unknown {
+  if (typeof v === 'symbol') throw new NoKey(); // two symbols with one description are two values
   if (v === null || (typeof v !== 'object' && typeof v !== 'function')) return [typeof v, v === null ? 'null' : String(v)];
   if (v instanceof Date) return ['date', String(v.getTime())];
   if (Array.isArray(v)) return ['array', v.map(typed)];

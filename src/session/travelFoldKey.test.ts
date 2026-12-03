@@ -8,7 +8,7 @@
  * | marks in another order, or repeated | equal |
  * | another table, physical table, slot, clause value, extent or version | different |
  * | `1` against `'1'`, `null` against `NaN`, a Date against its ISO text | different |
- * | a clause value that is a Map, a RegExp or a function | a fresh key each time, shared with nothing (folded on its own) |
+ * | a clause value that is a Map, a RegExp, a function or a symbol (two with one description are two values) | a fresh key each time, shared with nothing (folded on its own) |
  * | an object with no prototype | keyed like a plain object |
  */
 import { describe, expect, it } from 'vitest';
@@ -51,6 +51,9 @@ describe('travelFoldKey', () => {
     expect(travelFoldKey(withValue(m))).not.toBe(travelFoldKey(withValue(m)));
     expect(travelFoldKey(withValue(/x/))).toMatch(/^unshared:/);
     expect(travelFoldKey(withValue(() => 1))).toMatch(/^unshared:/);
+    expect(travelFoldKey(withValue(Symbol('a')))).not.toBe(travelFoldKey(withValue(Symbol('a'))));
+    const one = Symbol('a');
+    expect(travelFoldKey(withValue(one))).toMatch(/^unshared:/);
     const bare = Object.assign(Object.create(null) as object, { a: 1 });
     expect(travelFoldKey(withValue(bare))).toBe(travelFoldKey(withValue({ a: 1 })));
   });

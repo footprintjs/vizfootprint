@@ -46,6 +46,13 @@ travel asks once per selection for every near column, and a replay pass
 reuses a fold for the same question). Median ms (max); 7 repetitions, 3 where
 rows × selections > 30,000,000. Every cell is in `table.md`.
 
+**Compare cells only within one run.** On a machine running other work the
+same arm moved by up to 3 times between runs (an independent reader's runs of
+these arms, and this bench's own first run against this one: the before-125
+cell for 30,000 rows, 5 relations, 30 selections read 16.3 ms there and 3.7 ms
+here). The direction and the ratios within a run held; the milliseconds are
+this run's.
+
 | engine | rows | R | S | before-125 | main | fixed |
 |---|---|---|---|---|---|---|
 | memory | 30,000 | 5 | 30 | 3.7 (7.4) | 62.6 (73.6) | 19.5 (23.8) |
@@ -80,7 +87,10 @@ repeated 3 times: 22.0 s (max 22.5) / 23.0 s (max 25.5) / 5.4 s (max 6.9).
 - **Fixed, the R factor is gone.** `session.ts` · `foldTravel` makes ONE ask
   per selection, projecting every near column, and splits the reply into one
   fold per column: the values and count of every column still come from one
-  scan cut at one extent. With distinct picks, which no reuse can help,
+  scan cut at one extent. When the engine refuses the joint ask (a near
+  column not there yet), each column is asked on its own, so each relation
+  answers as it does alone; that extra cost is paid only then, and these arms
+  never reach it. With distinct picks, which no reuse can help,
   30,000 rows and 5 relations replay 1,000 selections in 708 ms against
   3,844 ms on main. The 1-relation rows barely move at S = 100 (51 → 43 ms),
   because one relation was already one ask.

@@ -26,6 +26,7 @@
  * | P3 the log ends on a landing; a host listens on the selection port while a replay publishes | — | the listener reads the walk's set (the pass folds the last record before publication) |
  * | P4 one brush landed twice on a growing table, at stamps 4 and 6, then another brush; replay | — | each landing gets its own fold (the pass reuses a fold only for the same clause AND extent): the second reads k2…k5, the first k2, k3 — the walk's sets |
  * | P5 one formula name defined, brushed, defined again another way, brushed with the same clause, then another brush; replay | — | the two landings ask two questions (the formula's slot is part of the reuse key): each position reads the walk's set |
+ * | P6 a refresh lands DURING a replay, between two landings of one clause (not growing), the second then replaced | — | the second landing is folded at the new versions, over the new rows (the data versions are part of the reuse key) |
  * | M1 the travel is worked out once per position and reused; then a refresh lands a `units` column on the consumer's table | — | the next synchronous read judges the clause on that column (the reuse is keyed by the data versions) |
  * | W1 brush 1, brush 2, a refresh that moves `k`, an engine-side door at the tip, then a seek back to brush 1 | — | the window, as stated: a synchronous read serves brush 1's set over the old rows (a door folds again only the selections live where it runs) and a replay serves the new; an engine-side door at brush 1 ends it, and both agree |
  */
@@ -435,6 +436,46 @@ describe('P5 the replay pass reuses a fold only under the same columns', () => {
     const one = travelledKeys(s);
     s.seek(second);
     expect(travelledKeys(s), 'the two definitions select different rows').not.toEqual(one);
+  });
+});
+
+describe('P6 the replay pass reuses a fold only at the same data versions', () => {
+  it('P6 a refresh lands between two landings of one clause while the replay folds them: the second is folded over the new rows', async () => {
+    const plain = { ...(growingDef() as unknown as Record<string, unknown>) } as { data: Record<string, { source?: Record<string, unknown> }> };
+    const d = { ...plain, data: { ...plain.data, sales: { ...plain.data['sales'], source: { format: 'rows', via: 'http', at: 'https://example.test/sales' } } } } as unknown as DashboardDef;
+    const walked = carrierOf({ sales: FIRST });
+    const dash = await buildDashboardAsync(d, { sources: [walked.carrier] });
+    const s = dash.createSession();
+    await act(s, brush([20, 40])); // b, d: k2, k3
+    walked.land('sales', [...FIRST, ...MORE]);
+    await dash.refresh(['sales']);
+    const second = await act(s, brush([20, 40])); // the same clause over the new rows: k2…k5
+    await act(s, brush([0, 15])); // replaces it, so no door at the head folds the second landing again
+    expect((s.seek(second), travelledKeys(s))).toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3', 'k4', 'k5'] }]);
+
+    // the replay starts on the first rows; the rows move after its first engine ask, before its second
+    const replayed = carrierOf({ sales: FIRST });
+    const fd = await buildDashboardAsync(d, { sources: [replayed.carrier] });
+    const f = fd.createSession();
+    const runtime = (f as unknown as { runtime: { providerFor(t: string): { evaluate: (...a: unknown[]) => Promise<unknown> } | undefined } }).runtime;
+    const providerFor = runtime.providerFor.bind(runtime);
+    let asks = 0;
+    runtime.providerFor = (table: string) => {
+      const p = providerFor(table);
+      if (table !== 'sales' || p === undefined) return p;
+      return { ...p, evaluate: async (...a: unknown[]) => {
+        const answer = await p.evaluate(...a);
+        const options = a[2] as { columns?: readonly string[] } | undefined;
+        if (options?.columns?.includes('k') && (asks += 1) === 1) {
+          replayed.land('sales', [...FIRST, ...MORE]);
+          await fd.refresh(['sales']);
+        }
+        return answer;
+      } };
+    };
+    expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
+    f.seek(second);
+    expect(travelledKeys(f)).toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3', 'k4', 'k5'] }]);
   });
 });
 
