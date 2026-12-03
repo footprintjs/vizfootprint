@@ -5,9 +5,13 @@ import { SURFACE_PARTS } from '../surfaceParts.js';
  * WHY A BUDGETED OVERVIEW, A PAGING OVERVIEW OR A PATH-EVENT PAGE WAS REFUSED.
  *
  * A cause is data. This file is the one owner of the words: every sentence
- * these three routes can put in a refusal's `detail` is written here, once.
- * A caller that holds no grant is never given one (`./README.md`, "A refusal
- * says why").
+ * these three routes put in a refusal's `detail` once they have read the
+ * grant is written here, once. A caller that holds no grant is never given
+ * a sentence of this file (`./README.md`, "A refusal says why"). Two
+ * refusals keep their own words: `viz.paths` refuses a call context that is
+ * not a call identity before it reads the grant, in the words of
+ * `../../log/agentCall.ts`, as it did before this file; and an acts page
+ * answers in its own.
  *
  * Text the caller sent reaches a sentence only through `../quoted.ts`: an
  * argument name or a part name is cut, escaped and counted there. A number, a

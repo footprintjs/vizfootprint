@@ -22,6 +22,7 @@
  * | B, P    | `of` is not a plain list of strings                                           | bare                  | `detail`: the parts that exist                                   |
  * | B, P    | `of` names an unknown part                                                    | bare                  | `detail`: the name (quoted), and the parts that exist            |
  * | B, P    | the host's call context has no `toolCallId`                                   | bare, no gap row      | `detail`: only the host can correct it; no gap row               |
+ * | E       | the host's call context is not a call identity, with or without a grant       | `PAYLOAD_INVALID`, the ordinary port's `detail`, a gap row; the grant not read | the same      |
  * | B, P    | the answer does not fit the budget (700 bytes, `{ of: ['asOf'] }`)            | bare                  | `detail`: the budget in bytes; only the host can raise it        |
  * | B, P    | the budget is smaller than the refusal with its sentence (from 50 bytes up)   | bare                  | bare: a refusal fits the budget too                              |
  * | B       | a delta from a held position does not fit the budget                          | bare                  | bare. Not covered here (`public.test.mjs` pins it)               |
@@ -146,6 +147,25 @@ describe('a caller with no grant learns nothing: every answer is the same bare b
       expect(text(await page(f.ports.P, after))).toBe(BARE_PAGE);
       for (const [what, args] of pageArgs(after)) expect(text(await f.ports.P.call('viz.paths', args)), what).toBe(BARE_PAGE);
     });
+  });
+
+  it('E: a call context that is not a call identity is refused before the grant is read, as on 3.0.0, with or without a grant', async () => {
+    const f = await open();
+    const { after } = (await overview(f.ports.P)).pathEventsPage;
+    let reads = 0;
+    const port = f.portFor(16000, () => { reads++; return f.current(); });
+    const refusedIdentity = (detail, ts) => ({ ok: false, reason: 'PAYLOAD_INVALID', detail,
+      gap: { code: 'guard-failed', op: 'toolCall', detail, target: 'viz.paths', ts } });
+    const noToolCallId = 'agentCall must carry a non-empty toolCallId';
+    for (const [withdrawn, start] of [[false, 0], [true, 3]]) {
+      if (withdrawn) f.grant(undefined);
+      expect(await port.call('viz.paths', { action: 'events', after }, {})).toStrictEqual(refusedIdentity(noToolCallId, start));
+      expect(await port.call('viz.paths', { action: 'events', after }, { toolCallId: '   ' })).toStrictEqual(refusedIdentity(noToolCallId, start + 1));
+      expect(await port.call('viz.paths', { action: 'events', after }, { toolCallId: 'c', runId: '' }))
+        .toStrictEqual(refusedIdentity('agentCall.runId, if present, must be a non-empty string', start + 2));
+    }
+    expect(reads).toBe(0);
+    expect(f.session.gaps()).toHaveLength(6);
   });
 
   it('P, E: a grant without `pathEvents` gets no path events and no word about a page call', async () => {

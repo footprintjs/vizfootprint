@@ -46,17 +46,24 @@ misspelt part from a budget the host set too low.
 
 **Authority first, and an authority refusal stays bare.** Each route reads
 the grant before it judges the arguments. A caller with no grant gets
-`{ ok: false, reason }` and nothing else, the same bytes whatever it sent, so
-it does not learn whether its arguments were well formed. "No grant" is: the
+`{ ok: false, reason }` and nothing else, the same bytes whatever arguments it
+sent, so it does not learn whether its arguments were well formed (one
+exception, a call context on `viz.paths`, is below). "No grant" is: the
 host's callback returns nothing or throws; a grant the route does not accept
 (it names another session, lacks `overviewPartSizes`, or its reader or
 revision is not a non-empty string, of at most 256 characters on a paging
 port); a grant that changed or was withdrawn during the call; a disposed
 registration; on a port with `pathEventOrigins`, an origin grant that does
 not read; and, for `viz.paths { action: 'events' }`, a grant without
-`pathEvents`. Before the grant, the port reads only what picks the route:
-`action` on `viz.paths`, and on a port that also serves `acts` the arguments'
-prototype and `of`.
+`pathEvents`. Before the grant, the port reads the host's call context and
+what picks the route: `action` on `viz.paths`, and on a port that also serves
+`acts` the arguments' prototype and `of`. The two overview routes judge the
+call context after the grant, as they judge the arguments. `viz.paths` judges
+it before, as on 3.0.0: a call context that is not a call identity is refused
+without reading the grant, whatever the grant, with `PAYLOAD_INVALID`, the
+ordinary port's `detail` (for example `agentCall must carry a non-empty
+toolCallId`, also for a blank one) and a gap row. The call context comes from
+the host, not from the caller's arguments.
 
 A grant without `pathEvents` still reads the other parts of the paging
 overview, so there its holder is a caller with a grant: a malformed call is
@@ -90,8 +97,11 @@ return await port.call('viz.whats_here', { of: ['veiws'] });
 
 When a call has more than one fault, `detail` names one of them.
 
-`refusal.ts` owns the words: a cause is data, and every sentence is written
-there once (`refusal.test.mjs` pins each, word for word). Text the caller
+`refusal.ts` owns the words: a cause is data, and every sentence these
+routes give once they have read the grant is written there once
+(`refusal.test.mjs` pins each, word for word). Two refusals keep their own
+words: the call-context refusal of `viz.paths` above (`../../log/agentCall.ts`)
+and an acts page (`{ of: ['acts'] }`). Text the caller
 sent, an argument name or a part name, is printed only through
 `../quoted.ts`: at most five names, each cut at 60 UTF-16 code units, with no
 control or format character printed as itself.
