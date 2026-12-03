@@ -11,7 +11,7 @@ One row is one gesture a person can make, or one act a door or a tool can perfor
 | column | the cell is `yes` when |
 |---|---|
 | recorded | the gesture adds an entry to the record every session keeps with no set-up by the host (the commit log, the bookmark store, the saved-selection store, the path events), the entry names the person, no entry it added names anyone else, and it keeps the reason whenever a door for the act is handed one. That holds for the agent's door too: when the agent's tool call for the same act is handed a reason and the agent's session keeps it nowhere, the cell is `no`. |
-| reaches the agent | one of the agent's four reading ports has news after the gesture, every fact the row lists (its `tells`) is in that news, and every chart the gesture reached through a link is named in it. The ports are `viz.whats_here` with `since`, the acts page (`viz.whats_here` with `of: ['acts']`), `viz.recent_acts` and `viz.selection_changes`. |
+| reaches the agent | one of the agent's four reading ports has news after the gesture, every fact the row lists (its `tells`) is in that news, and every chart the gesture reached through a link is named in it. The ports are `viz.whats_here` with `since` (the one a host gets by default), and three a host turns on: the acts page (`viz.whats_here` with `of: ['acts']`), `viz.recent_acts` and `viz.selection_changes`. A `yes` that only those three give says so. |
 | the agent can do it | the one rule below. |
 | shows on screen | the gesture changes at least one part of the person's screen; every fact the row tells is said, in the screen's words, by a part that changed; every part the row says the gesture is about changed and says the facts the row names for it; the agent's calls reached the act (the column before is `yes`); and after them and the host's re-read every part of the agent's screen is the same as the person's, who acted aside. |
 
@@ -33,10 +33,22 @@ No cell carries `L4`. The table asks whether an agent can do an act. It does not
 
 Every cell is measured by running the real thing. Nothing is decided by reading code.
 
-- **The world** (`world.ts`). `buildDashboard(...).createSession()`, the person's screen store over it acting as `user`, and `vizAsTools` over it acting as `agent`. The host opens the ordered journal and gives the agent every permission its reading ports take. The data is six sales rows. There are four charts: a scatter plot (`sizes`), a bar chart (`regions`), a table (`products`) and a heat map (`grid`). One link is declared, from `sizes` to `products`.
+- **The world** (`world.ts`). `buildDashboard(...).createSession()`, the person's screen store over it, and `vizAsTools` over it, each with its defaults: the store acts as `user`, the port as the session's default actor, `agent`. The data is six sales rows. There are four charts: a scatter plot (`sizes`), a bar chart (`regions`), a table (`products`) and a heat map (`grid`). One link is declared, from `sizes` to `products`.
 - **The screen** (`screen.tsx`). Real components of `ui/src`, mounted in jsdom. A chart goes the whole way: `session.viewQuery`, `viewFrameFor`, `selectionForView`, `bindRenderer(...).update(state)`. Each chart is mounted once and stays mounted through the act, as on a person's screen, so what a chart keeps for itself is on the picture. The panels are the real components rendered from the store's state. The time bar is drawn in both of its modes: Explore (`time bar`) and Present (`bookmark tour`, the only place a bookmark's name is drawn).
-- **A row** (`measure.ts`). Two worlds start the same. In the first the person makes the gesture. In the second the agent makes its tool calls. The four cells are read from the two, and who acted is read from every entry each world gained: the person's entries must name the person, the agent's must name `agent`.
+- **A row** (`measure.ts`). Two worlds start the same. In the first the person makes the gesture. In the second the agent makes its tool calls. The four cells are read from the two, and who acted is read from every entry each world gained in the record every session keeps (never the journal): the person's entries must name the person, the agent's must name `agent`.
 - **The gesture** (`acts.ts`). The person acts through the real thing nearest the hand: a pointer event on a mounted chart where the gesture is one, the screen store where a panel calls it, the session door where the store has none.
+
+**What the harness turns on.** Every option that is not a door's default, and why. No cell of `recorded`, `the agent can do it` or `shows on screen` reads any of them; the column `reaches the agent` reads the three ports, and a `yes` there that the default port (`viz.whats_here` with `since`) does not give alone says so in its evidence (today `annotate` and `bookmark-forget`).
+
+| option | what it opens | why |
+|---|---|---|
+| `openOrderedHistory(session, …)` | the ordered journal | the acts page and the recent-acts preview read it. The `recorded` evidence says what it holds, and names it where it is the only record that says who acted (`go-back`, `step-back`, `go-forward`, `return-to-now`, `new-path`, `switch-path`, `rename-path`, `bookmark-forget`); it makes no cell `yes` |
+| `openHistoryReader(journal, …)` with a grant that allows every row, handed to `vizAsTools` as `acts` | the acts page (`viz.whats_here` with `of: ['acts']`) | one of the four ports of `reaches the agent`, granted whole so that a `no` there is not a missing permission |
+| `openRecentActs(journal)`, authorised for the whole journal with values | `viz.recent_acts` | the same |
+| `vizAsTools(…, { selectionHistory })` with a grant for every view and field | `viz.selection_changes` | the same |
+| `vizToolDescriptors({ selectionHistory: true })` (in `registries.ts`) | the descriptor of `viz.selection_changes` | so that the tool registry lists that tool and it has a home; it decides no cell |
+
+Left at their defaults on purpose, each measured: `selectionActors` (turning it on moves no cell), the port's `as` (the session's default actor is `agent`) and the store's `as` (its default is `user`).
 
 Three things the measurement leaves out on purpose, so that they are not mistaken for answers:
 
@@ -355,7 +367,7 @@ Gaps by card: L2 23, L3 25, L4 0, new 17.
 **`annotate`** Leave an annotation on a chart
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: annotate by user
-- reaches the agent: yes. acts page: annotate by user; recent acts: annotate by user; selection changes: none; since: time, paths moved
+- reaches the agent: yes. acts page: annotate by user; recent acts: annotate by user; selection changes: none; since: time, paths moved; the default port alone does not tell it (since does not say look at the top right); the opt-in acts page, recent acts do
 - the agent can do it: yes. 1 call (viz.dispatch annotate) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 3 parts change: commit log, time bar, branch map; commit log says what was done
 
@@ -389,28 +401,28 @@ Gaps by card: L2 23, L3 25, L4 0, new 17.
 
 **`go-back`** Go back to an earlier step
 
-- recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user
+- recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user, the only record that names who acted: a host opens it with openOrderedHistory
 - reaches the agent: **no**, gap L2. acts page: seek by user; recent acts: seek by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: products (filter), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2
 - the agent can do it: yes. 1 call (viz.fork) ends in the person's state; no entry it added names who acted, as none of the person's does
 - shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
 
 **`step-back`** Step back one
 
-- recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user
+- recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user, the only record that names who acted: a host opens it with openOrderedHistory
 - reaches the agent: **no**, gap L2. acts page: seek by user; recent acts: seek by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: products (filter), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2
 - the agent can do it: yes. 1 call (viz.dispatch fork) ends in the person's state; no entry it added names who acted, as none of the person's does
 - shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
 
 **`go-forward`** Step forward one
 
-- recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user
+- recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user, the only record that names who acted: a host opens it with openOrderedHistory
 - reaches the agent: **no**, gap L2. acts page: seek by user; recent acts: seek by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: products (filter+highlight), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2
 - the agent can do it: yes. 1 call (viz.fork) ends in the person's state; no entry it added names who acted, as none of the person's does
 - shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
 
 **`return-to-now`** Return to the latest step
 
-- recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user
+- recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user, the only record that names who acted: a host opens it with openOrderedHistory
 - reaches the agent: **no**, gap L2. acts page: seek by user; recent acts: seek by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: products (filter+highlight), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2
 - the agent can do it: yes. 1 call (viz.fork) ends in the person's state; no entry it added names who acted, as none of the person's does
 - shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
@@ -452,28 +464,28 @@ Gaps by card: L2 23, L3 25, L4 0, new 17.
 
 **`bookmark-forget`** Forget a bookmark
 
-- recorded: **no**, gap L3. bookmark store: 1 entry gone, and nothing says who took it; opt-in journal: bookmark by user
-- reaches the agent: yes. acts page: bookmark by user; recent acts: bookmark by user; selection changes: none; since: bookmarks, time moved
+- recorded: **no**, gap L3. bookmark store: 1 entry gone, and nothing says who took it; opt-in journal: bookmark by user, the only record that names who acted: a host opens it with openOrderedHistory
+- reaches the agent: yes. acts page: bookmark by user; recent acts: bookmark by user; selection changes: none; since: bookmarks, time moved; the default port alone does not tell it (since does not say first look); the opt-in acts page does
 - the agent can do it: **no**, gap new. no sequence of the port's tools reaches it: no tool forgets a bookmark
 - shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: no tool call to show
 
 **`new-path`** Start a named path from an earlier step
 
-- recorded: **no**, gap L3. path event create, no who, no reason; opt-in journal: new-path by user
+- recorded: **no**, gap L3. path event create, no who, no reason; opt-in journal: new-path by user, the only record that names who acted: a host opens it with openOrderedHistory
 - reaches the agent: **no**, gap L2. acts page: new-path by user; recent acts: new-path by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: products (filter), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2
 - the agent can do it: yes. 1 call (viz.paths new) ends in the person's state; no entry it added names who acted, as none of the person's does
 - shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; path pill says what was done
 
 **`switch-path`** Switch to another path
 
-- recorded: **no**, gap L3. path event switch, no who, no reason; opt-in journal: switch-path by user
+- recorded: **no**, gap L3. path event switch, no who, no reason; opt-in journal: switch-path by user, the only record that names who acted: a host opens it with openOrderedHistory
 - reaches the agent: **no**, gap L2. acts page: switch-path by user; recent acts: switch-path by user; selection changes: unavailable (not-ancestor); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: grid (filter); viz.why, asked chart by chart, names a reaching commit for 1 of 1
 - the agent can do it: yes. 1 call (viz.paths switch) ends in the person's state; no entry it added names who acted, as none of the person's does
 - shows on screen: yes. the same 9 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; path pill says what was done
 
 **`rename-path`** Rename a path
 
-- recorded: **no**, gap L3. path event rename, no who, no reason; opt-in journal: rename-path by user
+- recorded: **no**, gap L3. path event rename, no who, no reason; opt-in journal: rename-path by user, the only record that names who acted: a host opens it with openOrderedHistory
 - reaches the agent: yes. acts page: rename-path by user; recent acts: rename-path by user; selection changes: none; since: paths moved
 - the agent can do it: yes. 1 call (viz.paths rename) ends in the person's state; no entry it added names who acted, as none of the person's does
 - shows on screen: yes. the same 3 parts change: time bar, branch map, path pill; path pill says what was done

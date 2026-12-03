@@ -127,7 +127,9 @@ export function judgeRecorded(before: RecordNow, after: RecordNow, givesReason: 
   if (absent.length > 0) said.push(`the entry does not hold: ${absent.join(', ')}`);
   if (agentReasonLost) said.push("the reason an agent's call gives is not kept");
   const journal = added(before.journal, after.journal);
-  said.push(journal.length === 0 ? 'opt-in journal: nothing' : `opt-in journal: ${unique(journal.map((j) => String(j['kind']))).join('+')} by ${unique(journal.map((j) => String(j['by']))).join('+')}`);
+  const journalWho = unique(journal.map((j) => String(j['by'])));
+  const onlyThere = kept && !who && journalWho.includes('user') ? ', the only record that names who acted: a host opens it with openOrderedHistory' : '';
+  said.push(journal.length === 0 ? 'opt-in journal: nothing' : `opt-in journal: ${unique(journal.map((j) => String(j['kind']))).join('+')} by ${journalWho.join('+')}${onlyThere}`);
   const others = actorsNamed(before, after).filter((name) => name !== 'user');
   if (others.length > 0) said.splice(said.length - 1, 0, `an entry names ${others.join('+')}, not the person`);
   const yes = kept && who && others.length === 0 && (!givesReason || why) && absent.length === 0 && !agentReasonLost;
@@ -194,7 +196,18 @@ export function judgeReaches(delta: Record<string, unknown>, page: ActsPage, rec
   if (linked.length > 0) said.push(unnamed.length === 0 ? `linked charts named: ${linked.map((r) => r.viewId).join(', ')}` : `linked charts not named: ${unnamed.map((r) => `${r.viewId} (${r.response})`).join(', ')}`);
   if (unnamed.length > 0) said.push(`viz.why, asked chart by chart, names a reaching commit for ${String(whyNames)} of ${String(linked.length)}`);
   const hasNews = (!whole && moved.length > 0) || page.acts.length > 0 || recent.acts.length > 0 || entries.length > 0;
-  return { is: hasNews && untold.length === 0 && unnamed.length === 0 ? 'yes' : 'no', evidence: said.join('; ') };
+  const yes = hasNews && untold.length === 0 && unnamed.length === 0;
+  if (yes) {
+    // the default port is `since`; the other three are opened by the host (README: "What the harness turns on")
+    const sinceNews = whole ? '' : JSON.stringify(moved.map((key) => [key, delta[key]]));
+    const needed = [...tells, ...linked.map((reach) => JSON.stringify(reach.viewId))];
+    const notBySince = needed.filter((fact) => !sinceNews.includes(fact));
+    if (whole || moved.length === 0 || notBySince.length > 0) {
+      const optIn = ([['acts page', JSON.stringify(page.acts)], ['recent acts', JSON.stringify(recent.acts)], ['selection changes', JSON.stringify(entries)]] as const).filter(([, text]) => text !== '[]' && notBySince.every((fact) => text.includes(fact))).map(([port]) => port);
+      said.push(`the default port alone does not tell it (${whole ? 'since serves the whole answer' : moved.length === 0 ? 'nothing moved' : `since does not say ${notBySince.join(', ')}`}); the opt-in ${optIn.length > 0 ? optIn.join(', ') : 'ports together'} ${optIn.length === 1 ? 'does' : 'do'}`);
+    }
+  }
+  return { is: yes ? 'yes' : 'no', evidence: said.join('; ') };
 }
 
 // ── the same state, the same picture ────────────────────────────────────────────

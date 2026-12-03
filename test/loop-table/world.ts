@@ -2,14 +2,17 @@
  * ONE WORLD: a real session, the person's screen store over it and the agent's port over it.
  *
  * Every cell of the loop table is measured in a world built here, through the doors a host
- * uses: `buildDashboard(...).createSession()`, `createSessionView(sessionSource(session))`
- * (the person, acting as `user`) and `vizAsTools(session)` (the agent, acting as `agent`).
- * The host opens the ordered journal and grants the agent every permission its three reading
- * ports take: the acts page through the ordinary reader (every row allowed), the recent-acts
- * preview (the whole journal, values included) and the selection history (every view and
- * field). So a `no` in the table is not a missing permission. NOT opened here: the enrolled
- * receivers for the journal's other formats (match, link, undo, value omission), which need a
- * host that keeps an inbox and custody of its own; `README.md` lists them as not measured.
+ * uses, with their defaults: `buildDashboard(...).createSession()`,
+ * `createSessionView(sessionSource(session))` (the person: the store acts as `user` unless told
+ * otherwise) and `vizAsTools(session)` (the agent: the port acts as the session's default
+ * actor, `agent`). The host turns on three reading ports an agent does not get by default, and
+ * grants each everything it can take: the acts page (`openOrderedHistory` + `openHistoryReader`,
+ * every row allowed, handed to the port as `acts`), the recent-acts preview (`openRecentActs`,
+ * the whole journal, values included) and the selection history (`selectionHistory`, every view
+ * and field). Only the column "reaches the agent" reads them, and a `yes` there that only one of
+ * them gives says so; `README.md` ("What the harness turns on") lists each and why. NOT opened
+ * here: the enrolled receivers for the journal's other formats (match, link, undo, value
+ * omission), which need a host that keeps an inbox and custody of its own.
  */
 import { receiveMessageOnPort } from 'node:worker_threads';
 import { buildDashboard, vizAsTools, type VizToolsPort } from 'vizfootprint';
@@ -67,9 +70,9 @@ export interface World {
   /** The charts this world's screen draws, with the mark each is drawn as. */
   readonly charts: Readonly<Record<string, (typeof CHARTS)[ChartId]>>;
   readonly session: InteractionSession;
-  /** The person's screen store. Every act through it is made as `user`. */
+  /** The person's screen store. Every act through it is made as `user`, the store's default. */
   readonly store: SessionView;
-  /** The agent's port. Every act through it is made as `agent`. */
+  /** The agent's port. Every act through it is made as `agent`, the session's default actor. */
   readonly agent: VizToolsPort;
   readonly journal: OrderedHistory;
   /** Ask the acts page the way an agent's host does: qualify, issue, read through the tool, accept. */
@@ -97,8 +100,8 @@ export async function openWorld(definition: unknown = DEFINITION, charts: World[
   };
   const reader = openHistoryReader(journal, readerStore, () => grant);
   const selections = { session, revision: '1', reader: 'agent' as const, allows: () => true };
-  const agent = vizAsTools(session, { as: 'agent', acts: reader, selectionActors: true, selectionHistory: () => selections });
-  const store = createSessionView(sessionSource(session), { as: 'user' });
+  const agent = vizAsTools(session, { acts: reader, selectionHistory: () => selections });
+  const store = createSessionView(sessionSource(session));
   await store.refresh();
 
   async function readActs(): Promise<ActsPage> {
