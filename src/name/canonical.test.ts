@@ -247,23 +247,27 @@ describe('rule 5: nesting', () => {
     expect(() => canonicalText(nested(MAX_DEPTH + 1))).toThrow('is nested deeper than 10,000 objects and arrays, which is past what a canonical text is written for; flatten it first.');
   });
 
-  it('the walk keeps its own stack: called with the call stack almost full, the deepest value still writes', () => {
-    const probe = (n: number, then: () => unknown): unknown => (n === 0 ? then() : probe(n - 1, then));
-    // the deepest probe this stack holds, by bisection
-    let low = 0;
-    let high = 1 << 20;
-    while (low < high) {
-      const mid = Math.ceil((low + high) / 2);
-      try {
-        probe(mid, () => 0);
-        low = mid;
-      } catch {
-        high = mid - 1;
-      }
-    }
-    const deep = nested(MAX_DEPTH);
-    // a recursive walk would need thousands of frames here; this one needs a handful
-    expect(probe(Math.max(0, low - 1000), () => canonicalText(deep).length)).toBe(2 * MAX_DEPTH + 1);
+  it('the walk keeps its own stack: a getter at the deepest level is called from the stack depth of one at the top', () => {
+    // counted, not provoked: how many frames a stack holds differs by engine tier and by runner, a frame count does not
+    const framesAt = (levels: number): number => {
+      let frames = -1;
+      let value: unknown = {
+        get v(): number {
+          const limit = Error.stackTraceLimit;
+          Error.stackTraceLimit = Infinity;
+          frames = (new Error().stack ?? '').split('\n').length;
+          Error.stackTraceLimit = limit;
+          return 1;
+        },
+      };
+      for (let i = 1; i < levels; i++) value = [value];
+      expect(canonicalText(value).length).toBe(2 * (levels - 1) + '{"v":1}'.length);
+      return frames;
+    };
+    const top = framesAt(1);
+    expect(top).toBeGreaterThan(1);
+    // a recursive walk would reach the deepest getter thousands of frames further down
+    expect(framesAt(MAX_DEPTH)).toBe(top);
   });
 });
 
