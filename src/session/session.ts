@@ -68,6 +68,7 @@ import { canNameSlot, cellFieldLabel, clauseFields, derivedColumnName, isPairKin
 import { isClearedSelection } from '../branches/fold.js';
 import { nearColumnsOf, relationEnds, sameRelation } from './projectedRelations.js';
 import { travelPositionKey } from './travelPosition.js';
+import { RowCounts, columnsOncePerVersion, reachedViews, type RowCountPort } from './rowCount.js';
 import { extentsInForce, foldGrown, growStep, nearAt, type NearFold, type SelectionStep } from './nearFold.js';
 import { applyLinkOverrides, columnStanding, edgeId, impliedKinds, unmappedColumnWords, validateLinks, type LinkDecl, type ReachRelation } from '../links/index.js';
 
@@ -189,6 +190,9 @@ import type {
   RejudgedTest,
   ReplayedTests,
 } from './types.js';
+
+/** The overview's counts when none is asked for, or none is reached: one shared empty map, never written. */
+const NO_ROW_COUNTS: ReadonlyMap<string, number> = new Map();
 
 /**
  * Per-invocation provenance the session captures DURING a `declareAnalysis` (the
@@ -692,6 +696,8 @@ class InteractionSessionImpl implements InteractionSession {
    * sets go with it; a `leave` edge keeps them under `ClearedSelection.landedBy`.
    */
   private readonly travelledByCommit = new Map<string, TravelRecord>();
+  /** `views[].rowCount`, kept for one position (`./rowCount.ts`). */
+  private readonly rowCounts = new RowCounts();
   /** The travelled sets at the last position read, under the key of everything they depend on ({@link travelledSets}, `./travelPosition.ts`). */
   private travelMemo: { readonly key: string; readonly sets: TravelledSets } | undefined;
   /** Every {@link travelledByCommit} write and every fold rebuild, counted: one input of that key ({@link noteTravel}). */
@@ -2508,15 +2514,7 @@ class InteractionSessionImpl implements InteractionSession {
   private travelledSets(graph: LinkGraph): TravelledSets {
     if (this.runtime.relations.length === 0) return NO_TRAVEL; // no relation declared: no edge carries `via` (`currentGraph` writes it from these alone), so nothing travels
     const extents = this.extentsHere(); // the rows this position names: its commit's stamp, or every landed row at the head
-    const key = travelPositionKey({
-      cursor: this._cursor,
-      extents,
-      links: this.activeLinkCommits.values(),
-      live: this.activeFilterCommits.entries(),
-      cleared: [...this.clearedFilters].map(([from, rec]) => [from, rec.landedBy] as const),
-      versions: this.versionsNow(),
-      writes: this.travelWrites,
-    });
+    const key = this.positionKey(extents);
     if (this.travelMemo?.key === key) return this.travelMemo.sets;
     const bySource = new Map<string, LinkGraph['edges'][number][]>(); // only an edge that carries a relation and reaches can travel (`travelOf`'s own first test)
     for (const e of graph.edges) {
@@ -2539,6 +2537,59 @@ class InteractionSessionImpl implements InteractionSession {
     for (const [from, rec] of this.clearedFilters) take(from, rec.landedBy, rec.clause);
     this.travelMemo = { key, sets: out };
     return out;
+  }
+
+  /**
+   * Every input one position's derived answers depend on, as one key
+   * (`./travelPosition.ts`). The extents are not a function of the cursor
+   * alone: the same commit reads with no extents as the head and with its
+   * stamp behind it. They add nothing the key lacks, though: a cursor turns
+   * from the head into a commit behind it, or back, only through a door that
+   * rebuilds the fold (a seek, a discard, a path switch, a new path), and every
+   * rebuild moves `writes` (`rebuildFold`); an act moves the cursor itself.
+   * That is why a mutant that drops them from the key survives.
+   */
+  private positionKey(extents = this.extentsHere()): string {
+    return travelPositionKey({
+      cursor: this._cursor,
+      extents,
+      links: this.activeLinkCommits.values(),
+      live: this.activeFilterCommits.entries(),
+      cleared: [...this.clearedFilters].map(([from, rec]) => [from, rec.landedBy] as const),
+      versions: this.versionsNow(),
+      writes: this.travelWrites,
+    });
+  }
+
+  /** Every view a filter reaches, with its count (`./rowCount.ts`); `undefined` where none is reached, so that overview awaits nothing for counts. */
+  private rowCountsHere(): Promise<ReadonlyMap<string, number>> | undefined {
+    const counting = this.rowCountPort();
+    const filtered = reachedViews(this.runtime.views.keys(), counting);
+    return filtered.length === 0 ? undefined : this.rowCounts.read(filtered, counting);
+  }
+
+  /** What `views[].rowCount` may ask (`./rowCount.ts`): the window door's resolution and `ask`, at the cursor, with one columns read per table and version. */
+  private rowCountPort(): RowCountPort {
+    const columnsOf = columnsOncePerVersion((table) => this.effectiveColumnsOf(table), (table) => this.runtime.sources[table]?.version ?? null);
+    return {
+      key: () => this.positionKey(), // rows a source lands under the same cursor move its version, so the key moves with them
+      reachedByFilter: (viewId) => this.clausesFor(viewId).some((c) => c.response === 'filter'),
+      reach: (viewId) => this.viewClauses({ viewId }, columnsOf),
+      count: (reach) => this.ask(reach.table, reach.provider, reach.filters, { mode: 'count' }),
+      versionOf: (table) => this.runtime.sources[table]?.version ?? null,
+      keeps: (table) => this.keepsCountOver(table),
+    };
+  }
+
+  /**
+   * May a count over this table be kept for its position? Not over a table a
+   * host answers (`DashboardRuntime.hostTables`): its rows move with no version
+   * to say so. A runtime built by hand without that field keeps no count over
+   * any table with no data version: the safe side, never a throw.
+   */
+  private keepsCountOver(table: string): boolean {
+    const host = this.runtime.hostTables;
+    return host === undefined ? (this.runtime.sources[table]?.version ?? null) !== null : !host.has(table);
   }
 
   /** Write one {@link TravelRecord}, and count the write — a position's kept travel is keyed by the count ({@link travelledSets}). */
@@ -2900,7 +2951,7 @@ class InteractionSessionImpl implements InteractionSession {
    * The refusal it returns is a `ViewQueryResult`'s — every word of it is in
    * `FindInViewResult`'s vocabulary too, so a find can hand it straight back.
    */
-  private async viewClauses(query: { readonly table?: string; readonly viewId?: string | null; readonly sort?: readonly SortSpec[] }): Promise<ViewReach | ViewReachRefused> {
+  private async viewClauses(query: { readonly table?: string; readonly viewId?: string | null; readonly sort?: readonly SortSpec[] }, columnsOf = (table: string) => this.effectiveColumnsOf(table)): Promise<ViewReach | ViewReachRefused> {
     // a layer address defaults to the layer's own table — the window a layer draws is a window on what it reads.
     // `viewId: null` names no consumer at all, so it defaults the table the same way an absent one does.
     const table = query.table ?? (query.viewId === undefined || query.viewId === null ? this.defaultTable : this.tableFor(query.viewId));
@@ -2950,7 +3001,7 @@ class InteractionSessionImpl implements InteractionSession {
     // judgeability is a fact about the TABLE that only an engine can state.
     // Both read doors take it from here, so a window and a find can never
     // disagree about which clauses shaped the rows they answered with.
-    const columns = await this.effectiveColumnsOf(table);
+    const columns = await columnsOf(table); // the overview's counts read it once per table and version (`./rowCount.ts`)
     // an engine that could not DESCRIBE the table proves nothing about what it
     // lacks: nothing is narrowed on that ignorance, and the door below refuses
     // the read by name instead.
@@ -6121,7 +6172,7 @@ class InteractionSessionImpl implements InteractionSession {
 
   [pathEventOverview](actors: boolean, includePaths: boolean, authorized: () => boolean) {
     return capturePathEventOverview(() => this.refs, refs => listSessionPaths(refs, this.log.records, id => this.branchPath(id), {}),
-      readPaths => this.buildOverview({ selectionActors: actors }, readPaths), includePaths, authorized, () => !pathMoveInProgress(this));
+      readPaths => this.buildOverview({ selectionActors: actors, rowCounts: true }, readPaths), includePaths, authorized, () => !pathMoveInProgress(this));
   }
 
   private buildOverview(options?: OverviewOptions): Promise<Overview>;
@@ -6156,6 +6207,9 @@ class InteractionSessionImpl implements InteractionSession {
     // a layer's are its own (`layerInfosAt`), and this is the world its `others` are judged in.
     const defaultFacets = columns[this.defaultTable] ?? [];
     const checks = await this.claimChecksHere(); // every ref of a record that carries a claim, read at its own position
+    // `views[].rowCount` only when the caller asks (`./rowCount.ts`): without it the overview asks the engine nothing more and awaits nothing more
+    const counting = options?.rowCounts === true ? this.rowCountsHere() : undefined; // a promise only where a filter reaches
+    const rowCounts = counting === undefined ? NO_ROW_COUNTS : await counting;
 
     const views = [...this.runtime.views.values()].map((view) => {
       const cap = this.probeCapability(view.viewId);
@@ -6170,6 +6224,7 @@ class InteractionSessionImpl implements InteractionSession {
         // OMIT-NEVER-DENY: the library knows a view is outside the grammar, so it SAYS so
         ...(this.silenceOf(cap) !== undefined ? { silent: this.silenceOf(cap)! } : {}),
         mounted: this.adapters.has(view.viewId),
+        ...(rowCounts.has(view.viewId) ? { rowCount: rowCounts.get(view.viewId)! } : {}), // rows this chart keeps under the filters that reach it
         // The `reencode` fold (SPEC Q6 8th verb), branch-scoped at the cursor —
         // empty for a view with no declared encoding surface.
         encodings: this.viewEncodings(view.viewId),

@@ -65,6 +65,8 @@ export type {
   // …and its twin `SelectionView.travelled` — where a selection reached a consumer through a declared relation, and how
   TravelledAtView,
   RelationEndView,
+  // one chart of `SelectionView.reaches` — what a selection's link sends there
+  ReachedViewView,
   BranchView,
   PathView,
   PathEventView,

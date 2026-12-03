@@ -11,7 +11,7 @@ One row is one gesture a person can make, or one act a door or a tool can perfor
 | column | the cell is `yes` when |
 |---|---|
 | recorded | the gesture adds an entry to the record every session keeps with no set-up by the host (the commit log, the bookmark store, the saved-selection store, the path events), the entry names the person, no entry it added names anyone else, and it keeps the reason whenever a door for the act is handed one. That holds for the agent's door too: when the agent's tool call for the same act is handed a reason and the agent's session keeps it nowhere, the cell is `no`. |
-| reaches the agent | one of the agent's four reading ports has news after the gesture, every fact the row lists (its `tells`) is in that news, and every chart the gesture reached through a link is named in it on the row of the selection that changed it: for each source whose clause into the chart changed, that source's newest row lists the chart in `reaches` with the response that clause now has, or, when the clause no longer reaches the chart, in `released` (a cleared row), or, when the news shows the row gone (a seek, an undo or a path move took the selection away), in the `reaches` of the row the agent held before the gesture, the answer `since` is asked of (`judge.ts · namedIn`). Another selection's row naming the chart, or the chart's id said anywhere else, does not count. The ports are `viz.whats_here` with `since` (the one a host gets by default), and three a host turns on: the acts page (`viz.whats_here` with `of: ['acts']`), `viz.recent_acts` and `viz.selection_changes`. A `yes` that only those three give says so. |
+| reaches the agent | one of the agent's four reading ports has news after the gesture, every fact the row lists (its `tells`) is in that news, and every chart the gesture reached through a link is named in it on the row of the selection that changed it: for each source whose clause into the chart changed, that source's newest row lists the chart in `reaches` with the response that clause now has, or, when the clause no longer reaches the chart, in `released` (a cleared row), or, when the news shows the row gone (a seek, an undo or a path move took the selection away), in the `reaches` of the row the agent held before the gesture, the answer `since` is asked of (`judge.ts · namedIn`); and every linked chart a filter now reaches carries, in the `views` the agent holds after `since`, a `rowCount` equal to that chart's own window count (`viewQuery`; absent where the window refuses; `judge.ts · viewsRead`). Another selection's row naming the chart, or the chart's id said anywhere else, does not count. The ports are `viz.whats_here` with `since` (the one a host gets by default), and three a host turns on: the acts page (`viz.whats_here` with `of: ['acts']`), `viz.recent_acts` and `viz.selection_changes`. A `yes` that only those three give says so. |
 | the agent can do it | the one rule below. |
 | shows on screen | the gesture changes at least one part of the person's screen; every fact the row tells is said, in the screen's words, by a part that changed, and said there by the gesture: the part says it more often than it did before (a word the part already said does not count); every part the row says the gesture is about changed and says the facts the row names for it; the agent's calls reached the act (the column before is `yes`); and after them and the host's re-read every part of the agent's screen is the same as the person's, who acted aside. |
 
@@ -141,35 +141,35 @@ Gaps by card: L2 0, L3 30, L4 0, new 32.
 **`select`** Click one mark (a bar)
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: select by user
-- reaches the agent: yes. acts page: select by user; recent acts: select by user; selection changes: 1; since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: sizes, products, grid
+- reaches the agent: yes. acts page: select by user; recent acts: select by user; selection changes: 1; since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: sizes, products, grid; row counts read: sizes 3, products 3, grid 3
 - the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`select-many`** Shift-click a second mark
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: select by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: select by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: sizes, products, grid
+- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: select by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: sizes, products, grid; row counts read: sizes 4, products 4, grid 4
 - the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`exclude`** Flip a selection to "all but these"
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: select by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: select by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, time, paths moved; linked charts named: sizes, products, grid
+- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: select by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, time, paths moved; linked charts named: sizes, products, grid; row counts read: sizes 3, products 3, grid 3
 - the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`brush`** Drag across a scatter plot (a range on x)
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: filter by user
-- reaches the agent: yes. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: regions, products, grid
+- reaches the agent: yes. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: regions, products, grid; row counts read: regions 3, grid 3
 - the agent can do it: yes. 1 call (viz.dispatch filter) ends in the person's state; every entry it added names agent
 - shows on screen: **no**, gap new. after the agent's call the screen differs from the person's in: chart sizes
 
 **`select-cell`** Click a heat-map cell
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: select by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: select by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: sizes, regions, products
+- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: select by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: sizes, regions, products; row counts read: sizes 2, regions 2, products 2
 - the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
@@ -183,14 +183,14 @@ Gaps by card: L2 0, L3 30, L4 0, new 32.
 **`clear`** Clear one chart's selection
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: clear by user
-- reaches the agent: yes. acts page: clear by user; recent acts: clear by user; selection changes: 1; since: activeSelections, filters, clearedSelections, selectedRowCount, analyses, time, paths moved; linked charts named: sizes, products, grid
+- reaches the agent: yes. acts page: clear by user; recent acts: clear by user; selection changes: 1; since: views, activeSelections, filters, clearedSelections, selectedRowCount, analyses, time, paths moved; linked charts named: sizes, products, grid
 - the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips, commit log say what was done
 
 **`clear-all`** Clear every selection
 
 - recorded: yes. 2 commits by user, with the reason; opt-in journal: clear by user
-- reaches the agent: yes. acts page: clear+clear by user; recent acts: clear+clear by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, clearedSelections, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid
+- reaches the agent: yes. acts page: clear+clear by user; recent acts: clear+clear by user; selection changes: unavailable before the gesture (unsupported-value); since: views, activeSelections, filters, clearedSelections, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid
 - the agent can do it: yes. 2 calls (viz.dispatch select, viz.dispatch filter) end in the person's state; every entry they added names agent
 - shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips, commit log say what was done
 
@@ -267,35 +267,35 @@ Gaps by card: L2 0, L3 30, L4 0, new 32.
 **`linked-filter`** Drag on a chart whose link makes another chart filter
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: filter by user
-- reaches the agent: yes. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: regions, products, grid
+- reaches the agent: yes. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: regions, products, grid; row counts read: regions 3, products 3, grid 3
 - the agent can do it: yes. 1 call (viz.dispatch filter) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 7 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`linked-highlight`** Drag on a chart whose link makes another chart highlight
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: filter by user
-- reaches the agent: yes. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: regions, products, grid
+- reaches the agent: yes. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: regions, products, grid; row counts read: regions 3, grid 3
 - the agent can do it: yes. 1 call (viz.dispatch filter) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 7 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`linked-navigate`** Drag on a chart whose link makes another chart move its view
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: filter by user
-- reaches the agent: yes. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: regions, products, grid
+- reaches the agent: yes. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: regions, products, grid; row counts read: regions 3, grid 3
 - the agent can do it: yes. 1 call (viz.dispatch filter) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 6 parts change: chart regions, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`linked-mirror`** Drag on a chart whose link makes another chart mirror the range
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: filter by user
-- reaches the agent: yes. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: regions, products, grid
+- reaches the agent: yes. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: regions, products, grid; row counts read: regions 3, grid 3
 - the agent can do it: yes. 1 call (viz.dispatch filter) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 6 parts change: chart regions, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`linked-none`** Drag on a chart whose link to another chart is turned off
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: filter by user
-- reaches the agent: yes. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: regions, grid
+- reaches the agent: yes. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: regions, grid; row counts read: regions 3, grid 3
 - the agent can do it: yes. 1 call (viz.dispatch filter) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 6 parts change: chart regions, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
@@ -372,7 +372,7 @@ Gaps by card: L2 0, L3 30, L4 0, new 32.
 **`phrase-seek`** Click a cited phrase in a note
 
 - recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user, the only record that names who acted: a host opens it with openOrderedHistory
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: seek by user; selection changes: unavailable before the gesture (unsupported-value); since: notes, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them)
+- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: seek by user; selection changes: unavailable before the gesture (unsupported-value); since: views, notes, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them); row counts read: products 3, grid 3
 - the agent can do it: yes. 1 call (viz.fork) ends in the person's state; no entry it added names who acted, as none of the person's does
 - shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
 
@@ -442,42 +442,42 @@ Gaps by card: L2 0, L3 30, L4 0, new 32.
 **`go-back`** Go back to an earlier step
 
 - recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user, the only record that names who acted: a host opens it with openOrderedHistory
-- reaches the agent: yes. acts page: seek by user; recent acts: seek by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them)
+- reaches the agent: yes. acts page: seek by user; recent acts: seek by user; selection changes: unavailable before the gesture (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them); row counts read: products 3, grid 3
 - the agent can do it: yes. 1 call (viz.fork) ends in the person's state; no entry it added names who acted, as none of the person's does
 - shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
 
 **`step-back`** Step back one
 
 - recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user, the only record that names who acted: a host opens it with openOrderedHistory
-- reaches the agent: yes. acts page: seek by user; recent acts: seek by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them)
+- reaches the agent: yes. acts page: seek by user; recent acts: seek by user; selection changes: unavailable before the gesture (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them); row counts read: products 3, grid 3
 - the agent can do it: yes. 1 call (viz.dispatch fork) ends in the person's state; no entry it added names who acted, as none of the person's does
 - shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
 
 **`go-forward`** Step forward one
 
 - recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user, the only record that names who acted: a host opens it with openOrderedHistory
-- reaches the agent: yes. acts page: seek by user; recent acts: seek by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid
+- reaches the agent: yes. acts page: seek by user; recent acts: seek by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid; row counts read: products 3, grid 2
 - the agent can do it: yes. 1 call (viz.fork) ends in the person's state; no entry it added names who acted, as none of the person's does
 - shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
 
 **`return-to-now`** Return to the latest step
 
 - recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user, the only record that names who acted: a host opens it with openOrderedHistory
-- reaches the agent: yes. acts page: seek by user; recent acts: seek by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid
+- reaches the agent: yes. acts page: seek by user; recent acts: seek by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid; row counts read: products 3, grid 2
 - the agent can do it: yes. 1 call (viz.fork) ends in the person's state; no entry it added names who acted, as none of the person's does
 - shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
 
 **`undo`** Undo one step
 
 - recorded: yes. 1 commit by user, no reason; opt-in journal: clear by user
-- reaches the agent: yes. acts page: clear by user; recent acts: clear by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them)
+- reaches the agent: yes. acts page: clear by user; recent acts: clear by user; selection changes: unavailable before the gesture (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them); row counts read: products 3, grid 3
 - the agent can do it: **no**, gap new. 1 call (viz.dispatch filter) is accepted and does not leave what the person's gesture leaves in: commits (cause.revertOf); it also leaves clearedSelections (0 against 1)
 - shows on screen: **no**, gap new. the tool calls do not reach the act, so they make nothing of it to show
 
 **`bring-over`** Bring a step over from another path
 
 - recorded: yes. 1 commit by user, no reason; opt-in journal: select by user
-- reaches the agent: yes. acts page: select by user; recent acts: select by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: grid
+- reaches the agent: yes. acts page: select by user; recent acts: select by user; selection changes: unavailable before the gesture (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: grid; row counts read: grid 0
 - the agent can do it: **no**, gap new. 1 call (viz.dispatch select) is accepted and does not leave what the person's gesture leaves in: commits (cause.replayedFrom)
 - shows on screen: **no**, gap new. the tool calls do not reach the act, so they make nothing of it to show
 
@@ -512,14 +512,14 @@ Gaps by card: L2 0, L3 30, L4 0, new 32.
 **`new-path`** Start a named path from an earlier step
 
 - recorded: **no**, gap L3. path event create, no who, no reason; opt-in journal: new-path by user, the only record that names who acted: a host opens it with openOrderedHistory
-- reaches the agent: yes. acts page: new-path by user; recent acts: new-path by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them)
+- reaches the agent: yes. acts page: new-path by user; recent acts: new-path by user; selection changes: unavailable before the gesture (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them); row counts read: products 3, grid 3
 - the agent can do it: yes. 1 call (viz.paths new) ends in the person's state; no entry it added names who acted, as none of the person's does
 - shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; path pill says what was done
 
 **`switch-path`** Switch to another path
 
 - recorded: **no**, gap L3. path event switch, no who, no reason; opt-in journal: switch-path by user, the only record that names who acted: a host opens it with openOrderedHistory
-- reaches the agent: yes. acts page: switch-path by user; recent acts: switch-path by user; selection changes: unavailable (not-ancestor); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: grid (products: the row is gone, and the row held before lists them)
+- reaches the agent: yes. acts page: switch-path by user; recent acts: switch-path by user; selection changes: unavailable (not-ancestor); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: grid (products: the row is gone, and the row held before lists them); row counts read: grid 2
 - the agent can do it: yes. 1 call (viz.paths switch) ends in the person's state; no entry it added names who acted, as none of the person's does
 - shows on screen: yes. the same 9 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; path pill says what was done
 
@@ -547,14 +547,14 @@ Gaps by card: L2 0, L3 30, L4 0, new 32.
 **`discard`** Discard everything after a step
 
 - recorded: yes. path event create+archive+discard, with who, no reason; opt-in journal: discard by user
-- reaches the agent: yes. acts page: discard by user; recent acts: discard by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them)
+- reaches the agent: yes. acts page: discard by user; recent acts: discard by user; selection changes: unavailable before the gesture (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them); row counts read: products 3, grid 3
 - the agent can do it: yes. 1 call (viz.paths discard) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 7 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; time bar says what was done
 
 **`adopt-path`** Adopt another path's steps into this one
 
 - recorded: yes. 1 commit by user, no reason; opt-in journal: select by user
-- reaches the agent: yes. acts page: select by user; recent acts: select by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: grid
+- reaches the agent: yes. acts page: select by user; recent acts: select by user; selection changes: unavailable before the gesture (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: grid; row counts read: grid 0
 - the agent can do it: yes. 1 call (viz.paths adopt) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 7 parts change: chart sizes, chart regions, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
@@ -575,7 +575,7 @@ Gaps by card: L2 0, L3 30, L4 0, new 32.
 **`apply-saved`** Apply a saved selection
 
 - recorded: yes. 2 commits by user, with the reason; opt-in journal: select+filter by user
-- reaches the agent: yes. acts page: select+filter by user; recent acts: filter+select by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, clearedSelections, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid
+- reaches the agent: yes. acts page: select+filter by user; recent acts: filter+select by user; selection changes: unavailable before the gesture (unsupported-value); since: views, activeSelections, filters, clearedSelections, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid; row counts read: products 3, grid 2
 - the agent can do it: **no**, gap new. 2 calls (viz.dispatch select, viz.dispatch filter) are accepted and do not leave what the person's gesture leaves in: commits (correlationId)
 - shows on screen: **no**, gap new. the tool calls do not reach the act, so they make nothing of it to show
 

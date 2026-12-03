@@ -86,6 +86,7 @@ import type { DataViewId } from 'vizfootprint/branches';
 import { mapCompareResult, type RawCompareResult } from './compareView.js';
 import { mapServedRefs } from './proseRefs.js';
 import { activePath, pathToRoot, stepBackTarget, stepForwardTarget } from './stepNav.js';
+import { reachesOf, releasedOf, rowCountOf } from './linkedView.js';
 import type { NavigateViewState } from '../contract/types.js';
 // the sheet's arrangement grammar has ONE owner (`../sheet/README.md`); this door
 // spells nothing out for itself, so the act and the read can never disagree
@@ -545,6 +546,7 @@ function mapViews(views: readonly unknown[] | undefined): ViewView[] {
       canProbe: o.canProbe ?? true,
       ...(mapSilence(o.silent) !== undefined ? { silent: mapSilence(o.silent)! } : {}),
       mounted: o.mounted ?? true,
+      ...rowCountOf(o), // the rows this chart keeps under the filters that reach it (`./linkedView.ts`)
       encoding: o.encodings ?? {},
       ...(o.fits !== undefined ? { fits: mapFits(o.fits) } : {}),
       ...(o.effective !== undefined ? { effective: mapEffective(o.effective) } : {}),
@@ -1016,7 +1018,7 @@ function mapSelections(sels: readonly unknown[] | undefined): SelectionView[] {
     const o = s as SelectionView;
     // D30: a cell selection carries its field pair through (both sources
     // serialize the same SelectionInfo shape).
-    return { viewId: o.viewId, field: o.field, kind: o.kind, value: o.value, ...(o.fields !== undefined ? { fields: o.fields } : {}), ...(typeof o.commitId === 'string' ? { commitId: o.commitId } : {}), ...narrowedForOf(o), ...travelledOf(o) };
+    return { viewId: o.viewId, field: o.field, kind: o.kind, value: o.value, ...(o.fields !== undefined ? { fields: o.fields } : {}), ...(typeof o.commitId === 'string' ? { commitId: o.commitId } : {}), ...narrowedForOf(o), ...travelledOf(o), ...reachesOf(o), ...releasedOf(o) };
   });
 }
 
