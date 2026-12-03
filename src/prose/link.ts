@@ -1,0 +1,328 @@
+/**
+ * TYPED LINKS — how a person ties their own words to a point in the record.
+ *
+ * A person types `[words](target)`, where the target is one mention the
+ * mention grammar already reads (`#s12`, `@[Formal wear]`, `@coastal`:
+ * `./mentions.ts`). The notation is INPUT only: on save the words stay in the
+ * text and the brackets and the target leave it, and one ref spans the words
+ * with that target, exactly the shape an agent stores. A bare mention keeps
+ * working as before and still spans itself.
+ *
+ * The grammar, small and closed:
+ *   - words: one or more characters, no line break, no unescaped `[` or `]`;
+ *     inside them a backslash before `[`, `]`, `\`, `#` or `@` stands for
+ *     that character;
+ *   - outside a link, a backslash escapes only the three characters that can
+ *     start something: `[`, `#` and `@` (`\#1` is the words `#1`, never a
+ *     link). A run of backslashes before one of them is halved (`\\[` is one
+ *     backslash before a bracket that may open a link), the CommonMark reading
+ *     of a backslash, kept to the characters the notation needs; a backslash
+ *     anywhere else is itself;
+ *   - anything that does not match the whole form stays as typed, and a
+ *     mention inside it is still a mention, as before.
+ *
+ * {@link unparseLinks} writes a stored record back as typed text so a person
+ * can edit it. Its law: whatever it writes, {@link readLinks} reads back as the
+ * same text and the same spans, and a target the same mention names. It
+ * checks that by reading what it wrote. A note that opens can be saved
+ * unchanged, except for what it names when it opens: every mention-shaped
+ * word the record leaves unlinked is written escaped (`ranked \#1`), so the
+ * save neither links it nor refuses it, every link is written by a name that
+ * resolves here, and a ref whose target no typed name reaches (a commit the
+ * log does not hold, a bookmark gone or named `a]b`) is handed back as
+ * DROPPED, its words written as plain words, for the editor to name. Where
+ * the notation cannot say a record (overlapping refs, words across a line) it
+ * refuses in one sentence and writes nothing. Spans count UTF-16 code units,
+ * as the prose door does.
+ */
+import { quoted } from '../agent/quoted.js';
+import { mentionAt, resolveMention } from './mentions.js';
+import type { MentionWorld } from './mentions.js';
+import type { ProseRef } from './types.js';
+
+/** One link as typed text holds it: the span in the TEXT it stands for, how it was written, and the target as written. */
+export interface TypedPiece {
+  /** `[start, end)` in the text the typed words become. */
+  readonly span: readonly [number, number];
+  /** `link`: `[words](target)`; `mention`: a bare mention, which spans itself. */
+  readonly form: 'link' | 'mention';
+  /** The target as typed: the whole mention (`#s12`, `@[Formal wear]`). */
+  readonly mention: string;
+  /** Where the target starts in the typed text, for a refusal that points at it. */
+  readonly at: number;
+}
+
+/** What typed text reads as, before any target is looked up. */
+export interface TypedText {
+  readonly text: string;
+  readonly pieces: readonly TypedPiece[];
+}
+
+/** One link of typed text, its target looked up: a ref, or the resolver's sentence when it names nothing. */
+export interface TypedLink {
+  readonly form: TypedPiece['form'];
+  /** The words the link spans in the text. */
+  readonly words: string;
+  readonly ref?: ProseRef;
+  readonly sentence?: string;
+}
+
+export interface ParsedLinks {
+  readonly text: string;
+  readonly links: readonly TypedLink[];
+}
+
+const LINE_BREAK = /[\n\r]/;
+
+/** The characters a backslash escapes inside a link's words. */
+const WORD_ESCAPES: ReadonlySet<string | undefined> = new Set(['[', ']', '\\', '#', '@']);
+
+/** A link `[words](target)` that opens at `start`, or undefined when the whole form is not there. */
+function linkAt(typed: string, start: number): { readonly words: string; readonly mention: RegExpExecArray; readonly end: number } | undefined {
+  let words = '';
+  let at = start + 1;
+  for (; at < typed.length && typed[at] !== ']'; at++) {
+    const ch = typed[at]!;
+    const next = typed[at + 1];
+    if (ch === '\\' && WORD_ESCAPES.has(next)) {
+      words += next;
+      at++;
+    } else if (ch === '[' || LINE_BREAK.test(ch)) return undefined;
+    else words += ch;
+  }
+  if (at >= typed.length || words.length === 0 || typed[at + 1] !== '(') return undefined;
+  const mention = mentionAt(typed, at + 2);
+  if (mention === undefined || typed[at + 2 + mention[0].length] !== ')') return undefined;
+  return { words, mention, end: at + 3 + mention[0].length };
+}
+
+/**
+ * The mention typed at `at`, as the reader takes it. A bare `@name` may hold a
+ * backslash, but not one that escapes the character after it: there the run
+ * of backslashes belongs to the escape (`@coastal\[` is the mention
+ * `@coastal` and a literal bracket), and a name left empty is no mention.
+ */
+function bareMentionAt(typed: string, at: number): string | undefined {
+  const m = mentionAt(typed, at);
+  if (m === undefined || m[3] === undefined || !ESCAPES.has(typed[at + m[0].length])) return m?.[0];
+  const kept = m[0].replace(/\\+$/, '');
+  return kept.length > 1 ? kept : undefined;
+}
+
+/** The characters a backslash escapes outside a link: each can start a link or a mention. */
+const ESCAPES: ReadonlySet<string | undefined> = new Set(['[', '#', '@']);
+
+/** THE READER of typed text: the text it becomes and each link in it, nothing looked up. */
+export function readLinks(typed: string): TypedText {
+  let text = '';
+  const pieces: TypedPiece[] = [];
+  let at = 0;
+  while (at < typed.length) {
+    const ch = typed[at]!;
+    if (ch === '\\') {
+      let run = 0;
+      while (typed[at + run] === '\\') run++;
+      const next = at + run;
+      if (!ESCAPES.has(typed[next])) {
+        text += typed.slice(at, next);
+        at = next;
+        continue;
+      }
+      // a run before what it escapes is halved; an odd run ends in an escape, and the character after it is itself
+      text += '\\'.repeat(run >> 1);
+      at = next;
+      if (run % 2 === 1) {
+        text += typed[next];
+        at++;
+      }
+      continue;
+    }
+    if (ch === '[') {
+      const link = linkAt(typed, at);
+      if (link === undefined) {
+        text += '[';
+        at++;
+        continue;
+      }
+      pieces.push({ span: [text.length, text.length + link.words.length], form: 'link', mention: link.mention[0], at: link.mention.index });
+      text += link.words;
+      at = link.end;
+      continue;
+    }
+    const mention = bareMentionAt(typed, at);
+    if (mention !== undefined) {
+      pieces.push({ span: [text.length, text.length + mention.length], form: 'mention', mention, at });
+      text += mention;
+      at += mention.length;
+      continue;
+    }
+    text += ch;
+    at++;
+  }
+  return { text, pieces };
+}
+
+/** Typed text as it will be stored: the text, and each link with its target looked up in this world. */
+export function parseLinks(typed: string, world: MentionWorld): ParsedLinks {
+  return resolveLinks(readLinks(typed), world);
+}
+
+/** What {@link readLinks} read, each link's target looked up in this world: an editor that has the reading already asks this, so a draft is read once per change. */
+export function resolveLinks({ text, pieces }: TypedText, world: MentionWorld): ParsedLinks {
+  const links = pieces.map((piece): TypedLink => {
+    const words = text.slice(piece.span[0], piece.span[1]);
+    // the target is one whole mention by construction, so the anchored grammar reads it again in place
+    const resolved = resolveMention(mentionAt(piece.mention, 0)!, world);
+    if ('target' in resolved) return { form: piece.form, words, ref: { span: piece.span, ...resolved.target } };
+    // a bare mention that names nothing can stay plain words: the escape says so, and the person can type it
+    return { form: piece.form, words, sentence: piece.form === 'mention' ? `${resolved.sentence} — to keep it as plain words, type \\${piece.mention}` : resolved.sentence };
+  });
+  return { text, links };
+}
+
+/**
+ * What {@link unparseLinks} answers: the typed text, the refs it wrote as links in the order it wrote them, and the
+ * refs it could not write (no typed name reaches their target here: their words are plain words now, and a save
+ * leaves them off) — or why it cannot open at all.
+ */
+export type Unparsed = { readonly ok: true; readonly typed: string; readonly refs: readonly ProseRef[]; readonly dropped: readonly ProseRef[] } | { readonly ok: false; readonly sentence: string };
+
+/** Are `words` themselves one mention that names this ref's target here? Then the ref can be written bare. */
+const namesItself = (words: string, ref: ProseRef, world: MentionWorld): boolean => {
+  const m = mentionAt(words, 0);
+  if (m === undefined || m[0].length !== words.length) return false;
+  const resolved = resolveMention(m, world);
+  return 'target' in resolved && resolved.target.commit === ref.commit && resolved.target.bookmark === ref.bookmark && resolved.target.saved === ref.saved;
+};
+
+/**
+ * Can `@[name]` carry this name back out unchanged? The bracketed mention stops at the first `]` or `\n` and trims
+ * the name, and a typed link's words hold one line, so a `\r` is refused too. The one rule, asked here and by the
+ * ui's picker.
+ */
+export const bracketSafe = (name: string): boolean => name.length > 0 && name === name.trim() && !/[\]\n\r]/.test(name);
+
+/** The mention a typed link names this ref's target by, or undefined when no typed name reaches it here (a commit by its id when this log holds it). */
+export function targetMention(ref: ProseRef, world: MentionWorld): string | undefined {
+  if (ref.commit !== undefined) return /^[A-Za-z0-9_-]+$/.test(ref.commit) && world.commits.has(ref.commit) ? `#${ref.commit}` : undefined;
+  // a name reaches a bookmark only when no saved selection shares it: the saved selection wins that name
+  const names = ref.saved !== undefined ? [...world.saved].filter(([, id]) => id === ref.saved) : [...world.bookmarks].filter(([name, id]) => id === ref.bookmark && !world.saved.has(name));
+  const name = names.map(([n]) => n).find(bracketSafe);
+  return name !== undefined ? `@[${name}]` : undefined;
+}
+
+const CANNOT = 'this note cannot open as typed words';
+const STAYS = 'it stays as it is (Remove takes it off the dashboard, if it should be written again)';
+
+/**
+ * Plain text from `text[from, to)`, written so the reader gives it back: each
+ * `[` escaped, each `#`/`@` at a position in `escapes` escaped, and a run of
+ * backslashes the reader would halve (before a `[`, `#` or `@`, and at the end
+ * when a link or a mention follows) doubled.
+ */
+function plain(text: string, from: number, to: number, escapes: ReadonlySet<number>, beforePiece: boolean): string {
+  let out = '';
+  let run = 0;
+  for (let i = from; i < to; i++) {
+    const ch = text[i]!;
+    if (ch === '\\') {
+      run++;
+      out += ch;
+      continue;
+    }
+    if (ESCAPES.has(ch)) out += '\\'.repeat(run) + (ch === '[' || escapes.has(i) ? '\\' : '');
+    out += ch;
+    run = 0;
+  }
+  return beforePiece ? out + '\\'.repeat(run) : out;
+}
+/** A link's words, written so the reader gives them back: a `#` or `@` needs no escape there, since no mention is read inside words. */
+const linkWords = (words: string): string => words.replace(/[[\]\\]/g, '\\$&');
+
+/**
+ * THE WRITER: a stored record as typed text a person can edit, or the one
+ * sentence that says why it cannot be. A ref whose words are themselves a
+ * mention of its target is written bare; every other ref is written
+ * `[words](target)`. A ref whose target no typed name reaches here is
+ * DROPPED: its words are written as plain words and the ref is handed back
+ * for the editor to name, so nothing is lost before the person saves.
+ */
+export function unparseLinks(text: string, refs: readonly ProseRef[], world: MentionWorld): Unparsed {
+  const sorted = [...refs].sort((a, b) => a.span[0] - b.span[0]);
+  const kept: ProseRef[] = [];
+  const mentions: string[] = [];
+  const forms: ('link' | 'mention')[] = [];
+  const dropped: ProseRef[] = [];
+  for (const ref of sorted) {
+    const words = text.slice(ref.span[0], ref.span[1]);
+    if (!(ref.span[0] < ref.span[1] && ref.span[1] <= text.length)) {
+      return { ok: false, sentence: `${CANNOT}: a link spans characters ${ref.span[0]} to ${ref.span[1]}, and the words have ${text.length}; ${STAYS}` };
+    }
+    const mention = targetMention(ref, world);
+    // its words become plain words, which always read back: only the links the text keeps must fit the notation
+    if (mention === undefined) {
+      dropped.push(ref);
+      continue;
+    }
+    const before = kept[kept.length - 1];
+    if (before !== undefined && ref.span[0] < before.span[1]) {
+      return { ok: false, sentence: `${CANNOT}: the links on ${quoted(text.slice(before.span[0], before.span[1]))} and ${quoted(words)} overlap, and a typed link cannot sit inside another; ${STAYS}` };
+    }
+    // asked before the bare form too: a bracketed name may hold a `\r`, and words across a line are read as neither form
+    if (LINE_BREAK.test(words)) return { ok: false, sentence: `${CANNOT}: the link on ${quoted(words)} runs across a line, and a typed link holds one line; ${STAYS}` };
+    kept.push(ref);
+    mentions.push(mention);
+    forms.push(namesItself(words, ref, world) ? 'mention' : 'link');
+  }
+  return written(text, kept, mentions, forms, dropped);
+}
+
+/**
+ * Write the planned forms, read them back, and mend what does not read back:
+ * a bare mention the reading loses is written as a link instead, and a
+ * mention it finds where the record has none is escaped, so the save neither
+ * links nor refuses it. Every mend is done in the same pass, and each pass adds at
+ * least one or ends, so the loop ends; most records take one pass.
+ */
+function written(text: string, refs: readonly ProseRef[], mentions: readonly string[], planned: readonly ('link' | 'mention')[], dropped: readonly ProseRef[]): Unparsed {
+  const forms = [...planned];
+  const escapes = new Set<number>();
+  const starts = new Set(refs.map((ref) => ref.span[0]));
+  for (;;) {
+    let typed = '';
+    let at = 0;
+    refs.forEach((ref, index) => {
+      typed += plain(text, at, ref.span[0], escapes, true);
+      const words = text.slice(ref.span[0], ref.span[1]);
+      typed += forms[index] === 'link' ? `[${linkWords(words)}](${mentions[index]!})` : words;
+      at = ref.span[1];
+    });
+    typed += plain(text, at, text.length, escapes, false);
+    const read = readLinks(typed);
+    const found = new Map(read.pieces.map((p) => [p.span[0], p]));
+    const lost = refs.flatMap((ref, index) => {
+      const p = found.get(ref.span[0]);
+      return p !== undefined && p.span[1] === ref.span[1] && p.form === forms[index] ? [] : [index];
+    });
+    const extra = read.pieces.filter((p) => !starts.has(p.span[0]));
+    if (lost.length === 0 && extra.length === 0 && read.text === text) return { ok: true, typed, refs, dropped };
+    // a mend counts only when it changes something: an escape already made does not
+    const escaped = escapes.size;
+    for (const p of extra) escapes.add(p.span[0]);
+    let mended = escapes.size > escaped;
+    for (const index of lost) {
+      if (forms[index] === 'link') continue;
+      forms[index] = 'link';
+      mended = true;
+    }
+    // Never reached: every ref here has a typed name and words on one line, so a link reads back whole wherever the
+    // reading before it was right, and the first place a reading departs is a bare form (made a link above) or a
+    // mention in plain words (escaped above, where it was not before), so every pass that does not return mends.
+    /* v8 ignore start */
+    if (!mended) {
+      const [words] = [...lost.map((index) => text.slice(refs[index]!.span[0], refs[index]!.span[1])), text];
+      return { ok: false, sentence: `${CANNOT}: the words ${quoted(words)} would not read back as they are; ${STAYS}` };
+    }
+    /* v8 ignore stop */
+  }
+}

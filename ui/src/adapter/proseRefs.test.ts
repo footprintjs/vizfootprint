@@ -14,6 +14,20 @@ describe('mapServedRefs', () => {
       { span: [6, 9], saved: 'p1' },
     ]);
   });
+  it('carries a stored claim of a claim\'s shape, its own fields only, so an edit can keep it; anything else is left behind', () => {
+    const served = mapServedRefs([
+      { ...REF, claim: { measure: 'rows', value: 8, extra: 'x' }, check: { status: 'holds', recorded: 8, at: 's2' } },
+      { ...REF, claim: { measure: 'rows', value: 8, table: 'orders' } },
+      { ...REF, claim: { measure: 'sum', value: 8 } },
+      { ...REF, claim: { measure: 'rows', value: -1 } },
+    ]);
+    expect(served).toEqual([
+      { ...REF, claim: { measure: 'rows', value: 8 }, check: { status: 'holds', recorded: 8, at: 's2' } },
+      { ...REF, claim: { measure: 'rows', value: 8, table: 'orders' } },
+      REF,
+      REF,
+    ]);
+  });
   it('keeps the ref rule: a row without a span and exactly one target is dropped', () => {
     expect(mapServedRefs('no')).toEqual([]);
     expect(mapServedRefs([{ span: [0, 1], commit: 'a', bookmark: 'b', check: { status: 'cites' } }, null])).toEqual([]);
@@ -40,5 +54,6 @@ describe('mapClaimCheck', () => {
 describe('mapProseRefs (a stored record)', () => {
   it('never carries a check: a check is derived at a read and never stored, so one in a hand-written log is not the session’s', () => {
     expect(mapProseRefs([{ ...REF, check: { status: 'holds', recorded: 8, at: 's2' } }])).toEqual([REF]);
+    expect(mapProseRefs([{ ...REF, claim: { measure: 'rows', value: 8 } }]), 'nor the claim: the story bridge reads none yet').toEqual([REF]);
   });
 });
