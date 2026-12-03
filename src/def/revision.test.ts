@@ -294,6 +294,13 @@ describe('the walk goes before the freeze: a value the freeze would meet first i
     expect(dashboard.revision).toBe(defRevision(dashboard.def));
   });
 
+  it('a value under a symbol key, which the walk never reads (merge (f)), is still frozen; one whose freeze throws is refused naming its key', () => {
+    const tag = Symbol('tag');
+    const meta = { [tag]: new Proxy({ a: 1 }, { preventExtensions() { throw new Error('no freeze'); } }) };
+    expect(() => buildDashboard({ ...untypedDef(), meta } as DashboardDef)).toThrow(
+      'the definition\'s revision: the value at $.meta["Symbol(tag)"] could not be read: freezing it threw "no freeze"');
+  });
+
   it('a getter that throws only when read again is refused as the freeze meets it, naming the path', () => {
     const meta: Record<string, unknown> = {};
     Object.defineProperty(meta, 'once', { enumerable: true, get() { if (Object.isFrozen(meta)) throw new Error('read again'); return 1; } });
