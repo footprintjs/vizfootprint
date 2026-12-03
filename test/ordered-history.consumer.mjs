@@ -21,7 +21,7 @@ const { makeDashboardDef } = await import('data:text/javascript;base64,' + Buffe
 
 const [, , mode, dir] = process.argv;
 const identity = { stream:'fixture', generation:'first', dataRevision:'fixed-fixture-rows' };
-const menuDigest = 'fb5be44688ce869cc3b981854e6970aedf6e7591e5b18d067f51a5a88ca39652';
+const menuDigest = 'f47d62893e37c04ac363a1a433bef855cd0047b186e9a52ae0fc73b95650bfbf';
 const create = () => buildDashboard(makeDashboardDef()).createSession();
 const read = path => JSON.parse(readFileSync(path, 'utf8'));
 function save(path, value) {

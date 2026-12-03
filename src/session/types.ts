@@ -1184,19 +1184,25 @@ export interface SelectionInfo {
    */
   readonly travelled?: Readonly<Record<string, TravelledAt>>;
   /**
-   * THE CHARTS THIS SELECTION'S LINKS REACH, in the definition's view order
-   * (each view, then its layers): one {@link ReachedView} per chart an edge
+   * THE CHARTS THIS SELECTION'S LINKS REACH, in the order the definition
+   * lists the views (the views `encodings` lists, in its order, then any view
+   * only `actors` names, in its key order; each view, then its layers — not
+   * the integer-first key order of the `actors` object): one {@link ReachedView} per chart an edge
    * sends the selection to, with the response the edge sends. Sent by the
    * link; whether a chart draws it is not recorded. One hop: a response is
    * never passed on, so with links A→B and B→C a selection on A reaches B
    * only.
    *
-   * Derived on every read from the link graph and the selections at the
-   * cursor (`./reaches.ts`, the same edge `clausesReaching` re-phrases the
-   * clause for, the same law the screen's `selectionForView` applies). Nothing
-   * is stored on a commit, so a seek, an undo or a link edit moves it, and the
-   * answer at a position is the same whoever acted. ABSENT when no link
-   * reaches another chart.
+   * Derived on every read from the record at the cursor: the link graph and
+   * the selections there (`./reaches.ts`, the same edge `clausesReaching`
+   * re-phrases the clause for, the same law the screen's `selectionForView`
+   * applies). Nothing is stored on a commit, so a seek, an undo or a link edit
+   * moves it, and the answer at a position is the same whoever acted. It is
+   * the same after export, import and a seek to that position, with one
+   * known exception: after a selection and then a link across a declared
+   * relation, a live session says `how: 'narrowed'` and a replayed one
+   * `'travelled'` (a fault of the relation-travel cache, older than this key,
+   * to be fixed separately). ABSENT when no link reaches another chart.
    */
   readonly reaches?: readonly ReachedView[];
 }
@@ -1252,11 +1258,14 @@ export interface ClearedSelectionInfo extends SelectionInfo {
   /** Recorded requester from the clearing commit, if opted in. */
   readonly clearedByActor?: Actor;
   /**
-   * The charts this clear let go: an edge carried the selection there, and
-   * its `onClear` (`showAll`, the default) drops it now that the source
-   * cleared. In the definition's view order, like {@link SelectionInfo.reaches}
-   * (which lists the charts a `leave` or `excludeAll` edge still holds).
-   * ABSENT when the clear let no chart go.
+   * The views that a link in force AT THE CURSOR connects to this cleared
+   * selection and that, under that link's `onClear: 'showAll'` (the default),
+   * show all their rows again. Derived at the cursor like
+   * {@link SelectionInfo.reaches}, so it is not a history of the clear: a link
+   * edited after the clear changes it (an edge that was `none` when the
+   * selection was cleared and is `filter` now lists its view). In the same
+   * order as `reaches` (which lists the views a `leave` or `excludeAll` link
+   * still holds). ABSENT when no such view.
    */
   readonly released?: readonly string[];
 }

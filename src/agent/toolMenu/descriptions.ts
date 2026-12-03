@@ -7,7 +7,7 @@ export const WHATS_HERE_DESCRIPTION =
   'a LAYER reads its own table, `views[].layers[].table`, and its `accepts` names the columns that fit ITS channels), ' +
   'the active selections in DATA space (each lists `reaches`: the charts its links reach and the response each is sent — ' +
   'sent by the link; whether a chart draws it is not recorded; one hop: a chart never passes a response on; a cleared ' +
-  'selection lists `released`, the charts its clear let go), the ' +
+  'selection lists `released`: the charts a link in force now connects to it whose `onClear: showAll` shows all their rows again), the ' +
   'declared analyses with their readiness, the online-FDR ledger, the count of unmet requests ' +
   '(gaps), the encoding plane (per view, `accepts`: the column names that FIT each channel right now — an empty list on a ' +
   'channel the view FOLLOWS through an encoding edge (see `effective.followed`: change the edge, not the channel); ' +

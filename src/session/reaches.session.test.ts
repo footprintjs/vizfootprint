@@ -17,9 +17,11 @@
  * | 8 chain A→B, B→C, brush A | no chart named | A reaches B only: one hop |
  * | 9 cycle A↔B, both selecting | no chart named | A's row names B, B's row names A |
  * | 10 clear A, edge `showAll` (the default) | `clearedSelections` row | the row lists `released: ['B']`, no `reaches` |
+ * | 10b brush A over an edge `none`, clear, then the edge set to `filter` | `clearedSelections` row | `released: ['B']`: it names the views a link in force AT THE CURSOR connects to the cleared selection and that, under `showAll`, show all their rows again; not what the clear did |
  * | 11 clear A, edge `leave` / `excludeAll` | `clearedSelections` row | `reaches: [{ …, held: 'leave' }]` / `held: 'excludeAll'` |
  * | 12 an edge edited to `none` after the brush | no chart named | B leaves A's `reaches` from that commit; a seek back brings it again |
  * | 13 seek, undo, a path switch | no chart named | re-derived at the cursor |
+ * | 13b export, import and seek to each commit | — | the same answer, except after a selection and then a link across a relation: live `narrowed`, replayed `travelled` (a known fault of the travel cache, older than `reaches`; pinned below so its fix changes the test on purpose) |
  * | 14 order | — | the order the definition lists the views in: those `encodings` lists, in its order, then any view only `actors` names, in its key order; each view, then its layers. Not edge order, not name order, not the map's integer-first key order |
  * | 15 a consumer with no declared label | — | no `label` key |
  * | 16 view ids that are names on every object (`__proto__`, `constructor`) | — | listed like any other id; no property is ever keyed by a view id |
@@ -128,7 +130,7 @@ describe('cases 8–9: one hop, and a cycle', () => {
   });
 });
 
-describe('cases 10–11: a cleared selection names what its clear let go and what an edge still holds', () => {
+describe('cases 10–11: a cleared selection names the views a `showAll` link releases and the ones a link still holds', () => {
   it('`showAll` (the default): `released` names B, and the row has no `reaches`', async () => {
     const s = open(def([edge('filter')]));
     await brushA(s);
@@ -136,6 +138,19 @@ describe('cases 10–11: a cleared selection names what its clear let go and wha
     const { active, cleared: rowsCleared } = await rows(s);
     expect(active).toEqual([]);
     expect(rowsCleared).toEqual([{ viewId: 'A', field: 'units', kind: 'interval', value: [20, 40], clearedBy: id(cleared), released: ['B'] }]);
+  });
+
+  it('`released` is read at the cursor: an edge `none` at the clear, set to `filter` after it, lists B', async () => {
+    // the review's reproduction: the edge never carried the selection and the clear let nothing go, yet B is listed,
+    // because `released` names the views a link in force NOW connects to the cleared selection and that, under that
+    // link's `onClear: 'showAll'`, show all their rows again — not a history of the clear
+    const s = open(def([edge('none')]));
+    await brushA(s);
+    await brushA(s, null as never);
+    expect((await rows(s)).cleared[0]).not.toHaveProperty('released');
+    expect((await s.dispatch({ verb: 'link', source: 'A', kind: 'interval', target: 'B', response: 'filter', cause: cause() })).ok).toBe(true);
+    expect((await rows(s)).cleared[0]?.released).toEqual(['B']);
+    expect(s.clausesFor('B')).toEqual([]); // and B shows all its rows: no clause reaches it
   });
 
   it.each(['leave', 'excludeAll'] as const)('`%s`: `reaches` names B with `held`', async (onClear) => {
@@ -263,7 +278,7 @@ describe('cases 17–18: the same answer whoever acted, mounted or not', () => {
   });
 });
 
-describe('ruling 7: derive at commit k; export, import and seek to k; the answers are equal', () => {
+describe('ruling 7: derive at commit k; export, import and seek to k; the answers are equal (one known exception, pinned)', () => {
   it('at every position of a history with a link edit to `none`, a clear under `leave`, a re-select and a branch', async () => {
     const { serializeLog } = await import('../log/index.js');
     const d = def([edge('filter', { onClear: 'leave' }), { source: 'A', kind: 'interval', target: 'C', response: 'highlight' }, { source: 'B', kind: 'point', target: 'C', response: 'mirror' }]);
@@ -299,5 +314,36 @@ describe('ruling 7: derive at commit k; export, import and seek to k; the answer
     expect(atLive.get(ids[2]!)).not.toContain('"view":"B"');
     expect(atLive.get(ids[3]!)).toContain('"clearedBy"');
     expect(atLive.get(ids[5]!)).toContain('"view":"B","response":"navigate"');
+  });
+
+  it('KNOWN FAULT, pinned on purpose: a selection, then a link across a relation — live `narrowed`, replayed `travelled`', async () => {
+    // This documents a fault of the relation-travel cache (`session.ts` · `travelledByCommit`), older than `reaches`:
+    // on 3.1.0 the same input gives `narrowedFor` live and `travelled` after replay, and the chart itself keeps 3 rows
+    // live and 2 after replay. `reaches.how` only inherits it. It is to be fixed separately; that fix must change
+    // this test on purpose (the two answers become equal), so do not "repair" the test to make it pass.
+    const { serializeLog } = await import('../log/index.js');
+    const d = {
+      meta: { title: 'relation travel' },
+      data: {
+        sales: { rows: [{ id: 'a', units: 12, price: 4, k: 'k1' }, { id: 'b', units: 30, price: 6, k: 'k2' }, { id: 'c', units: 7, price: 4, k: 'k1' }, { id: 'd', units: 22, price: 6, k: 'k3' }], key: 'id' },
+        regions: { rows: [{ k: 'k1', zone: 'Z1' }, { k: 'k2', zone: 'Z2' }, { k: 'k3', zone: 'Z1' }], key: 'k' },
+      },
+      defaultTable: 'sales',
+      actors: { A: { actor: 'user' }, R: { actor: 'user' } },
+      encodings: [
+        { viewId: 'A', chartKind: 'scatter', channels: ['x', 'y'], initial: { x: 'units', y: 'price' } },
+        { viewId: 'R', chartKind: 'bar', channels: ['x'], layers: [{ layerId: 'L', table: 'regions', chartKind: 'bar', channels: ['x'], initial: { x: 'zone' } }] },
+      ],
+      links: [],
+      linkDefault: 'none',
+      relations: [{ from: { table: 'sales', column: 'k' }, to: { table: 'regions', column: 'k' } }],
+    } as unknown as DashboardDef;
+    const live = open(d);
+    await brushA(live);
+    expect((await live.dispatch({ verb: 'link', source: 'A', kind: 'interval', target: 'R~L', response: 'filter', cause: cause() })).ok).toBe(true);
+    const imported = open(d);
+    expect((await imported.replay(serializeLog(live.log.records))).ok).toBe(true);
+    expect((await rows(live)).active[0]?.reaches).toEqual([{ view: 'R~L', response: 'filter', how: 'narrowed' }]);
+    expect((await rows(imported)).active[0]?.reaches).toEqual([{ view: 'R~L', response: 'filter', how: 'travelled' }]);
   });
 });

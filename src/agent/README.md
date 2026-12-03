@@ -430,8 +430,11 @@ use `session.overview({ selectionActors: true })`.
 Each `activeSelections` row lists `reaches`: the charts its links reach, with
 the response each is sent (`filter`, `highlight`, `navigate`, `mirror`) and how
 it arrived (`direct`, `travelled`, `narrowed`); a `clearedSelections` row lists
-the charts an edge still holds (`held`) and, under `released`, the charts its
-clear let go. Sent by the link; whether a chart draws it is not recorded. One
+the charts an edge still holds (`held`) and, under `released`, the views that a
+link in force at the cursor connects to the cleared selection and that, under
+that link's `onClear: 'showAll'`, show all their rows again (read at the
+cursor, not remembered from the clear). Both lists follow the order the
+definition lists the views in. Sent by the link; whether a chart draws it is not recorded. One
 hop: a chart never passes a response on. The session derives it at the cursor
 (`../session/README.md`, "Which charts a selection reaches"); this folder
 projects no selection row field by field, so the keys ride `of`, `since`, the
