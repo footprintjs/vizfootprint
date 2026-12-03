@@ -155,8 +155,8 @@ describe('row 24: the host hears the ONE ref this text points at, only when it c
     render(drawText(onPoint));
     fireEvent.pointerEnter(phrase('alpha'));
     fireEvent.pointerEnter(phrase('alpha'));
+    fireEvent.pointerLeave(phrase('beta')); // a late leave from another phrase does not let go of the one under the pointer
     fireEvent.focus(phrase('alpha'));
-    fireEvent.pointerLeave(phrase('beta'));
     fireEvent.blur(phrase('beta'));
     fireEvent.pointerLeave(phrase('alpha'));
     fireEvent.blur(phrase('alpha'));
@@ -174,6 +174,9 @@ describe('row 24: the host hears the ONE ref this text points at, only when it c
     const moved: ProseRefView = { ...A, commit: 's9', check: { status: 'cites', at: 's9' } };
     rerender(drawText(onPoint, [moved, B, C]));
     expect(onPoint.mock.calls).toEqual([[A], [moved]]);
+    const later: ProseRefView = { ...moved, check: { status: 'cites', at: 's10' } }; // only where the check stands moved: a different ref
+    rerender(drawText(onPoint, [later, B, C]));
+    expect(onPoint.mock.calls).toEqual([[A], [moved], [later]]);
   });
 
   it('a pointed phrase that turns into plain words hands over to the focused one; then the text unmounts → null once', () => {
