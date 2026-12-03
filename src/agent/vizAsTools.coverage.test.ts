@@ -1,7 +1,8 @@
 /**
  * vizAsTools.coverage.test.ts — closes the remaining statement/branch gaps in
- * vizAsTools.ts: the object forms of `why`'s target coercion, every dispatch
- * verb's PAYLOAD_INVALID guard (missing/malformed args), the annotate/navigate/
+ * vizAsTools.ts and the `toolCall/` files it composes: the object forms of
+ * `why`'s target coercion, every dispatch verb's PAYLOAD_INVALID guard
+ * (missing/malformed args), the annotate/navigate/
  * fork/bookmark success arms (never dispatched in the R4/Q6/Q8 suites), the
  * `viz.fork` / `viz.bookmark` dedicated tool routes, `declare_analysis`'s
  * invalid-id guard + intent pass-through, and the filter `range: null` clear

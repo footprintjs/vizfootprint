@@ -1,6 +1,332 @@
-# vizfootprint — Beta (experimental)
+# vizfootprint
 
-**Beta — source checkout only; not published on npm.** APIs and integrations remain experimental; X1'/X2 spikes are still in progress. The package retains `private: true`, which prevents npm publication. Use the checkout's build and compatibility instructions below.
+vizfootprint is a JavaScript library for dashboards of linked charts that a person and an AI agent use together. It keeps a record of who did what and why. You bring the agent; the library gives it tools.
+
+**Status: Beta.** The API can still change. It is not on npm yet: you build the package file from a clone of this repository ([Status and install](#status-and-install)).
+
+## The idea, as one loop
+
+A person and an agent look at the same charts, and each can see what the other changed.
+
+1. **A person drags across a chart.** The drag keeps a range of values.
+2. **The linked charts answer.** One chart drops the rows outside the range (a *filter*). Another keeps every row and dims the ones outside (a *highlight*).
+3. **The drag is recorded.** The library keeps a log. The drag becomes one entry in it, called a *commit*. The commit carries its *cause*: who asked, who computed it and the reason they gave.
+4. **The agent asks what moved since its last look.** It gets the parts of the picture that changed, and a list of the parts that did not.
+5. **The agent acts through a tool.** For example, it selects a bar.
+6. **The screen shows the agent's act.** The agent's act is a commit in the same log. Your app asks the screen to read the log again, and it shows the agent's selection the way it shows a person's. (The library does not yet tell the screen by itself; see [Not yet](#not-yet).)
+
+```mermaid
+flowchart LR
+  person["A person drags across a chart"] --> record[("The record: one commit per recorded act, with its cause")]
+  record --> linked["Linked charts answer: one filters, one highlights"]
+  record --> asks["The agent asks what moved since its last look"]
+  asks --> acts["The agent acts through a tool"]
+  acts --> record
+  record --> screen["The screen draws both acts from the record"]
+```
+
+The example script under [What you can do today](#what-you-can-do-today) runs every step of this loop.
+
+## Why charts need their own library
+
+A library that only draws charts has no record of what a person did to the data. This one also does the data work, so each step can be recorded.
+
+- **Interactions are connected.** A pick in one chart can drive another chart. It can filter it, highlight it, move the part of the chart it shows or outline the same value there. These connections are declared as data, so a person, an agent and a test all read the same rule.
+- **There are many ways from data to a chart.** A table can be binned, grouped, ranked or summarised before it is drawn. Each column fits some positions on a chart and not others.
+- **So the data work is built in.** The library reads the rows itself, in memory or in an optional DuckDB engine. It computes new columns and declared analyses, and it judges which column may sit on which axis. Each of these steps is declared as data that the library checks. A formula is parsed by the library and is never run as code.
+
+Because the library does this work, each analysis, new column and change of axis is an act it can record. That record is what the agent reads and what a story later cites.
+
+## Where it is going: data → research → story
+
+The aim is one place where data becomes research, and research becomes a story whose words are linked to the charts. In that place the analysis tools sit beside the charts, so nobody has to generate code along the way. The record joins the three stages.
+
+```mermaid
+flowchart LR
+  data["Data: tables, charts, analyses"] --> research["Research: a person and an agent explore"]
+  research --> record[("The record of their acts")]
+  record --> story["Story: words that cite the record"]
+```
+
+| Stage | Works today | Does not work yet |
+|---|---|---|
+| Data → chart | A dashboard declared as data. Rows read in memory or in DuckDB. New columns and declared analyses. A check of which column fits which axis. | Rows that stream in while the dashboard is open. |
+| Research | Recorded acts by a person or an agent. Linked charts. Named paths through the history. Nine tools for an agent. | Some gestures are not recorded: a pan or zoom, and a sort in the plain table. Going back, bookmarking and renaming a path add no commit. |
+| Story | Words with an author. Notes whose phrases cite a commit, a bookmark or a saved selection (a set of filters kept under a name). Bookmarks told as a story, act by act. | In a story, a phrase in the text is not a link to a chart. |
+
+[Not yet](#not-yet) lists the gaps, one line each.
+
+## What you can do today
+
+Each section below gives the reason for one capability, a small example and a link to the folder that holds the details.
+
+The examples are one script. Copy them in order into one `.mjs` file and run it with Node. A comment that starts `// →` shows the value of the expression before it. The test file [`readme.test.mjs`](readme.test.mjs) runs the script and checks every `// →` line. The examples are JavaScript. In strict TypeScript the same calls need type annotations, and a check of `ok` before a result is read.
+
+### A dashboard is data
+
+A dashboard is one plain object, so it can be stored, sent and checked before anything is drawn.
+
+```js
+import { buildDashboard } from 'vizfootprint';
+
+const definition = {
+  data: { sales: { rows: [
+    { region: 'North', product: 'Tea', units: 12, price: 4 },
+    { region: 'North', product: 'Coffee', units: 30, price: 6 },
+    { region: 'South', product: 'Tea', units: 7, price: 4 },
+    { region: 'South', product: 'Coffee', units: 22, price: 6 },
+    { region: 'South', product: 'Coffee', units: 25, price: 6 },
+    { region: 'East', product: 'Tea', units: 15, price: 5 },
+  ] } },
+  defaultTable: 'sales',
+  // The three charts (views), each with a label.
+  actors: {
+    sizes: { actor: 'user', label: 'Order sizes' },
+    regions: { actor: 'user', label: 'Units by region' },
+    products: { actor: 'user', label: 'Units by product' },
+  },
+  // What each chart draws: its kind, and which column sits on which axis.
+  encodings: [
+    { viewId: 'sizes', chartKind: 'histogram', channels: ['x'], initial: { x: 'units' } },
+    { viewId: 'regions', chartKind: 'bar', channels: ['x', 'y'], initial: { x: 'region', y: 'units' } },
+    { viewId: 'products', chartKind: 'bar', channels: ['x', 'y'], initial: { x: 'product', y: 'units' } },
+  ],
+  // One declared link and one declared analysis. Both are used below.
+  links: [{ source: 'sizes', kind: 'interval', target: 'products', response: 'highlight' }],
+  analyses: { revenue: { builtin: 'formula', expression: 'units * price', name: 'revenue', table: 'sales' } },
+};
+
+// The definition is plain data: it survives a trip through JSON.
+const session = buildDashboard(JSON.parse(JSON.stringify(definition))).createSession();
+(await session.overview()).views.map((view) => view.label); // → ['Order sizes', 'Units by region', 'Units by product']
+```
+
+`createSession()` starts a *session*: one running dashboard, with its own log. A definition that breaks a rule is refused with a sentence, and nothing is built. Details: [`src/def/README.md`](src/def/README.md).
+
+### Linked views
+
+A link says what a selection in one chart does to another chart, so the connection is a declared fact that anyone can read.
+
+| Response | What the target chart does |
+|---|---|
+| `filter` | drops the rows outside the selection |
+| `highlight` | keeps every row and dims the ones outside |
+| `navigate` | moves the part of the chart it shows and filters nothing |
+| `mirror` | outlines the same value |
+| `none` | nothing; the link is switched off on purpose |
+
+Where you declare nothing, the default rule applies: every chart filters every other chart. The library leaves a default link out when it can prove the two charts' tables have nothing in common; the links README lists the other exceptions. There is a sixth response, `follow`. It carries a chart's settings and not a selection: one chart follows the column that another chart puts on an axis or a colour.
+
+```js
+const person = (intent) => ({ requestedBy: 'user', computedBy: 'user', intent });
+
+// A person drags across the order-size chart and keeps orders of 20 to 40 units.
+const drag = await session.dispatch({
+  verb: 'filter', viewId: 'sizes', field: 'units', range: [20, 40],
+  cause: person('only the big orders'),
+});
+
+// What the drag does to each of the other two charts:
+session.clausesFor('regions').map((clause) => clause.response); // → ['filter']
+session.clausesFor('products').map((clause) => clause.response); // → ['highlight']
+```
+
+Details: [`src/links/README.md`](src/links/README.md).
+
+### The record, named paths and branches
+
+Every recorded act is one commit in a log that only grows, so the history can be read and branched and nothing is overwritten.
+
+```js
+// The drag is one commit, with its cause. A commit cannot be edited afterwards.
+const first = session.commits('path')[0];
+[first.viewId, first.cause.requestedBy, first.cause.intent]; // → ['sizes', 'user', 'only the big orders']
+Object.isFrozen(first.cause); // → true
+
+// A helper for the next acts: the person picks one value in one chart.
+const pick = (viewId, field, value, intent) =>
+  session.dispatch({ verb: 'select', viewId, field, value, cause: person(intent) });
+
+// The person picks the North, then goes back one step and tries the South.
+await pick('regions', 'region', 'North', 'look at the North');
+session.seek(drag.commit.id);
+await pick('regions', 'region', 'South', 'the South instead');
+
+// The first try is still there. The second try is a new path, named from the reason given.
+session.paths().map((path) => path.name); // → ['main', 'the-south-instead']
+
+// Compare the two paths: the number of rows each one keeps.
+const sides = await session.compare('main', 'the-south-instead');
+[sides.a.rows, sides.b.rows]; // → [1, 2]
+session.switchPath('main');
+```
+
+Details: [`src/log/README.md`](src/log/README.md) (the log), [`src/branches/README.md`](src/branches/README.md) (paths) and [`src/session/README.md`](src/session/README.md) (the session that owns both). [Named paths](#named-paths-over-your-analysis-history) and [Tidying up](#tidying-up-without-erasing-anything) below list the path commands.
+
+### What an agent can read and do
+
+By default an agent gets a fixed list of nine tools. The *host* is your app: the program that shows the charts and runs the agent. The list of tools does not change as the dashboard changes, so the host registers the tools once and everything the agent learns arrives as the result of a call.
+
+| Tool | What it does |
+|---|---|
+| `viz.whats_here` | describes the current position (the commit the dashboard stands on): its charts, selections, analyses and paths. `since` returns only the parts that moved. |
+| `viz.dispatch` | performs one act, for example a select or a filter |
+| `viz.declare_analysis` | runs a declared analysis over the current selection |
+| `viz.why` | lists the commits and inputs that a result, a selection or a chart depends on |
+| `viz.fork` | goes back to an earlier commit; the next act starts a new path |
+| `viz.bookmark` | names the current position |
+| `viz.paths` | lists, switches, renames and tidies named paths |
+| `viz.compare` | compares two paths or commits |
+| `viz.propose_chart` | proposes a new chart, which the host checks before it is drawn |
+
+```js
+import { vizAsTools } from 'vizfootprint';
+
+// `selectionActors` lets the answer name who made each selection; it is off by default.
+const agent = vizAsTools(session, { as: 'agent', selectionActors: true });
+agent.tools().length; // → 9
+
+// The agent looks. Then the person picks coffee.
+const lastLook = await agent.call('viz.whats_here');
+await pick('products', 'product', 'Coffee', 'coffee only');
+
+// The agent asks what moved since its last look.
+const moved = await agent.call('viz.whats_here', { since: lastLook.asOf });
+moved.filters.products; // → { kind: 'point', field: 'product', value: 'Coffee' }
+moved.activeSelections.find((selection) => selection.viewId === 'products').requestedBy; // → 'user'
+moved.omitted.some((left) => left.part === 'links' && left.reason === 'unchanged-since'); // → true
+
+// The agent acts through a tool. Its act is the same kind of commit, in the same log.
+await agent.call('viz.dispatch', {
+  verb: 'select', viewId: 'regions', field: 'region', value: 'South',
+  intent: 'the South has more big orders',
+});
+const lastTwo = session.commits('path').slice(-2);
+lastTwo.map((commit) => [commit.cause.requestedBy, commit.kind, commit.value]); // → [['user', 'point', 'Coffee'], ['agent', 'point', 'South']]
+```
+
+The screen reads the same session. `vizfootprint-ui` holds the state every chart component draws from.
+
+```js
+import { createSessionView, sessionSource } from 'vizfootprint-ui';
+
+// After the agent's call the host re-reads the session, and both acts are on the screen's state.
+const screen = createSessionView(sessionSource(session));
+await screen.refresh();
+const onScreen = screen.getState();
+onScreen.selections.map((selection) => selection.viewId); // → ['sizes', 'regions', 'products']
+onScreen.selections[1].value; // → 'South'
+onScreen.commits.at(-1).actor; // → 'agent'
+```
+
+The same nine tools can be served over MCP with `mcpServer(session)` from `vizfootprint/mcp`. MCP is the Model Context Protocol, a common way to hand tools to an agent; this entry needs the optional `@modelcontextprotocol/sdk` package. A host can also grant an agent a bounded read of the point selections made since a marker (a place in the history that an earlier read handed back). That read names the ones another actor made.
+
+Details: [`src/agent/README.md`](src/agent/README.md), [`src/mcp/mcpServer.ts`](src/mcp/mcpServer.ts), [`src/browser/README.md`](src/browser/README.md) (two read-only tools for a browser host) and [`ui/README.md`](ui/README.md) (the components).
+
+### Analyses and new columns without writing code
+
+An analysis or a new column is declared as data and checked by the library, so nobody has to write or run generated code to get it.
+
+```js
+// `revenue` was declared in the definition as a formula. Running it is an act with a cause.
+await session.dispatch({ verb: 'analyze', analysisId: 'revenue', cause: person('what did each order earn?') });
+(await session.selectedRows()).map((row) => [row.units, row.revenue]); // → [[22, 132], [25, 150]]
+```
+
+Ten kinds of analysis can be declared by name. [`src/def/README.md`](src/def/README.md) lists them, from `groupBy` and `regression` to `formula` and `rank`. A `formula` is arithmetic a person types, such as `units * price`. A `derive` column is the same idea written as a tree of named operations. A tree can also hold comparisons, conditions, text and dates.
+
+Details: [`src/analysis/README.md`](src/analysis/README.md) (analyses and the formula), [`src/derive/README.md`](src/derive/README.md) (the operations) and [`src/encoding/README.md`](src/encoding/README.md) (which column fits which axis).
+
+### Notes that cite the record, and a story from bookmarks
+
+Words on a dashboard are records too: each has an author and can cite the exact commit it rests on, so a reader can check a sentence against the record.
+
+```js
+import { toStory } from 'vizfootprint-ui/story';
+
+// A note is words with an author. The phrase "big orders" cites the drag.
+const words = 'Both big orders in the South are coffee.';
+words.slice(5, 15); // → 'big orders'
+const writeNote = (id, commit) => session.dispatch({
+  verb: 'describe', viewId: `note:${id}`, slot: 'caption', cause: person('write it down'),
+  record: {
+    text: words,
+    author: { kind: 'human', by: 'the analyst' },
+    refs: [{ span: [5, 15], commit }],
+  },
+});
+(await writeNote('n1', drag.commit.id)).ok; // → true
+
+// A note that cites a commit the log does not hold is refused, and the refusal says why.
+(await writeNote('n2', 'no-such-step')).rejection.detail; // → '"note:n2".caption.refs[0] points at a commit the log does not hold: "no-such-step"'
+
+// A bookmark names a moment. A story tells the acts that led to each bookmark, and who made them.
+session.bookmark('Big orders in the South');
+await screen.refresh();
+const story = toStory(screen.getState());
+story.sections.map((section) => section.heading); // → ['Big orders in the South']
+const steps = story.bookmarks[0].steps;
+steps.length; // → 6
+steps.filter((step) => step.actor === 'agent').map((step) => step.sentence); // → ['the South has more big orders']
+screen.dispose();
+```
+
+On screen, a cited phrase in a note is a button. Pressing it asks the host to move the dashboard to the cited commit or bookmark, or to apply the cited saved selection. `toStory` returns the story as plain data and draws nothing. The `studio` app in this repository shows that story with the live charts: the reader scrolls, and the charts replay the acts.
+
+Details: [`src/prose/README.md`](src/prose/README.md) (words as records), [`ui/src/notes/README.md`](ui/src/notes/README.md) (notes), [`ui/src/story/README.md`](ui/src/story/README.md) (the story as data) and [`studio/src/story/README.md`](studio/src/story/README.md) (the story with live charts).
+
+## Not yet
+
+These are gaps between the idea above and the code today.
+
+- **A phrase in a story is not a link.** In the studio's story view, the citations of a passage are listed in a strip under the charts. Pressing a citation that the story can place moves the charts to the cited moment. Pointing at a phrase in the text does nothing.
+- **A pan or zoom is not recorded.** The session accepts the move and adds no commit.
+- **Going back, bookmarking and renaming a path are not commits.** Going back to an earlier step moves the position and adds no commit. By default nothing keeps who went back, or why. A bookmark is kept beside the log with who made it; the reason given is not kept. A path rename is written to a journal of path events, without who did it or why.
+- **A sort in the plain table is not recorded.** `VizTable` keeps its sort to itself. The other table component, `Sheet`, has its sort recorded when the host lands it with `setSheetSort`.
+- **A legend cannot be clicked.** The legends of `VizLine`, `VizMap` and `VizHeatmap` are labels only.
+- **The screen is not told when an agent acts.** After an agent's tool call, a host on the same session calls `refresh()`. A host that polls a server sees the act on its next poll.
+- **`since` compares state, not acts.** It returns the parts of the picture that moved, not the acts that moved them. The list of acts in between is a separate read that a host must grant. `since` works from the last four positions the agent read. From any other position the agent gets the whole answer, and the answer says so.
+- **The record is this library's own format.** foottrace is the record library this family of libraries shares. This library's record of acts is not yet a foottrace record. Today foottrace is used in two places, `src/why` and `src/analysis/scalarProvenance`, and both read the record of an analysis run.
+- **A table's rows cannot stream in.** The library has no part yet that delivers a table's rows as they arrive.
+- **Intent routing has no package entry.** Intent routing asks which chart a typed phrase would reach. Its function is `routeIntent`. It can be imported only by a file path, never by a package name.
+- **Not on npm.** The four packages in this repository are marked `private`. A GitHub release is a tag with notes and no package file.
+
+Several folders keep a finer list of their own, for example [`src/source/README.md`](src/source/README.md), [`src/encoding/README.md`](src/encoding/README.md) and [`src/prose/README.md`](src/prose/README.md).
+
+## Status and install
+
+The library is in Beta. Its four packages are `vizfootprint` (the library), `vizfootprint-ui` (React components), `vizfootprint-studio` (a ready-made dashboard app built from them) and `vizfootprint-vega-lite` (draws a Vega-Lite chart inside a dashboard). None is on npm.
+
+You need Node.js 22 or newer. Your app also installs `footprintjs` 14, which this library runs its analyses on. To install today, build a package file from a checkout and install that file:
+
+```sh
+git clone https://github.com/footprintjs/vizfootprint.git
+cd vizfootprint
+git tag --list 'v*'        # the releases
+git checkout <tag>         # the release you want
+npm ci                     # installs, and builds dist/
+npm pack                   # builds again, then writes vizfootprint-<version>.tgz
+
+# In your app:
+npm install ../vizfootprint/vizfootprint-<version>.tgz footprintjs@^14.0.0
+```
+
+For the React components, also build and pack the `ui` package, and install it with React 18:
+
+```sh
+# In the checkout:
+npm run build:ui
+npm pack -w vizfootprint-ui   # writes vizfootprint-ui-<version>.tgz
+
+# In your app:
+npm install ../vizfootprint/vizfootprint-ui-<version>.tgz react@^18 react-dom@^18
+```
+
+[CHANGELOG.md](CHANGELOG.md) lists what changed in each release. [PACKAGING.md](PACKAGING.md) explains the import names.
+
+## Reference
+
+Everything below this line is reference for people who already use the library.
 
 ## Routing with a consumer-owned rule
 
@@ -42,7 +368,7 @@ scorer completed merely because it was cancelled.
 
 ## Importing it
 
-The library is `private` and always will be, but it is importable by name.
+The library is `private`, but it is importable by name.
 `npm run build` emits `dist/`, and seventeen doors are declared in `package.json`'s
 `exports` map — `vizfootprint` (the L5 entry) plus `/agent`, `/def`, `/session`,
 `/analysis`, `/source`, `/source/file`, `/data`, `/cause`, `/selection`, `/mosaic`,
@@ -75,7 +401,7 @@ or re-exported Foottrace names. Agent integration uses published AgentFootprint 
 Engine 11/12/13 and the engine 14 release candidate are no longer accepted. Update
 the host's engine and reader together, regenerate its genuine lock, and keep one
 physical engine and reader across the application and Viz. The runtime metadata
-change is breaking in Viz 1.0.0. All four workspaces remain private.
+change is breaking in Viz 1.0.0. The root package and its three workspaces remain private.
 
 Required checks use the committed normal dependency graph. They never fetch a
 sibling's source-run artifact or ask whether a newer sibling release exists.
@@ -147,11 +473,11 @@ deliberately leaves out, and the rule for when it becomes its own package.
 
 ## The interaction grammar — four planes, one shape
 
-Everything a person or an agent does to a dashboard is declared as data on the def, judged by one validator behind three doors (build throws, dispatch refuses with a sentence, lint lists), and landed as a commit with a cause. Four planes share that shape: the **data** plane (`src/links`: what one view's selection does to another, and one chart following another's bindings), the **encoding** plane (`src/encoding`: which column may sit on which channel), the **prose** plane (`src/prose`: a view's words with an author, a level of claim and a basis), and the arrangement plane (the layout acts). Each folder has a small README with an example.
+An act on one of four planes is declared as data on the def, judged by one validator behind three doors (build throws, dispatch refuses with a sentence, lint lists), and landed as a commit with a cause. The four planes share that shape: the **data** plane (`src/links`: what one view's selection does to another, and one chart following another's bindings), the **encoding** plane (`src/encoding`: which column may sit on which channel), the **prose** plane (`src/prose`: a view's words with an author, a level of claim and a basis), and the arrangement plane (the layout acts). Each folder has a small README with an example.
 
 ## Named paths over your analysis history
 
-Every interaction lands as a commit in an append-only log, so your analysis
+Every recorded act lands as a commit in an append-only log, so your analysis
 history is already a tree: go back and try something else, and a new lane
 starts — nothing is ever rewritten or lost.
 
@@ -161,8 +487,8 @@ The `branches` layer gives those lanes names, git-style:
   names itself from your stated intent — say "premium focus" and you get a
   path called `premium-focus`.
 - `paths()` lists every path; `switchPath('main')` jumps back to one by name;
-  `renamePath` and `newPathAt` manage them. Every piece of bookkeeping is
-  journaled, so even branch management is auditable.
+  `renamePath` and `newPathAt` manage them. A switch, a rename and a new path
+  are each written to a journal in order, without the name of who made it.
 - `compare('main', 'premium-focus')` tells you exactly how two paths differ:
   which selections, visual encodings, and analyses changed or exist on only
   one side — with real row counts for each side.

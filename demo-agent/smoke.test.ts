@@ -742,7 +742,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('LY-2: cockpit layo
  * layout:dashboard, focus:scatter) -> a grounded reply that also narrates the
  * story — the exact tool boundary a real chat turn uses, proving `vizAsTools`'
  * own navigate field/value pass-through (LY-2's root fix in
- * `src/agent/vizAsTools.ts`, no demo-side shim) works end to end in the
+ * `src/agent/toolCall/action.ts`, no demo-side shim) works end to end in the
  * browser, not just at the unit level.
  */
 describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('LY-2: agent-driven layout via chat (LLM stubbed) — "Focus the scatter, then present the story so far."', () => {

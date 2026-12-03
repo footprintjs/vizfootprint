@@ -1,0 +1,27 @@
+# Tool call
+
+What one call of a tool does with its arguments and its answer: the checks on
+the arguments, the typed result, and the projection of what the session
+answered. `../vizAsTools.ts` composes these and keeps the routing.
+
+| File | Owns |
+|---|---|
+| `shapes.ts` | The payload shape checks `buildAction` uses: a filter range, a cell's fields and sides, a plain value, a walk. |
+| `action.ts` | `actionBuilder(source)`: holds `causeFor` and `buildAction`, which turns `dispatch` arguments into a `DispatchAction` or an error sentence. |
+| `whyTarget.ts` | `coerceWhyTarget`: the `why` tool's `target` as a `WhyTarget`, or an error sentence. |
+| `lensArgs.ts` | `readLensArgs`: the `of` and `since` arguments of `whats_here`. |
+| `results.ts` | The public result types of `dispatch` and `propose_chart`. |
+| `project.ts` | `dispatchProjector(projectAnalysisResult)`: holds `projectDispatch` and `projectAnalysis`, the `DispatchResult` as the port serves it. |
+| `proposeChart.ts` | `proposeChartCall(session, source)`: holds `callProposeChart`, the `propose_chart` route. |
+
+Three of these functions read values that belong to one port (`source`,
+`session`, the analysis projector). Each sits inside a small function that
+takes those values and returns it, so the port builds each one once:
+
+```ts
+const buildAction = actionBuilder(source);
+const action = buildAction({ verb: 'bookmark', label: 'before the filter' });
+```
+
+`../vizAsTools.ts` re-exports `readLensArgs` and the result types. The other
+names are for this folder and the facade; none is exported from `../index.ts`.
