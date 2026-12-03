@@ -12,9 +12,10 @@
  * | 0 | every registry is read whole                                | the prop reader meets a component whose props it cannot read     |
  * |   |                                                             | (named with its file); `registries.test.ts` holds each form it reads |
  * | 1 | every member of every registry has one home                  | the code gains a verb, a door, a tool, an enum value, an act kind |
- * |   |                                                             | or a handler prop that `doors.ts` does not place                 |
- * | 2 | no home names a member the code does not have               | the code loses one that `doors.ts` still places                  |
- * | 3 | no member has two kinds of home                             | a name is both under a row and listed as not an act              |
+ * |   |                                                             | or a handler prop that `doors.ts` does not place by its full name |
+ * | 2 | no home names a member the code does not have               | the code loses one that `doors.ts` still places, or `doors.ts`   |
+ * |   |                                                             | names members with a wildcard                                    |
+ * | 3 | no member has two homes                                     | a name is under two rows, or under a row and set aside           |
  * | 4 | the table, the homes and the performances name the same rows | a row has no performance, or a performance or a home has no row  |
  * | 5 | a `yes` cell measures yes, with the evidence written down   | a `yes` breaks                                                   |
  * | 6 | a `no` cell measures no, with the evidence written down     | a gap is closed and the table still calls it a gap               |
@@ -65,17 +66,21 @@ describe('the rows cannot go stale: the registries in the code decide what the t
   it('1 · every member of every registry has a home: a row, or a stated reason', () => {
     const placed = new Set([...underRows(), ...underAsides()]);
     const homeless = members.filter((member) => !placed.has(member));
-    expect(homeless, 'the code has these and doors.ts does not place them: add a row to table.ts and acts.ts, or a reason to doors.ts').toEqual([]);
+    expect(homeless, 'the code has these and doors.ts does not place them: put each under the row of doors.ts that measures it (a new row also goes in table.ts and acts.ts), or state in doors.ts why it has none').toEqual([]);
   });
 
   it('2 · no home names a member the code does not have', () => {
     const known = new Set(members);
-    const gone = [...underRows().filter((name) => !known.has(name)), ...asideNames().filter((name) => (name.endsWith('*') ? !members.some((member) => member.startsWith(name.slice(0, -1))) : !known.has(name)))];
+    const wild = [...underRows(), ...asideNames()].filter((name) => name.includes('*'));
+    expect(wild, 'doors.ts names these with a wildcard, which would place a member added to the code later without anyone looking at it: name each member in full').toEqual([]);
+    const gone = [...underRows(), ...asideNames()].filter((name) => !known.has(name));
     expect(gone, 'doors.ts places these and the code no longer has them: take them out, and the row with them if nothing else is left of it').toEqual([]);
   });
 
-  it('3 · no member is both under a row and set aside', () => {
-    const rows = new Set(underRows());
+  it('3 · no member is both under a row and set aside, or under two rows', () => {
+    const under = underRows();
+    expect(under.filter((member, at) => under.indexOf(member) !== at), 'under two rows: a member has one home, the row that measures it').toEqual([]);
+    const rows = new Set(under);
     expect(underAsides().filter((member) => rows.has(member))).toEqual([]);
     const asides = underAsides();
     expect(asides.filter((member, at) => asides.indexOf(member) !== at), 'set aside twice').toEqual([]);

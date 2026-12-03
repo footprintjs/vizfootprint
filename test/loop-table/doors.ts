@@ -5,7 +5,8 @@
  * and the smallest change that would measure it. `loopTable.test.tsx` fails when the code has a
  * name this file does not, and when this file has a name the code lost.
  *
- * A name ending in `*` stands for every member that starts with what comes before it.
+ * Every member is named in full. There is no wildcard: a name that stood for "every member
+ * starting with this" would take in a value added to the code later without anyone placing it.
  */
 
 const charts = (prop: string): string[] => ['VizBar', 'VizBoxPlot', 'VizHeatmap', 'VizHistogram', 'VizLine', 'VizScatter'].map((chart) => `prop.${chart}Props.${prop}`);
@@ -101,7 +102,7 @@ export const NOT_ACTS: readonly Aside[] = [
       'session.bookmarkViews', 'session.selectedRows', 'session.clausesFor', 'session.viewQuery', 'session.findInView', 'session.tablesAt', 'session.saved', 'session.bookmarks',
       'session.viewEncodings', 'session.overview',
       'tool.viz.whats_here', 'tool.viz.why', 'tool.viz.compare', 'tool.viz.selection_changes', 'tool.viz.recent_acts',
-      'viz.paths.action.list', 'viz.selection_changes.mode.*',
+      'viz.paths.action.list', 'viz.selection_changes.mode.changes', 'viz.selection_changes.mode.rebaseline',
       'prop.CompareModalProps.onCompare', 'prop.BranchMapProps.onCompare',
     ],
   },
@@ -143,7 +144,7 @@ export const NOT_MEASURED: readonly Aside[] = [
   },
   {
     why: 'what a linked chart does when its source clears, and taking a link edit back, are settings of the row link-edit, which is measured once, setting a response. To measure: one row for each value',
-    members: ['viz.dispatch.onClear.*', 'viz.dispatch.response.null'],
+    members: ['viz.dispatch.onClear.leave', 'viz.dispatch.onClear.showAll', 'viz.dispatch.onClear.excludeAll', 'viz.dispatch.response.null'],
   },
   {
     why: "the generic door's bookmark verb is a second way to the act the row bookmark makes through viz.bookmark. To measure: a second agent call in that row",

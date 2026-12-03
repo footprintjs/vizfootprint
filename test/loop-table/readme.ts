@@ -34,9 +34,9 @@ export function counts(): Counts {
   return { rows: TABLE.length, byColumn, byGap };
 }
 
-/** Every member an aside covers: a name ending in `*` takes every member that starts with it. */
+/** The members of a registry an aside names. */
 export function covered(aside: Aside, members: readonly string[]): string[] {
-  return members.filter((member) => aside.members.some((name) => (name.endsWith('*') ? member.startsWith(name.slice(0, -1)) : member === name)));
+  return members.filter((member) => aside.members.includes(member));
 }
 
 function asides(title: string, list: readonly Aside[]): string[] {
