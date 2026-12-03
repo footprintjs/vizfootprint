@@ -59,6 +59,8 @@ export type {
   TravelledAt,
   TravelledClause,
   ClauseVia,
+  // …and which charts its links reach, with the response each is sent (`SelectionInfo.reaches`)
+  ReachedView,
   Offer,
   AnalysisReadiness,
   FdrSummary,

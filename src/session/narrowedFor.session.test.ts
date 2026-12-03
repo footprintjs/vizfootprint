@@ -19,7 +19,7 @@ import { buildDashboard, layerAddress } from '../def/index.js';
 import type { DashboardDef } from '../def/index.js';
 import type { Cause } from '../cause/index.js';
 import type { Measure } from '../derive/index.js';
-import { makeDashboardDef } from './dashboard.fixture.js';
+import { makeDashboardDef, REACHES_FROM_BAR } from './dashboard.fixture.js';
 import { unjudgeableWords } from './clausesReaching.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
@@ -76,6 +76,8 @@ describe("(a) the demo's shape — a brush reaching a sheet whose table lacks th
         value: [1, 5],
         commitId: id(brush),
         narrowedFor: { planets_sheet: { column: 'radii', reason: NO_RADII_ON_PLANETS, label: 'Planets' } },
+        // the link still SENDS it there: `reaches` names the sheet, and says it filtered nothing (`how`)
+        reaches: [{ view: 'planets_sheet', response: 'filter', how: 'narrowed', label: 'Planets' }],
       },
     ]);
     // the sentence is the one owner's, byte for byte
@@ -188,6 +190,10 @@ describe('(c) the SOURCE is a layer address — its row carries every consumer i
           scatter: { column: 'radii', reason: NO_RADII, label: 'The scatter' },
           table: { column: 'radii', reason: NO_RADII, label: 'The table' },
         },
+        reaches: [
+          { view: 'scatter', response: 'filter', how: 'narrowed', label: 'The scatter' },
+          { view: 'table', response: 'filter', how: 'narrowed', label: 'The table' },
+        ],
       },
     ]);
     // the read door at each consumer says the same
@@ -220,7 +226,12 @@ describe('(d) a cleared source an edge still keeps in force (`onClear: leave`) c
     const o = await s.overview();
     expect(o.activeSelections).toEqual([]);
     expect(o.clearedSelections).toEqual([
-      { viewId: HIST, field: 'radii', kind: 'point', value: 4.5, clearedBy: id(cleared), narrowedFor: { scatter: { column: 'radii', reason: NO_RADII, label: 'The scatter' } } },
+      {
+        viewId: HIST, field: 'radii', kind: 'point', value: 4.5, clearedBy: id(cleared), narrowedFor: { scatter: { column: 'radii', reason: NO_RADII, label: 'The scatter' } },
+        // the `leave` edge holds it at the scatter; the default `showAll` edge let the table go
+        reaches: [{ view: 'scatter', response: 'filter', how: 'narrowed', held: 'leave', label: 'The scatter' }],
+        released: ['table'],
+      },
     ]);
     // the read door at the scatter still lists the remembered clause, narrowed — the same fact
     const q = await s.viewQuery({ viewId: 'scatter' });
@@ -232,7 +243,8 @@ describe('(d) a cleared source an edge still keeps in force (`onClear: leave`) c
     await s.declareAnalysis('radiiPerPlanet', { cause });
     await s.dispatch({ verb: 'select', viewId: HIST, field: 'radii', value: 4.5, cause });
     const cleared = await s.dispatch({ verb: 'select', viewId: HIST, field: 'radii', value: null, cause });
-    expect((await s.overview()).clearedSelections).toEqual([{ viewId: HIST, field: 'radii', kind: 'point', value: 4.5, clearedBy: id(cleared) }]);
+    // no `narrowedFor` and no `reaches`: the clear let both consumers go, and `released` names them
+    expect((await s.overview()).clearedSelections).toEqual([{ viewId: HIST, field: 'radii', kind: 'point', value: 4.5, clearedBy: id(cleared), released: ['scatter', 'table'] }]);
   });
 });
 
@@ -281,13 +293,14 @@ describe('(e) an aimed mapping — the read door refuses; the overview reports w
   });
 });
 
-describe('(f) judged everywhere → the key is ABSENT, and the overview is byte-identical to before the key existed', () => {
+describe('(f) judged everywhere → the key is ABSENT', () => {
   it('a clause every consumer can judge puts no key on its row — not even `narrowedFor: undefined`', async () => {
     const s = buildDashboard(makeDashboardDef()).createSession();
     const pick = await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause });
     const o = await s.overview();
-    expect(o.activeSelections).toEqual([{ viewId: 'bar', field: 'category', kind: 'point', value: 'Formal', commitId: id(pick) }]);
-    expect(Object.keys(o.activeSelections[0]!)).toEqual(['viewId', 'field', 'kind', 'value', 'commitId']);
+    expect(o.activeSelections).toEqual([{ viewId: 'bar', field: 'category', kind: 'point', value: 'Formal', commitId: id(pick), reaches: REACHES_FROM_BAR }]);
+    // `reaches` is a key of its own (the charts the links send it to); `narrowedFor` is still absent
+    expect(Object.keys(o.activeSelections[0]!)).toEqual(['viewId', 'field', 'kind', 'value', 'commitId', 'reaches']);
     expect(JSON.stringify(o)).not.toContain('narrowedFor');
   });
 
@@ -341,7 +354,10 @@ describe('(g) a bare `rows` table with NO declared `columns`: an ordinary miss a
     const brush = await s.dispatch({ verb: 'filter', viewId: 'main', field: 'radius', range: [1, 5], cause });
     const o = await s.overview();
     expect(o.activeSelections).toEqual([
-      { viewId: 'main', field: 'radius', kind: 'interval', value: [1, 5], commitId: id(brush), narrowedFor: { [SHEET_LAYER]: { column: 'radius', reason: NO_RADIUS_ON_SHEET, label: 'Table' } } },
+      {
+        viewId: 'main', field: 'radius', kind: 'interval', value: [1, 5], commitId: id(brush), narrowedFor: { [SHEET_LAYER]: { column: 'radius', reason: NO_RADIUS_ON_SHEET, label: 'Table' } },
+        reaches: [{ view: SHEET_LAYER, response: 'filter', how: 'narrowed', label: 'Table' }],
+      },
     ]);
     const q = await s.viewQuery({ viewId: SHEET_LAYER });
     expect(q.ok && q.clauses).toEqual([{ from: 'main', fromLabel: 'Main', response: 'filter', clause: { kind: 'interval', field: 'radius', value: [1, 5] }, narrowed: { column: 'radius', reason: NO_RADIUS_ON_SHEET } }]);

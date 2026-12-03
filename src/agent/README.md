@@ -425,6 +425,27 @@ add its requester as `clearedByActor`. If the corresponding commit is
 unavailable, its actor fields are absent. Hosts reading the session directly can
 use `session.overview({ selectionActors: true })`.
 
+### Which charts a selection reaches
+
+Each `activeSelections` row lists `reaches`: the charts its links reach, with
+the response each is sent (`filter`, `highlight`, `navigate`, `mirror`) and how
+it arrived (`direct`, `travelled`, `narrowed`); a `clearedSelections` row lists
+the charts an edge still holds (`held`) and, under `released`, the charts its
+clear let go. Sent by the link; whether a chart draws it is not recorded. One
+hop: a chart never passes a response on. The session derives it at the cursor
+(`../session/README.md`, "Which charts a selection reaches"); this folder
+projects no selection row field by field, so the keys ride `of`, `since`, the
+budgeted port and `applySurfaceDelta` (both forms) untouched, and on a port
+with `overviewMaxBytes` they count against the budget like any other byte
+(`reaches.agent.test.ts`). `viz.selection_changes` reads committed selections
+from the log, so it carries no `reaches`.
+
+```js
+const a = await port.call('viz.whats_here', { of: ['activeSelections'] });
+a.activeSelections[0].reaches;
+// [{ view: 'B', response: 'highlight', how: 'direct', label: 'Regions' }, { view: 'C', response: 'navigate', how: 'direct' }]
+```
+
 ### `of` — the parts this reader wants
 
 ```ts
@@ -718,13 +739,13 @@ await one.call('viz.compare', { a: 'no such path', b: 'main' }); // refused: fil
 const late = await two.call('viz.whats_here');                   // late.asOf === early.asOf; late.gaps is 1
 // … a filter lands …
 const delta = await two.call('viz.whats_here', { since: late.asOf });
-delta.since; // { requested: 'o-0851b8c9', served: 'delta', madeFrom: 'a-11344-1aa47054' }
+delta.since; // { requested: 'o-0851b8c9', served: 'delta', madeFrom: 'a-11601-2ff8e942' }
 
 applySurfaceDelta(late, delta);  // { ok: true, answer: … }
 applySurfaceDelta(early, delta);
 // { ok: false, detail:
 //   'The reply holds what moved since position "o-0851b8c9" and names the answer it was made from,
-//    "a-11344-1aa47054". The answer you hold names that position too, but its content gives another
+//    "a-11601-2ff8e942". The answer you hold names that position too, but its content gives another
 //    name, so it is not that answer. Nothing was applied. Apply the reply to the answer it was made
 //    from, or ask the port that made the reply again with no arguments and keep that whole answer.' }
 ```

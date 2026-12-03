@@ -95,6 +95,7 @@ import { GapLedger, messageOf } from './gapLedger.js';
 import { PublicationScope } from './publicationScope.js';
 import { liveWalkQuestion, registerWalkSession, settleWalk } from './walkSelection/source.js';
 import { clausesReaching, mappingsInto, narrowedByDef, narrowToJudgeable, unjudgeableColumn } from './clausesReaching.js';
+import { noteHow, reachesBySource, type ReachesBySource, type ReachesFragment, type ReachHows } from './reaches.js';
 import { tablesInfoOf } from './tablesInfo.js';
 import { stampCause } from './stampCause.js';
 import { addressesOf, labelAt, layerAddressesOf, layerInfosOf, metaOf, placeOf, surfaceOf, surfacedAddressesOf, tableOf, type Place } from './layers.js';
@@ -5691,10 +5692,11 @@ class InteractionSessionImpl implements InteractionSession {
    * clauses are judgeable everywhere, over tables no relation joins, leaves
    * every overview row byte-identical.
    */
-  private reachedBySource(): { readonly narrowedFor: ReadonlyMap<string, Record<string, NarrowedAt>>; readonly travelled: ReadonlyMap<string, Record<string, TravelledAt>> } {
+  private reachedBySource(): { readonly narrowedFor: ReadonlyMap<string, Record<string, NarrowedAt>>; readonly travelled: ReadonlyMap<string, Record<string, TravelledAt>> } & ReachesBySource {
     const reach = this.tableReachAt();
     const narrowedFor = new Map<string, Record<string, NarrowedAt>>();
     const travelled = new Map<string, Record<string, TravelledAt>>();
+    const hows: ReachHows = new Map(); // how each clause arrived, for `reaches` (`./reaches.ts`)
     for (const consumer of addressesOf(this.runtime.views.values())) {
       const table = this.tableFor(consumer);
       // the consumer's declared name, by the ONE resolver and the ONE fallback order (`./layers.ts` · labelAt) — absent when none is declared, never invented
@@ -5706,16 +5708,19 @@ class InteractionSessionImpl implements InteractionSession {
           const entry = travelled.get(c.from) ?? {};
           entry[consumer] = { clause: c.clause as MatchClause, via, ...(label !== undefined ? { label } : {}) }; // a travelled clause is the `match` (`clausesReaching` · `travelledTo`)
           travelled.set(c.from, entry);
+          noteHow(hows, c.from, consumer, 'travelled');
           continue;
         }
         const narrowed = this.narrowedAt(c, table, reach);
+        noteHow(hows, c.from, consumer, narrowed === undefined ? 'direct' : 'narrowed');
         if (narrowed === undefined) continue; // judged here — nothing to say
         const entry = narrowedFor.get(c.from) ?? {};
         entry[consumer] = { ...narrowed, ...(label !== undefined ? { label } : {}) };
         narrowedFor.set(c.from, entry);
       }
     }
-    return { narrowedFor, travelled };
+    const labelOf = (address: string): string | undefined => labelAt(this.runtime.views, address);
+    return { narrowedFor, travelled, ...reachesBySource({ consumers: addressesOf(this.runtime.views.values()), graph: this.currentGraph(), live: this.activeFilters, cleared: this.clearedFilters, hows, labelOf }) };
   }
 
   /**
@@ -5958,10 +5963,11 @@ class InteractionSessionImpl implements InteractionSession {
     // both keys (`reachedBySource`), from the same reading `why()` judges by (no engine in it), attached by source
     // address and only when non-empty, so a judgeable-everywhere dashboard's rows do not move
     const reached = this.reachedBySource();
-    const reachedFragment = (viewId: string): { readonly narrowedFor?: Readonly<Record<string, NarrowedAt>>; readonly travelled?: Readonly<Record<string, TravelledAt>> } => {
+    const reachedFragment = (viewId: string): { readonly narrowedFor?: Readonly<Record<string, NarrowedAt>>; readonly travelled?: Readonly<Record<string, TravelledAt>> } & ReachesFragment => {
       const narrowedFor = reached.narrowedFor.get(viewId);
       const travelled = reached.travelled.get(viewId);
-      return { ...(narrowedFor === undefined ? {} : { narrowedFor }), ...(travelled === undefined ? {} : { travelled }) };
+      const [reaches, released] = [reached.reaches.get(viewId), reached.released.get(viewId)]; // which charts its links reach (`./reaches.ts`); only a cleared source has `released`
+      return { ...(narrowedFor === undefined ? {} : { narrowedFor }), ...(travelled === undefined ? {} : { travelled }), ...(reaches === undefined ? {} : { reaches }), ...(released === undefined ? {} : { released }) };
     };
     const selectionActors = options?.selectionActors === true;
     const activeSelections = [...this.activeFilters.entries()].map(([viewId, clause]) => {

@@ -109,7 +109,7 @@ describe('the pick of three planets reaches the years as a match on `ref`', () =
     const pick = await pickThree(s);
     const o = await s.overview();
     // the entry carries the CONSUMER's declared name beside the relation's (`TravelledAt.label` — `labelAt`'s answer, `NarrowedAt.label`'s twin)
-    expect(o.activeSelections).toEqual([{ viewId: SCATTER, field: 'pl_name', kind: 'match', value: { values: THREE }, commitId: id(pick), travelled: { [YEARS]: { clause: TRAVELLED, via: VIA, label: 'Discoveries by year' } } }]);
+    expect(o.activeSelections).toEqual([{ viewId: SCATTER, field: 'pl_name', kind: 'match', value: { values: THREE }, commitId: id(pick), travelled: { [YEARS]: { clause: TRAVELLED, via: VIA, label: 'Discoveries by year' } }, reaches: [{ view: YEARS, response: 'filter', how: 'travelled', label: 'Discoveries by year' }] }]);
     expect(JSON.stringify(o.filters)).not.toContain('travelled'); // the basis shape is untouched
   });
 
@@ -157,7 +157,7 @@ describe('the set moves with the log: clear, replace, seek', () => {
     const cleared = await s.dispatch({ verb: 'select', viewId: SCATTER, field: 'pl_name', value: null, cause });
     expect(s.clausesFor(YEARS)).toMatchObject([{ from: SCATTER, response: 'filter', clause: TRAVELLED, via: VIA }]);
     const o = await s.overview();
-    expect(o.clearedSelections).toEqual([{ viewId: SCATTER, field: 'pl_name', kind: 'match', value: { values: THREE }, clearedBy: id(cleared), travelled: { [YEARS]: { clause: TRAVELLED, via: VIA, label: 'Discoveries by year' } } }]);
+    expect(o.clearedSelections).toEqual([{ viewId: SCATTER, field: 'pl_name', kind: 'match', value: { values: THREE }, clearedBy: id(cleared), travelled: { [YEARS]: { clause: TRAVELLED, via: VIA, label: 'Discoveries by year' } }, reaches: [{ view: YEARS, response: 'filter', how: 'travelled', held: 'leave', label: 'Discoveries by year' }] }]);
     const q = await s.viewQuery({ viewId: YEARS });
     expect(q.ok && q.count).toBe(2);
   });
