@@ -2528,6 +2528,7 @@ class InteractionSessionImpl implements InteractionSession {
     const take = (from: string, commitId: string, clause: PredicateClause): void => {
       const edges = bySource.get(from);
       if (edges === undefined) return;
+      /* v8 ignore next -- an edge that carries `via` leaves a table a relation touches, and every landing there holds a record (`foldTravel`, written by the probe doors and by a replay before any read); a missing one would read as no near values, never a throw */
       const sets = this.travelOf(from, clause, this.travelledByCommit.get(commitId)?.near ?? NO_NEAR_FOLDS, { edges, reach: reachAt });
       if (Object.keys(sets).length > 0) out.set(from, sets);
     };
