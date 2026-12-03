@@ -7,8 +7,9 @@
  * THE LAW: what a selection travels at a position is derived there — from its
  * clause, the link graph and the columns at the cursor — and the only thing
  * kept is what the source's engine said about the clause's rows (one fold per
- * landing commit and near column, stamped with the data versions), so the
- * answer is a function of the record up to that position and of the rows.
+ * landing commit and near column, stamped with the data versions, read at a
+ * position over the rows that position names), so the answer is a function of
+ * the record up to that position and of the rows.
  *
  * The case table (also in the pull request text). "3.1.0" is main `fa7bd8e`;
  * each row is read at its last commit unless it names one; rows are counted by
@@ -46,6 +47,7 @@ import { mulberry32 } from '../fdr/rng.js';
 import { NETWORK_RELATIONS, edgesLayer, makeNetworkDef, nodesLayer } from '../def/network.fixture.js';
 import { vizAsTools } from '../agent/vizAsTools.js';
 import type { DispatchAction, InteractionSession } from './index.js';
+import type { PredicateClause } from '../data/index.js';
 
 const cause = (who: 'user' | 'agent' = 'user'): Cause => ({ requestedBy: who, computedBy: who, intent: 'a test' });
 
@@ -311,6 +313,52 @@ async function servedAt(s: InteractionSession, port: ReturnType<typeof vizAsTool
   return JSON.stringify({ clauses, whyChart, whySelection, overview, queries, here: [here.activeSelections, here.clearedSelections] });
 }
 
+/**
+ * THE PLAIN ORACLE, written apart from the session code: a clause over one row, for the kinds the generator makes
+ * (its rows hold no null, and every list is non-empty). `undefined` when the clause names a column the row lacks.
+ */
+function keeps(row: Row, c: PredicateClause): boolean | undefined {
+  const inRange = (v: unknown, [lo, hi]: readonly unknown[]): boolean => typeof v === typeof (lo ?? hi) && (lo === null || (v as number) >= (lo as number)) && (hi === null || (v as number) <= (hi as number));
+  const named = c.kind === 'cell' ? c.fields : 'field' in c ? [c.field] : [];
+  if (named.length === 0 || named.some((f) => !(f in row))) return undefined;
+  switch (c.kind) {
+    case 'point': return row[c.field] === c.value;
+    case 'interval': return c.value === null || inRange(row[c.field], c.value);
+    case 'match': return c.values.includes(row[c.field]) !== (c.exclude === true);
+    case 'cell': return c.value === null || c.fields.every((f, i) => { const side = c.value![i]; return Array.isArray(side) ? inRange(row[f], side) : row[f] === side; });
+    default: throw new Error(`the oracle has no arm for ${c.kind}`);
+  }
+}
+const distinctSorted = (xs: readonly unknown[]): string[] => [...new Set(xs.filter((x) => x !== null && x !== undefined).map(String))].sort();
+
+/**
+ * At one position, every chart's carried clauses and rows against the oracle: the source's rows AT THIS POSITION
+ * (`rows`: a growing table cut to the commit's extent behind the head, every row at it) filtered by the clause the
+ * source made (`via.from`) give the travelled values and `via.rows`; and a chart's rows are its table's rows kept by
+ * every `filter` clause that reached it (skipped when one names a column the table's rows lack — a landed formula).
+ */
+async function againstOracle(s: InteractionSession, rows: { readonly sales: readonly Row[]; readonly regions: readonly Row[] }, at: string, tally: Tally): Promise<void> {
+  for (const c of CONSUMERS) {
+    for (const reach of s.clausesFor(c)) {
+      if (reach.via === undefined) continue;
+      const source = (SALES_ADDRESSES as readonly string[]).includes(reach.from) ? rows.sales : rows.regions;
+      const under = source.filter((r) => keeps(r, reach.via!.from) === true);
+      expect(reach.clause.kind === 'match' ? distinctSorted(reach.clause.values) : reach.clause, `${at}: what ${reach.from} carried to ${c}`).toEqual(distinctSorted(under.map((r) => r['k'])));
+      expect(reach.via.rows, `${at}: the rows under ${reach.from}'s clause`).toBe(under.length);
+      tally.oracleTravels++;
+    }
+    const q = await s.viewQuery({ viewId: c });
+    if (!q.ok) continue;
+    const own = q.key === 'id' ? rows.sales : rows.regions;
+    const filters = q.clauses.filter((r) => r.response === 'filter').map((r) => r.clause);
+    if (own.length > 0 && filters.some((f) => keeps(own[0]!, f) === undefined)) continue;
+    const kept = own.filter((r) => filters.every((f) => keeps(r, f)));
+    expect(q.count, `${at}: the rows of ${c}`).toBe(kept.length);
+    if (q.rows.length === q.count) expect(distinctSorted(q.rows.map((r) => r[q.key!]))).toEqual(distinctSorted(kept.map((r) => r[q.key!])));
+    tally.oracleWindows++;
+  }
+}
+
 interface Tally {
   sessions: number;
   positions: number;
@@ -324,6 +372,8 @@ interface Tally {
   seeks: number;
   undos: number;
   paths: number;
+  oracleTravels: number;
+  oracleWindows: number;
 }
 
 async function runSession(seed: number, tally: Tally): Promise<void> {
@@ -402,6 +452,9 @@ async function runSession(seed: number, tally: Tally): Promise<void> {
     const live = await servedAt(s, port);
     const replayed = await servedAt(fresh, freshPort);
     expect(replayed, `seed ${seed} at ${rec.id}`).toBe(live);
+    const salesHere = growing && rec.id !== s.head ? current.rows.slice(0, rec.extents!['sales']) : current.rows; // appended only, so source order is arrival order
+    await againstOracle(s, { sales: salesHere, regions: REGIONS }, `seed ${seed} at ${rec.id}, live`, tally);
+    await againstOracle(fresh, { sales: salesHere, regions: REGIONS }, `seed ${seed} at ${rec.id}, replayed`, tally);
     if (live.includes('"via":')) tally.travelled++;
     tally.positions++;
   }
@@ -421,7 +474,7 @@ async function runSession(seed: number, tally: Tally): Promise<void> {
 describe('the property: a replay of the exported log serves what the walk served, at every position', () => {
   it('generated sessions over two tables joined by a relation, one in three over a table that grows between commits', async () => {
     const seeds = Number(process.env['TRAVEL_SEEDS'] ?? 40);
-    const tally: Tally = { sessions: 0, positions: 0, liveReads: 0, travelled: 0, selectionBeforeLink: 0, regionSelections: 0, refreshes: 0, grown: 0, formulas: 0, seeks: 0, undos: 0, paths: 0 };
+    const tally: Tally = { sessions: 0, positions: 0, liveReads: 0, travelled: 0, selectionBeforeLink: 0, regionSelections: 0, refreshes: 0, grown: 0, formulas: 0, seeks: 0, undos: 0, paths: 0, oracleTravels: 0, oracleWindows: 0 };
     for (let seed = 1; seed <= seeds; seed++) await runSession(seed, tally);
     if (process.env['TRAVEL_SEEDS'] !== undefined) process.stderr.write(`travel tally ${JSON.stringify(tally)}\n`);
     // the generator reached every corner it names (thresholds for the default 40 seeds)
@@ -434,5 +487,7 @@ describe('the property: a replay of the exported log serves what the walk served
     expect(tally.formulas).toBeGreaterThan(0);
     expect(tally.seeks + tally.undos + tally.paths).toBeGreaterThan(0);
     expect(tally.liveReads).toBeGreaterThan(0);
+    expect(tally.oracleTravels).toBeGreaterThan(0);
+    expect(tally.oracleWindows).toBeGreaterThan(0);
   }, 120_000);
 });
