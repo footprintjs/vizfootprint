@@ -12,14 +12,17 @@ copy.
 | `rule.ts` | when a highlight is live; whether one mark's part is known |
 | `words.ts` | every word and number said about a part; whether the label fits |
 | `ShareMark.tsx` | the drawing |
+| `hatch.ts` | the sign of "not known": the lines of a hatch over a box |
 | `index.ts` | the one door charts import, and `highlightedParts`, the three together |
 
 ## Why it is built this way
 
 A count is a claim. A part drawn or said from a number the chart could not
 read is a wrong claim that looks exactly like a right one, so the rule never
-repairs an input: it does not clamp, it does not read "missing" as zero, and it
-does not fall back to an ordinary bar while its neighbours show parts.
+repairs an input: it does not clamp, and it does not read "missing" as zero.
+A mark the rule is handed on a live chart is never drawn as an ordinary mark
+unless its total is a number at or below zero (see "Known limits" for the one
+total the rule is never handed).
 
 ## The rule (`rule.ts`)
 
@@ -30,9 +33,15 @@ does not fall back to an ordinary bar while its neighbours show parts.
   inclusive; 0 is known, and so is a fraction) or **unknown** (absent on this
   mark, a string, a boolean, `NaN`, an infinity, a negative number, or more
   than the total).
-- A mark whose total is 0, or not a number, has no part and no part words. It
-  is drawn as it is without a highlight, and still counts as one of the chart's
-  marks in "for 1 of 3 bars".
+- **One reading of a float's tail.** A part that prints equal to its total is
+  the total: known and full. `0.1 + 0.2` of `0.3` is over the total by one
+  unit in the last place and is `0.3 of 0.3`, not "not known".
+- A mark whose **total is not a finite number** (a string, `NaN`, absent) is
+  unknown whatever was sent for it: no part can be read of a total the chart
+  cannot measure.
+- A mark whose total is 0 or below has no part and no part words. It is drawn
+  as it is without a highlight, and still counts as one of the chart's marks
+  in "for 1 of 3 bars".
 
 The part is defined for an **additive** measure: a count, or a sum of
 non-negative values, where the highlighted rows' value cannot exceed the
@@ -62,29 +71,67 @@ The word is "highlighted", never "selected": a mark's own selected state
 
 The counted sentence is in the chart's accessible name because a reader who
 cannot scan the marks at once has no other way to learn how many say `?`. It is
-**not drawn**: each unknown mark already shows `? of T` and a dashed outline,
-and a chart has no row of its own for a note (its note line is the line of the
-tallest mark's label, so a sentence there prints over that label).
+**not drawn**: each unknown mark already shows its hatch and, where the labels
+fit, `? of T`, and a chart has no row of its own for a note (its note line is
+the line of the tallest mark's label, so a sentence there prints over that
+label).
 
-Numbers are printed without a float tail (`0.1 + 0.2` is `0.3`). **Fit** uses
+**Precision.** A total is written exactly as the chart writes it without a
+highlight; a part is written to 12 significant digits (`0.1 + 0.2` reads
+`0.3`), and a full part is written as its total. **Fit** uses
 the charts' one width rule (`../tickFit.ts · fitsBand`): when every `N of T`
 fits its own mark's width, each is drawn; otherwise every mark keeps its total
 alone, exactly as the chart draws it without a highlight. A highlight never
 removes a label; the full sentence always stays in the name and the tooltip.
 
-## The look (`ShareMark.tsx`)
+## The look (`ShareMark.tsx`, `hatch.ts`)
 
-- The **total** stays as context: the mark's own colour at 20% strength, in a
-  1px outline of the same colour.
-- The **known part** is solid, in the full colour, the same width, standing on
-  the same baseline and the same scale. It ends at a 1px **level line** in the
-  theme's ink. A part above zero is at least 1px tall and never taller than its
-  total.
-- An **unknown** part has a dashed outline and no solid part.
-- Paint order: context, solid part, level line, then the chart's own mark with
-  no fill, so its selection outline is on top and it remains the single
-  pointer and keyboard target. The share's elements take no pointer and are
-  hidden from the accessibility tree; the mark's name carries the words.
+**Two channels.** A mark's outline says the reader's own gesture and nothing
+else: selected, excluded, brushed, the focus ring. The fill says the
+highlighted part, so nothing the reader does to a mark can hide it.
+
+- The **total** stays as context: the mark's own colour at 20% strength, with
+  a 1px edge of the same colour. The edge is the same in every state and says
+  nothing about the part.
+- A **known part above zero** is solid, in the full colour, the same width,
+  standing on the same baseline and the same scale. It ends at a 1px **level
+  line** in the theme's ink. Where the total is 2px or taller, a part above
+  zero is at least 1px tall and a part short of its total leaves at least 1px
+  of the muted total above it, so neither 1 nor 99999 of 100000 is drawn as
+  nothing or as all. A part is never taller than its total.
+- A **known zero** is the muted total alone.
+- A part that is **not known** is the muted total under a **hatch**: 1px lines
+  in the theme's ink, rising to the right at 45°, 6px apart, over the mark's
+  whole area. It has no solid part. The hatch is the one sign; the outline
+  does not change.
+- Paint order: context, hatch, solid part, level line, then the chart's own
+  mark with no fill, so its selection outline is on top and it remains the
+  single pointer and keyboard target. The share's elements take no pointer and
+  are hidden from the accessibility tree; the mark's name carries the words.
+
+**The hatch is arithmetic, not a pattern.** Each line is cut to the mark's box
+by `hatchPath` and all of them are one `<path>`. An SVG `<pattern>` or
+`<clipPath>` needs an id, and this library draws none: two charts on one page,
+or a server render beside a client one, would have to agree on it. One line
+always runs through the middle of the box, so a mark of any size carries at
+least one.
+
+**Where no colour token is defined** (a mount without the stylesheet's `.vzf`
+root or a `<VizTheme>`), the chart's own bar is black, because an undefined
+variable in `fill` falls back to SVG's own black; an undefined variable in
+`stroke` falls back to no stroke at all. So the share's strokes sit in a group
+whose stroke is `currentColor`: the level line, the hatch and the total's edge
+take the text colour of the place the chart is mounted in, which on an
+unstyled page is the same black, and show wherever the bar does. (The library
+writes no colour of its own outside its theme, so the fallback is the host's
+text colour, not a black chosen here.) Seen in Chromium:
+with no stylesheet a bar chart draws black bars with a black pointer target
+through each one, and a part that is not known still differs from a known zero
+by its hatch. A histogram with no stylesheet is a black block on main too (its
+pointer targets are transparent only by the stylesheet and are painted last),
+so its bins cannot be seen there, with or without a highlight; where a host
+makes those targets transparent and defines no token, the hatch shows as on
+the bar.
 
 **Convention followed.** A muted whole behind a full-strength part on the same
 scale is Vega-Lite's "Crossfilter (Highlight)" example (two layers of bars on
@@ -100,34 +147,47 @@ example was read on its public gallery
 not in the installed `vega-lite@6.4.3`, which ships no examples. Observable
 Plot 0.6.17 and D3 7.9.0 are installed; a search of their sources for
 "highlight" and "crossfilter" finds no mark or interactor for this. visx is not
-installed and was not read. The **level line** and the **dashed unknown**
-are this library's own additions, for the reasons below.
+installed and was not read. The **level line** is this library's own
+addition, for the reason below.
+
+**A value that cannot be read gets its own paint, never the paint of zero.**
+That is D3's `scale.unknown` (installed `d3-scale@4.0.2`, `src/continuous.js`:
+an input that is `null` or `NaN` returns the scale's separate "unknown"
+output), which Observable Plot 0.6.17 passes through to its colour scales
+(`src/scales/quantitative.js`). The paint chosen here is a **hatch**, the
+map-maker's sign for "no data". No installed library draws one: a search of
+the installed Vega, Vega-Lite, Plot, Mosaic and D3 sources for "hatch" finds
+nothing, so the hatch itself was not read in any source and is named here
+from common practice only. Plot does build an SVG `<pattern>` (its waffle
+mark, `src/marks/waffle.js`) and names it from a counter in the module
+(`plot-pattern-1`, …); that counter is the reason this folder writes its
+lines as a path with no id.
 
 **What the colours are measured to do** (`contrast.test.ts`, over 5,000
-colours, on the page and both panel grounds of the light and the dark theme):
+colours, on three grounds of the light and of the dark theme: the page, a
+panel and a raised panel):
 
 - Where the solid part ends is visible at 3:1 for every colour: by the
   difference between the solid and the muted fill, or else by the level line.
   Fill alone is under 3:1 for more than three colours in ten (a pale yellow on
-  white is under 1.5:1), and an outline in the mark's own colour cannot help,
+  white is under 1.5:1), and a line in the mark's own colour cannot help,
   because it has no contrast against the solid part. That is why the line is
-  ink.
+  ink. On the fourth ground, the sunken surface, the light theme holds (3.18
+  at worst) and the dark theme is just under for a few colours (2.98 at
+  worst): not claimed there.
+- The hatch stands at 6:1 or better against the muted total it lies on, for
+  every colour, on all four grounds of both themes (6.12 at worst).
 - The muted fill of the total never reaches 3:1 against the page, so the
-  total's shape rests on its outline. For the default brand the outline reaches
-  3:1 on every ground of both themes.
+  total's shape rests on its edge. For the default brand the edge reaches 3:1
+  on the three grounds of both themes.
 - **Not claimed:** a colour that is itself faint on the page (a pale yellow on
-  white, 1.4:1) has an equally faint outline, solid or dashed. Its ordinary
-  bar is as faint. For such a colour the unknown state is carried by the `?`
-  label and the mark's name, not by the dashes.
+  white, 1.4:1) has an equally faint edge. Its ordinary bar is as faint.
 - **A host colour that equals the page** (a near-black bar on the dark theme):
-  an unknown mark in that colour has no visible shape at all. The host sees
-  its `? of 30` label standing over an empty slot, because the muted fill and
-  the dashed outline are both in the mark's colour. A known part there still
-  shows its ink level line. The colour is the host's choice (`colorOf`), and
-  the plain bar in that colour is just as invisible without a highlight. The
-  library does not swap a host's colour for another: the dashes stay in the
-  mark's colour, because an ink dashed outline is what an excluded bar wears,
-  and the chart cannot measure a colour it is given as a CSS variable.
+  the muted total and its edge cannot be seen, exactly as the plain bar in
+  that colour cannot be seen without a highlight. The colour is the host's
+  choice (`colorOf`) and the library does not swap it. What the fill says is
+  still there, because it is drawn in ink: a part that is not known shows its
+  hatch over the empty slot, and a known part shows its level line.
 
 ## One example per chart
 
@@ -144,7 +204,7 @@ colours, on the page and both panel grounds of the light and the dark theme):
   field="price"
   data={[{ x0: 0, x1: 10, count: 4, highlightCount: 1 }, { x0: 10, x1: 20, count: 6 }]}
 />
-// first bin: "1 of 4". Second bin: "? of 6", dashed, and the chart says
+// first bin: "1 of 4". Second bin: "? of 6", hatched, and the chart says
 // "highlighted part not known for 1 of 2 bins".
 ```
 
@@ -165,7 +225,19 @@ highlight keeps, on the same fixed edges as the totals.
   `VizHistogram` a field on the bin), because that is how each already takes
   its data. Both reach the same rule.
 - The count of unknown marks is in the chart's accessible name only. A
-  sighted reader counts the `?` labels. A visible sentence waits for notes to
-  get a row of their own in the plot.
+  sighted reader counts the hatched marks. A visible sentence waits for notes
+  to get a row of their own in the plot.
+- **A total that is not a number, through a renderer.** `barRenderer` and
+  `histogramRenderer` read a total that is not a number as 0 before the rule
+  sees it, as they do on main, so a row with `count: '4'` is an empty mark
+  there, with no part and no words about one. At the charts' own props the
+  same total is "not known". Reading it as "not known" through a renderer
+  means changing how the renderers read every total, which is its own job.
+- A part that is not a whole number and has more than 12 significant digits
+  is written rounded to 12.
+- The hatch's lines are not snapped to the pixel grid. In the gallery's light
+  histogram one hatched bin looks lighter than its neighbours; anti-aliasing
+  of lines that fall between pixels is the expected cause, not measured.
+- The focus ring over the hatch was measured in Chromium only.
 - No screen reader was run. The names and the hidden share elements are
   checked in the markup only.

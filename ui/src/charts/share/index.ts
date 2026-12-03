@@ -6,10 +6,11 @@
 import { sharesOf, type MarkInput, type Share } from './rule.js';
 import { shareLabels, unknownInName } from './words.js';
 
-export { namedField, sentCount, shareOf, sharesOf } from './rule.js';
+export { countText, namedField, sentCount, shareOf, sharesOf } from './rule.js';
 export type { MarkInput, Share, Shares } from './rule.js';
-export { countText, countWords, shareLabel, shareLabels, shareTip, unknownInName } from './words.js';
-export { ShareMark, shareCover, partHeight, CONTEXT_OPACITY, UNKNOWN_DASH, LEVEL_INK } from './ShareMark.js';
+export { countWords, shareLabel, shareLabels, shareTip, totalText, unknownInName } from './words.js';
+export { ShareMark, shareCover, partHeight, CONTEXT_OPACITY, SHARE_INK } from './ShareMark.js';
+export { hatchPath, HATCH_GAP } from './hatch.js';
 export type { ShareMarkProps } from './ShareMark.js';
 
 /** One mark as a chart hands it over: its input, its total and the pixels its value label may take. */

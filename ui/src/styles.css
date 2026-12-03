@@ -2555,11 +2555,11 @@
 :where(.vzf) .vzf-linkmatrix-legend span { padding: 1px 8px; border: 1px solid var(--vzf-line); border-radius: 3px; }
 
 /* THE HIGHLIGHTED PART of a bar or a histogram bin has no rule here, on purpose (`src/charts/share`):
-   the muted total with its outline (`.vzf-share-context`, dashed as `.vzf-share-unknown` when the part
-   is not known), the solid part (`.vzf-share-part`) and the ink line it ends at (`.vzf-share-level`)
-   carry their fill, strength, outline, dash and `pointer-events: none` on the elements, so an unstyled
-   mount draws the same picture, the contrast test measures what is drawn, and no rule of a stacked
-   frame can make one of them a target. */
+   the muted total (`.vzf-share-context`), the hatch of a part that is not known (`.vzf-share-unknown`),
+   the solid part (`.vzf-share-part`) and the ink line it ends at (`.vzf-share-level`) carry their paint
+   and `pointer-events: none` on the elements, so the contrast test measures what is drawn and no rule
+   of a stacked frame can make one a target. Their group (`.vzf-share`) holds what a stroke falls back
+   to where no colour token is defined: `currentColor`, the text colour around the chart. */
 :where(.vzf) .vzf-linkmatrix-edited { background: var(--vzf-brand-tint); color: var(--vzf-ink); font-weight: 600; box-shadow: inset 0 0 0 2px var(--vzf-brand); }
 
 /* ── vizfootprint-ui/editor — the side drawer and the chart editor ── */

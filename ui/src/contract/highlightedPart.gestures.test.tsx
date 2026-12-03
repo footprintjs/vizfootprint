@@ -44,7 +44,9 @@ describe('POINTER AND KEYBOARD — the single target main has, with the same emi
     }
     // a click that lands on a share element reaches no handler of its own: nothing new is emitted
     drawn.emit.mockClear();
-    for (const el of drawn.svg.querySelectorAll('.vzf-share-context, .vzf-share-part, .vzf-share-level')) {
+    const shareOf = [...drawn.svg.querySelectorAll('.vzf-share, .vzf-share-context, .vzf-share-part, .vzf-share-level, .vzf-share-unknown')];
+    expect(shareOf.map((el) => el.getAttribute('class'))).toEqual(['vzf-share', 'vzf-share-context', 'vzf-share-part', 'vzf-share-level', 'vzf-share', 'vzf-share-context', 'vzf-share-unknown', 'vzf-share', 'vzf-share-context']);
+    for (const el of shareOf.filter((el) => el.tagName !== 'g')) {
       fireEvent.click(el);
       expect((el as SVGElement).style.pointerEvents).toBe('none');
       expect(el.getAttribute('aria-hidden')).toBe('true');
@@ -56,9 +58,11 @@ describe('POINTER AND KEYBOARD — the single target main has, with the same emi
     const width = SIZE.width;
     // bin i spans [2i, 2i+2] of [0, 6] across the plot (PAD 30 each side)
     const centre = (i: number): number => 30 + ((2 * i + 1) / 6) * (width - 60);
+    /** Every drawn element of a bin: the share's group is read as the elements in it. */
+    const drawnIn = (g: Element): Element[] => [...g.children].flatMap((el) => (el.matches('.vzf-share') ? [...el.children] : [el]));
     const gestures = (drawn: Drawn): unknown[] => {
       const a = read('histogram', drawn.svg, 0);
-      for (const el of a.g.children) {
+      for (const el of drawnIn(a.g)) {
         fireEvent.pointerDown(el, { clientX: centre(0), pointerId: 1 });
         fireEvent.pointerUp(el, { clientX: centre(0), pointerId: 1 });
       }
@@ -77,13 +81,20 @@ describe('POINTER AND KEYBOARD — the single target main has, with the same emi
     reset();
     const drawn = draw('histogram', door, marks);
     const a = read('histogram', drawn.svg, 0);
-    expect(a.g.children).toHaveLength(6); // context, part, level line, bar, label, hit column
+    expect(drawnIn(a.g).map((el) => el.getAttribute('class'))).toEqual(['vzf-share-context', 'vzf-share-part', 'vzf-share-level', 'vzf-histbar', 'vzf-barval', 'vzf-hist-hit']);
     expect(gestures(drawn)).toEqual([bin, bin, bin, ...without]);
     for (const i of [0, 1, 2]) {
       const g = read('histogram', drawn.svg, i).g;
       expect([...g.querySelectorAll('[role="button"]')].map((b) => b.getAttribute('class'))).toEqual(['vzf-hist-hit']);
       expect(g.lastElementChild!.getAttribute('class')).toBe('vzf-hist-hit');
-      for (const el of g.querySelectorAll('.vzf-share-context, .vzf-share-part, .vzf-share-level')) expect((el as SVGElement).style.pointerEvents).toBe('none');
+      for (const el of g.querySelectorAll('.vzf-share-context, .vzf-share-part, .vzf-share-level, .vzf-share-unknown')) expect((el as SVGElement).style.pointerEvents).toBe('none');
     }
+    // the bin whose part is not known: a tap on its hatch is a tap on the bin, like any other element of it
+    const b = read('histogram', drawn.svg, 1);
+    expect(drawnIn(b.g).map((el) => el.getAttribute('class'))).toEqual(['vzf-share-context', 'vzf-share-unknown', 'vzf-histbar', 'vzf-barval', 'vzf-hist-hit']);
+    drawn.emit.mockClear();
+    fireEvent.pointerDown(b.hatch!, { clientX: centre(1), pointerId: 1 });
+    fireEvent.pointerUp(b.hatch!, { clientX: centre(1), pointerId: 1 });
+    expect(drawn.emit.mock.calls.map((call) => call[0])).toEqual([{ rawValue: [2, 4], encoding: { kind: 'interval', field: 't' } }]);
   });
 });

@@ -9,11 +9,12 @@
  * | 5 (over the total)            | —              | unknown, never 4 of 4        |
  * | -1, NaN, Infinity, -Infinity  | —              | unknown, never drawn         |
  * | '2', true, an object          | —              | unknown, never 0 of 4        |
- * | anything, on a total of 0     | none           | none                         |
- * | anything, on a total not a number above zero | none | none                    |
+ * | 4.000000000000001 (prints `4`) | —             | known and FULL: part is 4    |
+ * | anything, on a total of 0 or below | none      | none                         |
+ * | anything, on a total that is not a finite number ('4', NaN, absent) | none | UNKNOWN, never an ordinary mark |
  */
 import { describe, expect, it } from 'vitest';
-import { namedField, sentCount, shareOf, sharesOf } from './rule.js';
+import { countText, namedField, sentCount, shareOf, sharesOf } from './rule.js';
 
 describe('shareOf — one mark of a chart whose highlight is live', () => {
   it.each([
@@ -43,13 +44,47 @@ describe('shareOf — one mark of a chart whose highlight is live', () => {
 
   it.each([
     ['zero', 0],
+    ['negative zero', -0],
     ['negative', -3],
-    ['NaN', Number.NaN],
-    ['Infinity', Number.POSITIVE_INFINITY],
-    ['a string of digits', '5'],
-    ['absent', undefined],
   ])('a total that is %s has no part to be of: NONE, whatever was sent', (_name, total) => {
     for (const sent of [0, 1, undefined, 'x', Number.NaN]) expect(shareOf(sent, total)).toEqual({ state: 'none' });
+  });
+
+  it.each([
+    ['a string of digits', '5'],
+    ['NaN', Number.NaN],
+    ['Infinity', Number.POSITIVE_INFINITY],
+    ['absent', undefined],
+    ['null', null],
+    ['an object', { count: 5 }],
+  ])('a total that is %s cannot be measured: UNKNOWN whatever was sent, carrying the total as it came — never none, never known', (_name, total) => {
+    for (const sent of [0, 1, 5, undefined, 'x', Number.NaN]) expect(shareOf(sent, total)).toEqual({ state: 'unknown', total });
+  });
+
+  describe('ONE reading of a float’s tail: a part the words print equal to the total IS the total', () => {
+    it('0.1 + 0.2 of 0.3 is over the total by one unit in the last place, prints `0.3`, and is KNOWN and FULL', () => {
+      expect(0.1 + 0.2).toBeGreaterThan(0.3);
+      expect(shareOf(0.1 + 0.2, 0.3)).toEqual({ state: 'known', part: 0.3, total: 0.3 });
+    });
+    it('a part a hair UNDER the total that prints as the total is full too: the picture and the words agree', () => {
+      expect(shareOf(2.9999999999999, 3)).toEqual({ state: 'known', part: 3, total: 3 });
+      expect(shareOf(3.0000000000001, 3)).toEqual({ state: 'known', part: 3, total: 3 });
+    });
+    it('a part the words print as another number is read as sent: known below the total, unknown above it', () => {
+      expect(shareOf(2.99999, 3)).toEqual({ state: 'known', part: 2.99999, total: 3 });
+      expect(shareOf(3.00001, 3)).toEqual({ state: 'unknown', total: 3 });
+      expect(shareOf(4.000001, 4)).toEqual({ state: 'unknown', total: 4 });
+    });
+    it('countText: a whole number as written at any size, anything else to 12 significant digits', () => {
+      expect([0, 1, 100000, 1234567890123456].map(countText)).toEqual(['0', '1', '100000', '1234567890123456']);
+      expect(countText(0.1 + 0.2)).toBe('0.3');
+      expect(countText(1.5)).toBe('1.5');
+      expect(countText(1234567.5)).toBe('1234567.5');
+      expect(countText(1e-9)).toBe('1e-9');
+      // the 12 digits are the rule's stated limit: a thirteenth is rounded away
+      expect(countText(1234567890123.45)).toBe('1234567890120');
+      expect(countText(Number.NaN)).toBe('NaN');
+    });
   });
 });
 
@@ -79,6 +114,13 @@ describe('sharesOf — a whole chart', () => {
     const read = sharesOf([undefined, { sent: 1, total: 2 }, { sent: 5, total: 0 }, { sent: 'x', total: 2 }]);
     expect(read.shares.map((s) => s.state)).toEqual(['none', 'known', 'none', 'unknown']);
     expect([read.marks, read.unknown]).toEqual([3, 1]);
+  });
+
+  it('a mark whose total is not a finite number is unknown on a LIVE chart and counted, whatever was sent for it; on a chart that is not live it is none like the rest', () => {
+    const read = sharesOf([{ sent: 2, total: '4' }, { sent: 1, total: 2 }]);
+    expect(read.shares).toEqual([{ state: 'unknown', total: '4' }, { state: 'known', part: 1, total: 2 }]);
+    expect([read.marks, read.unknown]).toEqual([2, 1]);
+    expect(sharesOf([{ sent: undefined, total: '4' }, { sent: null, total: 2 }])).toEqual({ live: false, shares: [{ state: 'none' }, { state: 'none' }], marks: 2, unknown: 0 });
   });
 });
 

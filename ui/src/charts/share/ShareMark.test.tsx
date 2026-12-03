@@ -2,19 +2,21 @@
 /**
  * THE DRAWING, one row per state (the total's box is x 10, y 20, 30 wide, 100 tall; baseline at 120):
  *
- * | state          | context (the total)                      | solid part            | level line   |
- * |----------------|------------------------------------------|-----------------------|--------------|
- * | none           | not drawn                                | not drawn             | not drawn    |
- * | known 0 of 4   | the box, fill 0.2, solid outline         | not drawn             | not drawn    |
- * | known 1 of 4   | the same                                 | same x and width, 25 tall, on the baseline | at its top |
- * | known 4 of 4   | the same                                 | the whole box         | at its top   |
- * | unknown        | the box, fill 0.2, DASHED outline        | not drawn             | not drawn    |
- * | 1 of 100000    | the same as known                        | 1 px, never less      | at its top   |
- * | a total 0.4 px tall | the box                             | 0.4 px, never taller than its total | at its top |
+ * | state          | context (the total)                 | solid part                                 | level line | hatch            |
+ * |----------------|-------------------------------------|--------------------------------------------|------------|------------------|
+ * | none           | not drawn                           | not drawn                                  | not drawn  | not drawn        |
+ * | known 0 of 4   | the box, fill 0.2, a thin edge      | not drawn                                  | not drawn  | not drawn        |
+ * | known 1 of 4   | the same                            | same x and width, 25 tall, on the baseline | at its top | not drawn        |
+ * | known 4 of 4   | the same                            | the whole box                              | at its top | not drawn        |
+ * | not known      | the same, to the letter             | not drawn                                  | not drawn  | ink lines over the whole box |
+ * | 1 of 100000    | the same                            | 1 px, never less                           | at its top | not drawn        |
+ * | 99999 of 100000 | the same                           | 1 px short of the top, never full          | at its top | not drawn        |
+ * | a total 0.4 px tall | the box                        | 0.4 px, never taller than its total        | at its top | not drawn        |
+ * | no colour token defined | every stroke falls back to the text colour around the chart: the group's stroke is `currentColor` |
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
-import { CONTEXT_OPACITY, LEVEL_INK, ShareMark, UNKNOWN_DASH, partHeight, shareCover } from './ShareMark.js';
+import { CONTEXT_OPACITY, SHARE_INK, ShareMark, partHeight, shareCover } from './ShareMark.js';
 import type { Share } from './rule.js';
 
 afterEach(cleanup);
@@ -27,7 +29,7 @@ const draw = (share: Share, box = BOX) => {
     </svg>,
   );
   const num = (el: Element | null, name: string): number => Number(el!.getAttribute(name));
-  return { svg: container.querySelector('svg')!, context: container.querySelector('.vzf-share-context'), part: container.querySelector('.vzf-share-part'), level: container.querySelector('.vzf-share-level'), num };
+  return { svg: container.querySelector('svg')!, group: container.querySelector('svg > g'), context: container.querySelector('.vzf-share-context'), part: container.querySelector('.vzf-share-part'), level: container.querySelector('.vzf-share-level'), hatch: container.querySelector('.vzf-share-unknown'), num };
 };
 
 describe('partHeight — on the total’s own scale', () => {
@@ -46,6 +48,19 @@ describe('partHeight — on the total’s own scale', () => {
     expect(partHeight({ state: 'known', part: 1, total: 500 }, 0.4)).toBe(0.4);
     expect(partHeight({ state: 'known', part: 499, total: 500 }, 0.4)).toBe(0.4);
   });
+  it('a part short of its total never looks full: one pixel of the total stays above it, where the total is two pixels or taller', () => {
+    expect(partHeight({ state: 'known', part: 99999, total: 100000 }, 272)).toBe(271);
+    expect(partHeight({ state: 'known', part: 99999, total: 100000 }, 2)).toBe(1);
+    // the two floors meet on a total exactly two pixels tall: one pixel of part, one of total
+    expect(partHeight({ state: 'known', part: 1, total: 100000 }, 2)).toBe(1);
+    // under two pixels there is no room for both: the part is seen, as before
+    expect(partHeight({ state: 'known', part: 99999, total: 100000 }, 1.9)).toBeCloseTo(1.899981, 9);
+    // a FULL part is the whole height, to the pixel
+    expect(partHeight({ state: 'known', part: 100000, total: 100000 }, 272)).toBe(272);
+    // …and a part that is not near either end is untouched
+    expect(partHeight({ state: 'known', part: 271, total: 272 }, 272)).toBe(271);
+    expect(partHeight({ state: 'known', part: 271.5, total: 272 }, 272)).toBe(271);
+  });
 });
 
 describe('<ShareMark>', () => {
@@ -54,8 +69,9 @@ describe('<ShareMark>', () => {
   });
 
   it('known part: the total as muted context with a thin outline in its own colour, then the solid part, then its level line', () => {
-    const { svg, context, part, level, num } = draw({ state: 'known', part: 1, total: 4 });
-    expect([...svg.children].map((el) => el.getAttribute('class'))).toEqual(['vzf-share-context', 'vzf-share-part', 'vzf-share-level']);
+    const { svg, group, context, part, level, num } = draw({ state: 'known', part: 1, total: 4 });
+    expect([...svg.children].map((el) => [el.tagName, el.getAttribute('class')])).toEqual([['g', 'vzf-share']]);
+    expect([...group!.children].map((el) => el.getAttribute('class'))).toEqual(['vzf-share-context', 'vzf-share-part', 'vzf-share-level']);
     // the context IS the total's box, in the mark's colour at the context strength, outlined in that colour
     expect(['x', 'y', 'width', 'height', 'rx'].map((a) => num(context, a))).toEqual([10, 20, 30, 100, 3]);
     expect(context!.getAttribute('fill')).toBe('#123456');
@@ -71,8 +87,8 @@ describe('<ShareMark>', () => {
     expect(part!.hasAttribute('fill-opacity')).toBe(false);
     // the level line: across the part's whole width at its top, in the theme's ink
     expect(['x1', 'y1', 'x2', 'y2'].map((a) => num(level, a))).toEqual([10, 95, 40, 95]);
-    expect(level!.getAttribute('stroke')).toBe(LEVEL_INK);
-    expect(LEVEL_INK).toBe('var(--vzf-ink)');
+    expect(level!.getAttribute('stroke')).toBe('var(--vzf-ink)');
+    expect(SHARE_INK).toBe('var(--vzf-ink)');
     expect(num(level, 'stroke-width')).toBe(1);
   });
 
@@ -82,19 +98,46 @@ describe('<ShareMark>', () => {
     expect(num(level, 'y1')).toBe(20);
   });
 
-  it('known zero: the context alone, outline solid — zero is known', () => {
-    const { context, part, level } = draw({ state: 'known', part: 0, total: 4 });
+  it('known zero: the context alone — zero is known, and it is the whole drawing, to the letter', () => {
+    const { group, context, part, level, hatch } = draw({ state: 'known', part: 0, total: 4 });
     expect(context!.getAttribute('class')).toBe('vzf-share-context');
-    expect(context!.hasAttribute('stroke-dasharray')).toBe(false);
-    expect([part, level]).toEqual([null, null]);
+    expect([part, level, hatch]).toEqual([null, null, null]);
+    expect(group!.innerHTML).toBe('<rect class="vzf-share-context" x="10" y="20" width="30" height="100" rx="3" fill="#123456" fill-opacity="0.2" stroke="#123456" stroke-width="1" aria-hidden="true" style="pointer-events: none;"></rect>');
   });
 
-  it('unknown: the context alone, its outline DASHED, and no solid part', () => {
-    const { context, part, level, num } = draw({ state: 'unknown', total: 4 });
-    expect(context!.getAttribute('class')).toBe('vzf-share-context vzf-share-unknown');
-    expect(context!.getAttribute('stroke-dasharray')).toBe(UNKNOWN_DASH);
-    expect(num(context, 'fill-opacity')).toBe(CONTEXT_OPACITY);
+  it('NOT KNOWN: the same context, and over it a HATCH in ink — a sign in the fill, none in the outline', () => {
+    const zero = draw({ state: 'known', part: 0, total: 4 }).group!.innerHTML;
+    cleanup();
+    const { group, context, part, level, hatch } = draw({ state: 'unknown', total: 4 });
     expect([part, level]).toEqual([null, null]);
+    // the context and its edge are those of a known zero: the outline says nothing about the part
+    expect(context!.outerHTML).toBe(zero);
+    expect(context!.hasAttribute('stroke-dasharray')).toBe(false);
+    // the sign, by what it is: twenty-one straight ink lines, one unit thick, over the whole box
+    expect(hatch!.tagName).toBe('path');
+    expect([hatch!.getAttribute('stroke'), hatch!.getAttribute('stroke-width'), hatch!.getAttribute('fill'), hatch!.hasAttribute('stroke-dasharray')]).toEqual(['var(--vzf-ink)', '1', 'none', false]);
+    expect(hatch!.getAttribute('d')!.match(/M/g)).toHaveLength(21);
+    expect(hatch!.getAttribute('d')!.startsWith('M11,24L14,21M11,30L20,21M11,36L26,21')).toBe(true);
+    expect(hatch!.getAttribute('d')!.endsWith('M30,119L39,110M36,119L39,116')).toBe(true);
+    // …and it is the ONE difference from a known zero
+    expect(group!.innerHTML).not.toBe(zero);
+    expect(group!.innerHTML).toBe(zero + hatch!.outerHTML);
+  });
+
+  it('not known, on a total the chart could not size (a height that is not a number): no hatch to draw, and nothing throws', () => {
+    const { hatch, part } = draw({ state: 'unknown', total: 'n/a' }, { ...BOX, height: Number.NaN });
+    expect([hatch, part]).toEqual([null, null]);
+  });
+
+  it('WITH NO COLOUR TOKEN every stroke falls back to the text colour around the chart, not to none: the group carries it, and the solid part asks for no stroke', () => {
+    const known = draw({ state: 'known', part: 1, total: 4 });
+    expect(known.group!.getAttribute('stroke')).toBe('currentColor');
+    expect(known.part!.getAttribute('stroke')).toBe('none');
+    cleanup();
+    const unknown = draw({ state: 'unknown', total: 4 });
+    expect(unknown.group!.getAttribute('stroke')).toBe('currentColor');
+    // every element that draws a line is a child of that group, so an undefined `var()` in its own stroke inherits it
+    for (const el of [unknown.context, unknown.hatch, known.context, known.level]) expect(el!.parentElement!.getAttribute('class')).toBe('vzf-share');
   });
 
   it('a tiny part is one pixel on the baseline; a part of a total under a pixel is that total', () => {
@@ -107,13 +150,17 @@ describe('<ShareMark>', () => {
   });
 
   it('nothing it draws is a target or is spoken: each element is inert inline and hidden from the accessibility tree', () => {
-    const { svg } = draw({ state: 'known', part: 1, total: 4 });
-    expect(svg.children).toHaveLength(3);
-    for (const el of svg.children) {
-      expect((el as SVGElement).style.pointerEvents).toBe('none');
-      expect(el.getAttribute('aria-hidden')).toBe('true');
-      expect(el.hasAttribute('role')).toBe(false);
-      expect(el.hasAttribute('tabindex')).toBe(false);
+    for (const share of [{ state: 'known', part: 1, total: 4 }, { state: 'unknown', total: 4 }] as const) {
+      const { group } = draw(share);
+      expect(group!.getAttribute('aria-hidden')).toBe('true');
+      expect(group!.children).toHaveLength(share.state === 'known' ? 3 : 2);
+      for (const el of group!.children) {
+        expect((el as SVGElement).style.pointerEvents).toBe('none');
+        expect(el.getAttribute('aria-hidden')).toBe('true');
+        expect(el.hasAttribute('role')).toBe(false);
+        expect(el.hasAttribute('tabindex')).toBe(false);
+      }
+      cleanup();
     }
   });
 });

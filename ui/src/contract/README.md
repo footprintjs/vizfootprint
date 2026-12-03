@@ -30,7 +30,7 @@ prose.
 
 `<VizBar>` can draw the **highlighted part** of each bar: the total muted, and
 "this much of it is highlighted" solid over it, under another view's
-`highlight` edge. The demo drives that prop directly and it works. But bound
+`highlight` edge (the gallery's `/highlight` page shows the drawing). But bound
 through the contract, the chart receives rows the HOST already aggregated — one
 row per category, with its count — and the transform-ownership rule forbids it
 from counting anything itself. It has no rows on screen to dim and no way to

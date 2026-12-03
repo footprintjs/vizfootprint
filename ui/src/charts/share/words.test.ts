@@ -7,26 +7,38 @@
  * | known 1 of 3          | `1 of 3`      | `1 of 3 highlighted`            | `1 of 3 rows highlighted`             |
  * | known 0 of 3          | `0 of 3`      | `0 of 3 highlighted`            | `0 of 3 rows highlighted`             |
  * | unknown, total 3      | `? of 3`      | `3, highlighted part not known` | `3 rows, highlighted part not known`  |
+ * | unknown, total `'4'`  | `? of 4`      | `4, highlighted part not known` | `4 rows, highlighted part not known`  |
+ * | a full part           | the total's own text twice: `0.30000000000000004 of 0.30000000000000004` |
  * | a label that does not fit its slot | every mark keeps its total alone; the name and tooltip are unchanged |
+ *
+ * A TOTAL is written as the chart writes it without a highlight, always. A PART
+ * is written to 12 significant digits (`countText`, `rule.ts`).
  */
 import { describe, expect, it } from 'vitest';
 import { VALUE_CHAR_PX } from '../tickFit.js';
 import { sharesOf, type Share } from './rule.js';
-import { countText, countWords, shareLabel, shareLabels, shareTip, unknownInName } from './words.js';
+import { countWords, shareLabel, shareLabels, shareTip, totalText, unknownInName } from './words.js';
 
 const none: Share = { state: 'none' };
-const known = (part: number, total: number): Share => ({ state: 'known', part, total });
-const unknown = (total: number): Share => ({ state: 'unknown', total });
+const known = (part: number, total: number) => ({ state: 'known', part, total }) as const satisfies Share;
+const unknown = (total: unknown) => ({ state: 'unknown', total }) as const satisfies Share;
 
-describe('countText — a count as words', () => {
-  it('a whole number is written as it is, at any size', () => {
-    expect([0, 1, 100000, 1234567890123456].map(countText)).toEqual(['0', '1', '100000', '1234567890123456']);
+describe('totalText — a total reads the same whether the chart is live or not', () => {
+  it('is the text the ordinary chart writes, float tail, thirteenth digit and all', () => {
+    for (const total of [3, 0.1 + 0.2, 1234567890123.45, 999999999999.4, 1e21]) {
+      expect(totalText(total)).toBe(String(total));
+      expect(totalText(total)).toBe(countWords(none, total));
+      expect(countWords(unknown(total), total)).toBe(`${String(total)}, highlighted part not known`);
+      expect(shareLabel(known(0, total))).toBe(`0 of ${String(total)}`);
+    }
+    expect(totalText(1234567890123.45)).toBe('1234567890123.45');
+    expect(totalText(999999999999.4)).toBe('999999999999.4');
   });
-  it('a fraction loses a float’s tail and nothing else', () => {
-    expect(countText(0.1 + 0.2)).toBe('0.3');
-    expect(countText(1.5)).toBe('1.5');
-    expect(countText(1234567.5)).toBe('1234567.5');
-    expect(countText(1e-9)).toBe('1e-9');
+  it('a total that is not a number is written as it came', () => {
+    expect(totalText('4')).toBe('4');
+    expect(shareLabel(unknown('4'))).toBe('? of 4');
+    expect(countWords(unknown('4'), '4', 'rows')).toBe('4 rows, highlighted part not known');
+    expect(shareTip(unknown('4'))).toBe(' · 4, highlighted part not known');
   });
 });
 
@@ -36,6 +48,15 @@ describe('the words of one mark', () => {
     expect(shareLabel({ state: 'known', part: 0, total: 3 })).toBe('0 of 3');
     expect(shareLabel({ state: 'known', part: 0.1 + 0.2, total: 9 })).toBe('0.3 of 9');
     expect(shareLabel({ state: 'unknown', total: 3 })).toBe('? of 3');
+  });
+
+  it('a FULL part is written as its total is, so the two numbers of `T of T` are one text', () => {
+    expect(shareLabel(known(3, 3))).toBe('3 of 3');
+    const tail = 0.1 + 0.2;
+    expect(shareLabel(known(tail, tail))).toBe('0.30000000000000004 of 0.30000000000000004');
+    expect(countWords(known(tail, tail), tail)).toBe('0.30000000000000004 of 0.30000000000000004 highlighted');
+    // …while a part that is not full is a count, to 12 digits, beside the total as the chart writes it
+    expect(shareLabel(known(0.1, tail))).toBe('0.1 of 0.30000000000000004');
   });
 
   it('the name and tooltip count: the total alone with no share, "highlighted" with one — never "selected"', () => {

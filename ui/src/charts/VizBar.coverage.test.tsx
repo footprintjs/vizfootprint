@@ -258,7 +258,7 @@ describe('SET-1 — deselect, shift-click sets, drag runs (VizBar)', () => {
     expect(contexts).toHaveLength(3); // one per bar: the total stays, muted
     expect(contexts.map((r) => Number(r.getAttribute('height')))).toEqual(totals);
     // Casual: not named while others are — not known, never zero. Party: 99 of 2 — not known, never clamped to 2
-    expect(contexts.map((r) => r.classList.contains('vzf-share-unknown'))).toEqual([true, false, true]);
+    expect(contexts.map((r) => r.parentElement!.querySelector('path.vzf-share-unknown') !== null)).toEqual([true, false, true]);
     const parts = [...container.querySelectorAll('rect.vzf-share-part')];
     expect(parts).toHaveLength(1); // Formal alone has a known part: 3 of 9, a third of its total
     expect(Number(parts[0]!.getAttribute('height'))).toBeCloseTo(totals[1]! / 3, 9);

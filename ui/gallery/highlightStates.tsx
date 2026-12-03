@@ -11,7 +11,7 @@
  *   - PART KNOWN     every row carries a count in 0..total  → muted total, solid part, `N of T`
  *   - PART NOT KNOWN some rows carry nothing, or a value the chart cannot read
  *                    (a string, a negative number, more than the total)
- *                                                           → dashed outline, `? of T`; the count of such marks is in the chart's name
+ *                                                           → the muted total under a hatch, `? of T`; the count of such marks is in the chart's name
  *
  * The third row of each theme is the bar chart again under a host palette that
  * holds a pale yellow (`#ffd400`) and a near-black: the solid part and its muted

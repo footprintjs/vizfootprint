@@ -121,18 +121,56 @@ export function read(chart: Chart, svg: SVGSVGElement, index: number) {
     name: button.getAttribute('aria-label'),
     tips: [...g.querySelectorAll('title')].map((t) => t.textContent),
     label: g.querySelector('.vzf-barval')?.textContent ?? null,
+    /** The group every element of the share is drawn in; `null` when the mark has no share. */
+    share: g.querySelector('.vzf-share'),
     context: g.querySelector('.vzf-share-context'),
     part: g.querySelector('.vzf-share-part'),
     level: g.querySelector('.vzf-share-level'),
-    /** The classes of the mark's elements, in paint order. */
-    order: [...g.children].map((el) => el.getAttribute('class')!.split(' ')[0]),
+    /** The sign of "not known". */
+    hatch: g.querySelector('.vzf-share-unknown'),
+    /** The classes of the mark's elements, in paint order (the share's group is read as its elements). */
+    order: [...g.children].flatMap((el) => (el.matches('.vzf-share') ? [...el.children] : [el])).map((el) => el.getAttribute('class')!.split(' ')[0]),
   };
+}
+
+/** The lines of a hatch, read off its path alone: each `[x1, y1, x2, y2]`. A path that is anything but `M…L…` pairs is refused. */
+export function hatchLines(path: Element | null | undefined): number[][] {
+  const d = path!.getAttribute('d')!;
+  expect(d).toMatch(/^(M-?[\d.]+,-?[\d.]+L-?[\d.]+,-?[\d.]+)+$/);
+  return [...d.matchAll(/M(-?[\d.]+),(-?[\d.]+)L(-?[\d.]+),(-?[\d.]+)/g)].map((m) => m.slice(1, 5).map(Number));
+}
+
+/**
+ * THE SIGN OF "NOT KNOWN", said by what it is in the markup, with literals:
+ * a path of straight lines in the theme's ink, one unit thick, each rising to
+ * the right at 45°, six units apart, all inside the mark's own box, and enough
+ * of them to cover it. Nothing here is read from the library's constants.
+ */
+export function expectHatchOver(hatch: Element | null | undefined, own: Element): void {
+  expect(hatch).not.toBeNull();
+  expect(hatch!.tagName).toBe('path');
+  expect([hatch!.getAttribute('stroke'), hatch!.getAttribute('stroke-width'), hatch!.getAttribute('fill')]).toEqual(['var(--vzf-ink)', '1', 'none']);
+  const [x, y, width, height] = box(own) as [number, number, number, number];
+  const lines = hatchLines(hatch);
+  for (const [x1, y1, x2, y2] of lines as [number, number, number, number][]) {
+    expect(x2 - x1).toBeGreaterThan(0);
+    expect(x2 - x1).toBeCloseTo(y1 - y2, 1); // 45°, rising to the right
+    for (const px of [x1, x2]) expect(px >= x - 0.01 && px <= x + width + 0.01, `x ${px} in ${x}…${x + width}`).toBe(true);
+    for (const py of [y1, y2]) expect(py >= y - 0.01 && py <= y + height + 0.01, `y ${py} in ${y}…${y + height}`).toBe(true);
+  }
+  // six apart, counted along either axis: each line's (x + y) is six more than the one before
+  const offsets = (lines as [number, number, number, number][]).map(([x1, y1]) => x1 + y1);
+  for (let i = 1; i < offsets.length; i++) expect(offsets[i]! - offsets[i - 1]!).toBeCloseTo(6, 1);
+  // …and they run from one corner of the box to the opposite one, so no part of the total is left bare
+  expect(lines.length).toBeGreaterThanOrEqual(1);
+  expect(offsets[0]! - (x + y)).toBeLessThanOrEqual(8.01);
+  expect(x + width + y + height - offsets[offsets.length - 1]!).toBeLessThanOrEqual(8.01);
 }
 
 export const noteOf = (svg: SVGSVGElement): string[] => [...svg.querySelectorAll('.vzf-outside-note')].map((t) => t.textContent!);
 /** Every DRAWN text of the chart that speaks of a highlight in a sentence (a mark's `N of T` label is not one). */
 export const drawnWords = (svg: SVGSVGElement): string[] => [...svg.querySelectorAll('text')].map((t) => t.textContent!).filter((words) => /highlight|not known/.test(words));
-export const shareElements = (root: ParentNode): number => root.querySelectorAll('.vzf-share-context, .vzf-share-part, .vzf-share-level').length;
+export const shareElements = (root: ParentNode): number => root.querySelectorAll('.vzf-share, .vzf-share-context, .vzf-share-part, .vzf-share-level, .vzf-share-unknown').length;
 export const labelsOf = (svg: ParentNode): (string | null)[] => [...svg.querySelectorAll('.vzf-barval')].map((t) => t.textContent);
 
 /** The three marks every state is drawn among: A is the one under test, B and C keep the chart live. */

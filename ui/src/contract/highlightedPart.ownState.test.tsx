@@ -10,7 +10,7 @@ import { VizBar } from '../charts/VizBar.js';
 import { VizHistogram } from '../charts/VizHistogram.js';
 import { selectionForView } from './selection.js';
 import type { RenderSelection } from './types.js';
-import { ABSENT, CHARTS, DOORS, state, draw, num, read, labelsOf, reset, resetAfterEach, type Mark } from './highlightedPart.coverage.helpers.js';
+import { ABSENT, CHARTS, DOORS, draw, num, read, labelsOf, marksWith, expectHatchOver, reset, resetAfterEach, type Chart, type Mark } from './highlightedPart.coverage.helpers.js';
 
 resetAfterEach();
 
@@ -49,6 +49,75 @@ describe('THE MARK’S OWN STATE is unchanged, and its outline is painted above 
     expect(a.name).toBe('t 0–2 (0 of 4 rows highlighted)');
     expect(b.tips).toEqual(['2–4 · 1 of 2 rows highlighted · click to clear']);
     expect(b.order).toEqual(['vzf-share-context', 'vzf-share-part', 'vzf-share-level', 'vzf-histbar', 'vzf-barval', 'vzf-hist-hit']);
+  });
+});
+
+// ── two channels: the reader's own state × the highlighted part ───────────────
+
+/**
+ * | the reader's own state (the OUTLINE, on the chart's own mark) | known above 0          | known zero        | not known                |
+ * |---------------------------------------------------------------|------------------------|-------------------|--------------------------|
+ * | none                                                          | solid part, level line | the muted total   | the muted total, hatched |
+ * | bar SELECTED (`vzf-selected`, pressed)                        | the same fill          | the same fill     | the same fill            |
+ * | bar EXCLUDED (`vzf-excluded`, "— excluded")                   | the same fill          | the same fill     | the same fill            |
+ * | bin BRUSHED (`vzf-selected`, pressed)                         | the same fill          | the same fill     | the same fill            |
+ *
+ * Across a row the outline is one markup; down a column the fill is one markup;
+ * the three fills differ from each other in every row. A focused mark is a
+ * browser state (the focus ring): measured in Chromium, see the pull request.
+ */
+describe('TWO CHANNELS — the outline says the reader’s own state, the fill says the highlighted part, and neither hides the other', () => {
+  const picked = (kind: 'point' | 'match' | 'interval', value: unknown): RenderSelection => selectionForView([{ viewId: 'v', field: kind === 'interval' ? 't' : 'category', kind, value }], 'v');
+  const OWN: Record<Chart, readonly (readonly [name: string, selection: RenderSelection | undefined, outline: string, pressed: string, said: string])[]> = {
+    bar: [
+      ['none', undefined, 'vzf-barrect', 'false', ''],
+      ['selected', picked('point', 'A'), 'vzf-barrect vzf-selected', 'true', ''],
+      ['excluded', picked('match', { values: ['A'], exclude: true }), 'vzf-barrect vzf-excluded', 'false', ' — excluded'],
+    ],
+    histogram: [
+      ['none', undefined, 'vzf-histbar', 'false', ''],
+      ['brushed', picked('interval', [0, 2]), 'vzf-histbar vzf-selected', 'true', ''],
+    ],
+  };
+  const PARTS = [['known above 0', 1, '1 of 4 highlighted'], ['known zero', 0, '0 of 4 highlighted'], ['not known', 'n/a', '4, highlighted part not known']] as const;
+
+  describe.each(CHARTS)('%s', (chart) => {
+    it.each(DOORS)('door %s: every own state × every part', (door) => {
+      const fills: Record<string, string[]> = {};
+      for (const [ownName, selection, outline, pressed, said] of OWN[chart]) {
+        // the outline as the chart draws it with NO highlight at all, in this state
+        const plain = read(chart, draw(chart, door, marksWith(ABSENT).map((m) => ({ ...m, sent: ABSENT })), { selection }).svg, 0);
+        expect([plain.own.getAttribute('class'), plain.button.getAttribute('aria-pressed'), plain.share]).toEqual([outline, pressed, null]);
+        reset();
+        for (const [partName, sent, words] of PARTS) {
+          const a = read(chart, draw(chart, door, marksWith(sent), { selection }).svg, 0);
+          const where = `${ownName} × ${partName}`;
+          // THE OUTLINE: the reader's own state, the same whatever the part
+          expect([a.own.getAttribute('class'), a.button.getAttribute('aria-pressed')], where).toEqual([outline, pressed]);
+          expect(a.name, where).toBe(chart === 'bar' ? `select A (${words})${said}` : `t 0–2 (${words.replace(/^(\S+ of 4|4)/, '$1 rows')})`);
+          // …on the chart's own mark, which wears no fill and is painted after every element of the share
+          expect(num(a.own, 'fill-opacity'), where).toBe(0);
+          expect(a.order.indexOf(chart === 'bar' ? 'vzf-barrect' : 'vzf-histbar'), where).toBeGreaterThan(Math.max(...['vzf-share-context', 'vzf-share-part', 'vzf-share-level', 'vzf-share-unknown'].map((c) => a.order.indexOf(c))));
+          // THE FILL: what the part is
+          if (partName === 'known above 0') expect([a.part === null, a.level === null, a.hatch], where).toEqual([false, false, null]);
+          if (partName === 'known zero') expect([a.part, a.level, a.hatch], where).toEqual([null, null, null]);
+          if (partName === 'not known') {
+            expect([a.part, a.level], where).toEqual([null, null]);
+            expectHatchOver(a.hatch, a.own);
+          }
+          (fills[partName] ??= []).push(a.share!.outerHTML);
+          reset();
+        }
+      }
+      // down a column: one fill, whatever the reader did to the mark
+      for (const [partName] of PARTS) expect(new Set(fills[partName]).size, partName).toBe(1);
+      // across a row: three different fills, so "not known" is never the picture of "known zero"
+      const [above, zero, unknown] = PARTS.map(([partName]) => fills[partName]![0]!) as [string, string, string];
+      expect(new Set([above, zero, unknown]).size).toBe(3);
+      expect(unknown.startsWith(zero.replace('</g>', ''))).toBe(true);
+      expect(unknown).toContain('<path class="vzf-share-unknown"');
+      expect(zero).not.toContain('<path');
+    });
   });
 });
 
@@ -141,7 +210,7 @@ describe('FIT — `N of T` or the total alone, all or nothing, and never fewer l
 
 // ── colour ────────────────────────────────────────────────────────────────────
 
-describe('COLOUR — the mark’s own, on the context, its outline and the solid part', () => {
+describe('COLOUR — the mark’s own on the context, its edge and the solid part; the theme’s ink on the level line and the hatch', () => {
   const data = [{ category: 'A', count: 4 }, { category: 'B', count: 2 }];
   const highlight = [{ category: 'A', count: 1 }, { category: 'B', count: 9 }];
   const paints = (container: ParentNode) => [...container.querySelectorAll('.vzf-share-context')].map((c) => [c.getAttribute('fill'), c.getAttribute('stroke')]);
@@ -156,6 +225,8 @@ describe('COLOUR — the mark’s own, on the context, its outline and the solid
     expect(paints(host)).toEqual([['#ffd400', '#ffd400'], ['#101826', '#101826']]);
     expect(host.querySelector('.vzf-share-part')!.getAttribute('fill')).toBe('#ffd400');
     expect(host.querySelector('.vzf-share-level')!.getAttribute('stroke')).toBe('var(--vzf-ink)');
+    // B's count is over its total: not known, and its hatch is the ink, not the host's near-black
+    expect(host.querySelector('.vzf-share-unknown')!.getAttribute('stroke')).toBe('var(--vzf-ink)');
     reset();
     const hued = render(<VizBar data={data} highlight={highlight} scaleHue="var(--vzf-scale-left)" axes="y" />).container;
     expect(paints(hued)).toEqual([['var(--vzf-scale-left)', 'var(--vzf-scale-left)'], ['var(--vzf-scale-left)', 'var(--vzf-scale-left)']]);

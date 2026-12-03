@@ -791,7 +791,7 @@ function nodesOf(rows: readonly RenderRow[], encodings: RenderEncodings, keyFiel
  * writes `null` for an endpoint that names nothing in the related table and
  * COUNTS it, so coercing that to 0 would draw a link from the origin — a hub
  * where no node is — and drag the shared frame's extent to it. The absence
- * stays an absence, the way `barRenderer`'s highlight overlay does.
+ * stays an absence, the way a highlighted count no row carries does (`sentCount`, `../charts/share`).
  */
 function coordinateAt(row: RenderRow, field: string): number | null {
   const value = row[field];
