@@ -1,8 +1,9 @@
 /**
  * Cases s and t of the table in `admitDelta.test.ts`: values no port serves and a host can still hand the door.
  * s — a getter where the door reads data, or a Proxy that throws (whatever it throws): a sentence, never a throw, and no getter runs.
- *     Naming the held answer reads every part of it: a part that is a getter is run, and one that throws, or an answer
- *     nested too deep to walk, is a sentence too.
+ *     Naming the held answer reads every part of it: a part that is a getter is run, and one that throws, a value that
+ *     is not plain data (a function, a `Map`, a cycle: 4.0's canonical text refuses them), or an answer nested too deep
+ *     to walk, is a sentence too.
  * t — text of any length and any number of rows: a sentence names at most five, each cut, with its control characters escaped.
  */
 import { describe, it, expect, vi } from 'vitest';
@@ -12,7 +13,8 @@ import { act, auditWalk, basisOf, detailOf, here, refusedWith, text, BAND, PICK,
 import { LISTED_ITEMS, QUOTED_CHARACTERS, quoted, unquoted } from './quoted.js';
 
 const PLAIN_DATA = 'Nothing was applied. Hand this door plain data, such as the parsed JSON of each answer.';
-const STOPPED = `This door stopped on an error while it read the reply and the answer you hold: a read that threw, or data nested too deep to walk. ${PLAIN_DATA}`;
+const STOPPED = 'This door stopped on an error while it read the reply and the answer you hold: a read that threw, a value that is not plain data ' +
+  `(such as a function or a \`Map\`), or data nested too deep to walk. ${PLAIN_DATA}`;
 const getterAt = (path: string): string => `A field this door reads, \`${path}\`, is a getter here and not data, and this door runs no getter. ${PLAIN_DATA}`;
 const throwing = (): Answer => new Proxy({}, {
   getOwnPropertyDescriptor: () => { throw new Error('a trap that throws'); },
@@ -160,6 +162,19 @@ describe('s · the name check: `since.madeFrom` and the held answer it reads who
     refusedWith(applySurfaceDelta({ ...b, filters: { inner: { inner: 'the bottom' } } }, delta), 'its content gives another name');
   });
 
+  it('a held answer holding a value that is not plain data (a function, a `Map`, a cycle) cannot be named: the same sentence, at both forms', async () => {
+    const { port, b } = await auditWalk();
+    const delta = await here(port, { since: b['asOf'] });
+    const cycle: Answer = { inner: 'the bottom' };
+    cycle['self'] = cycle;
+    // 3.x named a function as "[function f]" and a Map as {}, so such an answer had a name; the canonical text refuses them
+    for (const value of [function f() { return 1; }, new Map([['k', 1]]), cycle, 1n, Symbol('s')]) {
+      expect(applySurfaceDelta({ ...b, filters: value }, delta)).toEqual({ ok: false, detail: STOPPED });
+    }
+    // the advice, followed: the parsed JSON of the answer is plain data and is admitted
+    expect(text(applySurfaceDelta(JSON.parse(text(b)) as Answer, delta))).toBe(text({ ok: true, answer: await here(port) }));
+  });
+
   it('the budgeted form does not throw on such a held answer either: it answers in the same sentence', async () => {
     const session = buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
     const grant = Object.freeze({ session, reader: 'reader', revision: session.revision, overviewPartSizes: true as const });
@@ -175,6 +190,9 @@ describe('s · the name check: `since.madeFrom` and the held answer it reads who
     for (let level = 0; level < 20_000; level += 1) [objects, lists] = [{ inner: objects }, [lists]];
     for (const deep of [objects, lists]) {
       expect(applySurfaceDelta({ ...served, filters: deep }, delta, budgeted)).toEqual({ ok: false, detail: STOPPED });
+    }
+    for (const value of [function f() { return 1; }, new Map([['k', 1]])]) {
+      expect(applySurfaceDelta({ ...served, filters: value }, delta, budgeted)).toEqual({ ok: false, detail: STOPPED });
     }
     // a part that throws when it is read
     const thrower = Object.defineProperty({ ...served }, 'filters', { enumerable: true, get: () => { throw new Error('a part that throws'); } }) as Answer;

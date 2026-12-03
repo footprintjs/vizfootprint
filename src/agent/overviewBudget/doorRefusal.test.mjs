@@ -22,6 +22,7 @@
  * | a delta | nothing, not a complete answer (also a partial reply that carries `since`), a complete reply with `since`, no `readPosition` | the one sentence | which of them; apply it to the answer read at that position, or ask again |
  * | a delta | another session, another revision of the same session, another position, another content | the one sentence | "The held overview does not match this reply", why (for a revision: the two revisions), and advice that works |
  * | a delta that names the held answer and does not lay over it | that answer | the one sentence | not a delta a port made from that answer |
+ * | a delta whose `since.madeFrom` is a 3.x name, `a-<length>-<8 hex>` (4.0.0) | anything | the 3.x name was compared | made by an earlier version, never compared; ask the port again with no arguments |
  */
 import { describe, expect, it } from 'vitest';
 import { applySurfaceDelta, buildDashboard, vizAsTools } from 'vizfootprint/agent';
@@ -84,6 +85,12 @@ const SENTENCES = [
     'Apply the reply to the answer read at "r-1", or ask again with `since` set to "r-2" and no `of`.'],
   [{ why: 'mismatch', requested: 'r-1', by: 'content', base: 'a-1-0' }, `${DOES_NOT_MATCH} names the answer it was made from, "a-1-0". The answer you hold names that position too, ` +
     `but its content gives another name, so it is not that answer. Nothing was applied: apply the reply to the answer it was made from, or ${ASK}.`],
+  [{ why: 'mismatch', requested: 'r-1', by: 'content', base: `a-sha256:${'0'.repeat(64)}` }, `${DOES_NOT_MATCH} names the answer it was made from, ` +
+    `"a-sha256:${'0'.repeat(64)}". The answer you hold names that position too, but its content gives another name, so it is not that answer. ` +
+    `Nothing was applied: apply the reply to the answer it was made from, or ${ASK}.`],
+  [{ why: 'earlier-name', name: 'a-48-ababcc1e' }, 'The reply is a delta whose `since.madeFrom`, "a-48-ababcc1e", is an answer name made by an earlier version ' +
+    'of this library (3.x), which this version never compares with an answer, so it cannot tell which answer the reply was made from. ' +
+    `Nothing was applied: ${ASK}.`],
   [{ why: 'overlay' }, 'The reply is a delta that names the answer you hold as the one it was made from, and it still cannot be laid over it: it orders an entry ' +
     `that neither it nor that answer carries, so it is not a delta a port of this library made from that answer. ${KEPT} Ask the port again.`],
 ];

@@ -128,6 +128,7 @@
     "bench:layout": "node bench/layout/run.mjs",
     "bench:via": "node bench/via/run.mjs",
     "bench:row-count": "node bench/row-count/run.mjs",
+    "bench:replay": "node bench/replay/run.mjs",
     "bench:name": "node bench/name/run.mjs"
   },
   "devDependencies": {

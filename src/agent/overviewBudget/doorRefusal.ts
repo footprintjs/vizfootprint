@@ -1,3 +1,4 @@
+import { earlierAnswerName, printedName } from '../answerName.js';
 import { listed, quoted } from '../quoted.js';
 
 /**
@@ -28,6 +29,8 @@ export type DoorCause =
   | { readonly why: 'mismatch'; readonly requested: unknown; readonly by: 'session'; readonly made: readonly [unknown, unknown]; readonly holds: readonly [unknown, unknown] }
   | { readonly why: 'mismatch'; readonly requested: unknown; readonly by: 'position'; readonly heldAt: unknown }
   | { readonly why: 'mismatch'; readonly requested: unknown; readonly by: 'content'; readonly base: string }
+  /** A delta whose `since.madeFrom` is an answer name a library of version 3 wrote (`a-<length>-<8 hex>`), never compared. */
+  | { readonly why: 'earlier-name'; readonly name: string }
   /** A delta that names the held answer as its base and still does not lay over it. */
   | { readonly why: 'overlay' };
 
@@ -78,6 +81,8 @@ export function doorSentence(cause: DoorCause): string {
         `Nothing was applied. Apply it to the complete answer read at that position, or ${ASK_COMPLETE}.`;
     case 'mismatch':
       return `The held overview does not match this reply: the reply holds what moved since position ${quoted(cause.requested)}, and ${mismatch(cause)}`;
+    case 'earlier-name':
+      return `${earlierAnswerName(cause.name)} Nothing was applied: ${ASK_COMPLETE}.`;
     case 'overlay':
       return 'The reply is a delta that names the answer you hold as the one it was made from, and it still cannot be laid over it: ' +
         `it orders an entry that neither it nor that answer carries, so it is not a delta a port of this library made from that answer. ${KEPT} Ask the port again.`;
@@ -114,7 +119,7 @@ function mismatch(cause: Extract<DoorCause, { why: 'mismatch' }>): string {
       return `the answer you hold was read at position ${quoted(cause.heldAt)}. Nothing was applied. Apply the reply to the answer read at ${quoted(cause.requested)}, ` +
         `or ask again with \`since\` set to ${quoted(cause.heldAt)} and no \`of\`.`;
     case 'content':
-      return `names the answer it was made from, ${quoted(cause.base)}. The answer you hold names that position too, but its content gives another name, ` +
+      return `names the answer it was made from, ${printedName(cause.base)}. The answer you hold names that position too, but its content gives another name, ` +
         `so it is not that answer. Nothing was applied: apply the reply to the answer it was made from, or ${ASK_COMPLETE}.`;
   }
 }

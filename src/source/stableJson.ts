@@ -4,8 +4,7 @@
  *
  * It sits beside the repository's one hash (`./hash.ts`) because every caller
  * either hashes this text or compares two of them: a definition's revision
- * (`../def/revision.ts`), the name of an answer (`../agent/answerName.ts`), a
- * compact analysis receipt (`../agent/`), and the session's own comparisons
+ * (`../def/revision.ts`), a compact analysis receipt (`../agent/`), and the session's own comparisons
  * (`../session/columnHistory/`). No folder that uses it owns it.
  */
 

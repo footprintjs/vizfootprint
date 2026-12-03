@@ -599,7 +599,7 @@ const first = await port.call('viz.whats_here');
 await port.call('viz.dispatch', { verb: 'reencode', viewId: 'scatter', channel: 'color', field: 'category' });
 
 const delta = await port.call('viz.whats_here', { since: first.asOf });
-delta.since;    // { requested: 'o-1f3a…', served: 'delta', madeFrom: 'a-11344-…' }   ← the answer it was made from
+delta.since;    // { requested: 'o-1f3a…', served: 'delta', madeFrom: 'a-sha256:…' }   ← the answer it was made from
 delta.views;    // { delta: 'by-id', by: 'viewId',
                 //   order: ['scatter', 'bar', 'cluster', 'display'],   ← every view, in the order they come
                 //   changed: [ { viewId: 'scatter', … } ] }            ← only the one that moved
@@ -664,7 +664,10 @@ after the example.
   `since.madeFrom`. The position is `basis.readPosition` when the port gave
   one (a port opened with `readPosition`), and `basis.asOf` otherwise. A delta
   that carries no `since.madeFrom`, or one that is not a name, is refused
-  whatever is held: a port of this release puts the name on every delta.
+  whatever is held: a port of this release puts the name on every delta. A
+  delta whose `since.madeFrom` is a name a 3.x port wrote (`a-<length>-<8
+  hex>`) is refused in its own sentence, which says so and asks for the answer
+  again: such a name is never compared.
 - A part is carried over from the held answer only when the reply declares it
   `unchanged-since`. A part the reply lists as `not-asked` is not known at the
   new position, so a reply to `of` that leaves a part out is refused, with or
@@ -753,6 +756,15 @@ same way, and rebuilds only when the two names are equal.
 - **The name is computed, not issued.** One function makes it from the
   answer's own content (`answerName.ts`). The port names the base it kept, the
   door names what the caller holds, and no port remembers more than it did.
+- **What a port names is what it serves.** Every port (plain, with a read
+  grant, with path origins, with a byte budget) serves the JSON value of the
+  answer, made once (`servedAnswer.ts`): the bytes it keeps, parsed back. So
+  an answer is one value in process and over the wire. In process, a
+  non-finite number (an open filter bound `Infinity`, a `NaN` bound or point)
+  reads `null` and `-0` reads `0`, as the wire carries them; nothing is frozen
+  and no part is shared with another answer or with the session. Without
+  this, a caller holding the session's own object with `Infinity` in it would
+  name it differently from the port, and a correct delta would be refused.
 - **Content is the whole answer without its delivery keys**: `since`,
   `omitted` and `overviewCoverage` at the top, and `basis.readPosition`. Key
   order does not matter. So three values always carry one name: the whole reply
@@ -767,18 +779,24 @@ same way, and rebuilds only when the two names are equal.
   Everything else is content. A port opened with `selectionActors` says who
   made each selection, so its answer is another answer once a selection
   exists.
-- **What the name is.** `a-<length>-<hash>`: the length of the content's
-  stable text (`../source/stableJson.ts`) and the repository's one hash over
-  it (FNV-1a, 32 bits, `../source/hash.ts`). It catches a held answer that is
-  the wrong one by mistake, and it does not stop intent. It is a 32-bit check,
-  not a cryptographic hash. By chance, two different answers of one length
-  share a name about once in 4.3 billion pairs (measured: 1,048,576 labels
-  gave 113 to 135 shared hashes, where an even 32-bit hash gives 128), and
-  over such a pair the door would admit the wrong one. On purpose it is easy:
-  whoever writes one free text the answer carries (a bookmark label, a note, a
-  path name) and knows the rest of both answers can choose that text so the
-  two share a name; a search found such a label in 64 ms. A caller who builds
-  a held answer by hand can do the same.
+- **What the name is.** The library's one content name of kind `answer`
+  (`../name/README.md`): `a-sha256:` and 64 lowercase hex, the SHA-256 of
+  `vizfootprint:answer`, one zero byte and the content's canonical text,
+  computed synchronously. Two different answers share a name only through a
+  SHA-256 collision, about 2^128 tries, so whoever writes one free text the
+  answer carries (a bookmark label, a note, a path name) cannot choose it to
+  give another answer's name, as they could with 3.x's 32-bit `a-<length>-<8
+  hex>` (a search found such a label in 64 ms). What it does not promise: a
+  name proves content only to a reader who computes it again, and the door
+  does so for the answer it holds while it takes `since.madeFrom` on the
+  port's word; and a name does not say who made an answer.
+- **A 3.x name is refused, never compared.** A delta that carries a name in
+  the 3.x form is refused at both forms of the door with one sentence: the
+  name was made by an earlier version of this library (3.x), which this
+  version never compares with an answer, so it cannot tell which answer the
+  reply was made from. Then each form says that nothing was applied and how
+  to ask for the answer again; a whole answer carries no name, so the whole
+  answer any port serves, of any version, is admitted.
 - **What it costs.** A whole answer gains no field, and nothing is named when
   one is served. A port names its base once for each delta it serves (a
   budgeted port twice: it also checks the delta it is about to send through
@@ -788,8 +806,9 @@ same way, and rebuilds only when the two names are equal.
   its refusals in its own sentence (`overviewBudget/doorRefusal.ts`). A held
   complete answer with a part taken out, which that form took before, is
   another answer now and is refused. A held answer it cannot name, because a
-  part throws when read or the answer is nested too deep to walk, is refused
-  in the sentence the form without options gives for that.
+  part throws when read, holds a value that is not plain data (a function, a
+  `Map`, a cycle), or is nested too deep to walk, is refused in the sentence
+  the form without options gives for that.
 
 ```ts
 const one = vizAsTools(session);
@@ -800,13 +819,14 @@ await one.call('viz.compare', { a: 'no such path', b: 'main' }); // refused: fil
 const late = await two.call('viz.whats_here');                   // late.asOf === early.asOf; late.gaps is 1
 // … a filter lands …
 const delta = await two.call('viz.whats_here', { since: late.asOf });
-delta.since; // { requested: 'o-0851b8c9', served: 'delta', madeFrom: 'a-11640-9ce8aaf9' }
+delta.since; // { requested: 'o-0851b8c9', served: 'delta',
+             //   madeFrom: 'a-sha256:776b43dfa477ff61342fe26090f7948db3b9d4853093918391a7413d14e73bab' }
 
 applySurfaceDelta(late, delta);  // { ok: true, answer: … }
 applySurfaceDelta(early, delta);
 // { ok: false, detail:
 //   'The reply holds what moved since position "o-0851b8c9" and names the answer it was made from,
-//    "a-11640-9ce8aaf9". The answer you hold names that position too, but its content gives another
+//    "a-sha256:776b43dfa477ff61342fe26090f7948db3b9d4853093918391a7413d14e73bab". The answer you hold names that position too, but its content gives another
 //    name, so it is not that answer. Nothing was applied. Apply the reply to the answer it was made
 //    from, or ask the port that made the reply again with no arguments and keep that whole answer.' }
 ```

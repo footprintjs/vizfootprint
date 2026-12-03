@@ -5,6 +5,7 @@ import { acceptsOf } from '../encoding/index.js';
 import type { InteractionSession, LayerInfo } from '../session/index.js';
 import { answerName } from './answerName.js';
 import { basisOf, type AnswerBasis } from './basis.js';
+import { asServed, type ServedAnswer } from './servedAnswer.js';
 import { SURFACE_PARTS } from './surfaceParts.js';
 import { narrowParts, type OverviewPositionDisclosure } from './narrow.js';
 import type { OverviewReadGrant } from './port.js';
@@ -92,8 +93,7 @@ class OverviewMemo {
    * (`./overviewBudget/plan.ts`), so a refusal always has that cause.
    */
   prepareBudgeted(raw: FullOverview, asked: OverviewRequest, maxBytes: number): PendingOverview | { readonly refused: Cause } {
-    const snapshot = JSON.stringify(raw);
-    const full = JSON.parse(snapshot) as FullOverview;
+    const { full, bytes: snapshot } = asServed(raw);
     const held = asked.since === undefined ? undefined : this.entries.get(asked.since);
     const prior = typeof held === 'string' ? JSON.parse(held) as FullOverview : undefined;
     const planned = planOverview(full, snapshot, asked, prior,
@@ -105,9 +105,8 @@ class OverviewMemo {
     if (position && !this.entries.has(position.key)) this.insert(position.key, position.snapshot);
   }
 
-  private remember(full: FullOverview, complete: boolean): AnswerBasis {
+  private remember({ full, bytes }: ServedAnswer<FullOverview>, complete: boolean): AnswerBasis {
     if (this.exact && !complete) return full.basis;
-    const bytes = JSON.stringify(full);
     if (this.exact) {
       const existing = this.existingPosition(bytes);
       if (existing) return { ...full.basis, readPosition: existing };
@@ -121,7 +120,9 @@ class OverviewMemo {
     return full.basis;
   }
 
-  serve(full: FullOverview, asked: OverviewRequest): Record<string, unknown> {
+  /** The reply, built from the JSON value of the whole answer (`./servedAnswer.ts`): what it names is what it serves. */
+  serve(served: ServedAnswer<FullOverview>, asked: OverviewRequest): Record<string, unknown> {
+    const { full } = served;
     let previous: Record<string, unknown> | undefined;
     let since: OverviewPositionDisclosure | undefined;
     if (asked.since !== undefined) {
@@ -143,7 +144,7 @@ class OverviewMemo {
         since = { requested, served: 'full', reason: 'not-held', detail };
       }
     }
-    const basis = this.remember(full, asked.of === undefined);
+    const basis = this.remember(served, asked.of === undefined);
     const { parts, omitted } = narrowParts(full, { wanted: asked.of, previous });
     return { ok: true, ...parts, basis, ...(since && { since }), ...(omitted.length > 0 && { omitted }) };
   }
@@ -216,7 +217,7 @@ export function overviewReader(session: InteractionSession, allowActors: boolean
   }
   if (!current) {
     const ordinary = new OverviewMemo(false, allowActors);
-    return async (asked: OverviewRequest) => ordinary.serve(await fullAnswer(session, allowActors), asked);
+    return async (asked: OverviewRequest) => ordinary.serve(asServed(await fullAnswer(session, allowActors)), asked);
   }
   const authorized = scopedMemo(session, current, allowActors, origins);
   return async (asked: OverviewRequest) => {
@@ -226,9 +227,8 @@ export function overviewReader(session: InteractionSession, allowActors: boolean
       if (!canReadOrigins(session, initial.origins)) return unavailable();
       const full = await fullAnswer(session, initial.memo.selectionActors);
       if (authorized() !== initial || !canReadOrigins(session, initial.origins)) return unavailable();
-      const detached = JSON.parse(JSON.stringify(withOrigins(full, initial.origins))) as FullOverview;
       const proposed = initial.memo.fork();
-      const reply = proposed.serve(detached, asked);
+      const reply = proposed.serve(asServed(withOrigins(full, initial.origins)), asked);
       if (authorized() !== initial || !canReadOrigins(session, initial.origins)) return unavailable();
       initial.memo = proposed;
       return reply;
@@ -241,6 +241,6 @@ export function overviewReader(session: InteractionSession, allowActors: boolean
       full = await fullAnswer(session, latest.memo.selectionActors);
       if (authorized() !== latest) return unavailable();
     }
-    return latest.memo.serve(full, asked);
+    return latest.memo.serve(asServed(full), asked);
   };
 }

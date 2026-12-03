@@ -39,6 +39,7 @@ import { ACTS, applyAs, read, readersOf, seeded, tightBudget, type Form, type Re
 import { answerName } from './answerName.js';
 import { applySurfaceDelta } from './index.js';
 import { auditWalk, here, text, type Answer } from './admitDelta.coverage.helpers.js';
+import { quoted } from './quoted.js';
 
 const ACT_NAMES = Object.keys(ACTS);
 const ASKS = ['whole', 'since held', 'since held', 'since held', 'since earlier', 'since earlier', 'since held, of every part'] as const;
@@ -150,7 +151,7 @@ describe('the name check, case by case', () => {
   const ASK_WHOLE = 'Nothing was applied. Ask again with no arguments and keep that whole answer.';
   const unnamed = (printed: string): string =>
     `The reply is a delta, and its \`since.madeFrom\` is ${printed}: not the name of the answer it was made from, ` +
-    'which a port of this release puts there on every delta (`a-<length>-<hash>`). Without that name this door cannot tell which answer the reply applies to. ' +
+    'which a port of this release puts there on every delta (`a-sha256:` and 64 lowercase hex). Without that name this door cannot tell which answer the reply applies to. ' +
     ASK_WHOLE;
   const another = (delta: Answer): string => {
     const since = delta['since'] as { requested: string; madeFrom: string };
@@ -166,9 +167,11 @@ describe('the name check, case by case', () => {
     expect(madeFrom).toBe(answerName(b));
     const NOT_NAMES: ReadonlyArray<readonly [unknown, string]> = [
       [7, 'a value that is not a string'], [null, 'a value that is not a string'], [{ name: madeFrom }, 'a value that is not a string'],
-      ['', '""'], ['the answer I hold', '"the answer I hold"'], [madeFrom.toUpperCase(), `"${madeFrom.toUpperCase()}"`],
-      [` ${madeFrom}`, `" ${madeFrom}"`], [`${madeFrom}\n`, `"${madeFrom}\\n"`], [madeFrom.slice(0, -1), `"${madeFrom.slice(0, -1)}"`],
-      [madeFrom.replace('a-', 'a-0'), `"${madeFrom.replace('a-', 'a-0')}"`],
+      ['', '""'], ['the answer I hold', '"the answer I hold"'],
+      // a string that is not a name is untrusted text: printed as every sentence prints it, cut at 60 characters
+      ...[madeFrom.toUpperCase(), ` ${madeFrom}`, `${madeFrom}\n`, madeFrom.slice(0, -1), `${madeFrom}0`, madeFrom.replace('a-', 'a-0'),
+        madeFrom.replace('sha256', 'sha512'), madeFrom.replace('a-', 'r-'), 'a-sha256:', 'a-1-0000000', 'a-0-00000000']
+        .map((value) => [value, quoted(value)] as const),
     ];
     for (const held of [b, a, undefined as unknown as Answer, { ok: false }]) {
       expect(applySurfaceDelta(held, { ...delta, since: rest })).toEqual({ ok: false, detail: unnamed('none') });

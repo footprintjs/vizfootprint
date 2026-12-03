@@ -3,8 +3,8 @@
 A clause reaching a view whose table lacks its column travels a declared
 relation as a semi-join computed by the source's engine
 (`src/session/README.md`, "A clause travels a relation"; `session.ts` ·
-`foldTravel`): at dispatch, ONE projection of the near column under the clause
-per near column of the source table's relations, and the deduplicated near values ride the wire as the far
+`foldTravel`): at dispatch, ONE projection of every near column of the source
+table's relations under the clause, and the deduplicated near values ride the wire as the far
 column's IN-list (`SelectionInfo.travelled`). Two numbers had to exist before
 any ceiling could be discussed, and this bench produces both:
 

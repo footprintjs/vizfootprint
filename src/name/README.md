@@ -27,10 +27,11 @@ fold.text('second piece');
 fold.name();                                  // === contentNameOfText('resource', 'first piece, second piece')
 ```
 
-**Nothing calls it yet.** The callers move one per pull request of 4.0.0, in
-this order: the answer name, the definition revision, the http and resource
-versions, a growing row's digest, the inline versions, then the `asOf` stamp
-(which will carry the cursor instead of a hash) and the old check is deleted.
+**Who calls it.** The answer name (`../agent/answerName.ts`, kind `answer`, at
+the value door). The other callers move one per pull request of 4.0.0, in
+this order: the definition revision, the http and resource versions, a
+growing row's digest, the inline versions, then the `asOf` stamp (which will
+carry the cursor instead of a hash) and the old check is deleted.
 `./architecture.test.ts` lists the files that still hold a hash, by name, and
 refuses a new one; each of those pull requests deletes one line of that list.
 

@@ -15,6 +15,7 @@
  * | 3 | `references` replaced, back at the head        | served over today, nothing marked                                                         |
  * | 4 | `planets` replaced                            | every count not judged, `time.notJudged` = planets                                        |
  * | 5 | nothing; a 3.x log (no stamp for references), replayed | `version-unknown` for references, its counts not judged                          |
+ * | 6 | the same years brush landed twice (one travel fold reused by the replay pass), `references` replaced, replayed | both landings not judged, byte for byte as live: judging reads the commit's stamp, never the fold |
  */
 import { describe, expect, it } from 'vitest';
 import { buildDashboardAsync, layerAddress } from '../def/index.js';
@@ -111,5 +112,21 @@ describe('a count over a table a replaced table feeds through a relation', () =>
     r.seek(c1);
     const unknown = [{ table: 'references', reason: 'version-unknown' }];
     expect(await read(r)).toEqual({ selectedRowCount: 5, notJudged: unknown, rowCounts: {}, list: { count: 3, notJudged: unknown }, years: { count: 4, notJudged: unknown } });
+  });
+  it('row 6: a replay reuses one travel fold for two landings of the same brush, and neither landing is served across a replacement', async () => {
+    const { s, c1, replace, build } = await world();
+    const again = await s.dispatch({ verb: 'filter', viewId: YEARS, field: 'year', range: [2010, 2018], cause: person('the 2010s again') });
+    const c3 = again.ok ? again.commit!.id : '';
+    await s.dispatch({ verb: 'filter', viewId: 'mass', field: 'mass', range: [0, 9], cause: person('most') });
+    await replace('references', REFS2, 'r2');
+    const r = (await build()).createSession();
+    expect((await r.replay(JSON.stringify(s.log.records))).ok).toBe(true);
+    for (const at of [c1, c3]) {
+      s.seek(at);
+      r.seek(at);
+      const live = await read(s);
+      expect(live).toMatchObject({ notJudged: REPLACED_REFS, rowCounts: {}, list: { notJudged: REPLACED_REFS } });
+      expect(JSON.stringify(await read(r))).toBe(JSON.stringify(live));
+    }
   });
 });
