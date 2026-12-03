@@ -511,7 +511,7 @@ export async function mountAnalyst(root: HTMLElement): Promise<void> {
       // This file's own scripted tool calls (`runAgentTask`/`runAgentGapDemo` below) only ever use
       // a known tool name with well-formed, hardcoded args, so the only `ok:false` shape vizAsTools
       // can ever hand back here is a real dispatch rejection — which `projectDispatch` (src/agent/
-      // vizAsTools.ts) always attaches as `gap`. The PAYLOAD_INVALID/UNKNOWN_TOOL `reason`-only
+      // toolCall/project.ts) always attaches as `gap`. The PAYLOAD_INVALID/UNKNOWN_TOOL `reason`-only
       // shape (malformed args, an unrecognized tool name) never occurs via this file's calls.
       /* v8 ignore next -- see above: `gap` is always present on an `ok:false` result here. */
       if (gap) return `ok=false gap=${gap.code} (${gap.detail})`;
@@ -531,7 +531,7 @@ export async function mountAnalyst(root: HTMLElement): Promise<void> {
     }
     // This file only ever calls `viz.whats_here` (caught above), `viz.dispatch`, and
     // `viz.declare_analysis` — the latter two always project a `verb` field on success
-    // (`projectDispatch`, src/agent/vizAsTools.ts), so `'verb' in r` is always true by the time
+    // (`projectDispatch`, src/agent/toolCall/project.ts), so `'verb' in r` is always true by the time
     // a successful result reaches here; the final `return 'ok=true'` fallback below it (reached
     // only for a tool this file never calls, e.g. `viz.why`/`viz.fork`/`viz.bookmark`) is
     // unreachable via this file's own three-tool usage.
