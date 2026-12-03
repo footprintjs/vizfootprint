@@ -13,12 +13,15 @@
  * | another typed array, a `DataView`, an `ArrayBuffer` | refused, advice: `contentNameOfBytes` | refused, advice: wrap it in a `Uint8Array` |
  * | bytes whose hex would pass the ceiling | refused (as bytes) | refused before the hex is made |
  * | the string `"[function \"f\"]"`, `"[bytes 00]"`, an array `[false]` against a function and bytes | — | every pair differs (no token meets a string, an array or the other token) |
- * | two functions of one name, different bodies | refused | one text (the stated limit, (g)) |
+ * | two functions of one name, different bodies or other own properties | refused | one text (the stated limit, (g)) |
+ * | a `Uint8Array` with extra own properties or a throwing `toJSON` getter, and one without | refused | one text: only the bytes are read ((h)) |
+ * | a `Date` of any realm | its `toJSON` | the same; never asked as bytes |
  * | every other refusal (a `Map`, a cycle, a bigint, a throwing getter, depth, length) | its sentence, `canonicalText:` | the same sentence, `the definition's revision:` |
  */
 import { describe, expect, it } from 'vitest';
 import vm from 'node:vm';
 import { canonicalDefinitionText, canonicalText, MAX_TEXT_LENGTH } from './canonical.js';
+import { isBinary } from './binary.js';
 import { extendedValue, seeded } from './generate.coverage.helpers.js';
 
 const WHO = "the definition's revision";
@@ -158,5 +161,46 @@ describe('rule 8: every other refusal is the plain rule\'s sentence, under the d
     expect(() => canonicalDefinitionText({ title: 'x'.repeat(MAX_TEXT_LENGTH) })).toThrow(`${WHO}: the value at $.title holds a string of 67,108,864 characters, which would pass`);
     expect(() => canonicalDefinitionText({ run: Object.defineProperty(() => 0, 'name', { value: 'x'.repeat(MAX_TEXT_LENGTH) }) })).toThrow(
       `${WHO}: the value at $.run holds a function name of 67,108,864 characters, which would pass`);
+  });
+});
+
+describe('rule 8: a raw buffer is refused as bytes even when it carries a toJSON, and only then is that check asked', () => {
+  it('an ArrayBuffer whose toJSON is callable is refused with the way to wrap it, never read through its toJSON', () => {
+    const raw = Object.assign(new ArrayBuffer(2), { toJSON: () => 'never read' });
+    expect(() => canonicalDefinitionText({ at: raw })).toThrow(`${WHO}: the value at $.at is an ArrayBuffer (bytes), which has no canonical text`);
+    // the plain rule reads it through its toJSON, as it always did
+    expect(canonicalText({ at: raw })).toBe('{"at":"never read"}');
+  });
+});
+
+describe('rule 8 reads bytes before any toJSON, and a Date is never mistaken for bytes', () => {
+  it('a Uint8Array whose toJSON getter throws is still its bytes: its toJSON is never read', () => {
+    const bytes = new Uint8Array([7]);
+    Object.defineProperty(bytes, 'toJSON', { get: () => { throw new Error('never read'); } });
+    expect(canonicalDefinitionText({ at: bytes })).toBe('{"at":[bytes 07]}');
+  });
+
+  it('isBinary: views and raw buffers of any realm are bytes; a Date of any realm, a proxy, a plain value and null are not', () => {
+    for (const bytes of [new Uint8Array(1), new DataView(new ArrayBuffer(1)), new ArrayBuffer(1), vm.runInNewContext('new ArrayBuffer(1)') as unknown]) {
+      expect(isBinary(bytes)).toBe(true);
+    }
+    for (const other of [new Date(0), vm.runInNewContext('new Date(0)') as unknown, new Proxy(new ArrayBuffer(1), {}), {}, [], null, 5, 'x', () => 0]) {
+      expect(isBinary(other)).toBe(false);
+    }
+  });
+
+  it('a Date (this realm or another) in a definition is its toJSON, as in the plain rule', () => {
+    const other = vm.runInNewContext('new Date(0)') as unknown;
+    expect(canonicalDefinitionText([new Date(0), other])).toBe(canonicalText([new Date(0), other]));
+    expect(canonicalDefinitionText([other])).toBe('["1970-01-01T00:00:00.000Z"]');
+  });
+});
+
+describe('the list is complete under rule 8: (g) and (h) merge exactly what they name', () => {
+  it('(g) a function\'s own properties are never read; (h) a Uint8Array\'s own non-index properties are not read', () => {
+    const one = Object.assign(function own() {}, { config: { a: 1 } });
+    const two = Object.assign(function own() {}, { config: { a: 2 } });
+    expect(canonicalDefinitionText(one)).toBe(canonicalDefinitionText(two));
+    expect(canonicalDefinitionText(Object.assign(new Uint8Array([1, 2]), { extra: 1 }))).toBe(canonicalDefinitionText(new Uint8Array([1, 2])));
   });
 });

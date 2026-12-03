@@ -75,13 +75,18 @@
  *       subclass against an array, a getter against the value it returns, a
  *       proxy against the object its traps describe, and identity (one object
  *       reached twice against two equal copies).
- * Under a definition's reading, one more: (g) two functions of one name
- * (their bodies are never read).
+ * Under a definition's reading (rule 8), two more, and (e) never reaches bytes:
+ *   (g) two functions of one name: only `name` is read, never the body, the
+ *       function's other own properties or its prototype (a function that
+ *       carries a callable `toJSON` is what that returns, by (e));
+ *   (h) two `Uint8Array`s that hold the same bytes: their realm, a Node
+ *       `Buffer` against a `Uint8Array`, a view into a larger buffer against
+ *       a copy, their own non-index properties and any `toJSON` are not read.
  * Every other difference changes the text: the grammar has one spelling per
  * string, per number and per token, and sorted keys are unique.
  */
 
-import { asUint8Array, binaryKind, withArticle } from './binary.js';
+import { asUint8Array, binaryKind, isBinary, withArticle } from './binary.js';
 import { QUOTE_LIMIT, quote } from './quote.js';
 
 /** The deepest nesting of objects and arrays this text is written for; one more level is refused. */
@@ -269,11 +274,14 @@ function walk(value: unknown, reading: Reading): string {
   /** A value after its `toJSON`, asked once at its position. */
   const resolve = (item: unknown, key: string): unknown => {
     // a definition reads bytes as bytes (rule 8), before a Node Buffer's toJSON could turn them into an object of indexes
-    if (reading.definition && binaryKind(item) !== undefined) return item;
+    if (reading.definition && ArrayBuffer.isView(item)) return item;
     if ((typeof item === 'object' && item !== null) || typeof item === 'function') {
       doing = 'reading its toJSON method';
       const toJSON = (item as { toJSON?: unknown }).toJSON;
       if (typeof toJSON === 'function') {
+        // a raw buffer is refused as bytes, never read through a toJSON; asked only here, because the check that knows one
+        // throws for an object that is not one, and a throw for each row made a definition's reading five times the plain one
+        if (reading.definition && isBinary(item)) return item;
         doing = 'calling its toJSON method';
         return (toJSON as (key: string) => unknown).call(item, key);
       }
