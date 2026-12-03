@@ -12,7 +12,8 @@
  * The shape: a source table of N rows with five near columns `k0`..`k4`, each
  * keyed into its own far table `f0`..`f4` (1,000 codes); R of those relations
  * declared (1 or 5); S selections recorded on the source view (each a pick of
- * one of 100 categories, so each names about N/100 rows), then ONE replay of
+ * one of 100 categories, so each names about N/100 rows, and picks repeat past
+ * 100; two arms pick a different row by its id each time, so none repeats), then ONE replay of
  * that log into a fresh session on the same dashboard. The control is the same
  * session with NO relation declared: nothing travels, so its replay is the
  * replay's own cost.
@@ -23,6 +24,9 @@
  * is a beginning: it refuses a session that holds commits), so a sample is the
  * replay alone. The recording itself is timed once per arm — S live
  * dispatches — and reported as the live cost, never as a replay sample.
+ *
+ * REPLAY_RECORD="rows:relations:selections:reps" measures only the recording,
+ * repeated (memory engine), for a recording that looked slow.
  *
  * Nothing here names an API that exists only after 3.2.0: `buildDashboard`,
  * `createSession`, `dispatch`, `log.records`, `serializeLog` and `replay` all
@@ -110,12 +114,15 @@ interface Arm {
   readonly rows: number;
   readonly relations: number;
   readonly selections: number;
+  /** Every pick a different row (`id`), so no two landings ask the same question; otherwise a category, which repeats past 100. */
+  readonly distinct?: boolean;
 }
 interface Live {
   readonly engine: BenchEngine;
   readonly rows: number;
   readonly relations: number;
   readonly selections: number;
+  readonly distinct: boolean;
   /** The S live dispatches that recorded the log, one sample, ms. */
   readonly recordMs: number;
 }
@@ -131,11 +138,13 @@ const causeOf = (error: unknown): string => (error instanceof Error ? error.mess
 function arms(): Arm[] {
   const out: Arm[] = [];
   for (const relations of [5, 1]) for (const selections of [30, 100, 300, 1_000]) out.push({ engine: 'memory', rows: 30_000, relations, selections });
+  for (const selections of [300, 1_000]) out.push({ engine: 'memory', rows: 30_000, relations: 5, selections, distinct: true });
   for (const rows of [3_000, 300_000]) for (const selections of [30, 300, 1_000]) out.push({ engine: 'memory', rows, relations: 5, selections });
   for (const selections of [30, 100, 300]) out.push({ engine: 'wasm', rows: 30_000, relations: 5, selections });
   out.push({ engine: 'wasm', rows: 300_000, relations: 5, selections: 300 });
   const only = process.env.REPLAY_ONLY; // e.g. "memory:30000:5:300" — one arm, for a profile
-  return only === undefined ? out : out.filter((a) => `${a.engine}:${a.rows}:${a.relations}:${a.selections}` === only);
+  if (process.env.REPLAY_RECORD !== undefined) return []; // the recording alone, below
+  return only === undefined ? out : out.filter((a) => `${a.engine}:${a.rows}:${a.relations}:${a.selections}${a.distinct ? ':distinct' : ''}` === only);
 }
 
 const clock = await harness.timed({ engine: 'memory', arm: 'control: 40 ms block', size: '—', rows: 0, reps: 3, warmup: 0 }, () => spin(40));
@@ -148,7 +157,7 @@ for (const arm of arms()) {
   rowsBySize.set(arm.rows, rows);
   const size = `${arm.rows.toLocaleString('en-US')} rows`;
   for (const relations of [arm.relations, 0]) {
-    const label = `replay, ${relations === 0 ? 'no relation (control)' : `${relations} relation${relations === 1 ? '' : 's'}`}, ${arm.selections.toLocaleString('en-US')} selections`;
+    const label = `replay, ${relations === 0 ? 'no relation (control)' : `${relations} relation${relations === 1 ? '' : 's'}`}, ${arm.selections.toLocaleString('en-US')} ${arm.distinct ? 'distinct picks' : 'selections'}`;
     try {
       if (!connections.has(arm.engine)) connections.set(arm.engine, await optionsFor(arm.engine));
       const dash = buildDashboard(deskDef(rows, arm.engine, relations), connections.get(arm.engine)!);
@@ -156,11 +165,11 @@ for (const arm of arms()) {
       const walked = dash.createSession();
       const t0 = performance.now();
       for (let i = 0; i < arm.selections; i++) {
-        const r = await walked.dispatch({ verb: 'select', viewId: SOURCE, field: 'cat', value: `c${(i * 7) % CATEGORIES}`, cause });
+        const r = await walked.dispatch(arm.distinct ? { verb: 'select', viewId: SOURCE, field: 'id', value: `r${i}`, cause } : { verb: 'select', viewId: SOURCE, field: 'cat', value: `c${(i * 7) % CATEGORIES}`, cause });
         if (!r.ok) throw new Error(JSON.stringify(r.rejection));
       }
       const recordMs = performance.now() - t0;
-      if (relations > 0) live.push({ engine: arm.engine, rows: arm.rows, relations, selections: arm.selections, recordMs });
+      if (relations > 0) live.push({ engine: arm.engine, rows: arm.rows, relations, selections: arm.selections, distinct: arm.distinct === true, recordMs });
       say(`  live: ${arm.selections} dispatches recorded in ${recordMs.toFixed(1)} ms (${label})`);
       const log = serializeLog(walked.log.records);
       // the fresh sessions, made before the clock: a replay refuses a session that holds commits
@@ -175,6 +184,20 @@ for (const arm of arms()) {
       say(`${arm.engine} · ${size} · ${label}: FAILED — ${causeOf(error)}`);
     }
   }
+}
+// THE RECORDING ALONE, repeated: REPLAY_RECORD="rows:relations:selections:reps" times S live picks on a fresh
+// session per repetition (memory engine), so one slow recording can be told from a slow machine moment
+if (process.env.REPLAY_RECORD !== undefined) {
+  const [rows, relations, selections, reps] = process.env.REPLAY_RECORD.split(':').map(Number) as [number, number, number, number];
+  const dash = buildDashboard(deskDef(sourceRows(rows), 'memory', relations), {});
+  const label = `record, ${relations} relations, ${selections.toLocaleString('en-US')} live picks`;
+  await harness.timed({ engine: 'memory', arm: label, size: `${rows.toLocaleString('en-US')} rows`, rows, reps, warmup: 0, note: `${relations}:${selections}` }, async () => {
+    const s = dash.createSession();
+    for (let i = 0; i < selections; i++) {
+      const r = await s.dispatch({ verb: 'select', viewId: SOURCE, field: 'cat', value: `c${(i * 7) % CATEGORIES}`, cause });
+      if (!r.ok) throw new Error(JSON.stringify(r.rejection));
+    }
+  });
 }
 for (const options of connections.values()) await (options.openSqlConnection === undefined ? undefined : (await options.openSqlConnection()).close?.());
 
