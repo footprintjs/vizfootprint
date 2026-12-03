@@ -37,7 +37,8 @@
  * | an array, string, number, boolean, function        | read like an object (`whats_here` served)      | refused in words                      |
  * | a plain object of another realm (`vm`, an iframe)  | served                                         | the same                              |
  * | a class instance, a `Map`, a `Date`                | its own and inherited names read               | refused in words                      |
- * | a plain object whose prototype carries names       | the inherited names READ and obeyed            | refused in words (not a plain object) |
+ * | an object made with `Object.create({ names })`     | the inherited names READ and obeyed            | refused in words (not a plain object) |
+ * | an object whose prototype has no prototype         | the inherited names READ and obeyed            | served; the inherited names not read  |
  * | an own key `__proto__` or `constructor`            | ignored                                        | refused: not listed                   |
  * | a getter under a listed name                       | the getter ran; its throw left `call`          | refused in words; the getter never runs |
  * | a Proxy whose traps throw, a revoked Proxy         | the throw left `call`                          | refused in words                      |
@@ -217,6 +218,23 @@ describe('what counts as an argument', () => {
       'viz.dispatch takes its arguments as one plain object and received an object that is not a plain object. The call was refused and nothing was changed.',
     );
     expect(await landed(session)).toEqual({ ...before, bookmarks: before.bookmarks + 1 });
+  });
+
+  it('an object whose prototype has no prototype is served, and the names on that prototype are not read', async () => {
+    const session = doors[0].session;
+    const port = vizAsTools(session, { as: 'agent' });
+    const before = await landed(session);
+    const names = Object.create(null, { verb: { value: 'select', enumerable: true }, viewId: { value: 'bar', enumerable: true } });
+    const made = Object.create(names, { label: { value: 'made over a bare prototype', enumerable: true } });
+    expect(await port.call('viz.bookmark', made)).toMatchObject({ ok: true, verb: 'bookmark', bookmark: { label: 'made over a bare prototype' } });
+    function Legacy() { this.label = 'from a constructor'; }
+    Legacy.prototype = Object.create(null);
+    expect(await port.call('viz.bookmark', new Legacy())).toMatchObject({ ok: true, verb: 'bookmark', bookmark: { label: 'from a constructor' } });
+    // one more prototype between, and it is no plain object
+    expect((await port.call('viz.bookmark', Object.create(made))).detail).toBe(
+      'viz.bookmark takes its arguments as one plain object and received an object that is not a plain object. The call was refused and nothing was changed.',
+    );
+    expect(await landed(session)).toEqual({ ...before, bookmarks: before.bookmarks + 2 });
   });
 
   it('a plain object parsed in another realm is served as on main; a class instance of that realm is refused', async () => {

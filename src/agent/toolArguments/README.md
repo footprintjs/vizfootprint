@@ -37,10 +37,13 @@ dropped in silence: the caller is told its argument had no effect.
 - **What an argument is.** The own enumerable string keys of one plain object,
   which is what would cross a wire as JSON. `undefined` is a call with no
   arguments. A plain object has no prototype, or a prototype that has none
-  itself: that is `Object.prototype`, in this realm and in any other, so an
-  object parsed from JSON in a `vm` context or an iframe is served. `null`, an
-  array, a string, a number, a class instance, a `Map` and an object made with
-  `Object.create(someObject)` are refused in words. An inherited name, a
+  itself. `Object.prototype` is such a prototype, in this realm and in any
+  other, so an object parsed from JSON in a `vm` context or an iframe is
+  served. So is an object whose prototype was made with `Object.create(null)`:
+  it is served, and the names on that prototype are not read. `null`, an
+  array, a string, a number and any object whose prototype has a prototype of
+  its own (an instance of a `class`, a `Map`, a `Date`, an object made with
+  `Object.create({})`) are refused in words. An inherited name, a
   non-enumerable property and a symbol key are not arguments: they are not
   read and not handed on.
 - **Names only.** The walker does not check a type, `required`, an enum or
@@ -75,7 +78,7 @@ schema's own words). So its length is bounded whatever the caller sent.
 The caller's names are printed by the one owner of untrusted text in a
 sentence, `../quoted.ts`, which the delta door uses too: no control character,
 format character (a direction override, a zero-width mark) or line separator
-of a name is printed as itself. Each is written as `\uXXXX`, so a name cannot
+of a name is printed as itself. Each is written as an escape (`\n`, `\uXXXX`), so a name cannot
 break the line, hide text or reorder the sentence on a screen or in a log.
 
 A refused call leaves nothing behind: no commit, no annotation, no bookmark,
