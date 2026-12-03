@@ -1,25 +1,43 @@
+import type { Refused } from '../overviewBudget/refusal.js';
 import type { VizTool } from '../port.js';
 import { rowLimit } from './packing.js';
 
 const token = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/u;
-type PageRequest = { after: string; max: number };
+const TAKES = ['action', 'after', 'max'];
+export type PageRequest = { readonly after: string; readonly max: number };
+/** The arguments of a page call, read only once the pager holds a grant. */
+export type PageAsk = () => PageRequest | Refused;
 
-export function pathPageRequest(input: Record<string, unknown>): PageRequest | false | undefined {
+function pageRequest(input: Record<string, unknown>): PageRequest | Refused {
   try {
-    const action = Object.getOwnPropertyDescriptor(input, 'action');
-    if (!action || !('value' in action)) return false;
-    if (action.value !== 'events') return undefined;
-    const keys = Reflect.ownKeys(input);
-    if (keys.length > 3 || keys.some(key => key !== 'action' && key !== 'after' && key !== 'max')) return false;
+    const unlisted = Reflect.ownKeys(input).filter(key => !TAKES.includes(key as string));
+    if (unlisted.length > 0) return { refused: { why: 'unlisted', keys: unlisted, takes: TAKES } };
     const after = Object.getOwnPropertyDescriptor(input, 'after')?.value;
+    if (typeof after !== 'string' || after.length !== 36 || !token.test(after)) return { refused: { why: 'after' } };
     const count = Object.getOwnPropertyDescriptor(input, 'max');
     const max = count === undefined ? rowLimit : count.value;
-    if (typeof after !== 'string' || after.length !== 36 || !token.test(after) ||
-        typeof max !== 'number' || !Number.isInteger(max) || max < 1 || max > rowLimit) return false;
+    if (typeof max !== 'number' || !Number.isInteger(max) || max < 1 || max > rowLimit) return { refused: { why: 'max', most: rowLimit } };
     return { after, max };
   } catch {
-    return false;
+    return { refused: { why: 'arguments' } };
   }
+}
+
+/**
+ * Is this call a path-event page? Only `action` is read here, because another
+ * action is the ordinary tool's and needs no grant. A call with no plain
+ * `action` value is the pager's to refuse. The other arguments are judged by
+ * the function this returns, which the pager calls after it has read the grant.
+ */
+export function pathPageCall(input: Record<string, unknown>): PageAsk | undefined {
+  try {
+    const action = Object.getOwnPropertyDescriptor(input, 'action');
+    if (!action || !('value' in action)) return () => ({ refused: { why: 'action' } });
+    if (action.value !== 'events') return undefined;
+  } catch {
+    return () => ({ refused: { why: 'action' } });
+  }
+  return () => pageRequest(input);
 }
 
 export function pathEventDescriptor(tool: VizTool): VizTool {

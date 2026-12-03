@@ -38,7 +38,6 @@ import { callPaths } from './pathActions.js';
 export { HIDDEN_NOT_ERASED } from './pathActions.js';
 import { overviewReader } from './overviewReader.js';
 import { readBudgetRequest } from './overviewBudget/request.js';
-import { overviewRefusal } from './overviewBudget/wire.js';
 import { analysisResultProjector } from './compactAnalysis.js';
 import { catalog } from './toolMenu/catalog.js';
 import { coerceWhyTarget } from './toolCall/whyTarget.js';
@@ -95,16 +94,23 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   const callProposeChart = proposeChartCall(session, source);
 
   const overviewMaxBytes = opts?.overviewMaxBytes;
-  const pathPaging = opts?.pathEventPaging && openPathEventPager(session, opts.readPosition, overviewMaxBytes, selectionActors);
+  const pathPaging = opts?.pathEventPaging && openPathEventPager(session, opts.readPosition, overviewMaxBytes, selectionActors, names.encode(ns + '.whats_here'));
   const servedTools = pathPaging ? staticTools.map(tool =>
     tool.name === names.encode(ns + '.paths') ? pathEventDescriptor(tool) : tool) : staticTools;
   const admitArguments = argumentAdmission(servedTools);
-  const serveOverview = pathPaging ? pathPaging.overview : overviewReader(session, selectionActors, opts?.readPosition, overviewMaxBytes, opts?.pathEventOrigins);
+  // A port has one overview reader. With a byte budget it reads its grant before it judges the request.
+  const budgeted = overviewMaxBytes === undefined ? undefined : {
+    maxBytes: overviewMaxBytes,
+    overview: pathPaging ? pathPaging.overview
+      : overviewReader(session, selectionActors, opts?.readPosition, overviewMaxBytes, opts?.pathEventOrigins),
+  };
+  const ordinaryOverview = budgeted ? undefined
+    : overviewReader(session, selectionActors, opts?.readPosition, undefined, opts?.pathEventOrigins);
 
   function callWhatsHere(args: Record<string, unknown>) {
     const asked = readLensArgs(args);
     if ('error' in asked) return { ok: false, reason: 'PAYLOAD_INVALID', detail: asked.error };
-    return serveOverview(asked);
+    return ordinaryOverview!(asked); // a budgeted port answers `whats_here` before the routing switch
   }
   return {
     ...(history && { selectionHistory: history }),
@@ -118,24 +124,25 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
       const rejectIdentity = (detail: string) => ({
         ok: false, reason: 'PAYLOAD_INVALID', detail, gap: session.gapLedger.file('guard-failed', 'toolCall', detail, name),
       });
-      if (overviewMaxBytes !== undefined && route === 'whats_here') {
+      if (budgeted && route === 'whats_here') {
+        // Each cause is handed to the reader, which reads its grant before it says any of them.
+        const refuse = (why: 'context' | 'arguments') => budgeted.overview(() => ({ refused: { why } }));
         let identity: ReturnType<typeof parseAgentCall>;
         try {
           identity = parseAgentCall(context, { optional: true, hostContext: true });
         } catch {
-          return overviewRefusal();
+          return refuse('context');
         }
         const input = rawArgs === undefined ? {} : rawArgs;
-        if (input === null || typeof input !== 'object') return overviewRefusal();
+        if (input === null || typeof input !== 'object') return refuse('arguments');
         const args = input as Record<string, unknown>;
         const historyPage = orderedActsPart(session, opts?.acts, args, context, {
-          unreadableOverview: overviewRefusal,
+          unreadableOverview: () => refuse('arguments'),
           rejectActs: () => identity.ok ? undefined : rejectIdentity(identity.detail),
         });
         if (historyPage !== undefined) return historyPage;
-        if (!identity.ok) return overviewRefusal();
-        const asked = readBudgetRequest(args, overviewMaxBytes);
-        return asked === undefined ? overviewRefusal() : serveOverview(asked);
+        if (!identity.ok) return refuse('context');
+        return budgeted.overview(() => readBudgetRequest(args, budgeted.maxBytes));
       }
       const identity = parseAgentCall(context, { optional: true, hostContext: true });
       if (!identity.ok) return rejectIdentity(identity.detail);

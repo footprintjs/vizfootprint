@@ -35,3 +35,91 @@ whether two answers were made by one session of one definition, and whether
 every omitted part is declared `unchanged-since`, through the same functions
 in `../admitDelta.ts`, and both run its one name check (`isMadeFrom`). Each
 compares the position itself: this form takes `basis.readPosition` alone.
+
+## A refusal says why
+
+One rule holds on three routes: `viz.whats_here` on a port with
+`overviewMaxBytes`, the same tool on a port with `pathEventPaging`, and
+`viz.paths { action: 'events' }` on that port. Before it, each of them
+answered every refusal with one bare code, so a caller could not tell a
+misspelt part from a budget the host set too low.
+
+**Authority first, and an authority refusal stays bare.** Each route reads
+the grant before it judges the arguments. A caller with no grant gets
+`{ ok: false, reason }` and nothing else, the same bytes whatever it sent, so
+it does not learn whether its arguments were well formed. "No grant" is: the
+host's callback returns nothing or throws; a grant the route does not accept
+(it names another session, lacks `overviewPartSizes`, or its reader or
+revision is not a non-empty string, of at most 256 characters on a paging
+port); a grant that changed or was withdrawn during the call; a disposed
+registration; on a port with `pathEventOrigins`, an origin grant that does
+not read; and, for `viz.paths { action: 'events' }`, a grant without
+`pathEvents`. Before the grant, the port reads only what picks the route:
+`action` on `viz.paths`, and on a port that also serves `acts` the arguments'
+prototype and `of`.
+
+A grant without `pathEvents` still reads the other parts of the paging
+overview, so there its holder is a caller with a grant: a malformed call is
+told its cause, `{ of: ['asOf'] }` is served, and a well-formed request that
+needs path events (no `of`, or `of` naming `paths`) gets the bare refusal.
+
+**Every other refusal keeps its `reason` and adds `detail`**: the cause and
+what the caller can do, in plain words.
+
+```js
+return await port.call('viz.whats_here', { of: ['veiws'] });
+// → { ok: false, reason: 'OVERVIEW_REPLY_UNAVAILABLE', detail: 'The argument `of` names "veiws", which is not a part. The parts are: …' }
+```
+
+| Cause | `reason` | What `detail` says |
+|---|---|---|
+| the arguments are not one plain object of plain values | `OVERVIEW_REPLY_UNAVAILABLE`, `PATH_EVENTS_UNAVAILABLE` | send JSON data |
+| a key the route does not take | both | which keys, and the keys it takes |
+| `since` is not a plain string, or is longer than the budget | `OVERVIEW_REPLY_UNAVAILABLE` | the rule for `since` |
+| `of` is not a plain list of strings | the same | the parts that exist |
+| `of` names a part that does not exist | the same | the name, and the parts that exist |
+| the host's call context is not a call identity | the same | only the host can correct it |
+| no reply to the request fits the budget | the same | the budget in bytes, why asking for fewer parts can cost more, and that only the host can raise the budget |
+| the path journal was being changed or was replaced while the reply was made | the same | ask again |
+| an error stopped the reply | both | ask again |
+| `viz.paths` with no plain `action` value, on a paging port | `PATH_EVENTS_UNAVAILABLE` | name an action |
+| `after` is not a continuation, or `max` is not a whole number from 1 to 20 | the same | the rule for that argument |
+| a continuation the port does not hold | the same | open a new cut |
+| the journal was replaced after the cut was opened | the same | open a new cut |
+| one event too large for a page | `PATH_EVENT_TOO_LARGE` | which event; only the host can read it |
+
+When a call has more than one fault, `detail` names one of them.
+
+`refusal.ts` owns the words: a cause is data, and every sentence is written
+there once (`refusal.test.mjs` pins each, word for word). Text the caller
+sent, an argument name or a part name, is printed only through
+`../quoted.ts`: at most five names, each cut at 60 UTF-16 code units, with no
+control or format character printed as itself.
+
+**A refusal fits the budget too.** On the two overview routes the sentence is
+added only when the refusal with it fits `overviewMaxBytes`; otherwise the
+refusal is the bare one. A budget is accepted from 50 bytes, which is the
+bare refusal and nothing more, so a port opened that low never says why. A
+refusal with its sentence is under 3,000 bytes whatever the caller sent, and
+under 700 bytes when it quotes none of the caller's text.
+
+**The budget cause, exactly.** A partial reply names in `omitted` every
+part it does not carry, a part that `of` does not ask for too, and a name
+costs bytes. So a small budget can refuse a small request and serve a larger
+one. In `authorityFirst.test.mjs` a one-view dashboard with 1,400 bytes
+refuses `{ of: ['asOf'] }`: its reply must name every other part as
+`not-asked`, and the smallest such reply is over 1,400 bytes. The same port
+serves `{}`, which carries the small parts in place of naming them and names
+only the large ones, as `over-budget`. With 700 bytes both are refused. This
+is the reply format at work, not a fault of the packing: no reply to
+`{ of: ['asOf'] }` that names what it leaves out fits 1,400 bytes. The
+sentence says it: no reply to this request fits, asking for fewer parts can
+make a reply larger, a request without `of` can carry a small part in place
+of naming it, and only the host can raise the budget.
+
+**Still bare.** Besides a request that needs path events under a grant
+without `pathEvents` (above), one refusal of a caller whose grant stands has
+no `detail` yet: `since` naming a position this port holds, without `of`, when the delta
+is not served (it does not fit the budget, or it does not rebuild the whole
+answer exactly). That door is changed in its own pull request.
+

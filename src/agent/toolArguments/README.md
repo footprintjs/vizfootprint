@@ -90,14 +90,17 @@ and nothing else. The identity check still runs first and still files its own
 
 | Tool | Its refusal | Why it is kept |
 |---|---|---|
-| `whats_here` on a port with `overviewMaxBytes` | `OVERVIEW_REPLY_UNAVAILABLE` | every reply on that route must fit the byte cap |
+| `whats_here` on a port with `overviewMaxBytes` | `OVERVIEW_REPLY_UNAVAILABLE`, with its own sentence in `detail` for a caller whose grant stands, when the sentence fits the byte cap | every reply on that route must fit the byte cap, and a caller with no grant is told nothing |
 | `whats_here` `{ of: ['acts'] }` on a port with `acts` | `{ status: 'unavailable' }` | the acts page says nothing about why |
-| `paths` `{ action: 'events' }`, and `paths` with no own `action` value, on a port with `pathEventPaging` | `PATH_EVENTS_UNAVAILABLE` | the same |
+| `paths` `{ action: 'events' }`, and `paths` with no own `action` value, on a port with `pathEventPaging` | `PATH_EVENTS_UNAVAILABLE`, with its own sentence in `detail` for a caller whose grant stands | a caller with no grant is told nothing |
 | `selection_changes` | one fixed sentence | a host may forward `read()` without the port |
 | the browser tools | `unavailable` | its own door with its own bound on bytes |
 | the walk selection reader | `WALK_SELECTION_UNAVAILABLE` | the same |
 | recent acts | `unavailable` | the same |
 | point approval's `dispatch` | `POINT_APPROVAL_UNAVAILABLE` | it reads its names through `admit` and keeps its one answer |
+
+The sentences of those two rows are written in `../overviewBudget/refusal.ts`,
+and `../overviewBudget/README.md` ("A refusal says why") has the rule.
 
 That is four routes of the agent port and four other doors. On a port with
 `acts` or `pathEventPaging` the older page check reads the caller's object

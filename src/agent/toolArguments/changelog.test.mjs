@@ -54,7 +54,8 @@ describe('the advice in the CHANGELOG, run as written', () => {
     const session = buildDashboard(makeDashboardDef()).createSession();
     const position = Object.freeze({ session, reader: 'reader', revision: session.revision, overviewPartSizes: true });
     const budgeted = vizAsTools(session, { as: 'agent', overviewMaxBytes: 16_000, readPosition: () => position });
-    expect(await budgeted.call('viz.whats_here', {}, {})).toEqual({ ok: false, reason: 'OVERVIEW_REPLY_UNAVAILABLE' });
+    // its own code, and since the overview refusals say why, a sentence for the reader that holds the grant
+    expect(await budgeted.call('viz.whats_here', {}, {})).toEqual({ ok: false, reason: 'OVERVIEW_REPLY_UNAVAILABLE', detail: expect.stringContaining('`toolCallId`') });
     const grant = { session, revision: 'v1', reader: 'agent', allows: () => true };
     const history = vizAsTools(session, { as: 'agent', selectionHistory: () => grant });
     expect(await history.call('viz.selection_changes', {}, {})).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });

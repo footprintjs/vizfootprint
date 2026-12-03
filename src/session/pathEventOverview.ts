@@ -3,9 +3,13 @@ import type { BranchRefs, RefEvent } from '../branches/index.js';
 import type { Overview, PathInfo, PathsState } from './types.js';
 
 export const pathEventOverview = Symbol('paged path event overview');
-const eventLimit = 1024;
 
 export type OverviewProjection = Omit<Overview, 'paths'> & { paths?: PathsState };
+/**
+ * One cut of the path journal: every event the journal held when the cut was
+ * taken, whatever their number. It copies no event. It keeps the journal and
+ * the count, and reads one row by index when a page asks for it.
+ */
 export interface PathEventPrefix {
   readonly end: number;
   current(): boolean;
@@ -32,12 +36,10 @@ export async function capturePathEventOverview(
   if (!includePaths) return { overview: await build(() => undefined) };
   if (!authorized() || !canCapture()) return undefined;
   const refs = current();
-  if (refs[pathEventCount]() > eventLimit) return undefined;
   let prefix: PathEventPrefix | undefined;
   const overview = await build(() => {
     if (!authorized() || !canCapture() || refs !== current()) return undefined;
     const end = refs[pathEventCount]();
-    if (end > eventLimit) return undefined;
     prefix = Object.freeze({
       end, current: () => refs === current(),
       at(index: number) {

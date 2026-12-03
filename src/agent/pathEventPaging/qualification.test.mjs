@@ -4,7 +4,7 @@ import { BranchRefs } from 'vizfootprint/branches';
 import { pathEventAt } from '../../branches/pathEventAccess.js';
 import { pathEventOverview } from '../../session/pathEventOverview.js';
 import { hydrateNavigation } from '../../session/orderedHistory/recording.js';
-import { bytes, fixture, nativeCounters, overview, page, refused, unavailable } from './public.coverage.helpers.mjs';
+import { because, bytes, fixture, journalMoved, nativeCounters, notHeld, overview, page, refused, staleCut, unavailable } from './public.coverage.helpers.mjs';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -14,7 +14,7 @@ it('refuses invalid enrollment and withholds a reference when the full overview 
   expect(() => f.portFor(bytes(refused) - 1)).toThrow(RangeError);
   const count = nativeCounters();
   expect(await overview(f.portFor(bytes(refused)))).toStrictEqual(refused);
-  expect(count.snapshot()).toEqual({ copies: 0, copiedRows: 0, visits: 0, lengths: 2 });
+  expect(count.snapshot()).toEqual({ copies: 0, copiedRows: 0, visits: 0, lengths: 1 });
   expect((await overview(f.port)).pathEventsPage.after).not.toBeNull();
 });
 
@@ -43,7 +43,7 @@ it('revokes held cuts when a grant return is malformed or its callback throws', 
   expect(count.snapshot()).toEqual({ copies: 0, copiedRows: 0, visits: 0, lengths: 0 });
   throws = false;
   f.grant(Object.freeze({ ...initial, revision: '3' }));
-  expect(await page(port, second.pathEventsPage.after)).toStrictEqual(unavailable);
+  expect(await page(port, second.pathEventsPage.after)).toStrictEqual(notHeld);
   expect((await overview(port)).pathEventsPage.cut).not.toBe(second.pathEventsPage.cut);
 });
 
@@ -61,22 +61,42 @@ it('discloses selection actors only with the port option and current field grant
   expect((await overview(f.port, request)).activeSelections[0]).not.toHaveProperty('requestedBy');
 });
 
-it('withholds a captured prefix if the host replaces the journal before projection', async () => {
+/** A host that replaces the journal inside its own grant callback, at the grant read it names. */
+async function replacingAt(read) {
   const f = await fixture(32);
   const replacement = new BranchRefs();
   for (const record of f.session.log.records) replacement.noteCommit(record);
-  const counts = nativeCounters();
-  let swapped = false;
+  let reads = 0;
+  let armed = false;
   const port = f.portFor(16000, () => {
-    if (!swapped && counts.snapshot().lengths === 2) {
-      swapped = true;
-      f.session[hydrateNavigation](replacement, f.ids.at(-1), f.ids.at(-1), 0);
-    }
+    if (armed && ++reads === read) f.session[hydrateNavigation](replacement, f.ids.at(-1), f.ids.at(-1), 0);
     return f.current();
   });
-  expect(await overview(port)).toStrictEqual(refused);
-  expect(swapped).toBe(true);
-  expect(counts.snapshot()).toEqual({ copies: 0, copiedRows: 0, visits: 0, lengths: 2 });
+  return { port, arm: () => { armed = true; }, reads: () => reads };
+}
+
+// An overview reads the grant five times: at the start, twice at the capture, after the build, and before it publishes.
+it.each([
+  [3, { visits: 0, lengths: 0 }], [4, { visits: 0, lengths: 1 }], [5, { visits: 20, lengths: 1 }],
+])('says the journal was replaced, and opens no cut, when the host replaces it at grant read %i of an overview', async (read, work) => {
+  const { port, arm, reads } = await replacingAt(read);
+  const counts = nativeCounters();
+  arm();
+  expect(await overview(port)).toStrictEqual(journalMoved);
+  expect(reads()).toBeGreaterThanOrEqual(read);
+  expect(counts.snapshot()).toEqual({ copies: 0, copiedRows: 0, ...work });
+  // "Ask again", as the refusal says
+  expect((await overview(port)).pathEventsPage.eventsTotal).toBe(32);
+});
+
+// A page reads the grant three times: at the start, after it read the rows, and after it packed them.
+it.each([2, 3])('says the cut is stale when the host replaces the journal at grant read %i of a page', async read => {
+  const { port, arm } = await replacingAt(read);
+  const { after } = (await overview(port)).pathEventsPage;
+  arm();
+  expect(await page(port, after)).toStrictEqual(staleCut);
+  expect(await page(port, after)).toStrictEqual(staleCut);
+  // "Open a new cut", as the refusal says
   expect((await overview(port)).pathEventsPage.eventsTotal).toBe(32);
 });
 
@@ -87,9 +107,9 @@ it('contains a native row fault without consuming the held page', async () => {
   const row = vi.spyOn(BranchRefs.prototype, pathEventAt);
   const fail = () => { throw new Error('native row unavailable'); };
   row.mockImplementationOnce(fail);
-  expect(await overview(f.port)).toStrictEqual(refused);
+  expect(await overview(f.port)).toStrictEqual(because(refused, { why: 'failed' }));
   row.mockImplementationOnce(fail);
-  expect(await page(f.port, ref.after)).toStrictEqual(unavailable);
+  expect(await page(f.port, ref.after)).toStrictEqual(because(unavailable, { why: 'failed' }));
   expect(await page(f.port, ref.after)).toStrictEqual(previous);
 });
 

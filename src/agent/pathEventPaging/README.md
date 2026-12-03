@@ -14,6 +14,45 @@ The grant must bind the same session, reader and revision and explicitly allow `
 
 Call `viz.whats_here` with `{ of: ['paths'] }` to open a cut. Its `pathEventsPage` reference gives the cut ID, total row count, start of the inline tail and first continuation. Call `viz.paths` with `{ action: 'events', after, max }` until `next` is null. Verify that each page names the same cut and starts at the expected index. Append the inline tail after all prefix rows. Replace each raw event as a whole when applying the reconstructed list. Lifecycle events keep the fields from the native journal.
 
-A cut holds up to 1,024 native events. Each overview tries up to 20 inline rows. Each page tries up to 20 rows and fits complete rows within an 8,192-byte UTF-8 reply. The registration retains four cuts. Retries use the same positions while the current permission and journal remain valid. A path-event overview is a standalone partial with no complete overview position. This operation leaves the ordered-history reader's deliveries and acceptance position alone.
+A path-event overview is a standalone partial with no complete overview position. This operation leaves the ordered-history reader's deliveries and acceptance position alone.
+
+## A cut covers every event
+
+A cut covers every event the journal held at the moment the cut was taken, whatever their number, and `eventsTotal` is that count. The overview is never refused because of the number of path events. Before this was so, a cut held at most 1,024 events: on a session with 1,025 an overview that asked for `paths` was refused for the rest of the session, with no reason and no cut to page from, and an agent could bring that about alone, with 1,024 calls of `viz.paths` `rename` after the first commit.
+
+```js
+const cut = await port.call('viz.whats_here', { of: ['paths'] });
+const events = [];
+for (let after = cut.pathEventsPage.after; after !== null;) {
+  const page = await port.call('viz.paths', { action: 'events', after, max: 20 });
+  events.push(...page.events);
+  after = page.next;
+}
+events.push(...cut.paths.events);
+return { total: cut.pathEventsPage.eventsTotal, events };
+```
+
+On a session with 5,000 path events and a budget of 16,000 bytes that loop makes 249 page calls, `total` is 5,000, and `events` equals the `paths.events` an ordinary port serves for the same session. `readme.test.mjs` runs this block as it is written here, and the next one.
+
+## What it costs, and what the port holds
+
+Each overview tries up to 20 inline rows. Each page tries up to 20 rows and fits complete rows within an 8,192-byte UTF-8 reply.
+
+A cut copies no event. It keeps the journal's count and reads one row by its index when a page asks for it. So no work grows with the number of events: opening a cut reads the count once and at most 20 rows, and a page reads the rows it serves, at 1,000 events and at 100,000. `everyEvent.test.mjs` counts both.
+
+What a registration holds is bounded whatever the number of events (`continuations.ts`): its four newest cuts and, of each cut, the 1,024 newest continuations it issued. A cut is issued one continuation for each page position, so a cut read in more than 1,024 pages is issued more than 1,024, and the oldest are dropped as it goes. A reader that follows each page's `next` straight away never meets a dropped one, because the `next` a page gives is the newest of its cut. A page asked for again with the same `after` and `max` returns the same bytes while its continuation and the `next` it gave are both held and the grant and the journal stand. Serving a page makes those two the newest of their cut, so the page just served can be retried and then followed.
+
+A continuation the port does not hold is refused in words, and the words say what to do:
+
+```js
+const page = await port.call('viz.paths', { action: 'events', after: '11111111-1111-4111-8111-111111111111' });
+return page;
+// → { ok: false, reason: 'PATH_EVENTS_UNAVAILABLE', detail:
+//   'This port does not hold that continuation. Either it was never issued here, or it was dropped since: a port keeps its
+//    4 newest cuts and the 1024 newest continuations of each, and drops them all when its grant changes. Open a new cut
+//    with viz.whats_here { "of": ["paths"] }.' }
+```
+
+`../overviewBudget/README.md` ("A refusal says why") has the rule every refusal here follows, and `../overviewBudget/refusal.ts` has every sentence.
 
 A host that sends these bytes to another recipient rechecks the captured grant and recipient immediately before enqueue. The in-process port qualifies the tool result. The MCP server requires a separate host delivery bridge before it can serve this option.

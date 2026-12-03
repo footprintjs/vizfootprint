@@ -1,10 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
 import { applySurfaceDelta, buildDashboard, vizAsTools } from 'vizfootprint/agent';
 import { makeDashboard, REALISTIC } from '../../../bench/surface/shapes.js';
+import { refusalSentence } from './refusal.js';
 
 const cap = 16000;
 const opts = { budgetedOverview: true };
 const refusal = { ok: false, reason: 'OVERVIEW_REPLY_UNAVAILABLE' };
+/** A refusal that says why. The sentences are pinned word for word in `./refusal.test.mjs`. */
+const because = cause => ({ ...refusal, detail: refusalSentence(cause) });
 const bytes = value => Buffer.byteLength(JSON.stringify(value), 'utf8');
 const text = JSON.stringify;
 const small = () => buildDashboard({
@@ -77,21 +80,26 @@ describe('whole-reply overview budget', () => {
     const thrown = vizAsTools(session, { overviewMaxBytes: cap, readPosition: () => { throw Error('private'); } });
     expect(await thrown.call('viz.whats_here')).toEqual(refusal);
     const { port, read } = make(session);
-    for (const args of [
-      { since: 'é'.repeat(17000) }, { of: ['a'.repeat(17000)] }, { of: ['unknown'] },
-      { of: 'views' }, { since: 7 }, { maxBytes: cap }, [],
-      { get since() { throw Error('getter'); } }, { of: new Array(1) },
+    const since = { why: 'since', maxLength: cap };
+    for (const [args, cause] of [
+      [{ since: 'é'.repeat(17000) }, since], [{ of: ['a'.repeat(17000)] }, { why: 'part', sent: 'a'.repeat(17000) }],
+      [{ of: ['unknown'] }, { why: 'part', sent: 'unknown' }],
+      [{ of: 'views' }, { why: 'of' }], [{ since: 7 }, since],
+      [{ maxBytes: cap }, { why: 'unlisted', keys: ['maxBytes'], takes: ['of', 'since'] }], [[], { why: 'arguments' }],
+      [{ get since() { throw Error('getter'); } }, since], [{ of: new Array(1) }, { why: 'of' }],
     ]) {
-      expect(await read(args)).toEqual(refusal);
+      const reply = await read(args);
+      expect(reply).toEqual(because(cause));
+      expect(bytes(reply)).toBeLessThan(1200); // bounded, whatever the caller sent
     }
-    expect(await port.call('viz.whats_here', {}, {})).toEqual(refusal);
+    expect(await port.call('viz.whats_here', {}, {})).toEqual(because({ why: 'context' }));
   });
 
   it('admits data-only overview parts and bounds unreadable runtime inputs', async () => {
     const { port, read } = make();
     const revocable = Proxy.revocable({}, {});
     revocable.revoke();
-    expect(await port.call('viz.whats_here', {}, revocable.proxy)).toEqual(refusal);
+    expect(await port.call('viz.whats_here', {}, revocable.proxy)).toEqual(because({ why: 'context' }));
     const inaccessible = new Proxy({}, { getPrototypeOf() { throw Error('private argument'); } });
     const getter = vi.fn(() => 'views');
     const accessorPart = [];
@@ -99,9 +107,11 @@ describe('whole-reply overview budget', () => {
     const invalidLength = length => ({ of: new Proxy([], {
       get(target, key, receiver) { return key === 'length' ? length : Reflect.get(target, key, receiver); },
     }) });
-    for (const bad of [null, 'views', Object.create(Date.prototype), inaccessible, { of: accessorPart },
-      { get of() { return getter(); } }, invalidLength(-1), invalidLength(1.5)]) {
-      expect(await read(bad)).toEqual(refusal);
+    const unreadable = { why: 'arguments' };
+    for (const [bad, cause] of [[null, unreadable], ['views', unreadable], [Object.create(Date.prototype), unreadable],
+      [inaccessible, unreadable], [{ of: accessorPart }, { why: 'of' }], [{ get of() { return getter(); } }, { why: 'of' }],
+      [invalidLength(-1), { why: 'of' }], [invalidLength(1.5), { why: 'of' }]]) {
+      expect(await read(bad)).toEqual(because(cause));
     }
     expect(getter).not.toHaveBeenCalled();
     const partial = await read(Object.assign(Object.create(null), { of: ['views'], since: 'prior' }));
@@ -115,7 +125,7 @@ describe('whole-reply overview budget', () => {
     const { session, read } = make();
     const prior = await read();
     vi.spyOn(session, 'overview').mockRejectedValueOnce(new Error('private projection failure'));
-    expect(await read({ since: prior.basis.readPosition })).toEqual(refusal);
+    expect(await read({ since: prior.basis.readPosition })).toEqual(because({ why: 'failed' }));
     const current = await read({ since: prior.basis.readPosition });
     expect(current.overviewCoverage).toBe('delta');
     expect(text(applySurfaceDelta(prior, current, opts).answer)).toBe(text(prior));

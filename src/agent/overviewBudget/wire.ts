@@ -12,3 +12,8 @@ export function fitReply(reply: Reply | undefined, maxBytes: number): Reply | un
   const text = JSON.stringify(reply);
   return utf8(text) <= maxBytes ? JSON.parse(text) as Reply : undefined;
 }
+
+/** The same refusal with its cause in words when that fits the budget, and the bare refusal when it does not. */
+export function withDetail(bare: Reply, detail: string, maxBytes: number): Reply {
+  return fitReply({ ...bare, detail }, maxBytes) ?? bare;
+}

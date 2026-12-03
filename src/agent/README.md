@@ -877,7 +877,11 @@ menu entry lists (`toolArguments/`). A call with any other argument is
 refused whole, and what a tool is handed is a new plain object. Four routes
 of this port had a check of their own before this one existed and keep it,
 with its own words: the budgeted `whats_here`, an acts page, a path-event
-page and `selection_changes`. `toolArguments/README.md` has the table. `fork`, `bookmark` and
+page and `selection_changes`. `toolArguments/README.md` has the table. The
+budgeted `whats_here` and a path-event page read the grant before they judge
+the arguments: a caller with no grant gets the bare code, and a caller whose
+grant stands is told why in `detail`, except where `overviewBudget/README.md`
+("A refusal says why") says the refusal stays bare. `fork`, `bookmark` and
 `declare_analysis` hand `dispatch` their own verb and their listed arguments,
 each read by name (`toolCall/ownVerb.ts`).
 
