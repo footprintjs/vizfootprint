@@ -5,6 +5,7 @@
  * stale. Shown, never hidden, never rewritten.
  */
 import type { ProseRecord, ProseSlot, ProseStatus, ProseSurface } from './types.js';
+import type { ClaimCheck } from './claim.js';
 
 export interface ProseWorldNow {
   /** The view's bindings on screen (effective under the link graph). */
@@ -33,7 +34,12 @@ function liveClauses(filters: Readonly<Record<string, unknown>>): Readonly<Recor
   return Object.fromEntries(Object.entries(filters).filter(([, v]) => !isEmptyClause(v)));
 }
 
-export function proseStatus(slot: ProseSlot, record: ProseRecord, now: ProseWorldNow): ProseStatus {
+/**
+ * One slot at the cursor. `checks`, when given, is one check per ref (in ref
+ * order), derived by the reader of claims (`../session/claims/`); without it the
+ * refs are served exactly as stored.
+ */
+export function proseStatus(slot: ProseSlot, record: ProseRecord, now: ProseWorldNow, checks?: readonly ClaimCheck[]): ProseStatus {
   if (record.author.kind === 'derived') {
     return { slot, record, status: 'derived', changed: [], text: constructionLine(now.surface, now.encodings), refs: [] };
   }
@@ -48,7 +54,8 @@ export function proseStatus(slot: ProseSlot, record: ProseRecord, now: ProseWorl
     if (b.columns !== undefined && b.columns.some((c) => !now.columns.has(c))) changed.push('columns');
     if (b.analysisId !== undefined && !now.analyses.has(b.analysisId)) changed.push('analysis');
   }
-  return { slot, record, status: changed.length > 0 ? 'stale' : 'current', changed, text: record.text ?? '', refs: record.refs ?? [] };
+  const refs = record.refs ?? [];
+  return { slot, record, status: changed.length > 0 ? 'stale' : 'current', changed, text: record.text ?? '', refs: checks === undefined ? refs : refs.map((ref, i) => ({ ...ref, check: checks[i]! })) };
 }
 
 /** The construction line the library writes itself: what the chart IS, from its surface and bindings — level 1, always fresh. */

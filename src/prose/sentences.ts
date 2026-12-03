@@ -33,6 +33,17 @@ export const PROSE_SENTENCES = Object.freeze({
   // the target slot carries BOTH what the ref shows and the id behind it (see deadRef in validate.ts): the words alone can name a record that does exist
   refBookmark: '"{view}".{slot}.refs[{index}] points at a bookmark that does not exist: {bookmark}',
   refSaved: '"{view}".{slot}.refs[{index}] points at a saved selection that does not exist: {saved}',
+  // a claim on a ref (./claim.ts): each door rule in its own sentence, and none of them prints the caller's text
+  claim: '"{view}".{slot}.refs[{index}].claim must be a record { measure, value, table? }',
+  claimSaved: '"{view}".{slot}.refs[{index}] carries a claim but cites a saved selection, which has no position to count at — cite a commit instead',
+  claimBookmarkHeld: '"{view}".{slot}.refs[{index}] carries a claim but cites a bookmark, a name that can move — a claim is made about a commit: cite the commit this bookmark marks, {commit}, in place of the bookmark',
+  claimBookmark: '"{view}".{slot}.refs[{index}] carries a claim but cites a bookmark, a name that can move — a claim is made about a commit: cite the commit the bookmark marks in place of the bookmark',
+  claimMeasure: '"{view}".{slot}.refs[{index}].claim.measure must be one of {measures}',
+  claimValue: '"{view}".{slot}.refs[{index}].claim.value must be a whole number from 0 to 9007199254740991',
+  claimDigits: '"{view}".{slot}.refs[{index}] claims {value}, but no number in its span is {value} — each run of digits is one number, and only one of six separators joins two runs, when it stands before exactly three digits: comma, space, no-break space (U+00A0), thin space (U+2009), narrow no-break space (U+202F) or Arabic thousands separator (U+066C); nothing else groups (1,204 is 1204; 1.204 is 1 and 204; 8 9 is 8 and 9): make the span hold {value}, or no digit at all',
+  claimTableName: '"{view}".{slot}.refs[{index}].claim.table must be a table name',
+  claimTable: '"{view}".{slot}.refs[{index}].claim.table names a table the dashboard does not hold — the tables are {tables}',
+  claimTableNeeded: '"{view}".{slot}.refs[{index}] claims a count of rows but names no table, and the dashboard holds {count} tables — name one of {tables} in claim.table',
   view: 'prose[{index}].viewId "{view}" is not a declared view (or "dashboard", the cockpit itself)',
   repeat: 'prose[{index}] repeats view "{view}" — one prose entry per view',
 });

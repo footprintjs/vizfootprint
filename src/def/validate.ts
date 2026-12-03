@@ -968,7 +968,9 @@ export function validateDashboardDef(def: unknown): string[] {
   // ── prose (optional): the prose plane — every slot a record; the laws judged with what the def alone knows (declared analyses; columns are the provider's) ──
   if (def.prose !== undefined && isObject(def.actors)) {
     const surfaced = new Set(Array.isArray(def.encodings) ? wellFormedSurfaces(def.encodings).map((s) => s.surface.viewId) : []);
-    validateProseDecls(def.prose, new Set(Object.keys(def.actors)), problems, { analyses: new Set(Object.keys(isObject(def.analyses) ? def.analyses : {})), surfaced });
+    // a ref's claim names a declared table, or none on a def that declares one (`../prose/claimDoor.ts`)
+    const tables = isObject(def.data) ? { tables: Object.keys(def.data) } : {};
+    validateProseDecls(def.prose, new Set(Object.keys(def.actors)), problems, { analyses: new Set(Object.keys(isObject(def.analyses) ? def.analyses : {})), surfaced, ...tables });
   }
 
   // ── encodingRules (optional): the encoding plane's rule set — shape here, meaning just below ──

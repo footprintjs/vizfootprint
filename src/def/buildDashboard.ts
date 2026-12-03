@@ -1763,7 +1763,7 @@ function assemble(def: DashboardDef, options: BuildDashboardOptions, providers: 
         for (const [viewId, slots] of runtime.prose) for (const slot of Object.keys(slots)) problems.push({ viewId, slot, rule: 'table', sentence: judged.unjudgeable });
         return problems;
       }
-      const world = { columns: new Set(judged.columns.map((c) => c.name)), analyses: new Set(analyses.keys()), surfaced: new Set([...views.values()].filter((v) => v.encoding !== undefined).map((v) => v.viewId)) };
+      const world = { columns: new Set(judged.columns.map((c) => c.name)), analyses: new Set(analyses.keys()), surfaced: new Set([...views.values()].filter((v) => v.encoding !== undefined).map((v) => v.viewId)), tables: Object.keys(def.data) };
       for (const [viewId, slots] of runtime.prose) for (const [slot, record] of Object.entries(slots)) problems.push(...validateProseRecord(viewId, slot, record, world));
       return problems;
     },

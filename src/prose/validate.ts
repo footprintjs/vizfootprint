@@ -8,6 +8,7 @@
 import { AUTHOR_KINDS, CLAIM_LEVELS, DASHBOARD_PROSE_ID, PROSE_SLOTS, isNoteSubject } from './types.js';
 import type { ProseProblem, ProseRecord, ProseSlot } from './types.js';
 import { PROSE_SENTENCES, fillProse } from './sentences.js';
+import { judgeClaim } from './claimDoor.js';
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -52,10 +53,14 @@ export interface ProseWorld {
   readonly bookmarks?: ReadonlySet<string>;
   /** The bookmark NAMES the store holds, for the refusal sentence when a dead ref shows no words; absent = the sentence names the id alone. */
   readonly bookmarkNames?: readonly string[];
+  /** The commit each held bookmark marks (id → commit id), for the refusal of a claim on a bookmark: it names the commit to cite instead. Absent = the sentence names none. */
+  readonly bookmarkCommits?: ReadonlyMap<string, string>;
   /** The saved-selection IDS the store holds; absent = not judged. */
   readonly saved?: ReadonlySet<string>;
   /** The picture NAMES the store holds — the same courtesy as {@link ProseWorld.bookmarkNames}. */
   readonly savedNames?: readonly string[];
+  /** The tables a ref's claim may name: the ones readable at this position. Absent = a claim's table is not judged. */
+  readonly tables?: readonly string[];
   /** `proposal` when the record is being proposed for a person to accept; `set` (the default) when it is being stated as the words. */
   readonly mode?: 'set' | 'proposal';
 }
@@ -115,7 +120,7 @@ export function validateProseRecord(viewId: string, slot: string, raw: unknown, 
   }
   // refs: a span inside the text, exactly one target, and a target that exists (judged only when the world names it)
   if (r.refs !== undefined) {
-    const shape = (ref: unknown): ref is { span: [number, number]; commit?: unknown; bookmark?: unknown; saved?: unknown; label?: unknown } =>
+    const shape = (ref: unknown): ref is { span: [number, number]; commit?: unknown; bookmark?: unknown; saved?: unknown; label?: unknown; claim?: unknown } =>
       isObject(ref) && Array.isArray(ref.span) && ref.span.length === 2 && ref.span.every((n) => Number.isInteger(n) && (n as number) >= 0) && (ref.label === undefined || typeof ref.label === 'string');
     if (!Array.isArray(r.refs) || !r.refs.every(shape)) at('refs', PROSE_SENTENCES.refs);
     else {
@@ -138,6 +143,12 @@ export function validateProseRecord(viewId: string, slot: string, raw: unknown, 
         const shown = typeof ref.label === 'string' && ref.label.length > 0 ? ref.label : undefined;
         if (hasBookmark && world.bookmarks !== undefined && !world.bookmarks.has(ref.bookmark as string)) at('ref-bookmark', PROSE_SENTENCES.refBookmark, { ...slots, bookmark: deadRef(ref.bookmark as string, shown, 'bookmarks', world.bookmarkNames) });
         if (hasSaved && world.saved !== undefined && !world.saved.has(ref.saved as string)) at('ref-saved', PROSE_SENTENCES.refSaved, { ...slots, saved: deadRef(ref.saved as string, shown, 'pictures', world.savedNames) });
+        // a claim: the number the span states about the position the ref cites (./claim.ts)
+        if (ref.claim !== undefined) {
+          const spanText = start < end && end <= length ? (r.text as string).slice(start, end) : undefined;
+          const bookmarkCommit = hasBookmark ? world.bookmarkCommits?.get(ref.bookmark as string) : undefined;
+          judgeClaim({ claim: ref.claim, citesSaved: hasSaved, citesBookmark: hasBookmark, bookmarkCommit, spanText, tables: world.tables, refuse: (rule, template, extra = {}) => at(rule, template, { ...slots, ...extra }) });
+        }
       });
     }
   }
