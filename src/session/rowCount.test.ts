@@ -83,13 +83,21 @@ describe('RowCounts: one position kept, only numbers kept', () => {
     expect([...(await counts.read(['B'], p))]).toEqual([['B', 4]]);
     expect(p.asked.length).toBe(3);
 
-    // the key at the start of the first read is `a`, `b` once its count is in (the data moved), and `a` again after
-    const keys = ['a', 'b', 'a', 'a'];
-    const moving = port({ key: () => keys.shift()! });
+    // the data moves while the first count is out (the key turns `b`), and is back at `a` for the second read
+    let key = 'a';
+    let moves = true;
+    const moving = port({ key: () => key, count: () => {
+      if (moves) key = 'b';
+      return 3;
+    } });
     const kept = new RowCounts();
     expect([...(await kept.read(['B'], moving))]).toEqual([['B', 3]]);
+    key = 'a';
+    moves = false;
     expect([...(await kept.read(['B'], moving))]).toEqual([['B', 3]]);
     expect(moving.asked).toEqual(['B', 'B']); // the first count was not kept, so the second read at `a` asked again
+    expect([...(await kept.read(['B'], moving))]).toEqual([['B', 3]]);
+    expect(moving.asked).toEqual(['B', 'B']); // the second was, so a third read at `a` asks nothing
   });
 });
 

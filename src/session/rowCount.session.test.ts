@@ -245,8 +245,10 @@ describe('rows 16–18: behind the head', () => {
     const dash = await buildDashboardAsync(sourced(true), { sources: [carrier] });
     const s = dash.createSession();
     const brush = await act(s, brushA(10, 60));
+    expect(await counts(s)).toEqual({ B: keep(SALES.slice(0, 8), unitsIn(10, 60)) });
     land(SALES);
     await dash.refresh(['sales']);
+    expect(await counts(s), 'the rows arrived at the head, under the same cursor: counted again').toEqual({ B: keep(SALES, unitsIn(10, 60)) });
     await act(s, pickB('North'));
     s.seek(brush);
     expect(await counts(s)).toEqual({ B: keep(SALES.slice(0, 8), unitsIn(10, 60)) });

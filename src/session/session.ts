@@ -2553,7 +2553,7 @@ class InteractionSessionImpl implements InteractionSession {
   private rowCountPort(): RowCountPort {
     const columnsOf = columnsOncePerVersion((table) => this.effectiveColumnsOf(table), (table) => this.runtime.sources[table]?.version ?? null);
     return {
-      key: () => JSON.stringify([this.positionKey(), this.log.stampExtents?.() ?? null]),
+      key: () => this.positionKey(), // rows that land under the same cursor move `versions`, so the key moves with them
       reachedByFilter: (viewId) => this.clausesFor(viewId).some((c) => c.response === 'filter'),
       reach: (viewId) => this.viewClauses({ viewId }, columnsOf),
       count: (reach) => this.ask(reach.table, reach.provider, reach.filters, { mode: 'count' }),
