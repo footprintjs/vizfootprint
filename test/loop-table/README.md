@@ -538,7 +538,7 @@ Gaps by card: L2 23, L3 23, L4 0, new 20.
 | session: the session's own doors | `src/session/session.ts · interface InteractionSession` | 54 | 21 | 33 | 0 |
 | callback: what a renderer can say to its host | `ui/src/contract/types.ts · interface RendererCallbacks` | 4 | 4 | 0 | 0 |
 | emission: the kinds of selection a renderer can emit | `ui/src/contract/types.ts · type EmissionKind` | 5 | 5 | 0 | 0 |
-| prop: the handler props of every component | `ui/src/**/*.tsx · every `on…` member of every interface` | 110 | 81 | 28 | 1 |
+| prop: the handler props of every component | `ui/src/**/*.tsx · every `on…` prop of every component, and of every interface declared there, read by the TypeScript checker` | 114 | 84 | 28 | 2 |
 | tool: the agent's tools | `vizfootprint/agent · vizToolDescriptors({ selectionHistory: true }) and openRecentActs(...).descriptor()` | 11 | 6 | 5 | 0 |
 | enum: every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...) | `the same descriptors · every `enum` of every tool's inputSchema` | 39 | 31 | 3 | 5 |
 | act: the kinds of act the ordered journal names | `vizfootprint/session · ORDERED_ACT_KINDS` | 20 | 19 | 1 | 0 |
@@ -556,7 +556,7 @@ Rows with no registry member filed under them (see "Parts with no registry"): `v
 
 ### Registry members that are an act this table does not measure yet
 
-- refreshing the data is a door of the dashboard, not of a session or a tool, and the fixture holds fixed rows in memory, which a refresh reads back unchanged. To measure: a world whose table has a source that changes, and one row: `prop.SourcesProps.onRefresh`
+- refreshing the data is a door of the dashboard, not of a session or a tool, and the fixture holds fixed rows in memory, which a refresh reads back unchanged. To measure: a world whose table has a source that changes, and one row: `prop.SourcesProps.onRefresh`, `prop.TableRow.onRefresh`
 - what a linked chart does when its source clears, and taking a link edit back, are settings of the row link-edit, which is measured once, setting a response. To measure: one row for each value: `viz.dispatch.onClear.*`, `viz.dispatch.response.null`
 - the generic door's bookmark verb is a second way to the act the row bookmark makes through viz.bookmark. To measure: a second agent call in that row: `viz.dispatch.verb.bookmark`
 

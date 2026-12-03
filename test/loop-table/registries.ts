@@ -29,9 +29,10 @@ function declaration<T extends ts.Node>(file: string, name: string, is: (node: t
   return found;
 }
 
-/** The members of an interface, by name. */
+/** The members of an interface, by name. Refuses one that inherits, whose inherited members this parser cannot see. */
 function membersOf(file: string, name: string): string[] {
   const found = declaration(file, name, ts.isInterfaceDeclaration);
+  if (found.heritageClauses !== undefined) throw new Error(`${relative(ROOT, file)} · ${name} now extends another type, and its inherited members would drop out: read it with the checker, as handlerProps does`);
   return found.members.map((member) => (member.name === undefined ? '' : member.name.getText())).filter((member) => member !== '');
 }
 
@@ -56,23 +57,68 @@ function sourcesUnder(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+const isHandler = (name: string): boolean => /^on[A-Z]/.test(name);
+
 /**
- * Every handler prop (`on` + a capital) of every interface declared in a component file of
- * `ui/src`, as `<Interface>.<prop>`. This is the list of everything a component can tell its
- * host a person did.
+ * The name a prop is filed under: the interface or type alias that declares it, wherever that
+ * is (`VizBarProps.onEmit` is declared in `charts/barProps.ts`, a `.ts` file beside the
+ * component). A prop declared in a type written inline on a component's parameter is filed
+ * under the component (`ProposalRow.onAccept`).
+ */
+function ownerOf(prop: ts.Symbol, component: string): string {
+  for (let node: ts.Node | undefined = prop.declarations?.[0]?.parent; node !== undefined; node = node.parent) {
+    if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) return node.name.text;
+    if (ts.isParameter(node) || ts.isSourceFile(node)) break;
+  }
+  return component;
+}
+
+/** Every property of a type, every arm of a union included (a union's own properties are only the shared ones). */
+function propertiesOf(type: ts.Type): ts.Symbol[] {
+  return type.isUnion() ? type.types.flatMap(propertiesOf) : type.getProperties();
+}
+
+/** A component: a function (declared, expressed or arrow) named with a capital whose first parameter is typed. */
+function componentOf(node: ts.Node): { readonly name: string; readonly props: ts.TypeNode } | undefined {
+  let fn: ts.SignatureDeclaration | undefined;
+  let name: string | undefined;
+  if ((ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node)) && node.name !== undefined) [fn, name] = [node, node.name.text];
+  else if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined && (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))) [fn, name] = [node.initializer, node.name.text];
+  const props = fn?.parameters[0]?.type;
+  return name !== undefined && /^[A-Z]/.test(name) && props !== undefined ? { name, props } : undefined;
+}
+
+/**
+ * Every handler prop (`on` + a capital) a component of `ui/src` can be given, as
+ * `<declaring type>.<prop>`: the list of everything a component can tell its host a person did.
+ *
+ * Read with the TypeScript checker, not by the text of one file, so a prop is seen however its
+ * type is written: declared in another file, inherited through `extends`, joined by `&`, picked
+ * by `Omit`/`Pick`, in one arm of a union, or inline on the parameter. Two sources, both kept:
+ * the props type of every component function in a `.tsx` file, and every interface declared in
+ * a `.tsx` file (the options and handlers its hooks take, such as `BrushHandlers`).
  */
 function handlerProps(): string[] {
-  const out: string[] = [];
-  for (const file of sourcesUnder(UI)) {
-    ts.forEachChild(parse(file), (node) => {
-      if (!ts.isInterfaceDeclaration(node)) return;
-      for (const member of node.members) {
-        const name = member.name?.getText() ?? '';
-        if (/^on[A-Z]/.test(name)) out.push(`${node.name.text}.${name}`);
-      }
-    });
+  const files = sourcesUnder(UI);
+  const config = ts.getParsedCommandLineOfConfigFile(join(ROOT, 'ui', 'tsconfig.json'), {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: (problem) => { throw new Error(ts.flattenDiagnosticMessageText(problem.messageText, '\n')); } });
+  const program = ts.createProgram(files, config?.options ?? {});
+  const checker = program.getTypeChecker();
+  const out = new Set<string>();
+  const add = (type: ts.Type, component: string): void => {
+    for (const prop of propertiesOf(type)) if (isHandler(prop.name)) out.add(`${ownerOf(prop, component)}.${prop.name}`);
+  };
+  for (const file of files) {
+    const source = program.getSourceFile(file);
+    if (source === undefined) throw new Error(`the TypeScript program did not load ${relative(ROOT, file)}`);
+    const visit = (node: ts.Node): void => {
+      if (ts.isInterfaceDeclaration(node)) add(checker.getTypeAtLocation(node), node.name.text);
+      const component = componentOf(node);
+      if (component !== undefined) add(checker.getTypeFromTypeNode(component.props), component.name);
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
   }
-  return out;
+  return [...out];
 }
 
 /** Every `enum` in a tool's input schema, as `<tool>.<property>.<value>`. */
@@ -125,7 +171,7 @@ export function readRegistries(journal: OrderedHistory): Readonly<Record<string,
     },
     prop: {
       what: 'the handler props of every component',
-      where: 'ui/src/**/*.tsx · every `on…` member of every interface',
+      where: 'ui/src/**/*.tsx · every `on…` prop of every component, and of every interface declared there, read by the TypeScript checker',
       members: handlerProps().map((prop) => `prop.${prop}`),
     },
     tool: {

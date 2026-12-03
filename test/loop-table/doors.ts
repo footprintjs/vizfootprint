@@ -46,12 +46,12 @@ export const DOORS: Readonly<Record<string, readonly string[]>> = {
   'reencode-several': ['store.reencodeSet'],
   'link-edit': ['store.link', 'act.link', 'viz.dispatch.verb.link', 'prop.LinkMatrixProps.onChange', 'prop.ChartEditorProps.onLink'],
   'describe': [
-    'store.describe', 'act.describe', 'viz.dispatch.verb.describe', 'prop.ChartEditorProps.onDescribe',
+    'store.describe', 'act.describe', 'viz.dispatch.verb.describe', 'prop.ChartEditorProps.onDescribe', 'prop.SlotField.onDescribe',
     'viz.dispatch.slot.title', 'viz.dispatch.slot.caption', 'viz.dispatch.slot.altShort', 'viz.dispatch.slot.altLong', 'viz.dispatch.slot.howToRead',
   ],
   'propose-words': ['store.propose'],
-  'accept-proposal': ['store.acceptProposal', 'prop.ChartEditorProps.onAccept'],
-  'decline-proposal': ['store.declineProposal', 'prop.ChartEditorProps.onDecline'],
+  'accept-proposal': ['store.acceptProposal', 'prop.ChartEditorProps.onAccept', 'prop.ProposalRow.onAccept'],
+  'decline-proposal': ['store.declineProposal', 'prop.ChartEditorProps.onDecline', 'prop.ProposalRow.onDecline'],
   'note': ['prop.NoteCellProps.onDescribe'],
   'annotate': ['act.annotate', 'viz.dispatch.verb.annotate'],
   'analyze': ['store.analyze', 'act.analyze', 'viz.dispatch.verb.analyze', 'session.declareAnalysis', 'tool.viz.declare_analysis', 'prop.ReadinessPanelProps.onAnalyze'],
@@ -139,7 +139,7 @@ export const NOT_ACTS: readonly Aside[] = [
 export const NOT_MEASURED: readonly Aside[] = [
   {
     why: 'refreshing the data is a door of the dashboard, not of a session or a tool, and the fixture holds fixed rows in memory, which a refresh reads back unchanged. To measure: a world whose table has a source that changes, and one row',
-    members: ['prop.SourcesProps.onRefresh'],
+    members: ['prop.SourcesProps.onRefresh', 'prop.TableRow.onRefresh'],
   },
   {
     why: 'what a linked chart does when its source clears, and taking a link edit back, are settings of the row link-edit, which is measured once, setting a response. To measure: one row for each value',
