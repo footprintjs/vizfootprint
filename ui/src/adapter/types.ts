@@ -343,6 +343,12 @@ export interface SelectionView {
 }
 
 /** One chart of {@link SelectionView.reaches}, as the session states it (`src/session/types.ts` · `ReachedView`). */
+/** One table whose rows at a past position are not the rows its commit saw (`src/session/types.ts` · `NotJudged`), carried by `./notJudged.ts`. */
+export interface NotJudgedView {
+  readonly table: string;
+  readonly reason: 'data-replaced' | 'version-unknown';
+}
+
 export interface ReachedViewView {
   /** The chart's address: a viewId, or `viewId~layerId` for a layer. */
   readonly view: string;
@@ -927,6 +933,8 @@ export interface SessionViewState {
   /** root→head commit ids (the active lineage). */
   readonly activePathIds: readonly string[];
   readonly viewingPast: boolean;
+  /** Behind the head: each table whose rows here are not the rows the cursor's commit saw, and why (`overview().time.notJudged`). No count over it is judged, and the charts draw today's rows. Absent otherwise. */
+  readonly notJudged?: readonly NotJudgedView[];
   readonly ledger: LedgerView;
   readonly gaps: readonly GapView[];
   readonly readiness: readonly ReadinessView[];

@@ -331,6 +331,8 @@ says the session's own *"the server engine cannot find — filter instead"*.
 
 Two adapters ship. `sessionSheetData` is in process: a translation and a refusal pass-through over `session.viewQuery`, which turns a throw into a sentence and drops a window whose signal was aborted. `httpSheetData` speaks `GET <endpoint>?table=&viewId=&columns=&sort=&offset=&limit=` with `columns` and `sort` as **JSON** (a column may be called `a,b`; a joined list could not carry it) and validates what comes back — a refusing door's own `error` sentence is the one shown. Its find door is `POST <findEndpoint>` with the `FindQuery` as the body: a person's typing and a sort spec do not belong in a URL a proxy logs, and a query string that changes on every keystroke is a cache key per keystroke. It is a read all the same.
 
+Behind the head, over data replaced since, the session's window serves today's rows under that position's clauses and marks them (`ViewQueryResult.notJudged`); `sessionSheetData` passes the mark through on the window (`SheetWindow.notJudged`). `httpSheetData` and the block cache do not carry it yet: a window over HTTP comes back unmarked.
+
 ## Deliberately not here yet
 
 - **A row on a KEYLESS table cannot be selected in this version.** The design calls for a "within-version marked point" — a selection on `<version>#<index>` that a bookmark records as valid only inside that version — and the library port does not express one yet: `ViewQueryResult` carries the positional row id but nothing consumes it as a clause. **That is a pending library decision**, not an oversight here; until it lands the sheet says so in words rather than inventing an identity.

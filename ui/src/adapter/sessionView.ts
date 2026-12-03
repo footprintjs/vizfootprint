@@ -78,7 +78,7 @@ import {
   type LayoutChange,
   type LayoutNote,
   type LayoutView,
-  parseLayout, type FitView, type RuleLineView, type EffectiveEncodingView, type LinkEdgeView, type ProseStatusView, type ProposalView, type SavedSelectionView, type SavedClauseView, type SourceInfoView, type ResourceInfoView, type DashboardWordsView, type NoteView, type TableView, type RefreshRecordView, type RefreshOutcomeView, type RefreshDeltaView, type LayoutPreset, type AggregatePick } from './types.js';
+  parseLayout, type FitView, type RuleLineView, type EffectiveEncodingView, type LinkEdgeView, type ProseStatusView, type ProposalView, type SavedSelectionView, type SavedClauseView, type SourceInfoView, type ResourceInfoView, type DashboardWordsView, type NoteView, type TableView, type RefreshRecordView, type RefreshOutcomeView, type RefreshDeltaView, type LayoutPreset, type AggregatePick, type NotJudgedView } from './types.js';
 // the cockpit's arrangement: the `layout:` namespace, its scope, its prop and its ONE codec
 import { COCKPIT_LAYOUT_SCOPE, COCKPIT_ORDER_PROP, layoutViewId, cellOrderToLayoutValue } from '../layout/arrangement.js';
 // the inert namespace as a TYPE (type-only, like every other src import here)
@@ -87,6 +87,7 @@ import { mapCompareResult, type RawCompareResult } from './compareView.js';
 import { mapServedRefs } from './proseRefs.js';
 import { activePath, pathToRoot, stepBackTarget, stepForwardTarget } from './stepNav.js';
 import { reachesOf, releasedOf, rowCountOf } from './linkedView.js';
+import { notJudgedOf } from './notJudged.js';
 import type { NavigateViewState } from '../contract/types.js';
 // the sheet's arrangement grammar has ONE owner (`../sheet/README.md`); this door
 // spells nothing out for itself, so the act and the read can never disagree
@@ -223,6 +224,8 @@ export interface RawPollState {
   readonly head?: string | null;
   readonly cursorTests?: number;
   readonly viewingPast?: boolean;
+  /** `overview().time.notJudged` serialized: the tables whose counts a past position does not judge, and why. */
+  readonly notJudged?: unknown;
   readonly defaultTable?: string;
   readonly mode?: string;
   /** RP-3: the agent-authored charts (`session.charts()` serialized). */
@@ -424,6 +427,7 @@ interface StatePieces {
   cursor: string | null;
   head: string | null;
   viewingPast: boolean;
+  notJudged?: readonly NotJudgedView[];
   cursorTests: number;
   ledgerBase: Omit<LedgerView, 'cursorTests' | 'honesty'>;
   gaps: GapView[];
@@ -496,6 +500,7 @@ function finalize(p: StatePieces): SessionViewState {
     head: p.head,
     activePathIds,
     viewingPast: p.viewingPast,
+    ...(p.notJudged !== undefined ? { notJudged: p.notJudged } : {}),
     ledger,
     gaps: p.gaps,
     readiness: p.readiness,
@@ -1344,6 +1349,7 @@ async function mapSession(session: SessionLike, defaultLayout?: LayoutPreset): P
     cursor: overview.time.cursor,
     head: overview.time.head,
     viewingPast: overview.time.viewingPast,
+    ...notJudgedOf(overview.time.notJudged),
     cursorTests: overview.time.cursorTests,
     ledgerBase: mapLedgerBase(overview.fdr),
     gaps: mapGaps(session.gaps()),
@@ -1389,6 +1395,7 @@ export function mapPollState(raw: RawPollState, defaultLayout?: LayoutPreset): S
     cursor: raw.cursor ?? null,
     head: raw.head ?? null,
     viewingPast: raw.viewingPast ?? false,
+    ...notJudgedOf(raw.notJudged),
     cursorTests: raw.cursorTests ?? 0,
     ledgerBase: mapLedgerBase(raw.fdr),
     gaps: mapGaps(raw.gaps),

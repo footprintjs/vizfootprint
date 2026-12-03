@@ -17,7 +17,7 @@
  * answer nobody gave.
  */
 import type { ColumnRole, ColumnType, Row, SortSpec } from 'vizfootprint/data';
-import type { ReachingClause, ViewQueryRefusal } from 'vizfootprint/session';
+import type { NotJudged, ReachingClause, ViewQueryRefusal } from 'vizfootprint/session';
 
 export type { SortSpec, ViewQueryRefusal };
 
@@ -113,6 +113,8 @@ export interface SheetWindow {
    * so the receipt records the empty list rather than inventing a filter story.
    */
   readonly clauses?: readonly ReachingClause[];
+  /** Behind the head, when the table's data was replaced since this position: these are today's rows, and this says why (`ViewQueryResult.notJudged`). Absent otherwise. */
+  readonly notJudged?: NotJudged;
 }
 
 /**

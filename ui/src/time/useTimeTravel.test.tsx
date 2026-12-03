@@ -63,6 +63,18 @@ describe('useTimeTravel — the door over a session view', () => {
     expect(calls).toEqual([['seek', 'a'], ['stepForward'], ['returnToNow'], ['stepBack'], ['bookmark', 'here']]);
   });
 
+  it('carries the tables whose data moved since a past point, and the bar says so; none listed, the key is absent', () => {
+    const listed = { ...mapPollState(RAW), viewingPast: true, notJudged: [{ table: 'sales', reason: 'data-replaced' as const }] };
+    const seen: TimeTravel[] = [];
+    const { container } = render(<Bar view={fakeView(listed).view} seen={seen} />);
+    expect(seen[0]!.notJudged).toEqual(listed.notJudged);
+    expect(container.querySelector('.vzf-past-banner')?.textContent).toContain('The data in "sales" was replaced since this point');
+    cleanup();
+    const none: TimeTravel[] = [];
+    render(<Bar view={fakeView({ ...mapPollState(RAW), viewingPast: true }).view} seen={none} />);
+    expect('notJudged' in none[0]!).toBe(false);
+  });
+
   it('each move hands back what the session said about it', async () => {
     const { view } = fakeView(mapPollState(RAW));
     const seen: TimeTravel[] = [];

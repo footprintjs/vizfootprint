@@ -67,6 +67,7 @@ export type {
   RelationEndView,
   // one chart of `SelectionView.reaches` — what a selection's link sends there
   ReachedViewView,
+  NotJudgedView,
   BranchView,
   PathView,
   PathEventView,
