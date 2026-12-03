@@ -66,7 +66,9 @@ import { isPValue, isTestAnalogCommit, ledgerRowDifferences, ledgerRowToRecord, 
 import { gateChartSpec } from '../renderer/index.js';
 import { canNameSlot, cellFieldLabel, clauseFields, derivedColumnName, isPairKind, isRejection, notOnePlainValue, mintDerivedTable, mintFilledTable, neighbourhoodFieldLabel, renameClauseFields, renameRowSlots, resolveDerived, type CellClause, type ColumnInfo, type ResolvedColumn, type DataProvider, type DerivedColumn, type DerivedTable, type EvaluateOptions, type FilledTable, type EvaluateResult, type DataProviderRejection, type MatchClause, type MatchValue, type NeighbourhoodClause, type NeighbourhoodValue, type NeighbourhoodValueBody, type FindOptions, type FindResult, type PredicateClause, type Row, type SortSpec } from '../data/index.js';
 import { isClearedSelection } from '../branches/fold.js';
-import { relationEnds, sameRelation } from './projectedRelations.js';
+import { nearColumnsOf, relationEnds, sameRelation } from './projectedRelations.js';
+import { travelPositionKey } from './travelPosition.js';
+import { extentsInForce, foldGrown, growStep, nearAt, type NearFold, type SelectionStep } from './nearFold.js';
 import { applyLinkOverrides, columnStanding, edgeId, impliedKinds, unmappedColumnWords, validateLinks, type LinkDecl, type ReachRelation } from '../links/index.js';
 
 import type { ActorMeta, CauseClause } from '../selection/index.js';
@@ -103,7 +105,7 @@ import { addressesOf, labelAt, layerAddressesOf, layerInfosOf, metaOf, placeOf, 
 import { computeEffectiveEncodings, fitsWithFollows, followSentence } from './effectiveEncodings.js';
 import { offerStampOf, offersOf } from './offers.js';
 import { branchPathOf, commitsElsewhereThan, stepsSinceAncestor } from './branchPath.js';
-import { clauseOfLive, clearAction, copyClause, kindOfAct, probeClause, selectionAction, selectionInfoOf, walkAsked } from './wire.js';
+import { clauseOfLive, clearAction, copyClause, kindOfAct, probeClause, recordClause, selectionAction, selectionInfoOf, walkAsked } from './wire.js';
 import { ANALYSIS_FIELD, ANNOTATION_FIELD, CHART_FIELD, DASHBOARD_ACTOR_META, LAYOUT_SOURCE_META, LAYOUT_VALUE_MAX, NOTE_ACTOR_META, RESERVED_PROBE_FIELDS, analysisActOf, chartViewId, encodingViewId, linkViewId, type AnalysisAct } from './namespaces.js';
 import { why } from '../why/index.js';
 import { bindPointAppend, registerPointSession } from './pointApproval/native.js';
@@ -572,20 +574,24 @@ interface ReachAt extends TableReach {
 }
 
 /**
- * WHAT ONE LANDED CLAUSE BECAME AT EVERY CONSUMER IT TRAVELLED TO
- * (`InteractionSessionImpl.travelledByCommit`): the sets, keyed by consumer
- * address, and the data versions they were folded at.
+ * WHAT THE ENGINE SAID ABOUT ONE LANDED CLAUSE'S ROWS
+ * (`InteractionSessionImpl.travelledByCommit`): for every near column of every
+ * relation the source's table has (`nearColumnsOf`), the near values its rows
+ * held under the clause — or the engine's refusal — and the data versions they
+ * were folded at. It holds NO consumer and no edge: which consumers a clause
+ * travels to is read at the cursor, from the graph and the columns there
+ * (`travelOf`), so a `link` or `analyze` commit, a seek or an undo moves the
+ * answer and the record never needs folding again for it.
  *
- * WHY the versions ride the record: a set is a fact about ROWS — the near
- * values the source's rows held under the clause, judged against the columns
- * the consumer's table had — and a re-land moves both. The record carries every
- * declared table's version as of the fold (`versionsNow`), and a record whose
- * versions have moved is folded again at the next door that can ask an engine
- * (`retravelStale`), never re-judged by a synchronous read.
+ * WHY the versions ride the record: the near values are a fact about ROWS, and
+ * a re-land moves them. The record carries every declared table's version as
+ * of the fold (`versionsNow`), and a record whose versions have moved is folded
+ * again at the next door that can ask an engine (`retravelStale`), never
+ * re-judged by a synchronous read.
  */
 interface TravelRecord {
   readonly at: Readonly<Record<string, string | null>>;
-  readonly sets: Readonly<Record<string, TravelledClause>>;
+  readonly near: ReadonlyMap<string, NearFold | ReadRefusal>;
 }
 
 /** No derived column on this table — the shared empty answer {@link Session.derivedAt} hands back. */
@@ -599,11 +605,15 @@ const NO_CHECKS: ReadonlyMap<string, readonly ClaimCheck[]> = new Map();
 /** No column landed — the shared empty slot map an analysis that wrote nothing carries. */
 const EMPTY_SLOTS: ReadonlyMap<string, string> = new Map();
 
-/** What the engine folded a clause to over the source's rows: the distinct near-column values, and how many rows they came from. */
-interface NearFold {
-  readonly values: readonly unknown[];
-  readonly rows: number;
-}
+/** Source address → consumer address → the clause as it travelled there: what `clausesReaching` reads (`travelledSets`). */
+type TravelledSets = ReadonlyMap<string, Readonly<Record<string, TravelledClause>>>;
+
+/** Nothing travels — the shared answer on a dashboard that declares no relation (`travelledSets`). */
+const NO_TRAVEL: TravelledSets = new Map();
+
+/** No near values folded — the shared answer for a landing with no {@link TravelRecord} (`travelledSets`). */
+const NO_NEAR_FOLDS: ReadonlyMap<string, NearFold | ReadRefusal> = new Map();
+
 
 /**
  * ONE EDGE'S CROSSING as the two travel strategies see it (`travelBySemiJoin`,
@@ -669,18 +679,23 @@ class InteractionSessionImpl implements InteractionSession {
   /** Layer 4 `onClear`: each view whose last selection was CLEARED, with what it was, the clearing commit and the landing one — a target edge's policy reads it. */
   private readonly clearedFilters = new Map<string, { readonly clause: PredicateClause; readonly clearedBy: string; readonly landedBy: string }>();
   /**
-   * A CLAUSE TRAVELS A RELATION — the landing commit of a selection → what it
-   * became at each consumer it travelled to ({@link TravelRecord}). Written
-   * once per landed selection (the three probe doors, before the commit is
-   * written, so the log's cursor and the sets move together) and folded again
-   * where the rows moved ({@link retravelStale}); never cleared — a record is
-   * keyed like a commit and read back by a seek exactly as the log is, so the
-   * synchronous fold (`rebuildFold`, `clausesFor`, `why()`) needs no engine.
-   * The LIVE sets are simply the records of the live commits
+   * A CLAUSE TRAVELS A RELATION — the landing commit of a selection → what the
+   * engine said about its rows ({@link TravelRecord}). Written once per landed
+   * selection (the three probe doors, before the commit is written, so the
+   * log's cursor and the sets move together; a replay, for every selection the
+   * log landed — {@link foldEveryLanding}) and folded again where the rows
+   * moved ({@link retravelStale}); never cleared — a record is keyed like a
+   * commit and read back by a seek exactly as the log is, so the synchronous
+   * fold (`rebuildFold`, `clausesFor`, `why()`) needs no engine. The LIVE sets
+   * are DERIVED from the records of the live commits at the cursor
    * ({@link travelledSets}): a clear drops the commit from the fold, and the
    * sets go with it; a `leave` edge keeps them under `ClearedSelection.landedBy`.
    */
   private readonly travelledByCommit = new Map<string, TravelRecord>();
+  /** The travelled sets at the last position read, under the key of everything they depend on ({@link travelledSets}, `./travelPosition.ts`). */
+  private travelMemo: { readonly key: string; readonly sets: TravelledSets } | undefined;
+  /** Every {@link travelledByCommit} write and every fold rebuild, counted: one input of that key ({@link noteTravel}). */
+  private travelWrites = 0;
   /** layout scope → its current prop→value arrangement map (the LY-1 layout fold — see LAYOUT_SOURCE_META). */
   private readonly activeLayouts = new Map<string, Record<string, string>>();
   /** R4 — layout scope → prop → the commit that landed the live arrangement (the {@link activeLayouts} twin). */
@@ -1212,6 +1227,7 @@ class InteractionSessionImpl implements InteractionSession {
         if (performing.kind === 'test') this.noteAnalysisProvenance(analysisId, prov);
         reran += 1;
       }
+      await this.foldEveryLanding(records); // after the re-performances: a clause may name a column one of them wrote
       // The invocation's finally restores the CURRENT head before any listener
       // runs, even if a re-performance exits while visiting an earlier record.
       return { reran, tests: { carried: carried.steps.size, unreadable: carried.unreadable, rejudged: carried.rejudged, unchecked: carried.unchecked } };
@@ -1360,6 +1376,7 @@ class InteractionSessionImpl implements InteractionSession {
    * still there afterwards because no commit ever moved it.
    */
   private rebuildFold(cursorId: string | null): void {
+    this.travelWrites += 1; // counted with the record writes, so a rebuilt fold never reuses a set worked out before it — a guard: no known case gets past the key's other inputs
     this.activeFilters.clear();
     this.activeFilterCommits.clear();
     this.clearedFilters.clear();
@@ -1433,15 +1450,7 @@ class InteractionSessionImpl implements InteractionSession {
         this.activeFilterCommits.delete(rec.viewId);
       } else {
         this.clearedFilters.delete(rec.viewId);
-        const clause: PredicateClause =
-          rec.kind === 'cell'
-            ? // the log's commit() guarantees `fields` on every cell record
-              { kind: 'cell', fields: rec.fields!, value: rec.value as CellClause['value'] }
-            : rec.kind === 'neighbourhood'
-              ? // and on every neighbourhood record: the walk's two endpoint columns (its `field` is their joint label)
-                probeClause('neighbourhood', rec.field, rec.value, rec.fields!)
-              : probeClause(rec.kind, rec.field, rec.value);
-        this.activeFilters.set(rec.viewId, clause);
+        this.activeFilters.set(rec.viewId, recordClause(rec));
         this.activeFilterCommits.set(rec.viewId, rec.id);
       }
     }
@@ -1649,9 +1658,9 @@ class InteractionSessionImpl implements InteractionSession {
    * is every commit of every def that declared no arrival.
    */
   private extentStampedAt(table: string, at: string): number | undefined {
-    // `at` has already been resolved against THIS log by both callers (`rowsAtTip` runs
-    // after `foldDiff` proved the tips exist; `extentHere` reads the cursor), so there is
-    // a record — and a commit made when nothing grew simply names no extent
+    // `at` has already been resolved against THIS log by its caller (`rowsAtTip` runs
+    // after `foldDiff` proved the tips exist), so there is a record — and a commit made
+    // when nothing grew simply names no extent
     const record = this.log.records.find((r) => r.id === at)!;
     return record.extents?.[table];
   }
@@ -1673,8 +1682,13 @@ class InteractionSessionImpl implements InteractionSession {
    * folded to which ROWS had arrived.
    */
   private extentHere(table: string): number | undefined {
+    return this.extentsHere()?.[table];
+  }
+
+  /** …every table's at once: the cursor's commit's `extents`, or `undefined` at the head (and before any commit). */
+  private extentsHere(): Readonly<Record<string, number>> | undefined {
     const at = this._cursor;
-    return at === null || at === this._head ? undefined : this.extentStampedAt(table, at);
+    return at === null || at === this._head ? undefined : this.log.records.find((r) => r.id === at)!.extents;
   }
 
   private async rowsAtTip(tip: string): Promise<number | null> {
@@ -2207,9 +2221,11 @@ class InteractionSessionImpl implements InteractionSession {
     const physical = this.physicalTableOf(table); // a derived table answers under its act's own slot
     const slots = this.derivedSlotsOf(table);
     // THE EXTENT THIS READ IS ANSWERED OVER (`extentHere`). A caller that named one itself
-    // — the read at a commit, `rowsAtTip` — keeps it; everything else is bounded by where
-    // the cursor stands, which is `undefined` unless something declared it grows.
-    const extent = options.extent ?? this.extentHere(table);
+    // keeps it — the read at a commit, `rowsAtTip`, or a travel's fold (`nearValues`), whose
+    // `extent` key holding `undefined` says "read every row that has landed": a position reads
+    // that fold over its own rows (`./nearFold.ts` · `nearAt`), so the fold is never cut here; everything else is bounded by where the cursor stands, which is
+    // `undefined` unless something declared it grows.
+    const extent = 'extent' in options ? options.extent : this.extentHere(table);
     const bounded: EvaluateOptions = extent === undefined ? options : { ...options, extent };
     if (slots.size === 0) return provider.evaluate(physical, clauses.length === 0 ? null : clauses, bounded);
     const here = this.derivedAt(table);
@@ -2444,7 +2460,8 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   clausesFor(viewId: string): readonly ReachingClause[] {
-    return this.labelledFrom(clausesReaching({ viewId, graph: this.currentGraph(), live: this.activeFilters, cleared: this.clearedFilters, travelled: this.travelledSets() }));
+    const graph = this.currentGraph();
+    return this.labelledFrom(clausesReaching({ viewId, graph, live: this.activeFilters, cleared: this.clearedFilters, travelled: this.travelledSets(graph) }));
   }
 
   /**
@@ -2473,24 +2490,61 @@ class InteractionSessionImpl implements InteractionSession {
 
   /**
    * THE LIVE TRAVELLED SETS — source address → what its clause became at each
-   * consumer it travelled to — read off the records of the LIVE commits and
-   * nothing else, so the sets are the cursor's exactly as the clauses are: a
-   * seek rebuilds the two commit maps (`rebuildFold`), and this reads them. A
-   * live source answers from its landing commit (`activeFilterCommits`); a
-   * cleared one an edge may still `leave` in force answers from the commit
-   * that landed the remembered clause (`ClearedSelection.landedBy`). A commit
-   * with no record yet — a replayed log — contributes nothing until
-   * {@link retravelStale} folds it at the next door that can ask an engine.
+   * consumer — DERIVED at the cursor from the records of the LIVE commits
+   * ({@link travelOf}), so the sets are the cursor's exactly as the clauses
+   * are: a seek rebuilds the two commit maps and the link graph
+   * (`rebuildFold`), and this reads them. A live source answers from its
+   * landing commit (`activeFilterCommits`); a cleared one an edge may still
+   * `leave` in force answers from the commit that landed the remembered clause
+   * (`ClearedSelection.landedBy`). A commit with no record — a source whose
+   * table no relation touches — has no near values, so only a walk can travel.
+   *
+   * WORKED OUT ONCE PER POSITION: every `clausesFor` reads it (the overview
+   * once per chart), so the answer is kept under `./travelPosition.ts`'s key —
+   * every input it depends on, never the moment a selection landed — and the
+   * graph's edges are walked once, grouped by source, rather than once per
+   * consumer and source.
    */
-  private travelledSets(): ReadonlyMap<string, Readonly<Record<string, TravelledClause>>> {
+  private travelledSets(graph: LinkGraph): TravelledSets {
+    if (this.runtime.relations.length === 0) return NO_TRAVEL; // no relation declared: no edge carries `via` (`currentGraph` writes it from these alone), so nothing travels
+    const extents = this.extentsHere(); // the rows this position names: its commit's stamp, or every landed row at the head
+    const key = travelPositionKey({
+      cursor: this._cursor,
+      extents,
+      links: this.activeLinkCommits.values(),
+      live: this.activeFilterCommits.entries(),
+      cleared: [...this.clearedFilters].map(([from, rec]) => [from, rec.landedBy] as const),
+      versions: this.versionsNow(),
+      writes: this.travelWrites,
+    });
+    if (this.travelMemo?.key === key) return this.travelMemo.sets;
+    const bySource = new Map<string, LinkGraph['edges'][number][]>(); // only an edge that carries a relation and reaches can travel (`travelOf`'s own first test)
+    for (const e of graph.edges) {
+      if (e.via === undefined || e.response === 'none') continue;
+      const edges = bySource.get(e.source);
+      if (edges === undefined) bySource.set(e.source, [e]);
+      else edges.push(e);
+    }
     const out = new Map<string, Readonly<Record<string, TravelledClause>>>();
-    const take = (from: string, commitId: string): void => {
-      const sets = this.travelledByCommit.get(commitId)?.sets;
-      if (sets !== undefined && Object.keys(sets).length > 0) out.set(from, sets);
+    let reach: ReachAt | undefined;
+    const reachAt = (): ReachAt => (reach ??= this.tableReachAt()); // read once, and only if an edge asks
+    const take = (from: string, commitId: string, clause: PredicateClause): void => {
+      const edges = bySource.get(from);
+      if (edges === undefined) return;
+      /* v8 ignore next -- an edge that carries `via` leaves a table a relation touches, and every landing there holds a record (`foldTravel`, written by the probe doors and by a replay before any read); a missing one would read as no near values, never a throw */
+      const sets = this.travelOf(from, clause, this.travelledByCommit.get(commitId)?.near ?? NO_NEAR_FOLDS, { edges, reach: reachAt, extents });
+      if (Object.keys(sets).length > 0) out.set(from, sets);
     };
-    for (const [from, commitId] of this.activeFilterCommits) take(from, commitId);
-    for (const [from, rec] of this.clearedFilters) take(from, rec.landedBy);
+    for (const [from, commitId] of this.activeFilterCommits) take(from, commitId, this.activeFilters.get(from)!); // the two live maps are written together
+    for (const [from, rec] of this.clearedFilters) take(from, rec.landedBy, rec.clause);
+    this.travelMemo = { key, sets: out };
     return out;
+  }
+
+  /** Write one {@link TravelRecord}, and count the write — a position's kept travel is keyed by the count ({@link travelledSets}). */
+  private noteTravel(commitId: string, record: TravelRecord): void {
+    this.travelledByCommit.set(commitId, record);
+    this.travelWrites += 1;
   }
 
   /** Every declared table's data version now — `null` for one with no source (inline rows never move). The stamp a {@link TravelRecord} is folded at. */
@@ -2526,65 +2580,105 @@ class InteractionSessionImpl implements InteractionSession {
    * A relation joining a table to itself is never on an edge's `via`
    * (`../links/reach.ts` · `relationPath`), so a relation here always has one
    * end on the source's table and one on the consumer's (`relationEnds`).
+   *
+   * SYNCHRONOUS, and read at the cursor every time: the engine's part (the near
+   * values, `near`) was folded when the clause landed ({@link foldTravel}) and
+   * names no consumer, so nothing here depends on how the session reached this
+   * position — a walk and a replay of its log answer alike.
    */
-  private async travelOf(from: string, clause: PredicateClause, note?: (sentence: string) => void): Promise<TravelRecord> {
-    const at = this.versionsNow();
+  private travelOf(
+    from: string,
+    clause: PredicateClause,
+    near: ReadonlyMap<string, NearFold | ReadRefusal>,
+    at: { readonly edges: LinkGraph['edges']; readonly reach: () => ReachAt; readonly extents: Readonly<Record<string, number>> | undefined },
+    note?: (sentence: string) => void,
+  ): Record<string, TravelledClause> {
     const sets: Record<string, TravelledClause> = {};
     const sourceTable = this.tableFor(from);
-    const reach = this.tableReachAt();
     const fields = clauseFields(clause);
-    const asked = new Map<string, Promise<NearFold | ReadRefusal>>(); // one engine ask per near column, shared by every consumer that relation end serves
-    for (const edge of this.currentGraph().edges) {
+    for (const edge of at.edges) {
       if (edge.source !== from || edge.kind !== clause.kind || edge.via === undefined || edge.response === 'none') continue;
       if (edge.mapping?.some((m) => fields.includes(m.from) && m.to !== m.from) === true) continue; // an aim that was named stands, hit or miss
       const table = this.tableFor(edge.target);
+      const reach = at.reach();
       if (!fields.some((f) => columnStanding(table, f, reach) === 'absent')) continue; // the consumer judges the clause itself — the direct path
       const crossing: Crossing = { from, target: edge.target, sourceTable, table, via: edge.via };
-      const set = await (clause.kind === 'neighbourhood' ? this.travelByIdentity(clause, crossing, reach) : this.travelBySemiJoin(clause, crossing, reach, asked, note));
+      const set = clause.kind === 'neighbourhood' ? this.travelByIdentity(clause, crossing, reach) : this.travelBySemiJoin(clause, crossing, reach, near, at.extents?.[sourceTable], note);
       if (set !== undefined) sets[edge.target] = set;
     }
-    return { at, sets };
+    return sets;
+  }
+
+  /**
+   * THE ENGINE'S PART OF A TRAVEL, asked once when a clause lands: for every
+   * near column of every relation the source's table has (`nearColumnsOf`,
+   * whatever the graph at this moment), the near values its rows hold under the
+   * clause ({@link nearValues}) — one ask per near column. A walk asks nothing:
+   * it travels by the ids it recorded. WHY every relation and not only the
+   * edges in force now: a later `link` commit may add the edge, and the answer
+   * at that position must not depend on whether the clause landed before or
+   * after it.
+   *
+   * OVER EVERY ROW THAT HAS LANDED on a table no commit stamps. On a stamped
+   * table (a `growing` source, which only appends) `grow` says how far: the
+   * fold is folded up to `to` — the rows the furthest position where the
+   * clause is in force names — EXTENDING `prev` rather than starting again,
+   * and keeps the count at each of `marks` (`./nearFold.ts` · `foldGrown`); a
+   * read at a position takes the rows that position names (`nearAt`). So the
+   * travel at a position is a function of the record and the rows: a row that
+   * arrives after the selection landed travels for it from the first position
+   * whose extent holds it, and the walk, a seek and a replay of the log agree.
+   */
+  private async foldTravel(from: string, clause: PredicateClause, grow?: { readonly prev?: TravelRecord; readonly to: number; readonly marks: readonly number[] }): Promise<TravelRecord> {
+    const at = this.versionsNow();
+    const near = new Map<string, NearFold | ReadRefusal>();
+    const table = this.tableFor(from);
+    if (clause.kind !== 'neighbourhood') {
+      for (const column of nearColumnsOf(this.runtime.relations, table)) {
+        const prev = grow?.prev?.near.get(column);
+        near.set(column, await this.nearValues(table, clause, column, grow && { prev: prev === undefined || 'rejected' in prev ? undefined : prev, to: grow.to, marks: grow.marks }));
+      }
+    }
+    return { at, near };
   }
 
   /**
    * THE SEMI-JOIN ARM — a point, interval, match or cell clause. The FIRST
    * relation on the edge whose far column the consumer's table HAS is
-   * travelled. The source table's provider is asked ONCE per near column —
-   * `evaluate(source, clause, { columns: [near] })`, through the same door
-   * every read takes ({@link nearValues}), the promise shared by every
-   * consumer that relation end serves (`asked`) — and the rows' near values,
-   * deduplicated, are the far column's IN-list; the engine's own `count`
-   * rides as `via.rows`. No listed relation end the table has: nothing, and
-   * the narrowed reading stands.
+   * travelled. Its near column's values were folded when the clause landed
+   * ({@link foldTravel}: `evaluate(source, clause, { columns: [near] })`, once
+   * per near column, through the same door every read takes) — the rows' near
+   * values, deduplicated, are the far column's IN-list; the engine's own
+   * `count` rides as `via.rows`. No listed relation end the table has:
+   * nothing, and the narrowed reading stands.
    *
    * A REJECTION OR A THROW from the engine leaves that consumer's set absent
    * — the narrowed reading stands, the chip still says "filtered nothing"
    * with its reason unchanged (omit, never deny) — and is said through `note`
    * when the caller gave one (the probe doors file it beside the act, which
-   * still lands; a re-fold at a read door gives none, since a projection does
-   * not spend the ledger).
+   * still lands; a read gives none, since a projection does not spend the
+   * ledger).
    */
-  private async travelBySemiJoin(
+  private travelBySemiJoin(
     clause: PredicateClause,
     x: Crossing,
     reach: ReachAt,
-    asked: Map<string, Promise<NearFold | ReadRefusal>>,
+    nearFolds: ReadonlyMap<string, NearFold | ReadRefusal>,
+    extent: number | undefined,
     note?: (sentence: string) => void,
-  ): Promise<TravelledClause | undefined> {
+  ): TravelledClause | undefined {
     const relation = x.via.find((r) => columnStanding(x.table, relationEnds(r, x.sourceTable).far, reach) === 'present');
     if (relation === undefined) return undefined; // no listed relation end this table has — the narrowed reading stands
     const { near, far } = relationEnds(relation, x.sourceTable);
-    let ask = asked.get(near);
-    if (ask === undefined) {
-      ask = this.nearValues(x.sourceTable, clause, near);
-      asked.set(near, ask);
-    }
-    const folded = await ask;
+    const folded = nearFolds.get(near);
+    /* v8 ignore next -- every landing on a table a relation touches holds a fold for each of its near columns (`foldTravel`, written by the probe doors and by a replay), and a relation on `via` is one of them */
+    if (folded === undefined) return undefined;
     if ('rejected' in folded) {
       note?.(`the ${clause.kind} on "${x.from}" could not travel ${relationEdgeId(relation.from, relation.to)} to "${x.target}" — ${folded.rejected}`);
       return undefined;
     }
-    return { clause: { kind: 'match', field: far, values: folded.values }, via: this.viaOf([relation], folded.rows) };
+    const here = nearAt(folded, extent); // the rows THIS position names (`./nearFold.ts`)
+    return { clause: { kind: 'match', field: far, values: here.values }, via: this.viaOf([relation], here.rows) };
   }
 
   /**
@@ -2643,21 +2737,25 @@ class InteractionSessionImpl implements InteractionSession {
    * SQL's `IN (NULL)` is never true. A refusal or a throw is answered as a
    * `ReadRefusal` in the engine's words, never thrown on.
    */
-  private async nearValues(table: string, clause: PredicateClause, near: string): Promise<NearFold | ReadRefusal> {
+  private async nearValues(table: string, clause: PredicateClause, near: string, grow?: { readonly prev: NearFold | undefined; readonly to: number; readonly marks: readonly number[] }): Promise<NearFold | ReadRefusal> {
     const provider = this.providerOf(table);
     /* v8 ignore next -- the act's own door read this table's columns through the same provider a moment ago (`effectiveColumnsOf`), so it resolves here too */
     if (provider === undefined) return { rejected: `no provider for table "${table}"` };
     let res: EvaluateResult | DataProviderRejection;
     try {
-      res = await this.ask(table, provider, [clause], { mode: 'rows', columns: [near] });
+      // every landed row, never the cursor's extent (`ask`); on a stamped table the rows below `grow.to`, each with its position — read once, never kept
+      res = await this.ask(table, provider, [clause], { mode: 'rows', columns: [near], ...(grow === undefined ? { extent: undefined } : { extent: grow.to, indices: true }) });
     } catch (error) {
       return { rejected: `the ${provider.engine} engine threw: ${messageOf(error)}` };
     }
     /* v8 ignore next -- every provider's reject() (memory/wasm/server, src/data/*Provider.ts) always supplies a `detail`; `res.reason` fallback is unreachable via the public API */
     if (isRejection(res)) return { rejected: res.detail ?? res.reason, rejection: res };
-    const values = new Set<unknown>();
     /* v8 ignore next -- the ask is `{ mode: 'rows' }`, and every shipped provider sets `.rows` in that mode; the `?? []` fallback is unreachable via the public API */
-    for (const row of res.rows ?? []) {
+    const rows = res.rows ?? [];
+    /* v8 ignore next -- asked with `indices: true`, every shipped provider answers them (`../data/types.ts` · `EvaluateResult.indices`); without them the fold is the plain one, read whole at every position, never a throw */
+    if (grow !== undefined && res.indices !== undefined) return foldGrown(grow.prev, { at: res.indices, values: rows.map((r) => r[near]) }, grow.to, grow.marks);
+    const values = new Set<unknown>();
+    for (const row of rows) {
       const v = row[near];
       if (v !== null && v !== undefined) values.add(v);
     }
@@ -2667,9 +2765,10 @@ class InteractionSessionImpl implements InteractionSession {
   /**
    * FOLD AGAIN WHAT THE ROWS MOVED FROM UNDER: every live commit
    * ({@link travelledSets}'s own two lists) whose record is missing (a replayed
-   * log) or was folded at data versions that have since moved (a re-land
-   * through the refresh door, `../def/buildDashboard.ts` · `refresh`, which
-   * bumps `sources[table].version`) is travelled again, now. Called by the
+   * selection on a table no relation touches: nothing to ask) or was folded at
+   * data versions that have since moved (a re-land through the refresh door,
+   * `../def/buildDashboard.ts` · `refresh`, which bumps
+   * `sources[table].version`) is folded again, now. Called by the
    * doors that can ask an engine — `overview`, the read door `viewClauses`,
    * and every probe door before its own travel ({@link travelFor}) — and never
    * by a synchronous read: `clausesFor` and `why()` serve the record as it
@@ -2680,7 +2779,7 @@ class InteractionSessionImpl implements InteractionSession {
    * (`viewClauses` · `version-moved`). Notes nothing: a fold at a read door is
    * a projection, and a projection does not spend the ledger.
    */
-  private async retravelStale(): Promise<void> {
+  private async retravelStale(forAct?: string): Promise<void> {
     const now = this.versionsNow();
     const stale = (commitId: string): boolean => {
       const rec = this.travelledByCommit.get(commitId);
@@ -2689,7 +2788,82 @@ class InteractionSessionImpl implements InteractionSession {
     const live: (readonly [from: string, commitId: string, clause: PredicateClause])[] = [];
     for (const [from, commitId] of this.activeFilterCommits) live.push([from, commitId, this.activeFilters.get(from)!]); // the two live maps are written together
     for (const [from, rec] of this.clearedFilters) live.push([from, rec.landedBy, rec.clause]);
-    for (const [from, commitId, clause] of live) if (stale(commitId)) this.travelledByCommit.set(commitId, await this.travelOf(from, clause));
+    for (const [from, commitId, clause] of live) {
+      const table = this.tableFor(from);
+      const landed = this.landedRows(table);
+      if (landed === undefined) {
+        if (stale(commitId)) this.noteTravel(commitId, await this.foldTravel(from, clause));
+        continue;
+      }
+      // a stamped source only appends: extend the fold, or fold it again (`./nearFold.ts` · `growStep`). An act's door
+      // reads for the commit it is about to land — the head, stamped with every landed row — not for the cursor it stands
+      // on; the selection its own view holds is not read there (the act replaces it), so it is not folded that far
+      if (from === forAct) continue;
+      const rec = this.travelledByCommit.get(commitId);
+      const step = growStep(rec, now, forAct !== undefined ? landed : (this.extentHere(table) ?? landed));
+      if (step.kind === 'skip') continue;
+      const marks = [...this.stampsSince(commitId, table), ...step.marks];
+      this.noteTravel(commitId, await this.foldTravel(from, clause, { ...(step.kind === 'extend' ? { prev: rec } : {}), to: step.to, marks }));
+    }
+  }
+
+  /** How many rows `table`'s stamped source has landed (the stamp a commit made now would carry), or `undefined` for a table no commit stamps. */
+  private landedRows(table: string): number | undefined {
+    return this.log.stampExtents?.()?.[table];
+  }
+
+  /** The extents stamped on the cursor's own lineage from `landing` on: the positions there a fold extended at the cursor keeps a count for. */
+  private stampsSince(landing: string, table: string): number[] {
+    const path = this.branchPath(this._cursor);
+    const from = path.findIndex((r) => r.id === landing);
+    const out = new Set<number>();
+    for (const r of path.slice(Math.max(from, 0))) {
+      const e = r.extents?.[table];
+      if (e !== undefined) out.add(e);
+    }
+    return [...out];
+  }
+
+  /** One record's effect on the selection its view holds, read exactly as {@link rebuildFold} reads it (`./nearFold.ts` · `extentsInForce`). */
+  private selectionStepOf(rec: CommitRecord): SelectionStep | undefined {
+    if (!this.holdsView(rec.viewId) || RESERVED_PROBE_FIELDS.has(rec.field)) return undefined;
+    if (!isClearedSelection(rec)) return { view: rec.viewId, kind: 'land' };
+    return { view: rec.viewId, kind: rec.cause.revertOf === undefined && rec.cause.replacedBy === undefined ? 'clear' : 'quiet' };
+  }
+
+  /**
+   * A REPLAY FOLDS WHAT THE WALK FOLDED: every selection the log landed on a
+   * table a relation touches gets its {@link TravelRecord}, read at its own
+   * commit, exactly as the probe door wrote one when the walk landed it — so a
+   * seek after an import reads what a seek on the walk reads, with no engine
+   * in the room. A clear, an inert commit and a source no relation touches
+   * have nothing to ask and are passed over. Notes nothing: a replay re-reads,
+   * it does not act.
+   *
+   * ONE FORWARD PASS, never a seek per landing (a seek rebuilds the whole
+   * fold, so a log of N brushes cost N folds of up to N records): every input
+   * of the fold is the record's own — its clause (`recordClause`, the lift the
+   * fold reads) — except the columns at that commit, which `ask` reads at the
+   * cursor; the rows are every landed row (a position reads its own, `nearAt`). So the cursor alone is moved
+   * to each landing and the fold maps are not rebuilt; the caller restores
+   * the head and its fold (`withPublication`'s `restoreHead`).
+   */
+  private async foldEveryLanding(records: readonly CommitRecord[]): Promise<void> {
+    const landed = this.log.stampExtents?.();
+    // on a stamped source, how far each landing is read: the extents of the positions where it is in force
+    const inForce = landed === undefined ? undefined : extentsInForce(records, (rec) => this.selectionStepOf(rec), (view) => this.tableFor(view));
+    for (const rec of records) {
+      if (!this.holdsView(rec.viewId) || RESERVED_PROBE_FIELDS.has(rec.field) || isClearedSelection(rec)) continue; // `rebuildFold`'s own test of a landing
+      const table = this.tableFor(rec.viewId);
+      if (nearColumnsOf(this.runtime.relations, table).length === 0) continue;
+      this._cursor = rec.id;
+      const rows = landed?.[table];
+      const where = rows === undefined ? undefined : inForce!.get(rec.id)!;
+      const marks = where === undefined ? [] : [...where.extents];
+      // up to the last position where it is in force — every landed row when one of them names none (an older log's commit)
+      const grow = where === undefined ? undefined : { to: where.unstamped ? rows! : Math.max(...marks), marks };
+      this.noteTravel(rec.id, await this.foldTravel(rec.viewId, recordClause(rec), grow));
+    }
   }
 
   /**
@@ -2702,8 +2876,10 @@ class InteractionSessionImpl implements InteractionSession {
    * not travel is one consumer's reading, not the gesture.
    */
   private async travelFor(viewId: string, clause: PredicateClause, verb: DispatchVerb): Promise<{ readonly clause: PredicateClause; readonly travel: TravelRecord }> {
-    await this.retravelStale();
-    const travel = await this.travelOf(viewId, clause, (sentence) => {
+    await this.retravelStale(viewId); // the act lands on `viewId`
+    const landed = this.landedRows(this.tableFor(viewId)); // the extent the commit this act lands will be stamped with
+    const travel = await this.foldTravel(viewId, clause, landed === undefined ? undefined : { to: landed, marks: [] });
+    this.travelOf(viewId, clause, travel.near, { edges: this.currentGraph().edges, reach: () => this.tableReachAt(), extents: undefined }, (sentence) => { // only the refusals are read here; the commit this act lands is the head
       this.gapLedger.file('needs-backend-data', verb, sentence, viewId);
     });
     return { clause, travel };
@@ -3658,7 +3834,7 @@ class InteractionSessionImpl implements InteractionSession {
         // seek/fold path (`rebuildFold`'s live-clause ternary) builds from the record; so does this.
         this.activeFilters.set(viewId, probeClause(kind, field, record.value));
         this.activeFilterCommits.set(viewId, record.id); // a superseded select on the same view drops out here
-        this.travelledByCommit.set(record.id, landing.travel); // what the clause became elsewhere, keyed like the commit that landed it
+        this.noteTravel(record.id, landing.travel); // what the clause became elsewhere, keyed like the commit that landed it
       }
       // R3 inbound: hand the resolved clause to a mounted adapter to re-render.
       // OUTBOUND — after the act, and unable to fail it (see notifyAdapter).
@@ -3752,7 +3928,7 @@ class InteractionSessionImpl implements InteractionSession {
         // the record's own (copied, frozen) pair, never the dispatcher's — the point door's rule, and the fold path's shape
         this.activeFilters.set(viewId, { kind: 'cell', fields: [fields[0], fields[1]], value: record.value as CellClause['value'] });
         this.activeFilterCommits.set(viewId, record.id);
-        this.travelledByCommit.set(record.id, landing.travel);
+        this.noteTravel(record.id, landing.travel);
       }
       // R3 inbound: hand the resolved clause to a mounted adapter to re-render.
       // OUTBOUND — after the act, and unable to fail it (see notifyAdapter).
@@ -3904,7 +4080,7 @@ class InteractionSessionImpl implements InteractionSession {
         // the record's own (copied, frozen) walk, never the payload's — the point door's rule
         this.activeFilters.set(viewId, probeClause('neighbourhood', neighbourhoodFieldLabel(fields), record.value, fields));
         this.activeFilterCommits.set(viewId, record.id);
-        this.travelledByCommit.set(record.id, landing.travel);
+        this.noteTravel(record.id, landing.travel);
       }
       // R3 inbound: hand the resolved clause to a mounted adapter to re-render.
       // OUTBOUND — after the act, and unable to fail it (see notifyAdapter).

@@ -3,8 +3,8 @@
 A clause reaching a view whose table lacks its column travels a declared
 relation as a semi-join computed by the source's engine
 (`src/session/README.md`, "A clause travels a relation"; `session.ts` ·
-`travelOf`): at dispatch, ONE projection of the near column under the clause
-per near column, and the deduplicated near values ride the wire as the far
+`foldTravel`): at dispatch, ONE projection of the near column under the clause
+per near column of the source table's relations, and the deduplicated near values ride the wire as the far
 column's IN-list (`SelectionInfo.travelled`). Two numbers had to exist before
 any ceiling could be discussed, and this bench produces both:
 
@@ -92,8 +92,8 @@ two fifths to the realistic one, per travelled consumer. If a desk
 appears whose far cardinality makes the set too heavy for the wire — say a
 relation onto a million-row identity brushed whole — the honest alternative is
 stated here so it is not invented under pressure: **the engine keeps the set,
-the wire carries its COUNT and a HANDLE** (the landing commit id and the
-consumer address are already the key the session holds it under,
+the wire carries its COUNT and a HANDLE** (the landing commit id and the near
+column are already the key the session holds the values under,
 `session.ts` · `travelledByCommit`), and a consumer that needs the values asks
 the read door for them. The chip's sentence ("reached the years through … ·
 2,000 ref values") needs only the count; the render tier's fold needs the
@@ -103,7 +103,7 @@ bench's guess.
 
 ## What this bench does not measure
 
-The overview's re-fold when the rows move (`retravelStale`) — one travel per
+The overview's re-fold when the rows move (`retravelStale`) — one fold per
 stale live clause, the same projection as above, paid at the next engine-side
 door; and the render tier's fold of the travelled match, which is the match
 predicate `ui/src/contract/selection.ts` already had. Neither is a new cost.
