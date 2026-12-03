@@ -1672,10 +1672,22 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   private async rowsAtTip(tip: string): Promise<number | null> {
+    // a read AT a named commit, so it is bounded by THAT commit's extent rather than the
+    // cursor's — `compare` puts two recorded moments beside each other, and each of them
+    // answers over the rows that had arrived when it was recorded
+    return this.selectedCount(this.defaultTable, this.clausesAtTip(tip, this.defaultTable), this.extentStampedAt(this.defaultTable, tip));
+  }
+
+  /**
+   * The clauses in force at one commit that reach `table`: the fold at that tip,
+   * each selection rebuilt with the builder the live path uses. The per-table rule
+   * is `clauseReaches` — a view's clause reaches every table, a layer's only its own.
+   */
+  private clausesAtTip(tip: string, table: string): PredicateClause[] {
     const clauses: PredicateClause[] = [];
     for (const entry of foldStateAt(this.log.records, tip).values()) {
       if (entry.kind !== 'selection') continue;
-      if (this.placeOf(entry.viewId)?.layer !== undefined && this.tableFor(entry.viewId) !== this.defaultTable) continue; // a layer's clause on another table is that table's (clausesOn)
+      if (!this.clauseReaches(entry.viewId, table)) continue; // a layer's clause on another table is that table's (clausesOn)
       clauses.push(
         entry.clause.kind === 'cell'
           ? // a cell fold entry always carries its pair (fold.ts sets it from the record)
@@ -1687,10 +1699,7 @@ class InteractionSessionImpl implements InteractionSession {
               probeClause(entry.clause.kind, entry.clause.field, entry.clause.value),
       );
     }
-    // a read AT a named commit, so it is bounded by THAT commit's extent rather than the
-    // cursor's — `compare` puts two recorded moments beside each other, and each of them
-    // answers over the rows that had arrived when it was recorded
-    return this.selectedCount(this.defaultTable, clauses, this.extentStampedAt(this.defaultTable, tip));
+    return clauses;
   }
 
   async compare(aRef: string, bRef: string): Promise<CompareResult> {
