@@ -31,9 +31,15 @@ describe('exact native call attribution, not turn guessing', () => {
     const s = buildDashboard(makeDashboardDef()).createSession();
     const port = vizAsTools(s);
     const spoof = { ...pick, toolCallId: 'spoof', runId: 'spoof', agentCall: { toolCallId: 'spoof', runId: 'spoof' }, correlationId: 'spoof' };
-    await port.call('viz.dispatch', spoof, first);
+    // the menu lists none of the four names, so the call that carries them is refused whole: nothing lands to stamp
+    for (const context of [first, undefined]) {
+      expect(await port.call('viz.dispatch', spoof, context)).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });
+      expect(s.log.records).toEqual([]);
+    }
+    // and identity comes from the trusted context alone, or from nowhere
+    await port.call('viz.dispatch', pick, first);
     expect(s.log.records[0]).toMatchObject({ agentCall: { toolCallId: 'call-a', runId: 'run-1' }, correlationId: 'turn-1' });
-    await port.call('viz.dispatch', spoof);
+    await port.call('viz.dispatch', pick);
     expect(s.log.records[1]!.agentCall).toBeUndefined();
     expect(s.log.records[1]!.correlationId).toBeUndefined();
     expect(JSON.stringify(port.tools())).not.toContain('toolCallId');
@@ -118,17 +124,24 @@ describe('exact native call attribution, not turn guessing', () => {
     expect(s.log.records[0]).toMatchObject({ agentCall: { toolCallId: 'call-a', runId: 'run-1' }, correlationId: 'turn-1' });
   });
 
-  it('neighbourhood and proposal accept/decline forward native context', async () => {
+  it('a neighbourhood select, a proposal and a return to the definition\'s words forward native context', async () => {
     const s = buildDashboard(makeNetworkDef(undefined, { relations: NETWORK_RELATIONS, capabilities: [{ viewId: 'net', canProbe: true, encodings: ['neighbourhood'] }] })).createSession();
     expect((await vizAsTools(s).call('viz.dispatch', { verb: 'select', viewId: layerAddress('net', 'edges'), field: 'source', seed: 'cold' }, first)).ok).toBe(true);
     expect(s.log.records[0]!.agentCall).toEqual({ toolCallId: 'call-a', runId: 'run-1' });
     const prose = buildDashboard(makeDashboardDef()).createSession();
     const port = vizAsTools(prose);
     const offer = { verb: 'describe', viewId: 'scatter', slot: 'caption', proposal: true, record: { text: 'words', author: { kind: 'human' } } };
+    // A describe with no record goes back to the definition's own words. This test used to send `accept` and
+    // `decline` beside it: the agent's dispatch lists neither (accepting is a person's act, through the session),
+    // the port never read them, and what landed was this same return to the definition's words.
+    const back = { verb: 'describe', viewId: 'scatter', slot: 'caption' };
     await port.call('viz.dispatch', offer, first);
-    expect((await port.call('viz.dispatch', { verb: 'describe', viewId: 'scatter', slot: 'caption', accept: 's1' }, second)).ok).toBe(true);
+    expect((await port.call('viz.dispatch', back, second)).ok).toBe(true);
     await port.call('viz.dispatch', offer, first);
-    expect((await port.call('viz.dispatch', { verb: 'describe', viewId: 'scatter', slot: 'caption', decline: { proposal: 's3', reason: 'not needed' } }, second)).ok).toBe(true);
+    expect((await port.call('viz.dispatch', back, second)).ok).toBe(true);
+    for (const unlisted of [{ accept: 's1' }, { decline: { proposal: 's3', reason: 'not needed' } }]) {
+      expect(await port.call('viz.dispatch', { ...back, ...unlisted }, second)).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });
+    }
     expect(prose.log.records.map((r) => r.agentCall?.toolCallId)).toEqual(['call-a', 'call-b', 'call-a', 'call-b']);
   });
 

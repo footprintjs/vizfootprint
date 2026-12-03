@@ -11,6 +11,7 @@ import { dispatchApprovedPoint, readPointTip } from '../../session/pointApproval
 import type { VizToolCallContext, VizToolsPort } from '../port.js';
 import { vizAsTools } from '../vizAsTools.js';
 import { runPointApplication } from './applyChart.js';
+import { admit } from '../toolArguments/admit.js';
 
 type Point = Readonly<{ viewId: string; table: string; field: string; value: string | number | boolean; asOf: string }>;
 
@@ -63,7 +64,6 @@ const unavailable = Object.freeze({ ok: false, reason: 'POINT_APPROVAL_UNAVAILAB
 const READS = new Set(['viz.whats_here', 'viz.why', 'viz.compare']);
 const ASK_MS = 60_000;
 const MAX_DECISIONS = 256;
-const ARGUMENTS = new Set(['verb', 'viewId', 'field', 'value', 'asOf']);
 
 function identifier(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 256;
@@ -79,11 +79,10 @@ function unexpired(expiresAt: number, now: number): boolean {
 }
 
 function pointInput(raw: unknown, viewId: string, table: string, columns: readonly string[]): Point | undefined {
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return;
-  const input = raw as Record<string, unknown>;
-  const keys = Object.keys(input);
-  if (keys.length !== ARGUMENTS.size || !keys.every(key => ARGUMENTS.has(key))) return;
-  const { verb, viewId: view, field, value, asOf } = input;
+  // The names come from the schema this port serves. What is admitted is plain data: no getter or Proxy trap runs below.
+  const admitted = admit(pointTool.inputSchema, raw);
+  if ('refused' in admitted) return;
+  const { verb, viewId: view, field, value, asOf } = admitted.args;
   if (verb !== 'select' || view !== viewId || typeof field !== 'string' || !columns.includes(field) ||
     !scalar(value) || typeof asOf !== 'string') return;
   return Object.freeze({ viewId, table, field, value, asOf });

@@ -759,7 +759,7 @@ const result = await port.call('viz.why', {
 
 `nativeFrames` is collected during actual tool-start events, from payload `toolCallId`
 and metadata `runId` / `runtimeStageId`. The standard `why` tool reads the host's live
-event-log getter, or its per-call context evidence. Model-supplied ids are ignored.
+event-log getter, or its per-call context evidence. No tool lists `toolCallId` or `runId`, so a call that sends either among its arguments is refused.
 The session's `why(target, {agentEventLog})` and the composing `why(target, sources)`
 use the same resolver. Legacy correlation-only records still parse but remain unlinked;
 a compatibility correlation lookup that substitutes another declaring record cannot
