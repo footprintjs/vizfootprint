@@ -944,6 +944,24 @@ export interface ViewInfo {
   readonly silent?: ViewSilence;
   readonly mounted: boolean;
   /**
+   * Rows this chart keeps under the filters that reach it; absent when no
+   * filter reaches it or it could not be read.
+   *
+   * It is what `viewQuery({ viewId })` counts at the cursor — the same
+   * clauses, a filter on a column the table lacks dropped, a filter that
+   * travelled a relation applied as it arrived — read by the overview, an
+   * engine-side door, so it is the full answer at that position. Present only
+   * where at least one filter reaches the view (a live selection, or a
+   * cleared one a `leave` or `excludeAll` link holds); a view nothing filters
+   * keeps the table's rows (`Overview.sources[table].rows`). Absent, never
+   * guessed, wherever the window would not answer: a frame, a mapped column
+   * the table lacks, an engine that refused, a refresh during the read. A 0
+   * is a real 0. Behind the head it counts the rows the window reads there,
+   * as `selectedRowCount` does. Reading it moves nothing and lands nothing.
+   * See `./README.md`, "How many rows a linked chart keeps".
+   */
+  readonly rowCount?: number;
+  /**
    * The current CHANNEL→field visual-encoding map at the cursor (the
    * `reencode` verb's fold; SPEC Q6 8th-verb). Empty if the view declares no
    * encoding surface. Seeking the cursor back in time restores the OLD map.
@@ -1686,7 +1704,7 @@ export interface Overview {
    * transient and rides no wire a session serves.
    */
   readonly resources?: Readonly<Record<string, ResourceInfo>>;
-  /** How many rows of the default table the live selection keeps — counted by the engine in one query, no row materialised; `null` when the engine could not answer (never a fake 0). */
+  /** How many rows of the default table the live selection keeps — counted by the engine in one query, no row materialised; `null` when the engine could not answer (never a fake 0). It ignores links: every live selection the default table can judge filters it, whatever the links send; `views[].rowCount` is the per-chart number. */
   readonly selectedRowCount: number | null;
   /** The declared row key per table — with one a refresh's delta is exact; without, a refreshed table is replaced. */
   readonly keys: Readonly<Record<string, string>>;

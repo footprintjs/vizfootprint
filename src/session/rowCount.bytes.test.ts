@@ -81,6 +81,7 @@ describe('a count read changes no other part of the overview, and moves nothing'
     const served = await scenario();
     if (process.env.VZF_WRITE_BYTES === '1') writeFileSync(FIXTURE, masked(served));
     expect(masked(withoutRowCount(served))).toBe(readFileSync(FIXTURE, 'utf8'));
+    expect(masked(served)).not.toBe(masked(withoutRowCount(served))); // this scenario's charts ARE counted, so the comparison is not idle
     for (const r of Object.values(served) as { before: unknown; after: unknown }[]) expect(r.after).toEqual(r.before);
   });
 });
