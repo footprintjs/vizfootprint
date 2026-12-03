@@ -25,16 +25,17 @@
  * | 5b the same; read at the brush | travelled, 2 rows | narrowed, 3 rows | travelled, 2 rows |
  * | 6 link A→R~L `leave`, brush, clear, then link A→Q~M `leave` | R~L travelled 2; Q~M narrowed 3 | both travelled, 2 rows | both travelled, 2 rows |
  * | 7 a walk on the edges, then the link edges→nodes added | nodes narrowed | nodes travelled | nodes travelled (by identity, no engine ask) |
- * | 8 the source's rows re-land (refresh) after the link | the window: a synchronous read serves the old set until the next engine-side door | — | the same window; the next engine-side door folds again on both paths |
+ * | 8 the source's rows re-land (refresh) after the link | the window: a synchronous read serves the old set until the next engine-side door | — | the same window; the next engine-side door folds again the selections live where it runs (a seek back to another serves its old set until a door runs there) |
  * | 9 no relation declared: brush, then link A→R~L | narrowed, 3 rows | narrowed, 3 rows | narrowed, 3 rows; every reply and log byte-identical to 3.1.0 (a comparison run, in the pull request text) |
  * | 9b a pick on a table no relation touches, beside a relation; a second pick; cleared; replayed and sought back to the first | — | — | nothing asked, nothing travels, the same answer on both |
- * | 10 generated sessions: every kind of selection, `link` add / change / remove across and within a table, formulas, refreshes, seeks, undos, path switches | differ at some positions | — | equal at every position: every `clausesFor`, `viewQuery`, `viz.why`, the overview and `reaches` |
+ * | 10 generated sessions: every kind of selection, `link` add / change / remove across and within a table, formulas, refreshes, seeks, undos, path switches; one in three over a `growing` table that gains rows between commits | differ at some positions | — | equal at every position: every `clausesFor`, `viewQuery`, `viz.why`, the overview and `reaches` |
  *
  * The commit kinds that can change a travel: a selection (it lands or drops
  * the clause), a `link` (edges, responses, mappings), and an `analyze` that
  * lands a column or a table (the columns at the cursor). None of them refolds
  * anything: the travel is read at the cursor. A refresh is not a commit; it
- * moves the rows, and the version stamp folds again (case 8).
+ * moves the rows, and the version stamp folds again (case 8). What a travel
+ * is folded over is pinned input by input in `./travelFold.session.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, buildDashboardAsync, layerAddress } from '../def/index.js';
@@ -233,8 +234,8 @@ function gen(seed: number): Gen {
   return { int, pick: (xs) => xs[int(0, xs.length - 1)]!, chance: (p) => next() < p };
 }
 
-/** Six charts, three over each table: A scatter, B bar, H heat map over `sales`; layers R~L, Q~M and T~Z over `regions`. */
-function generatedDef(g: Gen, relation: boolean): DashboardDef {
+/** Six charts, three over each table: A scatter, B bar, H heat map over `sales`; layers R~L, Q~M and T~Z over `regions`. A `growing` `sales` source only ever appends rows, and each commit is stamped with how many had arrived. */
+function generatedDef(g: Gen, relation: boolean, growing: boolean): DashboardDef {
   const links: Row[] = [];
   for (let i = g.int(0, 4); i > 0; i--) {
     const source = g.pick(ADDRESSES);
@@ -246,7 +247,7 @@ function generatedDef(g: Gen, relation: boolean): DashboardDef {
   }
   return {
     meta: { title: 'generated' },
-    data: { sales: { source: { format: 'rows', via: 'http', at: 'https://example.test/sales' }, key: 'id' }, regions: { rows: [...REGIONS], key: 'k' } },
+    data: { sales: { source: { format: 'rows', via: 'http', at: 'https://example.test/sales', ...(growing ? { arrival: 'growing' } : {}) }, key: 'id' }, regions: { rows: [...REGIONS], key: 'k' } },
     defaultTable: 'sales',
     actors: { A: { actor: 'user' }, B: { actor: 'user', label: 'Regions bar' }, H: { actor: 'user' }, R: { actor: 'user' }, Q: { actor: 'user' }, T: { actor: 'user' } },
     encodings: [
@@ -318,6 +319,7 @@ interface Tally {
   selectionBeforeLink: number;
   regionSelections: number;
   refreshes: number;
+  grown: number;
   formulas: number;
   seeks: number;
   undos: number;
@@ -331,7 +333,8 @@ async function runSession(seed: number, tally: Tally): Promise<void> {
     via: 'http',
     open: async () => ({ capabilities: { live: false, pushdown: false as const }, snapshot: async () => ({ rows: current.rows.map((r) => ({ ...r })), version: current.version, retrievedAt: 'now' }), close: async () => {} }),
   };
-  const d = generatedDef(g, true);
+  const growing = seed % 3 === 0; // read off the seed, so the generator's own draws are the same as before tables grew
+  const d = generatedDef(g, true, growing);
   const dash = await buildDashboardAsync(d, { sources: [carrier] });
   const s = dash.createSession();
   const port = vizAsTools(s);
@@ -359,16 +362,24 @@ async function runSession(seed: number, tally: Tally): Promise<void> {
       if (!u.ok) continue;
       tally.undos++;
       landed.push(s.cursor()!);
+    } else if ((step.move === 'newPath' || step.move === 'switchPath') && growing) {
+      // a growing table is read whole at the HEAD and up to the commit's stamp behind it (`extentHere`), and which commit
+      // is the head is path state a log does not carry: a path move would set two heads side by side, not two paths to one
+      continue;
     } else if (step.move === 'newPath' && landed.length > 1) {
       if (s.newPathAt(g.pick(landed), `p${pathN + 1}`).ok) pathN++;
       tally.paths++;
     } else if (step.move === 'switchPath' && pathN > 0) {
       s.switchPath(g.chance(0.5) ? 'main' : `p${g.int(1, pathN)}`);
     } else if (step.move === 'refresh') {
-      current = { rows: current.rows.map((r) => ({ ...r, k: g.pick(['k1', 'k2', 'k3']) })), version: `v${Number(current.version.slice(1)) + 1}` };
+      const version = `v${Number(current.version.slice(1)) + 1}`;
+      // a growing table only gains rows (between two commits, so a later commit names more of them than an earlier one); another is re-keyed
+      const arrived = (n: number): Row => ({ id: `${version}-${n}`, region: g.pick(['North', 'South', 'East']), units: g.int(0, 40), price: g.int(3, 7), k: g.pick(['k1', 'k2', 'k3']) });
+      current = growing ? { rows: [...current.rows, ...Array.from({ length: g.int(1, 2) }, (_, n) => arrived(n))], version } : { rows: current.rows.map((r) => ({ ...r, k: g.pick(['k1', 'k2', 'k3']) })), version };
       await dash.refresh(['sales']);
       refreshed = true;
       tally.refreshes++;
+      if (growing) tally.grown++;
     } else continue;
     const k = s.cursor();
     if (k === null) continue;
@@ -408,9 +419,9 @@ async function runSession(seed: number, tally: Tally): Promise<void> {
 }
 
 describe('the property: a replay of the exported log serves what the walk served, at every position', () => {
-  it('generated sessions over two tables joined by a relation', async () => {
+  it('generated sessions over two tables joined by a relation, one in three over a table that grows between commits', async () => {
     const seeds = Number(process.env['TRAVEL_SEEDS'] ?? 40);
-    const tally: Tally = { sessions: 0, positions: 0, liveReads: 0, travelled: 0, selectionBeforeLink: 0, regionSelections: 0, refreshes: 0, formulas: 0, seeks: 0, undos: 0, paths: 0 };
+    const tally: Tally = { sessions: 0, positions: 0, liveReads: 0, travelled: 0, selectionBeforeLink: 0, regionSelections: 0, refreshes: 0, grown: 0, formulas: 0, seeks: 0, undos: 0, paths: 0 };
     for (let seed = 1; seed <= seeds; seed++) await runSession(seed, tally);
     if (process.env['TRAVEL_SEEDS'] !== undefined) process.stderr.write(`travel tally ${JSON.stringify(tally)}\n`);
     // the generator reached every corner it names (thresholds for the default 40 seeds)
@@ -419,6 +430,7 @@ describe('the property: a replay of the exported log serves what the walk served
     expect(tally.selectionBeforeLink).toBeGreaterThan(0);
     expect(tally.regionSelections).toBeGreaterThan(0); // a clause on the far side travels back across the relation
     expect(tally.refreshes).toBeGreaterThan(0);
+    expect(tally.grown).toBeGreaterThan(0); // a growing table gained rows between two commits
     expect(tally.formulas).toBeGreaterThan(0);
     expect(tally.seeks + tally.undos + tally.paths).toBeGreaterThan(0);
     expect(tally.liveReads).toBeGreaterThan(0);
