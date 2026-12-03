@@ -157,11 +157,14 @@ does so for the number of path events never to change whether a reply is served.
 `pathEvents` (above). Every other refusal of a caller whose grant stands
 says why.
 
-## A held position is never worse
+## A held position gets the same parts
 
-A reader that sends `since` is never answered worse than the same call
-without it. On a port with `overviewMaxBytes`, with `pathEventPaging` or
-without it:
+A request that sends `since` is never refused where the same request without
+it is served, and when it is not answered with a delta it carries the same
+parts and the same `omitted` list as that request. Two limits, stated below:
+a `since` longer than a position is refused in its own sentence, and on a
+port with `pathEventPaging` fewer path events may sit inline. On a port with
+`overviewMaxBytes`, with `pathEventPaging` or without it:
 
 - A delta from a position the port holds that fits the budget and rebuilds
   the answer exactly is served as before, byte for byte.
@@ -181,12 +184,17 @@ without it:
   `since` at all, never a part fewer: it is the reply of the call without
   `since`, and its `overviewCoverage` says what it is. So a reply to `since`
   that is not a delta either says why on `since` or carries no `since`.
-- So a call with `since` is refused only when the same call without it is
-  refused too, and then with the same budget sentence.
-- On a port with `pathEventPaging` the parts are the same, but a reply that
-  repeats `since` has less room for path events inline: `paths.events` may
-  hold fewer of them, and the rest are read in pages from
-  `pathEventsPage.after`, as always.
+- So a call with `since` of at most 38 UTF-16 code units is refused only
+  when the same call without it is refused too, and then with the same budget
+  sentence.
+- Limit (a): on a port with `pathEventPaging` the parts are the same, but a
+  reply that repeats `since` has less room for path events inline:
+  `paths.events` may hold a few fewer of them (a review of 569 served replies
+  found up to 3 fewer, in 24 of them), and the rest are read in pages from
+  `pathEventsPage.after`, as always. Every event is still read by paging.
+- Limit (b): a `since` longer than a position (38 UTF-16 code units) is
+  refused in its own sentence (above), as before this change; the promise
+  starts at a `since` that is no longer than a position.
 
 ```ts
 const held = await port.call('viz.whats_here', {});         // complete, at 11,260 bytes on the test dashboard

@@ -33,8 +33,10 @@ type Disclosure = (served: 'full' | 'partial') => Reply;
  * The reply to a request with `since` when no delta is served: the reply the
  * same request gets without `since`, with `since` added where a port puts it
  * (last on a complete reply, after `basis` on a partial one) when that still
- * fits, else that reply as it is, with no `since`. So a `since` never changes
- * which parts a reply carries or the `omitted` list.
+ * fits, else that reply as it is, with no `since`. So on a budgeted port a
+ * `since` never changes which parts a reply carries or the `omitted` list; on
+ * a paging port the room that `since` takes may leave a few path events out of
+ * `paths.events` (they are still read by paging).
  */
 function repeatSince(bare: Reply, disclosure: Disclosure | undefined, maxBytes: number): Reply {
   if (!disclosure) return bare;
@@ -49,7 +51,8 @@ function repeatSince(bare: Reply, disclosure: Disclosure | undefined, maxBytes: 
  * A request with `since` that is not served a delta gets the reply the same
  * request gets without `since`, the same parts and the same `omitted` list,
  * and its `since` says why when there is room for it (`repeatSince`). So such
- * a request is refused only when the same request without `since` is refused.
+ * a request is never refused where the same request without `since` is served
+ * (a `since` longer than a position is refused earlier, in its own sentence).
  */
 export function planOverview(full: FullOverview, snapshot: string, asked: OverviewRequest, prior: FullOverview | undefined,
   position: () => string, maxBytes: number): PendingOverview | undefined {

@@ -1,5 +1,5 @@
 /**
- * A reader that holds a position is never worse off for sending it.
+ * A request that sends a held position is never refused for it, and carries the same parts as without it.
  *
  * B = `viz.whats_here` on a port with `overviewMaxBytes`; P = the same tool on a port with
  * `pathEventPaging`. "held" = `since` names a position this port issued and still holds.

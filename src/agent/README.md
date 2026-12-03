@@ -608,7 +608,7 @@ after the example.
   delta. Otherwise the port serves what the same call without `since` gets,
   the same parts and the same `omitted` list, with `since` saying why when
   there is room for it: a partial reply, or the refusal that call gets
-  (`overviewBudget/README.md`, "A held position is never worse").
+  (`overviewBudget/README.md`, "A held position gets the same parts").
 - A held answer that carries `overviewCoverage` is refused under a delta that
   carries none: the sentence says to ask the reply's own port for a whole
   answer.
