@@ -32,7 +32,8 @@ function leanLayer(layer: LayerInfo): Record<string, unknown> {
 
 /** The WHOLE answer, before any narrowing: what the session decided, plus the answer's own stamp. */
 async function fullAnswer(session: InteractionSession, actors: boolean): Promise<FullOverview> {
-  return shapeOverview(session, actors ? await session.overview({ selectionActors: true }) : await session.overview());
+  // the agent is the reader `views[].rowCount` is for, so this door always asks for it (`../session/rowCount.ts`)
+  return shapeOverview(session, await session.overview(actors ? { selectionActors: true, rowCounts: true } : { rowCounts: true }));
 }
 
 export function shapeOverview(session: InteractionSession, o: OverviewProjection): FullOverview {

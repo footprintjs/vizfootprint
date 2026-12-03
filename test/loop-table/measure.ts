@@ -25,6 +25,7 @@ import {
   unique,
   type Call,
   type Measured,
+  type Reach,
 } from './judge.js';
 import { openScreen, type LiveScreen, type Screen } from './screen.js';
 import { openWorld, type ActsPage, type ToolResult, type World } from './world.js';
@@ -104,6 +105,15 @@ const newActs = (before: ActsPage, after: ActsPage): ActsPage => {
   return { status: after.status, acts: after.acts.filter((act) => !seen.has(String(act['id']))) };
 };
 
+/** Each linked chart a filter now reaches, with the rows its own window keeps (`null`: the window refuses). */
+async function withRowCounts(world: World, linked: readonly Reach[]): Promise<Reach[]> {
+  return Promise.all(linked.map(async (reach) => {
+    if (!reach.response.split('+').includes('filter')) return reach;
+    const window = await world.session.viewQuery({ viewId: reach.viewId });
+    return { ...reach, rowCount: window.ok ? window.count : null };
+  }));
+}
+
 export async function measure(row: Performance): Promise<MeasuredRow> {
   const how = checked(row);
   const open = how.open ?? (() => openWorld());
@@ -126,7 +136,7 @@ export async function measure(row: Performance): Promise<MeasuredRow> {
   const personScreen = await personLive.draw();
   const recordAfter = await recordNow(person);
   const own = unique([...selectingBefore, ...person.store.getState().selections.map((s) => s.viewId)]);
-  const linked = linkedCharts(person, clausesBefore, clausesByView(person), own);
+  const linked = await withRowCounts(person, linkedCharts(person, clausesBefore, clausesByView(person), own));
   const delta = (await person.agent.call('viz.whats_here', { since: look.asOf })) as Record<string, unknown>;
   const page = await person.readActs();
   const recent = newActs(recentBefore, person.recentActs());
