@@ -206,8 +206,8 @@ describe('strict overview reconstruction', () => {
     const ordinary = await native.call('viz.whats_here');
     const current = await read();
     const uncappedDelta = await native.call('viz.whats_here', { since: ordinary.basis.readPosition });
-    // 1,841 bytes before a delta named its base; the name on `since.madeFrom` is the other 29
-    expect(bytes(uncappedDelta)).toBe(1870);
+    // 1,841 bytes before a delta named its base; the name on `since.madeFrom` is the other 87 (29 while it was `a-<length>-<8 hex>`)
+    expect(bytes(uncappedDelta)).toBe(1928);
     expect(bytes({ ...uncappedDelta, since: { requested: uncappedDelta.since.requested, served: 'delta' } })).toBe(1841);
     // the ordinary door refuses the older answer too: with a read grant its position is `basis.readPosition`
     expect(oldOrdinary.asOf).toBe(ordinary.asOf);
@@ -255,6 +255,14 @@ describe('strict overview reconstruction', () => {
     const { madeFrom, ...unnamed } = delta.since;
     const unnamedBase = { ok: false, detail: doorSentence({ why: 'shape', field: 'since' }) };
     for (const since of [unnamed, { ...unnamed, madeFrom: 7 }]) expect(applySurfaceDelta(current, { ...delta, since }, opts)).toEqual(unnamedBase);
+    // a name a 3.x port wrote is refused in its own sentence at both forms, never compared and never "does not match"
+    const oldName = 'a-1841-0123abcd';
+    expect(applySurfaceDelta(current, { ...delta, since: { ...unnamed, madeFrom: oldName } }, opts)).toEqual({ ok: false,
+      detail: doorSentence({ why: 'earlier-name', name: oldName }) });
+    const plainRefusal = applySurfaceDelta(ordinary, { ...uncappedDelta, since: { ...uncappedDelta.since, madeFrom: oldName } });
+    expect(plainRefusal.ok).toBe(false);
+    expect(plainRefusal.detail).toContain(`"${oldName}", is an answer name made by an earlier version of this library (3.x)`);
+    expect(plainRefusal.detail).not.toMatch(/another name|does not match/);
     const otherBase = madeFrom.replace(/.$/, last => (last === '0' ? '1' : '0'));
     expect(applySurfaceDelta(current, { ...delta, since: { ...unnamed, madeFrom: otherBase } }, opts)).toEqual({ ok: false,
       detail: doorSentence({ why: 'mismatch', requested: current.basis.readPosition, by: 'content', base: otherBase }) });
@@ -282,8 +290,8 @@ describe('strict overview reconstruction', () => {
     expect((await port.call('viz.bookmark', { label: 'budget fixture' })).ok).toBe(true);
     const releasedDelta = await ordinary.call('viz.whats_here', { since: old.basis.readPosition });
     const { madeFrom, ...unnamed } = releasedDelta.since;
-    expect(madeFrom).toMatch(/^a-[1-9][0-9]*-[0-9a-f]{8}$/);
-    expect([bytes({ ...releasedDelta, since: unnamed }), bytes(releasedDelta)]).toEqual([1959, 1989]);
+    expect(madeFrom).toMatch(/^a-sha256:[0-9a-f]{64}$/);
+    expect([bytes({ ...releasedDelta, since: unnamed }), bytes(releasedDelta)]).toEqual([1959, 2046]);
     const ordinaryFull = await ordinary.call('viz.whats_here');
     expect(text(applySurfaceDelta(old, releasedDelta).answer)).toBe(text(ordinaryFull));
 

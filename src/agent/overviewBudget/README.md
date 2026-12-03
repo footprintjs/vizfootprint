@@ -232,6 +232,7 @@ that advice gave the same refusal again.
 | complete or delta with a `basis`, `since` or `omitted` no port serves | which field; hand the reply as served |
 | a delta, and nothing held, or no complete answer, or a reply that still carries `since`, or no `basis.readPosition` | which; apply it to the complete answer read at its position, or ask again with no arguments |
 | a delta made by another session, at another revision of the same session (it says which), from another position, or from another content | "The held overview does not match this reply", why, and advice that works for that cause |
+| a delta whose `since.madeFrom` is a 3.x name (`a-<length>-<8 hex>`) | that name was made by an earlier version of this library and is never compared, so the door cannot tell which answer the reply was made from; ask the port again with no arguments (the form without options says the same first sentence) |
 | a delta that names the held answer and still does not lay over it | not a delta a port made from that answer |
 
 What the door accepts did not change, except that it reads the new reply: a

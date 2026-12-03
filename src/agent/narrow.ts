@@ -226,8 +226,9 @@ function applyValue(previous: unknown, next: unknown, problems: string[], path: 
  * out — so it is not in the result.
  *
  * Called without options it never throws: a value it cannot read (a getter
- * where the envelope's data belongs, a read that throws, a held answer nested
- * too deep to name) is refused in a sentence too.
+ * where the envelope's data belongs, a read that throws, a held answer that
+ * holds a value that is not plain data or is nested too deep to name) is
+ * refused in a sentence too.
  *
  * `omitted` and `since` are never copied onto the result — they describe the
  * delta, not the answer — so what comes back is a full answer, ready to be the
