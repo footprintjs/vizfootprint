@@ -238,8 +238,8 @@ export function applySurfaceDelta(previous: Record<string, unknown> | undefined,
   options: { readonly budgetedOverview: true }): ApplyResult;
 export function applySurfaceDelta(previous: Record<string, unknown> | undefined, delta: Record<string, unknown>,
   options?: { readonly budgetedOverview: true }): ApplyResult {
-  if (options?.budgetedOverview) return consumeOverview(previous, delta, overlaySurfaceDelta);
   try {
+    if (options?.budgetedOverview) return consumeOverview(previous, delta, overlaySurfaceDelta);
     const admitted = admitDelta(previous, delta);
     if (admitted.as === 'refused') return { ok: false, detail: admitted.detail };
     if (admitted.as === 'whole') {

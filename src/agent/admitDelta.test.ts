@@ -47,7 +47,8 @@
  * |    | (by any act that puts the cursor there again); two |                                                    |                                           | in `admitDelta.names.test.ts`)                   |
  * |    | dashboards built from one definition               |                                                    |                                           |                                                  |
  * | r  | the budgeted form, `{ budgetedOverview: true }`    | every reply                                        | its own rule and its one sentence         | its own rule, the same name check, its one       |
- * |    |                                                    |                                                    |                                           | sentence (`overviewBudget/public.test.mjs`)      |
+ * |    |                                                    |                                                    |                                           | sentence (`overviewBudget/public.test.mjs`); a   |
+ * |    |                                                    |                                                    |                                           | read that throws: the sentence of case s         |
  * | s  | a value with a getter where the door reads data,   | the same                                           | the getter ran; a throw left the door     | refused in a sentence; no getter runs            |
  * |    | or a Proxy that throws (`admitDelta.hostile…`)     |                                                    |                                           |                                                  |
  * | t  | names, reasons, positions of any length; any       | the same                                           | (the sentences are new)                   | a sentence names at most 5, each cut to 60       |

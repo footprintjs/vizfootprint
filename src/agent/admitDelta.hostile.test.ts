@@ -6,8 +6,9 @@
  * t — text of any length and any number of rows: a sentence names at most five, each cut, with its control characters escaped.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { applySurfaceDelta } from './index.js';
-import { auditWalk, basisOf, detailOf, here, refusedWith, text, type Answer } from './admitDelta.coverage.helpers.js';
+import { applySurfaceDelta, buildDashboard, vizAsTools } from './index.js';
+import { makeDashboardDef } from '../session/dashboard.fixture.js';
+import { act, auditWalk, basisOf, detailOf, here, refusedWith, text, BAND, PICK, type Answer } from './admitDelta.coverage.helpers.js';
 import { LISTED_ITEMS, QUOTED_CHARACTERS, quoted, unquoted } from './quoted.js';
 
 const PLAIN_DATA = 'Nothing was applied. Hand this door plain data, such as the parsed JSON of each answer.';
@@ -157,6 +158,29 @@ describe('s · the name check: `since.madeFrom` and the held answer it reads who
     }
     // the same values at a depth that can be walked are named, and are another answer
     refusedWith(applySurfaceDelta({ ...b, filters: { inner: { inner: 'the bottom' } } }, delta), 'its content gives another name');
+  });
+
+  it('the budgeted form does not throw on such a held answer either: it answers in the same sentence', async () => {
+    const session = buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
+    const grant = Object.freeze({ session, reader: 'reader', revision: session.revision, overviewPartSizes: true as const });
+    const port = vizAsTools(session, { overviewMaxBytes: 200_000, readPosition: () => grant });
+    await act(port, 'viz.dispatch', PICK);
+    const served = await here(port);
+    await act(port, 'viz.dispatch', BAND);
+    const delta = await here(port, { since: basisOf(served)['readPosition'] as string });
+    expect(delta['since']).toMatchObject({ served: 'delta' });
+    const budgeted = { budgetedOverview: true } as const;
+    let objects: unknown = 'the bottom';
+    let lists: unknown = 'the bottom';
+    for (let level = 0; level < 20_000; level += 1) [objects, lists] = [{ inner: objects }, [lists]];
+    for (const deep of [objects, lists]) {
+      expect(applySurfaceDelta({ ...served, filters: deep }, delta, budgeted)).toEqual({ ok: false, detail: STOPPED });
+    }
+    // a part that throws when it is read
+    const thrower = Object.defineProperty({ ...served }, 'filters', { enumerable: true, get: () => { throw new Error('a part that throws'); } }) as Answer;
+    expect(applySurfaceDelta(thrower, delta, budgeted)).toEqual({ ok: false, detail: STOPPED });
+    // the answer as it was served is admitted by the same call
+    expect(applySurfaceDelta(served, delta, budgeted)).toMatchObject({ ok: true });
   });
 });
 

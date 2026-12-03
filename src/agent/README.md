@@ -607,7 +607,8 @@ after the example.
 - A held answer that carries `overviewCoverage` is refused under a delta that
   carries none: the sentence says to ask the reply's own port for a whole
   answer.
-- Called without options, the door never throws. It DECIDES in two steps.
+- Neither form throws: whatever a read of the two values throws, the door
+  answers in a sentence. Called without options, it DECIDES in two steps.
   First from one read of `ok`, `overviewCoverage`, `since`, `omitted` and
   `basis`, and of the fields it needs inside `since`, `basis` and each row,
   taken off own data properties into a plain copy (`deltaEnvelope.ts`). A
@@ -689,7 +690,9 @@ same way, and rebuilds only when the two names are equal.
   delta that passed every other one (`answerName.cost.test.ts`).
 - **The budgeted form runs the same check** and keeps its one sentence. A held
   complete answer with a part taken out, which that form took before, is
-  another answer now and is refused.
+  another answer now and is refused. A held answer it cannot name, because a
+  part throws when read or the answer is nested too deep to walk, is refused
+  in the sentence the form without options gives for that.
 
 ```ts
 const one = vizAsTools(session);
