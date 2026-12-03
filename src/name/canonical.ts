@@ -192,6 +192,14 @@ function messageOf(thrown: unknown): string {
 const unreadable = (segments: readonly Segment[], doing: string, thrown: unknown, reading: Reading): TypeError =>
   new TypeError(`${reading.who}: ${whereIs(segments)} could not be read: ${doing} threw ${quote(messageOf(thrown), MESSAGE_LIMIT)}; pass a copy made of plain data.`);
 
+/**
+ * Rule 7's sentence under the definition's name, for caller code that threw
+ * while a definition was handled after its walk (its freeze, `../def/seal.ts`),
+ * so a build refuses that throw in the words it refuses one the walk met.
+ */
+export const definitionUnreadable = (segments: readonly Segment[], doing: string, thrown: unknown): string =>
+  unreadable(segments, doing, thrown, DEFINITION).message;
+
 /** The refusal past {@link MAX_TEXT_LENGTH} (rule 6). */
 const tooLong = (segments: readonly Segment[], what: string, reading: Reading): RangeError =>
   new RangeError(`${reading.who}: ${whereIs(segments)} ${what} the ${MAX_TEXT_LENGTH.toLocaleString('en-US')} characters a canonical text is written for; ${reading.definition ? 'hold a large payload in a source the dashboard reads (a file or http source, built with buildDashboardAsync) rather than inline in the definition' : 'name the data in smaller parts'}.`);
@@ -277,7 +285,14 @@ function walk(value: unknown, reading: Reading): string {
     if (reading.definition && ArrayBuffer.isView(item)) return item;
     if ((typeof item === 'object' && item !== null) || typeof item === 'function') {
       doing = 'reading its toJSON method';
-      const toJSON = (item as { toJSON?: unknown }).toJSON;
+      let toJSON: unknown;
+      try {
+        toJSON = (item as { toJSON?: unknown }).toJSON;
+      } catch (thrown) {
+        // a raw buffer whose toJSON getter throws is still refused as bytes, with the way to wrap them
+        if (reading.definition && isBinary(item)) return item;
+        throw thrown;
+      }
       if (typeof toJSON === 'function') {
         // a raw buffer is refused as bytes, never read through a toJSON; asked only here, because the check that knows one
         // throws for an object that is not one, and a throw for each row made a definition's reading five times the plain one

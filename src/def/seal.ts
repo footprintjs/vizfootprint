@@ -1,10 +1,57 @@
 /**
  * SEAL — the definition frozen and named, the one step both builders take
- * (`./buildDashboard.ts`). Moved here from the builder unchanged.
+ * (`./buildDashboard.ts`).
  */
-import { deepFreeze } from '../detach/index.js';
+import { isPlainContainer } from '../detach/index.js';
+import { definitionUnreadable } from '../name/index.js';
 import { defRevision } from './revision.js';
 import type { DashboardDef } from './types.js';
+import { DashboardDefError } from './validate.js';
+
+/** A step on the way to a value, linked to its parent: the path is spelled only when a refusal names it. */
+interface Place {
+  readonly parent: Place | undefined;
+  readonly segment: string | number;
+}
+
+const ROOT: Place | undefined = undefined;
+const at = (parent: Place | undefined, segment: string | number): Place => ({ parent, segment });
+const pathOf = (place: Place | undefined): (string | number)[] => {
+  const segments: (string | number)[] = [];
+  for (let step = place; step !== undefined; step = step.parent) segments.push(step.segment);
+  return segments.reverse();
+};
+
+/** Where the freeze is: the value it is reading or freezing, kept so a throw is refused naming it. */
+interface Cursor {
+  where: Place | undefined;
+}
+
+/** A key as a path step: an array's index as a number, a symbol as its description. */
+const segmentOf = (container: object, key: string | symbol): string | number =>
+  typeof key === 'symbol' ? String(key) : Array.isArray(container) && /^(0|[1-9][0-9]*)$/.test(key) ? Number(key) : key;
+
+/**
+ * `deepFreeze`'s law (`../detach/deepFreeze.ts`: plain objects and arrays only,
+ * stopping at a frozen one), walked with an explicit stack, so a def as deep as
+ * the canonical walk accepts (10,000 levels) is frozen without the call stack,
+ * and with the cursor kept, so a trap or getter that throws is refused naming
+ * where it is.
+ */
+function freezePlain(root: unknown, place: Place | undefined, cursor: Cursor): void {
+  const stack: [unknown, Place | undefined][] = [[root, place]];
+  while (stack.length > 0) {
+    const [value, where] = stack.pop()!;
+    cursor.where = where;
+    if (!isPlainContainer(value) || Object.isFrozen(value)) continue;
+    Object.freeze(value);
+    for (const key of Reflect.ownKeys(value)) {
+      const child = at(where, segmentOf(value, key));
+      cursor.where = child;
+      stack.push([value[key], child]);
+    }
+  }
+}
 
 /**
  * THE MAP IS STILL — freeze the definition in place.
@@ -32,26 +79,42 @@ import type { DashboardDef } from './types.js';
  * column declarations — is frozen, and so is the `data` map itself, so no
  * table can be added, removed or re-pointed after the build.
  */
-function freezeDefinition(def: DashboardDef): void {
-  for (const decl of Object.values(def.data)) {
+function freezeDefinition(def: DashboardDef, cursor: Cursor): void {
+  for (const [table, decl] of Object.entries(def.data)) {
+    const declared = at(at(ROOT, 'data'), table);
     for (const [key, value] of Object.entries(decl)) {
-      if (key !== 'rows' && key !== 'source') deepFreeze(value);
+      if (key !== 'rows' && key !== 'source') freezePlain(value, at(declared, key), cursor);
     }
+    cursor.where = declared;
     Object.freeze(decl); // shallow ON PURPOSE: the payload doors above stay writable
   }
-  Object.freeze(def.data); // …and `deepFreeze` below stops here, as its short-circuit promises
-  deepFreeze(def);
+  cursor.where = at(ROOT, 'data');
+  Object.freeze(def.data); // …and the walk below stops here, as deepFreeze's short-circuit promises
+  freezePlain(def, ROOT, cursor);
 }
 
 /**
- * The def frozen, then named: the one step both builders take, so the revision
- * is computed over exactly the def the dashboard holds. Freezing first closes
- * the window an await opens (a source adapter's `open`, or any caller code that
- * runs while the async builder waits, could otherwise edit the def after it was
- * named). A def is frozen once it passes validation, so one whose revision is
- * then refused stays frozen: write the corrected def as a new object.
+ * The def named, then frozen: the one step both builders take, synchronously,
+ * before anything is opened or awaited, so the revision is computed over
+ * exactly the def the dashboard holds (between the two, no caller code runs but
+ * the getters the walk has already read).
+ *
+ * The walk goes first, because it is the one reader that refuses every value
+ * with no canonical text in words naming the path (a throwing getter, a proxy
+ * whose trap throws, nesting past 10,000 levels…): a def it refuses is refused
+ * before anything is frozen, so its sentence's advice can be followed on the
+ * same object. A value the walk accepted whose freeze still throws (a proxy
+ * whose `preventExtensions` trap throws, a getter that throws when read again)
+ * is refused in the same words; that def may be partly frozen, so the
+ * sentence says to pass a copy.
  */
 export function sealDefinition(def: DashboardDef): string {
-  freezeDefinition(def);
-  return defRevision(def);
+  const revision = defRevision(def);
+  const cursor: Cursor = { where: ROOT };
+  try {
+    freezeDefinition(def, cursor);
+  } catch (thrown) {
+    throw new DashboardDefError([definitionUnreadable(pathOf(cursor.where), 'freezing it', thrown)]);
+  }
+  return revision;
 }

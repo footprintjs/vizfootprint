@@ -24,7 +24,9 @@
  * | a def holding a `Map` (or a class instance) | built, the `Map` read as `{}` | refused at build: one problem, the sentence naming the path |
  * | a def holding a bigint | a raw `TypeError` from the build | refused at build: one problem, naming the path |
  * | the same, at the async builder | read the sources first | refused before any source is read |
- * | an adapter (or any code the async builder awaits) edits the def | the revision named the def as frozen at the end, after the edit | the def is frozen before it is named: the edit is refused, and the revision is the held def's |
+ * | an adapter (or any code the async builder awaits) edits the def | the revision named the def as frozen at the end, after the edit | the def is named then frozen, in one synchronous step before the first await: the edit is refused, and the revision is the held def's |
+ * | a throwing getter, a proxy whose `ownKeys` trap throws, nesting past 10,000 levels (under `meta`) | a raw error | refused by the walk, before the freeze: one problem naming the path, the def not frozen |
+ * | a proxy the walk accepts whose `preventExtensions` trap throws | a raw error | refused as the freeze meets it: one problem naming the path |
  */
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, buildDashboardAsync, DashboardDefError, type DashboardDef } from './index.js';
@@ -208,8 +210,8 @@ describe('a def with no canonical text is refused at build, in words, before any
   });
 });
 
-describe('the revision names exactly the def the dashboard holds: frozen first, then named, in both builders', () => {
-  it('an adapter that edits the def while the async builder waits cannot: the def is frozen before it is named, so the edit is refused', async () => {
+describe('the revision names exactly the def the dashboard holds: named then frozen in one synchronous step, in both builders', () => {
+  it('an adapter that edits the def while the async builder waits cannot: the def is frozen before the first await, so the edit is refused', async () => {
     const def = { ...untypedDef(), meta: { title: 'before' }, data: { data: { source: { format: 'csv', via: 'http', at: 'https://example.invalid/rows.csv' } } } } as DashboardDef;
     let edit: unknown;
     const adapter: SourceAdapter = {
@@ -233,29 +235,68 @@ describe('the revision names exactly the def the dashboard holds: frozen first, 
     expect(dashboard.revision).toBe(defRevision(dashboard.def));
   });
 
-  // a value that reads differently before and after the freeze: the revision must be the one the frozen def gives
-  const watching = (): DashboardDef => {
-    const meta: Record<string, unknown> = {};
-    Object.defineProperty(meta, 'state', { enumerable: true, get: () => (Object.isFrozen(meta) ? 'frozen' : 'open') });
-    return { ...untypedDef(), meta };
+  it('both builders hold a def that is frozen, under the revision that def gives', async () => {
+    for (const dashboard of [buildDashboard(makeDashboardDef()), await buildDashboardAsync(makeDashboardDef())]) {
+      expect(Object.isFrozen(dashboard.def)).toBe(true);
+      expect(dashboard.revision).toBe(defRevision(dashboard.def));
+    }
+  });
+
+  it('a def refused for its revision is refused before anything is frozen, so the sentence\'s advice can be followed on the same object', () => {
+    const def = { ...untypedDef(), meta: { when: new Map() as unknown } } as DashboardDef;
+    expect(() => buildDashboard(def)).toThrow('or leave it out');
+    expect(Object.isFrozen(def)).toBe(false);
+    delete (def.meta as { when?: unknown }).when; // the advice, followed on the same object
+    expect(built(def)).toMatch(/^r-sha256:/);
+  });
+});
+
+describe('the walk goes before the freeze: a value the freeze would meet first is refused in words, on both builders', () => {
+  const deep = (levels: number): unknown => {
+    let value: unknown = 1;
+    for (let i = 0; i < levels; i++) value = [value];
+    return value;
+  };
+  const cases: [string, () => unknown, string][] = [
+    ['a throwing getter', () => Object.defineProperty({}, 'g', { enumerable: true, get() { throw new Error('getter boom'); } }),
+      'the definition\'s revision: the value at $.meta.g could not be read: reading it threw "getter boom"; pass a copy made of plain data.'],
+    ['a proxy whose ownKeys trap throws', () => new Proxy({}, { ownKeys() { throw new Error('trap boom'); } }),
+      'the definition\'s revision: the value at $.meta could not be read: '],
+    ['nesting past 10,000 levels', () => deep(10_050), 'the definition\'s revision: the value at $.meta[0][0]'],
+    ['a proxy the walk accepts whose preventExtensions trap throws', () => new Proxy({ a: 1 }, { preventExtensions() { throw new Error('no freeze'); } }),
+      'the definition\'s revision: the value at $.meta could not be read: freezing it threw "no freeze"; pass a copy made of plain data.'],
+  ];
+  const problemsOf = async (build: () => unknown): Promise<readonly string[]> => {
+    try {
+      await build();
+    } catch (error) {
+      expect(error).toBeInstanceOf(DashboardDefError);
+      return (error as DashboardDefError).problems;
+    }
+    throw new Error('built');
   };
 
-  it('the sync builder: the revision is the frozen def\'s', () => {
-    const dashboard = buildDashboard(watching());
-    expect(Object.isFrozen(dashboard.def.meta)).toBe(true);
-    expect(canonicalDefinitionText(dashboard.def)).toContain('"state":"frozen"');
+  it.each(cases)('%s: one DashboardDefError naming the path, sync and async', async (_name, make, sentence) => {
+    for (const build of [(def: DashboardDef) => buildDashboard(def), (def: DashboardDef) => buildDashboardAsync(def)]) {
+      const problems = await problemsOf(() => build({ ...untypedDef(), meta: make() } as DashboardDef));
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain(sentence);
+    }
+  });
+
+  it('a def as deep as the walk accepts is named and frozen, without the call stack', () => {
+    const dashboard = buildDashboard({ ...untypedDef(), meta: { deep: deep(9_990) } } as DashboardDef);
+    let node = (dashboard.def.meta as { deep: unknown }).deep;
+    for (let i = 0; i < 9_990; i++) {
+      expect(Object.isFrozen(node)).toBe(true);
+      node = (node as unknown[])[0];
+    }
     expect(dashboard.revision).toBe(defRevision(dashboard.def));
   });
 
-  it('the async builder: the same', async () => {
-    const dashboard = await buildDashboardAsync(watching());
-    expect(dashboard.revision).toBe(defRevision(dashboard.def));
-  });
-
-  it('a def refused for its revision was frozen first, so a corrected def is written as a new object', () => {
-    const def = { ...untypedDef(), meta: { when: new Map() } } as DashboardDef;
-    expect(() => buildDashboard(def)).toThrow(DashboardDefError);
-    expect(Object.isFrozen(def.meta)).toBe(true);
-    expect(built({ ...def, meta: { when: 'now' } })).toMatch(/^r-sha256:/);
+  it('a getter that throws only when read again is refused as the freeze meets it, naming the path', () => {
+    const meta: Record<string, unknown> = {};
+    Object.defineProperty(meta, 'once', { enumerable: true, get() { if (Object.isFrozen(meta)) throw new Error('read again'); return 1; } });
+    expect(() => buildDashboard({ ...untypedDef(), meta } as DashboardDef)).toThrow('the value at $.meta.once could not be read: freezing it threw "read again"');
   });
 });
