@@ -720,7 +720,10 @@ synchronous read (`clausesFor`, `why()`) at a position serves the set as it
 was folded over the old rows — after a door at the tip too, for a selection
 that is live only behind the tip: a seek back to it serves the old set, and
 a replay of the log, which folds every landing over the rows it is replayed
-onto, serves the new. An engine-side door at that position (`overview()`,
+onto, serves the new. Rows that arrive on a `growing` source are a re-land
+too: until a door runs at the head (or at a commit whose extent holds them),
+a synchronous read there serves the set without them, as on 3.1.0. An
+engine-side door at that position (`overview()`,
 `viewQuery`, a selection) ends the window there
 (`travelFold.session.test.ts`, W1) — stated here because it is a fact, not a
 bug. WHY a version
