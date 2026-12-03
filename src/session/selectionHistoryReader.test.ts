@@ -4,7 +4,8 @@ import { buildDashboard } from '../def/index.js';
 import { CauseSelectionSession, replayLog, serializeLog, type CommitInput, type CommitRecord } from '../log/index.js';
 import type { InteractionSession } from './session.js';
 import { makeDashboardDef } from './dashboard.fixture.js';
-import { createSelectionHistoryReader, type SelectionHistoryGrant } from './selectionHistoryReader.js';
+import { createSelectionHistoryReader, MAX_POLICY_REVISION_LENGTH, type SelectionHistoryGrant } from './selectionHistoryReader.js';
+import { vizAsTools } from '../agent/vizAsTools.js';
 import { readCommittedWindow } from './committedWindow.js';
 
 afterEach(() => vi.restoreAllMocks());
@@ -136,6 +137,29 @@ describe('bounded committed selection history', () => {
     const tracked = createSelectionHistoryReader(f.source, () => f.grant);
     tracked.dispose();
     expect(JSON.parse(tracked.changes()).reason).toBe('history-not-authorized');
+  });
+
+  it('admits the library\'s own name as a policy revision: `session.revision` (73 units), any revision up to the cap, and not one unit more', () => {
+    const session = buildDashboard(makeDashboardDef()).createSession();
+    expect(session.revision).toMatch(/^r-sha256:[0-9a-f]{64}$/);
+    expect(MAX_POLICY_REVISION_LENGTH).toBe(128);
+    // the host supplies one immutable grant object while permission lasts
+    const granted = Object.freeze({ ...grantFor(session), revision: session.revision });
+    const own = createSelectionHistoryReader(session, () => granted);
+    expect(JSON.parse(own.rebaseline()).status).toBe('rebaselined');
+    // the same through the port a host registers
+    const port = vizAsTools(session, { as: 'agent', selectionHistory: () => granted });
+    expect(JSON.parse(port.selectionHistory!.read({ mode: 'rebaseline' })).status).toBe('rebaselined');
+    const f = fixture();
+    const at = (revision: string) => {
+      const grant = { ...f.grant, revision };
+      return JSON.parse(createSelectionHistoryReader(f.source, () => grant).rebaseline());
+    };
+    expect(at('x'.repeat(MAX_POLICY_REVISION_LENGTH)).status).toBe('rebaselined');
+    // one unit past the cap is refused with the reader's existing reply, and so is an empty revision
+    for (const revision of ['x'.repeat(MAX_POLICY_REVISION_LENGTH + 1), '']) {
+      expect(at(revision)).toEqual({ schema: 'viz.selection-changes', version: 1, status: 'unavailable', scope: 'committed-selections', reason: 'history-not-authorized', rebaselineAvailable: false });
+    }
   });
 
   it('withholds all rows when host permission is lost or fails during a read', () => {

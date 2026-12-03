@@ -135,7 +135,7 @@ describe('`basis` — what the answer was true as of', () => {
     const a = await here(p);
     const basis = a['basis'] as { asOf: string; revision: string; data: unknown; session: string };
     expect(basis.asOf).toBe(a['asOf']);
-    expect(basis.revision).toMatch(/^r-[0-9a-f]{8}$/);
+    expect(basis.revision).toMatch(/^r-sha256:[0-9a-f]{64}$/);
     expect(basis.session).toBe('sess1');
     // the fixture's table is declared inline, so no source vouched for a version — and none is invented
     expect(basis.data).toEqual({});
@@ -166,7 +166,7 @@ describe('`basis` — what the answer was true as of', () => {
 
 describe('the definition digest', () => {
   it('the revision is prefixed so a reader can tell it from a commit id or an asOf', () => {
-    expect(defRevision(makeDashboardDef())).toMatch(/^r-[0-9a-f]{8}$/);
+    expect(defRevision(makeDashboardDef())).toMatch(/^r-sha256:[0-9a-f]{64}$/);
   });
 });
 

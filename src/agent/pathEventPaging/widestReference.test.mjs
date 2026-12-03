@@ -21,7 +21,7 @@
  * | `{ of: ['paths'] }`, cap 1684: 9 events, then 10                        | served, then refused for good  | refused at both (says the widest reference)|
  * | `{ of: ['paths'] }`, cap 1686 / 1688: 99 then 100 / 999 then 1,000      | served, then refused for good  | refused at both                            |
  * | `{}`, cap 1376 / 1378 / 1380: 9/10, 99/100, 999/1,000 events            | served, then refused for good  | refused at both                            |
- * | the smallest cap that serves 9, 99 or 999 events                        | 1684 / 1686 / 1688             | 1714 at every count from 1 on (`{}`: 1406) |
+ * | the smallest cap that serves 9, 99 or 999 events                        | 1684 / 1686 / 1688             | 1714 at every count from 1 on (`{}`: 1406); 1777 (`{}`: 1469) since 4.0.0's revision, 63 bytes longer |
  * | that cap at 10, 100, 1,000 events, on a new port and after renames      | refused                        | served                                     |
  * | a fixed overview at 0 to 1,000,000 events, budgets around the edge, every argument shape (generated) | outcome moves with the count | one outcome |
  * | one session grown by renames from 1 to 1,000,000 events, the same ports (generated)            | outcome moves with the count | one outcome |
@@ -143,7 +143,8 @@ describe("the review's cases: a tight budget at 9/10, 99/100 and 999/1,000 event
       expect(await overview(fb.portFor(reviewed), args)).toStrictEqual(atA);
       // the smallest cap that serves `a` serves `b`, on a new port and on the same port after the renames
       const cap = await smallestServing(fa, args);
-      expect(cap).toBe(args === pathsOnly ? 1714 : 1406);
+      // 1714 and 1406 before 4.0.0's revision (`r-sha256:` and 64 hex, 63 bytes longer than `r-<8 hex>`), which every reply carries on `basis`
+      expect(cap).toBe(args === pathsOnly ? 1777 : 1469);
       expect((await overview(fb.portFor(cap), args)).ok).toBe(true);
       const port = fa.portFor(cap);
       grow(fa.session, b - a, fa.name);
@@ -151,17 +152,18 @@ describe("the review's cases: a tight budget at 9/10, 99/100 and 999/1,000 event
     });
 
   it('the refusal says the widest reference, in bytes, and does not claim that no reply fits', async () => {
-    // cap 1700, `{ of: ['paths'] }`, 9 events: main served 1,684 bytes here; the port keeps 152 bytes free for the reference
+    // cap 1763, `{ of: ['paths'] }`, 9 events: main served 1,684 bytes at cap 1684 (before 4.0.0's revision added 63 bytes to every reply,
+    // so 1700 then); the port keeps 152 bytes free for the reference
     const f = await withEvents(9);
-    const reply = await overview(f.portFor(1700), pathsOnly);
+    const reply = await overview(f.portFor(1763), pathsOnly);
     const reserved = bytes(widestReference(crypto.randomUUID()));
     expect(reserved).toBe(152);
     expect(reply).toStrictEqual({ ok: false, reason: 'OVERVIEW_REPLY_UNAVAILABLE', detail: refusalSentence(
-      { why: 'budget-reference', maxBytes: 1700, reservedBytes: reserved }) });
+      { why: 'budget-reference', maxBytes: 1763, reservedBytes: reserved }) });
     expect(reply.detail).toContain(`once ${reserved} bytes are kept free`);
     expect(reply.detail).toContain('at its widest');
     // the same request, once the host has raised the budget by the 14 bytes it was short, is served
-    expect((await overview(f.portFor(1714), pathsOnly)).ok).toBe(true);
+    expect((await overview(f.portFor(1777), pathsOnly)).ok).toBe(true);
   });
 
   it('from 1 event on, the smallest cap that serves is the same at every count', async () => {

@@ -1,5 +1,6 @@
 import { declaredUnchanged, isMadeFrom, namedBase, omittedRows, sameSession } from '../admitDelta.js';
 import { isEarlierAnswerName } from '../answerName.js';
+import { earlierRevisionOf } from '../earlierRevision.js';
 import { asPlainObject as object } from '../plainObject.js';
 import type { ApplyResult } from '../narrow.js';
 import { doorSentence, type DoorCause } from './doorRefusal.js';
@@ -58,6 +59,8 @@ export function consumeOverview(previous: Reply | undefined, reply: Reply, overl
   if (notHeld) return refused(notHeld);
   const held = object(previous!.basis);
   if (!held || !position(held.readPosition)) return refused({ why: 'held', requested, held: 'no-position' });
+  const earlier = earlierRevisionOf(next, held);
+  if (earlier !== undefined) return refused({ why: 'earlier-revision', earlier });
   if (!sameSession(held, next)) {
     return refused({ why: 'mismatch', requested, by: 'session', made: [next.session, next.revision], holds: [held.session, held.revision] });
   }

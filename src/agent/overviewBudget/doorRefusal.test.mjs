@@ -313,11 +313,14 @@ describe('each refusal, its advice followed', () => {
     const held = await read();
     await move('Formal');
     const delta = await read({ since: held.basis.readPosition });
-    const elsewhere = { ...held, basis: { ...held.basis, revision: `${held.basis.revision}-other` } };
+    // another revision of this release's form (73 characters), which the sentence prints whole
+    const other = held.basis.revision.replace(/.$/, last => (last === '0' ? '1' : '0'));
+    const elsewhere = { ...held, basis: { ...held.basis, revision: other } };
     const refusal = applySurfaceDelta(elsewhere, delta, opts);
     expect(refusal).toEqual(refusedWith({ why: 'mismatch', requested: held.basis.readPosition, by: 'session',
       made: [delta.basis.session, delta.basis.revision], holds: [held.basis.session, elsewhere.basis.revision] }));
-    expect(refusal.detail).toContain(`the answer you hold names revision "${elsewhere.basis.revision}" of that session`);
+    expect(refusal.detail).toContain(`was made at revision "${delta.basis.revision}" of session`);
+    expect(refusal.detail).toContain(`the answer you hold names revision "${other}" of that session`);
     expect(refusal.detail).not.toContain('of the session that made it');
     const again = await read();
     expect(applySurfaceDelta(elsewhere, again, opts)).toEqual({ ok: true, answer: again });

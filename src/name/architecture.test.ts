@@ -63,7 +63,6 @@ const markersIn = (text: string): string[] => MARKERS.filter(([, pattern]) => pa
  * line when its file stops holding one; never add one.
  */
 const STILL_HOLDING = new Map([
-  ['src/def/revision.ts', 'the definition revision, `r-<8 hex>` (pull request 3)'],
   ['src/source/http.ts', 'the data version `hash:` and the counting fold (pull request 4)'],
   ['src/source/resource.ts', 'the resource version `hash:` (pull request 4)'],
   ['src/def/growing.ts', 'a growing row’s digest (pull request 5)'],

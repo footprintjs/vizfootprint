@@ -37,6 +37,7 @@
  * the parsed JSON of an answer; a value that is not (a function, a `Map`, a
  * cycle) is refused with a `TypeError`, which the door turns into a sentence.
  */
+import { isRevision } from '../def/revision.js';
 import { contentName } from '../name/index.js';
 import { isPlainObject } from './plainObject.js';
 import { quoted } from './quoted.js';
@@ -66,12 +67,13 @@ export const isAnswerName = (value: unknown): value is string =>
   typeof value === 'string' && /^a-sha256:[0-9a-f]{64}$/.test(value);
 
 /**
- * A name in a sentence. A name this library writes is printed whole: it is 73
- * characters of `a-sha256:` and hex, longer than the 60 a sentence keeps of
+ * A name in a sentence. A content name this library writes, an answer's name
+ * or a definition's revision, is printed whole: it is 73 characters of
+ * `a-sha256:` or `r-sha256:` and hex, longer than the 60 a sentence keeps of
  * untrusted text (`./quoted.ts`), and a name cut short names nothing. Any
  * other value is quoted and cut like all untrusted text.
  */
-export const printedName = (value: unknown): string => (isAnswerName(value) ? `"${value}"` : quoted(value));
+export const printedName = (value: unknown): string => (isAnswerName(value) || isRevision(value) ? `"${value}"` : quoted(value));
 
 /** Is this value a name as a library of version 3 wrote one, `a-<length>-<8 hex>`? A length of at most 16 digits. */
 export const isEarlierAnswerName = (value: unknown): value is string =>

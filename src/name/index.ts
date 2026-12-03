@@ -6,7 +6,7 @@
  */
 export { contentName, contentNameFold, contentNameOfBytes, contentNameOfText } from './contentName.js';
 export type { ContentNameFold } from './contentName.js';
-export { canonicalText, MAX_DEPTH, MAX_TEXT_LENGTH } from './canonical.js';
+export { canonicalDefinitionText, canonicalText, definitionUnreadable, MAX_DEPTH, MAX_TEXT_LENGTH } from './canonical.js';
 export { CONTENT_KINDS } from './kinds.js';
 export type { ContentKind } from './kinds.js';
 export { sha256, sha256Fold } from './sha256.js';

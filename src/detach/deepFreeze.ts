@@ -34,8 +34,8 @@
  * Two shallow `Object.freeze` calls in this repo do have plain children, and
  * neither is reachable from anything this function walks:
  *
- *  - `def.data` and each table declaration under it (buildDashboard's
- *    `freezeDefinition`). That one is DELIBERATE and load-bearing: the stop is
+ *  - `def.data` and each table declaration under it (`../def/seal.ts ·
+ *    freezeDefinition`, which walks this law with a path of its own). That one is DELIBERATE and load-bearing: the stop is
  *    exactly what keeps an author's bulk `rows` writable. Everything else under
  *    a table declaration is deep-frozen by hand first, so nothing is missed.
  *  - `CHART_REQUIREMENTS` (src/encoding/requirements.ts), a module-level
@@ -50,7 +50,7 @@
  */
 
 /** True for the two shapes we recurse into: plain objects (or null-prototype ones) and arrays. */
-function isPlainContainer(value: unknown): value is Record<PropertyKey, unknown> {
+export function isPlainContainer(value: unknown): value is Record<PropertyKey, unknown> {
   if (value === null || typeof value !== 'object') return false;
   if (Array.isArray(value)) return true;
   const proto = Object.getPrototypeOf(value) as object | null;
