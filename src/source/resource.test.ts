@@ -191,10 +191,10 @@ describe('the inline carrier\'s second door', () => {
   });
 
   it('the payload has to BE the declared landing — never coerced into one', async () => {
-    expect(await refusalOf(openResource({ format: 'text', via: 'inline', at: 42 }, 'r'))).toBe('malformed: resource "r" inline source: `at` must carry the text when format is text');
-    expect(await refusalOf(openResource({ format: 'bytes', via: 'inline', at: 'not bytes' }, 'r'))).toBe('malformed: resource "r" inline source: `at` must carry a Uint8Array when format is bytes');
+    expect(await refusalOf(openResource({ format: 'text', via: 'inline', at: 42 }, 'r'))).toBe('malformed: resource "r" inline source: `at` must carry the text when format is text — the definition is frozen once it is named, so pass a corrected definition as a new object');
+    expect(await refusalOf(openResource({ format: 'bytes', via: 'inline', at: 'not bytes' }, 'r'))).toBe('malformed: resource "r" inline source: `at` must carry a Uint8Array when format is bytes — the definition is frozen once it is named, so pass a corrected definition as a new object');
     // the landing both builders make answers the same thing as a sentence, never a throw
-    expect(inlineResource({ format: 'bytes', via: 'inline', at: 'nope' })).toEqual({ rejected: '`at` must carry a Uint8Array when format is bytes' });
+    expect(inlineResource({ format: 'bytes', via: 'inline', at: 'nope' })).toEqual({ rejected: '`at` must carry a Uint8Array when format is bytes — the definition is frozen once it is named, so pass a corrected definition as a new object' });
     expect(inlineResource({ format: 'text', via: 'inline', at: 'ok' })).toMatchObject({ format: 'text', body: 'ok' });
   });
 });

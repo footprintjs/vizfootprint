@@ -204,3 +204,13 @@ describe('the list is complete under rule 8: (g) and (h) merge exactly what they
     expect(canonicalDefinitionText(Object.assign(new Uint8Array([1, 2]), { extra: 1 }))).toBe(canonicalDefinitionText(new Uint8Array([1, 2])));
   });
 });
+
+describe('a raw buffer whose toJSON getter throws is still refused as bytes', () => {
+  it('the bytes sentence, not "could not be read"', () => {
+    const raw = Object.defineProperty(new ArrayBuffer(1), 'toJSON', { get: () => { throw new Error('getter'); } });
+    expect(() => canonicalDefinitionText([raw])).toThrow(`${WHO}: the value at $[0] is an ArrayBuffer (bytes), which has no canonical text; a definition holds bytes only as a Uint8Array`);
+    // any other value whose toJSON getter throws is refused as caller code that threw (rule 7)
+    expect(() => canonicalDefinitionText([Object.defineProperty({}, 'toJSON', { get: () => { throw new Error('getter'); } })])).toThrow(
+      `${WHO}: the value at $[0] could not be read: reading its toJSON method threw "getter"`);
+  });
+});
