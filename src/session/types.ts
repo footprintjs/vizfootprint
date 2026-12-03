@@ -1692,6 +1692,13 @@ export interface TableInfo {
     readonly measures: readonly string[];
     readonly at: string;
   };
+  /**
+   * Present (true) on a SOURCED table nothing on this dashboard reads: no view or layer draws it, it is not the
+   * parent of a derived table one does, and no declared relation ends at it. Every commit still stamps its version;
+   * a reader of the commit log does not mark a commit "data moved" for it (`ui` · `movedSince`), because no number
+   * on the screen came from it. Absent on every table something reads, so those rows keep their bytes.
+   */
+  readonly unread?: true;
 }
 
 export interface OverviewOptions {

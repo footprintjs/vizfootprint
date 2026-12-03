@@ -447,7 +447,7 @@ interface StatePieces {
 function finalize(p: StatePieces): SessionViewState {
   const active = activePath(p.rawCommits, p.head);
   const commits: CommitView[] = p.rawCommits.map((c) => ({
-    ...movedSince(c.data, p.sources),
+    ...movedSince(c.data, p.sources, p.tables),
     ...resourcesMovedSince(c.resources, p.resources),
     id: c.id,
     parent: c.parent,
@@ -777,6 +777,7 @@ function mapTables(raw: unknown): readonly TableView[] {
       ...(absence !== undefined ? { absence } : {}),
       declaredColumns: o.declaredColumns,
       ...(derived !== undefined ? { derived } : {}),
+      ...(o.unread === true ? { unread: true as const } : {}),
     });
   }
   return out;
@@ -921,10 +922,14 @@ function versionsLeft(stamp: Readonly<Record<string, string>>, held: Readonly<Re
   return Object.entries(stamp).flatMap(([name, from]) => (held[name] !== undefined && held[name].version !== from ? [{ name, from, to: held[name].version }] : []));
 }
 
-/** A commit true of a data version the table has since left is marked, so a number it shows is not mistaken for reproducible. */
-function movedSince(data: Readonly<Record<string, string>> | undefined, sources: Readonly<Record<string, SourceInfoView>> | undefined): Pick<CommitView, 'dataMoved' | 'moved'> {
+/**
+ * A commit true of a data version the table has since left is marked, so a number it shows is not mistaken for
+ * reproducible — but only for a table the dashboard reads: a table the wire names `unread` made no number on it.
+ */
+function movedSince(data: Readonly<Record<string, string>> | undefined, sources: Readonly<Record<string, SourceInfoView>> | undefined, tables: readonly TableView[] | undefined): Pick<CommitView, 'dataMoved' | 'moved'> {
   if (data === undefined || sources === undefined) return {};
-  const moved = versionsLeft(data, sources).map(({ name, from, to }) => ({ table: name, from, to }));
+  const unread = new Set((tables ?? []).filter((t) => t.unread === true).map((t) => t.name));
+  const moved = versionsLeft(data, sources).filter(({ name }) => !unread.has(name)).map(({ name, from, to }) => ({ table: name, from, to }));
   return { dataMoved: moved.length > 0, ...(moved.length > 0 ? { moved } : {}) };
 }
 
@@ -1176,7 +1181,8 @@ function mapReadiness(analyses: readonly unknown[] | undefined): ReadinessView[]
       missingColumns: o.missingColumns,
       selectedRows: o.selectedRows,
       minPoints: o.minPoints,
-      ...(GUARD_REASONS.has(guard) ? { guardNotJudged: guard as ReadinessView['guardNotJudged'] } : {}),
+      // a reason this build does not know still says the guard was not judged: never a bare `blocked:`
+      ...(guard === undefined ? {} : { guardNotJudged: GUARD_REASONS.has(guard) ? (guard as ReadinessView['guardNotJudged']) : 'unstated' }),
     };
   });
 }

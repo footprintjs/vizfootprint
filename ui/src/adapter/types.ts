@@ -472,6 +472,8 @@ export interface TableView {
    * through the sheet's port like any table's.
    */
   readonly derived?: { readonly of: string; readonly groupBy: readonly string[]; readonly measures: readonly string[]; readonly at: string };
+  /** A sourced table nothing on the dashboard reads (`TableInfo.unread`): its refresh marks no commit "data moved". */
+  readonly unread?: true;
 }
 
 /** What a refresh's delta says: exact by the declared row key, or a plain replace when there was no usable key. */
@@ -713,8 +715,8 @@ export interface ReadinessView {
   readonly missingColumns?: readonly string[];
   readonly selectedRows?: number;
   readonly minPoints?: number;
-  /** The `minPoints` guard could not be judged here, so the analysis is not ready: the session's reason (`AnalysisReadiness.guardNotJudged`). Absent otherwise. */
-  readonly guardNotJudged?: 'data-replaced' | 'version-unknown' | 'count-refused';
+  /** The `minPoints` guard could not be judged here, so the analysis is not ready: the session's reason (`AnalysisReadiness.guardNotJudged`), or `unstated` for a reason the wire gave that this build does not know. Absent otherwise. */
+  readonly guardNotJudged?: 'data-replaced' | 'version-unknown' | 'count-refused' | 'unstated';
 }
 
 /** Per-view visual-channel → field map (UI-0's `reencode` surface). */

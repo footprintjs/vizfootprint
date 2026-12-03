@@ -11,6 +11,7 @@ const NOT_JUDGED: Readonly<Record<NonNullable<ReadinessView['guardNotJudged']>, 
   'data-replaced': 'the data was replaced since this point',
   'version-unknown': 'this point does not record which data it saw',
   'count-refused': 'the rows could not be counted',
+  unstated: 'the session gave a reason this screen does not know',
 };
 const notJudgedText = (a: ReadinessView): string => `not judged here: ${NOT_JUDGED[a.guardNotJudged!]}, so its minimum of ${String(a.minPoints)} rows cannot be checked`;
 

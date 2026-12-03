@@ -6,7 +6,7 @@
  * which data it saw, or a count the engine refused), the panel says so in
  * words and draws no run button — carried from a real session through the
  * adapter, and from the wire (`mapPollState`), where an unknown reason is
- * dropped.
+ * still said in general words (`unstated`), never as an empty `blocked:`.
  */
 import { describe, expect, it, afterEach } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
@@ -54,11 +54,17 @@ describe('the readiness panel at a position whose minimum could not be checked',
     expect(container.querySelector('[data-analysis="reg"] .vzf-blocked')?.textContent).toBe('not judged here: the data was replaced since this point, so its minimum of 2 rows cannot be checked');
   });
 
-  it('the words for each reason, and a polled reason this build does not know is dropped', () => {
+  it('the words for each reason; a polled reason this build does not know still says the guard was not judged, never a bare "blocked:"', () => {
     const base = { records: [], cursor: null, head: null };
-    const row = (guardNotJudged: unknown) => mapPollState({ ...base, analyses: [{ id: 'reg', kind: 'transform', produces: 'evidence', ready: false, minPoints: 4, guardNotJudged }] } as never).readiness[0]!;
-    expect(row('nonsense')).not.toHaveProperty('guardNotJudged');
-    for (const [reason, words] of [['version-unknown', 'this point does not record which data it saw'], ['count-refused', 'the rows could not be counted']] as const) {
+    const row = (guardNotJudged?: unknown) => mapPollState({ ...base, analyses: [{ id: 'reg', kind: 'transform', produces: 'evidence', ready: false, minPoints: 4, ...(guardNotJudged === undefined ? {} : { guardNotJudged }) }] } as never).readiness[0]!;
+    expect(row('nonsense').guardNotJudged).toBe('unstated');
+    expect(row(42).guardNotJudged).toBe('unstated');
+    expect(row()).not.toHaveProperty('guardNotJudged');
+    for (const [reason, words] of [
+      ['version-unknown', 'this point does not record which data it saw'],
+      ['count-refused', 'the rows could not be counted'],
+      ['nonsense', 'the session gave a reason this screen does not know'],
+    ] as const) {
       const { container } = render(<ReadinessPanel analyses={[row(reason)]} onAnalyze={() => {}} />);
       expect(container.querySelector('.vzf-blocked')?.textContent).toBe(`not judged here: ${words}, so its minimum of 4 rows cannot be checked`);
       cleanup();

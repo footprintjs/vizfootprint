@@ -77,7 +77,7 @@ import type { ActorMeta, CauseClause } from '../selection/index.js';
 import { absenceByTable, mintedTables, type AggregateDecl, type BuiltinAnalysisContext } from '../def/builtinAnalyses.js';
 // The OTHER door to a computed table: which DECLARED table an act fills, and the sentence a read
 // of one gets before the act runs (`../def/actFilled.ts` — the ONE owner of both).
-import { tableFilledBy } from '../def/actFilled.js';
+import { actFilledTables, tableFilledBy } from '../def/actFilled.js';
 // GUARD 2, asked at the act's landing exactly as the carrier doors ask it (`../def/declaredTable.ts`).
 import { notTheDeclaredTable } from '../def/declaredTable.js';
 import { registerAnalysisSlot } from '../def/register.js';
@@ -2137,7 +2137,31 @@ class InteractionSessionImpl implements InteractionSession {
 
   /** Every table visible at the cursor as the def and the acts state it — the Sources rows (`./tablesInfo.ts`), branch-scoped. */
   private effectiveTablesOf(): readonly TableInfo[] {
-    return tablesInfoOf(this.runtime, [...this.derivedTablesAt().values()], [...this.filledTablesAt().values()]);
+    const read = this.tablesTheDashboardReads();
+    return tablesInfoOf(this.runtime, [...this.derivedTablesAt().values()], [...this.filledTablesAt().values()])
+      .map((t) => (this.runtime.sources[t.name] !== undefined && !read.has(t.name) ? { ...t, unread: true as const } : t));
+  }
+
+  /**
+   * The tables this dashboard reads at all: every view's and layer's table, the parent of every derived or
+   * act-filled table one of those is (to its root), and both ends of every declared relation. The parent is the
+   * DEFINITION's (the analysis that mints or fills the table, and the table it declares), so a refresh that drops
+   * a derived table still counts its base as read; one landed at the cursor answers where the def names none.
+   * Every table a count reads at a position (`tablesReadBy`: the view's table and the sources its clauses
+   * travelled from, which are relation ends) is in it; a sourced table outside it is `TableInfo.unread`.
+   */
+  private tablesTheDashboardReads(): Set<string> {
+    const { def } = this.runtime;
+    const read = new Set([...this.runtime.views].flatMap(([viewId, v]) => [this.tableFor(viewId), ...(v.layers ?? []).map((l) => l.table)]));
+    for (const r of this.runtime.relations) read.add(r.from.table).add(r.to.table);
+    const [minted, filled] = [mintedTables(def), actFilledTables(def)];
+    const declared = (t: string): unknown => (def.analyses as Record<string, { table?: unknown }> | undefined)?.[minted.get(t)?.analysisId ?? filled.get(t) ?? '']?.table;
+    const parentOf = (t: string): string | undefined => {
+      const p = declared(t);
+      return typeof p === 'string' ? p : (this.derivedTablesAt().get(t)?.of ?? this.filledTablesAt().get(t)?.of);
+    };
+    for (const t of [...read]) for (let p = parentOf(t); p !== undefined && !read.has(p); p = parentOf(p)) read.add(p);
+    return read;
   }
 
   /**

@@ -901,7 +901,10 @@ whole is read again. A `viewQuery` window there serves today's rows under that
 position's clauses and lists the same tables in `notJudged` (the sheet does
 not withhold its grid). At the head nothing changes; behind it over the same
 data the answer is byte-identical to one from before this rule except for the
-stamp itself, which now names every sourced table (`pastCounts.bytes.test.ts`,
+stamp itself, which now names every sourced table, a `minPoints` analysis
+whose count the engine refused (not `ready`, `count-refused`, at every
+position), and `unread: true` on the `tables` row of a sourced table nothing
+on the dashboard reads (`pastCounts.bytes.test.ts`,
 `pastCounts.relation.test.ts`); live and replay agree
 (`pastCounts.property.test.ts`, `pastCounts.relation.property.test.ts`).
 
@@ -911,8 +914,18 @@ version to compare and is read as before. A table a host answers through
 before, over the rows it answers now, with nothing to say they moved. Still
 open, served over today's rows with no mark: `compare` (a count at a named
 commit), `findInView`, `selectedRows()`, and the sheet's block cache and HTTP
-sheet (which drop a window's mark). A growing log replayed over different data
-that still grows cannot be told from growth by the version alone. A replay ends
+sheet (which drop a window's mark); a plain `rows` table rebuilt with other
+rows and the log replayed over it is served unmarked, as before (it has no
+version). A growing log replayed over different data that still grows cannot
+be told from growth by the version alone.
+
+The record stamps every sourced table, but the screen's commit log marks a
+commit `dataMoved` only for a table the dashboard reads
+(`tablesTheDashboardReads`: every view's and layer's table, the declared
+parent of a derived or act-filled table one of those is, both ends of every
+declared relation). A sourced table outside it is `TableInfo.unread`; every
+table a count reads at a position is inside it, because a travelled source is
+a relation's end. A replay ends
 on the last lineage it landed (the exported log does not carry the path), so a
 replayed session can stand on another head than the live one; on the same head
 the two serve the same.

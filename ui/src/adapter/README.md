@@ -472,8 +472,16 @@ it; the demo agent's state does not yet.
 
 The same reading carries `ReadinessView.guardNotJudged` (`mapReadiness`): an
 analysis whose `minPoints` floor could not be checked because the count could
-not be read (`data-replaced`, `version-unknown`, `count-refused`). Only those
-three words are carried; the readiness panel then says why and offers no run.
+not be read (`data-replaced`, `version-unknown`, `count-refused`). A value
+this build does not know is carried as `unstated`, so the panel still says the
+minimum was not judged (in general words) and never prints an empty
+`blocked:`; the readiness panel then says why and offers no run.
+
+A commit's `dataMoved` / `moved` (`movedSince`) names a table only when the
+dashboard reads it: a table row the wire marks `unread` (`TableInfo.unread`: a
+sourced table no view or layer draws, that is no derived table's parent and no
+end of a declared relation) never marks a commit, although every commit stamps
+its version. A wire with no `tables` is read as before.
 
 ---
 
