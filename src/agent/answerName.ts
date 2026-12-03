@@ -21,9 +21,12 @@
  *
  * WHAT THE NAME IS: the length of the content's stable text, and the
  * repository's one hash over it (`../source/hash.ts`, FNV-1a, 32 bits), in the
- * words an inline payload's version already uses. It tells two answers apart.
- * It is not a cryptographic hash, and it is no defence against a caller who
- * builds a held answer on purpose: the held answer is the caller's own value.
+ * words an inline payload's version already uses. It catches a held answer
+ * that is the wrong one by mistake, and it does not stop intent: it is a
+ * 32-bit check, so two different answers of one length share a name by chance
+ * about once in 4.3 billion pairs, and on purpose whenever someone who writes
+ * one free text of an answer (a bookmark label, a note) chooses it to
+ * (`README.md`, "What the name is").
  *
  * WHAT IT READS: every part of the value, at every depth, by ordinary property
  * reads, as `stableJson` makes them. It is meant for plain data, such as the

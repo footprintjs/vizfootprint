@@ -50,7 +50,7 @@ describe('the name of an answer', () => {
 
   it('a name is read as one only in the words `answerName` writes', () => {
     for (const name of ['a-1-00000000', 'a-48-ababcc1e', 'a-1048576-ffffffff', 'a-9007199254740991-0123abcd']) expect([name, isAnswerName(name)]).toEqual([name, true]);
-    for (const not of [undefined, null, 7, {}, ['a-1-00000000'], '', 'a-', 'a-0-00000000', 'a-01-00000000', 'a-1-0000000', 'a-1-000000000', 'a-1-0000000G', 'A-1-00000000',
+    for (const not of [undefined, null, 7, {}, ['a-1-00000000'], '', 'a-', 'a-0-00000000', 'a-01-00000000', 'a-1-0000000', 'a-1-000000000', 'a-1-0000000G', 'a-1-0000000A', 'A-1-00000000',
       'o-00000000', ' a-1-00000000', 'a-1-00000000 ', 'a-1-00000000\n', 'a-12345678901234567-00000000']) expect([not, isAnswerName(not)]).toEqual([not, false]);
     // a long string is not read to its end: 2,000,000 characters cost what 20 do
     const long = `a-${'9'.repeat(2_000_000)}`;

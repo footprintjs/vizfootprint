@@ -618,7 +618,8 @@ after the example.
   (a Proxy, whatever it throws) is refused in a sentence. Then, for a delta
   that passed every check on that copy, from the name of the held answer, and
   naming reads the held answer itself: every part of it at every depth, by
-  ordinary property reads, the way `JSON.stringify` reads a value. A getter on
+  ordinary property reads, much as `JSON.stringify` reads a value (one
+  difference: the stable text leaves a hole in a list out). A getter on
   a part is run there, a part that throws is refused in a sentence, and so is
   an answer nested too deep to walk. The answer is then built from the two
   values as they were handed in, which is one more read of both: a live object
@@ -674,17 +675,25 @@ same way, and rebuilds only when the two names are equal.
   that port keeps for it, and an answer this door rebuilt from an earlier
   delta. Equal content has one name whichever port served it: an answer read
   through another port of the session, or from another dashboard that stands
-  in the same state, is the same answer, and the door admits a delta over it.
+  in the same state, has the same name. The door admits a delta over it when
+  the position is equal too, which holds between ports with no read grant. A
+  port with a read grant issues its own positions, so an equal answer read
+  through another port is refused there by the position check.
   Everything else is content. A port opened with `selectionActors` says who
   made each selection, so its answer is another answer once a selection
   exists.
 - **What the name is.** `a-<length>-<hash>`: the length of the content's
   stable text (`../source/stableJson.ts`) and the repository's one hash over
-  it (FNV-1a, 32 bits, `../source/hash.ts`). It tells two answers apart. It is
-  not a cryptographic hash: two different answers of one length can share a
-  name, and over such a pair the door would admit the wrong one. It is no
-  defence against a caller who builds a held answer on purpose either: the
-  held answer is the caller's own value.
+  it (FNV-1a, 32 bits, `../source/hash.ts`). It catches a held answer that is
+  the wrong one by mistake, and it does not stop intent. It is a 32-bit check,
+  not a cryptographic hash. By chance, two different answers of one length
+  share a name about once in 4.3 billion pairs (measured: 1,048,576 labels
+  gave 113 to 135 shared hashes, where an even 32-bit hash gives 128), and
+  over such a pair the door would admit the wrong one. On purpose it is easy:
+  whoever writes one free text the answer carries (a bookmark label, a note, a
+  path name) and knows the rest of both answers can choose that text so the
+  two share a name; a search found such a label in 64 ms. A caller who builds
+  a held answer by hand can do the same.
 - **What it costs.** A whole answer gains no field, and nothing is named when
   one is served. A port names its base once for each delta it serves (a
   budgeted port twice: it also checks the delta it is about to send through
