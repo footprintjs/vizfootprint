@@ -39,7 +39,9 @@ const OPEN: Node = { properties: {}, closed: false };
 function plainObject(value: unknown): value is Record<string, unknown> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
   const prototype: unknown = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
+  // No prototype, or a prototype that has none itself: that is `Object.prototype`, in this realm
+  // and in any other (a `vm` context, an iframe), where JSON is parsed into plain objects too.
+  return prototype === null || Object.getPrototypeOf(prototype) === null;
 }
 
 /**

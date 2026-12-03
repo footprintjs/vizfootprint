@@ -18,6 +18,7 @@
  * | agent port, `acts`           | whats_here `{ of: ['acts'] }`          | yes, its own check first    | refused `{ status: 'unavailable' }`  | the same                         |
  * | agent port, `overviewMaxBytes` | whats_here                           | yes, its own branch         | refused `OVERVIEW_REPLY_UNAVAILABLE` | the same (the reply must fit the byte cap) |
  * | agent port, `pathEventPaging` | paths `{ action: 'events' }`          | yes, its own check first    | refused `PATH_EVENTS_UNAVAILABLE`    | the same                         |
+ * | agent port, `pathEventPaging` | paths with no own `action` value      | yes, its own check first    | refused `PATH_EVENTS_UNAVAILABLE`    | the same                         |
  * | agent port, `pathEventPaging` | paths, any other action               | yes                         | ignored                              | refused, sentence (`after` and `max` are listed on this port only) |
  * | agent port, `selectionHistory` | selection_changes                    | yes, its own branch         | refused in one fixed sentence        | the same                         |
  * | MCP server                   | every tool above                       | yes (`selection_changes`: its own reader) | as the agent port       | as the agent port                |
@@ -34,6 +35,7 @@
  * | `undefined`                                        | a call with no arguments                       | the same                              |
  * | `null`                                             | read as `{}`                                   | refused in words                      |
  * | an array, string, number, boolean, function        | read like an object (`whats_here` served)      | refused in words                      |
+ * | a plain object of another realm (`vm`, an iframe)  | served                                         | the same                              |
  * | a class instance, a `Map`, a `Date`                | its own and inherited names read               | refused in words                      |
  * | a plain object whose prototype carries names       | the inherited names READ and obeyed            | refused in words (not a plain object) |
  * | an own key `__proto__` or `constructor`            | ignored                                        | refused: not listed                   |
@@ -47,6 +49,7 @@
  * belongs to which verb, so this change holds the top level; "an argument its
  * verb does not read is refused" is a second job.
  */
+import { runInNewContext } from 'node:vm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { vizAsTools } from 'vizfootprint/agent';
 import { openDoors, sessionState } from './doors.coverage.helpers.mjs';
@@ -160,8 +163,9 @@ describe('the names come from the menu this port serves', () => {
     expect((await paging.call('viz.paths', { action: 'list', bogus: 1 })).detail).toBe(
       'viz.paths does not take the argument "bogus". It takes only: action, name, newName, commitId, includeArchived, after, max. The call was refused and nothing was changed.',
     );
-    // a path-event page keeps the fixed words it refused in before
+    // a path-event page keeps the fixed words it refused in before, and so does a call with no `action` on this port
     expect(await paging.call('viz.paths', { action: 'events', after: 'x', max: 1, bogus: 1 })).toEqual({ ok: false, reason: 'PATH_EVENTS_UNAVAILABLE' });
+    expect(await paging.call('viz.paths', { bogus: 1 })).toEqual({ ok: false, reason: 'PATH_EVENTS_UNAVAILABLE' });
   });
 
   it('a caller that edits the menu it was handed does not widen what the port takes', async () => {
@@ -213,6 +217,17 @@ describe('what counts as an argument', () => {
       'viz.dispatch takes its arguments as one plain object and received an object that is not a plain object. The call was refused and nothing was changed.',
     );
     expect(await landed(session)).toEqual({ ...before, bookmarks: before.bookmarks + 1 });
+  });
+
+  it('a plain object parsed in another realm is served as on main; a class instance of that realm is refused', async () => {
+    const { session, call } = door('agent port, names: api-safe');
+    const before = session.bookmarks().length;
+    expect(await call('bookmark', runInNewContext('JSON.parse(\'{"label":"from another realm"}\')'))).toMatchObject({ ok: true, bookmark: { label: 'from another realm' } });
+    expect(session.bookmarks()).toHaveLength(before + 1);
+    expect((await call('bookmark', runInNewContext('new (class Arguments { label = "x"; })()'))).detail).toBe(
+      'bookmark takes its arguments as one plain object and received an object that is not a plain object. The call was refused and nothing was changed.',
+    );
+    expect(session.bookmarks()).toHaveLength(before + 1);
   });
 
   it('a Proxy that answers honestly is read as the data it shows: its `get` trap never runs', async () => {

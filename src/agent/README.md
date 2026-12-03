@@ -696,8 +696,9 @@ argument checking can touch more than one file: read the table first.
 One check comes before any of those: a tool takes only the arguments its
 menu entry lists (`toolArguments/`). A call with any other argument is
 refused whole, and what a tool is handed is a new plain object. Four routes
-had a stricter check of their own before this one existed and keep it, with
-its own words; `toolArguments/README.md` names them. `fork`, `bookmark` and
+of this port had a check of their own before this one existed and keep it,
+with its own words: the budgeted `whats_here`, an acts page, a path-event
+page and `selection_changes`. `toolArguments/README.md` has the table. `fork`, `bookmark` and
 `declare_analysis` hand `dispatch` their own verb and their listed arguments,
 each read by name (`toolCall/ownVerb.ts`).
 

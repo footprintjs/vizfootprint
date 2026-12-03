@@ -4,6 +4,7 @@
  * written for the test. `places.test.mjs` fails the day a served schema states
  * one where this walker does not reach.
  */
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { admit, walked } from './admit.js';
 
@@ -74,6 +75,23 @@ describe('what stands in place of the arguments', () => {
     [Object.create({ label: 'x' }), 'an object that is not a plain object'],
   ])('%s is refused as %s', (value, received) => {
     expect(admit(TOP, value)).toEqual({ refused: { why: 'not-plain', at: [], received } });
+  });
+
+  it('a plain object of another realm is a plain object; a class instance or a Map of another realm is not', () => {
+    const foreign = runInNewContext('JSON.parse(\'{"label":"x"}\')') as object;
+    expect(Object.getPrototypeOf(foreign)).not.toBe(Object.prototype);
+    const admitted = admit(TOP, foreign);
+    expect(admitted).toEqual({ args: { label: 'x' } });
+    expect('args' in admitted && Object.getPrototypeOf(admitted.args)).toBe(Object.prototype);
+    for (const source of ['new Map([["label", "x"]])', 'new (class Arguments { label = "x"; })()', 'Object.create({ label: "x" })', '[]']) {
+      expect(admit(TOP, runInNewContext(source)), source).toMatchObject({ refused: { why: 'not-plain', at: [] } });
+    }
+  });
+
+  it('a name on a prototype that has no prototype is inherited all the same: not an argument, not read, not handed on', () => {
+    const root = Object.assign(Object.create(null) as object, { verb: 'select' });
+    const value = Object.assign(Object.create(root) as object, { label: 'x' });
+    expect(admit(TOP, value)).toEqual({ args: { label: 'x' } });
   });
 
   it('never runs a getter: a property that holds no plain value is refused by name', () => {

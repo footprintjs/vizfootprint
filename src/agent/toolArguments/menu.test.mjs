@@ -5,7 +5,12 @@
  *   (b) the same call with one unlisted argument is refused and changes nothing;
  *   (c) a refusal that says which names the tool takes says exactly the names
  *       its served schema lists;
- *   (d) no value a caller can hand over makes the door throw.
+ *   (d) no value a caller hands over IN PLACE OF THE ARGUMENTS makes the door
+ *       throw: the door refuses in words.
+ *
+ * (d) is about the arguments value itself and its top-level names. A value
+ * UNDER a listed name is handed on as it was received, and the tool that
+ * reads it can still throw: `knownLimit.test.mjs` pins two such calls.
  *
  * The tools are read from each door's own `tools()`, so a tool added to a menu
  * is covered the day it is served. The doors themselves are listed in
@@ -13,7 +18,7 @@
  */
 import { afterAll, describe, expect, it } from 'vitest';
 import { admit } from './admit.js';
-import { openDoors, refused, UNLISTED } from './doors.coverage.helpers.mjs';
+import { listed, openDoors, refused, sample, UNLISTED } from './doors.coverage.helpers.mjs';
 
 const EXTRA = 'notAnArgumentOfAnyTool';
 /** Every refusal the agent port's admission writes ends with this sentence, and nothing else the port says does. */
@@ -22,16 +27,7 @@ const ADMISSION = 'The call was refused and nothing was changed.';
 const doors = await openDoors();
 afterAll(() => { for (const door of doors) door.close?.(); });
 
-const listed = (tool) => Object.keys(tool.inputSchema.properties ?? {});
 const send = (door, args) => (door.json ? JSON.stringify(args) : args);
-
-/** A value of the kind a listed property asks for. Admission reads names only, so any value would do. */
-function sample(schema) {
-  if (schema.const !== undefined) return schema.const;
-  if (schema.enum) return schema.enum[0];
-  const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
-  return { string: 'x', integer: 1, number: 1, boolean: true, array: [], object: {} }[type] ?? 'x';
-}
 
 /** Is this the agent port's refusal of an unlisted argument? Then it must name `name` and the schema's own list. */
 function expectUnlistedSentence(result, tool, name) {

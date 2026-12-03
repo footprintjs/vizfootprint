@@ -240,6 +240,17 @@ export async function openDoors() {
   ]);
 }
 
+/** The names a tool's served schema lists. */
+export const listed = (tool) => Object.keys(tool.inputSchema.properties ?? {});
+
+/** A value of the kind a listed property asks for. Admission reads names only, so any value would do. */
+export function sample(schema) {
+  if (schema.const !== undefined) return schema.const;
+  if (schema.enum) return schema.enum[0];
+  const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
+  return { string: 'x', integer: 1, number: 1, boolean: true, array: [], object: {} }[type] ?? 'x';
+}
+
 /** What a refusal looks like at any of the doors. */
 export const refused = (result) => result?.ok === false || result?.status === 'unavailable';
 

@@ -36,10 +36,13 @@ dropped in silence: the caller is told its argument had no effect.
   handed changes nothing: it is a copy.
 - **What an argument is.** The own enumerable string keys of one plain object,
   which is what would cross a wire as JSON. `undefined` is a call with no
-  arguments. `null`, an array, a string, a number, a class instance, a `Map`,
-  and an object whose prototype is not `Object.prototype` or `null` are refused
-  in words. An inherited name, a non-enumerable property and a symbol key are
-  not arguments: they are not read and not handed on.
+  arguments. A plain object has no prototype, or a prototype that has none
+  itself: that is `Object.prototype`, in this realm and in any other, so an
+  object parsed from JSON in a `vm` context or an iframe is served. `null`, an
+  array, a string, a number, a class instance, a `Map` and an object made with
+  `Object.create(someObject)` are refused in words. An inherited name, a
+  non-enumerable property and a symbol key are not arguments: they are not
+  read and not handed on.
 - **Names only.** The walker does not check a type, `required`, an enum or
   which verb an argument belongs to. Each tool keeps those checks.
 - **Every depth the schema states it, through `properties`.** A closed object
@@ -51,9 +54,14 @@ dropped in silence: the caller is told its argument had no effect.
   place the walker does not reach.
 - **Plain data comes out.** A tool gets a new object built from what was read
   here, so it meets no getter, no Proxy trap and no prototype. A getter under a
-  listed name is refused without being run. A value under a listed name is
-  handed on as it is where the schema lists no names for it: a getter deep
-  inside `spec` or `record` is outside this rule.
+  listed name is refused without being run. `handedCopy.test.mjs` holds every
+  route of every menu to it: a Proxy whose `get` trap throws or lies, or that
+  serves a name it hides, behaves as the plain copy of its own data.
+- **Names, not values: the known limit.** A value under a listed name is
+  handed on as it was received where the schema lists no names for it. A
+  getter inside `target` or `spec`, or a `record` of a shape `describe` does
+  not expect, still makes its tool throw out of `call`.
+  `knownLimit.test.mjs` pins two such calls for the task that fixes them.
 - **Never throws.** A Proxy whose traps throw and a revoked Proxy are refused
   in words.
 
@@ -76,10 +84,19 @@ and nothing else. The identity check still runs first and still files its own
 |---|---|---|
 | `whats_here` on a port with `overviewMaxBytes` | `OVERVIEW_REPLY_UNAVAILABLE` | every reply on that route must fit the byte cap |
 | `whats_here` `{ of: ['acts'] }` on a port with `acts` | `{ status: 'unavailable' }` | the acts page says nothing about why |
-| `paths` `{ action: 'events' }` on a port with `pathEventPaging` | `PATH_EVENTS_UNAVAILABLE` | the same |
+| `paths` `{ action: 'events' }`, and `paths` with no own `action` value, on a port with `pathEventPaging` | `PATH_EVENTS_UNAVAILABLE` | the same |
 | `selection_changes` | one fixed sentence | a host may forward `read()` without the port |
-| the browser tools, the walk selection reader, recent acts | `unavailable` | each is its own door with its own bound on bytes |
+| the browser tools | `unavailable` | its own door with its own bound on bytes |
+| the walk selection reader | `WALK_SELECTION_UNAVAILABLE` | the same |
+| recent acts | `unavailable` | the same |
 | point approval's `dispatch` | `POINT_APPROVAL_UNAVAILABLE` | it reads its names through `admit` and keeps its one answer |
+
+That is four routes of the agent port and four other doors. On a port with
+`acts` or `pathEventPaging` the older page check reads the caller's object
+before admission reads it again. An object that changes its answer between
+the two reads (a Proxy with a `getOwnPropertyDescriptor` trap) can show each a
+different listed value of the same tool. Reading once is part of the job
+below.
 
 Each of these but point approval holds its names in its own code, written
 before this folder. `menu.test.mjs` sends every tool of every door one
