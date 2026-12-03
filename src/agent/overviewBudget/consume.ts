@@ -1,3 +1,5 @@
+import { declaredUnchanged, omittedRows, sameSession } from '../admitDelta.js';
+import { asPlainObject as object } from '../plainObject.js';
 import type { ApplyResult } from '../narrow.js';
 import type { Reply } from './wire.js';
 
@@ -6,8 +8,6 @@ type Overlay = (previous: Reply, delta: Reply) => ApplyResult;
 const refusal = (): ApplyResult => ({
   ok: false, detail: 'The held overview does not match this reply. Request a fresh unrestricted overview.',
 });
-const object = (value: unknown): Reply | undefined =>
-  value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Reply : undefined;
 const position = (value: unknown): value is string =>
   typeof value === 'string' && /^r-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value);
 function complete(value: Reply): boolean {
@@ -29,12 +29,9 @@ export function consumeOverview(previous: Reply | undefined, reply: Reply, overl
   if (reply.ok !== true || reply.overviewCoverage !== 'delta' || since?.served !== 'delta' ||
       !previous || !complete(previous) || Object.hasOwn(previous, 'since')) return refusal();
   const held = object(previous.basis);
-  if (!held || !position(held.readPosition) || held.session !== next.session || held.revision !== next.revision) {
-    return refusal();
-  }
+  if (!held || !position(held.readPosition) || !sameSession(held, next)) return refusal();
   if (held.readPosition !== since.requested) return refusal();
-  if (Object.hasOwn(reply, 'omitted') &&
-      (!Array.isArray(reply.omitted) || reply.omitted.some(row => object(row)?.reason !== 'unchanged-since'))) return refusal();
+  if (!omittedRows(reply)?.every(declaredUnchanged)) return refusal();
 
   const applied = overlay(previous, reply);
   if (!applied.ok) return refusal();
