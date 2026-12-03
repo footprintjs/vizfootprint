@@ -39,14 +39,15 @@ stored:  text "3 orders came from the South."   refs [{ span: [0, 8], commit: 's
 
 **Editing gives the notation back.** Opening a note writes each ref whose words are not a bare mention of its target as `[words](target)`, built from the record, so a note the analyst wrote opens the way a person types one. Literal brackets in stored words are escaped (`\[`), and so is a backslash before a `#` or `@`, so nothing turns into a link by itself. A renamed bookmark or saved selection is written by the name that reaches it now.
 
-**A note that opens can be saved unchanged.** Every mention-shaped word the note leaves unlinked opens escaped (`ranked \#1 in sales`, `see \#s12`), because unescaped the save would link it or refuse it; the backslash is the honest price of a `#` that is not a link.
+**A note that opens can be saved unchanged, except for what a line named when it opened.** Every mention-shaped word the note leaves unlinked opens escaped (`ranked \#1 in sales`, `see \#s12`), because unescaped the save would link it or refuse it; the backslash is the honest price of a `#` that is not a link.
 
-**Saving an opened note unchanged sends the same text and refs, except a check the door refuses, which the cell names before the save** (see "A check the note already carried").
+**A link whose target no typed name reaches opens as plain words, with a line that names it, and the save keeps the words without it.** That is a commit this log does not hold, a bookmark no longer held, or one whose only name a saved selection takes or a link cannot type (`a]b`, after a rename). The line sits with the checks, in their words: "“@Gone”: the link it carried to bookmark “b9” cannot be kept: no name a link can type reaches it here; saving keeps the words without it". Nothing is rewritten until you save; Cancel leaves the note as it was.
 
-**A note the notation cannot say does not open for editing.** That covers three cases:
-- two refs that overlap (the library accepts them from an agent, and a typed link cannot sit inside another);
-- a link across a line;
-- a target no typed name reaches (a commit this log does not hold, a bookmark no longer held, or one whose name a saved selection takes), since a save of it would be refused too.
+**Saving an opened note unchanged sends the same text and refs, except a link or a check the door refuses, which the cell names before the save** (see "A check the note already carried").
+
+**A note the notation cannot say does not open for editing.** That covers two cases:
+- two links that overlap (the library accepts them from an agent, and a typed link cannot sit inside another);
+- a link across a line.
 
 The cell says which one in a sentence. What a person can still do with such a note: read it, click each cited phrase (a click seeks the commit or applies the saved selection), and Remove it. What they cannot do: edit its words in this cell. To write it again, Remove it and type a new note.
 

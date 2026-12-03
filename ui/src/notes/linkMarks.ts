@@ -32,19 +32,29 @@ export interface LinkMark {
 
 const FRESH: LinkMark = { checked: false };
 
-/** A note opened for editing: its typed words and a mark per link, or the writer's sentence when it cannot open. */
-export type OpenedDraft = { readonly ok: true; readonly typed: string; readonly marks: readonly LinkMark[] } | { readonly ok: false; readonly sentence: string };
+/** A stored link the draft opened without: no typed name reaches its target here, so its words are plain words and a save leaves it off. */
+export interface DroppedLink {
+  readonly words: string;
+  readonly ref: ProseRefView;
+}
+
+/**
+ * A note opened for editing: its typed words, a mark per link, and the links it opened without (each named by the
+ * cell before any save) — or the writer's sentence when it cannot open.
+ */
+export type OpenedDraft = { readonly ok: true; readonly typed: string; readonly marks: readonly LinkMark[]; readonly dropped: readonly DroppedLink[] } | { readonly ok: false; readonly sentence: string };
 
 /** Open stored words for editing: each ref's mark remembers it, checked when it carries a check the door would keep. */
 export function openDraft(text: string, refs: readonly ProseRefView[], world: MentionWorld, tables?: readonly string[]): OpenedDraft {
   const out = unparseLinks(text, refs, world);
   if (!out.ok) return out;
+  const dropped = (out.dropped as readonly ProseRefView[]).map((ref): DroppedLink => ({ words: text.slice(ref.span[0], ref.span[1]), ref }));
   // the writer hands the refs back in the order it wrote them, which is the order the reader finds the links in: it leaves no other link
   const marks = (out.refs as readonly ProseRefView[]).map((ref): LinkMark => {
     const words = text.slice(ref.span[0], ref.span[1]);
     return { from: { words, ref }, checked: ref.claim !== undefined && storedCheckFault(ref, words, tables) === undefined };
   });
-  return { ok: true, typed: out.typed, marks };
+  return { ok: true, typed: out.typed, marks, dropped };
 }
 
 /** A link's identity for the diff: its target as typed and its words. */

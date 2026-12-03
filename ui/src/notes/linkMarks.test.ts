@@ -43,14 +43,18 @@ describe('openDraft', () => {
   it('opens each ref with its mark, checked when it carries a claim; refuses with the writer\'s sentence', () => {
     const claim = { measure: 'rows' as const, value: 3 };
     const opened = openDraft('3 orders and #s2', [{ span: [13, 16], commit: 's2' }, { span: [0, 8], commit: 's1', claim }], WORLD);
-    expect(opened).toEqual({ ok: true, typed: '[3 orders](#s1) and #s2', marks: [{ from: { words: '3 orders', ref: { span: [0, 8], commit: 's1', claim } }, checked: true }, { from: { words: '#s2', ref: { span: [13, 16], commit: 's2' } }, checked: false }] });
+    expect(opened).toEqual({ ok: true, typed: '[3 orders](#s1) and #s2', marks: [{ from: { words: '3 orders', ref: { span: [0, 8], commit: 's1', claim } }, checked: true }, { from: { words: '#s2', ref: { span: [13, 16], commit: 's2' } }, checked: false }], dropped: [] });
     expect(openDraft('ab', [{ span: [0, 2], commit: 's1' }, { span: [1, 2], commit: 's2' }], WORLD)).toMatchObject({ ok: false, sentence: expect.stringContaining('overlap') });
   });
   it('a stored check the door would not keep opens unchecked; an unlinked word opens escaped and takes no mark', () => {
     const ref = { span: [0, 8] as const, commit: 's1', claim: { measure: 'rows' as const, value: 3 } };
     expect(openDraft('5 orders', [ref], WORLD)).toMatchObject({ ok: true, marks: [{ checked: false }] }); // the words do not state 3
     expect(openDraft('3 orders', [ref], WORLD, ['a', 'b'])).toMatchObject({ ok: true, marks: [{ checked: false }] }); // several tables, no table named
-    expect(openDraft('ranked #1 and 3 orders', [{ ...ref, span: [14, 22] }], WORLD)).toEqual({ ok: true, typed: 'ranked \\#1 and [3 orders](#s1)', marks: [{ from: { words: '3 orders', ref: { ...ref, span: [14, 22] } }, checked: true }] });
+    expect(openDraft('ranked #1 and 3 orders', [{ ...ref, span: [14, 22] }], WORLD)).toEqual({ ok: true, typed: 'ranked \\#1 and [3 orders](#s1)', marks: [{ from: { words: '3 orders', ref: { ...ref, span: [14, 22] } }, checked: true }], dropped: [] });
+  });
+  it('a link no typed name reaches opens as plain words, handed back with its words for the cell to name; the others keep their marks', () => {
+    const gone = { span: [4, 9] as const, bookmark: 'b9', claim: { measure: 'rows' as const, value: 3 } };
+    expect(openDraft('see @Gone and 3 orders', [gone, { span: [14, 22], commit: 's1' }], WORLD)).toEqual({ ok: true, typed: 'see \\@Gone and [3 orders](#s1)', marks: [{ from: { words: '3 orders', ref: { span: [14, 22], commit: 's1' } }, checked: false }], dropped: [{ words: '@Gone', ref: gone }] });
   });
 });
 

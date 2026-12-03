@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * The checks fieldset: every line a stored check that cannot be kept shows,
- * and the one several-tables line (the cell tests drive the rest through a
+ * the line for a link the draft opened without, and the one several-tables line (the cell tests drive the rest through a
  * real session, `./NoteCell.links.test.tsx`).
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -33,5 +33,9 @@ describe('NumberChecks', () => {
   it('a check that already names one of several tables keeps its box, which says the table', () => {
     expect(lines('[3 orders](#s1)', [{ span: [0, 8], commit: 's1', claim: { measure: 'rows', value: 3, table: 'stores' } }], ['orders', 'stores'])).toEqual(['check this number: 3 in “3 orders” on table “stores”']);
     expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
+  });
+  it('names each link the draft opened without, first, by its target\'s kind and id; with nothing else to say, the lines stand alone', () => {
+    const { container } = render(<NumberChecks links={[]} marks={[]} dropped={[{ words: 'coast', ref: { span: [0, 5], saved: 'p9' } }]} onToggle={() => undefined} />);
+    expect([...container.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['“coast”: the link it carried to saved selection “p9” cannot be kept: no name a link can type reaches it here; saving keeps the words without it']);
   });
 });

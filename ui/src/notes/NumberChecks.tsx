@@ -9,12 +9,14 @@
  * yet: one line says so in place of every box.
  *
  * A check the note already carried that a save cannot keep is named here,
- * one line per link, before any save (`./storedCheck.ts`).
+ * one line per link, before any save (`./storedCheck.ts`), and so is a link
+ * the note opened without because no typed name reaches its target
+ * (`./linkMarks.ts` · `openDraft`): saving keeps its words without it.
  */
 import type { JSX } from 'react';
 import type { TypedLink } from 'vizfootprint/prose';
 import { offerFor } from './linkMarks.js';
-import type { LinkMark } from './linkMarks.js';
+import type { DroppedLink, LinkMark } from './linkMarks.js';
 import { storedCheckFault } from './storedCheck.js';
 import type { StoredCheckFault } from './storedCheck.js';
 
@@ -42,18 +44,28 @@ function notKept(fault: StoredCheckFault): string {
   }
 }
 
+/** A link's target as the line names it: its kind and its id. */
+const targetOf = ({ ref }: DroppedLink): string => (ref.commit !== undefined ? `commit “${ref.commit}”` : ref.bookmark !== undefined ? `bookmark “${ref.bookmark}”` : `saved selection “${ref.saved}”`);
+
 export interface NumberChecksProps {
   /** The draft's links, in order (`parseLinks`). */
   readonly links: readonly TypedLink[];
   /** The editor's mark for each link, in the same order. */
   readonly marks: readonly LinkMark[];
+  /** The stored links the draft opened without (`openDraft`), each named here before any save. */
+  readonly dropped?: readonly DroppedLink[];
   /** The tables the dashboard holds at the cursor; absent = not known. */
   readonly tables?: readonly string[];
   readonly onToggle: (index: number, checked: boolean) => void;
 }
 
-export function NumberChecks({ links, marks, tables, onToggle }: NumberChecksProps): JSX.Element | null {
+export function NumberChecks({ links, marks, dropped = [], tables, onToggle }: NumberChecksProps): JSX.Element | null {
   let severalTables = false;
+  const gone = dropped.map((link, index) => (
+    <li key={`gone${index}`}>
+      “{link.words}”: the link it carried to {targetOf(link)} cannot be kept: no name a link can type reaches it here; saving keeps the words without it
+    </li>
+  ));
   const rows = links.flatMap((link, index) => {
     const mark = marks[index];
     const from = mark?.from;
@@ -77,6 +89,7 @@ export function NumberChecks({ links, marks, tables, onToggle }: NumberChecksPro
     return [...said, ...(offer.reason !== undefined ? [<li key={index} className="vzf-soft">“{link.words}” {NO_NUMBER[offer.reason]}</li>] : [])];
   });
   if (severalTables) rows.push(<li key="tables" className="vzf-soft">{SEVERAL_TABLES}</li>);
+  rows.unshift(...gone);
   if (rows.length === 0) return null;
   return (
     <fieldset className="vzf-note-checks">

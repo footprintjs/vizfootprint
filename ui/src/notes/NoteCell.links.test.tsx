@@ -19,6 +19,8 @@
  * | a stored check on a bookmark ref (B3)           | a line before any save; Save sends the ref without it               |
  * | a stored check of 3 on "5 orders" (B3)          | box for 5, OFF, a line; Save sends no claim; ticking sends 5        |
  * | a stored check the build cannot read            | a line before any save                                              |
+ * | links to a bookmark and a commit not held (S2)  | opens as plain words, one line per link; Save sends the words without them, nothing sent before |
+ * | a bookmark renamed `a]b`, which no link can type | the same: plain words, a line naming the bookmark                  |
  * | an agent's overlapping refs                     | Edit opens nothing; the writer's sentence is shown                  |
  * | stored literal `[a](#s1)` + ref on `#s1`        | opens as `\[a](#s1)`; Save sends the same text and ref              |
  * | `[w](#zz)`                                      | Save refused with the resolver's sentence; no describe              |
@@ -201,6 +203,34 @@ describe('the note cell: typed links and "check this number"', () => {
     const ref = { span: [0, 8] as const, commit: 's1', check: { status: 'not-checked' as const, reason: 'claim-not-read' as const } };
     const { container } = editing(noteOf('3 orders', [ref]));
     expect(container.querySelector('.vzf-note-checks li')!.textContent).toBe('“3 orders”: the check it carried cannot be read by this build; saving keeps the link without it');
+  });
+
+  it('S2 · links whose target no typed name reaches open as plain words, each named by a line; nothing is sent until Save, which keeps the words without them', async () => {
+    const gone = { span: [4, 9] as const, bookmark: 'b9', label: 'Gone' };
+    const lost = { span: [14, 22] as const, commit: 's9', claim: { measure: 'rows' as const, value: 3 } };
+    const kept = { span: [27, 30] as const, commit: 's1' };
+    const { area, save, onDescribe, container } = editing(noteOf('see @Gone and 3 orders and #s1', [kept, gone, lost]));
+    expect(area!.value).toBe('see \\@Gone and 3 orders and #s1');
+    expect([...container.querySelectorAll('.vzf-note-checks li')].map((li) => li.textContent)).toEqual([
+      '“@Gone”: the link it carried to bookmark “b9” cannot be kept: no name a link can type reaches it here; saving keeps the words without it',
+      '“3 orders”: the link it carried to commit “s9” cannot be kept: no name a link can type reaches it here; saving keeps the words without it',
+    ]);
+    expect(screen.queryByRole('checkbox')).toBeNull(); // its words are plain now: no link, no box
+    expect(onDescribe).not.toHaveBeenCalled(); // nothing is rewritten by opening
+    save();
+    await waitFor(() => expect(onDescribe).toHaveBeenCalledTimes(1));
+    expect(sent(onDescribe)).toMatchObject({ text: 'see @Gone and 3 orders and #s1', refs: [kept] });
+  });
+
+  it('S2 · a bookmark renamed to a name no link can type (a]b) opens as plain words with its line; Cancel sends nothing', () => {
+    const renamed = mapPollState({ ...RAW, bookmarks: [{ ...RAW.bookmarks![0]!, label: 'a]b' }] });
+    const onDescribe = landed();
+    const { container } = render(<NoteCell note={noteOf('start here', [{ span: [0, 5], bookmark: 'b1' }])} world={mentionWorldOf(renamed)} linkables={linkablesOf(renamed)} onDescribe={onDescribe} />);
+    fireEvent.click(screen.getByRole('button', { name: 'edit note n1' }));
+    expect((container.querySelector('textarea') as HTMLTextAreaElement).value).toBe('start here');
+    expect(container.querySelector('.vzf-note-checks li')!.textContent).toBe('“start”: the link it carried to bookmark “b1” cannot be kept: no name a link can type reaches it here; saving keeps the words without it');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onDescribe).not.toHaveBeenCalled();
   });
 
   it('a link added before a checked one leaves the check on its own link', async () => {

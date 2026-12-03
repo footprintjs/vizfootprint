@@ -27,9 +27,10 @@
  * | 18b| a mention-shaped word naming nothing | (stored)               | `ranked #1 in sales` · no ref                         | `ranked \#1 in sales`: escaped, so it saves unchanged | unchanged                    |
  * | 23 | escapes for a mention start   | `\#1`, `\@team`, `\\#s1`        | `#1`, `@team`; `\` + the mention `#s1`                | the same                            | plain words; one backslash + the phrase       |
  * | 19 | a renamed saved selection     | (stored)                       | `@coastal` · saved p1, now named "beach"              | `[@coastal](@[beach])`              | unchanged                                     |
- * | 20 | a forgotten bookmark mention  | (stored)                       | `@Gone` · bookmark b9, not held                       | REFUSED: no typed name reaches it (a save would be refused) | unchanged             |
+ * | 20 | a forgotten bookmark mention  | (stored)                       | `@Gone` · bookmark b9, not held                       | `see \@Gone`, the ref DROPPED: the cell names it; a save keeps the words without it | unchanged |
  * | 21 | an agent's link across a line | (agent)                        | `big\norders` · commit s1                             | REFUSED: a typed link holds one line | unchanged                                    |
- * | 22 | a bookmark whose name a saved selection takes | (stored)       | `start` · bookmark b1, name shared with p1            | REFUSED: no typed name reaches it   | unchanged                                     |
+ * | 22 | a bookmark whose name a saved selection takes | (stored)       | `start` · bookmark b1, name shared with p1            | `start`, the ref DROPPED (as 20)    | unchanged                                     |
+ * | 24 | a bracketed name with a `\r`  | (stored)                       | `x@[r\rr]` · [1,7] bookmark `r\rr`                    | DROPPED (no typed name holds a `\r`); REFUSED when another name reaches it (the words run across a line) | unchanged |
  */
 import { describe, expect, it } from 'vitest';
 import { parseLinks, readLinks, targetMention, unparseLinks } from './index.js';
@@ -131,7 +132,7 @@ describe('unparseLinks: a stored record opens as the typed words that give it ba
     expect(ok('start', [{ span: [0, 5], bookmark: 'b1' }])).toBe('[start](@[Start])');
     expect(ok('coast', [{ span: [0, 5], saved: 'p1' }])).toBe('[coast](@[coastal])');
     expect(ok('#s12', [{ span: [0, 4], commit: 's1' }])).toBe('[#s12](#s1)'); // mention-shaped words citing another commit
-    expect(unparseLinks('a #s2 b', [{ span: [2, 5], commit: 's2', label: 'x' }], WORLD)).toEqual({ ok: true, typed: 'a #s2 b', refs: [{ span: [2, 5], commit: 's2', label: 'x' }] });
+    expect(unparseLinks('a #s2 b', [{ span: [2, 5], commit: 's2', label: 'x' }], WORLD)).toEqual({ ok: true, typed: 'a #s2 b', refs: [{ span: [2, 5], commit: 's2', label: 'x' }], dropped: [] });
   });
   it('9 15 · literal brackets and backslashes in stored text are escaped, so nothing turns into a link by itself', () => {
     expect(ok('[a](#s1)', [{ span: [4, 7], commit: 's1' }])).toBe('\\[a](#s1)');
@@ -167,23 +168,40 @@ describe('unparseLinks: a stored record opens as the typed words that give it ba
     expect(parseLinks(ok('ranked #1 in sales', []), WORLD)).toEqual({ text: 'ranked #1 in sales', links: [] });
     expect(ok('see #zz and #s1', [{ span: [12, 15], commit: 's1' }])).toBe('see \\#zz and #s1');
   });
-  it('19 20 · a renamed target keeps its link by the name that reaches it now; one no name reaches is refused, since its save would be', () => {
+  const dropping = (text: string, refs: readonly ProseRef[], world = WORLD): { typed: string; kept: number; dropped: readonly ProseRef[] } => {
+    const out = unparseLinks(text, refs, world);
+    if (!out.ok) throw new Error(out.sentence);
+    expect(parseLinks(out.typed, world).text).toBe(text); // the words come back as they are
+    return { typed: out.typed, kept: out.refs.length, dropped: out.dropped };
+  };
+  it('19 · a renamed target keeps its link by the name that reaches it now', () => {
     expect(ok('@coastal', [{ span: [0, 8], saved: 'p1' }], { ...WORLD, saved: new Map([['beach', 'p1']]) })).toBe('[@coastal](@[beach])');
-    expect(refused('see @Gone', [{ span: [4, 9], bookmark: 'b9' }])).toBe(`this note cannot open as typed words: the link on "@Gone" cites bookmark "b9", and no typed name reaches it here; ${STAYS}`);
-    expect(refused('see #s9', [{ span: [4, 7], commit: 's9' }])).toContain('cites commit "s9", and no typed name reaches it here'); // a commit this log does not hold
+  });
+  it('20 22 · a ref no typed name reaches opens as plain words and is handed back as dropped; nothing else changes', () => {
+    expect(unparseLinks('see @Gone', [{ span: [4, 9], bookmark: 'b9' }], WORLD)).toEqual({ ok: true, typed: 'see \\@Gone', refs: [], dropped: [{ span: [4, 9], bookmark: 'b9' }] });
+    expect(parseLinks('see \\@Gone', WORLD)).toEqual({ text: 'see @Gone', links: [] }); // saved, it is plain words: no link, no refusal
+    expect(dropping('see #s9', [{ span: [4, 7], commit: 's9' }]).typed).toBe('see \\#s9'); // a commit this log does not hold
+    expect(dropping('start', [{ span: [0, 5], bookmark: 'b1' }], { ...WORLD, saved: new Map([['Start', 'p7']]) })).toEqual({ typed: 'start', kept: 0, dropped: [{ span: [0, 5], bookmark: 'b1' }] });
+    expect(dropping('coast', [{ span: [0, 5], saved: 'p9' }]).dropped).toHaveLength(1);
+    expect(dropping('one', [{ span: [0, 3], commit: 's 1' }]).dropped).toHaveLength(1); // an id no mention can type
+    expect(dropping('start', [{ span: [0, 5], bookmark: 'b1' }], { ...WORLD, bookmarks: new Map([['a]b', 'b1']]) }).dropped).toHaveLength(1); // renamed to a name the brackets cannot carry
+    expect(dropping('see #s1 and @Gone', [{ span: [12, 17], bookmark: 'b9' }, { span: [4, 7], commit: 's1' }])).toEqual({ typed: 'see #s1 and \\@Gone', kept: 1, dropped: [{ span: [12, 17], bookmark: 'b9' }] });
     expect(parseLinks('see @Gone', WORLD).links[0]!.sentence).toBe('@Gone is neither a saved selection nor a bookmark — to keep it as plain words, type \\@Gone'); // typed fresh, the save says why
   });
-  it('a mention that now names ANOTHER record, whose own target no name reaches, is refused rather than moved', () => {
-    expect(refused('@Start', [{ span: [0, 6], bookmark: 'b9' }])).toBe(`this note cannot open as typed words: the words "@Start" now name another record than the bookmark "b9" the note cites, and no typed name reaches that one here; ${STAYS}`);
+  it('a mention that now names ANOTHER record, whose own target no name reaches, is dropped rather than moved', () => {
+    expect(dropping('@Start', [{ span: [0, 6], bookmark: 'b9' }])).toEqual({ typed: '\\@Start', kept: 0, dropped: [{ span: [0, 6], bookmark: 'b9' }] });
+    expect(dropping('@coastal', [{ span: [0, 6], bookmark: 'b9' }]).typed).toBe('\\@coastal'); // the words it spanned run on into a mention of p1, escaped
   });
-  it('21 22 · words across a line, or a target no typed name reaches, are refused', () => {
+  it('21 24 · words across a line are refused, in the bare form too: a bracketed name may hold a \\r', () => {
     expect(refused('big\norders', [{ span: [0, 10], commit: 's1' }])).toBe(`this note cannot open as typed words: the link on "big\\norders" runs across a line, and a typed link holds one line; ${STAYS}`);
-    expect(refused('start', [{ span: [0, 5], bookmark: 'b1' }], { ...WORLD, saved: new Map([['Start', 'p7']]) })).toBe(`this note cannot open as typed words: the link on "start" cites bookmark "b1", and no typed name reaches it here; ${STAYS}`);
-    expect(refused('coast', [{ span: [0, 5], saved: 'p9' }])).toContain('cites saved selection "p9"');
-    expect(refused('one', [{ span: [0, 3], commit: 's 1' }])).toContain('cites commit "s 1"');
+    // the words name b6 themselves, and another name reaches it: kept, so refused, never read back as something else
+    expect(refused('x@[r\rr]', [{ span: [1, 7], bookmark: 'b6' }], { ...WORLD, bookmarks: new Map([['r\rr', 'b6'], ['ok', 'b6']]) })).toContain('runs across a line');
+    // no name reaches it but the one with a \r, which no typed link can hold: dropped, and the words stay plain
+    expect(dropping('x@[r\rr]', [{ span: [1, 7], bookmark: 'b6' }], { ...WORLD, bookmarks: new Map([['r\rr', 'b6']]) })).toEqual({ typed: 'x@\\[r\rr]', kept: 0, dropped: [{ span: [1, 7], bookmark: 'b6' }] });
   });
-  it('a bare mention whose target no name reaches is refused before anything is written', () => {
-    expect(refused('@coastal', [{ span: [0, 6], bookmark: 'b9' }])).toBe(`this note cannot open as typed words: the link on "@coast" cites bookmark "b9", and no typed name reaches it here; ${STAYS}`);
+  it('the overlap and line rules ask only the links the text keeps: a dropped ref\'s words are plain words', () => {
+    expect(dropping('big\norders', [{ span: [0, 10], commit: 's9' }]).typed).toBe('big\norders');
+    expect(dropping('big orders', [{ span: [0, 10], commit: 's1' }, { span: [4, 10], commit: 's9' }])).toEqual({ typed: '[big orders](#s1)', kept: 1, dropped: [{ span: [4, 10], commit: 's9' }] });
   });
   it('a span outside the words (a hand-written log) is refused, never written', () => {
     expect(refused('ab', [{ span: [1, 5], commit: 's1' }])).toBe(`this note cannot open as typed words: a link spans characters 1 to 5, and the words have 2; ${STAYS}`);
@@ -191,8 +209,8 @@ describe('unparseLinks: a stored record opens as the typed words that give it ba
   });
   it('caller words in a refusal are cut and escaped (the bounded quoting of ../agent/quoted.ts)', () => {
     const long = 'x'.repeat(70);
-    expect(refused(`${long}‮`, [{ span: [0, 71], commit: 's 1' }])).toContain(`"${'x'.repeat(60)}" (the first 60 of 71 characters)`);
-    expect(refused('a‮b', [{ span: [0, 3], commit: 's 1' }])).toContain('"a\\u202eb"');
+    expect(refused(`${long}‮`, [{ span: [0, 71], commit: 's1' }, { span: [1, 71], commit: 's2' }])).toContain(`"${'x'.repeat(60)}" (the first 60 of 71 characters)`);
+    expect(refused('a‮b', [{ span: [0, 3], commit: 's1' }, { span: [1, 3], commit: 's2' }])).toContain('"a\\u202eb"');
   });
 });
 
@@ -202,5 +220,6 @@ describe('targetMention: how a typed link names a target', () => {
     expect(targetMention({ span: [0, 1], bookmark: 'b1' }, WORLD)).toBe('@[Start]');
     expect(targetMention({ span: [0, 1], saved: 'p1' }, { ...WORLD, saved: new Map([[' coastal', 'p1'], ['coastal', 'p1']]) })).toBe('@[coastal]');
     expect(targetMention({ span: [0, 1], saved: 'p1' }, { ...WORLD, saved: new Map([['a]b', 'p1']]) })).toBeUndefined();
+    expect(targetMention({ span: [0, 1], saved: 'p1' }, { ...WORLD, saved: new Map([['r\rr', 'p1']]) })).toBeUndefined(); // a typed link holds one line
   });
 });

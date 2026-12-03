@@ -25,12 +25,15 @@
  * can edit it. Its law: whatever it writes, {@link readLinks} reads back as the
  * same text and the same spans, and a target the same mention names. It
  * checks that by reading what it wrote. A note that opens can be saved
- * unchanged: every mention-shaped word the record leaves unlinked is written
- * escaped (`ranked \#1`), so the save neither links it nor refuses it, and
- * every link is written by a name that resolves here. Where the notation
- * cannot say a record (overlapping refs, a target no typed name reaches,
- * words across a line) it refuses in one sentence and writes nothing. Spans
- * count UTF-16 code units, as the prose door does.
+ * unchanged, except for what it names when it opens: every mention-shaped
+ * word the record leaves unlinked is written escaped (`ranked \#1`), so the
+ * save neither links it nor refuses it, every link is written by a name that
+ * resolves here, and a ref whose target no typed name reaches (a commit the
+ * log does not hold, a bookmark gone or named `a]b`) is handed back as
+ * DROPPED, its words written as plain words, for the editor to name. Where
+ * the notation cannot say a record (overlapping refs, words across a line) it
+ * refuses in one sentence and writes nothing. Spans count UTF-16 code units,
+ * as the prose door does.
  */
 import { quoted } from '../agent/quoted.js';
 import { mentionAt, resolveMention } from './mentions.js';
@@ -177,26 +180,27 @@ export function resolveLinks({ text, pieces }: TypedText, world: MentionWorld): 
   return { text, links };
 }
 
-/** What {@link unparseLinks} answers: the typed text and the refs in the order it wrote them, or why it cannot. */
-export type Unparsed = { readonly ok: true; readonly typed: string; readonly refs: readonly ProseRef[] } | { readonly ok: false; readonly sentence: string };
+/**
+ * What {@link unparseLinks} answers: the typed text, the refs it wrote as links in the order it wrote them, and the
+ * refs it could not write (no typed name reaches their target here: their words are plain words now, and a save
+ * leaves them off) — or why it cannot open at all.
+ */
+export type Unparsed = { readonly ok: true; readonly typed: string; readonly refs: readonly ProseRef[]; readonly dropped: readonly ProseRef[] } | { readonly ok: false; readonly sentence: string };
 
-/** Does this ref point at the same record as that target? */
-const sameTarget = (ref: ProseRef, target: Omit<ProseRef, 'span'>): boolean => ref.commit === target.commit && ref.bookmark === target.bookmark && ref.saved === target.saved;
-
-/** What a mention names here, or undefined when it names nothing (a commit this log does not hold included: the save would refuse it). */
-const namedBy = (m: RegExpExecArray, world: MentionWorld): Omit<ProseRef, 'span'> | undefined => {
-  const resolved = resolveMention(m, world);
-  return 'target' in resolved ? resolved.target : undefined;
-};
-
-/** Is the whole of `words` one mention? */
-const isMention = (words: string): RegExpExecArray | undefined => {
+/** Are `words` themselves one mention that names this ref's target here? Then the ref can be written bare. */
+const namesItself = (words: string, ref: ProseRef, world: MentionWorld): boolean => {
   const m = mentionAt(words, 0);
-  return m !== undefined && m[0].length === words.length ? m : undefined;
+  if (m === undefined || m[0].length !== words.length) return false;
+  const resolved = resolveMention(m, world);
+  return 'target' in resolved && resolved.target.commit === ref.commit && resolved.target.bookmark === ref.bookmark && resolved.target.saved === ref.saved;
 };
 
-/** Can `@[name]` carry this name back out unchanged? The bracketed mention stops at the first `]` or line break and trims the name. The one rule, asked here and by the ui's picker. */
-export const bracketSafe = (name: string): boolean => name.length > 0 && name === name.trim() && !/[\]\n]/.test(name);
+/**
+ * Can `@[name]` carry this name back out unchanged? The bracketed mention stops at the first `]` or `\n` and trims
+ * the name, and a typed link's words hold one line, so a `\r` is refused too. The one rule, asked here and by the
+ * ui's picker.
+ */
+export const bracketSafe = (name: string): boolean => name.length > 0 && name === name.trim() && !/[\]\n\r]/.test(name);
 
 /** The mention a typed link names this ref's target by, or undefined when no typed name reaches it here (a commit by its id when this log holds it). */
 export function targetMention(ref: ProseRef, world: MentionWorld): string | undefined {
@@ -206,9 +210,6 @@ export function targetMention(ref: ProseRef, world: MentionWorld): string | unde
   const name = names.map(([n]) => n).find(bracketSafe);
   return name !== undefined ? `@[${name}]` : undefined;
 }
-
-/** What a ref's target is, for a sentence: its kind and id. */
-const targetWords = (ref: ProseRef): string => (ref.commit !== undefined ? `commit ${quoted(ref.commit)}` : ref.bookmark !== undefined ? `bookmark ${quoted(ref.bookmark)}` : `saved selection ${quoted(ref.saved)}`);
 
 const CANNOT = 'this note cannot open as typed words';
 const STAYS = 'it stays as it is (Remove takes it off the dashboard, if it should be written again)';
@@ -242,38 +243,38 @@ const linkWords = (words: string): string => words.replace(/[[\]\\]/g, '\\$&');
  * THE WRITER: a stored record as typed text a person can edit, or the one
  * sentence that says why it cannot be. A ref whose words are themselves a
  * mention of its target is written bare; every other ref is written
- * `[words](target)`. A target no typed name reaches here is refused, since a
- * save of it would be refused too.
+ * `[words](target)`. A ref whose target no typed name reaches here is
+ * DROPPED: its words are written as plain words and the ref is handed back
+ * for the editor to name, so nothing is lost before the person saves.
  */
 export function unparseLinks(text: string, refs: readonly ProseRef[], world: MentionWorld): Unparsed {
   const sorted = [...refs].sort((a, b) => a.span[0] - b.span[0]);
+  const kept: ProseRef[] = [];
+  const mentions: string[] = [];
   const forms: ('link' | 'mention')[] = [];
-  for (const [index, ref] of sorted.entries()) {
+  const dropped: ProseRef[] = [];
+  for (const ref of sorted) {
     const words = text.slice(ref.span[0], ref.span[1]);
-    const before = sorted[index - 1];
     if (!(ref.span[0] < ref.span[1] && ref.span[1] <= text.length)) {
       return { ok: false, sentence: `${CANNOT}: a link spans characters ${ref.span[0]} to ${ref.span[1]}, and the words have ${text.length}; ${STAYS}` };
     }
+    const mention = targetMention(ref, world);
+    // its words become plain words, which always read back: only the links the text keeps must fit the notation
+    if (mention === undefined) {
+      dropped.push(ref);
+      continue;
+    }
+    const before = kept[kept.length - 1];
     if (before !== undefined && ref.span[0] < before.span[1]) {
       return { ok: false, sentence: `${CANNOT}: the links on ${quoted(text.slice(before.span[0], before.span[1]))} and ${quoted(words)} overlap, and a typed link cannot sit inside another; ${STAYS}` };
     }
-    const m = isMention(words);
-    const writable = targetMention(ref, world) !== undefined;
-    if (m !== undefined) {
-      const named = namedBy(m, world);
-      if (named !== undefined && sameTarget(ref, named)) forms.push('mention');
-      // the name moved (a rename): the link keeps its target, written by the name that reaches it now
-      else if (writable) forms.push('link');
-      // it names nothing now and no name reaches the target: the save would refuse it, so the note does not open
-      else if (named === undefined) return { ok: false, sentence: `${CANNOT}: the link on ${quoted(words)} cites ${targetWords(ref)}, and no typed name reaches it here; ${STAYS}` };
-      else return { ok: false, sentence: `${CANNOT}: the words ${quoted(words)} now name another record than the ${targetWords(ref)} the note cites, and no typed name reaches that one here; ${STAYS}` };
-      continue;
-    }
+    // asked before the bare form too: a bracketed name may hold a `\r`, and words across a line are read as neither form
     if (LINE_BREAK.test(words)) return { ok: false, sentence: `${CANNOT}: the link on ${quoted(words)} runs across a line, and a typed link holds one line; ${STAYS}` };
-    if (!writable) return { ok: false, sentence: `${CANNOT}: the link on ${quoted(words)} cites ${targetWords(ref)}, and no typed name reaches it here; ${STAYS}` };
-    forms.push('link');
+    kept.push(ref);
+    mentions.push(mention);
+    forms.push(namesItself(words, ref, world) ? 'mention' : 'link');
   }
-  return written(text, sorted, forms, world);
+  return written(text, kept, mentions, forms, dropped);
 }
 
 /**
@@ -283,7 +284,7 @@ export function unparseLinks(text: string, refs: readonly ProseRef[], world: Men
  * links nor refuses it. Every mend is done in the same pass, and each pass adds at
  * least one or ends, so the loop ends; most records take one pass.
  */
-function written(text: string, refs: readonly ProseRef[], planned: readonly ('link' | 'mention')[], world: MentionWorld): Unparsed {
+function written(text: string, refs: readonly ProseRef[], mentions: readonly string[], planned: readonly ('link' | 'mention')[], dropped: readonly ProseRef[]): Unparsed {
   const forms = [...planned];
   const escapes = new Set<number>();
   const starts = new Set(refs.map((ref) => ref.span[0]));
@@ -293,7 +294,7 @@ function written(text: string, refs: readonly ProseRef[], planned: readonly ('li
     refs.forEach((ref, index) => {
       typed += plain(text, at, ref.span[0], escapes, true);
       const words = text.slice(ref.span[0], ref.span[1]);
-      typed += forms[index] === 'link' ? `[${linkWords(words)}](${targetMention(ref, world)!})` : words;
+      typed += forms[index] === 'link' ? `[${linkWords(words)}](${mentions[index]!})` : words;
       at = ref.span[1];
     });
     typed += plain(text, at, text.length, escapes, false);
@@ -304,19 +305,19 @@ function written(text: string, refs: readonly ProseRef[], planned: readonly ('li
       return p !== undefined && p.span[1] === ref.span[1] && p.form === forms[index] ? [] : [index];
     });
     const extra = read.pieces.filter((p) => !starts.has(p.span[0]));
-    if (lost.length === 0 && extra.length === 0 && read.text === text) return { ok: true, typed, refs };
-    // a mend counts only when it changes something: an escape already made does not, so a reading that cannot be mended ends here
+    if (lost.length === 0 && extra.length === 0 && read.text === text) return { ok: true, typed, refs, dropped };
+    // a mend counts only when it changes something: an escape already made does not
     const escaped = escapes.size;
     for (const p of extra) escapes.add(p.span[0]);
     let mended = escapes.size > escaped;
     for (const index of lost) {
-      if (forms[index] === 'link' || targetMention(refs[index]!, world) === undefined) continue;
+      if (forms[index] === 'link') continue;
       forms[index] = 'link';
       mended = true;
     }
-    // The guard that keeps the loop finite. A bare form is planned only for a name that resolves, so a lost one can
-    // always be written as a link, and an extra mention is escaped at a position not escaped before: no seeded record
-    // (120,000 across the four laws) reached a reading that cannot be mended.
+    // Never reached: every ref here has a typed name and words on one line, so a link reads back whole wherever the
+    // reading before it was right, and the first place a reading departs is a bare form (made a link above) or a
+    // mention in plain words (escaped above, where it was not before), so every pass that does not return mends.
     /* v8 ignore start */
     if (!mended) {
       const [words] = [...lost.map((index) => text.slice(refs[index]!.span[0], refs[index]!.span[1])), text];

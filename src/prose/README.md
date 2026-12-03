@@ -68,21 +68,20 @@ The grammar, small and closed:
 `unparseLinks(text, refs, world)` writes a stored record back as typed text:
 - A ref whose words are a mention of its own target is written bare. Every other ref is written `[words](target)`, the target by `#id` or by the bracketed name that reaches it now (`targetMention`). Literal brackets are escaped, and so is a backslash before `#` or `@`.
 - Every mention-shaped word no ref covers is escaped, including one only the notation makes a mention (after a link's `)`, or an `@` before a link's `[`). So a note that opens can be saved unchanged: the save neither links nor refuses it.
+- A ref whose target no typed name reaches (a commit this world does not hold, a bookmark gone, a name a saved selection takes, a name the brackets cannot carry such as `a]b` or one with a line break) is handed back in `dropped`, its words written as plain words: the editor names it, and a save keeps the words without it.
 
-It then READS what it wrote, mends what does not read back (a bare mention the reading loses is written as a link, an extra mention is escaped, every mend in one pass, so a record takes one or two passes), and answers only what reads back as the same text, spans and targets. Otherwise it refuses in one sentence (caller words cut and escaped, `../agent/quoted.ts`) and writes nothing. It refuses:
-- refs that overlap (the door allows them; a typed link cannot sit inside another);
+It then READS what it wrote, mends what does not read back (a bare mention the reading loses is written as a link, an extra mention is escaped, every mend in one pass, so a record takes one or two passes), and answers only what reads back as the same text, spans and targets. Otherwise it refuses in one sentence (caller words cut and escaped, `../agent/quoted.ts`) and writes nothing. It refuses, among the links it keeps:
+- links that overlap (the door allows them; a typed link cannot sit inside another);
 - a span outside the text;
-- words across a line;
-- a target no typed name reaches (a commit this world does not hold included), since its save would be refused;
-- a mention-shaped word whose name now reaches another record than the cited one;
+- words across a line, in the bare form too (a bracketed name may hold a `\r`).
 
 A record with no refs always opens.
 
 Three laws, held by a seeded property test (`link.property.test.ts`), and a fourth in the ui (`ui/src/notes/linkMarks.property.test.ts`):
-1. `parseLinks(unparseLinks(text, refs))` gives back the text and the refs (spans and targets, in span order) whenever the writer opens a record, and no other link; every link resolves, and the prose door accepts the record.
-2. Typed text is stable after one pass.
-3. A record with no refs always opens, and reads back with no link.
-4. A note that opens can be saved unchanged: the cell's save path sends the same text and refs (labels and claims too), less a check the door refuses, and the door accepts it.
+1. `parseLinks(unparseLinks(text, refs))` gives back the text and the refs (spans and targets, in span order) whenever the writer opens a record, less exactly the refs it hands back in `dropped` (those no typed name reaches), and no other link; every link resolves, and the prose door accepts the record.
+2. Typed text is stable after one pass, and drops nothing.
+3. A record with no refs always opens, drops nothing, and reads back with no link.
+4. A note that opens can be saved unchanged, except for what a line named when it opened: the cell's save path sends the same text and refs (labels and claims too), less a dropped link or a check the door refuses, each with its line, and the door accepts it.
 
 **"Check this number"** (`./linkClaim.ts`): `wordsNumber(words)` reads the one number a link's words state with the door's own digit rule (`digitRuns`). Every run must read as the same number; otherwise the answer is `several` (`3 of 4`, `1.204`), `no-digits`, or `too-large` (past 2^53 − 1). The rule reads digits, not signs: `-3` states 3.
 

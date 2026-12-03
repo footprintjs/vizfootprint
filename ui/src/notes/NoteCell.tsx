@@ -13,12 +13,14 @@
  * number" (`./NumberChecks.tsx`). Opening a stored note writes its refs back
  * in that notation (`vizfootprint/prose` · `unparseLinks`), so an agent's
  * links open the same way, and a mention-shaped word the note leaves unlinked
- * opens escaped (`\#1`), so a note that opens can be saved unchanged. A note the notation cannot say (overlapping refs, a target no
- * typed name reaches, a link across a line) opens not at all, with the
- * sentence. A mention that resolves to nothing is refused with its sentence —
- * the words are never saved with a link silently missing. Saving an opened
- * note unchanged sends the same text and refs, except a check the door
- * refuses, which the cell names before the save (`./storedCheck.ts`).
+ * opens escaped (`\#1`), so a note that opens can be saved unchanged, except
+ * for what the cell named when it opened: a link whose target no typed name
+ * reaches (a commit the log does not hold, a bookmark gone or renamed past
+ * what a link can type) opens as plain words with a line naming it, and a
+ * check the door refuses (`./storedCheck.ts`) is named the same way. A note
+ * the notation cannot say (overlapping refs, a link across a line) opens not
+ * at all, with the sentence. A mention that resolves to nothing is refused
+ * with its sentence — the words are never saved with a link silently missing.
  * Saving is a describe: one commit with a cause, like every other act — and
  * the editor stays open, words intact, until the session says it landed.
  */
@@ -30,7 +32,7 @@ import type { NoteView, ProseRefView, ProseStatusView } from '../adapter/types.j
 import { ProseText } from '../panels/ProseText.js';
 import type { Linkable } from './linkables.js';
 import { followMarks, openDraft, refsToSave } from './linkMarks.js';
-import type { LinkMark } from './linkMarks.js';
+import type { DroppedLink, LinkMark } from './linkMarks.js';
 import { NumberChecks } from './NumberChecks.js';
 
 /** What a save came back with: landed, or refused with the session's sentence. */
@@ -109,6 +111,8 @@ export function NoteCell({ note, world, linkables, tables, by, onDescribe, fresh
   const [draftTitle, setDraftTitle] = useState('');
   const [draft, setDraft] = useState('');
   const [marks, setMarks] = useState<readonly LinkMark[]>([]);
+  // the stored links the draft opened without (no typed name reaches their target): named until the save leaves them off
+  const [dropped, setDropped] = useState<readonly DroppedLink[]>([]);
   const [pick, setPick] = useState('');
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -149,7 +153,7 @@ export function NoteCell({ note, world, linkables, tables, by, onDescribe, fresh
   };
   const begin = (): void => {
     // the stored words open in the notation, so a link an agent wrote opens the way a person types one
-    const opened = caption !== undefined ? openDraft(caption.text, caption.refs ?? [], world, tables) : { ok: true as const, typed: '', marks: [] };
+    const opened = caption !== undefined ? openDraft(caption.text, caption.refs ?? [], world, tables) : { ok: true as const, typed: '', marks: [], dropped: [] };
     if (!opened.ok) {
       setProblems([opened.sentence]); // the note stays as it is: nothing it holds is lost to an editor that cannot say it
       return;
@@ -157,6 +161,7 @@ export function NoteCell({ note, world, linkables, tables, by, onDescribe, fresh
     setDraftTitle(title?.text ?? '');
     setDraft(opened.typed);
     setMarks(opened.marks);
+    setDropped(opened.dropped);
     setProblems([]);
     setEditing(true);
   };
@@ -281,7 +286,7 @@ export function NoteCell({ note, world, linkables, tables, by, onDescribe, fresh
             onBlur={remember}
             placeholder="Write here. #s12 links a commit, @[a saved selection] or @[a bookmark] links by name, [your words](#s12) links your own words — or pick one below and press Insert."
           />
-          <NumberChecks links={parsed.links} marks={marks} tables={tables} onToggle={(index, checked) => setMarks((m) => m.map((mark, at) => (at === index ? { ...mark, checked } : mark)))} />
+          <NumberChecks links={parsed.links} marks={marks} dropped={dropped} tables={tables} onToggle={(index, checked) => setMarks((m) => m.map((mark, at) => (at === index ? { ...mark, checked } : mark)))} />
           <div className="vzf-note-linker">
             <label className="vzf-soft">
               Link{' '}
