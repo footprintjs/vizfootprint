@@ -480,12 +480,21 @@ What a filter leaves on the chart it reaches is in `views`: `views[i].rowCount`,
 the rows that chart keeps under the filters that reach it, the count the
 chart's `viewQuery` window answers (`../session/README.md`, "How many rows a
 linked chart keeps"). It is absent where no filter reaches the chart (read
-`sources[table].rows` there) or the count could not be read. It rides the
-`views` part as the session states it: in the full answer, `of`, the `since`
-delta (where `views` comes back by id, so a view whose count alone moved is in
-`changed`) and `applySurfaceDelta`; a byte budget counts its bytes and drops it
-only with `views`; a reader with no grant learns nothing new
-(`rowCount.agent.test.ts`).
+`sources[table].rows` there) or the count could not be read. It counts the rows
+the table holds when it is read: at a past position after the data was
+replaced it counts the new rows, as `selectedRowCount` does, and nothing in the
+answer marks that yet.
+
+Who pays: `viz.whats_here` always asks the session for counts
+(`overview({ rowCounts: true })`), in every form, because the agent is the
+reader they are for; the session's own `overview()` and the screen's adapter do
+not ask. The cost is one engine count per chart a filter reaches on the first
+read at a position, none on a repeat read there (a table a host answers through
+`providers` is counted on every read). The key rides the `views` part as the
+session states it: in the full answer, `of`, the `since` delta (where `views`
+comes back by id, so a view whose count alone moved is in `changed`) and
+`applySurfaceDelta`; a byte budget counts its bytes and drops it only with
+`views`; a reader with no grant learns nothing new (`rowCount.agent.test.ts`).
 
 ### `of` — the parts this reader wants
 

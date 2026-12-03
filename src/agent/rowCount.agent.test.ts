@@ -41,9 +41,19 @@ describe('`viz.whats_here` carries `rowCount` on the views a filter reaches', ()
     expect(delta['views']).toMatchObject({ delta: 'by-id', by: 'viewId', changed: [expect.objectContaining({ viewId: 'B', rowCount: 7 })] });
   });
 
+  it('the agent always asks: the paging door carries the counts too, while the session\'s own overview, asked without the option, carries none', async () => {
+    const session = fresh();
+    const grant = Object.freeze({ session, reader: 'reader', revision: session.revision, overviewPartSizes: true, pathEvents: true } as const);
+    const paging = vizAsTools(session, { overviewMaxBytes: 1_000_000, readPosition: (() => grant) as never, pathEventPaging: true });
+    await paging.call('viz.dispatch', brush([10, 40]));
+    expect(countsOf(await here(paging, { of: ['views'] }))).toEqual({ B: 7 });
+    expect((await session.overview()).views.some((v) => 'rowCount' in v)).toBe(false);
+  });
+
   it('the description says what the key means', () => {
     const description = vizAsTools(fresh()).tools().find((t) => t.name === 'viz.whats_here')!.description;
     expect(description).toContain('rows this chart keeps under the filters that reach it; absent when no filter reaches it or it could not be read');
+    expect(description).toContain('at a past position after the data was replaced it counts the new rows, as `selectedRowCount` does, and nothing in the answer marks that yet');
   });
 });
 
