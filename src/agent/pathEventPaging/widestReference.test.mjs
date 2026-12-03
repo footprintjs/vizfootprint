@@ -32,30 +32,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../../fdr/rng.js';
-import { pathEventOverview } from '../../session/pathEventOverview.js';
-import { SURFACE_PART_NAMES } from '../surfaceParts.js';
 import { MIN_OVERVIEW_BYTES } from '../overviewBudget/wire.js';
 import { refusalSentence } from '../overviewBudget/refusal.js';
-import { openPathEventPager } from './pager.js';
 import { widestReference } from './packing.js';
-import { bytes, fixture, overview, pathsOnly } from './public.coverage.helpers.mjs';
+import { asked, bytes, drawShape, fixture, overview, pathsOnly, renameTo, standIn } from './public.coverage.helpers.mjs';
 
 const COUNTS = [0, 1, 9, 10, 99, 100, 999, 1000, 10_000, 1_000_000];
-const PARTS = [...SURFACE_PART_NAMES];
 
 /** What a caller can tell apart: served, or the refusal's code and words. */
 const outcome = reply => reply.ok ? 'served' : JSON.stringify({ reason: reply.reason, detail: reply.detail });
-
-/** One argument shape the port takes: `of` absent, empty, with or without `paths`; `since` absent or not. */
-function drawShape(next) {
-  const draw = (from, to) => from + Math.floor(next() * (to - from + 1));
-  const shape = {};
-  const of = draw(0, 3);
-  if (of === 1) shape.of = [];
-  if (of >= 2) shape.of = PARTS.filter(part => part === 'paths' ? of === 3 : next() < 0.25);
-  if (draw(0, 2) === 0) shape.since = 'x'.repeat(draw(1, 38));
-  return shape;
-}
 
 /** The smallest budget that serves `ask`, by bisection, and budgets on both sides of it. */
 async function budgetsAround(serves, next) {
@@ -69,16 +54,6 @@ async function budgetsAround(serves, next) {
   return [...new Set([...near, ...wider])].filter(cap => cap >= MIN_OVERVIEW_BYTES);
 }
 
-/** The agent's own way to grow the journal, between two names of one length so `paths.list` keeps its size. */
-function renameTo(session, from, events) {
-  let count = from;
-  while (count < events) {
-    const [name, next] = count % 2 ? ['main', 'nain'] : ['nain', 'main'];
-    expect(session.renamePath(name, next).ok).toBe(true);
-    count++;
-  }
-}
-
 describe('the widest reference', () => {
   it('is 152 bytes: 16 digits for each count and a full continuation', () => {
     expect(bytes(widestReference(crypto.randomUUID()))).toBe(152);
@@ -87,24 +62,6 @@ describe('the widest reference', () => {
 });
 
 describe('generated: one overview, the same in every part but the number of path events', () => {
-  // The session's own overview, with the journal stood in for by a cut of `events` rows,
-  // so nothing but the count differs between the counts compared, 0 included.
-  async function standIn() {
-    const { session, current } = await fixture(1);
-    const own = session[pathEventOverview].bind(session);
-    const cut = { events: 0 };
-    session[pathEventOverview] = async (...args) => {
-      const projection = await own(...args);
-      if (!projection?.prefix) return projection;
-      const row = { type: 'rename', from: 'main', to: 'nain', ts: 0 };
-      return { ...projection, prefix: { end: cut.events, current: () => true, at: () => row } };
-    };
-    return { cut, pager: cap => openPathEventPager(session, current, cap, false, 'viz.whats_here') };
-  }
-  const asked = shape => () => ({
-    ...(shape.of && { of: new Set(shape.of) }), ...(shape.since !== undefined && { since: shape.since }),
-  });
-
   it.each(Array.from({ length: 16 }, (_, seed) => seed + 1))('seed %i', async seed => {
     const next = mulberry32(seed);
     const shape = drawShape(next);

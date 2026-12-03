@@ -3,7 +3,10 @@ import { BranchRefs } from 'vizfootprint/branches';
 import { buildDashboard, vizAsTools } from 'vizfootprint/agent';
 import { openHistoryReader, openOrderedHistory } from 'vizfootprint/session';
 import { pathEventAt, pathEventCount } from '../../branches/pathEventAccess.js';
+import { pathEventOverview } from '../../session/pathEventOverview.js';
 import { refusalSentence } from '../overviewBudget/refusal.js';
+import { SURFACE_PART_NAMES } from '../surfaceParts.js';
+import { openPathEventPager } from './pager.js';
 
 export const bytes = object => Buffer.byteLength(JSON.stringify(object));
 export const refused = { ok: false, reason: 'OVERVIEW_REPLY_UNAVAILABLE' };
@@ -90,3 +93,48 @@ export async function readAll(port, reply, max = 20) {
   expect(result).toHaveLength(eventsTotal);
   return { events: result, pages };
 }
+
+const PARTS = [...SURFACE_PART_NAMES];
+
+/** One argument shape the port takes: `of` absent, empty, with or without `paths`; `since` absent or not. */
+export function drawShape(next) {
+  const draw = (from, to) => from + Math.floor(next() * (to - from + 1));
+  const shape = {};
+  const of = draw(0, 3);
+  if (of === 1) shape.of = [];
+  if (of >= 2) shape.of = PARTS.filter(part => part === 'paths' ? of === 3 : next() < 0.25);
+  if (draw(0, 2) === 0) shape.since = 'x'.repeat(draw(1, 38));
+  return shape;
+}
+
+/** The agent's own way to grow the journal, between two names of one length so `paths.list` keeps its size. */
+export function renameTo(session, from, events) {
+  let count = from;
+  while (count < events) {
+    const [name, next] = count % 2 ? ['main', 'nain'] : ['nain', 'main'];
+    expect(session.renamePath(name, next).ok).toBe(true);
+    count++;
+  }
+}
+
+/**
+ * The session's own overview, with the journal stood in for by a cut of `events` rows,
+ * so nothing but the count differs between the counts compared, 0 included.
+ */
+export async function standIn() {
+  const { session, current } = await fixture(1);
+  const own = session[pathEventOverview].bind(session);
+  const cut = { events: 0 };
+  session[pathEventOverview] = async (...args) => {
+    const projection = await own(...args);
+    if (!projection?.prefix) return projection;
+    const row = { type: 'rename', from: 'main', to: 'nain', ts: 0 };
+    return { ...projection, prefix: { end: cut.events, current: () => true, at: () => row } };
+  };
+  return { cut, pager: cap => openPathEventPager(session, current, cap, false, 'viz.whats_here') };
+}
+
+/** An argument shape as the pager's `overview` takes it. */
+export const asked = shape => () => ({
+  ...(shape.of && { of: new Set(shape.of) }), ...(shape.since !== undefined && { since: shape.since }),
+});
