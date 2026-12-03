@@ -84,7 +84,7 @@ import { COCKPIT_LAYOUT_SCOPE, COCKPIT_ORDER_PROP, layoutViewId, cellOrderToLayo
 // the inert namespace as a TYPE (type-only, like every other src import here)
 import type { DataViewId } from 'vizfootprint/branches';
 import { mapCompareResult, type RawCompareResult } from './compareView.js';
-import { mapProseRefs } from './proseRefs.js';
+import { mapServedRefs } from './proseRefs.js';
 import { activePath, pathToRoot, stepBackTarget, stepForwardTarget } from './stepNav.js';
 import { reachesOf, releasedOf, rowCountOf } from './linkedView.js';
 import type { NavigateViewState } from '../contract/types.js';
@@ -701,7 +701,7 @@ function mapProse(raw: unknown): readonly ProseStatusView[] {
         author: { kind: kind as ProseStatusView['author']['kind'], ...(typeof a.by === 'string' ? { by: a.by } : {}), ...(typeof a.model === 'string' ? { model: a.model } : {}), ...(typeof a.at === 'string' ? { at: a.at } : {}) },
         levels: Array.isArray(x.record!.levels) ? x.record!.levels.filter((l): l is string => typeof l === 'string') : [],
         ...(typeof x.record!.basis === 'object' && x.record!.basis !== null && !Array.isArray(x.record!.basis) ? { basis: x.record!.basis as Record<string, unknown> } : {}),
-        ...(mapProseRefs(x.refs).length > 0 ? { refs: mapProseRefs(x.refs) } : {}),
+        ...(mapServedRefs(x.refs).length > 0 ? { refs: mapServedRefs(x.refs) } : {}),
       },
     ];
   });

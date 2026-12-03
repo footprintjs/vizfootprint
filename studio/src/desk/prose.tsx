@@ -28,7 +28,7 @@ import { T } from './tokens.js';
  */
 export type DashboardWordsView = NonNullable<SessionViewState['dashboard']>;
 
-/** Where a ref's anchor goes when it is clicked — the four resolvers, in one bag. */
+/** Where a cited phrase goes when it is clicked — the four resolvers, in one bag. */
 export interface ProseAnchors {
   readonly describeCommit?: (commitId: string) => string | undefined;
   readonly onSeek?: (commitId: string) => void;

@@ -1,21 +1,23 @@
 /**
- * `<ProseText>` — a slot's words with its REFS as small corner anchors: a span
- * of the text that points at a saved interaction (a commit, a bookmark, or a saved
- * selection). Hover shows the act (the host supplies the words per commit);
- * click asks the host to act on it (`onSeek` / `onBookmark` / `onSaved`). The
- * component never talks to a session.
+ * `<ProseText>` — a slot's words with its REFS: a span of the text that points
+ * at a saved interaction (a commit, a bookmark, or a saved selection). Each
+ * cited phrase is its own link (`<PhraseLink>`, `./PhraseLink.tsx`): a click,
+ * Enter or Space asks the host to act on it (`onSeek` / `onBookmark` /
+ * `onSaved`); pointing at it only tells the host (`onPoint`) and never moves
+ * the cursor; what the record says about it (the check the session served)
+ * is written beside it in words. The component never talks to a session.
  *
  * A bookmark and a saved selection are named by their ID — `onBookmark` and `onSaved`
- * are handed that id, never a name — and the anchor's words come from the
+ * are handed that id, never a name — and the tooltip's words come from the
  * ref's own `label`: the name as it read when the link was made. So the id is
  * what the host is handed, and it is the host that resolves it (`applySaved`,
  * `seek`).
  *
- * SEEK-ONLY, AND MARKED AS SUCH: a commit or bookmark anchor carries
+ * SEEK-ONLY, AND MARKED AS SUCH: a commit or bookmark phrase carries
  * `data-vzf-seek`, the library's marker for "this control navigates, it never
  * acts". A surface that pauses acting (Present mode — see `VizCockpit`) leaves
  * marked controls alone, because going to a moment in the story is the whole
- * point of that mode. A saved-selection anchor APPLIES a selection, which is
+ * point of that mode. A saved-selection phrase APPLIES a selection, which is
  * an act, so it is deliberately unmarked.
  *
  * `markdown` turns on the two light marks a model actually writes. Marks and
@@ -25,6 +27,9 @@
  * and all. Off by default.
  */
 import type { ProseRefView } from '../adapter/types.js';
+import { PhraseLink } from './PhraseLink.js';
+import { phraseCheck } from './phraseCheck.js';
+import { usePointedRef } from './pointedRef.js';
 
 export interface ProseTextProps {
   readonly text: string;
@@ -36,6 +41,13 @@ export interface ProseTextProps {
   readonly onSaved?: (savedId: string) => void;
   /** A ref to a bookmark, by its ID (`b1`, …) — never its name. The host resolves the id and goes to the moment. */
   readonly onBookmark?: (bookmarkId: string) => void;
+  /**
+   * The ONE ref this text points at, told on each change: the phrase under the pointer, else the focused one, else `null`
+   * (`./pointedRef.ts`). Each `ProseText` reports its own phrases only. Never an act — the cursor does not move.
+   */
+  readonly onPoint?: (ref: ProseRefView | null) => void;
+  /** The commit the cursor stands at, for a host that keeps words on screen while it moves: a commit phrase citing it is marked "here". */
+  readonly cursor?: string | null;
   /** Read `**bold**` and `` `code` `` as formatting instead of literal characters. Off by default — nothing else is ever formatted. */
   readonly markdown?: boolean;
   readonly className?: string;
@@ -115,9 +127,13 @@ export function pieces(text: string, refs: readonly ProseRefView[] = []): readon
   return out;
 }
 
-export function ProseText({ text, refs = [], describeCommit, onSeek, onBookmark, onSaved, markdown = false, className }: ProseTextProps): JSX.Element {
-  let n = 0;
+export function ProseText({ text, refs = [], describeCommit, onSeek, onBookmark, onSaved, onPoint, cursor, markdown = false, className }: ProseTextProps): JSX.Element {
   const map = markdown ? runs(text) : null;
+  const cutPieces = pieces(text, refs);
+  // the phrases that are controls, by their ref's index: only they can be pointed at
+  const linked = new Map<number, ProseRefView>();
+  for (const piece of cutPieces) if (piece.ref !== undefined && phraseCheck(piece.ref).linked) linked.set(piece.index, piece.ref);
+  const handlersFor = usePointedRef(linked, onPoint);
   /** The words of one piece: cut by the marks when the caller asked for them, the characters themselves when it did not. */
   const marked = (from: number, to: number): JSX.Element | string =>
     map === null ? (
@@ -129,36 +145,15 @@ export function ProseText({ text, refs = [], describeCommit, onSeek, onBookmark,
     );
   return (
     <span className={`vzf-prosetext${className ? ' ' + className : ''}`} data-vzf="prose-text">
-      {pieces(text, refs).map((piece, i) => {
-        if (piece.ref === undefined) return <span key={i}>{marked(piece.from, piece.to)}</span>;
-        const ref = piece.ref;
-        n += 1;
-        // the words a reader recognises are the ref's own label; the id is the fallback, and all a click ever carries
-        const named = ref.label ?? ref.saved ?? ref.bookmark ?? '';
-        const target = ref.commit !== undefined ? `commit #${ref.commit}` : ref.saved !== undefined ? `saved selection "${named}"` : `bookmark "${named}"`;
-        const words = ref.commit !== undefined ? describeCommit?.(ref.commit) : undefined;
-        const title = ref.label ?? (words !== undefined ? `${target}: ${words}` : target);
-        const go = (): void => {
-          if (ref.commit !== undefined) onSeek?.(ref.commit);
-          else if (ref.saved !== undefined) onSaved?.(ref.saved);
-          else if (ref.bookmark !== undefined) onBookmark?.(ref.bookmark);
-        };
-        // A commit or a bookmark anchor only ever GOES somewhere — it is navigation,
-        // and a surface that has paused ACTING (Present mode, `VizCockpit`'s
-        // read-only) must leave it working: walking the story is what that mode
-        // is for. A SAVED-selection anchor is not navigation — it applies the
-        // saved logic, an ordinary act — so it carries no such promise and
-        // pauses with everything else.
-        const seekOnly = ref.commit !== undefined || ref.bookmark !== undefined;
-        return (
-          <span key={i} className="vzf-prosetext-ref" data-ref-commit={ref.commit} data-ref-bookmark={ref.bookmark} data-ref-saved={ref.saved}>
+      {cutPieces.map((piece, i) =>
+        piece.ref === undefined ? (
+          <span key={i}>{marked(piece.from, piece.to)}</span>
+        ) : (
+          <PhraseLink key={i} cited={piece.ref} words={map === null ? piece.text : cut(text, map, piece.from, piece.to).map((mark) => mark.text).join('')} cursor={cursor} describeCommit={describeCommit} onSeek={onSeek} onBookmark={onBookmark} onSaved={onSaved} pointing={linked.has(piece.index) ? handlersFor(piece.index) : undefined}>
             {marked(piece.from, piece.to)}
-            <button type="button" className="vzf-prosetext-anchor" data-vzf-seek={seekOnly ? '' : undefined} title={title} aria-label={`go to ${target}`} onClick={go}>
-              {n}
-            </button>
-          </span>
-        );
-      })}
+          </PhraseLink>
+        ),
+      )}
     </span>
   );
 }

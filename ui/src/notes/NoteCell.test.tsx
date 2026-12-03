@@ -100,7 +100,7 @@ describe('NoteCell', () => {
     const note: NoteView = { id: 'n2', prose: [{ slot: 'caption', text: '**South Atlantic** leads at `19.09`.', status: 'current', changed: [], author: { kind: 'agent', model: 'm' }, levels: [], refs: [{ span: [2, 16], commit: 's1', label: 'pick formal' }] }], proposals: [] };
     const { container } = render(<NoteCell note={note} world={world} linkables={linkables} onDescribe={vi.fn()} />);
     const body = container.querySelector('.vzf-note-body')!;
-    expect(body.textContent).toBe('South Atlantic1 leads at 19.09.'); // no asterisks, no backticks
+    expect(body.textContent).toBe('South Atlantic leads at 19.09.'); // no asterisks, no backticks, and no numbered anchor: the phrase is the link
     expect(body.querySelector('strong')!.textContent).toBe('South Atlantic'); // the linked words are the bold ones
     expect(body.querySelector('code')!.textContent).toBe('19.09');
   });

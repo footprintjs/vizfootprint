@@ -46,6 +46,7 @@ const na = (because: string, evidence: string): Cell => ({ is: 'not applicable',
 const row = (id: string, gesture: string, recorded: Cell, reaches: Cell, agentCan: Cell, onScreen: Cell): Row => ({ id, gesture, recorded, reaches, agentCan, onScreen });
 
 const BY_CONTRACT = 'the renderer contract keeps pointing out of the record on purpose (`RendererCallbacks.hover`: it "never reaches the trace")';
+const POINTING_A_PHRASE = 'pointing at a cited phrase is never an act on a screen shared with an agent: it tells the host (`ProseTextProps.onPoint`) and moves nothing (`ui/src/panels/PhraseLink.tsx`)';
 const NOTHING_DRAWN = 'an export hands over files and draws nothing: the screen has no side of it to show';
 
 export const TABLE: readonly Row[] = [
@@ -214,6 +215,16 @@ export const TABLE: readonly Row[] = [
     yes('acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: notes, time, paths moved'),
     yes('1 call (viz.dispatch describe) ends in the person\'s state; every entry it added names agent; it also leaves basis (what an agent\'s words rest on, which the library demands of an agent only): notes.prose.record is {"text":"Coffee sells in bigger orders.","author":"who"} for the person and {"text":"Coffee sells in bigger orders.","author":"who","basis":{"columns":["units"]}} for the agent (the same at commits.value)'),
     yes('the same 4 parts change: commit log, time bar, branch map, note n1; note n1 says what was done')),
+  row('phrase-seek', 'Click a cited phrase in a note',
+    no('L3', 'path event switch, no who, no reason; the reason an agent\'s call gives is not kept; opt-in journal: seek by user, the only record that names who acted: a host opens it with openOrderedHistory'),
+    yes('acts page: unavailable (unsupported-value); recent acts: seek by user; selection changes: unavailable before the gesture (unsupported-value); since: notes, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them)'),
+    yes('1 call (viz.fork) ends in the person\'s state; no entry it added names who acted, as none of the person\'s does'),
+    yes('the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done')),
+  row('point-phrase', 'Point at a cited phrase in a note',
+    na(POINTING_A_PHRASE, 'nothing in the log, the stores or the path events; opt-in journal: nothing'),
+    na(POINTING_A_PHRASE, 'acts page: unavailable (unsupported-value); recent acts: no new act; selection changes: unavailable before the gesture (unsupported-value); since: nothing moved; not told: point'),
+    na(POINTING_A_PHRASE, 'no sequence of the port\'s tools reaches it: pointing is not an act a tool can make'),
+    na(POINTING_A_PHRASE, 'no tool call to show; a pointer and the focus on a cited phrase: the host is told 2 times, and nothing seeks')),
   row('annotate', 'Leave an annotation on a chart',
     yes('1 commit by user, with the reason; opt-in journal: annotate by user'),
     yes('acts page: annotate by user; recent acts: annotate by user; selection changes: none; since: time, paths moved; the default port alone does not tell it (since does not say look at the top right); the opt-in acts page, recent acts do'),

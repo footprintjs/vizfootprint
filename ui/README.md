@@ -836,7 +836,31 @@ await view.describe('map', 'title', { text: 'Reported cases by state', author: {
 await view.describe('map', 'title', null); // back to the declaration
 ```
 
-A `describe` lands one commit per slot, so undo and time travel carry the words like any act; an agent's record must state a basis and may never claim a cause — the session refuses it with the sentence. The **author port** rides the same verb: `view.propose(...)` puts an agent's draft on the table (`state.views[].proposals`), `view.acceptProposal(id, slot, proposal)` lands it as the words, `view.declineProposal(id, slot, proposal, reason)` answers it; the editor's Proposals section offers both. A slot's `refs` (spans pointing at a commit by its id, or at a bookmark or a saved selection by ITS id) render as small anchors with `<ProseText>`: the anchor's words come from the ref's own `label`, and a click hands the host the id to resolve (`seek`, `applySaved`) — so renaming a bookmark or a picture never breaks a note.
+A `describe` lands one commit per slot, so undo and time travel carry the words like any act; an agent's record must state a basis and may never claim a cause — the session refuses it with the sentence. The **author port** rides the same verb: `view.propose(...)` puts an agent's draft on the table (`state.views[].proposals`), `view.acceptProposal(id, slot, proposal)` lands it as the words, `view.declineProposal(id, slot, proposal, reason)` answers it; the editor's Proposals section offers both. A slot's `refs` (spans pointing at a commit by its id, or at a bookmark or a saved selection by ITS id) render with `<ProseText>`: each cited phrase is its own link (`<PhraseLink>`), and a click hands the host the id to resolve (`seek`, `applySaved`) — so renaming a bookmark or a picture never breaks a note.
+
+### A cited phrase is its own link
+
+The phrase's own words are the control: a real button, so Tab reaches it and Enter or Space acts. What it does is what its ref does — a commit calls `onSeek`, a bookmark `onBookmark`, a saved selection `onSaved`, each with the id — and nothing else acts. **Pointing at a phrase or focusing it never moves the cursor**: the screen is shared with an agent, and a cursor that followed the pointer would move under it. It only tells the host, through the optional `onPoint` of `ProseText` (and `NoteCell`), so a host can light up the cited chart. The host hears the ONE ref that text points at, and only when it changes: the phrase under the pointer wins; when the pointer leaves, the focused phrase (if any) is told again; `null` only when no phrase of the text is pointed or focused. So focus A, point at B, move the pointer away: the host hears A, B, A. A new read that changes what the pointed phrase cites tells the new ref; a phrase that turns into plain words or leaves the text stops counting. Each `ProseText` reports its own phrases (`ui/src/panels/pointedRef.ts`; a host that draws `PhraseLink` itself uses the exported `usePointedRef`). The cockpit and the studio do not wire `onPoint` yet.
+
+What the record says about the phrase is written beside it in words, from the `check` the session served on the ref (`src/session/claims/README.md`), never recomputed here; the sentence is part of the control's one accessible name, and nothing is announced when it changes. The sentence sits in its own element (`vzf-phrase-status`), which the stylesheet marks `user-select: none`, so selecting and copying the text gives the author's words alone; this relies on the browser honouring `user-select` (a page without the library's stylesheet copies the status too), and code that reads `textContent` gets the status words: skip `.vzf-phrase-status`. A `cites` sentence that would only repeat the phrase — a `#s2` that cites `#s2` — is not drawn: the accessible name still reads it once, from the one status element, visually hidden (`vzf-sr-only`). The other statuses are always drawn.
+
+| `check.status` | the phrase | the words beside it |
+|---|---|---|
+| (none: the record carries no claim, or an older wire) | a link | nothing — missing is shown as missing, never as "holds" |
+| `holds` | a link, solid underline | `holds at #s2` |
+| `differs` | a link, the author's words unchanged under a wavy mark | `record holds 3 at #s1` |
+| `cites` | a link | `cites #s1` (a saved selection: its name); not drawn when the phrase is that very `#s1` |
+| `not-held` | plain words, no link | `cited #s9, not held` |
+| `off-branch` | plain words, no link | `cites #s5, on another path` |
+| `not-checked` | a link, dashed underline | `not checked: <why>`, one phrase per reason; a reason this build does not know reads `not checked` |
+
+Only `holds` says "holds at", and a number from the record is printed only where it differs from the words. A check whose status this build does not know is dropped by the adapter, so the phrase says nothing about the record rather than guess; a reason is looked up among the table's own keys only, so `constructor` or `__proto__` reads `not checked`. The words are the author's: rendered as text, never as HTML, and never cut, however long.
+
+**"Here".** The optional `cursor` prop (on `ProseText` and `PhraseLink`) is for a host that keeps words on screen while the cursor moves (a reply panel, a pinned copy); the built-in note, caption and summary never light it, because their words are served only at or after their own commit, which comes after every commit they cite. With it, a phrase that cites a commit, whose commit is `cursor`, is marked `aria-current="true"` with a tint and a bar. A bookmark or saved-selection phrase is never marked, whatever its check says.
+
+A commit or bookmark phrase carries `data-vzf-seek`, so Present mode leaves it working; a saved-selection phrase applies a selection, an act, and is paused with every other act.
+
+A person cannot yet ask the record to check a number from a note: the only commit mention a person types is `#s12`, and its span is that mention, whose only digits are the commit's id (see `src/notes/README.md`). A claim is written through the `describe` door (`refs[i].claim`, commit refs only, `measure: 'rows'` only), as an agent writes one.
 
 ## The encoding plane — which column may sit on which channel
 

@@ -8,7 +8,8 @@
  */
 import { CHART_ACTS } from './actsOnCharts.js';
 import { HISTORY_ACTS } from './actsOnHistory.js';
+import { PHRASE_ACTS } from './actsOnPhrases.js';
 import { WORD_ACTS } from './actsOnWords.js';
 import type { Performance } from './measure.js';
 
-export const ACTS: Readonly<Record<string, Performance>> = { ...CHART_ACTS, ...WORD_ACTS, ...HISTORY_ACTS };
+export const ACTS: Readonly<Record<string, Performance>> = { ...CHART_ACTS, ...WORD_ACTS, ...PHRASE_ACTS, ...HISTORY_ACTS };
