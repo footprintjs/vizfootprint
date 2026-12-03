@@ -16,7 +16,8 @@ export interface PathReference {
 /**
  * The reference at its widest: both counts at the largest a reply can state
  * exactly, and `after` a full continuation. An overview is planned with it, so
- * whether a reply fits does not depend on the number of path events.
+ * neither whether a reply is served nor which parts it carries depends on the
+ * number of path events.
  */
 export const widestReference = (cut: string): PathReference => ({
   cut, eventsTotal: Number.MAX_SAFE_INTEGER, tailFrom: Number.MAX_SAFE_INTEGER, after: reservedToken,
