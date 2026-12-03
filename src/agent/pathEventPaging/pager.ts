@@ -8,7 +8,7 @@ import { fitReply, MIN_OVERVIEW_BYTES, overviewRefusal, utf8, withDetail, type R
 import type { OverviewReadGrant } from '../port.js';
 import { continuationsPerCut, continuationStore, cutsHeld } from './continuations.js';
 import { pathEventGrant } from './grant.js';
-import { collectPathRows, inlineTail, pageByteLimit, reservedToken, type PathReference } from './packing.js';
+import { collectPathRows, inlineTail, pageByteLimit, reservedToken, widestReference, type PathReference } from './packing.js';
 import { pathPageCall } from './request.js';
 
 /** A cut copies no event: it keeps the journal's own prefix and where its inline tail starts. */
@@ -68,7 +68,10 @@ export function openPathEventPager(session: InteractionSession, current: (() => 
         const id = crypto.randomUUID();
         const ref: PathReference = { cut: id, eventsTotal: prefix.end, tailFrom: prefix.end,
           after: prefix.end > 0 ? reservedToken : null };
+        // Served or refused is decided at the widest reference; a reply that is served is planned with its own.
+        if (!planPartialOverview(full, asked, undefined, limit, { pathEventsPage: widestReference(id) })) return why(tooSmall);
         const base = planPartialOverview(full, asked, undefined, limit, { pathEventsPage: ref });
+        /* v8 ignore next -- a reference no wider than the widest one fits wherever that one did. */
         if (!base) return why(tooSmall);
         const projected = inlineTail(base, prefix, ref, limit);
         const end = projected.reference.tailFrom;
