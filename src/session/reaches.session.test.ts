@@ -26,7 +26,7 @@
  * | 17 the same act by an agent and by a person | — | equal answers |
  * | 18 a chart that is mounted or not | — | the same answer: it says what is sent, not what is drawn |
  * | 19 a layer consumer | `narrowedFor['view~layer']` | `view: 'view~layer'` (`narrowedFor.session.test.ts` (g)) |
- * | 20 no link reaches any chart | the overview | byte-identical (`reaches.identity.test.ts`) |
+ * | 20 no link reaches any chart | the overview | byte-identical to `43f6d6c` (a comparison run, in the pull request text; case 3 here) |
  */
 import { describe, expect, it } from 'vitest';
 import { buildDashboard } from '../def/index.js';
