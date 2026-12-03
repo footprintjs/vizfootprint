@@ -23,6 +23,7 @@
  * (`./overviewBudget/consume.ts`), so each has one owner. The budgeted form
  * keeps its own coverage checks and its own single sentence.
  */
+import { asPlainObject as record } from './plainObject.js';
 
 type Json = Record<string, unknown>;
 
@@ -30,10 +31,6 @@ export type DeltaAdmission =
   | { readonly as: 'whole' }
   | { readonly as: 'delta'; readonly unchanged: ReadonlySet<string> }
   | { readonly as: 'refused'; readonly detail: string };
-
-/** A plain object, or nothing. */
-export const record = (value: unknown): Json | undefined =>
-  value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Json : undefined;
 
 /**
  * The position an answer was read at, off its `basis`: `readPosition` when the

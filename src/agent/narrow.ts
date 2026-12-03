@@ -39,6 +39,7 @@
 
 import { admitDelta } from './admitDelta.js';
 import { consumeOverview } from './overviewBudget/consume.js';
+import { isPlainObject } from './plainObject.js';
 
 /**
  * The three reasons a reader did not get something. `not-asked` and
@@ -98,7 +99,6 @@ const NARROWED_LISTS: Readonly<Record<string, string>> = { views: 'viewId' };
 /** Inside `links`, the one sub-key that carries the graph (95%+ of it at every measured shape). */
 const LINK_EDGES = 'edges';
 
-const isPlainObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 const bytes = (v: unknown): string => JSON.stringify(v) ?? 'undefined';
 
 /** Is this value a {@link ListDelta}? The discriminant plus the two fields an overlay cannot work without. */

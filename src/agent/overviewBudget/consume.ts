@@ -1,4 +1,5 @@
-import { declaredUnchanged, omittedRows, positionOf, record as object, sameSession } from '../admitDelta.js';
+import { declaredUnchanged, omittedRows, positionOf, sameSession } from '../admitDelta.js';
+import { asPlainObject as object } from '../plainObject.js';
 import type { ApplyResult } from '../narrow.js';
 import type { Reply } from './wire.js';
 
