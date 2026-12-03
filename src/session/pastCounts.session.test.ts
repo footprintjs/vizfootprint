@@ -30,8 +30,11 @@
  * | E1 | versioned                | a formula column defined, then redefined           | behind                 | served                   | served: not a data replacement               |
  * | F2 | replay, stamped log      | the dashboard holds another version                | behind / head          | served over today        | not judged / served                          |
  * | F3 | replay, no data stamp    | the source is versioned                            | behind                 | served                   | not judged, `version-unknown`                |
+ * | F5 | replay, no extents       | the dashboard's source grows, at another version   | behind                 | served at an invented extent | no extent written; not judged            |
+ * | F6 | replay, extents stamped  | the dashboard's source does not grow, another version | behind              | served at the extent     | not judged (rows not an append)              |
  * | H1 | versioned                | replaced; a claim on the commit                    | —                      | the claim `data-replaced`| the same word as the counts' fact            |
- * | I1 | a second sourced table   | nothing                                            | behind                 | `viewQuery` unmarked     | `viewQuery` marked `version-unknown`; the overview's fact names only the default table |
+ * | I1 | a second sourced table   | nothing (every table stamped)                      | behind                 | `viewQuery` unmarked     | unmarked: byte-identical but for the stamp   |
+ * | I2 | a second sourced table   | nothing; the record holds no stamp for it (3.x log)| behind                 | `viewQuery` unmarked     | `viewQuery` marked `version-unknown`; no count reads it, so the overview's fact does not list it |
  *
  * F1 (replay over the same data equals live at every position) and live =
  * replay over every refresh kind are the property (`./pastCounts.property.test.ts`);
@@ -112,7 +115,7 @@ const notJudgedPick = (today: readonly SaleRow[], region: string, reason: 'data-
   selectedRows: [undefined],
   rowCounts: {},
   notJudged: [{ table: 'sales', reason }],
-  windowC: { count: keep(today, regionIs(region)), notJudged: { table: 'sales', reason } },
+  windowC: { count: keep(today, regionIs(region)), notJudged: [{ table: 'sales', reason }] },
 });
 
 const REPLACED = SALES.slice(0, 6);
@@ -287,6 +290,31 @@ describe('F: a replayed log is judged by its own stamps', () => {
     s.seek(pick);
     expect(await read(s)).toEqual(notJudgedPick(SALES, 'North', 'version-unknown'));
   });
+
+  it('F5: a replay stamps nothing the record did not hold: a log recorded over a plain source, replayed over a growing one at another version, gets no extent, and is not judged', async () => {
+    const walk = await sourced();
+    const pick = await act(walk.s, pickB('North'));
+    await act(walk.s, brushA(10, 40));
+    const later = await sourced(REPLACED, true);
+    await later.land(REPLACED, 'v7');
+    expect((await later.s.replay(serialized(walk.s))).ok).toBe(true);
+    expect(later.s.log.records.map((r) => r.extents)).toEqual([undefined, undefined]);
+    later.s.seek(pick);
+    expect(await read(later.s)).toEqual(notJudgedPick(REPLACED, 'North'));
+  });
+
+  it('F6: a growing log replayed over a source that does not grow, at another version: a stamped extent is not read, since those rows are not an append', async () => {
+    const walk = await sourced(SALES.slice(0, 8), true);
+    const pick = await act(walk.s, pickB('North'));
+    await walk.land(SALES);
+    await act(walk.s, brushA(10, 40));
+    expect(walk.s.log.records.map((r) => r.extents)).toEqual([{ sales: 8 }, { sales: 12 }]);
+    const later = await sourced(REPLACED);
+    await later.land(REPLACED, 'v7');
+    expect((await later.s.replay(serialized(walk.s))).ok).toBe(true);
+    later.s.seek(pick);
+    expect(await read(later.s)).toEqual(notJudgedPick(REPLACED, 'North'));
+  });
 });
 
 describe('H: one vocabulary with the claim reader', () => {
@@ -305,19 +333,36 @@ describe('H: one vocabulary with the claim reader', () => {
 });
 
 describe('I: a second sourced table', () => {
-  it('I1: no commit names its version, so a window on it behind the head is marked `version-unknown`; the overview\'s counts are not over it and its fact does not list it', async () => {
+  const twoTables = async () => {
     const { carrier } = carrierOf(SALES);
     const def = { ...sourcedDef(), data: { ...(sourcedDef().data as object), regions: { source: { format: 'rows', via: 'http', at: 'https://example.test/regions' }, key: 'id' } } } as unknown as DashboardDef;
-    const dash = await buildDashboardAsync(def, { sources: [carrier] });
-    const s = dash.createSession();
+    const build = async () => (await buildDashboardAsync(def, { sources: [carrier] })).createSession();
+    const s = await build();
     const pick = await act(s, pickB('North'));
     await act(s, brushA(10, 40));
+    return { s, pick, build };
+  };
+
+  it('I1: every commit stamps every sourced table, so behind the head over the same data nothing is marked', async () => {
+    const { s, pick } = await twoTables();
+    expect(s.log.records.map((r) => Object.keys(r.data ?? {}))).toEqual([['sales', 'regions'], ['sales', 'regions']]);
     s.seek(pick);
     const window = await s.viewQuery({ table: 'regions', viewId: null });
-    expect(window.ok && window.notJudged).toEqual({ table: 'regions', reason: 'version-unknown' });
+    expect(window.ok && 'notJudged' in window).toBe(false);
     expect(await read(s)).toEqual(servedPick(SALES, 'North'));
-    s.seek(s.head!);
-    const atHead = await s.viewQuery({ table: 'regions', viewId: null });
+  });
+
+  it('I2: a record that holds no stamp for the second table (a 3.x log) is `version-unknown` there: the window says so; no count reads it, so the overview\'s fact does not list it', async () => {
+    const { s, pick, build } = await twoTables();
+    const old = s.log.records.map((r) => ({ ...r, data: { sales: r.data!['sales']! } }));
+    const r = await build();
+    expect((await r.replay(JSON.stringify(old))).ok).toBe(true);
+    r.seek(pick);
+    const window = await r.viewQuery({ table: 'regions', viewId: null });
+    expect(window.ok && window.notJudged).toEqual([{ table: 'regions', reason: 'version-unknown' }]);
+    expect(await read(r)).toEqual(servedPick(SALES, 'North'));
+    r.seek(r.head!);
+    const atHead = await r.viewQuery({ table: 'regions', viewId: null });
     expect(atHead.ok && 'notJudged' in atHead).toBe(false);
   });
 });

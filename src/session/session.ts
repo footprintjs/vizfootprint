@@ -171,6 +171,7 @@ import type {
   SwitchPathResult,
   TimeState,
   NotJudged,
+  AnalysisReadiness,
   ViewAdapter,
   EffectiveEncoding,
   NoteInfo,
@@ -785,12 +786,13 @@ class InteractionSessionImpl implements InteractionSession {
       return ref !== null && commitId !== null && this._head === commitId && this.refs.tipOf(ref) === commitId
         ? { ref, commitId } : undefined;
     });
-    // every commit says which data it was true of: the version the default table's source vouched for at that
-    // moment (the table selections, filters and analyses act on) — never every table, so an unrelated refresh
-    // does not mark every commit as moved
+    // every commit says which data it was true of: the version EVERY sourced table's source vouched for at that
+    // moment, the default table first — a count at a position reads its view's table AND the table of every clause
+    // that travelled a relation into it, so each of them must be checkable there (`./positionRows.ts`)
     this.log.stampData = () => {
-      const info = this.runtime.sources[this.defaultTable];
-      return info === undefined ? undefined : { [this.defaultTable]: info.version };
+      const tables = [this.defaultTable, ...Object.keys(this.runtime.sources).filter((t) => t !== this.defaultTable)];
+      const stamp = Object.fromEntries(tables.flatMap((t) => { const info = this.runtime.sources[t]; return info === undefined ? [] : [[t, info.version]]; }));
+      return Object.keys(stamp).length === 0 ? undefined : stamp;
     };
     // …and EVERY declared resource's version, which is the honest narrowing here and not a
     // wider one: `stampData` can name the default table because a selection acts on a table,
@@ -1104,15 +1106,16 @@ class InteractionSessionImpl implements InteractionSession {
       // true of at the moment it happened; a record that carries one replays it
       // verbatim, and a record that carries none never made that claim — writing
       // today's version onto it would be the replay inventing provenance.
-      const stamp = this.log.stampData;
-      this.log.stampData = undefined;
+      // …nor today's EXTENT: a record that holds none was true of no extent it can be read at.
+      const [stamp, stampExtents] = [this.log.stampData, this.log.stampExtents];
+      this.log.stampData = this.log.stampExtents = undefined;
       try {
         for (const input of inputs) {
           const { record } = publication.commit(input);
           this.landed(record);
         }
       } finally {
-        this.log.stampData = stamp;
+        [this.log.stampData, this.log.stampExtents] = [stamp, stampExtents];
       }
       // Every analysis a record declared FOR ITSELF, registered before anything is
       // re-performed — assignment only, over modules the judge already built. A
@@ -1702,7 +1705,19 @@ class InteractionSessionImpl implements InteractionSession {
   /** Can the cursor still be read over `table` (`./positionRows.ts`)? At the head it reads what has landed; behind it, what its commit saw, or why not. */
   private rowsHere(table: string): PositionRows {
     const at = this._cursor;
-    return at === null || at === this._head ? {} : rowsAt(this.log.records.find((r) => r.id === at)!, table, this.tableDataOf(table));
+    // a table no source answers (inline rows, a derived or act-filled table) has no version to compare: read as on main
+    if (at === null || at === this._head || this.runtime.sources[table] === undefined) return {};
+    return rowsAt(this.log.records.find((r) => r.id === at)!, table, this.tableDataOf(table));
+  }
+
+  /** The tables a read over `table` takes rows from at the cursor: its own, and the source table of every filter that travelled a relation into it. */
+  private tablesReadBy(table: string, clauses: readonly ReachingClause[]): string[] {
+    return [...new Set([table, ...clauses.filter((c) => c.via !== undefined && c.response === 'filter').map((c) => this.tableFor(c.from))])];
+  }
+
+  /** Each of `tables` whose rows here are not the rows the cursor's commit saw, with why: a count that reads any of them is not judged. */
+  private unreadAmong(tables: readonly string[]): NotJudged[] {
+    return tables.flatMap((table) => { const here = this.rowsHere(table); return 'reason' in here ? [{ table, reason: here.reason }] : []; });
   }
 
   /** What `table`'s data is now, for the position rule: the version its source vouches for, and whether it only grows. */
@@ -2152,15 +2167,16 @@ class InteractionSessionImpl implements InteractionSession {
    * What data an act over `table` was true of, for the commit's own stamp — or
    * nothing when the session's hook already answers for this table.
    *
-   * The hook (`log.stampData`) stamps the DEFAULT table's version, because that
-   * is the table selections and filters act on. An act names the table it read,
-   * so it answers for that one instead; an empty stamp is the honest answer for
-   * a table nothing versions (inline rows never move).
+   * The hook (`log.stampData`) stamps every sourced table's version. An act
+   * over a table the hook does not name (a derived or act-filled one) adds that
+   * table's version, the parent's its rows came from; an empty stamp is the
+   * honest answer when nothing is versioned (inline rows never move).
    */
   private dataStampFor(table: string): Readonly<Record<string, string>> | undefined {
     if (table === this.defaultTable) return undefined; // the hook says exactly this, byte-identically
+    const all = this.log.stampData?.() ?? {};
     const version = this.dataVersionOf(table);
-    return version === undefined ? {} : { [table]: version };
+    return version === undefined || all[table] === version ? all : { ...all, [table]: version };
   }
 
   /**
@@ -2575,10 +2591,11 @@ class InteractionSessionImpl implements InteractionSession {
     });
   }
 
-  /** The tables the overview counts over (the default table) whose rows here are not the rows the cursor's commit saw, with why. */
+  /** The tables the overview's counts read (the default table; each view's own and every table a filter travelled into it from) whose rows here are not the rows the cursor's commit saw, with why. */
   private notJudgedHere(): NotJudged[] {
-    const here = this.rowsHere(this.defaultTable);
-    return 'reason' in here ? [{ table: this.defaultTable, reason: here.reason }] : [];
+    if (this._cursor === null || this._cursor === this._head) return []; // the head reads what has landed: nothing to ask
+    const views = [...this.runtime.views.keys()].flatMap((viewId) => this.tablesReadBy(this.tableFor(viewId), this.clausesFor(viewId)));
+    return this.unreadAmong([...new Set([this.defaultTable, ...views])]);
   }
 
   /** Every view a filter reaches, with its count (`./rowCount.ts`); `undefined` where none is reached, so that overview awaits nothing for counts. */
@@ -2598,7 +2615,7 @@ class InteractionSessionImpl implements InteractionSession {
       count: (reach) => this.ask(reach.table, reach.provider, reach.filters, { mode: 'count' }),
       versionOf: (table) => this.runtime.sources[table]?.version ?? null,
       keeps: (table) => this.keepsCountOver(table),
-      judged: (table) => !('reason' in this.rowsHere(table)),
+      judged: (reach) => this.unreadAmong(this.tablesReadBy(reach.table, reach.clauses)).length === 0,
     };
   }
 
@@ -3095,9 +3112,9 @@ class InteractionSessionImpl implements InteractionSession {
     /* v8 ignore next -- `indices: true` always sets `indices` on the memory engine, the only engine that answers today */
     const indices = res.indices ?? [];
     const rowIds = rows.map((row, i) => rowIdOf(key, version, row, indices[i]));
-    const here = this.rowsHere(table); // behind the head over replaced data these are today's rows: said, never hidden
+    const unread = this.unreadAmong(this.tablesReadBy(table, clauses)); // behind the head over replaced data these are today's rows: said, never hidden
     /* v8 ignore next -- an offset is always sent, so `start` is always answered */
-    return { ok: true, columns, rows, rowIds, positional: key === undefined, ...(key !== undefined ? { key } : {}), count: res.count, start: res.start ?? 0, version, cursor, clauses, ...('reason' in here ? { notJudged: { table, reason: here.reason } } : {}) };
+    return { ok: true, columns, rows, rowIds, positional: key === undefined, ...(key !== undefined ? { key } : {}), count: res.count, start: res.start ?? 0, version, cursor, clauses, ...(unread.length > 0 ? { notJudged: unread } : {}) };
   }
 
   async findInView(query: FindQuery): Promise<FindInViewResult> {
@@ -6199,9 +6216,10 @@ class InteractionSessionImpl implements InteractionSession {
   private buildOverview(options: OverviewOptions, readPaths: () => PathsState | undefined): Promise<OverviewProjection>;
   private async buildOverview(options?: OverviewOptions, readPaths?: () => PathsState | undefined): Promise<OverviewProjection> {
     await this.retravelStale(); // a set the rows moved from under is folded again here, where an engine can be asked — before any row below reads it
-    const notJudged = this.notJudgedHere(); // every count the overview serves is over the default table (`./positionRows.ts`)
+    const notJudged = this.notJudgedHere(); // the tables the counts read whose rows here are not the commit's (`./positionRows.ts`)
+    const unreadDefault = notJudged.find((n) => n.table === this.defaultTable);
     // a layer's clause on another table is that table's, not this count's; over data replaced since this position, no count (`null`, never 0)
-    const selCount = notJudged.length > 0 ? null : await this.selectedCount(this.defaultTable, await this.clausesOn(this.defaultTable));
+    const selCount = unreadDefault !== undefined ? null : await this.selectedCount(this.defaultTable, await this.clausesOn(this.defaultTable));
 
     // columns per table (schema only — VALUES never ride here; Q8). LIVE, from
     // the engine: this is the Sources projection, a READ of what each table has
@@ -6331,9 +6349,13 @@ class InteractionSessionImpl implements InteractionSession {
       const minPoints = a.def.honesty?.minPoints;
       let ready = true;
       let blockedBy: GapCode | undefined;
+      let guardNotJudged: AnalysisReadiness['guardNotJudged'];
       if (missing.length > 0) {
         ready = false;
         blockedBy = 'needs-column';
+      } else if (a.def.produces !== 'columns' && minPoints !== undefined && selCount === null) {
+        ready = false; // a count that could not be read never passes a minimum: not judged, and why
+        guardNotJudged = unreadDefault?.reason ?? 'count-refused';
       } else if (a.def.produces !== 'columns' && minPoints !== undefined && selCount !== null && selCount < minPoints) {
         ready = false;
         blockedBy = 'guard-failed';
@@ -6344,6 +6366,7 @@ class InteractionSessionImpl implements InteractionSession {
         produces: a.def.produces,
         ready,
         ...(blockedBy ? { blockedBy } : {}),
+        ...(guardNotJudged !== undefined ? { guardNotJudged } : {}),
         ...(missing.length > 0 ? { missingColumns: missing } : {}),
         ...(minPoints !== undefined ? { minPoints } : {}),
         ...(selCount !== null ? { selectedRows: selCount } : {}), // absent = not judged, never a fabricated 0

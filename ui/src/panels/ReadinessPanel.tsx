@@ -6,6 +6,14 @@
  */
 import type { ReadinessView } from '../adapter/types.js';
 
+/** Why a minimum could not be checked here, in the screen's words: the analysis is then neither ready nor blocked by its guard. */
+const NOT_JUDGED: Readonly<Record<NonNullable<ReadinessView['guardNotJudged']>, string>> = {
+  'data-replaced': 'the data was replaced since this point',
+  'version-unknown': 'this point does not record which data it saw',
+  'count-refused': 'the rows could not be counted',
+};
+const notJudgedText = (a: ReadinessView): string => `not judged here: ${NOT_JUDGED[a.guardNotJudged!]}, so its minimum of ${String(a.minPoints)} rows cannot be checked`;
+
 export interface ReadinessPanelProps {
   readonly analyses: readonly ReadinessView[];
   /** When present, a ready analysis becomes clickable to declare it. */
@@ -26,7 +34,7 @@ export function ReadinessPanel(props: ReadinessPanelProps): JSX.Element {
         </div>
       ) : (
         analyses.map((a) => {
-          const blockedText = a.ready ? '' : `blocked: ${a.blockedBy ?? ''}${a.missingColumns?.length ? ` (${a.missingColumns.join(', ')})` : ''}`;
+          const blockedText = a.ready ? '' : a.guardNotJudged !== undefined ? notJudgedText(a) : `blocked: ${a.blockedBy ?? ''}${a.missingColumns?.length ? ` (${a.missingColumns.join(', ')})` : ''}`;
           return (
             <div className="vzf-analysis-row" key={a.id} data-analysis={a.id}>
               <span className="vzf-analysis-id">{a.id}</span>

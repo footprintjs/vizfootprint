@@ -160,11 +160,11 @@ export interface Reach {
   readonly rowCount?: number | null;
   /**
    * For a chart a filter now reaches whose own window marks its rows as not the rows this
-   * position saw (`viewQuery({ viewId }).notJudged`, the data replaced since): the table. Then no
-   * count is owed: the agent must read none for the chart, and the `time` it holds must name the
-   * table in `notJudged`.
+   * position saw (`viewQuery({ viewId }).notJudged`, the data replaced since): the tables it lists.
+   * Then no count is owed: the agent must read none for the chart, and the `time` it holds must
+   * name each of those tables in `notJudged`.
    */
-  readonly notJudged?: string;
+  readonly notJudged?: readonly string[];
 }
 
 /** Per chart, per source: the clauses that source's selection sends the chart now, without who made them or when. */
@@ -298,8 +298,9 @@ const uncounted = (views: ReadonlyMap<string, Readonly<Record<string, unknown>>>
     .flatMap((reach) => {
       const read = views.get(reach.viewId)?.['rowCount'];
       if (reach.notJudged !== undefined) {
-        if (read !== undefined) return [`${reach.viewId} (read ${String(read)}, not judged: ${reach.notJudged} was replaced since)`];
-        return told.includes(reach.notJudged) ? [] : [`${reach.viewId} (no count, and time.notJudged does not name ${reach.notJudged})`];
+        if (read !== undefined) return [`${reach.viewId} (read ${String(read)}, not judged: ${reach.notJudged.join(', ')} was replaced since)`];
+        const untold = reach.notJudged.filter((table) => !told.includes(table));
+        return untold.length === 0 ? [] : [`${reach.viewId} (no count, and time.notJudged does not name ${untold.join(', ')})`];
       }
       const owed = reach.rowCount ?? undefined;
       return read === owed ? [] : [`${reach.viewId} (read ${read === undefined ? 'none' : String(read)}, its window ${owed === undefined ? 'refuses' : `counts ${String(owed)}`})`];
@@ -353,7 +354,7 @@ export function judgeReaches(delta: Record<string, unknown>, page: ActsPage, rec
   if (miscounted.length > 0) said.push(`row counts not read: ${miscounted.join(', ')}`);
   else {
     if (counted.length > 0) said.push(`row counts read: ${counted.map((r) => `${r.viewId} ${r.rowCount === null ? 'none (its window refuses)' : String(r.rowCount)}`).join(', ')}`);
-    if (unjudged.length > 0) said.push(`row counts not judged: ${unjudged.map((r) => r.viewId).join(', ')} (time.notJudged: ${unique(unjudged.map((r) => r.notJudged!)).join(', ')} replaced since)`);
+    if (unjudged.length > 0) said.push(`row counts not judged: ${unjudged.map((r) => r.viewId).join(', ')} (time.notJudged: ${unique(unjudged.flatMap((r) => r.notJudged!)).join(', ')} replaced since)`);
   }
   const hasNews = (!whole && moved.length > 0) || page.acts.length > 0 || recent.acts.length > 0 || entries.length > 0;
   const yes = hasNews && untold.length === 0 && unnamed.length === 0 && miscounted.length === 0;

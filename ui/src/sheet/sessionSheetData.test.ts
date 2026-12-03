@@ -105,9 +105,9 @@ describe('sessionSheetData', () => {
   });
 
   it('a window behind a position whose data was replaced since carries the session\'s mark; absent, nothing is added', async () => {
-    const marked = WINDOW.ok === true ? { ...WINDOW, notJudged: { table: 'cells', reason: 'data-replaced' as const } } : WINDOW;
+    const marked = WINDOW.ok === true ? { ...WINDOW, notJudged: [{ table: 'cells', reason: 'data-replaced' as const }] } : WINDOW;
     const answer = await sessionSheetData(fakeSession(marked).session).rows({ offset: 0, limit: 5 });
-    expect(answer.ok && answer.notJudged).toEqual({ table: 'cells', reason: 'data-replaced' });
+    expect(answer.ok && answer.notJudged).toEqual([{ table: 'cells', reason: 'data-replaced' }]);
     expect('notJudged' in (await sessionSheetData(fakeSession().session).rows({ offset: 0, limit: 5 }))).toBe(false);
   });
 

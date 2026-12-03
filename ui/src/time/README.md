@@ -10,8 +10,8 @@
 | door | `useTimeTravel.ts` · `TimeTravel`, `useTimeTravel`, `timeTravelOf` | `TimeTravel` is the interface: a model, `viewingPast` and five actions, each handing back what the session said. `useTimeTravel(view)` is the adapter that fills it from a session view. |
 | component | `TimeTravelBar.tsx` | Draws the model. It imports no rule and derives nothing from the log. |
 
-Where the data was replaced since the position the cursor stands on, the
-session says so (`SessionViewState.notJudged`, `../adapter/README.md`), and the
+Where a table the counts read was replaced since the position the cursor
+stands on, or the record names no version for it, the session says so (`SessionViewState.notJudged`, `../adapter/README.md`), and the
 place that already says "viewing the past" says that too: the banner and the
 compact mark's hover and screen-reader text add one sentence per table
 (`notJudgedWords.ts` · `notJudgedSentence`), e.g. *The data in "sales" was

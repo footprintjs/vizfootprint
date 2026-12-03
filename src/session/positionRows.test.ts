@@ -11,6 +11,7 @@ const CASES: readonly (readonly [string, Stamp, TableData, PositionRows])[] = [
   ['the same version', { data: { t: 'v1' } }, { version: 'v1', growing: false }, {}],
   ['the same version, an extent stamped', { data: { t: 'v1' }, extents: { t: 4 } }, { version: 'v1', growing: true }, { extent: 4 }],
   ['a growing source that read more since, the extent stamped', { data: { t: 'v1' }, extents: { t: 4 } }, { version: 'v2', growing: true }, { extent: 4 }],
+  ['an extent stamped, but the source does not grow now (a growing log replayed over a plain source): its rows are not an append, so another version is replaced', { data: { t: 'v1' }, extents: { t: 4 } }, { version: 'v2', growing: false }, { reason: 'data-replaced' }],
   ['a growing source, no extent stamped', { data: { t: 'v1' } }, { version: 'v2', growing: true }, { reason: 'data-replaced' }],
   ['another version now', { data: { t: 'v1' } }, { version: 'v2', growing: false }, { reason: 'data-replaced' }],
   ['a version stamped, none now', { data: { t: 'v1' } }, { growing: false }, { reason: 'data-replaced' }],

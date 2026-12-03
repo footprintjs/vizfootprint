@@ -456,8 +456,9 @@ polled host they arrive only where the server sends them: the demo's
 
 ### Law 1 again: where a past position's counts are not judged
 
-Behind the head, over data replaced since, the session judges no count and
-says so in `Overview.time.notJudged` (`src/session/README.md`, "How many rows a
+Behind the head, where a table the counts read was replaced since (or the
+record names no version for it), the session judges no count over it and
+lists each such table in `Overview.time.notJudged` (`src/session/README.md`, "How many rows a
 linked chart keeps"). `notJudged.ts` · `notJudgedOf` carries it onto
 `SessionViewState.notJudged` through both hosts (`mapSession` reads
 `overview.time.notJudged`, `mapPollState` reads `notJudged` beside
@@ -468,6 +469,11 @@ and its own `reason` is one this build knows (`data-replaced`,
 answer (every counted table can be read here). The time bar reads it
 (`../time/README.md`). A polled host carries it only where its server sends
 it; the demo agent's state does not yet.
+
+The same reading carries `ReadinessView.guardNotJudged` (`mapReadiness`): an
+analysis whose `minPoints` floor could not be checked because the count could
+not be read (`data-replaced`, `version-unknown`, `count-refused`). Only those
+three words are carried; the readiness panel then says why and offers no run.
 
 ---
 

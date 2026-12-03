@@ -36,7 +36,7 @@ An agent reads the same `check` in `viz.whats_here` (in `views[].prose`, `dashbo
 |---|---|
 | `limit` | the read already judged `CLAIMS_PER_READ` claims; this one is past them |
 | `data-replaced` | the commit names the data version it was true of, and the table's version now is another (a refresh replaced the rows) |
-| `version-unknown` | the table's rows can be replaced (its source has a version), and the commit names no version for it — a commit stamps the default table's version, not another table's |
+| `version-unknown` | the table's rows can be replaced (its source has a version), and the commit names no version for it — a commit stamps every sourced table's version, so this is a record made before it did (a 3.x log) |
 | `computed` | the table was cut by an aggregate or is filled by an act, or a clause in force there names a column an act computed: those are resolved at the cursor's branch, and a read does not rebuild them at an old position |
 | `unreadable` | the engine did not answer the count (asked again at the next read) |
 | `claim-not-read` | the stored ref or its claim is not one the door admits, so it is not read as a number (below) |

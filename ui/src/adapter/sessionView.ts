@@ -86,7 +86,7 @@ import type { DataViewId } from 'vizfootprint/branches';
 import { mapCompareResult, type RawCompareResult } from './compareView.js';
 import { mapServedRefs } from './proseRefs.js';
 import { activePath, pathToRoot, stepBackTarget, stepForwardTarget } from './stepNav.js';
-import { reachesOf, releasedOf, rowCountOf } from './linkedView.js';
+import { own, reachesOf, releasedOf, rowCountOf } from './linkedView.js';
 import { notJudgedOf } from './notJudged.js';
 import type { NavigateViewState } from '../contract/types.js';
 // the sheet's arrangement grammar has ONE owner (`../sheet/README.md`); this door
@@ -1162,9 +1162,11 @@ export function mapSaved(list: readonly unknown[] | undefined): SavedSelectionVi
     }];
   });
 }
+const GUARD_REASONS: ReadonlySet<unknown> = new Set(['data-replaced', 'version-unknown', 'count-refused']);
 function mapReadiness(analyses: readonly unknown[] | undefined): ReadinessView[] {
   return (analyses ?? []).map((a) => {
     const o = a as ReadinessView & { missingColumns?: readonly string[] };
+    const guard = own(a, 'guardNotJudged');
     return {
       id: o.id,
       kind: o.kind,
@@ -1174,6 +1176,7 @@ function mapReadiness(analyses: readonly unknown[] | undefined): ReadinessView[]
       missingColumns: o.missingColumns,
       selectedRows: o.selectedRows,
       minPoints: o.minPoints,
+      ...(GUARD_REASONS.has(guard) ? { guardNotJudged: guard as ReadinessView['guardNotJudged'] } : {}),
     };
   });
 }

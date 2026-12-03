@@ -17,7 +17,7 @@ interface Script {
   count?: (viewId: string) => number | 'refused';
   version?: () => string | null;
   keeps?: (table: string) => boolean;
-  judged?: (table: string) => boolean;
+  judged?: (reach: ViewReach) => boolean;
 }
 function port(script: Script = {}): RowCountPort & { asked: string[] } {
   const asked: string[] = [];
@@ -43,7 +43,7 @@ function port(script: Script = {}): RowCountPort & { asked: string[] } {
 
 describe('countOf: a count, or nothing wherever the window would not answer', () => {
   it('serves no count over a table whose data was replaced since this position, and asks the engine nothing', async () => {
-    const p = port({ judged: (table) => table !== 't' });
+    const p = port({ judged: (reach) => reach.table !== 't' });
     expect(await countOf(p, 'B')).toBeUndefined();
     expect(p.asked).toEqual([]);
   });

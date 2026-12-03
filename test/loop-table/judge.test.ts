@@ -106,7 +106,7 @@ describe('a chart a filter reaches: the agent reads the rows it keeps, as its wi
   });
 
   it('where the window marks its rows as replaced since, no count is owed: the agent reads none, and the `time` it holds names the table', () => {
-    const replaced: Reach = { ...products('sizes', 'filter'), notJudged: 'sales' };
+    const replaced: Reach = { ...products('sizes', 'filter'), notJudged: ['sales'] };
     const fact = { viewingPast: true, notJudged: [{ table: 'sales', reason: 'data-replaced' }] };
     const told = judgeReaches(delta({ ...named, views: [{ viewId: 'products' }], time: fact }), quiet, quiet, ready, [], [replaced], 0);
     expect(told.is).toBe('yes');

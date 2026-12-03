@@ -69,7 +69,7 @@ function expected(held: Held, rows: readonly SaleRow[] | undefined, today: reado
   const byPick = (r: readonly SaleRow[]) => (held.pick === undefined ? r : r.filter(regionIs(held.pick)));
   const window = (r: readonly SaleRow[]) => ({ count: byPick(r).length, ids: byPick(r).map((x) => x.id) });
   if (rows === undefined) {
-    return { selectedRowCount: null, selectedRows: [undefined], rowCounts: {}, notJudged: [{ table: 'sales', reason: 'data-replaced' }], windowC: { ...window(today), notJudged: { table: 'sales', reason: 'data-replaced' } } };
+    return { selectedRowCount: null, selectedRows: [undefined], rowCounts: {}, notJudged: [{ table: 'sales', reason: 'data-replaced' }], windowC: { ...window(today), notJudged: [{ table: 'sales', reason: 'data-replaced' }] } };
   }
   const all = keep(rows, ...(held.pick !== undefined ? [regionIs(held.pick)] : []), ...(held.brush !== undefined ? [unitsIn(...held.brush)] : []));
   const rowCounts: Record<string, number> = {};

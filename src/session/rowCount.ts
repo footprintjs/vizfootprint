@@ -55,8 +55,8 @@ export interface RowCountPort {
   versionOf(table: string): string | null;
   /** May a count over this table be kept for its position? Only when every change to its rows moves the key. */
   keeps(table: string): boolean;
-  /** Are the table's rows at this position the rows its commit saw (`./positionRows.ts`)? No: no count is judged over it. */
-  judged(table: string): boolean;
+  /** Are the rows this read takes (its table's, and every table a filter travelled into it from) the rows this position's commit saw (`./positionRows.ts`)? No: no count is judged. */
+  judged(reach: ViewReach): boolean;
 }
 
 /** One view's count and the table it was counted over. */
@@ -70,7 +70,7 @@ export async function countOf(port: RowCountPort, viewId: string): Promise<Count
   const reach = await port.reach(viewId);
   if (!reach.ok) return undefined;
   if ('rejected' in reach.columns) return undefined; // the window refuses `no-columns` here
-  if (!port.judged(reach.table)) return undefined; // the data was replaced since this position: not judged, and the engine is not asked
+  if (!port.judged(reach)) return undefined; // the data was replaced since this position: not judged, and the engine is not asked
   const res = await port.count(reach);
   if (isRejection(res)) return undefined;
   if (port.versionOf(reach.table) !== reach.version) return undefined;

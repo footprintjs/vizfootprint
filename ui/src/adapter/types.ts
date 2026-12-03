@@ -711,6 +711,8 @@ export interface ReadinessView {
   readonly missingColumns?: readonly string[];
   readonly selectedRows?: number;
   readonly minPoints?: number;
+  /** The `minPoints` guard could not be judged here, so the analysis is not ready: the session's reason (`AnalysisReadiness.guardNotJudged`). Absent otherwise. */
+  readonly guardNotJudged?: 'data-replaced' | 'version-unknown' | 'count-refused';
 }
 
 /** Per-view visual-channel → field map (UI-0's `reencode` surface). */

@@ -113,8 +113,8 @@ export interface SheetWindow {
    * so the receipt records the empty list rather than inventing a filter story.
    */
   readonly clauses?: readonly ReachingClause[];
-  /** Behind the head, when the table's data was replaced since this position: these are today's rows, and this says why (`ViewQueryResult.notJudged`). Absent otherwise. */
-  readonly notJudged?: NotJudged;
+  /** Behind the head, each table this window reads whose rows here are not the rows the position's commit saw (replaced since, or a record that holds no stamp for it): these are today's rows, and this says why (`ViewQueryResult.notJudged`). Absent otherwise. */
+  readonly notJudged?: readonly NotJudged[];
 }
 
 /**

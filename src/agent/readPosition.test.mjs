@@ -51,7 +51,7 @@ describe('opt-in live overview positions at the public agent entry', () => {
     const { session, port, select } = await fixture();
     const ordinary = vizAsTools(session);
     expect(JSON.stringify(port.tools())).toBe(JSON.stringify(ordinary.tools()));
-    expect(createHash('sha256').update(JSON.stringify(port.tools())).digest('hex')).toBe('7dfc89e1903f6f10d34d9b08d67547c9cf31ee9d147798a3d54783ab705bebbe');
+    expect(createHash('sha256').update(JSON.stringify(port.tools())).digest('hex')).toBe('226046c419cc876d98f91bc7a2db75993f521eaf5f62f94369e25411424f8165');
     expect((await read(ordinary)).basis.readPosition).toBeUndefined();
     const before = await read(port), original = marker(before);
     expect(marker(await read(port))).toBe(original);
