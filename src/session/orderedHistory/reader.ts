@@ -8,10 +8,12 @@ import { annotateNativeUndo } from './undo/projection.js';
 import { linkNeedsProof, projectNativeLink } from './link/projection.js';
 import { openOmissionProjection, type OmissionSpan, type ValueOmissionGrant } from './valueOmission/projection.js';
 import { bindOmissionJoin, type OmissionJoinCustody } from './valueOmission/joinAdmission.js';
-import type { ACTS_RECORDS } from '../formatNames.js';
 import { historyReaderKey } from './readerKey.js';
 import type { Consumer, ServingConsumer, ValueOmissionConsumer } from './receivers.js';
 import { receiverRefusal, storeRefusal } from './versionRefusal.js';
+import type { Acceptance, Disclosure, OrdinaryApplication, OrdinarySpan, Page, Position, ReaderState, ReaderStore, ReversalSpan, Window } from './readerStore.js';
+
+export type { OrdinaryApplication, ReaderState, ReaderStore, ReaderTransaction } from './readerStore.js';
 
 type Act = NonNullable<ReturnType<OrderedHistory['at']>>;
 export interface HistoryGrant {
@@ -27,29 +29,6 @@ export interface HistoryGrant {
   /** Separately authorize a native undo reference between already admitted rows. */
   readonly discloseNativeUndo?: true;
 }
-type ReversalSpan = { fromAnchor: string; throughAnchor: string };
-type Disclosure = { reversal?: ReversalSpan; undo?: ReversalSpan; link?: ReversalSpan; omission?: OmissionSpan };
-type Page = { id: string; from: number; through: number; body: string } & Disclosure;
-type Window = { binding: string; cut: number; witness: string; verified: number; denied: boolean; issued?: string; pending?: Page };
-type Position = { position: number; anchor: string; omissionInbox?: string; omissionBinding?: string; omissionTransition?: string };
-type AcceptedApplication = { readonly id: string; readonly body: string };
-type Acceptance = Position & {from: number; binding: string; ordinaryApplication?: OrdinaryApplication; undoApplication?: AcceptedApplication;
-  linkApplication?: AcceptedApplication; omissionApplication?: AcceptedApplication} & Disclosure;
-export type ReaderState = Position & { window?: Window };
-export interface ReaderTransaction {
-  read(): ReaderState | undefined;
-  write(state: ReaderState): void;
-  accepted(delivery: string): Acceptance | undefined;
-  rememberAcceptance(delivery: string, receipt: Acceptance): void;
-}
-export interface ReaderStore {
-  /** What this store's records were written as. The host writes the name and the number itself,
-   * because they describe its stored data and not the release it runs. A reader refuses any other declaration. */
-  readonly holds: typeof ACTS_RECORDS;
-  /** Linearizable per key. On error roll back. Commit durably before returning. */
-  transaction<T>(key: string, apply: (transaction: ReaderTransaction) => T): T;
-}
-
 const unavailable = JSON.stringify({status:'unavailable'}, null, 1);
 const tooLarge = JSON.stringify({status:'unavailable', reason:'entry-too-large'}, null, 1);
 const unsupported = JSON.stringify({status:'unavailable', reason:'unsupported-value'}, null, 1);
@@ -135,11 +114,6 @@ export function openJoinedValueOmissionReader(history: OrderedHistory, store: Re
   const {reader, pendingApplication} = openReader(history, store, current, undefined, consumer, recovery, custody);
   return {...reader, pendingApplication};
 }
-
-type OrdinarySpan = Readonly<{
-  key: string; id: string; from: number; through: number; fromAnchor: string; anchor: string;
-}>;
-export type OrdinaryApplication = OrdinarySpan & Readonly<{ body: string }>;
 
 export interface OrdinaryRecovery {
   /** The enrolled host verifies exact application before accepting or recovering a receipt. */

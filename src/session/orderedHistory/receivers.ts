@@ -1,5 +1,5 @@
 import type { RECEIVER_FORMATS } from '../formatNames.js';
-import type { ReaderStore } from './reader.js';
+import type { ReaderStore } from './readerStore.js';
 
 /** Opt-in from a host that knows its receiving consumer's wire format and the version of it that consumer decodes. */
 interface OrderedReceiver {
