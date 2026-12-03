@@ -476,6 +476,17 @@ a.activeSelections[0].reaches;
 // [{ view: 'B', response: 'highlight', how: 'direct', label: 'Regions' }, { view: 'C', response: 'navigate', how: 'direct' }]
 ```
 
+What a filter leaves on the chart it reaches is in `views`: `views[i].rowCount`,
+the rows that chart keeps under the filters that reach it, the count the
+chart's `viewQuery` window answers (`../session/README.md`, "How many rows a
+linked chart keeps"). It is absent where no filter reaches the chart (read
+`sources[table].rows` there) or the count could not be read. It rides the
+`views` part as the session states it: in the full answer, `of`, the `since`
+delta (where `views` comes back by id, so a view whose count alone moved is in
+`changed`) and `applySurfaceDelta`; a byte budget counts its bytes and drops it
+only with `views`; a reader with no grant learns nothing new
+(`rowCount.agent.test.ts`).
+
 ### `of` — the parts this reader wants
 
 ```ts
@@ -769,13 +780,13 @@ await one.call('viz.compare', { a: 'no such path', b: 'main' }); // refused: fil
 const late = await two.call('viz.whats_here');                   // late.asOf === early.asOf; late.gaps is 1
 // … a filter lands …
 const delta = await two.call('viz.whats_here', { since: late.asOf });
-delta.since; // { requested: 'o-0851b8c9', served: 'delta', madeFrom: 'a-11601-2ff8e942' }
+delta.since; // { requested: 'o-0851b8c9', served: 'delta', madeFrom: 'a-11640-9ce8aaf9' }
 
 applySurfaceDelta(late, delta);  // { ok: true, answer: … }
 applySurfaceDelta(early, delta);
 // { ok: false, detail:
 //   'The reply holds what moved since position "o-0851b8c9" and names the answer it was made from,
-//    "a-11601-2ff8e942". The answer you hold names that position too, but its content gives another
+//    "a-11640-9ce8aaf9". The answer you hold names that position too, but its content gives another
 //    name, so it is not that answer. Nothing was applied. Apply the reply to the answer it was made
 //    from, or ask the port that made the reply again with no arguments and keep that whole answer.' }
 ```

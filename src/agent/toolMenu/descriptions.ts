@@ -2,7 +2,8 @@
 
 export const WHATS_HERE_DESCRIPTION =
   'Describe the current analytical position: the declared views and their current channel->field visual ' +
-  'encodings, the columns you may name (`columns`, keyed by table — a plain view reads ' +
+  'encodings (a view\'s `rowCount`: rows this chart keeps under the filters that reach it; absent when no filter ' +
+  'reaches it or it could not be read), the columns you may name (`columns`, keyed by table — a plain view reads ' +
   '`columns[defaultTable]`, so that is the list a select, a filter or a rebind must come from; ' +
   'a LAYER reads its own table, `views[].layers[].table`, and its `accepts` names the columns that fit ITS channels), ' +
   'the active selections in DATA space (each lists `reaches`: the charts its links reach and the response each is sent — ' +
