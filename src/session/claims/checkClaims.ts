@@ -80,8 +80,11 @@ export class ClaimChecker {
     const now = table === undefined ? undefined : port.tableNow(table);
     if (table === undefined || now === undefined) return { status: 'not-checked', at, reason: 'table-missing' };
     if (!admit()) return { status: 'not-checked', at, reason: 'limit' }; // judged before any fold or count: past the limit a claim costs nothing
-    const stand = standAt(commit, table, now, port.clausesAt(at, table));
-    if ('reason' in stand) return { status: 'not-checked', at, reason: stand.reason };
+    // `computed` is judged on every clause in force there, before the narrowing: a column an act computed
+    // on another branch is absent at the cursor, and dropping its clause would count the wrong rows
+    const found = standAt(commit, table, now, port.clausesAt(at, table));
+    if ('reason' in found) return { status: 'not-checked', at, reason: found.reason };
+    const stand = { ...found, clauses: await port.judgeable(table, found.clauses) };
     const key = CountCache.key(claim.measure, table, at, stand.extent, now.version);
     let recorded = this.#cache.get(key);
     if (recorded === undefined) {

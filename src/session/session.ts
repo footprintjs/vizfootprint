@@ -2378,7 +2378,16 @@ class InteractionSessionImpl implements InteractionSession {
    * unknown column, not a filter.
    */
   private async clausesOn(table: string): Promise<PredicateClause[]> {
-    const reaching = [...this.activeFilters].filter(([from]) => this.clauseReaches(from, table)).map(([, clause]) => clause);
+    return this.judgeableOn(table, [...this.activeFilters].filter(([from]) => this.clauseReaches(from, table)).map(([, clause]) => clause));
+  }
+
+  /**
+   * The clauses reaching `table` that it can JUDGE — the one narrowing both
+   * readers of a table's clauses call: the live one (`clausesOn`) and the one
+   * at a recorded commit (the claim port, `./claims/`). Two copies of it
+   * would let a count at a commit send a clause the live count drops.
+   */
+  private async judgeableOn(table: string, reaching: PredicateClause[]): Promise<PredicateClause[]> {
     if (reaching.length === 0) return reaching; // nothing to judge, so nothing to ask the table about
     // LAW 2, from the ONE owner (`./clausesReaching.ts` · `unjudgeableColumn`): a
     // clause naming a column this table does not have is not a claim about these
@@ -4268,6 +4277,7 @@ class InteractionSessionImpl implements InteractionSession {
         };
       },
       clausesAt: (id, table) => this.clausesAtTip(id, table),
+      judgeable: (table, clauses) => this.judgeableOn(table, [...clauses]),
       count: (table, clauses, extent) => this.selectedCount(table, clauses, extent),
     };
   }

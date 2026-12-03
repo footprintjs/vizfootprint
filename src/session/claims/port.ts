@@ -37,8 +37,15 @@ export interface ClaimPort {
   savedHeld(id: unknown): boolean;
   /** The table now; `undefined` = the dashboard holds no table of that name (none declared, and no act cut one on any branch). */
   tableNow(table: string): TableNow | undefined;
-  /** The clauses in force at that commit that reach the table. */
+  /** The clauses in force at that commit that reach the table — before {@link ClaimPort.judgeable}. */
   clausesAt(commitId: string, table: string): readonly PredicateClause[];
+  /**
+   * Of those, the ones the table can judge: a clause naming a column the table
+   * does not have is dropped, by the SAME function the live count calls
+   * (`session.ts` · `judgeableOn`), so a count at a commit and a count at the
+   * cursor apply one law.
+   */
+  judgeable(table: string, clauses: readonly PredicateClause[]): Promise<readonly PredicateClause[]>;
   /** How many rows those clauses keep, bounded by an extent; null = the engine did not answer. */
   count(table: string, clauses: readonly PredicateClause[], extent: number | undefined): Promise<number | null>;
 }
