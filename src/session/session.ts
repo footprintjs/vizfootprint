@@ -103,7 +103,7 @@ import { addressesOf, labelAt, layerAddressesOf, layerInfosOf, metaOf, placeOf, 
 import { computeEffectiveEncodings, fitsWithFollows, followSentence } from './effectiveEncodings.js';
 import { offerStampOf, offersOf } from './offers.js';
 import { branchPathOf, commitsElsewhereThan, stepsSinceAncestor } from './branchPath.js';
-import { clauseOfLive, clearAction, copyClause, kindOfAct, probeClause, selectionAction, selectionInfoOf, walkAsked } from './wire.js';
+import { clauseOfLive, clearAction, copyClause, kindOfAct, probeClause, recordClause, selectionAction, selectionInfoOf, walkAsked } from './wire.js';
 import { ANALYSIS_FIELD, ANNOTATION_FIELD, CHART_FIELD, DASHBOARD_ACTOR_META, LAYOUT_SOURCE_META, LAYOUT_VALUE_MAX, NOTE_ACTOR_META, RESERVED_PROBE_FIELDS, analysisActOf, chartViewId, encodingViewId, linkViewId, type AnalysisAct } from './namespaces.js';
 import { why } from '../why/index.js';
 import { bindPointAppend, registerPointSession } from './pointApproval/native.js';
@@ -1442,15 +1442,7 @@ class InteractionSessionImpl implements InteractionSession {
         this.activeFilterCommits.delete(rec.viewId);
       } else {
         this.clearedFilters.delete(rec.viewId);
-        const clause: PredicateClause =
-          rec.kind === 'cell'
-            ? // the log's commit() guarantees `fields` on every cell record
-              { kind: 'cell', fields: rec.fields!, value: rec.value as CellClause['value'] }
-            : rec.kind === 'neighbourhood'
-              ? // and on every neighbourhood record: the walk's two endpoint columns (its `field` is their joint label)
-                probeClause('neighbourhood', rec.field, rec.value, rec.fields!)
-              : probeClause(rec.kind, rec.field, rec.value);
-        this.activeFilters.set(rec.viewId, clause);
+        this.activeFilters.set(rec.viewId, recordClause(rec));
         this.activeFilterCommits.set(rec.viewId, rec.id);
       }
     }
