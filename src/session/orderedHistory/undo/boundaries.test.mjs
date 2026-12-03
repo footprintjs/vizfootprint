@@ -16,12 +16,12 @@ function readerControls(history) {
     proofIdentity: 'current', allows: () => true };
   const state = { afterCommit: () => {}, disclose: () => true, current: true, applied: () => true };
   const grant = Object.defineProperty(baseGrant, 'discloseNativeUndo', { get: () => state.disclose() });
-  const store = { transaction(key, operation) {
+  const store = { holds: { name: 'viz.acts', version: 1 }, transaction(key, operation) {
     const result = memory.transaction(key, operation);
     state.afterCommit();
     return result;
   } };
-  const consumer = { format: 'native-undo-v1', receiver: endpoint, currentReceiver: () => endpoint,
+  const consumer = { format: 'native-undo', version: 1, receiver: endpoint, currentReceiver: () => endpoint,
     openPartition: (oldKey, newKey, actualStore) => oldKey !== newKey && actualStore === store,
     hasApplied: (id, body) => state.applied(id, body) };
   const reader = openHistoryReader(history, store, () => state.current ? grant : undefined, undefined, consumer);

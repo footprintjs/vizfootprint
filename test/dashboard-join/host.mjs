@@ -62,7 +62,7 @@ export function openHost(path) {
       tail = result.then(()=>undefined,()=>undefined);
       return result;
     },
-    store: {transaction(key,effect) {
+    store: {holds:{name:'viz.acts',version:1},transaction(key,effect) {
       let recordedAcceptance = false;
       const result = update(s=>{
         assert.ok(selected(s,key),'unselected reader transaction');
@@ -151,6 +151,14 @@ export function openHost(path) {
       afterCheckpointRead=()=>{if (--remaining===0) revoked=true;};
     },
     grant() {revoked=false; endpoint=Object.freeze({});},
+    // Every stored reader key, in custody, positions, receipts and inbox, as the release before the rename spelled it.
+    respellKeysAsBeforeTheRename() {
+      const body=db.prepare('SELECT body FROM state WHERE id=1').get().body;
+      const earlier=body.replace(/(\\+)"viz\.acts\1",null,/g,'$1"viz.acts/1$1",')
+        .replace(/(\\+)"viz\.acts\1",\{\1"format\1":\1"value-omission\1",\1"version\1":1\},/g,'$1"viz.acts/value-omission-v1$1",');
+      assert.notEqual(earlier,body);
+      db.prepare('UPDATE state SET body=? WHERE id=1').run(earlier);
+    },
     withoutInbox(check) {
       const before=read().inbox;
       update(s=>{s.inbox={};});
@@ -184,7 +192,7 @@ export function openHost(path) {
           const checkpoint=current(id,r)?.checkpoint.sha256; afterCheckpointRead?.(); return checkpoint;
         },
         current:()=>currentRecipient()===admitted ? marker : undefined,
-        consumer:{format:'value-omission-v1', receiver:admitted,currentReceiver:currentRecipient,inboxId:transition.inboxId,
+        consumer:{format:'value-omission',version:1, receiver:admitted,currentReceiver:currentRecipient,inboxId:transition.inboxId,
           hasApplied(id,body) {
             const s=read();
             return currentRecipient()===admitted && s.inbox[inboxKey({key:s.selected.readerKey,id})]?.body===body;

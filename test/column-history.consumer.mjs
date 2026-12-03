@@ -38,7 +38,7 @@ export function host() {
       checkGrant?.();
       return currentGrant;
     },
-    store: { transaction(key, effect) {
+    store: { holds: { name: 'viz.acts', version: 1 }, transaction(key, effect) {
       return effect({
         read: () => structuredClone(states.get(key)),
         write: state => states.set(key, structuredClone(state)),
@@ -56,7 +56,7 @@ export function host() {
       for (const [capsule, key] of [[plan.sourceCheckpoint, plan.sourceReader.key],
         [plan.target.checkpoint, plan.target.readerKey]]) {
         const native = JSON.parse(JSON.parse(capsule.body).original.body);
-        assert.deepEqual(JSON.parse(key), ['viz.acts/1', native.stream, native.generation, native.lineage,
+        assert.deepEqual(JSON.parse(key), ['viz.acts', null, native.stream, native.generation, native.lineage,
           native.dashboardRevision, native.dataRevision, 'fixture', 'policy', null]);
       }
       assert.deepEqual(states.get(plan.sourceReader.key), { position: plan.sourceReader.position, anchor: plan.sourceReader.anchor });

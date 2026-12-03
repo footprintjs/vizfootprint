@@ -25,7 +25,7 @@ export async function openFixture(makeDashboardDef, storage) {
       (row.viewId === 'bar' && row.field === 'category') ||
       (row.viewId === 'encoding:scatter' && row.field === 'x')});
   let readerKey;
-  const store = {transaction(key, change) {
+  const store = {holds:{name:'viz.acts',version:1},transaction(key, change) {
     readerKey = key;
     const slot = JSON.parse(storage.getItem(key)) ?? {receipts:{}};
     const result = change({

@@ -1,6 +1,7 @@
+import type { RECEIVER_FORMATS } from '../formatNames.js';
 import type { ReaderStore } from './reader.js';
 
-/** Opt-in from a host that knows its receiving consumer's wire format. */
+/** Opt-in from a host that knows its receiving consumer's wire format and the version of it that consumer decodes. */
 interface OrderedReceiver {
   /** Identity of the authenticated receiving connection for this open. */
   readonly receiver: object;
@@ -13,19 +14,23 @@ interface OrderedReceiver {
   openPartition(legacyKey: string, newKey: string, servingStore: ReaderStore): boolean;
 }
 export interface NativeMatchConsumer extends OrderedReceiver {
-  readonly format: 'native-match-v1';
+  readonly format: 'native-match';
+  readonly version: (typeof RECEIVER_FORMATS)['native-match'];
 }
 /** A fresh binding and inbox for one native undo wire format. It never transfers legacy state. */
 export interface NativeUndoConsumer extends OrderedReceiver {
-  readonly format: 'native-undo-v1';
+  readonly format: 'native-undo';
+  readonly version: (typeof RECEIVER_FORMATS)['native-undo'];
 }
 /** Independent link-capable partition. Its host never transfers ordinary or match state. */
 export interface NativeLinkConsumer extends OrderedReceiver {
-  readonly format: 'native-link-v1';
+  readonly format: 'native-link';
+  readonly version: (typeof RECEIVER_FORMATS)['native-link'];
 }
 export type Consumer = NativeMatchConsumer | NativeUndoConsumer | NativeLinkConsumer;
 export interface ValueOmissionConsumer extends OrderedReceiver {
-  readonly format: 'value-omission-v1';
+  readonly format: 'value-omission';
+  readonly version: (typeof RECEIVER_FORMATS)['value-omission'];
   /** Durable inbox identity. Replacing the current connection does not replace its inbox. */
   readonly inboxId: string;
 }

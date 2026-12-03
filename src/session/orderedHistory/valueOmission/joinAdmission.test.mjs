@@ -10,7 +10,7 @@ import { memoryStore } from '../undo/public.fixture.mjs';
 import { omissionJoinSeed } from './joinAdmission.js';
 
 const { openOrderedHistory, openValueOmissionReader, restoreOrderedHistory } = sessionExports;
-const format = 'viz.acts/value-omission-v1';
+const format = 'value-omission';
 const originalIdentity = { stream: 'join', generation: 'one', dataRevision: 'original' };
 const successorIdentity = { ...originalIdentity, dataRevision: 'wider' };
 const create = () => buildDashboard(makeDashboardDef()).createSession();
@@ -81,7 +81,7 @@ function host(transition) {
       return {
         current: () => grant,
         consumer: {
-          format: 'value-omission-v1', receiver, inboxId, currentReceiver: () => endpoint,
+          format: 'value-omission', version: 1, receiver, inboxId, currentReceiver: () => endpoint,
           hasApplied: (id, body) => inbox.get(id)?.body === body,
           openPartition: () => { admissions.push('genesis'); return true; },
         },
@@ -147,14 +147,19 @@ describe('ordered omission admitted by a committed join', () => {
   });
 
   it.each([
-    ['source format', { sourceReaderKey: '["viz.acts/native-match-v1"]' }],
+    ['source format', { sourceReaderKey: '["viz.acts",{"format":"native-match","version":1}]' }],
+    ['source partition', t => ({ sourceReaderKey: JSON.stringify(
+      Object.assign(JSON.parse(t.sourceReaderKey), { 1: { format: 'native-match', version: 1 } })) })],
+    ['source records name', t => ({ sourceReaderKey: JSON.stringify(Object.assign(JSON.parse(t.sourceReaderKey), { 0: 'other' })) })],
+    ['source key, spelled as before the rename', t => ({ sourceReaderKey: JSON.stringify(
+      ['viz.acts/1', ...JSON.parse(t.sourceReaderKey).slice(2)]) })],
     ['witness', { anchor: 'other-witness' }],
     ['target key', { targetReaderKey: 'other-key' }],
     ['fresh inbox binding', { inboxId: 'used-inbox' }],
     ['authority proof', { proofIdentity: 'other-policy' }],
   ])('rejects an attestation with the wrong %s even if the host echoes it', async (_name, change) => {
     const { history, transition } = await fixture({ suffix: false });
-    const crossed = Object.freeze({ ...transition, ...change });
+    const crossed = Object.freeze({ ...transition, ...(typeof change === 'function' ? change(transition) : change) });
     const transport = host(crossed);
     const store = memoryStore(saved(transition));
     const before = store.snapshot();
@@ -247,7 +252,7 @@ it('refuses a lost joined row during qualification and accepted receipt recovery
   const transport = host(transition);
   const original = memoryStore(saved(transition));
   let active = original;
-  const store = { transaction: (...args) => active.transaction(...args) };
+  const store = { holds: { name: 'viz.acts', version: 1 }, transaction: (...args) => active.transaction(...args) };
   const reader = open(history, store, transport.bind(history));
   const missing = memoryStore();
   active = missing;
@@ -304,7 +309,7 @@ it('does not issue a new empty joined window if custody ends during the store re
   const transport = host(transition);
   const original = memoryStore(saved(transition));
   let suspend = false;
-  const store = { transaction(key, apply) {
+  const store = { holds: { name: 'viz.acts', version: 1 }, transaction(key, apply) {
     return original.transaction(key, tx => apply({ ...tx, read() {
       if (suspend) transport.publish(undefined);
       return tx.read();

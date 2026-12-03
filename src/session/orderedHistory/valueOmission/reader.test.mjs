@@ -76,7 +76,7 @@ function host(inbox = new Map()) {
         hooks.grant?.();
         return current;
       }, {
-        format: 'value-omission-v1', inboxId: 'fixture-inbox', receiver,
+        format: 'value-omission', version: 1, inboxId: 'fixture-inbox', receiver,
         currentReceiver() {
           hooks.receiver?.();
           return endpoint;
@@ -420,6 +420,7 @@ describe('value omission at the native ordered-reader genesis', () => {
     let afterTransaction = false;
     let finalLookups = 0;
     const observedStore = {
+      holds: { name: 'viz.acts', version: 1 },
       transaction(key, apply) {
         const result = store.transaction(key, apply);
         afterTransaction = true;
@@ -482,6 +483,7 @@ describe('value omission at the native ordered-reader genesis', () => {
     const history = openOrderedHistory(create(), identity);
     const store = memoryStore();
     const observedStore = {
+      holds: { name: 'viz.acts', version: 1 },
       transaction(key, apply) {
         const result = store.transaction(key, apply);
         reader.dispose();
@@ -507,6 +509,7 @@ describe('value omission at the native ordered-reader genesis', () => {
     const store = memoryStore();
     let closeOnRead = false;
     const observedStore = {
+      holds: { name: 'viz.acts', version: 1 },
       transaction(key, apply) {
         return store.transaction(key, tx => apply({
           ...tx,
@@ -547,10 +550,12 @@ it('validates the enrolled native input and the exact durable window policy', as
   const transport = host();
   const endpoint = {};
   const consumer = {
-    format: 'value-omission-v1', inboxId: 'inbox', receiver: endpoint,
+    format: 'value-omission', version: 1, inboxId: 'inbox', receiver: endpoint,
     currentReceiver: () => endpoint, hasApplied: () => false, openPartition: () => true,
   };
   expect(() => openValueOmissionReader(history, store, () => undefined, { ...consumer, format: 'wrong' }))
+    .toThrow("This reader does not write the receiver's format.");
+  expect(() => openValueOmissionReader(history, store, () => undefined, { ...consumer, format: 'native-match' }))
     .toThrow('value omission receiver format unavailable');
   expect(() => openValueOmissionReader(history, store, () => undefined, consumer))
     .toThrow('value omission grant or native history unavailable');

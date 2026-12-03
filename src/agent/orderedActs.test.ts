@@ -12,7 +12,7 @@ function setup() {
   const history = openOrderedHistory(session, { stream: 'demo', generation: 'one', dataRevision: '1' });
   const grant = { session, reader: 'local-agent', revision: '1', allows: () => true };
   let state: ReaderState | undefined;
-  const store: ReaderStore = { transaction: (_key, apply) => apply({
+  const store: ReaderStore = { holds: { name: 'viz.acts', version: 1 }, transaction: (_key, apply) => apply({
     read: () => state, write: next => { state = next; },
     accepted: () => undefined, rememberAcceptance: () => {},
   }) };

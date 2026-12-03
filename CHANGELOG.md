@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+- Breaking: no public format, schema, key or code name ends in a version any more. A name is a plain name, and where a version is needed it is a number in a field of its own beside the name. No earlier name is kept as an alias.
+
+  | Where | Before | Now |
+  |---|---|---|
+  | `format` of a receiver passed to `openHistoryReader` | `'native-match-v1'` | `format: 'native-match', version: 1` |
+  | the same | `'native-undo-v1'` | `format: 'native-undo', version: 1` |
+  | the same | `'native-link-v1'` | `format: 'native-link', version: 1` |
+  | `format` of a receiver passed to `openValueOmissionReader` or to a dashboard join | `'value-omission-v1'` | `format: 'value-omission', version: 1` |
+  | reader key of the ordinary reader | `["viz.acts/1", …]` | `["viz.acts", null, …]`, and the store declares `holds: { name: 'viz.acts', version: 1 }` |
+  | reader key of a `native-match` receiver | `["viz.acts/native-match-v1", …]` | `["viz.acts", {"format":"native-match","version":1}, …]` |
+  | reader key of a `native-undo` receiver | `["viz.acts/native-undo-v1", …]` | `["viz.acts", {"format":"native-undo","version":1}, …]` |
+  | reader key of a `native-link` receiver | `["viz.acts/native-link-v1", …]` | `["viz.acts", {"format":"native-link","version":1}, …]` |
+  | reader key of a `value-omission` receiver | `["viz.acts/value-omission-v1", …]` | `["viz.acts", {"format":"value-omission","version":1}, …]` |
+  | `schema` of a recent-acts reply | `"viz.recent-acts/v1"` | `"schema":"viz.recent-acts","version":1` |
+  | `schema` of a selection-changes reply | `"viz.selection-changes/v1"` | `"schema": "viz.selection-changes", "version": 1` |
+  | `code` of a Vega-Lite bridge refusal | `'unsupported-in-bridge-v1'` | `'unsupported-in-bridge'` |
+
+  A `ReaderStore` now declares `holds: { name: 'viz.acts', version: 1 }`. Every ordered-history reader, and `openDashboardJoin`, refuses a store without that declaration before reading it, in words that say what to do. A receiver opened with an earlier format name, with no `version`, or with a version this release does not write is refused at open, in words that list the formats and versions this release writes. The 8,192-byte limit of each reply is unchanged, so a recent-acts reply has 9 bytes less room for acts and a selection-changes reply has 12 bytes less room for entries.
+
+  The five reader keys are stored by a host: each is the key of a reader's position and receipts in its `ReaderStore`, and a column-history or dashboard-join host also stores it as `readerKey` in its custody record. This release reads none of them, and it never restarts or moves a stored position on its own. What a host must do for each:
+
+  - `viz.acts/1`: give the ordinary reader an empty store that declares `holds`, and start whatever received its acts empty as well; or stay on 2.19.
+  - `viz.acts/native-match-v1`: open the receiver with `format: 'native-match', version: 1` on an empty declared store, with an empty receiving inbox; or stay on 2.19.
+  - `viz.acts/native-undo-v1`: open the receiver with `format: 'native-undo', version: 1` on an empty declared store, with an empty receiving inbox; or stay on 2.19.
+  - `viz.acts/native-link-v1`: open the receiver with `format: 'native-link', version: 1` on an empty declared store, with an empty receiving inbox; or stay on 2.19.
+  - `viz.acts/value-omission-v1`: open the receiver with `format: 'value-omission', version: 1` on an empty declared store, with an empty receiving inbox; or stay on 2.19. A dashboard-join custody record that names this key or `viz.acts/1` makes `openDashboardJoin` answer `unavailable` for its stream; the host continues that stream by enrolling it again with `mode: 'create-source'` from an unused custody record.
+
+  A host that declares `holds` on a store that still keeps earlier records has said the store holds only version 1 records: the reader does not read the earlier ones and starts from the first act. Empty the store and the receiver first.
+
 - Newly enrolled Viz dashboards can opt into `openDashboardJoin` from `vizfootprint/session`. A trusted host with one exclusive writer can continue an already-drained reader across a supported additive join that adds a table with explicit columns, a relation, a grouped analysis, and a view. The successor reopens at the same witnessed position. The host owns the durable checkpoint, exclusive inbox reservation, exact page application and acknowledgement recovery. A pending page must drain under its original owner before cutover. This route is for sequential hosts with prospective enrollment.
 
 - Breaking: a layered chart that previously drew after silently dropping a bound shared axis's settings now refuses to draw when that axis has no folded domain. Give the named channel values the shared axis can place so the host can fold its shared domain. Plain views and fully folded stacks retain their behavior.

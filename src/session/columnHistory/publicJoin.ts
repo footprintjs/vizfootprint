@@ -1,5 +1,6 @@
 import { stableJson } from '../../def/revision.js';
 import { omissionJoinSeed } from '../orderedHistory/valueOmission/joinAdmission.js';
+import { storeRefusal } from '../orderedHistory/versionRefusal.js';
 import { sameRestoredSource } from './checkpoint.js';
 import { unavailable, type ContinuityPublication } from './continuity.js';
 import { prepareJoinSource, reopenJoinHistory, reopenJoinWithOmission, type JoinExtension } from './join.js';
@@ -18,6 +19,9 @@ async function protectedRun<T>(host: DashboardJoinHost, effect: () => T | Promis
 
 export async function openDashboardJoin(options: DashboardJoinOptions) {
   const {host, definition, mode} = options;
+  // Said in words before any custody is read: every later refusal of this door is a bare `unavailable`.
+  const refusal = storeRefusal(host.store);
+  if (refusal) throw new Error(refusal);
   const identity = Object.freeze({...options.identity});
   const {stream} = identity;
   let recipient: ReturnType<DashboardJoinHost['currentRecipient']>;

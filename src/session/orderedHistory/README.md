@@ -11,9 +11,34 @@ Open a fresh session with `openOrderedHistory(session, identity)`. Save the comp
 3. Call `issue()`, persist the returned ID in the receiving host, then request `page(id)`. The response covers the earliest unacknowledged acts. Each page admits up to 20 displayed acts within 8,192 complete UTF-8 bytes. A lost response can be recovered with the same ID.
 4. Atomically store the applied act IDs and a pending acceptance in the receiving host. Then call `accept(id)`. An acceptance receipt retains its original bounded span and grant binding. On reopen, recovering the original outcome requires either equivalent attested authority or a fresh check of every covered act. After acceptance, issue the next delivery or qualify a new window if the page ended the current one.
 
-The trusted host implements serialized, non-reentrant `ReaderStore.transaction` operations, with durable atomic updates for positions and receipts. It owns authority revocation, proof equivalence and the current checkpoint pointer. If the host restores a shorter history, it must fence the old generation before serving readers. Each saved endpoint carries a witness to detect a changed prefix. The default reader supports scalar and scalar-array values. A single oversized or unsupported value leaves the acknowledgment at the prior position.
+The trusted host implements serialized, non-reentrant `ReaderStore.transaction` operations, with durable atomic updates for positions and receipts. The store also declares which records it holds (see "Names and versions" below). It owns authority revocation, proof equivalence and the current checkpoint pointer. If the host restores a shorter history, it must fence the old generation before serving readers. Each saved endpoint carries a witness to detect a changed prefix. The default reader supports scalar and scalar-array values. A single oversized or unsupported value leaves the acknowledgment at the prior position.
 
 With the normal dependencies installed, run `npm run build` and `node test/ordered-history.consumer.mjs` to exercise the two-process host fixture.
+
+## Names and versions
+
+A format, schema or key name is a plain name. Where a version is needed, it is a number in a field of its own beside the name. `../formatNames.ts` declares each name once with the version of its current shape, and every writer and reader in this package takes both from it. A later shape changes that number and no name.
+
+| Name | Its version is | Where a host meets it |
+|---|---|---|
+| `viz.acts` | `holds.version` on the reader store | first piece of every reader key |
+| `native-match`, `native-undo`, `native-link`, `value-omission` | `version` beside `format` on the receiver | second piece of that partition's reader key |
+| `viz.recent-acts`, `viz.selection-changes` | `version` beside `schema` | the first two fields of every reply |
+
+The store says what its records are:
+
+```ts
+const store: ReaderStore = {
+  holds: { name: 'viz.acts', version: 1 },
+  transaction(key, apply) { return host.serialized(key, apply); },
+};
+```
+
+Write the name and the number in the host. This package does not export them, because they describe the data in the store and not the release that runs. A reader finds a record only under its exact key, so a store written under another name or version would look empty, and the reader would start again from the first act. Every reader therefore refuses, before it reads anything, a store that does not declare `holds: { name: 'viz.acts', version: 1 }`, and the refusal says what to do. Records written under another name or version are not read. Give such a reader an empty store that carries the declaration, and start whatever received its acts empty as well.
+
+A reader key is the JSON text of ten pieces: `"viz.acts"`, the partition, then stream, generation, lineage, dashboard revision, data revision, reader, policy revision and filter revision (`null` without a filter). The partition is `null` for the ordinary reader and `{"format":"native-match","version":1}` for a receiver of that format.
+
+A receiver states its format and the version of it that the receiving consumer decodes. A format this reader does not write, a missing version or another version is refused at open, in words that list the formats and versions this reader writes.
 
 ## Same-page selection reversal
 
@@ -45,11 +70,12 @@ position under a new policy revision.
 
 ## Native match selections
 
-Hosts can enable native match values for a receiver that understands the `native-match-v1` format. Pass a capability from the trusted host when opening the reader. Establish the receiver's decoder support independently of its current history grant. The same session and agent entry points serve the resulting reader.
+Hosts can enable native match values for a receiver that understands the `native-match` format at version 1. Pass a capability from the trusted host when opening the reader. Establish the receiver's decoder support independently of its current history grant. The same session and agent entry points serve the resulting reader.
 
 ```ts
 const reader = openHistoryReader(history, host.storeForConnection(connection), currentGrant, undefined, {
-  format: 'native-match-v1',
+  format: 'native-match',
+  version: 1,
   receiver: connection,
   currentReceiver: () => host.currentMatchConnection(readerId),
   hasApplied: (id, body) => host.inboxContains(readerId, id, body),

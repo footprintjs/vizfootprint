@@ -29,6 +29,7 @@ export function memoryStore(initial = []) {
   const rows = new Map(structuredClone(initial));
   return {
     snapshot: () => structuredClone([...rows]),
+    holds: { name: 'viz.acts', version: 1 },
     transaction(key, operation) {
       const row = rows.get(key) ?? { state: undefined, receipts: {} };
       return operation({
@@ -46,7 +47,7 @@ export function bind(history, store, { mode = 'undo', filter, disclose = true, a
     ...(adjacent && {discloseSamePageReversal: true}), ...(disclose && {discloseNativeUndo: true}), allows: () => true };
   const endpoint = {};
   const consumer = mode === 'undo' ? {
-    format: 'native-undo-v1', receiver: endpoint, currentReceiver: () => endpoint,
+    format: 'native-undo', version: 1, receiver: endpoint, currentReceiver: () => endpoint,
     openPartition: (oldKey, key, sameStore) => oldKey !== key && sameStore === store,
     hasApplied: () => applied,
   } : undefined;

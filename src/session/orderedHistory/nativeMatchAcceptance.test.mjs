@@ -42,7 +42,7 @@ async function host() {
   const replace = () => access(db=>db.exec('UPDATE route SET generation=generation+1'));
   function open({match=true,wrongStore=false}={}) {
     const generation = current(), receiver = {};
-    const boundStore = {transaction(_key,apply) {
+    const boundStore = {holds:{name:'viz.acts',version:1},transaction(_key,apply) {
       // Stage from a durable snapshot. The state revision prevents conflicting snapshots from both winning.
       const original = access(db=>db.prepare('SELECT * FROM slot').get());
       let state = JSON.parse(original.state), receipt;
@@ -65,7 +65,7 @@ async function host() {
       return result;
     }};
     const capability = {
-      format:'native-match-v1', receiver,
+      format:'native-match',version:1, receiver,
       currentReceiver:()=>match && current()===generation ? receiver : undefined,
       openPartition:(_legacy,_match,supplied)=>supplied===boundStore,
       hasApplied:(id,body)=>access(db=>db.prepare('SELECT digest FROM application WHERE id=?').get(id)?.digest===digest(body)),

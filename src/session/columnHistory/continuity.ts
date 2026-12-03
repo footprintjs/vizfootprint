@@ -126,7 +126,7 @@ export function ownContinuity(profile: CheckpointProfile, history: OrderedHistor
         if (!activeGrant()) return unavailable;
         const { reader: name, revision, position, anchor, proofIdentity } = original.reader;
         const readerKey = historyReaderKey(staged.successor, name, revision, undefined,
-          inboxId === undefined ? 'viz.acts/1' : 'viz.acts/value-omission-v1');
+          inboxId === undefined ? undefined : 'value-omission');
         const transitionId = original.stamp === undefined ? undefined : crypto.randomUUID();
         const omission = transitionId === undefined || inboxId === undefined ? undefined : Object.freeze({
           transitionId, sourceReaderKey: original.reader.key, sourceCheckpoint: original.checkpoint.sha256,

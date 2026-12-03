@@ -97,6 +97,7 @@ function forwardStore() {
       transactions, state: db.prepare('SELECT * FROM state').all(), receipts: db.prepare('SELECT * FROM receipt').all(),
       inbox: db.prepare('SELECT * FROM inbox').all(),
     }),
+    holds: { name: 'viz.acts', version: 1 },
     transaction(key, task) {
       transactions++;
       db.exec('BEGIN IMMEDIATE');
@@ -115,6 +116,15 @@ function forwardStore() {
 }
 
 describe('native newest-first preview', () => {
+  it('opens every reply with the plain schema name and, in its own field, version 1', async () => {
+    const h = await twentyTwo();
+    const { host, route, connection } = connect(h);
+    expect(host.authorize(route, cut(h))).toBe(true);
+    const ready = request(host, route, connection, 1);
+    expect(Object.entries(ready).slice(0, 3)).toEqual([['schema', 'viz.recent-acts'], ['version', 1], ['status', 'ready']]);
+    expect(unavailableRecent).toBe('{"schema":"viz.recent-acts","version":1,"status":"unavailable"}');
+  });
+
   it('keeps one cut and the trusted host route, with exactly 256 indexed visits', async () => {
     const h = await twentyTwo();
     const { host, route, connection } = connect(h);

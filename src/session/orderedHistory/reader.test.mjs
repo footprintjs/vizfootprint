@@ -19,7 +19,7 @@ function host(acts = []) {
     at: i => acts[i],
     witness: i => i <= acts.length ? 'anchor-' + i : undefined,
   };
-  const store = { transaction: (key, run) => run({
+  const store = { holds: { name: 'viz.acts', version: 1 }, transaction: (key, run) => run({
     read: () => state.get(key),
     write: next => state.set(key, next),
     accepted: id => receipts.get(key + id),
@@ -40,7 +40,7 @@ const page = (r, id) => JSON.parse(r.page(id));
 it('opens the public reader with the original methods and without reading the store', () => {
   const { history, grant } = host();
   let grantReads = 0;
-  const store = { transaction: () => { throw Error('opening must not read the store'); } };
+  const store = { holds: { name: 'viz.acts', version: 1 }, transaction: () => { throw Error('opening must not read the store'); } };
   const current = () => { grantReads++; return grant; };
   const publicReader = openHistoryReader(history, store, current);
   expect(Object.keys(publicReader)).toEqual(['qualify', 'issue', 'page', 'accept', 'dispose']);
@@ -280,7 +280,7 @@ describe('authorized reader delivery', () => {
       if (entry !== null) nativeEntries.set(fixture.history,[entry ?? {kind:'commit',id:record.id}]);
       const receiver = {};
       let application;
-      const reader = fixture.open(undefined,undefined,{format:'native-match-v1',openPartition:()=>true,receiver,
+      const reader = fixture.open(undefined,undefined,{format:'native-match',version:1,openPartition:()=>true,receiver,
         currentReceiver:()=>receiver,hasApplied:(id,body)=>application?.id===id && application.body===body});
       const id = issue(reader);
       if (expected) {

@@ -187,8 +187,8 @@ it('refuses an unbound protected partition before the reader can issue', () => {
   const grant={session:history.session,reader:'link',revision:'one',allows:()=>true};
   const receiver={};
   const openPartition=vi.fn(()=>false);
-  const consumer={format:'native-link-v1',receiver,currentReceiver:()=>receiver,openPartition,hasApplied:()=>false};
-  const store={transaction:vi.fn()};
+  const consumer={format:'native-link',version:1,receiver,currentReceiver:()=>receiver,openPartition,hasApplied:()=>false};
+  const store={holds:{name:'viz.acts',version:1},transaction:vi.fn()};
   expect(()=>openHistoryReader(history,store,()=>grant,undefined,consumer))
     .toThrow('native link consumer or store partition unavailable');
   expect(openPartition).toHaveBeenCalledTimes(1);
@@ -199,7 +199,7 @@ it('withholds a first page when its grant changes after projection', async () =>
   const {history,host,link}=fixture();
   const endpoint=host.connect();
   let pageReads;
-  const {reader,key}=host.open(history,endpoint,'native-link-v1',()=>{
+  const {reader,key}=host.open(history,endpoint,'native-link',()=>{
     if (pageReads===undefined) return true;
     return ++pageReads===1;
   });
@@ -251,7 +251,7 @@ it('recovers the original pending page on explicit re-enrollment and fences revo
 it('withholds a denied link at send, first acceptance and receipt recovery', async () => {
   const {history,host,endpoint,key,page} = await linkWindow();
   let allowLink = true;
-  const {reader} = host.open(history,endpoint,'native-link-v1',act=>act.kind!=='link'||allowLink);
+  const {reader} = host.open(history,endpoint,'native-link',act=>act.kind!=='link'||allowLink);
   const saved = host.snapshot(key);
   allowLink = false;
   expect(host.sendPage(reader,endpoint,page)).toBe(false);
@@ -278,7 +278,7 @@ it('withholds a denied link at send, first acceptance and receipt recovery', asy
 it('checks the current native row when a public projection is stale', async () => {
   const {history,host,endpoint,key,page} = await linkWindow();
   let allowLink = true;
-  const {reader} = host.open(history,endpoint,'native-link-v1',act=>act.kind!=='link'||allowLink);
+  const {reader} = host.open(history,endpoint,'native-link',act=>act.kind!=='link'||allowLink);
   expect(host.apply(reader,endpoint,page)).toBe(true);
   const pending=host.snapshot(key);
   const stale=history.at(0);
@@ -400,7 +400,7 @@ it('leaves the ordinary and match partitions independent and keeps native remova
   const f=fixture();
   const {history,host,pick,link,brush}=f;
   const endpoint=host.connect();
-  const modes=['ordinary','native-match-v1','native-link-v1'];
+  const modes=['ordinary','native-match','native-link'];
   const ports=modes.map(mode=>host.open(history,endpoint,mode));
   expect((await pick(history.session)).ok).toBe(true);
   for (const {reader} of ports) settle(host,endpoint,reader,issue(reader));

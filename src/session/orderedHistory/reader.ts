@@ -8,8 +8,10 @@ import { annotateNativeUndo } from './undo/projection.js';
 import { linkNeedsProof, projectNativeLink } from './link/projection.js';
 import { openOmissionProjection, type OmissionSpan, type ValueOmissionGrant } from './valueOmission/projection.js';
 import { bindOmissionJoin, type OmissionJoinCustody } from './valueOmission/joinAdmission.js';
+import type { ACTS_RECORDS } from '../formatNames.js';
 import { historyReaderKey } from './readerKey.js';
 import type { Consumer, ServingConsumer, ValueOmissionConsumer } from './receivers.js';
+import { receiverRefusal, storeRefusal } from './versionRefusal.js';
 
 type Act = NonNullable<ReturnType<OrderedHistory['at']>>;
 export interface HistoryGrant {
@@ -41,6 +43,9 @@ export interface ReaderTransaction {
   rememberAcceptance(delivery: string, receipt: Acceptance): void;
 }
 export interface ReaderStore {
+  /** What this store's records were written as. The host writes the name and the number itself,
+   * because they describe its stored data and not the release it runs. A reader refuses any other declaration. */
+  readonly holds: typeof ACTS_RECORDS;
   /** Linearizable per key. On error roll back. Commit durably before returning. */
   transaction<T>(key: string, apply: (transaction: ReaderTransaction) => T): T;
 }
@@ -118,7 +123,9 @@ export function openHistoryReader(history: OrderedHistory, store: ReaderStore, c
 /** Standalone enrollment on an exact native history. A new partition starts at genesis. */
 export function openValueOmissionReader(history: OrderedHistory, store: ReaderStore,
   current: () => ValueOmissionGrant | undefined, consumer: ValueOmissionConsumer) {
-  if (consumer.format !== 'value-omission-v1') throw new Error('value omission receiver format unavailable');
+  const refusal = receiverRefusal(consumer);
+  if (refusal) throw new Error(refusal);
+  if (consumer.format !== 'value-omission') throw new Error('value omission receiver format unavailable');
   return openReader(history, store, current, undefined, consumer).reader;
 }
 
@@ -150,11 +157,13 @@ export function openOrdinaryCutReader(history: OrderedHistory, store: ReaderStor
 function openReader(history: OrderedHistory, store: ReaderStore, current: () => HistoryGrant | ValueOmissionGrant | undefined,
   filter?: { readonly revision: string; isOwn(act: Readonly<Act>): boolean }, consumer?: ServingConsumer,
   recovery?: OrdinaryRecovery, joinCustody?: OmissionJoinCustody) {
-  const linkEnabled = consumer?.format === 'native-link-v1';
+  const refusal = storeRefusal(store) ?? (consumer && receiverRefusal(consumer));
+  if (refusal) throw new Error(refusal);
+  const linkEnabled = consumer?.format === 'native-link';
   const linkOwner = linkEnabled ? nativeHistoryOwners.get(history) : undefined;
   const initial = current();
   const validKey = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 256;
-  const omissionConsumer = consumer?.format === 'value-omission-v1' ? consumer : undefined;
+  const omissionConsumer = consumer?.format === 'value-omission' ? consumer : undefined;
   const omission = omissionConsumer && initial && 'decide' in initial && typeof initial.decide === 'function' &&
     validKey(initial.proofIdentity) && validKey(omissionConsumer.inboxId)
     ? openOmissionProjection(history, initial, omissionConsumer.inboxId, byteLimit) : undefined;
@@ -169,13 +178,10 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
   const binding = proof ? 'attested:' + proof : 'live:' + crypto.randomUUID();
   const filterRevision = filter?.revision;
   const legacyKey = historyReaderKey(view, reader, revision, filterRevision);
-  const matchEnabled = consumer?.format === 'native-match-v1';
-  const undoEnabled = consumer?.format === 'native-undo-v1';
-  const key = matchEnabled
-    ? historyReaderKey(view, reader, revision, filterRevision, 'viz.acts/native-match-v1')
-    : undoEnabled ? historyReaderKey(view, reader, revision, filterRevision, 'viz.acts/native-undo-v1')
-    : linkEnabled ? historyReaderKey(view, reader, revision, filterRevision, 'viz.acts/native-link-v1')
-    : omission ? historyReaderKey(view, reader, revision, undefined, 'viz.acts/value-omission-v1') : legacyKey;
+  const matchEnabled = consumer?.format === 'native-match';
+  const undoEnabled = consumer?.format === 'native-undo';
+  // A value-omission reader has no filter (refused above), so every partition takes the same pieces.
+  const key = consumer ? historyReaderKey(view, reader, revision, filterRevision, consumer.format) : legacyKey;
   const receiver = consumer?.receiver;
   const joined = joinCustody && omission && bindOmissionJoin(joinCustody, view, key, reader, proof, omission.inboxId, receiver);
   if (joinCustody && (!joined || typeof recovery?.hasApplied !== 'function')) throw new Error('joined omission transition unavailable');
@@ -188,8 +194,7 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
     try { return consumer.hasApplied(id, body) === true; }
     catch { return false; }
   }
-  if (consumer && ((!matchEnabled && !undoEnabled && !linkEnabled && !omission) ||
-      (linkEnabled && (filter !== undefined || !linkOwner)) ||
+  if (consumer && ((linkEnabled && (filter !== undefined || !linkOwner)) ||
       (undoEnabled && (filter !== undefined || nativeEntries.get(history) !== undoRows(view.session) ||
         nativeEntries.get(history) === undefined)) || !receiverIsCurrent() ||
       typeof consumer.hasApplied !== 'function' || (!joined && consumer.openPartition(legacyKey, key, store) !== true))) {
@@ -504,12 +509,12 @@ function openReader(history: OrderedHistory, store: ReaderStore, current: () => 
             if (!state || !currentPosition(state) || state.position < receipt.position) return 'unavailable';
           }
           if (!mayRecover(receipt) || !recoverApplication(id, receipt)) return 'unavailable';
-          if (consumer?.format === 'native-undo-v1') {
+          if (consumer?.format === 'native-undo') {
             const application = receipt.undoApplication;
             if (application?.id !== id || typeof application.body !== 'string' || application.body.length > byteLimit ||
                 encoder.encode(application.body).length > byteLimit || !applicationRecorded(consumer, id, application.body)) return 'unavailable';
           }
-          if (consumer?.format === 'native-link-v1') {
+          if (consumer?.format === 'native-link') {
             const application = receipt.linkApplication;
             if (application?.id !== id || !readyBodyMatches(id, application.body) ||
                 !applicationRecorded(consumer, id, application.body) ||

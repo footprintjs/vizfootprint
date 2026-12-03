@@ -41,6 +41,16 @@ it('reopens the exact applied prefix and joined suffix without duplicate applica
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
 
+it('refuses a durable host state written before the reader-key rename, and neither restarts nor moves its position', async () => {
+  const dir=mkdtempSync(join(tmpdir(),'viz-join-earlier-keys-'));
+  try {
+    const path=join(dir,'earlier.sqlite');
+    for (const stage of ['first','drain','earlierKeys']) await phase(path,stage);
+    const published=join(dir,'earlier-successor.sqlite');
+    for (const stage of ['first','drain','immediate','earlierSuccessorKeys']) await phase(published,stage);
+  } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
 it.each([
   ['unproved enrollment', ['refuseEnrollment']],
   ['unproved application', ['first','refuseApplication']],

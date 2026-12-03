@@ -15,14 +15,14 @@ function consumer() {
   const receiver = {};
   const inbox = new Map();
   const apply = body => inbox.set(JSON.parse(body).delivery,body);
-  const store = {transaction(key, fn) { return fn({
+  const store = {holds:{name:'viz.acts',version:1},transaction(key, fn) { return fn({
     read: () => rows.get(key), write: state => rows.set(key,state),
     accepted: id => receipts.get(key + id),
     rememberAcceptance: (id,receipt) => receipts.set(key + id,receipt),
   }); }};
   function open(h = history, allows = () => true) {
     const grant = {session:h.session, reader:'consumer', revision:'projection-1', allows};
-    const reader = openHistoryReader(h,store,() => grant, undefined, {format:'native-match-v1',openPartition:()=>true,receiver,currentReceiver:()=>receiver,hasApplied:(id,body)=>inbox.get(id)===body});
+    const reader = openHistoryReader(h,store,() => grant, undefined, {format:'native-match',version:1,openPartition:()=>true,receiver,currentReceiver:()=>receiver,hasApplied:(id,body)=>inbox.get(id)===body});
     const port = vizAsTools(h.session,{acts:reader});
     const call = id => port.call('viz.whats_here',{of:['acts']},{toolCallId:'reader-call',historyDeliveryId:id});
     return {reader,call};

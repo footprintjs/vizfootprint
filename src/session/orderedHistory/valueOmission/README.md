@@ -1,6 +1,6 @@
 # Ordered-history value omission
 
-Use `openValueOmissionReader` from `vizfootprint/session` with a complete native ordered history, an immutable attested grant and a receiver advertising `value-omission-v1`. The new reader is unfiltered and has its own partition. A fresh reader starts at the native genesis witness. Reopening requires the same durable inbox and equivalent attested grant under the current authenticated endpoint.
+Use `openValueOmissionReader` from `vizfootprint/session` with a complete native ordered history, an immutable attested grant and a receiver opened with `format: 'value-omission'` and `version: 1`. The new reader is unfiltered and has its own partition. A fresh reader starts at the native genesis witness. Reopening requires the same durable inbox and equivalent attested grant under the current authenticated endpoint.
 
 The policy receives only a frozen `{ id }` for the native row. A denied row leaves the fixed cut unavailable. A permitted row whose value is withheld or too large or has an unsupported shape can carry `valueOmitted: true` if the marker is separately permitted. The marker and the original value are mutually exclusive. A withheld value whose kind depends on nullness omits the kind. An admitted null keeps `value: null`. Size and reason need their own permissions.
 

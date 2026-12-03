@@ -356,6 +356,35 @@ async function refuseSuccessor(h) {
   assert.deepEqual(await openDashboardJoin({...options,identity:{...next,generation:'other'}}),unavailable);
   assert.deepEqual(h.read(),before);
 }
+// The durable state of a host that ran the release before the key rename: custody, positions, receipts and inbox.
+async function earlierKeys(h) {
+  h.respellKeysAsBeforeTheRename();
+  const before=h.read();
+  assert.ok(before.selected.readerKey.startsWith('["viz.acts/1",'));
+  assert.equal(before.keys[before.selected.readerKey].position,21);
+  assert.ok(!JSON.stringify(before).includes('viz.acts\\",null'));
+  // The host's code as it was: its store declares nothing. The refusal is in words and nothing is read or written.
+  const undeclared={...h.api,store:{transaction:h.api.store.transaction}};
+  await assert.rejects(
+    openDashboardJoin({mode:'reopen-source',definition:def(),identity,host:undeclared,checkpoint:before.selected.checkpoint}),
+    /its store does not declare `holds: \{ name: 'viz\.acts', version: 1 \}`/);
+  assert.deepEqual(h.read(),before);
+  // The host declares and keeps the earlier records: the stored reader key no longer matches, so the door is
+  // unavailable. The position is neither restarted nor moved.
+  assert.deepEqual(await restore(h),unavailable);
+  assert.deepEqual(h.read(),before);
+}
+// The same for a published successor: its custody names the value-omission reader key and the transition's two keys.
+async function earlierSuccessorKeys(h) {
+  h.respellKeysAsBeforeTheRename();
+  const before=h.read();
+  assert.equal(before.selected.kind,'successor');
+  assert.ok(before.selected.readerKey.startsWith('["viz.acts/value-omission-v1",'));
+  assert.ok(before.selected.transition.sourceReaderKey.startsWith('["viz.acts/1",'));
+  assert.equal(before.selected.transition.targetReaderKey,before.selected.readerKey);
+  assert.deepEqual(await successor(h),unavailable);
+  assert.deepEqual(h.read(),before);
+}
 export async function phase(path, name) {
   const host=openHost(path);
   try {
@@ -365,7 +394,7 @@ export async function phase(path, name) {
     const phases={first,drain,resolvePending:pending,handoff,append,send,recover,applySuccessor,acceptSuccessor,
       crossFirst:h=>crossedSuccessor(h,false),crossRecover:h=>crossedSuccessor(h,true),
       occupied:h=>occupied(h,true),bound:h=>occupied(h,false),refuseEnrollment,refuseApplication,refusePublication,refuseSuccessor,
-      missingFence:h=>mismatchedFence(h,'missing'),unresolvedRefusal:h=>mismatchedFence(h,'unresolved')};
+      missingFence:h=>mismatchedFence(h,'missing'),unresolvedRefusal:h=>mismatchedFence(h,'unresolved'),earlierKeys,earlierSuccessorKeys};
     return await (phases[name]?.(host) ?? publish(host,name));
   } finally {host.close();}
 }
@@ -375,7 +404,7 @@ export async function ordinary() {
   const saved=await history.checkpoint();
   const reopened=await restoreOrderedHistory(()=>dashboard.createSession(),identity,saved.body,saved.sha256);
   const grant={session:reopened.session,reader:'ordinary',revision:'ordinary',allows:()=>true};
-  const store={transaction(_key,effect){return effect({read:()=>undefined,write(){},accepted:()=>undefined,rememberAcceptance(){}});}};
+  const store={holds:{name:'viz.acts',version:1},transaction(_key,effect){return effect({read:()=>undefined,write(){},accepted:()=>undefined,rememberAcceptance(){}});}};
   const reader=openHistoryReader(reopened,store,()=>grant);
   assert.equal(typeof reader.page,'function');
   assert.equal(reader.applyPending,undefined);
