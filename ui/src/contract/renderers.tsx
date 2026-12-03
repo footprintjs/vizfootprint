@@ -73,6 +73,9 @@ import {
 import { frameDomains, firstScaleTakenRefusal, mayTakeFirstScale, drawsIntervalBrush, drawsZeroGuide, intervalGestureRefusal, zeroGuideKindRefusal, logOnExtentRefusal, boundsFitACount, countBoundsRefusal as countBoundsSentence, histogramCountLogRefusal, countOffAxisRefusal as countOffAxisSentence, scaleKindOf, needsANumberRefusal, type ResolvedChannel } from 'vizfootprint/def';
 import { boundField } from '../charts/binding.js';
 import type { MarkDraw } from './markDraw.js';
+import { num, edge } from './rowValues.js';
+import { barMark, type BarRendererOptions } from './barMark.js';
+import { histogramMark, type HistogramRendererOptions } from './histogramMark.js';
 import { lineCellIsNumber } from '../primitives/lineCell.js';
 import { foldedDateOrder, frameDateOrderNotes } from '../dateOrder/index.js';
 import { stackSpan } from '../frameSpan/index.js';
@@ -80,10 +83,8 @@ import { bandOrder, countSpan, epochOf, type ChartDomain, type AxisSide, type Sc
 import { VizFrame, COUNT_KINDS, isFrameChartKind, type FrameAxis, type FrameChartKind } from '../charts/VizFrame.js';
 import { VizScatter } from '../charts/VizScatter.js';
 import { VizLine } from '../charts/VizLine.js';
-import { VizBar } from '../charts/VizBar.js';
 import { VizMap, type GeoFeatureCollection } from '../charts/VizMap.js';
 import { VizTable, type TableRow } from '../charts/VizTable.js';
-import { VizHistogram } from '../charts/VizHistogram.js';
 import { VizHeatmap } from '../charts/VizHeatmap.js';
 import { VizBoxPlot } from '../charts/VizBoxPlot.js';
 import { VizNetwork, type NetworkEdge, type NetworkNode, type NetworkWalkQuestion, type VizNetworkProps } from '../charts/VizNetwork.js';
@@ -125,11 +126,6 @@ export function reactRenderer(spec: ReactRendererSpec): Renderer {
       };
     },
   };
-}
-
-/** A row value as a number, or 0 — mirrors the apps' own coercion for unencodable cells. */
-function num(v: unknown): number {
-  return typeof v === 'number' ? v : 0;
 }
 
 /** A whole view as one mark's material: its rows, its voice, its own guide, and the scales it was declared (`{}` = its own extents). */
@@ -379,22 +375,7 @@ function lineMark(d: MarkDraw, options: LineRendererOptions): JSX.Element {
 
 // ── bar ────────────────────────────────────────────────────────────────────────
 
-export interface BarRendererOptions {
-  /** The row field carrying the HOST-aggregated count. Default `'count'`. */
-  readonly countField?: string;
-  /**
-   * The row field carrying the HOST-aggregated BRIGHT count for the same
-   * category — the Layer-4 highlight share, drawn as a narrower inner bar
-   * ("this much of it", never dropped rows). Naming it is what makes this
-   * renderer's `canHighlight` TRUE, and the reason it must be named at all
-   * is the transform-ownership rule: rows arrive as one row per category and
-   * the chart may never recount, so the bright share can only reach it as a
-   * SECOND host aggregate on the row. Absent = no overlay, and
-   * `canHighlight: false` — an honest "this bound renderer does not do that".
-   */
-  readonly highlightCountField?: string;
-  readonly colorOf?: (category: string) => string;
-}
+export type { BarRendererOptions } from './barMark.js';
 
 /**
  * Point select on the category · axis re-encode requests · the Layer-4
@@ -424,44 +405,6 @@ export function barRenderer(options: BarRendererOptions = {}): Renderer {
       return plainView(state, handshake, 'bar', (draw) => barMark(draw, options));
     },
   });
-}
-
-/** One layer (or one view) of bars. */
-function barMark(d: MarkDraw, options: BarRendererOptions): JSX.Element {
-  const highlightField = options.highlightCountField;
-  const field = boundField(d.encodings, 'category', 'category');
-  const countField = options.countField ?? 'count';
-  // the row's own category CELL rides beside the label it is drawn under — the clause carries the
-  // value, not the spelling (`BarDatum.cell` → `../primitives/slotValues.ts`, the one owner)
-  const data = d.rows.map((r) => ({ category: String(r[field]), cell: r[field], count: num(r[countField]) }));
-  // The overlay rides only while the host is actually sending the share.
-  // A frame whose rows carry no such number means no highlight edge is
-  // live, and an overlay of zeros would draw a claim of its own ("none of
-  // this bar is bright") over every bar — so the absence stays an absence.
-  const highlight =
-    highlightField === undefined || !d.rows.some((r) => typeof r[highlightField] === 'number')
-      ? undefined
-      : d.rows.map((r) => ({ category: String(r[field]), count: num(r[highlightField]) }));
-  return (
-    <VizBar
-      viewId={d.viewId}
-      data={data}
-      highlight={highlight}
-      field={field}
-      selection={d.selection}
-      colorOf={options.colorOf}
-      width={d.width}
-      height={d.height}
-      domain={d.domain}
-      // a bar takes the FIRST scale — the LEFT edge — and never the second (law 2, refused upstream by
-      // `stackRefusal`), so `'y'` reaches this chart and `d.axisSide` with it is always `'left'`: not
-      // forwarded, because `VizBar` has no side to read — the only edge it can be handed is the one it draws on
-      axes={d.axes}
-      {...(d.scaleHue === undefined ? {} : { scaleHue: d.scaleHue })}
-      onEmit={d.callbacks.emit}
-      onReencodeRequest={d.callbacks.reencodeRequest}
-    />
-  );
 }
 
 // ── map ────────────────────────────────────────────────────────────────────────
@@ -516,21 +459,7 @@ export function mapRenderer(options: MapRendererOptions): Renderer {
 
 // ── histogram ──────────────────────────────────────────────────────────────────
 
-export interface HistogramRendererOptions {
-  /** The row field carrying the HOST-computed lower bucket edge. Default `'x0'`. */
-  readonly x0Field?: string;
-  /** The row field carrying the HOST-computed upper bucket edge. Default `'x1'`. */
-  readonly x1Field?: string;
-  /** The row field carrying the HOST-computed bucket count. Default `'count'`. */
-  readonly countField?: string;
-  /** The unit word for tooltips. Default `'rows'`. */
-  readonly countLabel?: string;
-}
-
-/** A bucket edge from a host row — numbers and ISO strings pass through, anything else is 0. */
-function edge(v: unknown): number | string {
-  return typeof v === 'number' || typeof v === 'string' ? v : 0;
-}
+export type { HistogramRendererOptions } from './histogramMark.js';
 
 /**
  * A ROW-LABEL CELL as the y side of a cell clause can carry it — `CellSide`'s
@@ -564,32 +493,6 @@ export function histogramRenderer(options: HistogramRendererOptions = {}): Rende
       return plainView(state, handshake, 'histogram', (draw) => histogramMark(draw, options));
     },
   });
-}
-
-/** One layer (or one view) of host-binned buckets. */
-function histogramMark(d: MarkDraw, options: HistogramRendererOptions): JSX.Element {
-  const field = boundField(d.encodings, 'x', 'value');
-  const x0Field = options.x0Field ?? 'x0';
-  const x1Field = options.x1Field ?? 'x1';
-  const countField = options.countField ?? 'count';
-  const data = d.rows.map((r) => ({ x0: edge(r[x0Field]), x1: edge(r[x1Field]), count: num(r[countField]) }));
-  return (
-    <VizHistogram
-      viewId={d.viewId}
-      data={data}
-      field={field}
-      countLabel={options.countLabel}
-      selection={d.selection}
-      width={d.width}
-      height={d.height}
-      domain={d.domain}
-      // a histogram and a box plot take neither side of a two-scale frame (law 2, refused upstream by
-      // `stackRefusal`), so `'y'` never arrives here; `=== true` keeps the chart's boolean prop honest without a cast
-      axes={d.axes === true}
-      onEmit={d.callbacks.emit}
-      onReencodeRequest={d.callbacks.reencodeRequest}
-    />
-  );
 }
 
 // ── heatmap ────────────────────────────────────────────────────────────────────
