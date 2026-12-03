@@ -279,7 +279,7 @@ describe('the engine would not answer: the narrowed reading stands, and the refu
     expect(s.gaps().map((g) => g.detail)).toEqual([`the match on "${SCATTER}" could not travel planets.radius_ref → references.ref to "${YEARS}" — the memory engine threw: the connection dropped`]);
   });
 
-  it('a fold at a READ door (a replayed log has no record) files nothing: a projection does not spend the ledger', async () => {
+  it('a fold during a replay files nothing: a replay re-reads, it does not act', async () => {
     const source = buildDashboard(exoplanets()).createSession();
     await pickThree(source);
     const s = buildDashboard(exoplanets(), { providers: { planets: planetsThat('refuse') } }).createSession();
@@ -317,22 +317,19 @@ describe('the rows move: the set is folded again at the next door that can ask a
     expect((s as unknown as { runtime: DashboardRuntime }).runtime.sources['planets']?.version).toBe('v2');
   });
 
-  it('a replayed log holds no record: the sets are folded at the next door — the replay\'s own closing overview — and a seek then reads them back', async () => {
+  it('a replay folds every selection the log landed, as the walk did: a seek to an earlier pick reads its set back at once, with no engine-side door in between', async () => {
     const source = buildDashboard(exoplanets()).createSession();
     const pick = await pickThree(source);
     await source.dispatch({ verb: 'select', viewId: SCATTER, field: 'pl_name', value: 'GJ 1214 b', cause });
     const s = buildDashboard(exoplanets()).createSession();
     const replayed = await s.replay(source.log.records);
-    // `replay` answers with an overview, and that overview is an engine-side door: the TIP's clause is folded by the time it returns…
     expect(replayed.ok && replayed.overview.activeSelections[0]?.travelled?.[YEARS]?.clause).toEqual({ kind: 'match', field: 'ref', values: ['ref-C'] });
     expect(s.clausesFor(YEARS)[0]?.clause).toEqual({ kind: 'match', field: 'ref', values: ['ref-C'] });
-    // …and the EARLIER commit's is not: a seek to it reads no record (the window), the next door folds it, a second seek reads it back
-    expect(s.seek(id(pick)).ok).toBe(true);
-    expect(s.clausesFor(YEARS)[0]?.via).toBeUndefined();
-    expect((await s.overview()).activeSelections[0]?.travelled?.[YEARS]?.clause).toEqual(TRAVELLED);
-    expect(s.seek(source.head!).ok).toBe(true);
+    // the EARLIER commit was folded by the replay too (on 3.1.0 a seek here read no set until the next overview): the walk's answer at once
     expect(s.seek(id(pick)).ok).toBe(true);
     expect(s.clausesFor(YEARS)[0]?.clause).toEqual(TRAVELLED);
+    expect(source.seek(id(pick)).ok).toBe(true);
+    expect(s.clausesFor(YEARS)).toEqual(source.clausesFor(YEARS));
   });
 });
 

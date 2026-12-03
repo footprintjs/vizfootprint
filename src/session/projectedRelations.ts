@@ -14,3 +14,19 @@ export function relationEnds(r: ReachRelation, table: string): { readonly near: 
 export function sameRelation(a: ReachRelation, b: ReachRelation): boolean {
   return a.from.table === b.from.table && a.from.column === b.from.column && a.to.table === b.to.table && a.to.column === b.to.column;
 }
+
+/**
+ * The near columns `table` holds of every relation with an end on it, each
+ * once, in declaration order — the columns a clause landed on `table` is
+ * folded over so it can travel any edge a relation explains (`session.ts` ·
+ * `foldTravel`). The other end is always another table: the def door refuses
+ * a relation joining a table to itself.
+ */
+export function nearColumnsOf(relations: readonly ReachRelation[], table: string): readonly string[] {
+  const near = new Set<string>();
+  for (const r of relations) {
+    if (r.from.table !== table && r.to.table !== table) continue;
+    near.add(relationEnds(r, table).near);
+  }
+  return [...near];
+}

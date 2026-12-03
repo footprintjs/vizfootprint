@@ -21,7 +21,7 @@
  * | 11 clear A, edge `leave` / `excludeAll` | `clearedSelections` row | `reaches: [{ …, held: 'leave' }]` / `held: 'excludeAll'` |
  * | 12 an edge edited to `none` after the brush | no chart named | B leaves A's `reaches` from that commit; a seek back brings it again |
  * | 13 seek, undo, a path switch | no chart named | re-derived at the cursor |
- * | 13b export, import and seek to each commit | — | the same answer, except after a selection and then a link across a relation: live `narrowed`, replayed `travelled` (a known fault of the travel cache, older than `reaches`; pinned below so its fix changes the test on purpose) |
+ * | 13b export, import and seek to each commit | — | the same answer; a selection and then a link across a relation is `travelled` in both (it was live `narrowed`, replayed `travelled` until the travel was derived at the cursor — `travelReplay.session.test.ts`) |
  * | 14 order | — | the order the definition lists the views in: those `encodings` lists, in its order, then any view only `actors` names, in its key order; each view, then its layers. Not edge order, not name order, not the map's integer-first key order |
  * | 14b cleared and live sources into one chart | `clausesFor` lists the cleared source first | the same, pinned (`clausesReaching.ts` · `carryingEdges`) |
  * | 15 a consumer with no declared label | — | no `label` key |
@@ -290,7 +290,7 @@ describe('cases 17–18: the same answer whoever acted, mounted or not', () => {
   });
 });
 
-describe('ruling 7: derive at commit k; export, import and seek to k; the answers are equal (one known exception, pinned)', () => {
+describe('ruling 7: derive at commit k; export, import and seek to k; the answers are equal', () => {
   it('at every position of a history with a link edit to `none`, a clear under `leave`, a re-select and a branch', async () => {
     const { serializeLog } = await import('../log/index.js');
     const d = def([edge('filter', { onClear: 'leave' }), { source: 'A', kind: 'interval', target: 'C', response: 'highlight' }, { source: 'B', kind: 'point', target: 'C', response: 'mirror' }]);
@@ -328,11 +328,10 @@ describe('ruling 7: derive at commit k; export, import and seek to k; the answer
     expect(atLive.get(ids[5]!)).toContain('"view":"B","response":"navigate"');
   });
 
-  it('KNOWN FAULT, pinned on purpose: a selection, then a link across a relation — live `narrowed`, replayed `travelled`', async () => {
-    // This documents a fault of the relation-travel cache (`session.ts` · `travelledByCommit`), older than `reaches`:
-    // on 3.1.0 the same input gives `narrowedFor` live and `travelled` after replay, and the chart itself keeps 3 rows
-    // live and 2 after replay. `reaches.how` only inherits it. It is to be fixed separately; that fix must change
-    // this test on purpose (the two answers become equal), so do not "repair" the test to make it pass.
+  it('a selection, then a link across a relation: `travelled` live and after replay (once a known fault: live `narrowed`)', async () => {
+    // On 3.1.0 the same input gave `narrowedFor` live and `travelled` after replay, and the chart kept 3 rows live and 2
+    // after replay: the relation-travel record was filled at landing from the links in force then. The travel is now
+    // derived at the cursor (`session.ts` · `travelOf`), so a `link` commit moves it on both paths.
     const { serializeLog } = await import('../log/index.js');
     const d = {
       meta: { title: 'relation travel' },
@@ -355,7 +354,10 @@ describe('ruling 7: derive at commit k; export, import and seek to k; the answer
     expect((await live.dispatch({ verb: 'link', source: 'A', kind: 'interval', target: 'R~L', response: 'filter', cause: cause() })).ok).toBe(true);
     const imported = open(d);
     expect((await imported.replay(serializeLog(live.log.records))).ok).toBe(true);
-    expect((await rows(live)).active[0]?.reaches).toEqual([{ view: 'R~L', response: 'filter', how: 'narrowed' }]);
-    expect((await rows(imported)).active[0]?.reaches).toEqual([{ view: 'R~L', response: 'filter', how: 'travelled' }]);
+    expect((await rows(live)).active[0]?.reaches).toEqual([{ view: 'R~L', response: 'filter', how: 'travelled' }]);
+    expect((await rows(imported)).active[0]?.reaches).toEqual((await rows(live)).active[0]?.reaches);
+    expect(imported.clausesFor('R~L')).toEqual(live.clausesFor('R~L'));
+    const [a, b] = await Promise.all([live.viewQuery({ viewId: 'R~L' }), imported.viewQuery({ viewId: 'R~L' })]);
+    expect([a.ok && a.count, b.ok && b.count]).toEqual([2, 2]);
   });
 });

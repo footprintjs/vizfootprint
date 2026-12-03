@@ -539,11 +539,32 @@ the tables, and then nothing carried the clause across, so the years chart on
 the exoplanet desk "heard" a planet pick and filtered nothing — a promise
 half-kept, and exactly what the map law forbids.
 
-**Where it runs, and what it costs.** At dispatch — the three probe doors
-(`session.ts` · `doProbe`, `doCellProbe`, `doNeighbourhoodProbe`), through
-ONE step (`travelFor` → `travelOf`), AFTER the clause is judged and BEFORE
-the commit is written, so the log's cursor and the sets move together and
-`clausesFor` is right the moment the act's promise resolves. Per edge out of
+**The law: the travel is read at the cursor.** What a selection travels at
+a position is derived there — from its clause, the link graph and the columns
+at the cursor — and the only thing kept is what the source's engine said about
+the clause's rows: one fold per landing commit and near column, stamped with
+the data versions. So the answer at a position is a function of the record up
+to that position and of the rows, never of how the session got there: a
+selection made BEFORE a `link` commit added its edge travels from that commit
+on, exactly as one made after it, live and after export, import and a seek.
+Three commit kinds can change a travel — a selection (it lands or drops the
+clause), a `link` (edges, responses, mappings) and an `analyze` that lands a
+column or a table (the columns at the cursor) — and none of them refolds
+anything, because nothing that depends on them is kept. (Until this was fixed,
+the record kept each consumer's set as it stood at landing: a brush and then a
+`link` across a relation showed 3 rows `narrowed` live and 2 rows `travelled`
+after a replay; `travelReplay.session.test.ts` holds the case table and a
+generated property over both paths.)
+
+**Where it runs, and what it costs.** The engine is asked at dispatch — the
+three probe doors (`session.ts` · `doProbe`, `doCellProbe`,
+`doNeighbourhoodProbe`), through ONE step (`travelFor` → `foldTravel`), AFTER
+the clause is judged and BEFORE the commit is written, so the log's cursor and
+the folds move together and `clausesFor` is right the moment the act's promise
+resolves — and by a replay, for every selection the log landed, at its own
+commit (`foldEveryLanding`), so a seek after an import reads what a seek on
+the walk reads. Every read then derives the sets (`travelledSets` →
+`travelOf`, synchronous): per edge out of
 the source at the cursor that carries `LinkEdge.via`, reaches (a response
 other than `none`) and renamed none of the clause's fields (a `mapping` is the
 author's aim, and the aim stands hit or miss — "an aim that missed" above):
@@ -552,14 +573,20 @@ knowledge every synchronous judge reads (`tableReachAt` · `columnStanding` =
 `absent`; `undeclared` is ignorance, and ignorance travels nothing), the
 clause travels — by the strategy its KIND has (below). The semi-join: the
 FIRST relation on the edge whose far column the table HAS is travelled. The
-source table's provider is asked ONCE per near column — `evaluate(source,
+source table's provider was asked ONCE per near column — `evaluate(source,
 clause, { columns: [near] })`, through the same door every read takes
 (`ask`) — and the rows' near values, deduplicated with `null`/`undefined`
 dropped (a null key joins nothing), are the far column's IN-list; the
 engine's own `count` rides as `via.rows`. Two consumers over one far table
 share one ask. So one gesture costs one projection per near column on the
 source's engine — the number the bench in `bench/via/README.md` produced,
-quoted there and nowhere else.
+quoted there and nowhere else. The near columns asked are those of EVERY
+relation the source's table has (`projectedRelations.ts` · `nearColumnsOf`),
+whether or not an edge carries the clause at that moment: a later `link`
+commit may add the edge, and the answer there must not depend on the order.
+A table no relation touches asks nothing, as before; a relation whose edge is
+`none`, or whose consumer has the column, now costs its one projection where
+it cost none.
 
 **The travel is a strategy per clause kind, and a walk's is identity.** A
 point, interval, match or cell clause travels by SEMI-JOIN (`session.ts` ·
@@ -645,16 +672,17 @@ s.clausesFor('by_year~references');
 ```
 
 **The sets move with the log, and no synchronous read asks an engine.** The
-sets are held per LANDING COMMIT (`session.ts` · `travelledByCommit`, a
-`TravelRecord`), and the live sets are simply the records of the live commits
+near values are held per LANDING COMMIT (`session.ts` · `travelledByCommit`,
+a `TravelRecord`: near column → values, no consumer in it), and the live sets
+are derived from the records of the live commits at the cursor
 (`travelledSets`: a live source through `activeFilterCommits`, a cleared one
 an edge still `leave`s in force through `ClearedSelection.landedBy`). So a
-clear drops the set with the commit, a second pick replaces it, and a seek
-reads the earlier set back exactly as `rebuildFold` reads the clauses back —
-no engine in the room, and `clausesFor`/`why()` stay synchronous. That is WHY
-the sets are kept by commit rather than recomputed at a seek: the fold is
-synchronous, and an answer that needed an engine to seek would be a second
-live cursor.
+clear drops the set with the commit, a second pick replaces it, a `link` edit
+moves it, and a seek reads the earlier set back exactly as `rebuildFold`
+reads the clauses back — no engine in the room, and `clausesFor`/`why()` stay
+synchronous. That is WHY the engine's answers are kept by commit rather than
+asked again at a seek: the fold is synchronous, and an answer that needed an
+engine to seek would be a second live cursor.
 
 **The rows move: folded again at the next door that can ask an engine.** A
 record carries the data versions it was folded at (`TravelRecord.at`, every
@@ -662,9 +690,10 @@ declared table's `sources[table].version`, `null` for inline rows that never
 move). A re-land through the refresh door (`../def/buildDashboard.ts` ·
 `refresh`, which bumps the version — and moves the near values, or brings a
 column the consumer lacked) makes the record stale, and a record that is
-missing (a replayed log lands records with no sets) is stale by definition.
-`retravelStale` folds every stale LIVE record again, and it runs at the doors
-that can ask an engine: `overview()` (which is also how `replay` closes),
+missing (a replayed selection on a table no relation touches, which has
+nothing to ask) is stale by definition. `retravelStale` folds every stale LIVE
+record again, and it runs at the doors that can ask an engine: `overview()`
+(which is also how `replay` closes),
 the read door `viewClauses` (so a window never judges a set folded over rows
 that are gone), and every probe door before its own travel. The WINDOW: a
 synchronous read between a re-land and the next such door serves the record
@@ -730,12 +759,10 @@ Three laws. It is **derived, never stored**: `reaches.ts` asks
 re-phrases each clause from, inside the walk that states `narrowedFor` and
 `travelled` (`reachedBySource`); no commit gains a byte, so a seek, an undo or
 a link edit moves the answer, and at one position it is the same whoever acted.
-It is the same after export, import and a seek to that position, except in one
-case, a known fault of the relation-travel cache (`travelledByCommit`) older
-than `reaches`: after a selection and then a `link` across a declared relation,
-the live session says `how: 'narrowed'` and a replayed one `'travelled'` (and
-the chart keeps different rows; pinned in `reaches.session.test.ts`, to be
-fixed separately). It is **one hop**: an edge carries the
+It is the same after export, import and a seek to that position, a selection
+made before a `link` across a declared relation included (it travels from that
+commit on, on both paths: "A clause travels a relation", the law). It is
+**one hop**: an edge carries the
 source's own selection, never a response another edge sent, so with A→B and
 B→C a selection on A reaches B only. It says **what is sent, not what is
 drawn**: sent by the link; whether a chart draws it is not recorded (no
