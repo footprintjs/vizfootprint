@@ -5,9 +5,14 @@
  * replays it now and compares the JSON character for character. Only clock
  * readings are masked (ISO times and commit `ts`), never a shape.
  *
- * Re-generate (only against 3.1.0): VZF_WRITE_BYTES=1 npx vitest run src/session/claims/noClaim.bytes.test.ts
+ * THE FIXTURE IS PINNED by its sha256 below, so it cannot be rewritten
+ * silently: `VZF_WRITE_BYTES=1` writes what the head serves, and on any head
+ * but 3.1.0 that is no longer 3.1.0's bytes, so the pin fails until someone
+ * changes it on purpose (and then the fixture no longer proves 3.1.0's bytes).
+ * Re-generate only against 3.1.0: VZF_WRITE_BYTES=1 npx vitest run src/session/claims/noClaim.bytes.test.ts
  */
 import { describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { buildDashboard } from '../../def/index.js';
 import { vizAsTools } from '../../agent/vizAsTools.js';
@@ -15,6 +20,8 @@ import { makeDashboardDef } from '../dashboard.fixture.js';
 import type { Cause } from '../../cause/index.js';
 
 const FIXTURE = new URL('./noClaim.bytes.test.json', import.meta.url);
+/** 3.1.0's bytes, written by this scenario at `43f6d6c` (checked again there before this pin was set). */
+const FIXTURE_SHA256 = 'd8285741d3d2f78d53a9e8521feaf2914d4304f94b5cfaffbfbf7c1545af6750';
 const person = (intent: string): Cause => ({ requestedBy: 'user', computedBy: 'user', intent });
 const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 const masked = (value: unknown): string =>
@@ -47,6 +54,19 @@ async function scenario(): Promise<Record<string, unknown>> {
 }
 
 describe('a record with no claim keeps its bytes, and so does every reply about it', () => {
+  it('the fixture is still 3.1.0\'s bytes: its sha256 is the pinned one', () => {
+    expect(createHash('sha256').update(readFileSync(FIXTURE)).digest('hex')).toBe(FIXTURE_SHA256);
+  });
+
+  it('JSON drops a key whose value is undefined, so the served objects are asked too: no ref of a record without a claim has a `check` key', async () => {
+    const s = buildDashboard(makeDashboardDef()).createSession();
+    const pick = await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause: person('formal') });
+    const r = await s.dispatch({ verb: 'describe', viewId: 'note:n1', slot: 'caption', cause: person('w'), record: { text: 'Formal wear.', author: { kind: 'human' }, refs: [{ span: [0, 6], commit: pick.ok ? pick.commit!.id : 'never' }] } });
+    const served = [...(r.ok && r.described ? r.described.refs : []), ...(await s.overview()).notes.flatMap((n) => n.prose.flatMap((p) => p.refs))];
+    expect(served).toHaveLength(2);
+    expect(served.some((ref) => Object.hasOwn(ref, 'check'))).toBe(false);
+  });
+
   it('describe replies, a refusal, the overview and whats_here equal what 3.1.0 served', async () => {
     const now = masked(await scenario());
     if (process.env.VZF_WRITE_BYTES === '1') writeFileSync(FIXTURE, now);
