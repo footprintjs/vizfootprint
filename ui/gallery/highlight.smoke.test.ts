@@ -52,24 +52,28 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('the hatch of a par
     await page.goto(`${handle.url}/highlight`);
     await page.waitForFunction(() => document.querySelectorAll('[data-hard-place] svg.vzf-chart').length === 6);
     const png = (await page.screenshot({ type: 'png', fullPage: true })).toString('base64');
+    const reads: Record<string, HatchRead[]> = {};
+    for (const mode of ['light', 'dark']) reads[mode] = await page.evaluate(readHatches, [png, `[data-hard-places="${mode}"] svg.vzf-chart`] as const);
+    // every failure below prints all it read, so a run on another renderer says its own numbers
+    const seen = `device scale ${deviceScaleFactor}: ${JSON.stringify(reads, (_key, value: unknown) => (typeof value === 'number' ? Math.round(value * 100) / 100 : value))}`;
     for (const mode of ['light', 'dark']) {
-      const read: HatchRead[] = await page.evaluate(readHatches, [png, `[data-hard-places="${mode}"] svg.vzf-chart`] as const);
-      expect(read).toHaveLength(3);
+      const read = reads[mode]!;
+      expect(read, seen).toHaveLength(3);
       const [whole, half, frame] = read as [HatchRead, HatchRead, HatchRead];
       // the page makes the three places it names
-      expect([whole.top % 1, half.top % 1]).toEqual([0, 0.5]);
-      expect([whole.scale, half.scale]).toEqual([1, 1]);
-      expect(frame.scale).toBeGreaterThan(0.997);
-      expect(frame.scale).toBeLessThan(0.9995);
+      expect([whole.top % 1, half.top % 1], seen).toEqual([0, 0.5]);
+      expect([whole.scale, half.scale], seen).toEqual([1, 1]);
+      expect(frame.scale, seen).toBeGreaterThan(0.997);
+      expect(frame.scale, seen).toBeLessThan(0.9995);
       for (const chart of read) {
-        expect([chart.hatched.length, chart.plain.length]).toEqual([7, 1]);
+        expect([chart.hatched.length, chart.plain.length], seen).toEqual([7, 1]);
         // ONE strength inside a chart…
-        expect(spread(chart.hatched), `${mode}: inside one chart`).toBeLessThanOrEqual(2);
+        expect(spread(chart.hatched), `${mode}: inside one chart; ${seen}`).toBeLessThanOrEqual(2);
         // …and the hatch is plainly there, on every mark
-        for (const mean of chart.hatched) expect(Math.abs(mean - chart.plain[0]!), `${mode}: hatched against known zero`).toBeGreaterThanOrEqual(40);
+        for (const mean of chart.hatched) expect(Math.abs(mean - chart.plain[0]!), `${mode}: hatched against known zero; ${seen}`).toBeGreaterThanOrEqual(40);
       }
       // …and one strength wherever the chart stands
-      expect(spread(read.flatMap((chart) => chart.hatched)), `${mode}: across the three places`).toBeLessThanOrEqual(2);
+      expect(spread(read.flatMap((chart) => chart.hatched)), `${mode}: across the three places; ${seen}`).toBeLessThanOrEqual(2);
     }
     expect(said).toEqual([]);
     await page.close();
