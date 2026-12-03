@@ -230,7 +230,7 @@ describe('E a growing table: how far a fold reaches, and when it is folded again
   });
 
   /** What `R~L` holds at the cursor: each travelled clause's values beside the rows it was folded from. */
-  const served = (s: InteractionSession): unknown => s.clausesFor('R~L').map((c) => [c.clause.kind === 'match' ? c.clause.values : c.clause.value, c.via?.rows]);
+  const served = (s: InteractionSession): unknown => s.clausesFor('R~L').map((c) => [c.clause.kind === 'match' ? c.clause.values : 'value' in c.clause ? c.clause.value : c.clause.kind, c.via?.rows]);
 
   it('E7 ONE SCAN PER REPLY: a door at the head counts at every stamp of its own lineage, so a seek back reads exactly; a commit on another branch, between two kept counts, serves the earlier one\'s values with its count (the window), never a mix', async () => {
     const { carrier, land } = carrierOf({ sales: FIRST });
