@@ -144,7 +144,7 @@ export async function measure(row: Performance): Promise<MeasuredRow> {
 
   let calls: Call[] | undefined;
   let actors: string[] = [];
-  let agentState: Record<string, string> | undefined;
+  let agentState: Record<string, unknown> | undefined;
   let agentScreen: Screen | undefined;
   let agentKinds: string[] = [];
   let agentReasonLost = false;
@@ -179,7 +179,7 @@ export async function measure(row: Performance): Promise<MeasuredRow> {
     const kept = gained(agentBefore, agentAfter);
     agentReasonLost = made.every((call) => call.refused === undefined) && handed.some((reason) => !kept.includes(JSON.stringify(reason)));
     agentKinds = journalKinds(agentBefore, agentAfter);
-    actors = actorsNamed(agentBefore, agentAfter, true);
+    actors = actorsNamed(agentBefore, agentAfter);
     agentLive.close();
     agent.store.dispose();
   }

@@ -2,6 +2,7 @@
  * THE FOUR RULES. Each function here judges one column from what was read out of real worlds;
  * none reads a source file. `README.md` repeats the rules for people.
  */
+import { AGENT_ONLY, compareRecords, masked } from './compare.js';
 import type { Screen } from './screen.js';
 import type { ActsPage, ToolResult, World } from './world.js';
 
@@ -64,17 +65,16 @@ export const gained = (before: RecordNow, after: RecordNow): string =>
 export const journalKinds = (before: RecordNow, after: RecordNow): string[] => unique(added(before.journal, after.journal).map((act) => String(act['kind'])));
 
 /**
- * WHO ACTED, as the entries a gesture or a call added name it: a commit's `cause.requestedBy`, a
- * bookmark's or a saved selection's `editedBy` (or `by`), a path event's `by` (or `actor`) and
- * a journal act's `by`. `kept` reads the record every session keeps; with the journal, every
- * record the world opened. An entry that names nobody adds nothing here.
+ * WHO ACTED, as the entries a gesture or a call added to the record every session keeps name it:
+ * a commit's `cause.requestedBy`, a bookmark's or a saved selection's `editedBy` (or `by`) and a
+ * path event's `by` (or `actor`). The opt-in journal is not read: a host has to open it, and
+ * the table measures what a host gets by default. An entry that names nobody adds nothing here.
  */
-export function actorsNamed(before: RecordNow, after: RecordNow, journal: boolean): string[] {
+export function actorsNamed(before: RecordNow, after: RecordNow): string[] {
   const named = [
     ...added(before.commits, after.commits).map((c) => (c['cause'] as { requestedBy?: unknown } | undefined)?.requestedBy),
     ...[...added(before.bookmarks, after.bookmarks), ...added(before.saved, after.saved)].map((e) => e['editedBy'] ?? e['by']),
     ...added(before.events, after.events).map((e) => e['by'] ?? e['actor']),
-    ...(journal ? added(before.journal, after.journal).map((act) => act['by']) : []),
   ];
   return unique(named.filter((who): who is string => typeof who === 'string'));
 }
@@ -128,18 +128,16 @@ export function judgeRecorded(before: RecordNow, after: RecordNow, givesReason: 
   if (agentReasonLost) said.push("the reason an agent's call gives is not kept");
   const journal = added(before.journal, after.journal);
   said.push(journal.length === 0 ? 'opt-in journal: nothing' : `opt-in journal: ${unique(journal.map((j) => String(j['kind']))).join('+')} by ${unique(journal.map((j) => String(j['by']))).join('+')}`);
-  const others = actorsNamed(before, after, false).filter((name) => name !== 'user');
+  const others = actorsNamed(before, after).filter((name) => name !== 'user');
   if (others.length > 0) said.splice(said.length - 1, 0, `an entry names ${others.join('+')}, not the person`);
   const yes = kept && who && others.length === 0 && (!givesReason || why) && absent.length === 0 && !agentReasonLost;
   return { is: yes ? 'yes' : 'no', evidence: said.join('; ') };
 }
 
-/** Who acted, when, and under which read position: what two worlds in the same state may differ in. */
-const WHO_KEYS = new Set(['requestedBy', 'computedBy', 'by', 'editedBy', 'authoredBy', 'author', 'commitId', 'asOf', 'basis', 'parts']);
+/** Who made a chart's reaching clause, when, and in which commit: they change with every act, and they are not what the clause does to the chart. */
+const WHO_KEYS = new Set(['requestedBy', 'computedBy', 'by', 'editedBy', 'authoredBy', 'author', 'commitId', 'asOf']);
 const ISO_TIME = /^\d{4}-\d\d-\d\dT/;
 const withoutWho = (key: string, inner: unknown): unknown => (WHO_KEYS.has(key) || (typeof inner === 'string' && ISO_TIME.test(inner)) ? undefined : inner);
-/** The two actors' names inside a value (an annotation's own lane, a proposed chart's author), made one. */
-const anyone = (text: string): string => text.replace(/\b(agent|user)\b/g, 'who');
 
 // ── what an agent is told ───────────────────────────────────────────────────────
 
@@ -203,38 +201,27 @@ export function judgeReaches(delta: Record<string, unknown>, page: ActsPage, rec
 
 
 /**
- * The session's own overview and every commit whole (its cause included: a replay or a revert
- * says so there), without who acted and when: two worlds in the same state answer the same.
+ * The session's own overview and every commit, whole, with who acted and when made the same on
+ * both sides (`compare.ts · masked`): what the column "the agent can do it" compares.
  */
-export async function stateOf(world: World): Promise<Record<string, string>> {
+export async function stateOf(world: World): Promise<Record<string, unknown>> {
   const overview = (await world.session.overview()) as unknown as Record<string, unknown>;
-  const out: Record<string, string> = {};
-  for (const [part, value] of Object.entries(overview)) {
-    if (WHO_KEYS.has(part)) continue;
-    out[part] = anyone(JSON.stringify(value, withoutWho));
-  }
-  out['commits'] = anyone(JSON.stringify(world.session.commits('anywhere'), withoutWho));
-  return out;
+  return masked({ ...overview, commits: world.session.commits('anywhere') }) as Record<string, unknown>;
 }
 
 const differing = (a: Record<string, string>, b: Record<string, string>): string[] => unique([...Object.keys(a), ...Object.keys(b)]).filter((key) => a[key] !== b[key]);
 
-/** Where two lists of commits differ, by field (`cause.replayedFrom`), so that a `no` says what the calls did not leave. */
-function commitFields(a: string | undefined, b: string | undefined): string[] {
-  const left = JSON.parse(a ?? '[]') as Record<string, unknown>[];
-  const right = JSON.parse(b ?? '[]') as Record<string, unknown>[];
-  if (left.length !== right.length) return [`${String(left.length)} against ${String(right.length)}`];
-  const flat = (commit: Record<string, unknown> | undefined): Record<string, string> =>
-    Object.fromEntries(Object.entries(commit ?? {}).flatMap(([key, value]) => (key === 'cause' && value !== null && typeof value === 'object' ? Object.entries(value).map(([inner, v]) => [`cause.${inner}`, JSON.stringify(v)]) : [[key, JSON.stringify(value)]])));
-  return unique(left.flatMap((commit, at) => {
-    const [x, y] = [flat(commit), flat(right[at])];
-    return unique([...Object.keys(x), ...Object.keys(y)]).filter((key) => x[key] !== y[key]);
-  }));
+/** Paths named by their part, with the fields under it: `clearedSelections, commits (cause.revertOf)`. */
+function byPart(paths: readonly string[]): string {
+  const parts = new Map<string, string[]>();
+  for (const path of paths) {
+    const cut = path.search(/\.| \(/);
+    const part = cut < 0 ? path : path.slice(0, cut);
+    const rest = cut < 0 ? '' : path[cut] === '.' ? path.slice(cut + 1) : path.slice(cut + 2, -1);
+    parts.set(part, [...(parts.get(part) ?? []), ...(rest === '' ? [] : [rest])]);
+  }
+  return [...parts].map(([part, rests]) => (rests.length === 0 ? part : `${part} (${unique(rests).join(', ')})`)).join(', ');
 }
-
-/** The parts two states differ in, the commits with the fields they differ in. */
-const statesDiffer = (a: Record<string, string>, b: Record<string, string>): string[] =>
-  differing(a, b).map((part) => (part === 'commits' ? `commits (${commitFields(a[part], b[part]).join(', ')})` : part));
 
 /**
  * A screen with who acted, and React's generated ids, taken out. Who acted is drawn in four
@@ -271,15 +258,20 @@ const theCalls = (calls: readonly Call[], one: string, many: string): string =>
 
 /**
  * THE AGENT CAN DO IT. One rule for every row: `yes` when the port's existing tools, in any
- * number of calls, leave the agent's session in the state the person's gesture left the
- * person's session in (the session's overview and its commits, without who acted and when), and
- * every entry the calls added that names an actor names `agent`. A row may name what the
- * session must hold for the act to have happened at all (`holds`): when the person's gesture
- * does not leave it, the act's end state is those facts, and the calls must leave them. `no`
- * only when no sequence reaches it: a call is refused, the state differs, or (with no calls)
- * the row's `missing` says what no tool can do. The evidence says how many calls and which.
+ * number of calls, leave in the agent's session everything the person's gesture leaves in the
+ * person's: the session's overview and every commit, compared whole (`compare.ts`). Who acted
+ * and when differ by nature, so they are compared by presence; a field the library demands of
+ * an agent only (`AGENT_ONLY`) may be on the agent's side alone; and no entry the calls added
+ * may name anyone but `agent`. Whether the record names who acted at all is the column
+ * "recorded"'s question, not this one's. A row may name what the session must hold for the act
+ * to have happened at all (`holds`): when the person's gesture does not leave it, the act's end
+ * state is those facts, and the calls must leave them. `no` when anything the person's gesture
+ * leaves is missing (named in the evidence), a call is refused, or (with no calls) the row's
+ * `missing` says what no tool can do. A field the agent's side holds beyond the person's and
+ * beyond `AGENT_ONLY` has no answer under this rule, so it throws. The evidence says how many
+ * calls and which.
  */
-export function judgeAgentCan(calls: readonly Call[] | undefined, missing: string | undefined, person: Record<string, string>, agent: Record<string, string> | undefined, holds: readonly string[], actors: readonly string[]): Measured {
+export function judgeAgentCan(calls: readonly Call[] | undefined, missing: string | undefined, person: Record<string, unknown>, agent: Record<string, unknown> | undefined, holds: readonly string[], actors: readonly string[]): Measured {
   if (calls === undefined || agent === undefined) return { is: 'no', evidence: `no sequence of the port's tools reaches it: ${missing ?? 'the row does not say what is missing'}` };
   const refused = calls.find((call) => call.refused !== undefined);
   if (refused !== undefined) {
@@ -288,16 +280,23 @@ export function judgeAgentCan(calls: readonly Call[] | undefined, missing: strin
   }
   const strangers = actors.filter((name) => name !== 'agent');
   const they = calls.length === 1 ? 'it' : 'they';
-  const named = strangers.length > 0 ? `an entry ${they} added names ${strangers.join('+')}, not the agent` : actors.length === 0 ? `no entry ${they} added names who acted` : `every entry ${they} added names agent`;
-  const lost = holds.filter((fact) => !Object.values(person).join(' ').includes(fact));
+  const named = strangers.length > 0 ? `an entry ${they} added names ${strangers.join('+')}, not the agent` : actors.length === 0 ? `no entry ${they} added names who acted, as none of the person's does` : `every entry ${they} added names agent`;
+  const lost = holds.filter((fact) => !JSON.stringify(person).includes(fact));
   if (lost.length > 0) {
-    const missed = holds.filter((fact) => !Object.values(agent).join(' ').includes(fact));
+    const missed = holds.filter((fact) => !JSON.stringify(agent).includes(fact));
     if (missed.length > 0) return { is: 'no', evidence: `neither the person's gesture nor ${theCalls(calls, 'leaves', 'leave')} ${missed.join(', ')}` };
     return { is: strangers.length === 0 && actors.length > 0 ? 'yes' : 'no', evidence: `the person's gesture does not leave ${lost.join(', ')}, and ${theCalls(calls, 'does', 'do')}; ${named}` };
   }
-  const differs = statesDiffer(person, agent);
-  if (differs.length > 0) return { is: 'no', evidence: `${theCalls(calls, 'is', 'are')} accepted and the state differs in: ${differs.join(', ')}` };
-  return { is: strangers.length === 0 && actors.length > 0 ? 'yes' : 'no', evidence: `${theCalls(calls, 'ends', 'end')} in the person's state; ${named}` };
+  const differs = compareRecords(person, agent);
+  const more = differs.extra.length === 0 ? '' : `; ${they} also leave${calls.length === 1 ? 's' : ''} ${byPart(differs.extra)}`;
+  if (differs.missing.length > 0) return { is: 'no', evidence: `${theCalls(calls, 'is accepted and does', 'are accepted and do')} not leave what the person's gesture leaves in: ${byPart(differs.missing)}${more}` };
+  if (differs.extra.length > 0) {
+    throw new Error(`the agent's calls leave all the person's gesture leaves, and more: ${differs.extra.join(', ')}. The rule has no answer for that: if the library demands it of an agent only, add it to compare.ts · AGENT_ONLY with its reason; otherwise make the row's calls leave the person's record`);
+  }
+  const [first, ...others] = differs.allowedAt;
+  const where = first === undefined ? '' : `: ${first.path} is ${JSON.stringify(first.person)} for the person and ${JSON.stringify(first.agent)} for the agent${others.length > 0 ? ` (the same at ${others.map((at) => at.path).join(', ')})` : ''}`;
+  const besides = differs.allowed.length === 0 ? '' : `; ${they} also leave${calls.length === 1 ? 's' : ''} ${differs.allowed.map((field) => `${field} (${AGENT_ONLY[field] ?? ''})`).join(', ')}${where}`;
+  return { is: strangers.length === 0 ? 'yes' : 'no', evidence: `${theCalls(calls, 'ends', 'end')} in the person's state; ${named}${besides}` };
 }
 
 // ── what the screen says ────────────────────────────────────────────────────────
