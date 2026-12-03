@@ -4,9 +4,9 @@
  * `via.session.test.ts` pins the VALUES a seek/undo/replay reads back; this
  * file pins the ENGINE COST of reading them back — a wrapped provider counts
  * `evaluate` calls, so a regression that re-asks the engine on a synchronous
- * read (seek, undo) or asks it more than once per stale (source clause, near
- * column) at the next engine-side door (replay's closing overview) fails
- * here even though the VALUES it returns would still be right.
+ * read (seek, undo) or asks it more than once per (landed clause, near
+ * column) — at a replay or at the next engine-side door — fails here even
+ * though the VALUES it returns would still be right.
  */
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, layerAddress } from '../def/index.js';
@@ -100,8 +100,8 @@ describe('an undo makes no engine call when it reverts a selection to none', () 
   });
 });
 
-describe('a replayed log holds no travel record: the next engine-side door asks once per stale (source, near column)', () => {
-  it('one live source, one near column: the closing overview of `replay` asks the engine exactly once', async () => {
+describe('a replay folds each landed selection once, as the walk did: one ask per (landing, near column)', () => {
+  it('one pick, one near column: the replay asks the engine exactly once, and its closing overview asks nothing further', async () => {
     const source = buildDashboard(exoplanets()).createSession();
     await source.dispatch({ verb: 'select', viewId: SCATTER, field: 'pl_name', values: THREE, cause });
     const { provider, near } = countingPlanets();
@@ -109,10 +109,24 @@ describe('a replayed log holds no travel record: the next engine-side door asks 
     expect(near()).toBe(0);
     const replayed = await s.replay(source.log.records);
     expect(replayed.ok).toBe(true);
-    expect(near()).toBe(1); // `retravelStale` refolds the one live record it inherited with no set, once
+    expect(near()).toBe(1); // `foldEveryLanding` folds the one landing; the closing overview finds it fresh
     const again = await s.overview();
     expect(again.activeSelections[0]?.travelled?.[YEARS]?.clause).toEqual(TRAVELLED);
-    expect(near()).toBe(1); // the record is no longer stale — a second engine-side door asks nothing further
+    expect(near()).toBe(1); // the record is not stale — a second engine-side door asks nothing further
+  });
+
+  it('two picks (the second replaces the first) and a clear: two asks, the two the walk made — a clear asks nothing', async () => {
+    const source = buildDashboard(exoplanets()).createSession();
+    await source.dispatch({ verb: 'select', viewId: SCATTER, field: 'pl_name', values: THREE, cause });
+    await source.dispatch({ verb: 'select', viewId: SCATTER, field: 'pl_name', value: 'GJ 1214 b', cause });
+    await source.dispatch({ verb: 'select', viewId: SCATTER, field: 'pl_name', value: null, cause });
+    const { provider, near } = countingPlanets();
+    const s = buildDashboard(exoplanets(), { providers: { planets: provider } }).createSession();
+    expect((await s.replay(source.log.records)).ok).toBe(true);
+    expect(near()).toBe(2);
+    expect(s.seek(source.log.records[0]!.id).ok).toBe(true);
+    expect(s.clausesFor(YEARS)[0]?.clause).toEqual(TRAVELLED); // read back with no further ask
+    expect(near()).toBe(2);
   });
 });
 

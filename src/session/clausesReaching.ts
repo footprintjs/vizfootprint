@@ -26,8 +26,8 @@
  * it were done in place.
  *
  * A fifth rule, the one that is NOT about the graph alone: a clause that
- * TRAVELLED a declared relation (`travelled` — the session's sets, folded by
- * the engine at dispatch, `session.ts` · `travelOf`) arrives at that consumer
+ * TRAVELLED a declared relation (`travelled` — the session's sets, derived at
+ * the cursor from what the engine folded at dispatch, `session.ts` · `travelOf`) arrives at that consumer
  * as the `match` on the relation's far column, with `via` saying how. This is
  * still the one place a clause is re-phrased for a consumer — a mapping
  * renames, a relation re-phrases — and the two never apply to one clause: a
@@ -46,8 +46,8 @@ export interface ClearedSelection {
   readonly clause: PredicateClause;
   readonly clearedBy: string;
   /**
-   * The commit that LANDED the remembered clause — the key its travelled sets
-   * are held under (`session.ts` · `travelledByCommit`), so a `leave` edge that
+   * The commit that LANDED the remembered clause — the key its travel record
+   * is held under (`session.ts` · `travelledByCommit`), so a `leave` edge that
    * keeps the clause in force keeps it travelled too. Absent for a clause the
    * fold could not name a landing for (none today: every cleared record is
    * noted while the live commit is still known, `session.ts` · `noteCleared`).
@@ -151,14 +151,13 @@ export function clausesReaching(input: {
     });
     return out.length > 0 ? out : undefined;
   };
-  // A CLAUSE THAT TRAVELLED arrives as the session folded it — the `match` on
+  // A CLAUSE THAT TRAVELLED arrives as the session derived it — the `match` on
   // the far column, its own copy, and `via` naming the relation and the clause
-  // the source made. Read only where the edge AT THIS CURSOR still carries the
-  // relation (`LinkEdge.via` — a `link` edit may have moved the edge since the
-  // set was folded) and no mapping renamed a field (the aim stands). Everything
+  // the source made. Read only where the edge carries the relation
+  // (`LinkEdge.via`) and no mapping renamed a field (the aim stands). Everything
   // else about the set — which consumer lacks which column, which relation end
-  // the consumer has — was judged when it was folded, and a set that is no
-  // longer true of the tables is re-folded by the session, not re-judged here.
+  // the consumer has — was judged by the session at this cursor
+  // (`session.ts` · `travelOf`), not re-judged here.
   const travelledTo = (edge: LinkEdge, from: string, clause: PredicateClause, mappedFields: readonly FieldMapping[] | undefined): Pick<ReachingClause, 'clause' | 'via'> | undefined => {
     const set = travelled?.get(from)?.[viewId];
     if (set === undefined || edge.via === undefined || mappedFields !== undefined) return undefined;
@@ -175,7 +174,7 @@ export function clausesReaching(input: {
       out.push({ from, response: edge.response, clause: { kind: 'match', field: clauseFields(clause)[0]!, values: [] }, ...(mappedFields !== undefined ? { mappedFields } : {}) });
       continue;
     }
-    // a live clause, or a `leave` that keeps the clause AS IT REACHED: travelled where it travelled (the set is held under its landing commit)
+    // a live clause, or a `leave` that keeps the clause AS IT REACHED: travelled where it travelled (its near values are held under its landing commit)
     out.push({ from, response: edge.response, clause, ...(mappedFields !== undefined ? { mappedFields } : {}), ...travelledTo(edge, from, source, mappedFields) });
   }
   return out;

@@ -20,15 +20,17 @@
  *
  * `probeClause` is knowingly the library's own internal twin of
  * `clauseFromWire` in [`../data`](../data/README.md) (point/interval/match),
- * and the `rec.kind === 'cell' ? {…} : probeClause(…)` ternaries beside it
- * restate the cell lift. That duplicate is named there rather than hidden, and
+ * and `recordClause` here and the `kind === 'cell' ? {…} : probeClause(…)`
+ * ternary in `session.ts` · `clausesAtTip` restate the cell lift. That
+ * duplicate is named there rather than hidden, and
  * folding them together is a session-side decision nobody has made yet.
  */
-import { cellFieldLabel, neighbourhoodFieldLabel, neighbourhoodValueFromWire, type MatchValue, type NeighbourhoodClause, type NeighbourhoodDerivation, type NeighbourhoodValueBody, type PredicateClause } from '../data/index.js';
+import { cellFieldLabel, neighbourhoodFieldLabel, neighbourhoodValueFromWire, type CellClause, type MatchValue, type NeighbourhoodClause, type NeighbourhoodDerivation, type NeighbourhoodValueBody, type PredicateClause } from '../data/index.js';
 import type { EmissionKind } from '../links/index.js';
 import type { Cause } from '../cause/index.js';
 import type { SavedClause } from '../def/types.js';
 import { copyValue } from '../detach/index.js';
+import type { CommitRecord } from '../log/index.js';
 import type { CellValues, DispatchAction, FilterRange, SelectionInfo, WalkAsk } from './types.js';
 
 /**
@@ -64,6 +66,20 @@ export function probeClause(
     return { kind, fields: fields as readonly [string, string], ids: (value as NeighbourhoodValueBody).ids };
   }
   return { kind, field, value: value as FilterRange };
+}
+
+/**
+ * The clause a LANDED selection record folds to — the one lift `rebuildFold`
+ * and a replay's travel fold (`session.ts` · `foldEveryLanding`) both read,
+ * so a seek and a replay can never build two clauses from one record. The
+ * cell arm is lifted here (the log's commit() guarantees `fields` on every
+ * cell record), and a neighbourhood hands its two endpoint columns (its
+ * `field` is only their joint label). Never called with a cleared record.
+ */
+export function recordClause(rec: CommitRecord): PredicateClause {
+  if (rec.kind === 'cell') return { kind: 'cell', fields: rec.fields!, value: rec.value as CellClause['value'] };
+  if (rec.kind === 'neighbourhood') return probeClause('neighbourhood', rec.field, rec.value, rec.fields!);
+  return probeClause(rec.kind, rec.field, rec.value);
 }
 
 /** The emission kind a select/filter act names: the neighbourhood form, the cell form, the match form, the point, or the interval. */
