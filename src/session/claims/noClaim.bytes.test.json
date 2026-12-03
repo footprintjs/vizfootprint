@@ -1,0 +1,2522 @@
+{
+ "note": {
+  "ok": true,
+  "verb": "describe",
+  "intent": "mandatory-analytical",
+  "commit": {
+   "id": "s3",
+   "parent": "s2",
+   "viewId": "prose:note:n1",
+   "actorMeta": {
+    "actor": "user",
+    "label": "a note"
+   },
+   "kind": "point",
+   "field": "caption",
+   "value": {
+    "text": "Formal wear, mid prices: 12 dresses. See the pick, the mark and the picture.",
+    "author": {
+     "kind": "human",
+     "by": "an analyst"
+    },
+    "refs": [
+     {
+      "span": [
+       41,
+       49
+      ],
+      "commit": "s1",
+      "label": "the pick"
+     },
+     {
+      "span": [
+       51,
+       59
+      ],
+      "bookmark": "b1"
+     },
+     {
+      "span": [
+       68,
+       75
+      ],
+      "saved": "p1",
+      "label": "formal"
+     }
+    ]
+   },
+   "clientViewIds": [
+    "prose:note:n1"
+   ],
+   "predicateSQL": "(\"caption\" IN ([object Object]))",
+   "cause": {
+    "requestedBy": "user",
+    "computedBy": "user",
+    "intent": "write it down"
+   },
+   "ts": 0
+  },
+  "described": {
+   "slot": "caption",
+   "record": {
+    "text": "Formal wear, mid prices: 12 dresses. See the pick, the mark and the picture.",
+    "author": {
+     "kind": "human",
+     "by": "an analyst"
+    },
+    "refs": [
+     {
+      "span": [
+       41,
+       49
+      ],
+      "commit": "s1",
+      "label": "the pick"
+     },
+     {
+      "span": [
+       51,
+       59
+      ],
+      "bookmark": "b1"
+     },
+     {
+      "span": [
+       68,
+       75
+      ],
+      "saved": "p1",
+      "label": "formal"
+     }
+    ]
+   },
+   "status": "current",
+   "changed": [],
+   "text": "Formal wear, mid prices: 12 dresses. See the pick, the mark and the picture.",
+   "refs": [
+    {
+     "span": [
+      41,
+      49
+     ],
+     "commit": "s1",
+     "label": "the pick"
+    },
+    {
+     "span": [
+      51,
+      59
+     ],
+     "bookmark": "b1"
+    },
+    {
+     "span": [
+      68,
+      75
+     ],
+     "saved": "p1",
+     "label": "formal"
+    }
+   ]
+  }
+ },
+ "view": {
+  "ok": true,
+  "verb": "describe",
+  "intent": "mandatory-analytical",
+  "commit": {
+   "id": "s4",
+   "parent": "s3",
+   "viewId": "prose:bar",
+   "actorMeta": {
+    "actor": "user",
+    "label": "Category"
+   },
+   "kind": "point",
+   "field": "caption",
+   "value": {
+    "text": "Counts by category.",
+    "author": {
+     "kind": "human"
+    },
+    "refs": [
+     {
+      "span": [
+       0,
+       6
+      ],
+      "commit": "s2"
+     }
+    ]
+   },
+   "clientViewIds": [
+    "prose:bar"
+   ],
+   "predicateSQL": "(\"caption\" IN ([object Object]))",
+   "cause": {
+    "requestedBy": "user",
+    "computedBy": "user",
+    "intent": "caption"
+   },
+   "ts": 0
+  },
+  "described": {
+   "slot": "caption",
+   "record": {
+    "text": "Counts by category.",
+    "author": {
+     "kind": "human"
+    },
+    "refs": [
+     {
+      "span": [
+       0,
+       6
+      ],
+      "commit": "s2"
+     }
+    ]
+   },
+   "status": "current",
+   "changed": [],
+   "text": "Counts by category.",
+   "refs": [
+    {
+     "span": [
+      0,
+      6
+     ],
+     "commit": "s2"
+    }
+   ]
+  }
+ },
+ "refused": {
+  "ok": false,
+  "verb": "describe",
+  "intent": "mandatory-analytical",
+  "rejection": {
+   "code": "guard-failed",
+   "op": "describe",
+   "detail": "\"note:n2\".caption.refs[0] spans [0, 9) but the text has 1 characters",
+   "target": "caption",
+   "ts": 0
+  }
+ },
+ "agentDescribe": {
+  "ok": true,
+  "verb": "describe",
+  "intent": "mandatory-analytical",
+  "commit": {
+   "id": "s5",
+   "parent": "s4",
+   "viewId": "prose:dashboard",
+   "actorMeta": {
+    "actor": "system",
+    "label": "the dashboard"
+   },
+   "kind": "point",
+   "field": "caption",
+   "value": {
+    "text": "Mid-priced formal wear.",
+    "author": {
+     "kind": "agent",
+     "model": "m"
+    },
+    "levels": [
+     "statistic"
+    ],
+    "basis": {
+     "filters": {}
+    },
+    "refs": [
+     {
+      "span": [
+       0,
+       11
+      ],
+      "commit": "s1"
+     }
+    ]
+   },
+   "clientViewIds": [
+    "prose:dashboard"
+   ],
+   "predicateSQL": "(\"caption\" IN ([object Object]))",
+   "cause": {
+    "requestedBy": "agent",
+    "computedBy": "agent",
+    "intent": "sum up"
+   },
+   "ts": 0
+  },
+  "described": {
+   "slot": "caption",
+   "record": {
+    "text": "Mid-priced formal wear.",
+    "author": {
+     "kind": "agent",
+     "model": "m"
+    },
+    "levels": [
+     "statistic"
+    ],
+    "basis": {
+     "filters": {}
+    },
+    "refs": [
+     {
+      "span": [
+       0,
+       11
+      ],
+      "commit": "s1"
+     }
+    ]
+   },
+   "status": "stale",
+   "changed": [
+    "filters"
+   ],
+   "text": "Mid-priced formal wear.",
+   "refs": [
+    {
+     "span": [
+      0,
+      11
+     ],
+     "commit": "s1"
+    }
+   ]
+  }
+ },
+ "agentPropose": {
+  "ok": true,
+  "verb": "describe",
+  "intent": "mandatory-analytical",
+  "commit": {
+   "id": "s6",
+   "parent": "s5",
+   "viewId": "prose:note:n3",
+   "actorMeta": {
+    "actor": "user",
+    "label": "a note"
+   },
+   "kind": "point",
+   "field": "caption:proposal",
+   "value": {
+    "record": {
+     "text": "Formal rises with price.",
+     "author": {
+      "kind": "agent",
+      "model": "m"
+     },
+     "levels": [
+      "trend"
+     ],
+     "basis": {},
+     "refs": [
+      {
+       "span": [
+        0,
+        6
+       ],
+       "bookmark": "b1"
+      }
+     ]
+    },
+    "status": "open",
+    "by": "agent"
+   },
+   "clientViewIds": [
+    "prose:note:n3"
+   ],
+   "predicateSQL": "(\"caption:proposal\" IN ([object Object]))",
+   "cause": {
+    "requestedBy": "agent",
+    "computedBy": "agent",
+    "intent": "propose"
+   },
+   "ts": 0
+  },
+  "proposed": {
+   "slot": "caption",
+   "proposal": "s6",
+   "record": {
+    "text": "Formal rises with price.",
+    "author": {
+     "kind": "agent",
+     "model": "m"
+    },
+    "levels": [
+     "trend"
+    ],
+    "basis": {},
+    "refs": [
+     {
+      "span": [
+       0,
+       6
+      ],
+      "bookmark": "b1"
+     }
+    ]
+   },
+   "status": "open",
+   "by": "agent"
+  }
+ },
+ "overview": {
+  "defaultTable": "data",
+  "links": {
+   "default": "crossfilter",
+   "views": [
+    {
+     "viewId": "scatter",
+     "voice": [
+      "point",
+      "interval",
+      "cell",
+      "match",
+      "encoding"
+     ],
+     "table": "data",
+     "channels": [
+      "x",
+      "y",
+      "color"
+     ]
+    },
+    {
+     "viewId": "bar",
+     "voice": [
+      "point",
+      "interval",
+      "cell",
+      "match",
+      "encoding"
+     ],
+     "table": "data",
+     "channels": [
+      "x",
+      "color"
+     ]
+    },
+    {
+     "viewId": "cluster",
+     "voice": [
+      "point",
+      "interval",
+      "cell",
+      "match"
+     ],
+     "table": "data"
+    },
+    {
+     "viewId": "display",
+     "voice": [],
+     "table": "data"
+    }
+   ],
+   "edges": [
+    {
+     "id": "scatter:point→bar",
+     "source": "scatter",
+     "kind": "point",
+     "target": "bar",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:point→cluster",
+     "source": "scatter",
+     "kind": "point",
+     "target": "cluster",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:point→display",
+     "source": "scatter",
+     "kind": "point",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:interval→bar",
+     "source": "scatter",
+     "kind": "interval",
+     "target": "bar",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:interval→cluster",
+     "source": "scatter",
+     "kind": "interval",
+     "target": "cluster",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:interval→display",
+     "source": "scatter",
+     "kind": "interval",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:cell→bar",
+     "source": "scatter",
+     "kind": "cell",
+     "target": "bar",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:cell→cluster",
+     "source": "scatter",
+     "kind": "cell",
+     "target": "cluster",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:cell→display",
+     "source": "scatter",
+     "kind": "cell",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:match→bar",
+     "source": "scatter",
+     "kind": "match",
+     "target": "bar",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:match→cluster",
+     "source": "scatter",
+     "kind": "match",
+     "target": "cluster",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:match→display",
+     "source": "scatter",
+     "kind": "match",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:point→scatter",
+     "source": "bar",
+     "kind": "point",
+     "target": "scatter",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:point→cluster",
+     "source": "bar",
+     "kind": "point",
+     "target": "cluster",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:point→display",
+     "source": "bar",
+     "kind": "point",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:interval→scatter",
+     "source": "bar",
+     "kind": "interval",
+     "target": "scatter",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:interval→cluster",
+     "source": "bar",
+     "kind": "interval",
+     "target": "cluster",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:interval→display",
+     "source": "bar",
+     "kind": "interval",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:cell→scatter",
+     "source": "bar",
+     "kind": "cell",
+     "target": "scatter",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:cell→cluster",
+     "source": "bar",
+     "kind": "cell",
+     "target": "cluster",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:cell→display",
+     "source": "bar",
+     "kind": "cell",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:match→scatter",
+     "source": "bar",
+     "kind": "match",
+     "target": "scatter",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:match→cluster",
+     "source": "bar",
+     "kind": "match",
+     "target": "cluster",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:match→display",
+     "source": "bar",
+     "kind": "match",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:point→scatter",
+     "source": "cluster",
+     "kind": "point",
+     "target": "scatter",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:point→bar",
+     "source": "cluster",
+     "kind": "point",
+     "target": "bar",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:point→display",
+     "source": "cluster",
+     "kind": "point",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:interval→scatter",
+     "source": "cluster",
+     "kind": "interval",
+     "target": "scatter",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:interval→bar",
+     "source": "cluster",
+     "kind": "interval",
+     "target": "bar",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:interval→display",
+     "source": "cluster",
+     "kind": "interval",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:cell→scatter",
+     "source": "cluster",
+     "kind": "cell",
+     "target": "scatter",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:cell→bar",
+     "source": "cluster",
+     "kind": "cell",
+     "target": "bar",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:cell→display",
+     "source": "cluster",
+     "kind": "cell",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:match→scatter",
+     "source": "cluster",
+     "kind": "match",
+     "target": "scatter",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:match→bar",
+     "source": "cluster",
+     "kind": "match",
+     "target": "bar",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:match→display",
+     "source": "cluster",
+     "kind": "match",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    }
+   ]
+  },
+  "rules": [
+   {
+    "id": "absence-never-magnitude",
+    "builtIn": true,
+    "sentence": "\"a column whose role is absence\" is the declared absence column — it cannot bind to the magnitude channel \"any magnitude channel (x, y, size, r, radius, theta, sourceX, sourceY, targetX, targetY)\"; absence is a category, never a magnitude"
+   }
+  ],
+  "encodingPolicy": {
+   "onInvalid": "refuse",
+   "ruleScope": "dashboard"
+  },
+  "views": [
+   {
+    "viewId": "scatter",
+    "actor": "user",
+    "label": "Price × rating",
+    "selectionKinds": [
+     "point",
+     "interval",
+     "cell",
+     "match"
+    ],
+    "canProbe": true,
+    "mounted": false,
+    "encodings": {
+     "x": "price",
+     "y": "rating"
+    },
+    "fits": {
+     "x": [
+      {
+       "field": "price",
+       "ok": true
+      },
+      {
+       "field": "rating",
+       "ok": true
+      },
+      {
+       "field": "id",
+       "ok": false,
+       "because": "\"id\" is string; the x channel of a point needs a number or a date"
+      },
+      {
+       "field": "category",
+       "ok": false,
+       "because": "\"category\" is string; the x channel of a point needs a number or a date"
+      }
+     ],
+     "y": [
+      {
+       "field": "price",
+       "ok": true
+      },
+      {
+       "field": "rating",
+       "ok": true
+      },
+      {
+       "field": "id",
+       "ok": false,
+       "because": "\"id\" is string; the y channel of a point needs a number or a date"
+      },
+      {
+       "field": "category",
+       "ok": false,
+       "because": "\"category\" is string; the y channel of a point needs a number or a date"
+      }
+     ],
+     "color": [
+      {
+       "field": "id",
+       "ok": true
+      },
+      {
+       "field": "category",
+       "ok": true
+      },
+      {
+       "field": "price",
+       "ok": true
+      },
+      {
+       "field": "rating",
+       "ok": true
+      }
+     ]
+    },
+    "effective": {
+     "bindings": {
+      "x": "price",
+      "y": "rating"
+     },
+     "followed": {},
+     "refused": {}
+    },
+    "prose": [],
+    "proposals": []
+   },
+   {
+    "viewId": "bar",
+    "actor": "user",
+    "label": "Category",
+    "selectionKinds": [
+     "point",
+     "interval",
+     "cell",
+     "match"
+    ],
+    "canProbe": true,
+    "mounted": false,
+    "encodings": {
+     "x": "category"
+    },
+    "fits": {
+     "x": [
+      {
+       "field": "id",
+       "ok": true
+      },
+      {
+       "field": "category",
+       "ok": true
+      },
+      {
+       "field": "price",
+       "ok": false,
+       "because": "\"price\" is continuous; the x channel of a bar needs a discrete column"
+      },
+      {
+       "field": "rating",
+       "ok": false,
+       "because": "\"rating\" is continuous; the x channel of a bar needs a discrete column"
+      }
+     ],
+     "color": [
+      {
+       "field": "id",
+       "ok": true
+      },
+      {
+       "field": "category",
+       "ok": true
+      },
+      {
+       "field": "price",
+       "ok": true
+      },
+      {
+       "field": "rating",
+       "ok": true
+      }
+     ]
+    },
+    "effective": {
+     "bindings": {
+      "x": "category"
+     },
+     "followed": {},
+     "refused": {}
+    },
+    "prose": [
+     {
+      "slot": "caption",
+      "record": {
+       "text": "Counts by category.",
+       "author": {
+        "kind": "human"
+       },
+       "refs": [
+        {
+         "span": [
+          0,
+          6
+         ],
+         "commit": "s2"
+        }
+       ]
+      },
+      "status": "current",
+      "changed": [],
+      "text": "Counts by category.",
+      "refs": [
+       {
+        "span": [
+         0,
+         6
+        ],
+        "commit": "s2"
+       }
+      ]
+     }
+    ],
+    "proposals": []
+   },
+   {
+    "viewId": "cluster",
+    "actor": "agent",
+    "label": "Cluster picker",
+    "selectionKinds": [
+     "point",
+     "interval",
+     "cell",
+     "match"
+    ],
+    "canProbe": true,
+    "mounted": false,
+    "encodings": {},
+    "prose": [],
+    "proposals": []
+   },
+   {
+    "viewId": "display",
+    "actor": "user",
+    "label": "Readout (display only)",
+    "selectionKinds": [],
+    "canProbe": false,
+    "silent": {
+     "reason": "declared"
+    },
+    "mounted": false,
+    "encodings": {},
+    "prose": [],
+    "proposals": []
+   }
+  ],
+  "dashboard": {
+   "prose": [
+    {
+     "slot": "caption",
+     "record": {
+      "text": "Mid-priced formal wear.",
+      "author": {
+       "kind": "agent",
+       "model": "m"
+      },
+      "levels": [
+       "statistic"
+      ],
+      "basis": {
+       "filters": {}
+      },
+      "refs": [
+       {
+        "span": [
+         0,
+         11
+        ],
+        "commit": "s1"
+       }
+      ]
+     },
+     "status": "stale",
+     "changed": [
+      "filters"
+     ],
+     "text": "Mid-priced formal wear.",
+     "refs": [
+      {
+       "span": [
+        0,
+        11
+       ],
+       "commit": "s1"
+      }
+     ]
+    }
+   ],
+   "proposals": []
+  },
+  "notes": [
+   {
+    "id": "n1",
+    "prose": [
+     {
+      "slot": "caption",
+      "record": {
+       "text": "Formal wear, mid prices: 12 dresses. See the pick, the mark and the picture.",
+       "author": {
+        "kind": "human",
+        "by": "an analyst"
+       },
+       "refs": [
+        {
+         "span": [
+          41,
+          49
+         ],
+         "commit": "s1",
+         "label": "the pick"
+        },
+        {
+         "span": [
+          51,
+          59
+         ],
+         "bookmark": "b1"
+        },
+        {
+         "span": [
+          68,
+          75
+         ],
+         "saved": "p1",
+         "label": "formal"
+        }
+       ]
+      },
+      "status": "current",
+      "changed": [],
+      "text": "Formal wear, mid prices: 12 dresses. See the pick, the mark and the picture.",
+      "refs": [
+       {
+        "span": [
+         41,
+         49
+        ],
+        "commit": "s1",
+        "label": "the pick"
+       },
+       {
+        "span": [
+         51,
+         59
+        ],
+        "bookmark": "b1"
+       },
+       {
+        "span": [
+         68,
+         75
+        ],
+        "saved": "p1",
+        "label": "formal"
+       }
+      ]
+     }
+    ],
+    "proposals": []
+   }
+  ],
+  "saved": [
+   {
+    "id": "p1",
+    "name": "formal",
+    "conditions": [
+     {
+      "viewId": "bar",
+      "kind": "point",
+      "field": "category",
+      "value": "Formal"
+     }
+    ],
+    "by": "user",
+    "at": "<time>",
+    "on": {
+     "table": "data",
+     "version": null
+    },
+    "from": [
+     "s1"
+    ]
+   }
+  ],
+  "bookmarks": [
+   {
+    "id": "b1",
+    "name": "Formal mid prices",
+    "commitId": "s2",
+    "by": "user",
+    "at": "<time>"
+   }
+  ],
+  "activeSelections": [
+   {
+    "viewId": "bar",
+    "field": "category",
+    "kind": "point",
+    "value": "Formal",
+    "commitId": "s1"
+   },
+   {
+    "viewId": "scatter",
+    "field": "price",
+    "kind": "interval",
+    "value": [
+     60,
+     120
+    ],
+    "commitId": "s2"
+   }
+  ],
+  "filters": {
+   "bar": {
+    "kind": "point",
+    "field": "category",
+    "value": "Formal"
+   },
+   "scatter": {
+    "kind": "interval",
+    "field": "price",
+    "value": [
+     60,
+     120
+    ]
+   }
+  },
+  "clearedSelections": [],
+  "offers": [
+   {
+    "viewId": "scatter",
+    "kind": "point"
+   },
+   {
+    "viewId": "scatter",
+    "kind": "interval"
+   },
+   {
+    "viewId": "scatter",
+    "kind": "cell"
+   },
+   {
+    "viewId": "scatter",
+    "kind": "match"
+   },
+   {
+    "viewId": "bar",
+    "kind": "point"
+   },
+   {
+    "viewId": "bar",
+    "kind": "interval"
+   },
+   {
+    "viewId": "bar",
+    "kind": "cell"
+   },
+   {
+    "viewId": "bar",
+    "kind": "match"
+   },
+   {
+    "viewId": "cluster",
+    "kind": "point"
+   },
+   {
+    "viewId": "cluster",
+    "kind": "interval"
+   },
+   {
+    "viewId": "cluster",
+    "kind": "cell"
+   },
+   {
+    "viewId": "cluster",
+    "kind": "match"
+   }
+  ],
+  "asOf": "o-0951ba5c",
+  "sources": {},
+  "keys": {},
+  "tables": [
+   {
+    "name": "data",
+    "source": {
+     "inline": "rows",
+     "rows": 40
+    },
+    "engine": "memory",
+    "declaredColumns": 0
+   }
+  ],
+  "relations": [],
+  "journal": [],
+  "journalTotal": 0,
+  "selectedRowCount": 6,
+  "analyses": [
+   {
+    "id": "correlation",
+    "kind": "test",
+    "produces": "scalar",
+    "ready": true,
+    "selectedRows": 6
+   },
+   {
+    "id": "clustering",
+    "kind": "transform",
+    "produces": "columns",
+    "ready": true,
+    "selectedRows": 6
+   },
+   {
+    "id": "regression",
+    "kind": "transform",
+    "produces": "geometry",
+    "ready": false,
+    "blockedBy": "guard-failed",
+    "minPoints": 10,
+    "selectedRows": 6
+   },
+   {
+    "id": "groupby",
+    "kind": "transform",
+    "produces": "table",
+    "ready": true,
+    "selectedRows": 6
+   }
+  ],
+  "fdr": {
+   "procedure": "LORD++",
+   "alpha": 0.05,
+   "tests": 0,
+   "discoveries": 0,
+   "wealth": 0.025,
+   "ledger": []
+  },
+  "columns": {
+   "data": [
+    {
+     "field": "id",
+     "type": "string",
+     "scale": "discrete"
+    },
+    {
+     "field": "category",
+     "type": "string",
+     "scale": "discrete"
+    },
+    {
+     "field": "price",
+     "type": "number",
+     "scale": "continuous"
+    },
+    {
+     "field": "rating",
+     "type": "number",
+     "scale": "continuous"
+    }
+   ]
+  },
+  "encodings": {
+   "scatter": {
+    "x": "price",
+    "y": "rating"
+   },
+   "bar": {
+    "x": "category"
+   },
+   "cluster": {},
+   "display": {}
+  },
+  "effectiveEncodings": {
+   "scatter": {
+    "x": "price",
+    "y": "rating"
+   },
+   "bar": {
+    "x": "category"
+   },
+   "cluster": {},
+   "display": {}
+  },
+  "layouts": {},
+  "gaps": 1,
+  "currentView": null,
+  "engines": {
+   "data": "memory"
+  },
+  "time": {
+   "cursor": "s6",
+   "head": "s6",
+   "branches": 1,
+   "bookmarks": 1,
+   "cursorTests": 0,
+   "viewingPast": false
+  },
+  "paths": {
+   "current": "main",
+   "detachedAt": null,
+   "list": [
+    {
+     "name": "main",
+     "tip": "s6",
+     "steps": 6,
+     "lastTs": 5,
+     "active": true
+    }
+   ],
+   "archived": 0,
+   "events": [
+    {
+     "type": "create",
+     "name": "main",
+     "at": "s1",
+     "auto": true,
+     "ts": 0
+    },
+    {
+     "type": "advance",
+     "name": "main",
+     "at": "s2",
+     "ts": 0
+    },
+    {
+     "type": "advance",
+     "name": "main",
+     "at": "s3",
+     "ts": 0
+    },
+    {
+     "type": "advance",
+     "name": "main",
+     "at": "s4",
+     "ts": 0
+    },
+    {
+     "type": "advance",
+     "name": "main",
+     "at": "s5",
+     "ts": 0
+    },
+    {
+     "type": "advance",
+     "name": "main",
+     "at": "s6",
+     "ts": 0
+    }
+   ]
+  },
+  "charts": []
+ },
+ "whatsHere": {
+  "ok": true,
+  "defaultTable": "data",
+  "links": {
+   "default": "crossfilter",
+   "views": [
+    {
+     "viewId": "scatter",
+     "voice": [
+      "point",
+      "interval",
+      "cell",
+      "match",
+      "encoding"
+     ],
+     "table": "data",
+     "channels": [
+      "x",
+      "y",
+      "color"
+     ]
+    },
+    {
+     "viewId": "bar",
+     "voice": [
+      "point",
+      "interval",
+      "cell",
+      "match",
+      "encoding"
+     ],
+     "table": "data",
+     "channels": [
+      "x",
+      "color"
+     ]
+    },
+    {
+     "viewId": "cluster",
+     "voice": [
+      "point",
+      "interval",
+      "cell",
+      "match"
+     ],
+     "table": "data"
+    },
+    {
+     "viewId": "display",
+     "voice": [],
+     "table": "data"
+    }
+   ],
+   "edges": [
+    {
+     "id": "scatter:point→bar",
+     "source": "scatter",
+     "kind": "point",
+     "target": "bar",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:point→cluster",
+     "source": "scatter",
+     "kind": "point",
+     "target": "cluster",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:point→display",
+     "source": "scatter",
+     "kind": "point",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:interval→bar",
+     "source": "scatter",
+     "kind": "interval",
+     "target": "bar",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:interval→cluster",
+     "source": "scatter",
+     "kind": "interval",
+     "target": "cluster",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:interval→display",
+     "source": "scatter",
+     "kind": "interval",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:cell→bar",
+     "source": "scatter",
+     "kind": "cell",
+     "target": "bar",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:cell→cluster",
+     "source": "scatter",
+     "kind": "cell",
+     "target": "cluster",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:cell→display",
+     "source": "scatter",
+     "kind": "cell",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:match→bar",
+     "source": "scatter",
+     "kind": "match",
+     "target": "bar",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:match→cluster",
+     "source": "scatter",
+     "kind": "match",
+     "target": "cluster",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "scatter:match→display",
+     "source": "scatter",
+     "kind": "match",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:point→scatter",
+     "source": "bar",
+     "kind": "point",
+     "target": "scatter",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:point→cluster",
+     "source": "bar",
+     "kind": "point",
+     "target": "cluster",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:point→display",
+     "source": "bar",
+     "kind": "point",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:interval→scatter",
+     "source": "bar",
+     "kind": "interval",
+     "target": "scatter",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:interval→cluster",
+     "source": "bar",
+     "kind": "interval",
+     "target": "cluster",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:interval→display",
+     "source": "bar",
+     "kind": "interval",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:cell→scatter",
+     "source": "bar",
+     "kind": "cell",
+     "target": "scatter",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:cell→cluster",
+     "source": "bar",
+     "kind": "cell",
+     "target": "cluster",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:cell→display",
+     "source": "bar",
+     "kind": "cell",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:match→scatter",
+     "source": "bar",
+     "kind": "match",
+     "target": "scatter",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:match→cluster",
+     "source": "bar",
+     "kind": "match",
+     "target": "cluster",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "bar:match→display",
+     "source": "bar",
+     "kind": "match",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:point→scatter",
+     "source": "cluster",
+     "kind": "point",
+     "target": "scatter",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:point→bar",
+     "source": "cluster",
+     "kind": "point",
+     "target": "bar",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:point→display",
+     "source": "cluster",
+     "kind": "point",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:interval→scatter",
+     "source": "cluster",
+     "kind": "interval",
+     "target": "scatter",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:interval→bar",
+     "source": "cluster",
+     "kind": "interval",
+     "target": "bar",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:interval→display",
+     "source": "cluster",
+     "kind": "interval",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:cell→scatter",
+     "source": "cluster",
+     "kind": "cell",
+     "target": "scatter",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:cell→bar",
+     "source": "cluster",
+     "kind": "cell",
+     "target": "bar",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:cell→display",
+     "source": "cluster",
+     "kind": "cell",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:match→scatter",
+     "source": "cluster",
+     "kind": "match",
+     "target": "scatter",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:match→bar",
+     "source": "cluster",
+     "kind": "match",
+     "target": "bar",
+     "response": "filter",
+     "origin": "default"
+    },
+    {
+     "id": "cluster:match→display",
+     "source": "cluster",
+     "kind": "match",
+     "target": "display",
+     "response": "filter",
+     "origin": "default"
+    }
+   ]
+  },
+  "rules": [
+   {
+    "id": "absence-never-magnitude",
+    "builtIn": true,
+    "sentence": "\"a column whose role is absence\" is the declared absence column — it cannot bind to the magnitude channel \"any magnitude channel (x, y, size, r, radius, theta, sourceX, sourceY, targetX, targetY)\"; absence is a category, never a magnitude"
+   }
+  ],
+  "encodingPolicy": {
+   "onInvalid": "refuse",
+   "ruleScope": "dashboard"
+  },
+  "views": [
+   {
+    "viewId": "scatter",
+    "actor": "user",
+    "label": "Price × rating",
+    "selectionKinds": [
+     "point",
+     "interval",
+     "cell",
+     "match"
+    ],
+    "canProbe": true,
+    "mounted": false,
+    "encodings": {
+     "x": "price",
+     "y": "rating"
+    },
+    "prose": [],
+    "proposals": [],
+    "accepts": {
+     "x": [
+      "price",
+      "rating"
+     ],
+     "y": [
+      "price",
+      "rating"
+     ],
+     "color": [
+      "id",
+      "category",
+      "price",
+      "rating"
+     ]
+    },
+    "effective": {
+     "followed": {},
+     "refused": {}
+    }
+   },
+   {
+    "viewId": "bar",
+    "actor": "user",
+    "label": "Category",
+    "selectionKinds": [
+     "point",
+     "interval",
+     "cell",
+     "match"
+    ],
+    "canProbe": true,
+    "mounted": false,
+    "encodings": {
+     "x": "category"
+    },
+    "prose": [
+     {
+      "slot": "caption",
+      "record": {
+       "text": "Counts by category.",
+       "author": {
+        "kind": "human"
+       },
+       "refs": [
+        {
+         "span": [
+          0,
+          6
+         ],
+         "commit": "s2"
+        }
+       ]
+      },
+      "status": "current",
+      "changed": [],
+      "text": "Counts by category.",
+      "refs": [
+       {
+        "span": [
+         0,
+         6
+        ],
+        "commit": "s2"
+       }
+      ]
+     }
+    ],
+    "proposals": [],
+    "accepts": {
+     "x": [
+      "id",
+      "category"
+     ],
+     "color": [
+      "id",
+      "category",
+      "price",
+      "rating"
+     ]
+    },
+    "effective": {
+     "followed": {},
+     "refused": {}
+    }
+   },
+   {
+    "viewId": "cluster",
+    "actor": "agent",
+    "label": "Cluster picker",
+    "selectionKinds": [
+     "point",
+     "interval",
+     "cell",
+     "match"
+    ],
+    "canProbe": true,
+    "mounted": false,
+    "encodings": {},
+    "prose": [],
+    "proposals": []
+   },
+   {
+    "viewId": "display",
+    "actor": "user",
+    "label": "Readout (display only)",
+    "selectionKinds": [],
+    "canProbe": false,
+    "silent": {
+     "reason": "declared"
+    },
+    "mounted": false,
+    "encodings": {},
+    "prose": [],
+    "proposals": []
+   }
+  ],
+  "dashboard": {
+   "prose": [
+    {
+     "slot": "caption",
+     "record": {
+      "text": "Mid-priced formal wear.",
+      "author": {
+       "kind": "agent",
+       "model": "m"
+      },
+      "levels": [
+       "statistic"
+      ],
+      "basis": {
+       "filters": {}
+      },
+      "refs": [
+       {
+        "span": [
+         0,
+         11
+        ],
+        "commit": "s1"
+       }
+      ]
+     },
+     "status": "stale",
+     "changed": [
+      "filters"
+     ],
+     "text": "Mid-priced formal wear.",
+     "refs": [
+      {
+       "span": [
+        0,
+        11
+       ],
+       "commit": "s1"
+      }
+     ]
+    }
+   ],
+   "proposals": []
+  },
+  "notes": [
+   {
+    "id": "n1",
+    "prose": [
+     {
+      "slot": "caption",
+      "record": {
+       "text": "Formal wear, mid prices: 12 dresses. See the pick, the mark and the picture.",
+       "author": {
+        "kind": "human",
+        "by": "an analyst"
+       },
+       "refs": [
+        {
+         "span": [
+          41,
+          49
+         ],
+         "commit": "s1",
+         "label": "the pick"
+        },
+        {
+         "span": [
+          51,
+          59
+         ],
+         "bookmark": "b1"
+        },
+        {
+         "span": [
+          68,
+          75
+         ],
+         "saved": "p1",
+         "label": "formal"
+        }
+       ]
+      },
+      "status": "current",
+      "changed": [],
+      "text": "Formal wear, mid prices: 12 dresses. See the pick, the mark and the picture.",
+      "refs": [
+       {
+        "span": [
+         41,
+         49
+        ],
+        "commit": "s1",
+        "label": "the pick"
+       },
+       {
+        "span": [
+         51,
+         59
+        ],
+        "bookmark": "b1"
+       },
+       {
+        "span": [
+         68,
+         75
+        ],
+        "saved": "p1",
+        "label": "formal"
+       }
+      ]
+     }
+    ],
+    "proposals": []
+   }
+  ],
+  "saved": [
+   {
+    "id": "p1",
+    "name": "formal",
+    "conditions": [
+     {
+      "viewId": "bar",
+      "kind": "point",
+      "field": "category",
+      "value": "Formal"
+     }
+    ],
+    "by": "user",
+    "at": "<time>",
+    "on": {
+     "table": "data",
+     "version": null
+    },
+    "from": [
+     "s1"
+    ]
+   }
+  ],
+  "bookmarks": [
+   {
+    "id": "b1",
+    "name": "Formal mid prices",
+    "commitId": "s2",
+    "by": "user",
+    "at": "<time>"
+   }
+  ],
+  "activeSelections": [
+   {
+    "viewId": "bar",
+    "field": "category",
+    "kind": "point",
+    "value": "Formal",
+    "commitId": "s1"
+   },
+   {
+    "viewId": "scatter",
+    "field": "price",
+    "kind": "interval",
+    "value": [
+     60,
+     120
+    ],
+    "commitId": "s2"
+   }
+  ],
+  "filters": {
+   "bar": {
+    "kind": "point",
+    "field": "category",
+    "value": "Formal"
+   },
+   "scatter": {
+    "kind": "interval",
+    "field": "price",
+    "value": [
+     60,
+     120
+    ]
+   }
+  },
+  "clearedSelections": [],
+  "offers": [
+   {
+    "viewId": "scatter",
+    "kind": "point"
+   },
+   {
+    "viewId": "scatter",
+    "kind": "interval"
+   },
+   {
+    "viewId": "scatter",
+    "kind": "cell"
+   },
+   {
+    "viewId": "scatter",
+    "kind": "match"
+   },
+   {
+    "viewId": "bar",
+    "kind": "point"
+   },
+   {
+    "viewId": "bar",
+    "kind": "interval"
+   },
+   {
+    "viewId": "bar",
+    "kind": "cell"
+   },
+   {
+    "viewId": "bar",
+    "kind": "match"
+   },
+   {
+    "viewId": "cluster",
+    "kind": "point"
+   },
+   {
+    "viewId": "cluster",
+    "kind": "interval"
+   },
+   {
+    "viewId": "cluster",
+    "kind": "cell"
+   },
+   {
+    "viewId": "cluster",
+    "kind": "match"
+   }
+  ],
+  "asOf": "o-0951ba5c",
+  "sources": {},
+  "keys": {},
+  "tables": [
+   {
+    "name": "data",
+    "source": {
+     "inline": "rows",
+     "rows": 40
+    },
+    "engine": "memory",
+    "declaredColumns": 0
+   }
+  ],
+  "relations": [],
+  "journal": [],
+  "journalTotal": 0,
+  "selectedRowCount": 6,
+  "analyses": [
+   {
+    "id": "correlation",
+    "kind": "test",
+    "produces": "scalar",
+    "ready": true,
+    "selectedRows": 6
+   },
+   {
+    "id": "clustering",
+    "kind": "transform",
+    "produces": "columns",
+    "ready": true,
+    "selectedRows": 6
+   },
+   {
+    "id": "regression",
+    "kind": "transform",
+    "produces": "geometry",
+    "ready": false,
+    "blockedBy": "guard-failed",
+    "minPoints": 10,
+    "selectedRows": 6
+   },
+   {
+    "id": "groupby",
+    "kind": "transform",
+    "produces": "table",
+    "ready": true,
+    "selectedRows": 6
+   }
+  ],
+  "fdr": {
+   "procedure": "LORD++",
+   "alpha": 0.05,
+   "tests": 0,
+   "discoveries": 0,
+   "wealth": 0.025,
+   "ledger": []
+  },
+  "columns": {
+   "data": [
+    {
+     "field": "id",
+     "type": "string",
+     "scale": "discrete"
+    },
+    {
+     "field": "category",
+     "type": "string",
+     "scale": "discrete"
+    },
+    {
+     "field": "price",
+     "type": "number",
+     "scale": "continuous"
+    },
+    {
+     "field": "rating",
+     "type": "number",
+     "scale": "continuous"
+    }
+   ]
+  },
+  "encodings": {
+   "scatter": {
+    "x": "price",
+    "y": "rating"
+   },
+   "bar": {
+    "x": "category"
+   },
+   "cluster": {},
+   "display": {}
+  },
+  "effectiveEncodings": {
+   "scatter": {
+    "x": "price",
+    "y": "rating"
+   },
+   "bar": {
+    "x": "category"
+   },
+   "cluster": {},
+   "display": {}
+  },
+  "layouts": {},
+  "gaps": 1,
+  "currentView": null,
+  "engines": {
+   "data": "memory"
+  },
+  "time": {
+   "cursor": "s6",
+   "head": "s6",
+   "branches": 1,
+   "bookmarks": 1,
+   "cursorTests": 0,
+   "viewingPast": false
+  },
+  "paths": {
+   "current": "main",
+   "detachedAt": null,
+   "list": [
+    {
+     "name": "main",
+     "tip": "s6",
+     "steps": 6,
+     "lastTs": 5,
+     "active": true
+    }
+   ],
+   "archived": 0,
+   "events": [
+    {
+     "type": "create",
+     "name": "main",
+     "at": "s1",
+     "auto": true,
+     "ts": 0
+    },
+    {
+     "type": "advance",
+     "name": "main",
+     "at": "s2",
+     "ts": 0
+    },
+    {
+     "type": "advance",
+     "name": "main",
+     "at": "s3",
+     "ts": 0
+    },
+    {
+     "type": "advance",
+     "name": "main",
+     "at": "s4",
+     "ts": 0
+    },
+    {
+     "type": "advance",
+     "name": "main",
+     "at": "s5",
+     "ts": 0
+    },
+    {
+     "type": "advance",
+     "name": "main",
+     "at": "s6",
+     "ts": 0
+    }
+   ]
+  },
+  "charts": [],
+  "parts": [
+   {
+    "part": "defaultTable",
+    "scope": "global",
+    "stability": "immutable",
+    "cacheClass": "stable"
+   },
+   {
+    "part": "links",
+    "scope": "turn",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "rules",
+    "scope": "global",
+    "stability": "immutable",
+    "cacheClass": "stable"
+   },
+   {
+    "part": "encodingPolicy",
+    "scope": "global",
+    "stability": "immutable",
+    "cacheClass": "stable"
+   },
+   {
+    "part": "views",
+    "scope": "turn",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "dashboard",
+    "scope": "turn",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "notes",
+    "scope": "turn",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "saved",
+    "scope": "global",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "bookmarks",
+    "scope": "global",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "activeSelections",
+    "scope": "turn",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "filters",
+    "scope": "turn",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "clearedSelections",
+    "scope": "turn",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "offers",
+    "scope": "global",
+    "stability": "immutable",
+    "cacheClass": "stable"
+   },
+   {
+    "part": "asOf",
+    "scope": "turn",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "sources",
+    "scope": "global",
+    "stability": "versioned",
+    "cacheClass": "stable"
+   },
+   {
+    "part": "keys",
+    "scope": "global",
+    "stability": "immutable",
+    "cacheClass": "stable"
+   },
+   {
+    "part": "tables",
+    "scope": "turn",
+    "stability": "versioned",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "relations",
+    "scope": "turn",
+    "stability": "versioned",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "journal",
+    "scope": "global",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "journalTotal",
+    "scope": "global",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "selectedRowCount",
+    "scope": "turn",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "analyses",
+    "scope": "turn",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "fdr",
+    "scope": "session",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "columns",
+    "scope": "turn",
+    "stability": "versioned",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "encodings",
+    "scope": "turn",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "effectiveEncodings",
+    "scope": "turn",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "layouts",
+    "scope": "turn",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "gaps",
+    "scope": "session",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "currentView",
+    "scope": "turn",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "engines",
+    "scope": "global",
+    "stability": "immutable",
+    "cacheClass": "stable"
+   },
+   {
+    "part": "time",
+    "scope": "turn",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "paths",
+    "scope": "session",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "charts",
+    "scope": "session",
+    "stability": "volatile",
+    "cacheClass": "volatile"
+   },
+   {
+    "part": "parts",
+    "scope": "global",
+    "stability": "immutable",
+    "cacheClass": "stable"
+   }
+  ],
+  "basis": {
+   "asOf": "o-0951ba5c",
+   "revision": "r-71db458e",
+   "data": {},
+   "session": "sess1"
+  }
+ },
+ "afterForget": [
+  {
+   "id": "n1",
+   "prose": [
+    {
+     "slot": "caption",
+     "record": {
+      "text": "Formal wear, mid prices: 12 dresses. See the pick, the mark and the picture.",
+      "author": {
+       "kind": "human",
+       "by": "an analyst"
+      },
+      "refs": [
+       {
+        "span": [
+         41,
+         49
+        ],
+        "commit": "s1",
+        "label": "the pick"
+       },
+       {
+        "span": [
+         51,
+         59
+        ],
+        "bookmark": "b1"
+       },
+       {
+        "span": [
+         68,
+         75
+        ],
+        "saved": "p1",
+        "label": "formal"
+       }
+      ]
+     },
+     "status": "current",
+     "changed": [],
+     "text": "Formal wear, mid prices: 12 dresses. See the pick, the mark and the picture.",
+     "refs": [
+      {
+       "span": [
+        41,
+        49
+       ],
+       "commit": "s1",
+       "label": "the pick"
+      },
+      {
+       "span": [
+        51,
+        59
+       ],
+       "bookmark": "b1"
+      },
+      {
+       "span": [
+        68,
+        75
+       ],
+       "saved": "p1",
+       "label": "formal"
+      }
+     ]
+    }
+   ],
+   "proposals": []
+  }
+ ]
+}

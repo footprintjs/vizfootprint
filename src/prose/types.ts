@@ -1,3 +1,5 @@
+import type { ClaimCheck, ProseClaim } from './claim.js';
+
 /**
  * The PROSE plane (layer 4, fourth plane beside data, encoding and
  * arrangement): the words a view carries — title, caption, alt text, how to
@@ -106,6 +108,13 @@ export interface ProseRef {
   readonly saved?: string;
   /** Words for the anchor, echoed verbatim — the name as it read when the link was made, which a later rename may leave stale. */
   readonly label?: string;
+  /** The number the span states about the cited COMMIT (only on a commit ref: never a bookmark, a name that can move, nor a saved selection, which has no position). Stored; its check is derived at every read. */
+  readonly claim?: ProseClaim;
+}
+
+/** A ref as a read serves it: as stored, plus the check derived at that read when its record carries a claim. */
+export interface ServedRef extends ProseRef {
+  readonly check?: ClaimCheck;
 }
 
 export interface ProseRecord {
@@ -170,8 +179,8 @@ export interface ProseStatus {
   readonly changed: readonly string[];
   /** The rendered words: the record's text, or the derived construction line. */
   readonly text: string;
-  /** The record's refs, as declared (a derived slot has none). */
-  readonly refs: readonly ProseRef[];
+  /** The record's refs, as declared (a derived slot has none) — each with its `check` when the record carries a claim. */
+  readonly refs: readonly ServedRef[];
 }
 
 /** A refusal of a prose record — the same sentence at the def door, at dispatch, and in a lint list. */
