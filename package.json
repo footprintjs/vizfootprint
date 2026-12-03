@@ -107,7 +107,7 @@
     "prepare": "npm run build",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p test/loop-table/tsconfig.json",
     "check:profile-package": "node --test scripts/routing-package/*.node-test.mjs && node scripts/check-profile-package.mjs",
     "typecheck:demo": "tsc -p demo/tsconfig.json --noEmit",
     "typecheck:demo-agent": "tsc -p demo-agent/tsconfig.json --noEmit",
