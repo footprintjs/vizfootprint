@@ -5,14 +5,12 @@ import { planPartialOverview } from '../overviewBudget/plan.js';
 import type { OverviewRequest } from '../overviewBudget/request.js';
 import { fitReply, MIN_OVERVIEW_BYTES, overviewRefusal, utf8 } from '../overviewBudget/wire.js';
 import type { OverviewReadGrant } from '../port.js';
+import { continuationStore } from './continuations.js';
 import { pathEventGrant } from './grant.js';
 import { collectPathRows, inlineTail, pageByteLimit, reservedToken, type PathReference } from './packing.js';
 import { pathPageRequest } from './request.js';
 
-type Cut = {
-  id: string; prefix: PathEventPrefix; end: number; positions: Map<number, string>;
-};
-const retain = 4;
+type Cut = { readonly id: string; readonly prefix: PathEventPrefix; readonly end: number };
 const pageRefusal = () => ({ ok: false, reason: 'PATH_EVENTS_UNAVAILABLE' });
 
 export function openPathEventPager(session: InteractionSession, current: (() => OverviewReadGrant | undefined) | undefined,
@@ -20,36 +18,15 @@ export function openPathEventPager(session: InteractionSession, current: (() => 
   if (!current || limit === undefined || !Number.isSafeInteger(limit) || limit < MIN_OVERVIEW_BYTES ||
       !(pathEventOverview in session)) throw new RangeError('path-event paging requires a budgeted native overview and read grant');
   const owner = session as InteractionSession & PathEventOverviewOwner;
-  const cuts = new Map<string, Cut>();
-  const tokens = new Map<string, { cut: Cut; from: number }>();
+  const held = continuationStore<Cut>();
   let disposed = false;
-
-  function clear() {
-    cuts.clear();
-    tokens.clear();
-  }
-  const readGrant = pathEventGrant(session, current, clear);
+  const readGrant = pathEventGrant(session, current, held.clear);
 
   function getGrant() {
     if (disposed) return undefined;
     const grant = readGrant();
     // The host grant callback may dispose this registration before it returns.
     return disposed ? undefined : grant;
-  }
-
-  function token(cut: Cut, from: number, key: string) {
-    cut.positions.set(from, key);
-    tokens.set(key, { cut, from });
-  }
-
-  function publish(cut: Cut, after: string | null) {
-    if (cuts.size === retain) {
-      const [id, oldest] = cuts.entries().next().value!;
-      for (const oldToken of oldest.positions.values()) tokens.delete(oldToken);
-      cuts.delete(id);
-    }
-    cuts.set(cut.id, cut);
-    if (after) token(cut, 0, after);
   }
 
   return {
@@ -78,7 +55,9 @@ export function openPathEventPager(session: InteractionSession, current: (() => 
         const after = end === 0 ? null : crypto.randomUUID();
         const reply = fitReply({ ...projected.reply, pathEventsPage: { ...projected.reference, after } }, limit);
         if (!reply || !authorized() || !prefix.current()) return overviewRefusal();
-        publish({ id, prefix, end, positions: new Map() }, after);
+        const cut = { id, prefix, end };
+        held.open(cut);
+        if (after) held.hold(cut, 0, after);
         return reply;
       } catch {
         return overviewRefusal();
@@ -91,10 +70,10 @@ export function openPathEventPager(session: InteractionSession, current: (() => 
       if (!request) return pageRefusal();
       const grant = getGrant();
       if (!grant?.paths) return pageRefusal();
-      const entry = tokens.get(request.after);
+      const entry = held.at(request.after);
       if (!entry || !entry.cut.prefix.current()) return pageRefusal();
       const { cut, from } = entry;
-      const authorized = () => getGrant() === grant && tokens.get(request.after) === entry && cut.prefix.current();
+      const authorized = () => getGrant() === grant && held.at(request.after) === entry && cut.prefix.current();
       try {
         const shell = (next: string | null) => ({ ok: true, cut: cut.id, from, events: [], next });
         const withNext = utf8(JSON.stringify(shell(reservedToken)));
@@ -103,11 +82,11 @@ export function openPathEventPager(session: InteractionSession, current: (() => 
           (index, rows) => rows + (index === cut.end ? done : withNext) <= pageByteLimit);
         if (!authorized()) return pageRefusal();
         if (events.length === 0) return { ok: false, reason: 'PATH_EVENT_TOO_LARGE' };
-        const existing = cut.positions.get(next);
+        const existing = held.issuedAt(cut, next);
         const continuation = next === cut.end ? null : existing ?? crypto.randomUUID();
         const reply = fitReply({ ...shell(continuation), events }, pageByteLimit);
         if (!reply || !authorized()) return pageRefusal();
-        if (continuation && !existing) token(cut, next, continuation);
+        if (continuation && !existing) held.hold(cut, next, continuation);
         return reply;
       } catch {
         return pageRefusal();
@@ -116,7 +95,7 @@ export function openPathEventPager(session: InteractionSession, current: (() => 
 
     dispose() {
       disposed = true;
-      clear();
+      held.clear();
     },
   };
 }
