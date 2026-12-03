@@ -860,7 +860,7 @@ Only `holds` says "holds at", and a number from the record is printed only where
 
 A commit or bookmark phrase carries `data-vzf-seek`, so Present mode leaves it working; a saved-selection phrase applies a selection, an act, and is paused with every other act.
 
-A person cannot yet ask the record to check a number from a note: the only commit mention a person types is `#s12`, and its span is that mention, whose only digits are the commit's id (see `src/notes/README.md`). A claim is written through the `describe` door (`refs[i].claim`, commit refs only, `measure: 'rows'` only), as an agent writes one.
+A person links their own words and asks the record to check a number in a note: typing `[3 orders](#s12)` stores the words "3 orders" with one ref on them, and "check this number" (a checkbox under the words, for a link to a commit whose words state one number) adds `claim: { measure: 'rows', value: 3 }` to that ref. It is the same `describe` door an agent writes through (`refs[i].claim`, commit refs only, `measure: 'rows'` only, one number); the commit's cause says who wrote it. The notation, its escapes and its limits are in `src/notes/README.md`.
 
 ## The encoding plane — which column may sit on which channel
 

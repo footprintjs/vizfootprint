@@ -21,8 +21,28 @@ const linkables = linkablesOf(state);
 - **The analyst's words can become a note.** "Add to dashboard" on a reply is a describe with the reply's text and refs, the analyst and its model as author, and a basis of the cursor and the live selections — so the note goes stale honestly when the selection moves, exactly like a caption. No claim level is invented for it: a level is the writer's, never the button's.
 - **Judged like the dashboard's words.** Nothing of a note is derived and its basis never states encodings; a note binds nothing.
 
+## Your own words as a link
+
+Type `[words](target)` and the words become the link: on save the brackets and the target leave the text, and one ref spans the words with that target — the shape an agent stores, through the same `describe` door; the commit's cause says who wrote it. The target is any mention the grammar above reads: `[the South](#s12)`, `[a good week](@[Start])`, `[coast](@coastal)`.
+
+```
+typed:   [3 orders](#s12) came from the South.
+stored:  text "3 orders came from the South."   refs [{ span: [0, 8], commit: 's12', label: … }]
+```
+
+- **Words** are one or more characters on one line, with no unescaped `[` or `]`. Inside them `\[`, `\]` and `\\` stand for `[`, `]` and `\`. Outside a link, `\[` is a literal bracket (and a run of backslashes before a `[` is halved, so `\\[` is a backslash before a bracket that may open a link). Nothing else is an escape.
+- **Anything that is not the whole form stays as typed**: `[x]`, `[](#s1)` (empty words), `[x] (#s1)`, `[x](#s1` are plain text, and a mention inside them is still a mention, as before. A link never sits inside a mention or another link.
+- A bare mention (`#s12`, `@[name]`) works exactly as before and still spans itself.
+- Spans count UTF-16 code units, as the library's prose door does (an emoji is two).
+
+**Editing gives the notation back.** Opening a note writes each ref whose words are not a bare mention of its target as `[words](target)`, built from the record, so a note the analyst wrote opens the way a person types one, and saving it unchanged sends the same text and refs. Literal brackets in stored words are escaped (`\[`), so nothing turns into a link by itself. A renamed bookmark or saved selection is written by the name that reaches it now. Where the notation cannot say the record, the note does not open for editing, and the cell says why in one sentence: two refs that overlap (the library accepts them from an agent; a typed link cannot sit inside another), a link across a line, a target no typed name reaches (a bookmark no longer held, or one whose name a saved selection takes), or a mention in the words that the record leaves unlinked (saving would link it). The note stays as it is; Remove takes it off the dashboard.
+
+**Check this number.** For a link to a COMMIT whose words state one number, a checkbox "check this number: 3 in “3 orders”" sits under the words (a real checkbox, keyboard reachable, named with the number and the words). On, the saved ref carries `claim: { measure: 'rows', value }`, the value read from the words by the library's own digit rule (`vizfootprint/prose` · `wordsNumber`, over `digitRuns`), and every read then says whether the record holds it (`PhraseLink`). Words that hold two different numbers (`3 of 4`, `1.204`) show no checkbox but "holds more than one number, so no single one can be checked"; words with no digit, a link to a bookmark or a saved selection, and a bare mention (whose only digits are the commit's id) show none. A refusal from the session is shown as its own sentence, unchanged.
+
+**A claim follows its words.** Editing keeps a claim on a link whose words and commit are unchanged. When the words change and still show the value as digits, it is kept; when they show another one number, the value follows them (it is the person's number); when they show none, the claim is dropped. Unchecking removes it. A value the words no longer show is never kept. The checks follow their links while you type (the same words and target at the start and the end keep their checks), so adding a link elsewhere moves no check onto another link.
+
+**Limits.** Commit refs only, rows only, one number per link. The checkbox cannot name a table: on a dashboard with more than one table the session refuses the claim and says to name one, which this cell cannot do yet.
+
 ## Not here, on purpose
 
-No rich text, no per-cell formulas, no right-click linking yet (the picker and the mention grammar are the two doors).
-
-No "check this number" yet. A claim states a number about the commit a ref cites, and the door reads the number in the ref's span. A person's commit link is the mention `#s12`, and its span is the mention itself, whose only digits are the commit's id: a claim read from it would claim 12 rows for `#s12`, never the number the person wrote beside it. Offering it needs a way to tie the person's own words to the commit first (a span wider than the mention), which the mention grammar does not have.
+No rich text, no per-cell formulas, no right-click linking yet (the picker, the mention grammar and the typed link are the doors).
