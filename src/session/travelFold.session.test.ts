@@ -12,9 +12,11 @@
  * | E1 a growing table: brush, rows arrive, brush at the head, seek back, brush there (a branch) | live R~L 2 rows (folded over the cursor's 4 rows); replay 4 rows (the commit's 6) | 4 rows on both: folded over the 6 rows its commit names |
  * | E2 the same log read at every commit, synchronously and after an engine-side door | differs at the branch | equal at every commit |
  * | E3 a brush at the head, then rows arrive with no commit | live, after an engine-side door: folded over all 6; replay: all 6 | both: the 4 rows its commit names (a later selection folds the new rows) |
+ * | N1 a source table with two relations on two near columns | travels on both | travels on both (pinned: folding one near column fails it) |
+ * | F1 a brush on a column a formula landed on the source, then a replay | equal | equal (pinned: a replay that folds before it re-performs the formula fails it) |
  */
 import { describe, expect, it } from 'vitest';
-import { buildDashboardAsync } from '../def/index.js';
+import { buildDashboard, buildDashboardAsync } from '../def/index.js';
 import type { DashboardDef, SourceAdapter } from '../def/index.js';
 import type { Cause } from '../cause/index.js';
 import { serializeLog } from '../log/index.js';
@@ -120,5 +122,56 @@ describe('E a growing table: a travel is folded over the rows its own commit nam
     expect(travelledKeys(f)).toEqual(travelledKeys(s));
     await act(s, brush([20, 40])); // the same brush, landed again: its commit names 6 rows
     expect(travelledKeys(s)).toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3', 'k4', 'k5'] }]);
+  });
+});
+
+// ── N, F: the near columns, and the columns at the commit ───────────────────
+
+function threeTables(relations: readonly Row[]): DashboardDef {
+  return {
+    meta: { title: 'near columns' },
+    data: {
+      sales: { rows: [{ id: 'a', units: 12, k: 'k1', z: 'Z1' }, { id: 'b', units: 30, k: 'k2', z: 'Z2' }, { id: 'c', units: 22, k: 'k3', z: 'Z3' }], key: 'id' },
+      regions: { rows: [{ k: 'k1', name: 'r1' }, { k: 'k2', name: 'r2' }, { k: 'k3', name: 'r3' }], key: 'k' },
+      zones: { rows: [{ zone: 'Z1', label: 'one' }, { zone: 'Z2', label: 'two' }, { zone: 'Z3', label: 'three' }], key: 'zone' },
+    },
+    defaultTable: 'sales',
+    actors: { A: { actor: 'user' }, R: { actor: 'user' }, Z: { actor: 'user' } },
+    encodings: [
+      { viewId: 'A', chartKind: 'scatter', channels: ['x', 'y'], initial: { x: 'units', y: 'units' } },
+      { viewId: 'R', chartKind: 'bar', channels: ['x'], layers: [{ layerId: 'L', table: 'regions', chartKind: 'bar', channels: ['x'], initial: { x: 'name' } }] },
+      { viewId: 'Z', chartKind: 'bar', channels: ['x'], layers: [{ layerId: 'Y', table: 'zones', chartKind: 'bar', channels: ['x'], initial: { x: 'label' } }] },
+    ],
+    links: [{ source: 'A', kind: 'interval', target: 'R~L', response: 'filter' }, { source: 'A', kind: 'interval', target: 'Z~Y', response: 'filter' }],
+    linkDefault: 'none',
+    relations,
+  } as unknown as DashboardDef;
+}
+const SALES_REGIONS = { from: { table: 'sales', column: 'k' }, to: { table: 'regions', column: 'k' } };
+const SALES_ZONES = { from: { table: 'sales', column: 'z' }, to: { table: 'zones', column: 'zone' } };
+
+describe('N every near column of the source table is folded', () => {
+  it('N1 a source table with two relations, on two near columns: a brush travels to both tables, live and replayed', async () => {
+    const d = threeTables([SALES_REGIONS, SALES_ZONES]);
+    const s = buildDashboard(d).createSession();
+    await act(s, brush([20, 40]));
+    expect(s.clausesFor('R~L')[0]?.clause).toEqual({ kind: 'match', field: 'k', values: ['k2', 'k3'] });
+    expect(s.clausesFor('Z~Y')[0]?.clause).toEqual({ kind: 'match', field: 'zone', values: ['Z2', 'Z3'] });
+    const f = buildDashboard(d).createSession();
+    expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
+    expect(f.clausesFor('Z~Y')).toEqual(s.clausesFor('Z~Y'));
+  });
+});
+
+describe('F a replay folds each landing after it re-performs the acts', () => {
+  it('F1 a brush on a column a formula landed on the source travels, and a replay folds it once the formula is back', async () => {
+    const d = threeTables([SALES_REGIONS]);
+    const s = buildDashboard(d).createSession();
+    await act(s, { verb: 'analyze', analysisId: 'p', table: 'sales', def: { builtin: 'formula', expression: 'units * 1', name: 'pop', table: 'sales' }, cause } as unknown as DispatchAction);
+    await act(s, { verb: 'filter', viewId: 'A', field: 'pop', range: [20, 40], cause });
+    expect(s.clausesFor('R~L')[0]?.clause).toEqual({ kind: 'match', field: 'k', values: ['k2', 'k3'] });
+    const f = buildDashboard(d).createSession();
+    expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
+    expect(f.clausesFor('R~L')).toEqual(s.clausesFor('R~L'));
   });
 });
