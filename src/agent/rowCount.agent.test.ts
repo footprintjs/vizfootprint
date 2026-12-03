@@ -53,7 +53,7 @@ describe('`viz.whats_here` carries `rowCount` on the views a filter reaches', ()
   it('the description says what the key means', () => {
     const description = vizAsTools(fresh()).tools().find((t) => t.name === 'viz.whats_here')!.description;
     expect(description).toContain('rows this chart keeps under the filters that reach it; absent when no filter reaches it or it could not be read');
-    expect(description).toContain('at a past position after the data was replaced it counts the new rows, as `selectedRowCount` does, and nothing in the answer marks that yet');
+    expect(description).toContain('at a past position whose data was replaced since, no count is judged: `rowCount` and `analyses[].selectedRows` are absent, `selectedRowCount` is null, and `time.notJudged` names the table and why');
   });
 });
 

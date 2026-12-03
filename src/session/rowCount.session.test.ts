@@ -26,7 +26,7 @@
  * | 14 | chain, then pick B              | filter                      | C, reached by B alone                      | head                           | absent | B's pick only                                     |
  * | 15 | cycle A ↔ B, brush A, pick B    | filter                      | each by the other's clause only            | head                           | absent | A: the pick; B: the brush                         |
  * | 16 | brush, pick, seek back          | filter                      | normal                                     | behind, same data              | absent | the count at that position                        |
- * | 17 | pick, act, refresh replaces rows, seek back | filter          | normal                                     | behind, data replaced since    | absent | served as the window reads it there (see README)  |
+ * | 17 | pick, act, refresh replaces rows, seek back | filter          | normal                                     | behind, data replaced since    | absent | absent: not judged, `time.notJudged` says why (`./pastCounts.session.test.ts`) |
  * | 18 | brush, rows arrive, seek back   | filter                      | a growing source                           | behind, fewer rows stamped     | absent | the count over the commit's extent                |
  * | 19 | brush A                         | filter                      | the engine refuses the count               | head                           | absent | absent, never 0                                   |
  * | 20 | the same position read twice    | filter                      | normal                                     | head                           | —      | counted once; again after the data moves          |
@@ -254,7 +254,7 @@ describe('rows 16–18: behind the head', () => {
     expect(await counts(s)).toEqual({ B: keep(SALES, unitsIn(10, 20)) });
   });
 
-  it('row 17: the data replaced since: the count is what the window reads there now, as `selectedRowCount` serves it (the rule the ruling named is not on `analyses[].selectedRows`)', async () => {
+  it('row 17: the data replaced since: no count is judged there, and the overview says why (the whole case table is `./pastCounts.session.test.ts`)', async () => {
     const { carrier, land } = carrierOf(SALES);
     const dash = await buildDashboardAsync(sourced(false), { sources: [carrier] });
     const s = dash.createSession();
@@ -265,10 +265,11 @@ describe('rows 16–18: behind the head', () => {
     s.seek(pick);
     const o = await s.overview(COUNTED);
     expect(o.time.viewingPast).toBe(true);
-    expect(o.views.find((v) => v.viewId === 'C')?.rowCount).toBe(keep(SALES.slice(0, 6), regionIs('North')));
+    expect(o.views.find((v) => v.viewId === 'C')).not.toHaveProperty('rowCount');
     expect(s.log.records.find((r) => r.id === pick)?.data?.['sales']).not.toBe(o.sources['sales']?.version); // the commit was made over other rows
-    expect(o.selectedRowCount).toBe(keep(SALES.slice(0, 6), regionIs('North'))); // the whole-dashboard count reads the new rows there too
-    await agreesWithWindows(s);
+    expect(o.selectedRowCount).toBeNull(); // the whole-dashboard count is not judged there either
+    expect(o.time.notJudged).toEqual([{ table: 'sales', reason: 'data-replaced' }]);
+    expect(await counts(s)).toEqual({});
   });
 
   it('row 18: a growing source, rows arrived after the brush: behind, the count is over the rows the commit stamped', async () => {

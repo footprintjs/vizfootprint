@@ -9,9 +9,11 @@
  * a clause on a column the table lacks dropped, a mapped column that is
  * missing refused), and the rows are counted through the same `ask`, under the
  * same version check. Nothing here combines clauses; it only says when a
- * count is served. The count is over the rows the table holds when it is
- * read: at a past position after the data was replaced, it counts the new
- * rows under that position's filters, as `selectedRowCount` does.
+ * count is served. Behind the head it is served only where the table's rows
+ * are the rows the position's commit saw (`./positionRows.ts`, the claim
+ * reader's rule): over data replaced since, it is not judged, as
+ * `selectedRowCount` and `analyses[].selectedRows` are not, and the overview
+ * says why (`time.notJudged`).
  *
  * WHERE. Only for a view at least one FILTER clause reaches at the cursor (a
  * live selection, or a cleared one a `leave` or `excludeAll` link still holds
@@ -22,7 +24,8 @@
  *
  * ABSENT MEANS NOT JUDGED. A refused read (`viewQuery` would refuse it: no
  * columns, a mapped column missing, a frame, the engine refusing the count, a
- * refresh landing during the read) serves no count, and neither does a pass
+ * refresh landing during the read) serves no count, nor does a position whose
+ * data was replaced since (`viewQuery` serves today's rows there, marked), and neither does a pass
  * during which the position moved (a gesture landing while a count was out):
  * a count from another position is never served. A 0 is a real 0.
  *
@@ -52,6 +55,8 @@ export interface RowCountPort {
   versionOf(table: string): string | null;
   /** May a count over this table be kept for its position? Only when every change to its rows moves the key. */
   keeps(table: string): boolean;
+  /** Are the table's rows at this position the rows its commit saw (`./positionRows.ts`)? No: no count is judged over it. */
+  judged(table: string): boolean;
 }
 
 /** One view's count and the table it was counted over. */
@@ -65,6 +70,7 @@ export async function countOf(port: RowCountPort, viewId: string): Promise<Count
   const reach = await port.reach(viewId);
   if (!reach.ok) return undefined;
   if ('rejected' in reach.columns) return undefined; // the window refuses `no-columns` here
+  if (!port.judged(reach.table)) return undefined; // the data was replaced since this position: not judged, and the engine is not asked
   const res = await port.count(reach);
   if (isRejection(res)) return undefined;
   if (port.versionOf(reach.table) !== reach.version) return undefined;

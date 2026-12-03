@@ -879,12 +879,32 @@ every read and never kept. A runtime built by hand without `hostTables` keeps
 no count over any table with no data version. Reading a count moves no cursor and adds no commit
 (`rowCount.bytes.test.ts`). `bench/row-count` measures the cost.
 
-**Behind the head over replaced data**, the count is over the rows the table
-holds when it is read: at a past position after the data was replaced, it is
-the count of the new rows under that position's filters, as `selectedRowCount`
-and `analyses[i].selectedRows` are, and nothing in the answer marks that yet.
-None of the three is withheld; the only rule that says so today is a claim's
-(`claims/position.ts` · `standAt`, `'data-replaced'`).
+**Behind the head, a count is read at the rows that position saw** — or not
+judged at all. One rule decides it, for the counts here and for a claim alike
+(`positionRows.ts` · `rowsAt`): the commit's data version equals the table's
+now (or neither has one), or the source is `growing` and the commit stamped
+its extent (a growing reading only appends, so the extent still names the same
+rows). Otherwise the rows that position saw are gone, and none of its counts
+over that table is a guess: `selectedRowCount` is `null`, `views[i].rowCount`
+and `analyses[i].selectedRows` are absent, and `time.notJudged` names the table
+and why, in the claim reader's words (`data-replaced`; `version-unknown` when
+the commit names no version and the table has one). A refresh that brings the
+same version back is not a replacement; neither is a formula column; an earlier
+version brought back whole is read again. A `viewQuery` window there serves
+today's rows under that position's clauses and carries `notJudged` beside them
+(the sheet does not withhold its grid). At the head, and behind it over the
+same data, the answer is byte-identical to one from before this rule
+(`pastCounts.bytes.test.ts`); live and replay agree
+(`pastCounts.property.test.ts`).
+
+Commits stamp the DEFAULT table's version only, so `time.notJudged` names that
+table (every count the overview serves is over it); a window over another
+sourced table behind the head is marked `version-unknown`. A table a host
+answers through `providers` has no version: its count behind the head is served
+as before, over the rows it answers now, with nothing to say they moved. A
+replay ends on the last lineage it landed (the exported log does not carry the
+path), so a replayed session can stand on another head than the live one; on
+the same head the two serve the same.
 
 ## Find is a read too, and it moves where you STAND (`findInView`)
 

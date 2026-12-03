@@ -22,6 +22,7 @@ import type { FdrStep, HypothesisRecord, LedgerRowDifference, UnreadableTest } f
 import type { CellClause, ColumnFacet, ColumnType, Engine, IntervalClause, MatchClause, PredicateClause, Row, SortSpec, WalkAsk } from '../data/index.js';
 import type { EncodingProblem, Fit, RuleLine, RuleScope } from '../encoding/index.js';
 import type { ProseRecord, ProseSlot, ProseStatus, ProposalStatus } from '../prose/index.js';
+import type { DataReason } from './positionRows.js';
 import type { ChannelResolution, DispatchVerb, IntentClass, SeriesGrain, SavedClause, SavedSelection, Bookmark, RelationEdge } from '../def/types.js';
 import type { RefreshRecord } from '../def/buildDashboard.js';
 import type { DiffChange, DiffOnly, PlanRecipe, RefEvent } from '../branches/index.js';
@@ -455,6 +456,25 @@ export interface TimeState {
   readonly cursorTests: number;
   /** True iff the cursor is behind the active head (you are viewing the past). */
   readonly viewingPast: boolean;
+  /**
+   * The tables the overview counts over whose rows at this position are not
+   * the rows its commit saw, one entry each, with why (`./positionRows.ts`).
+   * There the counts over that table are not judged: `selectedRowCount` is
+   * `null`, `analyses[].selectedRows` and `views[].rowCount` are absent.
+   * Behind the head only; absent when every counted table can be read.
+   */
+  readonly notJudged?: readonly NotJudged[];
+}
+
+/**
+ * One table whose rows at a position are not the rows that position's commit
+ * saw, in the claim reader's words: `data-replaced` (the commit names the data
+ * version it was true of, and the table holds another now) or
+ * `version-unknown` (the commit names none, and the table has one).
+ */
+export interface NotJudged {
+  readonly table: string;
+  readonly reason: DataReason;
 }
 
 /** The result of a `seek(commitId)` navigation — read-only, never a mutation. */
@@ -958,9 +978,9 @@ export interface ViewInfo {
    * (`Overview.sources[table].rows`). Absent, never guessed, wherever the
    * window would not answer: a frame, a mapped column the table lacks, an
    * engine that refused, a refresh or a gesture during the read. A 0 is a
-   * real 0. The count is over the rows the table holds when it is read: at a
-   * past position after the data was replaced, it is the count of the new
-   * rows, as `selectedRowCount` is, and nothing in the answer marks that yet.
+   * real 0. Behind the head it is read at the rows that position saw (a
+   * growing source at the extent the commit stamped); where those rows were
+   * replaced since, it is absent and `TimeState.notJudged` says why.
    *
    * Cost: one engine count per reached view on the first read at a position,
    * none on a repeat (a table a host answers through `providers` is counted
@@ -1505,6 +1525,8 @@ export type ViewQueryResult =
       readonly cursor: string | null;
       /** Every clause that reached the consumer, with its response — only `filter` ones restricted the rows. Clauses are ANDed: the sheet is intersect-only. */
       readonly clauses: readonly ReachingClause[];
+      /** Behind the head, when the table's rows at the cursor are not the rows its commit saw: these are today's rows under that position's clauses, and this says why. Absent otherwise. */
+      readonly notJudged?: NotJudged;
     }
   | { readonly ok: false; readonly reason: ViewQueryRefusal; readonly engineReason?: string; readonly rejected: string };
 
@@ -1719,7 +1741,7 @@ export interface Overview {
    * transient and rides no wire a session serves.
    */
   readonly resources?: Readonly<Record<string, ResourceInfo>>;
-  /** How many rows of the default table the live selection keeps — counted by the engine in one query, no row materialised; `null` when the engine could not answer (never a fake 0). It ignores links: every live selection the default table can judge filters it, whatever the links send; `views[].rowCount` is the per-chart number. */
+  /** How many rows of the default table the live selection keeps — counted by the engine in one query, no row materialised; `null` when the engine could not answer, or behind the head where the default table's data was replaced since (`time.notJudged` says so) — never a fake 0. It ignores links: every live selection the default table can judge filters it, whatever the links send; `views[].rowCount` is the per-chart number. */
   readonly selectedRowCount: number | null;
   /** The declared row key per table — with one a refresh's delta is exact; without, a refreshed table is replaced. */
   readonly keys: Readonly<Record<string, string>>;

@@ -410,7 +410,7 @@ async function runSession(seed: number, tally: Tally): Promise<void> {
   const s = dash.createSession();
   const port = vizAsTools(s);
   /** every answer the walk served, read straight after the step that left the cursor there, with the log it held then. */
-  const atTheTime: { readonly k: string; readonly log: string; readonly version: string; readonly served: string }[] = [];
+  const atTheTime: { readonly k: string; readonly head: string; readonly log: string; readonly version: string; readonly served: string }[] = [];
   const landed: string[] = [];
   let refreshed = false;
   let pathN = 0;
@@ -458,12 +458,16 @@ async function runSession(seed: number, tally: Tally): Promise<void> {
     // after a refresh a synchronous read may serve the old set until an engine-side door folds again (the window,
     // `./README.md`): the walk is read engine-side first then, as the replay will be
     if (refreshed) await s.overview();
-    atTheTime.push({ k, log: serializeLog(s.log.records), version: current.version, served: await servedAt(s, port) });
+    atTheTime.push({ k, head: s.head!, log: serializeLog(s.log.records), version: current.version, served: await servedAt(s, port) });
   }
   if (landed.length === 0) return;
   // the exported log, replayed into a fresh session of a fresh dashboard over the same rows
   const fresh = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
   expect((await fresh.replay(serializeLog(s.log.records))).ok).toBe(true);
+  // the exported log holds the records, not the path the walk stood on: a replay ends on the last lineage it landed.
+  // The head is the present (a count there reads every row now; behind it, only what its commit saw), so the fresh
+  // session is stood on the walk's head before a position is compared
+  if (fresh.head !== s.head) expect(fresh.newPathAt(s.head!, 'the-walk-head').ok).toBe(true);
   const freshPort = vizAsTools(fresh);
   tally.sessions++;
   for (const rec of s.log.records) {
@@ -490,6 +494,7 @@ async function runSession(seed: number, tally: Tally): Promise<void> {
     if (shown.version !== current.version) continue;
     const then = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
     expect((await then.replay(shown.log)).ok).toBe(true);
+    if (then.head !== shown.head) expect(then.newPathAt(shown.head, 'the-walk-head').ok).toBe(true); // the head the walk stood on, as above
     then.seek(shown.k);
     if (refreshed) await then.overview();
     expect(await servedAt(then, vizAsTools(then)), `seed ${seed} at ${shown.k}, as the walk showed it`).toBe(shown.served);

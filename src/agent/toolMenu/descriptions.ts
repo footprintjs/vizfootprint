@@ -3,8 +3,8 @@
 export const WHATS_HERE_DESCRIPTION =
   'Describe the current analytical position: the declared views and their current channel->field visual ' +
   'encodings (a view\'s `rowCount`: rows this chart keeps under the filters that reach it; absent when no filter ' +
-  'reaches it or it could not be read; it counts the rows the table holds when read, so at a past position after the ' +
-  'data was replaced it counts the new rows, as `selectedRowCount` does, and nothing in the answer marks that yet), ' +
+  'reaches it or it could not be read; at a past position whose data was replaced since, no count is judged: ' +
+  '`rowCount` and `analyses[].selectedRows` are absent, `selectedRowCount` is null, and `time.notJudged` names the table and why), ' +
   'the columns you may name (`columns`, keyed by table — a plain view reads ' +
   '`columns[defaultTable]`, so that is the list a select, a filter or a rebind must come from; ' +
   'a LAYER reads its own table, `views[].layers[].table`, and its `accepts` names the columns that fit ITS channels), ' +

@@ -69,6 +69,7 @@ import { isClearedSelection } from '../branches/fold.js';
 import { nearColumnsOf, relationEnds, sameRelation } from './projectedRelations.js';
 import { travelPositionKey } from './travelPosition.js';
 import { RowCounts, columnsOncePerVersion, reachedViews, type RowCountPort } from './rowCount.js';
+import { rowsAt, type PositionRows, type TableData } from './positionRows.js';
 import { extentsInForce, foldGrown, growStep, nearAt, type NearFold, type SelectionStep } from './nearFold.js';
 import { applyLinkOverrides, columnStanding, edgeId, impliedKinds, unmappedColumnWords, validateLinks, type LinkDecl, type ReachRelation } from '../links/index.js';
 
@@ -169,6 +170,7 @@ import type {
   SessionOptions,
   SwitchPathResult,
   TimeState,
+  NotJudged,
   ViewAdapter,
   EffectiveEncoding,
   NoteInfo,
@@ -1697,6 +1699,18 @@ class InteractionSessionImpl implements InteractionSession {
     return at === null || at === this._head ? undefined : this.log.records.find((r) => r.id === at)!.extents;
   }
 
+  /** Can the cursor still be read over `table` (`./positionRows.ts`)? At the head it reads what has landed; behind it, what its commit saw, or why not. */
+  private rowsHere(table: string): PositionRows {
+    const at = this._cursor;
+    return at === null || at === this._head ? {} : rowsAt(this.log.records.find((r) => r.id === at)!, table, this.tableDataOf(table));
+  }
+
+  /** What `table`'s data is now, for the position rule: the version its source vouches for, and whether it only grows. */
+  private tableDataOf(table: string): TableData {
+    const source = this.runtime.sources[table];
+    return { ...(source?.version !== undefined ? { version: source.version } : {}), growing: source?.arrival === 'growing' };
+  }
+
   private async rowsAtTip(tip: string): Promise<number | null> {
     // a read AT a named commit, so it is bounded by THAT commit's extent rather than the
     // cursor's — `compare` puts two recorded moments beside each other, and each of them
@@ -2561,6 +2575,12 @@ class InteractionSessionImpl implements InteractionSession {
     });
   }
 
+  /** The tables the overview counts over (the default table) whose rows here are not the rows the cursor's commit saw, with why. */
+  private notJudgedHere(): NotJudged[] {
+    const here = this.rowsHere(this.defaultTable);
+    return 'reason' in here ? [{ table: this.defaultTable, reason: here.reason }] : [];
+  }
+
   /** Every view a filter reaches, with its count (`./rowCount.ts`); `undefined` where none is reached, so that overview awaits nothing for counts. */
   private rowCountsHere(): Promise<ReadonlyMap<string, number>> | undefined {
     const counting = this.rowCountPort();
@@ -2578,6 +2598,7 @@ class InteractionSessionImpl implements InteractionSession {
       count: (reach) => this.ask(reach.table, reach.provider, reach.filters, { mode: 'count' }),
       versionOf: (table) => this.runtime.sources[table]?.version ?? null,
       keeps: (table) => this.keepsCountOver(table),
+      judged: (table) => !('reason' in this.rowsHere(table)),
     };
   }
 
@@ -3074,8 +3095,9 @@ class InteractionSessionImpl implements InteractionSession {
     /* v8 ignore next -- `indices: true` always sets `indices` on the memory engine, the only engine that answers today */
     const indices = res.indices ?? [];
     const rowIds = rows.map((row, i) => rowIdOf(key, version, row, indices[i]));
+    const here = this.rowsHere(table); // behind the head over replaced data these are today's rows: said, never hidden
     /* v8 ignore next -- an offset is always sent, so `start` is always answered */
-    return { ok: true, columns, rows, rowIds, positional: key === undefined, ...(key !== undefined ? { key } : {}), count: res.count, start: res.start ?? 0, version, cursor, clauses };
+    return { ok: true, columns, rows, rowIds, positional: key === undefined, ...(key !== undefined ? { key } : {}), count: res.count, start: res.start ?? 0, version, cursor, clauses, ...('reason' in here ? { notJudged: { table, reason: here.reason } } : {}) };
   }
 
   async findInView(query: FindQuery): Promise<FindInViewResult> {
@@ -4506,10 +4528,8 @@ class InteractionSessionImpl implements InteractionSession {
       tableNow: (table) => {
         // a name no table has: not declared, and no act cut one on any branch
         if (!this.runtime.tables.includes(table) && !this.runtime.derivedTables.all().some((t) => t.name === table)) return undefined;
-        const source = this.runtime.sources[table];
         return {
-          ...(source?.version !== undefined ? { version: source.version } : {}),
-          growing: source?.arrival === 'growing',
+          ...this.tableDataOf(table),
           // an aggregate's table is not declared; an act-filled one is declared with `filledBy`
           computed: !this.runtime.tables.includes(table) || this.runtime.def.data[table]?.filledBy !== undefined,
           derivedColumns: new Set(this.runtime.derived.forTable(table).map((c) => c.name)),
@@ -6179,7 +6199,9 @@ class InteractionSessionImpl implements InteractionSession {
   private buildOverview(options: OverviewOptions, readPaths: () => PathsState | undefined): Promise<OverviewProjection>;
   private async buildOverview(options?: OverviewOptions, readPaths?: () => PathsState | undefined): Promise<OverviewProjection> {
     await this.retravelStale(); // a set the rows moved from under is folded again here, where an engine can be asked — before any row below reads it
-    const selCount = await this.selectedCount(this.defaultTable, await this.clausesOn(this.defaultTable)); // a layer's clause on another table is that table's, not this count's
+    const notJudged = this.notJudgedHere(); // every count the overview serves is over the default table (`./positionRows.ts`)
+    // a layer's clause on another table is that table's, not this count's; over data replaced since this position, no count (`null`, never 0)
+    const selCount = notJudged.length > 0 ? null : await this.selectedCount(this.defaultTable, await this.clausesOn(this.defaultTable));
 
     // columns per table (schema only — VALUES never ride here; Q8). LIVE, from
     // the engine: this is the Sources projection, a READ of what each table has
@@ -6341,6 +6363,7 @@ class InteractionSessionImpl implements InteractionSession {
       bookmarks: this.bookmarks().length,
       cursorTests,
       viewingPast: this._cursor !== this._head,
+      ...(notJudged.length > 0 ? { notJudged } : {}),
     };
 
     const paths = readPaths ? readPaths() : projectPaths(this.refs, () => this.paths(), () => this.refs.events());

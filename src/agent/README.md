@@ -483,10 +483,13 @@ linked chart keeps"). It is absent where no filter reaches the chart (read
 `sources[table].rows` there) or the count could not be read. When a gesture
 lands while counts are out, that answer has no counts and the next read counts
 again; under a steady stream of gestures every answer can be without counts.
-It counts the rows
-the table holds when it is read: at a past position after the data was
-replaced it counts the new rows, as `selectedRowCount` does, and nothing in the
-answer marks that yet.
+Behind the head
+it counts the rows that position saw; where they were replaced since, no count
+is judged: `rowCount` and `analyses[i].selectedRows` are absent,
+`selectedRowCount` is `null`, and `time.notJudged` names the table and why
+(`data-replaced`). The fact rides the part `time` in every form (`of`, `since`,
+`applySurfaceDelta`, a byte budget drops it only with `time`), and no count over
+that table is served beside it (`pastCounts.agent.test.ts`).
 
 Who pays: `viz.whats_here` always asks the session for counts
 (`overview({ rowCounts: true })`), in every form, because the agent is the

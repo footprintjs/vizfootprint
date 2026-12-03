@@ -22,6 +22,7 @@ export type {
   BookmarkView,
   BranchInfo,
   TimeState,
+  NotJudged,
   SeekResult,
   ReplayResult,
   ReplayedTests,
