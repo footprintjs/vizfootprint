@@ -8,7 +8,8 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../toolCall/ownVerb.js', () => ({
+vi.mock('../toolCall/ownVerb.js', async (original) => ({
+  ...(await original<typeof import('../toolCall/ownVerb.js')>()),
   forkArguments: (args: Record<string, unknown>) => ({ verb: 'fork', ...args }),
   bookmarkArguments: (args: Record<string, unknown>) => ({ verb: 'bookmark', ...args }),
 }));

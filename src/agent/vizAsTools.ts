@@ -48,7 +48,7 @@ import { actionBuilder } from './toolCall/action.js';
 import type { VizServedDispatchResult } from './toolCall/results.js';
 import { dispatchProjector } from './toolCall/project.js';
 import { proposeChartCall } from './toolCall/proposeChart.js';
-import { bookmarkArguments, forkArguments } from './toolCall/ownVerb.js';
+import { analyzeArguments, bookmarkArguments, forkArguments } from './toolCall/ownVerb.js';
 import { argumentAdmission } from './toolArguments/admission.js';
 export type { VizAnalysisResult, VizDispatchOk, VizDispatchRefusal, VizDispatchResult, VizProposeChartResult, VizServedAnalysisResult, VizServedDispatchResult } from './toolCall/results.js';
 export { vizToolDescriptors, vizToolNames } from './toolMenu/catalog.js';
@@ -157,7 +157,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
           if (typeof args['analysisId'] !== 'string') {
             return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'declare_analysis requires a string analysisId' };
           }
-          return callDispatch({ verb: 'analyze', analysisId: args['analysisId'], ...(args['intent'] !== undefined ? { intent: args['intent'] } : {}) }, agentCall, context?.correlationId);
+          return callDispatch(analyzeArguments(args), agentCall, context?.correlationId);
         }
         case 'why': {
           const target = coerceWhyTarget(args['target']);

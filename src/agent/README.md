@@ -697,9 +697,9 @@ One check comes before any of those: a tool takes only the arguments its
 menu entry lists (`toolArguments/`). A call with any other argument is
 refused whole, and what a tool is handed is a new plain object. Four routes
 had a stricter check of their own before this one existed and keep it, with
-its own words; `toolArguments/README.md` names them. `fork` and `bookmark`
-hand `dispatch` their own verb and their listed arguments, each read by name
-(`toolCall/ownVerb.ts`).
+its own words; `toolArguments/README.md` names them. `fork`, `bookmark` and
+`declare_analysis` hand `dispatch` their own verb and their listed arguments,
+each read by name (`toolCall/ownVerb.ts`).
 
 | Job | File | Top-level declarations |
 |---|---|---|
@@ -712,7 +712,7 @@ hand `dispatch` their own verb and their listed arguments, each read by name
 | Listed arguments only | `toolArguments/admit.ts` | `Refused`, `Admitted`, `walked`, `admit` |
 | Listed arguments only | `toolArguments/refusal.ts` | `NAMES_SHOWN`, `NAME_UNITS`, `refusalSentence` |
 | Listed arguments only | `toolArguments/admission.ts` | `ArgumentAdmission`, `argumentAdmission` |
-| What `fork` and `bookmark` hand to `dispatch` | `toolCall/ownVerb.ts` | `forkArguments`, `bookmarkArguments` |
+| What `fork`, `bookmark` and `declare_analysis` hand to `dispatch` | `toolCall/ownVerb.ts` | `forkArguments`, `bookmarkArguments`, `analyzeArguments` |
 | The `why` target | `toolCall/whyTarget.ts` | `coerceWhyTarget` |
 | The `whats_here` arguments | `toolCall/lensArgs.ts` | `LensArgs`, `PART_LIST`, `readLensArgs` |
 | Result projection | `toolCall/project.ts` | `dispatchProjector`, holding `projectDispatch` and `projectAnalysis` |
