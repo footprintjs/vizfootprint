@@ -840,23 +840,23 @@ A `describe` lands one commit per slot, so undo and time travel carry the words 
 
 ### A cited phrase is its own link
 
-The phrase's own words are the control: a real button, so Tab reaches it and Enter or Space acts. What it does is what its ref does — a commit calls `onSeek`, a bookmark `onBookmark`, a saved selection `onSaved`, each with the id — and nothing else acts. **Pointing at a phrase or focusing it never moves the cursor**: the screen is shared with an agent, and a cursor that followed the pointer would move under it. It only tells the host, through the optional `onPoint(ref)` (then `onPoint(null)` when the pointer or the focus leaves), so a host can light up the cited chart; the cockpit and the studio do not wire `onPoint` yet.
+The phrase's own words are the control: a real button, so Tab reaches it and Enter or Space acts. What it does is what its ref does — a commit calls `onSeek`, a bookmark `onBookmark`, a saved selection `onSaved`, each with the id — and nothing else acts. **Pointing at a phrase or focusing it never moves the cursor**: the screen is shared with an agent, and a cursor that followed the pointer would move under it. It only tells the host, through the optional `onPoint(ref)`, so a host can light up the cited chart, and `onPoint(null)` once neither the pointer nor the focus is on the phrase: leaving with one while the other stays says nothing, and a phrase that unmounts or turns into plain words while pointed says `null` once. The cockpit and the studio do not wire `onPoint` yet.
 
-What the record says about the phrase is written beside it in words, from the `check` the session served on the ref (`src/session/claims/README.md`), never recomputed here; the sentence is part of the control's one accessible name, and nothing is announced when it changes.
+What the record says about the phrase is written beside it in words, from the `check` the session served on the ref (`src/session/claims/README.md`), never recomputed here; the sentence is part of the control's one accessible name, and nothing is announced when it changes. The sentence sits in its own element (`vzf-phrase-status`), which the stylesheet marks `user-select: none`, so selecting and copying the text gives the author's words alone; this relies on the browser honouring `user-select` (a page without the library's stylesheet copies the status too). A `cites` sentence that would only repeat the phrase — a `#s2` that cites `#s2` — is not drawn: the accessible name still reads it once, from a visually hidden copy. The other statuses are always drawn.
 
 | `check.status` | the phrase | the words beside it |
 |---|---|---|
 | (none: the record carries no claim, or an older wire) | a link | nothing — missing is shown as missing, never as "holds" |
 | `holds` | a link, solid underline | `holds at #s2` |
 | `differs` | a link, the author's words unchanged under a wavy mark | `record holds 3 at #s1` |
-| `cites` | a link | `cites #s1` (a saved selection: its name) |
+| `cites` | a link | `cites #s1` (a saved selection: its name); not drawn when the phrase is that very `#s1` |
 | `not-held` | plain words, no link | `cited #s9, not held` |
 | `off-branch` | plain words, no link | `cites #s5, on another path` |
 | `not-checked` | a link, dashed underline | `not checked: <why>`, one phrase per reason; a reason this build does not know reads `not checked` |
 
-Only `holds` says "holds at", and a number from the record is printed only where it differs from the words. A check whose status this build does not know is dropped by the adapter, so the phrase says nothing about the record rather than guess. The words are the author's: rendered as text, never as HTML, and never cut, however long.
+Only `holds` says "holds at", and a number from the record is printed only where it differs from the words. A check whose status this build does not know is dropped by the adapter, so the phrase says nothing about the record rather than guess; a reason is looked up among the table's own keys only, so `constructor` or `__proto__` reads `not checked`. The words are the author's: rendered as text, never as HTML, and never cut, however long.
 
-**"Here".** Pass `cursor={state.cursor}` (to `ProseText` or `NoteCell`) and a phrase whose cited commit is the cursor is marked `aria-current="true"` with a tint and a bar. A bookmark phrase knows its commit only from a served check. In a note or a chart's words served at the cursor the mark does not light: those words are served only at or after their own commit, which comes after every commit they cite, so seeking to the cited commit takes the words off the screen. It lights in a host that keeps the words on screen while the cursor moves (a reply panel, a pinned copy).
+**"Here".** The optional `cursor` prop (on `ProseText` and `PhraseLink`) is for a host that keeps words on screen while the cursor moves (a reply panel, a pinned copy); the built-in note, caption and summary never light it, because their words are served only at or after their own commit, which comes after every commit they cite. With it, a phrase that cites a commit, whose commit is `cursor`, is marked `aria-current="true"` with a tint and a bar. A bookmark or saved-selection phrase is never marked, whatever its check says.
 
 A commit or bookmark phrase carries `data-vzf-seek`, so Present mode leaves it working; a saved-selection phrase applies a selection, an act, and is paused with every other act.
 

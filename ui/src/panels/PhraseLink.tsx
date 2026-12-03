@@ -7,17 +7,28 @@
  * `onSaved` (each handed the ID). ONLY a click, Enter or Space acts. Pointing
  * at the phrase or focusing it never moves the cursor — the screen is shared
  * with an agent, and a cursor that followed the pointer would move under it;
- * it may only tell the host through `onPoint(ref)` (and `onPoint(null)` when
- * the pointer or the focus leaves), so a host can light up the cited chart.
+ * it may only tell the host through `onPoint(ref)`, so a host can light up
+ * the cited chart, and `onPoint(null)` once neither the pointer nor the focus
+ * is on it — including when the phrase unmounts or turns into plain words
+ * while pointed (`./usePointing.ts`).
  *
  * What the record says about the phrase is shown in WORDS beside it, from the
  * check the session served on the ref (`./phraseCheck.ts`, never recomputed
  * here), inside the control so its one accessible name carries the phrase and
- * the sentence. A target that is not held, or not on the words' path, leaves
- * the phrase as plain words with its sentence: nothing to go to. The phrase is
- * marked "here" (`aria-current="true"`) when the cursor stands at its cited
- * commit. Nothing is announced when a check changes: the sentence is part of
- * the name, read when a reader reaches it.
+ * the sentence. The sentence is its own element (`vzf-phrase-status`) that
+ * the stylesheet makes unselectable (`user-select: none`), so copying the text
+ * gives the author's words alone. A `cites` sentence that would only repeat
+ * the phrase (a `#s2` citing `#s2`) is not drawn: it stays in the name, read
+ * once, and hidden from the eye (`vzf-sr-only`). A target that is not held, or
+ * not on the words' path, leaves the phrase as plain words with its sentence:
+ * nothing to go to. Nothing is announced when a check changes: the sentence
+ * is part of the name, read when a reader reaches it.
+ *
+ * "Here" (`aria-current="true"`) marks a COMMIT ref whose commit is `cursor`;
+ * a bookmark or saved ref is never marked. `cursor` is for a host that keeps
+ * words on screen while the cursor moves (a reply panel); the built-in note,
+ * caption and summary never light it, because their words exist only at or
+ * after the commit that wrote them, which comes after everything they cite.
  *
  * A commit or bookmark phrase carries `data-vzf-seek` (it only navigates, so
  * Present mode leaves it working); a saved-selection phrase applies a
@@ -26,13 +37,16 @@
 import type { JSX, ReactNode } from 'react';
 import type { ProseRefView } from '../adapter/types.js';
 import { citedWords, phraseCheck } from './phraseCheck.js';
+import { usePointing } from './usePointing.js';
 
 export interface PhraseLinkProps {
   /** The ref the phrase cites (named `cited`: React keeps `ref` for itself). */
   readonly cited: ProseRefView;
   /** The phrase's words, as the text draws them. Rendered as given, never as HTML. */
   readonly children: ReactNode;
-  /** The commit the cursor stands at: the phrase is marked "here" when its cited position is that commit. */
+  /** The phrase as the reader sees it, when `children` is not a plain string (marked-up words): used only to keep the status from repeating it. */
+  readonly words?: string;
+  /** The commit the cursor stands at, for a host that keeps words on screen while it moves: a commit phrase citing it is marked "here". */
   readonly cursor?: string | null;
   /** Words for a commit (e.g. its label and intent), shown as the control's tooltip. */
   readonly describeCommit?: (commitId: string) => string | undefined;
@@ -43,9 +57,10 @@ export interface PhraseLinkProps {
   readonly onPoint?: (cited: ProseRefView | null) => void;
 }
 
-export function PhraseLink({ cited, children, cursor, describeCommit, onSeek, onBookmark, onSaved, onPoint }: PhraseLinkProps): JSX.Element {
-  const look = phraseCheck(cited);
-  const sentence = look.sentence !== undefined ? <span className="vzf-phrase-status"> ({look.sentence})</span> : null;
+export function PhraseLink({ cited, children, words, cursor, describeCommit, onSeek, onBookmark, onSaved, onPoint }: PhraseLinkProps): JSX.Element {
+  const look = phraseCheck(cited, words ?? (typeof children === 'string' ? children : undefined));
+  const pointing = usePointing(cited, look.linked, onPoint);
+  const sentence = look.sentence !== undefined ? <span className={look.echo ? 'vzf-phrase-status vzf-sr-only' : 'vzf-phrase-status'}> ({look.sentence})</span> : null;
   const targets = { 'data-ref-commit': cited.commit, 'data-ref-bookmark': cited.bookmark, 'data-ref-saved': cited.saved, 'data-check': look.tone };
   if (!look.linked) {
     return (
@@ -56,16 +71,14 @@ export function PhraseLink({ cited, children, cursor, describeCommit, onSeek, on
     );
   }
   // the tooltip names what a click reaches: a commit with its label (or the host's words for it), a bookmark or a saved selection by the name it carried
-  const words = cited.commit !== undefined ? (cited.label ?? describeCommit?.(cited.commit)) : undefined;
-  const title = cited.commit !== undefined ? `commit ${citedWords(cited)}${words !== undefined ? `: ${words}` : ''}` : citedWords(cited);
+  const about = cited.commit !== undefined ? (cited.label ?? describeCommit?.(cited.commit)) : undefined;
+  const title = cited.commit !== undefined ? `commit ${citedWords(cited)}${about !== undefined ? `: ${about}` : ''}` : citedWords(cited);
   const here = look.position !== undefined && look.position === cursor;
   const go = (): void => {
     if (cited.commit !== undefined) onSeek?.(cited.commit);
     else if (cited.saved !== undefined) onSaved?.(cited.saved);
     else if (cited.bookmark !== undefined) onBookmark?.(cited.bookmark);
   };
-  const point = (): void => onPoint?.(cited);
-  const leave = (): void => onPoint?.(null);
   return (
     <button
       type="button"
@@ -75,10 +88,7 @@ export function PhraseLink({ cited, children, cursor, describeCommit, onSeek, on
       aria-current={here ? 'true' : undefined}
       title={title}
       onClick={go}
-      onPointerEnter={point}
-      onPointerLeave={leave}
-      onFocus={point}
-      onBlur={leave}
+      {...pointing}
     >
       {children}
       {sentence}

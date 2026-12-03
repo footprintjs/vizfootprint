@@ -192,7 +192,7 @@ export interface ProseStatusView {
   readonly levels: readonly string[];
   /** What the words were written against (encodings, filters, columns, analysisId) — shown so a person can see why a slot went stale. */
   readonly basis?: Readonly<Record<string, unknown>>;
-  /** Spans of the text that point at a saved interaction (a commit, a bookmark or a saved selection, each by its id) — rendered as small anchors. Absent when there are none. */
+  /** Spans of the text that point at a saved interaction (a commit, a bookmark or a saved selection, each by its id) — each cited phrase is its own link (`PhraseLink`). Absent when there are none. */
   readonly refs?: readonly ProseRefView[];
 }
 

@@ -41,7 +41,7 @@ export interface ProseTextProps {
   readonly onBookmark?: (bookmarkId: string) => void;
   /** Pointing at (or focusing) a cited phrase: the ref, then `null` when it leaves. Never an act — the cursor does not move. */
   readonly onPoint?: (ref: ProseRefView | null) => void;
-  /** The commit the cursor stands at: a phrase citing it is marked "here". */
+  /** The commit the cursor stands at, for a host that keeps words on screen while it moves: a commit phrase citing it is marked "here". */
   readonly cursor?: string | null;
   /** Read `**bold**` and `` `code` `` as formatting instead of literal characters. Off by default — nothing else is ever formatted. */
   readonly markdown?: boolean;
@@ -139,7 +139,7 @@ export function ProseText({ text, refs = [], describeCommit, onSeek, onBookmark,
         piece.ref === undefined ? (
           <span key={i}>{marked(piece.from, piece.to)}</span>
         ) : (
-          <PhraseLink key={i} cited={piece.ref} cursor={cursor} describeCommit={describeCommit} onSeek={onSeek} onBookmark={onBookmark} onSaved={onSaved} onPoint={onPoint}>
+          <PhraseLink key={i} cited={piece.ref} words={map === null ? piece.text : cut(text, map, piece.from, piece.to).map((mark) => mark.text).join('')} cursor={cursor} describeCommit={describeCommit} onSeek={onSeek} onBookmark={onBookmark} onSaved={onSaved} onPoint={onPoint}>
             {marked(piece.from, piece.to)}
           </PhraseLink>
         ),

@@ -10,7 +10,13 @@
  *  - a ref with NO check (a record with no claim, an older wire) says nothing
  *    about the record: missing is shown as missing, never as "holds";
  *  - a `not-checked` whose reason this build does not know says "not checked"
- *    and guesses nothing more.
+ *    and guesses nothing more (a reason is looked up among the table's OWN
+ *    keys, so `constructor` or `__proto__` is a reason it does not know);
+ *  - a `cites` sentence that would only repeat the phrase (a `#s2` that cites
+ *    `#s2`) is `echo`: read in the phrase's name, not drawn a second time.
+ *
+ * "Here" belongs to a commit ref alone: `position` is the ref's own commit,
+ * never a check's `at` (a bookmark or saved ref names no commit of its own).
  */
 import type { ClaimCheckView, ProseRefView } from '../adapter/types.js';
 
@@ -35,8 +41,10 @@ export interface PhraseCheck {
   /** The words about the record, or undefined when the ref carries no check. */
   readonly sentence?: string;
   readonly tone: PhraseTone;
-  /** The commit the phrase's position stands at, when one is known (a commit ref's own id, or the check's `at`). */
+  /** The commit a commit ref names — the only position a phrase can stand "here" at. Absent for a bookmark or saved ref. */
   readonly position?: string;
+  /** True when the sentence would only repeat the phrase's own words: the phrase's name still says it, the screen does not. */
+  readonly echo?: true;
 }
 
 /** The thing a ref cites, in words: a commit by its id, a bookmark or a saved selection by the name it carried (else its id). */
@@ -46,11 +54,10 @@ export function citedWords(ref: ProseRefView): string {
   return ref.saved !== undefined ? `saved selection "${named}"` : `bookmark "${named}"`;
 }
 
-/** Read one ref's check into what its phrase shows. */
-export function phraseCheck(ref: ProseRefView): PhraseCheck {
+/** Read one ref's check into what its phrase shows; `words` is the phrase as the reader sees it (used only to spot an echo). */
+export function phraseCheck(ref: ProseRefView, words?: string): PhraseCheck {
   const check = ref.check;
-  const position = ref.commit ?? check?.at;
-  const at = position !== undefined ? { position } : {};
+  const at = ref.commit !== undefined ? { position: ref.commit } : {};
   if (check === undefined) return { linked: true, tone: 'quiet', ...at };
   const where = check.at !== undefined ? `#${check.at}` : citedWords(ref);
   switch (check.status) {
@@ -59,14 +66,14 @@ export function phraseCheck(ref: ProseRefView): PhraseCheck {
     case 'differs':
       return { linked: true, tone: 'differs', sentence: check.recorded !== undefined ? `record holds ${String(check.recorded)} at ${where}` : `the record differs at ${where}`, ...at };
     case 'cites':
-      return { linked: true, tone: 'cites', sentence: `cites ${where}`, ...at };
+      return { linked: true, tone: 'cites', sentence: `cites ${where}`, ...at, ...(words === where ? { echo: true as const } : {}) };
     case 'not-held':
       return { linked: false, tone: 'not-held', sentence: `cited ${citedWords(ref)}, not held` };
     case 'off-branch':
       return { linked: false, tone: 'off-branch', sentence: `cites ${where}, on another path` };
     default: {
       // `not-checked`, and any status a host hands over by hand that this build does not know
-      const reason = check.reason !== undefined ? REASON_WORDS[check.reason] : undefined;
+      const reason = check.reason !== undefined && Object.hasOwn(REASON_WORDS, check.reason) ? REASON_WORDS[check.reason] : undefined;
       return { linked: true, tone: 'not-checked', sentence: reason !== undefined ? `not checked: ${reason}` : 'not checked', ...at };
     }
   }

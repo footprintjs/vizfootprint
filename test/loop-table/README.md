@@ -378,7 +378,7 @@ Gaps by card: L2 0, L3 30, L4 0, new 32.
 - recorded: not applicable: pointing at a cited phrase is never an act on a screen shared with an agent: it tells the host (`ProseTextProps.onPoint`) and moves nothing (`ui/src/panels/PhraseLink.tsx`). Measured: nothing in the log, the stores or the path events; opt-in journal: nothing
 - reaches the agent: not applicable: pointing at a cited phrase is never an act on a screen shared with an agent: it tells the host (`ProseTextProps.onPoint`) and moves nothing (`ui/src/panels/PhraseLink.tsx`). Measured: acts page: unavailable (unsupported-value); recent acts: no new act; selection changes: unavailable before the gesture (unsupported-value); since: nothing moved; not told: point
 - the agent can do it: not applicable: pointing at a cited phrase is never an act on a screen shared with an agent: it tells the host (`ProseTextProps.onPoint`) and moves nothing (`ui/src/panels/PhraseLink.tsx`). Measured: no sequence of the port's tools reaches it: pointing is not an act a tool can make
-- shows on screen: not applicable: pointing at a cited phrase is never an act on a screen shared with an agent: it tells the host (`ProseTextProps.onPoint`) and moves nothing (`ui/src/panels/PhraseLink.tsx`). Measured: no tool call to show; a pointer and the focus on a cited phrase: the host is told 4 times, and nothing seeks
+- shows on screen: not applicable: pointing at a cited phrase is never an act on a screen shared with an agent: it tells the host (`ProseTextProps.onPoint`) and moves nothing (`ui/src/panels/PhraseLink.tsx`). Measured: no tool call to show; a pointer and the focus on a cited phrase: the host is told 2 times, and nothing seeks
 
 **`annotate`** Leave an annotation on a chart
 

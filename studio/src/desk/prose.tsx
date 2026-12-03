@@ -28,14 +28,12 @@ import { T } from './tokens.js';
  */
 export type DashboardWordsView = NonNullable<SessionViewState['dashboard']>;
 
-/** Where a cited phrase goes when it is clicked — the four resolvers, and the cursor that marks the phrase standing "here", in one bag. */
+/** Where a cited phrase goes when it is clicked — the four resolvers, in one bag. */
 export interface ProseAnchors {
   readonly describeCommit?: (commitId: string) => string | undefined;
   readonly onSeek?: (commitId: string) => void;
   readonly onBookmark?: (beatId: string) => void;
   readonly onSaved?: (savedId: string) => void;
-  /** The commit the cursor stands at: a phrase citing it is marked "here". */
-  readonly cursor?: string | null;
 }
 
 /** The author, as a tooltip — kind, who, which model. */

@@ -58,7 +58,7 @@ describe('a cited phrase, through the real path', () => {
     ]);
     const state = view.getState();
     const onSeek = vi.fn((id: string) => void view.seek(id));
-    render(<NoteCell note={state.notes![0]!} world={mentionWorldOf(state)} linkables={linkablesOf(state)} onDescribe={vi.fn()} onSeek={onSeek} cursor={state.cursor} />);
+    render(<NoteCell note={state.notes![0]!} world={mentionWorldOf(state)} linkables={linkablesOf(state)} onDescribe={vi.fn()} onSeek={onSeek} />);
     expect(screen.getByRole('button', { name: `8 (holds at #${at})` })).toBeTruthy();
     const differs = screen.getByRole('button', { name: `9 (record holds 8 at #${at})` });
     expect(differs.classList.contains('vzf-phrase-differs')).toBe(true);
@@ -89,7 +89,7 @@ describe('a cited phrase, through the real path', () => {
     const text = 'Three orders came from the South, and 3 is the count.';
     const { view, at } = await world(INLINE, { viewId: 'regions', field: 'region', value: 'South' }, text, (c) => [{ span: [38, 39], commit: c, claim: { measure: 'rows', value: 3 } }, { span: [0, 12], commit: c }]);
     const state = view.getState();
-    render(<NoteCell note={state.notes![0]!} world={mentionWorldOf(state)} linkables={linkablesOf(state)} onDescribe={vi.fn()} cursor={state.cursor} />);
+    render(<NoteCell note={state.notes![0]!} world={mentionWorldOf(state)} linkables={linkablesOf(state)} onDescribe={vi.fn()} />);
     expect(screen.getByRole('button', { name: `3 (holds at #${at})` })).toBeTruthy();
     expect(screen.getByRole('button', { name: `Three orders (cites #${at})` })).toBeTruthy(); // a ref with no claim, in a record that carries one
     cleanup();
@@ -97,7 +97,7 @@ describe('a cited phrase, through the real path', () => {
 
     const plain = await world(INLINE, { viewId: 'regions', field: 'region', value: 'South' }, text, (c) => [{ span: [0, 12], commit: c }]);
     const quiet = plain.view.getState();
-    render(<NoteCell note={quiet.notes![0]!} world={mentionWorldOf(quiet)} linkables={linkablesOf(quiet)} onDescribe={vi.fn()} cursor={quiet.cursor} />);
+    render(<NoteCell note={quiet.notes![0]!} world={mentionWorldOf(quiet)} linkables={linkablesOf(quiet)} onDescribe={vi.fn()} />);
     const button = screen.getByRole('button', { name: 'Three orders' }); // no check served: nothing is said, never "holds"
     expect(button.querySelector('.vzf-phrase-status')).toBeNull();
     plain.view.dispose();

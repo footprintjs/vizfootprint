@@ -18,15 +18,22 @@
  * | 8 | commit   | not-checked × each of 8 reasons | elsewhere       | nothing said                  | button, "(not checked: <the reason in words>)"                        |
  * | 9 | commit   | not-checked, reason unknown/absent | —            | —                             | button, "(not checked)", no guess                                     |
  * |10 | commit   | a status this build does not know (by hand) | —  | —                             | button, "(not checked)"                                               |
- * |11 | bookmark | none                            | at its commit   | numbered button               | button → onBookmark(id); no "here" (no position known without a check) |
- * |12 | bookmark | cites, at s3                    | at s3           | —                             | button, "(cites #s3)", here                                           |
+ * |11 | bookmark | none                            | at its commit   | numbered button               | button → onBookmark(id); never "here" (only a commit ref is)          |
+ * |12 | bookmark | cites, at s3                    | at s3           | —                             | button, "(cites #s3)", NOT here: the check's `at` is not the ref's own commit |
  * |13 | bookmark | not-held                        | —               | —                             | plain words, "(cited bookmark "Start", not held)"                     |
  * |14 | saved    | none                            | —               | numbered button               | button → onSaved(id), no `data-vzf-seek`, never "here"                |
  * |15 | saved    | cites (no position)             | —               | —                             | "(cites saved selection "coastal")"                                   |
  * |16 | any linked | —                             | —               | hover showed a tooltip        | hover/focus → onPoint(ref), leave/blur → onPoint(null); never onSeek  |
  * |17 | commit, bookmark / saved | —              | Present mode    | anchor kept / paused          | the phrase keeps / loses its tab stop (`../layout/VizCockpit.phrase.test.tsx`) |
  * |18 | commit   | holds, through a real session   | before/after a click | —                        | `./PhraseLink.session.test.tsx`                                       |
+ * |19 | commit, bookmark, saved | none / cites    | NO cursor passed | —                            | none is "here" (the guard: an absent position never equals an absent cursor) |
+ * |20 | saved    | cites with a stray `at` s3 (by hand) | at s3      | —                             | not "here"                                                            |
+ * |21 | commit   | not-checked, reason `constructor`, `toString`, `valueOf`, `hasOwnProperty`, `__proto__` | — | —     | "(not checked)": a reason is an own key of the table or unknown       |
+ * |22 | commit   | holds, inside a sentence        | —               | —                             | the status is its own `vzf-phrase-status` element (`user-select: none`); the author's text nodes are unchanged and in order |
+ * |23 | commit   | cites, the phrase IS `#s2`      | —               | —                             | the status is not drawn (`vzf-sr-only`), the name reads "#s2 (cites #s2)" once; other statuses always drawn |
+ * |24 | any linked | —                             | —               | —                             | pointer and focus counted apart: `null` only when both left; unmount or turning plain while pointed says `null` once |
  */
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { CHECK_STATUSES, NOT_CHECKED_REASONS } from 'vizfootprint/prose';
@@ -113,6 +120,76 @@ describe('the phrase is the control', () => {
   });
 });
 
+describe('row 24: pointing is told once it begins and once it ends', () => {
+  const cited = commit({ status: 'holds', recorded: 8, at: 's2' });
+  const phrase = (onPoint: (r: ProseRefView | null) => void, ref: ProseRefView = cited) => (
+    <PhraseLink cited={ref} onPoint={onPoint}>
+      eight
+    </PhraseLink>
+  );
+
+  it('the pointer leaving while the focus stays says nothing; the focus leaving then says null', () => {
+    const onPoint = vi.fn();
+    render(phrase(onPoint));
+    const button = screen.getByRole('button');
+    fireEvent.focus(button);
+    fireEvent.pointerEnter(button);
+    fireEvent.pointerLeave(button);
+    expect(onPoint.mock.calls).toEqual([[cited]]);
+    fireEvent.blur(button);
+    expect(onPoint.mock.calls).toEqual([[cited], [null]]);
+  });
+
+  it('the focus leaving while the pointer stays says nothing; the pointer leaving then says null', () => {
+    const onPoint = vi.fn();
+    render(phrase(onPoint));
+    const button = screen.getByRole('button');
+    fireEvent.pointerEnter(button);
+    fireEvent.focus(button);
+    fireEvent.blur(button);
+    expect(onPoint.mock.calls).toEqual([[cited]]);
+    fireEvent.pointerLeave(button);
+    expect(onPoint.mock.calls).toEqual([[cited], [null]]);
+    fireEvent.pointerLeave(button); // a second leave of a way already gone says nothing more
+    expect(onPoint).toHaveBeenCalledTimes(2);
+  });
+
+  it('a phrase that unmounts while pointed says null once; one that was not pointed says nothing', () => {
+    const onPoint = vi.fn();
+    const { unmount } = render(phrase(onPoint));
+    fireEvent.pointerEnter(screen.getByRole('button'));
+    unmount();
+    expect(onPoint.mock.calls).toEqual([[cited], [null]]);
+    const quiet = vi.fn();
+    render(phrase(quiet)).unmount();
+    expect(quiet).not.toHaveBeenCalled();
+  });
+
+  it('a phrase that turns into plain words while pointed (its target no longer held) says null once, to the host that heard the ref', () => {
+    const first = vi.fn();
+    const now = vi.fn();
+    const { rerender } = render(phrase(first));
+    const button = screen.getByRole('button');
+    fireEvent.focus(button);
+    fireEvent.pointerEnter(button);
+    const gone = commit({ status: 'not-held' });
+    rerender(phrase(now, gone));
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(first.mock.calls).toEqual([[cited], [null]]);
+    expect(now).not.toHaveBeenCalled();
+    rerender(phrase(now, cited)); // a link again: nothing is pointed, nothing is said
+    expect(now).not.toHaveBeenCalled();
+    expect(first).toHaveBeenCalledTimes(2);
+  });
+
+  it('turning plain while not pointed says nothing', () => {
+    const onPoint = vi.fn();
+    const { rerender } = render(phrase(onPoint));
+    rerender(phrase(onPoint, commit({ status: 'off-branch', at: 's2' })));
+    expect(onPoint).not.toHaveBeenCalled();
+  });
+});
+
 describe('what the record says, in words', () => {
   it('rows 3–7: each status reads as its own sentence; a target not held or not on the path is plain words, not a control', () => {
     const cases: readonly [ClaimCheckView, string, boolean][] = [
@@ -169,6 +246,79 @@ describe('what the record says, in words', () => {
     expect(root.tagName).toBe('BUTTON');
   });
 
+  it('row 21: a reason named like something every object inherits reads "not checked", never JavaScript source', () => {
+    for (const reason of ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__']) {
+      const root = draw(commit({ status: 'not-checked', reason } as unknown as ClaimCheckView));
+      expect(root.querySelector('.vzf-phrase-status')!.textContent, reason).toBe(' (not checked)');
+      cleanup();
+    }
+  });
+
+  it("row 22: the status is its own element, kept out of a copy, and the author's text nodes are unchanged and in order", () => {
+    const text = 'There are 8 formal dresses, not 9 of them.';
+    const { container } = render(
+      <ProseText
+        text={text}
+        refs={[
+          { span: [10, 11], commit: 's2', check: { status: 'holds', recorded: 8, at: 's2' } },
+          { span: [32, 33], commit: 's2', check: { status: 'differs', recorded: 8, at: 's2' } },
+        ]}
+      />,
+    );
+    const status = [...container.querySelectorAll('.vzf-phrase-status')];
+    expect(status.map((el) => [el.tagName, el.textContent])).toEqual([
+      ['SPAN', ' (holds at #s2)'],
+      ['SPAN', ' (record holds 8 at #s2)'],
+    ]);
+    for (const el of status) expect([...el.childNodes].every((node) => node.nodeType === Node.TEXT_NODE)).toBe(true); // only its own words, nothing of the author's inside it
+    const authors: string[] = [];
+    const walk = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    for (let node = walk.nextNode(); node !== null; node = walk.nextNode()) if (node.parentElement?.closest('.vzf-phrase-status') == null) authors.push(node.textContent!);
+    expect(authors).toEqual(['There are ', '8', ' formal dresses, not ', '9', ' of them.']);
+    // the copy rule the README names: the stylesheet makes the status unselectable
+    const css = readFileSync(process.cwd().endsWith('/ui') ? 'src/styles.css' : 'ui/src/styles.css', 'utf8');
+    expect(/\.vzf-phrase-status \{[^}]*\buser-select: none;/.test(css)).toBe(true);
+  });
+
+  it('row 23: a `#s2` that only cites `#s2` does not draw the echo; its name reads it once', () => {
+    const { container } = render(<ProseText text="see #s2 here" refs={[{ span: [4, 7], commit: 's2', check: { status: 'cites', at: 's2' } }]} />);
+    const button = screen.getByRole('button', { name: '#s2 (cites #s2)' });
+    const status = button.querySelector('.vzf-phrase-status')!;
+    expect(status.classList.contains('vzf-sr-only')).toBe(true);
+    expect(button.querySelectorAll('.vzf-phrase-status')).toHaveLength(1);
+    expect(container.textContent!.match(/cites #s2/g)).toHaveLength(1);
+    cleanup();
+    // marked-up words: the phrase as the reader sees it is still `#s2`
+    render(<ProseText markdown text="see **#s2** here" refs={[{ span: [4, 11], commit: 's2', check: { status: 'cites', at: 's2' } }]} />);
+    expect(screen.getByRole('button', { name: '#s2 (cites #s2)' }).querySelector('.vzf-sr-only')).not.toBeNull();
+    cleanup();
+    // the other statuses are drawn even when the phrase is the commit's own mention
+    for (const check of [
+      { status: 'holds', recorded: 2, at: 's2' },
+      { status: 'differs', recorded: 2, at: 's2' },
+      { status: 'not-checked', at: 's2' },
+      { status: 'not-held' },
+      { status: 'off-branch', at: 's2' },
+    ] as const) {
+      const root = draw(commit(check), null, '#s2');
+      expect(root.querySelector('.vzf-phrase-status')!.classList.contains('vzf-sr-only'), check.status).toBe(false);
+      cleanup();
+    }
+    // other words citing it keep their drawn status
+    expect(draw(commit({ status: 'cites', at: 's2' }), null, 'the start').querySelector('.vzf-sr-only')).toBeNull();
+    cleanup();
+    // marked-up children: the phrase is known only from `words`; without it nothing is assumed and the status is drawn
+    const marked = (words?: string) =>
+      render(
+        <PhraseLink cited={commit({ status: 'cites', at: 's2' })} words={words}>
+          <strong>#s2</strong>
+        </PhraseLink>,
+      ).container.querySelector('.vzf-phrase-status')!;
+    expect(marked().classList.contains('vzf-sr-only')).toBe(false);
+    cleanup();
+    expect(marked('#s2').classList.contains('vzf-sr-only')).toBe(true);
+  });
+
   it('honesty: only `holds` says "holds at", and a number from the record is printed only where it differs from the words', () => {
     for (const status of CHECK_STATUSES) {
       // every status handed a recorded number by hand: only the two that are about a count may print it
@@ -207,7 +357,29 @@ describe('"here": the cursor stands at the cited commit', () => {
     expect(here(draw({ span: [0, 1], commit: 's5', check: { status: 'off-branch', at: 's5' } }, 's5'))).toBe(false);
   });
 
-  it('rows 11–15: a bookmark is here only when its check names its position; a saved selection never is', () => {
+  it('row 19: with no cursor passed, no commit, bookmark or saved phrase is "here"', () => {
+    const refs: readonly ProseRefView[] = [
+      { span: [0, 1], commit: 's2' },
+      { span: [0, 1], commit: 's2', check: { status: 'holds', recorded: 8, at: 's2' } },
+      { span: [0, 1], bookmark: 'b1', label: 'Start' },
+      { span: [0, 1], bookmark: 'b1', label: 'Start', check: { status: 'cites', at: 's3' } },
+      { span: [0, 1], saved: 'p1', label: 'coastal' },
+      { span: [0, 1], saved: 'p1', label: 'coastal', check: { status: 'cites' } },
+    ];
+    for (const ref of refs) {
+      const root = draw(ref);
+      expect(root.hasAttribute('aria-current'), JSON.stringify(ref)).toBe(false);
+      expect(root.classList.contains('vzf-phrase-here')).toBe(false);
+      cleanup();
+    }
+  });
+
+  it('row 20: a saved selection with a stray `at` at the cursor is not "here"', () => {
+    const root = draw({ span: [0, 1], saved: 'p1', label: 'coastal', check: { status: 'cites', at: 's3' } }, 's3');
+    expect(root.hasAttribute('aria-current')).toBe(false);
+  });
+
+  it('rows 11–15: only a commit ref can be "here": a bookmark never is, even when its check names the cursor; a saved selection never is', () => {
     const onBookmark = vi.fn();
     const { container } = render(
       <PhraseLink cited={{ span: [0, 1], bookmark: 'b1', label: 'Start' }} cursor="s3" onBookmark={onBookmark}>
@@ -221,7 +393,7 @@ describe('"here": the cursor stands at the cited commit', () => {
     expect(onBookmark).toHaveBeenCalledWith('b1');
     cleanup();
     const cited = draw({ span: [0, 1], bookmark: 'b1', label: 'Start', check: { status: 'cites', at: 's3' } }, 's3');
-    expect(cited.getAttribute('aria-current')).toBe('true');
+    expect(cited.hasAttribute('aria-current')).toBe(false);
     expect(cited.querySelector('.vzf-phrase-status')!.textContent).toBe(' (cites #s3)');
     cleanup();
     expect(draw({ span: [0, 1], bookmark: 'b1', label: 'Start', check: { status: 'not-held' } }, 's3').textContent).toBe('eight formal dresses (cited bookmark "Start", not held)');

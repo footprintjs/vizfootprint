@@ -54,7 +54,7 @@ export function useNoteCells(input: {
   const describeNote = (id: string, slot: 'title' | 'caption', record: Readonly<Record<string, unknown>> | null) =>
     view.describe(`note:${id}`, slot, record, record === null ? `clear the ${slot} of note ${id}` : `write note ${id}`);
 
-  const shared = { world, linkables, readOnly, by, describeCommit: anchors.describeCommit, onSeek: anchors.onSeek, onBookmark: anchors.onBookmark, onSaved: anchors.onSaved, cursor: anchors.cursor };
+  const shared = { world, linkables, readOnly, by, describeCommit: anchors.describeCommit, onSeek: anchors.onSeek, onBookmark: anchors.onBookmark, onSaved: anchors.onSaved };
   const saved = new Set((state.notes ?? []).map((n) => n.id));
 
   const cells: CockpitChart[] = [

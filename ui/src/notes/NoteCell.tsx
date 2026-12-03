@@ -50,8 +50,6 @@ export interface NoteCellProps {
   readonly describeCommit?: (commitId: string) => string | undefined;
   /** Pointing at (or focusing) a cited phrase: the ref, then `null` when it leaves. Never an act — the cursor does not move. */
   readonly onPoint?: (ref: ProseRefView | null) => void;
-  /** The commit the cursor stands at (`state.cursor`): a phrase citing it is marked "here". */
-  readonly cursor?: string | null;
   /** Present mode: the words stay, the doors close. */
   readonly readOnly?: boolean;
   readonly className?: string;
@@ -71,7 +69,7 @@ export function noteRecord(text: string, refs: readonly { readonly span: readonl
 
 const GLYPH: Record<Linkable['kind'], string> = { saved: '💾', bookmark: '⚑', selection: '◎', commit: '#' };
 
-export function NoteCell({ note, world, linkables, by, onDescribe, fresh = false, onDiscard, onSeek, onBookmark, onSaved, describeCommit, onPoint, cursor, readOnly = false, className }: NoteCellProps): JSX.Element {
+export function NoteCell({ note, world, linkables, by, onDescribe, fresh = false, onDiscard, onSeek, onBookmark, onSaved, describeCommit, onPoint, readOnly = false, className }: NoteCellProps): JSX.Element {
   const title = note.prose.find((p) => p.slot === 'title');
   const caption = note.prose.find((p) => p.slot === 'caption');
   const [editing, setEditing] = useState(fresh);
@@ -189,7 +187,7 @@ export function NoteCell({ note, world, linkables, by, onDescribe, fresh = false
           {caption !== undefined ? (
             <div className={`vzf-note-body${caption.status === 'stale' ? ' vzf-note-stale' : ''}`}>
               {/* the light marks a model writes (**bold**, `code`) are formatting here too — a reply added to the dashboard reads the way it read in the panel */}
-              <ProseText markdown text={caption.text} refs={caption.refs} describeCommit={describeCommit} onSeek={onSeek} onBookmark={onBookmark} onSaved={onSaved} onPoint={onPoint} cursor={cursor} />
+              <ProseText markdown text={caption.text} refs={caption.refs} describeCommit={describeCommit} onSeek={onSeek} onBookmark={onBookmark} onSaved={onSaved} onPoint={onPoint} />
             </div>
           ) : (
             <div className="vzf-note-body vzf-soft">(no words yet)</div>

@@ -2614,7 +2614,7 @@
 :where(.vzf) .vzf-phrase-not-checked { text-decoration-style: dashed; text-decoration-color: var(--vzf-ink-soft); }
 :where(.vzf) .vzf-phrase-plain { cursor: text; text-decoration: none; }
 :where(.vzf) .vzf-phrase-here { background: var(--vzf-brand-tint); box-shadow: inset 0 -2px 0 var(--vzf-brand); } /* the cursor stands at the cited commit: a tint AND a bar, beside aria-current */
-:where(.vzf) .vzf-phrase-status { font-size: 0.8em; color: var(--vzf-ink-soft); text-decoration: none; display: inline-block; }
+:where(.vzf) .vzf-phrase-status { font-size: 0.8em; color: var(--vzf-ink-soft); text-decoration: none; display: inline-block; -webkit-user-select: none; user-select: none; } /* not part of a copy: the text copies as the author wrote it */
 :where(.vzf) .vzf-phrase-differs .vzf-phrase-status { color: var(--vzf-clay); }
 
 :where(.vzf) .vzf-editor-draft { font-size: 13px; padding: 6px 8px; border-left: 3px solid #0e6f69; background: rgba(14, 111, 105, 0.06); margin: 2px 0; }

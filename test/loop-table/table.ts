@@ -224,7 +224,7 @@ export const TABLE: readonly Row[] = [
     na(POINTING_A_PHRASE, 'nothing in the log, the stores or the path events; opt-in journal: nothing'),
     na(POINTING_A_PHRASE, 'acts page: unavailable (unsupported-value); recent acts: no new act; selection changes: unavailable before the gesture (unsupported-value); since: nothing moved; not told: point'),
     na(POINTING_A_PHRASE, 'no sequence of the port\'s tools reaches it: pointing is not an act a tool can make'),
-    na(POINTING_A_PHRASE, 'no tool call to show; a pointer and the focus on a cited phrase: the host is told 4 times, and nothing seeks')),
+    na(POINTING_A_PHRASE, 'no tool call to show; a pointer and the focus on a cited phrase: the host is told 2 times, and nothing seeks')),
   row('annotate', 'Leave an annotation on a chart',
     yes('1 commit by user, with the reason; opt-in journal: annotate by user'),
     yes('acts page: annotate by user; recent acts: annotate by user; selection changes: none; since: time, paths moved; the default port alone does not tell it (since does not say look at the top right); the opt-in acts page, recent acts do'),

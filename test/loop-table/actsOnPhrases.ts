@@ -34,7 +34,6 @@ async function onPhrase(world: World, gesture: (phrase: HTMLElement) => void): P
       onDescribe: async () => ({ ok: true as const }),
       onSeek: (commitId: string) => void seeks.push(world.store.seek(commitId)),
       onPoint: () => void (pointed += 1),
-      cursor: state.cursor,
     }),
   );
   gesture(need(container.querySelector<HTMLElement>('button.vzf-phrase[data-ref-commit="s1"]'), 'the cited phrase'));

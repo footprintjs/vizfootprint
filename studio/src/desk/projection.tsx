@@ -126,7 +126,7 @@ export function useDeskProjection(input: {
       .catch((e: unknown) => setNotice(`the picture was not saved: ${e instanceof Error ? e.message : String(e)}`));
   };
 
-  const anchors: ProseAnchors = { describeCommit, onSeek: view.seek, onBookmark: seekBookmark, onSaved: applyPicture, cursor: state.cursor };
+  const anchors: ProseAnchors = { describeCommit, onSeek: view.seek, onBookmark: seekBookmark, onSaved: applyPicture };
 
   const words = (viewId: string): ReactNode => <ProseLines lines={proseOf(viewId)} anchors={anchors} />;
 
