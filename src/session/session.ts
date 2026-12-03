@@ -2508,15 +2508,7 @@ class InteractionSessionImpl implements InteractionSession {
   private travelledSets(graph: LinkGraph): TravelledSets {
     if (this.runtime.relations.length === 0) return NO_TRAVEL; // no relation declared: no edge carries `via` (`currentGraph` writes it from these alone), so nothing travels
     const extents = this.extentsHere(); // the rows this position names: its commit's stamp, or every landed row at the head
-    const key = travelPositionKey({
-      cursor: this._cursor,
-      extents,
-      links: this.activeLinkCommits.values(),
-      live: this.activeFilterCommits.entries(),
-      cleared: [...this.clearedFilters].map(([from, rec]) => [from, rec.landedBy] as const),
-      versions: this.versionsNow(),
-      writes: this.travelWrites,
-    });
+    const key = this.positionKey(extents);
     if (this.travelMemo?.key === key) return this.travelMemo.sets;
     const bySource = new Map<string, LinkGraph['edges'][number][]>(); // only an edge that carries a relation and reaches can travel (`travelOf`'s own first test)
     for (const e of graph.edges) {
@@ -2539,6 +2531,19 @@ class InteractionSessionImpl implements InteractionSession {
     for (const [from, rec] of this.clearedFilters) take(from, rec.landedBy, rec.clause);
     this.travelMemo = { key, sets: out };
     return out;
+  }
+
+  /** Every input one position's derived answers depend on, as one key (`./travelPosition.ts`). */
+  private positionKey(extents = this.extentsHere()): string {
+    return travelPositionKey({
+      cursor: this._cursor,
+      extents,
+      links: this.activeLinkCommits.values(),
+      live: this.activeFilterCommits.entries(),
+      cleared: [...this.clearedFilters].map(([from, rec]) => [from, rec.landedBy] as const),
+      versions: this.versionsNow(),
+      writes: this.travelWrites,
+    });
   }
 
   /** Write one {@link TravelRecord}, and count the write — a position's kept travel is keyed by the count ({@link travelledSets}). */
