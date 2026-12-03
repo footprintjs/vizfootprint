@@ -49,22 +49,23 @@ A record's `refs` are spans of its text that point at a commit, a bookmark, or a
 
 ## Claims
 
-A ref may carry a **claim**: the number its words state about the position the ref cites. A claim is stored in the `describe` commit beside the ref; whether the record holds it is never stored, it is derived at every read (the `check`, below).
+A ref that cites a **commit** may carry a **claim**: the number its words state about that commit. A claim is made about a commit, never about a bookmark: a bookmark is a name that can move (minted again under the same id, restored under another, pointing elsewhere in another session), so a claim on one could be read at a moment its words never cited. A claim is stored in the `describe` commit beside the ref; whether the record holds it is never stored, it is derived at every read (the `check`, below).
 
 ```ts
 refs: [{ span: [10, 11], commit: 's4', claim: { measure: 'rows', value: 8 } }]   // "There are 8 formal dresses."
 ```
 
-**`rows`** is the only measure: the rows selected at the cited position with every filter then in force, of the named table or of the dashboard's only table. `measure` is the discriminant; each measure has one reader, in its own file (`../session/claims/`). The word "claim" here is the number on a ref; `levels` (`CLAIM_LEVELS`) is a different thing, the kind of claim a whole record makes.
+**`rows`** is the only measure: the rows selected at the cited commit with every filter then in force, of the named table or of the dashboard's only table — the whole-dashboard count (`selectedRows`), not one chart's: a filter on a column the table lacks is dropped, as on the screen, and a filter that reaches the table only by travelling a relation is not applied (a chart on that table the relation reaches does apply it). `measure` is the discriminant; each measure has one reader, in its own file (`../session/claims/`). The word "claim" here is the number on a ref; `levels` (`CLAIM_LEVELS`) is a different thing, the kind of claim a whole record makes.
 
 The door (`validate.ts`, rules in `claimDoor.ts`) refuses, each in its own sentence, and prints no text the caller sent:
 
 - a claim that is not a record `{ measure, value, table? }`;
+- a claim on a ref to a bookmark: the sentence says to cite the commit the bookmark marks, and names it when the store holds the bookmark (`claim-bookmark`);
 - a claim on a ref to a saved selection, which has no position to count at;
 - a `measure` that is not one of `CLAIM_MEASURES`;
 - a `value` that is not a whole number from 0 to 2^53 − 1;
 - a `table` that is not a name, or that the dashboard does not hold; and no `table` on a dashboard with more than one;
-- a span whose digits disagree with the value. **The digit rule** (`claim.ts` · `spanDigitsAgree`): a digit is any Unicode decimal digit (0–9, Arabic-Indic `٣`, Persian `۳`, full-width `３`, Devanagari …), read by its numeric value. A `,`, a space, a no-break space or a thin space joins two runs of digits only when it stands between a digit and a run of exactly three digits, so `1,204` and `1 204` are 1204; anywhere else it ends the run, so `8 9` is 8 and 9 and `in 2024 12 orders` holds 2024 and 12. If the span holds one or more runs, one must equal `value`. A span with no digit is accepted ("three orders" may carry a claim of 3): the library does not read words, and nothing else in the text is parsed.
+- a span whose digits disagree with the value. **The digit rule** (`claim.ts` · `spanDigitsAgree`): a digit is any Unicode decimal digit (0–9, Arabic-Indic `٣`, Persian `۳`, full-width `３`, Devanagari …), read by its numeric value. Six grouping separators, and only these (`claim.ts` · `GROUPING_SEPARATORS`), join two runs of digits, and only when one stands between a digit and a run of exactly three digits: comma `,` (U+002C), space (U+0020), no-break space (U+00A0), thin space (U+2009), narrow no-break space (U+202F, what `Intl.NumberFormat('fr-FR')` writes: `1 204`) and Arabic thousands separator (U+066C, what `ar-EG` writes: `١٬٢٠٤`). So `1,204` and `1 204` are 1204; anywhere else a separator ends the run, so `8 9` is 8 and 9 and `in 2024 12 orders` holds 2024 and 12; and nothing else groups — a period does not, so `1.204` is 1 and 204. If the span holds one or more runs, one must equal `value`. A span with no digit is accepted ("three orders" may carry a claim of 3): the library does not read words, and nothing else in the text is parsed.
 
 A person and an agent write a claim through the same door; the commit's cause says who.
 
@@ -75,7 +76,7 @@ A person and an agent write a claim through the same door; the commit's cause sa
 | `holds` | the count was read from the record at `at` and equals `value`; `recorded` is that count |
 | `differs` | read, and not equal; `recorded` is what the record holds |
 | `cites` | a ref with no claim whose target is held |
-| `not-held` | the cited commit, bookmark or saved selection is not held any more |
+| `not-held` | the cited commit, bookmark or saved selection is not held any more (a bookmark or a saved selection only on a ref with no claim) |
 | `off-branch` | the cited position is not on the lineage of the words |
 | `not-checked` | the count was not read at that position; `reason` says why (`NOT_CHECKED_REASONS`) |
 
@@ -89,7 +90,7 @@ See the build order on the Interaction Grammar page.
 
 ## Files
 
-`types.ts` the vocabulary · `claim.ts` a ref's claim, its check and the digit rule · `claimDoor.ts` the claim's door rules · `sentences.ts` templates · `validate.ts` the validator, both doors · `status.ts` staleness, the construction line, and the served checks
+`types.ts` the vocabulary · `claim.ts` a ref's claim, its check, the digit rule and the door's whole rule for a stored claim (`storedClaimReadable`) · `claimDoor.ts` the claim's door rules · `sentences.ts` templates · `validate.ts` the validator, both doors · `status.ts` staleness, the construction line, and the served checks
 
 ## Shipped after the first cut
 

@@ -15,7 +15,11 @@ export type ClaimMeasure = (typeof CLAIM_MEASURES)[number];
  * position.
  *
  * `rows`: the rows selected at the cited commit with every filter then in
- * force, of the named table or of the dashboard's only table.
+ * force, of the named table or of the dashboard's only table — the
+ * whole-dashboard count (`selectedRows`), not one chart's: a filter on a
+ * column the table lacks is dropped, as on the screen, and a filter that
+ * reaches the table only by travelling a relation is not applied (a chart on
+ * that table the relation reaches does apply it).
  */
 export interface ProseClaim {
   /** One of {@link CLAIM_MEASURES}: the type follows the list, so a second measure is one word there, not an edit here. */

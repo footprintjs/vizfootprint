@@ -169,8 +169,11 @@ now* — not an absence.
 
 **A phrase's number, checked.** A ref in a `describe` record may carry a
 claim, `{ measure: 'rows', value, table? }`: the number its words state about
-the commit or bookmark it cites — the rows selected there with every filter
-then in force. The agent writes it through `viz.dispatch` like any other part
+the COMMIT it cites — the rows selected there with every filter then in force
+(the whole-dashboard count: a filter on a column the table lacks is dropped, as
+on the screen, and a filter that reaches the table only across a relation is not
+applied). A claim on a bookmark is refused, and the sentence names the commit
+the bookmark marks, to cite instead. The agent writes it through `viz.dispatch` like any other part
 of the record, through the same door a person uses, and the commit's cause
 says who wrote it. Every read then serves `check` on each ref of that record —
 in `described` and in `viz.whats_here` (`views[].prose`, `dashboard.prose`,
@@ -183,7 +186,7 @@ per-read limit: [`../session/claims/README.md`](../session/claims/README.md).
 
 A check is CONTENT: it is part of what an answer's name (`since.madeFrom`,
 below) is made from. So a check can move while the words and the cursor stay
-(the cited bookmark forgotten in another session, the source refreshed), and
+(a bookmark cited beside a claim forgotten in another session, the source refreshed), and
 that is another answer. Asked `since` a position the port has served one
 answer at, the delta carries the part whose check moved, and both forms of
 `applySurfaceDelta` rebuild the answer read now. A position without a read
