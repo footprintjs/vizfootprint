@@ -2779,7 +2779,7 @@ class InteractionSessionImpl implements InteractionSession {
    * (`viewClauses` · `version-moved`). Notes nothing: a fold at a read door is
    * a projection, and a projection does not spend the ledger.
    */
-  private async retravelStale(forAct = false): Promise<void> {
+  private async retravelStale(forAct?: string): Promise<void> {
     const now = this.versionsNow();
     const stale = (commitId: string): boolean => {
       const rec = this.travelledByCommit.get(commitId);
@@ -2796,9 +2796,11 @@ class InteractionSessionImpl implements InteractionSession {
         continue;
       }
       // a stamped source only appends: extend the fold, or fold it again (`./nearFold.ts` · `growStep`). An act's door
-      // reads for the commit it is about to land — the head, stamped with every landed row — not for the cursor it stands on
+      // reads for the commit it is about to land — the head, stamped with every landed row — not for the cursor it stands
+      // on; the selection its own view holds is not read there (the act replaces it), so it is not folded that far
+      if (from === forAct) continue;
       const rec = this.travelledByCommit.get(commitId);
-      const step = growStep(rec, now, table, forAct ? landed : (this.extentHere(table) ?? landed));
+      const step = growStep(rec, now, forAct !== undefined ? landed : (this.extentHere(table) ?? landed));
       if (step.kind === 'skip') continue;
       const marks = [...this.stampsSince(commitId, table), ...step.marks];
       this.noteTravel(commitId, await this.foldTravel(from, clause, { ...(step.kind === 'extend' ? { prev: rec } : {}), to: step.to, marks }));
@@ -2874,7 +2876,7 @@ class InteractionSessionImpl implements InteractionSession {
    * not travel is one consumer's reading, not the gesture.
    */
   private async travelFor(viewId: string, clause: PredicateClause, verb: DispatchVerb): Promise<{ readonly clause: PredicateClause; readonly travel: TravelRecord }> {
-    await this.retravelStale(true);
+    await this.retravelStale(viewId); // the act lands on `viewId`
     const landed = this.landedRows(this.tableFor(viewId)); // the extent the commit this act lands will be stamped with
     const travel = await this.foldTravel(viewId, clause, landed === undefined ? undefined : { to: landed, marks: [] });
     this.travelOf(viewId, clause, travel.near, { edges: this.currentGraph().edges, reach: () => this.tableReachAt(), extents: undefined }, (sentence) => { // only the refusals are read here; the commit this act lands is the head

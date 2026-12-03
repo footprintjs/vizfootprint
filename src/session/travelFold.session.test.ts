@@ -16,6 +16,9 @@
  * | E4 the consumer table re-lands after the fold reached a later commit; a door at the brush | — | folded again from zero, still reaching the later commit: a synchronous read there keeps the 6-row answer, live and replayed |
  * | E5 a log whose commits name no extent, replayed onto a growing table; a row arrives, a door at the head; the same log on a dashboard with no relation | — | every position reads every landed row; the door extends the fold and the head holds the new row; nothing travels, nothing asked |
  * | E6 an act from a commit behind the head after rows arrived | — | the act's door folds for the new head (every landed row), not for the cursor |
+ * | E7 one scan per reply: a door at the head counts at every stamp on its own lineage; a commit on another branch, stamped between two kept counts, is read synchronously | live (1b82af4): three values beside a count of two rows | the lineage reads exactly, as the replay; the other branch serves the earlier kept position's values AND count (the window), then after a door there the exact answer — never a mix |
+ * | E8 a brush on a formula column of a growing source; a refresh drops the formula, the formula is defined again (it selects nothing) | live (1b82af4): no values beside a count of 2 kept from the earlier scan | live: no values and 0 rows at every position — every count rebuilt from the scan its values come from. Pinned, NOT fixed: the replay folds the brush at its own commit's columns and serves it untravelled (`e48375f` on) |
+ * | E9 a brush, rows arrive, a later commit, more rows, then a second brush on the same chart replaces the first | the walk's door for the second brush folded the first over the new head too | the first is folded exactly to its last in-force stamp (5), the second to its own (6) — the walk as the replay (white-box: `travelledByCommit`) |
  * | N1 a source table with two relations on two near columns | travels on both | travels on both (pinned: folding one near column fails it) |
  * | F1 a brush on a column a formula landed on the source, then a replay | equal | equal (pinned: a replay that folds before it re-performs the formula fails it) |
  * | P1 the last landing is on a branch the head is not on; replay, seek there | — | the walk's set (the pass folds the last landing too) |
@@ -224,6 +227,95 @@ describe('E a growing table: how far a fold reaches, and when it is folded again
     const g = (await buildDashboardAsync(plain, { sources: [carrier] })).createSession();
     expect((await g.replay(serializeLog(s.log.records))).ok).toBe(true);
     expect(g.clausesFor('R~L')).toEqual([{ from: 'A', response: 'filter', clause: { kind: 'interval', field: 'units', value: [20, 40] } }]);
+  });
+
+  /** What `R~L` holds at the cursor: each travelled clause's values beside the rows it was folded from. */
+  const served = (s: InteractionSession): unknown => s.clausesFor('R~L').map((c) => [c.clause.kind === 'match' ? c.clause.values : c.clause.value, c.via?.rows]);
+
+  it('E7 ONE SCAN PER REPLY: a door at the head counts at every stamp of its own lineage, so a seek back reads exactly; a commit on another branch, between two kept counts, serves the earlier one\'s values with its count (the window), never a mix', async () => {
+    const { carrier, land } = carrierOf({ sales: FIRST });
+    const d = growingDef();
+    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const s = dash.createSession();
+    const link = (response: string): Promise<string> => act(s, { verb: 'link', source: 'R~L', kind: 'point', target: 'A', response, cause } as DispatchAction);
+    const g: Row = { id: 'g', units: 35, k: 'k1' };
+    const s1 = await act(s, brush([20, 40])); // stamped 4: b, d
+    land('sales', [...FIRST, MORE[0]!]);
+    await dash.refresh(['sales']);
+    const s2 = await link('highlight'); // stamped 5, branch 1: e (k4) arrived
+    s.seek(s1);
+    land('sales', [...FIRST, ...MORE]);
+    await dash.refresh(['sales']);
+    const s3 = await link('mirror'); // stamped 6, branch 2: f (k5) arrived
+    land('sales', [...FIRST, ...MORE, g]);
+    await dash.refresh(['sales']);
+    await link('none'); // stamped 7, the head: g (k1) arrived — the lineage s1 → s3 → head
+    await s.overview(); // a door at the head
+    const f = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
+    expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
+
+    s.seek(s3);
+    f.seek(s3);
+    expect(served(s), 'on the door\'s own lineage, stamped 6, synchronously').toEqual([[['k2', 'k3', 'k4', 'k5'], 4]]);
+    expect(served(f)).toEqual(served(s));
+
+    s.seek(s2);
+    f.seek(s2);
+    expect(served(s), 'another branch, stamped 5, no door there: the position stamped 4, values and count').toEqual([[['k2', 'k3'], 2]]);
+    expect(served(f), 'the replay counted every position the brush is in force at').toEqual([[['k2', 'k3', 'k4'], 3]]);
+    await s.overview();
+    expect(served(s), 'after a door there').toEqual([[['k2', 'k3', 'k4'], 3]]);
+  });
+
+  it('E9 a landing a later one replaced is folded exactly to its last in-force stamp, in the walk as in the replay (white-box)', async () => {
+    const { carrier, land } = carrierOf({ sales: FIRST });
+    const d = growingDef();
+    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const s = dash.createSession();
+    const first = await act(s, brush([20, 40])); // stamped 4
+    land('sales', [...FIRST, MORE[0]!]);
+    await dash.refresh(['sales']);
+    await act(s, { verb: 'link', source: 'R~L', kind: 'point', target: 'A', response: 'highlight', cause } as DispatchAction); // stamped 5: the first still in force
+    await s.overview(); // a door there: the walk reads the first at 5
+    land('sales', [...FIRST, ...MORE]);
+    await dash.refresh(['sales']);
+    const second = await act(s, brush([21, 40])); // stamped 6: replaces the first
+    await s.overview();
+    const f = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
+    expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
+    type Held = { travelledByCommit: Map<string, { near: Map<string, { grown?: { scanned: number; counts: readonly (readonly [number, number])[] } }> }> };
+    const grown = (x: InteractionSession, id: string) => [...(x as unknown as Held).travelledByCommit.get(id)!.near.values()].map((n) => n.grown);
+    for (const x of [s, f]) {
+      expect(grown(x, first), x === s ? 'the walk' : 'the replay').toEqual([{ scanned: 5, firsts: [1, 3, 4], counts: [[4, 2], [5, 3]] }]);
+      expect(grown(x, second)).toEqual([{ scanned: 6, firsts: [1, 3, 4, 5], counts: [[6, 4]] }]);
+    }
+  });
+
+  it('E8 a refresh changes what the clause selects (a formula dropped, defined again): every count is rebuilt with the values, live; the replay\'s answer is pinned, not fixed', async () => {
+    const { carrier, land } = carrierOf({ sales: FIRST });
+    const d = growingDef();
+    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const s = dash.createSession();
+    const formula = (expression: string): Promise<string> => act(s, { verb: 'analyze', analysisId: 'p', table: 'sales', def: { builtin: 'formula', expression, name: 'pop', table: 'sales' }, cause } as DispatchAction);
+    await formula('units * 1');
+    const b = await act(s, { verb: 'filter', viewId: 'A', field: 'pop', range: [20, 40], cause } as DispatchAction); // stamped 4: b, d
+    expect(served(s)).toEqual([[['k2', 'k3'], 2]]);
+    land('sales', [...FIRST, MORE[0]!]);
+    await dash.refresh(['sales']); // the formula's column goes with the old rows
+    const again = await formula('units * 0'); // stamped 5: pop is 0 on every row, so the brush selects none
+    await s.overview(); // a door at the head scans again
+    const f = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
+    expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
+    for (const at of [b, again]) {
+      s.seek(at);
+      f.seek(at);
+      expect(served(s), `live at ${at}, synchronously: values and count from one scan`).toEqual([[[], 0]]);
+      await Promise.all([s.overview(), f.overview()]);
+      expect(served(s), `live at ${at}, after a door`).toEqual([[[], 0]]);
+      // KNOWN, NOT FIXED HERE: the replay folds the brush at its own commit's columns (formula 1, which the replay cannot
+      // read over the grown rows) and serves it untravelled; the walk's door folded it at the head's (formula 2)
+      expect(served(f), `replayed at ${at}`).toEqual([[[20, 40], undefined]]);
+    }
   });
 });
 

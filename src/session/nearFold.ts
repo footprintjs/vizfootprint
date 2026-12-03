@@ -15,13 +15,16 @@
  * `../log/log.ts` · `CommitRecord.extents`) the source only appends — it
  * refuses a removal or a rewrite — so the set under a clause only grows with
  * the extent, and a fold keeps no row: per distinct near value its FIRST
- * source position (`nearAt(extent)` = the values first seen below it), and the
- * row count at each extent it was folded at (`foldGrown`'s marks: the stamps
- * of the positions where the clause is in force). Its size is the number of
- * distinct near values plus one count per extent it was read at — never a
- * function of the rows. A table no commit stamps (a source that can be
- * replaced, or an older log) keeps the distinct values and the one count, as
- * before, and is read whole at every position.
+ * source position, and the row count at each position where the clause is in
+ * force (`foldGrown`'s marks). Its size: the values, plus one count per
+ * position where the clause is in force — never a function of the rows. A table no commit stamps (a source that can be replaced, or a log
+ * whose commits name no extent) keeps the distinct values and the one count,
+ * and is read whole at every position.
+ *
+ * ONE SCAN PER REPLY: the values and the row count a reply serves always come
+ * from the same scan, cut at the same extent. `foldGrown` rebuilds every
+ * count it keeps from the scan its values come from, and `nearAt` cuts the
+ * values at the kept extent its count comes from.
  */
 import type { CommitRecord } from '../log/index.js';
 
@@ -45,11 +48,12 @@ export interface NearScan {
 }
 
 /**
- * Fold `scan` — every row under the clause below `to` — into `prev`, and keep
- * the count at `to` and at each of `marks` (extents at or below `to`). The
- * first positions come from whichever of the two reaches further; the counts
- * already kept stay (the source only appends, so a count below an extent
- * never changes).
+ * Fold `scan` — every row under the clause below `to` — keeping the count at
+ * `to`, at each of `marks` (extents at or below `to`) and at each extent
+ * `prev` kept a count for. Every value and every count comes from `scan`: a
+ * refresh can change what the clause selects (a derived column dropped or
+ * redefined), so nothing from an earlier scan is kept but where it was read.
+ * The caller scans at least as far as `prev` did (`growStep`).
  */
 export function foldGrown(prev: NearFold | undefined, scan: NearScan, to: number, marks: readonly number[]): NearFold {
   const order = scan.at.map((_, i) => i).sort((a, b) => scan.at[a]! - scan.at[b]!); // an engine may answer in any order
@@ -64,12 +68,8 @@ export function foldGrown(prev: NearFold | undefined, scan: NearScan, to: number
     }
     return lo;
   };
-  const counts = new Map<number, number>(prev?.grown?.counts);
-  for (const m of [...marks, to]) if (m <= to && !counts.has(m)) counts.set(m, below(m));
-  const pairs = [...counts].sort((a, b) => a[0] - b[0]);
-  if (prev?.grown !== undefined && prev.grown.scanned >= to) {
-    return { values: prev.values, rows: prev.rows, grown: { ...prev.grown, counts: pairs } };
-  }
+  const at = new Set([...(prev?.grown?.counts.map(([e]) => e) ?? []), ...marks, to].filter((e) => e <= to));
+  const pairs = [...at].sort((a, b) => a - b).map((e) => [e, below(e)] as const);
   const firsts = new Map<unknown, number>();
   for (const i of order) {
     const v = scan.values[i];
@@ -81,18 +81,20 @@ export function foldGrown(prev: NearFold | undefined, scan: NearScan, to: number
 /**
  * The fold as a position naming `extent` reads it. No extent (the head, or a
  * commit stamped with none), an extent at or past how far the fold reaches,
- * or a fold of a table no commit stamps: the whole fold. Otherwise the values
- * first seen below `extent`, and the count kept there — or, at an extent the
- * fold was never folded at (a position no engine-side door has read yet: the
- * window `./README.md` states), the count at the nearest extent below it.
+ * or a fold of a table no commit stamps: the whole fold. Otherwise the fold
+ * cut at the largest kept extent not above `extent` — the values first seen
+ * below it and the count kept there, both from one cut. At an extent no
+ * engine-side door has read yet that is an earlier position's answer: the
+ * window `./README.md` states, never a mix of two.
  */
 export function nearAt(fold: NearFold, extent: number | undefined): NearFold {
   const grown = fold.grown;
   if (extent === undefined || grown === undefined || extent >= grown.scanned) return fold;
-  let n = 0;
-  while (n < grown.firsts.length && grown.firsts[n]! < extent) n++;
+  let cut = 0;
   let rows = 0;
-  for (const [at, count] of grown.counts) if (at <= extent) rows = count;
+  for (const [at, count] of grown.counts) if (at <= extent) [cut, rows] = [at, count];
+  let n = 0;
+  while (n < grown.firsts.length && grown.firsts[n]! < cut) n++;
   return { values: fold.values.slice(0, n), rows };
 }
 
@@ -147,27 +149,25 @@ export type GrowStep = { readonly kind: 'skip' } | { readonly kind: 'extend' | '
 
 /**
  * THE DOOR'S DECISION for a live landing on a stamped table (`session.ts` ·
- * `retravelStale`). A stamped source only appends, so a fold is EXTENDED to
- * the rows the position names; it is folded again from zero only when there
- * is nothing to extend (no record, a refusal, a plain fold — and then only
- * once the rows moved, as for any table) or another table's rows moved — and
- * then it still reaches as far, and keeps a count where, the fold it replaces
- * did, so a position read before keeps its answer.
+ * `retravelStale`). Nothing to do when no version moved and the fold already
+ * keeps a count at `to`. Otherwise one new scan (`foldGrown`): from zero when
+ * there is no grown fold to carry (no record, a refusal, a plain fold — and
+ * then only once a version moved, as for any table); else EXTENDED — as far as
+ * `to` and at least as far as the fold reached, with a count at `to` and at
+ * every extent it kept one for, so a position read before keeps its answer
+ * and every count comes from the scan the values do (a refresh may have
+ * changed what the clause selects).
  */
 export function growStep(
   rec: { readonly near: ReadonlyMap<string, NearFold | { readonly rejected: string }>; readonly at: Readonly<Record<string, string | null>> } | undefined,
   now: Readonly<Record<string, string | null>>,
-  table: string,
   to: number,
 ): GrowStep {
   if (rec === undefined) return { kind: 'refold', to, marks: [] };
-  const moved = Object.keys(now).filter((t) => rec.at[t] !== now[t]);
+  const moved = Object.keys(now).some((t) => rec.at[t] !== now[t]);
   const parts = [...rec.near.values()].map((f) => ('rejected' in f ? undefined : f.grown));
-  if (parts.some((g) => g === undefined)) return moved.length === 0 ? { kind: 'skip' } : { kind: 'refold', to, marks: [] };
+  if (parts.some((g) => g === undefined)) return moved ? { kind: 'refold', to, marks: [] } : { kind: 'skip' };
   const grown = parts as NonNullable<NearFold['grown']>[];
-  if (moved.some((t) => t !== table)) {
-    return { kind: 'refold', to: Math.max(to, ...grown.map((g) => g.scanned)), marks: grown.flatMap((g) => g.counts.map(([e]) => e)) };
-  }
-  if (grown.every((g) => g.scanned >= to && g.counts.some(([e]) => e === to))) return { kind: 'skip' };
-  return { kind: 'extend', to, marks: [] };
+  if (!moved && grown.every((g) => g.scanned >= to && g.counts.some(([e]) => e === to))) return { kind: 'skip' };
+  return { kind: 'extend', to: Math.max(to, ...grown.map((g) => g.scanned)), marks: [to] };
 }

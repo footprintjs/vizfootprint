@@ -359,6 +359,25 @@ async function againstOracle(s: InteractionSession, rows: { readonly sales: read
   }
 }
 
+/**
+ * ONE SCAN PER REPLY, read synchronously (before any engine-side door, so inside the window too): a travelled clause's
+ * row count names a prefix of the source rows under the clause — the rows of one scan — and its values must be exactly
+ * that prefix's near values. A reply mixing two scans (values cut at one extent, the count kept at another) fails here.
+ * Sound only while every earlier scan is a prefix of `rows`: a growing table, or one no refresh rewrote.
+ */
+function servedFromOneScan(s: InteractionSession, rows: { readonly sales: readonly Row[]; readonly regions: readonly Row[] }, at: string, tally: Tally): void {
+  for (const c of CONSUMERS) {
+    for (const reach of s.clausesFor(c)) {
+      if (reach.via === undefined) continue;
+      const source = (SALES_ADDRESSES as readonly string[]).includes(reach.from) ? rows.sales : rows.regions;
+      const under = source.filter((r) => keeps(r, reach.via!.from) === true);
+      const served = reach.clause.kind === 'match' ? distinctSorted(reach.clause.values) : reach.clause;
+      expect(served, `${at}: what ${reach.from} carried to ${c} is the values of the ${reach.via.rows} rows it counts`).toEqual(distinctSorted(under.slice(0, reach.via.rows).map((r) => r['k'])));
+      tally.oneScanReplies++;
+    }
+  }
+}
+
 interface Tally {
   sessions: number;
   positions: number;
@@ -374,6 +393,8 @@ interface Tally {
   paths: number;
   oracleTravels: number;
   oracleWindows: number;
+  oneScanReplies: number;
+  branched: number;
 }
 
 async function runSession(seed: number, tally: Tally): Promise<void> {
@@ -433,6 +454,7 @@ async function runSession(seed: number, tally: Tally): Promise<void> {
     } else continue;
     const k = s.cursor();
     if (k === null) continue;
+    if (growing || !refreshed) servedFromOneScan(s, { sales: current.rows, regions: REGIONS }, `seed ${seed} at ${k}, at the time`, tally);
     // after a refresh a synchronous read may serve the old set until an engine-side door folds again (the window,
     // `./README.md`): the walk is read engine-side first then, as the replay will be
     if (refreshed) await s.overview();
@@ -447,6 +469,10 @@ async function runSession(seed: number, tally: Tally): Promise<void> {
   for (const rec of s.log.records) {
     s.seek(rec.id);
     fresh.seek(rec.id);
+    if (growing || !refreshed) {
+      servedFromOneScan(s, { sales: current.rows, regions: REGIONS }, `seed ${seed} at ${rec.id}, live`, tally);
+      servedFromOneScan(fresh, { sales: current.rows, regions: REGIONS }, `seed ${seed} at ${rec.id}, replayed`, tally);
+    }
     // a refreshed session is read engine-side first on both, so neither serves a fold the rows moved from under
     if (refreshed) await Promise.all([s.overview(), fresh.overview()]);
     const live = await servedAt(s, port);
@@ -469,12 +495,34 @@ async function runSession(seed: number, tally: Tally): Promise<void> {
     expect(await servedAt(then, vizAsTools(then)), `seed ${seed} at ${shown.k}, as the walk showed it`).toBe(shown.served);
     tally.liveReads++;
   }
+  // ONE SCAN PER REPLY where a mix could arise (a growing session only, after every check above, so no draw moves): from a
+  // commit where a `sales` selection travels, two branches, each after rows arrive — the first left with no door on it,
+  // the second read by a door at its head, which extends the fold past the first's stamp without counting there. Then
+  // every position, read synchronously, must serve the values and the count of one scan.
+  if (!growing) return;
+  const from = s.log.records.find((r) => {
+    s.seek(r.id);
+    return CONSUMERS.some((c) => s.clausesFor(c).some((reach) => reach.via !== undefined && (SALES_ADDRESSES as readonly string[]).includes(reach.from)));
+  });
+  if (from === undefined) return;
+  for (const n of [0, 1]) {
+    s.seek(from.id);
+    current = { rows: [...current.rows, { id: `late-${n}`, region: 'North', units: 20 + n, price: 5, k: ['k1', 'k2', 'k3'][n]! }], version: `v${Number(current.version.slice(1)) + 1}` };
+    await dash.refresh(['sales']);
+    await s.dispatch({ verb: 'link', source: 'R~L', kind: 'point', target: 'A', response: n === 0 ? 'highlight' : 'none', cause: cause() });
+  }
+  await s.overview();
+  for (const rec of s.log.records) {
+    s.seek(rec.id);
+    servedFromOneScan(s, { sales: current.rows, regions: REGIONS }, `seed ${seed} at ${rec.id}, branched`, tally);
+  }
+  tally.branched++;
 }
 
 describe('the property: a replay of the exported log serves what the walk served, at every position', () => {
   it('generated sessions over two tables joined by a relation, one in three over a table that grows between commits', async () => {
     const seeds = Number(process.env['TRAVEL_SEEDS'] ?? 40);
-    const tally: Tally = { sessions: 0, positions: 0, liveReads: 0, travelled: 0, selectionBeforeLink: 0, regionSelections: 0, refreshes: 0, grown: 0, formulas: 0, seeks: 0, undos: 0, paths: 0, oracleTravels: 0, oracleWindows: 0 };
+    const tally: Tally = { sessions: 0, positions: 0, liveReads: 0, travelled: 0, selectionBeforeLink: 0, regionSelections: 0, refreshes: 0, grown: 0, formulas: 0, seeks: 0, undos: 0, paths: 0, oracleTravels: 0, oracleWindows: 0, oneScanReplies: 0, branched: 0 };
     for (let seed = 1; seed <= seeds; seed++) await runSession(seed, tally);
     if (process.env['TRAVEL_SEEDS'] !== undefined) process.stderr.write(`travel tally ${JSON.stringify(tally)}\n`);
     // the generator reached every corner it names (thresholds for the default 40 seeds)
@@ -489,5 +537,7 @@ describe('the property: a replay of the exported log serves what the walk served
     expect(tally.liveReads).toBeGreaterThan(0);
     expect(tally.oracleTravels).toBeGreaterThan(0);
     expect(tally.oracleWindows).toBeGreaterThan(0);
+    expect(tally.oneScanReplies).toBeGreaterThan(0);
+    expect(tally.branched).toBeGreaterThan(0);
   }, 120_000);
 });
