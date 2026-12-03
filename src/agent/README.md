@@ -683,8 +683,12 @@ Use `names: 'api-safe'` on discovery and on `vizAsTools` to serve the same provi
 ### Where the parts of `vizAsTools` live
 
 `vizAsTools.ts` is the facade: it builds one port from the files below and
-keeps the routing of a call. Each job has one file, so a change to one job is
-a change to one file.
+keeps the routing of a call. Each file below has one job. Two jobs take two
+files each: the input schemas and the fire-time validators. A check of one
+tool's own arguments sits with that tool (`whyTarget.ts`, `lensArgs.ts`,
+`proposeChart.ts`), and two checks stay in the routing switch of
+`vizAsTools.ts` (for `declare_analysis` and for `compare`). So a change to
+argument checking can touch more than one file: read the table first.
 
 | Job | File | Top-level declarations |
 |---|---|---|
