@@ -66,14 +66,35 @@ share a name.
 
 | door | the content's bytes |
 |---|---|
-| `contentName(kind, value)` | always the UTF-8 of the value's canonical text, a string value included (quoted and escaped, so `'5'` and `5` have two names). A `Uint8Array`, another typed array, a `DataView` or an `ArrayBuffer` is refused with a sentence naming `contentNameOfBytes`, never written as an object of indexes |
+| `contentName(kind, value)` | always the UTF-8 of the value's canonical text, a string value included (quoted and escaped, so `'5'` and `5` have two names). Bytes of any kind and from any realm (a typed array, a `DataView`, an `ArrayBuffer`, a `SharedArrayBuffer`) are refused with a sentence naming `contentNameOfBytes`, never written as an object of indexes |
 | `contentNameOfText(kind, text)` | the text itself (a served body, or a canonical text the caller already holds), as UTF-8; a lone surrogate, which UTF-8 cannot carry, is written as the three bytes its code unit would take (never U+FFFD, which would give two strings one name) |
-| `contentNameOfBytes(kind, bytes)` | the bytes, as they are |
+| `contentNameOfBytes(kind, bytes)` | the bytes of a `Uint8Array`, as they are |
+
+**Bytes are known by what they are.** The bytes door and the fold's `bytes()`
+take a `Uint8Array` from any realm (a `vm` context, another frame) and a Node
+`Buffer`. They ask the engine's own getters (`%TypedArray%.prototype`'s
+`Symbol.toStringTag`, `ArrayBuffer.prototype.byteLength`), never `instanceof`
+and never what the object says of itself, so an own `toStringTag`, a `length`
+getter or a `subarray` override changes nothing, and a revoked proxy is simply
+not bytes (`./binary.ts`). Only a `Uint8Array`: a `DataView`, another typed
+array, an `ArrayBuffer` or a `SharedArrayBuffer` is refused with the way to
+wrap it in one (`new Uint8Array(buffer)`, or `new Uint8Array(view.buffer,
+view.byteOffset, view.byteLength)`), so no bytes are read under a reading the
+caller did not choose. A `Uint8Array` over a detached buffer holds no bytes and
+is named as empty content.
 
 The three laws, each a test in `./contentName.test.ts` ("the three laws"):
 `contentName(k, v) === contentNameOfText(k, canonicalText(v))`; a text and the
 bytes of its UTF-8 have one name; the value door never takes a string as the
 text it spells.
+
+**One door per kind.** Within one kind the value door and the text door share
+names by law 1: `contentName(k, v)` IS `contentNameOfText(k, canonicalText(v))`,
+so a value named at one door and its canonical text named at the other match,
+and nothing else crosses. A caller that names a value and a caller that names a
+text of the same kind get two different names for what they think is one
+thing. So all callers of one kind use one door, and the callers' pull requests
+of 4.0.0 fix one door per kind.
 
 `contentNameFold(kind)` takes `text(piece)` and `bytes(chunk)` in arrival order
 and gives the name the whole content would: `contentNameOfText` and
@@ -93,16 +114,47 @@ same name.
    a `Date` or a function); `NaN`, `Infinity` and `-Infinity` are those bare
    tokens (the text is only hashed, so it need not be JSON, and a string is
    always quoted).
-3. Only plain objects (prototype exactly `Object.prototype` or `null`) and
-   arrays are containers. A bigint, a symbol, a function, a cycle, any other
-   object (`Map`, `Set`, a class instance, a typed array…) and `undefined` as
-   the whole value are refused with a sentence that names the path
-   (`$.rows[3].when`). A function is refused here: the definition revision will
+3. Only plain objects (prototype exactly this realm's `Object.prototype` or
+   `null`) and arrays are containers. A bigint, a symbol, a function, a cycle,
+   any other object (`Map`, `Set`, a class instance, a typed array or other
+   bytes, a plain object made in another realm…) and `undefined` as the whole
+   value are refused with a sentence that names the path (`$.rows[3].when`). A function is refused here: the definition revision will
    give a function a text of its own, as an option of its own pull request.
 4. What is read is what property reads see: own enumerable string keys, each
    read once. `__proto__`, `constructor` and `toString` are ordinary keys.
 5. Up to 10,000 nested objects and arrays are written (the walk keeps its own
    stack, so the call stack cannot overflow); one more level is refused.
+6. A text longer than 2^26 = 67,108,864 UTF-16 units is refused (see
+   "Ceilings" below).
+7. Caller code that throws while it is read (a getter, a proxy trap, a revoked
+   proxy, a `toJSON`) is refused with a `TypeError` naming the path and what
+   was being done, quoting the thrown message (at most 200 units, invisible
+   characters escaped). No raw error leaves the folder.
+
+### Ceilings
+
+`MAX_TEXT_LENGTH` = 2^26 = 67,108,864 UTF-16 units, an eighth of the longest
+string V8 holds. Chosen from a measurement of the walk before the ceiling was
+added (Node 24, one run each, a laptop under a load of about 6; time is the
+canonical text alone):
+
+| input | characters written | time | resident memory |
+|---|---|---|---|
+| an array of 4,194,304 holes | 20,971,521 | 0.36 s | 0.6 GB |
+| an array of 16,777,216 holes | 83,886,081 | 1.5 s | 1.7 GB |
+| an array of 16,777,216 numbers | 139,883,835 | 2.6 s | 2.2 GB |
+| 4,194,304 three-key rows | 162,466,747 | 5.3 s | 4.1 GB |
+| an array of 67,108,864 holes | — | V8 fails with a raw `RangeError` | — |
+
+So the ceiling keeps one call near a second and a gigabyte at worst, and well
+inside every engine's string limit. Every token is counted as it is written;
+an array is refused **before any item is read** when its shortest possible
+text (one character an item, a comma between, two brackets) would already pass
+the ceiling, so `{ rows: new Array(2 ** 27) }` is refused at once; a string or
+a key is measured before it is quoted. Time and memory are therefore linear in
+what the walk reads and bounded in what it writes: an object reached many
+times (identity is not a cycle) stops at the ceiling, not at its size times its
+count.
 
 **Which different values share a text, and so a name at the value door** —
 the complete list, all of it the canonical rule's own merging:
@@ -134,6 +186,9 @@ pull requests to name:
   refused; `stableJson` wrote its own enumerable keys, so a `Map` was `{}`;
 - a bigint and a cycle are refused with a sentence naming the path;
   `stableJson` threw a `TypeError` without a path, or overflowed the stack;
+- a throwing getter, proxy or `toJSON` is refused with a sentence naming the
+  path; `stableJson` let the raw error through;
+- a text past 67,108,864 units is refused; `stableJson` had no ceiling;
 - `toJSON` is asked once per position; `stableJson` asked again of what it
   returned;
 - and at the name, a string value is quoted (`contentName`), where today's
@@ -157,4 +212,5 @@ included, which only a key (a MAC or a signature) would catch.
 | `canonical.ts` | the canonical text, by the rule above |
 | `kinds.ts` | the closed list of kinds and their prefixes |
 | `contentName.ts` | the three doors and the fold |
-| `quote.ts` | caller text in a sentence, quoted and bounded |
+| `binary.ts` | what is bytes, from any realm, by the engine's own getters |
+| `quote.ts` | caller text in a sentence, quoted, bounded, invisible characters escaped |

@@ -41,6 +41,31 @@ export function bitLengthWords(byteCount: number): readonly [number, number] {
   return [Math.floor(byteCount / HIGH_WORD), (byteCount % HIGH_WORD) * 8];
 }
 
+/**
+ * The last one or two blocks of a message: the `filled` bytes of `block` not
+ * yet compressed, one 1 bit, zeros up to 56 bytes into a block, then the
+ * length of the whole message (`total` bytes) in bits as a 64-bit big-endian
+ * number. Its own function so a test can hand it a counted length past 2^29
+ * bytes (the first that needs the high word) without hashing that many; it is
+ * not on the folder's barrel.
+ */
+export function finalBlocks(block: Uint8Array, filled: number, total: number): Uint8Array {
+  const [high, low] = bitLengthWords(total);
+  const tail = new Uint8Array(filled < 56 ? 64 : 128);
+  tail.set(block.subarray(0, filled), 0);
+  tail[filled] = 0x80;
+  const end = tail.length;
+  tail[end - 8] = high >>> 24;
+  tail[end - 7] = high >>> 16;
+  tail[end - 6] = high >>> 8;
+  tail[end - 5] = high;
+  tail[end - 4] = low >>> 24;
+  tail[end - 3] = low >>> 16;
+  tail[end - 2] = low >>> 8;
+  tail[end - 1] = low;
+  return tail;
+}
+
 /** A digest in flight: push bytes in arrival order, then ask once. */
 export interface Sha256Fold {
   /** A chunk of the message, in arrival order. Refused after {@link Sha256Fold.digest}. */
@@ -128,21 +153,8 @@ export function sha256Fold(): Sha256Fold {
 
   const digest = (): Uint8Array => {
     if (finished) throw new TypeError('sha256Fold: the digest was already given; start a new fold to digest again.');
-    const [high, low] = bitLengthWords(total);
-    // padding: one 1 bit, zeros up to 56 bytes into a block, then the 64-bit length
-    const tail = new Uint8Array(filled < 56 ? 64 : 128);
-    tail.set(block.subarray(0, filled), 0);
-    tail[filled] = 0x80;
-    const end = tail.length;
-    tail[end - 8] = high >>> 24;
-    tail[end - 7] = high >>> 16;
-    tail[end - 6] = high >>> 8;
-    tail[end - 5] = high;
-    tail[end - 4] = low >>> 24;
-    tail[end - 3] = low >>> 16;
-    tail[end - 2] = low >>> 8;
-    tail[end - 1] = low;
-    for (let at = 0; at < end; at += 64) compress(state, tail, at);
+    const tail = finalBlocks(block, filled, total);
+    for (let at = 0; at < tail.length; at += 64) compress(state, tail, at);
     finished = true;
     const out = new Uint8Array(32);
     for (let i = 0; i < 8; i++) {

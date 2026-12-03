@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { bitLengthWords, sha256, sha256Fold } from './sha256.js';
+import { bitLengthWords, finalBlocks, sha256, sha256Fold } from './sha256.js';
 import { below, chunking, seeded } from './generate.coverage.helpers.js';
 
 const hex = (bytes: Uint8Array): string => Buffer.from(bytes).toString('hex');
@@ -84,5 +84,40 @@ describe('the length the padding ends with', () => {
     [2 ** 40, 2 ** 11, 0],
   ])('%d bytes are the words (%d, %d)', (bytes, high, low) => {
     expect(bitLengthWords(bytes)).toEqual([high, low]);
+  });
+});
+
+describe('the last blocks: the padding and the length, for a counted length no test could hash', () => {
+  /**
+   * FIPS 180-4 §5.1.1, written independently with BigInt: the bytes not yet
+   * compressed, 0x80, zeros to 56 mod 64, then the bit count as 64 big-endian
+   * bits. Exact for every length, so a total past 2^29 bytes (512 MiB, the
+   * first whose bit count needs the high word) is checked without hashing it.
+   */
+  const oracle = (block: Uint8Array, filled: number, total: number): Uint8Array => {
+    const out = new Uint8Array(filled < 56 ? 64 : 128);
+    out.set(block.subarray(0, filled));
+    out[filled] = 0x80;
+    let bits = BigInt(total) * 8n;
+    for (let at = out.length - 1; at >= out.length - 8; at--) {
+      out[at] = Number(bits & 0xffn);
+      bits >>= 8n;
+    }
+    return out;
+  };
+
+  it.each([0, 1, 55, 56, 63, 64, 119, 120, 2 ** 29 - 1, 2 ** 29, 2 ** 29 + 55, 2 ** 29 + 56, 2 ** 29 + 2 ** 24 + 7, 2 ** 32 - 1, 2 ** 32 + 3, 2 ** 40 + 61, Number.MAX_SAFE_INTEGER])(
+    'a message of %d bytes ends with the blocks the standard writes',
+    (total) => {
+      const filled = total % 64;
+      const block = Uint8Array.from({ length: 64 }, (_, i) => (i * 37 + 11) & 0xff);
+      expect([...finalBlocks(block, filled, total)]).toEqual([...oracle(block, filled, total)]);
+    },
+  );
+
+  it('2^29 bytes: the bit count 2^32 is the high word 1 and the low word 0, every byte of it in its place', () => {
+    const tail = finalBlocks(new Uint8Array(64), 0, 2 ** 29);
+    expect([...tail.subarray(56)]).toEqual([0, 0, 0, 1, 0, 0, 0, 0]);
+    expect([...finalBlocks(new Uint8Array(64), 0, 0x01020304 * 2 ** 29).subarray(56)]).toEqual([1, 2, 3, 4, 0, 0, 0, 0]);
   });
 });

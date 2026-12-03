@@ -17,9 +17,12 @@
  *
  * WHAT IT READS: every `.ts`, `.tsx`, `.mts`, `.js` and `.mjs` file under the
  * three shipping trees (`src/`, `ui/src/`, `bridges/vega-lite/src/`) that is
- * not a test, a fixture or a test helper. WHAT IT CANNOT SEE: a hash written
+ * not a test, a fixture or a test helper. It finds a platform digest reached
+ * by a dot, an optional chain or a quoted bracket (`subtle.digest`,
+ * `subtle?.digest`, `subtle['digest']`). WHAT IT CANNOT SEE: a hash written
  * with constants {@link MARKERS} does not know (djb2's 5381 is too common a
- * number to search for), or one reached through a name built at run time.
+ * number to search for), or one reached through a name built at run time
+ * (`subtle['dig' + 'est']`, a variable holding `subtle`).
  */
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -46,7 +49,8 @@ const MARKERS: ReadonlyArray<readonly [string, RegExp]> = [
   ['the old check by name', /\bfnv1a(?:Bytes|Fold)?\b/],
   ['a SHA-2, SHA-1 or MD5 constant', /0x6a09e667|0x428a2f98|0x67452301|0xefcdab89/i],
   ['a Murmur or CRC constant', /0xcc9e2d51|0x1b873593|0xedb88320|0x04c11db7/i],
-  ['a platform digest', /\bsubtle\s*\.\s*digest\b|\bcreateHash\s*\(|\bcreateHmac\s*\(/],
+  // `subtle.digest`, `subtle?.digest`, `subtle['digest']`, `subtle?.["digest"]`
+  ['a platform digest', /\bsubtle\s*(?:\??\.\s*digest\b|(?:\?\.)?\s*\[\s*(['"`])digest\1\s*\])|\bcreateHash\s*\(|\bcreateHmac\s*\(/],
   ['an import of Node’s crypto', /['"](?:node:)?crypto['"]/],
 ];
 
@@ -79,7 +83,7 @@ describe('src/name is a leaf', () => {
 
   it('there is something to check', () => {
     expect(files.map(({ file }) => file).sort()).toEqual(
-      ['canonical.ts', 'contentName.ts', 'index.ts', 'kinds.ts', 'quote.ts', 'sha256.ts', 'utf8.ts'].map((name) => `src/name/${name}`),
+      ['binary.ts', 'canonical.ts', 'contentName.ts', 'index.ts', 'kinds.ts', 'quote.ts', 'sha256.ts', 'utf8.ts'].map((name) => `src/name/${name}`),
     );
   });
 
@@ -131,6 +135,11 @@ describe('a hash lives only in src/name', () => {
     expect(markersIn('const H = [0x6A09E667];')).toEqual(['a SHA-2, SHA-1 or MD5 constant']);
     expect(markersIn('crc ^= 0xEDB88320;')).toEqual(['a Murmur or CRC constant']);
     expect(markersIn("await crypto.subtle.digest('SHA-256', bytes)")).toEqual(['a platform digest']);
+    for (const reach of ['crypto.subtle?.digest(alg, b)', "crypto.subtle['digest'](alg, b)", 'crypto.subtle?.["digest"](alg, b)', 'subtle[ `digest` ](alg, b)', 'subtle . digest(alg, b)']) {
+      expect(markersIn(reach), reach).toEqual(['a platform digest']);
+    }
+    // what it cannot see, said here so nobody reads more into it: a name built at run time
+    expect(markersIn("crypto.subtle['dig' + 'est'](alg, b)")).toEqual([]);
     expect(markersIn("import { randomUUID } from 'node:crypto';")).toEqual(['an import of Node’s crypto']);
     expect(markersIn('const id = crypto.randomUUID();')).toEqual([]);
   });

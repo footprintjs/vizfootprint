@@ -1,15 +1,18 @@
 /**
  * canonical.test.ts — the one canonical text, rule by rule, the complete list
  * of different values that share a text, every refusal with its sentence, the
- * depth bound, and two properties: equal to today's `stableJson` on what it
+ * depth and length bounds, caller code that throws, the quoting of caller
+ * text, and two properties: equal to today's `stableJson` on what it
  * accepts with finite numbers, and equal to foottrace's RFC 8785
  * `canonicalizeJson` on JSON data (it is synchronous, so it is called here),
  * plus RFC 8785's own published examples.
  */
 import { describe, expect, it } from 'vitest';
+import vm from 'node:vm';
 import { CANONICAL_JSON_CEILINGS, canonicalizeJson } from 'foottrace/canonical-json';
 import { stableJson } from '../source/stableJson.js';
-import { canonicalText, MAX_DEPTH } from './canonical.js';
+import { canonicalText, MAX_DEPTH, MAX_TEXT_LENGTH } from './canonical.js';
+import { quote } from './quote.js';
 import { extendedValue, jsonValue, seeded } from './generate.coverage.helpers.js';
 
 /** Set a key as an own, enumerable data property, `__proto__` included. */
@@ -184,10 +187,10 @@ describe('rule 3: everything with no rule is refused, with a sentence naming whe
     ['a Map', { m: new Map() }, 'canonicalText: the value at $.m is an object of the kind "Map", which has no canonical text;'],
     ['a Set', { s: new Set([1]) }, 'the value at $.s is an object of the kind "Set"'],
     ['a RegExp', [/x/], 'the value at $[0] is an object of the kind "RegExp"'],
-    ['a typed array', { t: new Uint16Array(2) }, 'the value at $.t is an object of the kind "Uint16Array"'],
+    ['a typed array', { t: new Uint16Array(2) }, 'the value at $.t is a Uint16Array (bytes), which has no canonical text; name bytes with contentNameOfBytes, or write them as a string first.'],
     ['a boxed number', { n: Object(1) as unknown }, 'the value at $.n is an object of the kind "Number"'],
-    ['an object made from another object', { o: Object.create({ inherited: 1 }) as unknown }, 'the value at $.o is an object that is not plain'],
-    ['a class instance', { p: new (class Point { x = 1; })() }, 'the value at $.p is an object that is not plain (its prototype is neither Object.prototype nor null, as for a class instance), which has no canonical text;'],
+    ['an object made from another object', { o: Object.create({ inherited: 1 }) as unknown }, "the value at $.o is an object whose prototype is not this realm's Object.prototype or null"],
+    ['a class instance', { p: new (class Point { x = 1; })() }, "the value at $.p is an object whose prototype is not this realm's Object.prototype or null (a class instance, or a plain object made in another realm), which has no canonical text;"],
     ['undefined as the whole value', undefined, 'canonicalText: the value is undefined, which has no canonical text; pass null, or a value; inside an object a key holding undefined is dropped, and inside an array undefined is null.'],
   ])('%s', (_name, value, sentence) => {
     expect(() => canonicalText(value)).toThrow(TypeError);
@@ -214,6 +217,18 @@ describe('rule 3: everything with no rule is refused, with a sentence naming whe
     const long = 'k'.repeat(500);
     expect(() => canonicalText({ [long]: 1n })).toThrow(`the value at $["${'k'.repeat(40)}"… (500 characters)] is a bigint`);
     expect(() => canonicalText({ m: new (class extends Map { get [Symbol.toStringTag](): string { return 'x'.repeat(300); } })() })).toThrow(`an object of the kind "${'x'.repeat(40)}"… (300 characters)`);
+  });
+
+  it('a plain object or bytes made in another realm: refused, each with a true sentence', () => {
+    const foreign = vm.runInNewContext('({ a: 1 })') as unknown;
+    expect(() => canonicalText({ o: foreign })).toThrow("canonicalText: the value at $.o is an object whose prototype is not this realm's Object.prototype or null (a class instance, or a plain object made in another realm), which has no canonical text;");
+    expect(() => canonicalText([vm.runInNewContext('new Uint8Array(2)')])).toThrow('canonicalText: the value at $[0] is a Uint8Array (bytes), which has no canonical text; name bytes with contentNameOfBytes');
+    expect(() => canonicalText({ b: new ArrayBuffer(1) })).toThrow('the value at $.b is an ArrayBuffer (bytes)');
+  });
+
+  it('an object whose own description throws is still described by what is true of it', () => {
+    const odd = new (class { get [Symbol.toStringTag](): string { throw new Error('no tag'); } })();
+    expect(() => canonicalText({ odd })).toThrow("canonicalText: the value at $.odd is an object whose prototype is not this realm's Object.prototype or null");
   });
 
   it('a long path keeps its first three and last four steps, and counts the rest', () => {
@@ -249,6 +264,129 @@ describe('rule 5: nesting', () => {
     const deep = nested(MAX_DEPTH);
     // a recursive walk would need thousands of frames here; this one needs a handful
     expect(probe(Math.max(0, low - 1000), () => canonicalText(deep).length)).toBe(2 * MAX_DEPTH + 1);
+  });
+});
+
+describe('rule 6: the length of the text', () => {
+  const ceiling = MAX_TEXT_LENGTH.toLocaleString('en-US');
+
+  it(`is at most ${MAX_TEXT_LENGTH.toLocaleString('en-US')} UTF-16 units, 2^26`, () => {
+    expect(MAX_TEXT_LENGTH).toBe(2 ** 26);
+  });
+
+  it('an array too long to write is refused at once, before any item is read', () => {
+    const started = performance.now();
+    expect(() => canonicalText({ rows: new Array(2 ** 27) })).toThrow(RangeError);
+    expect(() => canonicalText({ rows: new Array(2 ** 27) })).toThrow(
+      `canonicalText: the value at $.rows is an array of 134,217,728 items, whose text would pass the ${ceiling} characters a canonical text is written for; name the data in smaller parts.`,
+    );
+    expect(performance.now() - started).toBeLessThan(250);
+  });
+
+  it('the bound is the shortest text the array could have: one character an item, a comma between, two brackets', () => {
+    // a proxy reports the length and refuses every item, so the test reads where the walk stopped without writing millions
+    const counted = (length: number): unknown =>
+      new Proxy([], { get: (target, key) => (key === 'length' ? length : key === 'toJSON' ? undefined : (() => { throw new Error('item read'); })()) });
+    const fits = (MAX_TEXT_LENGTH - 1) / 2 - 0.5;
+    expect(() => canonicalText(counted(fits))).toThrow('canonicalText: the value at $[0] could not be read: reading it threw "item read"');
+    expect(() => canonicalText(counted(fits + 1))).toThrow(`the value is an array of ${(fits + 1).toLocaleString('en-US')} items, whose text would pass`);
+  });
+
+  it('a string is measured before it is quoted, and a key too', () => {
+    const exact = 'x'.repeat(MAX_TEXT_LENGTH - 2);
+    expect(canonicalText(exact).length).toBe(MAX_TEXT_LENGTH);
+    expect(() => canonicalText(`${exact}x`)).toThrow(`canonicalText: the value holds a string of ${(MAX_TEXT_LENGTH - 1).toLocaleString('en-US')} characters, which would pass the ${ceiling} characters`);
+    expect(() => canonicalText({ a: { [exact]: 1 } })).toThrow(`canonicalText: the value at $.a holds a key of ${(MAX_TEXT_LENGTH - 2).toLocaleString('en-US')} characters, which would pass`);
+  });
+
+  it('a text that grows past it is refused where it passes, and at the end when only closing brackets pass it', () => {
+    expect(() => canonicalText(['x'.repeat(MAX_TEXT_LENGTH - 10), 12345678901])).toThrow(`canonicalText: the value at $[1] is where the text passes the ${ceiling} characters a canonical text is written for;`);
+    expect(() => canonicalText([[['x'.repeat(MAX_TEXT_LENGTH - 5)]]])).toThrow(`canonicalText: the value has a text that passes the ${ceiling} characters`);
+    expect(canonicalText([['x'.repeat(MAX_TEXT_LENGTH - 6)]]).length).toBe(MAX_TEXT_LENGTH);
+  });
+
+  it('an array whose length is not a count is refused, never walked forever', () => {
+    const reporting = (length: unknown): unknown => new Proxy([], { get: (target, key) => (key === 'length' ? length : undefined) });
+    expect(() => canonicalText({ a: reporting(Number.NaN) })).toThrow('canonicalText: the value at $.a is an array whose length reads as NaN, which is not a count; pass a copy made of plain data.');
+    expect(() => canonicalText(reporting(-1))).toThrow('is an array whose length reads as -1, which is not a count');
+    expect(() => canonicalText(reporting(1.5))).toThrow('length reads as 1.5,');
+    expect(() => canonicalText(reporting('3'))).toThrow('length reads as a string,');
+  });
+});
+
+describe('rule 7: caller code that throws is refused with a sentence, never a raw error', () => {
+  const words = (value: unknown): string => {
+    try {
+      canonicalText(value);
+    } catch (error) {
+      expect(error).toBeInstanceOf(TypeError);
+      return (error as Error).message;
+    }
+    throw new Error('expected a refusal');
+  };
+
+  it('a getter that throws, at a key and at an index', () => {
+    expect(words({ a: { get b(): number { throw new Error('nope'); } } })).toBe('canonicalText: the value at $.a.b could not be read: reading it threw "nope"; pass a copy made of plain data.');
+    expect(words([0, Object.defineProperty([], 0, { get: () => { throw new RangeError('index'); }, enumerable: true })])).toBe('canonicalText: the value at $[1][0] could not be read: reading it threw "index"; pass a copy made of plain data.');
+  });
+
+  it('a toJSON that throws, and a toJSON that cannot be read', () => {
+    expect(words({ d: { toJSON: () => { throw new Error('bad date'); } } })).toBe('canonicalText: the value at $.d could not be read: calling its toJSON method threw "bad date"; pass a copy made of plain data.');
+    expect(words({ get toJSON(): unknown { throw new Error('hidden'); } })).toBe('canonicalText: the value could not be read: reading its toJSON method threw "hidden"; pass a copy made of plain data.');
+  });
+
+  it('a revoked proxy, and proxies whose traps throw', () => {
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    expect(words({ p: proxy })).toBe('canonicalText: the value at $.p could not be read: reading its toJSON method threw "Cannot perform \'get\' on a proxy that has been revoked"; pass a copy made of plain data.'.replace(/\\'/g, "'"));
+    const trap = (name: string): unknown => new Proxy({}, { [name]: () => { throw new Error(name); }, get: (target, key) => (name === 'get' ? (() => { throw new Error('get'); })() : Reflect.get(target, key)) });
+    expect(words({ q: trap('getPrototypeOf') })).toBe('canonicalText: the value at $.q could not be read: asking what kind of object it is threw "getPrototypeOf"; pass a copy made of plain data.');
+    expect(words({ q: trap('ownKeys') })).toBe('canonicalText: the value at $.q could not be read: listing its keys threw "ownKeys"; pass a copy made of plain data.');
+    const length = new Proxy([], { get: (target, key) => (key === 'length' ? (() => { throw new Error('length'); })() : undefined) });
+    expect(words({ l: length })).toBe('canonicalText: the value at $.l could not be read: reading its length threw "length"; pass a copy made of plain data.');
+  });
+
+  it('what was thrown is quoted, bounded and escaped, whatever it is', () => {
+    const throwing = (thrown: unknown): unknown => ({ get v(): never { throw thrown; } });
+    expect(words(throwing('a plain string'))).toContain('reading it threw "a plain string";');
+    expect(words(throwing(42))).toContain('reading it threw "42";');
+    expect(words(throwing(null))).toContain('reading it threw "null";');
+    expect(words(throwing(Symbol('s')))).toContain('reading it threw "Symbol(s)";');
+    expect(words(throwing({ message: 5 }))).toContain('reading it threw "a thrown object with no message";');
+    expect(words(throwing(() => 0))).toContain('reading it threw "a thrown function with no message";');
+    expect(words(throwing({ get message(): never { throw new Error('again'); } }))).toContain('reading it threw "a thrown value whose message could not be read";');
+    expect(words(throwing(new Error('m'.repeat(300))))).toContain(`reading it threw "${'m'.repeat(200)}"… (300 characters);`);
+    expect(words(throwing(new Error('safe\u202eevil')))).toContain('reading it threw "safe\\u202eevil";');
+  });
+
+  it('a refusal of its own is never wrapped, even raised under caller code', () => {
+    expect(words({ n: 1n })).toBe('canonicalText: the value at $.n is a bigint, which has no canonical text; write it as a string, a number, a boolean, null, a plain object or an array first, or leave it out.');
+    // a toJSON that asks for a canonical text it cannot have: that throw is the caller's, so it is quoted
+    expect(words({ t: { toJSON: () => canonicalText(1n) } })).toBe('canonicalText: the value at $.t could not be read: calling its toJSON method threw "canonicalText: the value is a bigint, which has no canonical text; write it as a string, a number, a boolean, null, a plain object or an array first, or leave it out."; pass a copy made of plain data.');
+  });
+});
+
+describe('caller text in a sentence', () => {
+  it('is quoted by JSON.stringify and bounded at 40 units', () => {
+    expect(quote('plain é 😀')).toBe('"plain é 😀"');
+    expect(quote('a"b\nc')).toBe('"a\\"b\\nc"');
+    expect(quote('\ud800')).toBe('"\\ud800"');
+    expect(quote('k'.repeat(41))).toBe(`"${'k'.repeat(40)}"… (41 characters)`);
+  });
+
+  it('every format character and the line and paragraph separators are escaped, as controls are', () => {
+    const hidden = ['\u202a', '\u202b', '\u202c', '\u202d', '\u202e', '\u2066', '\u2067', '\u2068', '\u2069', '\u200e', '\u200f', '\u061c', '\u200b', '\ufeff', '\u00ad', '\u2028', '\u2029'];
+    for (const char of hidden) {
+      const code = char.charCodeAt(0).toString(16).padStart(4, '0');
+      expect(quote(`a${char}b`), code).toBe(`"a\\u${code}b"`);
+    }
+    // a format character past U+FFFF is escaped as its two halves
+    expect(quote('a\u{e0001}b')).toBe('"a\\udb40\\udc01b"');
+    expect(quote(`${'k'.repeat(39)}\u202eevil`)).toBe(`"${'k'.repeat(39)}\\u202e"… (44 characters)`);
+  });
+
+  it('reaches every sentence that quotes caller text: a key in a path', () => {
+    expect(() => canonicalText({ 'x\u202ey': 1n })).toThrow('the value at $["x\\u202ey"] is a bigint');
   });
 });
 

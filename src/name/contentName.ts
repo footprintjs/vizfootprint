@@ -19,13 +19,19 @@
  *  - {@link contentNameOfText}: a TEXT that is itself the content (a served
  *    body, a canonical text the caller already holds), as UTF-8 (`./utf8.ts`:
  *    a lone surrogate as its own three bytes).
- *  - {@link contentNameOfBytes}: BYTES that are the content, as they are.
+ *  - {@link contentNameOfBytes}: BYTES that are the content, as they are: a
+ *    `Uint8Array` of any realm (a `vm` context, another frame) or a Node
+ *    `Buffer`, known by what it is (`./binary.ts`), never by `instanceof`.
+ *    Only a `Uint8Array`: any other view or a raw buffer is refused with the
+ *    way to wrap it in one, so no bytes are read under a reading the caller
+ *    did not choose.
  *
  * THE LAWS: `contentName(k, v) === contentNameOfText(k, canonicalText(v))`; a
  * text and the bytes of its UTF-8 have one name; and the two content doors are
  * {@link contentNameFold} run to the end, so a body folded as it arrives gets
  * the name the whole body would.
  */
+import { asUint8Array, binaryKind, withArticle } from './binary.js';
 import { canonicalText } from './canonical.js';
 import { CONTENT_KINDS, isContentKind, unknownKind, type ContentKind } from './kinds.js';
 import { sha256Fold } from './sha256.js';
@@ -69,9 +75,10 @@ export function contentNameFold(kind: ContentKind): ContentNameFold {
     },
     bytes: (chunk) => {
       refuseAfterName('bytes');
-      if (!(chunk instanceof Uint8Array)) throw new TypeError(`contentNameFold: bytes() takes a Uint8Array, and was given ${chunk === null ? 'null' : `a value of type ${typeof chunk}`}; pass text to text().`);
+      const view = asUint8Array(chunk);
+      if (view === undefined) throw notBytes('contentNameFold: bytes() takes', chunk, 'pass text to text()');
       encoder.end();
-      digest.bytes(chunk);
+      digest.bytes(view);
     },
     name: () => {
       if (named === undefined) {
@@ -85,28 +92,40 @@ export function contentNameFold(kind: ContentKind): ContentNameFold {
   };
 }
 
-/** Is this bytes, of any view, or a raw buffer? The value door refuses them all. */
-const isBinary = (value: unknown): boolean => ArrayBuffer.isView(value) || value instanceof ArrayBuffer;
-
-/** Describe a value a door refuses, in the words of a sentence. */
+/** Describe a value a door refuses, in the words of a sentence: bytes by their kind, anything else by its type. */
 const given = (value: unknown): string => {
   if (value === null) return 'null';
-  if (!isBinary(value)) return `a value of type ${typeof value}`;
-  const tag = Object.prototype.toString.call(value).slice('[object '.length, -1);
-  // the article goes by sound: an ArrayBuffer, a Uint8Array
-  return `${/^[AEIO]/.test(tag) ? 'an' : 'a'} ${tag}`;
+  const kind = binaryKind(value);
+  return kind === undefined ? `a value of type ${typeof value}` : withArticle(kind);
 };
 
 /**
+ * The refusal of a value that is not a `Uint8Array`, at a door that names
+ * bytes. Bytes of another kind are told how to wrap them; anything else gets
+ * the door's `otherwise`.
+ */
+function notBytes(door: string, value: unknown, otherwise: string): TypeError {
+  const kind = binaryKind(value);
+  const wrap =
+    kind === undefined
+      ? otherwise
+      : kind.endsWith('Buffer')
+        ? 'wrap it in one first, as new Uint8Array(buffer), to name the bytes it holds'
+        : 'wrap its bytes in one first, as new Uint8Array(view.buffer, view.byteOffset, view.byteLength), to name them as they lie in memory';
+  return new TypeError(`${door} the bytes of a Uint8Array, and was given ${given(value)}; ${wrap}.`);
+}
+
+/**
  * The content name of a VALUE: always the name of its canonical text, a string
- * value included (quoted). Bytes, a typed array or a buffer are refused: they
- * are content, named by {@link contentNameOfBytes}.
+ * value included (quoted). Bytes of any kind and any realm (a typed array, a
+ * `DataView`, an `ArrayBuffer`, a `SharedArrayBuffer`) are refused: they are
+ * content, named by {@link contentNameOfBytes}.
  */
 export function contentName(kind: ContentKind, value: unknown): string {
   if (!isContentKind(kind)) throw unknownKind('contentName', kind);
-  if (isBinary(value)) {
+  if (binaryKind(value) !== undefined) {
     throw new TypeError(
-      `contentName: names a value by its canonical text, and was given ${given(value)}; to name bytes as they are, use contentNameOfBytes (a Uint8Array).`,
+      `contentName: names a value by its canonical text, and was given ${given(value)}, which is bytes; to name bytes as they are, use contentNameOfBytes with a Uint8Array.`,
     );
   }
   return contentNameOfText(kind, canonicalText(value));
@@ -121,11 +140,12 @@ export function contentNameOfText(kind: ContentKind, text: string): string {
   return fold.name();
 }
 
-/** The content name of BYTES that are the content, as they are. */
+/** The content name of BYTES that are the content, as they are: a `Uint8Array` of any realm, a Node `Buffer` included. */
 export function contentNameOfBytes(kind: ContentKind, bytes: Uint8Array): string {
   if (!isContentKind(kind)) throw unknownKind('contentNameOfBytes', kind);
-  if (!(bytes instanceof Uint8Array)) throw new TypeError(`contentNameOfBytes: takes a Uint8Array, and was given ${given(bytes)}; to name a value, use contentName; to name a text, use contentNameOfText.`);
+  const view = asUint8Array(bytes);
+  if (view === undefined) throw notBytes('contentNameOfBytes: names', bytes, 'to name a value, use contentName; to name a text, use contentNameOfText');
   const fold = contentNameFold(kind);
-  fold.bytes(bytes);
+  fold.bytes(view);
   return fold.name();
 }

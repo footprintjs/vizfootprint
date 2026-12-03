@@ -15,8 +15,8 @@
 
 import { quote } from './quote.js';
 
-/** Kind → the prefix its names start with (`<prefix>-sha256:<64 hex>`). */
-export const CONTENT_KINDS = {
+/** Kind → the prefix its names start with (`<prefix>-sha256:<64 hex>`). Frozen: no caller can add a kind or change a prefix. */
+export const CONTENT_KINDS = Object.freeze({
   /** A served answer, without its delivery keys (`agent/answerName.ts`). */
   answer: 'a',
   /** A dashboard definition, as far as it is data (`def/revision.ts`). */
@@ -29,7 +29,7 @@ export const CONTENT_KINDS = {
   row: 'row',
   /** An inline table's payload, written in the definition (`source/inline.ts` · `inlineVersion`). */
   inline: 'inline',
-} as const;
+} as const);
 
 /** A kind of content name. */
 export type ContentKind = keyof typeof CONTENT_KINDS;
