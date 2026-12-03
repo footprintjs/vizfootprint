@@ -181,6 +181,16 @@ count does not change; on a port with `overviewMaxBytes` the checks are bytes
 of the part they ride in, like any other. The statuses, the reasons and the
 per-read limit: [`../session/claims/README.md`](../session/claims/README.md).
 
+A check is CONTENT: it is part of what an answer's name (`since.madeFrom`,
+below) is made from. So a check can move while the words and the cursor stay
+(the cited bookmark forgotten in another session, the source refreshed), and
+that is another answer. Asked `since` a position the port has served one
+answer at, the delta carries the part whose check moved, and both forms of
+`applySurfaceDelta` rebuild the answer read now. A position without a read
+grant that has named two answers gets the whole answer instead, with
+`since.served: 'full'` and the reason; it is the answer, over either held one
+(`claims.delta.test.ts`).
+
 `propose_chart` was the sharpest case of all: it landed a commit and named it
 nowhere, so a reply citing the chart it had just proposed resolved to nothing
 and the link was dropped as unverifiable. It answers `commitId` now — the id,
