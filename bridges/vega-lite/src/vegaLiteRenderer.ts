@@ -42,7 +42,7 @@ import { compile } from 'vega-lite';
 import type { TopLevelSpec } from 'vega-lite';
 import { changeset, parse, View, type Spec } from 'vega';
 import type { Renderer, RenderRow, RenderSelection } from 'vizfootprint-ui';
-import { validateVegaLiteSpec, VegaLiteSpecError, type GatedSpec } from './specGate.js';
+import { UNSUPPORTED_IN_BRIDGE, validateVegaLiteSpec, VegaLiteSpecError, type GatedSpec } from './specGate.js';
 import { deriveCapabilities } from './capabilities.js';
 import { createGestureCompletion, type GestureCompletion } from './completion.js';
 import { intervalRawValue, navigateViewState, pointRawValue, type DateFormat } from './emission.js';
@@ -140,7 +140,7 @@ function transformsDeclaringRenderer(gated: GatedSpec): Renderer {
         update() {
           throw new VegaLiteSpecError([
             {
-              code: 'unsupported-in-bridge-v1',
+              code: UNSUPPORTED_IN_BRIDGE,
               detail:
                 `this spec declares internal data transforms (${gated.internalTransforms.join(', ')}) — ` +
                 'the host owns aggregation/decimation; bindRenderer refuses this hello, so update() must never be driven',
