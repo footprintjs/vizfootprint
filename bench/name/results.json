@@ -1,0 +1,116 @@
+{
+ "head": "661a301",
+ "ranAt": "2026-12-03T19:40:56.074Z",
+ "node": "v24.21.0",
+ "platform": "darwin arm64",
+ "measures": [
+  {
+   "size": "1 KB",
+   "utf8Bytes": 1044,
+   "shape": "text",
+   "arm": "contentNameOf…",
+   "median": 0.005542000000001934,
+   "max": 0.13033399999999773,
+   "n": 2000
+  },
+  {
+   "size": "1 KB",
+   "utf8Bytes": 1044,
+   "shape": "text",
+   "arm": "fnv1a (today)",
+   "median": 0.0037909999999996558,
+   "max": 0.09120899999999921,
+   "n": 2000
+  },
+  {
+   "size": "1 KB",
+   "utf8Bytes": 1044,
+   "shape": "bytes",
+   "arm": "contentNameOf…",
+   "median": 0.003916999999994175,
+   "max": 0.05250000000000199,
+   "n": 2000
+  },
+  {
+   "size": "1 KB",
+   "utf8Bytes": 1044,
+   "shape": "bytes",
+   "arm": "fnv1aBytes (today)",
+   "median": 0.0039579999999972415,
+   "max": 0.03741700000000492,
+   "n": 2000
+  },
+  {
+   "size": "100 KB",
+   "utf8Bytes": 102428,
+   "shape": "text",
+   "arm": "contentNameOf…",
+   "median": 0.5687910000000045,
+   "max": 0.7845000000000084,
+   "n": 200
+  },
+  {
+   "size": "100 KB",
+   "utf8Bytes": 102428,
+   "shape": "text",
+   "arm": "fnv1a (today)",
+   "median": 0.7313340000000039,
+   "max": 0.9970000000000141,
+   "n": 200
+  },
+  {
+   "size": "100 KB",
+   "utf8Bytes": 102428,
+   "shape": "bytes",
+   "arm": "contentNameOf…",
+   "median": 0.3154169999999681,
+   "max": 0.4589159999999879,
+   "n": 200
+  },
+  {
+   "size": "100 KB",
+   "utf8Bytes": 102428,
+   "shape": "bytes",
+   "arm": "fnv1aBytes (today)",
+   "median": 0.7958340000000135,
+   "max": 1.2643750000000296,
+   "n": 200
+  },
+  {
+   "size": "10 MB",
+   "utf8Bytes": 10485762,
+   "shape": "text",
+   "arm": "contentNameOf…",
+   "median": 64.25270899999998,
+   "max": 68.92987500000004,
+   "n": 9
+  },
+  {
+   "size": "10 MB",
+   "utf8Bytes": 10485762,
+   "shape": "text",
+   "arm": "fnv1a (today)",
+   "median": 71.04166699999996,
+   "max": 71.9122910000001,
+   "n": 9
+  },
+  {
+   "size": "10 MB",
+   "utf8Bytes": 10485762,
+   "shape": "bytes",
+   "arm": "contentNameOf…",
+   "median": 32.13625000000002,
+   "max": 32.593875000000025,
+   "n": 9
+  },
+  {
+   "size": "10 MB",
+   "utf8Bytes": 10485762,
+   "shape": "bytes",
+   "arm": "fnv1aBytes (today)",
+   "median": 100.39608300000009,
+   "max": 106.55274999999983,
+   "n": 9
+  }
+ ]
+}
