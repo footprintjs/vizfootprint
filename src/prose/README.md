@@ -56,11 +56,40 @@ parseLinks('[3 orders](#s12) came', world)
 // { text: '3 orders came', links: [{ form: 'link', words: '3 orders', ref: { span: [0, 8], commit: 's12', label: '…' } }] }
 ```
 
-The grammar, small and closed: words are one or more characters with no line break and no unescaped `[` or `]`; inside them `\[`, `\]`, `\\` stand for `[`, `]`, `\`. Outside a link `\[` is a literal bracket, and a run of backslashes before a `[` is halved (the CommonMark reading, kept to the one character the notation needs: without it, words ending in a backslash right before a link could not be written back). A bare `@name` never takes the backslash of an escape after it. Anything that does not match the whole form stays as typed, and a mention inside it is still a mention. Spans count UTF-16 code units, as the door does.
+The grammar, small and closed:
+- Words are one or more characters with no line break and no unescaped `[` or `]`. Inside them a backslash before `[`, `]`, `\`, `#` or `@` stands for that character.
+- Outside a link, a backslash escapes the three characters that can start something: `[`, `#` and `@`. So `\[` is a literal bracket and `\#1` is the words `#1`, never a mention. A run of backslashes before one of them is halved. This is the CommonMark reading, kept to the characters the notation needs: without it, words ending in a backslash right before a link could not be written back, and a mention-shaped word could not stay plain. A backslash anywhere else is itself.
+- A bare `@name` never takes the backslash of an escape after it.
+- Anything that does not match the whole form stays as typed, and a mention inside it is still a mention.
+- Spans count UTF-16 code units, as the door does.
 
-`unparseLinks(text, refs, world)` writes a stored record back as typed text. A ref whose words are a mention of its own target is written bare; every other ref `[words](target)`, the target by `#id` or by the bracketed name that reaches it now (`targetMention`); literal brackets are escaped. It then READS what it wrote and answers only what reads back as the same text, spans and targets; otherwise it refuses in one sentence (caller words cut and escaped, `../agent/quoted.ts`) and writes nothing. It refuses: refs that overlap (the door allows them; a typed link cannot sit inside another), a span outside the text, words across a line, a target no typed name reaches, a mention-shaped word whose name now reaches another record than the cited one, and a mention in the text that no ref covers (saving would link it: the notation has no escape for `#` or `@`). Two laws, held by a seeded property test (`link.property.test.ts`): `parseLinks(unparseLinks(text, refs))` gives back the text and the refs (spans and targets, in span order) whenever the writer opens a record, and typed text is stable after one pass.
+`parseLinks` is `resolveLinks(readLinks(typed), world)`; an editor that already has the reading asks `resolveLinks`, so a draft is read once per change. A bare mention that names nothing carries the resolver's sentence followed by the escape that keeps it plain: "#1 names no commit the log holds — to keep it as plain words, type \#1".
 
-**"Check this number"** (`./linkClaim.ts`): `wordsNumber(words)` reads the one number a link's words state with the door's own digit rule (`digitRuns`): every run must read as the same number, else `several` (`3 of 4`, `1.204`), `no-digits`, or `too-large` (past 2^53 − 1). `claimAfterEdit(now, before)` is how a claim follows an edit: kept while it cites the same commit and the words still show its value (unchanged, or changed and holding it as digits), otherwise the value follows the words' one number, otherwise no claim. A value the words no longer show is never kept.
+`unparseLinks(text, refs, world)` writes a stored record back as typed text:
+- A ref whose words are a mention of its own target is written bare. Every other ref is written `[words](target)`, the target by `#id` or by the bracketed name that reaches it now (`targetMention`). Literal brackets are escaped, and so is a backslash before `#` or `@`.
+- A mention-shaped word no ref covers is escaped when it names something in this world, or when only the notation makes it a mention (after a link's `)`, or an `@` before a link's `[`). So a save never links it by itself.
+- A mention-shaped word no ref covers that names nothing, and that the stored words read as that mention there, is written as it is. Saved, it is refused with the resolver's sentence, as before typed links.
+
+It then READS what it wrote, mends what does not read back (a bare mention the reading loses is written as a link, an extra mention is escaped, every mend in one pass, so a record takes one or two passes), and answers only what reads back as the same text, spans and targets. Otherwise it refuses in one sentence (caller words cut and escaped, `../agent/quoted.ts`) and writes nothing. It refuses:
+- refs that overlap (the door allows them; a typed link cannot sit inside another);
+- a span outside the text;
+- words across a line;
+- a target no typed name reaches;
+- a mention-shaped word whose name now reaches another record than the cited one;
+- a bare mention that cannot read back and has no name to be written as a link by.
+
+A record with no refs always opens.
+
+Three laws, held by a seeded property test (`link.property.test.ts`):
+1. `parseLinks(unparseLinks(text, refs))` gives back the text and the refs (spans and targets, in span order) whenever the writer opens a record, and no other link that resolves.
+2. Typed text is stable after one pass.
+3. A record with no refs always opens.
+
+**"Check this number"** (`./linkClaim.ts`): `wordsNumber(words)` reads the one number a link's words state with the door's own digit rule (`digitRuns`). Every run must read as the same number; otherwise the answer is `several` (`3 of 4`, `1.204`), `no-digits`, or `too-large` (past 2^53 − 1). The rule reads digits, not signs: `-3` states 3.
+
+`claimAfterEdit(now, before)` is how a claim follows an edit, by one rule:
+- Untouched words keep the stored claim as stored while it cites the same commit and the door reads the words as agreeing.
+- Edited words follow the rule freshly typed words follow: no number or several numbers, no claim; one number, a claim of it. That is the stored claim itself when it already says that number about that commit; otherwise it is the stored claim's other parts (its table) with the new value.
 
 ## Claims
 

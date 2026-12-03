@@ -23,7 +23,9 @@
  * | 15 | stored literal `[a](#s1)`     | (stored before)                | `[a](#s1)` · [4,7] commit s1                          | `\[a](#s1)`: nothing becomes a link | unchanged                                     |
  * | 16 | an agent's link, no mention   | (agent)                        | `big orders` · [0,10] commit s1, label                | `[big orders](#s1)`                 | unchanged                                     |
  * | 17 | an agent's overlapping refs   | (agent; the door allows it)    | [0,10] s1 and [4,10] s2                               | REFUSED in a sentence; the note stays | unchanged                                   |
- * | 18 | a mention the record leaves unlinked | (agent)                 | `see #s12` · no ref                                   | REFUSED: saving would link it       | unchanged                                     |
+ * | 18 | a mention the record leaves unlinked | (agent)                 | `see #s12` · no ref                                   | `see \#s12`: escaped, saved plain   | unchanged                                     |
+ * | 18b| a mention-shaped word naming nothing | (stored)               | `ranked #1 in sales` · no ref                         | `ranked #1 in sales`, as stored; the save refuses it as before, with the escape as advice | unchanged |
+ * | 23 | escapes for a mention start   | `\#1`, `\@team`, `\\#s1`        | `#1`, `@team`; `\` + the mention `#s1`                | the same                            | plain words; one backslash + the phrase       |
  * | 19 | a renamed saved selection     | (stored)                       | `@coastal` · saved p1, now named "beach"              | `[@coastal](@[beach])`              | unchanged                                     |
  * | 20 | a forgotten bookmark mention  | (stored)                       | `@Gone` · bookmark b9, not held                       | `@Gone` as before; the save says why | unchanged                                    |
  * | 21 | an agent's link across a line | (agent)                        | `big\norders` · commit s1                             | REFUSED: a typed link holds one line | unchanged                                    |
@@ -55,6 +57,21 @@ describe('parseLinks: typed words become the text an agent would store, and one 
   });
   it('5 6 7 8 · digits are words like any other: a link reads no number', () => {
     for (const words of ['3 orders', '3 of 4', '1,204 rows', 'three orders']) expect(parseLinks(`[${words}](#s2)`, WORLD)).toEqual({ text: words, links: [{ form: 'link', words, ref: { span: [0, words.length], commit: 's2', label: 'pick big' } }] });
+  });
+  it('23 · outside a link a backslash escapes # and @ too: the words stay plain, never a link; a run before one is halved', () => {
+    expect(parseLinks('ranked \\#1 and \\#s1, ask \\@team', WORLD)).toEqual({ text: 'ranked #1 and #s1, ask @team', links: [] });
+    expect(parseLinks('\\@[Start] \\@coastal', WORLD)).toEqual({ text: '@[Start] @coastal', links: [] });
+    expect(parseLinks('x \\\\#s1', WORLD)).toEqual({ text: 'x \\#s1', links: [{ form: 'mention', words: '#s1', ref: { span: [3, 6], commit: 's1', label: 'pick South' } }] });
+    expect(textOf('a\\#b \\@ c')).toBe('a#b @ c'); // escaped wherever it stands, as `[` is
+    expect(textOf('a\\b \\x')).toBe('a\\b \\x'); // any other backslash is itself
+    expect(parseLinks('[\\#1 rank](#s1)', WORLD).links[0]!.words).toBe('#1 rank'); // inside words too, though no mention is read there
+    // a bare name never takes the backslash of the escape after it
+    expect(parseLinks('@coastal\\#s1', WORLD)).toEqual({ text: '@coastal#s1', links: [{ form: 'mention', words: '@coastal', ref: { span: [0, 8], saved: 'p1', label: 'coastal' } }] });
+  });
+  it('14b · a bare mention that names nothing says how to keep it as plain words', () => {
+    expect(parseLinks('ranked #1', WORLD).links).toEqual([{ form: 'mention', words: '#1', sentence: '#1 names no commit the log holds — to keep it as plain words, type \\#1' }]);
+    expect(parseLinks('ask @[no one]', WORLD).links[0]!.sentence).toBe('@no one is neither a saved selection nor a bookmark — to keep it as plain words, type \\@[no one]');
+    expect(parseLinks('ask \\@[no one]', WORLD)).toEqual({ text: 'ask @[no one]', links: [] }); // and the advice works
   });
   it('9 · escapes: \\[ \\] \\\\ inside words; outside, \\[ is a literal bracket and a run of backslashes before one is halved', () => {
     expect(parseLinks('\\[x] and [a\\]b](#s1)', WORLD).text).toBe('[x] and a]b');
@@ -134,13 +151,25 @@ describe('unparseLinks: a stored record opens as the typed words that give it ba
     expect(refused('big orders', [{ span: [0, 10], commit: 's1' }, { span: [4, 10], commit: 's2' }])).toBe(`this note cannot open as typed words: the links on "big orders" and "orders" overlap, and a typed link cannot sit inside another; ${STAYS}`);
     expect(refused('ab', [{ span: [0, 1], commit: 's1' }, { span: [0, 1], commit: 's2' }])).toContain('overlap');
   });
-  it('18 · a mention the record leaves unlinked would become a link when saved: refused', () => {
-    expect(refused('see #s12', [])).toBe(`this note cannot open as typed words: the words "#s12" would become a link when saved, and in this note they link nothing (typed words cannot keep a mention plain); ${STAYS}`);
+  it('18 · a mention the record leaves unlinked that names something is written escaped, so a save never links it by itself', () => {
+    expect(ok('see #s12', [])).toBe('see \\#s12');
+    expect(ok('ask @coastal or @[Start]', [])).toBe('ask \\@coastal or @\\[Start]'); // a bracket is escaped anyway, and then no mention starts
+    expect(parseLinks(ok('see #s12', []), WORLD)).toEqual({ text: 'see #s12', links: [] });
+    // the notation itself can make a mention: after a link's `)`, or an `@` before its `[`; both are escaped
+    expect(ok('word#s1', [{ span: [0, 4], commit: 's2' }])).toBe('[word](#s2)\\#s1');
+    expect(ok('@x', [{ span: [1, 2], commit: 's1' }])).toBe('\\@[x](#s1)');
+    expect(ok('a\\#b', [])).toBe('a\\\\#b'); // a backslash before a # is doubled, as before a [
+  });
+  it('18b · a mention-shaped word that names nothing opens as it is stored; the save refuses it as it always did, with the escape as advice', () => {
+    expect(ok('ranked #1 in sales', [])).toBe('ranked #1 in sales');
+    expect(ok('ask @team about it', [])).toBe('ask @team about it');
+    expect(parseLinks('ranked #1 in sales', WORLD).links.map((l) => l.sentence)).toEqual(['#1 names no commit the log holds — to keep it as plain words, type \\#1']);
+    expect(ok('see #zz and #s1', [{ span: [12, 15], commit: 's1' }])).toBe('see #zz and #s1');
   });
   it('19 20 · a renamed target keeps its link by the name that reaches it now; one no name reaches is written as it always was', () => {
     expect(ok('@coastal', [{ span: [0, 8], saved: 'p1' }], { ...WORLD, saved: new Map([['beach', 'p1']]) })).toBe('[@coastal](@[beach])');
     expect(ok('see @Gone', [{ span: [4, 9], bookmark: 'b9' }])).toBe('see @Gone');
-    expect(parseLinks('see @Gone', WORLD).links[0]!.sentence).toBe('@Gone is neither a saved selection nor a bookmark'); // the save says why, as before
+    expect(parseLinks('see @Gone', WORLD).links[0]!.sentence).toBe('@Gone is neither a saved selection nor a bookmark — to keep it as plain words, type \\@Gone'); // the save says why, as before
   });
   it('a mention that now names ANOTHER record, whose own target no name reaches, is refused rather than moved', () => {
     expect(refused('@Start', [{ span: [0, 6], bookmark: 'b9' }])).toBe(`this note cannot open as typed words: the words "@Start" now name another record than the bookmark "b9" the note cites, and no typed name reaches that one here; ${STAYS}`);
@@ -152,7 +181,7 @@ describe('unparseLinks: a stored record opens as the typed words that give it ba
     expect(refused('one', [{ span: [0, 3], commit: 's 1' }])).toContain('cites commit "s 1"');
   });
   it('a bare mention that cannot read back and cannot be written as a link is refused', () => {
-    expect(refused('@coastal', [{ span: [0, 6], bookmark: 'b9' }])).toBe(`this note cannot open as typed words: the words "@coast" would not read back as the link they are; ${STAYS}`);
+    expect(refused('@coastal', [{ span: [0, 6], bookmark: 'b9' }])).toBe(`this note cannot open as typed words: the words "@coast" would not read back as they are; ${STAYS}`);
   });
   it('a span outside the words (a hand-written log) is refused, never written', () => {
     expect(refused('ab', [{ span: [1, 5], commit: 's1' }])).toBe(`this note cannot open as typed words: a link spans characters 1 to 5, and the words have 2; ${STAYS}`);
