@@ -1,4 +1,5 @@
 import { declaredUnchanged, isMadeFrom, namedBase, omittedRows, sameSession } from '../admitDelta.js';
+import { isEarlierAnswerName } from '../answerName.js';
 import { asPlainObject as object } from '../plainObject.js';
 import type { ApplyResult } from '../narrow.js';
 import { doorSentence, type DoorCause } from './doorRefusal.js';
@@ -62,10 +63,11 @@ export function consumeOverview(previous: Reply | undefined, reply: Reply, overl
   }
   if (held.readPosition !== requested) return refused({ why: 'mismatch', requested, by: 'position', heldAt: held.readPosition });
   if (!omittedRows(reply)?.every(declaredUnchanged)) return refused({ why: 'shape', field: 'omitted' });
-  if (!isMadeFrom(previous!, since)) {
-    const base = namedBase(since);
-    return refused(base === undefined ? { why: 'shape', field: 'since' } : { why: 'mismatch', requested, by: 'content', base });
+  const base = namedBase(since);
+  if (base === undefined) {
+    return refused(isEarlierAnswerName(since.madeFrom) ? { why: 'earlier-name', name: since.madeFrom } : { why: 'shape', field: 'since' });
   }
+  if (!isMadeFrom(previous!, since)) return refused({ why: 'mismatch', requested, by: 'content', base });
 
   const applied = overlay(previous!, reply);
   if (!applied.ok) return refused({ why: 'overlay' });
