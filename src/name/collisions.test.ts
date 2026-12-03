@@ -6,9 +6,10 @@
  * the middle over the FNV-1a state (the step is invertible, so no birthday
  * search is needed), in place of one free text of a real input — a bookmark
  * label in a served answer, a definition's title, a row's label. The old check
- * is written out in this file (FNV-1a, 32 bits, over UTF-16 units, as
- * `../source/hash.ts` computes it), so this test does not move when the
- * callers do: it shows the two texts share the old check, and differ by name.
+ * is written out in `./collide.coverage.helpers.ts` (FNV-1a, 32 bits, over
+ * UTF-16 units, as `../source/hash.ts` computes it), so this test does not
+ * move when the callers do: it shows the two texts share the old check, and
+ * differ by name.
  */
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, vizAsTools } from 'vizfootprint/agent';
@@ -16,62 +17,7 @@ import { makeDashboardDef } from '../session/dashboard.fixture.js';
 import { stableJson } from '../source/stableJson.js';
 import { canonicalText } from './canonical.js';
 import { contentName, contentNameOfText } from './contentName.js';
-
-const SEED = 0x811c9dc5;
-const PRIME = 0x01000193;
-/** The inverse of PRIME modulo 2^32 (Newton's iteration): it walks the old check backwards. */
-const INVERSE = (() => {
-  let x = 1n;
-  const p = BigInt(PRIME);
-  const m = 1n << 32n;
-  for (let i = 0; i < 6; i++) x = (x * (2n - p * x)) % m;
-  return Number(((x % m) + m) % m);
-})();
-const step = (h: number, unit: number): number => Math.imul(h ^ unit, PRIME) >>> 0;
-const back = (h: number, unit: number): number => ((Math.imul(h, INVERSE) >>> 0) ^ unit) >>> 0;
-const fold = (h: number, text: string): number => {
-  for (let i = 0; i < text.length; i++) h = step(h, text.charCodeAt(i));
-  return h;
-};
-/** The 32-bit check every name used before this folder. */
-const oldCheck = (text: string): string => fold(SEED, text).toString(16).padStart(8, '0');
-
-const ALPHABET = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-const word = (n: number, length: number): string => {
-  let text = '';
-  for (let i = 0; i < length; i++) {
-    text += ALPHABET[n % ALPHABET.length];
-    n = Math.floor(n / ALPHABET.length);
-  }
-  return text;
-};
-
-/** Ten characters that, put between `prefix` and `suffix`, give `target` under the old check. */
-function chooseTen(prefix: string, suffix: string, target: number): string {
-  let need = target;
-  for (let i = suffix.length - 1; i >= 0; i--) need = back(need, suffix.charCodeAt(i));
-  const start = fold(SEED, prefix);
-  const forward = new Map<number, string>();
-  for (let n = 0; n < 1 << 18; n++) {
-    const half = word(n, 5);
-    forward.set(fold(start, half), half);
-  }
-  for (let n = 0; ; n++) {
-    const half = word(n, 5);
-    let h = need;
-    for (let i = 4; i >= 0; i--) h = back(h, half.charCodeAt(i));
-    const first = forward.get(h);
-    if (first !== undefined) return first + half;
-  }
-}
-
-/** Replace the free text at `at` (its old length) with ten chosen characters that keep the old check: the new text, and the ten. */
-function collide(text: string, at: number, oldLength: number): readonly [string, string] {
-  const prefix = text.slice(0, at);
-  const suffix = text.slice(at + oldLength);
-  const ten = chooseTen(prefix, suffix, Number.parseInt(oldCheck(text), 16));
-  return [prefix + ten + suffix, ten];
-}
+import { collide, oldCheck } from './collide.coverage.helpers.js';
 
 describe('the old check, written out here, is FNV-1a 32', () => {
   it.each([
