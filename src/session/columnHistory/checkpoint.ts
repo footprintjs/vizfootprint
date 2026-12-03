@@ -4,6 +4,7 @@ import { digest, restoreOrderedHistory, restoreVerifiedColumnHistory, type Order
 import { commitCounter, restoreCommitCounter, type NativeNavigation } from '../orderedHistory/recording.js';
 import type { InteractionSession } from '../session.js';
 import type { StreamIdentity } from '../orderedHistory/types.js';
+import type { EarlierReaderRecords } from '../orderedHistory/readerRecords.js';
 import { MAX_CHECKPOINT, MAX_HISTORY, requireProof, verifyInlineRows, type FixedProfile } from './profile.js';
 
 import { validFloor } from './allocation.js';
@@ -55,16 +56,29 @@ async function admitted(checkpoint: Checkpoint, profile: CheckpointProfile) {
   return { original: data.original, rows: data.rows, floor: data.commitFloor };
 }
 
-export async function reopenNative(profile: CheckpointProfile, dashboard: Dashboard, identity: StreamIdentity, capsule: Checkpoint) {
+export async function reopenNative(profile: CheckpointProfile, dashboard: Dashboard, identity: StreamIdentity, capsule: Checkpoint,
+  earlierReaderRecords?: EarlierReaderRecords) {
   const saved = await admitted(capsule, profile);
-  const history = await restoreOrderedHistory(() => dashboard.createSession(), identity, saved.original.body, saved.original.sha256);
+  const history = await restoreOrderedHistory(() => dashboard.createSession(), identity, saved.original.body, saved.original.sha256,
+    { earlierReaderRecords });
   requireProof(await profile.rowDigest(history.session) === saved.rows);
   (history.session as typeof history.session & NativeNavigation)[restoreCommitCounter](saved.floor);
   return history;
 }
 
+/** The native body inside a capsule, or undefined when the capsule cannot be read. Nothing here is trusted yet. */
+export function nativeBody(capsule: Checkpoint | undefined): { readonly readerRecords?: unknown } | undefined {
+  try {
+    const body: unknown = JSON.parse(JSON.parse(capsule!.body).original.body);
+    return body && typeof body === 'object' ? body : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function normalizedCheckpoint(body: string) {
-  const { dashboardRevision: _revision, dataRevision: _data, log, ...journal } = JSON.parse(body);
+  // The host's statement about earlier reader records names them in the next body. That alone is not another source.
+  const { dashboardRevision: _revision, dataRevision: _data, readerRecords: _records, log, ...journal } = JSON.parse(body);
   // Native replay adds this provenance marker to the restored record. All other
   // commit fields, native IDs/parents, side acts and witnesses must survive.
   const commits = JSON.parse(log).map((entry: { cause: { replayed?: true } }) => {

@@ -55,6 +55,6 @@ for (const control of controls) {
     assert(readFileSync(control.file).equals(original), `${control.name}: original source was not restored`);
   }
 }
-const result = { kind: 'routing-boundary-negative-controls/1', head: process.env.SOURCE_HEAD, results, restored: true };
+const result = { kind: 'routing-boundary-negative-controls', version: 1, head: process.env.SOURCE_HEAD, results, restored: true };
 writeFileSync(join(out, 'result.json'), JSON.stringify(result, null, 2) + '\n');
 console.log(JSON.stringify(result));

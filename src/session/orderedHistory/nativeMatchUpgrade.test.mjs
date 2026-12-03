@@ -60,7 +60,7 @@ function storage() {
   const applications = new Map();
   const apply = body => applications.set(JSON.parse(body).delivery,body);
   const capable = {receiver, currentReceiver:()=>route.current,
-    hasApplied:(id,body)=>applications.get(id)===body, format:'native-match-v1',openPartition(legacyKey,matchKey) {
+    hasApplied:(id,body)=>applications.get(id)===body, format:'native-match',version:1,openPartition(legacyKey,matchKey) {
     expect(matchKey).not.toBe(legacyKey);
     if (retired.has(legacyKey)) return slots.has(matchKey);
     expect(slots.has(matchKey)).toBe(false);
@@ -187,7 +187,7 @@ describe('host-negotiated match reader upgrade', () => {
     const reopened=current.openHistoryReader(fresh,db,grant(fresh),undefined,capable);
     expect(reopened.accept(id)).toBe('accepted');
     expect(position()).toBe(1);
-    expect(() => current.openHistoryReader(fresh,db,grant(fresh),undefined,{format:'unknown',openPartition:()=>true})).toThrow('partition unavailable');
+    expect(() => current.openHistoryReader(fresh,db,grant(fresh),undefined,{format:'unknown',openPartition:()=>true})).toThrow("This door does not write the receiver's format. It writes: native-match version 1, native-undo version 1, native-link version 1.");
   });
 });
 

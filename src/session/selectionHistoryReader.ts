@@ -1,11 +1,11 @@
 import { verbOf } from '../branches/features.js';
 import { isActor, type Actor } from '../cause/index.js';
 import { recordById } from '../log/log.js';
+import { SELECTION_CHANGES } from './formatNames.js';
 import type { InteractionSession } from './session.js';
 import { readCommittedWindow, validCommitId } from './committedWindow.js';
 
 const scope = 'committed-selections';
-const schema = 'viz.selection-changes/v1';
 const encoder = new TextEncoder();
 
 type HistorySource = Pick<InteractionSession, 'cursor' | 'log'>;
@@ -23,7 +23,7 @@ type Reason = 'source-unavailable' | 'not-ancestor' | 'entry-limit' |
   'unsupported-value' | 'byte-limit' | 'data-work-limit';
 
 function unavailable(reason: Reason, rebaselineAvailable: boolean): string {
-  return JSON.stringify({ schema, status: 'unavailable', scope, reason, rebaselineAvailable }, null, 1);
+  return JSON.stringify({ ...SELECTION_CHANGES, status: 'unavailable', scope, reason, rebaselineAvailable }, null, 1);
 }
 
 function ownValue(object: unknown, key: string): unknown {
@@ -95,7 +95,7 @@ export function createSelectionHistoryReader<Session extends HistorySource>(
     const cursor = position();
     if (cursor === undefined) return unavailable('source-unavailable', false);
     const baseline = crypto.randomUUID();
-    const body = JSON.stringify({ schema, status: 'rebaselined', scope, baseline, pastHistoryRead: false }, null, 1);
+    const body = JSON.stringify({ ...SELECTION_CHANGES, status: 'rebaselined', scope, baseline, pastHistoryRead: false }, null, 1);
     remember(baseline, cursor);
     return body;
   }
@@ -155,7 +155,7 @@ export function createSelectionHistoryReader<Session extends HistorySource>(
       entries.push({ commitId: id, parentCommitId: parent, viewId, kind, field, value, requestedBy, computedBy });
     }
     const to = crypto.randomUUID();
-    const body = JSON.stringify({ schema, status: 'ready', scope, reader, from: after ?? null, to, entries, changedByOthers }, null, 1);
+    const body = JSON.stringify({ ...SELECTION_CHANGES, status: 'ready', scope, reader, from: after ?? null, to, entries, changedByOthers }, null, 1);
     if (encoder.encode(body).byteLength > 8192) return refuse('byte-limit');
     if (!authorized()) return unavailable('history-not-authorized', false);
     remember(to, cursor);

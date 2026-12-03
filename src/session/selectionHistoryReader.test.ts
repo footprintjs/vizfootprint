@@ -100,6 +100,18 @@ describe('bounded committed selection history', () => {
     expect(fresh.cursor()).toBeNull();
   });
 
+  it('opens every reply with the plain schema name and, in its own field, version 1', () => {
+    const f = fixture();
+    f.land('Formal');
+    const ready = f.reader.changes(f.base);
+    const rebaselined = f.reader.rebaseline();
+    const unavailable = f.reader.changes('not-a-baseline');
+    const head = '{\n "schema": "viz.selection-changes",\n "version": 1,\n "status": ';
+    expect(ready.startsWith(head + '"ready"')).toBe(true);
+    expect(rebaselined.startsWith(head + '"rebaselined"')).toBe(true);
+    expect(unavailable.startsWith(head + '"unavailable"')).toBe(true);
+  });
+
   it('walks the index only, retains eight port-local handles and requires a current host grant', () => {
     const f = fixture();
     Object.defineProperty(f.log, 'records', {get() { throw Error('whole-log copy'); }});

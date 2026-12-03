@@ -1,7 +1,8 @@
 import type { Dashboard } from '../../def/buildDashboard.js';
 import { stableJson } from '../../source/stableJson.js';
 import type { Checkpoint, OrderedHistory } from '../orderedHistory/journal.js';
-import { historyReaderKey, openOrdinaryCutReader, type HistoryGrant, type OrdinaryReaderCut, type OrdinaryRecovery, type ReaderStore } from '../orderedHistory/reader.js';
+import { historyReaderKey } from '../orderedHistory/readerKey.js';
+import { openOrdinaryCutReader, type HistoryGrant, type OrdinaryReaderCut, type OrdinaryRecovery, type ReaderStore } from '../orderedHistory/reader.js';
 import type { StreamIdentity } from '../orderedHistory/types.js';
 import type { OmissionJoinTransition } from '../orderedHistory/valueOmission/joinAdmission.js';
 import { captureCheckpoint, stageNativeSuccessor, type CheckpointProfile } from './checkpoint.js';
@@ -125,7 +126,7 @@ export function ownContinuity(profile: CheckpointProfile, history: OrderedHistor
         if (!activeGrant()) return unavailable;
         const { reader: name, revision, position, anchor, proofIdentity } = original.reader;
         const readerKey = historyReaderKey(staged.successor, name, revision, undefined,
-          inboxId === undefined ? 'viz.acts/1' : 'viz.acts/value-omission-v1');
+          inboxId === undefined ? undefined : 'value-omission');
         const transitionId = original.stamp === undefined ? undefined : crypto.randomUUID();
         const omission = transitionId === undefined || inboxId === undefined ? undefined : Object.freeze({
           transitionId, sourceReaderKey: original.reader.key, sourceCheckpoint: original.checkpoint.sha256,
