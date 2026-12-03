@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.0.0 — 2026-12-03
 
 - On a port opened with `pathEventPaging: true`, `viz.whats_here` is no longer refused because of the number of path events. Before, a cut held at most 1,024 events: from the 1,025th on, `viz.whats_here {}` and `viz.whats_here { of: ['paths'] }` answered `{ ok: false, reason: 'OVERVIEW_REPLY_UNAVAILABLE' }` for the rest of the session, with no cut to page from, and an agent could bring that about alone by calling `viz.paths` `rename` 1,024 times after the first commit. Now a cut covers every event the journal held at the moment the cut was taken, `pathEventsPage.eventsTotal` is that count, and every event is read by following `viz.paths { action: 'events', after, max }` from `pathEventsPage.after` until `next` is null and then appending the inline `paths.events`. The served reply has the same shape as before. What a port holds stays bounded whatever the number of events: its 4 newest cuts and the 1,024 newest continuations of each cut. A reader that follows each page's `next` straight away never meets a dropped one, and the page just served can be asked for again. A continuation that was dropped is refused with `PATH_EVENTS_UNAVAILABLE` and a `detail` that says to open a new cut with `viz.whats_here { of: ['paths'] }`. See `src/agent/pathEventPaging/README.md`.
 
