@@ -134,6 +134,7 @@ describe('the ☰ menu', () => {
       await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'poetry', cause });
       session.bookmark('one');
       await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'letters', cause });
+      await view.refresh(); // the acts above went to the session, not through the view: read them before naming a commit
       await view.seek(view.getState().commits[0]!.id); // off the beat
       await view.refresh();
     });

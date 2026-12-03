@@ -50,6 +50,7 @@ describe('the menu, in its other arms', () => {
     await act(async () => {
       await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'poetry', cause });
       await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'letters', cause });
+      await view.refresh(); // the acts above went to the session, not through the view: read them before naming a commit
       await view.newPathAt(view.getState().commits[0]!.id);
       await view.refresh();
     });
