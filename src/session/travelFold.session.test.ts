@@ -16,7 +16,7 @@
  * | E4 the consumer table re-lands after the fold reached a later commit; a door at the brush | — | folded again from zero, still reaching the later commit: a synchronous read there keeps the 6-row answer, live and replayed |
  * | E5 a log whose commits name no extent, replayed onto a growing table; a row arrives, a door at the head; the same log on a dashboard with no relation | — | every position reads every landed row; the door extends the fold and the head holds the new row; nothing travels, nothing asked |
  * | E6 an act from a commit behind the head after rows arrived | — | the act's door folds for the new head (every landed row), not for the cursor |
- * | E7 one scan per reply: a door at the head counts at every stamp on its own lineage; a commit on another branch, stamped between two kept counts, is read synchronously | live (1b82af4): three values beside a count of two rows | the lineage reads exactly, as the replay; the other branch serves the earlier kept position's values AND count (the window), then after a door there the exact answer — never a mix |
+ * | E7 one scan per reply: a door at the head counts at every stamp on its own lineage; a commit on another branch, stamped between two kept counts, is read synchronously | live (1b82af4): three values beside a count of two rows | the lineage reads exactly, as the replay; the other branch serves the earlier kept position's values AND count (the window), then after a door there the exact answer — never a mix; a later door at the head scans again and keeps the count that door made |
  * | E8 a brush on a formula column of a growing source; a refresh drops the formula, the formula is defined again (it selects nothing) | live (1b82af4): no values beside a count of 2 kept from the earlier scan | live: no values and 0 rows at every position — every count rebuilt from the scan its values come from. Pinned, NOT fixed: the replay folds the brush at its own commit's columns and serves it untravelled (`e48375f` on) |
  * | E9 a brush, rows arrive, a later commit, more rows, then a second brush on the same chart replaces the first | the walk's door for the second brush folded the first over the new head too | the first is folded exactly to its last in-force stamp (5), the second to its own (6) — the walk as the replay (white-box: `travelledByCommit`) |
  * | N1 a source table with two relations on two near columns | travels on both | travels on both (pinned: folding one near column fails it) |
@@ -265,6 +265,13 @@ describe('E a growing table: how far a fold reaches, and when it is folded again
     expect(served(f), 'the replay counted every position the brush is in force at').toEqual([[['k2', 'k3', 'k4'], 3]]);
     await s.overview();
     expect(served(s), 'after a door there').toEqual([[['k2', 'k3', 'k4'], 3]]);
+    // one more row, a door at the head: the fold is scanned again, and keeps the count that door at s2 made
+    land('sales', [...FIRST, ...MORE, g, { id: 'h', units: 28, k: 'k2' }]);
+    await dash.refresh(['sales']);
+    s.seek(s.head!);
+    await s.overview();
+    s.seek(s2);
+    expect(served(s), 'back at s2, synchronously, after a door elsewhere').toEqual([[['k2', 'k3', 'k4'], 3]]);
   });
 
   it('E9 a landing a later one replaced is folded exactly to its last in-force stamp, in the walk as in the replay (white-box)', async () => {
