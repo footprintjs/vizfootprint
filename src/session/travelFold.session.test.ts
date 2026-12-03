@@ -14,6 +14,7 @@
  * | E3 a brush at the head, then rows arrive with no commit | live, after an engine-side door: folded over all 6; replay: all 6 | both: the 4 rows its commit names (a later selection folds the new rows) |
  * | N1 a source table with two relations on two near columns | travels on both | travels on both (pinned: folding one near column fails it) |
  * | F1 a brush on a column a formula landed on the source, then a replay | equal | equal (pinned: a replay that folds before it re-performs the formula fails it) |
+ * | M1 the travel is worked out once per position and reused; then a refresh lands a `units` column on the consumer's table | — | the next synchronous read judges the clause on that column (the reuse is keyed by the data versions) |
  */
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, buildDashboardAsync } from '../def/index.js';
@@ -173,5 +174,22 @@ describe('F a replay folds each landing after it re-performs the acts', () => {
     const f = buildDashboard(d).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
     expect(f.clausesFor('R~L')).toEqual(s.clausesFor('R~L'));
+  });
+});
+
+describe('M the travel is worked out once per position, under a key of everything it depends on', () => {
+  it('M1 a refresh lands a `units` column on the consumer\'s table: the next synchronous read judges the clause there, not the travel kept from before', async () => {
+    const regions: readonly Row[] = [{ k: 'k1', zone: 'Z1' }, { k: 'k2', zone: 'Z2' }, { k: 'k3', zone: 'Z1' }];
+    const { carrier, land } = carrierOf({ regions });
+    const base = threeTables([SALES_REGIONS]) as unknown as { data: Record<string, unknown> };
+    const d = { ...base, data: { ...base.data, regions: { source: { format: 'rows', via: 'http', at: 'https://example.test/regions' }, key: 'k' } } } as unknown as DashboardDef;
+    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const s = dash.createSession();
+    await act(s, brush([20, 40]));
+    expect(s.clausesFor('R~L')[0]?.via?.from).toEqual({ kind: 'interval', field: 'units', value: [20, 40] }); // travelled, and now kept for this position
+    land('regions', regions.map((r, i) => ({ ...r, units: 10 * (i + 1) })));
+    await dash.refresh(['regions']);
+    expect(s.clausesFor('R~L')).toMatchObject([{ clause: { kind: 'interval', field: 'units', value: [20, 40] } }]);
+    expect(s.clausesFor('R~L')[0]?.via).toBeUndefined(); // the table has the column now: the direct path, no travel
   });
 });

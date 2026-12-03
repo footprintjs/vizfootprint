@@ -67,6 +67,7 @@ import { gateChartSpec } from '../renderer/index.js';
 import { canNameSlot, cellFieldLabel, clauseFields, derivedColumnName, isPairKind, isRejection, notOnePlainValue, mintDerivedTable, mintFilledTable, neighbourhoodFieldLabel, renameClauseFields, renameRowSlots, resolveDerived, type CellClause, type ColumnInfo, type ResolvedColumn, type DataProvider, type DerivedColumn, type DerivedTable, type EvaluateOptions, type FilledTable, type EvaluateResult, type DataProviderRejection, type MatchClause, type MatchValue, type NeighbourhoodClause, type NeighbourhoodValue, type NeighbourhoodValueBody, type FindOptions, type FindResult, type PredicateClause, type Row, type SortSpec } from '../data/index.js';
 import { isClearedSelection } from '../branches/fold.js';
 import { nearColumnsOf, relationEnds, sameRelation } from './projectedRelations.js';
+import { travelPositionKey } from './travelPosition.js';
 import { applyLinkOverrides, columnStanding, edgeId, impliedKinds, unmappedColumnWords, validateLinks, type LinkDecl, type ReachRelation } from '../links/index.js';
 
 import type { ActorMeta, CauseClause } from '../selection/index.js';
@@ -603,6 +604,12 @@ const NO_CHECKS: ReadonlyMap<string, readonly ClaimCheck[]> = new Map();
 /** No column landed — the shared empty slot map an analysis that wrote nothing carries. */
 const EMPTY_SLOTS: ReadonlyMap<string, string> = new Map();
 
+/** Source address → consumer address → the clause as it travelled there: what `clausesReaching` reads (`travelledSets`). */
+type TravelledSets = ReadonlyMap<string, Readonly<Record<string, TravelledClause>>>;
+
+/** Nothing travels — the shared answer on a dashboard that declares no relation (`travelledSets`). */
+const NO_TRAVEL: TravelledSets = new Map();
+
 /** No near values folded — the shared answer for a landing with no {@link TravelRecord} (`travelledSets`). */
 const NO_NEAR_FOLDS: ReadonlyMap<string, NearFold | ReadRefusal> = new Map();
 
@@ -689,6 +696,10 @@ class InteractionSessionImpl implements InteractionSession {
    * sets go with it; a `leave` edge keeps them under `ClearedSelection.landedBy`.
    */
   private readonly travelledByCommit = new Map<string, TravelRecord>();
+  /** The travelled sets at the last position read, under the key of everything they depend on ({@link travelledSets}, `./travelPosition.ts`). */
+  private travelMemo: { readonly key: string; readonly sets: TravelledSets } | undefined;
+  /** Every {@link travelledByCommit} write and every fold rebuild, counted: one input of that key ({@link noteTravel}). */
+  private travelWrites = 0;
   /** layout scope → its current prop→value arrangement map (the LY-1 layout fold — see LAYOUT_SOURCE_META). */
   private readonly activeLayouts = new Map<string, Record<string, string>>();
   /** R4 — layout scope → prop → the commit that landed the live arrangement (the {@link activeLayouts} twin). */
@@ -1369,6 +1380,7 @@ class InteractionSessionImpl implements InteractionSession {
    * still there afterwards because no commit ever moved it.
    */
   private rebuildFold(cursorId: string | null): void {
+    this.travelWrites += 1; // a fold rebuilt at a cursor a replay is still writing columns at must not be served a travel from before them
     this.activeFilters.clear();
     this.activeFilterCommits.clear();
     this.clearedFilters.clear();
@@ -2448,7 +2460,7 @@ class InteractionSessionImpl implements InteractionSession {
 
   clausesFor(viewId: string): readonly ReachingClause[] {
     const graph = this.currentGraph();
-    return this.labelledFrom(clausesReaching({ viewId, graph, live: this.activeFilters, cleared: this.clearedFilters, travelled: this.travelledSets(viewId, graph) }));
+    return this.labelledFrom(clausesReaching({ viewId, graph, live: this.activeFilters, cleared: this.clearedFilters, travelled: this.travelledSets(graph) }));
   }
 
   /**
@@ -2476,33 +2488,59 @@ class InteractionSessionImpl implements InteractionSession {
   // ── a clause travels a relation (`./README.md`, "A clause travels a relation") ──
 
   /**
-   * THE LIVE TRAVELLED SETS INTO ONE CONSUMER — source address → what its
-   * clause became at `consumer` (the one key `clausesReaching` reads, so only
-   * the edges into it are walked) — DERIVED at the cursor from the records of the
-   * LIVE commits ({@link travelOf}), so the sets are the cursor's exactly as the
-   * clauses are: a seek rebuilds the two commit maps and the link graph
+   * THE LIVE TRAVELLED SETS — source address → what its clause became at each
+   * consumer — DERIVED at the cursor from the records of the LIVE commits
+   * ({@link travelOf}), so the sets are the cursor's exactly as the clauses
+   * are: a seek rebuilds the two commit maps and the link graph
    * (`rebuildFold`), and this reads them. A live source answers from its
    * landing commit (`activeFilterCommits`); a cleared one an edge may still
    * `leave` in force answers from the commit that landed the remembered clause
    * (`ClearedSelection.landedBy`). A commit with no record — a source whose
    * table no relation touches — has no near values, so only a walk can travel.
+   *
+   * WORKED OUT ONCE PER POSITION: every `clausesFor` reads it (the overview
+   * once per chart), so the answer is kept under `./travelPosition.ts`'s key —
+   * every input it depends on, never the moment a selection landed — and the
+   * graph's edges are walked once, grouped by source, rather than once per
+   * consumer and source.
    */
-  private travelledSets(consumer: string, graph: LinkGraph): ReadonlyMap<string, Readonly<Record<string, TravelledClause>>> {
-    const out = new Map<string, Readonly<Record<string, TravelledClause>>>();
-    if (this.runtime.relations.length === 0) return out; // no relation declared: no edge carries `via` (`currentGraph` writes it from these alone), so nothing travels
-    const edges: LinkGraph['edges'][number][] = [];
-    for (const e of graph.edges) { // a plain loop: this runs once per `clausesFor`
-      if (e.target === consumer && (this.activeFilters.has(e.source) || this.clearedFilters.has(e.source))) edges.push(e);
+  private travelledSets(graph: LinkGraph): TravelledSets {
+    if (this.runtime.relations.length === 0) return NO_TRAVEL; // no relation declared: no edge carries `via` (`currentGraph` writes it from these alone), so nothing travels
+    const key = travelPositionKey({
+      cursor: this._cursor,
+      links: this.activeLinkCommits.values(),
+      live: this.activeFilterCommits.entries(),
+      cleared: [...this.clearedFilters].map(([from, rec]) => [from, rec.landedBy] as const),
+      versions: this.versionsNow(),
+      writes: this.travelWrites,
+    });
+    if (this.travelMemo?.key === key) return this.travelMemo.sets;
+    const bySource = new Map<string, LinkGraph['edges'][number][]>(); // only an edge that carries a relation and reaches can travel (`travelOf`'s own first test)
+    for (const e of graph.edges) {
+      if (e.via === undefined || e.response === 'none') continue;
+      const edges = bySource.get(e.source);
+      if (edges === undefined) bySource.set(e.source, [e]);
+      else edges.push(e);
     }
+    const out = new Map<string, Readonly<Record<string, TravelledClause>>>();
     let reach: ReachAt | undefined;
-    const at = { edges, reach: () => (reach ??= this.tableReachAt()) }; // read once, and only if an edge asks
+    const reachAt = (): ReachAt => (reach ??= this.tableReachAt()); // read once, and only if an edge asks
     const take = (from: string, commitId: string, clause: PredicateClause): void => {
-      const sets = this.travelOf(from, clause, this.travelledByCommit.get(commitId)?.near ?? NO_NEAR_FOLDS, at);
+      const edges = bySource.get(from);
+      if (edges === undefined) return;
+      const sets = this.travelOf(from, clause, this.travelledByCommit.get(commitId)?.near ?? NO_NEAR_FOLDS, { edges, reach: reachAt });
       if (Object.keys(sets).length > 0) out.set(from, sets);
     };
     for (const [from, commitId] of this.activeFilterCommits) take(from, commitId, this.activeFilters.get(from)!); // the two live maps are written together
     for (const [from, rec] of this.clearedFilters) take(from, rec.landedBy, rec.clause);
+    this.travelMemo = { key, sets: out };
     return out;
+  }
+
+  /** Write one {@link TravelRecord}, and count the write — a position's kept travel is keyed by the count ({@link travelledSets}). */
+  private noteTravel(commitId: string, record: TravelRecord): void {
+    this.travelledByCommit.set(commitId, record);
+    this.travelWrites += 1;
   }
 
   /** Every declared table's data version now — `null` for one with no source (inline rows never move). The stamp a {@link TravelRecord} is folded at. */
@@ -2733,7 +2771,7 @@ class InteractionSessionImpl implements InteractionSession {
     const live: (readonly [from: string, commitId: string, clause: PredicateClause])[] = [];
     for (const [from, commitId] of this.activeFilterCommits) live.push([from, commitId, this.activeFilters.get(from)!]); // the two live maps are written together
     for (const [from, rec] of this.clearedFilters) live.push([from, rec.landedBy, rec.clause]);
-    for (const [from, commitId, clause] of live) if (stale(commitId)) this.travelledByCommit.set(commitId, await this.foldTravel(from, clause, this.extentStampedAt(this.tableFor(from), commitId)));
+    for (const [from, commitId, clause] of live) if (stale(commitId)) this.noteTravel(commitId, await this.foldTravel(from, clause, this.extentStampedAt(this.tableFor(from), commitId)));
   }
 
   /**
@@ -2759,7 +2797,7 @@ class InteractionSessionImpl implements InteractionSession {
       const table = this.tableFor(rec.viewId);
       if (nearColumnsOf(this.runtime.relations, table).length === 0) continue;
       this._cursor = rec.id;
-      this.travelledByCommit.set(rec.id, await this.foldTravel(rec.viewId, recordClause(rec), rec.extents?.[table]));
+      this.noteTravel(rec.id, await this.foldTravel(rec.viewId, recordClause(rec), rec.extents?.[table]));
     }
   }
 
@@ -3731,7 +3769,7 @@ class InteractionSessionImpl implements InteractionSession {
         // seek/fold path (`rebuildFold`'s live-clause ternary) builds from the record; so does this.
         this.activeFilters.set(viewId, probeClause(kind, field, record.value));
         this.activeFilterCommits.set(viewId, record.id); // a superseded select on the same view drops out here
-        this.travelledByCommit.set(record.id, landing.travel); // what the clause became elsewhere, keyed like the commit that landed it
+        this.noteTravel(record.id, landing.travel); // what the clause became elsewhere, keyed like the commit that landed it
       }
       // R3 inbound: hand the resolved clause to a mounted adapter to re-render.
       // OUTBOUND — after the act, and unable to fail it (see notifyAdapter).
@@ -3825,7 +3863,7 @@ class InteractionSessionImpl implements InteractionSession {
         // the record's own (copied, frozen) pair, never the dispatcher's — the point door's rule, and the fold path's shape
         this.activeFilters.set(viewId, { kind: 'cell', fields: [fields[0], fields[1]], value: record.value as CellClause['value'] });
         this.activeFilterCommits.set(viewId, record.id);
-        this.travelledByCommit.set(record.id, landing.travel);
+        this.noteTravel(record.id, landing.travel);
       }
       // R3 inbound: hand the resolved clause to a mounted adapter to re-render.
       // OUTBOUND — after the act, and unable to fail it (see notifyAdapter).
@@ -3977,7 +4015,7 @@ class InteractionSessionImpl implements InteractionSession {
         // the record's own (copied, frozen) walk, never the payload's — the point door's rule
         this.activeFilters.set(viewId, probeClause('neighbourhood', neighbourhoodFieldLabel(fields), record.value, fields));
         this.activeFilterCommits.set(viewId, record.id);
-        this.travelledByCommit.set(record.id, landing.travel);
+        this.noteTravel(record.id, landing.travel);
       }
       // R3 inbound: hand the resolved clause to a mounted adapter to re-render.
       // OUTBOUND — after the act, and unable to fail it (see notifyAdapter).
