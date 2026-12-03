@@ -1,4 +1,4 @@
-import { stableJson } from '../../def/revision.js';
+import { stableJson } from '../../source/stableJson.js';
 import { omissionJoinSeed } from '../orderedHistory/valueOmission/joinAdmission.js';
 import { OMISSION_READER_FORMATS, receiverRefusal, storeRefusal } from '../orderedHistory/versionRefusal.js';
 import { sameRestoredSource } from './checkpoint.js';

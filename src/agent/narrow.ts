@@ -62,7 +62,7 @@ export interface Omission {
  * still limits which parts the reader receives.
  */
 export type SinceDisclosure =
-  | { readonly requested: string; readonly served: 'delta' }
+  | { readonly requested: string; readonly served: 'delta'; readonly madeFrom: string }
   | { readonly requested: string; readonly served: 'full'; readonly reason: Extract<OmissionReason, 'not-held'>; readonly detail: string };
 
 /** An opt-in position miss with an explicit `of` returns only the requested parts. */
@@ -216,16 +216,18 @@ function applyValue(previous: unknown, next: unknown, problems: string[], path: 
  * WHAT IT ADMITS is decided in `./admitDelta.ts`, before anything is laid over
  * anything: a whole reply becomes the answer; a delta is applied only to a
  * whole answer of its session that names the position the delta was asked
- * from; everything else is refused in a sentence. A position names one answer
- * on a port opened with a read grant. Without one it names the cursor, and the
- * cases where two answers share it are told in `./README.md` ("What the door
+ * from and whose content has the name the delta gives on `since.madeFrom`;
+ * everything else is refused in a sentence. The name is there because a
+ * position does not always name one answer: without a read grant it names the
+ * cursor, and two answers can share it (`./README.md`, "What the door
  * admits"). A part is carried over from the held answer only when the reply
  * declares it `unchanged-since`. A held part the reply neither carries nor
  * lists is not in the answer any more — the port lists every part it leaves
  * out — so it is not in the result.
  *
  * Called without options it never throws: a value it cannot read (a getter
- * where data belongs, a Proxy that throws) is refused in a sentence too.
+ * where the envelope's data belongs, a read that throws, a held answer nested
+ * too deep to name) is refused in a sentence too.
  *
  * `omitted` and `since` are never copied onto the result — they describe the
  * delta, not the answer — so what comes back is a full answer, ready to be the
@@ -236,8 +238,8 @@ export function applySurfaceDelta(previous: Record<string, unknown> | undefined,
   options: { readonly budgetedOverview: true }): ApplyResult;
 export function applySurfaceDelta(previous: Record<string, unknown> | undefined, delta: Record<string, unknown>,
   options?: { readonly budgetedOverview: true }): ApplyResult {
-  if (options?.budgetedOverview) return consumeOverview(previous, delta, overlaySurfaceDelta);
   try {
+    if (options?.budgetedOverview) return consumeOverview(previous, delta, overlaySurfaceDelta);
     const admitted = admitDelta(previous, delta);
     if (admitted.as === 'refused') return { ok: false, detail: admitted.detail };
     if (admitted.as === 'whole') {
