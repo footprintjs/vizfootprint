@@ -558,9 +558,9 @@ export type ChannelResolution =
        * on, which no fold may produce. Two ideas, two keys.
        *
        * WHY NOT `range`: taken twice already. The agent tool surface spells a
-       * filter's interval `range` (`../agent/vizAsTools.ts` — `range: null`
-       * clears it), which narrows the ROWS, and `linearScale` spells the PIXEL
-       * pair `range` (`vizfootprint-ui/primitives/scales.ts`), which is d3's
+       * filter's interval `range` (`../agent/toolMenu/dispatchSchema.ts`;
+       * `range: null` clears it, `../agent/toolCall/action.ts`), which narrows
+       * the ROWS, and `linearScale` spells the PIXEL pair `range` (`vizfootprint-ui/primitives/scales.ts`), which is d3's
        * meaning. A third meaning of one word, pointing the opposite way from
        * the first, is how a vocabulary stops being readable.
        *

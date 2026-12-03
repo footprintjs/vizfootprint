@@ -678,3 +678,31 @@ The host qualifies a window, persists the delivery ID from `reader.issue()`, and
 A host can call `vizToolDescriptors()` from `vizfootprint/agent` before a dashboard exists. The result is an independent copy of the same nine descriptors exposed by a default port. To describe the optional scalar history tool, pass `selectionHistory: true` and register the corresponding grant on the live port.
 
 Use `names: 'api-safe'` on discovery and on `vizAsTools` to serve the same provider-compatible spelling. Names fit the 64-character provider limit or construction throws. The default Viz namespace uses bare tool names in this mode. Custom namespaces preserve punctuation and Unicode identities in the encoding. A host converting a dotted source name can use `vizToolNames({ namespace, style: 'api-safe' })`. Its `encode` method accepts a canonical name such as `viz.whats_here`. Its `decode` method returns the canonical name for a member of that menu and `undefined` for other names. Hosts still enforce their read or write policy at dispatch.
+
+
+### Where the parts of `vizAsTools` live
+
+`vizAsTools.ts` is the facade: it builds one port from the files below and
+keeps the routing of a call. Each file below has one job. Two jobs take two
+files each: the input schemas and the fire-time validators. A check of one
+tool's own arguments sits with that tool (`whyTarget.ts`, `lensArgs.ts`,
+`proposeChart.ts`), and two checks stay in the routing switch of
+`vizAsTools.ts` (for `declare_analysis` and for `compare`). So a change to
+argument checking can touch more than one file: read the table first.
+
+| Job | File | Top-level declarations |
+|---|---|---|
+| Tool descriptions | `toolMenu/descriptions.ts` | `WHATS_HERE_DESCRIPTION`, `DISPATCH_DESCRIPTION`, `DECLARE_ANALYSIS_DESCRIPTION`, `WHY_DESCRIPTION`, `FORK_DESCRIPTION`, `BOOKMARK_DESCRIPTION`, `PATHS_DESCRIPTION`, `COMPARE_DESCRIPTION`, `PROPOSE_CHART_DESCRIPTION` |
+| Input schemas | `toolMenu/schemas.ts` | `OPTIONAL_INTENT`, `DECLARE_ANALYSIS_SCHEMA`, `WHY_SCHEMA`, `FORK_SCHEMA`, `BOOKMARK_SCHEMA`, `PATHS_SCHEMA`, `COMPARE_SCHEMA`, `PROPOSE_CHART_SCHEMA`, `WHATS_HERE_SCHEMA` |
+| Input schemas | `toolMenu/dispatchSchema.ts` | `DISPATCH_SCHEMA` |
+| Catalogue and names | `toolMenu/catalog.ts` | `baseDescriptors`, `historyDescriptors`, `VizDescriptorOptions`, `descriptorSet`, `catalog`, `vizToolDescriptors`, `vizToolNames` |
+| Fire-time validators | `toolCall/shapes.ts` | `RawBound`, `isValidFilterRange`, `walkPayloadError`, `isScalarValue`, `isValidCellSide`, `CellValuesSide`, `isValidCellFields` |
+| Fire-time validators | `toolCall/action.ts` | `actionBuilder`, holding `causeFor` and `buildAction` |
+| The `why` target | `toolCall/whyTarget.ts` | `coerceWhyTarget` |
+| The `whats_here` arguments | `toolCall/lensArgs.ts` | `LensArgs`, `PART_LIST`, `readLensArgs` |
+| Result projection | `toolCall/project.ts` | `dispatchProjector`, holding `projectDispatch` and `projectAnalysis` |
+| The `propose_chart` route | `toolCall/proposeChart.ts` | `proposeChartCall`, holding `callProposeChart` |
+| Public result types | `toolCall/results.ts` | `VizDispatchOk`, `VizDispatchRefusal`, `VizDispatchResult`, `VizAnalysisResult`, `VizServedAnalysisResult`, `VizServedDispatchResult`, `VizProposeChartResult` |
+| Identity admission, the budgeted `whats_here`, routing | `vizAsTools.ts` | `vizAsTools`, holding `callDispatch` and `callWhatsHere`; the re-exports |
+
+`toolMenu/README.md` and `toolCall/README.md` say what each file owns.

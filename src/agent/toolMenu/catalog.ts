@@ -1,0 +1,53 @@
+import type { VizTool } from '../port.js';
+import { createToolNameMap, type VizToolNameStyle } from '../toolNames.js';
+import { selectionHistoryDescriptor } from '../selectionChanges.js';
+import { WHATS_HERE_DESCRIPTION, DISPATCH_DESCRIPTION, DECLARE_ANALYSIS_DESCRIPTION, WHY_DESCRIPTION, FORK_DESCRIPTION, BOOKMARK_DESCRIPTION, PATHS_DESCRIPTION, COMPARE_DESCRIPTION, PROPOSE_CHART_DESCRIPTION } from './descriptions.js';
+import { DECLARE_ANALYSIS_SCHEMA, WHY_SCHEMA, FORK_SCHEMA, BOOKMARK_SCHEMA, PATHS_SCHEMA, COMPARE_SCHEMA, PROPOSE_CHART_SCHEMA, WHATS_HERE_SCHEMA } from './schemas.js';
+import { DISPATCH_SCHEMA } from './dispatchSchema.js';
+
+const baseDescriptors: readonly VizTool[] = [
+  { name: 'whats_here', description: WHATS_HERE_DESCRIPTION, inputSchema: WHATS_HERE_SCHEMA },
+  { name: 'dispatch', description: DISPATCH_DESCRIPTION, inputSchema: DISPATCH_SCHEMA },
+  { name: 'declare_analysis', description: DECLARE_ANALYSIS_DESCRIPTION, inputSchema: DECLARE_ANALYSIS_SCHEMA },
+  { name: 'why', description: WHY_DESCRIPTION, inputSchema: WHY_SCHEMA },
+  { name: 'fork', description: FORK_DESCRIPTION, inputSchema: FORK_SCHEMA },
+  { name: 'bookmark', description: BOOKMARK_DESCRIPTION, inputSchema: BOOKMARK_SCHEMA },
+  { name: 'paths', description: PATHS_DESCRIPTION, inputSchema: PATHS_SCHEMA },
+  { name: 'compare', description: COMPARE_DESCRIPTION, inputSchema: COMPARE_SCHEMA },
+  { name: 'propose_chart', description: PROPOSE_CHART_DESCRIPTION, inputSchema: PROPOSE_CHART_SCHEMA },
+];
+const historyDescriptors = [...baseDescriptors, selectionHistoryDescriptor('selection_changes')];
+
+export interface VizDescriptorOptions {
+  namespace?: string;
+  names?: VizToolNameStyle;
+  /** Advertise the scalar history tool when the corresponding live port registers a grant. */
+  selectionHistory?: boolean;
+}
+
+function descriptorSet(includeHistory?: boolean): readonly VizTool[] {
+  return includeHistory ? historyDescriptors : baseDescriptors;
+}
+
+export function catalog(options: VizDescriptorOptions) {
+  const namespace = options.namespace ?? 'viz';
+  const descriptors = descriptorSet(options.selectionHistory);
+  const names = createToolNameMap(namespace, options.names ?? 'dotted', descriptors);
+  const served = descriptors.map(tool => ({
+    name: names.encode(namespace + '.' + tool.name),
+    description: tool.description,
+    inputSchema: structuredClone(tool.inputSchema),
+  }));
+  return { names, served };
+}
+
+/** Discover the descriptors without constructing a dashboard or granting any tool access. */
+export function vizToolDescriptors(options: VizDescriptorOptions = {}): VizTool[] {
+  return catalog(options).served;
+}
+
+/** Map only the tools in the selected menu. A foreign or unregistered wire name has no inverse. */
+export function vizToolNames(options: { namespace?: string; style?: VizToolNameStyle; selectionHistory?: boolean } = {}) {
+  return createToolNameMap(options.namespace ?? 'viz', options.style ?? 'dotted',
+    descriptorSet(options.selectionHistory));
+}
