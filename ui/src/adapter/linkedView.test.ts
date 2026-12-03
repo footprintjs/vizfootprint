@@ -14,7 +14,7 @@
  * | `reaches` not a list, or nothing whole                 | dropped            | no key                                 |
  * | `released` with strings and non-strings               | dropped            | the strings; no key when none          |
  * | `rowCount` a whole number ≥ 0 (0 included)            | dropped            | carried                                |
- * | `rowCount` negative, fractional, a string, NaN         | dropped            | no key                                 |
+ * | `rowCount` negative, fractional, unsafe, a string, NaN | dropped            | no key                                 |
  * | a field only on the prototype, or a `__proto__` key    | —                  | not read                               |
  * | the in-process host over a real session                | no keys            | the session's own keys, both lists     |
  */
@@ -58,7 +58,8 @@ describe('releasedOf and rowCountOf', () => {
   it('`rowCount`: a whole number at or above zero, 0 included; anything else is no key', () => {
     expect(rowCountOf({ rowCount: 7 })).toEqual({ rowCount: 7 });
     expect(rowCountOf({ rowCount: 0 })).toEqual({ rowCount: 0 });
-    for (const rowCount of [-1, 1.5, '7', Number.NaN, Number.POSITIVE_INFINITY, null]) expect(rowCountOf({ rowCount }), String(rowCount)).toEqual({});
+    for (const rowCount of [-1, 1.5, '7', Number.NaN, Number.POSITIVE_INFINITY, null, 1e300, 2 ** 53]) expect(rowCountOf({ rowCount }), String(rowCount)).toEqual({});
+    expect(rowCountOf({ rowCount: Number.MAX_SAFE_INTEGER })).toEqual({ rowCount: Number.MAX_SAFE_INTEGER });
     expect(rowCountOf(JSON.parse('{"__proto__":{"rowCount":3}}'))).toEqual({});
   });
 });
@@ -80,13 +81,20 @@ describe('both hosts carry the keys through the one mapper', () => {
     expect(s.cleared![0]).toMatchObject({ reaches: [HELD], released: ['C'] });
   });
 
-  it('the in-process host over a real session: the session\'s own keys, unchanged', async () => {
+  it('the in-process host over a real session: the session\'s own keys, unchanged; `rowCount` only where the host\'s own overview asked for it', async () => {
     const session = buildDashboard(linkedDef()).createSession();
     await session.dispatch({ verb: 'select', viewId: 'B', field: 'region', value: 'North', cause: person() });
     await session.dispatch({ verb: 'filter', viewId: 'A', field: 'units', range: [10, 40], cause: person() });
     await session.dispatch({ verb: 'select', viewId: 'B', field: 'region', value: null, cause: person() });
-    const overview = await session.overview();
-    const view = createSessionView(sessionSource(session), { as: 'user' });
+    const overview = await session.overview({ rowCounts: true });
+    // the adapter does not ask (no component reads the count): a plain host carries no `rowCount`…
+    const plain = createSessionView(sessionSource(session), { as: 'user' });
+    await plain.refresh();
+    expect(plain.getState().views.some((v) => 'rowCount' in v)).toBe(false);
+    plain.dispose();
+    // …and a host whose own overview asks hands it through as the session states it
+    const asking = Object.create(session, { overview: { value: (options?: Parameters<typeof session.overview>[0]) => session.overview({ ...options, rowCounts: true }) } }) as typeof session;
+    const view = createSessionView(sessionSource(asking), { as: 'user' });
     await view.refresh();
     const state = view.getState();
     expect(state.views.map((v) => [v.viewId, v.rowCount])).toEqual(overview.views.map((v) => [v.viewId, v.rowCount]));

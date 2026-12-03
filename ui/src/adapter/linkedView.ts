@@ -17,7 +17,10 @@
  * property, so a `__proto__` key on the wire or an inherited field is never
  * read as data.
  *
- * No component reads these yet: the screen draws what it drew before.
+ * No component reads these yet: the screen draws what it drew before. And
+ * the adapter's own in-process path does not ask the session for counts
+ * (`overview({ rowCounts: true })` costs an engine count per filtered chart),
+ * so `rowCount` arrives only from a host whose own overview asks for it.
  */
 import type { ReachedViewView } from './types.js';
 
@@ -59,8 +62,8 @@ export function releasedOf(row: unknown): { readonly released?: readonly string[
   return released.length > 0 ? { released } : {};
 }
 
-/** A view row's `rowCount`: a whole number at or above zero, or absent. */
+/** A view row's `rowCount`: a safe whole number at or above zero, or absent. */
 export function rowCountOf(row: unknown): { readonly rowCount?: number } {
   const raw = own(row, 'rowCount');
-  return typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 ? { rowCount: raw } : {};
+  return typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 0 ? { rowCount: raw } : {}; // past 2^53 − 1 no number is a count
 }

@@ -440,13 +440,16 @@ state.views.find((v) => v.viewId === 'B')!.rowCount; // 7
 
 The same rules as `mapDeclined`: a `reaches` entry is kept when its chart,
 response and way in are whole, a malformed `held` or `label` drops only itself,
-`rowCount` must be a whole number at or above zero, and a key with nothing left
+`rowCount` must be a safe whole number at or above zero, and a key with nothing left
 is absent (never `[]`). Every field is read as an own property, so a
 `__proto__` key on the wire is not data. These keys are OPTIONAL, unlike the
 checklist's fourth point: their absence is the session's own answer (no filter
 reaches the chart; the selection reaches nothing), not an older wire.
 
-No component reads them yet; the screen draws what it drew before. On the
+No component reads them yet; the screen draws what it drew before. The
+in-process path does not ask the session for counts (`overview({ rowCounts:
+true })` costs one engine count per filtered chart, so `mapSession` leaves it
+off): `rowCount` arrives only from a host whose own overview asks. On the
 polled host they arrive only where the server sends them: the demo's
 `/api/state` serves `views` and `activeSelections` whole, and does not serve
 `clearedSelections`.
