@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { applySurfaceDelta, buildDashboard, vizAsTools } from 'vizfootprint/agent';
 import { makeDashboard, REALISTIC } from '../../../bench/surface/shapes.js';
+import { doorSentence } from './doorRefusal.js';
 import { refusalSentence } from './refusal.js';
 
 const cap = 16000;
@@ -155,7 +156,7 @@ describe('whole-reply overview budget', () => {
     expect((await read()).basis.readPosition).toBe(exact.basis.readPosition);
   });
 
-  it('refuses oversized native bookmark changes and keeps the earlier complete position', async () => {
+  it('answers oversized native bookmark changes with the partial a call without `since` gets, and keeps the earlier complete position', async () => {
     const { port, read } = make();
     await pick(port);
     const first = await read();
@@ -164,7 +165,12 @@ describe('whole-reply overview budget', () => {
       expect(result.ok).toBe(true);
     }
     const reply = await read({ since: first.basis.readPosition });
-    expect(reply).toEqual(refusal);
+    expect(reply.since).toEqual({ requested: first.basis.readPosition, served: 'partial', reason: 'delta-not-served',
+      detail: 'A delta from the requested position does not fit the reply budget.' });
+    const { since: _since, ...withoutSince } = reply;
+    expect(text(withoutSince)).toBe(text(await read()));
+    expect(applySurfaceDelta(first, reply, opts)).toEqual({ ok: false, detail: doorSentence({
+      why: 'partial', overBudget: ['bookmarks'], notAsked: 0 }) });
     const retained = await read({ since: first.basis.readPosition, of: [] });
     expect(retained.since.reason).toBe('subset-requested');
     expect(retained.basis.readPosition).toBeUndefined();
@@ -240,24 +246,26 @@ describe('strict overview reconstruction', () => {
     expect(applySurfaceDelta(current, { ...delta, since: { ...delta.since, requested: current.basis.asOf } }, opts).ok).toBe(false);
     // this form runs the ordinary form's name check: the delta names the answer it was made from, and only that answer is a base.
     // A held answer with a part taken out, which this form took before a delta named its base, is another answer now.
-    const mismatch = { ok: false, detail: 'The held overview does not match this reply. Request a fresh unrestricted overview.' };
     const { rules, ...stripped } = current;
     expect(rules).toBeDefined();
     expect(delta.omitted).toContainEqual({ part: 'rules', reason: 'unchanged-since' });
+    const mismatch = { ok: false, detail: doorSentence({ why: 'mismatch', requested: current.basis.readPosition, by: 'content', base: delta.since.madeFrom }) };
     expect(applySurfaceDelta(stripped, delta, opts)).toEqual(mismatch);
     expect(applySurfaceDelta({ ...current, rules: [...rules, 'one more'] }, delta, opts)).toEqual(mismatch);
     const { madeFrom, ...unnamed } = delta.since;
-    for (const since of [unnamed, { ...unnamed, madeFrom: 7 }, { ...unnamed, madeFrom: madeFrom.replace(/.$/, last => (last === '0' ? '1' : '0')) }]) {
-      expect(applySurfaceDelta(current, { ...delta, since }, opts)).toEqual(mismatch);
-    }
+    const unnamedBase = { ok: false, detail: doorSentence({ why: 'shape', field: 'since' }) };
+    for (const since of [unnamed, { ...unnamed, madeFrom: 7 }]) expect(applySurfaceDelta(current, { ...delta, since }, opts)).toEqual(unnamedBase);
+    const otherBase = madeFrom.replace(/.$/, last => (last === '0' ? '1' : '0'));
+    expect(applySurfaceDelta(current, { ...delta, since: { ...unnamed, madeFrom: otherBase } }, opts)).toEqual({ ok: false,
+      detail: doorSentence({ why: 'mismatch', requested: current.basis.readPosition, by: 'content', base: otherBase }) });
     // key order is not content: the same answer with its keys the other way round is still the base
     const reversed = Object.fromEntries(Object.entries(current).reverse());
     expect(applySurfaceDelta(reversed, delta, opts).ok).toBe(true);
     const missingView = {
       ...delta, views: { delta: 'by-id', by: 'viewId', order: ['absent-view'], changed: [] },
     };
-    expect(applySurfaceDelta(current, missingView, opts)).toEqual(applySurfaceDelta(current, refusal, opts));
-    expect(applySurfaceDelta(current, refusal, opts).ok).toBe(false);
+    expect(applySurfaceDelta(current, missingView, opts)).toEqual({ ok: false, detail: doorSentence({ why: 'overlay' }) });
+    expect(applySurfaceDelta(current, refusal, opts)).toEqual({ ok: false, detail: doorSentence({ why: 'not-answer' }) });
   });
 
   it('keeps the nine-view delta at 1,959 bytes and the name of its base, and reconstructs its budgeted counterpart', async () => {
@@ -299,7 +307,11 @@ describe('strict overview reconstruction', () => {
     const previous = await read();
     expect(previous.sample).toBe('old optional field');
     show = false;
-    expect(await read({ since: previous.basis.readPosition })).toEqual(refusal);
+    // a delta cannot say that a part is gone, so none is served: the whole answer is, and `since` says why
+    const whole = await read({ since: previous.basis.readPosition });
+    expect(whole.since).toEqual({ requested: previous.basis.readPosition, served: 'full', reason: 'delta-not-served',
+      detail: 'A delta from the requested position would not rebuild this answer exactly.' });
+    expect(applySurfaceDelta(previous, whole, opts).answer).not.toHaveProperty('sample');
     const full = await read({ since: 'unknown-token' });
     expect(full.since).toMatchObject({ served: 'full', reason: 'not-held' });
     const replacement = applySurfaceDelta(previous, full, opts);
