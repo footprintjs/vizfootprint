@@ -812,7 +812,7 @@ each read by name (`toolCall/ownVerb.ts`).
 | Fire-time validators | `toolCall/shapes.ts` | `RawBound`, `isValidFilterRange`, `walkPayloadError`, `isScalarValue`, `isValidCellSide`, `CellValuesSide`, `isValidCellFields` |
 | Fire-time validators | `toolCall/action.ts` | `actionBuilder`, holding `causeFor` and `buildAction` |
 | Listed arguments only | `toolArguments/admit.ts` | `Refused`, `Admitted`, `walked`, `admit` |
-| Listed arguments only | `toolArguments/refusal.ts` | `NAMES_SHOWN`, `NAME_UNITS`, `refusalSentence` |
+| Listed arguments only | `toolArguments/refusal.ts` | `refusalSentence` |
 | Listed arguments only | `toolArguments/admission.ts` | `ArgumentAdmission`, `argumentAdmission` |
 | What `fork`, `bookmark` and `declare_analysis` hand to `dispatch` | `toolCall/ownVerb.ts` | `forkArguments`, `bookmarkArguments`, `analyzeArguments` |
 | The `why` target | `toolCall/whyTarget.ts` | `coerceWhyTarget` |

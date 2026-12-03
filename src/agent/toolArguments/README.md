@@ -14,7 +14,7 @@ selection.
 ```ts
 await port.call('viz.bookmark', { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', label: 'x' });
 // { ok: false, reason: 'PAYLOAD_INVALID', detail:
-//   'viz.bookmark does not take the arguments "verb", "viewId", "field" and 1 more. ' +
+//   'viz.bookmark does not take the arguments "verb", "viewId", "field", "value". ' +
 //   'It takes only: label, intent. The call was refused and nothing was changed.' }
 ```
 
@@ -68,16 +68,15 @@ dropped in silence: the caller is told its argument had no effect.
 ## The words
 
 A refusal is the port's existing shape, `{ ok: false, reason: 'PAYLOAD_INVALID', detail }`.
-It prints at most 3 of the caller's names, each quoted as JSON and cut at 32
-UTF-16 code units, then a count of the rest, then the names the tool takes
-(the schema's own words). So its length does not grow with what the caller
-sent.
+It prints at most 5 of the caller's names, each quoted and cut at 60 UTF-16
+code units, then a count of the rest, then the names the tool takes (the
+schema's own words). So its length is bounded whatever the caller sent.
 
-Not yet: JSON quoting escapes the quote, the backslash, U+0000 to U+001F and
-half of a surrogate pair, and prints every other character as it is. A name
-holding U+2028, U+2029, a C1 control or a direction override reaches the reply
-raw. The rule that escapes those has one owner, `../quoted.ts`, which is not
-on this branch's base yet; `refusal.ts` is to call it and take its bounds.
+The caller's names are printed by the one owner of untrusted text in a
+sentence, `../quoted.ts`, which the delta door uses too: no control character,
+format character (a direction override, a zero-width mark) or line separator
+of a name is printed as itself. Each is written as `\uXXXX`, so a name cannot
+break the line, hide text or reorder the sentence on a screen or in a log.
 
 A refused call leaves nothing behind: no commit, no annotation, no bookmark,
 no path event and no row in the gap ledger. The caller's names reach the reply

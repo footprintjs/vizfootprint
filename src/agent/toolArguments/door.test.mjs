@@ -70,7 +70,7 @@ async function landed(session) {
 }
 
 const AUDIT = [
-  ['viz.bookmark', { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', label: 'x' }, '"verb", "viewId", "field" and 1 more', 'label, intent'],
+  ['viz.bookmark', { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', label: 'x' }, '"verb", "viewId", "field", "value"', 'label, intent'],
   ['viz.fork', { verb: 'annotate', target: 'bar', note: 'hi' }, '"verb", "target", "note"', 'fromCommitId, intent'],
 ];
 
@@ -125,7 +125,7 @@ describe('what a refused call leaves behind', () => {
     const result = await call('viz.bookmark', { [long]: 1, 'quote" and\nline': 2, '\ud83d': 3, ...many, label: 'x' });
     expect(result.detail).toBe(
       'viz.bookmark does not take the arguments ' +
-      `"${'n'.repeat(32)}" (cut at 32 UTF-16 code units; the name is longer), "quote\\" and\\nline", "\\ud83d" and 50000 more. ` +
+      `"${'n'.repeat(60)}" (the first 60 of 1000000 characters), "quote\\" and\\nline", "\\ud83d", "k0", "k1", and 49998 more. ` +
       'It takes only: label, intent. The call was refused and nothing was changed.',
     );
     expect(Object.keys(result)).toEqual(['ok', 'reason', 'detail']);
