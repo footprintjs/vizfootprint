@@ -22,6 +22,7 @@
  * |11 | commit   | rows                 | the source was replaced since (refresh)             | unchanged           | `not-checked`, `data-replaced`                 |
  * |12 | commit   | rows on a 2nd table with a file source | the commit names no version for it | the ref + its claim | `not-checked`, `version-unknown`               |
  * |13 | commit   | rows                 | a clause there names a column an act computed       | the ref + its claim | `not-checked`, `computed`                      |
+ * |13b| commit   | rows on a table an aggregate cut | the table is held (on some branch)      | the ref + its claim | `not-checked`, `computed` (never `table-missing`) |
  * |14 | commit   | rows                 | the engine gives no count                           | —                   | `not-checked`, `unreadable` (./checkClaims.test.ts) |
  * |15 | commit   | rows                 | the 17th claim in one read (past CLAIMS_PER_READ)   | the ref + its claim | `not-checked`, `limit`                         |
  * |16 | commit   | rows on a growing source | a later reading appended rows                   | —                   | read at the recorded extent (./checkClaims.test.ts) |
@@ -219,6 +220,23 @@ describe('rows 11–13: a position that cannot be read again is not checked, and
     const pick = await act(s, { verb: 'select', viewId: 'cluster', field: 'cluster_id', value: 0, cause: person('a cluster') });
     const refs = await noteRefs(s, { text: '10 in it', author: human, refs: [{ span: [0, 2], commit: pick, claim: { measure: 'rows', value: 10 } }] });
     expect(refs[0]!.check).toEqual({ status: 'not-checked', at: pick, reason: 'computed' });
+  });
+});
+
+describe('row 13b: a table an act cut is held, and computed — not missing', () => {
+  it('a claim on an aggregate\'s table is admitted while the table is on screen and read as computed, never as a table the dashboard does not hold', async () => {
+    const def: DashboardDef = {
+      data: { cells: { rows: [{ id: 'a', disease: 'flu', cases: 10 }, { id: 'b', disease: 'flu', cases: 20 }, { id: 'c', disease: 'measles', cases: 5 }], key: 'id' } },
+      actors: { grid: { actor: 'user', label: 'The grid' } },
+      analyses: { by_disease: { builtin: 'aggregate', table: 'cells', name: 'by_disease', ops: 1, groupBy: ['disease'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'cases' }] } }] } },
+      defaultTable: 'cells',
+    };
+    const s = buildDashboard(def).createSession();
+    const made = await s.declareAnalysis('by_disease', { cause: person('cut') });
+    const at = made.commit!.id;
+    expect(s.tablesAt()).toEqual(['cells', 'by_disease']);
+    const refs = await noteRefs(s, { text: '2 diseases', author: human, refs: [{ span: [0, 1], commit: at, claim: { measure: 'rows', value: 2, table: 'by_disease' } }] });
+    expect(refs[0]!.check).toEqual({ status: 'not-checked', at, reason: 'computed' });
   });
 });
 
