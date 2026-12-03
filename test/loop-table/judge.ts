@@ -165,12 +165,40 @@ export function linkedCharts(world: World, before: Record<string, string>, after
 }
 
 /**
+ * Where a port's news names a linked chart: every `reaches` entry (`view`, with the response the
+ * link sends) and every `released` view, at any depth of what the port said. A chart whose id the
+ * news only mentions elsewhere (the static `links` part, a commit's `viewId`) is not named by this.
+ */
+export function chartsNamed(news: unknown): { readonly reached: ReadonlySet<string>; readonly released: ReadonlySet<string> } {
+  const reached = new Set<string>();
+  const released = new Set<string>();
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) walk(item);
+      return;
+    }
+    if (typeof value !== 'object' || value === null) return;
+    const record = value as Record<string, unknown>;
+    if (Array.isArray(record['reaches'])) for (const r of record['reaches'] as readonly { view?: unknown; response?: unknown }[]) reached.add(`${String(r.view)}|${String(r.response)}`);
+    if (Array.isArray(record['released'])) for (const view of record['released'] as readonly unknown[]) released.add(String(view));
+    for (const inner of Object.values(record)) walk(inner);
+  };
+  walk(news);
+  return { reached, released };
+}
+
+/** A linked chart is named when a `reaches` entry names it with a response it now has, or, when it only lost a clause, a `released` list names it. */
+const namedIn = (named: ReturnType<typeof chartsNamed>, reach: Reach): boolean =>
+  reach.response === 'cleared' ? named.released.has(reach.viewId) : reach.response.split('+').some((response) => named.reached.has(`${reach.viewId}|${response}`));
+
+/**
  * REACHES THE AGENT. The agent asks four ways, each the way an agent asks: `viz.whats_here`
  * with `since` (the parts that moved), the acts page (`viz.whats_here { of: ['acts'] }`, under a
  * host delivery), `viz.recent_acts` (the newest acts, values granted) and
  * `viz.selection_changes` (the selections committed after its marker). `yes` when one of the
  * four has news, every fact in `tells` is in one of them, and every chart the gesture reached
- * through a link is named in one of them. What `viz.why { kind: 'chart' }` answers when the
+ * through a link is named in one of them (`chartsNamed`: in a `reaches` entry with the response
+ * the chart now has, or in `released` when it only lost a clause). What `viz.why { kind: 'chart' }` answers when the
  * agent asks about each linked chart in turn is said in the evidence and does not change the
  * answer: that is a question per chart the agent has to know to ask, not what it is told.
  */
@@ -192,7 +220,8 @@ export function judgeReaches(delta: Record<string, unknown>, page: ActsPage, rec
   said.push(whole ? 'since: the whole answer, no delta' : moved.length === 0 ? 'since: nothing moved' : `since: ${moved.join(', ')} moved`);
   const untold = tells.filter((fact) => !news.includes(fact));
   if (untold.length > 0) said.push(`not told: ${untold.join(', ')}`);
-  const unnamed = linked.filter((reach) => !news.includes(JSON.stringify(reach.viewId)));
+  const named = chartsNamed([moved.map((key) => delta[key]), page.acts, recent.acts, entries]);
+  const unnamed = linked.filter((reach) => !namedIn(named, reach));
   if (linked.length > 0) said.push(unnamed.length === 0 ? `linked charts named: ${linked.map((r) => r.viewId).join(', ')}` : `linked charts not named: ${unnamed.map((r) => `${r.viewId} (${r.response})`).join(', ')}`);
   if (unnamed.length > 0) said.push(`viz.why, asked chart by chart, names a reaching commit for ${String(whyNames)} of ${String(linked.length)}`);
   const hasNews = (!whole && moved.length > 0) || page.acts.length > 0 || recent.acts.length > 0 || entries.length > 0;
@@ -200,10 +229,12 @@ export function judgeReaches(delta: Record<string, unknown>, page: ActsPage, rec
   if (yes) {
     // the default port is `since`; the other three are opened by the host (README: "What the harness turns on")
     const sinceNews = whole ? '' : JSON.stringify(moved.map((key) => [key, delta[key]]));
-    const needed = [...tells, ...linked.map((reach) => JSON.stringify(reach.viewId))];
-    const notBySince = needed.filter((fact) => !sinceNews.includes(fact));
+    const sinceNamed = chartsNamed(whole ? [] : moved.map((key) => delta[key]));
+    const notBySince = [...tells.filter((fact) => !sinceNews.includes(fact)), ...linked.filter((reach) => !namedIn(sinceNamed, reach)).map((reach) => JSON.stringify(reach.viewId))];
     if (whole || moved.length === 0 || notBySince.length > 0) {
-      const optIn = ([['acts page', JSON.stringify(page.acts)], ['recent acts', JSON.stringify(recent.acts)], ['selection changes', JSON.stringify(entries)]] as const).filter(([, text]) => text !== '[]' && notBySince.every((fact) => text.includes(fact))).map(([port]) => port);
+      const optIn = ([['acts page', page.acts], ['recent acts', recent.acts], ['selection changes', entries]] as const)
+        .filter(([, said]) => said.length > 0 && tells.every((fact) => sinceNews.includes(fact) || JSON.stringify(said).includes(fact)) && linked.every((reach) => namedIn(sinceNamed, reach) || namedIn(chartsNamed(said), reach)))
+        .map(([port]) => port);
       said.push(`the default port alone does not tell it (${whole ? 'since serves the whole answer' : moved.length === 0 ? 'nothing moved' : `since does not say ${notBySince.join(', ')}`}); the opt-in ${optIn.length > 0 ? optIn.join(', ') : 'ports together'} ${optIn.length === 1 ? 'does' : 'do'}`);
     }
   }
