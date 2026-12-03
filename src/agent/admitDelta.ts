@@ -35,7 +35,7 @@
  * of them and runs the same {@link isMadeFrom}; it keeps its own coverage
  * checks, its own position check and its own single sentence.
  */
-import { answerName, isAnswerName } from './answerName.js';
+import { answerName, earlierAnswerName, isAnswerName, isEarlierAnswerName, printedName } from './answerName.js';
 import { accessorPathOf, envelopeOf, isOmittedRow, type OmittedRow } from './deltaEnvelope.js';
 import { asPlainObject } from './plainObject.js';
 import { listed, quoted } from './quoted.js';
@@ -105,14 +105,16 @@ const misshapen = (field: string, expected: string): DeltaAdmission => refused(
 
 /**
  * The sentence for a value the door could not read at all: a getter where data
- * belongs, or a read that threw. The thrown value is never read: it can be a
- * Proxy, and anything asked of it would run its own trap.
+ * belongs, a read that threw, or a held answer no name can be made of (a value
+ * that is not plain data, or one nested too deep). The thrown value is never
+ * read: it can be a Proxy, and anything asked of it would run its own trap.
  */
 export function unreadable(thrown: unknown): string {
   const path = accessorPathOf(thrown);
   return path !== undefined
     ? `A field this door reads, \`${path}\`, is a getter here and not data, and this door runs no getter. ${NOTHING} ${PLAIN_DATA}`
-    : `This door stopped on an error while it read the reply and the answer you hold: a read that threw, or data nested too deep to walk. ${NOTHING} ${PLAIN_DATA}`;
+    : `This door stopped on an error while it read the reply and the answer you hold: a read that threw, a value that is not plain data (such as a function or a \`Map\`), ` +
+      `or data nested too deep to walk. ${NOTHING} ${PLAIN_DATA}`;
 }
 
 /**
@@ -148,10 +150,11 @@ export function admitDelta(heldValue: unknown, replyValue: unknown): DeltaAdmiss
   const requested = since['requested'];
   if (typeof requested !== 'string') return misshapen('since.requested', 'the position the delta was asked from, as a string');
   const base = namedBase(since);
+  if (isEarlierAnswerName(since['madeFrom'])) return refused(`${earlierAnswerName(since['madeFrom'])} ${NOTHING} ${ASK_WHOLE}`);
   if (base === undefined) {
     return refused(
       `The reply is a delta, and its \`since.madeFrom\` is ${quoted(since['madeFrom'])}: not the name of the answer it was made from, ` +
-      'which a port of this release puts there on every delta (`a-<length>-<hash>`). Without that name this door cannot tell which answer the reply applies to. ' +
+      'which a port of this release puts there on every delta (`a-sha256:` and 64 lowercase hex). Without that name this door cannot tell which answer the reply applies to. ' +
       `${NOTHING} ${ASK_WHOLE}`);
   }
   const made = asPlainObject(reply['basis']);
@@ -209,7 +212,7 @@ export function admitDelta(heldValue: unknown, replyValue: unknown): DeltaAdmiss
   }
   if (!isMadeFrom(heldValue as Json, since)) {
     return refused(
-      `The reply holds what moved since position ${quoted(requested)} and names the answer it was made from, ${quoted(base)}. ` +
+      `The reply holds what moved since position ${quoted(requested)} and names the answer it was made from, ${printedName(base)}. ` +
       `The answer you hold names that position too, but its content gives another name, so it is not that answer. ${NOTHING} ` +
       'Apply the reply to the answer it was made from, or ask the port that made the reply again with no arguments and keep that whole answer.');
   }
