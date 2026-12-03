@@ -34,7 +34,7 @@
  * (`./overviewBudget/consume.ts`) asks three of them; it keeps its own
  * coverage checks, its own position check and its own single sentence.
  */
-import { envelopeOf, isOmittedRow, NotData, type OmittedRow } from './deltaEnvelope.js';
+import { accessorPathOf, envelopeOf, isOmittedRow, type OmittedRow } from './deltaEnvelope.js';
 import { asPlainObject } from './plainObject.js';
 import { listed, quoted } from './quoted.js';
 
@@ -87,10 +87,17 @@ const BUDGETED = new Set<unknown>(['complete', 'delta']);
 const misshapen = (field: string, expected: string): DeltaAdmission => refused(
   `The reply’s \`${field}\` is not what this door reads (${expected}), so this door cannot tell what the reply covers. ${NOTHING} ${ASK_WHOLE}`);
 
-/** The sentence for a value the door could not read at all: a getter where data belongs, or a read that threw. */
-export const unreadable = (error: unknown): string => (error instanceof NotData
-  ? `A field this door reads, \`${error.message}\`, is a getter here and not data, and this door runs no getter. ${NOTHING} ${PLAIN_DATA}`
-  : `This door stopped on an error while it read the reply and the answer you hold. ${NOTHING} ${PLAIN_DATA}`);
+/**
+ * The sentence for a value the door could not read at all: a getter where data
+ * belongs, or a read that threw. The thrown value is never read: it can be a
+ * Proxy, and anything asked of it would run its own trap.
+ */
+export function unreadable(thrown: unknown): string {
+  const path = accessorPathOf(thrown);
+  return path !== undefined
+    ? `A field this door reads, \`${path}\`, is a getter here and not data, and this door runs no getter. ${NOTHING} ${PLAIN_DATA}`
+    : `This door stopped on an error while it read the reply and the answer you hold: a read that threw, or data nested too deep to walk. ${NOTHING} ${PLAIN_DATA}`;
+}
 
 /**
  * The ordinary door's rule. `held` is consulted only when the reply is a

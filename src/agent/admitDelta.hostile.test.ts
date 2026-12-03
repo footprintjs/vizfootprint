@@ -1,15 +1,15 @@
 /**
  * Cases s and t of the table in `admitDelta.test.ts`: values no port serves and a host can still hand the door.
- * s — a getter where the door reads data, or a Proxy that throws: a sentence, never a throw, and no getter runs.
- * t — text of any length and any number of rows: a sentence names at most five, each cut and escaped.
+ * s — a getter where the door reads data, or a Proxy that throws (whatever it throws): a sentence, never a throw, and no getter runs.
+ * t — text of any length and any number of rows: a sentence names at most five, each cut, with its control characters escaped.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { applySurfaceDelta } from './index.js';
 import { auditWalk, basisOf, detailOf, here, refusedWith, text, type Answer } from './admitDelta.coverage.helpers.js';
-import { LISTED_ITEMS, QUOTED_CHARACTERS } from './quoted.js';
+import { LISTED_ITEMS, QUOTED_CHARACTERS, quoted, unquoted } from './quoted.js';
 
 const PLAIN_DATA = 'Nothing was applied. Hand this door plain data, such as the parsed JSON of each answer.';
-const STOPPED = `This door stopped on an error while it read the reply and the answer you hold. ${PLAIN_DATA}`;
+const STOPPED = `This door stopped on an error while it read the reply and the answer you hold: a read that threw, or data nested too deep to walk. ${PLAIN_DATA}`;
 const getterAt = (path: string): string => `A field this door reads, \`${path}\`, is a getter here and not data, and this door runs no getter. ${PLAIN_DATA}`;
 const throwing = (): Answer => new Proxy({}, {
   getOwnPropertyDescriptor: () => { throw new Error('a trap that throws'); },
@@ -78,9 +78,42 @@ describe('s · the ordinary door never throws, and runs no getter where it reads
     const plain = (value: Answer): Answer => JSON.parse(text(value)) as Answer;
     expect(text(applySurfaceDelta(plain(b), plain(delta)))).toBe(text({ ok: true, answer: await here(port) }));
   });
+
+  it('a thrown value is never asked what it is: a revoked Proxy, a Proxy with a trap, `null` or a number, thrown from a trap or from a part, gets the same sentence', async () => {
+    const { port, b } = await auditWalk();
+    const delta = await here(port, { since: b['asOf'] });
+    const revoked = Proxy.revocable({}, {});
+    revoked.revoke();
+    const trapped = new Proxy({}, { getPrototypeOf: () => { throw new Error('escaped the door'); } });
+    for (const thrown of [revoked.proxy, trapped, null, undefined, 7, 'text'] as readonly unknown[]) {
+      const trap = (): Answer => new Proxy({}, { getOwnPropertyDescriptor: () => { throw thrown; } });
+      const part = (value: Answer, key: string): Answer =>
+        Object.defineProperty({ ...value }, key, { enumerable: true, get: () => { throw thrown; } }) as Answer;
+      const pairs: ReadonlyArray<readonly [Answer, Answer]> = [[b, trap()], [trap(), delta], [b, part(delta, 'views')], [part(b, 'filters'), delta]];
+      for (const [held, reply] of pairs) expect(applySurfaceDelta(held, reply)).toEqual({ ok: false, detail: STOPPED });
+    }
+  });
+
+  it('a field the reply only inherits is not read: the door reads own data, so such a reply is not an answer', async () => {
+    const { port, b } = await auditWalk();
+    const delta = await here(port, { since: b['asOf'] });
+    refusedWith(applySurfaceDelta(b, Object.create(delta) as Answer), 'The reply is not an answer', 'Nothing was applied.');
+    refusedWith(applySurfaceDelta(Object.create(b) as Answer, delta), 'Nothing was applied.');
+  });
+
+  it('plain objects nested too deep to walk are refused in that sentence, which names the case', async () => {
+    const { port, b } = await auditWalk();
+    const delta = await here(port, { since: b['asOf'] });
+    let deep: unknown = 'the bottom';
+    for (let level = 0; level < 20_000; level += 1) deep = { inner: deep };
+    for (const part of ['views', 'filters', 'a part the held answer lacks']) {
+      const result = applySurfaceDelta(b, { ...delta, [part]: deep });
+      expect([part, result.ok, detailOf(result).slice(0, STOPPED.length)]).toEqual([part, false, STOPPED]);
+    }
+  });
 });
 
-describe('t · no sentence prints untrusted text whole or raw', () => {
+describe('t · no sentence prints untrusted text whole, or a control character of it as itself', () => {
   const LONG = 'x'.repeat(200_000);
   const CUT = `"${'x'.repeat(QUOTED_CHARACTERS)}" (the first ${QUOTED_CHARACTERS} of 200000 characters)`;
   const BOUND = 1_500;
@@ -155,6 +188,31 @@ describe('t · no sentence prints untrusted text whole or raw', () => {
     expect(overlaid).toContain(`holds no ${escaped.slice(1, -1)} ${escaped}`);
     expect(overlaid).toContain(`holds no ${escaped.slice(1, -1)} a value that is not a string`);
     expect(overlaid).not.toMatch(/[\n\u001b]/);
+  });
+
+  it('a control, format or separator character that JSON leaves alone is printed as an escape too, and every other character as it is', async () => {
+    const { port, b } = await auditWalk();
+    const delta = await here(port, { since: b['asOf'] });
+    const rows = delta['omitted'] as Answer[];
+    const ESCAPED: ReadonlyArray<readonly [string, string]> = [
+      ['\u007f', '\\u007f'], ['\u0085', '\\u0085'], ['\u009b', '\\u009b'], ['\u00ad', '\\u00ad'], ['\u200b', '\\u200b'],
+      ['\u202e', '\\u202e'], ['\u2028', '\\u2028'], ['\u2029', '\\u2029'], ['\u2066', '\\u2066'], ['\ufeff', '\\ufeff'],
+      ['\u{e0001}', '\\udb40\\udc01'],
+    ];
+    for (const [character, escape] of ESCAPED) {
+      const part = `a${character}b`;
+      const detail = detailOf(applySurfaceDelta(b, { ...delta, omitted: [...rows, { part, reason: 'not-asked' }] }));
+      expect([escape, detail.includes(`"a${escape}b"`), detail.includes(character)]).toEqual([escape, true, false]);
+      // what is printed is still the JSON of the name
+      expect(JSON.parse(quoted(part))).toBe(part);
+    }
+    // the cut note is said for more than 60 units and not for exactly 60, quoted or not
+    const [sixty, more] = ['x'.repeat(QUOTED_CHARACTERS), 'x'.repeat(QUOTED_CHARACTERS + 1)];
+    expect([quoted(sixty), unquoted(sixty)]).toEqual([`"${sixty}"`, sixty]);
+    expect([quoted(more), unquoted(more)]).toEqual([`"${sixty}" (the first 60 of 61 characters)`, `${sixty} (the first 60 of 61 characters)`]);
+    const printed = 'é 日本 😀 \u0301';
+    expect(quoted(printed)).toBe(`"${printed}"`);
+    expect(quoted('a\\\u202eb')).toBe('"a\\\\\\u202eb"');
   });
 });
 

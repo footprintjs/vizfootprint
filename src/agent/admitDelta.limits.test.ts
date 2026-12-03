@@ -3,7 +3,9 @@
  *
  * A port opened without a read grant names the cursor, and it remembers the answers it served at
  * its last four positions (`overviewReader.ts · OverviewMemo`). Three ways two different answers
- * come to carry one position, each pinned here as it is today.
+ * come to carry one position, each pinned here as it is today. For the one-port way, every act
+ * that puts the cursor back on a commit counts: a fork, a new path, a discard, a path switch, a
+ * seek in the host.
  */
 import { describe, it, expect } from 'vitest';
 import { buildDashboard, vizAsTools, applySurfaceDelta } from './index.js';
@@ -42,11 +44,12 @@ describe('q · KNOWN LIMIT: without a read grant a position names the cursor, no
   });
 
   /** One port: read at a commit, read at `between` other positions, move the answer beside the log, come back to that commit, read again. */
-  async function oneForgetfulPort(between: number, comeBack: ComeBack): Promise<{ port: VizToolsPort; early: Answer; late: Answer }> {
+  async function oneForgetfulPort(between: number, way: Way): Promise<{ port: VizToolsPort; early: Answer; late: Answer }> {
     const session = buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
     const port = vizAsTools(session);
     const first = (await port.call('viz.dispatch', PICK)) as { ok: boolean; commit: { id: string } };
     expect(first.ok).toBe(true);
+    await way.before?.(port, first.commit.id, session);
     const early = await here(port);
     for (let n = 0; n < between; n += 1) {
       await act(port, 'viz.dispatch', { ...BAND, range: [10 + n, 200 + n] });
@@ -54,17 +57,28 @@ describe('q · KNOWN LIMIT: without a read grant a position names the cursor, no
     }
     await act(port, 'viz.bookmark', { label: 'moves the answer, not the cursor' });
     expect(((await port.call('viz.compare', { a: 'nope', b: 'main' })) as { ok: boolean }).ok).toBe(false); // a gap row
-    await comeBack(port, first.commit.id, session);
+    await way.back(port, first.commit.id, session);
     const late = await here(port);
     expect([late['asOf'], late['since']]).toEqual([early['asOf'], undefined]);
     expect([early['bookmarks'], early['gaps'], late['bookmarks'], late['gaps']]).toMatchObject([{ length: 0 }, 0, { length: 1 }, 1]);
     return { port, early, late };
   }
-  type ComeBack = (port: VizToolsPort, commitId: string, session: InteractionSession) => Promise<void>;
-  const BACK: Readonly<Record<string, ComeBack>> = {
-    'a fork': (port, commitId) => act(port, 'viz.fork', { fromCommitId: commitId }),
-    'a new path': (port, commitId) => act(port, 'viz.paths', { action: 'new', commitId, name: 'side' }),
-    'a seek in the host': async (_port, commitId, session) => { session.seek(commitId); },
+  type Step = (port: VizToolsPort, commitId: string, session: InteractionSession) => Promise<void>;
+  /** One way back to the commit: `back` puts the cursor there again; `before` is what the way needs in place before the first read. */
+  type Way = { readonly before?: Step; readonly back: Step };
+  const BACK: Readonly<Record<string, Way>> = {
+    'a fork': { back: (port, commitId) => act(port, 'viz.fork', { fromCommitId: commitId }) },
+    'a new path': { back: (port, commitId) => act(port, 'viz.paths', { action: 'new', commitId, name: 'side' }) },
+    'a discard': { back: (port, commitId) => act(port, 'viz.paths', { action: 'discard', commitId }) },
+    'a path switch': {
+      // a second path whose tip is that commit, made before the first read; the first read is on `main` again
+      before: async (port, commitId) => {
+        await act(port, 'viz.paths', { action: 'new', commitId, name: 'side' });
+        await act(port, 'viz.paths', { action: 'switch', name: 'main' });
+      },
+      back: (port) => act(port, 'viz.paths', { action: 'switch', name: 'side' }),
+    },
+    'a seek in the host': { back: async (_port, commitId, session) => { session.seek(commitId); } },
   };
 
   for (const [way, comeBack] of Object.entries(BACK)) {

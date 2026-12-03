@@ -592,20 +592,29 @@ cannot see is told after the example.
   the sentence names the form that reads it, `{ budgetedOverview: true }`. Any
   other value is a partial reply: it is read as it is, neither form makes a
   whole answer from it, and the sentence says that and gives no advice. A port
-  with path-event paging, and a port whose whole answer is over its budget,
-  serve no other kind.
+  with path-event paging serves partial replies only, and so does a budgeted
+  port whose whole answer has never fitted its budget. A budgeted port that
+  served a `complete` answer once and has outgrown its budget since still
+  answers `since` from that answer's position with a `delta`, and the budgeted
+  form rebuilds the whole answer from it.
 - A held answer that carries `overviewCoverage` is refused under a delta that
   carries none: the sentence says to ask the reply's own port for a whole
   answer.
-- The door never throws. It reads `ok`, `overviewCoverage`, `since`, `omitted`
-  and `basis`, and the fields it needs inside `since`, `basis` and each row,
-  once, off own data properties (`deltaEnvelope.ts`). A getter on one of them
-  is not run, and a getter there or a read that throws (a Proxy) is refused in
-  a sentence.
+- Called without options, the door never throws. It DECIDES from one read of
+  `ok`, `overviewCoverage`, `since`, `omitted` and `basis`, and of the fields
+  it needs inside `since`, `basis` and each row, taken off own data properties
+  into a plain copy (`deltaEnvelope.ts`). A getter on one of them is not run,
+  and a getter there or a read that throws (a Proxy, whatever it throws) is
+  refused in a sentence. The answer is then built from the two values as they
+  were handed in, which is a second read: a live object that answers one read
+  one way and the next another way (parsed JSON cannot) gets a result made of
+  what it said the second time. Hand the door plain data.
 - A sentence names at most five parts, and prints at most the first 60
   characters of any name, reason, position, session or revision, each written
-  as a JSON string (a newline is printed as `\n`). It says what it cut and
-  counts what it left out (`quoted.ts`).
+  as a JSON string (a newline is printed as `\n`), with every other control,
+  format or line-separator character written as `\uXXXX` too, so none of them
+  is printed as itself. It says what it cut and counts what it left out
+  (`quoted.ts`). The bound is on each quoted string, not on the sentence.
 
 ```ts
 const a = await port.call('viz.whats_here');
@@ -634,8 +643,9 @@ exact input in `admitDelta.limits.test.ts`:
 
 - The two answers came from two ports of one session.
 - They came from one port. It answered at four further positions in between,
-  so it forgot the first answer, and the cursor was brought back to that
-  commit: by `viz.fork`, by a new path at that commit, or by a seek in the
+  so it forgot the first answer, and the cursor was put on that commit again
+  by any act that can put it there: `viz.fork`, a new path at that commit, a
+  discard back to it, a switch to a path whose tip it is, or a seek in the
   host.
 - They came from two dashboards built from one definition, whose sessions,
   revisions and cursors are named alike.

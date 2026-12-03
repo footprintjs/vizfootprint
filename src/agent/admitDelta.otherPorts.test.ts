@@ -47,7 +47,7 @@ describe('the ordinary door: a reply that carries `overviewCoverage`', () => {
     expect(asked).toMatchObject({ overviewCoverage: 'partial', asOf: complete['asOf'] });
     readAsItIs(complete, asked);
 
-    // a port whose whole answer does not fit its budget serves nothing but partial replies: there is no other reply to ask it for
+    // a port whose whole answer has never fitted its budget serves partial replies to no arguments and to `since`: it never served a position to ask from
     const small = vizAsTools(session, { overviewMaxBytes: 4000, readPosition: () => grant });
     const over = await here(small);
     expect(over).toMatchObject({ ok: true, overviewCoverage: 'partial', asOf: complete['asOf'] });

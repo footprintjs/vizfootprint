@@ -1,12 +1,16 @@
 /**
  * THE ENVELOPE, READ ONCE — the fields the ordinary delta door decides from.
  *
- * A host can hand the door a live object, not only parsed JSON. So the door
- * reads `ok`, `overviewCoverage`, `since`, `omitted` and `basis` once, here,
- * off their own data descriptors, into a plain copy, and decides from that
- * copy. A getter is never run: an accessor is not data, and {@link NotData}
- * is thrown for it. A Proxy that throws while it is read throws through here
- * too. `applySurfaceDelta` catches both and answers in a sentence.
+ * A host can hand the door a live object, not only parsed JSON. So the door's
+ * decision reads `ok`, `overviewCoverage`, `since`, `omitted` and `basis`
+ * once, here, off their own data descriptors, into a plain copy, and is made
+ * from that copy. (The answer is built afterwards from the values as they
+ * were handed in: `narrow.ts`.) A getter is never run: an accessor is not data, and the read stops
+ * there with an error this file made. A Proxy that throws while it is read
+ * throws through here too. `applySurfaceDelta` catches both and answers in a
+ * sentence, and it tells the two apart by {@link accessorPathOf}, which knows
+ * this file's own errors by identity. The catch never asks a thrown value what
+ * it is: `instanceof` on a thrown Proxy would run that Proxy's own trap.
  *
  * (`src/browser/ownData.ts` reads the same way for the browser tools. This
  * folder cannot import it: `browser` already imports `agent`.)
@@ -15,8 +19,18 @@ import { isPlainObject } from './plainObject.js';
 
 type Json = Record<string, unknown>;
 
-/** Thrown when a field the door reads is an accessor. Its `message` is the field's path. */
-export class NotData extends TypeError {}
+/** The errors this file threw for an accessor, each with the path of the field. */
+const accessorPaths = new WeakMap<object, string>();
+
+function accessorAt(path: string): TypeError {
+  const error = new TypeError(`${path} is an accessor, not data`);
+  accessorPaths.set(error, path);
+  return error;
+}
+
+/** The path of the accessor a read stopped on, when `thrown` is what this file threw for one. Runs no code of the thrown value. */
+export const accessorPathOf = (thrown: unknown): string | undefined =>
+  (typeof thrown === 'object' && thrown !== null ? accessorPaths.get(thrown) : undefined);
 
 /** A plain copy of the named own data properties of one object. */
 function fields(holder: object, keys: readonly string[], path: string): Json {
@@ -24,7 +38,7 @@ function fields(holder: object, keys: readonly string[], path: string): Json {
   for (const key of keys) {
     const property = Object.getOwnPropertyDescriptor(holder, key);
     if (property === undefined) continue;
-    if (!('value' in property)) throw new NotData(path + key);
+    if (!('value' in property)) throw accessorAt(path + key);
     copy[key] = property.value;
   }
   return copy;

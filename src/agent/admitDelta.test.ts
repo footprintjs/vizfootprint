@@ -42,8 +42,8 @@
  * | q  | with no read grant, two answers that carry ONE     | a delta computed from the other one                | ok, wrong part                            | STILL ok, wrong part: a known limit, pinned in   |
  * |    | position: one cursor read through two ports; one   |                                                    |                                           | `admitDelta.limits.test.ts` and told in the      |
  * |    | port that forgot the position and came back to it  |                                                    |                                           | README                                           |
- * |    | (a fork, a new path); two dashboards built from    |                                                    |                                           |                                                  |
- * |    | one definition                                     |                                                    |                                           |                                                  |
+ * |    | (by any act that puts the cursor there again); two |                                                    |                                           |                                                  |
+ * |    | dashboards built from one definition               |                                                    |                                           |                                                  |
  * | r  | the budgeted form, `{ budgetedOverview: true }`    | every reply                                        | its own rule and its one sentence         | unchanged                                        |
  * | s  | a value with a getter where the door reads data,   | the same                                           | the getter ran; a throw left the door     | refused in a sentence; no getter runs            |
  * |    | or a Proxy that throws (`admitDelta.hostile…`)     |                                                    |                                           |                                                  |
