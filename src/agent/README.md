@@ -17,7 +17,9 @@ metadata `runId` and `runtimeStageId`. The getter is read when `viz.why` runs,
 not when the port is created. A host that receives an already-created port
 can instead pass the current frames as `context.agentEventLog`. A host-owned
 `context.correlationId` may also group a turn, but never proves attribution.
-Model-supplied ids, `agentCall`, or correlation labels are ignored.
+A model cannot supply any of it: no tool lists `toolCallId`, `runId`,
+`agentCall` or `correlationId`, and a call that sends an argument its tool
+does not list is refused (`toolArguments/README.md`).
 The same identity reaches annotations, analyses, both proposal records and
 new commits made by `paths adopt`; `cause.replayedFrom` separately names the
 old source. Read-only calls do not create a new attribution.
@@ -763,7 +765,7 @@ const body = history.read({ after: baseline });
 
 Forward `body` unchanged as the tool-result text. The MCP adapter forwards the same admitted representation. A host that needs structured data can call `await port.call(history.name, args)`. Registering this option adds one fixed descriptor, normally `viz.selection_changes`. To expose only the read to a remote caller, register just that descriptor and forward calls to `history.read`. The ordinary port also exposes mutating tools.
 
-A ready reply returns the complete granted interval of supported point selections, including repeated values, in commit order. `changedByOthers` lists commits requested by actor classes other than the host's reader class. The complete body is bounded at 8,192 UTF-8 bytes and 20 entries, with a 256-record lookup bound. A refusal reports availability of an explicit reset. A successful reset acknowledges that past history was skipped. An unavailable interval supplies no partial rows.
+Every reply, whatever its status, opens with `"schema": "viz.selection-changes"` and `"version": 1`. The name is plain and the version is a number in its own field. A ready reply returns the complete granted interval of supported point selections, including repeated values, in commit order. `changedByOthers` lists commits requested by actor classes other than the host's reader class. The complete body is bounded at 8,192 UTF-8 bytes and 20 entries, with a 256-record lookup bound. A refusal reports availability of an explicit reset. A successful reset acknowledges that past history was skipped. An unavailable interval supplies no partial rows.
 
 Pass the live session object in the grant. Independent dashboards can issue identical session labels. Markers belong to one live port, session, revision and ancestor path. Each port retains its last eight issued markers. A new port or reload requires a fresh baseline. Supply the same immutable grant object while permission continues, withdraw it or replace it when permissions change, and create a new port for a new grant. Dispose of the historical read with `history.dispose()` when its registration ends.
 
@@ -785,11 +787,21 @@ Use `names: 'api-safe'` on discovery and on `vizAsTools` to serve the same provi
 
 `vizAsTools.ts` is the facade: it builds one port from the files below and
 keeps the routing of a call. Each file below has one job. Two jobs take two
-files each: the input schemas and the fire-time validators. A check of one
+files each (the input schemas and the fire-time validators) and one takes
+three (holding a call to the arguments its tool lists). A check of one
 tool's own arguments sits with that tool (`whyTarget.ts`, `lensArgs.ts`,
 `proposeChart.ts`), and two checks stay in the routing switch of
 `vizAsTools.ts` (for `declare_analysis` and for `compare`). So a change to
 argument checking can touch more than one file: read the table first.
+
+One check comes before any of those: a tool takes only the arguments its
+menu entry lists (`toolArguments/`). A call with any other argument is
+refused whole, and what a tool is handed is a new plain object. Four routes
+of this port had a check of their own before this one existed and keep it,
+with its own words: the budgeted `whats_here`, an acts page, a path-event
+page and `selection_changes`. `toolArguments/README.md` has the table. `fork`, `bookmark` and
+`declare_analysis` hand `dispatch` their own verb and their listed arguments,
+each read by name (`toolCall/ownVerb.ts`).
 
 | Job | File | Top-level declarations |
 |---|---|---|
@@ -799,6 +811,10 @@ argument checking can touch more than one file: read the table first.
 | Catalogue and names | `toolMenu/catalog.ts` | `baseDescriptors`, `historyDescriptors`, `VizDescriptorOptions`, `descriptorSet`, `catalog`, `vizToolDescriptors`, `vizToolNames` |
 | Fire-time validators | `toolCall/shapes.ts` | `RawBound`, `isValidFilterRange`, `walkPayloadError`, `isScalarValue`, `isValidCellSide`, `CellValuesSide`, `isValidCellFields` |
 | Fire-time validators | `toolCall/action.ts` | `actionBuilder`, holding `causeFor` and `buildAction` |
+| Listed arguments only | `toolArguments/admit.ts` | `Refused`, `Admitted`, `walked`, `admit` |
+| Listed arguments only | `toolArguments/refusal.ts` | `refusalSentence` |
+| Listed arguments only | `toolArguments/admission.ts` | `ArgumentAdmission`, `argumentAdmission` |
+| What `fork`, `bookmark` and `declare_analysis` hand to `dispatch` | `toolCall/ownVerb.ts` | `forkArguments`, `bookmarkArguments`, `analyzeArguments` |
 | The `why` target | `toolCall/whyTarget.ts` | `coerceWhyTarget` |
 | The `whats_here` arguments | `toolCall/lensArgs.ts` | `LensArgs`, `PART_LIST`, `readLensArgs` |
 | Result projection | `toolCall/project.ts` | `dispatchProjector`, holding `projectDispatch` and `projectAnalysis` |
@@ -806,4 +822,5 @@ argument checking can touch more than one file: read the table first.
 | Public result types | `toolCall/results.ts` | `VizDispatchOk`, `VizDispatchRefusal`, `VizDispatchResult`, `VizAnalysisResult`, `VizServedAnalysisResult`, `VizServedDispatchResult`, `VizProposeChartResult` |
 | Identity admission, the budgeted `whats_here`, routing | `vizAsTools.ts` | `vizAsTools`, holding `callDispatch` and `callWhatsHere`; the re-exports |
 
-`toolMenu/README.md` and `toolCall/README.md` say what each file owns.
+`toolMenu/README.md`, `toolCall/README.md` and `toolArguments/README.md` say
+what each file owns.

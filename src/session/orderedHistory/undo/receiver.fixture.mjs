@@ -5,9 +5,9 @@ import { openHistoryReader } from 'vizfootprint/session';
 import { bind, digest, example, issue, memoryStore, reopen, response } from './public.fixture.mjs';
 
 const no = { status: 'unavailable' };
-const formats = { undo: 'native-undo-v1', ordinary: 'scalar' };
-const scopeTag = 'viz.acts/native-undo-v1';
-const ordinaryTag = 'viz.acts/1';
+const formats = { undo: 'native-undo', ordinary: 'scalar' };
+const scopeTag = ['viz.acts', { format: 'native-undo', version: 1 }];
+const ordinaryTag = ['viz.acts', null];
 
 function decode(body, capable) {
   const page = JSON.parse(body);
@@ -94,7 +94,7 @@ class ReceiverHost {
     let binding;
     const bindReader = key => {
       assert.ok(current());
-      assert.equal(JSON.parse(key)[0], undo ? scopeTag : ordinaryTag);
+      assert.deepEqual(JSON.parse(key).slice(0, 2), undo ? scopeTag : ordinaryTag);
       this.#atomic(() => this.#db.prepare('INSERT OR IGNORE INTO reader VALUES(?,0,NULL,NULL)').run(key));
       binding = Object.freeze({ key, format });
       this.#bindings.set(endpoint, binding);
@@ -129,7 +129,7 @@ class ReceiverHost {
       return outcome;
     } };
     const capability = undo ? {
-      format: formats.undo, receiver: endpoint,
+      format: formats.undo, version: 1, receiver: endpoint,
       currentReceiver: () => current() ? endpoint : undefined,
       openPartition: (legacy, key, provided) => provided === store && legacy !== key && bindReader(key),
       hasApplied: (id, body) => this.#applicationMatches(binding.key, id, body),

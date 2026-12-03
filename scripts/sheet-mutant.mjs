@@ -20,7 +20,7 @@ export function checkSheetMutant(root, proofDirectory) {
   const command = [join(root, 'node_modules/vitest/vitest.mjs'), 'run',
     'ui/gallery/sheet.smoke.test.ts', '-t',
     'caps the canvas and still reaches the LAST row at the bottom of the scroll'];
-  const result = { kind: 'capped-sheet-last-row-negative-control/1',
+  const result = { kind: 'capped-sheet-last-row-negative-control', version: 1,
     source: relative, originalSha256: before, mutation: 'omit the final shown row',
     command: [process.execPath, ...command], status: 'unknown' };
   let problem;

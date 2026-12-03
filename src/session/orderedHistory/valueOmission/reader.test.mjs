@@ -76,7 +76,7 @@ function host(inbox = new Map()) {
         hooks.grant?.();
         return current;
       }, {
-        format: 'value-omission-v1', inboxId: 'fixture-inbox', receiver,
+        format: 'value-omission', version: 1, inboxId: 'fixture-inbox', receiver,
         currentReceiver() {
           hooks.receiver?.();
           return endpoint;
@@ -547,11 +547,13 @@ it('validates the enrolled native input and the exact durable window policy', as
   const transport = host();
   const endpoint = {};
   const consumer = {
-    format: 'value-omission-v1', inboxId: 'inbox', receiver: endpoint,
+    format: 'value-omission', version: 1, inboxId: 'inbox', receiver: endpoint,
     currentReceiver: () => endpoint, hasApplied: () => false, openPartition: () => true,
   };
-  expect(() => openValueOmissionReader(history, store, () => undefined, { ...consumer, format: 'wrong' }))
-    .toThrow('value omission receiver format unavailable');
+  for (const format of ['wrong', 'native-match']) {
+    expect(() => openValueOmissionReader(history, store, () => undefined, { ...consumer, format }))
+      .toThrow("This door does not write the receiver's format. It writes: value-omission version 1.");
+  }
   expect(() => openValueOmissionReader(history, store, () => undefined, consumer))
     .toThrow('value omission grant or native history unavailable');
 
