@@ -748,6 +748,15 @@ same way, and rebuilds only when the two names are equal.
 - **The name is computed, not issued.** One function makes it from the
   answer's own content (`answerName.ts`). The port names the base it kept, the
   door names what the caller holds, and no port remembers more than it did.
+- **What a port names is what it serves.** Every port (plain, with a read
+  grant, with path origins, with a byte budget) serves the JSON value of the
+  answer, made once (`servedAnswer.ts`): the bytes it keeps, parsed back. So
+  an answer is one value in process and over the wire. In process, a
+  non-finite number (an open filter bound `Infinity`, a `NaN` bound or point)
+  reads `null` and `-0` reads `0`, as the wire carries them; nothing is frozen
+  and no part is shared with another answer or with the session. Without
+  this, a caller holding the session's own object with `Infinity` in it would
+  name it differently from the port, and a correct delta would be refused.
 - **Content is the whole answer without its delivery keys**: `since`,
   `omitted` and `overviewCoverage` at the top, and `basis.readPosition`. Key
   order does not matter. So three values always carry one name: the whole reply
