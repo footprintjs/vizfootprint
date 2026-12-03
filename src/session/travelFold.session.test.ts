@@ -24,6 +24,8 @@
  * | P1 the last landing is on a branch the head is not on; replay, seek there | — | the walk's set (the pass folds the last landing too) |
  * | P2 one formula name, defined two ways on two branches; a brush on it; replay, seek to the brush | — | the walk's set (each landing is folded at its own commit's columns) |
  * | P3 the log ends on a landing; a host listens on the selection port while a replay publishes | — | the listener reads the walk's set (the pass folds the last record before publication) |
+ * | P4 one brush landed twice on a growing table, at stamps 4 and 6, then another brush; replay | — | each landing gets its own fold (the pass reuses a fold only for the same clause AND extent): the second reads k2…k5, the first k2, k3 — the walk's sets |
+ * | P5 one formula name defined, brushed, defined again another way, brushed with the same clause, then another brush; replay | — | the two landings ask two questions (the formula's slot is part of the reuse key): each position reads the walk's set |
  * | M1 the travel is worked out once per position and reused; then a refresh lands a `units` column on the consumer's table | — | the next synchronous read judges the clause on that column (the reuse is keyed by the data versions) |
  * | W1 brush 1, brush 2, a refresh that moves `k`, an engine-side door at the tip, then a seek back to brush 1 | — | the window, as stated: a synchronous read serves brush 1's set over the old rows (a door folds again only the selections live where it runs) and a replay serves the new; an engine-side door at brush 1 ends it, and both agree |
  */
@@ -411,6 +413,31 @@ describe('P the replay folds every landing in one forward pass, each at its own 
   });
 });
 
+describe('P5 the replay pass reuses a fold only under the same columns', () => {
+  it('P5 one formula name, redefined between two landings of one clause: each landing is folded over its own definition', async () => {
+    const d = threeTables([SALES_REGIONS]);
+    const pop = (expression: string): DispatchAction => ({ verb: 'analyze', analysisId: 'p', table: 'sales', def: { builtin: 'formula', expression, name: 'pop', table: 'sales' }, cause } as unknown as DispatchAction);
+    const onPop: DispatchAction = { verb: 'filter', viewId: 'A', field: 'pop', range: [20, 40], cause };
+    const s = buildDashboard(d).createSession();
+    await act(s, pop('units * 1'));
+    const first = await act(s, onPop);
+    await act(s, pop('units * 2'));
+    const second = await act(s, onPop);
+    await act(s, brush([0, 15])); // replaces it, so no door at the head folds the second landing again
+    const f = buildDashboard(d).createSession();
+    expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
+    for (const at of [first, second]) {
+      s.seek(at);
+      f.seek(at);
+      expect(travelledKeys(f), `at ${at}`).toEqual(travelledKeys(s));
+    }
+    s.seek(first);
+    const one = travelledKeys(s);
+    s.seek(second);
+    expect(travelledKeys(s), 'the two definitions select different rows').not.toEqual(one);
+  });
+});
+
 describe('P3 the replay folds its LAST record too, before it tells any listener', () => {
   it('P3 the log ends on a landing: a host listening on the selection port reads the travel the moment the replay publishes, before the replay\'s own closing read', async () => {
     const d = threeTables([SALES_REGIONS]);
@@ -465,5 +492,30 @@ describe('W the window after the rows re-land, exactly as `./README.md` states i
     expect(keys(f)).toEqual([{ kind: 'match', field: 'k', values: ['k1', 'k3'] }]); // the replay folded every landing over the rows it was replayed onto
     expect(await layerRows(s)).toEqual(['k1', 'k3']); // an engine-side door at this position folds brush 1 again, and answers over the new set
     expect(keys(s)).toEqual(keys(f)); // the window is over
+  });
+});
+
+describe('P4 the replay pass reuses a fold only for the same question', () => {
+  it('P4 one brush landed twice on a growing table, at two stamps, then replaced: each landing is folded to its own extent, and every position reads what the walk read', async () => {
+    const { carrier, land } = carrierOf({ sales: FIRST });
+    const d = growingDef();
+    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const s = dash.createSession();
+    const first = await act(s, brush([20, 40])); // stamped 4: b, d
+    land('sales', [...FIRST, ...MORE]);
+    await dash.refresh(['sales']);
+    const second = await act(s, brush([20, 40])); // the same clause, stamped 6: b, d, e, f
+    await act(s, brush([0, 15])); // another brush replaces it, so no door at the head folds the second one again
+    const f = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
+    expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
+    f.seek(second);
+    expect(travelledKeys(f), 'the second landing').toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3', 'k4', 'k5'] }]);
+    for (const rec of s.log.records) {
+      s.seek(rec.id);
+      f.seek(rec.id);
+      expect(travelledKeys(f), `at ${rec.id}`).toEqual(travelledKeys(s));
+    }
+    f.seek(first);
+    expect(travelledKeys(f)).toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3'] }]);
   });
 });

@@ -69,6 +69,7 @@ import { isClearedSelection } from '../branches/fold.js';
 import { nearColumnsOf, relationEnds, sameRelation } from './projectedRelations.js';
 import { travelPositionKey } from './travelPosition.js';
 import { RowCounts, columnsOncePerVersion, reachedViews, type RowCountPort } from './rowCount.js';
+import { travelFoldKey } from './travelFoldKey.js';
 import { extentsInForce, foldGrown, growStep, nearAt, type NearFold, type SelectionStep } from './nearFold.js';
 import { applyLinkOverrides, columnStanding, edgeId, impliedKinds, unmappedColumnWords, validateLinks, type LinkDecl, type ReachRelation } from '../links/index.js';
 
@@ -2664,7 +2665,9 @@ class InteractionSessionImpl implements InteractionSession {
    * THE ENGINE'S PART OF A TRAVEL, asked once when a clause lands: for every
    * near column of every relation the source's table has (`nearColumnsOf`,
    * whatever the graph at this moment), the near values its rows hold under the
-   * clause ({@link nearValues}) — one ask per near column. A walk asks nothing:
+   * clause ({@link nearValues}) — ONE ask projecting every near column, split
+   * into one fold per column, so the values and the count of every column come
+   * from the same scan cut at the same extent. A walk asks nothing:
    * it travels by the ids it recorded. WHY every relation and not only the
    * edges in force now: a later `link` commit may add the edge, and the answer
    * at that position must not depend on whether the clause landed before or
@@ -2682,15 +2685,10 @@ class InteractionSessionImpl implements InteractionSession {
    */
   private async foldTravel(from: string, clause: PredicateClause, grow?: { readonly prev?: TravelRecord; readonly to: number; readonly marks: readonly number[] }): Promise<TravelRecord> {
     const at = this.versionsNow();
-    const near = new Map<string, NearFold | ReadRefusal>();
     const table = this.tableFor(from);
-    if (clause.kind !== 'neighbourhood') {
-      for (const column of nearColumnsOf(this.runtime.relations, table)) {
-        const prev = grow?.prev?.near.get(column);
-        near.set(column, await this.nearValues(table, clause, column, grow && { prev: prev === undefined || 'rejected' in prev ? undefined : prev, to: grow.to, marks: grow.marks }));
-      }
-    }
-    return { at, near };
+    const columns = clause.kind === 'neighbourhood' ? [] : nearColumnsOf(this.runtime.relations, table);
+    if (columns.length === 0) return { at, near: new Map() };
+    return { at, near: await this.nearValues(table, clause, columns, grow) };
   }
 
   /**
@@ -2781,36 +2779,46 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /**
-   * The distinct values of `near` over `table`'s rows under `clause` — the ONE
-   * engine ask a travel makes, through the same door every read takes
-   * (`ask`, so a derived source table answers under its act's slot). A
-   * `null`/`undefined` near value is dropped: a null key joins nothing, and
-   * SQL's `IN (NULL)` is never true. A refusal or a throw is answered as a
-   * `ReadRefusal` in the engine's words, never thrown on.
+   * The distinct values of each of `nears` over `table`'s rows under `clause` —
+   * the ONE engine ask a travel makes, every near column projected at once,
+   * through the same door every read takes (`ask`, so a derived source table
+   * answers under its act's slot). A `null`/`undefined` near value is dropped:
+   * a null key joins nothing, and SQL's `IN (NULL)` is never true. A refusal or
+   * a throw is answered as a `ReadRefusal` in the engine's words, never thrown
+   * on — for every column, since all of them came from that one ask.
    */
-  private async nearValues(table: string, clause: PredicateClause, near: string, grow?: { readonly prev: NearFold | undefined; readonly to: number; readonly marks: readonly number[] }): Promise<NearFold | ReadRefusal> {
+  private async nearValues(table: string, clause: PredicateClause, nears: readonly string[], grow?: { readonly prev?: TravelRecord; readonly to: number; readonly marks: readonly number[] }): Promise<Map<string, NearFold | ReadRefusal>> {
+    const every = (answer: NearFold | ReadRefusal): Map<string, NearFold | ReadRefusal> => new Map(nears.map((near) => [near, answer] as const));
     const provider = this.providerOf(table);
     /* v8 ignore next -- the act's own door read this table's columns through the same provider a moment ago (`effectiveColumnsOf`), so it resolves here too */
-    if (provider === undefined) return { rejected: `no provider for table "${table}"` };
+    if (provider === undefined) return every({ rejected: `no provider for table "${table}"` });
     let res: EvaluateResult | DataProviderRejection;
     try {
       // every landed row, never the cursor's extent (`ask`); on a stamped table the rows below `grow.to`, each with its position — read once, never kept
-      res = await this.ask(table, provider, [clause], { mode: 'rows', columns: [near], ...(grow === undefined ? { extent: undefined } : { extent: grow.to, indices: true }) });
+      res = await this.ask(table, provider, [clause], { mode: 'rows', columns: [...nears], ...(grow === undefined ? { extent: undefined } : { extent: grow.to, indices: true }) });
     } catch (error) {
-      return { rejected: `the ${provider.engine} engine threw: ${messageOf(error)}` };
+      return every({ rejected: `the ${provider.engine} engine threw: ${messageOf(error)}` });
     }
     /* v8 ignore next -- every provider's reject() (memory/wasm/server, src/data/*Provider.ts) always supplies a `detail`; `res.reason` fallback is unreachable via the public API */
-    if (isRejection(res)) return { rejected: res.detail ?? res.reason, rejection: res };
+    if (isRejection(res)) return every({ rejected: res.detail ?? res.reason, rejection: res });
     /* v8 ignore next -- the ask is `{ mode: 'rows' }`, and every shipped provider sets `.rows` in that mode; the `?? []` fallback is unreachable via the public API */
     const rows = res.rows ?? [];
-    /* v8 ignore next -- asked with `indices: true`, every shipped provider answers them (`../data/types.ts` · `EvaluateResult.indices`); without them the fold is the plain one, read whole at every position, never a throw */
-    if (grow !== undefined && res.indices !== undefined) return foldGrown(grow.prev, { at: res.indices, values: rows.map((r) => r[near]) }, grow.to, grow.marks);
-    const values = new Set<unknown>();
-    for (const row of rows) {
-      const v = row[near];
-      if (v !== null && v !== undefined) values.add(v);
+    const out = new Map<string, NearFold | ReadRefusal>();
+    for (const near of nears) {
+      /* v8 ignore next -- asked with `indices: true`, every shipped provider answers them (`../data/types.ts` · `EvaluateResult.indices`); without them the fold is the plain one, read whole at every position, never a throw */
+      if (grow !== undefined && res.indices !== undefined) {
+        const prev = grow.prev?.near.get(near);
+        out.set(near, foldGrown(prev === undefined || 'rejected' in prev ? undefined : prev, { at: res.indices, values: rows.map((r) => r[near]) }, grow.to, grow.marks));
+        continue;
+      }
+      const values = new Set<unknown>();
+      for (const row of rows) {
+        const v = row[near];
+        if (v !== null && v !== undefined) values.add(v);
+      }
+      out.set(near, { values: [...values], rows: res.count });
     }
-    return { values: [...values], rows: res.count };
+    return out;
   }
 
   /**
@@ -2903,6 +2911,8 @@ class InteractionSessionImpl implements InteractionSession {
     const landed = this.log.stampExtents?.();
     // on a stamped source, how far each landing is read: the extents of the positions where it is in force
     const inForce = landed === undefined ? undefined : extentsInForce(records, (rec) => this.selectionStepOf(rec), (view) => this.tableFor(view));
+    // the folds of THIS pass by their inputs (`travelFoldKey`): at most one per landing, and dropped when the pass returns
+    const folded = new Map<string, TravelRecord>();
     for (const rec of records) {
       if (!this.holdsView(rec.viewId) || RESERVED_PROBE_FIELDS.has(rec.field) || isClearedSelection(rec)) continue; // `rebuildFold`'s own test of a landing
       const table = this.tableFor(rec.viewId);
@@ -2913,7 +2923,11 @@ class InteractionSessionImpl implements InteractionSession {
       const marks = where === undefined ? [] : [...where.extents];
       // up to the last position where it is in force — every landed row when one of them names none (an older log's commit)
       const grow = where === undefined ? undefined : { to: where.unstamped ? rows! : Math.max(...marks), marks };
-      this.noteTravel(rec.id, await this.foldTravel(rec.viewId, recordClause(rec), grow));
+      const clause = recordClause(rec);
+      const key = travelFoldKey({ table, physical: this.physicalTableOf(table), slots: [...this.derivedAt(table)].map(([name, d]) => [name, d.physical] as const), clause, grow, versions: this.versionsNow() });
+      const travel = (key === undefined ? undefined : folded.get(key)) ?? (await this.foldTravel(rec.viewId, clause, grow));
+      if (key !== undefined) folded.set(key, travel);
+      this.noteTravel(rec.id, travel);
     }
   }
 

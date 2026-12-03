@@ -26,6 +26,7 @@ each file's own header carries the reasoning:
 | `branchPath.ts` | the parent chain, read three ways — law 5's substrate. Each takes the whole log first and the position second, so a caller has to name the position it means |
 | `clausesReaching.ts` | which gestures reach a view through the link graph (`carryingEdges`: which edge carries which source in), what a mapping renamed them to, and which arrive TRAVELLED (the session's sets, `travelledTo`) — the engine-side twin of the renderer's crossfilter law |
 | `nearFold.ts` | what the source's engine said about one clause's rows (`NearFold`: the distinct near values and the count; on a stamped table each value's first position, and its size the values plus one count per position where the clause is in force), `nearAt` (the read at one position), `foldGrown` / `growStep` (how a door extends it) and `extentsInForce` (how far a replay folds each landing) |
+| `travelFoldKey.ts` | the key a replay pass shares one travel fold under (`foldEveryLanding`): the table, the physical table and derived slots at the cursor, the clause, the extent and marks, the data versions, each value written with its type; a value it cannot tell apart has no key and is folded on its own |
 | `travelPosition.ts` | the key one position's relation travel is reused under (`travelledSets`): every input the answer depends on — the cursor, the rows the position names, the edited edges, each live source and its landing commit, the data versions, the record writes — and never the moment a selection landed |
 | `reaches.ts` | which charts a selection's links reach, as the overview lists them (`SelectionInfo.reaches`, `ClearedSelectionInfo.released`), from the same `carryingEdges` answer ("Which charts a selection reaches", below) |
 | `rowCount.ts` | when a chart's `rowCount` is served (`countOf`: the window's count, or nothing where the window would not answer) and the counts kept for ONE position (`RowCounts`), asked only under `overview({ rowCounts: true })`. It reaches the session only through the port the session hands it (`RowCountPort`: the position key, `clausesFor`, `viewClauses`, `ask`, the data version, and whether a table's count may be kept), so the memo's KEY stays the session's ("How many rows a linked chart keeps", below) |
@@ -583,8 +584,11 @@ resolves — and by a replay, for every selection the log landed, at its own
 commit, in one forward pass over the log (`foldEveryLanding`: the clause and
 the extent are the record's own, so only the cursor moves to each landing,
 for the columns there; a seek per landing rebuilt the whole fold each time
-and made a replay grow with the square of the log), so a seek after an
-import reads what a seek on the walk reads. Every read then derives the sets
+and made a replay grow with the square of the log; two landings that ask
+the same question — the same table, physical table and derived slots at
+the cursor, clause, extent and data versions, `travelFoldKey.ts` — share one
+fold, kept only for the pass), so a seek after an import reads what a seek
+on the walk reads. Every read then derives the sets
 (`travelledSets` → `travelOf`, synchronous), worked out ONCE per position
 and reused by every read there (the overview reads every chart) under
 `travelPosition.ts`'s key — the cursor, the edited edges, each live source
@@ -598,12 +602,13 @@ knowledge every synchronous judge reads (`tableReachAt` · `columnStanding` =
 `absent`; `undeclared` is ignorance, and ignorance travels nothing), the
 clause travels — by the strategy its KIND has (below). The semi-join: the
 FIRST relation on the edge whose far column the table HAS is travelled. The
-source table's provider was asked ONCE per near column — `evaluate(source,
-clause, { columns: [near] })`, through the same door every read takes
-(`ask`) — and the rows' near values, deduplicated with `null`/`undefined`
-dropped (a null key joins nothing), are the far column's IN-list; the
-engine's own `count` rides as `via.rows`. Two consumers over one far table
-share one ask. So one gesture costs one projection per near column on the
+source table's provider was asked ONCE for every near column together —
+`evaluate(source, clause, { columns: nears })`, through the same door every
+read takes (`ask`), so each column's values and the count come from one scan
+cut at one extent — and each column's near values, deduplicated with
+`null`/`undefined` dropped (a null key joins nothing), are that far column's
+IN-list; the engine's own `count` rides as `via.rows`. Two consumers over one
+far table share one ask. So one gesture costs one projection on the
 source's engine — the number the bench in `bench/via/README.md` produced,
 quoted there and nowhere else. The near columns asked are those of EVERY
 relation the source's table has (`projectedRelations.ts` · `nearColumnsOf`),
