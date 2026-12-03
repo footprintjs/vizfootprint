@@ -7,6 +7,7 @@
  * |--------------------------------------------------------|--------------------------------------------|
  * | the engine answers null                                | `not-checked`, `unreadable`; asked again next read |
  * | the same position read twice                           | one engine count (cached by commit, extent, version) |
+ * | two claims at one commit on two tables                 | two counts: the table is in the cache key  |
  * | the version moved between reads                        | counted again                              |
  * | more than CACHED_COUNTS positions                      | the cache keeps CACHED_COUNTS              |
  * | growing source, version moved, extent recorded         | read at the recorded extent                |
@@ -71,6 +72,14 @@ describe('the one engine read', () => {
     const moved = { ...port, tableNow: () => ({ ...PLAIN, version: 'v2' }), commit: (id: unknown) => commit(id as string, { data: { t: 'v2' } }) };
     expect((await checker.check(subject([claimed(5)]), moved)).get(claimKey('note:n1', 'caption'))![0]).toEqual({ status: 'differs', recorded: 6, at: 's1' });
     expect(port.asked).toBe(2);
+  });
+
+  it('two claims at one commit on two tables are two counts: the table is part of the cache key', async () => {
+    const counts: Record<string, number> = { t: 8, u: 3 };
+    const port = { ...portWith([]), tables: ['t', 'u'], count: async (table: string) => counts[table]! };
+    const refs = [{ span: [0, 1], commit: 's1', claim: { measure: 'rows', value: 8, table: 't' } }, { span: [0, 1], commit: 's1', claim: { measure: 'rows', value: 3, table: 'u' } }];
+    expect((await new ClaimChecker().check([{ key: 'k', refs, lineage: new Set(['s1']) }], port)).get('k')).toEqual([{ status: 'holds', recorded: 8, at: 's1' }, { status: 'holds', recorded: 3, at: 's1' }]);
+    expect(CountCache.key('rows', 't', 's1', undefined, undefined)).not.toBe(CountCache.key('rows', 'u', 's1', undefined, undefined));
   });
 
   it('a record with no claim is left out of the answer', async () => {
