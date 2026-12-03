@@ -10,6 +10,18 @@
  * but 3.1.0 that is no longer 3.1.0's bytes, so the pin fails until someone
  * changes it on purpose (and then the fixture no longer proves 3.1.0's bytes).
  * Re-generate only against 3.1.0: VZF_WRITE_BYTES=1 npx vitest run src/session/claims/noClaim.bytes.test.ts
+ *
+ * AFTER 3.1.0, MAIN GAINED `reaches` (`fa7bd8e`, #124): every row of
+ * `activeSelections` in the overview and in `viz.whats_here` may now list the
+ * charts its links reach (`reaches`, and `released` on a cleared selection).
+ * This scenario's selections reach charts, so main itself no longer serves
+ * 3.1.0's bytes there. Two comparisons say exactly what still holds:
+ *   1. with those two keys taken off the `activeSelections` rows, and nothing
+ *      else, the replies equal 3.1.0's fixture — where main still equals
+ *      3.1.0, so does this branch;
+ *   2. the replies, whole, equal what main `fa7bd8e` served for this same
+ *      scenario (its sha256, written by this scenario run in a clone at
+ *      `fa7bd8e`) — this branch adds nothing to a record without a claim.
  */
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -22,10 +34,20 @@ import type { Cause } from '../../cause/index.js';
 const FIXTURE = new URL('./noClaim.bytes.test.json', import.meta.url);
 /** 3.1.0's bytes, written by this scenario at `43f6d6c` (checked again there before this pin was set). */
 const FIXTURE_SHA256 = 'd8285741d3d2f78d53a9e8521feaf2914d4304f94b5cfaffbfbf7c1545af6750';
+/** The whole masked scenario as main `fa7bd8e` served it (3.1.0 plus `reaches`), written by this scenario in a clone at that commit. */
+const MAIN_SHA256 = '8d1515cec9cc0278f1be9fd8584f2a587651a4c1d204267108a963033a7415c6';
+/** The keys main added after 3.1.0 on an `activeSelections` row (`src/session/types.ts`, #124). */
+const ADDED_SINCE_3_1_0 = new Set(['reaches', 'released']);
 const person = (intent: string): Cause => ({ requestedBy: 'user', computedBy: 'user', intent });
 const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 const masked = (value: unknown): string =>
   JSON.stringify(value, (key, v: unknown) => (key === 'ts' && typeof v === 'number' ? 0 : typeof v === 'string' && ISO.test(v) ? '<time>' : v), 1);
+/** Only the keys main added since 3.1.0, and only on `activeSelections` rows; everything else as served. */
+const without310Additions = (value: unknown): unknown =>
+  JSON.parse(JSON.stringify(value, (key, v: unknown) =>
+    key === 'activeSelections' && Array.isArray(v)
+      ? v.map((row: unknown) => (row !== null && typeof row === 'object' ? Object.fromEntries(Object.entries(row).filter(([k]) => !ADDED_SINCE_3_1_0.has(k))) : row))
+      : v));
 
 async function scenario(): Promise<Record<string, unknown>> {
   const s = buildDashboard(makeDashboardDef()).createSession();
@@ -67,9 +89,15 @@ describe('a record with no claim keeps its bytes, and so does every reply about 
     expect(served.some((ref) => Object.hasOwn(ref, 'check'))).toBe(false);
   });
 
-  it('describe replies, a refusal, the overview and whats_here equal what 3.1.0 served', async () => {
-    const now = masked(await scenario());
-    if (process.env.VZF_WRITE_BYTES === '1') writeFileSync(FIXTURE, now);
+  it('describe replies, a refusal, the overview and whats_here equal what 3.1.0 served, but for the `reaches` main added on a selection row', async () => {
+    const served = await scenario();
+    if (process.env.VZF_WRITE_BYTES === '1') writeFileSync(FIXTURE, masked(served));
+    const now = masked(without310Additions(served));
     expect(now).toBe(readFileSync(FIXTURE, 'utf8'));
+    expect(masked(served)).not.toBe(now); // this scenario's selections DO reach charts, so the narrowing is not idle
+  });
+
+  it('the same replies, whole, equal what main `fa7bd8e` served: the branch adds nothing to a record without a claim', async () => {
+    expect(createHash('sha256').update(masked(await scenario())).digest('hex')).toBe(MAIN_SHA256);
   });
 });
