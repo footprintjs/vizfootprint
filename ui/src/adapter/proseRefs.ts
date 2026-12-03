@@ -15,8 +15,9 @@
  * "not checked".
  *
  * The two readers share one rule for the ref itself: `mapServedRefs` (a
- * slot at the cursor, carries the check) and `mapProseRefs` (a stored
- * commit's value, which never holds one).
+ * slot at the cursor, carries the claim and the check) and `mapProseRefs` (a
+ * stored commit's value for the story bridge, which never holds a check and
+ * does not carry the claim).
  *
  * It lives in its own file because two consumers need it and a second copy is
  * the adapter's Law 3 in miniature: `sessionView` reads the refs the wire
@@ -24,7 +25,7 @@
  * `describe` commit carried AT ITS OWN MOMENT. One rule, one implementation —
  * and a small module the story entry point can bundle without the adapter.
  */
-import { CHECK_STATUSES, NOT_CHECKED_REASONS } from 'vizfootprint/prose';
+import { CHECK_STATUSES, NOT_CHECKED_REASONS, isProseClaim } from 'vizfootprint/prose';
 import type { ClaimCheckView, ProseRefView } from './types.js';
 
 /** A ref's check as served: its known parts kept, nothing derived; undefined when there is none, or its status is not one this build knows. */
@@ -67,13 +68,21 @@ export function mapProseRefs(raw: unknown): ProseRefView[] {
   });
 }
 
-/** A slot's refs AS A READ SERVES THEM at the cursor: the stored refs, each with the check the session derived for it, when it served one. */
+/**
+ * A slot's refs AS A READ SERVES THEM at the cursor: the stored refs, each
+ * with its claim when it carries one of a claim's shape (so a person's edit
+ * keeps it: `../notes/linkMarks.ts`), and the check the session derived for
+ * it, when it served one. A stored value that is not a claim's shape is left
+ * behind: the session serves it `not-checked`, and the door would refuse it.
+ */
 export function mapServedRefs(raw: unknown): ProseRefView[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((r) => {
     const ref = storedRef(r);
     if (ref === undefined) return [];
-    const check = mapClaimCheck((r as { check?: unknown }).check);
-    return [check !== undefined ? { ...ref, check } : ref];
+    const { claim: stored, check: served } = r as { claim?: unknown; check?: unknown };
+    const check = mapClaimCheck(served);
+    const claim = isProseClaim(stored) ? { measure: stored.measure, value: stored.value, ...(stored.table !== undefined ? { table: stored.table } : {}) } : undefined;
+    return [{ ...ref, ...(claim !== undefined ? { claim } : {}), ...(check !== undefined ? { check } : {}) }];
   });
 }
