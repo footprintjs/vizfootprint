@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CommitRecord } from '../log/index.js';
-import { extentsInForce, foldGrown, nearAt, type NearFold, type NearScan, type SelectionStep } from './nearFold.js';
+import { extentsInForce, foldGrown, growStep, nearAt, type NearFold, type NearScan, type SelectionStep } from './nearFold.js';
 
 // the rows under one clause, by source position: k3 k1 null k3 k2 k1 — an engine may answer them in any order
 const ROWS: readonly (readonly [at: number, value: unknown])[] = [[4, 'k2'], [0, 'k3'], [2, null], [5, 'k1'], [1, 'k1'], [3, 'k3']];
@@ -95,5 +95,36 @@ describe('extentsInForce: how far each landing is read', () => {
     const out = read([a, left, right, old]);
     expect(out.get(a.id)).toEqual({ extents: [2, 3], unstamped: true });
     expect(out.get(right.id)).toEqual({ extents: [7], unstamped: false });
+  });
+});
+
+describe('growStep: what a door does with a live landing on a stamped table', () => {
+  const folded = foldGrown(undefined, scanBelow(4), 4, [2]); // reaches 4, counts at 2 and 4
+  const at = { sales: 'v1', regions: 'v1' };
+  const rec = (near: NearFold | { rejected: string }, versions = at) => ({ near: new Map([['k', near]]), at: versions });
+
+  it('no record yet: fold it, from zero, to the position', () => {
+    expect(growStep(undefined, at, 'sales', 4)).toEqual({ kind: 'refold', to: 4, marks: [] });
+  });
+
+  it('it reaches the position and counts there: nothing to do', () => {
+    expect(growStep(rec(folded), at, 'sales', 4)).toEqual({ kind: 'skip' });
+    expect(growStep(rec(folded), { ...at, sales: 'v2' }, 'sales', 2)).toEqual({ kind: 'skip' }); // the source grew, but this position names rows it has
+  });
+
+  it('the source grew past it, or a position below it was never counted: extend it, never fold again', () => {
+    expect(growStep(rec(folded), { ...at, sales: 'v2' }, 'sales', 6)).toEqual({ kind: 'extend', to: 6, marks: [] });
+    expect(growStep(rec(folded), at, 'sales', 3)).toEqual({ kind: 'extend', to: 3, marks: [] });
+  });
+
+  it('another table moved: fold again from zero, still as far, and counting where it did', () => {
+    expect(growStep(rec(folded), { ...at, regions: 'v2' }, 'sales', 3)).toEqual({ kind: 'refold', to: 4, marks: [2, 4] });
+  });
+
+  it('a refusal or a plain fold is folded again only once the rows moved, as on any table', () => {
+    for (const near of [{ rejected: 'the engine went away' }, { values: ['k1'], rows: 1 }]) {
+      expect(growStep(rec(near), at, 'sales', 4)).toEqual({ kind: 'skip' });
+      expect(growStep(rec(near), { ...at, sales: 'v2' }, 'sales', 6)).toEqual({ kind: 'refold', to: 6, marks: [] });
+    }
   });
 });

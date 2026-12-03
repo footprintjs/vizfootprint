@@ -68,7 +68,7 @@ import { canNameSlot, cellFieldLabel, clauseFields, derivedColumnName, isPairKin
 import { isClearedSelection } from '../branches/fold.js';
 import { nearColumnsOf, relationEnds, sameRelation } from './projectedRelations.js';
 import { travelPositionKey } from './travelPosition.js';
-import { extentsInForce, foldGrown, nearAt, type NearFold, type SelectionStep } from './nearFold.js';
+import { extentsInForce, foldGrown, growStep, nearAt, type NearFold, type SelectionStep } from './nearFold.js';
 import { applyLinkOverrides, columnStanding, edgeId, impliedKinds, unmappedColumnWords, validateLinks, type LinkDecl, type ReachRelation } from '../links/index.js';
 
 import type { ActorMeta, CauseClause } from '../selection/index.js';
@@ -2779,7 +2779,7 @@ class InteractionSessionImpl implements InteractionSession {
    * (`viewClauses` · `version-moved`). Notes nothing: a fold at a read door is
    * a projection, and a projection does not spend the ledger.
    */
-  private async retravelStale(): Promise<void> {
+  private async retravelStale(forAct = false): Promise<void> {
     const now = this.versionsNow();
     const stale = (commitId: string): boolean => {
       const rec = this.travelledByCommit.get(commitId);
@@ -2795,15 +2795,13 @@ class InteractionSessionImpl implements InteractionSession {
         if (stale(commitId)) this.noteTravel(commitId, await this.foldTravel(from, clause));
         continue;
       }
-      // A STAMPED SOURCE ONLY APPENDS: its fold is extended to the rows this position names, and folded from zero only
-      // when there is none to extend (no record, a refusal, a plain fold) or another table's rows moved
-      const to = this.extentHere(table) ?? landed;
+      // a stamped source only appends: extend the fold, or fold it again (`./nearFold.ts` · `growStep`). An act's door
+      // reads for the commit it is about to land — the head, stamped with every landed row — not for the cursor it stands on
       const rec = this.travelledByCommit.get(commitId);
-      const folds = rec === undefined ? [] : [...rec.near.values()];
-      const extendable = rec !== undefined && folds.every((f) => !('rejected' in f) && f.grown !== undefined) && Object.keys(now).every((t) => t === table || rec.at[t] === now[t]);
-      if (extendable && folds.every((f) => (f as NearFold).grown!.scanned >= to && (f as NearFold).grown!.counts.some(([e]) => e === to))) continue;
-      if (!extendable && !stale(commitId)) continue;
-      this.noteTravel(commitId, await this.foldTravel(from, clause, { ...(extendable ? { prev: rec } : {}), to, marks: this.stampsSince(commitId, table) }));
+      const step = growStep(rec, now, table, forAct ? landed : (this.extentHere(table) ?? landed));
+      if (step.kind === 'skip') continue;
+      const marks = [...this.stampsSince(commitId, table), ...step.marks];
+      this.noteTravel(commitId, await this.foldTravel(from, clause, { ...(step.kind === 'extend' ? { prev: rec } : {}), to: step.to, marks }));
     }
   }
 
@@ -2861,7 +2859,7 @@ class InteractionSessionImpl implements InteractionSession {
       const where = rows === undefined ? undefined : inForce!.get(rec.id)!;
       const marks = where === undefined ? [] : [...where.extents];
       // up to the last position where it is in force — every landed row when one of them names none (an older log's commit)
-      const grow = where === undefined ? undefined : { to: where.unstamped || marks.length === 0 ? rows! : Math.max(...marks), marks };
+      const grow = where === undefined ? undefined : { to: where.unstamped ? rows! : Math.max(...marks), marks };
       this.noteTravel(rec.id, await this.foldTravel(rec.viewId, recordClause(rec), grow));
     }
   }
@@ -2876,7 +2874,7 @@ class InteractionSessionImpl implements InteractionSession {
    * not travel is one consumer's reading, not the gesture.
    */
   private async travelFor(viewId: string, clause: PredicateClause, verb: DispatchVerb): Promise<{ readonly clause: PredicateClause; readonly travel: TravelRecord }> {
-    await this.retravelStale();
+    await this.retravelStale(true);
     const landed = this.landedRows(this.tableFor(viewId)); // the extent the commit this act lands will be stamped with
     const travel = await this.foldTravel(viewId, clause, landed === undefined ? undefined : { to: landed, marks: [] });
     this.travelOf(viewId, clause, travel.near, { edges: this.currentGraph().edges, reach: () => this.tableReachAt(), extents: undefined }, (sentence) => { // only the refusals are read here; the commit this act lands is the head

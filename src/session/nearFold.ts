@@ -141,3 +141,33 @@ export function extentsInForce(
   }
   return out;
 }
+
+/** What a door does with one live landing's record on a stamped table, to answer at a position naming `to` rows. */
+export type GrowStep = { readonly kind: 'skip' } | { readonly kind: 'extend' | 'refold'; readonly to: number; readonly marks: readonly number[] };
+
+/**
+ * THE DOOR'S DECISION for a live landing on a stamped table (`session.ts` ·
+ * `retravelStale`). A stamped source only appends, so a fold is EXTENDED to
+ * the rows the position names; it is folded again from zero only when there
+ * is nothing to extend (no record, a refusal, a plain fold — and then only
+ * once the rows moved, as for any table) or another table's rows moved — and
+ * then it still reaches as far, and keeps a count where, the fold it replaces
+ * did, so a position read before keeps its answer.
+ */
+export function growStep(
+  rec: { readonly near: ReadonlyMap<string, NearFold | { readonly rejected: string }>; readonly at: Readonly<Record<string, string | null>> } | undefined,
+  now: Readonly<Record<string, string | null>>,
+  table: string,
+  to: number,
+): GrowStep {
+  if (rec === undefined) return { kind: 'refold', to, marks: [] };
+  const moved = Object.keys(now).filter((t) => rec.at[t] !== now[t]);
+  const parts = [...rec.near.values()].map((f) => ('rejected' in f ? undefined : f.grown));
+  if (parts.some((g) => g === undefined)) return moved.length === 0 ? { kind: 'skip' } : { kind: 'refold', to, marks: [] };
+  const grown = parts as NonNullable<NearFold['grown']>[];
+  if (moved.some((t) => t !== table)) {
+    return { kind: 'refold', to: Math.max(to, ...grown.map((g) => g.scanned)), marks: grown.flatMap((g) => g.counts.map(([e]) => e)) };
+  }
+  if (grown.every((g) => g.scanned >= to && g.counts.some(([e]) => e === to))) return { kind: 'skip' };
+  return { kind: 'extend', to, marks: [] };
+}

@@ -13,6 +13,9 @@
  * | E1 a growing table: brush, rows arrive, brush at the head, seek back, brush there (a branch) | live R~L 2 rows (folded over the cursor's 4 rows); replay 4 rows (the commit's 6) | 4 rows on both: read over the 6 rows its commit names |
  * | E2 the same log read at every commit, synchronously and after an engine-side door | differs at the branch | equal at every commit |
  * | E3 a brush at the head, then rows arrive with no commit, then a later commit | live, after an engine-side door: folded over all 6; replay: all 6 | at the head and at the later commit (stamped 6): the 6 rows; at the brush's own commit (stamped 4): its 4 rows — live and replayed |
+ * | E4 the consumer table re-lands after the fold reached a later commit; a door at the brush | — | folded again from zero, still reaching the later commit: a synchronous read there keeps the 6-row answer, live and replayed |
+ * | E5 an older log (no extents) replayed onto a growing table; the same log on a dashboard with no relation | — | every position reads every landed row; nothing travels, nothing asked |
+ * | E6 an act from a commit behind the head after rows arrived | — | the act's door folds for the new head (every landed row), not for the cursor |
  * | N1 a source table with two relations on two near columns | travels on both | travels on both (pinned: folding one near column fails it) |
  * | F1 a brush on a column a formula landed on the source, then a replay | equal | equal (pinned: a replay that folds before it re-performs the formula fails it) |
  * | P1 the last landing is on a branch the head is not on; replay, seek there | — | the walk's set (the pass folds the last landing too) |
@@ -141,6 +144,78 @@ describe('E a growing table: a travel is folded over the rows its own commit nam
       expect(await layerRows(f)).toEqual(keys);
       expect(s.clausesFor('R~L')[0]?.via?.rows, `the rows under the brush there, at ${at}`).toBe(keys.length);
     }
+  });
+});
+
+describe('E a growing table: how far a fold reaches, and when it is folded again', () => {
+  const REGION_ROWS: readonly Row[] = ['k1', 'k2', 'k3', 'k4', 'k5'].map((k, i) => ({ k, zone: `Z${i}` }));
+  /** `growingDef`, with `regions` served by a source too, so its rows can re-land. */
+  const bothServed = (): DashboardDef => {
+    const d = growingDef() as unknown as { data: Record<string, unknown> };
+    return { ...d, data: { ...d.data, regions: { source: { format: 'rows', via: 'http', at: 'https://example.test/regions' }, key: 'k' } } } as unknown as DashboardDef;
+  };
+
+  it('E4 the CONSUMER table re-lands: the fold is folded again from zero, and still reaches the later commit it reached, live and replayed', async () => {
+    const { carrier, land } = carrierOf({ sales: FIRST, regions: REGION_ROWS });
+    const d = bothServed();
+    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const s = dash.createSession();
+    const b = await act(s, brush([20, 40]));
+    land('sales', [...FIRST, ...MORE]);
+    await dash.refresh(['sales']);
+    const later = await act(s, { verb: 'link', source: 'R~L', kind: 'point', target: 'A', response: 'highlight', cause }); // stamped 6
+    await s.overview(); // the head reads every landed row: the fold reaches 6
+    land('regions', REGION_ROWS);
+    await dash.refresh(['regions']);
+    s.seek(b);
+    await s.overview(); // a door at the brush: another table moved, so the fold starts again — and reaches as far as it did
+    s.seek(later);
+    expect(travelledKeys(s), 'a synchronous read at the later commit, no door there').toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3', 'k4', 'k5'] }]);
+    const f = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
+    expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
+    for (const at of [b, later]) {
+      s.seek(at);
+      f.seek(at);
+      expect(travelledKeys(f), `at ${at}`).toEqual(travelledKeys(s));
+    }
+  });
+
+  it('E6 an act from a commit behind the head, after rows arrived: its door folds for the commit it lands (the new head, every landed row), not for the cursor it stood on', async () => {
+    const { carrier, land } = carrierOf({ sales: FIRST });
+    const d = growingDef();
+    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const s = dash.createSession();
+    const b = await act(s, brush([20, 40]));
+    await act(s, { verb: 'link', source: 'R~L', kind: 'point', target: 'A', response: 'highlight', cause });
+    s.seek(b); // behind the head: this position names 4 rows
+    land('sales', [...FIRST, ...MORE]);
+    await dash.refresh(['sales']);
+    await act(s, { verb: 'select', viewId: 'R~L', field: 'zone', value: 'Z1', cause }); // a new branch, its head stamped 6
+    expect(travelledKeys(s), 'a synchronous read straight after the act').toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3', 'k4', 'k5'] }]);
+  });
+
+  it('E5 an older log, its commits stamped with no extent, replayed onto a growing table: those positions read every landed row; a table no relation touches asks nothing', async () => {
+    const { carrier, land } = carrierOf({ sales: FIRST });
+    const d = growingDef();
+    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const s = dash.createSession();
+    await act(s, brush([20, 40]));
+    land('sales', [...FIRST, ...MORE]);
+    await dash.refresh(['sales']);
+    await act(s, brush([20, 40]));
+    const older = JSON.parse(serializeLog(s.log.records)) as { records?: { extents?: unknown }[] } | { extents?: unknown }[];
+    const records = Array.isArray(older) ? older : older.records!;
+    for (const r of records) delete r.extents;
+    const f = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
+    expect((await f.replay(JSON.stringify(older))).ok).toBe(true);
+    for (const r of f.log.records) {
+      f.seek(r.id);
+      expect(travelledKeys(f), `at ${r.id}`).toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3', 'k4', 'k5'] }]);
+    }
+    const plain = { ...(d as unknown as Record<string, unknown>), relations: [] } as unknown as DashboardDef;
+    const g = (await buildDashboardAsync(plain, { sources: [carrier] })).createSession();
+    expect((await g.replay(serializeLog(s.log.records))).ok).toBe(true);
+    expect(g.clausesFor('R~L')).toEqual([{ from: 'A', response: 'filter', clause: { kind: 'interval', field: 'units', value: [20, 40] } }]);
   });
 });
 

@@ -25,7 +25,7 @@ each file's own header carries the reasoning:
 | `wire.ts` | the translations between a clause, a commit's flat triple, a saved condition and the act that lands one. The reason walk-equals-replay (law 3) holds: `doProbe` writes through one of these and `rebuildFold` reads back through another |
 | `branchPath.ts` | the parent chain, read three ways — law 5's substrate. Each takes the whole log first and the position second, so a caller has to name the position it means |
 | `clausesReaching.ts` | which gestures reach a view through the link graph (`carryingEdges`: which edge carries which source in), what a mapping renamed them to, and which arrive TRAVELLED (the session's sets, `travelledTo`) — the engine-side twin of the renderer's crossfilter law |
-| `nearFold.ts` | what the source's engine said about one clause's rows (`NearFold`: the distinct near values, the count, and on a stamped table each row's position) and `nearAt`, the read of it over the rows one position names |
+| `nearFold.ts` | what the source's engine said about one clause's rows (`NearFold`: the distinct near values and the count; on a stamped table each value's first position and a count per extent folded at), `nearAt` (the read at one position), `foldGrown` / `growStep` (how a door extends it) and `extentsInForce` (how far a replay folds each landing) |
 | `travelPosition.ts` | the key one position's relation travel is reused under (`travelledSets`): every input the answer depends on — the cursor, the rows the position names, the edited edges, each live source and its landing commit, the data versions, the record writes — and never the moment a selection landed |
 | `reaches.ts` | which charts a selection's links reach, as the overview lists them (`SelectionInfo.reaches`, `ClearedSelectionInfo.released`), from the same `carryingEdges` answer ("Which charts a selection reaches", below) |
 | `effectiveEncodings.ts` | what a view SHOWS once the encoding edges are read through, and the ONE-HOP law that keeps two views pointing at each other from becoming a solver |
@@ -551,9 +551,14 @@ rows that position names — its commit's extent on a `growing` source
 (`CommitRecord.extents`), every landed row at the head — so a row that
 arrives after a selection landed travels for it from the first position
 whose extent holds it, and no earlier position gains it (`nearFold.ts` ·
-`nearAt`, over the row positions the fold keeps on a stamped table; a commit
-of an older log, stamped with no extent, reads every landed row, as 3.1.0
-did). So the answer at a position is a function of the record up to that position
+`nearAt`; a commit of an older log, stamped with no extent, reads every
+landed row, as 3.1.0 did). A `growing` source only appends, so its fold
+keeps no row: it is the distinct near values with each one's first source
+position, plus one row count per extent it was folded at — its size is a
+function of the distinct near values and of the positions where the clause
+is in force, never of the rows; a door extends it to the rows its position
+names, and a replay folds each landing only as far as the last position
+where it is in force (`extentsInForce`). So the answer at a position is a function of the record up to that position
 and of the rows, never of how the session got there — save the one window
 after the rows re-land, below: a selection made BEFORE a `link` commit added
 its edge travels from that commit on, exactly as one made after it, live and
