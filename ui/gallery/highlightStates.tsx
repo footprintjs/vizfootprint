@@ -17,9 +17,18 @@
  * holds a pale yellow (`#ffd400`) and a near-black: the solid part and its muted
  * total differ by less than 3:1 for the yellow, and the ink line at the top of
  * the part is what still shows where the part ends (`src/charts/share/README.md`).
+ *
+ * Under them, THE HARD PLACES FOR A HATCH: one histogram of eight bins, seven
+ * of them not known, drawn three times. On a whole pixel; half a pixel down,
+ * where a chart under one line of the library's own text stands; and in a
+ * `<ChartFrame>` whose box is 322.66 by 257.5px, which draws the chart at
+ * 0.998 of its size. A hatch at 45° was faint in the second and of two
+ * strengths in the third; the three must look alike. The page's own line
+ * heights are left as the stylesheet gives them, fractions and all.
  */
-import { useEffect, useRef } from 'react';
-import { RENDERER_PROTOCOL_VERSION, VizTheme, barRenderer, emptySelection, histogramRenderer, slateDark, slateLight } from '../src/index.js';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
+import { ChartFrame, RENDERER_PROTOCOL_VERSION, VizHistogram, VizTheme, barRenderer, emptySelection, histogramRenderer, slateDark, slateLight } from '../src/index.js';
 import type { MountedRenderer, RenderRow, Renderer, ThemeTokens } from '../src/index.js';
 
 const SIZE = { width: 340, height: 250 };
@@ -96,11 +105,10 @@ function ThemeBlock({ name, mode, tokens }: { readonly name: string; readonly mo
   return (
     <VizTheme tokens={tokens} mode={mode}>
       <section className="vzf" data-theme-block={mode} style={{ padding: '16px 20px 24px' }}>
-        {/* every line height is a whole number of pixels, so each chart stands on a whole pixel and its 1px lines are drawn on the pixel grid */}
-        <h2 style={{ margin: '0 0 12px', fontSize: '1.1em', lineHeight: '24px' }}>{name}</h2>
+        <h2 style={{ margin: '0 0 12px', fontSize: '1.1em' }}>{name}</h2>
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${String(STATES.length)}, ${String(SIZE.width)}px)`, gap: '8px 24px' }}>
           {STATES.map((state) => (
-            <div key={state.id} data-state-heading={state.id} style={{ lineHeight: '20px' }}>
+            <div key={state.id} data-state-heading={state.id}>
               <strong>{state.title}</strong>
               <div style={{ color: 'var(--vzf-ink-soft)', fontSize: '0.85em' }}>{state.said}</div>
             </div>
@@ -108,24 +116,72 @@ function ThemeBlock({ name, mode, tokens }: { readonly name: string; readonly mo
           {STATES.map((state, i) => (
             <figure key={state.id} data-figure={`bar-${state.id}`} style={{ margin: 0 }}>
               <Figure renderer={RENDERERS.bar} rows={ROWS[i]!.bars} encodings={CATEGORY} />
-              <figcaption style={{ fontSize: '0.8em', lineHeight: '18px', color: 'var(--vzf-ink-soft)' }}>bar · sent: {sentWords(state.bars)}</figcaption>
+              <figcaption style={{ fontSize: '0.8em', color: 'var(--vzf-ink-soft)' }}>bar · sent: {sentWords(state.bars)}</figcaption>
             </figure>
           ))}
           {STATES.map((state, i) => (
             <figure key={state.id} data-figure={`histogram-${state.id}`} style={{ margin: 0 }}>
               <Figure renderer={RENDERERS.histogram} rows={ROWS[i]!.bins} encodings={X} />
-              <figcaption style={{ fontSize: '0.8em', lineHeight: '18px', color: 'var(--vzf-ink-soft)' }}>histogram · sent: {sentWords(state.bins)}</figcaption>
+              <figcaption style={{ fontSize: '0.8em', color: 'var(--vzf-ink-soft)' }}>histogram · sent: {sentWords(state.bins)}</figcaption>
             </figure>
           ))}
           {STATES.map((state, i) => (
             <figure key={state.id} data-figure={`palette-${state.id}`} style={{ margin: 0 }}>
               <Figure renderer={RENDERERS.palette} rows={ROWS[i]!.bars} encodings={CATEGORY} />
-              <figcaption style={{ fontSize: '0.8em', lineHeight: '18px', color: 'var(--vzf-ink-soft)' }}>bar, host palette · sent: {sentWords(state.bars)}</figcaption>
+              <figcaption style={{ fontSize: '0.8em', color: 'var(--vzf-ink-soft)' }}>bar, host palette · sent: {sentWords(state.bars)}</figcaption>
             </figure>
           ))}
         </div>
+        <HardPlaces mode={mode} />
       </section>
     </VizTheme>
+  );
+}
+
+/** The eight marks of the hard places: the first is sent 0 and the other seven nothing, so those seven are not known. */
+const HARD_BINS = [40, 31, 22, 37, 26, 34, 29, 38].map((count, i) => ({ x0: 10 * i, x1: 10 * i + 10, count, ...(i === 0 ? { highlightCount: 0 } : {}) }));
+/** The box of the third hard place: not a whole number of pixels either way, as a fluid grid cell under a caption is. */
+export const FRAME_BOX = { width: '322.66px', height: '257.5px' } as const;
+export const HARD_PLACES = [
+  { id: 'whole', words: 'on a whole pixel' },
+  { id: 'half', words: 'half a pixel down' },
+  { id: 'frame', words: 'in a ChartFrame of 322.66 × 257.5px: drawn at 0.998 of its size' },
+] as const;
+
+const hardChart = (viewId: string, width: number, height: number): JSX.Element => <VizHistogram viewId={viewId} field="price" width={width} height={height} data={HARD_BINS} />;
+
+/**
+ * Puts its content `fraction` of a pixel below a whole one, whatever stands
+ * above it: it reads where the layout put it and pads the rest. A host's
+ * layout does this by accident; the page does it on purpose.
+ */
+function Placed({ fraction, children }: { readonly fraction: number; readonly children: ReactNode }): JSX.Element {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const top = el.getBoundingClientRect().top;
+    el.style.paddingTop = `${String((((fraction - top) % 1) + 1) % 1)}px`;
+  }, [fraction]);
+  return <div ref={box}>{children}</div>;
+}
+
+function HardPlaces({ mode }: { readonly mode: string }): JSX.Element {
+  return (
+    <div data-hard-places={mode} style={{ display: 'grid', gridTemplateColumns: `repeat(${String(HARD_PLACES.length)}, ${String(SIZE.width)}px)`, gap: '8px 24px', marginTop: 16 }}>
+      <strong style={{ gridColumn: '1 / -1' }}>Hard places for a hatch: eight bins, seven not known</strong>
+      {HARD_PLACES.map((place) => (
+        <figure key={place.id} data-hard-place={place.id} style={{ margin: 0 }}>
+          {place.id === 'frame' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', ...FRAME_BOX }}>
+              <ChartFrame>{(size) => hardChart(`hard-${mode}-${place.id}`, size.width, size.height)}</ChartFrame>
+            </div>
+          ) : (
+            <Placed fraction={place.id === 'half' ? 0.5 : 0}>{hardChart(`hard-${mode}-${place.id}`, SIZE.width, SIZE.height)}</Placed>
+          )}
+          <figcaption style={{ fontSize: '0.8em', color: 'var(--vzf-ink-soft)' }}>histogram · {place.words}</figcaption>
+        </figure>
+      ))}
+    </div>
   );
 }
 

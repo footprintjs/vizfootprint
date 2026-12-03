@@ -104,29 +104,39 @@ highlighted part, so nothing the reader does to a mark can hide it.
   nothing or as all. A part is never taller than its total.
 - A **known zero** is the muted total alone.
 - A part that is **not known** is the muted total under a **hatch**: 1px lines
-  in the theme's ink, rising to the right at 45°, 6px apart along either axis
-  (4.24px between neighbours, measured across them), over the mark's whole
-  area. It has no solid part. The hatch is the one sign; the outline does not
-  change.
+  in the theme's ink, rising to the right at 60°, 5px apart along a horizontal
+  (8.66px along a vertical, 4.33px between neighbours, measured across them),
+  over the mark's whole area. It has no solid part. The hatch is the one sign;
+  the outline does not change.
 - **One lattice per chart, not one per mark.** Every hatch line lies on
-  `x + y = 6k` in the chart's own coordinates, and a mark shows the part of
-  that lattice inside its box. Where the chart is drawn at its own size, every
-  line meets the pixel grid the same way, so two marks in the same state carry
-  a hatch of the same strength and neighbours read as one texture. A mark too
-  small for the lattice to be sure of crossing it (under 12 of width plus
-  height) carries one line of its own through its middle, on a whole number.
+  `x + y / √3 = 5k` in the chart's own coordinates, and a mark shows the part
+  of that lattice inside its box, so neighbours read as one texture. A mark
+  too small for the lattice to be sure of crossing it carries one line of its
+  own through its middle. Small is counted inside the 1px the lines keep from
+  an edge with room: width plus height / √3 under 10.
+- **60°, so that the hatch weighs the same wherever the chart stands.** A line
+  at 45° steps one pixel right for one pixel up and meets the pixel grid the
+  same way along its whole length, so the page position of the chart decided
+  how every pixel of every line was drawn: a chart half a pixel down was
+  faint, and a chart drawn at 0.998 of its size had marks of two strengths. A
+  line at 60° meets the grid a different way in every row and is an average
+  over all of them. The numbers are under "The hatch in pixels" below.
 - Paint order: context, hatch, solid part, level line, then the chart's own
   mark with no fill, so its selection outline is on top and it remains the
   single pointer and keyboard target. The share's elements take no pointer and
   are hidden from the accessibility tree; the mark's name carries the words.
 
 **The hatch is arithmetic, not a pattern.** Each line is cut to the mark's box
-by `hatchPath` and all of them are one `<path>`. An SVG `<pattern>` or
-`<clipPath>` needs an id, and no chart of this library draws one: a chart's
+by `hatchPath` and all of them are one `<path>`, written to two decimals. An
+SVG `<pattern>` or `<clipPath>` needs an id, and no chart draws one: a chart's
 markup has no `id`, `<defs>`, `<pattern>` or `<clipPath>`, and two charts on
-one page would have to agree on it. (Other parts of the library, its dialogs
-and forms, make ids with React's `useId`.) A mark of any size carries at
-least one line.
+one page would have to agree on it. (Other parts of the library do carry ids:
+some from React's `useId`, some fixed, such as the cockpit's menu list, the
+sources' label, the editor's slots and the workbook's tabs and panels.) A mark
+at least 0.02px wide and tall carries at least one line, and every line it
+carries has a length. Under that the two decimals may leave only points,
+which draw nothing; such a mark cannot be seen either, and its name still
+says "highlighted part not known".
 
 **Where no colour token is defined** (a mount without the stylesheet's `.vzf`
 root or a `<VizTheme>`), the chart's own bar is black, because an undefined
@@ -189,8 +199,9 @@ panel and a raised panel):
   worst): not claimed there.
 - The hatch's ink stands at 6:1 or better against the muted total it lies on,
   for every colour, on all four grounds of both themes (6.12 at worst). That
-  is the colour; a line's pixels reach it where the chart is drawn at its own
-  size.
+  is the colour the lines are painted in, computed from the tokens. What a
+  line's pixels come to on a screen is measured, not computed: see "The hatch
+  in pixels".
 - The muted fill of the total never reaches 3:1 against the page, so the
   total's shape rests on its edge. For the default brand the edge reaches 3:1
   on the three grounds of both themes.
@@ -233,6 +244,40 @@ histogramRenderer({ highlightCountField: 'bright' });  // rows: { x0, x1, count,
 For a histogram the host computes it with `recountBins` over the rows the
 highlight keeps, on the same fixed edges as the totals.
 
+## The hatch in pixels
+
+Measured in Chromium, by screenshot, for this folder's drawing as it is. Luma
+is 0.2126 R + 0.7152 G + 0.0722 B of 255; a mark's area is taken 2px inside
+its box. Bar chart and histogram, light and dark, 240, 420 and 760px wide,
+eight marks (`40, 31, 22, 37, 26, 34, 29, 38`), the first sent `0` and seven
+not known.
+
+| what | measured |
+|---|---|
+| placements | 20 per chart: offsets of 0, 0.25, 0.5 and 0.75px in x and in y at its own size, and scales of 0.99, 0.998, 1.002 and 1.01; each at device scale 1, 1.25, 1.5 and 2 |
+| mean luma of two hatched marks of one chart, furthest apart | 0.42 or less in every histogram and in the bar charts of 420 and 760px; 1.00 to 1.21 in the 240px bar chart (bars 17px wide) |
+| mean luma of one mark in two placements, furthest apart | 0.49 |
+| every hatched mark, every placement, all four device scales | 173.4 to 174.7 light, 80.1 to 81.5 dark |
+| a hatched mark against the known zero beside it | 45 to 46 light, 46 to 48 dark |
+| the strongest hatch pixel of a mark against that mark's fill | 12.95:1 light, 13.29:1 dark, in every one of the 6,720 marks read |
+| a chart under one line of this library's text (15px on a 22.5px line), half a pixel down | 174.1 to 174.3, 12.95:1; the same chart on a whole pixel 174.1 to 174.4 |
+| a chart in `<ChartFrame>`, box 322.66 by 257.5px (three fluid columns of 1000px under that caption), device scale 1 | furthest apart inside one chart 0.14 to 0.43; 12.95:1 light, 13.29:1 dark |
+
+The same at 45° (`x + y = 6k`, as this folder first drew it), device scale 1:
+the chart half a pixel down 186.9 against 170.5 on a whole pixel, its
+strongest pixel at 3.13:1; in the frame, marks of one chart 6.6 to 16.3 apart
+(the third review's runs; on the gallery page 16.4 between the two charts and
+6.6 inside the frame's).
+Beside 60°, the angles 30° and the slopes 1:2, 2:1 and 1:3 were measured on
+one page of bare rectangles: on marks 18px wide at device scale 1, 30° left
+marks of one chart 2.05 apart and 60° left them 0.65 apart; 1:2 and 2:1 were
+1.1 to 4.0 apart on marks 42px wide. The stroke stayed 1px: no angle needed
+more.
+
+`ui/gallery/highlight.smoke.test.ts` holds two of these placements (half a
+pixel down, and the frame) against a chart on a whole pixel, at device scale
+1 and 2, on the gallery's `/highlight` page.
+
 ## Known limits
 
 - The two charts take the part in two shapes (`VizBar` a list by category,
@@ -254,10 +299,18 @@ highlight keeps, on the same fixed edges as the totals.
   words print the value as it came, and no hatch is drawn for it.
 - A part that is not a whole number and has more than 12 significant digits
   is written rounded to 12.
-- The one lattice gives every mark the same hatch where the chart is drawn at
-  its own size, one unit to one pixel (measured in Chromium at device scale 1
-  and 2). A chart drawn scaled, its width not that of its `viewBox`, was not
-  measured: there no line can be placed on the pixel grid.
+- The hatch's pixels were measured in Chromium only, in the placements listed
+  under "The hatch in pixels": offsets of a quarter pixel, scales from 0.99 to
+  1.01, device scales 1, 1.25, 1.5 and 2. Firefox and Safari were not run, nor
+  a scale further from 1, a rotated chart or a print to paper.
+- A chart in `<ChartFrame>` is drawn a little off its own size whenever the
+  frame's box is not a whole number of pixels (the frame hands the chart whole
+  numbers and the svg fills the box as it is). The hatch is even there
+  (measured); every other 1px line of the chart is softened by it, which is
+  the frame's to mend.
+- On short wide marks the 60° lines are short, and the average over the pixel
+  grid is over fewer rows. Marks 0.66px to 5.28px tall were measured for the
+  three states staying apart, not for the 2 of 255.
 - The focus ring over the hatch was measured in Chromium only.
 - No screen reader was run. The names and the hidden share elements are
   checked in the markup only.

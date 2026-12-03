@@ -143,13 +143,15 @@ export function hatchLines(path: Element | null | undefined): number[][] {
 /**
  * THE SIGN OF "NOT KNOWN", said by what it is in the markup, with literals:
  * a path of straight lines in the theme's ink, one unit thick, each rising to
- * the right at 45°, all inside the mark's own box, and ON THE CHART'S ONE
- * LATTICE: both ends of a line have the same x + y, a multiple of six, in the
- * svg's own coordinates, with a line for every multiple the box holds. A SMALL
- * mark (under 12 of width plus height, inside the 1 the lines keep from an
- * edge with room) carries one line of its own instead, through its middle, on
- * a whole number. Nothing here is read from the library's constants. Returns
- * each line's x + y, and whether the mark is a small one.
+ * the right at 60°, all inside the mark's own box, and ON THE CHART'S ONE
+ * LATTICE: both ends of a line have the same x + y / √3, a multiple of five,
+ * in the svg's own coordinates, with a line for every multiple the box holds.
+ * A SMALL mark (width plus height / √3 under 10, counted inside the 1 the
+ * lines keep from an edge with room) carries one line of its own instead,
+ * through its middle. A path is written to two decimals, so an end may be
+ * 0.008 off its line. Nothing here is read from the library's constants.
+ * Returns each line's x + y / √3 as its ends give it, and whether the mark is
+ * a small one.
  */
 export function expectHatchOver(hatch: Element | null | undefined, own: Element): { readonly sums: number[]; readonly small: boolean } {
   expect(hatch).not.toBeNull();
@@ -158,26 +160,29 @@ export function expectHatchOver(hatch: Element | null | undefined, own: Element)
   const [x, y, width, height] = box(own) as [number, number, number, number];
   const lines = hatchLines(hatch) as [number, number, number, number][];
   expect(lines.length).toBeGreaterThanOrEqual(1);
+  const steep = Math.sqrt(3); // tan 60°
   const sums = lines.map(([x1, y1, x2, y2]) => {
     expect(x2 - x1).toBeGreaterThan(0);
-    expect(x2 - x1).toBeCloseTo(y1 - y2, 9); // 45°, rising to the right: one x + y at both ends
+    expect(y1 - y2).toBeGreaterThan(0); // rising to the right
     for (const px of [x1, x2]) expect(px >= x - 0.01 && px <= x + width + 0.01, `x ${px} in ${x}…${x + width}`).toBe(true);
     for (const py of [y1, y2]) expect(py >= y - 0.01 && py <= y + height + 0.01, `y ${py} in ${y}…${y + height}`).toBe(true);
-    return Math.round((x1 + y1) * 100) / 100;
+    const [from, to] = [x1 + y1 / steep, x2 + y2 / steep];
+    expect(Math.abs(from - to), `one x + y / √3 at both ends of M${x1},${y1}L${x2},${y2}`).toBeLessThanOrEqual(0.016); // 60°
+    return (from + to) / 2;
   });
   const [roomX, roomY] = [width > 4 ? 1 : 0, height > 4 ? 1 : 0];
-  const low = x + roomX + (y + roomY);
-  const high = low + (width - 2 * roomX) + (height - 2 * roomY);
-  const small = width - 2 * roomX + (height - 2 * roomY) < 12;
+  const low = x + roomX + (y + roomY) / steep;
+  const high = x + width - roomX + (y + height - roomY) / steep;
+  const small = high - low < 10;
   if (small) {
     expect(sums).toHaveLength(1);
-    expect(Math.abs(sums[0]! - (low + high) / 2)).toBeLessThanOrEqual(0.51);
-    if (high - low > 1.04) expect(Number.isInteger(sums[0])).toBe(true);
+    expect(Math.abs(sums[0]! - (low + high) / 2)).toBeLessThanOrEqual(0.008);
   } else {
-    // every multiple of six the box holds, and nothing else: no part of the total is left bare, and no line is the mark's own
+    // every multiple of five the box holds, and nothing else: no part of the total is left bare, and no line is the mark's own
     const held: number[] = [];
-    for (let s = Math.ceil((low + 0.02) / 6) * 6; s <= high - 0.02; s += 6) held.push(s); // a multiple of six that only touches a corner is no line
-    expect(sums).toEqual(held);
+    for (let s = Math.ceil((low + 0.02) / 5) * 5; s <= high - 0.02; s += 5) held.push(s); // a multiple of five that only touches a corner is no line
+    expect(sums.map((s) => Math.round(s))).toEqual(held);
+    for (const [i, s] of sums.entries()) expect(Math.abs(s - held[i]!), `line ${i} on x + y / √3 = ${held[i]}`).toBeLessThanOrEqual(0.008);
   }
   return { sums, small };
 }

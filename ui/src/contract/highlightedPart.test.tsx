@@ -122,7 +122,7 @@ describe.each(CHARTS)('%s — every share state through every door', (chart) => 
       expect(num(a.context, 'fill-opacity')).toBe(CONTEXT_OPACITY);
       expect([a.part, a.level]).toEqual([null, null]);
       expect(num(a.own, 'fill-opacity')).toBe(0);
-      // THE SIGN, by what it is in the markup: ink lines at 45° over the mark's whole box
+      // THE SIGN, by what it is in the markup: ink lines at 60° over the mark's whole box
       expectHatchOver(a.hatch, a.own);
       // …it is in the FILL: the outline of the context is the known zero's, with no dash
       expect(a.context!.hasAttribute('stroke-dasharray')).toBe(false);

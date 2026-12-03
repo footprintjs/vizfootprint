@@ -117,9 +117,9 @@ describe('<ShareMark>', () => {
     // the sign, by what it is: twenty-one straight ink lines, one unit thick, over the whole box
     expect(hatch!.tagName).toBe('path');
     expect([hatch!.getAttribute('stroke'), hatch!.getAttribute('stroke-width'), hatch!.getAttribute('fill'), hatch!.hasAttribute('stroke-dasharray')]).toEqual(['var(--vzf-ink)', '1', 'none', false]);
-    expect(hatch!.getAttribute('d')!.match(/M/g)).toHaveLength(21);
-    expect(hatch!.getAttribute('d')!.startsWith('M11,25L15,21M11,31L21,21M11,37L27,21')).toBe(true);
-    expect(hatch!.getAttribute('d')!.endsWith('M31,119L39,111M37,119L39,117')).toBe(true);
+    expect(hatch!.getAttribute('d')!.match(/M/g)).toHaveLength(17);
+    expect(hatch!.getAttribute('d')!.startsWith('M11,24.25L12.88,21M11,32.91L17.88,21M11,41.57L22.88,21')).toBe(true);
+    expect(hatch!.getAttribute('d')!.endsWith('M31.3,119L39,105.66M36.3,119L39,114.32')).toBe(true);
     // …and it is the ONE difference from a known zero
     expect(group!.innerHTML).not.toBe(zero);
     expect(group!.innerHTML).toBe(zero + hatch!.outerHTML);
@@ -165,7 +165,7 @@ describe('<ShareMark>', () => {
     cleanup();
     const unknown = draw({ state: 'unknown', total: 4 }, thin);
     expect(unknown.group!.innerHTML).toBe(zero + unknown.hatch!.outerHTML);
-    expect(unknown.hatch!.getAttribute('d')).toBe('M10,26L11,25M10,32L11,31M10,38L11,37M10,44L11,43M10,50L11,49M10,56L11,55M10,62L11,61M10,68L11,67M10,74L11,73M10,80L11,79M10,86L11,85M10,92L11,91M10,98L11,97M10,104L11,103M10,110L11,109M10,116L11,115');
+    expect(unknown.hatch!.getAttribute('d')).toBe('M10,25.98L11,24.25M10,34.64L11,32.91M10,43.3L11,41.57M10,51.96L11,50.23M10,60.62L11,58.89M10,69.28L11,67.55M10,77.94L11,76.21M10,86.6L11,84.87M10,95.26L11,93.53M10,103.92L11,102.19M10,112.58L11,110.85');
   });
 
   it('a tiny part is one pixel on the baseline; a part of a total under a pixel is that total', () => {
