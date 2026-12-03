@@ -1,7 +1,8 @@
 import type { Dashboard } from '../../def/buildDashboard.js';
 import { stableJson } from '../../def/revision.js';
 import type { Checkpoint, OrderedHistory } from '../orderedHistory/journal.js';
-import { historyReaderKey, openOrdinaryCutReader, type HistoryGrant, type OrdinaryReaderCut, type OrdinaryRecovery, type ReaderStore } from '../orderedHistory/reader.js';
+import { historyReaderKey } from '../orderedHistory/readerKey.js';
+import { openOrdinaryCutReader, type HistoryGrant, type OrdinaryReaderCut, type OrdinaryRecovery, type ReaderStore } from '../orderedHistory/reader.js';
 import type { StreamIdentity } from '../orderedHistory/types.js';
 import type { OmissionJoinTransition } from '../orderedHistory/valueOmission/joinAdmission.js';
 import { captureCheckpoint, stageNativeSuccessor, type CheckpointProfile } from './checkpoint.js';

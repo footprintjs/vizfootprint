@@ -8,6 +8,7 @@ import { annotateNativeUndo } from './undo/projection.js';
 import { linkNeedsProof, projectNativeLink } from './link/projection.js';
 import { openOmissionProjection, type OmissionSpan, type ValueOmissionGrant } from './valueOmission/projection.js';
 import { bindOmissionJoin, type OmissionJoinCustody } from './valueOmission/joinAdmission.js';
+import { historyReaderKey } from './readerKey.js';
 
 type Act = NonNullable<ReturnType<OrderedHistory['at']>>;
 export interface HistoryGrant {
@@ -134,12 +135,6 @@ function projectAct(history: OrderedHistory, position: number, act: Act, matchEn
     }
   }
   return projected;
-}
-
-export function historyReaderKey(history: Pick<OrderedHistory, 'session' | 'identity' | 'lineage'>, reader: string, revision: string, filterRevision?: string,
-  format: 'viz.acts/1' | 'viz.acts/native-match-v1' | 'viz.acts/native-undo-v1' | 'viz.acts/native-link-v1' | 'viz.acts/value-omission-v1' = 'viz.acts/1'): string {
-  const { stream, generation, dataRevision } = history.identity;
-  return JSON.stringify([format, stream, generation, history.lineage, history.session.revision, dataRevision, reader, revision, filterRevision ?? null]);
 }
 
 export type OrdinaryReaderCut = Readonly<Position & { key: string; reader: string; revision: string; proofIdentity: string }>;

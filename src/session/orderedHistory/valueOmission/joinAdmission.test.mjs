@@ -4,7 +4,8 @@ import * as sessionExports from 'vizfootprint/session';
 import { buildDashboard } from 'vizfootprint/def';
 import { makeDashboardDef } from '../../dashboard.fixture.js';
 import { restoreVerifiedColumnHistory } from '../journal.js';
-import { historyReaderKey, openJoinedValueOmissionReader } from '../reader.js';
+import { openJoinedValueOmissionReader } from '../reader.js';
+import { historyReaderKey } from '../readerKey.js';
 import { memoryStore } from '../undo/public.fixture.mjs';
 import { omissionJoinSeed } from './joinAdmission.js';
 
