@@ -1,4 +1,4 @@
-import { declaredUnchanged, omittedRows, positionOf, sameSession } from '../admitDelta.js';
+import { declaredUnchanged, omittedRows, sameSession } from '../admitDelta.js';
 import { asPlainObject as object } from '../plainObject.js';
 import type { ApplyResult } from '../narrow.js';
 import type { Reply } from './wire.js';
@@ -30,7 +30,7 @@ export function consumeOverview(previous: Reply | undefined, reply: Reply, overl
       !previous || !complete(previous) || Object.hasOwn(previous, 'since')) return refusal();
   const held = object(previous.basis);
   if (!held || !position(held.readPosition) || !sameSession(held, next)) return refusal();
-  if (positionOf(held) !== since.requested) return refusal();
+  if (held.readPosition !== since.requested) return refusal();
   if (!omittedRows(reply)?.every(declaredUnchanged)) return refusal();
 
   const applied = overlay(previous, reply);

@@ -19,9 +19,14 @@ The helper recognizes a complete replacement and exact-position delta. A
 partial or refusal leaves the existing baseline untouched. Oversized parts
 remain named in omission metadata. Future item readers own their retrieval.
 
-The ordinary form, `applySurfaceDelta(held, reply)` without options, refuses a
-reply or a held answer that carries `overviewCoverage` and names this form: it
-does not read that field, so it cannot tell a complete reply from a partial
-one. Both forms ask the same three facts of a delta (same session and
-definition, held position equals `since.requested`, every omitted part declared
-`unchanged-since`) through one set of functions in `../admitDelta.ts`.
+The ordinary form, `applySurfaceDelta(held, reply)` without options, rebuilds
+nothing from a reply or a held answer that carries `overviewCoverage`. For a
+reply whose value is `complete` or `delta` its sentence names this form, which
+takes both. For any other value it says only that the reply is read as it is:
+this form does not make a whole answer from a partial reply either. For a held
+answer that carries the field, under a delta that carries none, it says to ask
+the delta's own port for a whole answer, and names no form. Both forms ask
+whether two answers were made by one session of one definition, and whether
+every omitted part is declared `unchanged-since`, through the same functions
+in `../admitDelta.ts`. Each compares the position itself: this form takes
+`basis.readPosition` alone.

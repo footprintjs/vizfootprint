@@ -1,5 +1,5 @@
 /**
- * Test helpers shared by `admitDelta.test.ts`, `admitDelta.walks.test.ts` and `lens.test.ts`: the real
+ * Test helpers shared by the `admitDelta.*.test.ts` files and `lens.test.ts`: the real
  * port's `viz.whats_here`, an act that must land, the two dashboards the cases run over, and the
  * envelope a hand-built fragment needs before the door admits it.
  */
@@ -53,8 +53,8 @@ export async function auditWalk(): Promise<{ port: VizToolsPort; session: Intera
 
 /**
  * The overlay's own unit tests (`lens.test.ts`) hand-build their fragments. The ordinary door admits a delta only over
- * the whole answer it was asked from (`./admitDelta.ts`), so each fragment is dressed the way the port
- * serves it: a held answer read at `o-1`, and a delta asked since `o-1` and made at `o-2`.
+ * a whole answer that names the position the delta was asked from (`./admitDelta.ts`), so each fragment is dressed the
+ * way the port serves it: a held answer read at `o-1`, and a delta asked since `o-1` and made at `o-2`.
  */
 const MADE_BY = { session: 'sess1', revision: 'r1' };
 export const heldAt = (parts: Record<string, unknown>): Record<string, unknown> => ({ ok: true, ...parts, basis: { ...MADE_BY, asOf: 'o-1' } });

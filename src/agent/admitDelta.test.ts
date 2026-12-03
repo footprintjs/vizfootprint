@@ -1,6 +1,7 @@
 /**
- * THE ORDINARY DOOR ADMITS A REPLY ONLY WHEN EVERY PART OF THE RESULT IS KNOWN
- * AT THE REPLY'S POSITION — `applySurfaceDelta(held, reply)` without options.
+ * THE ORDINARY DOOR ADMITS A REPLY ONLY WHEN IT CAN CHECK IT AGAINST THE HELD
+ * ANSWER — `applySurfaceDelta(held, reply)` without options. Row q is what the
+ * check cannot see.
  *
  * "Before" is main at 04d827b, where the ordinary door laid any reply over any
  * held value, and refused only when a narrowed list named an entry that
@@ -11,27 +12,43 @@
  * | 1  | the answer read at position P                      | a delta asked `{ since: P }`                       | ok, equals the full answer                | the same                                         |
  * | 2  | anything                                           | a whole answer (no `since` delta, nothing omitted) | ok, the reply laid over the held value    | ok, the reply itself; the held value is not read |
  * | a  | an OLDER answer, read at A                         | a delta asked `{ since: B }`                       | ok, new `basis` over old parts            | refused, naming both positions                   |
- * | b  | the answer read at B                               | the reply to `{ since: B, of: ['asOf'] }`          | ok, parts not asked for keep old values   | refused, naming the parts not asked for          |
- * | c  | the answer read at A                               | the reply to `{ of: ['asOf'] }`                    | ok, the same mix                          | refused, in the same sentence                    |
- * | d  | an answer                                          | a refusal, `{ ok: false, … }`                      | `{ ok: true, answer: { ok: false, … } }`  | refused: the reply is not an answer              |
- * | e  | a refusal                                          | a delta                                            | ok, or a sentence about a missing view id | refused: the held value is not an answer         |
+ * | b  | the answer read at B                               | the reply to `{ since: B, of: [all but one part] }` | ok, the part not asked for keeps its old  | refused, naming the part not asked for           |
+ * |    |                                                    |                                                    | value                                     |                                                  |
+ * | c  | the answer read at A                               | the reply to `{ of: ['asOf'] }`                    | ok, the same mix                          | refused, in the same sentence: five parts named, |
+ * |    |                                                    |                                                    |                                           | the rest counted                                 |
+ * | d  | an answer                                          | a refusal, `{ ok: false, … }`; a reply with no     | `{ ok: true, answer: { ok: false, … } }`  | refused: the reply is not an answer              |
+ * |    |                                                    | `ok` (the acts page `viz.whats_here` serves)       |                                           |                                                  |
+ * | e  | a refusal, an answer with no `ok`, a list          | a delta                                            | ok, or a sentence about a missing view id | refused: the held value is not an answer         |
  * | f  | a partial answer (read with `of`) at P             | a delta asked `{ since: P }`                       | ok, without the parts it never held       | refused: the held answer is not whole            |
  * | g  | a delta that was never applied                     | a delta                                            | ok                                        | refused: the held value is itself a delta        |
  * | h  | an answer of ANOTHER session at the same cursor    | a delta                                            | ok, one session's parts under the other's | refused, naming both sessions                    |
- * | i  | an answer whose `basis` names no position          | a delta                                            | ok                                        | refused                                          |
- * | j  | the right answer with one part taken out           | a delta that calls that part unchanged             | ok, the part missing                      | refused, naming the part                         |
+ * | i  | an answer whose `basis` gives no position that is  | a delta                                            | ok                                        | refused                                          |
+ * |    | a string (none, `asOf: 7`, `readPosition: 7`)      |                                                    |                                           |                                                  |
+ * | j  | the right answer with one part taken out, or a     | a delta that calls that part unchanged             | ok, the part missing                      | refused, naming the part                         |
+ * |    | part it only inherits (`toString`)                 |                                                    |                                           |                                                  |
  * | k  | the answer at P, holding a part that is gone now   | a delta asked `{ since: P }`                       | ok, the stale part kept                   | ok, the part dropped: equals the full answer     |
- * | l  | anything                                           | a reply that carries `overviewCoverage`            | ok                                        | refused, naming the form that reads the field    |
- * | m  | an answer that carries `overviewCoverage`          | an ordinary delta                                  | ok                                        | refused                                          |
+ * | l  | anything                                           | a reply whose `overviewCoverage` is `complete` or  | ok                                        | refused, naming the form that reads the field;   |
+ * |    |                                                    | `delta` (a port opened with `overviewMaxBytes`)    |                                           | that form then takes it                          |
+ * | l' | anything                                           | a reply with any other `overviewCoverage`: a       | ok                                        | refused: read as it is, no whole answer from it  |
+ * |    |                                                    | partial reply of a budgeted port, of a paging      |                                           | by either form, and no advice (both forms are    |
+ * |    |                                                    | port, of a walk-selection reader                   |                                           | shown to refuse it)                              |
+ * | m  | an answer that carries `overviewCoverage`, any     | a delta that carries none                          | ok                                        | refused: ask the reply's port for a whole answer |
+ * |    | value                                              |                                                    |                                           |                                                  |
  * | n  | an answer                                          | a reply whose `omitted`, `since` or `basis` is not  | ok                                        | refused, naming the field                        |
- * |    |                                                    | what an ordinary port serves                       |                                           |                                                  |
+ * |    |                                                    | what this door reads                               |                                           |                                                  |
  * | o  | the answer read at `readPosition` R (a read grant) | a delta asked `{ since: R }` / `{ since: R' }`     | ok / ok                                   | ok / refused                                     |
  * | p  | answer i of a generated walk                       | the delta asked since answer j                     | ok for pairs with i ≠ j too               | ok exactly when i = j, and then the full answer  |
  * |    | (`admitDelta.walks.test.ts`)                       |                                                    |                                           |                                                  |
  * | q  | with no read grant, two answers that carry ONE     | a delta computed from the other one                | ok, wrong part                            | STILL ok, wrong part: a known limit, pinned in   |
- * |    | position: one cursor read through two ports, or    |                                                    |                                           | the last describe block and told in the README   |
- * |    | two dashboards built from one definition           |                                                    |                                           |                                                  |
+ * |    | position: one cursor read through two ports; one   |                                                    |                                           | `admitDelta.limits.test.ts` and told in the      |
+ * |    | port that forgot the position and came back to it  |                                                    |                                           | README                                           |
+ * |    | (a fork, a new path); two dashboards built from    |                                                    |                                           |                                                  |
+ * |    | one definition                                     |                                                    |                                           |                                                  |
  * | r  | the budgeted form, `{ budgetedOverview: true }`    | every reply                                        | its own rule and its one sentence         | unchanged                                        |
+ * | s  | a value with a getter where the door reads data,   | the same                                           | the getter ran; a throw left the door     | refused in a sentence; no getter runs            |
+ * |    | or a Proxy that throws (`admitDelta.hostile…`)     |                                                    |                                           |                                                  |
+ * | t  | names, reasons, positions of any length; any       | the same                                           | (the sentences are new)                   | a sentence names at most 5, each cut to 60       |
+ * |    | number of rows                                     |                                                    |                                           | characters and escaped, and counts the rest      |
  */
 import { describe, it, expect, vi } from 'vitest';
 import { buildDashboard, vizAsTools, applySurfaceDelta } from './index.js';
@@ -100,13 +117,14 @@ describe('the ordinary door: the four inputs of the audit, through the real sess
     expect(text(again)).toBe(text({ ok: true, answer: truth }));
   });
 
-  it('b · a reply to `since` + `of` is refused over its own base, naming the parts not asked for', async () => {
+  it('b · a reply to `since` + `of` is refused over its own base, naming the part not asked for', async () => {
     const { port, b } = await auditWalk();
     await act(port, 'viz.dispatch', { ...PICK, value: 'Casual' });
-    const narrowed = await here(port, { since: b['asOf'], of: ['asOf'] });
+    const allBut = Object.keys(b).filter((key) => key !== 'ok' && key !== 'basis' && key !== 'activeSelections');
+    const narrowed = await here(port, { since: b['asOf'], of: allBut });
     expect(narrowed['since']).toEqual({ requested: b['asOf'], served: 'delta' });
     const refused = applySurfaceDelta(b, narrowed);
-    refusedWith(refused, 'activeSelections (not-asked)', 'whose value at its position is not known', 'Nothing was applied.');
+    refusedWith(refused, 'leaves out 1 part whose value at its position is not known: "activeSelections" ("not-asked").', 'Nothing was applied.');
     // the advice: ask again without `of`
     const truth = await here(port);
     expect(text(applySurfaceDelta(b, await here(port, { since: b['asOf'] })))).toBe(text({ ok: true, answer: truth }));
@@ -119,7 +137,9 @@ describe('the ordinary door: the four inputs of the audit, through the real sess
     const narrowed = await here(port, { of: ['asOf'] });
     expect(narrowed['since']).toBeUndefined();
     const refused = applySurfaceDelta(a, narrowed);
-    refusedWith(refused, 'filters (not-asked)', 'whose value at its position is not known', 'Ask again without `of`');
+    const rows = narrowed['omitted'] as { part: string }[];
+    const firstFive = rows.slice(0, 5).map((row) => `"${row.part}" ("not-asked")`).join(', ');
+    refusedWith(refused, `leaves out ${rows.length} parts whose value at its position is not known: ${firstFive}, and ${rows.length - 5} more.`, 'Ask again without `of`');
     const whole = await here(port);
     expect(applySurfaceDelta(a, whole)).toEqual({ ok: true, answer: whole });
   });
@@ -128,10 +148,18 @@ describe('the ordinary door: the four inputs of the audit, through the real sess
     const { port, a } = await auditWalk();
     const refusal = await here(port, { since: 5 });
     expect(refusal).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });
-    refusedWith(applySurfaceDelta(a, refusal), 'The reply is not an answer', '`ok` is not `true`', 'Nothing was applied.');
-    // a reply that is no object at all is the same cause, never a throw
-    for (const nothing of [undefined, null, 'text', []]) {
+    refusedWith(applySurfaceDelta(a, refusal), 'The reply is not an answer', '`ok` is not `true`', 'Nothing was applied.', 'Keep the answer you hold.');
+    // the advice: the held answer is as good as it was, and the delta asked from it still rebuilds
+    expect(text(applySurfaceDelta(a, await here(port, { since: a['asOf'] })))).toBe(text({ ok: true, answer: await here(port) }));
+    // a reply that is no object at all, or a list dressed as an answer, is the same cause, never a throw
+    const whole = await here(port);
+    for (const nothing of [undefined, null, 'text', [], Object.assign([], whole)]) {
       refusedWith(applySurfaceDelta(a, nothing as unknown as Answer), 'The reply is not an answer');
+    }
+    // a reply with no `ok` is no answer either: `viz.whats_here` serves two such shapes for `of: ['acts']`
+    // (the real page is in `admitDelta.pagedPorts.test.mjs`)
+    for (const page of [{ status: 'unavailable' }, { status: 'ready', delivery: {}, boundary: {}, acts: [] }, { ...whole, ok: undefined }]) {
+      refusedWith(applySurfaceDelta(a, page), 'The reply is not an answer');
     }
   });
 });
@@ -140,26 +168,29 @@ describe('the ordinary door: the held value must be a whole answer of the same s
   it('e · a held refusal is refused, and asking with no arguments is the way out', async () => {
     const { port, b } = await auditWalk();
     const delta = await here(port, { since: b['asOf'] });
-    for (const held of [{ ok: false, reason: 'PAYLOAD_INVALID' }, undefined, null, 'text']) {
+    const { ok: _ok, ...noOk } = b;
+    for (const held of [{ ok: false, reason: 'PAYLOAD_INVALID' }, undefined, null, 'text', noOk, Object.assign([], b)]) {
       refusedWith(applySurfaceDelta(held as unknown as Answer, delta), 'the value you hold is not an answer', 'Ask again with no arguments');
     }
     const whole = await here(port);
     expect(applySurfaceDelta({ ok: false }, whole)).toEqual({ ok: true, answer: whole });
   });
 
-  it('f · a held partial answer is refused, naming the parts it left out', async () => {
+  it('f · a held partial answer is refused, naming the parts it left out; so is a held `omitted` that is not a list of rows', async () => {
     const { port } = await auditWalk();
-    const partial = await here(port, { of: ['asOf', 'filters'] });
+    const partial = await here(port, { of: Object.keys(await here(port)).filter((key) => !['ok', 'basis', 'activeSelections', 'views'].includes(key)) });
     await act(port, 'viz.dispatch', { ...PICK, value: 'Casual' });
     const delta = await here(port, { since: partial['asOf'] });
     expect(delta['since']).toMatchObject({ served: 'delta' });
     const refused = applySurfaceDelta(partial, delta);
-    refusedWith(refused, 'The answer you hold is not whole', 'activeSelections (not-asked)', 'Ask again with no arguments');
-    expect(detailOf(refused)).not.toContain('filters (not-asked)');
-    // a held `omitted` that is not a list is not whole either
-    refusedWith(applySurfaceDelta({ ...partial, omitted: 'views' }, delta), 'The answer you hold is not whole', 'its `omitted` is not a list');
-    // …and a row that names no part is still a part left out
-    refusedWith(applySurfaceDelta({ ...partial, omitted: ['views'] }, delta), 'it leaves out 1 part: a row with no name');
+    const leftOut = (partial['omitted'] as { part: string }[]).map((row) => `"${row.part}" ("not-asked")`);
+    expect(leftOut).toHaveLength(2);
+    refusedWith(refused, `The answer you hold is not whole (it leaves out 2 parts: ${leftOut.join(', ')})`, 'Ask again with no arguments');
+    expect(detailOf(refused)).not.toContain('"filters"');
+    // a held `omitted` that is not a list of rows is not whole either
+    for (const omitted of ['views', ['views'], [{ part: 'views' }], undefined]) {
+      refusedWith(applySurfaceDelta({ ...partial, omitted }, delta), 'The answer you hold is not whole (its `omitted` is not a list of `{ part, reason }` rows)');
+    }
     // the way out the sentence gives
     const whole = await here(port);
     expect(applySurfaceDelta(partial, whole)).toEqual({ ok: true, answer: whole });
@@ -208,11 +239,17 @@ describe('the ordinary door: the held value must be a whole answer of the same s
       `revision "${basisOf(heldFresh)['revision']}"`, `revision "${basisOf(heldElsewhere)['revision']}"`, 'A delta applies only to an answer of the session that made it');
   });
 
-  it('i · a held answer whose basis names no position is refused', async () => {
+  it('i · a held answer whose basis gives no position that is a string is refused', async () => {
     const { port, b } = await auditWalk();
     const delta = await here(port, { since: b['asOf'] });
     const { asOf: _asOf, ...noPosition } = basisOf(b);
-    refusedWith(applySurfaceDelta({ ...b, basis: noPosition }, delta), 'names no position', 'neither `readPosition` nor `asOf`', 'Ask again with no arguments');
+    const phrases = ['names no position: what its `basis` gives (`readPosition` when it has one, else `asOf`) is not a string', 'Ask again with no arguments'];
+    // no position at all; an `asOf` that is not a string; a `readPosition` that is not a string, which `asOf` does not stand in for
+    for (const basis of [noPosition, { ...noPosition, asOf: 7 }, { ...basisOf(b), readPosition: 7 }, { ...basisOf(b), readPosition: null }]) {
+      refusedWith(applySurfaceDelta({ ...b, basis }, delta), ...phrases);
+    }
+    // a `readPosition` that is not there is not there, however the key is spelled
+    expect(applySurfaceDelta({ ...b, basis: { ...basisOf(b), readPosition: undefined } }, delta).ok).toBe(true);
   });
 
   it('j · the right answer with a part taken out is refused when the reply calls that part unchanged', async () => {
@@ -220,9 +257,12 @@ describe('the ordinary door: the held value must be a whole answer of the same s
     const delta = await here(port, { since: b['asOf'] });
     expect(delta['omitted']).toContainEqual({ part: 'filters', reason: 'unchanged-since' });
     const { filters: _filters, rules: _rules, ...stripped } = b;
-    refusedWith(applySurfaceDelta(stripped, delta), '2 parts unchanged', '(rules, filters)', 'does not carry them', 'Ask again with no arguments');
+    refusedWith(applySurfaceDelta(stripped, delta), '2 parts unchanged', '("rules", "filters")', 'does not carry them', 'Ask again with no arguments');
     const { filters: _one, ...lessOne } = b;
-    refusedWith(applySurfaceDelta(lessOne, delta), '1 part unchanged', '(filters)', 'does not carry it, so the rebuilt answer would lack it');
+    refusedWith(applySurfaceDelta(lessOne, delta), '1 part unchanged', '("filters")', 'does not carry it, so the rebuilt answer would lack it');
+    // a part the held answer only inherits is not a part it carries
+    const inherited = { ...delta, omitted: [...(delta['omitted'] as unknown[]), { part: 'toString', reason: 'unchanged-since' }] };
+    refusedWith(applySurfaceDelta(b, inherited), '1 part unchanged', '("toString")', 'does not carry it');
     // no part of a real answer is `undefined`, so "does not carry" and "carries nothing there" are the same thing
     expect(Object.entries(b).filter(([, value]) => value === undefined)).toEqual([]);
   });
@@ -249,7 +289,7 @@ describe('the ordinary door: the held value must be a whole answer of the same s
   });
 });
 
-describe('the ordinary door: only an ordinary port’s reply', () => {
+describe('the ordinary door: a port opened with a read grant', () => {
   it('o · with a read grant the position is `basis.readPosition`: the exact base is admitted and every other is refused', async () => {
     const session = buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
     const grant = { session, reader: 'reader', revision: '1' };

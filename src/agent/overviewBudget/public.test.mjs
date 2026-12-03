@@ -218,6 +218,14 @@ describe('strict overview reconstruction', () => {
       expect(applySurfaceDelta({ ...current, basis: { ...current.basis, ...made } }, delta, opts).ok).toBe(false);
     }
     expect(applySurfaceDelta(current, { ...delta, omitted: [{ part: 'bookmarks', reason: 'over-budget', bytes: 123 }] }, opts).ok).toBe(false);
+    // an `omitted` that is there and is not a list is refused, however it is filled; an empty list omits nothing
+    for (const omitted of ['bookmarks', undefined, null, { part: 'bookmarks', reason: 'unchanged-since' }]) {
+      expect(applySurfaceDelta(current, { ...delta, omitted }, opts).ok).toBe(false);
+    }
+    expect(text(applySurfaceDelta(current, { ...delta, omitted: [] }, opts))).toBe(text(applySurfaceDelta(current, delta, opts)));
+    expect(applySurfaceDelta(current, delta, opts).ok).toBe(true);
+    // this form's position is `basis.readPosition` alone: a delta said to be asked since the held `asOf` is refused
+    expect(applySurfaceDelta(current, { ...delta, since: { ...delta.since, requested: current.basis.asOf } }, opts).ok).toBe(false);
     const missingView = {
       ...delta, views: { delta: 'by-id', by: 'viewId', order: ['absent-view'], changed: [] },
     };

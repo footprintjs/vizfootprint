@@ -564,9 +564,10 @@ own.
 **What the door admits.** A delta is true only over the answer it was computed
 from. Laid over any other value it gives the new `basis` on top of old parts,
 and that reads exactly like a current answer. So `applySurfaceDelta(held, reply)`
-rebuilds an answer only when every part of the result is known at the reply's
-position, and refuses everything else in one sentence per cause
-(`admitDelta.ts` owns the rule, `narrow.ts` keeps the overlay):
+rebuilds an answer only from a reply and a held answer that it can check
+against each other, and refuses everything else in one sentence per cause
+(`admitDelta.ts` owns the rule, `narrow.ts` keeps the overlay). What the check
+cannot see is told after the example.
 
 - A reply that is not a delta and omits nothing is a whole answer. It becomes
   the answer, without `since`, and the held value is not read.
@@ -581,11 +582,30 @@ position, and refuses everything else in one sentence per cause
   without `since`. The port lists every part it leaves out, so a held part that
   the reply neither carries nor lists is not in the answer any more, and it is
   not in the result.
-- A refusal (`ok: false`) is refused: nothing is applied.
-- A reply or a held answer that carries `overviewCoverage` is refused. That
-  field comes from a port with a byte budget, path-event paging or a
-  walk-selection reader, and such a reply can omit nothing and still not be
-  whole. The form that reads it is `{ budgetedOverview: true }`.
+- A reply whose `ok` is not `true` is not an answer: a refusal (`ok: false`),
+  and the acts page, which carries no `ok`. Nothing is applied, and the held
+  answer is as good as it was.
+- A reply that carries `overviewCoverage` is refused. That field comes from a
+  port with a byte budget, path-event paging or a walk-selection reader, and
+  such a reply can omit nothing and still not be whole. When the value is
+  `complete` or `delta` (a port opened with `overviewMaxBytes` serves those),
+  the sentence names the form that reads it, `{ budgetedOverview: true }`. Any
+  other value is a partial reply: it is read as it is, neither form makes a
+  whole answer from it, and the sentence says that and gives no advice. A port
+  with path-event paging, and a port whose whole answer is over its budget,
+  serve no other kind.
+- A held answer that carries `overviewCoverage` is refused under a delta that
+  carries none: the sentence says to ask the reply's own port for a whole
+  answer.
+- The door never throws. It reads `ok`, `overviewCoverage`, `since`, `omitted`
+  and `basis`, and the fields it needs inside `since`, `basis` and each row,
+  once, off own data properties (`deltaEnvelope.ts`). A getter on one of them
+  is not run, and a getter there or a read that throws (a Proxy) is refused in
+  a sentence.
+- A sentence names at most five parts, and prints at most the first 60
+  characters of any name, reason, position, session or revision, each written
+  as a JSON string (a newline is printed as `\n`). It says what it cut and
+  counts what it left out (`quoted.ts`).
 
 ```ts
 const a = await port.call('viz.whats_here');
@@ -605,14 +625,27 @@ applySurfaceDelta(a, delta);
 One limit remains, and it is the port's kind of position, not the door's rule.
 Without a read grant the position is `asOf`, which names the cursor. A bookmark
 or a gap row moves the answer and leaves the cursor where it was, so two
-different answers can carry one position. A port that served both marks that
-position and serves the whole answer instead of a delta (below). A reader that
-got the two answers from two ports of one session holds two values the door
-cannot tell apart, and it admits a delta over either
-(`admitDelta.test.ts`, case q, pins the exact input). The same holds for two
-dashboards built from one definition: their sessions, revisions and cursors are
-named alike. A port opened with `readPosition` gives every distinct answer its
-own position, and there the door refuses the wrong one.
+different answers can carry one position, and the door cannot tell them apart:
+it admits a delta over either, and over the wrong one the result is `ok: true`
+with a stale part. A port knows that it served two answers at one position only
+while it remembers that position, and it remembers four (below). So a reader
+can hold the wrong one of two such answers in three ways, each pinned with its
+exact input in `admitDelta.limits.test.ts`:
+
+- The two answers came from two ports of one session.
+- They came from one port. It answered at four further positions in between,
+  so it forgot the first answer, and the cursor was brought back to that
+  commit: by `viz.fork`, by a new path at that commit, or by a seek in the
+  host.
+- They came from two dashboards built from one definition, whose sessions,
+  revisions and cursors are named alike.
+
+A port opened with `readPosition` gives each distinct whole answer that it
+serves without `of` its own position, `basis.readPosition`, and there the door
+refuses the wrong one. A reply to `of` carries no `readPosition` on that port
+either: asked with every part named it is a whole answer whose position is its
+`asOf`. Closing the three cases is the next task: a delta will name the answer
+it was made from.
 
 **And when a delta cannot be proven, it is not guessed.** The port remembers
 the full answer at the last four positions it answered at. Without `of`, a `since`
@@ -628,9 +661,12 @@ delta.since;
 The second not-held case is subtler and is the one worth knowing about. `asOf`
 is minted from the CURSOR, so a bookmark, a refresh, or anything else that
 moves the answer without moving the cursor makes one position name two
-different answers. The port marks that position ambiguous, for good: a reader
-holds one of the two and nothing here can tell which, so a delta from it is
-refused rather than computed against a coin flip.
+different answers. The port marks that position ambiguous for as long as it
+remembers it: a reader holds one of the two and nothing here can tell which, so
+the port serves the whole answer rather than a delta computed against a coin
+flip. The mark is one of the four positions the port keeps. After four further
+positions it is gone, and the next answer at that cursor counts as the first
+one there (the limit told under "What the door admits").
 
 ### Reading the same overview again after a bookmark
 

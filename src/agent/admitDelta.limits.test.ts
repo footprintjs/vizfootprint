@@ -1,11 +1,19 @@
-/** Case q of the table in `admitDelta.test.ts`: what the door still admits and should not. */
+/**
+ * Case q of the table in `admitDelta.test.ts`: what the door still admits and should not.
+ *
+ * A port opened without a read grant names the cursor, and it remembers the answers it served at
+ * its last four positions (`overviewReader.ts · OverviewMemo`). Three ways two different answers
+ * come to carry one position, each pinned here as it is today.
+ */
 import { describe, it, expect } from 'vitest';
 import { buildDashboard, vizAsTools, applySurfaceDelta } from './index.js';
+import type { VizToolsPort } from './index.js';
+import type { InteractionSession } from '../session/index.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
-import { act, basisOf, here, text, BAND, PICK, REBIND } from './admitDelta.coverage.helpers.js';
+import { act, basisOf, here, text, BAND, PICK, REBIND, type Answer } from './admitDelta.coverage.helpers.js';
 
 describe('q · KNOWN LIMIT: without a read grant a position names the cursor, not the answer', () => {
-  it('two answers read at one cursor through two ports are not told apart (case o: a read grant tells them apart)', async () => {
+  it('two ports: two answers read at one cursor through two ports of one session are not told apart (case o: a read grant tells them apart)', async () => {
     const session = buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
     const first = vizAsTools(session);
     const second = vizAsTools(session);
@@ -25,7 +33,7 @@ describe('q · KNOWN LIMIT: without a read grant a position names the cursor, no
     const mixed = applySurfaceDelta(early, delta);
     expect(mixed.ok && mixed.answer['bookmarks']).toHaveLength(0);
     expect(truth['bookmarks']).toHaveLength(1);
-    // one port alone does not have it: it saw both answers at that cursor and serves the whole answer instead of a delta
+    // one port that still remembers the position saw both answers there, and serves the whole answer instead of a delta
     const alone = vizAsTools(session);
     const seenEarly = await here(alone);
     await act(alone, 'viz.bookmark', { label: 'again' });
@@ -33,7 +41,58 @@ describe('q · KNOWN LIMIT: without a read grant a position names the cursor, no
     expect((await here(alone, { since: seenEarly['asOf'] }))['since']).toMatchObject({ served: 'full', reason: 'not-held' });
   });
 
-  it('two dashboards built from one definition name their sessions, revisions and cursors alike', async () => {
+  /** One port: read at a commit, read at `between` other positions, move the answer beside the log, come back to that commit, read again. */
+  async function oneForgetfulPort(between: number, comeBack: ComeBack): Promise<{ port: VizToolsPort; early: Answer; late: Answer }> {
+    const session = buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
+    const port = vizAsTools(session);
+    const first = (await port.call('viz.dispatch', PICK)) as { ok: boolean; commit: { id: string } };
+    expect(first.ok).toBe(true);
+    const early = await here(port);
+    for (let n = 0; n < between; n += 1) {
+      await act(port, 'viz.dispatch', { ...BAND, range: [10 + n, 200 + n] });
+      await here(port);
+    }
+    await act(port, 'viz.bookmark', { label: 'moves the answer, not the cursor' });
+    expect(((await port.call('viz.compare', { a: 'nope', b: 'main' })) as { ok: boolean }).ok).toBe(false); // a gap row
+    await comeBack(port, first.commit.id, session);
+    const late = await here(port);
+    expect([late['asOf'], late['since']]).toEqual([early['asOf'], undefined]);
+    expect([early['bookmarks'], early['gaps'], late['bookmarks'], late['gaps']]).toMatchObject([{ length: 0 }, 0, { length: 1 }, 1]);
+    return { port, early, late };
+  }
+  type ComeBack = (port: VizToolsPort, commitId: string, session: InteractionSession) => Promise<void>;
+  const BACK: Readonly<Record<string, ComeBack>> = {
+    'a fork': (port, commitId) => act(port, 'viz.fork', { fromCommitId: commitId }),
+    'a new path': (port, commitId) => act(port, 'viz.paths', { action: 'new', commitId, name: 'side' }),
+    'a seek in the host': async (_port, commitId, session) => { session.seek(commitId); },
+  };
+
+  for (const [way, comeBack] of Object.entries(BACK)) {
+    it(`one port, by ${way}: after four other positions it has forgotten the first answer at that cursor, and the door admits a delta over it`, async () => {
+      const { port, early, late } = await oneForgetfulPort(4, comeBack);
+      await act(port, 'viz.dispatch', BAND);
+      // the port holds one answer at that cursor now, the later one, and computes the delta from it
+      const delta = await here(port, { since: late['asOf'] });
+      expect(delta['since']).toEqual({ requested: late['asOf'], served: 'delta' });
+      expect(delta['omitted']).toEqual(expect.arrayContaining([{ part: 'bookmarks', reason: 'unchanged-since' }, { part: 'gaps', reason: 'unchanged-since' }]));
+      const truth = await here(port);
+      expect(text(applySurfaceDelta(late, delta))).toBe(text({ ok: true, answer: truth }));
+      // THE LIMIT: the earlier answer names the same position, so the door admits the delta over it too
+      const mixed = applySurfaceDelta(early, delta);
+      expect(mixed.ok && [mixed.answer['bookmarks'], mixed.answer['gaps']]).toMatchObject([{ length: 0 }, 0]);
+      expect([truth['bookmarks'], truth['gaps']]).toMatchObject([{ length: 1 }, 1]);
+    });
+
+    it(`one port, by ${way}: after three other positions it still remembers, and serves the whole answer instead of a delta`, async () => {
+      const { port, early, late } = await oneForgetfulPort(3, comeBack);
+      await act(port, 'viz.dispatch', BAND);
+      const reply = await here(port, { since: late['asOf'] });
+      expect(reply['since']).toMatchObject({ served: 'full', reason: 'not-held' });
+      expect(text(applySurfaceDelta(early, reply))).toBe(text({ ok: true, answer: await here(port) }));
+    });
+  }
+
+  it('two dashboards: built from one definition they name their sessions, revisions and cursors alike', async () => {
     const one = vizAsTools(buildDashboard(makeDashboardDef()).createSession({ as: 'agent' }));
     const other = vizAsTools(buildDashboard(makeDashboardDef()).createSession({ as: 'agent' }));
     await act(one, 'viz.dispatch', PICK);
