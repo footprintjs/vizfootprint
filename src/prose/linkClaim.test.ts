@@ -44,15 +44,21 @@ describe('claimAfterEdit: a claim follows the words, never outlives them', () =>
     expect(claimAfterEdit({ words: '3 of 4', commit: 's2' })).toBeUndefined();
     expect(claimAfterEdit({ words: 'three', commit: 's2' })).toBeUndefined();
   });
-  it('words and target unchanged: the stored claim is kept as stored, even where the words state it in words', () => {
+  it('words and target unchanged: the stored claim is kept as stored while the door reads the words as agreeing (3 of 4 keeps 3)', () => {
     const claim = rows(3, 'orders');
     expect(claimAfterEdit({ words: '3 of 4', commit: 's2' }, { words: '3 of 4', commit: 's2', claim })).toBe(claim);
     expect(claimAfterEdit({ words: 'three orders', commit: 's2' }, { words: 'three orders', commit: 's2', claim })).toBe(claim);
   });
-  it('words changed and still showing the value as digits: kept', () => {
+  it('words changed and still stating the one value: the stored claim itself', () => {
     const claim = rows(3, 'orders');
     expect(claimAfterEdit({ words: '3 big orders', commit: 's2' }, { words: '3 orders', commit: 's2', claim })).toBe(claim);
-    expect(claimAfterEdit({ words: '3 of 5', commit: 's2' }, { words: '3 of 4', commit: 's2', claim })).toBe(claim);
+    expect(claimAfterEdit({ words: '3 orders', commit: 's2' }, { words: '3 of 4', commit: 's2', claim })).toBe(claim);
+  });
+  it('edited words follow the rule freshly typed words follow: several numbers, even with the value among them, give no claim', () => {
+    const claim = rows(3);
+    expect(claimAfterEdit({ words: '3 of 4 orders', commit: 's2' }, { words: '3 orders', commit: 's2', claim })).toBeUndefined();
+    expect(claimAfterEdit({ words: '3 of 5', commit: 's2' }, { words: '3 of 4', commit: 's2', claim })).toBeUndefined();
+    expect(claimAfterEdit({ words: '3 of 4 orders', commit: 's2' })).toBeUndefined(); // the same as typed fresh
   });
   it('words changed so the digits disagree: the value follows the words (the table stays), or the claim is dropped', () => {
     expect(claimAfterEdit({ words: '4 orders', commit: 's2' }, { words: '3 orders', commit: 's2', claim: rows(3, 'orders') })).toEqual(rows(4, 'orders'));

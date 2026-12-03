@@ -23,8 +23,9 @@ export function wordsNumber(words: string): WordsNumber {
   const values = new Set(digitRuns(words));
   if (values.size === 0) return { reason: 'no-digits' };
   if (values.size > 1) return { reason: 'several' };
+  // a run past 2^53 − 1 is no safe integer as a number, so the claim's own value rule says it is too large
   const value = Number([...values][0]!);
-  return isWholeValue(value) && BigInt(value) === [...values][0] ? { value } : { reason: 'too-large' };
+  return isWholeValue(value) ? { value } : { reason: 'too-large' };
 }
 
 /** A link as the person has it now: its words and the commit it cites. */
@@ -40,16 +41,19 @@ export interface LinkBefore extends LinkNow {
 
 /**
  * The claim a link whose check is ON carries after an edit, or undefined when
- * its words give no number to claim. The stored claim is kept while it cites
- * the same commit and its words still show its value (the words unchanged,
- * or changed and still holding it as digits); otherwise the value follows the
- * words, because it is the person's number; and when the words give no one
- * number, there is no claim. A value the words no longer show is never kept.
+ * its words give no number to claim. Untouched words keep the stored claim as
+ * stored while it cites the same commit and the words show its value (the
+ * door's digit rule, so `3 of 4` keeps a stored 3). Edited words follow ONE
+ * rule, the one freshly typed words follow ({@link wordsNumber}): no number or
+ * several numbers, no claim; one number, a claim of it — the stored claim
+ * itself when it already says that number about that commit, else the stored
+ * claim's other parts (its table) with the new value.
  */
 export function claimAfterEdit(now: LinkNow, before?: LinkBefore): ProseClaim | undefined {
+  const sameCommit = before !== undefined && before.commit === now.commit;
+  if (sameCommit && now.words === before.words && spanDigitsAgree(now.words, before.claim.value)) return before.claim;
   const number = wordsNumber(now.words);
-  const showsDigits = !('reason' in number) || number.reason !== 'no-digits';
-  if (before !== undefined && before.commit === now.commit && (now.words === before.words || showsDigits) && spanDigitsAgree(now.words, before.claim.value)) return before.claim;
   if ('reason' in number) return undefined;
+  if (sameCommit && before.claim.value === number.value) return before.claim;
   return { ...before?.claim, measure: 'rows', value: number.value };
 }
