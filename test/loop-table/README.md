@@ -55,7 +55,7 @@ Three things the measurement leaves out on purpose, so that they are not mistake
 | the agent can do it | 40 | 17 | 2 |
 | shows on screen | 37 | 2 | 20 |
 
-Gaps by card: L2 23, L3 22, L4 0, new 20.
+Gaps by card: L2 23, L3 25, L4 0, new 17.
 
 | row | what a person does | recorded | reaches the agent | the agent can do it | shows on screen |
 |---|---|---|---|---|---|
@@ -107,8 +107,8 @@ Gaps by card: L2 23, L3 22, L4 0, new 20.
 | `bookmark-rename` | Rename a bookmark | yes | yes | **no** (new) | not applicable |
 | `bookmark-describe` | Write a bookmark's description | yes | yes | **no** (new) | not applicable |
 | `bookmark-forget` | Forget a bookmark | **no** (L3) | yes | **no** (new) | not applicable |
-| `new-path` | Start a named path from an earlier step | **no** (new) | **no** (L2) | yes | yes |
-| `switch-path` | Switch to another path | **no** (new) | **no** (L2) | yes | yes |
+| `new-path` | Start a named path from an earlier step | **no** (L3) | **no** (L2) | yes | yes |
+| `switch-path` | Switch to another path | **no** (L3) | **no** (L2) | yes | yes |
 | `rename-path` | Rename a path | **no** (L3) | yes | yes | yes |
 | `archive-path` | Archive a path | yes | yes | yes | yes |
 | `restore-path` | Restore an archived path | yes | yes | yes | yes |
@@ -117,7 +117,7 @@ Gaps by card: L2 23, L3 22, L4 0, new 20.
 | `save-selection` | Save the current selection under a name | yes | yes | **no** (new) | not applicable |
 | `rename-saved` | Rename a saved selection | yes | yes | **no** (new) | not applicable |
 | `apply-saved` | Apply a saved selection | yes | **no** (L2) | **no** (new) | not applicable |
-| `forget-saved` | Forget a saved selection | **no** (new) | **no** (new) | **no** (new) | not applicable |
+| `forget-saved` | Forget a saved selection | **no** (L3) | **no** (new) | **no** (new) | not applicable |
 
 ## The evidence, cell by cell
 
@@ -459,14 +459,14 @@ Gaps by card: L2 23, L3 22, L4 0, new 20.
 
 **`new-path`** Start a named path from an earlier step
 
-- recorded: **no**, gap new. path event create, no who, no reason; opt-in journal: new-path by user
+- recorded: **no**, gap L3. path event create, no who, no reason; opt-in journal: new-path by user
 - reaches the agent: **no**, gap L2. acts page: new-path by user; recent acts: new-path by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: products (filter), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2
 - the agent can do it: yes. 1 call (viz.paths new) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; path pill says what was done
 
 **`switch-path`** Switch to another path
 
-- recorded: **no**, gap new. path event switch, no who, no reason; opt-in journal: switch-path by user
+- recorded: **no**, gap L3. path event switch, no who, no reason; opt-in journal: switch-path by user
 - reaches the agent: **no**, gap L2. acts page: switch-path by user; recent acts: switch-path by user; selection changes: unavailable (not-ancestor); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: grid (filter); viz.why, asked chart by chart, names a reaching commit for 1 of 1
 - the agent can do it: yes. 1 call (viz.paths switch) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 9 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; path pill says what was done
@@ -529,7 +529,7 @@ Gaps by card: L2 23, L3 22, L4 0, new 20.
 
 **`forget-saved`** Forget a saved selection
 
-- recorded: **no**, gap new. saved-selection store: 1 entry gone, and nothing says who took it; opt-in journal: nothing
+- recorded: **no**, gap L3. saved-selection store: 1 entry gone, and nothing says who took it; opt-in journal: nothing
 - reaches the agent: **no**, gap new. acts page: no new act; recent acts: no new act; selection changes: unavailable before the gesture (unsupported-value); since: saved moved; not told: big in the South
 - the agent can do it: **no**, gap new. no sequence of the port's tools reaches it: no tool writes the saved-selection store
 - shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: no tool call to show
