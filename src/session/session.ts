@@ -88,7 +88,8 @@ import { describeRules, landedColumnProblems, landedMeaning, refuses, validateBi
 import { frameScaleOf, unaddressableClause, unaddressableValueRefusal } from '../encoding/index.js';
 import { ENCODING_KIND } from '../links/index.js';
 import { DASHBOARD_PROSE_ID, NOTE_PROSE_PREFIX, isNoteSubject, PROPOSAL_LANE, PROSE_SLOTS, fillProse, PROSE_SENTENCES, proseRefuses, proseStatus, validateProseRecord } from '../prose/index.js';
-import type { ProseProposal, ProseRecord, ProseSlot, ProseStatus, ProposalStatus, ProseWorld } from '../prose/index.js';
+import type { ClaimCheck, ProseProposal, ProseRecord, ProseSlot, ProseStatus, ProposalStatus, ProseWorld } from '../prose/index.js';
+import { ClaimChecker, claimKey, claimSubjectsAt, type ClaimPort } from './claims/index.js';
 import type { LinkGraph, TableReach } from '../links/index.js';
 import type { Bindings, EncodingProblem, Fit } from '../encoding/index.js';
 import { GapLedger, messageOf } from './gapLedger.js';
@@ -591,6 +592,8 @@ const EMPTY_DERIVED: ReadonlyMap<string, DerivedColumn> = new Map();
 /** No derived table anywhere on this dashboard — the shared empty answer `derivedTablesAt` hands back. */
 const EMPTY_DERIVED_TABLES: ReadonlyMap<string, DerivedTable> = new Map();
 const EMPTY_FILLED_TABLES: ReadonlyMap<string, FilledTable> = new Map();
+/** No slot at the cursor carries a claim: nothing checked, every ref served as stored. */
+const NO_CHECKS: ReadonlyMap<string, readonly ClaimCheck[]> = new Map();
 
 /** No column landed — the shared empty slot map an analysis that wrote nothing carries. */
 const EMPTY_SLOTS: ReadonlyMap<string, string> = new Map();
@@ -685,6 +688,8 @@ class InteractionSessionImpl implements InteractionSession {
   private readonly activeProse = new Map<string, Map<ProseSlot, ProseRecord>>();
   /** The proposal lane's fold: viewId → slot → the latest proposal (with the proposing commit's id). */
   private readonly activeProposals = new Map<string, Map<ProseSlot, ProseProposal & { readonly proposal: string }>>();
+  /** The reader of claims (`./claims/`): derives each ref's `check` at a read, with its own bounded cache of counts. */
+  private readonly claimChecker = new ClaimChecker();
   /**
    * The SLOT a derived column landed in → its producing analysis provenance
    * (L6 `why({kind:'column'})`). Keyed by slot, not by name: two branches
@@ -4136,6 +4141,8 @@ class InteractionSessionImpl implements InteractionSession {
       bookmarkNames,
       saved,
       savedNames,
+      // a claim names a table readable here, or none when there is only one (`../prose/claimDoor.ts`)
+      tables: this.tablesAt(),
       mode,
     };
   }
@@ -4197,7 +4204,7 @@ class InteractionSessionImpl implements InteractionSession {
       if ('rejected' in cols) return this.reject('describe', intent, this.gapLedger.file('needs-backend-data', 'describe', cols.rejected, viewId), as);
       const commit = this.landProse(publication, viewId, slot, record, cause, as, correlationId, agentCall);
       this.foldProse(viewId, slot, record);
-      const described = this.proseOf(viewId, this.runtime.encoding.facetsOf(table, cols)).find((p) => p.slot === slot)!; // the slot was just set
+      const described = this.proseOf(viewId, this.runtime.encoding.facetsOf(table, cols), undefined, await this.claimChecksHere()).find((p) => p.slot === slot)!; // the slot was just set
       const proposed = this.proposalsOf(viewId).find((p) => p.slot === slot)!;
 
       return { ok: true, verb: 'describe', intent, commit, described, proposed };
@@ -4227,13 +4234,48 @@ class InteractionSessionImpl implements InteractionSession {
     });
   }
 
+  /**
+   * The CHECK of every ref of every slot at the cursor whose record carries a
+   * claim, keyed by `claimKey(subject, slot)` — derived here, at a read, never
+   * stored (`./claims/README.md`). Reads counts at the cited positions; never
+   * moves the cursor and lands nothing. No claim at the cursor = an empty map
+   * and no work, so every record without one is served as it always was.
+   */
+  private async claimChecksHere(): Promise<ReadonlyMap<string, readonly ClaimCheck[]>> {
+    const subjects = claimSubjectsAt(this.log.records, this._cursor, this.activeProse);
+    return subjects.length === 0 ? NO_CHECKS : this.claimChecker.check(subjects, this.claimPort());
+  }
+
+  /** What the claim reader may ask of this session: facts of the record and one count, nothing that moves or lands. */
+  private claimPort(): ClaimPort {
+    let byId: ReadonlyMap<string, CommitRecord> | undefined;
+    return {
+      defaultTable: this.defaultTable,
+      commit: (id) => (byId ??= new Map(this.log.records.map((r) => [r.id, r]))).get(id),
+      bookmarkCommit: (id) => this.runtime.bookmarks.list.find((b) => b.id === id)?.commitId,
+      savedHeld: (id) => this.runtime.saved.list.some((p) => p.id === id),
+      tableNow: (table) => {
+        const source = this.runtime.sources[table];
+        return {
+          ...(source?.version !== undefined ? { version: source.version } : {}),
+          growing: source?.arrival === 'growing',
+          // an aggregate's table is not declared; an act-filled one is declared with `filledBy`
+          computed: !this.runtime.tables.includes(table) || this.runtime.def.data[table]?.filledBy !== undefined,
+          derivedColumns: new Set(this.runtime.derived.forTable(table).map((c) => c.name)),
+        };
+      },
+      clausesAt: (id, table) => this.clausesAtTip(id, table),
+      count: (table, clauses, extent) => this.selectedCount(table, clauses, extent),
+    };
+  }
+
   /** The live selections as JSON-safe data — what a caption's basis is compared against. */
   private filtersNow(): Readonly<Record<string, unknown>> {
     return Object.fromEntries([...this.activeFilters.entries()].map(([viewId, clause]) => [viewId, { ...clause }]));
   }
 
   /** Every slot a view carries at the cursor, in slot order, each with its staleness judged against what is on screen. */
-  private proseOf(viewId: string, facets: readonly ColumnFacet[], shared?: ProseWorldNow): ProseStatus[] {
+  private proseOf(viewId: string, facets: readonly ColumnFacet[], shared?: ProseWorldNow, checks?: ReadonlyMap<string, readonly ClaimCheck[]>): ProseStatus[] {
     const slots = this.activeProse.get(viewId);
     if (slots === undefined || slots.size === 0) return [];
     const place = this.placeOf(viewId); // undefined for the dashboard subject and a note — neither binds anything, and neither has a surface
@@ -4243,7 +4285,7 @@ class InteractionSessionImpl implements InteractionSession {
       encodings: this.proseEncodingsNow(viewId, facets),
       ...(surface !== undefined ? { surface } : {}),
     };
-    return PROSE_SLOTS.filter((slot) => slots.has(slot)).map((slot) => proseStatus(slot, slots.get(slot)!, now));
+    return PROSE_SLOTS.filter((slot) => slots.has(slot)).map((slot) => proseStatus(slot, slots.get(slot)!, now, checks?.get(claimKey(viewId, slot))));
   }
 
   /** The part of the staleness world every subject shares at one cursor — built once per overview, not once per note. */
@@ -4252,12 +4294,12 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /** The notes with words at the cursor: a note whose every slot went back to nothing is gone (its commits stay). */
-  private notesInfo(facets: readonly ColumnFacet[]): NoteInfo[] {
+  private notesInfo(facets: readonly ColumnFacet[], checks: ReadonlyMap<string, readonly ClaimCheck[]>): NoteInfo[] {
     const out: NoteInfo[] = [];
     const shared = this.proseWorldNow(facets);
     for (const subject of this.activeProse.keys()) {
       if (!isNoteSubject(subject)) continue;
-      const prose = this.proseOf(subject, facets, shared);
+      const prose = this.proseOf(subject, facets, shared, checks);
       if (prose.length === 0) continue;
       out.push({ id: subject.slice(NOTE_PROSE_PREFIX.length), prose, proposals: this.proposalsOf(subject) });
     }
@@ -4323,7 +4365,7 @@ class InteractionSessionImpl implements InteractionSession {
       }
       const commit = this.landProse(publication, viewId, slot, record, cause, as, correlationId, agentCall);
       this.foldProse(viewId, slot, record);
-      const described = this.proseOf(viewId, this.runtime.encoding.facetsOf(table, cols)).find((p) => p.slot === slot) ?? null;
+      const described = this.proseOf(viewId, this.runtime.encoding.facetsOf(table, cols), undefined, await this.claimChecksHere()).find((p) => p.slot === slot) ?? null;
 
       return { ok: true, verb: 'describe', intent, commit, described };
     });
@@ -5905,6 +5947,7 @@ class InteractionSessionImpl implements InteractionSession {
     // so the plane, the prose and the encoding links all read the default table's columns. Read once:
     // a layer's are its own (`layerInfosAt`), and this is the world its `others` are judged in.
     const defaultFacets = columns[this.defaultTable] ?? [];
+    const checks = await this.claimChecksHere(); // every ref of a record that carries a claim, read at its own position
 
     const views = [...this.runtime.views.values()].map((view) => {
       const cap = this.probeCapability(view.viewId);
@@ -5937,7 +5980,7 @@ class InteractionSessionImpl implements InteractionSession {
             }
           : {}),
         // the prose plane: every slot at the cursor, its staleness judged against what is on screen
-        prose: this.proseOf(view.viewId, defaultFacets),
+        prose: this.proseOf(view.viewId, defaultFacets, undefined, checks),
         proposals: this.proposalsOf(view.viewId),
         // the layers, projected from the MAP with the plane's verdicts per layer: absent on a view that declares none (byte-identical to before layers existed)
         ...(view.layers !== undefined ? { layers: this.layerInfosAt(view, columns, defaultFacets) } : {}),
@@ -6064,9 +6107,9 @@ class InteractionSessionImpl implements InteractionSession {
       encodingPolicy,
       views,
       // the prose plane's one non-view subject: the cockpit's own words (its caption = the summary of what it shows now)
-      dashboard: { prose: this.proseOf(DASHBOARD_PROSE_ID, defaultFacets), proposals: this.proposalsOf(DASHBOARD_PROSE_ID) },
+      dashboard: { prose: this.proseOf(DASHBOARD_PROSE_ID, defaultFacets, undefined, checks), proposals: this.proposalsOf(DASHBOARD_PROSE_ID) },
       // the notes on the dashboard (the Text tool): every note subject with words at the cursor, in the order they were first written
-      notes: this.notesInfo(defaultFacets),
+      notes: this.notesInfo(defaultFacets, checks),
       saved: this.saved(),
       bookmarks: this.bookmarks(),
       activeSelections,

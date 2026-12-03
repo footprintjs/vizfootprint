@@ -1,0 +1,52 @@
+/**
+ * THE PORT the session hands the claim reader: the few facts of the record a
+ * check needs, and the one engine read. The reader never holds the session,
+ * never moves the cursor and never writes a commit — it can only ask these.
+ */
+import type { CommitRecord } from '../../log/index.js';
+import type { PredicateClause } from '../../data/index.js';
+import type { ClaimMeasure, NotCheckedReason, ProseClaim } from '../../prose/index.js';
+
+/** What a table is NOW, for the judgement of whether an old position can be read again. */
+export interface TableNow {
+  /** The data version the table's source vouches for now; absent = nothing versions the table, and its rows never move. */
+  readonly version?: string;
+  /** The source declares `arrival: 'growing'`: a new reading only appends, so a recorded extent still names the same rows. */
+  readonly growing: boolean;
+  /** The table is not a declared one with its own rows: an aggregate cut it, or an act fills it. */
+  readonly computed: boolean;
+  /** The names of the columns an act computed on this table. */
+  readonly derivedColumns: ReadonlySet<string>;
+}
+
+export interface ClaimPort {
+  /** The table a claim that names none counts: the dashboard's only table when the claim was admitted. */
+  readonly defaultTable: string;
+  /** The commit with this id, when the log holds it. */
+  commit(id: string): CommitRecord | undefined;
+  /** The commit a bookmark marks, when the store holds that bookmark. */
+  bookmarkCommit(id: string): string | undefined;
+  /** Does the store hold this saved selection? */
+  savedHeld(id: string): boolean;
+  tableNow(table: string): TableNow;
+  /** The clauses in force at that commit that reach the table. */
+  clausesAt(commitId: string, table: string): readonly PredicateClause[];
+  /** How many rows those clauses keep, bounded by an extent; null = the engine did not answer. */
+  count(table: string, clauses: readonly PredicateClause[], extent: number | undefined): Promise<number | null>;
+}
+
+/** A position a measure may be read at: the table, the clauses then in force, and the extent the commit recorded. */
+export interface Stand {
+  readonly table: string;
+  readonly clauses: readonly PredicateClause[];
+  readonly extent?: number;
+}
+
+/** What a measure read: the number, or why there is none. */
+export type Reading = { readonly value: number } | { readonly reason: NotCheckedReason };
+
+/** ONE STRATEGY PER MEASURE: how to read a claim's number at a position. A new measure is a new file and one entry in `./readers.ts`. */
+export interface MeasureReader {
+  readonly measure: ClaimMeasure;
+  read(claim: ProseClaim, stand: Stand, port: ClaimPort): Promise<Reading>;
+}
