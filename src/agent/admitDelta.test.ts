@@ -43,8 +43,8 @@
  * |    | (`admitDelta.walks.test.ts`)                       |                                                    |                                           |                                                  |
  * | q  | with no read grant, two answers that carry ONE     | a delta made from the other one                    | ok, wrong part                            | refused when their content differs; ok, and the  |
  * |    | position: one cursor read through two ports; one   |                                                    |                                           | whole answer, when it is equal                   |
- * |    | port that forgot the position and came back to it  |                                                    |                                           | (`admitDelta.limits.test.ts`, and generated in   |
- * |    | (by any act that puts the cursor there again); two |                                                    |                                           | `admitDelta.names.test.ts`)                      |
+ * |    | port that forgot the position and came back to it  |                                                    |                                           | (`admitDelta.onePosition.test.ts`, and generated |
+ * |    | (by any act that puts the cursor there again); two |                                                    |                                           | in `admitDelta.names.test.ts`)                   |
  * |    | dashboards built from one definition               |                                                    |                                           |                                                  |
  * | r  | the budgeted form, `{ budgetedOverview: true }`    | every reply                                        | its own rule and its one sentence         | its own rule, the same name check, its one       |
  * |    |                                                    |                                                    |                                           | sentence (`overviewBudget/public.test.mjs`)      |

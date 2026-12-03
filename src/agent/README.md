@@ -712,7 +712,7 @@ applySurfaceDelta(early, delta);
 ```
 
 Each of the three ways is pinned with its exact input in
-`admitDelta.limits.test.ts`: the answer of other content is refused, an answer
+`admitDelta.onePosition.test.ts`: the answer of other content is refused, an answer
 of equal content is admitted, and what is admitted is the whole answer.
 `admitDelta.names.test.ts` runs every kind of port at once and tries every
 held answer against every delta.

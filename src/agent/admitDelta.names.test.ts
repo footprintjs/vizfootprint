@@ -25,7 +25,7 @@
  * | G2 | GENERATED: one reader asking `since` from the answer it holds,   | always ok                           | always ok                                         |
  * |    | 14 in a row, each kind of port                                   |                                     |                                                   |
  *
- * Rows q1 to q3 are in `admitDelta.limits.test.ts`, row r in `overviewBudget/public.test.mjs`.
+ * Rows q1 to q3 are in `admitDelta.onePosition.test.ts`, row r in `overviewBudget/public.test.mjs`.
  *
  * The ports of G1 and G2: plain (two of them), plain with actors, read grant, read grant with actors, a byte budget
  * with room (with and without actors), a byte budget the first whole answer just fits. In G1 they stand on one
