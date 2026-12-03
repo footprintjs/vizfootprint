@@ -19,7 +19,7 @@
  * | no `overviewCoverage` (the ordinary port) | anything | the one sentence | not this form's reply; hand it to the form without options |
  * | another `overviewCoverage` value | anything | the one sentence | read as it is |
  * | complete or delta, `basis`, `since` or `omitted` not as a port serves it | anything | the one sentence | which field; hand the door the reply as served |
- * | a delta | nothing, not a complete answer, a reply with `since`, no `readPosition` | the one sentence | which of them; apply it to the answer read at that position, or ask again |
+ * | a delta | nothing, not a complete answer (also a partial reply that carries `since`), a complete reply with `since`, no `readPosition` | the one sentence | which of them; apply it to the answer read at that position, or ask again |
  * | a delta | another session, another position, another content | the one sentence | "The held overview does not match this reply", why, and advice that works |
  * | a delta that names the held answer and does not lay over it | that answer | the one sentence | not a delta a port made from that answer |
  */
@@ -253,6 +253,25 @@ describe('each refusal, its advice followed', () => {
     ];
     for (const [value, what] of cases) expect(applySurfaceDelta(value, delta, opts)).toEqual(refusedWith({ why: 'held', requested, held: what }));
     expect(applySurfaceDelta(held, delta, opts)).toEqual({ ok: true, answer: await read() });
+  });
+
+  it('a held partial reply that carries `since`: it is not a complete answer, and the advice, followed, rebuilds', async () => {
+    const { read, move } = await dashboard();
+    const held = await read();
+    const requested = held.basis.readPosition;
+    const partial = await read({ of: ['views'], since: requested });
+    expect(partial).toMatchObject({ overviewCoverage: 'partial', since: { requested, served: 'partial', reason: 'subset-requested' } });
+    await move('Summer');
+    const delta = await read({ since: requested });
+    // the cause is that the value is not complete; that it carries `since` too says nothing a reader can act on, since no `answer` comes back for it
+    expect(applySurfaceDelta(partial, delta, opts)).toEqual(refusedWith({ why: 'held', requested, held: 'not-complete' }));
+    expect(applySurfaceDelta(undefined, partial, opts).ok).toBe(false);
+    // "Apply it to the complete answer read at that position"
+    expect(applySurfaceDelta(held, delta, opts)).toEqual({ ok: true, answer: await read() });
+    // "or ask the port that made the reply again with no arguments and, when that reply is complete, keep the `answer` this door hands back for it"
+    const again = await read();
+    expect(again.overviewCoverage).toBe('complete');
+    expect(applySurfaceDelta(undefined, again, opts)).toEqual({ ok: true, answer: again });
   });
 
   it('a held reply that carries `since`: the `answer` the door hands back for it takes the delta', async () => {
