@@ -37,6 +37,7 @@
  */
 import { answerName, earlierAnswerName, isAnswerName, isEarlierAnswerName, printedName } from './answerName.js';
 import { accessorPathOf, envelopeOf, isOmittedRow, type OmittedRow } from './deltaEnvelope.js';
+import { earlierRevisionOf, earlierRevisionSentence } from './earlierRevision.js';
 import { asPlainObject } from './plainObject.js';
 import { listed, quoted } from './quoted.js';
 
@@ -186,10 +187,12 @@ export function admitDelta(heldValue: unknown, replyValue: unknown): DeltaAdmiss
     return refused(`The answer you hold is not whole (${why}), so the reply cannot be laid over it. ${NOTHING} ${ASK_WHOLE}`);
   }
   const from = asPlainObject(held['basis']) ?? {};
+  const earlier = earlierRevisionOf(made, from);
+  if (earlier !== undefined) return refused(`${earlierRevisionSentence(earlier)} ${NOTHING} ${ASK_WHOLE}`);
   if (!sameSession(from, made)) {
     return refused(
-      `The reply was made by session ${quoted(made['session'])}, revision ${quoted(made['revision'])}, and the answer you hold ` +
-      `names session ${quoted(from['session'])}, revision ${quoted(from['revision'])}. A delta applies only to an answer of the session that made it. ` +
+      `The reply was made by session ${quoted(made['session'])}, revision ${printedName(made['revision'])}, and the answer you hold ` +
+      `names session ${quoted(from['session'])}, revision ${printedName(from['revision'])}. A delta applies only to an answer of the session that made it. ` +
       `${NOTHING} ${ASK_ITS_PORT}`);
   }
   const position = positionOf(from);

@@ -1,5 +1,6 @@
 import { enroll, OriginRecorder } from './pathOrigin/state.js';
 import { prepareOriginRestore, type OriginPointer } from './pathOrigin/restore.js';
+import { earlierCheckpointRevision } from './earlierRevision.js';
 import { validateBookmarkCounter } from './bookmarkAllocation.js';
 import { serializeLog, deserializeLog } from '../../log/index.js';
 import { recordById } from '../../log/log.js';
@@ -123,6 +124,9 @@ async function restore(create: () => InteractionSession, identity: StreamIdentit
   if (await digest(body) !== trustedDigest) throw new Error('checkpoint digest mismatch');
   const data = JSON.parse(body);
   if (data.version === 1) throw new Error('version 1 checkpoint lacks the dashboard bookmark allocation counter');
+  // A revision written by 3.x is refused before anything compares it (`./earlierRevision.ts`)
+  const earlier = earlierCheckpointRevision(data);
+  if (earlier !== undefined) throw new Error(earlier);
   if ((data.version !== 2 && !(nativeUndo && data.version === 3) && !(pointer && data.version === 4)) || data.stream !== identity.stream || data.generation !== identity.generation ||
       data.dataRevision !== identity.dataRevision) throw new Error('checkpoint identity mismatch');
   const ruling = ruleReaderRecords(data, statement);

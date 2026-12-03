@@ -96,10 +96,11 @@ export interface Dashboard {
   /** The (frozen) validated def. */
   readonly def: DashboardDef;
   /**
-   * WHICH definition this dashboard was built from — digested once, here, and
-   * frozen with the def. A served answer carries it as `basis.revision`, and a
-   * reader compares it before trusting a part it cached from an earlier build.
-   * See `./revision.ts` for what a digest can and cannot cover.
+   * WHICH definition this dashboard was built from — the def's content name of
+   * kind `revision` (`r-sha256:` and 64 lowercase hex), computed once at build.
+   * A served answer carries it as `basis.revision`, and a reader compares it
+   * before trusting a part it cached from an earlier build. See `./revision.ts`
+   * for what it can and cannot cover.
    */
   readonly revision: string;
   /** The resolved engine each table routed to (D24 audit). */
@@ -676,6 +677,8 @@ export function buildDashboard(def: DashboardDef, options: BuildDashboardOptions
   // the host's own options — the providers it brought and the engines it says it has — judged with the def, before a table is built
   const hostProblems = [...judgeProviders(def, options.providers), ...judgeAvailableEngines(options.availableEngines)];
   if (hostProblems.length) throw new DashboardDefError(hostProblems);
+  // ONCE, over the validated def, before a table is built or an engine opened: a def with no canonical text is refused here
+  const revision = defRevision(def);
   // What this door cannot do for a source table, one sentence per table: its bytes
   // must be FETCHED (an await), or LANDED in a SQL backend (also an await).
   const asyncOnly: string[] = [];
@@ -775,7 +778,7 @@ export function buildDashboard(def: DashboardDef, options: BuildDashboardOptions
       }
     });
   }
-  return assemble(def, options, providers, engines, sources, store, notes, journal, new DerivedColumnStore(), derivedTableSlots(providers), filledTableSlots(providers), landedColumns, wasm);
+  return assemble(def, revision, options, providers, engines, sources, store, notes, journal, new DerivedColumnStore(), derivedTableSlots(providers), filledTableSlots(providers), landedColumns, wasm);
 }
 
 /**
@@ -789,6 +792,8 @@ export async function buildDashboardAsync(def: DashboardDef, options: BuildDashb
   if (problems.length) throw new DashboardDefError(problems);
   const hostProblems = [...judgeProviders(def, options.providers), ...judgeAvailableEngines(options.availableEngines)];
   if (hostProblems.length) throw new DashboardDefError(hostProblems);
+  // ONCE, over the validated def, before the first await: a def with no canonical text is refused before anything is fetched or opened
+  const revision = defRevision(def);
   const available = options.availableEngines ?? DEFAULT_AVAILABLE;
   const notes: string[] = [];
   const sources: Record<string, SourceInfo> = {};
@@ -1103,7 +1108,7 @@ export async function buildDashboardAsync(def: DashboardDef, options: BuildDashb
     queue = next.catch(() => undefined);
     return next;
   };
-  return assemble(def, options, providers, engines, sources, store, notes, journal, derived, derivedTables, filled, landedColumns, wasm, refresh);
+  return assemble(def, revision, options, providers, engines, sources, store, notes, journal, derived, derivedTables, filled, landedColumns, wasm, refresh);
 }
 
 /**
@@ -1575,7 +1580,7 @@ const unjudgedBindings = (viewId: string, initial: Readonly<Record<string, strin
  * never saw a refresh again. One object literal, built once, cannot go wrong
  * that way.
  */
-function assemble(def: DashboardDef, options: BuildDashboardOptions, providers: Map<string, DataProvider>, engines: Record<string, Engine>, sources: Record<string, SourceInfo>, store: ResourceStore, notes: readonly string[], journal: RefreshRecord[], derived: DerivedColumnStore, derivedTables: DerivedTableSlots, filled: FilledTableSlots, landedColumns: LandedColumns, wasm: WasmBackend, refresh?: Dashboard['refresh']): Dashboard {
+function assemble(def: DashboardDef, revision: string, options: BuildDashboardOptions, providers: Map<string, DataProvider>, engines: Record<string, Engine>, sources: Record<string, SourceInfo>, store: ResourceStore, notes: readonly string[], journal: RefreshRecord[], derived: DerivedColumnStore, derivedTables: DerivedTableSlots, filled: FilledTableSlots, landedColumns: LandedColumns, wasm: WasmBackend, refresh?: Dashboard['refresh']): Dashboard {
   freezeDefinition(def);
   const saved: SavedStore = { list: [], minted: 0 }; // saved selections: logic beside the log, shared by every session (the counter rides the store: it outlives every session)
   const bookmarks: BookmarkStore = { list: [], minted: 0 }; // bookmarks: names on moments beside the log, shared by every session
@@ -1586,8 +1591,6 @@ function assemble(def: DashboardDef, options: BuildDashboardOptions, providers: 
   // names a session ACROSS the dashboard (a served answer's `basis.session`
   // says which one folded it), so it is minted per dashboard, never per session
   const sessionIds = { minted: 0 };
-  // ONCE, over the validated def, beside the freeze that makes it safe to do so
-  const revision = defRevision(def);
   const tables = [...providers.keys()];
   const keys: Record<string, string> = Object.fromEntries(Object.entries(def.data).flatMap(([t, d]) => (d.key !== undefined ? [[t, d.key]] : [])));
   // WHY: the materialized-links precedent — the default `kind` is written onto the runtime, not back into the def,

@@ -892,7 +892,7 @@ card.selectionKinds.includes('neighbourhood');               // true — a node 
 card.analyses.map((a) => a.builtin);                         // [..., 'layout', 'bringOver']
 ```
 
-**It takes the BUILT dashboard, not a `DashboardDef`.** Three of its answers are resolved at build and cannot be read off a definition: `revision` (digested once, over the validated def), `engines` (the engine each table actually ROUTED to — a table declaring `auto` reports `memory`, not `auto`) and `sources` (what each source vouched for when it was read). A reader taking a def would have to re-derive all three, which is the drift this reader exists to avoid.
+**It takes the BUILT dashboard, not a `DashboardDef`.** Three of its answers are resolved at build and cannot be read off a definition: `revision` (named once, over the validated def), `engines` (the engine each table actually ROUTED to — a table declaring `auto` reports `memory`, not `auto`) and `sources` (what each source vouched for when it was read). A reader taking a def would have to re-derive all three, which is the drift this reader exists to avoid.
 
 Every other field is a projection with no judgement of its own. A view's VOICE is `voiceOf`'s answer and nobody else's — the same call the link graph and the probe guard make — so a card can never advertise a gesture the guard refuses.
 
@@ -974,7 +974,11 @@ This door judges a resource in the same shape it judges a table's `source` and r
 | `declaredTable.ts` | the LANDING judged against the DECLARATION — `notTheDeclaredTable` (the verdict and its one sentence) and `unlandedProvider`, the provider that refuses every read of a table whose bytes were not this table |
 | `growing.ts` | the SECOND landing judged against the DECLARATION, for a source that declared `arrival: 'growing'` — `prefixOf` (one key and one digest per landed row, all that is held between readings) and `notGrowing` (the three ways a re-reading can fail the claim "it only ever appends", each its own sentence, refused `not-growing` with the rows in place untouched). Why the claim has to be checked rather than trusted: `../source/README.md`, "How the data ARRIVES" |
 | `wasmBackend.ts` | this build's ONE SQL backend: a def's bytes (`rows`, `csv`, or the rows a carrier decoded) landed in one connection opened at most once — with a sentence for each way a landing fails, and never a throw past the door |
-| `revision.ts` | the definition's revision, digested once at build |
+| `revision.ts` | the definition's revision, named once at build: `r-sha256:<64 hex>`, the content name of kind `revision` of `canonicalDefinitionText` (`../name/`, rule 8); a 3.x revision (`r-<8 hex>`) is recognised only so the doors that read a stored one can refuse it in words |
 | `features.ts` | `defFeatures` — the feature card of a BUILT dashboard, read off the build so a demo's tags cannot drift |
 | `series.ts` | the long-form series contract |
 | `recordIds.ts` | the id counters |
+
+## The revision (4.0.0)
+
+`dashboard.revision` is `r-sha256:<64 lowercase hex>`: the SHA-256 content name, kind `revision`, of the definition's canonical text (`../name/README.md`, rule 8), made once by `buildDashboard` and `buildDashboardAsync` before any source is read. Two definitions that differ in any written value, key order aside, have two revisions; an analysis function counts by its name only, so a changed body under one name keeps the revision (the stated limit). A definition with no canonical text (a `Map`, a class instance, a bigint, a cycle, bytes that are not a `Uint8Array`, inline content past the canonical ceiling) is refused at build as one `DashboardDefError` problem whose sentence names the path. 3.x wrote `r-<8 hex>`, a 32-bit check over `stableJson`; `isEarlierRevision` recognises that form so every door that reads a stored revision (a checkpoint, a path-origin pointer, the join door, the delta door) refuses it with a sentence saying 3.x wrote it, and never compares it with a revision of this version. Tested in `./revision.test.ts`.

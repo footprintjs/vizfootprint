@@ -106,7 +106,9 @@ describe('a budget counts the bytes; `rowCount` never rides without its `views`;
     const roomy = budgeted(session, 1_000_000);
     await roomy.call('viz.dispatch', brush([10, 40]));
     const whole = await here(roomy);
-    const tight = await here(budgeted(session, bytes(whole['views']))); // room for much of the answer, never for `views` with its key
+    // room for `basis` (every reply carries it) and as many bytes again as `views` holds: so for much of the answer, and
+    // never for `views` with its key beside `basis` and the reply's other keys
+    const tight = await here(budgeted(session, bytes(whole['basis']) + bytes(whole['views'])));
     expect(tight['views']).toBeUndefined();
     expect(tight['omitted']).toEqual(expect.arrayContaining([expect.objectContaining({ part: 'views', reason: 'over-budget' })]));
     expect(text(tight)).not.toContain('rowCount');

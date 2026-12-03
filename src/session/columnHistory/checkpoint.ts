@@ -67,7 +67,7 @@ export async function reopenNative(profile: CheckpointProfile, dashboard: Dashbo
 }
 
 /** The native body inside a capsule, or undefined when the capsule cannot be read. Nothing here is trusted yet. */
-export function nativeBody(capsule: Checkpoint | undefined): { readonly readerRecords?: unknown } | undefined {
+export function nativeBody(capsule: Checkpoint | undefined): { readonly readerRecords?: unknown; readonly dashboardRevision?: unknown } | undefined {
   try {
     const body: unknown = JSON.parse(JSON.parse(capsule!.body).original.body);
     return body && typeof body === 'object' ? body : undefined;

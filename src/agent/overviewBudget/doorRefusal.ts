@@ -1,4 +1,5 @@
 import { earlierAnswerName, printedName } from '../answerName.js';
+import { earlierRevisionSentence, type EarlierRevision } from '../earlierRevision.js';
 import { listed, quoted } from '../quoted.js';
 
 /**
@@ -31,6 +32,8 @@ export type DoorCause =
   | { readonly why: 'mismatch'; readonly requested: unknown; readonly by: 'content'; readonly base: string }
   /** A delta whose `since.madeFrom` is an answer name a library of version 3 wrote (`a-<length>-<8 hex>`), never compared. */
   | { readonly why: 'earlier-name'; readonly name: string }
+  /** A delta, and the reply or the answer held names its definition by a revision a library of version 3 wrote (`r-<8 hex>`), never compared. */
+  | { readonly why: 'earlier-revision'; readonly earlier: EarlierRevision }
   /** A delta that names the held answer as its base and still does not lay over it. */
   | { readonly why: 'overlay' };
 
@@ -83,6 +86,8 @@ export function doorSentence(cause: DoorCause): string {
       return `The held overview does not match this reply: the reply holds what moved since position ${quoted(cause.requested)}, and ${mismatch(cause)}`;
     case 'earlier-name':
       return `${earlierAnswerName(cause.name)} Nothing was applied: ${ASK_COMPLETE}.`;
+    case 'earlier-revision':
+      return `${earlierRevisionSentence(cause.earlier)} Nothing was applied: ${ASK_COMPLETE}.`;
     case 'overlay':
       return 'The reply is a delta that names the answer you hold as the one it was made from, and it still cannot be laid over it: ' +
         `it orders an entry that neither it nor that answer carries, so it is not a delta a port of this library made from that answer. ${KEPT} Ask the port again.`;
@@ -109,10 +114,10 @@ function mismatch(cause: Extract<DoorCause, { why: 'mismatch' }>): string {
       const [session, revision] = cause.made;
       const [heldSession, heldRevision] = cause.holds;
       const differs = session === heldSession
-        ? `was made at revision ${quoted(revision)} of session ${quoted(session)}; the answer you hold names revision ${quoted(heldRevision)} of that session. ` +
+        ? `was made at revision ${printedName(revision)} of session ${quoted(session)}; the answer you hold names revision ${printedName(heldRevision)} of that session. ` +
           'A delta applies only to an answer of the revision that made it.'
-        : `was made by session ${quoted(session)}, revision ${quoted(revision)}; the answer you hold names session ${quoted(heldSession)}, ` +
-          `revision ${quoted(heldRevision)}. A delta applies only to an answer of the session that made it.`;
+        : `was made by session ${quoted(session)}, revision ${printedName(revision)}; the answer you hold names session ${quoted(heldSession)}, ` +
+          `revision ${printedName(heldRevision)}. A delta applies only to an answer of the session that made it.`;
       return `${differs} Nothing was applied: ${ASK_COMPLETE}.`;
     }
     case 'position':

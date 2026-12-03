@@ -1,7 +1,8 @@
 import { stableJson } from '../../source/stableJson.js';
 import { omissionJoinSeed } from '../orderedHistory/valueOmission/joinAdmission.js';
 import { OMISSION_READER_FORMATS, receiverRefusal, storeRefusal } from '../orderedHistory/versionRefusal.js';
-import { sameRestoredSource } from './checkpoint.js';
+import { nativeBody, sameRestoredSource } from './checkpoint.js';
+import { earlierCheckpointRevision } from '../orderedHistory/earlierRevision.js';
 import { unavailable, type ContinuityPublication } from './continuity.js';
 import { prepareJoinSource, reopenJoinHistory, reopenJoinWithOmission, type JoinExtension } from './join.js';
 import type { DashboardJoinHost, DashboardJoinOptions, DashboardJoinSelection } from './publicJoin/contract.js';
@@ -24,7 +25,8 @@ class Refusal { constructor(readonly words: string) {} }
 export async function openDashboardJoin(options: DashboardJoinOptions) {
   const {host, mode} = options;
   // Said in words before the store or any custody is read. Every refusal of this door that has no words is `unavailable`.
-  const refusal = storeRefusal(host?.store) ?? statementRefusal(options) ??
+  const refusal = storeRefusal(host?.store) ??
+    (mode === 'create-source' ? undefined : earlierCheckpointRevision(nativeBody(options.checkpoint))) ?? statementRefusal(options) ??
     (mode === 'reopen-successor' ? receiverRefusal(options.receiver?.consumer, OMISSION_READER_FORMATS) : undefined);
   if (refusal) throw new Error(refusal);
   const moved = mode === 'create-source' ? undefined : options.earlierReaderRecords;

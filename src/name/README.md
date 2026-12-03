@@ -28,8 +28,9 @@ fold.name();                                  // === contentNameOfText('resource
 ```
 
 **Who calls it.** The answer name (`../agent/answerName.ts`, kind `answer`, at
-the value door). The other callers move one per pull request of 4.0.0, in
-this order: the definition revision, the http and resource versions, a
+the value door) and the definition's revision (`../def/revision.ts`, kind
+`revision`, at the text door over `canonicalDefinitionText`, rule 8). The other
+callers move one per pull request of 4.0.0, in this order: the http and resource versions, a
 growing row's digest, the inline versions, then the `asOf` stamp (which will
 carry the cursor instead of a hash) and the old check is deleted.
 `./architecture.test.ts` lists the files that still hold a hash, by name, and
@@ -130,8 +131,9 @@ same name.
    any other object (`Map`, `Set`, a class instance, a typed array or other
    bytes, a proxy of anything but a plain object or an array, a plain object
    made in another realm…) and `undefined` as the whole
-   value are refused with a sentence that names the path (`$.rows[3].when`). A function is refused here: the definition revision will
-   give a function a text of its own, as an option of its own pull request.
+   value are refused with a sentence that names the path (`$.rows[3].when`).
+   A function and bytes are refused here; only a definition's reading writes
+   them (rule 8).
 4. What is read is what property reads see: own enumerable string keys, each
    read once. `__proto__`, `constructor` and `toString` are ordinary keys.
 5. Up to 10,000 nested objects and arrays are written (the walk keeps its own
@@ -142,6 +144,19 @@ same name.
    proxy, a `toJSON`) is refused with a `TypeError` naming the path and what
    was being done, quoting the thrown message (at most 200 units, invisible
    characters escaped). No raw error leaves the folder.
+8. **A definition's reading** (`canonicalDefinitionText`, called only by
+   `../def/revision.ts`, and not on any public door) is rules 1 to 7 and two
+   tokens more, because a dashboard definition holds analysis functions and
+   inline bytes resources: a function is `[function "<name>"]` (its `name`,
+   read once and quoted as a string is; its body is never read; a name that is
+   not a string is refused), and a `Uint8Array` from any realm, a Node `Buffer`
+   included, is `[bytes <lowercase hex>]` of the bytes it holds, read before
+   any `toJSON` (one over a detached buffer is refused; any other bytes are
+   refused with the way to wrap them in a `Uint8Array`; bytes whose hex would
+   pass the ceiling are refused before the hex is made). Both tokens are bare,
+   so neither meets a string (always quoted), an array (`[` then a value) or
+   the other. Every refusal names `the definition's revision` in place of
+   `canonicalText`. Tested in `./definition.test.ts`.
 
 ### Ceilings
 
@@ -178,7 +193,9 @@ properties, what `Object.prototype` holds, an array's non-index properties,
 which of the two plain prototypes an object has, an array subclass against an
 array, a getter against the value it returns, a proxy against the object its
 traps describe, and identity (one object reached twice against two equal
-copies). Every other difference changes the text, and so the name.
+copies). Under a definition's reading (rule 8) one merge more: (g) two
+functions of one name, whatever their bodies (the revision's stated limit).
+Every other difference changes the text, and so the name.
 
 On JSON data with finite numbers the text equals RFC 8785, foottrace's
 `canonicalizeJson`, and the library's older `stableJson` (all three are tested
@@ -192,8 +209,12 @@ pull requests to name:
   so `NaN` and `null` shared a text;
 - a symbol, and `undefined` as the whole value, are refused; `stableJson` wrote
   `null` for both;
-- a function is refused; `stableJson` wrote `"[function <name>]"` (the revision
-  will bring that rule back as its own explicit option);
+- a function is refused; `stableJson` wrote `"[function <name>]"`, a quoted
+  string that a definition holding that string also wrote (rule 8 writes the
+  bare token `[function "<name>"]` instead, for the revision only);
+- a `Uint8Array` is refused; `stableJson` wrote it as an object of indexes, and
+  a Node `Buffer` as what its `toJSON` returns (rule 8 writes both as
+  `[bytes <hex>]`, one text);
 - an object that is not plain (`Map`, `Set`, a class instance, a typed array) is
   refused; `stableJson` wrote its own enumerable keys, so a `Map` was `{}`;
 - a bigint and a cycle are refused with a sentence naming the path;

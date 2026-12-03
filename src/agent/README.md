@@ -536,7 +536,7 @@ Narrowing is exactly when a reader needs the thing it compares against, so
 ```ts
 a.basis;
 // { asOf: 'o-1f3a…',        // the POSITION — already the id an act copies back
-//   revision: 'r-9c22a41e', // the DEFINITION, digested once at build
+//   revision: 'r-sha256:9c22…', // the DEFINITION: its SHA-256 content name, once at build
 //   data: { cases: 'v-7' },  // what each declared source vouched for when it was read
 //   session: 'sess1' }       // WHICH session folded it
 ```
@@ -659,7 +659,10 @@ after the example.
   whatever is held: a port of this release puts the name on every delta. A
   delta whose `since.madeFrom` is a name a 3.x port wrote (`a-<length>-<8
   hex>`) is refused in its own sentence, which says so and asks for the answer
-  again: such a name is never compared.
+  again: such a name is never compared. So is a delta whose own `basis.revision`,
+  or the held answer's, is a revision a 3.x port wrote (`r-<8 hex>`, where this
+  release writes `r-sha256:` and 64 lowercase hex): both forms refuse it before
+  comparing the two bases, and never call it "another revision".
 - A part is carried over from the held answer only when the reply declares it
   `unchanged-since`. A part the reply lists as `not-asked` is not known at the
   new position, so a reply to `of` that leaves a part out is refused, with or
@@ -706,7 +709,9 @@ after the example.
   that answers one read one way and the next another way (parsed JSON cannot)
   can be named as one answer and built as another. Hand the door plain data.
 - A sentence names at most five parts, and prints at most the first 60
-  characters of any name, reason, position, session or revision, each written
+  characters of any name, reason, position, session or revision (a content
+  name this release writes, an answer's name or a revision, is printed whole:
+  it is 73 characters, and cut short it names nothing), each written
   as a JSON string (a newline is printed as `\n`), with every other control,
   format or line-separator character written as `\uXXXX` too, so none of them
   is printed as itself. It says what it cut and counts what it left out
@@ -812,13 +817,13 @@ const late = await two.call('viz.whats_here');                   // late.asOf ==
 // … a filter lands …
 const delta = await two.call('viz.whats_here', { since: late.asOf });
 delta.since; // { requested: 'o-0851b8c9', served: 'delta',
-             //   madeFrom: 'a-sha256:776b43dfa477ff61342fe26090f7948db3b9d4853093918391a7413d14e73bab' }
+             //   madeFrom: 'a-sha256:38b505b6714a7f3082e77831767a2bca70931ffbf467d1918ba80125ad947073' }
 
 applySurfaceDelta(late, delta);  // { ok: true, answer: … }
 applySurfaceDelta(early, delta);
 // { ok: false, detail:
 //   'The reply holds what moved since position "o-0851b8c9" and names the answer it was made from,
-//    "a-sha256:776b43dfa477ff61342fe26090f7948db3b9d4853093918391a7413d14e73bab". The answer you hold names that position too, but its content gives another
+//    "a-sha256:38b505b6714a7f3082e77831767a2bca70931ffbf467d1918ba80125ad947073". The answer you hold names that position too, but its content gives another
 //    name, so it is not that answer. Nothing was applied. Apply the reply to the answer it was made
 //    from, or ask the port that made the reply again with no arguments and keep that whole answer.' }
 ```
