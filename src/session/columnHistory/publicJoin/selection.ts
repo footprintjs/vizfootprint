@@ -1,4 +1,4 @@
-import { stableJson } from '../../../def/revision.js';
+import { stableJson } from '../../../source/stableJson.js';
 import type { Checkpoint } from '../../orderedHistory/journal.js';
 import type { StreamIdentity } from '../../orderedHistory/types.js';
 import type { DashboardJoinCustody, DashboardJoinSelection } from './contract.js';

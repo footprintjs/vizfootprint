@@ -3,7 +3,7 @@ import { normalizeRankAnalysisOptions, type RankAnalysisOptions } from '../analy
 import type { AnalysisOutput } from '../analysis/index.js';
 import type { AnalysisCommit } from '../session/index.js';
 import { ANALYSIS_FIELD } from '../session/namespaces.js';
-import { stableJson } from '../def/revision.js';
+import { stableJson } from '../source/stableJson.js';
 
 /** Opt-in result presentation, not an execution limit or a whole-response/token budget. */
 export interface CompactAnalysisOptions {

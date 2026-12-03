@@ -13,7 +13,7 @@ import { buildDashboard, vizAsTools, SURFACE_PARTS, SURFACE_PART_NAMES, cacheCla
 import { LENS_MEMO_DEPTH } from './vizAsTools.js';
 import { narrowParts } from './narrow.js';
 import { basisOf, dataVersionsOf } from './basis.js';
-import { defRevision, stableJson } from '../def/revision.js';
+import { defRevision } from '../def/revision.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
 import type { DashboardDef, VizToolResult, VizToolsPort } from './index.js';
 import { answerAt, deltaSince, heldAt } from './admitDelta.coverage.helpers.js';
@@ -164,23 +164,6 @@ describe('`basis` — what the answer was true as of', () => {
 });
 
 describe('the definition digest', () => {
-  it('sorts keys, drops undefined, reads a toJSON, and names a function it cannot digest', () => {
-    expect(stableJson({ b: 1, a: 2 })).toBe(stableJson({ a: 2, b: 1 }));
-    expect(stableJson({ a: 1, b: undefined })).toBe(stableJson({ a: 1 }));
-    expect(stableJson(new Date('2026-01-01T00:00:00.000Z'))).toBe('"2026-01-01T00:00:00.000Z"');
-    expect(stableJson([1, 'x', null, true])).toBe('[1,"x",null,true]');
-    expect(stableJson(undefined)).toBe('null');
-    // a function is not data: only its NAME rides, which is what the module header says out loud
-    expect(stableJson({ run: function named() {} })).toBe('{"run":"[function named]"}');
-    expect(stableJson({ run: (): void => {} })).toContain('[function');
-    expect(stableJson({ run: { toString: () => 'x' }['toString'] })).toBe('{"run":"[function toString]"}');
-  });
-
-  it('an anonymous function still digests, under a name that says it had none', () => {
-    const anon = Object.defineProperty(() => {}, 'name', { value: '' });
-    expect(stableJson({ run: anon })).toBe('{"run":"[function anonymous]"}');
-  });
-
   it('the revision is prefixed so a reader can tell it from a commit id or an asOf', () => {
     expect(defRevision(makeDashboardDef())).toMatch(/^r-[0-9a-f]{8}$/);
   });

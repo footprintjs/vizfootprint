@@ -1,5 +1,5 @@
 import type { Dashboard } from '../../def/buildDashboard.js';
-import { stableJson } from '../../def/revision.js';
+import { stableJson } from '../../source/stableJson.js';
 import { digest, restoreOrderedHistory, restoreVerifiedColumnHistory, type OrderedHistory, type Checkpoint } from '../orderedHistory/journal.js';
 import { commitCounter, restoreCommitCounter, type NativeNavigation } from '../orderedHistory/recording.js';
 import type { InteractionSession } from '../session.js';
