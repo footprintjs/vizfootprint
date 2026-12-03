@@ -561,6 +561,59 @@ door is a door that is missing.** A reader handed a delta has to put it back
 together, and the rule for doing that must be the library's, not each reader's
 own.
 
+**What the door admits.** A delta is true only over the answer it was computed
+from. Laid over any other value it gives the new `basis` on top of old parts,
+and that reads exactly like a current answer. So `applySurfaceDelta(held, reply)`
+rebuilds an answer only when every part of the result is known at the reply's
+position, and refuses everything else in one sentence per cause
+(`admitDelta.ts` owns the rule, `narrow.ts` keeps the overlay):
+
+- A reply that is not a delta and omits nothing is a whole answer. It becomes
+  the answer, without `since`, and the held value is not read.
+- A delta (`since.served` is `'delta'`) is applied only over a held value that
+  is a whole answer (`ok: true`, nothing on `omitted`, not itself an unapplied
+  delta) of the same `basis.session` and `basis.revision`, whose own position
+  equals `since.requested`. The position is `basis.readPosition` when the port
+  gave one (a port opened with `readPosition`), and `basis.asOf` otherwise.
+- A part is carried over from the held answer only when the reply declares it
+  `unchanged-since`. A part the reply lists as `not-asked` is not known at the
+  new position, so a reply to `of` that leaves a part out is refused, with or
+  without `since`. The port lists every part it leaves out, so a held part that
+  the reply neither carries nor lists is not in the answer any more, and it is
+  not in the result.
+- A refusal (`ok: false`) is refused: nothing is applied.
+- A reply or a held answer that carries `overviewCoverage` is refused. That
+  field comes from a port with a byte budget, path-event paging or a
+  walk-selection reader, and such a reply can omit nothing and still not be
+  whole. The form that reads it is `{ budgetedOverview: true }`.
+
+```ts
+const a = await port.call('viz.whats_here');
+// … a filter lands …
+const b = await port.call('viz.whats_here');
+// … a re-encode lands …
+const delta = await port.call('viz.whats_here', { since: b.asOf });
+
+applySurfaceDelta(b, delta); // { ok: true, answer: … } — the full answer now
+applySurfaceDelta(a, delta);
+// { ok: false, detail:
+//   'The reply holds what moved since position "o-0851b8c9", and the answer you hold was
+//    read at position "o-20fd0e45". Nothing was applied. Apply the reply to the answer read
+//    at "o-0851b8c9", or ask again with `since` set to "o-20fd0e45" and no `of`.' }
+```
+
+One limit remains, and it is the port's kind of position, not the door's rule.
+Without a read grant the position is `asOf`, which names the cursor. A bookmark
+or a gap row moves the answer and leaves the cursor where it was, so two
+different answers can carry one position. A port that served both marks that
+position and serves the whole answer instead of a delta (below). A reader that
+got the two answers from two ports of one session holds two values the door
+cannot tell apart, and it admits a delta over either
+(`admitDelta.test.ts`, case q, pins the exact input). The same holds for two
+dashboards built from one definition: their sessions, revisions and cursors are
+named alike. A port opened with `readPosition` gives every distinct answer its
+own position, and there the door refuses the wrong one.
+
 **And when a delta cannot be proven, it is not guessed.** The port remembers
 the full answer at the last four positions it answered at. Without `of`, a `since`
 naming any other position returns the whole overview and says so:

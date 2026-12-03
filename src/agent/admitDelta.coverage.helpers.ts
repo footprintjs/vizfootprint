@@ -1,0 +1,50 @@
+/**
+ * Test helpers shared by `admitDelta.test.ts`, `admitDelta.walks.test.ts` and `lens.test.ts`: the real
+ * port's `viz.whats_here`, an act that must land, the two dashboards the cases run over, and the
+ * envelope a hand-built fragment needs before the door admits it.
+ */
+import { expect } from 'vitest';
+import type { ApplyResult, DashboardDef, VizToolsPort } from './index.js';
+
+export type Answer = Record<string, unknown>;
+export const text = (value: unknown): string => JSON.stringify(value);
+export const here = async (port: VizToolsPort, args?: Record<string, unknown>): Promise<Answer> =>
+  (await port.call('viz.whats_here', args)) as Answer;
+export const act = async (port: VizToolsPort, tool: string, args: Record<string, unknown>): Promise<void> => {
+  const result = (await port.call(tool, args)) as { ok?: boolean };
+  expect({ tool, args, ok: result.ok }).toEqual({ tool, args, ok: true });
+};
+export const basisOf = (answer: Answer): Record<string, string> => answer['basis'] as Record<string, string>;
+export const detailOf = (result: ApplyResult): string => (result.ok ? `ACCEPTED ${text(result.answer).slice(0, 200)}` : result.detail);
+export const refusedWith = (result: ApplyResult, ...phrases: readonly string[]): void => {
+  expect(detailOf(result)).not.toMatch(/^ACCEPTED/);
+  for (const phrase of phrases) expect(detailOf(result)).toContain(phrase);
+};
+
+export const BAND = { verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 130] };
+export const REBIND = { verb: 'reencode', viewId: 'scatter', channel: 'x', field: 'rating' };
+export const PICK = { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' };
+
+/** A dashboard over inline rows that declare no column types, beside the typed fixture. */
+export const untypedDef = (): DashboardDef => ({
+  data: { data: { rows: [{ category: 'A', price: 10 }, { category: 'B', price: 20 }, { category: 'A', price: 30 }] } },
+  defaultTable: 'data',
+  actors: { bar: { actor: 'user' }, scatter: { actor: 'user' } },
+  encodings: [
+    { viewId: 'bar', chartKind: 'bar', channels: ['x'], initial: { x: 'category' } },
+    { viewId: 'scatter', chartKind: 'scatter', channels: ['x', 'y'], initial: { x: 'price', y: 'price' } },
+  ],
+} as DashboardDef);
+
+/**
+ * The overlay's own unit tests (`lens.test.ts`) hand-build their fragments. The ordinary door admits a delta only over
+ * the whole answer it was asked from (`./admitDelta.ts`), so each fragment is dressed the way the port
+ * serves it: a held answer read at `o-1`, and a delta asked since `o-1` and made at `o-2`.
+ */
+const MADE_BY = { session: 'sess1', revision: 'r1' };
+export const heldAt = (parts: Record<string, unknown>): Record<string, unknown> => ({ ok: true, ...parts, basis: { ...MADE_BY, asOf: 'o-1' } });
+export const deltaSince = (parts: Record<string, unknown>, unchanged: readonly string[] = []): Record<string, unknown> => ({
+  ok: true, ...parts, basis: { ...MADE_BY, asOf: 'o-2' }, since: { requested: 'o-1', served: 'delta' },
+  ...(unchanged.length > 0 ? { omitted: unchanged.map((part) => ({ part, reason: 'unchanged-since' })) } : {}),
+});
+export const answerAt = (parts: Record<string, unknown>): Record<string, unknown> => ({ ok: true, ...parts, basis: { ...MADE_BY, asOf: 'o-2' } });

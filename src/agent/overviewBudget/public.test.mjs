@@ -191,7 +191,9 @@ describe('strict overview reconstruction', () => {
     const current = await read();
     const uncappedDelta = await native.call('viz.whats_here', { since: ordinary.basis.readPosition });
     expect(bytes(uncappedDelta)).toBe(1841);
-    expect(applySurfaceDelta(oldOrdinary, uncappedDelta).answer.bookmarks).toHaveLength(0);
+    // the ordinary door refuses the older answer too: with a read grant its position is `basis.readPosition`
+    expect(oldOrdinary.asOf).toBe(ordinary.asOf);
+    expect(applySurfaceDelta(oldOrdinary, uncappedDelta)).toMatchObject({ ok: false, detail: expect.stringContaining(oldOrdinary.basis.readPosition) });
     expect(text(applySurfaceDelta(ordinary, uncappedDelta).answer)).toBe(text(ordinary));
 
     const delta = await read({ since: current.basis.readPosition });
@@ -212,6 +214,9 @@ describe('strict overview reconstruction', () => {
     expect(applySurfaceDelta(subset, delta, opts).ok).toBe(false);
     const { readPosition, ...withoutPosition } = current.basis;
     expect(applySurfaceDelta({ ...current, basis: withoutPosition }, delta, opts).ok).toBe(false);
+    for (const made of [{ session: 'another session' }, { revision: 'another revision' }]) {
+      expect(applySurfaceDelta({ ...current, basis: { ...current.basis, ...made } }, delta, opts).ok).toBe(false);
+    }
     expect(applySurfaceDelta(current, { ...delta, omitted: [{ part: 'bookmarks', reason: 'over-budget', bytes: 123 }] }, opts).ok).toBe(false);
     const missingView = {
       ...delta, views: { delta: 'by-id', by: 'viewId', order: ['absent-view'], changed: [] },

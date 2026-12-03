@@ -16,6 +16,7 @@ import { basisOf, dataVersionsOf } from './basis.js';
 import { defRevision, stableJson } from '../def/revision.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
 import type { DashboardDef, VizToolResult, VizToolsPort } from './index.js';
+import { answerAt, deltaSince, heldAt } from './admitDelta.coverage.helpers.js';
 
 const answer = (r: VizToolResult): Record<string, unknown> => r as Record<string, unknown>;
 const portOf = (def: DashboardDef = makeDashboardDef()): VizToolsPort => vizAsTools(buildDashboard(def).createSession({ as: 'agent' }), { as: 'agent' });
@@ -332,7 +333,7 @@ describe('narrowParts', () => {
     const current = { views: [{ viewId: 'a', n: 1 }, { viewId: 'b', n: 2 }] };
     const views = narrowParts(current, { previous }).parts['views'];
     expect(views).toEqual({ delta: 'by-id', by: 'viewId', order: ['a', 'b'], changed: [{ viewId: 'b', n: 2 }] });
-    expect(applySurfaceDelta(previous, { views })).toEqual({ ok: true, answer: current });
+    expect(applySurfaceDelta(heldAt(previous), deltaSince({ views }))).toEqual({ ok: true, answer: answerAt(current) });
   });
 
   it('narrows `links` at its EDGES and serves the rest of the graph whole', () => {
@@ -340,7 +341,7 @@ describe('narrowParts', () => {
     const current = { links: { default: 'crossfilter', views: [{ viewId: 'a' }], edges: [{ id: 'e1', r: 1 }, { id: 'e2', r: 2 }] } };
     const links = narrowParts(current, { previous }).parts['links'] as { edges: unknown };
     expect(links.edges).toEqual({ delta: 'by-id', by: 'id', order: ['e1', 'e2'], changed: [{ id: 'e2', r: 2 }] });
-    expect(applySurfaceDelta(previous, { links })).toEqual({ ok: true, answer: current });
+    expect(applySurfaceDelta(heldAt(previous), deltaSince({ links }))).toEqual({ ok: true, answer: answerAt(current) });
   });
 
   it('serves whole rather than narrowing when the previous answer holds nothing to narrow against', () => {
@@ -361,7 +362,7 @@ describe('narrowParts', () => {
     const views = narrowParts(current, { previous }).parts['views'];
     expect(views).toEqual({ delta: 'by-id', by: 'viewId', order: ['a', 'undefined'], changed: [{ noId: 2 }] });
     // …and applying it REFUSES rather than inventing the entry it cannot key
-    const applied = applySurfaceDelta(previous, { views });
+    const applied = applySurfaceDelta(heldAt(previous), deltaSince({ views }));
     expect(applied.ok).toBe(false);
     expect(applied.ok === false && applied.detail).toContain('holds no viewId "undefined"');
   });
@@ -374,30 +375,30 @@ describe('narrowParts', () => {
 });
 
 describe('applySurfaceDelta — the door that makes a delta checkable rather than trusted', () => {
-  it('keeps what the delta does not carry, replaces what it does, and never copies the delta’s own bookkeeping', () => {
-    const previous = { ok: true, views: [{ viewId: 'a' }], rules: ['one'], basis: { asOf: 'o-1' } };
-    const applied = applySurfaceDelta(previous, { ok: true, rules: ['two'], basis: { asOf: 'o-2' }, since: { served: 'delta' }, omitted: [{ part: 'views' }] });
-    expect(applied).toEqual({ ok: true, answer: { ok: true, views: [{ viewId: 'a' }], rules: ['two'], basis: { asOf: 'o-2' } } });
+  it('keeps what the delta declares unchanged, replaces what it carries, and never copies the delta’s own bookkeeping', () => {
+    const previous = heldAt({ views: [{ viewId: 'a' }], rules: ['one'] });
+    const applied = applySurfaceDelta(previous, deltaSince({ rules: ['two'] }, ['views']));
+    expect(applied).toEqual({ ok: true, answer: answerAt({ views: [{ viewId: 'a' }], rules: ['two'] }) });
   });
 
-  it('drops the previous answer’s own bookkeeping too — a narrowed answer handed back is not a delta', () => {
-    const previous = { ok: true, rules: ['a'], omitted: [{ part: 'views', reason: 'not-asked' }], since: { requested: 'o-1', served: 'delta' } };
-    expect(applySurfaceDelta(previous, { rules: ['b'] })).toEqual({ ok: true, answer: { ok: true, rules: ['b'] } });
+  it('drops the held answer’s own bookkeeping too — a whole answer served on a miss is a base like any other', () => {
+    const previous = { ...heldAt({ rules: ['a'] }), since: { requested: 'o-0', served: 'full', reason: 'not-held', detail: 'not held' }, omitted: [] };
+    expect(applySurfaceDelta(previous, deltaSince({ rules: ['b'] }))).toEqual({ ok: true, answer: answerAt({ rules: ['b'] }) });
   });
 
   it('takes a part the previous answer never held, and walks into an object to find a nested overlay', () => {
-    const applied = applySurfaceDelta({ ok: true }, { charts: [{ chartId: 'c1' }], links: { edges: { delta: 'by-id', by: 'id', order: ['e1'], changed: [{ id: 'e1' }] } } });
-    expect(applied).toEqual({ ok: true, answer: { ok: true, charts: [{ chartId: 'c1' }], links: { edges: [{ id: 'e1' }] } } });
+    const applied = applySurfaceDelta(heldAt({}), deltaSince({ charts: [{ chartId: 'c1' }], links: { edges: { delta: 'by-id', by: 'id', order: ['e1'], changed: [{ id: 'e1' }] } } }));
+    expect(applied).toEqual({ ok: true, answer: answerAt({ charts: [{ chartId: 'c1' }], links: { edges: [{ id: 'e1' }] } }) });
   });
 
   it('REFUSES with a sentence when the answer it is applied to cannot support the overlay', () => {
-    const delta = { views: { delta: 'by-id', by: 'viewId', order: ['a', 'b'], changed: [{ viewId: 'b' }] } };
-    const missing = applySurfaceDelta({ views: [] }, delta);
+    const delta = deltaSince({ views: { delta: 'by-id', by: 'viewId', order: ['a', 'b'], changed: [{ viewId: 'b' }] } });
+    const missing = applySurfaceDelta(heldAt({ views: [] }), delta);
     expect(missing.ok).toBe(false);
     expect(missing.ok === false && missing.detail).toContain('holds no viewId "a"');
     expect(missing.ok === false && missing.detail).toContain('ask again without `since`');
     // and an entry with no id at all is simply not a thing an overlay can key on
-    const unkeyed = applySurfaceDelta({ views: [{ noId: 1 }] }, delta);
+    const unkeyed = applySurfaceDelta(heldAt({ views: [{ noId: 1 }] }), delta);
     expect(unkeyed.ok).toBe(false);
   });
 

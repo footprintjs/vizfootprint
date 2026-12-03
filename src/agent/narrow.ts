@@ -37,6 +37,7 @@
  * and there is nothing honest to be gained by it.
  */
 
+import { admitDelta } from './admitDelta.js';
 import { consumeOverview } from './overviewBudget/consume.js';
 
 /**
@@ -211,6 +212,14 @@ function applyValue(previous: unknown, next: unknown, problems: string[], path: 
  * law 6): a reader who is handed a delta needs to put it back together, and
  * the rule for doing that must be the library's, not each reader's own.
  *
+ * WHAT IT ADMITS is decided in `./admitDelta.ts`, before anything is laid over
+ * anything: a whole reply becomes the answer; a delta is applied only to the
+ * whole answer it was asked from; everything else is refused in a sentence.
+ * A part is carried over from the held answer only when the reply declares it
+ * `unchanged-since`. A held part the reply neither carries nor lists is not in
+ * the answer any more — the port lists every part it leaves out — so it is not
+ * in the result.
+ *
  * `omitted` and `since` are never copied onto the result — they describe the
  * delta, not the answer — so what comes back is a full answer, ready to be the
  * `previous` of the next one.
@@ -221,7 +230,14 @@ export function applySurfaceDelta(previous: Record<string, unknown> | undefined,
 export function applySurfaceDelta(previous: Record<string, unknown> | undefined, delta: Record<string, unknown>,
   options?: { readonly budgetedOverview: true }): ApplyResult {
   if (options?.budgetedOverview) return consumeOverview(previous, delta, overlaySurfaceDelta);
-  return overlaySurfaceDelta(previous!, delta);
+  const admitted = admitDelta(previous, delta);
+  if (admitted.as === 'refused') return { ok: false, detail: admitted.detail };
+  if (admitted.as === 'whole') {
+    const { since: _since, omitted: _omitted, ...answer } = delta;
+    return { ok: true, answer };
+  }
+  const known = Object.entries(previous!).filter(([part]) => Object.hasOwn(delta, part) || admitted.unchanged.has(part));
+  return overlaySurfaceDelta(Object.fromEntries(known), delta);
 }
 
 function overlaySurfaceDelta(previous: Record<string, unknown>, delta: Record<string, unknown>): ApplyResult {
