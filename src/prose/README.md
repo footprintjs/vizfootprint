@@ -47,6 +47,40 @@ The model's permission follows the kind of claim: a **statistic** may be stated 
 
 A record's `refs` are spans of its text that point at a commit, a bookmark, or a saved selection: a span inside the text, exactly one target, a target that exists **at this position**. A commit ref is judged against the branch these words are being written on, not against the whole log — a citation is a claim about evidence, and evidence from a branch these words never stood in front of is a confident answer about the wrong moment; the refusal says which of the two things went wrong (`… is on another branch` vs `… the log does not hold`) so a writer is never sent looking for a commit that is sitting right there in the rail. Seek to it, or bring the step over, and write the words there. The full argument is in [`../session/README.md`](../session/README.md), law 5. A bookmark and a saved selection are the other side of that same rule and see the whole store, because both name records that are dashboard-wide by design; both are named by their ID (`b1`, `p1`), never by their name — that is what lets either be renamed without touching a word of the prose; the ref's `label` keeps the words the writer typed, so an anchor still reads as they wrote it (and a later rename simply leaves those words stale). A ref that points at nothing is refused by NAME AND ID together — `… does not exist: "coastal" (p3)` — because the words alone can name a record that does exist; a ref that shows no words gets the id and the list of the ones that do. The UI renders them as small corner anchors (`ProseText`).
 
+## Claims
+
+A ref may carry a **claim**: the number its words state about the position the ref cites. A claim is stored in the `describe` commit beside the ref; whether the record holds it is never stored, it is derived at every read (the `check`, below).
+
+```ts
+refs: [{ span: [10, 11], commit: 's4', claim: { measure: 'rows', value: 8 } }]   // "There are 8 formal dresses."
+```
+
+**`rows`** is the only measure: the rows selected at the cited position with every filter then in force, of the named table or of the dashboard's only table. `measure` is the discriminant; each measure has one reader, in its own file (`../session/claims/`). The word "claim" here is the number on a ref; `levels` (`CLAIM_LEVELS`) is a different thing, the kind of claim a whole record makes.
+
+The door (`validate.ts`, rules in `claimDoor.ts`) refuses, each in its own sentence, and prints no text the caller sent:
+
+- a claim that is not a record `{ measure, value, table? }`;
+- a claim on a ref to a saved selection, which has no position to count at;
+- a `measure` that is not one of `CLAIM_MEASURES`;
+- a `value` that is not a whole number from 0 to 2^53 − 1;
+- a `table` that is not a name, or that the dashboard does not hold; and no `table` on a dashboard with more than one;
+- a span whose digits disagree with the value. **The digit rule** (`claim.ts` · `spanDigitsAgree`): remove each `,` or space that has a digit on both sides; if what is left holds one or more runs of the digits 0–9, one run must equal `value` written in decimal. A span with no digit is accepted ("three orders" may carry a claim of 3): the library does not read words, and nothing else in the text is parsed.
+
+A person and an agent write a claim through the same door; the commit's cause says who.
+
+**The check** (`ClaimCheck`, served on `ProseStatus.refs[i].check`): when a record carries at least one claim, EVERY ref of it is served with a check; a record with none is served exactly as stored, byte for byte.
+
+| `status` | means |
+|---|---|
+| `holds` | the count was read from the record at `at` and equals `value`; `recorded` is that count |
+| `differs` | read, and not equal; `recorded` is what the record holds |
+| `cites` | a ref with no claim whose target is held |
+| `not-held` | the cited commit, bookmark or saved selection is not held any more |
+| `off-branch` | the cited position is not on the lineage of the words |
+| `not-checked` | the count was not read at that position; `reason` says why (`NOT_CHECKED_REASONS`) |
+
+Limits: the library does not scan prose for numbers, so a phrase with no ref has no check; a claim does not change `basis` or `stale`; proposals carry their claims as written and are not checked until they are the words. How the check is read, the reasons and the per-read limit are in [`../session/claims/README.md`](../session/claims/README.md).
+
 ## What is not here yet
 
 - A person's edit of an agent's words keeps the basis but is not re-judged for staleness against a new basis.
@@ -55,7 +89,7 @@ See the build order on the Interaction Grammar page.
 
 ## Files
 
-`types.ts` the vocabulary · `sentences.ts` templates · `validate.ts` the validator, both doors · `status.ts` staleness and the construction line
+`types.ts` the vocabulary · `claim.ts` a ref's claim, its check and the digit rule · `claimDoor.ts` the claim's door rules · `sentences.ts` templates · `validate.ts` the validator, both doors · `status.ts` staleness, the construction line, and the served checks
 
 ## Shipped after the first cut
 

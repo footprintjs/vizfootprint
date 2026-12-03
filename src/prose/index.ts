@@ -6,7 +6,9 @@
 export { DASHBOARD_PROSE_ID, NOTE_PROSE_PREFIX, isNoteSubject, PROSE_SLOTS, CLAIM_LEVELS, AUTHOR_KINDS, PROPOSAL_LANE } from './types.js';
 export { mentionsToRefs } from './mentions.js';
 export type { MentionWorld, Mentions, UnresolvedMention } from './mentions.js';
-export type { ProseSlot, ClaimLevel, AuthorKind, ProseAuthor, ProseBasis, ProseRef, ProseRecord, ProseProposal, ProposalStatus, ProseDecl, ProseStatus, ProseProblem, ProseSurface } from './types.js';
+export type { ProseSlot, ClaimLevel, AuthorKind, ProseAuthor, ProseBasis, ProseRef, ServedRef, ProseRecord, ProseProposal, ProposalStatus, ProseDecl, ProseStatus, ProseProblem, ProseSurface } from './types.js';
+export { CLAIM_MEASURES, CHECK_STATUSES, NOT_CHECKED_REASONS, carriesClaim, spanDigitsAgree } from './claim.js';
+export type { ClaimMeasure, ProseClaim, CheckStatus, NotCheckedReason, ClaimCheck } from './claim.js';
 export { PROSE_SENTENCES, fillProse } from './sentences.js';
 export { validateProseRecord, validateProseDecls, proseRefuses } from './validate.js';
 export type { ProseWorld } from './validate.js';
