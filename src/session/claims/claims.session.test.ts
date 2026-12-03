@@ -21,8 +21,8 @@
  * |12 | commit   | rows on a 2nd table with a file source | the commit names no version for it | the ref + its claim | `not-checked`, `version-unknown`               |
  * |13 | commit   | rows                 | a clause there names a column an act computed       | the ref + its claim | `not-checked`, `computed`                      |
  * |14 | commit   | rows                 | the engine gives no count                           | —                   | `not-checked`, `unreadable` (./checkClaims.test.ts) |
- * |15 | commit   | rows                 | the 33rd claim in one read                          | the ref + its claim | `not-checked`, `limit`                         |
- * |16 | commit   | rows on a growing source | a later reading appended rows                   | —                   | read at the recorded extent (./position.test.ts) |
+ * |15 | commit   | rows                 | the 17th claim in one read (past CLAIMS_PER_READ)   | the ref + its claim | `not-checked`, `limit`                         |
+ * |16 | commit   | rows on a growing source | a later reading appended rows                   | —                   | read at the recorded extent (./checkClaims.test.ts) |
  */
 import { describe, expect, it } from 'vitest';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
