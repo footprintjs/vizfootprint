@@ -8,6 +8,7 @@ answered. `../vizAsTools.ts` composes these and keeps the routing.
 |---|---|
 | `shapes.ts` | The payload shape checks `buildAction` uses: a filter range, a cell's fields and sides, a plain value, a walk. |
 | `action.ts` | `actionBuilder(source)`: holds `causeFor` and `buildAction`, which turns `dispatch` arguments into a `DispatchAction` or an error sentence. |
+| `ownVerb.ts` | `forkArguments`, `bookmarkArguments`, `analyzeArguments`: what the `fork`, `bookmark` and `declare_analysis` tools hand to `dispatch`. Their own verb and the arguments they list, each read by name; the caller's arguments are never spread. |
 | `whyTarget.ts` | `coerceWhyTarget`: the `why` tool's `target` as a `WhyTarget`, or an error sentence. |
 | `lensArgs.ts` | `readLensArgs`: the `of` and `since` arguments of `whats_here`. |
 | `results.ts` | The public result types of `dispatch` and `propose_chart`. |

@@ -41,7 +41,12 @@ describe('mcpServer — a real MCP server backed by a live session', () => {
       agentEventLog: () => [frame],
       executionContext: (request) => { requests.push(request); return frame; },
     }, 'transport-session');
-    const args = { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', agentCall: { toolCallId: 'spoof', runId: 'spoof' } };
+    const args = { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' };
+    // an identity among the model's arguments is not an argument the tool lists: the call is refused and lands nothing
+    const spoofed = text(await client.callTool({ name: 'viz.dispatch', arguments: { ...args, agentCall: { toolCallId: 'spoof', runId: 'spoof' } } }));
+    expect(spoofed).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });
+    expect(session.log.records).toEqual([]);
+    requests.length = 0;
     await client.callTool({ name: 'viz.dispatch', arguments: args });
     expect(session.log.records[0]!.agentCall).toEqual({ toolCallId: 'native-call', runId: 'native-run' });
     expect(text(await client.callTool({ name: 'viz.why', arguments: { target: { kind: 'selection', viewId: 'bar' } } }))).toMatchObject({ threaded: true, agent: frame });

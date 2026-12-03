@@ -45,7 +45,7 @@ describe('opt-in compact analysis tool results', () => {
   it.each(['viz.dispatch', 'viz.declare_analysis'])('projects the saved native rank through %s without changing its commit or source population', async tool => {
     const { session, observed } = sessionFor();
     await session.dispatch({ verb: 'filter', viewId: 'filter', field: 'latency', range: [0, 7], cause: { requestedBy: 'user', computedBy: 'user' } });
-    const result = await vizAsTools(session, compact({ rowLimit: 2 })).call(tool, { verb: 'analyze', analysisId: 'rank', table: 'nodes' });
+    const result = await vizAsTools(session, compact({ rowLimit: 2 })).call(tool, tool === 'viz.dispatch' ? { verb: 'analyze', analysisId: 'rank' } : { analysisId: 'rank' });
     const native = observed.at(-1)!;
     if (!native.ok || !native.analysis) throw new Error('Fixture did not rank');
     const analysis = analysisOf(result);
