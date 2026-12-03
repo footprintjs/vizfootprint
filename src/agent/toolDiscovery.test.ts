@@ -9,7 +9,7 @@ describe('static tool discovery', () => {
   it('returns the original nine descriptors without a dashboard or shared mutable schemas', () => {
     const menu = vizToolDescriptors();
     expect(menu).toHaveLength(9);
-    expect(createHash('sha256').update(JSON.stringify(menu)).digest('hex')).toBe('f1a82e0be59d49b8e4a304ab6fce2ae45fe2f73e9bb16f588b3f72068ad7351f');
+    expect(createHash('sha256').update(JSON.stringify(menu)).digest('hex')).toBe('fc86889a7b136928883580a3c8908110cd6df20151a5be1109877fa90a26c00e');
     expect(vizAsTools(create()).tools()).toEqual(menu);
     menu[0]!.inputSchema['properties'] = {};
     expect(vizToolDescriptors()).not.toEqual(menu);

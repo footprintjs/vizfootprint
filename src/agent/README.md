@@ -167,6 +167,20 @@ reason: a describe that goes back to the declaration's own words answers
 `described: null`, and `null` is the answer — *there are no landed words here
 now* — not an absence.
 
+**A phrase's number, checked.** A ref in a `describe` record may carry a
+claim, `{ measure: 'rows', value, table? }`: the number its words state about
+the commit or bookmark it cites — the rows selected there with every filter
+then in force. The agent writes it through `viz.dispatch` like any other part
+of the record, through the same door a person uses, and the commit's cause
+says who wrote it. Every read then serves `check` on each ref of that record —
+in `described` and in `viz.whats_here` (`views[].prose`, `dashboard.prose`,
+`notes[].prose`): `holds` or `differs` (with `recorded`, the count read at
+that position), `cites`, `not-held`, `off-branch`, or `not-checked` with a
+`reason`. A record with no claim is served byte for byte as before. The tool
+count does not change; on a port with `overviewMaxBytes` the checks are bytes
+of the part they ride in, like any other. The statuses, the reasons and the
+per-read limit: [`../session/claims/README.md`](../session/claims/README.md).
+
 `propose_chart` was the sharpest case of all: it landed a commit and named it
 nowhere, so a reply citing the chart it had just proposed resolved to nothing
 and the link was dropped as unverifiable. It answers `commitId` now — the id,

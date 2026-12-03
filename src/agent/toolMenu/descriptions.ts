@@ -45,7 +45,9 @@ export const DISPATCH_DESCRIPTION =
   'whats_here.views[].accepts first; a misfit is refused with the sentence that says why; pass ' +
   '`bindings` to rebind several channels in ONE act — a swap of the axes is one commit, never two), describe (the prose plane: ' +
   'set one of a view\'s words — title, caption, altShort, altLong, howToRead — as a record with you as author and a basis, or ' +
-  'PROPOSE it with proposal: true for a person to accept; read views[].prose for every slot and its staleness, views[].proposals ' +
+  'PROPOSE it with proposal: true for a person to accept; read views[].prose for every slot and its staleness (in a record whose refs carry ' +
+  'a claim, every ref carries check: holds or differs as read from the record at the cited position, cites, not-held, off-branch, ' +
+  'or not-checked with its reason), views[].proposals ' +
   'for what is on the table — and dashboard.prose / dashboard.proposals for the cockpit\'s own words, set with viewId "dashboard"). This is ' +
   'link (layer 4: edit ONE edge of the link graph — what target does with source\'s kind emission: response ' +
   'filter | highlight | navigate | mirror | none, or null to fall back to the def\'s rule; with kind "encoding" the target ' +
