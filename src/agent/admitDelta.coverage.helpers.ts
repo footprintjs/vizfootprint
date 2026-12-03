@@ -4,7 +4,10 @@
  * envelope a hand-built fragment needs before the door admits it.
  */
 import { expect } from 'vitest';
+import { buildDashboard, vizAsTools } from './index.js';
 import type { ApplyResult, DashboardDef, VizToolsPort } from './index.js';
+import type { InteractionSession } from '../session/index.js';
+import { makeDashboardDef } from '../session/dashboard.fixture.js';
 
 export type Answer = Record<string, unknown>;
 export const text = (value: unknown): string => JSON.stringify(value);
@@ -35,6 +38,18 @@ export const untypedDef = (): DashboardDef => ({
     { viewId: 'scatter', chartKind: 'scatter', channels: ['x', 'y'], initial: { x: 'price', y: 'price' } },
   ],
 } as DashboardDef);
+
+/** The audit's walk: A, a filter, B, a re-encode — all through the real session and port. */
+export async function auditWalk(): Promise<{ port: VizToolsPort; session: InteractionSession; a: Answer; b: Answer }> {
+  const session = buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
+  const port = vizAsTools(session);
+  const a = await here(port);
+  await act(port, 'viz.dispatch', BAND);
+  await act(port, 'viz.dispatch', PICK);
+  const b = await here(port);
+  await act(port, 'viz.dispatch', REBIND);
+  return { port, session, a, b };
+}
 
 /**
  * The overlay's own unit tests (`lens.test.ts`) hand-build their fragments. The ordinary door admits a delta only over

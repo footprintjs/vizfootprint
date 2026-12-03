@@ -34,24 +34,9 @@
  * | r  | the budgeted form, `{ budgetedOverview: true }`    | every reply                                        | its own rule and its one sentence         | unchanged                                        |
  */
 import { describe, it, expect, vi } from 'vitest';
-import { buildDashboard, vizAsTools, applySurfaceDelta, openWalkSelectionReader } from './index.js';
-import type { VizToolsPort } from './index.js';
-import type { InteractionSession } from '../session/index.js';
+import { buildDashboard, vizAsTools, applySurfaceDelta } from './index.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
-import { edges, selectWalk, walkSession } from './walkSelection/fixture.coverage.helpers.js';
-import { act, basisOf, detailOf, here, refusedWith, text, untypedDef, BAND, PICK, REBIND, type Answer } from './admitDelta.coverage.helpers.js';
-
-/** The audit's walk: A, a filter, B, a re-encode — all through the real session and port. */
-async function auditWalk(): Promise<{ port: VizToolsPort; session: InteractionSession; a: Answer; b: Answer }> {
-  const session = buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
-  const port = vizAsTools(session);
-  const a = await here(port);
-  await act(port, 'viz.dispatch', BAND);
-  await act(port, 'viz.dispatch', PICK);
-  const b = await here(port);
-  await act(port, 'viz.dispatch', REBIND);
-  return { port, session, a, b };
-}
+import { act, auditWalk, basisOf, detailOf, here, refusedWith, text, untypedDef, BAND, PICK, REBIND, type Answer } from './admitDelta.coverage.helpers.js';
 
 describe('the ordinary door: what it still accepts', () => {
   it('1 · a delta applied to the answer it was asked from is the full answer, byte for byte', async () => {
@@ -265,76 +250,6 @@ describe('the ordinary door: the held value must be a whole answer of the same s
 });
 
 describe('the ordinary door: only an ordinary port’s reply', () => {
-  const grantFor = (session: InteractionSession) => Object.freeze({ session, reader: 'reader', revision: session.revision, overviewPartSizes: true });
-
-  it('l · a reply that carries `overviewCoverage` is refused: budgeted complete, budgeted delta, partial, walk selection', async () => {
-    const session = buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
-    const grant = grantFor(session);
-    const budgeted = vizAsTools(session, { overviewMaxBytes: 200_000, readPosition: () => grant });
-    const complete = await here(budgeted);
-    expect(complete['overviewCoverage']).toBe('complete');
-    await act(budgeted, 'viz.dispatch', BAND);
-    const delta = await here(budgeted, { since: basisOf(complete)['readPosition'] });
-    expect(delta['overviewCoverage']).toBe('delta');
-    const partial = await here(budgeted, { of: ['asOf'] });
-    expect(partial['overviewCoverage']).toBe('partial');
-    const phrases = ['The reply carries `overviewCoverage`', 'Nothing was applied.', '{ budgetedOverview: true }'];
-    for (const reply of [complete, delta, partial]) refusedWith(applySurfaceDelta(complete, reply), ...phrases);
-    // the form the sentence names reads the field: it rebuilds the delta and adopts the complete answer
-    const strict = { budgetedOverview: true } as const;
-    expect(text(applySurfaceDelta(complete, delta, strict))).toBe(text({ ok: true, answer: await here(budgeted) }));
-    expect(applySurfaceDelta(undefined, complete, strict)).toEqual({ ok: true, answer: complete });
-    expect(applySurfaceDelta(complete, partial, strict).ok).toBe(false);
-
-    // a walk-selection reader answers with one part, nothing on `omitted` and no `since`: not a whole answer
-    const walked = walkSession();
-    await selectWalk(walked);
-    const walkGrant = Object.freeze({ session: walked, reader: 'local reader', allows: () => true });
-    const reader = openWalkSelectionReader(walked, { currentGrant: () => walkGrant, overviewMaxBytes: 16_000 });
-    const walk = (await reader.call('viz.whats_here', JSON.stringify({ of: ['activeSelections'], viewId: edges }))) as Answer;
-    expect(Object.keys(walk)).toEqual(['ok', 'overviewCoverage', 'activeSelections']);
-    refusedWith(applySurfaceDelta(await here(vizAsTools(walked)), walk), ...phrases);
-  });
-
-  it('m · a held answer that carries `overviewCoverage` is refused under an ordinary delta', async () => {
-    const session = buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
-    const grant = grantFor(session);
-    const ordinary = vizAsTools(session);
-    const budgeted = vizAsTools(session, { overviewMaxBytes: 200_000, readPosition: () => grant });
-    const held = await here(ordinary);
-    const heldBudgeted = await here(budgeted, { of: Object.keys(held).filter((key) => key !== 'ok' && key !== 'basis') });
-    expect(heldBudgeted).toMatchObject({ overviewCoverage: 'partial', asOf: held['asOf'] });
-    expect(heldBudgeted['omitted']).toBeUndefined();
-    await act(ordinary, 'viz.dispatch', BAND);
-    const delta = await here(ordinary, { since: held['asOf'] });
-    refusedWith(applySurfaceDelta(heldBudgeted, delta), 'The answer you hold carries `overviewCoverage`', 'Ask the port that made the reply');
-    expect(text(applySurfaceDelta(held, delta))).toBe(text({ ok: true, answer: await here(ordinary) }));
-  });
-
-  it('n · a reply whose `omitted`, `since.requested` or `basis` is not what an ordinary port serves is refused, naming the field', async () => {
-    const { port, b } = await auditWalk();
-    const delta = await here(port, { since: b['asOf'] });
-    const whole = await here(port);
-    const rows = delta['omitted'] as unknown[];
-    for (const omitted of ['views', [...rows, 'views'], [...rows, { part: 7, reason: 'unchanged-since' }], [...rows, { part: 'views' }], [...rows, null]]) {
-      refusedWith(applySurfaceDelta(b, { ...delta, omitted }), 'The reply’s `omitted` is not', 'Ask again with no arguments');
-      refusedWith(applySurfaceDelta(b, { ...whole, omitted }), 'The reply’s `omitted` is not');
-    }
-    refusedWith(applySurfaceDelta(b, { ...delta, since: { served: 'delta' } }), 'The reply’s `since.requested` is not');
-    const { session: _session, ...noSession } = basisOf(delta);
-    const { revision: _revision, ...noRevision } = basisOf(delta);
-    for (const basis of [undefined, noSession, noRevision]) {
-      refusedWith(applySurfaceDelta(b, { ...delta, basis }), 'The reply’s `basis` is not');
-    }
-    // a reason no ordinary port gives is a part whose value is not known, like `not-asked`
-    refusedWith(applySurfaceDelta(b, { ...delta, omitted: [...rows, { part: 'views', reason: 'over-budget' }] }), 'views (over-budget)');
-    // `unchanged-since` on a reply that is not a delta has nothing to be unchanged since
-    refusedWith(applySurfaceDelta(b, { ...whole, omitted: [{ part: 'views', reason: 'unchanged-since' }] }), 'views (unchanged-since)');
-    // an empty list omits nothing
-    expect(applySurfaceDelta(b, { ...whole, omitted: [] })).toEqual({ ok: true, answer: whole });
-    expect(text(applySurfaceDelta(whole, { ...whole, since: 'not a disclosure' }))).toBe(text({ ok: true, answer: whole }));
-  });
-
   it('o · with a read grant the position is `basis.readPosition`: the exact base is admitted and every other is refused', async () => {
     const session = buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
     const grant = { session, reader: 'reader', revision: '1' };
@@ -351,53 +266,5 @@ describe('the ordinary door: only an ordinary port’s reply', () => {
     refusedWith(applySurfaceDelta(before, delta),
       `since position "${basisOf(after)['readPosition']}"`, `was read at position "${basisOf(before)['readPosition']}"`);
     expect(text(applySurfaceDelta(after, delta))).toBe(text({ ok: true, answer: await here(port) }));
-  });
-});
-
-describe('q · KNOWN LIMIT: without a read grant a position names the cursor, not the answer', () => {
-  it('two answers read at one cursor through two ports are not told apart (case o: a read grant tells them apart)', async () => {
-    const session = buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
-    const first = vizAsTools(session);
-    const second = vizAsTools(session);
-    await act(first, 'viz.dispatch', PICK);
-    const early = await here(first);
-    await act(first, 'viz.bookmark', { label: 'moves the answer, not the cursor' });
-    const late = await here(second);
-    expect(early['asOf']).toBe(late['asOf']);
-    expect([early['bookmarks'], late['bookmarks']]).toMatchObject([{ length: 0 }, { length: 1 }]);
-    await act(first, 'viz.dispatch', BAND);
-    // the second port served one answer at that cursor, so it computes a delta from it; `bookmarks` did not move since
-    const delta = await here(second, { since: late['asOf'] });
-    expect(delta['omitted']).toContainEqual({ part: 'bookmarks', reason: 'unchanged-since' });
-    const truth = await here(second);
-    expect(text(applySurfaceDelta(late, delta))).toBe(text({ ok: true, answer: truth }));
-    // THE LIMIT: the earlier answer names the same position, so the door admits the delta over it and the bookmark is missing
-    const mixed = applySurfaceDelta(early, delta);
-    expect(mixed.ok && mixed.answer['bookmarks']).toHaveLength(0);
-    expect(truth['bookmarks']).toHaveLength(1);
-    // one port alone does not have it: it saw both answers at that cursor and serves the whole answer instead of a delta
-    const alone = vizAsTools(session);
-    const seenEarly = await here(alone);
-    await act(alone, 'viz.bookmark', { label: 'again' });
-    await here(alone);
-    expect((await here(alone, { since: seenEarly['asOf'] }))['since']).toMatchObject({ served: 'full', reason: 'not-held' });
-  });
-
-  it('two dashboards built from one definition name their sessions, revisions and cursors alike', async () => {
-    const one = vizAsTools(buildDashboard(makeDashboardDef()).createSession({ as: 'agent' }));
-    const other = vizAsTools(buildDashboard(makeDashboardDef()).createSession({ as: 'agent' }));
-    await act(one, 'viz.dispatch', PICK);
-    await act(other, 'viz.dispatch', BAND);
-    const heldOfOne = await here(one);
-    const heldOfOther = await here(other);
-    const { data: _one, ...nameOfOne } = basisOf(heldOfOne);
-    const { data: _other, ...nameOfOther } = basisOf(heldOfOther);
-    expect(nameOfOne).toEqual(nameOfOther);
-    await act(other, 'viz.dispatch', REBIND);
-    const delta = await here(other, { since: heldOfOther['asOf'] });
-    // THE LIMIT again: the door admits the other dashboard's delta, and the result keeps this dashboard's selection
-    const mixed = applySurfaceDelta(heldOfOne, delta);
-    expect(mixed.ok && mixed.answer['filters']).toEqual(heldOfOne['filters']);
-    expect((await here(other))['filters']).not.toEqual(heldOfOne['filters']);
   });
 });
