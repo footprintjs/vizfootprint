@@ -29,9 +29,8 @@ import type { Actor, Cause } from '../cause/index.js';
 import type { AgentCallIdentity } from '../log/index.js';
 import { parseAgentCall } from '../log/agentCall.js';
 import { orderedActsPart } from './orderedActs.js';
-import type { VizPortRefusal, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
-import { createToolNameMap, type VizToolNameStyle } from './toolNames.js';
-import { selectionHistoryDescriptor, selectionHistoryTool, type SelectionHistoryTool } from './selectionChanges.js';
+import type { VizPortRefusal, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
+import { selectionHistoryTool, type SelectionHistoryTool } from './selectionChanges.js';
 export type { VizPortRefusal, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
 import { DISPATCH_VERBS } from '../def/index.js';
 import type { InteractionSession } from '../session/index.js';
@@ -46,9 +45,9 @@ import { readBudgetRequest } from './overviewBudget/request.js';
 import { overviewRefusal } from './overviewBudget/wire.js';
 import { analysisResultProjector } from './compactAnalysis.js';
 import type { VizCompactAnalysisResult } from './compactAnalysis.js';
-import { WHATS_HERE_DESCRIPTION, DISPATCH_DESCRIPTION, DECLARE_ANALYSIS_DESCRIPTION, WHY_DESCRIPTION, FORK_DESCRIPTION, BOOKMARK_DESCRIPTION, PATHS_DESCRIPTION, COMPARE_DESCRIPTION, PROPOSE_CHART_DESCRIPTION } from './toolMenu/descriptions.js';
-import { DECLARE_ANALYSIS_SCHEMA, WHY_SCHEMA, FORK_SCHEMA, BOOKMARK_SCHEMA, PATHS_SCHEMA, COMPARE_SCHEMA, PROPOSE_CHART_SCHEMA, WHATS_HERE_SCHEMA } from './toolMenu/schemas.js';
-import { DISPATCH_SCHEMA } from './toolMenu/dispatchSchema.js';
+import { catalog } from './toolMenu/catalog.js';
+export { vizToolDescriptors, vizToolNames } from './toolMenu/catalog.js';
+export type { VizDescriptorOptions } from './toolMenu/catalog.js';
 
 /** The successful arm of a dispatch, as the port projects it: every decision the session made, with `analysis` projected and absent keys OMITTED (never `undefined` on the wire). */
 export type VizDispatchOk = Omit<Extract<DispatchResult, { ok: true }>, 'analysis'> & { readonly analysis?: VizAnalysisResult };
@@ -218,53 +217,6 @@ type CellValuesSide = NonNullable<CellValues>[number];
 /** The whole cell payload: exactly two string fields + two valid sides (or values: null to clear). */
 function isValidCellFields(fields: unknown): fields is readonly [string, string] {
   return Array.isArray(fields) && fields.length === 2 && fields.every((f) => typeof f === 'string');
-}
-
-const baseDescriptors: readonly VizTool[] = [
-  { name: 'whats_here', description: WHATS_HERE_DESCRIPTION, inputSchema: WHATS_HERE_SCHEMA },
-  { name: 'dispatch', description: DISPATCH_DESCRIPTION, inputSchema: DISPATCH_SCHEMA },
-  { name: 'declare_analysis', description: DECLARE_ANALYSIS_DESCRIPTION, inputSchema: DECLARE_ANALYSIS_SCHEMA },
-  { name: 'why', description: WHY_DESCRIPTION, inputSchema: WHY_SCHEMA },
-  { name: 'fork', description: FORK_DESCRIPTION, inputSchema: FORK_SCHEMA },
-  { name: 'bookmark', description: BOOKMARK_DESCRIPTION, inputSchema: BOOKMARK_SCHEMA },
-  { name: 'paths', description: PATHS_DESCRIPTION, inputSchema: PATHS_SCHEMA },
-  { name: 'compare', description: COMPARE_DESCRIPTION, inputSchema: COMPARE_SCHEMA },
-  { name: 'propose_chart', description: PROPOSE_CHART_DESCRIPTION, inputSchema: PROPOSE_CHART_SCHEMA },
-];
-const historyDescriptors = [...baseDescriptors, selectionHistoryDescriptor('selection_changes')];
-
-export interface VizDescriptorOptions {
-  namespace?: string;
-  names?: VizToolNameStyle;
-  /** Advertise the scalar history tool when the corresponding live port registers a grant. */
-  selectionHistory?: boolean;
-}
-
-function descriptorSet(includeHistory?: boolean): readonly VizTool[] {
-  return includeHistory ? historyDescriptors : baseDescriptors;
-}
-
-function catalog(options: VizDescriptorOptions) {
-  const namespace = options.namespace ?? 'viz';
-  const descriptors = descriptorSet(options.selectionHistory);
-  const names = createToolNameMap(namespace, options.names ?? 'dotted', descriptors);
-  const served = descriptors.map(tool => ({
-    name: names.encode(namespace + '.' + tool.name),
-    description: tool.description,
-    inputSchema: structuredClone(tool.inputSchema),
-  }));
-  return { names, served };
-}
-
-/** Discover the descriptors without constructing a dashboard or granting any tool access. */
-export function vizToolDescriptors(options: VizDescriptorOptions = {}): VizTool[] {
-  return catalog(options).served;
-}
-
-/** Map only the tools in the selected menu. A foreign or unregistered wire name has no inverse. */
-export function vizToolNames(options: { namespace?: string; style?: VizToolNameStyle; selectionHistory?: boolean } = {}) {
-  return createToolNameMap(options.namespace ?? 'viz', options.style ?? 'dotted',
-    descriptorSet(options.selectionHistory));
 }
 
 export function vizAsTools(session: InteractionSession, opts: VizToolsOptions & { selectionHistory: NonNullable<VizToolsOptions['selectionHistory']> }): VizToolsPort & { readonly selectionHistory: SelectionHistoryTool };
