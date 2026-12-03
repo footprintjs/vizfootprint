@@ -252,7 +252,7 @@ it('refuses a lost joined row during qualification and accepted receipt recovery
   const transport = host(transition);
   const original = memoryStore(saved(transition));
   let active = original;
-  const store = { holds: { name: 'viz.acts', version: 1 }, transaction: (...args) => active.transaction(...args) };
+  const store = { transaction: (...args) => active.transaction(...args) };
   const reader = open(history, store, transport.bind(history));
   const missing = memoryStore();
   active = missing;
@@ -309,7 +309,7 @@ it('does not issue a new empty joined window if custody ends during the store re
   const transport = host(transition);
   const original = memoryStore(saved(transition));
   let suspend = false;
-  const store = { holds: { name: 'viz.acts', version: 1 }, transaction(key, apply) {
+  const store = { transaction(key, apply) {
     return original.transaction(key, tx => apply({ ...tx, read() {
       if (suspend) transport.publish(undefined);
       return tx.read();

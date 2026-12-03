@@ -62,7 +62,7 @@ export class LinkHost {
       key = partition;
       this.#db.prepare('INSERT OR IGNORE INTO reader VALUES (?,NULL)').run(key);
     };
-    const store = { holds: { name: 'viz.acts', version: 1 }, transaction: (partition, run) => {
+    const store = { transaction: (partition, run) => {
       if (key === undefined) bind(partition);
       assert.equal(partition, key);
       const before = this.#db.prepare('SELECT state FROM reader WHERE partition=?').get(key).state;

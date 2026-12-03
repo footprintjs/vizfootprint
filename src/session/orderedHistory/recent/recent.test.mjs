@@ -97,7 +97,6 @@ function forwardStore() {
       transactions, state: db.prepare('SELECT * FROM state').all(), receipts: db.prepare('SELECT * FROM receipt').all(),
       inbox: db.prepare('SELECT * FROM inbox').all(),
     }),
-    holds: { name: 'viz.acts', version: 1 },
     transaction(key, task) {
       transactions++;
       db.exec('BEGIN IMMEDIATE');

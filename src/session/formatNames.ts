@@ -1,14 +1,18 @@
 /**
- * Every public format, schema and key name this package writes, each with the
- * version of its current shape. A name is a plain name. Its version is a
- * number in a field of its own beside the name, never a part of the name, so
- * a later shape changes one number here and no name.
+ * The format, schema and key names of ordered history and its replies, each
+ * with the version of its current shape. A name is a plain name. Its version
+ * is a number in a field of its own beside the name, never a part of the name,
+ * so a later shape changes one number here and no name.
  *
- * Writers and readers take both from this file. See `orderedHistory/README.md`,
- * "Names and versions".
+ * Writers and readers of these names take both from this file. Names declared
+ * elsewhere in this package follow the same rule in their own files. See
+ * `orderedHistory/README.md`, "Names and versions".
  */
 
-/** The reader records a host's `ReaderStore` holds, and the first piece of every reader key. */
+/**
+ * The reader records stored for a history. The name is the first piece of every
+ * reader key, and a checkpoint body carries name and version as `readerRecords`.
+ */
 export const ACTS_RECORDS = Object.freeze({ name: 'viz.acts', version: 1 } as const);
 
 /** The wire formats a receiving consumer can be opened with, each with the one version this release writes. */

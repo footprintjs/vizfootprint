@@ -4,6 +4,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { isDeepStrictEqual as equal } from 'node:util';
 
 const inboxSlot = id => JSON.stringify(id);
+const EARLIER_KEY = /^\["viz\.acts\/(1|value-omission-v1)",/;
+const sealed = body => ({body, sha256:createHash('sha256').update(body).digest('hex')});
 
 export function openHost(path) {
   const db = new DatabaseSync(path);
@@ -62,7 +64,7 @@ export function openHost(path) {
       tail = result.then(()=>undefined,()=>undefined);
       return result;
     },
-    store: {holds:{name:'viz.acts',version:1},transaction(key,effect) {
+    store: {transaction(key,effect) {
       let recordedAcceptance = false;
       const result = update(s=>{
         assert.ok(selected(s,key),'unselected reader transaction');
@@ -151,14 +153,41 @@ export function openHost(path) {
       afterCheckpointRead=()=>{if (--remaining===0) revoked=true;};
     },
     grant() {revoked=false; endpoint=Object.freeze({});},
-    // Every stored reader key, in custody, positions, receipts and inbox, as the release before the rename spelled it.
-    respellKeysAsBeforeTheRename() {
+    // The durable state as a build before the public-name change wrote it. Every stored reader key (custody,
+    // positions, receipts, inbox and its bindings) in the earlier spelling, and a custody checkpoint whose
+    // native body names no reader records. This file and `earlierSpelling.fixture.ts` are the only two
+    // that spell an earlier name.
+    writtenBefore:()=>EARLIER_KEY.test(read().selected.readerKey),
+    asWrittenBefore() {
       const body=db.prepare('SELECT body FROM state WHERE id=1').get().body;
       const earlier=body.replace(/(\\+)"viz\.acts\1",null,/g,'$1"viz.acts/1$1",')
         .replace(/(\\+)"viz\.acts\1",\{\1"format\1":\1"value-omission\1",\1"version\1":1\},/g,'$1"viz.acts/value-omission-v1$1",');
       assert.notEqual(earlier,body);
       db.prepare('UPDATE state SET body=? WHERE id=1').run(earlier);
+      update(s=>{
+        const capsule=JSON.parse(s.selected.checkpoint.body), {readerRecords,...native}=JSON.parse(capsule.original.body);
+        assert.deepEqual(readerRecords,{name:'viz.acts',version:1});
+        const original=sealed(JSON.stringify(native));
+        s.selected.checkpoint=sealed(JSON.stringify({...capsule,original}));
+        s.selected.pointer=s.selected.checkpoint.sha256;
+      });
     },
+    // The recipe of the CHANGELOG table "Stored reader keys", applied to everything this host keyed by a reader key.
+    // `custody:false` leaves the custody record's own keys as they were.
+    respellStoredKeys({custody=true}={}) {
+      const before=read().selected;
+      const body=db.prepare('SELECT body FROM state WHERE id=1').get().body;
+      const respelled=body.replace(/(\\+)"viz\.acts\/1\1",/g,'$1"viz.acts$1",null,')
+        .replace(/(\\+)"viz\.acts\/value-omission-v1\1",/g,'$1"viz.acts$1",{$1"format$1":$1"value-omission$1",$1"version$1":1},');
+      assert.notEqual(respelled,body);
+      db.prepare('UPDATE state SET body=? WHERE id=1').run(respelled);
+      if (!custody) update(s=>{
+        s.selected.readerKey=before.readerKey;
+        if (before.transition) s.selected.transition=before.transition;
+      });
+    },
+    earlierFormat:format=>format+'-v1',
+    namesReaderRecords:()=>JSON.parse(JSON.parse(read().selected.checkpoint.body).original.body).readerRecords,
     withoutInbox(check) {
       const before=read().inbox;
       update(s=>{s.inbox={};});

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Breaking: no public format, schema, key or code name ends in a version any more. A name is a plain name, and where a version is needed it is a number in a field of its own beside the name. No earlier name is kept as an alias.
+- Breaking: no format, schema, key or code name of ordered history, of the recent-acts and selection-changes replies, or of the Vega-Lite bridge ends in a version any more. A name is a plain name, and where a version is needed it is a number in a field of its own beside the name. No earlier name is kept as an alias. `FIELD_NAMESPACE_PREFIX` of `vizfootprint/data` is unchanged: a host stores it in its database, and it is a change of its own.
 
   | Where | Before | Now |
   |---|---|---|
@@ -10,26 +10,39 @@
   | the same | `'native-undo-v1'` | `format: 'native-undo', version: 1` |
   | the same | `'native-link-v1'` | `format: 'native-link', version: 1` |
   | `format` of a receiver passed to `openValueOmissionReader` or to a dashboard join | `'value-omission-v1'` | `format: 'value-omission', version: 1` |
-  | reader key of the ordinary reader | `["viz.acts/1", …]` | `["viz.acts", null, …]`, and the store declares `holds: { name: 'viz.acts', version: 1 }` |
-  | reader key of a `native-match` receiver | `["viz.acts/native-match-v1", …]` | `["viz.acts", {"format":"native-match","version":1}, …]` |
-  | reader key of a `native-undo` receiver | `["viz.acts/native-undo-v1", …]` | `["viz.acts", {"format":"native-undo","version":1}, …]` |
-  | reader key of a `native-link` receiver | `["viz.acts/native-link-v1", …]` | `["viz.acts", {"format":"native-link","version":1}, …]` |
-  | reader key of a `value-omission` receiver | `["viz.acts/value-omission-v1", …]` | `["viz.acts", {"format":"value-omission","version":1}, …]` |
   | `schema` of a recent-acts reply | `"viz.recent-acts/v1"` | `"schema":"viz.recent-acts","version":1` |
   | `schema` of a selection-changes reply | `"viz.selection-changes/v1"` | `"schema": "viz.selection-changes", "version": 1` |
   | `code` of a Vega-Lite bridge refusal | `'unsupported-in-bridge-v1'` | `'unsupported-in-bridge'` |
+  | the start of every reader key | five spellings | the table "Stored reader keys" below |
 
-  A `ReaderStore` now declares `holds: { name: 'viz.acts', version: 1 }`. Every ordered-history reader, and `openDashboardJoin`, refuses a store without that declaration before reading it, in words that say what to do. A receiver opened with an earlier format name, with no `version`, or with a version this release does not write is refused at open, in words that list the formats and versions this release writes. The 8,192-byte limit of each reply is unchanged, so a recent-acts reply has 9 bytes less room for acts and a selection-changes reply has 12 bytes less room for entries.
+  **Receivers.** A receiver states its format and the version of it that the receiving consumer decodes. Each door refuses at open, in words, a receiver it does not serve. For a format the door does not write, and an earlier name is one, the sentence lists the formats and versions that door writes: `native-match`, `native-undo` and `native-link` at `openHistoryReader`, `value-omission` at `openValueOmissionReader` and at a dashboard join. For a format the door writes, opened with no `version` or with another version, the sentence names that one format and the version to open it with.
 
-  The five reader keys are stored by a host: each is the key of a reader's position and receipts in its `ReaderStore`, and a column-history or dashboard-join host also stores it as `readerKey` in its custody record. This release reads none of them, and it never restarts or moves a stored position on its own. What a host must do for each:
+  **Replies.** The 8,192-byte limit of each reply is unchanged, so a recent-acts reply has 9 bytes less room for acts and a selection-changes reply has 12 bytes less room for entries.
 
-  - `viz.acts/1`: give the ordinary reader an empty store that declares `holds`, and start whatever received its acts empty as well; or stay on 2.19.
-  - `viz.acts/native-match-v1`: open the receiver with `format: 'native-match', version: 1` on an empty declared store, with an empty receiving inbox; or stay on 2.19.
-  - `viz.acts/native-undo-v1`: open the receiver with `format: 'native-undo', version: 1` on an empty declared store, with an empty receiving inbox; or stay on 2.19.
-  - `viz.acts/native-link-v1`: open the receiver with `format: 'native-link', version: 1` on an empty declared store, with an empty receiving inbox; or stay on 2.19.
-  - `viz.acts/value-omission-v1`: open the receiver with `format: 'value-omission', version: 1` on an empty declared store, with an empty receiving inbox; or stay on 2.19. A dashboard-join custody record that names this key or `viz.acts/1` makes `openDashboardJoin` answer `unavailable` for its stream; the host continues that stream by enrolling it again with `mode: 'create-source'` from an unused custody record.
+  **Stored reader keys.** A host stores reader keys. A key is the `key` its `ReaderStore` files a reader's position and receipts under, and a column-history host installs it beside its checkpoint pointer. Only the start of a key changed. Everything after the start is unchanged, and so is the record stored under the key.
 
-  A host that declares `holds` on a store that still keeps earlier records has said the store holds only version 1 records: the reader does not read the earlier ones and starts from the first act. Empty the store and the receiver first.
+  | Reader | An earlier key starts | The same key now starts |
+  |---|---|---|
+  | ordinary reader, column history | `["viz.acts/1",` | `["viz.acts",null,` |
+  | `native-match` receiver | `["viz.acts/native-match-v1",` | `["viz.acts",{"format":"native-match","version":1},` |
+  | `native-undo` receiver | `["viz.acts/native-undo-v1",` | `["viz.acts",{"format":"native-undo","version":1},` |
+  | `native-link` receiver | `["viz.acts/native-link-v1",` | `["viz.acts",{"format":"native-link","version":1},` |
+  | `value-omission` receiver | `["viz.acts/value-omission-v1",` | `["viz.acts",{"format":"value-omission","version":1},` |
+
+  To respell a key, replace the earlier start with the new start and keep the rest.
+
+  A reader finds its record only under its exact key, so after the upgrade a store that still has the earlier keys looks empty to the reader, and a reader that finds nothing starts from the first act. The checkpoint is what tells the two cases apart. A checkpoint body now names the reader records stored for its history, as `"readerRecords":{"name":"viz.acts","version":1}`, which makes a plain body 48 bytes longer and a column-history capsule 56 bytes longer. A body without the field was written by an earlier release, under the earlier keys. This release restores it, and then refuses every door that takes that history and a reader store in words and before the store is read (`openHistoryReader`, `openValueOmissionReader`, and `reopenColumnHistory`, which restores and opens its reader in one call), until the host says once what became of the stored reader records. A checkpoint taken while the history waits is still an earlier one. The host says it where it restores, in the options of `restoreOrderedHistory` or as the last argument of `reopenColumnHistory`:
+
+  - `earlierReaderRecords: 'moved'`: the host respelled every stored reader key as the table says, or its store keeps one record per connection and ignores the key. Each reader continues with exactly the acts it is owed, and an acceptance stored before the upgrade is still recognised.
+  - `earlierReaderRecords: 'dropped'`: the host deleted the stored reader records and emptied every receiver. Each reader starts from the first act.
+
+  The library cannot check either statement, because it finds a record only by its key. A host that says `'moved'` and did not respell its keys has made a false statement: its readers find nothing and deliver every act again from the first one, to receivers that already hold them. After the statement, the next checkpoint names its reader records, and the host restores that one with no statement. The statement is refused in words on a new history, on a checkpoint that already names its reader records, and with any other value, so it cannot stay in a host's code. A checkpoint that names reader records this release does not read is refused in words that say which it reads. A typed host is asked for nothing new: `ReaderStore` is the one `transaction` method it was in 2.19, and the option is optional.
+
+  Do not take a checkpoint written by this release back to 2.19. That release does not know the field, restores the checkpoint, looks under the earlier keys and delivers every act again.
+
+  **Dashboard join.** `openDashboardJoin` is new in this release, so no release wrote a custody record or a join checkpoint with an earlier reader key. Only a build made from unreleased source did. Such a host has one way forward, because a joined reader continues from the position its custody record fixes and this door has no start from the first act. It respells every reader key it wrote: the keys of the reader store, `key` inside each stored acceptance and each stored delivery, `readerKey` in the custody record, and the two reader keys in the `transition` of a successor. Then it opens the join with `earlierReaderRecords: 'moved'`, each time it opens with that checkpoint, until its custody record holds a checkpoint taken after the statement, which names its reader records. Without the statement the join is refused in words before the store or the custody record is read, and `'dropped'` is refused in words as well. So is a custody record that still names an earlier reader key.
+
+  **No store.** A reader door or `openDashboardJoin` that is given no reader store, or one without a `transaction` method, is refused at open in words that say what a store is. `openDashboardJoin` rejects with each sentence named in this entry. Every other refusal of that door is still `unavailable`.
 
 - Newly enrolled Viz dashboards can opt into `openDashboardJoin` from `vizfootprint/session`. A trusted host with one exclusive writer can continue an already-drained reader across a supported additive join that adds a table with explicit columns, a relation, a grouped analysis, and a view. The successor reopens at the same witnessed position. The host owns the durable checkpoint, exclusive inbox reservation, exact page application and acknowledgement recovery. A pending page must drain under its original owner before cutover. This route is for sequential hosts with prospective enrollment.
 

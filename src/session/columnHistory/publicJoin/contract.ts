@@ -57,6 +57,15 @@ export interface DashboardJoinHost extends JoinHost {
   applyPage(selection: DashboardJoinSelection, delivery: Readonly<OrdinaryApplication>): Promise<boolean>;
 }
 
+interface RespelledKeys {
+  /**
+   * Said once, with a checkpoint written before reader keys were spelled as this release spells them:
+   * every stored reader key was respelled as the table "Stored reader keys" in CHANGELOG.md says.
+   * Refused in words with any other checkpoint and any other value. See `publicJoin/README.md`.
+   */
+  readonly earlierReaderRecords?: 'moved';
+}
+
 interface OpenOptions {
   readonly definition: DashboardDef;
   readonly identity: StreamIdentity;
@@ -65,8 +74,8 @@ interface OpenOptions {
 
 export type DashboardJoinOptions = Readonly<OpenOptions & (
   | {mode: 'create-source'; inboxId: string}
-  | {mode: 'reopen-source'; checkpoint: Checkpoint}
-  | {mode: 'reopen-successor'; checkpoint: Checkpoint; receiver: JoinedReceiver}
+  | ({mode: 'reopen-source'; checkpoint: Checkpoint} & RespelledKeys)
+  | ({mode: 'reopen-successor'; checkpoint: Checkpoint; receiver: JoinedReceiver} & RespelledKeys)
 )>;
 
 export type DashboardJoinApplication = OrdinaryApplication;

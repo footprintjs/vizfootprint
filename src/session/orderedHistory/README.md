@@ -17,28 +17,44 @@ With the normal dependencies installed, run `npm run build` and `node test/order
 
 ## Names and versions
 
-A format, schema or key name is a plain name. Where a version is needed, it is a number in a field of its own beside the name. `../formatNames.ts` declares each name once with the version of its current shape, and every writer and reader in this package takes both from it. A later shape changes that number and no name.
+A format, schema or key name is a plain name. Where a version is needed, it is a number in a field of its own beside the name. `../formatNames.ts` declares each name of ordered history once with the version of its current shape, and every writer and reader of these names takes both from it. A later shape changes that number and no name.
 
 | Name | Its version is | Where a host meets it |
 |---|---|---|
-| `viz.acts` | `holds.version` on the reader store | first piece of every reader key |
+| `viz.acts` | `readerRecords.version` in the checkpoint body | first piece of every reader key |
 | `native-match`, `native-undo`, `native-link`, `value-omission` | `version` beside `format` on the receiver | second piece of that partition's reader key |
 | `viz.recent-acts`, `viz.selection-changes` | `version` beside `schema` | the first two fields of every reply |
 
-The store says what its records are:
+A reader key is the JSON text of ten pieces: `"viz.acts"`, the partition, then stream, generation, lineage, dashboard revision, data revision, reader, policy revision and filter revision (`null` without a filter). The partition is `null` for the ordinary reader and `{"format":"native-match","version":1}` for a receiver of that format.
+
+A receiver states its format and the version of it that the receiving consumer decodes. Each door refuses at open, in words, a receiver it does not serve. For a format the door does not write, the sentence lists the formats and versions that door writes. For a format it writes, opened with no version or with another version, the sentence names that format and the version to open it with.
+
+A reader store is one method:
 
 ```ts
 const store: ReaderStore = {
-  holds: { name: 'viz.acts', version: 1 },
-  transaction(key, apply) { return host.serialized(key, apply); },
+    transaction(key, apply) { return host.serialized(key, apply); },
 };
 ```
 
-Write the name and the number in the host. This package does not export them, because they describe the data in the store and not the release that runs. A reader finds a record only under its exact key, so a store written under another name or version would look empty, and the reader would start again from the first act. Every reader therefore refuses, before it reads anything, a store that does not declare `holds: { name: 'viz.acts', version: 1 }`, and the refusal says what to do. Records written under another name or version are not read. Give such a reader an empty store that carries the declaration, and start whatever received its acts empty as well.
+A door that is given no store, or one without a `transaction` method, is refused in words.
 
-A reader key is the JSON text of ten pieces: `"viz.acts"`, the partition, then stream, generation, lineage, dashboard revision, data revision, reader, policy revision and filter revision (`null` without a filter). The partition is `null` for the ordinary reader and `{"format":"native-match","version":1}` for a receiver of that format.
+### Reader records stored under an earlier key spelling
 
-A receiver states its format and the version of it that the receiving consumer decodes. A format this reader does not write, a missing version or another version is refused at open, in words that list the formats and versions this reader writes.
+A reader finds its record only under its exact key. A key holds the history's lineage, and only a checkpoint carries a lineage from one process to the next, so a stored record is found again only after a restore. The checkpoint is therefore where this package learns which spelling the host's store was written under: its body names the reader records stored for its history, as `"readerRecords":{"name":"viz.acts","version":1}`. A body without the field was written by a release that spelled reader keys in another way. A reader opened on it without a check would look under the new spelling, find nothing and deliver every act again.
+
+A history restored from such a checkpoint waits. Every door that takes it and a reader store refuses in words before the store is read, and a checkpoint taken while it waits is still an earlier one. The host says once, where it restores, what became of the stored records:
+
+```ts
+// The host respelled its stored keys as the table "Stored reader keys" in CHANGELOG.md says,
+// or its store keeps one record per connection and ignores the key.
+const history = await restoreOrderedHistory(create, identity, pointer.body, pointer.sha256,
+    { earlierReaderRecords: 'moved' });
+const reader = openHistoryReader(history, store, current);   // continues from its stored position
+host.installPointer(await history.checkpoint());             // names its reader records: restore it with no option
+```
+
+`'dropped'` says that the stored reader records were deleted and every receiver was emptied. Each reader then starts from the first act. This package cannot check either statement, because it finds a record only by its key. A host that says `'moved'` and did not respell its keys gets readers that find nothing and deliver every act again from the first one. The statement is refused in words on a new history, on a checkpoint that already names its reader records, and with any other value, so it does not stay in a host's code. `reopenColumnHistory` takes the same statement as its last argument. A dashboard join takes only `'moved'` (see `../columnHistory/publicJoin/README.md`).
 
 ## Same-page selection reversal
 

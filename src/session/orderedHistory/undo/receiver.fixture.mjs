@@ -100,7 +100,7 @@ class ReceiverHost {
       this.#bindings.set(endpoint, binding);
       return true;
     };
-    const store = { holds: { name: 'viz.acts', version: 1 }, transaction: (key, run) => {
+    const store = { transaction: (key, run) => {
       if (!undo && !binding) assert.ok(bindReader(key), 'ordinary reader binding unavailable');
       assert.equal(key, binding?.key);
       const before = this.#db.prepare('SELECT revision,state FROM reader WHERE key=?').get(key);

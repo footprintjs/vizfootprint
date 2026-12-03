@@ -38,7 +38,7 @@ export function host() {
       checkGrant?.();
       return currentGrant;
     },
-    store: { holds: { name: 'viz.acts', version: 1 }, transaction(key, effect) {
+    store: { transaction(key, effect) {
       return effect({
         read: () => structuredClone(states.get(key)),
         write: state => states.set(key, structuredClone(state)),

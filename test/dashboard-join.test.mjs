@@ -41,13 +41,23 @@ it('reopens the exact applied prefix and joined suffix without duplicate applica
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
 
-it('refuses a durable host state written before the reader-key rename, and neither restarts nor moves its position', async () => {
+it('holds a durable state written before the public-name change until the host says its keys were respelled, then continues it', async () => {
   const dir=mkdtempSync(join(tmpdir(),'viz-join-earlier-keys-'));
   try {
+    // A source: refused in words, then respelled and continued, and its join published.
     const path=join(dir,'earlier.sqlite');
-    for (const stage of ['first','drain','earlierKeys']) await phase(path,stage);
+    for (const stage of ['first','drain','earlierSource','handoff','append','send','recover']) await phase(path,stage);
+    // A published successor: the same, and the rest of its life needs no statement.
     const published=join(dir,'earlier-successor.sqlite');
-    for (const stage of ['first','drain','immediate','earlierSuccessorKeys']) await phase(published,stage);
+    for (const stage of ['first','drain','immediate','earlierSuccessor','append','send','recover']) await phase(published,stage);
+  } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+it('says in words what the door can know before it reads custody', async () => {
+  const dir=mkdtempSync(join(tmpdir(),'viz-join-words-'));
+  try {
+    const path=join(dir,'words.sqlite');
+    for (const stage of ['first','refuseInWords']) await phase(path,stage);
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
 

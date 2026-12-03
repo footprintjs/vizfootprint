@@ -125,6 +125,7 @@ export { grantPathEventOrigins } from './orderedHistory/pathOrigin/grant.js';
 export type { PathEventOriginGrant } from './orderedHistory/pathOrigin/grant.js';
 export { openOrderedHistory, restoreOrderedHistory, ORDERED_ACT_KINDS } from './orderedHistory/journal.js';
 export type { OrderedHistory, OrderedActKind, Checkpoint, OrderedHistoryOptions, OrderedHistoryOpenOptions, OrderedHistoryRestoreOptions } from './orderedHistory/journal.js';
+export type { EarlierReaderRecords, EarlierReaderRecordsStatement } from './orderedHistory/readerRecords.js';
 export { openHistoryReader, openValueOmissionReader } from './orderedHistory/reader.js';
 export type { HistoryGrant, ReaderState, ReaderStore, ReaderTransaction } from './orderedHistory/reader.js';
 export type { NativeLinkConsumer, NativeMatchConsumer, NativeUndoConsumer, ValueOmissionConsumer } from './orderedHistory/receivers.js';

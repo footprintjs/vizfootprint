@@ -188,7 +188,7 @@ it('refuses an unbound protected partition before the reader can issue', () => {
   const receiver={};
   const openPartition=vi.fn(()=>false);
   const consumer={format:'native-link',version:1,receiver,currentReceiver:()=>receiver,openPartition,hasApplied:()=>false};
-  const store={holds:{name:'viz.acts',version:1},transaction:vi.fn()};
+  const store={transaction:vi.fn()};
   expect(()=>openHistoryReader(history,store,()=>grant,undefined,consumer))
     .toThrow('native link consumer or store partition unavailable');
   expect(openPartition).toHaveBeenCalledTimes(1);

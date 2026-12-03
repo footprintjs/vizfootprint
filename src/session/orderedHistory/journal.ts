@@ -10,6 +10,8 @@ import { attach, complete, completeNative, hydrateNavigation, bookmarkCounter, t
 import { restoreNavigation } from './navigation.js';
 import { SIDE_ACT_KINDS, type Entry, type StreamIdentity } from './types.js';
 import { nativeEntries, nativeHistoryOwners } from './nativeEntries.js';
+import { ACTS_RECORDS } from '../formatNames.js';
+import { awaitStatement, refuseStatementOnNewHistory, RESTORE_REFUSALS, ruleReaderRecords, type EarlierReaderRecordsStatement } from './readerRecords.js';
 
 const CLEARED_KIND = 'clear';
 const UNCLASSIFIED_COMMIT_KIND = 'commit';
@@ -28,7 +30,7 @@ export async function digest(body: string): Promise<string> {
 
 export interface OrderedHistoryOptions { readonly nativeUndo?: true }
 export interface OrderedHistoryOpenOptions extends OrderedHistoryOptions { readonly pathEventOrigins?: true }
-export interface OrderedHistoryRestoreOptions extends OrderedHistoryOptions { readonly pathEventOrigins?: OriginPointer }
+export interface OrderedHistoryRestoreOptions extends OrderedHistoryOptions, EarlierReaderRecordsStatement { readonly pathEventOrigins?: OriginPointer }
 
 function projectAct(log: InteractionSession['log'], row: Entry | undefined) {
   if (!row) return undefined;
@@ -47,7 +49,8 @@ function projectAct(log: InteractionSession['log'], row: Entry | undefined) {
     viewId:r.viewId, field:r.field, value:r.value, by:r.cause.requestedBy, computedBy:r.cause.computedBy };
 }
 
-function open(session: InteractionSession, identity: StreamIdentity, rows: Entry[], lineage: string, nativeUndo: boolean, origins?: OriginRecorder) {
+function open(session: InteractionSession, identity: StreamIdentity, rows: Entry[], lineage: string, nativeUndo: boolean, origins?: OriginRecorder,
+  waiting = false) {
   for (const key of ['stream', 'generation', 'dataRevision'] as const) {
     if (typeof identity[key] !== 'string' || !identity[key].length || identity[key].length > 256) throw new Error('invalid stream identity');
   }
@@ -72,13 +75,15 @@ function open(session: InteractionSession, identity: StreamIdentity, rows: Entry
       const bookmarks = session.bookmarks();
       const counter = validateBookmarkCounter((session as InteractionSession & NativeNavigation)[bookmarkCounter], rows, bookmarks);
       const profile = origins ? {version:4, originPrefix:origins.prefix, nativeUndo} : {version:nativeUndo ? 3 : 2};
-      const body = JSON.stringify({...profile, bookmarkCounter:counter, lineage, ...scope, dashboardRevision:session.revision, log:serializeLog(records),
+      // A history that still waits for the host's statement writes the body it was restored from: no reader records named.
+      const body = JSON.stringify({...profile, ...(waiting ? {} : {readerRecords:ACTS_RECORDS}), bookmarkCounter:counter, lineage, ...scope, dashboardRevision:session.revision, log:serializeLog(records),
         entries:origins ? origins.pairs.serialize(rows) : rows, gaps:session.gaps(), bookmarks, head:nav.head, cursor:nav.cursor});
       const sha256 = await digest(body);
       if (origins && !origins.eligible) throw new Error('path-origin recording is incomplete');
       return {body, sha256};
     },
   };
+  if (waiting) awaitStatement(history);
   nativeEntries.set(history, rows);
   nativeHistoryOwners.set(history, Object.freeze({
     session, log, entries: rows, lineage, identity: scope, witness,
@@ -94,6 +99,7 @@ export function openOrderedHistory(session: InteractionSession, identity: Stream
   if (session.log.records.length || session.gaps().length || session.bookmarks().length || !(hydrateNavigation in session)) {
     throw new Error('ordered history requires a fresh native session');
   }
+  refuseStatementOnNewHistory(options);
   return open(session, identity, [], crypto.randomUUID(), options?.nativeUndo === true,
     options?.pathEventOrigins === true ? new OriginRecorder(0) : undefined);
 }
@@ -101,7 +107,8 @@ export function openOrderedHistory(session: InteractionSession, identity: Stream
 /** The expected digest and identity come from the host's committed checkpoint pointer. */
 export async function restoreOrderedHistory(create: () => InteractionSession, identity: StreamIdentity,
   body: string, trustedDigest: string, options?: OrderedHistoryRestoreOptions): Promise<OrderedHistory> {
-  return restore(create, identity, body, trustedDigest, undefined, options?.nativeUndo === true, options?.pathEventOrigins);
+  return restore(create, identity, body, trustedDigest, undefined, options?.nativeUndo === true, options?.pathEventOrigins,
+    options?.earlierReaderRecords);
 }
 
 /** The column profile has already verified the only source/target data and definition delta. */
@@ -111,12 +118,15 @@ export function restoreVerifiedColumnHistory(create: () => InteractionSession, s
 }
 
 async function restore(create: () => InteractionSession, identity: StreamIdentity, body: string, trustedDigest: string,
-  successor?: { identity: StreamIdentity; dashboardRevision: string }, nativeUndo = false, pointer?: OriginPointer): Promise<OrderedHistory> {
+  successor?: { identity: StreamIdentity; dashboardRevision: string }, nativeUndo = false, pointer?: OriginPointer,
+  statement?: unknown): Promise<OrderedHistory> {
   if (await digest(body) !== trustedDigest) throw new Error('checkpoint digest mismatch');
   const data = JSON.parse(body);
   if (data.version === 1) throw new Error('version 1 checkpoint lacks the dashboard bookmark allocation counter');
   if ((data.version !== 2 && !(nativeUndo && data.version === 3) && !(pointer && data.version === 4)) || data.stream !== identity.stream || data.generation !== identity.generation ||
       data.dataRevision !== identity.dataRevision) throw new Error('checkpoint identity mismatch');
+  const ruling = ruleReaderRecords(data, statement);
+  if (ruling !== 'ready' && ruling !== 'waiting') throw new Error(RESTORE_REFUSALS[ruling]);
   const counter = validateBookmarkCounter(data.bookmarkCounter, data.entries, data.bookmarks);
   const records = deserializeLog(data.log);
   if (typeof data.lineage !== 'string' || data.lineage.length !== 36) throw new Error('checkpoint lineage missing');
@@ -134,5 +144,5 @@ async function restore(create: () => InteractionSession, identity: StreamIdentit
   for (const gap of data.gaps) session.gapLedger.file(gap.code, gap.op, gap.detail, gap.target);
   const restored = session.restoreBookmarks(data.bookmarks);
   if (restored.refused.length || restored.reidentified.length || restored.restored.length !== data.bookmarks.length) throw new Error('incomplete bookmark restore');
-  return open(session, successor?.identity ?? identity, rows, data.lineage, nativeUndo, origins?.recorder);
+  return open(session, successor?.identity ?? identity, rows, data.lineage, nativeUndo, origins?.recorder, ruling === 'waiting');
 }

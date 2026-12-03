@@ -10,7 +10,9 @@ import { openOmissionProjection, type OmissionSpan, type ValueOmissionGrant } fr
 import { bindOmissionJoin, type OmissionJoinCustody } from './valueOmission/joinAdmission.js';
 import { historyReaderKey } from './readerKey.js';
 import type { Consumer, ServingConsumer, ValueOmissionConsumer } from './receivers.js';
-import { receiverRefusal, storeRefusal } from './versionRefusal.js';
+import { HISTORY_READER_FORMATS, OMISSION_READER_FORMATS, receiverRefusal, storeRefusal } from './versionRefusal.js';
+import { waitingRefusal } from './readerRecords.js';
+import type { ReceiverFormat } from '../formatNames.js';
 import type { Acceptance, Disclosure, OrdinaryApplication, OrdinarySpan, Page, Position, ReaderState, ReaderStore, ReversalSpan, Window } from './readerStore.js';
 
 export type { OrdinaryApplication, ReaderState, ReaderStore, ReaderTransaction } from './readerStore.js';
@@ -96,22 +98,19 @@ export type OrdinaryReaderCut = Readonly<Position & { key: string; reader: strin
 
 export function openHistoryReader(history: OrderedHistory, store: ReaderStore, current: () => HistoryGrant | undefined,
   filter?: { readonly revision: string; isOwn(act: Readonly<Act>): boolean }, consumer?: Consumer) {
-  return openReader(history, store, current, filter, consumer).reader;
+  return openReader(HISTORY_READER_FORMATS, history, store, current, filter, consumer).reader;
 }
 
 /** Standalone enrollment on an exact native history. A new partition starts at genesis. */
 export function openValueOmissionReader(history: OrderedHistory, store: ReaderStore,
   current: () => ValueOmissionGrant | undefined, consumer: ValueOmissionConsumer) {
-  const refusal = receiverRefusal(consumer);
-  if (refusal) throw new Error(refusal);
-  if (consumer.format !== 'value-omission') throw new Error('value omission receiver format unavailable');
-  return openReader(history, store, current, undefined, consumer).reader;
+  return openReader(OMISSION_READER_FORMATS, history, store, current, undefined, consumer, undefined, undefined, true).reader;
 }
 
 // Called inside the verified join owner's host gate after durable publication.
 export function openJoinedValueOmissionReader(history: OrderedHistory, store: ReaderStore,
   current: () => ValueOmissionGrant | undefined, consumer: ValueOmissionConsumer, custody: OmissionJoinCustody, recovery: OrdinaryRecovery) {
-  const {reader, pendingApplication} = openReader(history, store, current, undefined, consumer, recovery, custody);
+  const {reader, pendingApplication} = openReader(OMISSION_READER_FORMATS, history, store, current, undefined, consumer, recovery, custody);
   return {...reader, pendingApplication};
 }
 
@@ -125,13 +124,17 @@ export interface OrdinaryRecovery {
 /** Trusted host enrollment. The ordinary reader's public shape stays the same. */
 export function openOrdinaryCutReader(history: OrderedHistory, store: ReaderStore, current: () => HistoryGrant | undefined,
   recovery?: OrdinaryRecovery) {
-  return openReader(history, store, current, undefined, undefined, recovery);
+  return openReader(HISTORY_READER_FORMATS, history, store, current, undefined, undefined, recovery);
 }
 
-function openReader(history: OrderedHistory, store: ReaderStore, current: () => HistoryGrant | ValueOmissionGrant | undefined,
+/** `accepts` is the door's own list of receiver formats. A door that must have a receiver says so with `needsReceiver`. */
+function openReader(accepts: readonly ReceiverFormat[], history: OrderedHistory, store: ReaderStore,
+  current: () => HistoryGrant | ValueOmissionGrant | undefined,
   filter?: { readonly revision: string; isOwn(act: Readonly<Act>): boolean }, consumer?: ServingConsumer,
-  recovery?: OrdinaryRecovery, joinCustody?: OmissionJoinCustody) {
-  const refusal = storeRefusal(store) ?? (consumer && receiverRefusal(consumer));
+  recovery?: OrdinaryRecovery, joinCustody?: OmissionJoinCustody, needsReceiver = false) {
+  // In words, and before the store is touched: a history that waits for the host's statement, no store, a receiver this door does not serve.
+  const refusal = waitingRefusal(history) ?? storeRefusal(store) ??
+    (consumer || needsReceiver ? receiverRefusal(consumer, accepts) : undefined);
   if (refusal) throw new Error(refusal);
   const linkEnabled = consumer?.format === 'native-link';
   const linkOwner = linkEnabled ? nativeHistoryOwners.get(history) : undefined;

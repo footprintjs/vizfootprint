@@ -6,6 +6,7 @@ import { canAllocate, canReserveCommits, canRestoreRecordIds } from './allocatio
 import type { Cause } from '../../cause/index.js';
 import { openOrderedHistory, type Checkpoint, type OrderedHistory } from '../orderedHistory/journal.js';
 import type { StreamIdentity } from '../orderedHistory/types.js';
+import type { EarlierReaderRecordsStatement } from '../orderedHistory/readerRecords.js';
 import { inlineCheckpointProfile, reopenNative } from './checkpoint.js';
 import { ownContinuity, unavailable, type ColumnHistoryReader, type ColumnHistoryPublication, type ColumnHistoryTicket } from './continuity.js';
 import { copyData, fixedInlineProfile, MAX_HISTORY, MAX_ROWS, requireProof, verifyAddedColumn, type AddedCell, type FixedProfile } from './profile.js';
@@ -101,10 +102,15 @@ export function openColumnHistory(definition: DashboardDef, identity: StreamIden
   return ownedHistory(profile, dashboard, openOrderedHistory(dashboard.createSession(), identity), options);
 }
 
-/** The capsule and expected digest must come from the host's trusted durable serving pointer. */
-export async function reopenColumnHistory(definition: DashboardDef, identity: StreamIdentity, options: ColumnHistoryReader, capsule: Checkpoint) {
+/**
+ * The capsule and expected digest must come from the host's trusted durable serving pointer.
+ * `restored` carries the one statement a checkpoint written before this release's reader keys needs.
+ */
+export async function reopenColumnHistory(definition: DashboardDef, identity: StreamIdentity, options: ColumnHistoryReader, capsule: Checkpoint,
+  restored?: EarlierReaderRecordsStatement) {
   const profile = fixedInlineProfile(definition);
   const dashboard = buildDashboard(profile.def);
   const detachedIdentity = Object.freeze(copyData(identity)) as unknown as StreamIdentity;
-  return ownedHistory(profile, dashboard, await reopenNative(inlineCheckpointProfile(profile), dashboard, detachedIdentity, capsule), options);
+  return ownedHistory(profile, dashboard, await reopenNative(inlineCheckpointProfile(profile), dashboard, detachedIdentity, capsule,
+    restored?.earlierReaderRecords), options);
 }

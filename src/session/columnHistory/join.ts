@@ -129,10 +129,11 @@ export function openJoinHistory(definition: DashboardDef, identity: StreamIdenti
   return ownJoin(profile, openOrderedHistory(buildDashboard(profile.def).createSession(), identity), host);
 }
 
-export async function reopenJoinHistory(definition: DashboardDef, identity: StreamIdentity, host: JoinHost, capsule: Checkpoint, expectedReaderKey?: string) {
+export async function reopenJoinHistory(definition: DashboardDef, identity: StreamIdentity, host: JoinHost, capsule: Checkpoint, expectedReaderKey?: string,
+  moved?: 'moved') {
   const profile = joinProfile(definition);
   const detachedIdentity = Object.freeze(copyData(identity)) as unknown as StreamIdentity;
-  const history = await reopenNative(profile.proof, buildDashboard(profile.def), detachedIdentity, capsule);
+  const history = await reopenNative(profile.proof, buildDashboard(profile.def), detachedIdentity, capsule, moved);
   if (expectedReaderKey !== undefined) {
     const grant = host.current();
     requireProof(grant && historyReaderKey(history, grant.reader, grant.revision) === expectedReaderKey);
@@ -142,7 +143,7 @@ export async function reopenJoinHistory(definition: DashboardDef, identity: Stre
 
 /** The host opens the native capsule selected by its exact durable join transition. */
 export function reopenJoinWithOmission(definition: DashboardDef, identity: StreamIdentity, host: JoinHost,
-  capsule: Checkpoint, receiver: JoinedReceiver) {
+  capsule: Checkpoint, receiver: JoinedReceiver, moved?: 'moved') {
   const {custody, consumer, current, currentCheckpoint} = receiver;
   const {transitionId} = custody.transition;
   const endpoint = consumer.receiver;
@@ -160,7 +161,7 @@ export function reopenJoinWithOmission(definition: DashboardDef, identity: Strea
     const profile = joinProfile(definition);
     requireProof(profile.addition);
     const detachedIdentity = Object.freeze(copyData(identity)) as unknown as StreamIdentity;
-    const history = await reopenNative(profile.proof, buildDashboard(profile.def), detachedIdentity, {body,sha256});
+    const history = await reopenNative(profile.proof, buildDashboard(profile.def), detachedIdentity, {body,sha256}, moved);
     requireProof(custody.transition.transitionId === transitionId && consumer.receiver === endpoint &&
       isCurrent());
     const reader = joinedReceiver(history, host, {custody,consumer,current}, isCurrent);

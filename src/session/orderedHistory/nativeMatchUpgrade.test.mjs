@@ -38,7 +38,7 @@ function storage() {
   function requireActive(key) {
     if (retired.has(key)) throw Error('legacy reader partition retired');
   }
-  function storeFor(bound) { return { holds: { name: 'viz.acts', version: 1 }, transaction(key, fn) {
+  function storeFor(bound) { return { transaction(key, fn) {
     requireActive(key);
     const row = structuredClone(slots.get(key) ?? {receipts:{}});
     const result = fn({
@@ -187,7 +187,7 @@ describe('host-negotiated match reader upgrade', () => {
     const reopened=current.openHistoryReader(fresh,db,grant(fresh),undefined,capable);
     expect(reopened.accept(id)).toBe('accepted');
     expect(position()).toBe(1);
-    expect(() => current.openHistoryReader(fresh,db,grant(fresh),undefined,{format:'unknown',openPartition:()=>true})).toThrow("This reader does not write the receiver's format.");
+    expect(() => current.openHistoryReader(fresh,db,grant(fresh),undefined,{format:'unknown',openPartition:()=>true})).toThrow("This door does not write the receiver's format. It writes: native-match version 1, native-undo version 1, native-link version 1.");
   });
 });
 

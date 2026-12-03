@@ -28,7 +28,7 @@ export function host(data = {keys:{}, inbox:{}, receipts:{}, versions:{}, pointe
     const history = native(data.checkpoint);
     return position === 0 ? history.lineage : history.entries[position - 1]?.witness;
   };
-  const store = { holds: { name: 'viz.acts', version: 1 }, transaction(key,effect) {
+  const store = { transaction(key,effect) {
     if (!current()) throw Error('stale holder');
     const result = effect({
       read: () => structuredClone(data.keys[key]),

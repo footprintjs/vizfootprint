@@ -23,7 +23,6 @@ function database(initial = []) {
   const records = new Map(structuredClone(initial));
   return {
     snapshot: () => structuredClone([...records]),
-    holds: { name: 'viz.acts', version: 1 },
     transaction(key, run) {
       const row = records.get(key) ?? { state: undefined, receipts: {} };
       return run({

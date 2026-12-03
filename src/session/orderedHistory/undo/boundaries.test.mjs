@@ -16,7 +16,7 @@ function readerControls(history) {
     proofIdentity: 'current', allows: () => true };
   const state = { afterCommit: () => {}, disclose: () => true, current: true, applied: () => true };
   const grant = Object.defineProperty(baseGrant, 'discloseNativeUndo', { get: () => state.disclose() });
-  const store = { holds: { name: 'viz.acts', version: 1 }, transaction(key, operation) {
+  const store = { transaction(key, operation) {
     const result = memory.transaction(key, operation);
     state.afterCommit();
     return result;

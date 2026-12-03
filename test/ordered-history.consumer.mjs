@@ -36,7 +36,7 @@ const refused = {status:'unavailable'};
 // Synchronous atomic replacement for this single-writer fixture, shared by the two processes.
 // Production hosts supply their own serialized transaction with crash-durable commits.
 let interrupt;
-const store = { holds: { name: 'viz.acts', version: 1 }, transaction(key, operation) {
+const store = { transaction(key, operation) {
   const file=path('readers'), data=existsSync(file)?read(file):{};
   const slot=data[key]??={receipts:{}};
   const result=operation({read:()=>slot.state,write:state=>{slot.state=state;},

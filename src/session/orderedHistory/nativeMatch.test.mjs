@@ -15,7 +15,7 @@ function consumer() {
   const receiver = {};
   const inbox = new Map();
   const apply = body => inbox.set(JSON.parse(body).delivery,body);
-  const store = {holds:{name:'viz.acts',version:1},transaction(key, fn) { return fn({
+  const store = {transaction(key, fn) { return fn({
     read: () => rows.get(key), write: state => rows.set(key,state),
     accepted: id => receipts.get(key + id),
     rememberAcceptance: (id,receipt) => receipts.set(key + id,receipt),

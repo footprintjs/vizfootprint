@@ -29,7 +29,6 @@ export function memoryStore(initial = []) {
   const rows = new Map(structuredClone(initial));
   return {
     snapshot: () => structuredClone([...rows]),
-    holds: { name: 'viz.acts', version: 1 },
     transaction(key, operation) {
       const row = rows.get(key) ?? { state: undefined, receipts: {} };
       return operation({
@@ -145,9 +144,9 @@ export async function nativeAndPages() {
   assert.deepEqual(withoutId(getPage(v2.history, {mode: 'ordinary'})), withoutId(ordinary));
   assert.equal(JSON.parse((await v2.history.checkpoint()).body).version, 2);
   assert.throws(() => bind(v2.history, memoryStore()), /partition unavailable/);
-  const unmodifiedV2 = await v2.history.checkpoint();
+  const unmodified = await v2.history.checkpoint();
   await assert.rejects(restoreOrderedHistory(create, identity, checkpoint.body, checkpoint.sha256), /identity mismatch/);
-  const promoted = await restoreOrderedHistory(create, identity, unmodifiedV2.body, unmodifiedV2.sha256, optIn);
+  const promoted = await restoreOrderedHistory(create, identity, unmodified.body, unmodified.sha256, optIn);
   const twice = await reopen(await reopen(positive.history));
   assert.equal(twice.session.log.records.at(-1).cause.replayed, true);
   for (const history of [positive.history, twice]) {

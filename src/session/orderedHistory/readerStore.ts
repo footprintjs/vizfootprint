@@ -1,4 +1,3 @@
-import type { ACTS_RECORDS } from '../formatNames.js';
 import type { OmissionSpan } from './valueOmission/projection.js';
 
 export type ReversalSpan = { fromAnchor: string; throughAnchor: string };
@@ -17,9 +16,6 @@ export interface ReaderTransaction {
   rememberAcceptance(delivery: string, receipt: Acceptance): void;
 }
 export interface ReaderStore {
-  /** What this store's records were written as. The host writes the name and the number itself,
-   * because they describe its stored data and not the release it runs. A reader refuses any other declaration. */
-  readonly holds: typeof ACTS_RECORDS;
   /** Linearizable per key. On error roll back. Commit durably before returning. */
   transaction<T>(key: string, apply: (transaction: ReaderTransaction) => T): T;
 }

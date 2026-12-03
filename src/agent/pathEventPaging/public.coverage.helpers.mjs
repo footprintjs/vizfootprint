@@ -45,7 +45,7 @@ export async function fixture(count, cap = 16000, fields = {}) {
   let grant = Object.freeze({ session, reader: 'reader', revision: '1', overviewPartSizes: true, pathEvents: true });
   const current = () => grant;
   const storeState = { value: undefined };
-  const store = { holds: { name: 'viz.acts', version: 1 }, transaction: (_key, task) => task({
+  const store = { transaction: (_key, task) => task({
     read: () => storeState.value, write: next => { storeState.value = structuredClone(next); },
     accepted: () => undefined, rememberAcceptance: () => {},
   }) };
