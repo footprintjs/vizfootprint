@@ -423,6 +423,34 @@ a refusal nobody could explain), and the key stays **absent** when nothing was
 declined, so a graph judged by no reach projects exactly as it did before the
 key existed. The chart editor is what shows it (`../editor/README.md`).
 
+### Law 1 again: what a selection reaches, and how many rows a linked chart keeps
+
+The session states three keys at the cursor that the map used to drop:
+`SelectionInfo.reaches` (each chart a selection's links send it to, with the
+response and how it arrived), `ClearedSelectionInfo.released` (the charts a
+clear let go) and `ViewInfo.rowCount` (the rows a chart keeps under the filters
+that reach it, the number `viewQuery` counts). `linkedView.ts` carries them onto
+`SelectionView.reaches`, `SelectionView.released` and `ViewView.rowCount`
+through the one pair of mappers both hosts use (`mapSelections`, `mapViews`).
+
+```ts
+state.selections[0].reaches; // [{ view: 'B', response: 'filter', how: 'direct' }, …]
+state.views.find((v) => v.viewId === 'B')!.rowCount; // 7
+```
+
+The same rules as `mapDeclined`: a `reaches` entry is kept when its chart,
+response and way in are whole, a malformed `held` or `label` drops only itself,
+`rowCount` must be a whole number at or above zero, and a key with nothing left
+is absent (never `[]`). Every field is read as an own property, so a
+`__proto__` key on the wire is not data. These keys are OPTIONAL, unlike the
+checklist's fourth point: their absence is the session's own answer (no filter
+reaches the chart; the selection reaches nothing), not an older wire.
+
+No component reads them yet; the screen draws what it drew before. On the
+polled host they arrive only where the server sends them: the demo's
+`/api/state` serves `views` and `activeSelections` whole, and does not serve
+`clearedSelections`.
+
 ---
 
 ## Adding a field to `SessionViewState` — the checklist

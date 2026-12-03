@@ -161,6 +161,14 @@ export interface ViewView {
    */
   readonly silent?: ViewSilenceView;
   readonly mounted: boolean;
+  /**
+   * Rows this chart keeps under the filters that reach it; absent when no
+   * filter reaches it or it could not be read — the session's own count
+   * (`ViewInfo.rowCount`, `src/session/types.ts`), carried when it is a whole
+   * number at or above zero (`linkedView.ts` · `rowCountOf`), absent on an
+   * older wire. No component reads it yet.
+   */
+  readonly rowCount?: number;
   /** The current channel→field visual-encoding map at the cursor (the `reencode` fold; UI-0). */
   readonly encoding: Readonly<Record<string, string>>;
   /*
@@ -302,6 +310,34 @@ export interface SelectionView {
    * `narrowedFor`, never both. Never inferred by the adapter from rows.
    */
   readonly travelled?: Readonly<Record<string, TravelledAtView>>;
+  /**
+   * THE CHARTS THIS SELECTION'S LINKS REACH — the session's own list
+   * (`SelectionInfo.reaches`), in the definition's view order: each chart, the
+   * response the link sends and how the selection arrived. Sent by the link;
+   * whether a chart draws it is not recorded. One hop. Carried entry by entry,
+   * each only when whole (`linkedView.ts` · `reachesOf`); absent when the
+   * session listed none, and on an older wire. No component reads it yet.
+   */
+  readonly reaches?: readonly ReachedViewView[];
+  /**
+   * Cleared selections only: the charts a link in force connects to it whose
+   * `onClear: 'showAll'` shows all their rows again (`ClearedSelectionInfo.released`).
+   * The strings of the wire's list (`linkedView.ts` · `releasedOf`); absent
+   * when none. No component reads it yet.
+   */
+  readonly released?: readonly string[];
+}
+
+/** One chart of {@link SelectionView.reaches}, as the session states it (`src/session/types.ts` · `ReachedView`). */
+export interface ReachedViewView {
+  /** The chart's address: a viewId, or `viewId~layerId` for a layer. */
+  readonly view: string;
+  readonly response: 'filter' | 'highlight' | 'navigate' | 'mirror';
+  readonly how: 'direct' | 'travelled' | 'narrowed';
+  /** Cleared selections only: the `onClear` that keeps something in force. */
+  readonly held?: 'leave' | 'excludeAll';
+  /** The chart's declared label; never invented. */
+  readonly label?: string;
 }
 
 /** One consumer's entry of {@link SelectionView.narrowedFor}: `ReachingClause.narrowed`'s two words, plus the consumer's declared name when it has one. */
