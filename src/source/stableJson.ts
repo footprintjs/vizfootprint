@@ -4,16 +4,16 @@
  *
  * It sits beside the repository's one hash (`./hash.ts`) because every caller
  * either hashes this text or compares two of them: a definition's revision
- * (`../def/revision.ts`), a compact analysis receipt (`../agent/`), and the
- * session's own comparisons (`../session/columnHistory/`). No folder that
- * uses it owns it.
+ * (`../def/revision.ts`), the name of an answer (`../agent/answerName.ts`), a
+ * compact analysis receipt (`../agent/`), and the session's own comparisons
+ * (`../session/columnHistory/`). No folder that uses it owns it.
  */
 
 /**
- * A stable serialization: object keys in SORTED order, so two equal defs
- * written in a different key order digest the same. `undefined`-valued keys
+ * A stable serialization: object keys in SORTED order, so two equal values
+ * written in a different key order give one text. `undefined`-valued keys
  * are dropped, exactly as `JSON.stringify` drops them, so a key written and
- * left undefined never moves the revision.
+ * left undefined never moves the text.
  */
 export function stableJson(value: unknown): string {
   if (typeof value === 'function') return JSON.stringify(`[function ${value.name === '' ? 'anonymous' : value.name}]`);

@@ -12,28 +12,30 @@
  *
  *  - `whole`   — the reply is not a delta and omits nothing, so it IS the
  *                answer. The held value is not read.
- *  - `delta`   — the reply holds what moved since the position the held
- *                answer names. `unchanged` names the only parts that may be
- *                carried over from the held answer: the ones the reply
- *                declares `unchanged-since`.
+ *  - `delta`   — the reply holds what moved since the held answer, and names
+ *                that answer as the one it was made from. `unchanged` names
+ *                the only parts that may be carried over from the held
+ *                answer: the ones the reply declares `unchanged-since`.
  *  - `refused` — anything else.
  *
- * WHAT THE CHECK CANNOT SEE: it compares positions, and a position does not
- * always name one answer. A port opened without a read grant names the cursor
- * (`asOf`), and two different answers can be served at one cursor; the cases
- * where the door then admits a delta over the wrong one are listed in
- * `./README.md` ("What the door admits") and pinned in
- * `admitDelta.limits.test.ts`.
+ * POSITION IS NOT IDENTITY, so the last check is on content. A port opened
+ * without a read grant names the cursor (`asOf`), and two different answers
+ * can be served at one cursor. Every delta therefore names the answer it was
+ * made from (`since.madeFrom`, `./answerName.ts`), and {@link isMadeFrom}
+ * names the held answer and compares. The checks before it stay, because each
+ * gives a better sentence for its own cause.
  *
- * The door decides from a plain copy of each envelope, read once
+ * The door decides the rest from a plain copy of each envelope, read once
  * (`./deltaEnvelope.ts`), and prints untrusted text cut and escaped
- * (`./quoted.ts`).
+ * (`./quoted.ts`). Naming reads the held answer itself, every part of it.
  *
  * The small facts at the top (an answer's position, its session, its omitted
- * rows, a row declared unchanged) each have one owner here. The budgeted form
- * (`./overviewBudget/consume.ts`) asks three of them; it keeps its own
- * coverage checks, its own position check and its own single sentence.
+ * rows, a row declared unchanged, the name a delta gives its base) each have
+ * one owner here. The budgeted form (`./overviewBudget/consume.ts`) asks three
+ * of them and runs the same {@link isMadeFrom}; it keeps its own coverage
+ * checks, its own position check and its own single sentence.
  */
+import { answerName, isAnswerName } from './answerName.js';
 import { accessorPathOf, envelopeOf, isOmittedRow, type OmittedRow } from './deltaEnvelope.js';
 import { asPlainObject } from './plainObject.js';
 import { listed, quoted } from './quoted.js';
@@ -70,6 +72,20 @@ export function omittedRows(answer: Json): readonly unknown[] | undefined {
 
 /** Does this `omitted` row declare its part unchanged since the requested position? */
 export const declaredUnchanged = (row: unknown): boolean => asPlainObject(row)?.['reason'] === 'unchanged-since';
+
+/** The name a delta gives the answer it was made from (`since.madeFrom`), when it gives one. */
+export function namedBase(since: Json): string | undefined {
+  const name = since['madeFrom'];
+  return isAnswerName(name) ? name : undefined;
+}
+
+/**
+ * THE NAME CHECK, the one both forms of the door run: was this delta made from
+ * this held answer? The delta names its base; the held answer is named here,
+ * from its content. A delta that names no base was made from nothing this
+ * door can check, so the answer is no.
+ */
+export const isMadeFrom = (held: Json, since: Json): boolean => namedBase(since) === answerName(held);
 
 // ── the sentences ────────────────────────────────────────────────────────────
 
@@ -131,6 +147,13 @@ export function admitDelta(heldValue: unknown, replyValue: unknown): DeltaAdmiss
 
   const requested = since['requested'];
   if (typeof requested !== 'string') return misshapen('since.requested', 'the position the delta was asked from, as a string');
+  const base = namedBase(since);
+  if (base === undefined) {
+    return refused(
+      `The reply is a delta, and its \`since.madeFrom\` is ${quoted(since['madeFrom'])}: not the name of the answer it was made from, ` +
+      'which a port of this release puts there on every delta (`a-<length>-<hash>`). Without that name this door cannot tell which answer the reply applies to. ' +
+      `${NOTHING} ${ASK_WHOLE}`);
+  }
   const made = asPlainObject(reply['basis']);
   if (typeof made?.['session'] !== 'string' || typeof made['revision'] !== 'string') {
     return misshapen('basis', 'the session and the definition revision that made it, each a string');
@@ -183,6 +206,12 @@ export function admitDelta(heldValue: unknown, replyValue: unknown): DeltaAdmiss
     return refused(
       `The reply calls ${counted(missing)} unchanged since position ${quoted(requested)} (${listed(missing.map(quoted))}), and the answer you hold ` +
       `does not carry ${missing.length === 1 ? 'it' : 'them'}, so the rebuilt answer would lack ${missing.length === 1 ? 'it' : 'them'}. ${NOTHING} ${ASK_WHOLE}`);
+  }
+  if (!isMadeFrom(heldValue as Json, since)) {
+    return refused(
+      `The reply holds what moved since position ${quoted(requested)} and names the answer it was made from, ${quoted(base)}. ` +
+      `The answer you hold names that position too, but its content gives another name, so it is not that answer. ${NOTHING} ` +
+      'Apply the reply to the answer it was made from, or ask the port that made the reply again with no arguments and keep that whole answer.');
   }
   return { as: 'delta', unchanged };
 }

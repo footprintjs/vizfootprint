@@ -5,6 +5,7 @@
  */
 import { expect } from 'vitest';
 import { buildDashboard, vizAsTools } from './index.js';
+import { answerName } from './answerName.js';
 import type { ApplyResult, DashboardDef, VizToolsPort } from './index.js';
 import type { InteractionSession } from '../session/index.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
@@ -53,13 +54,14 @@ export async function auditWalk(): Promise<{ port: VizToolsPort; session: Intera
 
 /**
  * The overlay's own unit tests (`lens.test.ts`) hand-build their fragments. The ordinary door admits a delta only over
- * a whole answer that names the position the delta was asked from (`./admitDelta.ts`), so each fragment is dressed the
- * way the port serves it: a held answer read at `o-1`, and a delta asked since `o-1` and made at `o-2`.
+ * a whole answer that names the position the delta was asked from and is the answer the delta names as its base
+ * (`./admitDelta.ts`), so each fragment is dressed the way the port serves it: a held answer read at `o-1`, and a
+ * delta made from that held answer, asked since `o-1` and made at `o-2`.
  */
 const MADE_BY = { session: 'sess1', revision: 'r1' };
 export const heldAt = (parts: Record<string, unknown>): Record<string, unknown> => ({ ok: true, ...parts, basis: { ...MADE_BY, asOf: 'o-1' } });
-export const deltaSince = (parts: Record<string, unknown>, unchanged: readonly string[] = []): Record<string, unknown> => ({
-  ok: true, ...parts, basis: { ...MADE_BY, asOf: 'o-2' }, since: { requested: 'o-1', served: 'delta' },
+export const deltaFrom = (held: Record<string, unknown>, parts: Record<string, unknown>, unchanged: readonly string[] = []): Record<string, unknown> => ({
+  ok: true, ...parts, basis: { ...MADE_BY, asOf: 'o-2' }, since: { requested: 'o-1', served: 'delta', madeFrom: answerName(held) },
   ...(unchanged.length > 0 ? { omitted: unchanged.map((part) => ({ part, reason: 'unchanged-since' })) } : {}),
 });
 export const answerAt = (parts: Record<string, unknown>): Record<string, unknown> => ({ ok: true, ...parts, basis: { ...MADE_BY, asOf: 'o-2' } });

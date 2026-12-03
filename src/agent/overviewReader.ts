@@ -3,6 +3,7 @@ import type { PathsState } from '../session/types.js';
 import type { OverviewProjection } from '../session/pathEventOverview.js';
 import { acceptsOf } from '../encoding/index.js';
 import type { InteractionSession, LayerInfo } from '../session/index.js';
+import { answerName } from './answerName.js';
 import { basisOf, type AnswerBasis } from './basis.js';
 import { SURFACE_PARTS } from './surfaceParts.js';
 import { narrowParts, type OverviewPositionDisclosure } from './narrow.js';
@@ -118,8 +119,9 @@ class OverviewMemo {
       const requested = asked.since;
       const held = this.entries.get(requested);
       if (typeof held === 'string') {
-        previous = JSON.parse(held);
-        since = { requested, served: 'delta' };
+        const base = JSON.parse(held) as Record<string, unknown>;
+        previous = base;
+        since = { requested, served: 'delta', madeFrom: answerName(base) };
       } else if (this.exact && asked.of !== undefined) {
         since = {
           requested, served: 'partial', reason: 'not-held',
