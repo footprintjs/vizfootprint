@@ -55,7 +55,7 @@ export const DOORS: Readonly<Record<string, readonly string[]>> = {
   'decline-proposal': ['store.declineProposal', 'prop.ChartEditorProps.onDecline', 'prop.ProposalRow.onDecline'],
   'note': ['prop.NoteCellProps.onDescribe'],
   'phrase-seek': ['prop.NoteCellProps.onSeek', 'prop.ProseTextProps.onSeek', 'prop.PhraseLinkProps.onSeek'],
-  'point-phrase': ['prop.NoteCellProps.onPoint', 'prop.ProseTextProps.onPoint', 'prop.PhraseLinkProps.onPoint'],
+  'point-phrase': ['prop.NoteCellProps.onPoint', 'prop.ProseTextProps.onPoint'],
   'annotate': ['act.annotate', 'viz.dispatch.verb.annotate'],
   'analyze': ['store.analyze', 'act.analyze', 'viz.dispatch.verb.analyze', 'session.declareAnalysis', 'tool.viz.declare_analysis', 'prop.ReadinessPanelProps.onAnalyze'],
   'add-column': ['store.addColumn', 'prop.AddColumnProps.onAdd'],

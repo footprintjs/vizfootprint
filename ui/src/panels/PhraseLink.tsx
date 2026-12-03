@@ -7,10 +7,10 @@
  * `onSaved` (each handed the ID). ONLY a click, Enter or Space acts. Pointing
  * at the phrase or focusing it never moves the cursor — the screen is shared
  * with an agent, and a cursor that followed the pointer would move under it;
- * it may only tell the host through `onPoint(ref)`, so a host can light up
- * the cited chart, and `onPoint(null)` once neither the pointer nor the focus
- * is on it — including when the phrase unmounts or turns into plain words
- * while pointed (`./usePointing.ts`).
+ * it may only tell the host. That telling belongs to the TEXT, not the
+ * phrase: the text that draws the phrases (`ProseText`) keeps one pointed
+ * ref for all of them (`./pointedRef.ts`) and hands each phrase its four
+ * handlers through `pointing`; a phrase alone tells nobody.
  *
  * What the record says about the phrase is shown in WORDS beside it, from the
  * check the session served on the ref (`./phraseCheck.ts`, never recomputed
@@ -37,7 +37,7 @@
 import type { JSX, ReactNode } from 'react';
 import type { ProseRefView } from '../adapter/types.js';
 import { citedWords, phraseCheck } from './phraseCheck.js';
-import { usePointing } from './usePointing.js';
+import type { PointingHandlers } from './pointedRef.js';
 
 export interface PhraseLinkProps {
   /** The ref the phrase cites (named `cited`: React keeps `ref` for itself). */
@@ -53,13 +53,12 @@ export interface PhraseLinkProps {
   readonly onSeek?: (commitId: string) => void;
   readonly onBookmark?: (bookmarkId: string) => void;
   readonly onSaved?: (savedId: string) => void;
-  /** The pointer or the focus is on the phrase (`null`: it left). Never an act and never a seek. */
-  readonly onPoint?: (cited: ProseRefView | null) => void;
+  /** The handlers of the text that keeps the pointing (`usePointedRef`, `./pointedRef.ts`). Never an act and never a seek. */
+  readonly pointing?: PointingHandlers;
 }
 
-export function PhraseLink({ cited, children, words, cursor, describeCommit, onSeek, onBookmark, onSaved, onPoint }: PhraseLinkProps): JSX.Element {
+export function PhraseLink({ cited, children, words, cursor, describeCommit, onSeek, onBookmark, onSaved, pointing }: PhraseLinkProps): JSX.Element {
   const look = phraseCheck(cited, words ?? (typeof children === 'string' ? children : undefined));
-  const pointing = usePointing(cited, look.linked, onPoint);
   const sentence = look.sentence !== undefined ? <span className={look.echo ? 'vzf-phrase-status vzf-sr-only' : 'vzf-phrase-status'}> ({look.sentence})</span> : null;
   const targets = { 'data-ref-commit': cited.commit, 'data-ref-bookmark': cited.bookmark, 'data-ref-saved': cited.saved, 'data-check': look.tone };
   if (!look.linked) {

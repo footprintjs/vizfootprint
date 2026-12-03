@@ -31,9 +31,10 @@
  * |21 | commit   | not-checked, reason `constructor`, `toString`, `valueOf`, `hasOwnProperty`, `__proto__` | — | —     | "(not checked)": a reason is an own key of the table or unknown       |
  * |22 | commit   | holds, inside a sentence        | —               | —                             | the status is its own `vzf-phrase-status` element (`user-select: none`); the author's text nodes are unchanged and in order |
  * |23 | commit   | cites, the phrase IS `#s2`      | —               | —                             | the status is not drawn (`vzf-sr-only`), the name reads "#s2 (cites #s2)" once; other statuses always drawn |
- * |24 | any linked | —                             | —               | —                             | pointer and focus counted apart: `null` only when both left; unmount or turning plain while pointed says `null` once |
+ * |24 | any linked, in one text | —               | —               | —                             | the host hears the ONE ref the text points at (pointer wins, else focus, else `null`), only on a change; focus A, pointer B, pointer away → A, B, A |
  */
 import { readFileSync } from 'node:fs';
+import { StrictMode } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { CHECK_STATUSES, NOT_CHECKED_REASONS } from 'vizfootprint/prose';
@@ -81,12 +82,8 @@ describe('the phrase is the control', () => {
     const onBookmark = vi.fn();
     const onSaved = vi.fn();
     const onPoint = vi.fn();
-    const cited = commit({ status: 'holds', recorded: 8, at: 's2' });
-    render(
-      <PhraseLink cited={cited} onSeek={onSeek} onBookmark={onBookmark} onSaved={onSaved} onPoint={onPoint}>
-        eight
-      </PhraseLink>,
-    );
+    const cited: ProseRefView = { span: [0, 5], commit: 's2', check: { status: 'holds', recorded: 8, at: 's2' } };
+    render(<ProseText text="eight" refs={[cited]} onSeek={onSeek} onBookmark={onBookmark} onSaved={onSaved} onPoint={onPoint} />);
     const button = screen.getByRole('button');
     fireEvent.pointerEnter(button);
     expect(onPoint).toHaveBeenLastCalledWith(cited);
@@ -104,7 +101,7 @@ describe('the phrase is the control', () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it('without onPoint, pointing and focusing do nothing at all', () => {
+  it('a phrase alone (no `pointing` from a text) tells nobody, and pointing and focusing do nothing at all', () => {
     const onSeek = vi.fn();
     render(
       <PhraseLink cited={commit()} onSeek={onSeek}>
@@ -120,73 +117,127 @@ describe('the phrase is the control', () => {
   });
 });
 
-describe('row 24: pointing is told once it begins and once it ends', () => {
-  const cited = commit({ status: 'holds', recorded: 8, at: 's2' });
-  const phrase = (onPoint: (r: ProseRefView | null) => void, ref: ProseRefView = cited) => (
-    <PhraseLink cited={ref} onPoint={onPoint}>
-      eight
-    </PhraseLink>
-  );
+describe('row 24: the host hears the ONE ref this text points at, only when it changes', () => {
+  const A: ProseRefView = { span: [0, 5], commit: 's1', check: { status: 'holds', recorded: 8, at: 's1' } };
+  const B: ProseRefView = { span: [6, 10], commit: 's2', check: { status: 'cites', at: 's2' } };
+  const C: ProseRefView = { span: [11, 16], commit: 's3', check: { status: 'cites', at: 's3' } };
+  const text = 'alpha beta gamma';
+  const drawText = (onPoint: (r: ProseRefView | null) => void, refs: readonly ProseRefView[] = [A, B, C]) => <ProseText text={text} refs={refs} onPoint={onPoint} />;
+  const phrase = (words: string) => screen.getByRole('button', { name: new RegExp(`^${words} `) });
 
-  it('the pointer leaving while the focus stays says nothing; the focus leaving then says null', () => {
+  it("the reader's case: focus A, pointer onto B, pointer away, then blur A → A, B, A, null", () => {
     const onPoint = vi.fn();
-    render(phrase(onPoint));
-    const button = screen.getByRole('button');
-    fireEvent.focus(button);
-    fireEvent.pointerEnter(button);
-    fireEvent.pointerLeave(button);
-    expect(onPoint.mock.calls).toEqual([[cited]]);
-    fireEvent.blur(button);
-    expect(onPoint.mock.calls).toEqual([[cited], [null]]);
+    render(drawText(onPoint));
+    fireEvent.focus(phrase('alpha'));
+    fireEvent.pointerEnter(phrase('beta'));
+    fireEvent.pointerLeave(phrase('beta'));
+    expect(onPoint.mock.calls).toEqual([[A], [B], [A]]);
+    fireEvent.blur(phrase('alpha'));
+    expect(onPoint.mock.calls).toEqual([[A], [B], [A], [null]]);
   });
 
-  it('the focus leaving while the pointer stays says nothing; the pointer leaving then says null', () => {
+  it('the phrase under the pointer wins over the focused one; the focus moving under it says nothing', () => {
     const onPoint = vi.fn();
-    render(phrase(onPoint));
-    const button = screen.getByRole('button');
-    fireEvent.pointerEnter(button);
-    fireEvent.focus(button);
-    fireEvent.blur(button);
-    expect(onPoint.mock.calls).toEqual([[cited]]);
-    fireEvent.pointerLeave(button);
-    expect(onPoint.mock.calls).toEqual([[cited], [null]]);
-    fireEvent.pointerLeave(button); // a second leave of a way already gone says nothing more
-    expect(onPoint).toHaveBeenCalledTimes(2);
+    render(drawText(onPoint));
+    fireEvent.pointerEnter(phrase('beta'));
+    fireEvent.focus(phrase('alpha'));
+    fireEvent.blur(phrase('alpha'));
+    fireEvent.focus(phrase('gamma'));
+    expect(onPoint.mock.calls).toEqual([[B]]);
+    fireEvent.pointerLeave(phrase('beta'));
+    expect(onPoint.mock.calls).toEqual([[B], [C]]);
+    fireEvent.blur(phrase('gamma'));
+    expect(onPoint.mock.calls).toEqual([[B], [C], [null]]);
   });
 
-  it('a phrase that unmounts while pointed says null once; one that was not pointed says nothing', () => {
+  it('never the same ref twice in a row, never null twice; a leave of a phrase not held says nothing', () => {
     const onPoint = vi.fn();
-    const { unmount } = render(phrase(onPoint));
-    fireEvent.pointerEnter(screen.getByRole('button'));
+    render(drawText(onPoint));
+    fireEvent.pointerEnter(phrase('alpha'));
+    fireEvent.pointerEnter(phrase('alpha'));
+    fireEvent.focus(phrase('alpha'));
+    fireEvent.pointerLeave(phrase('beta'));
+    fireEvent.blur(phrase('beta'));
+    fireEvent.pointerLeave(phrase('alpha'));
+    fireEvent.blur(phrase('alpha'));
+    fireEvent.blur(phrase('alpha'));
+    fireEvent.pointerLeave(phrase('alpha'));
+    expect(onPoint.mock.calls).toEqual([[A], [null]]);
+  });
+
+  it('a new read: equal refs say nothing; a pointed phrase that now cites something else tells the new ref', () => {
+    const onPoint = vi.fn();
+    const { rerender } = render(drawText(onPoint));
+    fireEvent.pointerEnter(phrase('alpha'));
+    rerender(drawText(onPoint, [{ ...A, check: { ...A.check! } }, { ...B }, { ...C }])); // the same words, rebuilt by a poll
+    expect(onPoint.mock.calls).toEqual([[A]]);
+    const moved: ProseRefView = { ...A, commit: 's9', check: { status: 'cites', at: 's9' } };
+    rerender(drawText(onPoint, [moved, B, C]));
+    expect(onPoint.mock.calls).toEqual([[A], [moved]]);
+  });
+
+  it('a pointed phrase that turns into plain words hands over to the focused one; then the text unmounts → null once', () => {
+    const onPoint = vi.fn();
+    const { rerender, unmount } = render(drawText(onPoint));
+    fireEvent.focus(phrase('beta'));
+    fireEvent.pointerEnter(phrase('alpha'));
+    rerender(drawText(onPoint, [{ ...A, check: { status: 'not-held' } }, B, C]));
+    expect(onPoint.mock.calls).toEqual([[B], [A], [B]]);
+    rerender(drawText(onPoint, [{ ...A, check: { status: 'not-held' } }, { ...B, check: { status: 'off-branch', at: 's2' } }, C]));
+    expect(onPoint.mock.calls).toEqual([[B], [A], [B], [null]]);
+    rerender(drawText(onPoint)); // links again, but nothing is pointed now: nothing is said
     unmount();
-    expect(onPoint.mock.calls).toEqual([[cited], [null]]);
+    expect(onPoint).toHaveBeenCalledTimes(4);
+  });
+
+  it('a phrase that leaves the text while pointed is let go, and the text that unmounts while pointed says null once', () => {
+    const onPoint = vi.fn();
+    const { rerender, unmount } = render(drawText(onPoint));
+    fireEvent.pointerEnter(phrase('gamma'));
+    rerender(drawText(onPoint, [A, B]));
+    expect(onPoint.mock.calls).toEqual([[C], [null]]);
+    fireEvent.pointerEnter(phrase('beta'));
+    unmount();
+    expect(onPoint.mock.calls).toEqual([[C], [null], [B], [null]]);
     const quiet = vi.fn();
-    render(phrase(quiet)).unmount();
+    render(drawText(quiet)).unmount();
     expect(quiet).not.toHaveBeenCalled();
   });
 
-  it('a phrase that turns into plain words while pointed (its target no longer held) says null once, to the host that heard the ref', () => {
+  it('the latest onPoint is the one called', () => {
     const first = vi.fn();
     const now = vi.fn();
-    const { rerender } = render(phrase(first));
-    const button = screen.getByRole('button');
-    fireEvent.focus(button);
-    fireEvent.pointerEnter(button);
-    const gone = commit({ status: 'not-held' });
-    rerender(phrase(now, gone));
-    expect(screen.queryByRole('button')).toBeNull();
-    expect(first.mock.calls).toEqual([[cited], [null]]);
-    expect(now).not.toHaveBeenCalled();
-    rerender(phrase(now, cited)); // a link again: nothing is pointed, nothing is said
-    expect(now).not.toHaveBeenCalled();
-    expect(first).toHaveBeenCalledTimes(2);
+    const { rerender } = render(drawText(first));
+    fireEvent.pointerEnter(phrase('alpha'));
+    rerender(drawText(now));
+    fireEvent.pointerLeave(phrase('alpha'));
+    expect(first.mock.calls).toEqual([[A]]);
+    expect(now.mock.calls).toEqual([[null]]);
   });
 
-  it('turning plain while not pointed says nothing', () => {
+  it('two texts are independent: each reports its own phrases', () => {
+    const one = vi.fn();
+    const two = vi.fn();
+    render(
+      <>
+        <ProseText text="alpha" refs={[A]} onPoint={one} />
+        <ProseText text="beta" refs={[{ ...B, span: [0, 4] }]} onPoint={two} />
+      </>,
+    );
+    fireEvent.focus(phrase('alpha'));
+    fireEvent.pointerEnter(phrase('beta'));
+    fireEvent.pointerLeave(phrase('beta'));
+    expect(one.mock.calls).toEqual([[A]]);
+    expect(two.mock.calls).toEqual([[{ ...B, span: [0, 4] }], [null]]);
+  });
+
+  it('StrictMode stays balanced: nothing on mount, the ref, then null on unmount', () => {
     const onPoint = vi.fn();
-    const { rerender } = render(phrase(onPoint));
-    rerender(phrase(onPoint, commit({ status: 'off-branch', at: 's2' })));
+    const { unmount } = render(<StrictMode>{drawText(onPoint)}</StrictMode>);
     expect(onPoint).not.toHaveBeenCalled();
+    fireEvent.pointerEnter(phrase('alpha'));
+    unmount();
+    expect(onPoint.mock.calls).toEqual([[A], [null]]);
   });
 });
 

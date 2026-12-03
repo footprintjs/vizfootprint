@@ -48,7 +48,7 @@ export interface NoteCellProps {
    */
   readonly onSaved?: (savedId: string) => void;
   readonly describeCommit?: (commitId: string) => string | undefined;
-  /** Pointing at (or focusing) a cited phrase: the ref, then `null` when it leaves. Never an act — the cursor does not move. */
+  /** The one ref the note's words point at, on each change (pointer, else focus, else `null` — `ProseText`'s rule). Never an act — the cursor does not move. */
   readonly onPoint?: (ref: ProseRefView | null) => void;
   /** Present mode: the words stay, the doors close. */
   readonly readOnly?: boolean;

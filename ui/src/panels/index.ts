@@ -15,5 +15,7 @@ export { PhraseLink } from './PhraseLink.js';
 export type { PhraseLinkProps } from './PhraseLink.js';
 export { phraseCheck } from './phraseCheck.js';
 export type { PhraseCheck, PhraseTone } from './phraseCheck.js';
+export { usePointedRef } from './pointedRef.js';
+export type { PointingHandlers } from './pointedRef.js';
 export { SavedSelections } from './SavedSelections.js';
 export type { SavedSelectionsProps } from './SavedSelections.js';

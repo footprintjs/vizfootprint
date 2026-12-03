@@ -28,6 +28,8 @@
  */
 import type { ProseRefView } from '../adapter/types.js';
 import { PhraseLink } from './PhraseLink.js';
+import { phraseCheck } from './phraseCheck.js';
+import { usePointedRef } from './pointedRef.js';
 
 export interface ProseTextProps {
   readonly text: string;
@@ -39,7 +41,10 @@ export interface ProseTextProps {
   readonly onSaved?: (savedId: string) => void;
   /** A ref to a bookmark, by its ID (`b1`, …) — never its name. The host resolves the id and goes to the moment. */
   readonly onBookmark?: (bookmarkId: string) => void;
-  /** Pointing at (or focusing) a cited phrase: the ref, then `null` when it leaves. Never an act — the cursor does not move. */
+  /**
+   * The ONE ref this text points at, told on each change: the phrase under the pointer, else the focused one, else `null`
+   * (`./pointedRef.ts`). Each `ProseText` reports its own phrases only. Never an act — the cursor does not move.
+   */
   readonly onPoint?: (ref: ProseRefView | null) => void;
   /** The commit the cursor stands at, for a host that keeps words on screen while it moves: a commit phrase citing it is marked "here". */
   readonly cursor?: string | null;
@@ -124,6 +129,11 @@ export function pieces(text: string, refs: readonly ProseRefView[] = []): readon
 
 export function ProseText({ text, refs = [], describeCommit, onSeek, onBookmark, onSaved, onPoint, cursor, markdown = false, className }: ProseTextProps): JSX.Element {
   const map = markdown ? runs(text) : null;
+  const cutPieces = pieces(text, refs);
+  // the phrases that are controls, by their ref's index: only they can be pointed at
+  const linked = new Map<number, ProseRefView>();
+  for (const piece of cutPieces) if (piece.ref !== undefined && phraseCheck(piece.ref).linked) linked.set(piece.index, piece.ref);
+  const handlersFor = usePointedRef(linked, onPoint);
   /** The words of one piece: cut by the marks when the caller asked for them, the characters themselves when it did not. */
   const marked = (from: number, to: number): JSX.Element | string =>
     map === null ? (
@@ -135,11 +145,11 @@ export function ProseText({ text, refs = [], describeCommit, onSeek, onBookmark,
     );
   return (
     <span className={`vzf-prosetext${className ? ' ' + className : ''}`} data-vzf="prose-text">
-      {pieces(text, refs).map((piece, i) =>
+      {cutPieces.map((piece, i) =>
         piece.ref === undefined ? (
           <span key={i}>{marked(piece.from, piece.to)}</span>
         ) : (
-          <PhraseLink key={i} cited={piece.ref} words={map === null ? piece.text : cut(text, map, piece.from, piece.to).map((mark) => mark.text).join('')} cursor={cursor} describeCommit={describeCommit} onSeek={onSeek} onBookmark={onBookmark} onSaved={onSaved} onPoint={onPoint}>
+          <PhraseLink key={i} cited={piece.ref} words={map === null ? piece.text : cut(text, map, piece.from, piece.to).map((mark) => mark.text).join('')} cursor={cursor} describeCommit={describeCommit} onSeek={onSeek} onBookmark={onBookmark} onSaved={onSaved} pointing={linked.has(piece.index) ? handlersFor(piece.index) : undefined}>
             {marked(piece.from, piece.to)}
           </PhraseLink>
         ),

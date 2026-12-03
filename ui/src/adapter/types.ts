@@ -229,7 +229,7 @@ export interface ProseRefView {
   readonly commit?: string;
   /** A bookmark by its ID (`b1`, …), never its name — which is why renaming a bookmark leaves every note working. */
   readonly bookmark?: string;
-  /** The words the anchor shows: the name as it read when the link was made (a later rename may leave it stale). */
+  /** The target's name as it read when the link was made, shown in the phrase's tooltip (a later rename may leave it stale). */
   readonly label?: string;
   /** A saved selection by its ID (`p1`, …) — a click applies the saved logic, it never seeks. */
   readonly saved?: string;
