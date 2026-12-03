@@ -342,10 +342,14 @@ describe('column history', () => {
 describe('the recipe a refusal points to', () => {
   it('is printed in CHANGELOG.md under the title the sentences name, one row for each earlier key start', () => {
     const changelog = readFileSync(new URL('../../../CHANGELOG.md', import.meta.url), 'utf8');
-    const unreleased = changelog.slice(changelog.indexOf('## Unreleased'), changelog.indexOf('\n## ', changelog.indexOf('## Unreleased') + 1));
+    // The table is found by its title, printed once, whatever heading its section has (`## Unreleased`, then a release's).
+    const title = '**Stored reader keys.**';
+    expect(changelog.split(title)).toHaveLength(2);
+    const at = changelog.indexOf(title);
+    const section = changelog.slice(changelog.lastIndexOf('\n## ', at) + 1, changelog.indexOf('\n## ', at));
     expect(WAITING).toContain('the table "Stored reader keys" in CHANGELOG.md of this package');
-    expect(unreleased).toContain('**Stored reader keys.**');
-    const rows = unreleased.split('\n').filter(line => line.trimStart().startsWith('|'));
+    expect(section.startsWith('## ')).toBe(true);
+    const rows = section.split('\n').filter(line => line.trimStart().startsWith('|'));
     expect(STORED_KEY_STARTS).toHaveLength(5);
     for (const [earlier, current] of STORED_KEY_STARTS) {
       expect(rows.filter(row => row.includes('| `' + earlier + '` | `' + current + '` |'))).toHaveLength(1);
