@@ -177,15 +177,15 @@ const isMention = (words: string): RegExpExecArray | undefined => {
   return m !== undefined && m[0].length === words.length ? m : undefined;
 };
 
-/** Can `@[name]` carry this name back unchanged (`../../ui/src/notes/linkables.ts` · `bracketSafe` is the picker's copy of this rule's reason). */
-const bracketable = (name: string): boolean => name.length > 0 && name === name.trim() && !/[\]\n]/.test(name);
+/** Can `@[name]` carry this name back out unchanged? The bracketed mention stops at the first `]` or line break and trims the name. The one rule, asked here and by the ui's picker. */
+export const bracketSafe = (name: string): boolean => name.length > 0 && name === name.trim() && !/[\]\n]/.test(name);
 
 /** The mention a typed link names this ref's target by, or undefined when no typed name reaches it here. */
 export function targetMention(ref: ProseRef, world: MentionWorld): string | undefined {
   if (ref.commit !== undefined) return /^[A-Za-z0-9_-]+$/.test(ref.commit) ? `#${ref.commit}` : undefined;
   // a name reaches a bookmark only when no saved selection shares it: the saved selection wins that name
   const names = ref.saved !== undefined ? [...world.saved].filter(([, id]) => id === ref.saved) : [...world.bookmarks].filter(([name, id]) => id === ref.bookmark && !world.saved.has(name));
-  const name = names.map(([n]) => n).find(bracketable);
+  const name = names.map(([n]) => n).find(bracketSafe);
   return name !== undefined ? `@[${name}]` : undefined;
 }
 

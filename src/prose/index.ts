@@ -6,7 +6,7 @@
 export { DASHBOARD_PROSE_ID, NOTE_PROSE_PREFIX, isNoteSubject, PROSE_SLOTS, CLAIM_LEVELS, AUTHOR_KINDS, PROPOSAL_LANE } from './types.js';
 export { mentionsToRefs, mentionAt, resolveMention } from './mentions.js';
 export type { MentionWorld, Mentions, UnresolvedMention, MentionTarget } from './mentions.js';
-export { readLinks, parseLinks, unparseLinks, targetMention } from './link.js';
+export { readLinks, parseLinks, unparseLinks, targetMention, bracketSafe } from './link.js';
 export type { TypedPiece, TypedText, TypedLink, ParsedLinks, Unparsed } from './link.js';
 export { NO_NUMBER_REASONS, wordsNumber, claimAfterEdit } from './linkClaim.js';
 export type { NoNumberReason, WordsNumber, LinkNow, LinkBefore } from './linkClaim.js';
