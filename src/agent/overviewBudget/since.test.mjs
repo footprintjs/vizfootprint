@@ -21,7 +21,7 @@
  * | B, P  | the advice followed: no `since`; a string of 38; B: a position it issued | served                           | served                                       |
  * | B, P  | no grant, a long `since`                                          | bare                                    | bare, the same bytes                         |
  * | B     | every position the port issues                                    | 38 code units                           | 38 code units                                |
- * | B, P  | a `since` of at most 38 at a budget it alone does not fit         | refused, the budget sentence            | P: the same. B: the reply the request gets without `since` (`./heldPosition.test.mjs`) |
+ * | B, P  | a `since` of at most 38 at a budget it alone does not fit         | refused, the budget sentence            | the reply the request gets without `since`, with no `since` (`./heldPosition.test.mjs`) |
  */
 import { describe, expect, it } from 'vitest';
 import { vizAsTools } from 'vizfootprint/agent';
@@ -112,12 +112,8 @@ describe('a `since` at a budget that serves the request only without it', () => 
     const port = portAt(cap);
     expect((await port.call('viz.whats_here', args)).ok).toBe(true);
     const asked = await port.call('viz.whats_here', { ...args, since: 'x'.repeat(38) });
-    if (route === 'B') {
-      // a `since` never costs a reply on this port: the reply is the one the request gets without it, and carries no `since`
-      expect(JSON.stringify(asked)).toBe(JSON.stringify(await port.call('viz.whats_here', args)));
-    } else {
-      // a paging port issues no position, so no reader holds one; no reply to the request with `since` fits there
-      expect(asked).toStrictEqual(budget(cap));
-    }
+    // a `since` never costs a reply: the reply is the one the request gets without it, and carries no `since`
+    expect(asked).not.toHaveProperty('since');
+    expect(JSON.stringify(asked)).toBe(JSON.stringify(await port.call('viz.whats_here', args)));
   });
 });

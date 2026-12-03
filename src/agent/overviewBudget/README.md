@@ -131,11 +131,9 @@ Sent again without `since`, or with a string of at most 38 code units such as
 a position the port issued (a paging port issues none), the call is judged
 like any other; on the test dashboard at 4,000 bytes both are served
 (`since.test.mjs` follows both). A `since` of at most 38 code units at a
-budget that the request fits only without it is answered, on a port with
-`overviewMaxBytes`, with the reply the request gets without it (below). A
-port with `pathEventPaging` refuses it with the budget sentence, which is true
-there: no reply to that request repeats `since` and fits, and that port issues
-no position, so no reader holds one of its own.
+budget that the request fits only without it is answered with the reply the
+request gets without it, which carries no `since` (below), on a port with
+`pathEventPaging` too.
 
 **The budget cause, exactly.** A partial reply names in `omitted` every
 part it does not carry, a part that `of` does not ask for too, and a name
@@ -162,22 +160,33 @@ says why.
 ## A held position is never worse
 
 A reader that sends `since` is never answered worse than the same call
-without it. On a port with `overviewMaxBytes`:
+without it. On a port with `overviewMaxBytes`, with `pathEventPaging` or
+without it:
 
 - A delta from a position the port holds that fits the budget and rebuilds
   the answer exactly is served as before, byte for byte.
-- When no delta is served, because it does not fit or because it would not
-  rebuild the answer (a part that is gone cannot be said by a delta), the
-  reply is what the same call without `since` gets: the whole answer when it
-  fits (with `since` when that fits too), else a partial one. Its `since`
-  says it is not a delta: `served` is `"full"` or `"partial"` and `reason` is
-  `"delta-not-served"`, with a `detail` naming which of the two it was.
-  `"not-held"` would be false here: the port does hold the position.
-- When no reply that repeats `since` fits, the reply is the one the same call
-  gets without `since`, and carries none (also for a position the port does
-  not hold, and with `of`); its `overviewCoverage` says what it is.
+- Any other reply to a call with `since` carries the parts the same call
+  without `since` carries, and the same `omitted` list with the same
+  reasons: the whole answer when that call gets it, else the same partial
+  one. That holds for every reason no delta is served: the delta does not
+  fit, it would not rebuild the answer (a part that is gone cannot be said
+  by a delta), the port does not hold the position, or the call names parts
+  with `of`.
+- That reply repeats `since` and says on it why it is not a delta, when it
+  still fits the budget with `since` added: `served` is `"full"` or
+  `"partial"`, and `reason` is `"delta-not-served"` (the port holds the
+  position; `detail` says whether the delta did not fit or would not rebuild
+  the answer), `"not-held"` or `"subset-requested"`.
+- When there is no room for `since` beside those parts, the reply carries no
+  `since` at all, never a part fewer: it is the reply of the call without
+  `since`, and its `overviewCoverage` says what it is. So a reply to `since`
+  that is not a delta either says why on `since` or carries no `since`.
 - So a call with `since` is refused only when the same call without it is
   refused too, and then with the same budget sentence.
+- On a port with `pathEventPaging` the parts are the same, but a reply that
+  repeats `since` has less room for path events inline: `paths.events` may
+  hold fewer of them, and the rest are read in pages from
+  `pathEventsPage.after`, as always.
 
 ```ts
 const held = await port.call('viz.whats_here', {});         // complete, at 11,260 bytes on the test dashboard
@@ -188,8 +197,13 @@ await port.call('viz.whats_here', { since: held.basis.readPosition });
 //     overviewCoverage: 'partial', …, omitted: [{ part: 'views', reason: 'over-budget', bytes: 19205 }] }
 ```
 
-On 3.0.0 that call was refused bare while `{}` was served. `heldPosition.test.mjs`
-holds the cases and a seeded property over 400 generated calls.
+On 3.0.0 that call was refused bare while `{}` was served. On the one-view test
+dashboard at 6,000 bytes, with a source version of 3,749 characters (the
+basis carries it), the partial `{}` gets carries `paths`; repeating `since` would leave no room for it, so the
+reply to `since` is that partial with no `since`. `heldPosition.test.mjs`
+holds the cases, a seeded property over 400 generated calls (a delta, or the
+parts and `omitted` of the call without `since`) and a sweep of a paging
+port's budgets.
 
 ## The door says why
 

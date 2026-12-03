@@ -3,25 +3,29 @@
  *
  * B = `viz.whats_here` on a port with `overviewMaxBytes`; P = the same tool on a port with
  * `pathEventPaging`. "held" = `since` names a position this port issued and still holds.
- * "today" is main `becf69e`. The door's side of the same theme is `./doorRefusal.test.mjs`.
+ * "today" is main. "the reply without `since`" = the reply the same request gets without
+ * `since`; "plus `since`" = that reply, the same parts and the same `omitted` list, with
+ * `since` added, served only when it still fits the budget. The door's side of the same
+ * theme is `./doorRefusal.test.mjs`.
  *
  * | route | request | held? | the delta fits? | today | after |
  * |-------|---------|-------|-----------------|-------|-------|
  * | B | `{ since }` | held | yes | the delta | the same bytes |
- * | B | `{ since }` | held | no; the whole answer with `since` fits | bare refusal | the whole answer, `since: { served: 'full', reason: 'delta-not-served' }` |
+ * | B | `{ since }` | held | no; the whole answer with `since` fits | bare refusal | the whole answer plus `since: { served: 'full', reason: 'delta-not-served' }` |
  * | B | `{ since }` | held | no; the whole answer fits only without `since` | bare refusal | the whole answer as `{}` gets it, no `since` |
- * | B | `{ since }` | held | no; a partial with `since` fits (audit E2) | bare refusal | a partial, `since: { served: 'partial', reason: 'delta-not-served' }` |
- * | B | `{ since }` | held | no; a partial fits only without `since` | bare refusal | the partial `{}` gets, no `since` |
+ * | B | `{ since }` | held | no; the partial `{}` gets fits with `since` too (audit E2) | bare refusal | that partial plus `since: { served: 'partial', reason: 'delta-not-served' }` |
+ * | B | `{ since }` | held | no; the partial `{}` gets fits only without `since` (the review: `paths` would be dropped to make room) | bare refusal | the partial `{}` gets, no `since` |
  * | B | `{ since }` | held | no; `{}` is refused too | bare refusal | the budget sentence, the refusal `{}` gets |
- * | B | `{ since }` | held | a delta would not rebuild the answer (a part is gone) | bare refusal | as the three rows above, `detail` says it would not rebuild |
- * | B | `{ since }` | not held | — | whole or partial, `reason: 'not-held'`; else the budget sentence | the same; where only `{}` fits, the reply `{}` gets, no `since` |
- * | B | `{ of, since }` | held or not | — | partial, `reason: 'subset-requested'` / `'not-held'`; else the budget sentence | the same; where only `{ of }` fits, the reply `{ of }` gets, no `since` |
+ * | B | `{ since }` | held | a delta would not rebuild the answer (a part is gone) | bare refusal | as the rows above; `detail` says it would not rebuild |
+ * | B | `{ since }` | not held | — | the whole answer with `reason: 'not-held'`, else a partial packed with `since` (it can carry a part fewer than `{}`), else the budget sentence | the reply `{}` gets, plus `since` (`'not-held'`) when that fits |
+ * | B | `{ of, since }` | held or not | — | a partial packed with `since` (`'subset-requested'` / `'not-held'`), else the budget sentence | the reply `{ of }` gets, plus `since` when that fits |
  * | B | no `since` | — | — | as today | the same bytes |
- * | P | any `since` (a paging port issues no position, so none is held) | — | — | partial, `reason: 'not-held'`, or a budget sentence | the same (`./since.test.mjs`) |
+ * | P | any `since` (a paging port issues no position, so none is held) | — | — | a partial packed with `since` (`'not-held'`), else the budget sentence | the reply without `since`, plus `since` (`'not-held'`) when that fits (`./since.test.mjs`) |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applySurfaceDelta, buildDashboard, vizAsTools } from 'vizfootprint/agent';
 import { mulberry32 } from '../../fdr/rng.js';
+import { fixture } from '../pathEventPaging/public.coverage.helpers.mjs';
 import { makeDashboardDef } from '../../session/dashboard.fixture.js';
 import { SURFACE_PART_NAMES } from '../surfaceParts.js';
 import { doorSentence } from './doorRefusal.js';
@@ -30,6 +34,7 @@ import { refusalSentence } from './refusal.js';
 afterEach(() => vi.restoreAllMocks());
 
 const opts = { budgetedOverview: true };
+const PARTS = [...SURFACE_PART_NAMES];
 const bytes = value => Buffer.byteLength(JSON.stringify(value), 'utf8');
 const text = JSON.stringify;
 const budget = maxBytes => ({ ok: false, reason: 'OVERVIEW_REPLY_UNAVAILABLE', detail: refusalSentence({ why: 'budget', maxBytes }) });
@@ -133,9 +138,9 @@ describe('each way a delta from a held position is not served', () => {
   });
 
   it.each([
-    ['with `since`', 4500, true],
-    ['only without `since`', 4700, false],
-  ])('the basis grows past the whole answer, and a partial fits %s', async (_name, length, withSince) => {
+    ['with `since` too: that partial plus `since`', 3500, true],
+    ['only without `since`: that partial, with no `since`', 4700, false],
+  ])('the basis grows past the whole answer, and the partial `{}` gets fits %s', async (_name, length, withSince) => {
     const { port, since } = await holding(6000, () => {}, state => { state.version = 'v'.repeat(length); });
     const reply = await port.call('viz.whats_here', { since });
     const without = await port.call('viz.whats_here', {});
@@ -143,10 +148,23 @@ describe('each way a delta from a held position is not served', () => {
     if (withSince) {
       expect(reply.since).toEqual({ requested: since, served: 'partial', reason: 'delta-not-served', detail: DOES_NOT_FIT });
       const { since: _since, ...rest } = reply;
-      expect(bytes(rest)).toBeLessThanOrEqual(bytes(without));
+      expect(text(rest)).toBe(text(without));
     } else {
       expect(text(reply)).toBe(text(without));
     }
+  });
+
+  it('the review’s input: repeating `since` would cost `paths`, so the reply is the partial `{}` gets, with no `since`', async () => {
+    const { port, since } = await holding(6000, () => {}, state => { state.version = 'v'.repeat(3749); });
+    const reply = await port.call('viz.whats_here', { since });
+    const without = await port.call('viz.whats_here', {});
+    expect(without.omitted.map(row => [row.part, row.reason])).toEqual([['sources', 'over-budget'], ['parts', 'over-budget']]);
+    expect(without).toHaveProperty('paths');
+    expect(text(reply)).toBe(text(without));
+    // there is no room to say why: that partial with `since` added is over the budget
+    const said = { ok: true, basis: without.basis,
+      since: { requested: since, served: 'partial', reason: 'delta-not-served', detail: DOES_NOT_FIT }, ...without };
+    expect(bytes(said)).toBeGreaterThan(6000);
   });
 
   it('no reply fits, with `since` or without it: the budget sentence, the refusal `{}` gets', async () => {
@@ -156,8 +174,7 @@ describe('each way a delta from a held position is not served', () => {
   });
 });
 
-describe('generated: with `since`, a reply is never a refusal where the same call without it is served', () => {
-  const PARTS = [...SURFACE_PART_NAMES];
+describe('generated: with `since`, a reply is a delta or the reply the same call without it gets, the same parts and the same `omitted`', () => {
   const SEEDS = 400;
 
   async function oneCase(next) {
@@ -187,13 +204,16 @@ describe('generated: with `since`, a reply is never a refusal where the same cal
       expect(positionless(applySurfaceDelta(held, reply, opts).answer)).toBe(await wholeNow(session));
       return 'delta';
     }
-    if (!Object.hasOwn(reply, 'since')) {
-      expect(text(reply)).toBe(text(without));
-      return `the reply without \`since\` (${reply.overviewCoverage})`;
-    }
-    expect(['full', 'partial']).toContain(reply.since.served);
-    expect(reply.overviewCoverage).toBe(reply.since.served === 'full' ? 'complete' : 'partial');
-    return `${reply.overviewCoverage}, \`since.reason\` ${reply.since.reason}`;
+    // not a delta: the parts and the `omitted` list (each reason) the call without `since` gets
+    expect(PARTS.filter(part => Object.hasOwn(reply, part))).toEqual(PARTS.filter(part => Object.hasOwn(without, part)));
+    expect(text(reply.omitted)).toBe(text(without.omitted));
+    const { since: said, ...rest } = reply;
+    expect(text(rest)).toBe(text(without));
+    if (said === undefined) return `the reply without \`since\` (${reply.overviewCoverage})`;
+    expect(said.requested).toBe(since);
+    expect(['full', 'partial']).toContain(said.served);
+    expect(reply.overviewCoverage).toBe(said.served === 'full' ? 'complete' : 'partial');
+    return `${reply.overviewCoverage}, \`since.reason\` ${said.reason}`;
   }
 
   it(`${SEEDS} seeded cases`, async () => {
@@ -209,5 +229,30 @@ describe('generated: with `since`, a reply is never a refusal where the same cal
       'partial, `since.reason` delta-not-served', 'complete, `since.reason` delta-not-served',
       'partial, `since.reason` not-held', 'partial, `since.reason` subset-requested',
     ]));
+  }, 60_000);
+});
+
+describe('generated, P: a paging port’s reply to a `since` carries the parts and the `omitted` list it carries without one', () => {
+  it('every budget from 1,200 to 4,000 bytes, step 7, with and without `of`', async () => {
+    const f = await fixture(5);
+    const carried = reply => PARTS.filter(part => Object.hasOwn(reply, part));
+    const seen = new Map();
+    for (let cap = 1200; cap <= 4000; cap += 7) {
+      const port = f.portFor(cap);
+      for (const request of [{}, { of: ['asOf', 'views', 'time', 'columns'] }]) {
+        const reply = await port.call('viz.whats_here', { ...request, since: `r-${crypto.randomUUID()}` });
+        const without = await port.call('viz.whats_here', request);
+        expect(reply.ok).toBe(without.ok);
+        if (!without.ok) {
+          expect(reply).toStrictEqual(without);
+          continue;
+        }
+        expect(carried(reply)).toEqual(carried(without));
+        expect(text(reply.omitted)).toBe(text(without.omitted));
+        const outcome = reply.since === undefined ? 'no `since`' : `\`since.reason\` ${reply.since.reason}`;
+        seen.set(outcome, (seen.get(outcome) ?? 0) + 1);
+      }
+    }
+    expect([...seen.keys()].sort()).toEqual(['`since.reason` not-held', 'no `since`']);
   }, 60_000);
 });
