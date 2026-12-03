@@ -1183,6 +1183,56 @@ export interface SelectionInfo {
    * overview before this key is byte-identical.
    */
   readonly travelled?: Readonly<Record<string, TravelledAt>>;
+  /**
+   * THE CHARTS THIS SELECTION'S LINKS REACH, in the order the definition
+   * lists the views (the views `encodings` lists, in its order, then any view
+   * only `actors` names, in its key order; each view, then its layers — not
+   * the integer-first key order of the `actors` object): one {@link ReachedView} per chart an edge
+   * sends the selection to, with the response the edge sends. Sent by the
+   * link; whether a chart draws it is not recorded. One hop: a response is
+   * never passed on, so with links A→B and B→C a selection on A reaches B
+   * only.
+   *
+   * Derived on every read from the record at the cursor: the link graph and
+   * the selections there (`./reaches.ts`, the same edge `clausesReaching`
+   * re-phrases the clause for, the same law the screen's `selectionForView`
+   * applies). Nothing is stored on a commit, so a seek, an undo or a link edit
+   * moves it, and the answer at a position is the same whoever acted. It is
+   * the same after export, import and a seek to that position, with one
+   * known exception: after a selection and then a link across a declared
+   * relation, a live session says `how: 'narrowed'` and a replayed one
+   * `'travelled'` (a fault of the relation-travel cache, older than this key,
+   * to be fixed separately). ABSENT when no link reaches another chart.
+   */
+  readonly reaches?: readonly ReachedView[];
+}
+
+/**
+ * One chart a selection reaches ({@link SelectionInfo.reaches}): what the
+ * link SENDS there. It does not say the chart drew it: no built-in chart
+ * draws `navigate` or a `mirror` of a range, and a bar draws `highlight` only
+ * when its host supplies a count.
+ */
+export interface ReachedView {
+  /** The chart's address: a viewId, or `viewId~layerId` for a layer. */
+  readonly view: string;
+  /** The response the edge sends. */
+  readonly response: 'filter' | 'highlight' | 'navigate' | 'mirror';
+  /**
+   * How the selection arrives: `direct` as the source made it (field mappings
+   * applied), `travelled` across a declared relation ({@link SelectionInfo.travelled}
+   * says how), or `narrowed` — the chart's table cannot judge it, so it
+   * filters nothing there ({@link SelectionInfo.narrowedFor} says why).
+   */
+  readonly how: 'direct' | 'travelled' | 'narrowed';
+  /**
+   * Cleared selections only: the edge's `onClear` that keeps something in
+   * force after the clear — `leave` keeps the last selection, `excludeAll`
+   * keeps nothing passing.
+   */
+  readonly held?: 'leave' | 'excludeAll';
+  /** The chart's declared label, when the definition gives one; never invented. */
+  readonly label?: string;
 }
 
 /**
@@ -1207,6 +1257,17 @@ export interface ClearedSelectionInfo extends SelectionInfo {
   readonly clearedBy: string;
   /** Recorded requester from the clearing commit, if opted in. */
   readonly clearedByActor?: Actor;
+  /**
+   * The views that a link in force AT THE CURSOR connects to this cleared
+   * selection and that, under that link's `onClear: 'showAll'` (the default),
+   * show all their rows again. Derived at the cursor like
+   * {@link SelectionInfo.reaches}, so it is not a history of the clear: a link
+   * edited after the clear changes it (an edge that was `none` when the
+   * selection was cleared and is `filter` now lists its view). In the same
+   * order as `reaches` (which lists the views a `leave` or `excludeAll` link
+   * still holds). ABSENT when no such view.
+   */
+  readonly released?: readonly string[];
 }
 
 /** An analysis's readiness (D12 guards+skills framing): can it run at the current cursor? */

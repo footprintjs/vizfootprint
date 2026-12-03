@@ -24,7 +24,8 @@ each file's own header carries the reasoning:
 |---|---|
 | `wire.ts` | the translations between a clause, a commit's flat triple, a saved condition and the act that lands one. The reason walk-equals-replay (law 3) holds: `doProbe` writes through one of these and `rebuildFold` reads back through another |
 | `branchPath.ts` | the parent chain, read three ways — law 5's substrate. Each takes the whole log first and the position second, so a caller has to name the position it means |
-| `clausesReaching.ts` | which gestures reach a view through the link graph, what a mapping renamed them to, and which arrive TRAVELLED (the session's sets, `travelledTo`) — the engine-side twin of the renderer's crossfilter law |
+| `clausesReaching.ts` | which gestures reach a view through the link graph (`carryingEdges`: which edge carries which source in), what a mapping renamed them to, and which arrive TRAVELLED (the session's sets, `travelledTo`) — the engine-side twin of the renderer's crossfilter law |
+| `reaches.ts` | which charts a selection's links reach, as the overview lists them (`SelectionInfo.reaches`, `ClearedSelectionInfo.released`), from the same `carryingEdges` answer ("Which charts a selection reaches", below) |
 | `effectiveEncodings.ts` | what a view SHOWS once the encoding edges are read through, and the ONE-HOP law that keeps two views pointing at each other from becoming a solver |
 | `offers.ts` | the offers list and the position stamp — and the line between them, which is why `offers` stopped churning on every act |
 | `layers.ts` | a layer address (`viewId~layerId`) resolved against the map — which view, which layer, which TABLE an act is gated on, whose meta it lands with. Every guard that read `this.defaultTable` reads `tableFor(address)`; every reader of a view's SURFACE reads `surfaceOf(place)` (the prose plane's construction line and staleness); a plain viewId resolves to what it always did ([`../def/README.md`](../def/README.md), "Layers") |
@@ -704,6 +705,56 @@ above, and names both relations). The SET RIDES THE WIRE whole; no ceiling is
 implemented, and `bench/via/README.md` states the measured size and the
 honest alternative (the engine keeps the set, the wire carries its count and
 a handle) that the number decides later.
+
+### Which charts a selection reaches
+
+A person who brushes one chart sees others answer: one filters, one dims, one
+moves its view. The record holds only the brush; which charts the links send it
+to is a fact of the link graph at the cursor. So the overview says it on every
+read: each `activeSelections[i]` lists `reaches`, one entry per chart an edge
+sends the selection to, with the response sent and how it arrived (`direct`,
+`travelled` across a relation, or `narrowed`: that chart's table cannot judge
+it). A cleared row lists the charts an edge still holds (`reaches` with `held:
+'leave'` or `'excludeAll'`) and, under `released`, the views that a link in
+force at the cursor connects to the cleared selection and that, under that
+link's `onClear: 'showAll'` (the default), show all their rows again. That is
+read at the cursor, not remembered from the clear: an edge that was `none` when
+the selection was cleared and is set to `filter` afterwards lists its view.
+Both lists follow the order the definition lists the views in: the views
+`encodings` lists, in its order, then any view only `actors` names, in its key
+order; each view, then its layers (`reaches.ts` · `definitionOrder`; the
+`actors` object alone would put integer-like ids such as `2` and `10` first).
+Empty lists are left out.
+
+Three laws. It is **derived, never stored**: `reaches.ts` asks
+`clausesReaching.ts` · `carryingEdges`, the same function `clausesFor`
+re-phrases each clause from, inside the walk that states `narrowedFor` and
+`travelled` (`reachedBySource`); no commit gains a byte, so a seek, an undo or
+a link edit moves the answer, and at one position it is the same whoever acted.
+It is the same after export, import and a seek to that position, except in one
+case, a known fault of the relation-travel cache (`travelledByCommit`) older
+than `reaches`: after a selection and then a `link` across a declared relation,
+the live session says `how: 'narrowed'` and a replayed one `'travelled'` (and
+the chart keeps different rows; pinned in `reaches.session.test.ts`, to be
+fixed separately). It is **one hop**: an edge carries the
+source's own selection, never a response another edge sent, so with A→B and
+B→C a selection on A reaches B only. It says **what is sent, not what is
+drawn**: sent by the link; whether a chart draws it is not recorded (no
+built-in chart draws `navigate` or a `mirror` of a range today). The screen
+applies the same law (`../../ui/src/contract/selection.ts` ·
+`selectionForView`); `../../ui/src/contract/selection.reachLaw.test.ts` holds
+the two to one answer over generated graphs. Every per-view fact is kept in a
+`Map` and the answer is a list, because a view id is the caller's text.
+
+```ts
+// links: A→B highlight, A→C navigate (linkDefault 'none')
+await s.dispatch({ verb: 'filter', viewId: 'A', field: 'units', range: [10, 40], cause });
+(await s.overview()).activeSelections[0].reaches;
+// [{ view: 'B', response: 'highlight', how: 'direct', label: 'Regions' },
+//  { view: 'C', response: 'navigate', how: 'direct' }]
+await s.dispatch({ verb: 'filter', viewId: 'A', field: 'units', range: null, cause });
+(await s.overview()).clearedSelections[0].released; // ['B', 'C'] — both links are in force and `showAll`, the default
+```
 
 ## Find is a read too, and it moves where you STAND (`findInView`)
 
