@@ -19,7 +19,7 @@
  * several, which a note cannot do yet: there a link offers no box unless the
  * check it opened with already names one.
  */
-import { claimAfterEdit, readLinks, unparseLinks, wordsNumber } from 'vizfootprint/prose';
+import { claimAfterEdit, unparseLinks, wordsNumber } from 'vizfootprint/prose';
 import type { LinkBefore, MentionWorld, NoNumberReason, ParsedLinks, ProseClaim, ProseRef, TypedLink, TypedText } from 'vizfootprint/prose';
 import type { ProseRefView } from '../adapter/types.js';
 import { storedCheckFault } from './storedCheck.js';
@@ -35,19 +35,12 @@ const FRESH: LinkMark = { checked: false };
 /** A note opened for editing: its typed words and a mark per link, or the writer's sentence when it cannot open. */
 export type OpenedDraft = { readonly ok: true; readonly typed: string; readonly marks: readonly LinkMark[] } | { readonly ok: false; readonly sentence: string };
 
-/**
- * Open stored words for editing: each ref's mark remembers it, checked when
- * it carries a check the door would keep; a word the record leaves unlinked
- * that the reading takes as a mention (one that names nothing, which the save
- * then refuses as it always did) gets a fresh mark.
- */
+/** Open stored words for editing: each ref's mark remembers it, checked when it carries a check the door would keep. */
 export function openDraft(text: string, refs: readonly ProseRefView[], world: MentionWorld, tables?: readonly string[]): OpenedDraft {
   const out = unparseLinks(text, refs, world);
   if (!out.ok) return out;
-  const byStart = new Map((out.refs as readonly ProseRefView[]).map((ref) => [ref.span[0], ref]));
-  const marks = readLinks(out.typed).pieces.map((piece): LinkMark => {
-    const ref = byStart.get(piece.span[0]);
-    if (ref === undefined) return FRESH;
+  // the writer hands the refs back in the order it wrote them, which is the order the reader finds the links in: it leaves no other link
+  const marks = (out.refs as readonly ProseRefView[]).map((ref): LinkMark => {
     const words = text.slice(ref.span[0], ref.span[1]);
     return { from: { words, ref }, checked: ref.claim !== undefined && storedCheckFault(ref, words, tables) === undefined };
   });

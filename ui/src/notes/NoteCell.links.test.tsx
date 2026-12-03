@@ -13,8 +13,8 @@
  * | an agent's link with a claim, opened            | `[3 orders](#s1)`, checkbox on; Save unchanged sends the same ref   |
  * | words edited to 4 / to "4 of 5" / check off     | claim 4 / no claim (the reason shows) / no claim                    |
  * | "3 orders" (claim 3) edited to "3 of 4 orders"  | no box, "holds more than one number"; no claim sent (as typed fresh)|
- * | `ranked #1 in sales`, no refs (B1)              | opens as stored; Save refused with the sentence and the escape;     |
- * |                                                 | `\#1` saves the words plain                                         |
+ * | `ranked #1 in sales`, no refs (B1)              | opens `ranked \#1 in sales`; Save unchanged sends the same words    |
+ * | a fresh `#1` typed                              | Save refused with the sentence and the escape as advice            |
  * | `see #s1`, no refs: a word that names something | opens `see \#s1`; Save sends the words with no ref                  |
  * | a stored check on a bookmark ref (B3)           | a line before any save; Save sends the ref without it               |
  * | a stored check of 3 on "5 orders" (B3)          | box for 5, OFF, a line; Save sends no claim; ticking sends 5        |
@@ -138,9 +138,20 @@ describe('the note cell: typed links and "check this number"', () => {
     expect(sent(onDescribe).refs).toEqual([{ span: [0, 13], commit: 's1', label: LABEL }]);
   });
 
-  it('B1 · a note with a mention-shaped word that names nothing opens as stored; the save refuses it with the escape as advice, and the escape saves it plain', async () => {
-    const { area, type, save, onDescribe } = editing(noteOf('ranked #1 in sales', [], 'human'));
-    expect(area!.value).toBe('ranked #1 in sales');
+  it('B1 · a note with a mention-shaped word that names nothing opens escaped, and saved unchanged it sends the same words', async () => {
+    const { area, save, onDescribe } = editing(noteOf('ranked #1 in sales', [], 'human'));
+    expect(area!.value).toBe('ranked \\#1 in sales');
+    save();
+    await waitFor(() => expect(onDescribe).toHaveBeenCalledTimes(1));
+    expect(sent(onDescribe)).toEqual({ text: 'ranked #1 in sales', author: { kind: 'human', by: 'you' } });
+    cleanup();
+    const team = editing(noteOf('ask @team about it', [], 'human'));
+    expect(team.area!.value).toBe('ask \\@team about it');
+  });
+
+  it('B1 · a fresh #1 typed is refused with the escape as advice, and the escape saves it plain', async () => {
+    const { type, save, onDescribe } = editing(undefined);
+    type('ranked #1 in sales');
     save();
     expect(onDescribe).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toBe('#1 names no commit the log holds — to keep it as plain words, type \\#1');
@@ -148,9 +159,6 @@ describe('the note cell: typed links and "check this number"', () => {
     save();
     await waitFor(() => expect(onDescribe).toHaveBeenCalledTimes(1));
     expect(sent(onDescribe)).toEqual({ text: 'ranked #1 in sales', author: { kind: 'human', by: 'you' } });
-    cleanup();
-    const team = editing(noteOf('ask @team about it', [], 'human'));
-    expect(team.area!.value).toBe('ask @team about it');
   });
 
   it('B1 · an unlinked word that names something opens escaped, so the save keeps it plain words', async () => {

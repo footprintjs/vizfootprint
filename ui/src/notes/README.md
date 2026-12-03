@@ -34,20 +34,19 @@ stored:  text "3 orders came from the South."   refs [{ span: [0, 8], commit: 's
 - **Words** are one or more characters on one line, with no unescaped `[` or `]`. Inside them a backslash before `[`, `]`, `\`, `#` or `@` stands for that character.
 - **Outside a link, a backslash escapes the three characters that can start something: `[`, `#` and `@`.** `\[` is a literal bracket, and `\#1` or `\@team` are plain words that never become a link. A run of backslashes before one of them is halved (`\\[` is a backslash before a bracket that may open a link). A backslash anywhere else is itself.
 - **Anything that is not the whole form stays as typed**: `[x]`, `[](#s1)` (empty words), `[x] (#s1)`, `[x](#s1` are plain text, and a mention inside them is still a mention, as before. A link never sits inside a mention or another link.
-- A bare mention (`#s12`, `@[name]`) works exactly as before and still spans itself. One that names nothing is refused at save, as before, and the sentence now says how to keep it as words: "#1 names no commit the log holds — to keep it as plain words, type \#1".
+- A bare mention (`#s12`, `@[name]`) works exactly as before and still spans itself. One typed that names nothing is refused at save, as before, and the sentence now says how to keep it as words: "#1 names no commit the log holds — to keep it as plain words, type \#1".
 - Spans count UTF-16 code units, as the library's prose door does (an emoji is two).
 
 **Editing gives the notation back.** Opening a note writes each ref whose words are not a bare mention of its target as `[words](target)`, built from the record, so a note the analyst wrote opens the way a person types one. Literal brackets in stored words are escaped (`\[`), and so is a backslash before a `#` or `@`, so nothing turns into a link by itself. A renamed bookmark or saved selection is written by the name that reaches it now.
 
-A mention-shaped word the note leaves unlinked opens in one of two ways. If it names something here (`see #s12`, `ask @coastal`), it opens escaped (`see \#s12`), so the save keeps it as plain words and never links it by itself. If it names nothing (`ranked #1 in sales`, `ask @team about it`), it opens exactly as stored and the save treats it as it always has: it refuses with the resolver's sentence, now with the escape as advice. That means the escape has to be typed again on each edit of such a note.
+**A note that opens can be saved unchanged.** Every mention-shaped word the note leaves unlinked opens escaped (`ranked \#1 in sales`, `see \#s12`), because unescaped the save would link it or refuse it; the backslash is the honest price of a `#` that is not a link.
 
 **Saving an opened note unchanged sends the same text and refs, except a check the door refuses, which the cell names before the save** (see "A check the note already carried").
 
-**A note the notation cannot say does not open for editing.** That covers four cases:
+**A note the notation cannot say does not open for editing.** That covers three cases:
 - two refs that overlap (the library accepts them from an agent, and a typed link cannot sit inside another);
 - a link across a line;
-- a target no typed name reaches (a bookmark no longer held, or one whose name a saved selection takes);
-- a bare mention that would not read back as the link it is.
+- a target no typed name reaches (a commit this log does not hold, a bookmark no longer held, or one whose name a saved selection takes), since a save of it would be refused too.
 
 The cell says which one in a sentence. What a person can still do with such a note: read it, click each cited phrase (a click seeks the commit or applies the saved selection), and Remove it. What they cannot do: edit its words in this cell. To write it again, Remove it and type a new note.
 

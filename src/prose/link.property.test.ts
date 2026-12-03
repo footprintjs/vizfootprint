@@ -4,11 +4,10 @@
  *
  *   1. For stored text + refs the door accepts: when `unparseLinks` opens the
  *      record, `parseLinks` of what it wrote gives back the same text and the
- *      same refs (spans and targets, in span order), and no other link that
- *      resolves: a word the record leaves unlinked never becomes a link by
- *      itself. The only other links are mentions the stored words already
- *      read at that place and that name nothing here, which the save refuses
- *      with the resolver's sentence, as it always did. Where it refuses, it
+ *      same refs (spans and targets, in span order), and no other link: a
+ *      word the record leaves unlinked never becomes a link by itself, and
+ *      every link names something here, so the save path accepts the record
+ *      (the prose door judges it as it would a save). Where it refuses, it
  *      writes nothing. The texts are drawn from the characters the notation
  *      treats specially (brackets, parentheses, backslashes, `#`, `@`, line
  *      breaks, the escapes), mention-shaped words that resolve and that do
@@ -16,14 +15,15 @@
  *   2. For any typed text whose links all resolve: the record opens, gives
  *      back the same text and refs, and the typed text it opens as is stable
  *      after one pass. A word the person kept plain with an escape (`\#1`)
- *      that names nothing opens unescaped, as stored words that name nothing
- *      always do (law 1), and the save asks again; one that names something
- *      opens escaped.
- *   3. A stored record with no refs always opens, whatever its words: nothing
- *      a person could edit before typed links is locked now.
+ *      opens escaped again.
+ *   3. A stored record with no refs always opens, whatever its words, and
+ *      saves unchanged as the same words with no link: nothing a person could
+ *      edit before typed links is locked now.
+ * The cell's half of "a note that opens can be saved unchanged" (labels and
+ * checks kept) is `ui/src/notes/linkMarks.property.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
-import { mentionAt, mentionsToRefs, parseLinks, readLinks, unparseLinks, validateProseRecord } from './index.js';
+import { parseLinks, unparseLinks, validateProseRecord } from './index.js';
 import type { MentionWorld, ProseRef } from './index.js';
 
 const WORLD: MentionWorld = {
@@ -75,14 +75,9 @@ describe('law 1 · a stored record the writer opens reads back as the same text 
     opened++;
     const back = parseLinks(out.typed, WORLD);
     expect(back.text).toBe(text);
-    expect(back.links.flatMap((l) => (l.ref !== undefined ? [bare(l.ref)] : []))).toEqual([...refs].sort((a, b) => a.span[0] - b.span[0]).map(bare));
-    // every other link is a mention the stored words read at that place and that names nothing: the save refuses it, as before typed links
-    const read = readLinks(out.typed);
-    back.links.forEach((link, i) => {
-      if (link.ref !== undefined) return;
-      const at = read.pieces[i]!.span[0];
-      expect(link.form === 'mention' && mentionAt(text, at)?.[0] === link.words && mentionsToRefs(link.words, WORLD).unresolved.length === 1).toBe(true);
-    });
+    expect(back.links.map((l) => l.sentence)).toEqual(back.links.map(() => undefined)); // every link names something: the save does not refuse it
+    expect(back.links.map((l) => bare(l.ref!))).toEqual([...refs].sort((a, b) => a.span[0] - b.span[0]).map(bare));
+    expect(validateProseRecord('note:n1', 'caption', { text: back.text, author: { kind: 'human' }, refs: back.links.map((l) => l.ref!) }), 'the save path accepts it').toEqual([]);
   });
   it('opens most of what it is given (the property is not met by refusing)', () => {
     expect(opened).toBeGreaterThan(SEEDS.length / 3);
@@ -101,8 +96,7 @@ describe('law 2 · typed text is stable after one pass', () => {
     if (!once.ok) throw new Error(`${JSON.stringify(typed)} did not open: ${once.sentence}`);
     const again = parseLinks(once.typed, WORLD);
     expect(again.text).toBe(first.text);
-    expect(again.links.flatMap((l) => (l.ref !== undefined ? [l.ref] : []))).toEqual(refs);
-    for (const link of again.links.filter((l) => l.ref === undefined)) expect(link.form === 'mention' && mentionsToRefs(link.words, WORLD).unresolved.length === 1).toBe(true);
+    expect(again.links.map((l) => l.ref)).toEqual(refs);
     const twice = unparseLinks(again.text, refs, WORLD);
     expect(twice.ok && twice.typed).toBe(once.typed);
   });
@@ -117,6 +111,6 @@ describe('law 3 · a stored record with no refs always opens, and nothing in it 
     if (!out.ok) throw new Error(`${JSON.stringify(text)} did not open: ${out.sentence}`);
     const back = parseLinks(out.typed, WORLD);
     expect(back.text).toBe(text);
-    expect(back.links.filter((l) => l.ref !== undefined)).toEqual([]);
+    expect(back.links).toEqual([]);
   });
 });

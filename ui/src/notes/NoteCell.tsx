@@ -13,8 +13,7 @@
  * number" (`./NumberChecks.tsx`). Opening a stored note writes its refs back
  * in that notation (`vizfootprint/prose` · `unparseLinks`), so an agent's
  * links open the same way, and a mention-shaped word the note leaves unlinked
- * opens escaped (`\#s12`) when it names something, so a save never links it
- * by itself. A note the notation cannot say (overlapping refs, a target no
+ * opens escaped (`\#1`), so a note that opens can be saved unchanged. A note the notation cannot say (overlapping refs, a target no
  * typed name reaches, a link across a line) opens not at all, with the
  * sentence. A mention that resolves to nothing is refused with its sentence —
  * the words are never saved with a link silently missing. Saving an opened
