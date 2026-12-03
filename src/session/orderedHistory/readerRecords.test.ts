@@ -27,6 +27,7 @@
  * | column history given no reader store | - | refused in words at open and at reopen; a store then reopens the same capsule |
  * | the recipe the sentences point to | - | CHANGELOG.md prints it under "Stored reader keys", one row for each earlier key start |
  * | a bare value (`'moved'`, `true`, a list) in place of the options, or of column history's last argument | refused in words: the statement is a field of an object | - |
+ * | `null` in place of the options of a new history | read as no options: the history opens | - |
  * | a statement among column history's reader options | refused in words at open (a new history) and at reopen (say it as the last argument) | - |
  * | a copy of an earlier column capsule (spread, through JSON, frozen) | - | refused as the capsule itself; the store is not called |
  * | a typed host | nothing forces a value: the store is `{ transaction }` and the option is optional (compile probe at the end) | - |
@@ -204,6 +205,10 @@ describe('a statement given as a bare value is never left unread', () => {
     host.respell(respelledKey);
     const history = await restoreOrderedHistory(create, identity, checkpoint.body, checkpoint.sha256, { nativeUndo: true, earlierReaderRecords: 'moved' });
     expect(deliver('ordinary', open('ordinary', history, host), host).acts).toEqual(['s21', 's22']);
+  });
+
+  it('reads `null` in place of the options as no options: a new history opens', () => {
+    expect(openOrderedHistory(create(), identity, null as never).length).toBe(0);
   });
 });
 
