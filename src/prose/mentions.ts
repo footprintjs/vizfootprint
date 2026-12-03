@@ -53,26 +53,42 @@ export interface Mentions {
  */
 const MENTION = /(?<![\p{L}\p{N}_])(?:#([A-Za-z0-9_-]+)|@\[([^\]\n]+)\]|@([^\s@#\[\],.;:!?()'"\u2019\u201c\u201d]+))/gu;
 
+/** The same grammar anchored at one position: a typed link's target is one mention, read where its parenthesis opens (`./link.ts`). */
+const MENTION_AT = new RegExp(MENTION.source, 'uy');
+
+/** The mention that starts exactly at `index` of `text`, or undefined. The boundary before it is read in `text` itself. */
+export function mentionAt(text: string, index: number): RegExpExecArray | undefined {
+  MENTION_AT.lastIndex = index;
+  return MENTION_AT.exec(text) ?? undefined;
+}
+
+/** What one mention points at: the target a ref carries (with its label), or the sentence that says why it points at nothing. */
+export type MentionTarget = { readonly target: Omit<ProseRef, 'span'> } | { readonly sentence: string };
+
+/** THE ONE RESOLVER of a mention, for a bare mention and a typed link's target alike. */
+export function resolveMention(m: RegExpMatchArray, world: MentionWorld): MentionTarget {
+  if (m[1] !== undefined) {
+    const id = m[1];
+    const label = world.commits.get(id);
+    return label !== undefined ? { target: { commit: id, label } } : { sentence: `#${id} names no commit the log holds` };
+  }
+  const name = (m[2] ?? m[3])!.trim();
+  // the ref carries the id; the words the person typed ride along as the label, so the link still names its target as they wrote it
+  const savedId = world.saved.get(name);
+  const bookmarkId = world.bookmarks.get(name);
+  if (savedId !== undefined) return { target: { saved: savedId, label: name } };
+  if (bookmarkId !== undefined) return { target: { bookmark: bookmarkId, label: name } };
+  return { sentence: `@${name} is neither a saved selection nor a bookmark` };
+}
+
 export function mentionsToRefs(text: string, world: MentionWorld): Mentions {
   const refs: ProseRef[] = [];
   const unresolved: UnresolvedMention[] = [];
   for (const m of text.matchAll(MENTION)) {
-    const start = m.index;
-    const span: [number, number] = [start, start + m[0].length];
-    if (m[1] !== undefined) {
-      const id = m[1];
-      const label = world.commits.get(id);
-      if (label !== undefined) refs.push({ span, commit: id, label });
-      else unresolved.push({ mention: m[0], span, sentence: `#${id} names no commit the log holds` });
-      continue;
-    }
-    const name = (m[2] ?? m[3])!.trim();
-    // the ref carries the id; the words the person typed ride along as the label, so the link still names its target as they wrote it
-    const savedId = world.saved.get(name);
-    const bookmarkId = world.bookmarks.get(name);
-    if (savedId !== undefined) refs.push({ span, saved: savedId, label: name });
-    else if (bookmarkId !== undefined) refs.push({ span, bookmark: bookmarkId, label: name });
-    else unresolved.push({ mention: m[0], span, sentence: `@${name} is neither a saved selection nor a bookmark` });
+    const span: [number, number] = [m.index, m.index + m[0].length];
+    const resolved = resolveMention(m, world);
+    if ('target' in resolved) refs.push({ span, ...resolved.target });
+    else unresolved.push({ mention: m[0], span, sentence: resolved.sentence });
   }
   return { refs, unresolved };
 }
