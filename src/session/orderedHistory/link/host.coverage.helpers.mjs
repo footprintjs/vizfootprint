@@ -53,7 +53,7 @@ export class LinkHost {
     return endpoint === this.#endpoint && endpoint.generation === row.generation && row.live === 1;
   }
 
-  open(history, endpoint, format = 'native-link-v1', allowed = () => true) {
+  open(history, endpoint, format = 'native-link', allowed = () => true) {
     const grant = Object.freeze({ session: history.session, reader: 'one-reader', revision: 'policy',
       proofIdentity: 'attested', allows: allowed });
     const current = () => this.#current(endpoint);
@@ -87,10 +87,10 @@ export class LinkHost {
       });
     }};
     const capability = format === 'ordinary' ? undefined : {
-      format, receiver: endpoint, currentReceiver: () => current() ? endpoint : undefined,
+      format, version: 1, receiver: endpoint, currentReceiver: () => current() ? endpoint : undefined,
       openPartition: (legacy, partition, serving) => {
         if (legacy === partition || serving !== store || !current()) return false;
-        assert.equal(JSON.parse(partition)[0], 'viz.acts/' + format);
+        assert.deepEqual(JSON.parse(partition).slice(0, 2), ['viz.acts', { format, version: 1 }]);
         bind(partition);
         return true;
       },

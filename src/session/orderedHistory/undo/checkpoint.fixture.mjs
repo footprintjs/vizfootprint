@@ -15,7 +15,7 @@ class CheckpointHost {
       PRAGMA synchronous=FULL;
       CREATE TABLE pointer(owner TEXT, epoch INTEGER, revision INTEGER, format INTEGER, digest TEXT, body TEXT);
     `);
-    this.#db.prepare('INSERT INTO pointer VALUES(?,1,0,2,?,?)').run('host-v2', checkpoint.sha256, checkpoint.body);
+    this.#db.prepare('INSERT INTO pointer VALUES(?,1,0,2,?,?)').run('host-before-upgrade', checkpoint.sha256, checkpoint.body);
   }
   pointer() { return this.#db.prepare('SELECT * FROM pointer').get(); }
   #ordered(run) {
@@ -29,7 +29,7 @@ class CheckpointHost {
       const changes = this.#db.prepare(`
         UPDATE pointer SET owner=?, epoch=?, revision=revision+1, format=?, digest=?, body=?
         WHERE owner=? AND epoch=? AND revision=? AND format=? AND digest=?
-      `).run(upgrade ? 'host-v3' : expected.owner, expected.epoch + Number(upgrade),
+      `).run(upgrade ? 'host-after-upgrade' : expected.owner, expected.epoch + Number(upgrade),
         upgrade ? 3 : expected.format, checkpoint.sha256, checkpoint.body,
         expected.owner, expected.epoch, expected.revision, expected.format, expected.digest).changes;
       this.#db.exec('COMMIT');

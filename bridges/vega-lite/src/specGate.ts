@@ -32,9 +32,16 @@ import type { TopLevelSpec } from 'vega-lite';
 // bridge keeps its own v1 WORDING and its VL-typed param resolution below.
 import { analyzeSpecShape, type SpecShapeFacts } from 'vizfootprint/renderer';
 
+/**
+ * The ONE refusal code of this bridge, declared once. A code is a plain name:
+ * it carries no version, and every site below and in `vegaLiteRenderer` reads
+ * this constant instead of spelling it again.
+ */
+export const UNSUPPORTED_IN_BRIDGE = 'unsupported-in-bridge';
+
 /** A typed spec-gate refusal — the reason a spec cannot ride bridge v1. */
 export interface SpecGateIssue {
-  readonly code: 'unsupported-in-bridge-v1';
+  readonly code: typeof UNSUPPORTED_IN_BRIDGE;
   /** Human-facing detail. INERT — never parsed, never dispatched on. */
   readonly detail: string;
 }
@@ -121,7 +128,7 @@ interface SpecShape {
   readonly data?: unknown;
 }
 
-/** Format the core gate's detected transforms into bridge-v1 hello names (`bin`, `bin(x)`, …). */
+/** Format the core gate's detected transforms into the hello names of bridge v1 (`bin`, `bin(x)`, …). */
 function transformNames(facts: SpecShapeFacts): string[] {
   return facts.transforms.map((t) => (t.channel ? `${t.op}(${t.channel})` : t.op));
 }
@@ -158,20 +165,20 @@ export function validateVegaLiteSpec(spec: TopLevelSpec): SpecGateResult {
   const notes: string[] = [];
 
   // The SHAPE facts (composition / transforms / mark / opacity / inline-data)
-  // come from the CORE gate — single detection, bridge-v1 wording (D28).
+  // come from the CORE gate — single detection, the wording of bridge v1 (D28).
   const facts = analyzeSpecShape(spec);
 
   // ── multi-view composition: honestly out of v1, never a silent subset ──
   if (facts.composition.length > 0) {
     issues.push({
-      code: 'unsupported-in-bridge-v1',
+      code: UNSUPPORTED_IN_BRIDGE,
       detail: `multi-view composition (${facts.composition.join(', ')}) is not supported in bridge v1 — one single-view mark only`,
     });
     return { ok: false, issues };
   }
   if (!facts.hasMark) {
     issues.push({
-      code: 'unsupported-in-bridge-v1',
+      code: UNSUPPORTED_IN_BRIDGE,
       detail: 'the spec declares no mark — bridge v1 hosts exactly one single-view mark',
     });
     return { ok: false, issues };
@@ -191,7 +198,7 @@ export function validateVegaLiteSpec(spec: TopLevelSpec): SpecGateResult {
   // ── the opacity channel is bridge-owned in v1 (the crossfilter highlight rides it) ──
   if (facts.hasOpacityEncoding) {
     issues.push({
-      code: 'unsupported-in-bridge-v1',
+      code: UNSUPPORTED_IN_BRIDGE,
       detail: 'the opacity encoding channel is bridge-owned in v1 — the host-selection highlight rides it',
     });
   }
@@ -207,7 +214,7 @@ export function validateVegaLiteSpec(spec: TopLevelSpec): SpecGateResult {
     if (kind === 'interval' && p.bind === 'scales') {
       if (navigate !== null) {
         issues.push({
-          code: 'unsupported-in-bridge-v1',
+          code: UNSUPPORTED_IN_BRIDGE,
           detail: `more than one bind:'scales' param (${navigate.param}, ${name}) — bridge v1 wires exactly one`,
         });
         continue;
@@ -219,7 +226,7 @@ export function validateVegaLiteSpec(spec: TopLevelSpec): SpecGateResult {
       }
       if (channels.length === 0) {
         issues.push({
-          code: 'unsupported-in-bridge-v1',
+          code: UNSUPPORTED_IN_BRIDGE,
           detail: `the bind:'scales' param "${name}" has no positional field encoding to navigate over`,
         });
         continue;
@@ -230,7 +237,7 @@ export function validateVegaLiteSpec(spec: TopLevelSpec): SpecGateResult {
     if (kind === 'interval') {
       if (brush !== null) {
         issues.push({
-          code: 'unsupported-in-bridge-v1',
+          code: UNSUPPORTED_IN_BRIDGE,
           detail: `more than one interval param (${brush.param}, ${name}) — one live clause per view is the session's rule`,
         });
         continue;
@@ -239,7 +246,7 @@ export function validateVegaLiteSpec(spec: TopLevelSpec): SpecGateResult {
       const axis = Array.isArray(encodings) && encodings.length === 1 ? encodings[0] : null;
       if (axis !== 'x' && axis !== 'y') {
         issues.push({
-          code: 'unsupported-in-bridge-v1',
+          code: UNSUPPORTED_IN_BRIDGE,
           detail: `the interval param "${name}" must declare encodings: ['x'] or ['y'] — a 2-axis brush is not one clause`,
         });
         continue;
@@ -247,7 +254,7 @@ export function validateVegaLiteSpec(spec: TopLevelSpec): SpecGateResult {
       const f = channelField(encoding, axis);
       if (!f) {
         issues.push({
-          code: 'unsupported-in-bridge-v1',
+          code: UNSUPPORTED_IN_BRIDGE,
           detail: `the interval param "${name}" brushes ${axis}, but ${axis} has no field encoding`,
         });
         continue;
@@ -255,7 +262,7 @@ export function validateVegaLiteSpec(spec: TopLevelSpec): SpecGateResult {
       const def = encoding?.[axis];
       if (def?.type !== 'quantitative' && def?.type !== 'temporal') {
         issues.push({
-          code: 'unsupported-in-bridge-v1',
+          code: UNSUPPORTED_IN_BRIDGE,
           detail: `the interval param "${name}" brushes a ${String(def?.type)} axis — quantitative or temporal only`,
         });
         continue;
@@ -266,7 +273,7 @@ export function validateVegaLiteSpec(spec: TopLevelSpec): SpecGateResult {
     if (kind === 'point') {
       if (point !== null) {
         issues.push({
-          code: 'unsupported-in-bridge-v1',
+          code: UNSUPPORTED_IN_BRIDGE,
           detail: `more than one point param (${point.param}, ${name}) — one live clause per view is the session's rule`,
         });
         continue;
@@ -274,7 +281,7 @@ export function validateVegaLiteSpec(spec: TopLevelSpec): SpecGateResult {
       const field = resolvePointField(p, encoding);
       if (field === null) {
         issues.push({
-          code: 'unsupported-in-bridge-v1',
+          code: UNSUPPORTED_IN_BRIDGE,
           detail: `the point param "${name}" must name exactly one field (fields: ['…']) or one field-encoded channel — the default datum-key selection has no host field`,
         });
         continue;
@@ -283,7 +290,7 @@ export function validateVegaLiteSpec(spec: TopLevelSpec): SpecGateResult {
       continue;
     }
     issues.push({
-      code: 'unsupported-in-bridge-v1',
+      code: UNSUPPORTED_IN_BRIDGE,
       detail: `the param "${name}" selects with unknown type "${kind}"`,
     });
   }
@@ -291,7 +298,7 @@ export function validateVegaLiteSpec(spec: TopLevelSpec): SpecGateResult {
   // ── a contract view must be able to emit — a mute chart is not a view ──
   if (brush === null && point === null) {
     issues.push({
-      code: 'unsupported-in-bridge-v1',
+      code: UNSUPPORTED_IN_BRIDGE,
       detail: 'no interval or point selection param — a contract view must emit (a mute chart is not a view)',
     });
   }
