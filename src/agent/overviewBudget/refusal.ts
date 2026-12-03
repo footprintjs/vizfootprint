@@ -53,8 +53,8 @@ const key = (name: string | symbol): string => (typeof name === 'string' ? quote
 export function refusalSentence(cause: Cause): string {
   switch (cause.why) {
     case 'context':
-      return 'The call context the host passed with this call is not a call identity: it needs a non-empty `toolCallId`, ' +
-        'and a `runId`, when present, must be a non-empty string. Only the host can correct it.';
+      return 'The call context the host passed with this call is not a call identity: it must be one object whose `toolCallId` is a string ' +
+        'that is not blank (empty or only white space), and whose `runId`, unless it is absent or undefined, is such a string too. Only the host can correct it.';
     case 'arguments':
       return 'The arguments could not be read as one plain object of plain values. Send JSON data, for example {}.';
     case 'unlisted': {

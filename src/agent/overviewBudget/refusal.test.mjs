@@ -17,7 +17,8 @@ const NEW_CUT = 'Open a new cut with viz.whats_here { "of": ["paths"] }.';
 
 const SENTENCES = [
   [{ why: 'context' },
-    'The call context the host passed with this call is not a call identity: it needs a non-empty `toolCallId`, and a `runId`, when present, must be a non-empty string. Only the host can correct it.'],
+    'The call context the host passed with this call is not a call identity: it must be one object whose `toolCallId` is a string ' +
+    'that is not blank (empty or only white space), and whose `runId`, unless it is absent or undefined, is such a string too. Only the host can correct it.'],
   [{ why: 'arguments' },
     'The arguments could not be read as one plain object of plain values. Send JSON data, for example {}.'],
   [{ why: 'unlisted', keys: ['bogus'], takes: ['of', 'since'] },

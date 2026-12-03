@@ -91,7 +91,15 @@ const MALFORMED = [
   ['`of` with a getter for an entry', () => ({ of: accessorEntry() }), list, unreadable],
   ['`of` with an unknown part', () => ({ of: ['bogus'] }), { why: 'part', sent: 'bogus' }],
 ];
-const BAD_CONTEXTS = [['an empty call context', {}], ['a call context with no `toolCallId`', { correlationId: 'turn-1' }]];
+const BAD_CONTEXTS = [
+  ['an empty call context', {}], ['a call context with no `toolCallId`', { correlationId: 'turn-1' }],
+  ['a call context that is not an object', 'call-1'], ['a call context that is an array', [{ toolCallId: 'call-1' }]],
+  ['a blank `toolCallId`', { toolCallId: '   ' }], ['an empty `toolCallId`', { toolCallId: '' }],
+  ['a `toolCallId` that is not a string', { toolCallId: 7 }],
+  ['a blank `runId`', { toolCallId: 'call-1', runId: ' \t' }], ['a `runId` that is not a string', { toolCallId: 'call-1', runId: 7 }],
+];
+/** What the sentence for those says is accepted, and is. */
+const GOOD_CONTEXTS = [{ toolCallId: ' call-1 ' }, { toolCallId: 'call-1', runId: undefined }, { toolCallId: 'call-1', runId: 'run-1' }];
 const WELL_FORMED = [{}, pathsOnly, { of: ['asOf'] }, undefined];
 
 const NO_GRANT = [
@@ -202,6 +210,7 @@ describe('a caller whose grant stands is told why', () => {
     for (const [what, context] of BAD_CONTEXTS) {
       expect(await port.call('viz.whats_here', {}, context), what).toStrictEqual(because(BARE_OVERVIEW, { why: 'context' }));
     }
+    for (const context of GOOD_CONTEXTS) expect((await port.call('viz.whats_here', {}, context)).ok, JSON.stringify(context)).toBe(true);
     expect(f.session.gaps()).toEqual([]);
   });
 
