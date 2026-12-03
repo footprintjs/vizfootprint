@@ -4,7 +4,7 @@ import { detachEvent } from '../../branches/switchEvent.js';
 import { capturePathEventOverview } from '../../session/pathEventOverview.js';
 import { pathMoveInProgress } from '../../session/orderedHistory/pathOrigin/state.js';
 import { allow, fresh, other, pointer, recover } from '../../session/orderedHistory/pathOrigin/public.fixture.mjs';
-import { nativeCounters, overview, page, readAll, refused } from './public.coverage.helpers.mjs';
+import { journalMoved, nativeCounters, overview, page, readAll, refused } from './public.coverage.helpers.mjs';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -115,7 +115,7 @@ it.each([
     heldRepliesExact: outcomes.map(value => JSON.stringify(value.heldPage) === JSON.stringify(expectedPage)),
     refsAdded, actsAdded }));
   for (const outcome of outcomes) {
-    expect(outcome.reply).toStrictEqual(refused);
+    expect(outcome.reply).toStrictEqual(journalMoved);
     expect(outcome.work).toEqual({ copies: 0, copiedRows: 0, visits: 0, lengths: 0 });
     expect(outcome.heldPage).toStrictEqual(expectedPage);
   }
@@ -171,7 +171,7 @@ it('checks move availability again at the synchronous native capture boundary', 
   };
   const pending = capturePathEventOverview(() => session.refs, () => session.paths(), build, true,
     () => true, () => !pathMoveInProgress(session));
-  expect(counts.snapshot().lengths).toBe(1);
+  expect(counts.snapshot().lengths).toBe(0);
 
   let metadata;
   const detach = session.refs[detachEvent];
@@ -188,5 +188,5 @@ it('checks move availability again at the synchronous native capture boundary', 
   const result = await pending;
   console.log(JSON.stringify({ captureDuringMove: result !== undefined, countReads: counts.snapshot().lengths }));
   expect(result).toBeUndefined();
-  expect(counts.snapshot()).toEqual({ copies: 0, copiedRows: 0, visits: 0, lengths: 1 });
+  expect(counts.snapshot()).toEqual({ copies: 0, copiedRows: 0, visits: 0, lengths: 0 });
 });

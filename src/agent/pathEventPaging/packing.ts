@@ -13,6 +13,15 @@ export interface PathReference {
   readonly after: string | null;
 }
 
+/**
+ * The reference at its widest: both counts at the largest a reply can state
+ * exactly, and `after` a full continuation. An overview is planned with it, so
+ * whether a reply fits does not depend on the number of path events.
+ */
+export const widestReference = (cut: string): PathReference => ({
+  cut, eventsTotal: Number.MAX_SAFE_INTEGER, tailFrom: Number.MAX_SAFE_INTEGER, after: reservedToken,
+});
+
 type Fits = (next: number, rowBytes: number) => boolean;
 
 /** The owner supplies flat, immutable native rows. Fit a contiguous range in either direction. */

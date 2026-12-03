@@ -3,11 +3,18 @@ import { BranchRefs } from 'vizfootprint/branches';
 import { buildDashboard, vizAsTools } from 'vizfootprint/agent';
 import { openHistoryReader, openOrderedHistory } from 'vizfootprint/session';
 import { pathEventAt, pathEventCount } from '../../branches/pathEventAccess.js';
+import { refusalSentence } from '../overviewBudget/refusal.js';
 
 export const bytes = object => Buffer.byteLength(JSON.stringify(object));
 export const refused = { ok: false, reason: 'OVERVIEW_REPLY_UNAVAILABLE' };
 export const unavailable = { ok: false, reason: 'PATH_EVENTS_UNAVAILABLE' };
 export const pathsOnly = { of: ['paths'] };
+/** A refusal that says why. The sentences themselves are pinned word for word in `../overviewBudget/refusal.test.mjs`. */
+export const because = (bare, cause) => ({ ...bare, detail: refusalSentence(cause) });
+export const journalMoved = because(refused, { why: 'journal' });
+export const notHeld = because(unavailable, { why: 'not-held', overview: 'viz.whats_here', cuts: 4, continuations: 1024 });
+export const staleCut = because(unavailable, { why: 'stale-cut', overview: 'viz.whats_here' });
+export const tooLarge = index => because({ ok: false, reason: 'PATH_EVENT_TOO_LARGE' }, { why: 'row', index, pageBytes: 8192 });
 
 export function nativeCounters() {
   let copiedRows = 0;

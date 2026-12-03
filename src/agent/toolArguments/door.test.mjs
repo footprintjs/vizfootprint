@@ -16,9 +16,9 @@
  * | agent port                   | declare_analysis, why, paths, compare, propose_chart | yes           | ignored, the tool ran                | refused, sentence                |
  * | agent port                   | fork, bookmark                         | yes                         | OBEYED: spread into `dispatch`, so `verb` chose the act | refused, sentence; and built by name |
  * | agent port, `acts`           | whats_here `{ of: ['acts'] }`          | yes, its own check first    | refused `{ status: 'unavailable' }`  | the same                         |
- * | agent port, `overviewMaxBytes` | whats_here                           | yes, its own branch         | refused `OVERVIEW_REPLY_UNAVAILABLE` | the same (the reply must fit the byte cap) |
- * | agent port, `pathEventPaging` | paths `{ action: 'events' }`          | yes, its own check first    | refused `PATH_EVENTS_UNAVAILABLE`    | the same                         |
- * | agent port, `pathEventPaging` | paths with no own `action` value      | yes, its own check first    | refused `PATH_EVENTS_UNAVAILABLE`    | the same                         |
+ * | agent port, `overviewMaxBytes` | whats_here                           | yes, its own branch         | refused `OVERVIEW_REPLY_UNAVAILABLE` | the same code (the reply must fit the byte cap) |
+ * | agent port, `pathEventPaging` | paths `{ action: 'events' }`          | yes, its own check first    | refused `PATH_EVENTS_UNAVAILABLE`    | the same code                    |
+ * | agent port, `pathEventPaging` | paths with no own `action` value      | yes, its own check first    | refused `PATH_EVENTS_UNAVAILABLE`    | the same code                    |
  * | agent port, `pathEventPaging` | paths, any other action               | yes                         | ignored                              | refused, sentence (`after` and `max` are listed on this port only) |
  * | agent port, `selectionHistory` | selection_changes                    | yes, its own branch         | refused in one fixed sentence        | the same                         |
  * | MCP server                   | every tool above                       | yes (`selection_changes`: its own reader) | as the agent port       | as the agent port                |
@@ -27,6 +27,11 @@
  * | point approval port          | dispatch                               | no, its own check           | refused `POINT_APPROVAL_UNAVAILABLE`; a Proxy that throws escaped the call | refused the same way; nothing escapes |
  * | walk selection reader        | whats_here, selection_value            | no, JSON text, its own check | refused `WALK_SELECTION_UNAVAILABLE` | the same                        |
  * | recent acts                  | recent_acts                            | no, JSON text, its own check | refused `unavailable`               | the same                         |
+ *
+ * The three rows that keep their code have their own words too, written since
+ * in `../overviewBudget/refusal.ts`: a caller whose grant stands is told which
+ * argument is not taken, in `detail`, and a caller with no grant gets the code
+ * alone (`../overviewBudget/README.md`, "A refusal says why").
  *
  * CASE TABLE 2: what stands in place of the arguments (agent port).
  *
@@ -164,9 +169,14 @@ describe('the names come from the menu this port serves', () => {
     expect((await paging.call('viz.paths', { action: 'list', bogus: 1 })).detail).toBe(
       'viz.paths does not take the argument "bogus". It takes only: action, name, newName, commitId, includeArchived, after, max. The call was refused and nothing was changed.',
     );
-    // a path-event page keeps the fixed words it refused in before, and so does a call with no `action` on this port
-    expect(await paging.call('viz.paths', { action: 'events', after: 'x', max: 1, bogus: 1 })).toEqual({ ok: false, reason: 'PATH_EVENTS_UNAVAILABLE' });
-    expect(await paging.call('viz.paths', { bogus: 1 })).toEqual({ ok: false, reason: 'PATH_EVENTS_UNAVAILABLE' });
+    // a path-event page keeps the code it refused with before and its own words, and so does a call with no `action` on this port
+    expect(await paging.call('viz.paths', { action: 'events', after: 'x', max: 1, bogus: 1 })).toEqual({
+      ok: false, reason: 'PATH_EVENTS_UNAVAILABLE',
+      detail: 'This call does not take the argument "bogus". It takes only: action, after, max. Send it again without it.',
+    });
+    expect(await paging.call('viz.paths', { bogus: 1 })).toEqual({
+      ok: false, reason: 'PATH_EVENTS_UNAVAILABLE', detail: expect.stringContaining('No plain `action` value could be read'),
+    });
   });
 
   it('a caller that edits the menu it was handed does not widen what the port takes', async () => {
