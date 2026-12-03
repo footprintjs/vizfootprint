@@ -213,6 +213,8 @@ describe('t · no sentence prints untrusted text whole, or a control character o
     const printed = 'é 日本 😀 \u0301';
     expect(quoted(printed)).toBe(`"${printed}"`);
     expect(quoted('a\\\u202eb')).toBe('"a\\\\\\u202eb"');
+    // every such character of a name, not only the first
+    expect(quoted('a\u202eb\u200bc\u202e')).toBe('"a\\u202eb\\u200bc\\u202e"');
   });
 });
 

@@ -594,9 +594,11 @@ cannot see is told after the example.
   whole answer from it, and the sentence says that and gives no advice. A port
   with path-event paging serves partial replies only, and so does a budgeted
   port whose whole answer has never fitted its budget. A budgeted port that
-  served a `complete` answer once and has outgrown its budget since still
-  answers `since` from that answer's position with a `delta`, and the budgeted
-  form rebuilds the whole answer from it.
+  served a `complete` answer once and has outgrown its budget since can still
+  answer `since` from that answer's position with a `delta`, while it
+  remembers that position (the last four it answered at) and the delta itself
+  fits the budget; the budgeted form rebuilds the whole answer from such a
+  delta. Otherwise the port serves a partial reply or refuses.
 - A held answer that carries `overviewCoverage` is refused under a delta that
   carries none: the sentence says to ask the reply's own port for a whole
   answer.
