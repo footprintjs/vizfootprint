@@ -1,0 +1,118 @@
+/**
+ * WHAT A BAR CHART IS HANDED: one host-aggregated datum per category, and the
+ * props of `<VizBar>` (`./VizBar.tsx`, which draws them).
+ */
+import type { ChartEmission } from 'vizfootprint/selection';
+import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
+import type { RenderSelection } from '../contract/types.js';
+import type { ChartDomain } from '../primitives/scales.js';
+
+export interface BarDatum {
+  readonly category: string;
+  readonly count: number;
+  /**
+   * THE CATEGORY CELL AS THE ROW HOLDS IT, when the label is not it — `true`
+   * under the slot `"true"`, `63` under the slot `"63"`. A band's labels are
+   * `String(cell)` all the way down and a clause carries the COLUMN's own
+   * value, so this is what a click and a drag-run land
+   * (`../primitives/slotValues.ts`, the one owner, shared with `VizLine`'s band
+   * arms so one pixel over one band cannot mean two things). Absent = the
+   * label IS the value, which is every band over a string column and keeps
+   * that band byte-identical.
+   */
+  readonly cell?: unknown;
+}
+
+export interface VizBarProps {
+  /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
+  readonly ariaLabel?: string;
+  readonly viewId?: string;
+  readonly data: readonly BarDatum[];
+  /**
+   * THE HIGHLIGHTED PART of each bar: the same categories, each `count` the part
+   * of that bar's total a highlight keeps. Host-computed, like `data`. Absent, or
+   * naming no bar of this chart = an ordinary chart. Once it names any bar, a
+   * count that is not a number from 0 to the bar's total (and a bar it does not
+   * name) is drawn as not known (`./share/README.md`, the one rule).
+   */
+  readonly highlight?: readonly BarDatum[];
+  /** The DATA field the category axis encodes (also the emit field) — a default, overridden by `encoding.category`. */
+  readonly field?: string;
+  /** Words for the axis label. Given, they win over the binding — the caller chose them. */
+  readonly label?: string;
+  readonly colorOf?: (category: string) => string;
+  /** The selected category (controlled). Omit it and the outline derives from `selection`'s own point clause. */
+  readonly selected?: string | null;
+  /** The clause-addressable crossfilter selection (RP-1) — feeds the `selected` derivation. */
+  readonly selection?: RenderSelection;
+  readonly columns?: readonly ColumnView[];
+  /** The encoding plane's verdicts per channel (`views[].fits` on the wire) — the built-in picker greys with the session's own sentences. */
+  readonly fits?: Readonly<Record<string, readonly FitView[]>>;
+  /**
+   * The session's live channel→field map at the cursor. A channel it names
+   * WINS over the field prop — see {@link boundField}: one binding, named on
+   * the axis and emitted on a gesture alike.
+   */
+  readonly encoding?: ViewEncoding;
+  readonly onEmit?: (emission: ChartEmission) => void;
+  readonly onReencode?: (viewId: string, channel: string, field: string) => void;
+  /** Contract mode (`reencodeRequest`): an axis click asks the HOST instead of opening the built-in picker. */
+  readonly onReencodeRequest?: (channel: string) => void;
+  readonly width?: number;
+  readonly height?: number;
+  readonly className?: string;
+  /**
+   * THE FRAME'S SCALES (protocol 1.5): `y` is the COUNT axis's ceiling in count
+   * units, so a bar and a line stacked on one frame measure heights the same
+   * way. The BASELINE stays zero whatever is passed — a bar's height is read
+   * from zero, which is the same law the def validator enforces on a shared
+   * quantitative channel (`../../src/def/README.md`, "The frame", law 9). This
+   * chart has no quantitative x (its x is a band per category), so a `domain.x`
+   * has nothing here to scale and is not read. Absent = the chart's own maximum,
+   * and every bar is byte-identical to the chart before the prop existed.
+   *
+   * A BAR CHART HAS NO LOGARITHMIC AXIS, so `transform` (protocol 1.6) is not
+   * read on either channel and this chart draws linear bars whatever it is
+   * handed. Both halves of that: its x is a band per category, which has no
+   * curve to traverse, and its y is a count read as a LENGTH from a baseline —
+   * on a logarithmic axis a bar four times as long is not four times the value.
+   * The second half is the def door's law 11c (`zeroAnchorsChannel`), which
+   * refuses the declaration outright, so nothing legitimate is being ignored
+   * here; this is only the second fence.
+   */
+  readonly domain?: ChartDomain;
+  /**
+   * Draw this chart's own axis line, category ticks and axis label. Default
+   * `true`; `false` while the FRAME draws one merged guide for the stack.
+   *
+   * `'y'`: ONLY the COUNT axis, on the LEFT edge — this bar's counts are one
+   * scale of a two-scale frame whose x is the frame's, drawn once by it
+   * (`VizFrame`, the two-axis figure; a bar may take the FIRST scale and never
+   * the second, `mayTakeFirstScale` — so there is no `axisSide` here, the one
+   * edge a bar can be handed being the one it draws on). Its BASELINE is the
+   * frame's x axis: a bar's count is read from zero, so the two are the same
+   * line and this chart never draws a second one.
+   *
+   * WHY `true` draws no count axis when `'y'` does: on its own this chart puts
+   * its numbers ON the bars (`showValues`) and keeps the plot for them, which
+   * is the picture it has always drawn. On a two-scale frame those labels are
+   * not a scale — a reader has to be able to read this layer's heights off an
+   * EDGE, and the left edge is the one a bar's extent may be read from. The
+   * axis carries no label of its own: this chart's margin (`PAD.l`) is the
+   * room the frame aligns every layer's plot by and may not grow, so it holds
+   * the ticks and nothing more — the frame's own sentence is what NAMES both
+   * scales (`twoScalesSentence`, law 3).
+   */
+  readonly axes?: boolean | 'y';
+  /**
+   * THE INK OF THIS SCALE — the hue a two-scale frame handed this layer
+   * (`FrameLayerDraw.scaleHue`, `VizFrame` its one owner; a CSS variable
+   * reference such as `var(--vzf-scale-left)`). This chart's OWN count axis —
+   * its line and its ticks — is drawn in it, and so are its BARS when nothing
+   * else names them: a chart given `colorOf` keeps those colours, because
+   * identity is never colour-alone and a scale may not take a hue that already
+   * names something. Absent = `var(--vzf-brand)`, byte-identical to this chart
+   * before the prop existed.
+   */
+  readonly scaleHue?: string;
+}

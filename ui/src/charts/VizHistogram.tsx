@@ -46,23 +46,18 @@ import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
 import { selfSelectedInterval } from '../contract/selection.js';
-import { pointerValue, epochOf, dayOf, dateOfEpoch, domainOr, countSpan, scaleFor, placeable, excludedNote, outsideNotes, type ChartDomain, type ScaleKind } from '../primitives/scales.js';
+import { pointerValue, dateOfEpoch, domainOr, countSpan, scaleFor, excludedNote, outsideNotes, type ChartDomain } from '../primitives/scales.js';
+import { edgePos, edgeLabel, toGeoms, type BinGeom, type HistogramBinDatum } from './histogramBins.js';
 import { NoteLines } from '../primitives/NoteLines.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { keyActivates } from '../primitives/pointSelect.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
+import { ShareMark, countWords, highlightedParts, shareCover } from './share/index.js';
 import { EncodingPicker } from './EncodingPicker.js';
 
-/** One HOST-computed bucket: edges (numeric, or ISO-date strings) + its count. */
-export interface HistogramBinDatum {
-  /** Inclusive lower edge. */
-  readonly x0: number | string;
-  /** Upper edge (the host's counting is right-open except the last bucket). */
-  readonly x1: number | string;
-  readonly count: number;
-}
+export type { HistogramBinDatum } from './histogramBins.js';
 
 export interface VizHistogramProps {
   /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
@@ -117,49 +112,6 @@ export interface VizHistogramProps {
  */
 export const PAD = { l: 30, r: 30, t: 20, b: 48 };
 
-/** A bucket edge's position on the linear axis — numbers as-is, ISO dates by epoch. */
-function edgePos(edge: number | string): number | null {
-  return typeof edge === 'number' ? edge : epochOf(edge);
-}
-
-/** A bucket edge's short label — numbers to ≤2 decimals, dates to their day. */
-function edgeLabel(edge: number | string): string {
-  return typeof edge === 'number' ? String(Math.round(edge * 100) / 100) : dayOf(edge);
-}
-
-interface BinGeom extends HistogramBinDatum {
-  readonly p0: number;
-  readonly p1: number;
-}
-
-/**
- * Positionable bins in edge order — a bin whose edge cannot be placed is
- * skipped, never guessed — and how many the TRANSFORM could not place.
- *
- * TWO KINDS OF SKIP, deliberately not summed. An unparseable edge is an ABSENCE
- * the adapter already owns, and it is skipped as it always was. A bin a
- * logarithm cannot place (an edge ≤ 0) is a cell the data speaks plainly about,
- * so it is skipped WHOLE — an edge is half a bin, and half a bin is a guess —
- * and COUNTED, the same law the library's fold keeps with
- * `ResolvedDomain.excluded`. The count is only ever non-zero once a transform
- * is declared, so a chart with none is byte-identical to the one before the key.
- */
-function toGeoms(data: readonly HistogramBinDatum[], kind?: ScaleKind): { geoms: BinGeom[]; excluded: number } {
-  const geoms: BinGeom[] = [];
-  let excluded = 0;
-  for (const b of data) {
-    const p0 = edgePos(b.x0);
-    const p1 = edgePos(b.x1);
-    if (p0 === null || p1 === null) continue;
-    if (kind !== undefined && (!placeable(kind, p0) || !placeable(kind, p1))) {
-      excluded += 1;
-      continue;
-    }
-    geoms.push({ ...b, p0, p1 });
-  }
-  return { geoms, excluded };
-}
-
 export function VizHistogram(props: VizHistogramProps): JSX.Element {
   const {
     viewId = 'histogram',
@@ -213,6 +165,11 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   ]);
   const plot = height - PAD.t - PAD.b;
   const plotBottom = height - PAD.b;
+  // THE HIGHLIGHTED PART of each bin, by the one rule every chart reads it with (`./share`): what the
+  // host sent on the bin, its total, and the pixels between its edges, which is the room its label has
+  const hl = highlightedParts(geoms.map((g) => ({ sent: g.highlightCount, total: g.count, slot: x(g.p1) - x(g.p0) })), ['bin', 'bins']);
+  // said in the chart's name, not drawn: the note line is the tallest bin's label line (`./share` · `unknownInName`)
+  const named = [...outside, ...hl.inName];
 
   // the view's OWN live interval, from the addressable fold — the outline and
   // the click-again-clear comparison both ride it (never local state)
@@ -295,21 +252,25 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         className={`vzf-chart vzf-histogram${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + excludedNote(excluded) + outside.map((note) => ` — ${note}`).join('')}
+        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + excludedNote(excluded) + named.map((note) => ` — ${note}`).join('')}
         {...handlers}
       >
         {/* baseline */}
         {axes && <line className="vzf-axis" x1={PAD.l} y1={plotBottom} x2={width - PAD.r} y2={plotBottom} />}
         {/* buckets: a full-height HIT area (keyboard + tooltip) + the count bar */}
-        {geoms.map((g) => {
+        {geoms.map((g, i) => {
           const px0 = x(g.p0);
           const px1 = x(g.p1);
           const h = (g.count / max) * plot;
           const barY = plotBottom - h;
           const sel = isSelected(g);
           const range = `${edgeLabel(g.x0)}–${edgeLabel(g.x1)}`;
+          const { share, label: shareLabel } = hl.parts[i]!;
+          const said = countWords(share, g.count, countLabel);
           return (
             <g key={`${g.x0}`}>
+              {/* the highlighted part, UNDER the bar: the bar then wears no fill and keeps its selection outline on top */}
+              <ShareMark share={share} x={px0 + 1} y={barY} width={Math.max(1, px1 - px0 - 2)} height={h} colour="var(--vzf-brand)" />
               <rect
                 className={`vzf-histbar${sel ? ' vzf-selected' : ''}`}
                 x={px0 + 1}
@@ -317,11 +278,12 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
                 width={Math.max(1, px1 - px0 - 2)}
                 height={h}
                 fill="var(--vzf-brand)"
+                {...shareCover(share)}
                 aria-hidden="true"
               />
               {g.count > 0 && (
                 <text className="vzf-barval" x={(px0 + px1) / 2} y={barY - 5} textAnchor="middle" aria-hidden="true">
-                  {g.count}
+                  {shareLabel ?? g.count}
                 </text>
               )}
               {/* the full-height transparent HIT area rides on top: hover
@@ -336,11 +298,11 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
                 role="button"
                 tabIndex={0}
                 aria-pressed={sel}
-                aria-label={`${label} ${range} (${g.count} ${countLabel})`}
+                aria-label={`${label} ${range} (${said})`}
                 data-bucket={`${g.x0}`}
                 onKeyDown={keyActivates(() => emitBin(g))}
               >
-                <title>{`${range} · ${g.count} ${countLabel} · click to ${sel ? 'clear' : 'select'}`}</title>
+                <title>{`${range} · ${said} · click to ${sel ? 'clear' : 'select'}`}</title>
               </rect>
             </g>
           );

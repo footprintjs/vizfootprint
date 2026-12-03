@@ -27,131 +27,23 @@
  * never the second — `mayTakeFirstScale`, the one predicate the def door and
  * the frame both ask).
  */
-import type { ChartEmission } from 'vizfootprint/selection';
-import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
-import type { RenderSelection } from '../contract/types.js';
 import { useRef } from 'react';
 import { TICK_ANGLE, VALUE_CHAR_PX, fitTick, fitsBand } from './tickFit.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { NoteLines } from '../primitives/NoteLines.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
-import { bandOrder, bandWidth, bandStart, bandCentre, countSpan, outsideNotes, roundTicksThatFit, slotAt, pointerTargetWidth, crowdedMarksNote, type ChartDomain } from '../primitives/scales.js';
+import { bandOrder, bandWidth, bandStart, bandCentre, countSpan, outsideNotes, roundTicksThatFit, slotAt, pointerTargetWidth, crowdedMarksNote } from '../primitives/scales.js';
 import { clickEmission, matchEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { slotValues, slotPress } from '../primitives/slotValues.js';
 import { announce } from '../primitives/announce.js';
 import { inSet, markClass, selectedSet } from '../primitives/useSelection.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
+import { ShareMark, countWords, highlightedParts, shareCover, shareTip } from './share/index.js';
 import { EncodingPicker } from './EncodingPicker.js';
+import type { VizBarProps } from './barProps.js';
 
-export interface BarDatum {
-  readonly category: string;
-  readonly count: number;
-  /**
-   * THE CATEGORY CELL AS THE ROW HOLDS IT, when the label is not it — `true`
-   * under the slot `"true"`, `63` under the slot `"63"`. A band's labels are
-   * `String(cell)` all the way down and a clause carries the COLUMN's own
-   * value, so this is what a click and a drag-run land
-   * (`../primitives/slotValues.ts`, the one owner, shared with `VizLine`'s band
-   * arms so one pixel over one band cannot mean two things). Absent = the
-   * label IS the value, which is every band over a string column and keeps
-   * that band byte-identical.
-   */
-  readonly cell?: unknown;
-}
-
-export interface VizBarProps {
-  /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
-  readonly ariaLabel?: string;
-  readonly viewId?: string;
-  readonly data: readonly BarDatum[];
-  /**
-   * Layer 4 `highlight`: the SAME categories counted over the rows a highlight
-   * edge keeps bright — drawn as a narrower inner bar over each base bar, so a
-   * highlight reads as "this much of it" instead of dropping rows. Host-computed,
-   * like `data`. Absent = no overlay.
-   */
-  readonly highlight?: readonly BarDatum[];
-  /** The DATA field the category axis encodes (also the emit field) — a default, overridden by `encoding.category`. */
-  readonly field?: string;
-  /** Words for the axis label. Given, they win over the binding — the caller chose them. */
-  readonly label?: string;
-  readonly colorOf?: (category: string) => string;
-  /** The selected category (controlled). Omit it and the outline derives from `selection`'s own point clause. */
-  readonly selected?: string | null;
-  /** The clause-addressable crossfilter selection (RP-1) — feeds the `selected` derivation. */
-  readonly selection?: RenderSelection;
-  readonly columns?: readonly ColumnView[];
-  /** The encoding plane's verdicts per channel (`views[].fits` on the wire) — the built-in picker greys with the session's own sentences. */
-  readonly fits?: Readonly<Record<string, readonly FitView[]>>;
-  /**
-   * The session's live channel→field map at the cursor. A channel it names
-   * WINS over the field prop — see {@link boundField}: one binding, named on
-   * the axis and emitted on a gesture alike.
-   */
-  readonly encoding?: ViewEncoding;
-  readonly onEmit?: (emission: ChartEmission) => void;
-  readonly onReencode?: (viewId: string, channel: string, field: string) => void;
-  /** Contract mode (`reencodeRequest`): an axis click asks the HOST instead of opening the built-in picker. */
-  readonly onReencodeRequest?: (channel: string) => void;
-  readonly width?: number;
-  readonly height?: number;
-  readonly className?: string;
-  /**
-   * THE FRAME'S SCALES (protocol 1.5): `y` is the COUNT axis's ceiling in count
-   * units, so a bar and a line stacked on one frame measure heights the same
-   * way. The BASELINE stays zero whatever is passed — a bar's height is read
-   * from zero, which is the same law the def validator enforces on a shared
-   * quantitative channel (`../../src/def/README.md`, "The frame", law 9). This
-   * chart has no quantitative x (its x is a band per category), so a `domain.x`
-   * has nothing here to scale and is not read. Absent = the chart's own maximum,
-   * and every bar is byte-identical to the chart before the prop existed.
-   *
-   * A BAR CHART HAS NO LOGARITHMIC AXIS, so `transform` (protocol 1.6) is not
-   * read on either channel and this chart draws linear bars whatever it is
-   * handed. Both halves of that: its x is a band per category, which has no
-   * curve to traverse, and its y is a count read as a LENGTH from a baseline —
-   * on a logarithmic axis a bar four times as long is not four times the value.
-   * The second half is the def door's law 11c (`zeroAnchorsChannel`), which
-   * refuses the declaration outright, so nothing legitimate is being ignored
-   * here; this is only the second fence.
-   */
-  readonly domain?: ChartDomain;
-  /**
-   * Draw this chart's own axis line, category ticks and axis label. Default
-   * `true`; `false` while the FRAME draws one merged guide for the stack.
-   *
-   * `'y'`: ONLY the COUNT axis, on the LEFT edge — this bar's counts are one
-   * scale of a two-scale frame whose x is the frame's, drawn once by it
-   * (`VizFrame`, the two-axis figure; a bar may take the FIRST scale and never
-   * the second, `mayTakeFirstScale` — so there is no `axisSide` here, the one
-   * edge a bar can be handed being the one it draws on). Its BASELINE is the
-   * frame's x axis: a bar's count is read from zero, so the two are the same
-   * line and this chart never draws a second one.
-   *
-   * WHY `true` draws no count axis when `'y'` does: on its own this chart puts
-   * its numbers ON the bars (`showValues`) and keeps the plot for them, which
-   * is the picture it has always drawn. On a two-scale frame those labels are
-   * not a scale — a reader has to be able to read this layer's heights off an
-   * EDGE, and the left edge is the one a bar's extent may be read from. The
-   * axis carries no label of its own: this chart's margin (`PAD.l`) is the
-   * room the frame aligns every layer's plot by and may not grow, so it holds
-   * the ticks and nothing more — the frame's own sentence is what NAMES both
-   * scales (`twoScalesSentence`, law 3).
-   */
-  readonly axes?: boolean | 'y';
-  /**
-   * THE INK OF THIS SCALE — the hue a two-scale frame handed this layer
-   * (`FrameLayerDraw.scaleHue`, `VizFrame` its one owner; a CSS variable
-   * reference such as `var(--vzf-scale-left)`). This chart's OWN count axis —
-   * its line and its ticks — is drawn in it, and so are its BARS when nothing
-   * else names them: a chart given `colorOf` keeps those colours, because
-   * identity is never colour-alone and a scale may not take a hue that already
-   * names something. Absent = `var(--vzf-brand)`, byte-identical to this chart
-   * before the prop existed.
-   */
-  readonly scaleHue?: string;
-}
+export type { BarDatum, VizBarProps } from './barProps.js';
 
 /**
  * THE MARGIN BOX this chart draws inside — and its ONE owner. EXPORTED so a
@@ -253,6 +145,11 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // whose marks already clear the floor is byte-identical to the one before this packet.
   const hitWidth = pointerTargetWidth(band);
   const crowded = crowdedMarksNote(band);
+  // THE HIGHLIGHTED PART of each bar, by the one rule every chart reads it with (`./share`): what the
+  // host sent for the bar's category (the first entry naming it), its total, and the band its label has
+  const hl = highlightedParts(bands.map((b) => b.datum && { sent: highlight?.find((h) => h.category === b.category)?.count, total: b.datum.count, slot: band }), ['bar', 'bars']);
+  // said in the chart's name, not drawn: the note line is the tallest bar's label line (`./share` · `unknownInName`)
+  const named = [...outside, ...hl.inName];
 
   // plain click: read against the view's own set (a member of an exclude-set leaves it; the single
   // kept value clears; anything else selects a point); shift/⌘/ctrl-click: toggle in the SET — SET-1.
@@ -327,7 +224,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         ref={svgRef}
         role="group"
-        aria-label={(props.ariaLabel ?? `count by ${label}`) + crowded + outside.map((note) => ` — ${note}`).join('')}
+        aria-label={(props.ariaLabel ?? `count by ${label}`) + crowded + named.map((note) => ` — ${note}`).join('')}
         onPointerMove={moveRun}
         onPointerUp={endRun}
         onPointerCancel={cancelRun}
@@ -351,6 +248,9 @@ export function VizBar(props: VizBarProps): JSX.Element {
           const isSel = inSet(category, set);
           const tx = bandCentre(PAD.l, band, i);
           const tick = fitTick(category, band, tickRoom, tx);
+          const { share, label: shareLabel } = hl.parts[i]!;
+          const colour = colorOf ? colorOf(category) : markInk;
+          const tip = `click to select ${category}${shareTip(share)}`;
           return (
             <g key={category}>
               {/* THE POINTER TARGET — transparent, over the mark's whole slot column, and UNDER the marks
@@ -378,14 +278,11 @@ export function VizBar(props: VizBarProps): JSX.Element {
                   onClick={(e) => emit(category, e.shiftKey || e.metaKey || e.ctrlKey)}
                   onPointerDown={() => beginRun(category)}
                 >
-                  <title>{`click to select ${category}`}</title>
+                  <title>{tip}</title>
                 </rect>
               )}
-              {d !== undefined && highlight !== undefined && (() => {
-                const hl = highlight.find((h) => h.category === category)?.count ?? 0;
-                const hh = (Math.min(hl, d.count) / max) * plot;
-                return <rect className="vzf-barhl" x={cx + band * 0.3} y={axisY - hh} width={Math.max(0, band * 0.4)} height={hh} rx={2} aria-hidden="true" />;
-              })()}
+              {/* the highlighted part, UNDER the bar: the bar then wears no fill and stays the one button, its outline on top */}
+              <ShareMark share={share} x={cx + band * 0.12} y={barY} width={band * 0.76} height={h} rx={3} colour={colour} />
               {d === undefined ? null : <rect
                 className={`vzf-barrect${markClass(category, set)}`}
                 x={cx + band * 0.12}
@@ -393,11 +290,12 @@ export function VizBar(props: VizBarProps): JSX.Element {
                 width={band * 0.76}
                 height={h}
                 rx={3}
-                fill={colorOf ? colorOf(category) : markInk}
+                fill={colour}
+                {...shareCover(share)}
                 role="button"
                 tabIndex={0}
                 aria-pressed={isSel && !set.exclude}
-                aria-label={`select ${category} (${d.count})${isSel && set.exclude ? ' — excluded' : ''}`}
+                aria-label={`select ${category} (${countWords(share, d.count)})${isSel && set.exclude ? ' — excluded' : ''}`}
                 style={{ cursor: 'pointer' }}
                 onClick={(e) => emit(category, e.shiftKey || e.metaKey || e.ctrlKey)}
                 onKeyDown={(e) => {
@@ -407,11 +305,11 @@ export function VizBar(props: VizBarProps): JSX.Element {
                 }}
                 onPointerDown={() => beginRun(category)}
               >
-                <title>{`click to select ${category}`}</title>
+                <title>{tip}</title>
               </rect>}
               {showValues && d !== undefined ? (
                 <text className="vzf-barval" x={tx} y={barY - 5} textAnchor="middle">
-                  {d.count}
+                  {shareLabel ?? d.count}
                 </text>
               ) : null}
               {!drawX ? null : tick.rotate ? (

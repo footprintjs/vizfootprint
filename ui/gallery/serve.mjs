@@ -37,6 +37,8 @@ const PAGE = page('vizfootprint-ui — gallery', '/gallery.js');
 const SHEET_PAGE = page('vizfootprint-ui — sheet', '/sheet.js');
 /* the FRAME — two layers of marks on one frame — on its own page */
 const FRAME_PAGE = page('vizfootprint-ui — frame', '/frame.js');
+/* the HIGHLIGHTED PART of a bar chart and a histogram, three states, both themes */
+const HIGHLIGHT_PAGE = page('vizfootprint-ui — highlight', '/highlight.js');
 /* the WASM page — DuckDB-WASM opened in the browser over a Worker, its answers in the DOM */
 const WASM_PAGE = page('vizfootprint-ui — wasm', '/wasm.js');
 
@@ -71,6 +73,7 @@ export async function startGallery({ port = 5177 } = {}) {
   const bundle = readFileSync(path.join(out, 'gallery.js'));
   const sheetBundle = readFileSync(path.join(out, 'sheet.js'));
   const frameBundle = readFileSync(path.join(out, 'frame.js'));
+  const highlightBundle = readFileSync(path.join(out, 'highlight.js'));
   const wasmBundle = readFileSync(path.join(out, 'wasm.js'));
   const css = readFileSync(path.join(out, 'vizfootprint-ui.css'));
   const server = http.createServer((req, res) => {
@@ -84,6 +87,9 @@ export async function startGallery({ port = 5177 } = {}) {
     } else if (url === '/frame.js') {
       res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' });
       res.end(frameBundle);
+    } else if (url === '/highlight.js') {
+      res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' });
+      res.end(highlightBundle);
     } else if (url === '/wasm.js') {
       res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' });
       res.end(wasmBundle);
@@ -101,6 +107,9 @@ export async function startGallery({ port = 5177 } = {}) {
     } else if (url === '/frame' || url === '/frame.html') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       res.end(FRAME_PAGE);
+    } else if (url === '/highlight' || url === '/highlight.html') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      res.end(HIGHLIGHT_PAGE);
     } else if (url === '/vizfootprint-ui.css') {
       res.writeHead(200, { 'content-type': 'text/css; charset=utf-8' });
       res.end(css);

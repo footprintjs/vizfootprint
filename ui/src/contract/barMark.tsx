@@ -1,0 +1,60 @@
+import { boundField } from '../charts/binding.js';
+import { VizBar } from '../charts/VizBar.js';
+import type { MarkDraw } from './markDraw.js';
+import { num } from './rowValues.js';
+import { namedField, sentCount } from '../charts/share/index.js';
+
+export interface BarRendererOptions {
+  /** The row field carrying the HOST-aggregated count. Default `'count'`. */
+  readonly countField?: string;
+  /**
+   * The row field carrying the HOST-aggregated HIGHLIGHTED count for the same
+   * category: the part of the bar a highlight keeps, drawn solid over its
+   * muted total ("this much of it", never dropped rows). Naming it (a
+   * non-empty string) is what makes this renderer's `canHighlight` TRUE, and
+   * the reason it must be named at all is the transform-ownership rule: rows
+   * arrive as one row per category and the chart may never recount, so the
+   * part can only reach it as a SECOND host aggregate on the row. Send the
+   * field only while a highlight is live and leave it off every row on clear.
+   * Absent = an ordinary chart, and `canHighlight: false`.
+   */
+  readonly highlightCountField?: string;
+  readonly colorOf?: (category: string) => string;
+}
+
+/** One layer (or one view) of bars. */
+export function barMark(d: MarkDraw, options: BarRendererOptions): JSX.Element {
+  const highlightField = namedField(options.highlightCountField);
+  const field = boundField(d.encodings, 'category', 'category');
+  const countField = options.countField ?? 'count';
+  // the row's own category CELL rides beside the label it is drawn under — the clause carries the
+  // value, not the spelling (`BarDatum.cell` → `../primitives/slotValues.ts`, the one owner)
+  const data = d.rows.map((r) => ({ category: String(r[field]), cell: r[field], count: num(r[countField]) }));
+  // WHAT THE HOST SENT, AS SENT: a row that carries nothing on the field names no bar, and a cell
+  // that is not a number reaches the chart as one it cannot read (`sentCount`), never as zero. Whether
+  // a highlight is live, and what each bar then shows, is the chart's one rule (`../charts/share`).
+  const highlight = highlightField === undefined ? undefined : d.rows.flatMap((r) => {
+    const count = sentCount(r[highlightField]);
+    return count === undefined ? [] : [{ category: String(r[field]), count }];
+  });
+  return (
+    <VizBar
+      viewId={d.viewId}
+      data={data}
+      highlight={highlight}
+      field={field}
+      selection={d.selection}
+      colorOf={options.colorOf}
+      width={d.width}
+      height={d.height}
+      domain={d.domain}
+      // a bar takes the FIRST scale — the LEFT edge — and never the second (law 2, refused upstream by
+      // `stackRefusal`), so `'y'` reaches this chart and `d.axisSide` with it is always `'left'`: not
+      // forwarded, because `VizBar` has no side to read — the only edge it can be handed is the one it draws on
+      axes={d.axes}
+      {...(d.scaleHue === undefined ? {} : { scaleHue: d.scaleHue })}
+      onEmit={d.callbacks.emit}
+      onReencodeRequest={d.callbacks.reencodeRequest}
+    />
+  );
+}

@@ -28,9 +28,9 @@ const stubDuckDb = {
 export async function buildGallery() {
   mkdirSync(OUT, { recursive: true });
   copyFileSync(path.join(__dirname, '..', 'src', 'styles.css'), path.join(OUT, 'vizfootprint-ui.css'));
-  // four pages: the cockpit gallery, the Sheet over 90,300 rows, the FRAME (two layers
-  // on one frame) and the WASM page — each of the last three its own page, because any
-  // one of them in the cockpit's document would change assertions the cockpit's smoke makes
+  // five pages: the cockpit gallery, the Sheet over 90,300 rows, the FRAME (two layers
+  // on one frame), the HIGHLIGHT page and the WASM page — each of the last four its own page,
+  // because any one of them in the cockpit's document would change assertions the cockpit's smoke makes
   await bundle('entry.tsx', 'gallery.js', 'production');
   // the SHEET page is built in DEVELOPMENT mode on purpose: React's dev build is the
   // only thing that warns about a duplicate key or a bad prop, and the sheet's smoke
@@ -40,10 +40,13 @@ export async function buildGallery() {
   // its own page — a second bar chart in the cockpit's document would change every
   // chart-count assertion its smoke makes. Development mode, for the same warnings.
   await bundle('frame.tsx', 'frame.js', 'development');
+  // the HIGHLIGHT page: the highlighted part of a bar chart and a histogram in its three
+  // states, in both themes. Development mode, for the same warnings.
+  await bundle('highlight.tsx', 'highlight.js', 'development');
   // the WASM page: DuckDB-WASM opened in the browser over a Worker, the one page built
   // with the real package (the stub would hand the opener `{}`) and NO plugin. Its own
   // page for the same reason as the two above, and also because its bundle carries the
-  // engine: the other three stay stub-built and their sizes stay what they were.
+  // engine: the other four stay stub-built and their sizes stay what they were.
   await bundle('wasm.tsx', 'wasm.js', 'development', []);
   return OUT;
 }

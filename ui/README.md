@@ -775,7 +775,8 @@ selfSelectedSet(sel);                   // the view's own set, or what a mirror 
 Charts dim by `useBrightPredicate`; hosts drop by `useKeepPredicate`. With
 no graph on the wire (an older server) every clause filters, exactly as
 before. `<VizLine xDomain>` takes the navigate window; `<VizBar highlight>`
-draws the bright share of each bar as an inner bar.
+and a histogram bin's `highlightCount` draw the highlighted part of each mark
+solid over its muted total (`src/charts/share/README.md`).
 
 **The matrix editor** ships as its own entry point so an app that never edits
 links never bundles it:
@@ -991,9 +992,11 @@ words — see `src/contract/README.md`). All ten are built on one generic
 `reactRenderer` bridge (mount a root, render synchronously, theme tokens on
 the `.vzf` wrapper). Their React props remain a thin convenience layer over
 the same contract types. An aggregate chart cannot dim rows it does not have,
-so the bar draws the Layer-4 bright SHARE instead, from a second host-computed
-number: `barRenderer({ highlightCountField: 'brightCases' })` draws the inner
-overlay and declares `canHighlight: true`; without it, neither.
+so the bar and the histogram draw the HIGHLIGHTED PART of each mark instead,
+from a second host-computed number on the row: `highlightCountField: 'brightCases'`
+on `barRenderer` or `histogramRenderer` draws each total muted with the part solid
+over it, says `3 of 9`, and declares `canHighlight: true`; without it, neither.
+Send the field only while a highlight is live (`src/charts/share/README.md`).
 
 **Conformance kit v0.** `runConformance(plan)` mounts ANY renderer against a
 real scripted session and walks the full loop in order — version-guard,
