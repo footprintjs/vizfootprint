@@ -5,12 +5,11 @@
  * claim past that is served `not-checked` with the reason `limit` — never
  * left out.
  */
-import { carriesClaim, isProseClaim, type ClaimCheck } from '../../prose/index.js';
+import { carriesClaim, storedClaimReadable, type ClaimCheck } from '../../prose/index.js';
 import { CountCache } from './cache.js';
 import { standAt } from './position.js';
 import { MEASURE_READERS } from './readers.js';
-import type { ClaimPort, HeldBookmark } from './port.js';
-import { COMMIT_ID_PREFIX, numberOf } from '../../def/recordIds.js';
+import type { ClaimPort } from './port.js';
 
 /**
  * How many claims one read judges. Measured on the memory engine through the
@@ -27,9 +26,9 @@ export interface ClaimSubject {
   readonly key: string;
   /** The refs AS STORED: a replay does not judge them, so each is read as unknown data (`#checkRef`). */
   readonly refs: readonly unknown[];
+  /** The record's text AS STORED: a claim's span is read in it by the door's digit rule. */
+  readonly text: unknown;
   readonly lineage: ReadonlySet<string>;
-  /** The `describe` commit that landed the words; absent for words the definition declares, written before any bookmark. */
-  readonly landedBy?: string;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -58,26 +57,23 @@ export class ClaimChecker {
 
   /**
    * One ref's check. A STORED CLAIM IS NEVER TRUSTED: a log written before
-   * claims had a meaning (3.1.0 stored a ref's `claim` as given) or by hand
-   * reaches here unjudged, so the ref and its claim are judged with the door's
-   * own shape rule (`../../prose/claim.ts` · `claimFaults`) before anything is
-   * read, and a table the dashboard does not hold is named as that.
+   * claims had a meaning (3.1.0 stored a ref's `claim` as given), by another
+   * build or by hand reaches here unjudged, so a ref that carries a claim is
+   * judged first with the door's whole rule (`../../prose/claim.ts` ·
+   * `storedClaimReadable`: the span, a `commit` as the one target — never a
+   * bookmark or a saved selection —, the shape and the digit rule) and served
+   * `claim-not-read` when it fails any part, before anything is read. A table
+   * the dashboard does not hold is named as that.
    */
-  async #checkRef(ref: unknown, { lineage, landedBy }: ClaimSubject, port: ClaimPort, admit: () => boolean): Promise<ClaimCheck> {
+  async #checkRef(ref: unknown, { text, lineage }: ClaimSubject, port: ClaimPort, admit: () => boolean): Promise<ClaimCheck> {
     if (!isObject(ref)) return { status: 'not-checked', reason: NOT_READ };
-    if (ref.saved !== undefined) {
-      // a saved selection has no position: cited, never counted (the door refuses a claim on one)
-      if (!port.savedHeld(ref.saved)) return { status: 'not-held' };
-      return ref.claim === undefined ? { status: 'cites' } : { status: 'not-checked', reason: NOT_READ };
-    }
-    const id = ref.commit ?? citedBookmark(port.bookmark(ref.bookmark), landedBy); // the door admits exactly one target
-    const commit = id === undefined ? undefined : port.commit(id);
+    if (ref.claim === undefined) return this.#cites(ref, lineage, port);
+    if (!storedClaimReadable(ref, text)) return { status: 'not-checked', reason: NOT_READ };
+    const commit = port.commit(ref.commit);
     if (commit === undefined) return { status: 'not-held' };
     const at = commit.id;
     if (!lineage.has(at)) return { status: 'off-branch', at };
     const claim = ref.claim;
-    if (claim === undefined) return { status: 'cites', at };
-    if (!isProseClaim(claim)) return { status: 'not-checked', at, reason: NOT_READ };
     // no table named: the dashboard's only table — with several, the claim does not say which (the door refuses it)
     const table = claim.table ?? (port.tables.length > 1 ? undefined : port.defaultTable);
     const now = table === undefined ? undefined : port.tableNow(table);
@@ -98,19 +94,13 @@ export class ClaimChecker {
     }
     return { status: recorded === claim.value ? 'holds' : 'differs', recorded, at };
   }
-}
 
-/**
- * The commit a bookmark ref stands at — only when the bookmark held under
- * that id is the one that existed when the words were written. One minted
- * after the `describe` commit that landed them (a replay into a fresh store
- * mints `b1` again) is another bookmark that happens to share the id, so the
- * cited one is not held: never read at the new one's position. Words the
- * definition declares were written before any bookmark this store minted. A
- * bookmark a host restored carries no mint mark; its own record vouches for it.
- */
-function citedBookmark(bookmark: HeldBookmark | undefined, landedBy: string | undefined): string | undefined {
-  if (bookmark?.mintedAt === undefined) return bookmark?.commitId;
-  const madeAfter = landedBy === undefined || bookmark.mintedAt >= numberOf(COMMIT_ID_PREFIX, landedBy);
-  return madeAfter ? undefined : bookmark.commitId;
+  /** A ref with no claim, in a record that carries one: what it cites, and whether that is held on the words' lineage. */
+  #cites(ref: Record<string, unknown>, lineage: ReadonlySet<string>, port: ClaimPort): ClaimCheck {
+    if (ref.saved !== undefined) return port.savedHeld(ref.saved) ? { status: 'cites' } : { status: 'not-held' }; // a saved selection has no position
+    const id = ref.commit ?? port.bookmark(ref.bookmark); // the door admits exactly one target
+    const commit = id === undefined ? undefined : port.commit(id);
+    if (commit === undefined) return { status: 'not-held' };
+    return lineage.has(commit.id) ? { status: 'cites', at: commit.id } : { status: 'off-branch', at: commit.id };
+  }
 }

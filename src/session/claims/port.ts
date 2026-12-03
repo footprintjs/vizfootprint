@@ -19,13 +19,6 @@ export interface TableNow {
   readonly derivedColumns: ReadonlySet<string>;
 }
 
-/** A bookmark as the reader sees it. */
-export interface HeldBookmark {
-  readonly commitId: string;
-  /** The dashboard's commit count when this store minted it; absent for a bookmark a host restored. */
-  readonly mintedAt?: number;
-}
-
 /**
  * Every id below is asked AS STORED: a replay does not judge a ref, so an id
  * may be any value, and the answer for one the store does not hold is
@@ -38,8 +31,8 @@ export interface ClaimPort {
   readonly tables: readonly string[];
   /** The commit with this id, when the log holds it. */
   commit(id: unknown): CommitRecord | undefined;
-  /** The bookmark the store holds under this id: the commit it marks, and when it was minted (`BookmarkStore.mintedAt`; absent = a host restored it). */
-  bookmark(id: unknown): HeldBookmark | undefined;
+  /** The commit the bookmark the store holds under this id marks; asked only for a ref with no claim (a claim is never made about a bookmark). */
+  bookmark(id: unknown): string | undefined;
   /** Does the store hold this saved selection? */
   savedHeld(id: unknown): boolean;
   /** The table now; `undefined` = the dashboard holds no table of that name (none declared, and no act cut one on any branch). */

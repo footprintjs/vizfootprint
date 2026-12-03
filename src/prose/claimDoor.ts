@@ -11,6 +11,10 @@ export interface ClaimAtDoor {
   readonly claim: unknown;
   /** The ref cites a saved selection: no position to count at. */
   readonly citesSaved: boolean;
+  /** The ref cites a bookmark: a name that can move, so a claim is never made about one. */
+  readonly citesBookmark: boolean;
+  /** The commit the cited bookmark marks, when the store holds it: printed, so the advice can be followed. */
+  readonly bookmarkCommit?: string | undefined;
   /** The words the span covers, when the span is inside the text; absent = the span was refused already. */
   readonly spanText: string | undefined;
   /** The tables a claim may name (the cursor's); absent = not judged (the def door before data). */
@@ -18,9 +22,17 @@ export interface ClaimAtDoor {
   readonly refuse: (rule: string, template: string, extra?: Record<string, string>) => void;
 }
 
-/** Judge one claim: shape (the one rule, `./claim.ts` · `claimFaults`), the saved-selection rule, the digit rule and the table. */
-export function judgeClaim({ claim, citesSaved, spanText, tables, refuse }: ClaimAtDoor): void {
+/**
+ * Judge one claim: the target (a claim is made about a commit, never about a
+ * bookmark or a saved selection), the shape (the one rule, `./claim.ts` ·
+ * `claimFaults`), the digit rule and the table.
+ */
+export function judgeClaim({ claim, citesSaved, citesBookmark, bookmarkCommit, spanText, tables, refuse }: ClaimAtDoor): void {
   if (citesSaved) refuse('claim-saved', PROSE_SENTENCES.claimSaved);
+  if (citesBookmark) {
+    if (bookmarkCommit !== undefined) refuse('claim-bookmark', PROSE_SENTENCES.claimBookmarkHeld, { commit: bookmarkCommit });
+    else refuse('claim-bookmark', PROSE_SENTENCES.claimBookmark);
+  }
   const faults = claimFaults(claim);
   if (faults.includes('claim')) {
     refuse('claim', PROSE_SENTENCES.claim);

@@ -10,9 +10,11 @@ export const CLAIM_MEASURES = ['rows'] as const;
 export type ClaimMeasure = (typeof CLAIM_MEASURES)[number];
 
 /**
- * A number a phrase states about the position its ref cites.
+ * A number a phrase states about the COMMIT its ref cites — never a
+ * bookmark, a name that can move, nor a saved selection, which has no
+ * position.
  *
- * `rows`: the rows selected at the cited position with every filter then in
+ * `rows`: the rows selected at the cited commit with every filter then in
  * force, of the named table or of the dashboard's only table.
  */
 export interface ProseClaim {
@@ -35,8 +37,10 @@ export type CheckStatus = (typeof CHECK_STATUSES)[number];
  * - `version-unknown`: the table's rows can be replaced, and the cited commit did not record which version it was true of.
  * - `computed`: the count would read a table or a column an act computed, which a read does not rebuild at an old position.
  * - `unreadable`: the engine did not answer the count.
- * - `claim-not-read`: the stored claim is not one the door admits ({@link claimFaults}): a log written before
- *   claims had a meaning (3.1.0 stored a ref's `claim` as given) or by hand. It is never read as a number.
+ * - `claim-not-read`: the stored ref or its claim is not one the door admits ({@link storedClaimReadable}: the
+ *   span, a commit as the one target, the shape, the digit rule): a log written before claims had a meaning
+ *   (3.1.0 stored a ref's `claim` as given), by another build (a claim on a bookmark) or by hand. It is never
+ *   read as a number.
  * - `table-missing`: the claim names a table the dashboard does not hold, or names none on a dashboard with several.
  */
 export const NOT_CHECKED_REASONS = ['limit', 'data-replaced', 'version-unknown', 'computed', 'unreadable', 'claim-not-read', 'table-missing'] as const;
@@ -47,7 +51,8 @@ export type NotCheckedReason = (typeof NOT_CHECKED_REASONS)[number];
  * - `holds`: the count was read from the record at `at` and equals the claim's value.
  * - `differs`: read, and not equal; `recorded` is what the record holds.
  * - `cites`: a ref with no claim whose target is held.
- * - `not-held`: the cited commit, bookmark or saved selection is not held any more.
+ * - `not-held`: the cited commit, bookmark or saved selection is not held any more (a bookmark or a saved
+ *   selection only on a ref with no claim).
  * - `off-branch`: the cited position is not on the lineage of the words.
  * - `not-checked`: the count was not read at that position; `reason` says why.
  */
@@ -97,6 +102,36 @@ export const isWholeValue = (value: unknown): value is number => typeof value ==
 
 /** Does this stored value have a claim's shape? The reader's question; the door asks {@link claimFaults} for the sentences. */
 export const isProseClaim = (claim: unknown): claim is ProseClaim => claimFaults(claim).length === 0;
+
+/** A stored ref whose claim {@link storedClaimReadable} admits: it cites a commit, and its claim has the shape. */
+export interface ReadableClaimRef {
+  readonly commit: string;
+  readonly claim: ProseClaim;
+}
+
+/**
+ * THE DOOR'S WHOLE RULE, asked of a STORED ref that carries a claim (a replay
+ * does not run the door, and a log from another build or written by hand can
+ * hold anything): the span is inside the text, the ref names exactly one
+ * target and it is a `commit` (never a bookmark or a saved selection), a
+ * `label` is a string, the claim has the shape ({@link claimFaults}), and the
+ * span's digits agree with its value ({@link spanDigitsAgree}). The door
+ * refuses each of these in its own sentence (`./validate.ts`,
+ * `./claimDoor.ts`); the reader serves a ref that fails any of them
+ * `not-checked` with `claim-not-read` and reads nothing. The one rule the
+ * reader judges apart is the table, which can be cut on one branch and not
+ * another (`table-missing`).
+ */
+export function storedClaimReadable(ref: Record<string, unknown>, text: unknown): ref is Record<string, unknown> & ReadableClaimRef {
+  const span = ref.span;
+  if (!Array.isArray(span) || span.length !== 2 || !span.every((n) => Number.isInteger(n) && (n as number) >= 0)) return false;
+  const [start, end] = span as [number, number];
+  const length = typeof text === 'string' ? text.length : 0;
+  if (!(start < end && end <= length)) return false;
+  if (typeof ref.commit !== 'string' || typeof ref.bookmark === 'string' || typeof ref.saved === 'string') return false;
+  if (ref.label !== undefined && typeof ref.label !== 'string') return false;
+  return isProseClaim(ref.claim) && spanDigitsAgree((text as string).slice(start, end), ref.claim.value);
+}
 
 /**
  * THE DIGIT RULE: do a span's digits agree with a claim's value? A digit is

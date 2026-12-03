@@ -16,9 +16,11 @@
  * | neither names a version                                | read                                       |
  * | a computed table                                       | `computed`                                 |
  * | a stored claim the door would refuse: not a record, an unknown measure, a value that is not a whole number, a table that is not a name | `not-checked`, `claim-not-read`; nothing counted, the limit not used |
- * | a stored ref that is not a record; a stored claim on a saved selection | `not-checked`, `claim-not-read` (a saved one not held is `not-held`) |
- * | a bookmark minted at or after the `describe` commit that cites it (or after words the def declares) | `not-held` |
- * | a bookmark minted before it, or put back by a host     | read at the bookmark's commit              |
+ * | a stored ref that is not a record                      | `not-checked`, `claim-not-read`            |
+ * | a stored claim on a saved selection or a BOOKMARK, held or not | `not-checked`, `claim-not-read`; the store is not asked |
+ * | a stored claim whose span's digits disagree with its value (`8` claimed 3, Arabic-Indic `٣` claimed 8, `1.204` claimed 1204) | `not-checked`, `claim-not-read`, never `holds` or `differs` |
+ * | a stored claim whose span is outside the text, or that names no target, or two | `not-checked`, `claim-not-read` |
+ * | a bookmark ref with NO claim, in a record that carries one | `cites` at its commit when held, `not-held` when not |
  * | a stored claim on a table the dashboard does not hold, or with no table where there are several | `not-checked`, `table-missing` |
  */
 import { describe, expect, it } from 'vitest';
@@ -53,7 +55,9 @@ function portWith(answers: (number | null)[], now: TableNow = PLAIN): ClaimPort 
   return port;
 }
 const claimed = (value: number, commitId = 's1'): ProseRef => ({ span: [0, 1], commit: commitId, claim: { measure: 'rows', value } });
-const subject = (refs: readonly ProseRef[]) => [{ key: claimKey('note:n1', 'caption'), refs, lineage: new Set(['s1', 's2']) }];
+/** No digit in the text: the digit rule agrees with any value, so these cases test the rest. */
+const TEXT = 'x';
+const subject = (refs: readonly ProseRef[]) => [{ key: claimKey('note:n1', 'caption'), refs, text: TEXT, lineage: new Set(['s1', 's2']) }];
 
 describe('the one engine read', () => {
   it('an engine that gives no count is unreadable — and is asked again on the next read, never cached', async () => {
@@ -78,7 +82,7 @@ describe('the one engine read', () => {
     const counts: Record<string, number> = { t: 8, u: 3 };
     const port = { ...portWith([]), tables: ['t', 'u'], count: async (table: string) => counts[table]! };
     const refs = [{ span: [0, 1], commit: 's1', claim: { measure: 'rows', value: 8, table: 't' } }, { span: [0, 1], commit: 's1', claim: { measure: 'rows', value: 3, table: 'u' } }];
-    expect((await new ClaimChecker().check([{ key: 'k', refs, lineage: new Set(['s1']) }], port)).get('k')).toEqual([{ status: 'holds', recorded: 8, at: 's1' }, { status: 'holds', recorded: 3, at: 's1' }]);
+    expect((await new ClaimChecker().check([{ key: 'k', refs, text: TEXT, lineage: new Set(['s1']) }], port)).get('k')).toEqual([{ status: 'holds', recorded: 8, at: 's1' }, { status: 'holds', recorded: 3, at: 's1' }]);
     expect(CountCache.key('rows', 't', 's1', undefined, undefined)).not.toBe(CountCache.key('rows', 'u', 's1', undefined, undefined));
   });
 
@@ -88,29 +92,31 @@ describe('the one engine read', () => {
 });
 
 describe('the status table, one ref of each kind in one record', () => {
-  it('holds, differs, cites (commit and saved), not-held (commit, bookmark, saved), off-branch, not-checked', async () => {
+  it('holds, differs, cites (commit, bookmark and saved), not-held (commit, bookmark, saved), off-branch, not-checked', async () => {
     const port = {
-      ...portWith([4, 4]),
+      ...portWith([4, 5]),
       commit: (id: unknown) => (id === 'gone' ? undefined : commit(id as string, id === 's9' ? { data: { t: 'v0' } } : {})),
-      bookmark: (id: unknown) => (id === 'b1' ? { commitId: 's2' } : id === 'b2' ? { commitId: 's7' } : undefined),
+      bookmark: (id: unknown) => (id === 'b1' ? 's2' : id === 'b2' ? 's7' : undefined),
       savedHeld: (id: unknown) => id === 'p1',
       tableNow: (): TableNow => ({ ...PLAIN, version: undefined }),
     };
     const refs: ProseRef[] = [
       claimed(4, 's1'),
-      { span: [0, 1], bookmark: 'b1', claim: { measure: 'rows', value: 5 } },
+      claimed(4, 's2'),
       { span: [0, 1], commit: 's2' },
+      { span: [0, 1], bookmark: 'b1' },
       { span: [0, 1], saved: 'p1' },
       claimed(4, 'gone'),
-      { span: [0, 1], bookmark: 'b0', claim: { measure: 'rows', value: 4 } },
+      { span: [0, 1], bookmark: 'b0' },
       { span: [0, 1], saved: 'p0' },
       { span: [0, 1], bookmark: 'b2' },
       claimed(4, 's9'),
     ];
     const lineage = new Set(['s1', 's2', 's9']);
-    expect((await new ClaimChecker().check([{ key: 'k', refs, lineage }], port)).get('k')).toEqual([
+    expect((await new ClaimChecker().check([{ key: 'k', refs, text: TEXT, lineage }], port)).get('k')).toEqual([
       { status: 'holds', recorded: 4, at: 's1' },
-      { status: 'differs', recorded: 4, at: 's2' },
+      { status: 'differs', recorded: 5, at: 's2' },
+      { status: 'cites', at: 's2' },
       { status: 'cites', at: 's2' },
       { status: 'cites' },
       { status: 'not-held' },
@@ -135,41 +141,63 @@ describe('a stored claim is never trusted: judged with the door\'s own shape rul
       'a ref',
     ];
     const many = Array.from({ length: CLAIMS_PER_READ }, () => odd[0]);
-    const checks = (await new ClaimChecker().check([{ key: 'k', refs: [...odd, ...many, claimed(8)], lineage: new Set(['s1']) }], port)).get('k')!;
-    expect(checks.slice(0, 5)).toEqual(Array.from({ length: 5 }, () => ({ status: 'not-checked', at: 's1', reason: 'claim-not-read' })));
-    expect(checks.slice(5, 7)).toEqual([{ status: 'not-checked', reason: 'claim-not-read' }, { status: 'not-checked', reason: 'claim-not-read' }]);
+    const checks = (await new ClaimChecker().check([{ key: 'k', refs: [...odd, ...many, claimed(8)], text: TEXT, lineage: new Set(['s1']) }], port)).get('k')!;
+    expect(checks.slice(0, 7)).toEqual(Array.from({ length: 7 }, () => ({ status: 'not-checked', reason: 'claim-not-read' })));
     expect(checks.at(-1)).toEqual({ status: 'holds', recorded: 8, at: 's1' }); // past 16 malformed claims: none of them used the limit
     expect(port.asked).toBe(1);
   });
 
-  it('a stored claim on a saved selection is not read; on one not held, not-held', async () => {
-    const port = { ...portWith([]), savedHeld: (id: unknown) => id === 'p1' };
-    const refs = [{ span: [0, 1], saved: 'p1', claim: { measure: 'rows', value: 8 } }, { span: [0, 1], saved: 'p0', claim: { measure: 'rows', value: 8 } }];
-    expect((await new ClaimChecker().check([{ key: 'k', refs, lineage: new Set() }], port)).get('k')).toEqual([{ status: 'not-checked', reason: 'claim-not-read' }, { status: 'not-held' }]);
+  it('a stored claim on a saved selection or a bookmark is not read, held or not: the store is never asked', async () => {
+    const asked: unknown[] = [];
+    const port = { ...portWith([8]), savedHeld: (id: unknown) => (asked.push(id), id === 'p1'), bookmark: (id: unknown) => (asked.push(id), id === 'b1' ? 's1' : undefined) };
+    const claim = { measure: 'rows', value: 8 };
+    const refs = [{ span: [0, 1], saved: 'p1', claim }, { span: [0, 1], saved: 'p0', claim }, { span: [0, 1], bookmark: 'b1', claim }, { span: [0, 1], bookmark: 'b0', claim }];
+    expect((await new ClaimChecker().check([{ key: 'k', refs, text: TEXT, lineage: new Set(['s1']) }], port)).get('k')).toEqual(Array.from({ length: 4 }, () => ({ status: 'not-checked', reason: 'claim-not-read' })));
+    expect([asked, port.asked]).toEqual([[], 0]);
+  });
+
+  it('the digit rule, whole: a stored span whose digits disagree with its value is not read, never holds or differs', async () => {
+    // span text | value | read
+    const CASES: readonly (readonly [string, number, boolean])[] = [
+      ['8 dresses', 3, false], // the review's log: "8" with value 3 was served differs, recorded 8
+      ['8 dresses', 8, true],
+      ['\u0663 formal', 8, false], // Arabic-Indic 3
+      ['1.204 rows', 1204, false], // a period does not group: 1 and 204
+      ['1,204 rows', 1204, true],
+      ['three orders', 3, true], // no digit: the library does not read words
+    ];
+    for (const [text, value, read] of CASES) {
+      const port = portWith([value]);
+      const end = text.indexOf(' ');
+      const checks = (await new ClaimChecker().check([{ key: 'k', refs: [{ span: [0, end], commit: 's1', claim: { measure: 'rows', value } }], text, lineage: new Set(['s1']) }], port)).get('k');
+      expect(checks).toEqual([read ? { status: 'holds', recorded: value, at: 's1' } : { status: 'not-checked', reason: 'claim-not-read' }]);
+      expect(port.asked).toBe(read ? 1 : 0);
+    }
+  });
+
+  it('the rest of the door\'s rule: a span outside the text, no target, two targets, a label that is not words', async () => {
+    const claim = { measure: 'rows', value: 8 };
+    const refs = [
+      { span: [0, 9], commit: 's1', claim },
+      { span: [1, 1], commit: 's1', claim },
+      { span: [0, 1], claim },
+      { span: [0, 1], commit: 's1', bookmark: 'b1', claim },
+      { span: [0, 1], commit: 's1', claim, label: 7 },
+      { span: [-1, 1], commit: 's1', claim },
+      { commit: 's1', claim },
+    ];
+    expect((await new ClaimChecker().check([{ key: 'k', refs, text: TEXT, lineage: new Set(['s1']) }], portWith([8]))).get('k')).toEqual(Array.from({ length: refs.length }, () => ({ status: 'not-checked', reason: 'claim-not-read' })));
+    // no text stored at all: no span is inside it
+    expect((await new ClaimChecker().check([{ key: 'k', refs: [claimed(8)], text: undefined, lineage: new Set(['s1']) }], portWith([8]))).get('k')).toEqual([{ status: 'not-checked', reason: 'claim-not-read' }]);
   });
 
   it('a table the dashboard does not hold — or none named where there are several — is table-missing, never computed or unreadable', async () => {
     const port = { ...portWith([]), tableNow: (table: string) => (table === 't' ? PLAIN : undefined) };
     const refs = [claimed(8), { span: [0, 1], commit: 's1', claim: { measure: 'rows', value: 8, table: 'nope' } }];
-    expect((await new ClaimChecker().check([{ key: 'k', refs: [refs[1]], lineage: new Set(['s1']) }], port)).get('k')).toEqual([{ status: 'not-checked', at: 's1', reason: 'table-missing' }]);
+    expect((await new ClaimChecker().check([{ key: 'k', refs: [refs[1]], text: TEXT, lineage: new Set(['s1']) }], port)).get('k')).toEqual([{ status: 'not-checked', at: 's1', reason: 'table-missing' }]);
     const several = { ...port, tables: ['t', 'u'] };
-    expect((await new ClaimChecker().check([{ key: 'k', refs: [refs[0]], lineage: new Set(['s1']) }], several)).get('k')).toEqual([{ status: 'not-checked', at: 's1', reason: 'table-missing' }]);
+    expect((await new ClaimChecker().check([{ key: 'k', refs: [refs[0]], text: TEXT, lineage: new Set(['s1']) }], several)).get('k')).toEqual([{ status: 'not-checked', at: 's1', reason: 'table-missing' }]);
     expect(port.asked).toBe(0);
-  });
-});
-
-describe('a bookmark ref cites the bookmark that existed when the words were written', () => {
-  const port = { ...portWith([8, 8, 8]), bookmark: (id: unknown) => (id === 'b-old' ? { commitId: 's1', mintedAt: 4 } : id === 'b-new' ? { commitId: 's1', mintedAt: 5 } : id === 'b-hosted' ? { commitId: 's1' } : undefined) };
-  const ref = (bookmark: string) => ({ span: [0, 1], bookmark, claim: { measure: 'rows', value: 8 } });
-  it.each([
-    ['minted before the describe commit s5 (at 4)', 'b-old', 's5', { status: 'holds', recorded: 8, at: 's1' }],
-    ['minted when s5 already stood (at 5): another bookmark under the id', 'b-new', 's5', { status: 'not-held' }],
-    ['put back by a host: its record vouches for it', 'b-hosted', 's5', { status: 'holds', recorded: 8, at: 's1' }],
-    ['words the definition declares, a bookmark this store minted', 'b-old', undefined, { status: 'not-held' }],
-    ['words the definition declares, a bookmark a host put back', 'b-hosted', undefined, { status: 'holds', recorded: 8, at: 's1' }],
-  ] as const)('%s', async (_name, bookmark, landedBy, expected) => {
-    const subject = { key: 'k', refs: [ref(bookmark)], lineage: new Set(['s1']), ...(landedBy !== undefined ? { landedBy } : {}) };
-    expect((await new ClaimChecker().check([subject], port)).get('k')).toEqual([expected]);
   });
 });
 

@@ -7,7 +7,8 @@
  * |---------------------------------------------------------------|------------------------------|-----------------------------------------------|
  * | agent writes a claim the record holds                         | the claim kept as unknown data, no check | `holds` in whats_here notes[].prose[].refs[] |
  * | the agent filters differently at a later commit               | —                            | the old claim still `holds` at its own position |
- * | a claim cites a bookmark another session forgot               | —                            | `not-held`                                    |
+ * | a claim on a bookmark                                         | admitted                     | refused in words naming the commit it marks; citing that commit holds |
+ * | a bookmark ref with no claim, beside a claim, forgotten by another session | —           | `cites` at its commit, then `not-held`       |
  * | a claim whose span's digits disagree                          | admitted                     | refused in words; the agent's text not printed |
  * | person and agent write a claim                                | —                            | one door; the cause says `user` / `agent`     |
  * | a budgeted port with a grant, `of: ['notes']`                 | notes as stored              | notes with checks, measured in its bytes      |
@@ -44,13 +45,25 @@ describe('an agent round trip', () => {
     expect(await checksIn(agent)).toEqual([{ status: 'holds', recorded: 8, at: pick }]);
   });
 
-  it('cites a bookmark that another session forgot: not-held', async () => {
+  it('a claim on a bookmark is refused, naming the commit it marks; the agent follows the advice and the claim holds', async () => {
+    const { agent, pick } = await cockpit();
+    const marked = (await agent.call('viz.bookmark', { label: 'formal' })) as { ok: boolean; bookmark: { id: string } };
+    const r = (await agent.call('viz.dispatch', { verb: 'describe', viewId: 'note:a1', slot: 'caption', intent: 'sum up', record: agentWords('8 at the mark.', [{ span: [0, 1], bookmark: marked.bookmark.id, claim: { measure: 'rows', value: 8 } }]) })) as { ok: boolean; gap?: { detail: string } };
+    expect(r.ok).toBe(false);
+    expect(r.gap!.detail).toBe(`"note:a1".caption.refs[0] carries a claim but cites a bookmark, a name that can move — a claim is made about a commit: cite the commit this bookmark marks, ${pick}, in place of the bookmark`);
+    const named = /marks, (\S+), in place/.exec(r.gap!.detail)![1]!;
+    const wrote = (await agent.call('viz.dispatch', { verb: 'describe', viewId: 'note:a1', slot: 'caption', intent: 'sum up', record: agentWords('8 at the mark.', [{ span: [0, 1], commit: named, claim: { measure: 'rows', value: 8 } }]) })) as { ok: boolean };
+    expect(wrote.ok).toBe(true);
+    expect(await checksIn(agent)).toEqual([{ status: 'holds', recorded: 8, at: pick }]);
+  });
+
+  it('a bookmark ref with no claim, beside a claim, cites its commit; forgotten by another session, not-held', async () => {
     const { dash, agent, pick } = await cockpit();
     const marked = (await agent.call('viz.bookmark', { label: 'formal' })) as { ok: boolean; bookmark: { id: string } };
-    await agent.call('viz.dispatch', { verb: 'describe', viewId: 'note:a1', slot: 'caption', intent: 'sum up', record: agentWords('8 at the mark.', [{ span: [0, 1], bookmark: marked.bookmark.id, claim: { measure: 'rows', value: 8 } }]) });
-    expect(await checksIn(agent)).toEqual([{ status: 'holds', recorded: 8, at: pick }]);
+    await agent.call('viz.dispatch', { verb: 'describe', viewId: 'note:a1', slot: 'caption', intent: 'sum up', record: agentWords('8 at the mark.', [{ span: [0, 1], commit: pick, claim: { measure: 'rows', value: 8 } }, { span: [5, 13], bookmark: marked.bookmark.id }]) });
+    expect(await checksIn(agent)).toEqual([{ status: 'holds', recorded: 8, at: pick }, { status: 'cites', at: pick }]);
     expect(dash.createSession().forgetBookmark('formal').ok).toBe(true);
-    expect(await checksIn(agent)).toEqual([{ status: 'not-held' }]);
+    expect(await checksIn(agent)).toEqual([{ status: 'holds', recorded: 8, at: pick }, { status: 'not-held' }]);
   });
 
   it('a span whose digits disagree is refused in words, and the agent\'s text is not printed back', async () => {

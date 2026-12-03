@@ -12,11 +12,11 @@
  * | 3 | commit   | rows 8               | held, count 8 there                                 | the ref + its claim | `holds`, `recorded: 8`, `at`                   |
  * | 4 | commit   | rows 9               | held, count 8 there                                 | the ref + its claim | `differs`, `recorded: 8`, `at`                 |
  * | 5 | commit   | rows 8               | filtered differently at a later commit              | unchanged           | `holds` at its own position                    |
- * | 6 | bookmark | rows 8               | held, its commit on the lineage                     | the ref + its claim | `holds` at the bookmark's commit               |
- * | 7 | bookmark | rows 8               | forgotten by another session                        | unchanged           | `not-held`                                     |
- * | 7b| bookmark | rows 8               | replayed into a fresh store, which then mints the same id for another moment | unchanged | `not-held`, never read at the new bookmark |
- * | 7c| bookmark | rows 8               | words the definition declares; the id minted later / put back by a host | — | `not-held` / read at the host's bookmark |
- * | 8 | bookmark | rows / none          | marks a commit on another branch                    | the ref (+ claim)   | `off-branch`, `at`                             |
+ * | 6 | bookmark | rows 8               | held                                                | refused at the door, naming the commit the bookmark marks | — (citing that commit instead: `holds`) |
+ * | 6b| bookmark | rows 8, at the def door | —                                                | refused at build    | —                                              |
+ * | 7 | bookmark | none, a sibling has one | held / forgotten by another session              | as today            | `cites`, `at` the bookmark's commit / `not-held` |
+ * | 7b| bookmark | rows 8, in a log from another build or written by hand | held, or minted again after a replay | unchanged | `not-checked`, `claim-not-read`, never read at any bookmark |
+ * | 8 | bookmark | none                 | marks a commit on another branch                    | as today            | `off-branch`, `at`                             |
  * | 9 | saved    | none                 | held / forgotten                                    | as today            | `cites` / `not-held` (no `at`)                 |
  * |10 | saved    | rows                 | —                                                   | refused at the door | —                                              |
  * |11 | commit   | rows                 | the source was replaced since (refresh)             | unchanged           | `not-checked`, `data-replaced`                 |
@@ -110,49 +110,73 @@ describe('the digit rule through describe: every script\'s digits are numbers', 
   });
 });
 
-describe('rows 6–9: bookmarks and saved selections', () => {
-  it('a bookmark is read at the commit it marks; forgotten by another session it is not held', async () => {
+describe('rows 6–9: a claim is made about a commit, never about a bookmark; bookmarks and saved selections without one are cited', () => {
+  it('row 6: a claim on a bookmark is refused, naming the commit it marks — and citing that commit, as the sentence says, holds', async () => {
+    const s = buildDashboard(makeDashboardDef()).createSession();
+    const pick = await pickFormal(s);
+    const b = s.bookmark('formal');
+    if (!b.ok) throw new Error('bookmark');
+    await act(s, { verb: 'select', viewId: 'bar', field: 'category', value: 'Party', cause: person('party') });
+    const before = s.log.records.length;
+    const r = await s.dispatch({ verb: 'describe', viewId: 'note:n1', slot: 'caption', record: { text: 'The mark held 8.', author: human, refs: [{ span: [14, 15], bookmark: b.bookmark.id, claim: { measure: 'rows', value: 8 } }] }, cause: person('write') });
+    expect(r.ok).toBe(false);
+    const detail = !r.ok ? r.rejection.detail : '';
+    expect(detail).toContain(`"note:n1".caption.refs[0] carries a claim but cites a bookmark, a name that can move — a claim is made about a commit: cite the commit this bookmark marks, ${pick}, in place of the bookmark`);
+    expect(s.log.records.length).toBe(before); // nothing landed
+    // follow the advice: the commit the sentence names, in place of the bookmark
+    const named = /marks, (\S+), in place of the bookmark/.exec(detail)![1]!;
+    const refs = await noteRefs(s, { text: 'The mark held 8.', author: human, refs: [{ span: [14, 15], commit: named, claim: { measure: 'rows', value: 8 } }] });
+    expect(refs[0]!.check).toEqual({ status: 'holds', recorded: 8, at: pick });
+  });
+
+  it('row 6b: a claim on a bookmark in the definition\'s prose is refused at build', () => {
+    const def = makeDashboardDef();
+    expect(() => buildDashboard({ ...def, prose: [{ viewId: 'dashboard', slots: { title: { text: '40 dresses', author: human, refs: [{ span: [0, 2], bookmark: 'b1', claim: { measure: 'rows', value: 40 } }] } } }] })).toThrow(
+      'carries a claim but cites a bookmark, a name that can move — a claim is made about a commit: cite the commit the bookmark marks in place of the bookmark',
+    );
+  });
+
+  it('row 7: a bookmark ref with no claim, beside a claimed one, cites the commit it marks; forgotten by another session it is not held', async () => {
     const dash = buildDashboard(makeDashboardDef());
     const s = dash.createSession();
     const pick = await pickFormal(s);
     const b = s.bookmark('formal');
     if (!b.ok) throw new Error('bookmark');
     await act(s, { verb: 'select', viewId: 'bar', field: 'category', value: 'Party', cause: person('party') });
-    const refs = await noteRefs(s, { text: 'The mark held 8.', author: human, refs: [{ span: [4, 8], bookmark: b.bookmark.id, claim: { measure: 'rows', value: 8 } }] });
-    expect(refs[0]!.check).toEqual({ status: 'holds', recorded: 8, at: pick });
+    const refs = await noteRefs(s, { text: '8 formal; the mark.', author: human, refs: [{ span: [0, 1], commit: pick, claim: { measure: 'rows', value: 8 } }, { span: [14, 18], bookmark: b.bookmark.id }] });
+    expect(refs.map((r) => r.check)).toEqual([{ status: 'holds', recorded: 8, at: pick }, { status: 'cites', at: pick }]);
     // the session that wrote the words refuses to forget a linked bookmark; one standing where the note does not exist may
-    const other = dash.createSession();
-    expect(other.forgetBookmark('formal').ok).toBe(true);
-    expect((await s.overview()).notes[0]!.prose[0]!.refs[0]!.check).toEqual({ status: 'not-held' });
+    expect(dash.createSession().forgetBookmark('formal').ok).toBe(true);
+    expect((await s.overview()).notes[0]!.prose[0]!.refs[1]!.check).toEqual({ status: 'not-held' });
   });
 
-  it('a replayed note cites the bookmark that existed when it was written — never one minted later under the same id', async () => {
+  it('row 7b: a stored claim on a bookmark (another build, a hand-written log) is never read — before or after the id is minted again, or restored', async () => {
     const s = buildDashboard(makeDashboardDef()).createSession();
     const wide = await act(s, { verb: 'filter', viewId: 'scatter', field: 'price', range: [0, 1000], cause: person('everything') });
     const pick = await pickFormal(s);
     const b = s.bookmark('formal', pick);
     if (!b.ok) throw new Error('bookmark');
-    expect((await noteRefs(s, { text: '8 formal at the mark', author: human, refs: [{ span: [0, 1], bookmark: b.bookmark.id, claim: { measure: 'rows', value: 8 } }] }))[0]!.check).toEqual({ status: 'holds', recorded: 8, at: pick });
+    await noteRefs(s, { text: '8 formal at the mark', author: human, refs: [{ span: [0, 1], commit: pick, claim: { measure: 'rows', value: 8 } }] });
+    // the log as another build would have written it: the same claim, on the bookmark
+    const log = JSON.parse(JSON.stringify(s.log.records)) as { value: ProseRecord }[];
+    const note = log.at(-1)!.value as unknown as { refs: Record<string, unknown>[] };
+    delete note.refs[0]!['commit'];
+    note.refs[0]!['bookmark'] = b.bookmark.id;
+    const NOT_READ = { status: 'not-checked', reason: 'claim-not-read' };
     const fresh = buildDashboard(makeDashboardDef()).createSession();
-    expect((await fresh.replay(JSON.stringify(s.log.records))).ok).toBe(true);
-    expect((await fresh.overview()).notes[0]!.prose[0]!.refs[0]!.check).toEqual({ status: 'not-held' });
-    const minted = fresh.bookmark('everything', wide); // a fresh store mints the cited id again
+    expect((await fresh.replay(JSON.stringify(log))).ok).toBe(true);
+    expect((await fresh.overview()).notes[0]!.prose[0]!.refs[0]!.check).toEqual(NOT_READ);
+    const minted = fresh.bookmark('everything', wide); // a fresh store mints the cited id again, at another moment
     expect(minted.ok && minted.bookmark.id).toBe(b.bookmark.id);
-    expect((await fresh.overview()).notes[0]!.prose[0]!.refs[0]!.check).toEqual({ status: 'not-held' }); // never read at its position (40 rows)
+    expect((await fresh.overview()).notes[0]!.prose[0]!.refs[0]!.check).toEqual(NOT_READ);
+    // and in the session that holds the bookmark the log names, at the commit it names
+    const held = buildDashboard(makeDashboardDef()).createSession();
+    expect((await held.replay(JSON.stringify(log))).ok).toBe(true);
+    expect(held.bookmark('formal', pick).ok).toBe(true);
+    expect((await held.overview()).notes[0]!.prose[0]!.refs[0]!.check).toEqual(NOT_READ);
   });
 
-  it('a bookmark another session minted before the words were written is the one they cite', async () => {
-    const dash = buildDashboard(makeDashboardDef());
-    const first = dash.createSession();
-    const pick = await pickFormal(first);
-    const b = first.bookmark('formal', pick);
-    if (!b.ok) throw new Error('bookmark');
-    const second = dash.createSession();
-    expect((await second.replay(JSON.stringify(first.log.records))).ok).toBe(true);
-    expect((await noteRefs(second, { text: '8 at the mark', author: human, refs: [{ span: [0, 1], bookmark: b.bookmark.id, claim: { measure: 'rows', value: 8 } }] }))[0]!.check).toEqual({ status: 'holds', recorded: 8, at: pick });
-  });
-
-  it('a bookmark that marks a commit on another branch is off-branch, with or without a claim', async () => {
+  it('row 8: a bookmark that marks a commit on another branch is off-branch', async () => {
     const s = buildDashboard(makeDashboardDef()).createSession();
     const pick = await pickFormal(s);
     const party = await act(s, { verb: 'select', viewId: 'bar', field: 'category', value: 'Party', cause: person('party') });
@@ -160,8 +184,8 @@ describe('rows 6–9: bookmarks and saved selections', () => {
     if (!elsewhere.ok) throw new Error('bookmark');
     s.seek(pick);
     await act(s, { verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 90], cause: person('a new branch') });
-    const refs = await noteRefs(s, { text: '8 there, see there.', author: human, refs: [{ span: [0, 1], bookmark: elsewhere.bookmark.id, claim: { measure: 'rows', value: 8 } }, { span: [9, 18], bookmark: elsewhere.bookmark.id }] });
-    expect(refs.map((r) => r.check)).toEqual([{ status: 'off-branch', at: party }, { status: 'off-branch', at: party }]);
+    const refs = await noteRefs(s, { text: '8 formal, see there.', author: human, refs: [{ span: [0, 1], commit: pick, claim: { measure: 'rows', value: 8 } }, { span: [10, 19], bookmark: elsewhere.bookmark.id }] });
+    expect(refs[1]!.check).toEqual({ status: 'off-branch', at: party });
   });
 
   it('a saved selection is cited (it has no position) and, forgotten, not held', async () => {
@@ -292,20 +316,15 @@ describe('a read never moves the cursor and lands nothing', () => {
 describe('words the definition declares stand at every position', () => {
   it('a declared claim is judged at build, and read against the cursor\'s lineage', async () => {
     const def = makeDashboardDef();
-    const s = buildDashboard({ ...def, prose: [{ viewId: 'dashboard', slots: { title: { text: '40 dresses', author: human, refs: [{ span: [0, 2], bookmark: 'b1', claim: { measure: 'rows', value: 40 } }] } } }] }).createSession();
-    expect((await s.overview()).dashboard.prose[0]!.refs[0]!.check).toEqual({ status: 'not-held' }); // no bookmark yet
+    const declared = (refs: unknown[]) => [{ viewId: 'dashboard', slots: { title: { text: '40 dresses', author: human, refs } } }] as DashboardDef['prose'];
+    const s = buildDashboard({ ...def, prose: declared([{ span: [0, 2], commit: 's1', claim: { measure: 'rows', value: 40 } }]) }).createSession();
+    expect((await s.overview()).dashboard.prose[0]!.refs[0]!.check).toEqual({ status: 'not-held' }); // no commit yet
     const root = await act(s, { verb: 'select', viewId: 'bar', field: 'category', value: null, cause: person('nothing') });
-    // a bookmark this store mints now is made after the words were written: it shares the id, not the identity
-    expect(s.bookmark('all', root).ok).toBe(true);
-    expect((await s.overview()).dashboard.prose[0]!.refs[0]!.check).toEqual({ status: 'not-held' });
-    // a bookmark a host puts back carries its own record, and the host vouches for its id
-    const hosted = buildDashboard({ ...def, prose: [{ viewId: 'dashboard', slots: { title: { text: '40 dresses', author: human, refs: [{ span: [0, 2], bookmark: 'b1', claim: { measure: 'rows', value: 40 } }] } } }] }).createSession();
-    const all = await act(hosted, { verb: 'select', viewId: 'bar', field: 'category', value: null, cause: person('nothing') });
-    expect(hosted.restoreBookmarks([{ id: 'b1', name: 'all', commitId: all, by: 'user', at: '2026-12-01T00:00:00.000Z' }]).restored).toEqual(['all']);
-    expect((await hosted.overview()).dashboard.prose[0]!.refs[0]!.check).toEqual({ status: 'holds', recorded: SAMPLE_ROWS.length, at: all });
-    expect(() => buildDashboard({ ...def, data: { ...def.data, more: { rows: [] } }, prose: [{ viewId: 'dashboard', slots: { title: { text: '40', author: human, refs: [{ span: [0, 2], bookmark: 'b1', claim: { measure: 'rows', value: 40 } }] } } }] })).toThrow('claims a count of rows but names no table, and the dashboard holds 2 tables');
+    expect(root).toBe('s1');
+    expect((await s.overview()).dashboard.prose[0]!.refs[0]!.check).toEqual({ status: 'holds', recorded: SAMPLE_ROWS.length, at: root });
+    expect(() => buildDashboard({ ...def, data: { ...def.data, more: { rows: [] } }, prose: declared([{ span: [0, 2], commit: 's1', claim: { measure: 'rows', value: 40 } }]) })).toThrow('claims a count of rows but names no table, and the dashboard holds 2 tables');
     // a def whose data is not a table map is refused for that; its claims are not judged against tables it does not have
-    const problems = validateDashboardDef({ ...def, data: 'no tables' as never, prose: [{ viewId: 'dashboard', slots: { title: { text: '40', author: human, refs: [{ span: [0, 2], bookmark: 'b1', claim: { measure: 'rows', value: 40, table: 'x' } }] } } }] });
+    const problems = validateDashboardDef({ ...def, data: 'no tables' as never, prose: declared([{ span: [0, 2], commit: 's1', claim: { measure: 'rows', value: 40, table: 'x' } }]) });
     expect(problems).toContain('data must be an object mapping table name -> { rows | csv | source }');
     expect(problems.some((p) => p.includes('claim'))).toBe(false);
   });

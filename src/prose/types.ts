@@ -108,7 +108,7 @@ export interface ProseRef {
   readonly saved?: string;
   /** Words for the anchor, echoed verbatim — the name as it read when the link was made, which a later rename may leave stale. */
   readonly label?: string;
-  /** The number the span states about the cited position (never on a saved selection, which has no position). Stored; its check is derived at every read. */
+  /** The number the span states about the cited COMMIT (only on a commit ref: never a bookmark, a name that can move, nor a saved selection, which has no position). Stored; its check is derived at every read. */
   readonly claim?: ProseClaim;
 }
 

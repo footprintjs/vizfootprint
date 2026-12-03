@@ -53,6 +53,8 @@ export interface ProseWorld {
   readonly bookmarks?: ReadonlySet<string>;
   /** The bookmark NAMES the store holds, for the refusal sentence when a dead ref shows no words; absent = the sentence names the id alone. */
   readonly bookmarkNames?: readonly string[];
+  /** The commit each held bookmark marks (id → commit id), for the refusal of a claim on a bookmark: it names the commit to cite instead. Absent = the sentence names none. */
+  readonly bookmarkCommits?: ReadonlyMap<string, string>;
   /** The saved-selection IDS the store holds; absent = not judged. */
   readonly saved?: ReadonlySet<string>;
   /** The picture NAMES the store holds — the same courtesy as {@link ProseWorld.bookmarkNames}. */
@@ -144,7 +146,8 @@ export function validateProseRecord(viewId: string, slot: string, raw: unknown, 
         // a claim: the number the span states about the position the ref cites (./claim.ts)
         if (ref.claim !== undefined) {
           const spanText = start < end && end <= length ? (r.text as string).slice(start, end) : undefined;
-          judgeClaim({ claim: ref.claim, citesSaved: hasSaved, spanText, tables: world.tables, refuse: (rule, template, extra = {}) => at(rule, template, { ...slots, ...extra }) });
+          const bookmarkCommit = hasBookmark ? world.bookmarkCommits?.get(ref.bookmark as string) : undefined;
+          judgeClaim({ claim: ref.claim, citesSaved: hasSaved, citesBookmark: hasBookmark, bookmarkCommit, spanText, tables: world.tables, refuse: (rule, template, extra = {}) => at(rule, template, { ...slots, ...extra }) });
         }
       });
     }

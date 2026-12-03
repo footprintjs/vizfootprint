@@ -7,7 +7,9 @@
  * |--------------------------------------------------|---------------------------------------|-----------------------------------------|
  * | a ref with a well-formed claim                   | admitted, the claim kept as unknown data | admitted, the claim a typed field     |
  * | claim not a record                               | admitted                              | `claim`                                 |
- * | claim on a saved selection                       | admitted                              | `claim-saved`                           |
+ * | claim on a saved selection                       | admitted                              | `claim-saved` (cite a commit instead)   |
+ * | claim on a bookmark the store holds              | admitted                              | `claim-bookmark`, naming the commit it marks; citing that commit is admitted |
+ * | claim on a bookmark the store does not hold, or at the def door | admitted                  | `claim-bookmark` (cite the commit it marks) and `ref-bookmark` when not held |
  * | unknown measure                                  | admitted                              | `claim-measure`                         |
  * | value -1, 1.5, "3", NaN, 2^53                    | admitted                              | `claim-value`                           |
  * | digits in the span disagree with the value (any script's digits; `8 9` is two numbers, `1,204` one) | admitted | `claim-digits`                |
@@ -26,11 +28,28 @@ const judge = (ref: Record<string, unknown>, text = 'There are 8 orders.', world
 const rows = (value: unknown, extra: Record<string, unknown> = {}) => ({ claim: { measure: 'rows', value, ...extra } });
 
 describe('the door admits a well-formed claim', () => {
-  it('on a commit ref and a bookmark ref; with no table on a one-table dashboard, or when the tables are not known', () => {
+  it('on a commit ref; with no table on a one-table dashboard, or when the tables are not known', () => {
     expect(judge(rows(8))).toEqual([]);
     expect(judge(rows(8, { table: 'sales' }))).toEqual([]);
-    expect(validateProseRecord('note:n1', 'caption', { text: '8', author: { kind: 'human' }, refs: [{ span: [0, 1], bookmark: 'b1', claim: { measure: 'rows', value: 8 } }] }, WORLD)).toEqual([]);
     expect(judge(rows(8), undefined, {})).toEqual([]);
+  });
+});
+
+describe('a claim is made about a commit, never about a bookmark', () => {
+  const onBookmark = (world: ProseWorld) =>
+    validateProseRecord('note:n1', 'caption', { text: '8 orders', author: { kind: 'human' }, refs: [{ span: [0, 1], bookmark: 'b1', claim: { measure: 'rows', value: 8 } }] }, world).map((p) => [p.rule, p.sentence]);
+  it('a bookmark the store holds: refused, and the sentence names the commit it marks', () => {
+    expect(onBookmark({ ...WORLD, bookmarks: new Set(['b1']), bookmarkCommits: new Map([['b1', 's4']]) })).toEqual([
+      ['claim-bookmark', '"note:n1".caption.refs[0] carries a claim but cites a bookmark, a name that can move — a claim is made about a commit: cite the commit this bookmark marks, s4, in place of the bookmark'],
+    ]);
+  });
+  it('a bookmark the store does not hold, or a door that knows no bookmarks: refused without a commit to name', () => {
+    const sentence = '"note:n1".caption.refs[0] carries a claim but cites a bookmark, a name that can move — a claim is made about a commit: cite the commit the bookmark marks in place of the bookmark';
+    expect(onBookmark(WORLD)).toEqual([['claim-bookmark', sentence]]);
+    expect(onBookmark({ ...WORLD, bookmarks: new Set(), bookmarkCommits: new Map() }).map(([rule]) => rule)).toEqual(['ref-bookmark', 'claim-bookmark']);
+  });
+  it('a bookmark ref with no claim is judged as before', () => {
+    expect(validateProseRecord('note:n1', 'caption', { text: '8 orders', author: { kind: 'human' }, refs: [{ span: [0, 1], bookmark: 'b1' }] }, { ...WORLD, bookmarks: new Set(['b1']), bookmarkCommits: new Map([['b1', 's4']]) })).toEqual([]);
   });
 });
 
@@ -40,7 +59,7 @@ describe('each refusal in its own sentence', () => {
   });
   it('a claim on a saved selection, which has no position', () => {
     expect(validateProseRecord('note:n1', 'caption', { text: '8 orders', author: { kind: 'human' }, refs: [{ span: [0, 1], saved: 'p1', claim: { measure: 'rows', value: 8 } }] }, WORLD).map((p) => [p.rule, p.sentence])).toEqual([
-      ['claim-saved', '"note:n1".caption.refs[0] carries a claim but cites a saved selection, which has no position to count at — cite a commit or a bookmark instead'],
+      ['claim-saved', '"note:n1".caption.refs[0] carries a claim but cites a saved selection, which has no position to count at — cite a commit instead'],
     ]);
   });
   it('an unknown measure — the caller\'s word is not printed', () => {

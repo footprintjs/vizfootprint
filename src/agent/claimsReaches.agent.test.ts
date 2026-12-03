@@ -5,10 +5,10 @@
  * and a `viz.whats_here` delta in which BOTH moved must be rebuilt by
  * `applySurfaceDelta`, in both forms, into the answer read now.
  *
- * | step                                         | `activeSelections[0].reaches`        | the bookmark ref's `check`       | the commit ref's `check`        |
- * |----------------------------------------------|--------------------------------------|----------------------------------|---------------------------------|
- * | brush A (units 10–40: rows a, b), bookmark, note claiming 2 at the bookmark and 3 at the brush | B highlight, C navigate | `holds`, recorded 2, at the brush | `differs`, recorded 2, at the brush |
- * | link A→B muted, and the bookmark forgotten by another session | C navigate only        | `not-held`                       | unchanged: `differs`            |
+ * | step                                         | `activeSelections[0].reaches`        | claim 2 at the brush | the bookmark ref's `check` (no claim: a claim is made about a commit) | claim 3 at the brush |
+ * |----------------------------------------------|--------------------------------------|----------------------|----------------------------------|---------------------------------|
+ * | brush A (units 10–40: rows a, b), bookmark, note claiming 2 and 3 at the brush, citing the bookmark | B highlight, C navigate | `holds`, recorded 2 | `cites`, at the brush | `differs`, recorded 2 |
+ * | link A→B muted, and the bookmark forgotten by another session | C navigate only        | unchanged: `holds`   | `not-held`                       | unchanged: `differs`            |
  * | delta since the first read, plain port (`asOf`) and budgeted port with a read grant | carried, rebuilt | carried, rebuilt | the rebuilt answer equals the answer read now |
  */
 import { describe, expect, it } from 'vitest';
@@ -53,7 +53,7 @@ const BOTH_REACHED = [
   { view: 'C', response: 'navigate', how: 'direct' },
 ];
 
-/** Brush A, bookmark it, and write a note with two claims on it: 2 at the bookmark (true), 3 at the brush commit (false). */
+/** Brush A, bookmark it, and write a note with two claims on the brush commit, 2 (true) and 3 (false), citing the bookmark beside them. */
 async function brushAndClaim(s: InteractionSession): Promise<string> {
   const brushed = await s.dispatch({ verb: 'filter', viewId: 'A', field: 'units', range: [10, 40], cause });
   if (!brushed.ok) throw new Error('brush');
@@ -62,7 +62,7 @@ async function brushAndClaim(s: InteractionSession): Promise<string> {
   const brush = brushed.commit!.id;
   const wrote = await s.dispatch({
     verb: 'describe', viewId: 'note:n1', slot: 'caption', cause,
-    record: { text: '2 big orders, or 3', author: { kind: 'human' }, refs: [{ span: [0, 1], bookmark: mark.bookmark.id, claim: { measure: 'rows', value: 2 } }, { span: [17, 18], commit: brush, claim: { measure: 'rows', value: 3 } }] },
+    record: { text: '2 big orders, or 3', author: { kind: 'human' }, refs: [{ span: [0, 1], commit: brush, claim: { measure: 'rows', value: 2 } }, { span: [2, 12], bookmark: mark.bookmark.id }, { span: [17, 18], commit: brush, claim: { measure: 'rows', value: 3 } }] },
   });
   if (!wrote.ok) throw new Error('describe');
   return brush;
@@ -74,7 +74,7 @@ describe('a selection that reaches charts, and a note whose refs carry claims', 
     const brush = await brushAndClaim(s);
     const overview = (await s.overview()) as unknown as Answer;
     expect(reachesIn(overview)).toEqual(BOTH_REACHED);
-    expect(checksIn(overview)).toEqual([{ status: 'holds', recorded: 2, at: brush }, { status: 'differs', recorded: 2, at: brush }]);
+    expect(checksIn(overview)).toEqual([{ status: 'holds', recorded: 2, at: brush }, { status: 'cites', at: brush }, { status: 'differs', recorded: 2, at: brush }]);
     expect(text(reachesIn(await here(vizAsTools(s))))).toBe(text(BOTH_REACHED)); // the agent reads the same part
   });
 
@@ -86,7 +86,7 @@ describe('a selection that reaches charts, and a note whose refs carry claims', 
     const port = budgeted ? vizAsTools(s, { overviewMaxBytes: 1_000_000, readPosition: () => grant }) : vizAsTools(s);
     const held = await here(port);
     expect(reachesIn(held)).toEqual(BOTH_REACHED);
-    expect(checksIn(held)).toEqual([{ status: 'holds', recorded: 2, at: brush }, { status: 'differs', recorded: 2, at: brush }]);
+    expect(checksIn(held)).toEqual([{ status: 'holds', recorded: 2, at: brush }, { status: 'cites', at: brush }, { status: 'differs', recorded: 2, at: brush }]);
 
     expect((await s.dispatch({ verb: 'link', source: 'A', kind: 'interval', target: 'B', response: 'none', cause })).ok).toBe(true);
     expect(dash.createSession().forgetBookmark('big orders').ok).toBe(true);
@@ -96,14 +96,14 @@ describe('a selection that reaches charts, and a note whose refs carry claims', 
     expect(Object.hasOwn(delta, 'activeSelections')).toBe(true);
     expect(Object.hasOwn(delta, 'notes')).toBe(true);
     expect(reachesIn(delta)).toEqual([BOTH_REACHED[1]]);
-    expect(checksIn(delta)).toEqual([{ status: 'not-held' }, { status: 'differs', recorded: 2, at: brush }]);
+    expect(checksIn(delta)).toEqual([{ status: 'holds', recorded: 2, at: brush }, { status: 'not-held' }, { status: 'differs', recorded: 2, at: brush }]);
 
     const rebuilt = budgeted ? applySurfaceDelta(held, delta, { budgetedOverview: true }) : applySurfaceDelta(held, delta);
     expect(rebuilt.ok).toBe(true);
     if (!rebuilt.ok) return;
     const now = await here(port);
     expect(reachesIn(rebuilt.answer)).toEqual([BOTH_REACHED[1]]);
-    expect(checksIn(rebuilt.answer)).toEqual([{ status: 'not-held' }, { status: 'differs', recorded: 2, at: brush }]);
+    expect(checksIn(rebuilt.answer)).toEqual([{ status: 'holds', recorded: 2, at: brush }, { status: 'not-held' }, { status: 'differs', recorded: 2, at: brush }]);
     expect(text(rebuilt.answer)).toBe(text(now));
   });
 });

@@ -6,11 +6,11 @@
  *
  * | what moved under the words                         | port                          | the delta                       | rebuilt answer                                  |
  * |----------------------------------------------------|-------------------------------|---------------------------------|-------------------------------------------------|
- * | the cited bookmark forgotten by another session    | plain (`asOf`)                | carries `notes`                 | `not-held`, equal to a whole answer read now    |
+ * | a bookmark cited beside a claim (no claim on it: a claim is made about a commit) forgotten by another session | plain (`asOf`) | carries `notes` | `not-held`, equal to a whole answer read now |
  * | the same                                           | budgeted, with a read grant   | carries `notes`                 | the same, by `{ budgetedOverview: true }`       |
  * | the file source refreshed (rows replaced)          | plain and budgeted            | carries `notes`                 | `not-checked`, `data-replaced`                  |
  * | two reads at one position either side of the move, then an act; `since` either read | plain | the whole answer (`served: 'full'`): the position named two answers | the answer read now, `not-held` |
- * | the same                                           | budgeted, with a read grant   | a delta from each read's own position (`madeFrom` names that read) | the answer read now, never a stale `holds` |
+ * | the same                                           | budgeted, with a read grant   | a delta from each read's own position (`madeFrom` names that read) | the answer read now, never a stale `cites` |
  */
 import { describe, expect, it } from 'vitest';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -32,16 +32,16 @@ const positionOf = (answer: Answer): string => {
   const basis = answer['basis'] as Record<string, string>;
   return basis['readPosition'] ?? basis['asOf']!;
 };
-const checkIn = (answer: Answer): unknown => (answer['notes'] as { prose: { refs: { check?: unknown }[] }[] }[])[0]!.prose[0]!.refs[0]!.check;
+const checkIn = (answer: Answer, ref = 0): unknown => (answer['notes'] as { prose: { refs: { check?: unknown }[] }[] }[])[0]!.prose[0]!.refs[ref]!.check;
 const grantFor = (session: InteractionSession) => Object.freeze({ session, reader: 'reader', revision: session.revision, overviewPartSizes: true });
 
-/** A note claiming 8 at a bookmark on the Formal pick; the two ports to read it through. */
+/** A note claiming 8 at the Formal pick and citing, beside it, a bookmark on that pick (a bookmark carries no claim: a claim is made about a commit). */
 async function noteOnBookmark(s: InteractionSession) {
   const picked = await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause });
   if (!picked.ok) throw new Error('pick');
   const b = s.bookmark('formal');
   if (!b.ok) throw new Error('bookmark');
-  const wrote = await s.dispatch({ verb: 'describe', viewId: 'note:n1', slot: 'caption', cause, record: { text: '8 at the mark', author: { kind: 'human' }, refs: [{ span: [0, 1], bookmark: b.bookmark.id, claim: { measure: 'rows', value: 8 } }] } });
+  const wrote = await s.dispatch({ verb: 'describe', viewId: 'note:n1', slot: 'caption', cause, record: { text: '8 at the mark', author: { kind: 'human' }, refs: [{ span: [0, 1], commit: picked.commit!.id, claim: { measure: 'rows', value: 8 } }, { span: [5, 13], bookmark: b.bookmark.id }] } });
   if (!wrote.ok) throw new Error('describe');
   return { pick: picked.commit!.id };
 }
@@ -67,13 +67,13 @@ describe('a delta in which only a check changed', () => {
     const { first, delta, rebuilt, now, words } = await onlyTheCheckMoved(s, async () => {
       expect(dash.createSession().forgetBookmark('formal').ok).toBe(true);
     }, budgeted);
-    expect(checkIn(first)).toEqual({ status: 'holds', recorded: 8, at: pick });
+    expect([checkIn(first), checkIn(first, 1)]).toEqual([{ status: 'holds', recorded: 8, at: pick }, { status: 'cites', at: pick }]);
     expect((delta['since'] as Record<string, unknown>)['served']).toBe('delta');
     expect(Object.hasOwn(delta, 'notes')).toBe(true); // the part whose check moved is sent, though its words did not
     expect(JSON.stringify((delta['notes'] as { prose: { text: string }[] }[])[0]!.prose[0]!.text)).toBe(words);
     expect(rebuilt.ok).toBe(true);
     if (!rebuilt.ok) return;
-    expect(checkIn(rebuilt.answer)).toEqual({ status: 'not-held' });
+    expect([checkIn(rebuilt.answer), checkIn(rebuilt.answer, 1)]).toEqual([{ status: 'holds', recorded: 8, at: pick }, { status: 'not-held' }]);
     expect(JSON.stringify(rebuilt.answer)).toBe(JSON.stringify(now));
   });
 
@@ -113,14 +113,14 @@ describe('a delta in which only a check changed', () => {
     const before = await here(port);
     expect(dash.createSession().forgetBookmark('formal').ok).toBe(true);
     const after = await here(port);
-    expect(checkIn(after)).toEqual({ status: 'not-held' });
+    expect(checkIn(after, 1)).toEqual({ status: 'not-held' });
     await s.dispatch({ verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 130], cause });
     const now = await here(port);
     for (const held of [before, after]) {
       const reply = await here(port, { since: positionOf(held) });
       const rebuilt = apply(held, reply);
       expect(rebuilt.ok).toBe(true);
-      if (rebuilt.ok) expect(JSON.stringify(rebuilt.answer)).toBe(JSON.stringify(now)); // the answer read now: `not-held`, never a stale `holds`
+      if (rebuilt.ok) expect(JSON.stringify(rebuilt.answer)).toBe(JSON.stringify(now)); // the answer read now: `not-held`, never a stale `cites`
     }
     if (!budgeted) {
       // without a read grant the two answers share the cursor's position, so the port cannot prove a delta from it
@@ -129,7 +129,7 @@ describe('a delta in which only a check changed', () => {
       const reply = await here(port, { since: positionOf(before) });
       expect(reply['since']).toMatchObject({ served: 'full', reason: 'not-held' });
       const rebuilt = apply(before, reply);
-      expect(rebuilt.ok && checkIn(rebuilt.answer)).toEqual({ status: 'not-held' });
+      expect(rebuilt.ok && checkIn(rebuilt.answer, 1)).toEqual({ status: 'not-held' });
     }
   });
 });

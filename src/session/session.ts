@@ -2920,7 +2920,6 @@ class InteractionSessionImpl implements InteractionSession {
     if (words !== undefined && words.length > 2000) return { ok: false, rejected: 'a bookmark description is at most 2000 characters' };
     const bookmark: Bookmark = { id: mintRecordId(BOOKMARK_ID_PREFIX, this.runtime.bookmarks), name: trimmed, commitId: target, ...(words !== undefined && words.length > 0 ? { description: words } : {}), by: as, at: new Date().toISOString() };
     this.runtime.bookmarks.list.push(bookmark);
-    (this.runtime.bookmarks.mintedAt ??= new Map()).set(bookmark.id, this.runtime.commitIds.minted); // when, on the log's scale (`BookmarkStore.mintedAt`)
     side(this, as, { kind: 'bookmark', op: 'create', bookmark: bookmark.id, name: bookmark.name });
     return { ok: true, bookmark };
   }
@@ -4127,9 +4126,11 @@ class InteractionSessionImpl implements InteractionSession {
     // The names ride along for the refusal sentence — one pass, no copies.
     const bookmarks = new Set<string>();
     const bookmarkNames: string[] = [];
+    const bookmarkCommits = new Map<string, string>();
     for (const t of this.runtime.bookmarks.list) {
       bookmarks.add(t.id);
       bookmarkNames.push(t.name);
+      bookmarkCommits.set(t.id, t.commitId);
     }
     const saved = new Set<string>();
     const savedNames: string[] = [];
@@ -4150,6 +4151,8 @@ class InteractionSessionImpl implements InteractionSession {
       // a ref links a record's ID, not its name — that is why renaming a bookmark or a picture never breaks a note
       bookmarks,
       bookmarkNames,
+      // a claim is made about a commit: one on a bookmark is refused, naming the commit it marks (`../prose/claimDoor.ts`)
+      bookmarkCommits,
       saved,
       savedNames,
       // a claim names a table readable here, or none when there is only one (`../prose/claimDoor.ts`)
@@ -4264,11 +4267,7 @@ class InteractionSessionImpl implements InteractionSession {
       defaultTable: this.defaultTable,
       tables: this.runtime.tables,
       commit: (id) => (byId ??= new Map(this.log.records.map((r) => [r.id, r]))).get(id as string),
-      bookmark: (id) => {
-        const held = this.runtime.bookmarks.list.find((b) => b.id === id);
-        const mintedAt = held === undefined ? undefined : this.runtime.bookmarks.mintedAt?.get(held.id);
-        return held === undefined ? undefined : { commitId: held.commitId, ...(mintedAt !== undefined ? { mintedAt } : {}) };
-      },
+      bookmark: (id) => this.runtime.bookmarks.list.find((b) => b.id === id)?.commitId,
       savedHeld: (id) => this.runtime.saved.list.some((p) => p.id === id),
       tableNow: (table) => {
         // a name no table has: not declared, and no act cut one on any branch

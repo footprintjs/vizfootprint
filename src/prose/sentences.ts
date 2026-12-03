@@ -35,7 +35,9 @@ export const PROSE_SENTENCES = Object.freeze({
   refSaved: '"{view}".{slot}.refs[{index}] points at a saved selection that does not exist: {saved}',
   // a claim on a ref (./claim.ts): each door rule in its own sentence, and none of them prints the caller's text
   claim: '"{view}".{slot}.refs[{index}].claim must be a record { measure, value, table? }',
-  claimSaved: '"{view}".{slot}.refs[{index}] carries a claim but cites a saved selection, which has no position to count at — cite a commit or a bookmark instead',
+  claimSaved: '"{view}".{slot}.refs[{index}] carries a claim but cites a saved selection, which has no position to count at — cite a commit instead',
+  claimBookmarkHeld: '"{view}".{slot}.refs[{index}] carries a claim but cites a bookmark, a name that can move — a claim is made about a commit: cite the commit this bookmark marks, {commit}, in place of the bookmark',
+  claimBookmark: '"{view}".{slot}.refs[{index}] carries a claim but cites a bookmark, a name that can move — a claim is made about a commit: cite the commit the bookmark marks in place of the bookmark',
   claimMeasure: '"{view}".{slot}.refs[{index}].claim.measure must be one of {measures}',
   claimValue: '"{view}".{slot}.refs[{index}].claim.value must be a whole number from 0 to 9007199254740991',
   claimDigits: '"{view}".{slot}.refs[{index}] claims {value}, but no number in its span is {value} — each run of digits is one number, and a comma or space before exactly three digits joins them into it (1,204 is 1204; 8 9 is 8 and 9): make the span hold {value}, or no digit at all',
