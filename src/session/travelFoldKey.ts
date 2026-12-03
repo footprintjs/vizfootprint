@@ -9,8 +9,8 @@
  * how far a stamped source is folded and where it keeps counts, and the data
  * versions. Every value is written with its type (`1` and `'1'`, a Date and
  * its ISO text, `null` and `NaN` are different keys). A value that is not a
- * primitive, a plain object, an array or a Date has no key at all
- * (`undefined`): the pass folds that landing on its own rather than guess.
+ * primitive, a plain object, an array or a Date gets a key no other landing
+ * shares: the pass folds that landing on its own rather than guess.
  */
 import type { PredicateClause } from '../data/index.js';
 
@@ -38,12 +38,14 @@ function typed(v: unknown): unknown {
   return ['object', Object.keys(record).sort().map((k) => [k, typed(record[k])])];
 }
 
-/** The key, or `undefined` when an input cannot be keyed safely (the landing is then folded on its own). */
-export function travelFoldKey(inputs: TravelFoldInputs): string | undefined {
+let unshared = 0;
+
+/** The key; a fresh one, shared with nothing, when an input cannot be keyed safely (the landing is then folded on its own). */
+export function travelFoldKey(inputs: TravelFoldInputs): string {
   try {
     const grow = inputs.grow === undefined ? null : [inputs.grow.to, [...new Set(inputs.grow.marks)].sort((a, b) => a - b)];
     return JSON.stringify([inputs.table, inputs.physical, inputs.slots, typed(inputs.clause), grow, typed(inputs.versions)]);
   } catch {
-    return undefined; // `typed` threw `NoKey`: JSON.stringify of its output (strings and numbers in arrays) never throws
+    return `unshared:${(unshared += 1)}`; // `typed` threw `NoKey`: JSON.stringify of its output (strings and numbers in arrays) never throws
   }
 }

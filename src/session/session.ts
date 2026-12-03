@@ -2925,8 +2925,8 @@ class InteractionSessionImpl implements InteractionSession {
       const grow = where === undefined ? undefined : { to: where.unstamped ? rows! : Math.max(...marks), marks };
       const clause = recordClause(rec);
       const key = travelFoldKey({ table, physical: this.physicalTableOf(table), slots: [...this.derivedAt(table)].map(([name, d]) => [name, d.physical] as const), clause, grow, versions: this.versionsNow() });
-      const travel = (key === undefined ? undefined : folded.get(key)) ?? (await this.foldTravel(rec.viewId, clause, grow));
-      if (key !== undefined) folded.set(key, travel);
+      const travel = folded.get(key) ?? (await this.foldTravel(rec.viewId, clause, grow));
+      folded.set(key, travel);
       this.noteTravel(rec.id, travel);
     }
   }
