@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { buildDashboard } from 'vizfootprint/def';
 import { openDashboardJoin, openHistoryReader, openOrderedHistory, restoreOrderedHistory } from 'vizfootprint/session';
+import { earlierKeyPhases } from './earlierKeys.mjs';
 import { openHost } from './host.mjs';
 
 const identity={stream:'join',generation:'one',dataRevision:'original'};
@@ -365,7 +366,8 @@ export async function phase(path, name) {
     const phases={first,drain,resolvePending:pending,handoff,append,send,recover,applySuccessor,acceptSuccessor,
       crossFirst:h=>crossedSuccessor(h,false),crossRecover:h=>crossedSuccessor(h,true),
       occupied:h=>occupied(h,true),bound:h=>occupied(h,false),refuseEnrollment,refuseApplication,refusePublication,refuseSuccessor,
-      missingFence:h=>mismatchedFence(h,'missing'),unresolvedRefusal:h=>mismatchedFence(h,'unresolved')};
+      missingFence:h=>mismatchedFence(h,'missing'),unresolvedRefusal:h=>mismatchedFence(h,'unresolved'),
+      ...earlierKeyPhases({def,extended,identity,next,unavailable,restore,successor})};
     return await (phases[name]?.(host) ?? publish(host,name));
   } finally {host.close();}
 }

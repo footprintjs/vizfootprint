@@ -1,5 +1,6 @@
 import type { OrderedHistory } from '../journal.js';
 import type { ReaderState } from '../reader.js';
+import { readOrdinaryKey } from '../readerKey.js';
 
 /** Produced by the verified native join owner and durably published by its host. */
 export interface OmissionJoinTransition {
@@ -34,11 +35,12 @@ export function omissionJoinSeed(transition: OmissionJoinTransition): ReaderStat
 type JoinView = Pick<OrderedHistory, 'identity' | 'lineage' | 'length' | 'witness'>;
 
 function sourceMatches(sourceKey: string, view: JoinView, reader: string): boolean {
-  const source = JSON.parse(sourceKey);
-  return Array.isArray(source) && source.length === 9 && source[0] === 'viz.acts/1' &&
-    source[1] === view.identity.stream && source[2] === view.identity.generation && source[3] === view.lineage &&
-    typeof source[4] === 'string' && typeof source[5] === 'string' && source[5] !== view.identity.dataRevision &&
-    source[6] === reader && typeof source[7] === 'string' && source[8] === null;
+  const source = readOrdinaryKey(sourceKey);
+  return source !== undefined &&
+    source.stream === view.identity.stream && source.generation === view.identity.generation && source.lineage === view.lineage &&
+    typeof source.dashboardRevision === 'string' && typeof source.dataRevision === 'string' &&
+    source.dataRevision !== view.identity.dataRevision &&
+    source.reader === reader && typeof source.revision === 'string' && source.filterRevision === null;
 }
 
 function coordinates(t: OmissionJoinTransition) {

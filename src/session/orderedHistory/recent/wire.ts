@@ -1,12 +1,14 @@
+import { RECENT_ACTS } from '../../formatNames.js';
 import { recentByteLimit, type RecentWork } from './limits.js';
 
 export type Scalar = string | number | boolean | null;
 export type Field = readonly [string, Scalar];
 type Token = { readonly text: string; readonly bytes: number };
 
-const schema = 'viz.recent-acts/v1';
-const start = `{"schema":"${schema}","status":"ready","scope":"authorized-cut","acts":[`;
-export const unavailableRecent = `{"schema":"${schema}","status":"unavailable"}`;
+// Every body opens with the schema's name and, in a field of its own, the version of its shape.
+const head = `{"schema":"${RECENT_ACTS.schema}","version":${RECENT_ACTS.version},`;
+const start = `${head}"status":"ready","scope":"authorized-cut","acts":[`;
+export const unavailableRecent = `${head}"status":"unavailable"}`;
 
 function end(remaining: number | undefined): string {
   return remaining === undefined ? '],"remaining":{"kind":"unknown"}}'

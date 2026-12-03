@@ -1,5 +1,6 @@
 import type { OrderedHistory } from '../orderedHistory/journal.js';
-import { openJoinedValueOmissionReader, type OrdinaryRecovery, type ReaderStore, type ValueOmissionConsumer } from '../orderedHistory/reader.js';
+import { openJoinedValueOmissionReader, type OrdinaryRecovery, type ReaderStore } from '../orderedHistory/reader.js';
+import type { ValueOmissionConsumer } from '../orderedHistory/receivers.js';
 import type { OmissionJoinCustody } from '../orderedHistory/valueOmission/joinAdmission.js';
 import type { ValueOmissionGrant } from '../orderedHistory/valueOmission/projection.js';
 import { requireProof } from './profile.js';

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { nativeEntries } from './nativeEntries.js';
 import { registerRecordIndex } from '../../log/recordIndex.js';
 import { openHistoryReader, openOrdinaryCutReader } from './reader.js';
+import { nameHistory } from './readerRecords.js';
 
 const refused = { status: 'unavailable' };
 const act = (value, by = 'user') => ({ kind: 'select', by, value });
@@ -19,6 +20,8 @@ function host(acts = []) {
     at: i => acts[i],
     witness: i => i <= acts.length ? 'anchor-' + i : undefined,
   };
+  // The journal names every history it makes, and a reader door refuses any other. This hand-built one is named the same way.
+  nameHistory(session, history.lineage, false);
   const store = { transaction: (key, run) => run({
     read: () => state.get(key),
     write: next => state.set(key, next),
@@ -280,7 +283,7 @@ describe('authorized reader delivery', () => {
       if (entry !== null) nativeEntries.set(fixture.history,[entry ?? {kind:'commit',id:record.id}]);
       const receiver = {};
       let application;
-      const reader = fixture.open(undefined,undefined,{format:'native-match-v1',openPartition:()=>true,receiver,
+      const reader = fixture.open(undefined,undefined,{format:'native-match',version:1,openPartition:()=>true,receiver,
         currentReceiver:()=>receiver,hasApplied:(id,body)=>application?.id===id && application.body===body});
       const id = issue(reader);
       if (expected) {
