@@ -73,6 +73,12 @@ UTF-16 code units, then a count of the rest, then the names the tool takes
 (the schema's own words). So its length does not grow with what the caller
 sent.
 
+Not yet: JSON quoting escapes the quote, the backslash, U+0000 to U+001F and
+half of a surrogate pair, and prints every other character as it is. A name
+holding U+2028, U+2029, a C1 control or a direction override reaches the reply
+raw. The rule that escapes those has one owner, `../quoted.ts`, which is not
+on this branch's base yet; `refusal.ts` is to call it and take its bounds.
+
 A refused call leaves nothing behind: no commit, no annotation, no bookmark,
 no path event and no row in the gap ledger. The caller's names reach the reply
 and nothing else. The identity check still runs first and still files its own

@@ -6,9 +6,14 @@ export const NAMES_SHOWN = 3;
 export const NAME_UNITS = 32;
 
 /**
- * One of the caller's own strings, safe to print: quoted and escaped as JSON
- * (so a quote, a line break or half of a surrogate pair cannot leave the
- * quotes), and cut at {@link NAME_UNITS}.
+ * One of the caller's own strings, quoted and escaped as JSON and cut at
+ * {@link NAME_UNITS}. JSON escapes the quote, the backslash, U+0000 to U+001F
+ * and half of a surrogate pair. It prints every other character as it is:
+ * U+007F to U+009F, the line and paragraph separators U+2028 and U+2029, and
+ * format characters such as U+202E and U+200B among them. So this is NOT yet
+ * safe for a terminal or a screen. The rule that escapes those too has one
+ * owner, `../quoted.ts`, which is not on this branch's base; this function is
+ * to be replaced by it, not grown.
  */
 function quoted(name: string): string {
   if (name.length <= NAME_UNITS) return JSON.stringify(name);
