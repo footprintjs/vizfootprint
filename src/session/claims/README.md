@@ -20,11 +20,13 @@ An agent reads the same `check` in `viz.whats_here` (in `views[].prose`, `dashbo
 | `holds` | the count was read from the record at `at` and equals the claim's `value`; `recorded` is that count |
 | `differs` | read, and not equal; `recorded` is what the record holds |
 | `cites` | a ref with no claim, in a record that carries one, whose target is held |
-| `not-held` | the cited commit, bookmark or saved selection is not held any more |
+| `not-held` | the cited commit, bookmark or saved selection is not held any more — and a bookmark held now under the cited id that was minted after the words were written is not the one they cite (below) |
 | `off-branch` | the cited position is not on the lineage of the words |
 | `not-checked` | the count was not read; `reason` is one word from `NOT_CHECKED_REASONS` |
 
 `at` is the commit the ref's position stands at: the commit itself, or the commit a bookmark marks. A saved selection has no position, so its check has no `at`. A record with no claim gets no check at all and is served byte for byte as before.
+
+**A bookmark ref cites the bookmark that existed when the words were written.** The store records when it minted each bookmark, on the log's own scale (`BookmarkStore.mintedAt`: the dashboard's commit count at that moment). A bookmark held now under the cited id that was minted at or after the `describe` commit that landed the words — a replay into a fresh store mints `b1` again — is another bookmark sharing the id, so the ref is `not-held` and is never read at the new bookmark's position (`checkClaims.ts` · `citedBookmark`). Words the definition declares were written before any bookmark the store mints. A bookmark a host puts back with `restoreBookmarks` carries no mint mark: its own record vouches for its id.
 
 **The lineage of the words** is root→the `describe` commit that landed them. Words the definition declares were landed by no commit and stand at every position, so theirs is root→the cursor.
 

@@ -14,6 +14,8 @@
  * | 5 | commit   | rows 8               | filtered differently at a later commit              | unchanged           | `holds` at its own position                    |
  * | 6 | bookmark | rows 8               | held, its commit on the lineage                     | the ref + its claim | `holds` at the bookmark's commit               |
  * | 7 | bookmark | rows 8               | forgotten by another session                        | unchanged           | `not-held`                                     |
+ * | 7b| bookmark | rows 8               | replayed into a fresh store, which then mints the same id for another moment | unchanged | `not-held`, never read at the new bookmark |
+ * | 7c| bookmark | rows 8               | words the definition declares; the id minted later / put back by a host | — | `not-held` / read at the host's bookmark |
  * | 8 | bookmark | rows / none          | marks a commit on another branch                    | the ref (+ claim)   | `off-branch`, `at`                             |
  * | 9 | saved    | none                 | held / forgotten                                    | as today            | `cites` / `not-held` (no `at`)                 |
  * |10 | saved    | rows                 | —                                                   | refused at the door | —                                              |
@@ -121,6 +123,32 @@ describe('rows 6–9: bookmarks and saved selections', () => {
     const other = dash.createSession();
     expect(other.forgetBookmark('formal').ok).toBe(true);
     expect((await s.overview()).notes[0]!.prose[0]!.refs[0]!.check).toEqual({ status: 'not-held' });
+  });
+
+  it('a replayed note cites the bookmark that existed when it was written — never one minted later under the same id', async () => {
+    const s = buildDashboard(makeDashboardDef()).createSession();
+    const wide = await act(s, { verb: 'filter', viewId: 'scatter', field: 'price', range: [0, 1000], cause: person('everything') });
+    const pick = await pickFormal(s);
+    const b = s.bookmark('formal', pick);
+    if (!b.ok) throw new Error('bookmark');
+    expect((await noteRefs(s, { text: '8 formal at the mark', author: human, refs: [{ span: [0, 1], bookmark: b.bookmark.id, claim: { measure: 'rows', value: 8 } }] }))[0]!.check).toEqual({ status: 'holds', recorded: 8, at: pick });
+    const fresh = buildDashboard(makeDashboardDef()).createSession();
+    expect((await fresh.replay(JSON.stringify(s.log.records))).ok).toBe(true);
+    expect((await fresh.overview()).notes[0]!.prose[0]!.refs[0]!.check).toEqual({ status: 'not-held' });
+    const minted = fresh.bookmark('everything', wide); // a fresh store mints the cited id again
+    expect(minted.ok && minted.bookmark.id).toBe(b.bookmark.id);
+    expect((await fresh.overview()).notes[0]!.prose[0]!.refs[0]!.check).toEqual({ status: 'not-held' }); // never read at its position (40 rows)
+  });
+
+  it('a bookmark another session minted before the words were written is the one they cite', async () => {
+    const dash = buildDashboard(makeDashboardDef());
+    const first = dash.createSession();
+    const pick = await pickFormal(first);
+    const b = first.bookmark('formal', pick);
+    if (!b.ok) throw new Error('bookmark');
+    const second = dash.createSession();
+    expect((await second.replay(JSON.stringify(first.log.records))).ok).toBe(true);
+    expect((await noteRefs(second, { text: '8 at the mark', author: human, refs: [{ span: [0, 1], bookmark: b.bookmark.id, claim: { measure: 'rows', value: 8 } }] }))[0]!.check).toEqual({ status: 'holds', recorded: 8, at: pick });
   });
 
   it('a bookmark that marks a commit on another branch is off-branch, with or without a claim', async () => {
@@ -249,8 +277,14 @@ describe('words the definition declares stand at every position', () => {
     const s = buildDashboard({ ...def, prose: [{ viewId: 'dashboard', slots: { title: { text: '40 dresses', author: human, refs: [{ span: [0, 2], bookmark: 'b1', claim: { measure: 'rows', value: 40 } }] } } }] }).createSession();
     expect((await s.overview()).dashboard.prose[0]!.refs[0]!.check).toEqual({ status: 'not-held' }); // no bookmark yet
     const root = await act(s, { verb: 'select', viewId: 'bar', field: 'category', value: null, cause: person('nothing') });
+    // a bookmark this store mints now is made after the words were written: it shares the id, not the identity
     expect(s.bookmark('all', root).ok).toBe(true);
-    expect((await s.overview()).dashboard.prose[0]!.refs[0]!.check).toEqual({ status: 'holds', recorded: SAMPLE_ROWS.length, at: root });
+    expect((await s.overview()).dashboard.prose[0]!.refs[0]!.check).toEqual({ status: 'not-held' });
+    // a bookmark a host puts back carries its own record, and the host vouches for its id
+    const hosted = buildDashboard({ ...def, prose: [{ viewId: 'dashboard', slots: { title: { text: '40 dresses', author: human, refs: [{ span: [0, 2], bookmark: 'b1', claim: { measure: 'rows', value: 40 } }] } } }] }).createSession();
+    const all = await act(hosted, { verb: 'select', viewId: 'bar', field: 'category', value: null, cause: person('nothing') });
+    expect(hosted.restoreBookmarks([{ id: 'b1', name: 'all', commitId: all, by: 'user', at: '2026-12-01T00:00:00.000Z' }]).restored).toEqual(['all']);
+    expect((await hosted.overview()).dashboard.prose[0]!.refs[0]!.check).toEqual({ status: 'holds', recorded: SAMPLE_ROWS.length, at: all });
     expect(() => buildDashboard({ ...def, data: { ...def.data, more: { rows: [] } }, prose: [{ viewId: 'dashboard', slots: { title: { text: '40', author: human, refs: [{ span: [0, 2], bookmark: 'b1', claim: { measure: 'rows', value: 40 } }] } } }] })).toThrow('claims a count of rows but names no table, and the dashboard holds 2 tables');
     // a def whose data is not a table map is refused for that; its claims are not judged against tables it does not have
     const problems = validateDashboardDef({ ...def, data: 'no tables' as never, prose: [{ viewId: 'dashboard', slots: { title: { text: '40', author: human, refs: [{ span: [0, 2], bookmark: 'b1', claim: { measure: 'rows', value: 40, table: 'x' } }] } } }] });

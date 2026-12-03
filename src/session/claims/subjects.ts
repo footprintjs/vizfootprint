@@ -27,6 +27,7 @@ export function claimSubjectsAt(records: readonly CommitRecord[], cursor: string
   };
   return claimed.map(({ subject, slot, refs }) => {
     const key = claimKey(subject, slot);
-    return { key, refs, lineage: lineageOf(landings.get(key) ?? cursor) };
+    const landedBy = landings.get(key);
+    return { key, refs, lineage: lineageOf(landedBy ?? cursor), ...(landedBy !== undefined ? { landedBy } : {}) };
   });
 }

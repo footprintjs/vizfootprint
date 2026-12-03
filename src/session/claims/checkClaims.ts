@@ -9,7 +9,8 @@ import { carriesClaim, isProseClaim, type ClaimCheck } from '../../prose/index.j
 import { CountCache } from './cache.js';
 import { standAt } from './position.js';
 import { MEASURE_READERS } from './readers.js';
-import type { ClaimPort } from './port.js';
+import type { ClaimPort, HeldBookmark } from './port.js';
+import { COMMIT_ID_PREFIX, numberOf } from '../../def/recordIds.js';
 
 /**
  * How many claims one read judges. Measured on the memory engine through the
@@ -27,6 +28,8 @@ export interface ClaimSubject {
   /** The refs AS STORED: a replay does not judge them, so each is read as unknown data (`#checkRef`). */
   readonly refs: readonly unknown[];
   readonly lineage: ReadonlySet<string>;
+  /** The `describe` commit that landed the words; absent for words the definition declares, written before any bookmark. */
+  readonly landedBy?: string;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -47,7 +50,7 @@ export class ClaimChecker {
     for (const subject of subjects) {
       if (!carriesClaim(subject.refs)) continue;
       const checks: ClaimCheck[] = [];
-      for (const ref of subject.refs) checks.push(await this.#checkRef(ref, subject.lineage, port, admit));
+      for (const ref of subject.refs) checks.push(await this.#checkRef(ref, subject, port, admit));
       out.set(subject.key, checks);
     }
     return out;
@@ -60,14 +63,14 @@ export class ClaimChecker {
    * own shape rule (`../../prose/claim.ts` · `claimFaults`) before anything is
    * read, and a table the dashboard does not hold is named as that.
    */
-  async #checkRef(ref: unknown, lineage: ReadonlySet<string>, port: ClaimPort, admit: () => boolean): Promise<ClaimCheck> {
+  async #checkRef(ref: unknown, { lineage, landedBy }: ClaimSubject, port: ClaimPort, admit: () => boolean): Promise<ClaimCheck> {
     if (!isObject(ref)) return { status: 'not-checked', reason: NOT_READ };
     if (ref.saved !== undefined) {
       // a saved selection has no position: cited, never counted (the door refuses a claim on one)
       if (!port.savedHeld(ref.saved)) return { status: 'not-held' };
       return ref.claim === undefined ? { status: 'cites' } : { status: 'not-checked', reason: NOT_READ };
     }
-    const id = ref.commit ?? port.bookmarkCommit(ref.bookmark); // the door admits exactly one target
+    const id = ref.commit ?? citedBookmark(port.bookmark(ref.bookmark), landedBy); // the door admits exactly one target
     const commit = id === undefined ? undefined : port.commit(id);
     if (commit === undefined) return { status: 'not-held' };
     const at = commit.id;
@@ -95,4 +98,19 @@ export class ClaimChecker {
     }
     return { status: recorded === claim.value ? 'holds' : 'differs', recorded, at };
   }
+}
+
+/**
+ * The commit a bookmark ref stands at — only when the bookmark held under
+ * that id is the one that existed when the words were written. One minted
+ * after the `describe` commit that landed them (a replay into a fresh store
+ * mints `b1` again) is another bookmark that happens to share the id, so the
+ * cited one is not held: never read at the new one's position. Words the
+ * definition declares were written before any bookmark this store minted. A
+ * bookmark a host restored carries no mint mark; its own record vouches for it.
+ */
+function citedBookmark(bookmark: HeldBookmark | undefined, landedBy: string | undefined): string | undefined {
+  if (bookmark?.mintedAt === undefined) return bookmark?.commitId;
+  const madeAfter = landedBy === undefined || bookmark.mintedAt >= numberOf(COMMIT_ID_PREFIX, landedBy);
+  return madeAfter ? undefined : bookmark.commitId;
 }

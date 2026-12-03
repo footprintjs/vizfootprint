@@ -2919,6 +2919,7 @@ class InteractionSessionImpl implements InteractionSession {
     if (words !== undefined && words.length > 2000) return { ok: false, rejected: 'a bookmark description is at most 2000 characters' };
     const bookmark: Bookmark = { id: mintRecordId(BOOKMARK_ID_PREFIX, this.runtime.bookmarks), name: trimmed, commitId: target, ...(words !== undefined && words.length > 0 ? { description: words } : {}), by: as, at: new Date().toISOString() };
     this.runtime.bookmarks.list.push(bookmark);
+    (this.runtime.bookmarks.mintedAt ??= new Map()).set(bookmark.id, this.runtime.commitIds.minted); // when, on the log's scale (`BookmarkStore.mintedAt`)
     side(this, as, { kind: 'bookmark', op: 'create', bookmark: bookmark.id, name: bookmark.name });
     return { ok: true, bookmark };
   }
@@ -4262,7 +4263,11 @@ class InteractionSessionImpl implements InteractionSession {
       defaultTable: this.defaultTable,
       tables: this.runtime.tables,
       commit: (id) => (byId ??= new Map(this.log.records.map((r) => [r.id, r]))).get(id as string),
-      bookmarkCommit: (id) => this.runtime.bookmarks.list.find((b) => b.id === id)?.commitId,
+      bookmark: (id) => {
+        const held = this.runtime.bookmarks.list.find((b) => b.id === id);
+        const mintedAt = held === undefined ? undefined : this.runtime.bookmarks.mintedAt?.get(held.id);
+        return held === undefined ? undefined : { commitId: held.commitId, ...(mintedAt !== undefined ? { mintedAt } : {}) };
+      },
       savedHeld: (id) => this.runtime.saved.list.some((p) => p.id === id),
       tableNow: (table) => {
         // a name no table has: not declared, and no act cut one on any branch

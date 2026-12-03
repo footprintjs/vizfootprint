@@ -16,6 +16,8 @@
  * | a computed table                                       | `computed`                                 |
  * | a stored claim the door would refuse: not a record, an unknown measure, a value that is not a whole number, a table that is not a name | `not-checked`, `claim-not-read`; nothing counted, the limit not used |
  * | a stored ref that is not a record; a stored claim on a saved selection | `not-checked`, `claim-not-read` (a saved one not held is `not-held`) |
+ * | a bookmark minted at or after the `describe` commit that cites it (or after words the def declares) | `not-held` |
+ * | a bookmark minted before it, or put back by a host     | read at the bookmark's commit              |
  * | a stored claim on a table the dashboard does not hold, or with no table where there are several | `not-checked`, `table-missing` |
  */
 import { describe, expect, it } from 'vitest';
@@ -37,7 +39,7 @@ function portWith(answers: (number | null)[], now: TableNow = PLAIN): ClaimPort 
     defaultTable: 't',
     tables: ['t'],
     commit: (id: unknown) => commit(id as string),
-    bookmarkCommit: () => undefined,
+    bookmark: () => undefined,
     savedHeld: () => false,
     tableNow: () => now,
     clausesAt: () => [point],
@@ -81,7 +83,7 @@ describe('the status table, one ref of each kind in one record', () => {
     const port = {
       ...portWith([4, 4]),
       commit: (id: unknown) => (id === 'gone' ? undefined : commit(id as string, id === 's9' ? { data: { t: 'v0' } } : {})),
-      bookmarkCommit: (id: unknown) => (id === 'b1' ? 's2' : id === 'b2' ? 's7' : undefined),
+      bookmark: (id: unknown) => (id === 'b1' ? { commitId: 's2' } : id === 'b2' ? { commitId: 's7' } : undefined),
       savedHeld: (id: unknown) => id === 'p1',
       tableNow: (): TableNow => ({ ...PLAIN, version: undefined }),
     };
@@ -144,6 +146,21 @@ describe('a stored claim is never trusted: judged with the door\'s own shape rul
     const several = { ...port, tables: ['t', 'u'] };
     expect((await new ClaimChecker().check([{ key: 'k', refs: [refs[0]], lineage: new Set(['s1']) }], several)).get('k')).toEqual([{ status: 'not-checked', at: 's1', reason: 'table-missing' }]);
     expect(port.asked).toBe(0);
+  });
+});
+
+describe('a bookmark ref cites the bookmark that existed when the words were written', () => {
+  const port = { ...portWith([8, 8, 8]), bookmark: (id: unknown) => (id === 'b-old' ? { commitId: 's1', mintedAt: 4 } : id === 'b-new' ? { commitId: 's1', mintedAt: 5 } : id === 'b-hosted' ? { commitId: 's1' } : undefined) };
+  const ref = (bookmark: string) => ({ span: [0, 1], bookmark, claim: { measure: 'rows', value: 8 } });
+  it.each([
+    ['minted before the describe commit s5 (at 4)', 'b-old', 's5', { status: 'holds', recorded: 8, at: 's1' }],
+    ['minted when s5 already stood (at 5): another bookmark under the id', 'b-new', 's5', { status: 'not-held' }],
+    ['put back by a host: its record vouches for it', 'b-hosted', 's5', { status: 'holds', recorded: 8, at: 's1' }],
+    ['words the definition declares, a bookmark this store minted', 'b-old', undefined, { status: 'not-held' }],
+    ['words the definition declares, a bookmark a host put back', 'b-hosted', undefined, { status: 'holds', recorded: 8, at: 's1' }],
+  ] as const)('%s', async (_name, bookmark, landedBy, expected) => {
+    const subject = { key: 'k', refs: [ref(bookmark)], lineage: new Set(['s1']), ...(landedBy !== undefined ? { landedBy } : {}) };
+    expect((await new ClaimChecker().check([subject], port)).get('k')).toEqual([expected]);
   });
 });
 

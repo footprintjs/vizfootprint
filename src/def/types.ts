@@ -971,6 +971,16 @@ export interface BookmarkStore {
    * a restart. Lives on the STORE because the store outlives every session.
    */
   minted: number;
+  /**
+   * WHEN each bookmark this store minted was made, on the log's own scale:
+   * bookmark id → the dashboard's commit count (`CommitIdStore.minted`) at
+   * that moment, so a bookmark made after commit `s7` landed has 7 or more.
+   * A ref's claim asks it: words cite the bookmark that existed when they
+   * were written, never one minted later under the same id (a replay into a
+   * fresh store mints `b1` again). Absent for a bookmark a host put back with
+   * `restoreBookmarks`: its own record vouches for it.
+   */
+  mintedAt?: Map<string, number>;
 }
 
 /**

@@ -55,7 +55,7 @@ export interface RecordStore {
  * the numbers 1000 and 16 that `Number` would read out of them (a host
  * restoring one would jump the store's numbering by a thousand).
  */
-function numberOf(prefix: string, id: string): number {
+export function numberOf(prefix: string, id: string): number {
   if (!id.startsWith(prefix)) return 0;
   const digits = id.slice(prefix.length);
   return /^\d+$/.test(digits) ? Number(digits) : 0;
