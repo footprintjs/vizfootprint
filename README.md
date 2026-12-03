@@ -1,23 +1,23 @@
 # vizfootprint
 
-Charts that a person and an AI agent use together on one screen, with a record of who did what and why.
+vizfootprint is a JavaScript library for dashboards of linked charts that a person and an AI agent use together. It keeps a record of who did what and why. You bring the agent; the library gives it tools.
 
-**Status: Beta.** The API can still change. The library is not on npm; you install it from a source checkout. See [Status and install](#status-and-install).
+**Status: Beta.** The API can still change. It is not on npm yet: you build the package file from a clone of this repository ([Status and install](#status-and-install)).
 
 ## The idea, as one loop
 
-A person and an agent look at the same charts, and each can see what the other did.
+A person and an agent look at the same charts, and each can see what the other changed.
 
 1. **A person drags across a chart.** The drag keeps a range of values.
 2. **The linked charts answer.** One chart drops the rows outside the range (a *filter*). Another keeps every row and dims the ones outside (a *highlight*).
-3. **The act is recorded with its cause.** It becomes one entry in a log, called a *commit*. The cause says who asked for the act, who computed it and the reason they gave.
+3. **The drag is recorded.** The library keeps a log. The drag becomes one entry in it, called a *commit*. The commit carries its *cause*: who asked, who computed it and the reason they gave.
 4. **The agent asks what moved since its last look.** It gets the parts of the picture that changed, and a list of the parts that did not.
 5. **The agent acts through a tool.** For example, it selects a bar.
-6. **The screen shows the agent's act.** The agent's act is the same kind of commit, in the same log. The screen is drawn from that log. When it reads the log again, it shows the agent's selection the way it shows a person's.
+6. **The screen shows the agent's act.** The agent's act is a commit in the same log. Your app asks the screen to read the log again, and it shows the agent's selection the way it shows a person's. (The library does not yet tell the screen by itself; see [Not yet](#not-yet).)
 
 ```mermaid
 flowchart LR
-  person["A person drags across a chart"] --> record[("The record: one commit per act, with its cause")]
+  person["A person drags across a chart"] --> record[("The record: one commit per recorded act, with its cause")]
   record --> linked["Linked charts answer: one filters, one highlights"]
   record --> asks["The agent asks what moved since its last look"]
   asks --> acts["The agent acts through a tool"]
@@ -29,9 +29,9 @@ The example script under [What you can do today](#what-you-can-do-today) runs ev
 
 ## Why charts need their own library
 
-Charts are connected to each other, and there are many ways to turn data into a chart, so this library does the data work itself.
+A library that only draws charts has no record of what a person did to the data. This one also does the data work, so each step can be recorded.
 
-- **Interactions are connected.** A pick in one chart can drive another chart. It can filter it, highlight it, move its viewport or outline the same value there. These connections are declared as data, so a person, an agent and a test all read the same rule.
+- **Interactions are connected.** A pick in one chart can drive another chart. It can filter it, highlight it, move the part of the chart it shows or outline the same value there. These connections are declared as data, so a person, an agent and a test all read the same rule.
 - **There are many ways from data to a chart.** A table can be binned, grouped, ranked or summarised before it is drawn. Each column fits some positions on a chart and not others.
 - **So the data work is built in.** The library reads the rows itself, in memory or in an optional DuckDB engine. It computes new columns and declared analyses, and it judges which column may sit on which axis. Each of these steps is declared as data that the library checks. A formula is parsed by the library and is never run as code.
 
@@ -51,8 +51,8 @@ flowchart LR
 | Stage | Works today | Does not work yet |
 |---|---|---|
 | Data → chart | A dashboard declared as data. Rows read in memory or in DuckDB. New columns and declared analyses. A check of which column fits which axis. | Rows that stream in while the dashboard is open. |
-| Research | Recorded acts by a person or an agent. Linked charts. Named paths through the history. Nine tools for an agent. | Some gestures are not recorded: a pan or zoom, and a sort in the plain table. |
-| Story | Words with an author. Notes whose phrases cite a commit, a saved selection or a bookmark. Bookmarks told as a story, act by act. | In a story, a phrase in the text is not a link to a chart. |
+| Research | Recorded acts by a person or an agent. Linked charts. Named paths through the history. Nine tools for an agent. | Some gestures are not recorded: a pan or zoom, and a sort in the plain table. Going back, bookmarking and renaming a path add no commit. |
+| Story | Words with an author. Notes whose phrases cite a commit, a bookmark or a saved selection (a set of filters kept under a name). Bookmarks told as a story, act by act. | In a story, a phrase in the text is not a link to a chart. |
 
 [Not yet](#not-yet) lists the gaps, one line each.
 
@@ -101,7 +101,7 @@ const session = buildDashboard(JSON.parse(JSON.stringify(definition))).createSes
 (await session.overview()).views.map((view) => view.label); // → ['Order sizes', 'Units by region', 'Units by product']
 ```
 
-A definition that breaks a rule is refused with a sentence, and nothing is built. Details: [`src/def/README.md`](src/def/README.md).
+`createSession()` starts a *session*: one running dashboard, with its own log. A definition that breaks a rule is refused with a sentence, and nothing is built. Details: [`src/def/README.md`](src/def/README.md).
 
 ### Linked views
 
@@ -111,7 +111,7 @@ A link says what a selection in one chart does to another chart, so the connecti
 |---|---|
 | `filter` | drops the rows outside the selection |
 | `highlight` | keeps every row and dims the ones outside |
-| `navigate` | moves its viewport and filters nothing |
+| `navigate` | moves the part of the chart it shows and filters nothing |
 | `mirror` | outlines the same value |
 | `none` | nothing; the link is switched off on purpose |
 
@@ -165,11 +165,11 @@ Details: [`src/log/README.md`](src/log/README.md) (the log), [`src/branches/READ
 
 ### What an agent can read and do
 
-By default an agent gets a fixed list of nine tools. The list does not change as the dashboard changes, so a host registers the tools once and everything the agent learns arrives as the result of a call.
+By default an agent gets a fixed list of nine tools. The *host* is your app: the program that shows the charts and runs the agent. The list of tools does not change as the dashboard changes, so the host registers the tools once and everything the agent learns arrives as the result of a call.
 
 | Tool | What it does |
 |---|---|
-| `viz.whats_here` | describes the current position: its charts, selections, analyses and paths. `since` returns only the parts that moved. |
+| `viz.whats_here` | describes the current position (the commit the dashboard stands on): its charts, selections, analyses and paths. `since` returns only the parts that moved. |
 | `viz.dispatch` | performs one act, for example a select or a filter |
 | `viz.declare_analysis` | runs a declared analysis over the current selection |
 | `viz.why` | lists the commits and inputs that a result, a selection or a chart depends on |
@@ -182,6 +182,7 @@ By default an agent gets a fixed list of nine tools. The list does not change as
 ```js
 import { vizAsTools } from 'vizfootprint';
 
+// `selectionActors` lets the answer name who made each selection; it is off by default.
 const agent = vizAsTools(session, { as: 'agent', selectionActors: true });
 agent.tools().length; // → 9
 
@@ -218,7 +219,7 @@ onScreen.selections[1].value; // → 'South'
 onScreen.commits.at(-1).actor; // → 'agent'
 ```
 
-The same nine tools can be served over MCP with `mcpServer(session)` from `vizfootprint/mcp`. MCP is the Model Context Protocol, a common way to hand tools to an agent; this entry needs the optional `@modelcontextprotocol/sdk` package. A host can also grant an agent a bounded read of the point selections made since a marker. That read names the ones another actor made.
+The same nine tools can be served over MCP with `mcpServer(session)` from `vizfootprint/mcp`. MCP is the Model Context Protocol, a common way to hand tools to an agent; this entry needs the optional `@modelcontextprotocol/sdk` package. A host can also grant an agent a bounded read of the point selections made since a marker (a place in the history that an earlier read handed back). That read names the ones another actor made.
 
 Details: [`src/agent/README.md`](src/agent/README.md), [`src/mcp/mcpServer.ts`](src/mcp/mcpServer.ts), [`src/browser/README.md`](src/browser/README.md) (two read-only tools for a browser host) and [`ui/README.md`](ui/README.md) (the components).
 
@@ -232,7 +233,7 @@ await session.dispatch({ verb: 'analyze', analysisId: 'revenue', cause: person('
 (await session.selectedRows()).map((row) => [row.units, row.revenue]); // → [[22, 132], [25, 150]]
 ```
 
-Ten kinds of analysis can be declared by name. [`src/def/README.md`](src/def/README.md) lists them, from `groupBy` and `regression` to `formula` and `rank`. A `formula` is a sentence a person types. A `derive` column is the same idea written as a tree of named operations. A tree can also hold comparisons, conditions, text and dates.
+Ten kinds of analysis can be declared by name. [`src/def/README.md`](src/def/README.md) lists them, from `groupBy` and `regression` to `formula` and `rank`. A `formula` is arithmetic a person types, such as `units * price`. A `derive` column is the same idea written as a tree of named operations. A tree can also hold comparisons, conditions, text and dates.
 
 Details: [`src/analysis/README.md`](src/analysis/README.md) (analyses and the formula), [`src/derive/README.md`](src/derive/README.md) (the operations) and [`src/encoding/README.md`](src/encoding/README.md) (which column fits which axis).
 
@@ -280,13 +281,14 @@ These are gaps between the idea above and the code today.
 
 - **A phrase in a story is not a link.** In the studio's story view, the citations of a passage are listed in a strip under the charts. Pressing a citation that the story can place moves the charts to the cited moment. Pointing at a phrase in the text does nothing.
 - **A pan or zoom is not recorded.** The session accepts the move and adds no commit.
-- **A sort in the plain table is not recorded.** `VizTable` keeps its sort to itself. The `Sheet` grid's sort is recorded when the host lands it with `setSheetSort`.
+- **Going back, bookmarking and renaming a path are not commits.** Going back to an earlier step moves the position and adds no commit. By default nothing keeps who went back, or why. A bookmark is kept beside the log with who made it; the reason given is not kept. A path rename is written to a journal of path events, without who did it or why.
+- **A sort in the plain table is not recorded.** `VizTable` keeps its sort to itself. The other table component, `Sheet`, has its sort recorded when the host lands it with `setSheetSort`.
 - **A legend cannot be clicked.** The legends of `VizLine`, `VizMap` and `VizHeatmap` are labels only.
 - **The screen is not told when an agent acts.** After an agent's tool call, a host on the same session calls `refresh()`. A host that polls a server sees the act on its next poll.
 - **`since` compares state, not acts.** It returns the parts of the picture that moved, not the acts that moved them. The list of acts in between is a separate read that a host must grant. `since` works from the last four positions the agent read. From any other position the agent gets the whole answer, and the answer says so.
-- **The record is this library's own format.** It is not yet a foottrace record. Today foottrace is used in two places, `src/why` and `src/analysis/scalarProvenance`, and both read the record of an analysis run.
-- **A table's rows cannot stream in.** The source layer has no streaming carrier for them yet.
-- **Intent routing has no package entry.** `routeIntent` can be imported only by a file path inside a checkout.
+- **The record is this library's own format.** foottrace is the record library this family of libraries shares. This library's record of acts is not yet a foottrace record. Today foottrace is used in two places, `src/why` and `src/analysis/scalarProvenance`, and both read the record of an analysis run.
+- **A table's rows cannot stream in.** The library has no part yet that delivers a table's rows as they arrive.
+- **Intent routing has no package entry.** Intent routing asks which chart a typed phrase would reach. Its function is `routeIntent`. It can be imported only by a file path, never by a package name.
 - **Not on npm.** The four packages in this repository are marked `private`. A GitHub release is a tag with notes and no package file.
 
 Several folders keep a finer list of their own, for example [`src/source/README.md`](src/source/README.md), [`src/encoding/README.md`](src/encoding/README.md) and [`src/prose/README.md`](src/prose/README.md).
@@ -324,7 +326,7 @@ npm install ../vizfootprint/vizfootprint-ui-<version>.tgz react@^18 react-dom@^1
 
 ## Reference
 
-The sections below are for people who already use the library.
+Everything below this line is reference for people who already use the library.
 
 ## Routing with a consumer-owned rule
 
@@ -485,8 +487,8 @@ The `branches` layer gives those lanes names, git-style:
   names itself from your stated intent — say "premium focus" and you get a
   path called `premium-focus`.
 - `paths()` lists every path; `switchPath('main')` jumps back to one by name;
-  `renamePath` and `newPathAt` manage them. Every piece of bookkeeping is
-  journaled, so even branch management is auditable.
+  `renamePath` and `newPathAt` manage them. A switch, a rename and a new path
+  are each written to a journal in order, without the name of who made it.
 - `compare('main', 'premium-focus')` tells you exactly how two paths differ:
   which selections, visual encodings, and analyses changed or exist on only
   one side — with real row counts for each side.

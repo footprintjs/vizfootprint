@@ -32,11 +32,16 @@
  * | an eleventh analysis kind can be named        | "Ten kinds" is stale  | fails on the count                    |
  * | a "Not yet" gap is closed in the code         | the list lies         | the pinned proof fails                |
  * | a pinned "Not yet" line is deleted or reworded| the proof tests nothing| fails: the line must still be named  |
+ * | a `// →` line loses its arrow or is deleted   | one check fewer, unseen| fails: the count is exact, by name   |
+ * | a count written as a word drifts ("nine")     | README reads fine     | fails, with the sentence it expected  |
+ * | a third file imports foottrace                | "two places" is stale | fails, naming the files               |
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { buildDashboard, vizToolDescriptors } from 'vizfootprint';
+import { buildDashboard, vizAsTools, vizToolDescriptors } from 'vizfootprint';
 import { BUILTIN_ANALYSES } from 'vizfootprint/def';
+import { LENS_MEMO_DEPTH } from './src/agent/overviewReader.ts';
+import { ENCODING_RESPONSES, LINK_RESPONSES } from './src/links/index.ts';
 
 const here = (path) => new URL(path, import.meta.url);
 const read = (path) => readFileSync(here(path), 'utf8');
@@ -50,6 +55,22 @@ function section(heading) {
   const end = body.indexOf('\n## ');
   return end < 0 ? body : body.slice(0, end);
 }
+
+/** A count the way the README writes it: as a word. */
+const word = (count) => ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][count] ?? String(count);
+const capital = (text) => text[0].toUpperCase() + text.slice(1);
+const person = (intent, who = 'user') => ({ requestedBy: who, computedBy: who, intent });
+/** A dashboard of one chart over three rows, for the proofs that need a live session. */
+const smallSession = () =>
+  buildDashboard({ data: { t: { rows: [{ a: 1 }, { a: 2 }, { a: 3 }] } }, defaultTable: 't', actors: { chart: { actor: 'user', label: 'Chart' } } }).createSession();
+/** Every non-test source file under a folder: its path from the repository root, and its text. */
+const sources = (folder) =>
+  readdirSync(here(folder), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && /\.(ts|tsx|mjs|js)$/.test(entry.name) && !/\.(test|fixture|helpers)\.[a-z]+$/.test(entry.name))
+    .map((entry) => `${entry.parentPath}/${entry.name}`)
+    .filter((path) => !/\/(node_modules|dist)\//.test(path))
+    .map((path) => ({ path: path.slice(here('./').pathname.length), text: readFileSync(path, 'utf8') }));
+const importsFoottrace = ({ text }) => /(from|import\(|require\()\s*['"]foottrace/.test(text);
 
 // ── the examples are one script ────────────────────────────────────────────────
 
@@ -105,9 +126,11 @@ describe('README.md: the examples are one script, and it runs', () => {
     expect(failure, failure?.stack).toBeUndefined();
   });
 
-  it('holds checks to check — an edit that strips every `// →` line would otherwise pass', () => {
-    expect(checks.length).toBeGreaterThanOrEqual(20);
+  it('holds exactly the checks it was written with — one that loses its arrow or its line is a check nobody runs', () => {
+    expect(checks.length, 'a `// →` line was added or removed: change this number on purpose').toBe(22);
     expect(new Set(checks).size, 'two identical check lines would share one result').toBe(checks.length);
+    const afterCode = lines.filter((line) => /\S.*\/\/ /.test(line) && !line.trim().startsWith('//') && !CHECK.test(line));
+    expect(afterCode, 'a comment after an expression must be a `// →` check; put any other comment on its own line').toEqual([]);
   });
 
   for (const line of checks) {
@@ -151,6 +174,12 @@ describe('README.md: "What you can do today" keeps one example and one README li
     });
   }
 
+  it('a definition that breaks a rule is refused with a sentence', () => {
+    expect(capabilities[0]).toContain('A definition that breaks a rule is refused with a sentence, and nothing is built.');
+    const broken = { data: { t: { rows: [{ a: 1 }] } }, defaultTable: 'nope', actors: { chart: { actor: 'user', label: 'Chart' } } };
+    expect(() => buildDashboard(broken)).toThrow('invalid DashboardDef: defaultTable "nope" is not a declared data table');
+  });
+
   it('the tool table names exactly the tools a default port serves', () => {
     const table = [...capabilities[3].matchAll(/^\| `(viz\.[a-z_]+)` \|/gm)].map((m) => m[1]);
     expect(table).toEqual(vizToolDescriptors().map((tool) => tool.name));
@@ -163,6 +192,44 @@ describe('README.md: "What you can do today" keeps one example and one README li
       expect(capabilities[4]).toContain(`\`${name}\``);
       expect(BUILTIN_ANALYSES).toContain(name);
     }
+  });
+
+  it('the response table names exactly the responses a link can declare, and the sixth is the one a settings link adds', () => {
+    const table = [...capabilities[1].matchAll(/^\| `([a-z]+)` \|/gm)].map((m) => m[1]);
+    expect(table).toEqual([...LINK_RESPONSES]);
+    expect(word(LINK_RESPONSES.length + 1)).toBe('six');
+    expect(capabilities[1]).toContain('There is a sixth response, `follow`.');
+    expect(ENCODING_RESPONSES).toContain('follow');
+  });
+
+  it('says "off by default" of `selectionActors`, and a default port does not name who made a selection', async () => {
+    expect(capabilities[3]).toContain('// `selectionActors` lets the answer name who made each selection; it is off by default.');
+    const session = smallSession();
+    await session.dispatch({ verb: 'select', viewId: 'chart', field: 'a', value: 1, cause: person('pick one') });
+    const selectionOf = async (options) => (await vizAsTools(session, { as: 'agent', ...options }).call('viz.whats_here')).activeSelections[0];
+    expect(await selectionOf({})).not.toHaveProperty('requestedBy');
+    expect(await selectionOf({ selectionActors: true })).toHaveProperty('requestedBy', 'user');
+  });
+});
+
+// ── a count written as a word is the count in the code ─────────────────────────
+
+describe('README.md: a count written as a word is the count in the code', () => {
+  it('the number of tools, in each of the three places it is written', () => {
+    const count = word(vizToolDescriptors().length);
+    for (const sentence of [`a fixed list of ${count} tools`, `${capital(count)} tools for an agent`, `The same ${count} tools can be served over MCP`]) {
+      expect(readme).toContain(sentence);
+    }
+  });
+
+  it('the number of positions `since` works from', () => {
+    expect(section('Not yet')).toContain(`\`since\` works from the last ${word(LENS_MEMO_DEPTH)} positions the agent read`);
+  });
+
+  it('the number of packages, in both places it is written', () => {
+    const count = word(1 + JSON.parse(read('./package.json')).workspaces.length);
+    expect(section('Not yet')).toContain(`The ${count} packages in this repository are marked \`private\``);
+    expect(section('Status and install')).toContain(`Its ${count} packages are`);
   });
 });
 
@@ -192,18 +259,60 @@ describe('README.md: every link resolves', () => {
 
 describe('README.md: each pinned "Not yet" line is still a gap in the code', () => {
   const notYet = section('Not yet');
-  /** Every non-test source file under a folder, as text. */
-  const sources = (folder) =>
-    readdirSync(here(folder), { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile() && /\.ts$/.test(entry.name) && !/\.(test|fixture|helpers)\.ts$/.test(entry.name))
-      .map((entry) => readFileSync(`${entry.parentPath}/${entry.name}`, 'utf8'));
 
   it('a pan or zoom is accepted and lands no commit', async () => {
     expect(notYet).toContain('**A pan or zoom is not recorded.**');
-    const session = buildDashboard({ data: { t: { rows: [{ a: 1 }] } }, defaultTable: 't', actors: { chart: { actor: 'user', label: 'Chart' } } }).createSession();
-    const moved = await session.dispatch({ verb: 'navigate', viewId: 'chart', cause: { requestedBy: 'user', computedBy: 'user', intent: 'zoom in' } });
+    const session = smallSession();
+    const moved = await session.dispatch({ verb: 'navigate', viewId: 'chart', cause: person('zoom in') });
     expect(moved.ok).toBe(true);
     expect(session.commits('anywhere')).toHaveLength(0);
+  });
+
+  describe('going back, bookmarking and renaming a path', () => {
+    const reasons = ['go back and try again', 'worth keeping'];
+    let session, commits, kept, events;
+
+    beforeAll(async () => {
+      session = smallSession();
+      const first = await session.dispatch({ verb: 'select', viewId: 'chart', field: 'a', value: 1, cause: person('pick one') });
+      const second = await session.dispatch({ verb: 'select', viewId: 'chart', field: 'a', value: 2, cause: person('pick two') });
+      commits = session.commits('anywhere').length;
+      const sought = [session.seek(first.commit.id, 'agent').ok, session.seek(second.commit.id, 'agent').ok];
+      expect(sought).toEqual([true, true]);
+      const back = await session.dispatch({ verb: 'fork', fromCommitId: first.commit.id, cause: person(reasons[0], 'agent') });
+      const named = await session.dispatch({ verb: 'bookmark', label: 'A moment', cause: person(reasons[1], 'agent') });
+      const renamed = session.renamePath('main', 'first-try', 'agent');
+      const created = session.newPathAt(first.commit.id, 'second-try', 'agent');
+      const switched = session.switchPath('first-try', 'agent');
+      expect([back.ok, named.ok, renamed.ok, created.ok, switched.ok]).toEqual([true, true, true, true, true]);
+      const overview = await session.overview({ selectionActors: true });
+      events = overview.paths.events;
+      kept = JSON.stringify([overview, session.bookmarks(), session.commits('anywhere')]);
+    });
+
+    it('none of them lands a commit', () => {
+      expect(notYet).toContain('**Going back, bookmarking and renaming a path are not commits.**');
+      expect(commits).toBe(2);
+      expect(session.commits('anywhere')).toHaveLength(commits);
+    });
+
+    it('a bookmark keeps who made it, and the reason given for either act is kept nowhere', () => {
+      expect(notYet).toContain('A bookmark is kept beside the log with who made it; the reason given is not kept.');
+      expect(notYet).toContain('By default nothing keeps who went back, or why.');
+      expect(session.bookmarks().map((bookmark) => [bookmark.name, bookmark.by])).toEqual([['A moment', 'agent']]);
+      for (const reason of reasons) expect(kept).not.toContain(reason);
+    });
+
+    it('a switch, a rename and a new path are journaled without an author — the two sentences that say so', () => {
+      expect(notYet).toContain('A path rename is written to a journal of path events, without who did it or why.');
+      expect(section('Named paths over your analysis history')).toContain('A switch, a rename and a new path\n  are each written to a journal in order, without the name of who made it.');
+      const keysOf = (type, pick = () => true) => Object.keys(events.filter((event) => event.type === type && pick(event)).at(-1)).sort();
+      expect(keysOf('rename')).toEqual(['from', 'to', 'ts', 'type']);
+      expect(keysOf('switch')).toEqual(['at', 'to', 'ts', 'type']);
+      expect(keysOf('create', (event) => event.auto === false)).toEqual(['at', 'auto', 'name', 'ts', 'type']);
+      // going back by `fork` is journaled as a switch to no path: the same shape, so no author either
+      expect(events.some((event) => event.type === 'switch' && event.to === null)).toBe(true);
+    });
   });
 
   it('the plain table says its sort is unrecorded, and the session view still has the door that records the sheet\'s', () => {
@@ -212,16 +321,19 @@ describe('README.md: each pinned "Not yet" line is still a gap in the code', () 
     expect(read('./ui/src/adapter/sessionView.ts')).toContain('async setSheetSort(viewId, sort)');
   });
 
-  it('no module of the interaction record imports foottrace', () => {
+  it('foottrace is imported in the two places the line names, and nowhere else in the source of the four packages', () => {
     expect(notYet).toContain('**The record is this library\'s own format.**');
-    for (const folder of ['./src/log', './src/branches', './src/session', './src/agent', './src/cause', './src/selection']) {
-      const importers = sources(folder).filter((text) => /from 'foottrace/.test(text));
-      expect(importers, `${folder} now imports foottrace — reword the "Not yet" line`).toHaveLength(0);
-    }
+    const importers = ['./src', './ui/src', './studio/src', './bridges'].flatMap(sources).filter(importsFoottrace).map(({ path }) => path).sort();
+    expect(importers).toEqual(['src/analysis/scalarProvenance/index.ts', 'src/why/resolvers.ts']);
+    expect(notYet).toContain(`Today foottrace is used in ${word(importers.length)} places, \`src/why\` and \`src/analysis/scalarProvenance\``);
   });
 
   it('intent routing is behind no package door', () => {
     expect(notYet).toContain('**Intent routing has no package entry.**');
+    expect(notYet).toContain('can be imported only by a file path, never by a package name.');
+    // the file path: the function's module is a file of the package, in a checkout and in the packed file alike
+    expect(read('./src/links/route.ts')).toMatch(/export (async )?function routeIntent\b/);
+    expect(JSON.parse(read('./package.json')).files).toEqual(expect.arrayContaining(['dist', 'src']));
     const doors = Object.values(JSON.parse(read('./package.json')).exports).map((door) => door.default ?? door);
     expect(doors.filter((path) => path.includes('route'))).toEqual([]);
     for (const barrel of ['./src/agent/index.ts', './src/links/index.ts', './src/session/index.ts']) expect(read(barrel)).not.toContain('routeIntent');
