@@ -17,6 +17,7 @@
  * | F1 a brush on a column a formula landed on the source, then a replay | equal | equal (pinned: a replay that folds before it re-performs the formula fails it) |
  * | P1 the last landing is on a branch the head is not on; replay, seek there | — | the walk's set (the pass folds the last landing too) |
  * | P2 one formula name, defined two ways on two branches; a brush on it; replay, seek to the brush | — | the walk's set (each landing is folded at its own commit's columns) |
+ * | P3 the log ends on a landing; a host listens on the selection port while a replay publishes | — | the listener reads the walk's set (the pass folds the last record before publication) |
  * | M1 the travel is worked out once per position and reused; then a refresh lands a `units` column on the consumer's table | — | the next synchronous read judges the clause on that column (the reuse is keyed by the data versions) |
  * | W1 brush 1, brush 2, a refresh that moves `k`, an engine-side door at the tip, then a seek back to brush 1 | — | the window, as stated: a synchronous read serves brush 1's set over the old rows (a door folds again only the selections live where it runs) and a replay serves the new; an engine-side door at brush 1 ends it, and both agree |
  */
@@ -225,6 +226,21 @@ describe('P the replay folds every landing in one forward pass, each at its own 
     f.seek(s3);
     expect(travelledKeys(s)).toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3'] }]);
     expect(travelledKeys(f)).toEqual(travelledKeys(s));
+  });
+});
+
+describe('P3 the replay folds its LAST record too, before it tells any listener', () => {
+  it('P3 the log ends on a landing: a host listening on the selection port reads the travel the moment the replay publishes, before the replay\'s own closing read', async () => {
+    const d = threeTables([SALES_REGIONS]);
+    const s = buildDashboard(d).createSession();
+    await act(s, brush([20, 40]));
+    await act(s, brush([0, 15])); // the last record of the log, and a landing
+    expect(travelledKeys(s)).toEqual([{ kind: 'match', field: 'k', values: ['k1'] }]);
+    const f = buildDashboard(d).createSession();
+    const heard: unknown[] = [];
+    f.log.port.listen(() => heard.push(travelledKeys(f))); // a host's listener runs as the replay publishes its records
+    expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
+    expect(heard.at(-1), 'what the listener read when the last record was published').toEqual(travelledKeys(s));
   });
 });
 
