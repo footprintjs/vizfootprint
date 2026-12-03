@@ -49,9 +49,9 @@ Three things the measurement leaves out on purpose, so that they are not mistake
 | recorded | 42 | 16 | 1 |
 | reaches the agent | 28 | 30 | 1 |
 | the agent can do it | 39 | 18 | 2 |
-| shows on screen | 38 | 4 | 17 |
+| shows on screen | 38 | 2 | 19 |
 
-Gaps by card: L2 23, L3 23, L4 0, new 22.
+Gaps by card: L2 23, L3 23, L4 0, new 20.
 
 | row | what a person does | recorded | reaches the agent | the agent can do it | shows on screen |
 |---|---|---|---|---|---|
@@ -85,8 +85,8 @@ Gaps by card: L2 23, L3 23, L4 0, new 22.
 | `link-edit` | Change what one chart's selection does to another | yes | yes | yes | yes |
 | `describe` | Write a chart's words | yes | yes | yes | yes |
 | `propose-words` | Propose words for a chart, for someone to accept | yes | yes | yes | yes |
-| `accept-proposal` | Accept proposed words | yes | yes | **no** (new) | **no** (new) |
-| `decline-proposal` | Decline proposed words, with a reason | yes | yes | **no** (new) | **no** (new) |
+| `accept-proposal` | Accept proposed words | yes | yes | **no** (new) | not applicable |
+| `decline-proposal` | Decline proposed words, with a reason | yes | yes | **no** (new) | not applicable |
 | `note` | Write a note on the dashboard | yes | yes | yes | yes |
 | `annotate` | Leave an annotation on a chart | yes | yes | yes | yes |
 | `analyze` | Run a declared analysis | yes | yes | yes | yes |
@@ -331,15 +331,15 @@ Gaps by card: L2 23, L3 23, L4 0, new 22.
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: views, time, paths moved
-- the agent can do it: **no**, gap new. the tool call is accepted and the state differs in: views, commits
-- shows on screen: **no**, gap new. after the agent's call the screen differs from the person's in: commit log, editor of sizes
+- the agent can do it: **no**, gap new. the tool call is refused: viz.dispatch does not take the argument "accept". It takes only: verb, viewId, field, value, seed, walk, va...
+- shows on screen: not applicable: the tool call is refused, so an agent has made nothing to show. Measured: the tool call is refused, so there is nothing to show
 
 **`decline-proposal`** Decline proposed words, with a reason
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: views, time, paths moved
-- the agent can do it: **no**, gap new. the tool call is accepted and the state differs in: views, commits
-- shows on screen: **no**, gap new. after the agent's call the screen differs from the person's in: commit log, time bar, branch map, editor of sizes
+- the agent can do it: **no**, gap new. the tool call is refused: viz.dispatch does not take the argument "decline". It takes only: verb, viewId, field, value, seed, walk, v...
+- shows on screen: not applicable: the tool call is refused, so an agent has made nothing to show. Measured: the tool call is refused, so there is nothing to show
 
 **`note`** Write a note on the dashboard
 
@@ -366,14 +366,14 @@ Gaps by card: L2 23, L3 23, L4 0, new 22.
 
 - recorded: yes. 1 commit by user, with the reason; gap needs-backend-data; opt-in journal: analyze by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: analyze by user; selection changes: none; since: analyses, gaps, time, paths moved
-- the agent can do it: **no**, gap new. the tool call is refused: no declared analysis "doubled"
+- the agent can do it: **no**, gap new. the tool call is refused: viz.dispatch does not take the argument "def". It takes only: verb, viewId, field, value, seed, walk, value...
 - shows on screen: not applicable: the tool call is refused, so an agent has made nothing to show. Measured: the tool call is refused, so there is nothing to show
 
 **`add-aggregate`** Add a grouped summary table
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: analyze by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: analyze by user; selection changes: none; since: tables, relations, analyses, columns, time, paths moved
-- the agent can do it: **no**, gap new. the tool call is refused: no declared analysis "by_region"
+- the agent can do it: **no**, gap new. the tool call is refused: viz.dispatch does not take the argument "def". It takes only: verb, viewId, field, value, seed, walk, value...
 - shows on screen: not applicable: the tool call is refused, so an agent has made nothing to show. Measured: the tool call is refused, so there is nothing to show
 
 **`propose-chart`** Propose a new chart
