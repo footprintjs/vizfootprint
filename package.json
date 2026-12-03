@@ -127,7 +127,8 @@
     "bench:surface": "node bench/surface/run.mjs",
     "bench:layout": "node bench/layout/run.mjs",
     "bench:via": "node bench/via/run.mjs",
-    "bench:row-count": "node bench/row-count/run.mjs"
+    "bench:row-count": "node bench/row-count/run.mjs",
+    "bench:name": "node bench/name/run.mjs"
   },
   "devDependencies": {
     "contextfootprint": "0.1.1",
