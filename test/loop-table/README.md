@@ -23,7 +23,7 @@ A cell is one of three things, each with the one line of evidence the measuremen
 
 - `yes`: the fact holds.
 - `no`: a known gap. The tag says which card owns it: `L2` (linked interactions reach the record), `L3` (missing acts), `L4` (an agent can list chart kinds and options), or `new` (no card yet).
-- `not applicable`: the fact does not hold and that is not a gap. The cell gives the reason. The measurement still has to say no.
+- `not applicable`: the gesture has no such side, so there is nothing to hold: the library keeps it out by contract (pointing never enters the record), or the gesture has nothing of that kind (an export draws nothing on the screen). The cell gives the reason. A measurement that was not made, or a fact that fails because of a gap in another column, is a `no`, never `not applicable`. The measurement still has to say no.
 
 The test fails when a `yes` breaks. It also fails when a `no` is closed, so the person who closes a gap has to come here and change the cell. The pattern has a known name: a characterisation test with strict expected failures (what pytest calls `xfail(strict=True)`).
 
@@ -64,10 +64,10 @@ Three things the measurement leaves out on purpose, so that they are not mistake
 |---|---|---|---|
 | recorded | 42 | 16 | 1 |
 | reaches the agent | 28 | 30 | 1 |
-| the agent can do it | 40 | 17 | 2 |
-| shows on screen | 37 | 2 | 20 |
+| the agent can do it | 40 | 18 | 1 |
+| shows on screen | 37 | 20 | 2 |
 
-Gaps by card: L2 23, L3 25, L4 0, new 17.
+Gaps by card: L2 23, L3 29, L4 0, new 32.
 
 | row | what a person does | recorded | reaches the agent | the agent can do it | shows on screen |
 |---|---|---|---|---|---|
@@ -76,16 +76,16 @@ Gaps by card: L2 23, L3 25, L4 0, new 17.
 | `exclude` | Flip a selection to "all but these" | yes | **no** (L2) | yes | yes |
 | `brush` | Drag across a scatter plot (a range on x) | yes | **no** (L2) | yes | **no** (new) |
 | `select-cell` | Click a heat-map cell | yes | **no** (L2) | yes | yes |
-| `select-neighbourhood` | Pick a node and its neighbours in a node-link chart | yes | yes | yes | not applicable |
+| `select-neighbourhood` | Pick a node and its neighbours in a node-link chart | yes | yes | yes | **no** (new) |
 | `clear` | Clear one chart's selection | yes | **no** (L2) | yes | yes |
 | `clear-all` | Clear every selection | yes | **no** (L2) | yes | yes |
-| `vertical-drag` | Drag down a scatter plot (a range on y) | **no** (L3) | **no** (L3) | yes | not applicable |
-| `zoom-pan` | Zoom or pan, asked of the chart | **no** (L3) | **no** (L3) | **no** (L3) | not applicable |
+| `vertical-drag` | Drag down a scatter plot (a range on y) | **no** (L3) | **no** (L3) | yes | **no** (L3) |
+| `zoom-pan` | Zoom or pan, asked of the chart | **no** (L3) | **no** (L3) | **no** (L3) | **no** (L3) |
 | `zoom-pan-host` | Zoom or pan, asked of the store by a host with its own zoom control | **no** (L3) | **no** (L3) | **no** (L3) | **no** (L3) |
-| `legend-click` | Click a legend entry | **no** (L3) | **no** (L3) | **no** (L3) | not applicable |
-| `table-sort` | Click a column header of the table chart | **no** (L3) | **no** (L3) | **no** (L3) | not applicable |
+| `legend-click` | Click a legend entry | **no** (L3) | **no** (L3) | **no** (L3) | **no** (L3) |
+| `table-sort` | Click a column header of the table chart | **no** (L3) | **no** (L3) | **no** (L3) | **no** (L3) |
 | `hover` | Point at a mark | not applicable | not applicable | not applicable | not applicable |
-| `export-rows` | Export the selected rows as files | **no** (new) | **no** (new) | not applicable | not applicable |
+| `export-rows` | Export the selected rows as files | **no** (new) | **no** (new) | **no** (new) | not applicable |
 | `sheet-sort` | Sort the sheet by a column | yes | yes | yes | yes |
 | `sheet-arrange` | Hide, reorder or freeze sheet columns | yes | yes | yes | yes |
 | `layout` | Rearrange the dashboard | yes | yes | yes | yes |
@@ -101,24 +101,24 @@ Gaps by card: L2 23, L3 25, L4 0, new 17.
 | `link-edit` | Change what one chart's selection does to another | yes | yes | yes | yes |
 | `describe` | Write a chart's words | yes | yes | yes | yes |
 | `propose-words` | Propose words for a chart, for someone to accept | yes | yes | yes | yes |
-| `accept-proposal` | Accept proposed words | yes | yes | **no** (new) | not applicable |
-| `decline-proposal` | Decline proposed words, with a reason | yes | yes | **no** (new) | not applicable |
+| `accept-proposal` | Accept proposed words | yes | yes | **no** (new) | **no** (new) |
+| `decline-proposal` | Decline proposed words, with a reason | yes | yes | **no** (new) | **no** (new) |
 | `note` | Write a note on the dashboard | yes | yes | yes | yes |
 | `annotate` | Leave an annotation on a chart | yes | yes | yes | yes |
 | `analyze` | Run a declared analysis | yes | yes | yes | yes |
-| `add-column` | Add a computed column | yes | yes | **no** (new) | not applicable |
-| `add-aggregate` | Add a grouped summary table | yes | yes | **no** (new) | not applicable |
+| `add-column` | Add a computed column | yes | yes | **no** (new) | **no** (new) |
+| `add-aggregate` | Add a grouped summary table | yes | yes | **no** (new) | **no** (new) |
 | `propose-chart` | Propose a new chart | yes | yes | yes | yes |
 | `go-back` | Go back to an earlier step | **no** (L3) | **no** (L2) | yes | yes |
 | `step-back` | Step back one | **no** (L3) | **no** (L2) | yes | yes |
 | `go-forward` | Step forward one | **no** (L3) | **no** (L2) | yes | yes |
 | `return-to-now` | Return to the latest step | **no** (L3) | **no** (L2) | yes | yes |
-| `undo` | Undo one step | yes | **no** (L2) | **no** (new) | not applicable |
-| `bring-over` | Bring a step over from another path | yes | **no** (L2) | **no** (new) | not applicable |
+| `undo` | Undo one step | yes | **no** (L2) | **no** (new) | **no** (new) |
+| `bring-over` | Bring a step over from another path | yes | **no** (L2) | **no** (new) | **no** (new) |
 | `bookmark` | Bookmark the current step | **no** (L3) | yes | yes | yes |
-| `bookmark-rename` | Rename a bookmark | yes | yes | **no** (new) | not applicable |
-| `bookmark-describe` | Write a bookmark's description | yes | yes | **no** (new) | not applicable |
-| `bookmark-forget` | Forget a bookmark | **no** (L3) | yes | **no** (new) | not applicable |
+| `bookmark-rename` | Rename a bookmark | yes | yes | **no** (new) | **no** (new) |
+| `bookmark-describe` | Write a bookmark's description | yes | yes | **no** (new) | **no** (new) |
+| `bookmark-forget` | Forget a bookmark | **no** (L3) | yes | **no** (new) | **no** (new) |
 | `new-path` | Start a named path from an earlier step | **no** (L3) | **no** (L2) | yes | yes |
 | `switch-path` | Switch to another path | **no** (L3) | **no** (L2) | yes | yes |
 | `rename-path` | Rename a path | **no** (L3) | yes | yes | yes |
@@ -126,10 +126,10 @@ Gaps by card: L2 23, L3 25, L4 0, new 17.
 | `restore-path` | Restore an archived path | yes | yes | yes | yes |
 | `discard` | Discard everything after a step | yes | **no** (L2) | yes | yes |
 | `adopt-path` | Adopt another path's steps into this one | yes | **no** (L2) | yes | yes |
-| `save-selection` | Save the current selection under a name | yes | yes | **no** (new) | not applicable |
-| `rename-saved` | Rename a saved selection | yes | yes | **no** (new) | not applicable |
-| `apply-saved` | Apply a saved selection | yes | **no** (L2) | **no** (new) | not applicable |
-| `forget-saved` | Forget a saved selection | **no** (L3) | **no** (new) | **no** (new) | not applicable |
+| `save-selection` | Save the current selection under a name | yes | yes | **no** (new) | **no** (new) |
+| `rename-saved` | Rename a saved selection | yes | yes | **no** (new) | **no** (new) |
+| `apply-saved` | Apply a saved selection | yes | **no** (L2) | **no** (new) | **no** (new) |
+| `forget-saved` | Forget a saved selection | **no** (L3) | **no** (new) | **no** (new) | **no** (new) |
 
 ## The evidence, cell by cell
 
@@ -173,7 +173,7 @@ Gaps by card: L2 23, L3 25, L4 0, new 17.
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: select by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: select by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, time, paths moved
 - the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
-- shows on screen: not applicable: this screen does not draw the node-link chart (a stack of two layers), and the panels name the seed and the number of its neighbours, not the neighbours: whether the chart shows them is not measured. Measured: no part the gesture changed says: cold (changed: selection chips, commit log, time bar, branch map)
+- shows on screen: **no**, gap new. no part the gesture changed says: cold (changed: selection chips, commit log, time bar, branch map)
 
 **`clear`** Clear one chart's selection
 
@@ -194,14 +194,14 @@ Gaps by card: L2 23, L3 25, L4 0, new 17.
 - recorded: **no**, gap L3. 1 commit by user, with the reason; the entry does not hold: "price"; opt-in journal: clear by user
 - reaches the agent: **no**, gap L3. acts page: clear by user; recent acts: clear by user; selection changes: unavailable (unsupported-value); since: time, paths moved; not told: "price"
 - the agent can do it: yes. the person's gesture does not leave "kind":"interval","field":"price", and 1 call (viz.dispatch filter) does; every entry it added names agent
-- shows on screen: not applicable: the person's drag does not make the act it asks for (it lands a clear, see recorded), so there is no picture of the act to match. Measured: no part the gesture changed says: price (changed: commit log, time bar, branch map); a drag down the plot is read as a click: it emits interval null
+- shows on screen: **no**, gap L3. no part the gesture changed says: price (changed: commit log, time bar, branch map); a drag down the plot is read as a click: it emits interval null
 
 **`zoom-pan`** Zoom or pan, asked of the chart
 
 - recorded: **no**, gap L3. nothing in the log, the stores or the path events; the reason an agent's call gives is not kept; opt-in journal: nothing
 - reaches the agent: **no**, gap L3. acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: [10,20]
 - the agent can do it: **no**, gap L3. neither the person's gesture nor 1 call (viz.dispatch navigate) leaves [10,20]
-- shows on screen: not applicable: the chart refuses the zoom and no tool zooms (the columns before), so there is no zoom to show. Measured: no part the gesture changed says: 10 – 20 (changed: time bar); the chart refuses to zoom (navigate-unsupported)
+- shows on screen: **no**, gap L3. no part the gesture changed says: 10 – 20 (changed: time bar); the chart refuses to zoom (navigate-unsupported)
 
 **`zoom-pan-host`** Zoom or pan, asked of the store by a host with its own zoom control
 
@@ -215,14 +215,14 @@ Gaps by card: L2 23, L3 25, L4 0, new 17.
 - recorded: **no**, gap L3. nothing in the log, the stores or the path events; opt-in journal: nothing
 - reaches the agent: **no**, gap L3. acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: legend
 - the agent can do it: **no**, gap L3. no sequence of the port's tools reaches it: no door and no tool takes a pick from a legend
-- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: no tool call to show; a click on the legend: it emits nothing, and the chart does not change
+- shows on screen: **no**, gap L3. no tool call to show; a click on the legend: it emits nothing, and the chart does not change
 
 **`table-sort`** Click a column header of the table chart
 
 - recorded: **no**, gap L3. nothing in the log, the stores or the path events; opt-in journal: nothing
 - reaches the agent: **no**, gap L3. acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: "units", sort
 - the agent can do it: **no**, gap L3. no sequence of the port's tools reaches it: no tool sorts the table chart: its order is the component's own state, and `VizTableProps` takes no sort from its host
-- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: no tool call to show; a click on the units header: it emits nothing, and the table re-orders its rows
+- shows on screen: **no**, gap L3. no tool call to show; a click on the units header: it emits nothing, and the table re-orders its rows
 
 **`hover`** Point at a mark
 
@@ -235,8 +235,8 @@ Gaps by card: L2 23, L3 25, L4 0, new 17.
 
 - recorded: **no**, gap new. nothing in the log, the stores or the path events; opt-in journal: nothing
 - reaches the agent: **no**, gap new. acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: export
-- the agent can do it: not applicable: an export changes neither the session nor the screen, so there is no state and no picture for a tool call to match. Measured: no sequence of the port's tools reaches it: no tool exports rows
-- shows on screen: not applicable: an export changes neither the session nor the screen, so there is no state and no picture for a tool call to match. Measured: no tool call to show; the export hands over 2 files
+- the agent can do it: **no**, gap new. no sequence of the port's tools reaches it: no tool exports rows
+- shows on screen: not applicable: an export hands over files and draws nothing: the screen has no side of it to show. Measured: no tool call to show; the export hands over 2 files
 
 **`sheet-sort`** Sort the sheet by a column
 
@@ -348,14 +348,14 @@ Gaps by card: L2 23, L3 25, L4 0, new 17.
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: views, time, paths moved
 - the agent can do it: **no**, gap new. the call viz.dispatch describe is refused: viz.dispatch does not take the argument "accept". It takes only: verb, viewId, field, value, seed, walk, va...
-- shows on screen: not applicable: the tool call is refused, so an agent has made nothing to show. Measured: the tool call is refused, so there is nothing to show
+- shows on screen: **no**, gap new. the tool call is refused, so there is nothing to show
 
 **`decline-proposal`** Decline proposed words, with a reason
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: views, time, paths moved
 - the agent can do it: **no**, gap new. the call viz.dispatch describe is refused: viz.dispatch does not take the argument "decline". It takes only: verb, viewId, field, value, seed, walk, v...
-- shows on screen: not applicable: the tool call is refused, so an agent has made nothing to show. Measured: the tool call is refused, so there is nothing to show
+- shows on screen: **no**, gap new. the tool call is refused, so there is nothing to show
 
 **`note`** Write a note on the dashboard
 
@@ -383,14 +383,14 @@ Gaps by card: L2 23, L3 25, L4 0, new 17.
 - recorded: yes. 1 commit by user, with the reason; gap needs-backend-data; opt-in journal: analyze by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: analyze by user; selection changes: none; since: analyses, gaps, time, paths moved
 - the agent can do it: **no**, gap new. the call viz.dispatch analyze is refused: viz.dispatch does not take the argument "def". It takes only: verb, viewId, field, value, seed, walk, value...
-- shows on screen: not applicable: the tool call is refused, so an agent has made nothing to show. Measured: the tool call is refused, so there is nothing to show
+- shows on screen: **no**, gap new. the tool call is refused, so there is nothing to show
 
 **`add-aggregate`** Add a grouped summary table
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: analyze by user
 - reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: analyze by user; selection changes: none; since: tables, relations, analyses, columns, time, paths moved
 - the agent can do it: **no**, gap new. the call viz.dispatch analyze is refused: viz.dispatch does not take the argument "def". It takes only: verb, viewId, field, value, seed, walk, value...
-- shows on screen: not applicable: the tool call is refused, so an agent has made nothing to show. Measured: the tool call is refused, so there is nothing to show
+- shows on screen: **no**, gap new. the tool call is refused, so there is nothing to show
 
 **`propose-chart`** Propose a new chart
 
@@ -432,14 +432,14 @@ Gaps by card: L2 23, L3 25, L4 0, new 17.
 - recorded: yes. 1 commit by user, no reason; opt-in journal: clear by user
 - reaches the agent: **no**, gap L2. acts page: clear by user; recent acts: clear by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: products (filter), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2
 - the agent can do it: **no**, gap new. 1 call (viz.dispatch filter) is accepted and does not leave what the person's gesture leaves in: commits (cause.revertOf); it also leaves clearedSelections (0 against 1)
-- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: the tool calls do not reach the act, so they make nothing of it to show
+- shows on screen: **no**, gap new. the tool calls do not reach the act, so they make nothing of it to show
 
 **`bring-over`** Bring a step over from another path
 
 - recorded: yes. 1 commit by user, no reason; opt-in journal: select by user
 - reaches the agent: **no**, gap L2. acts page: select by user; recent acts: select by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: grid (filter); viz.why, asked chart by chart, names a reaching commit for 1 of 1
 - the agent can do it: **no**, gap new. 1 call (viz.dispatch select) is accepted and does not leave what the person's gesture leaves in: commits (cause.replayedFrom)
-- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: the tool calls do not reach the act, so they make nothing of it to show
+- shows on screen: **no**, gap new. the tool calls do not reach the act, so they make nothing of it to show
 
 **`bookmark`** Bookmark the current step
 
@@ -453,21 +453,21 @@ Gaps by card: L2 23, L3 25, L4 0, new 17.
 - recorded: yes. bookmark store: 1 entry by user, no reason; opt-in journal: bookmark by user
 - reaches the agent: yes. acts page: bookmark by user; recent acts: bookmark by user; selection changes: none; since: bookmarks moved
 - the agent can do it: **no**, gap new. 1 call (viz.bookmark) is accepted and does not leave what the person's gesture leaves in: bookmarks (name, editedBy, editedAt), time (bookmarks); it also leaves bookmarks (1 against 2)
-- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: the tool calls do not reach the act, so they make nothing of it to show
+- shows on screen: **no**, gap new. the tool calls do not reach the act, so they make nothing of it to show
 
 **`bookmark-describe`** Write a bookmark's description
 
 - recorded: yes. bookmark store: 1 entry by user, no reason; opt-in journal: bookmark by user
 - reaches the agent: yes. acts page: bookmark by user; recent acts: bookmark by user; selection changes: none; since: bookmarks moved
 - the agent can do it: **no**, gap new. no sequence of the port's tools reaches it: no tool writes a bookmark's description (viz.bookmark takes a label)
-- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: no tool call to show
+- shows on screen: **no**, gap new. no tool call to show
 
 **`bookmark-forget`** Forget a bookmark
 
 - recorded: **no**, gap L3. bookmark store: 1 entry gone, and nothing says who took it; opt-in journal: bookmark by user, the only record that names who acted: a host opens it with openOrderedHistory
 - reaches the agent: yes. acts page: bookmark by user; recent acts: bookmark by user; selection changes: none; since: bookmarks, time moved; the default port alone does not tell it (since does not say first look); the opt-in acts page does
 - the agent can do it: **no**, gap new. no sequence of the port's tools reaches it: no tool forgets a bookmark
-- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: no tool call to show
+- shows on screen: **no**, gap new. no tool call to show
 
 **`new-path`** Start a named path from an earlier step
 
@@ -523,28 +523,28 @@ Gaps by card: L2 23, L3 25, L4 0, new 17.
 - recorded: yes. saved-selection store: 1 entry by user, no reason; opt-in journal: nothing
 - reaches the agent: yes. acts page: no new act; recent acts: no new act; selection changes: unavailable before the gesture (unsupported-value); since: saved moved
 - the agent can do it: **no**, gap new. no sequence of the port's tools reaches it: no tool writes the saved-selection store
-- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: no tool call to show
+- shows on screen: **no**, gap new. no tool call to show
 
 **`rename-saved`** Rename a saved selection
 
 - recorded: yes. saved-selection store: 1 entry by user, no reason; opt-in journal: nothing
 - reaches the agent: yes. acts page: no new act; recent acts: no new act; selection changes: unavailable before the gesture (unsupported-value); since: saved moved
 - the agent can do it: **no**, gap new. no sequence of the port's tools reaches it: no tool writes the saved-selection store
-- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: no tool call to show
+- shows on screen: **no**, gap new. no tool call to show
 
 **`apply-saved`** Apply a saved selection
 
 - recorded: yes. 2 commits by user, with the reason; opt-in journal: select+filter by user
 - reaches the agent: **no**, gap L2. acts page: select+filter by user; recent acts: filter+select by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, clearedSelections, selectedRowCount, analyses, time, paths moved; linked charts not named: products (filter+highlight), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2
 - the agent can do it: **no**, gap new. 2 calls (viz.dispatch select, viz.dispatch filter) are accepted and do not leave what the person's gesture leaves in: commits (correlationId)
-- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: the tool calls do not reach the act, so they make nothing of it to show
+- shows on screen: **no**, gap new. the tool calls do not reach the act, so they make nothing of it to show
 
 **`forget-saved`** Forget a saved selection
 
 - recorded: **no**, gap L3. saved-selection store: 1 entry gone, and nothing says who took it; opt-in journal: nothing
 - reaches the agent: **no**, gap new. acts page: no new act; recent acts: no new act; selection changes: unavailable before the gesture (unsupported-value); since: saved moved; not told: big in the South
 - the agent can do it: **no**, gap new. no sequence of the port's tools reaches it: no tool writes the saved-selection store
-- shows on screen: not applicable: no sequence of the port's tools reaches the act (the column before), so an agent has made nothing of it to show. Measured: no tool call to show
+- shows on screen: **no**, gap new. no tool call to show
 
 ## Where the rows come from
 
@@ -600,7 +600,7 @@ This part can go stale. A new gesture kept inside a component adds no member to 
 - **The node-link chart.** The row `select-neighbourhood` runs in a second world with a node-link chart. That chart is a stack of two layers, which this screen does not draw. Its `shows on screen` cell compares the panels only.
 - **The journal's other receivers.** The acts page is read through the ordinary reader. The enrolled receivers for the journal's other formats (match, link, undo, value omission) need a host that keeps an inbox and custody of its own. They are not opened here, so an evidence line that says `acts page: unavailable (unsupported-value)` is about the ordinary reader.
 - **One form per row.** A row is measured in one form. `describe` writes a caption, not the four other slots. `brush` drags a closed range. `select-neighbourhood` takes the default walk. Removing words, an open-ended range and the other walks are not run.
-- **The neighbours of a node-link pick on the screen.** The panels say "flu and its 1 neighbour"; the chart that would show which one is not drawn here, so the `select-neighbourhood` screen cell is `not applicable` with that reason.
+- **The neighbours of a node-link pick in the chart itself.** The panels say "flu and its 1 neighbour" and never name it, which is the `select-neighbourhood` screen cell's `no`. The chart that might show which one is not drawn here.
 - **What the linked table does with `navigate` and `mirror`.** The declared link's target is the table chart, and it draws nothing different under those two responses. The `linked-navigate` and `linked-mirror` screen cells hold the drag's own facts (its chip), not the target's response.
 - **A polled host.** The agent's screen is drawn after the host re-reads the session. A host that polls a server sees the act on its next poll, which is not timed here.
 - The registry members listed above under "an act this table does not measure yet".

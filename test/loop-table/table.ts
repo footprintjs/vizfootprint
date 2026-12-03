@@ -10,8 +10,10 @@
  *     it fails on the day someone closes it and this line has to change. `gap` names the card
  *     that owns it: `L2` (linked interactions reach the record), `L3` (missing acts), `L4` (an
  *     agent can list chart kinds and options) or `new` (no card yet).
- *   - `na(because, evidence)`: the fact does not hold and that is not a gap, for the reason
- *     given. The measurement still has to say no, with this evidence.
+ *   - `na(because, evidence)`: the gesture has no such side (the library keeps it out by
+ *     contract, or it has nothing of that kind), for the reason given. Not a gap, and never a
+ *     measurement that was not made or a `no` under another name. The measurement still has
+ *     to say no, with this evidence.
  */
 
 export type Gap = 'L2' | 'L3' | 'L4' | 'new';
@@ -43,13 +45,8 @@ const no = (gap: Gap, evidence: string): Cell => ({ is: 'no', gap, evidence });
 const na = (because: string, evidence: string): Cell => ({ is: 'not applicable', because, evidence });
 const row = (id: string, gesture: string, recorded: Cell, reaches: Cell, agentCan: Cell, onScreen: Cell): Row => ({ id, gesture, recorded, reaches, agentCan, onScreen });
 
-const NOT_REACHED = 'no sequence of the port\'s tools reaches the act (the column before), so an agent has made nothing of it to show';
-const NO_ACT = 'the person\'s drag does not make the act it asks for (it lands a clear, see recorded), so there is no picture of the act to match';
-const NO_ZOOM = 'the chart refuses the zoom and no tool zooms (the columns before), so there is no zoom to show';
-const NOT_DRAWN_HERE = 'this screen does not draw the node-link chart (a stack of two layers), and the panels name the seed and the number of its neighbours, not the neighbours: whether the chart shows them is not measured';
-const REFUSED = 'the tool call is refused, so an agent has made nothing to show';
 const BY_CONTRACT = 'the renderer contract keeps pointing out of the record on purpose (`RendererCallbacks.hover`: it "never reaches the trace")';
-const NOTHING_CHANGES = 'an export changes neither the session nor the screen, so there is no state and no picture for a tool call to match';
+const NOTHING_DRAWN = 'an export hands over files and draws nothing: the screen has no side of it to show';
 
 export const TABLE: readonly Row[] = [
   row('select', 'Click one mark (a bar)',
@@ -81,7 +78,7 @@ export const TABLE: readonly Row[] = [
     yes('1 commit by user, with the reason; opt-in journal: select by user'),
     yes('acts page: unavailable (unsupported-value); recent acts: select by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, time, paths moved'),
     yes('1 call (viz.dispatch select) ends in the person\'s state; every entry it added names agent'),
-    na(NOT_DRAWN_HERE, 'no part the gesture changed says: cold (changed: selection chips, commit log, time bar, branch map)')),
+    no('new', 'no part the gesture changed says: cold (changed: selection chips, commit log, time bar, branch map)')),
   row('clear', 'Clear one chart\'s selection',
     yes('1 commit by user, with the reason; opt-in journal: clear by user'),
     no('L2', 'acts page: clear by user; recent acts: clear by user; selection changes: 1; since: activeSelections, filters, clearedSelections, selectedRowCount, analyses, time, paths moved; linked charts not named: sizes (cleared), products (cleared), grid (cleared); viz.why, asked chart by chart, names a reaching commit for 0 of 3'),
@@ -96,12 +93,12 @@ export const TABLE: readonly Row[] = [
     no('L3', '1 commit by user, with the reason; the entry does not hold: "price"; opt-in journal: clear by user'),
     no('L3', 'acts page: clear by user; recent acts: clear by user; selection changes: unavailable (unsupported-value); since: time, paths moved; not told: "price"'),
     yes('the person\'s gesture does not leave "kind":"interval","field":"price", and 1 call (viz.dispatch filter) does; every entry it added names agent'),
-    na(NO_ACT, 'no part the gesture changed says: price (changed: commit log, time bar, branch map); a drag down the plot is read as a click: it emits interval null')),
+    no('L3', 'no part the gesture changed says: price (changed: commit log, time bar, branch map); a drag down the plot is read as a click: it emits interval null')),
   row('zoom-pan', 'Zoom or pan, asked of the chart',
     no('L3', 'nothing in the log, the stores or the path events; the reason an agent\'s call gives is not kept; opt-in journal: nothing'),
     no('L3', 'acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: [10,20]'),
     no('L3', 'neither the person\'s gesture nor 1 call (viz.dispatch navigate) leaves [10,20]'),
-    na(NO_ZOOM, 'no part the gesture changed says: 10 – 20 (changed: time bar); the chart refuses to zoom (navigate-unsupported)')),
+    no('L3', 'no part the gesture changed says: 10 – 20 (changed: time bar); the chart refuses to zoom (navigate-unsupported)')),
   row('zoom-pan-host', 'Zoom or pan, asked of the store by a host with its own zoom control',
     no('L3', 'nothing in the log, the stores or the path events; the reason an agent\'s call gives is not kept; opt-in journal: nothing'),
     no('L3', 'acts page: no new act; recent acts: no new act; selection changes: none; since: currentView moved; not told: [10,20]'),
@@ -111,12 +108,12 @@ export const TABLE: readonly Row[] = [
     no('L3', 'nothing in the log, the stores or the path events; opt-in journal: nothing'),
     no('L3', 'acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: legend'),
     no('L3', 'no sequence of the port\'s tools reaches it: no door and no tool takes a pick from a legend'),
-    na(NOT_REACHED, 'no tool call to show; a click on the legend: it emits nothing, and the chart does not change')),
+    no('L3', 'no tool call to show; a click on the legend: it emits nothing, and the chart does not change')),
   row('table-sort', 'Click a column header of the table chart',
     no('L3', 'nothing in the log, the stores or the path events; opt-in journal: nothing'),
     no('L3', 'acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: "units", sort'),
     no('L3', 'no sequence of the port\'s tools reaches it: no tool sorts the table chart: its order is the component\'s own state, and `VizTableProps` takes no sort from its host'),
-    na(NOT_REACHED, 'no tool call to show; a click on the units header: it emits nothing, and the table re-orders its rows')),
+    no('L3', 'no tool call to show; a click on the units header: it emits nothing, and the table re-orders its rows')),
   row('hover', 'Point at a mark',
     na(BY_CONTRACT, 'nothing in the log, the stores or the path events; opt-in journal: nothing'),
     na(BY_CONTRACT, 'acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: hover'),
@@ -125,8 +122,8 @@ export const TABLE: readonly Row[] = [
   row('export-rows', 'Export the selected rows as files',
     no('new', 'nothing in the log, the stores or the path events; opt-in journal: nothing'),
     no('new', 'acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: export'),
-    na(NOTHING_CHANGES, 'no sequence of the port\'s tools reaches it: no tool exports rows'),
-    na(NOTHING_CHANGES, 'no tool call to show; the export hands over 2 files')),
+    no('new', 'no sequence of the port\'s tools reaches it: no tool exports rows'),
+    na(NOTHING_DRAWN, 'no tool call to show; the export hands over 2 files')),
   row('sheet-sort', 'Sort the sheet by a column',
     yes('1 commit by user, with the reason; opt-in journal: navigate by user'),
     yes('acts page: navigate by user; recent acts: navigate by user; selection changes: none; since: layouts, time, paths moved'),
@@ -206,12 +203,12 @@ export const TABLE: readonly Row[] = [
     yes('1 commit by user, with the reason; opt-in journal: describe by user'),
     yes('acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: views, time, paths moved'),
     no('new', 'the call viz.dispatch describe is refused: viz.dispatch does not take the argument "accept". It takes only: verb, viewId, field, value, seed, walk, va...'),
-    na(REFUSED, 'the tool call is refused, so there is nothing to show')),
+    no('new', 'the tool call is refused, so there is nothing to show')),
   row('decline-proposal', 'Decline proposed words, with a reason',
     yes('1 commit by user, with the reason; opt-in journal: describe by user'),
     yes('acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: views, time, paths moved'),
     no('new', 'the call viz.dispatch describe is refused: viz.dispatch does not take the argument "decline". It takes only: verb, viewId, field, value, seed, walk, v...'),
-    na(REFUSED, 'the tool call is refused, so there is nothing to show')),
+    no('new', 'the tool call is refused, so there is nothing to show')),
   row('note', 'Write a note on the dashboard',
     yes('1 commit by user, with the reason; opt-in journal: describe by user'),
     yes('acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: notes, time, paths moved'),
@@ -231,12 +228,12 @@ export const TABLE: readonly Row[] = [
     yes('1 commit by user, with the reason; gap needs-backend-data; opt-in journal: analyze by user'),
     yes('acts page: unavailable (unsupported-value); recent acts: analyze by user; selection changes: none; since: analyses, gaps, time, paths moved'),
     no('new', 'the call viz.dispatch analyze is refused: viz.dispatch does not take the argument "def". It takes only: verb, viewId, field, value, seed, walk, value...'),
-    na(REFUSED, 'the tool call is refused, so there is nothing to show')),
+    no('new', 'the tool call is refused, so there is nothing to show')),
   row('add-aggregate', 'Add a grouped summary table',
     yes('1 commit by user, with the reason; opt-in journal: analyze by user'),
     yes('acts page: unavailable (unsupported-value); recent acts: analyze by user; selection changes: none; since: tables, relations, analyses, columns, time, paths moved'),
     no('new', 'the call viz.dispatch analyze is refused: viz.dispatch does not take the argument "def". It takes only: verb, viewId, field, value, seed, walk, value...'),
-    na(REFUSED, 'the tool call is refused, so there is nothing to show')),
+    no('new', 'the tool call is refused, so there is nothing to show')),
   row('propose-chart', 'Propose a new chart',
     yes('2 commits by user, no reason; opt-in journal: commit by user'),
     yes('acts page: unavailable (unsupported-value); recent acts: commit+commit by user; selection changes: none; since: fdr, time, paths, charts moved'),
@@ -266,12 +263,12 @@ export const TABLE: readonly Row[] = [
     yes('1 commit by user, no reason; opt-in journal: clear by user'),
     no('L2', 'acts page: clear by user; recent acts: clear by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: products (filter), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2'),
     no('new', '1 call (viz.dispatch filter) is accepted and does not leave what the person\'s gesture leaves in: commits (cause.revertOf); it also leaves clearedSelections (0 against 1)'),
-    na(NOT_REACHED, 'the tool calls do not reach the act, so they make nothing of it to show')),
+    no('new', 'the tool calls do not reach the act, so they make nothing of it to show')),
   row('bring-over', 'Bring a step over from another path',
     yes('1 commit by user, no reason; opt-in journal: select by user'),
     no('L2', 'acts page: select by user; recent acts: select by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: grid (filter); viz.why, asked chart by chart, names a reaching commit for 1 of 1'),
     no('new', '1 call (viz.dispatch select) is accepted and does not leave what the person\'s gesture leaves in: commits (cause.replayedFrom)'),
-    na(NOT_REACHED, 'the tool calls do not reach the act, so they make nothing of it to show')),
+    no('new', 'the tool calls do not reach the act, so they make nothing of it to show')),
   row('bookmark', 'Bookmark the current step',
     no('L3', 'bookmark store: 1 entry by user, no reason; the reason an agent\'s call gives is not kept; opt-in journal: bookmark by user'),
     yes('acts page: bookmark by user; recent acts: bookmark by user; selection changes: none; since: bookmarks, time moved'),
@@ -281,17 +278,17 @@ export const TABLE: readonly Row[] = [
     yes('bookmark store: 1 entry by user, no reason; opt-in journal: bookmark by user'),
     yes('acts page: bookmark by user; recent acts: bookmark by user; selection changes: none; since: bookmarks moved'),
     no('new', '1 call (viz.bookmark) is accepted and does not leave what the person\'s gesture leaves in: bookmarks (name, editedBy, editedAt), time (bookmarks); it also leaves bookmarks (1 against 2)'),
-    na(NOT_REACHED, 'the tool calls do not reach the act, so they make nothing of it to show')),
+    no('new', 'the tool calls do not reach the act, so they make nothing of it to show')),
   row('bookmark-describe', 'Write a bookmark\'s description',
     yes('bookmark store: 1 entry by user, no reason; opt-in journal: bookmark by user'),
     yes('acts page: bookmark by user; recent acts: bookmark by user; selection changes: none; since: bookmarks moved'),
     no('new', 'no sequence of the port\'s tools reaches it: no tool writes a bookmark\'s description (viz.bookmark takes a label)'),
-    na(NOT_REACHED, 'no tool call to show')),
+    no('new', 'no tool call to show')),
   row('bookmark-forget', 'Forget a bookmark',
     no('L3', 'bookmark store: 1 entry gone, and nothing says who took it; opt-in journal: bookmark by user, the only record that names who acted: a host opens it with openOrderedHistory'),
     yes('acts page: bookmark by user; recent acts: bookmark by user; selection changes: none; since: bookmarks, time moved; the default port alone does not tell it (since does not say first look); the opt-in acts page does'),
     no('new', 'no sequence of the port\'s tools reaches it: no tool forgets a bookmark'),
-    na(NOT_REACHED, 'no tool call to show')),
+    no('new', 'no tool call to show')),
   row('new-path', 'Start a named path from an earlier step',
     no('L3', 'path event create, no who, no reason; opt-in journal: new-path by user, the only record that names who acted: a host opens it with openOrderedHistory'),
     no('L2', 'acts page: new-path by user; recent acts: new-path by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts not named: products (filter), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2'),
@@ -331,20 +328,20 @@ export const TABLE: readonly Row[] = [
     yes('saved-selection store: 1 entry by user, no reason; opt-in journal: nothing'),
     yes('acts page: no new act; recent acts: no new act; selection changes: unavailable before the gesture (unsupported-value); since: saved moved'),
     no('new', 'no sequence of the port\'s tools reaches it: no tool writes the saved-selection store'),
-    na(NOT_REACHED, 'no tool call to show')),
+    no('new', 'no tool call to show')),
   row('rename-saved', 'Rename a saved selection',
     yes('saved-selection store: 1 entry by user, no reason; opt-in journal: nothing'),
     yes('acts page: no new act; recent acts: no new act; selection changes: unavailable before the gesture (unsupported-value); since: saved moved'),
     no('new', 'no sequence of the port\'s tools reaches it: no tool writes the saved-selection store'),
-    na(NOT_REACHED, 'no tool call to show')),
+    no('new', 'no tool call to show')),
   row('apply-saved', 'Apply a saved selection',
     yes('2 commits by user, with the reason; opt-in journal: select+filter by user'),
     no('L2', 'acts page: select+filter by user; recent acts: filter+select by user; selection changes: unavailable before the gesture (unsupported-value); since: activeSelections, filters, clearedSelections, selectedRowCount, analyses, time, paths moved; linked charts not named: products (filter+highlight), grid (filter); viz.why, asked chart by chart, names a reaching commit for 2 of 2'),
     no('new', '2 calls (viz.dispatch select, viz.dispatch filter) are accepted and do not leave what the person\'s gesture leaves in: commits (correlationId)'),
-    na(NOT_REACHED, 'the tool calls do not reach the act, so they make nothing of it to show')),
+    no('new', 'the tool calls do not reach the act, so they make nothing of it to show')),
   row('forget-saved', 'Forget a saved selection',
     no('L3', 'saved-selection store: 1 entry gone, and nothing says who took it; opt-in journal: nothing'),
     no('new', 'acts page: no new act; recent acts: no new act; selection changes: unavailable before the gesture (unsupported-value); since: saved moved; not told: big in the South'),
     no('new', 'no sequence of the port\'s tools reaches it: no tool writes the saved-selection store'),
-    na(NOT_REACHED, 'no tool call to show')),
+    no('new', 'no tool call to show')),
 ];
