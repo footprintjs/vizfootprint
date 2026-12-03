@@ -94,6 +94,7 @@ export type {
   BookmarkView,
   BranchInfo,
   TimeState,
+  NotJudged,
   SeekResult,
   GapRow,
   GapCode,

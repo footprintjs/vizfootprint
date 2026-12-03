@@ -73,6 +73,7 @@ function asWindow(answer: Extract<ViewQueryResult, { ok: true }>): SheetWindow {
     version: answer.version,
     cursor: answer.cursor,
     clauses: answer.clauses,
+    ...(answer.notJudged !== undefined ? { notJudged: answer.notJudged } : {}),
   };
 }
 

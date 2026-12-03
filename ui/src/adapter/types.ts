@@ -345,6 +345,12 @@ export interface SelectionView {
 }
 
 /** One chart of {@link SelectionView.reaches}, as the session states it (`src/session/types.ts` · `ReachedView`). */
+/** One table whose rows at a past position are not the rows its commit saw (`src/session/types.ts` · `NotJudged`), carried by `./notJudged.ts`. */
+export interface NotJudgedView {
+  readonly table: string;
+  readonly reason: 'data-replaced' | 'version-unknown';
+}
+
 export interface ReachedViewView {
   /** The chart's address: a viewId, or `viewId~layerId` for a layer. */
   readonly view: string;
@@ -466,6 +472,8 @@ export interface TableView {
    * through the sheet's port like any table's.
    */
   readonly derived?: { readonly of: string; readonly groupBy: readonly string[]; readonly measures: readonly string[]; readonly at: string };
+  /** A sourced table nothing on the dashboard reads (`TableInfo.unread`): its refresh marks no commit "data moved". */
+  readonly unread?: true;
 }
 
 /** What a refresh's delta says: exact by the declared row key, or a plain replace when there was no usable key. */
@@ -707,6 +715,8 @@ export interface ReadinessView {
   readonly missingColumns?: readonly string[];
   readonly selectedRows?: number;
   readonly minPoints?: number;
+  /** The `minPoints` guard could not be judged here, so the analysis is not ready: the session's reason (`AnalysisReadiness.guardNotJudged`), or `unstated` for a reason the wire gave that this build does not know. Absent otherwise. */
+  readonly guardNotJudged?: 'data-replaced' | 'version-unknown' | 'count-refused' | 'unstated';
 }
 
 /** Per-view visual-channel → field map (UI-0's `reencode` surface). */
@@ -929,6 +939,8 @@ export interface SessionViewState {
   /** root→head commit ids (the active lineage). */
   readonly activePathIds: readonly string[];
   readonly viewingPast: boolean;
+  /** Behind the head: each table whose rows here are not the rows the cursor's commit saw, and why (`overview().time.notJudged`). No count over it is judged, and the charts draw today's rows. Absent otherwise. */
+  readonly notJudged?: readonly NotJudgedView[];
   readonly ledger: LedgerView;
   readonly gaps: readonly GapView[];
   readonly readiness: readonly ReadinessView[];

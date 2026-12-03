@@ -17,7 +17,7 @@
  * answer nobody gave.
  */
 import type { ColumnRole, ColumnType, Row, SortSpec } from 'vizfootprint/data';
-import type { ReachingClause, ViewQueryRefusal } from 'vizfootprint/session';
+import type { NotJudged, ReachingClause, ViewQueryRefusal } from 'vizfootprint/session';
 
 export type { SortSpec, ViewQueryRefusal };
 
@@ -113,6 +113,8 @@ export interface SheetWindow {
    * so the receipt records the empty list rather than inventing a filter story.
    */
   readonly clauses?: readonly ReachingClause[];
+  /** Behind the head, each table this window reads whose rows here are not the rows the position's commit saw (replaced since, or a record that holds no stamp for it): these are today's rows, and this says why (`ViewQueryResult.notJudged`). Absent otherwise. */
+  readonly notJudged?: readonly NotJudged[];
 }
 
 /**

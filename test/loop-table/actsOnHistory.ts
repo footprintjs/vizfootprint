@@ -4,6 +4,7 @@
  */
 import { dispatch, need, paths, pickSouth, savedBig, twoPaths, twoSteps } from './hand.js';
 import type { Performance } from './measure.js';
+import { openReplacingWorld } from './world.js';
 
 /** Where the cursor is said: the time bar's own words, and the pill that says the past is being viewed. */
 export const cursorAt = (id: string): Pick<Performance, 'drawn' | 'shows'> => ({ drawn: { [`"cursor":"${id}"`]: `cursor #${id}` }, shows: { 'time bar': [`"cursor":"${id}"`], 'path pill': [] } });
@@ -16,6 +17,20 @@ export const HISTORY_ACTS: Readonly<Record<string, Performance>> = {
     givesReason: false,
     tells: ['"cursor":"s1"'],
     ...cursorAt('s1'),
+    agent: (w, why) => w.agent.call('viz.fork', { fromCommitId: 's1', intent: why }),
+  },
+  // the same going back, to a step whose data a refresh replaced since: the agent is told why no count is judged there
+  'go-back-replaced': {
+    open: openReplacingWorld,
+    setup: async (w) => {
+      await twoSteps(w);
+      await w.replaceData!();
+    },
+    person: async (w) => void (await w.store.seek('s1')),
+    givesReason: false,
+    tells: ['"cursor":"s1"', '"reason":"data-replaced"'],
+    drawn: { '"cursor":"s1"': 'cursor #s1', '"reason":"data-replaced"': 'was replaced since this point' },
+    shows: { 'time bar': ['"cursor":"s1"', '"reason":"data-replaced"'], 'path pill': [] },
     agent: (w, why) => w.agent.call('viz.fork', { fromCommitId: 's1', intent: why }),
   },
   'step-back': {

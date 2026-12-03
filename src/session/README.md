@@ -888,12 +888,56 @@ every read and never kept. A runtime built by hand without `hostTables` keeps
 no count over any table with no data version. Reading a count moves no cursor and adds no commit
 (`rowCount.bytes.test.ts`). `bench/row-count` measures the cost.
 
-**Behind the head over replaced data**, the count is over the rows the table
-holds when it is read: at a past position after the data was replaced, it is
-the count of the new rows under that position's filters, as `selectedRowCount`
-and `analyses[i].selectedRows` are, and nothing in the answer marks that yet.
-None of the three is withheld; the only rule that says so today is a claim's
-(`claims/position.ts` · `standAt`, `'data-replaced'`).
+**Behind the head, a count is read at the rows that position saw** — or not
+judged at all. Every commit stamps the data version of EVERY sourced table
+(`CommitRecord.data`, the default table first), and a count reads more than
+its own table: its view's table AND the source table of every filter that
+travelled a relation into it. One rule decides each of them, for the counts
+here and for a claim alike (`positionRows.ts` · `rowsAt`): the commit's version
+equals the table's now (or neither has one), or the source is `growing` now
+and the commit stamped its extent (a growing reading only appends, so the
+extent still names the same rows). A count is judged only where every table it
+reads passes. Otherwise none of it is a guess: that view's `rowCount` is
+absent (over the default table `selectedRowCount` is `null` and
+`analyses[i].selectedRows` absent too, and an analysis with a `minPoints` floor
+is not `ready`, `guardNotJudged` saying why), and `time.notJudged` lists each
+table the counts read that does not pass, in the claim reader's words
+(`data-replaced`; `version-unknown` when the commit names no version for a
+table that has one — every second table of a log recorded before every table
+was stamped). A refresh that brings the same version back is not a
+replacement; neither is a formula column; an earlier version brought back
+whole is read again. A `viewQuery` window there serves today's rows under that
+position's clauses and lists the same tables in `notJudged` (the sheet does
+not withhold its grid). At the head nothing changes; behind it over the same
+data the answer is byte-identical to one from before this rule except for the
+stamp itself, which now names every sourced table, a `minPoints` analysis
+whose count the engine refused (not `ready`, `count-refused`, at every
+position), and `unread: true` on the `tables` row of a sourced table nothing
+on the dashboard reads (`pastCounts.bytes.test.ts`,
+`pastCounts.relation.test.ts`); live and replay agree
+(`pastCounts.property.test.ts`, `pastCounts.relation.property.test.ts`).
+
+A table no source answers (inline rows, a derived or act-filled table) has no
+version to compare and is read as before. A table a host answers through
+`providers` has no version either: its count behind the head is served as
+before, over the rows it answers now, with nothing to say they moved. Still
+open, served over today's rows with no mark: `compare` (a count at a named
+commit), `findInView`, `selectedRows()`, and the sheet's block cache and HTTP
+sheet (which drop a window's mark); a plain `rows` table rebuilt with other
+rows and the log replayed over it is served unmarked, as before (it has no
+version). A growing log replayed over different data that still grows cannot
+be told from growth by the version alone.
+
+The record stamps every sourced table, but the screen's commit log marks a
+commit `dataMoved` only for a table the dashboard reads
+(`tablesTheDashboardReads`: every view's and layer's table, the declared
+parent of a derived or act-filled table one of those is, both ends of every
+declared relation). A sourced table outside it is `TableInfo.unread`; every
+table a count reads at a position is inside it, because a travelled source is
+a relation's end. A replay ends
+on the last lineage it landed (the exported log does not carry the path), so a
+replayed session can stand on another head than the live one; on the same head
+the two serve the same.
 
 ## Find is a read too, and it moves where you STAND (`findInView`)
 
@@ -1717,7 +1761,8 @@ the replayed `s3` would start meaning two acts.
 true of *at the moment it happened*; a record that carries one replays it
 verbatim, and a record that carries none never made that claim. Writing today's
 version onto it would be the replay inventing provenance, so the hook is
-suppressed for the landing and put back after it.
+suppressed for the landing and put back after it — and so is `stampExtents`: a
+record that holds no extent was true of no extent it can be read at.
 
 The cursor, the head and the named paths come back where the walk left them:
 each record is routed through the refs as it lands, so a fork in the log

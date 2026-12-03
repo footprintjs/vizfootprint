@@ -454,6 +454,35 @@ polled host they arrive only where the server sends them: the demo's
 `/api/state` serves `views` and `activeSelections` whole, and does not serve
 `clearedSelections`.
 
+### Law 1 again: where a past position's counts are not judged
+
+Behind the head, where a table the counts read was replaced since (or the
+record names no version for it), the session judges no count over it and
+lists each such table in `Overview.time.notJudged` (`src/session/README.md`, "How many rows a
+linked chart keeps"). `notJudged.ts` · `notJudgedOf` carries it onto
+`SessionViewState.notJudged` through both hosts (`mapSession` reads
+`overview.time.notJudged`, `mapPollState` reads `notJudged` beside
+`viewingPast`): a list, each entry kept only when its own `table` is a string
+and its own `reason` is one this build knows (`data-replaced`,
+`version-unknown`), extra fields dropped, absent when nothing is left (never
+`[]`). OPTIONAL for the same reason as `rowCount`: absence is the session's
+answer (every counted table can be read here). The time bar reads it
+(`../time/README.md`). A polled host carries it only where its server sends
+it; the demo agent's state does not yet.
+
+The same reading carries `ReadinessView.guardNotJudged` (`mapReadiness`): an
+analysis whose `minPoints` floor could not be checked because the count could
+not be read (`data-replaced`, `version-unknown`, `count-refused`). A value
+this build does not know is carried as `unstated`, so the panel still says the
+minimum was not judged (in general words) and never prints an empty
+`blocked:`; the readiness panel then says why and offers no run.
+
+A commit's `dataMoved` / `moved` (`movedSince`) names a table only when the
+dashboard reads it: a table row the wire marks `unread` (`TableInfo.unread`: a
+sourced table no view or layer draws, that is no derived table's parent and no
+end of a declared relation) never marks a commit, although every commit stamps
+its version. A wire with no `tables` is read as before.
+
 ---
 
 ## Adding a field to `SessionViewState` — the checklist

@@ -16,6 +16,7 @@
  */
 import { receiveMessageOnPort } from 'node:worker_threads';
 import { buildDashboard, vizAsTools, type VizToolsPort } from 'vizfootprint';
+import { buildDashboardAsync, type SourceAdapter } from 'vizfootprint/def';
 import { openRecentActs } from 'vizfootprint/agent';
 import {
   openHistoryReader,
@@ -81,6 +82,8 @@ export interface World {
   recentActs(): ActsPage;
   /** Ask `viz.selection_changes` (every view and field granted): with no marker for where it stands, with one for what came after. */
   selectionChanges(after?: string): Readonly<Record<string, unknown>>;
+  /** In the world whose table has a source (`openReplacingWorld`): replace its rows with others under a new version, as a host's refresh does, and re-read the screen. */
+  readonly replaceData?: () => Promise<void>;
 }
 
 export interface ActsPage {
@@ -90,7 +93,32 @@ export interface ActsPage {
 }
 
 export async function openWorld(definition: unknown = DEFINITION, charts: World['charts'] = CHARTS): Promise<World> {
-  const session = buildDashboard(JSON.parse(JSON.stringify(definition)) as never).createSession();
+  return worldOver(buildDashboard(JSON.parse(JSON.stringify(definition)) as never).createSession(), charts);
+}
+
+/**
+ * The fixture with its table read from a source that versions what it hands over (`v1`, the six
+ * rows), and a `replaceData` that hands over other rows under `v2` and refreshes the table, as a
+ * host's refresh does. A position made before that is a position whose data was replaced since.
+ */
+export async function openReplacingWorld(): Promise<World> {
+  let current = { rows: ROWS as readonly Record<string, unknown>[], version: 'v1' };
+  const source: SourceAdapter = {
+    via: 'http',
+    open: async () => ({ capabilities: { live: false, pushdown: false as const }, snapshot: async () => ({ rows: current.rows.map((r) => ({ ...r })), version: current.version, retrievedAt: 'now' }), close: async () => {} }),
+  };
+  const definition = { ...DEFINITION, data: { [TABLE]: { source: { format: 'rows', via: 'http', at: 'https://example.test/sales' }, key: 'id' } } };
+  const dashboard = await buildDashboardAsync(JSON.parse(JSON.stringify(definition)) as never, { sources: [source] });
+  const world = await worldOver(dashboard.createSession(), CHARTS);
+  const replaceData = async (): Promise<void> => {
+    current = { rows: [...ROWS.slice(0, 2), { id: 'g', region: 'South', product: 'Tea', units: 9, price: 4 }], version: 'v2' };
+    await dashboard.refresh([TABLE]);
+    await world.store.refresh();
+  };
+  return { ...world, replaceData };
+}
+
+async function worldOver(session: InteractionSession, charts: World['charts']): Promise<World> {
   const journal = openOrderedHistory(session, { stream: 'loop-table', generation: 'one', dataRevision: '1' });
   const grant = { session, reader: 'the-agent', revision: '1', allows: () => true };
   let saved: ReaderState | undefined;

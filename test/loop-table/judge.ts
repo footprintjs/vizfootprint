@@ -158,6 +158,13 @@ export interface Reach {
    * owed). Absent for a chart no filter reaches: there is no count to read.
    */
   readonly rowCount?: number | null;
+  /**
+   * For a chart a filter now reaches whose own window marks its rows as not the rows this
+   * position saw (`viewQuery({ viewId }).notJudged`, the data replaced since): the tables it lists.
+   * Then no count is owed: the agent must read none for the chart, and the `time` it holds must
+   * name each of those tables in `notJudged`.
+   */
+  readonly notJudged?: readonly string[];
 }
 
 /** Per chart, per source: the clauses that source's selection sends the chart now, without who made them or when. */
@@ -277,12 +284,24 @@ export function viewsRead(delta: Record<string, unknown>, held: unknown, whole: 
   }));
 }
 
-/** A filter-reached chart whose count the agent cannot read as its window counts it, with what it read. */
-const uncounted = (views: ReadonlyMap<string, Readonly<Record<string, unknown>>>, linked: readonly Reach[]): string[] =>
+/** The tables the `time` part the agent holds after `since` names in `notJudged`: the delta's own `time` when it moved, else the one held before. */
+export function notJudgedRead(delta: Record<string, unknown>, held: unknown, whole: boolean): readonly string[] {
+  const time = whole || 'time' in delta ? delta['time'] : typeof held === 'object' && held !== null ? (held as Record<string, unknown>)['time'] : undefined;
+  const list = typeof time === 'object' && time !== null ? (time as { notJudged?: unknown }).notJudged : undefined;
+  return Array.isArray(list) ? list.map((entry) => String((entry as { table?: unknown }).table)) : [];
+}
+
+/** A filter-reached chart whose count the agent cannot read as its window counts it (or, where the data was replaced since, reads a count, or is not told why there is none), with what it read. */
+const uncounted = (views: ReadonlyMap<string, Readonly<Record<string, unknown>>>, linked: readonly Reach[], told: readonly string[]): string[] =>
   linked
-    .filter((reach) => reach.rowCount !== undefined)
+    .filter((reach) => reach.rowCount !== undefined || reach.notJudged !== undefined)
     .flatMap((reach) => {
       const read = views.get(reach.viewId)?.['rowCount'];
+      if (reach.notJudged !== undefined) {
+        if (read !== undefined) return [`${reach.viewId} (read ${String(read)}, not judged: ${reach.notJudged.join(', ')} was replaced since)`];
+        const untold = reach.notJudged.filter((table) => !told.includes(table));
+        return untold.length === 0 ? [] : [`${reach.viewId} (no count, and time.notJudged does not name ${untold.join(', ')})`];
+      }
       const owed = reach.rowCount ?? undefined;
       return read === owed ? [] : [`${reach.viewId} (read ${read === undefined ? 'none' : String(read)}, its window ${owed === undefined ? 'refuses' : `counts ${String(owed)}`})`];
     });
@@ -298,7 +317,8 @@ const uncounted = (views: ReadonlyMap<string, Readonly<Record<string, unknown>>>
  * it no longer reaches the chart; a source whose row is gone, by the row the agent held before),
  * and, for every linked chart a filter now reaches, the `views` the agent holds after `since`
  * carry that chart's `rowCount` equal to its own window's count (absent where the window refuses;
- * `viewsRead`). What `viz.why { kind: 'chart' }` answers when the
+ * `viewsRead`; where the window marks its rows as replaced since, no `rowCount` and the `time`
+ * held names the table in `notJudged`, `notJudgedRead`). What `viz.why { kind: 'chart' }` answers when the
  * agent asks about each linked chart in turn is said in the evidence and does not change the
  * answer: that is a question per chart the agent has to know to ask, not what it is told.
  */
@@ -327,10 +347,15 @@ export function judgeReaches(delta: Record<string, unknown>, page: ActsPage, rec
   const gone = viaHeld(named, linked);
   if (linked.length > 0) said.push(unnamed.length === 0 ? `linked charts named: ${linked.map((r) => r.viewId).join(', ')}${gone.length > 0 ? ` (${gone.join(', ')}: the row is gone, and the row held before lists them)` : ''}` : `linked charts not named: ${unnamed.map((r) => `${r.viewId} (${unnamedSources(named, r).join('; ')})`).join(', ')}`);
   if (unnamed.length > 0) said.push(`viz.why, asked chart by chart, names a reaching commit for ${String(whyNames)} of ${String(linked.length)}`);
-  const counted = linked.filter((reach) => reach.rowCount !== undefined);
+  const counted = linked.filter((reach) => reach.rowCount !== undefined && reach.notJudged === undefined);
+  const unjudged = linked.filter((reach) => reach.notJudged !== undefined);
   const views = viewsRead(delta, held, whole);
-  const miscounted = uncounted(views, linked);
-  if (counted.length > 0) said.push(miscounted.length === 0 ? `row counts read: ${counted.map((r) => `${r.viewId} ${r.rowCount === null ? 'none (its window refuses)' : String(r.rowCount)}`).join(', ')}` : `row counts not read: ${miscounted.join(', ')}`);
+  const miscounted = uncounted(views, linked, notJudgedRead(delta, held, whole));
+  if (miscounted.length > 0) said.push(`row counts not read: ${miscounted.join(', ')}`);
+  else {
+    if (counted.length > 0) said.push(`row counts read: ${counted.map((r) => `${r.viewId} ${r.rowCount === null ? 'none (its window refuses)' : String(r.rowCount)}`).join(', ')}`);
+    if (unjudged.length > 0) said.push(`row counts not judged: ${unjudged.map((r) => r.viewId).join(', ')} (time.notJudged: ${unique(unjudged.flatMap((r) => r.notJudged!)).join(', ')} replaced since)`);
+  }
   const hasNews = (!whole && moved.length > 0) || page.acts.length > 0 || recent.acts.length > 0 || entries.length > 0;
   const yes = hasNews && untold.length === 0 && unnamed.length === 0 && miscounted.length === 0;
   if (yes) {

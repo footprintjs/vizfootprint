@@ -104,6 +104,13 @@ describe('sessionSheetData', () => {
     expect(answer.ok && answer.clauses).toEqual([{ from: 'diseases', clause: { kind: 'point', field: 'disease', value: 'Measles' }, response: 'filter' }]);
   });
 
+  it('a window behind a position whose data was replaced since carries the session\'s mark; absent, nothing is added', async () => {
+    const marked = WINDOW.ok === true ? { ...WINDOW, notJudged: [{ table: 'cells', reason: 'data-replaced' as const }] } : WINDOW;
+    const answer = await sessionSheetData(fakeSession(marked).session).rows({ offset: 0, limit: 5 });
+    expect(answer.ok && answer.notJudged).toEqual([{ table: 'cells', reason: 'data-replaced' }]);
+    expect('notJudged' in (await sessionSheetData(fakeSession().session).rows({ offset: 0, limit: 5 }))).toBe(false);
+  });
+
   it('asks for nothing it was not given — no table, no view, no columns, no sort', async () => {
     const { session, asked } = fakeSession();
     await sessionSheetData(session).rows({ offset: 20, limit: 10 });

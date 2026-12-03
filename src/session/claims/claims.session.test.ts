@@ -20,7 +20,7 @@
  * | 9 | saved    | none                 | held / forgotten                                    | as today            | `cites` / `not-held` (no `at`)                 |
  * |10 | saved    | rows                 | —                                                   | refused at the door | —                                              |
  * |11 | commit   | rows                 | the source was replaced since (refresh)             | unchanged           | `not-checked`, `data-replaced`                 |
- * |12 | commit   | rows on a 2nd table with a file source | the commit names no version for it | the ref + its claim | `not-checked`, `version-unknown`               |
+ * |12 | commit   | rows on a 2nd table with a file source | the commit stamps every table; then the same record with no stamp for it (a 3.x log), replayed | the ref + its claim | `holds`; then `not-checked`, `version-unknown` |
  * |13 | commit   | rows                 | a clause there names a column an act computed       | the ref + its claim | `not-checked`, `computed`                      |
  * |13b| commit   | rows on a table an aggregate cut | the table is held (on some branch)      | the ref + its claim | `not-checked`, `computed` (never `table-missing`) |
  * |14 | commit   | rows                 | the engine gives no count                           | —                   | `not-checked`, `unreadable` (./checkClaims.test.ts) |
@@ -222,7 +222,7 @@ describe('rows 11–13: a position that cannot be read again is not checked, and
     }
   });
 
-  it('row 12: a second table read from a file is not versioned on a commit made on the first — version-unknown', async () => {
+  it('row 12: a commit stamps every table, so a second table read from a file is checked; a record holding no stamp for it (a 3.x log) is version-unknown', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'vf-claim-'));
     try {
       const file = join(dir, 'stock.csv');
@@ -231,8 +231,13 @@ describe('rows 11–13: a position that cannot be read again is not checked, and
       const def: DashboardDef = { ...base, data: { ...base.data, stock: { source: { format: 'csv', via: 'file', at: file } } } };
       const s = (await buildDashboardAsync(def, { sources: [fileSource] })).createSession();
       const pick = await pickFormal(s);
-      const refs = await noteRefs(s, { text: '2 skus', author: human, refs: [{ span: [0, 1], commit: pick, claim: { measure: 'rows', value: 2, table: 'stock' } }, { span: [2, 6], commit: pick, claim: { measure: 'rows', value: 8, table: 'data' } }] });
-      expect(refs.map((r) => r.check)).toEqual([{ status: 'not-checked', at: pick, reason: 'version-unknown' }, { status: 'holds', recorded: 8, at: pick }]);
+      const note = { text: '2 skus', author: human, refs: [{ span: [0, 1] as const, commit: pick, claim: { measure: 'rows' as const, value: 2, table: 'stock' } }, { span: [2, 6] as const, commit: pick, claim: { measure: 'rows' as const, value: 8, table: 'data' } }] };
+      expect((await noteRefs(s, note)).map((r) => r.check)).toEqual([{ status: 'holds', recorded: 2, at: pick }, { status: 'holds', recorded: 8, at: pick }]);
+      // the same walk as a 3.x log wrote it: the commit names the first table's version only
+      const old = s.log.records.map((r) => (r.data === undefined ? r : { ...r, data: Object.fromEntries(Object.entries(r.data).filter(([t]) => t !== 'stock')) }));
+      const fresh = (await buildDashboardAsync(def, { sources: [fileSource] })).createSession();
+      expect((await fresh.replay(JSON.stringify(old))).ok).toBe(true);
+      expect((await noteRefs(fresh, note)).map((r) => r.check)).toEqual([{ status: 'not-checked', at: pick, reason: 'version-unknown' }, { status: 'holds', recorded: 8, at: pick }]);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
