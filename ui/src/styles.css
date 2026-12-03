@@ -2748,6 +2748,10 @@
 :where(.vzf) .vzf-note-title-input, :where(.vzf) .vzf-note-textarea { font: inherit; font-size: 13.5px; padding: 4px 8px; border: 1px solid var(--vzf-line); border-radius: 6px; background: var(--vzf-surface); color: var(--vzf-ink); }
 :where(.vzf) .vzf-note-textarea { resize: vertical; min-height: 4.5em; }
 :where(.vzf) .vzf-note-linker select { font: inherit; font-size: 12px; max-width: 100%; }
+:where(.vzf) .vzf-note-checks { margin: 0; padding: 4px 8px; border: 1px solid var(--vzf-line); border-radius: 6px; font-size: 12.5px; color: var(--vzf-ink); }
+:where(.vzf) .vzf-note-checks legend { padding: 0 4px; color: var(--vzf-ink-soft); }
+:where(.vzf) .vzf-note-checks ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+:where(.vzf) .vzf-note-checks input { accent-color: var(--vzf-brand); }
 :where(.vzf) .vzf-note-problems { margin: 0; padding-left: 18px; color: var(--vzf-clay); font-size: 12.5px; }
 
 /* ── the Sheet: a read-only grid over a data session, virtualized in the DOM ──

@@ -47,6 +47,48 @@ The model's permission follows the kind of claim: a **statistic** may be stated 
 
 A record's `refs` are spans of its text that point at a commit, a bookmark, or a saved selection: a span inside the text, exactly one target, a target that exists **at this position**. A commit ref is judged against the branch these words are being written on, not against the whole log — a citation is a claim about evidence, and evidence from a branch these words never stood in front of is a confident answer about the wrong moment; the refusal says which of the two things went wrong (`… is on another branch` vs `… the log does not hold`) so a writer is never sent looking for a commit that is sitting right there in the rail. Seek to it, or bring the step over, and write the words there. The full argument is in [`../session/README.md`](../session/README.md), law 5. A bookmark and a saved selection are the other side of that same rule and see the whole store, because both name records that are dashboard-wide by design; both are named by their ID (`b1`, `p1`), never by their name — that is what lets either be renamed without touching a word of the prose; the ref's `label` keeps the words the writer typed, so the link still names its target as they wrote it (and a later rename simply leaves those words stale). A ref that points at nothing is refused by NAME AND ID together — `… does not exist: "coastal" (p3)` — because the words alone can name a record that does exist; a ref that shows no words gets the id and the list of the ones that do. In the UI each cited phrase is its own link (`PhraseLink`, drawn by `ProseText`), with what the record says about it written beside it.
 
+## Typed links — a person's own words as a ref
+
+An agent sends refs as data. A person types: a bare mention (`#s12`, `@[name]`, `./mentions.ts`) spans itself, and `[words](target)` ties the person's own words to a point in the record (`./link.ts`). The target is ONE mention of the same grammar, resolved by the same resolver (`resolveMention`); there is no second target grammar. The notation is input only: `parseLinks(typed, world)` gives the text with the brackets and the target removed, and one ref spanning the words, exactly as an agent would store it, so both go through the one validator and the commit's cause says who wrote them.
+
+```ts
+parseLinks('[3 orders](#s12) came', world)
+// { text: '3 orders came', links: [{ form: 'link', words: '3 orders', ref: { span: [0, 8], commit: 's12', label: '…' } }] }
+```
+
+The grammar, small and closed:
+- Words are one or more characters with no line break and no unescaped `[` or `]`. Inside them a backslash before `[`, `]`, `\`, `#` or `@` stands for that character.
+- Outside a link, a backslash escapes the three characters that can start something: `[`, `#` and `@`. So `\[` is a literal bracket and `\#1` is the words `#1`, never a mention. A run of backslashes before one of them is halved. This is the CommonMark reading, kept to the characters the notation needs: without it, words ending in a backslash right before a link could not be written back, and a mention-shaped word could not stay plain. A backslash anywhere else is itself.
+- A bare `@name` never takes the backslash of an escape after it.
+- Anything that does not match the whole form stays as typed, and a mention inside it is still a mention.
+- Spans count UTF-16 code units, as the door does.
+
+`parseLinks` is `resolveLinks(readLinks(typed), world)`; an editor that already has the reading asks `resolveLinks`, so a draft is read once per change. A bare mention typed that names nothing carries the resolver's sentence followed by the escape that keeps it plain: "#1 names no commit the log holds — to keep it as plain words, type \#1".
+
+`unparseLinks(text, refs, world)` writes a stored record back as typed text:
+- A ref whose words are a mention of its own target is written bare. Every other ref is written `[words](target)`, the target by `#id` or by the bracketed name that reaches it now (`targetMention`). Literal brackets are escaped, and so is a backslash before `#` or `@`.
+- Every mention-shaped word no ref covers is escaped, including one only the notation makes a mention (after a link's `)`, or an `@` before a link's `[`). So a note that opens can be saved unchanged: the save neither links nor refuses it.
+- A ref whose target no typed name reaches (a commit this world does not hold, a bookmark gone, a name a saved selection takes, a name the brackets cannot carry such as `a]b` or one with a line break) is handed back in `dropped`, its words written as plain words: the editor names it, and a save keeps the words without it.
+
+It then READS what it wrote, mends what does not read back (a bare mention the reading loses is written as a link, an extra mention is escaped, every mend in one pass, so a record takes one or two passes), and answers only what reads back as the same text, spans and targets. Otherwise it refuses in one sentence (caller words cut and escaped, `../agent/quoted.ts`) and writes nothing. It refuses, among the links it keeps:
+- links that overlap (the door allows them; a typed link cannot sit inside another);
+- a span outside the text;
+- words across a line, in the bare form too (a bracketed name may hold a `\r`).
+
+A record with no refs always opens.
+
+Three laws, held by a seeded property test (`link.property.test.ts`), and a fourth in the ui (`ui/src/notes/linkMarks.property.test.ts`):
+1. `parseLinks(unparseLinks(text, refs))` gives back the text and the refs (spans and targets, in span order) whenever the writer opens a record, less exactly the refs it hands back in `dropped` (those no typed name reaches), and no other link; every link resolves, and the prose door accepts the record.
+2. Typed text is stable after one pass, and drops nothing.
+3. A record with no refs always opens, drops nothing, and reads back with no link.
+4. A note that opens can be saved unchanged, except for what a line named when it opened: the cell's save path sends the same text and refs (labels and claims too), less a dropped link or a check the door refuses, each with its line, and the door accepts it.
+
+**"Check this number"** (`./linkClaim.ts`): `wordsNumber(words)` reads the one number a link's words state with the door's own digit rule (`digitRuns`). Every run must read as the same number; otherwise the answer is `several` (`3 of 4`, `1.204`), `no-digits`, or `too-large` (past 2^53 − 1). The rule reads digits, not signs: `-3` states 3.
+
+`claimAfterEdit(now, before)` is how a claim follows an edit, by one rule:
+- Untouched words keep the stored claim as stored while it cites the same commit and the door reads the words as agreeing.
+- Edited words follow the rule freshly typed words follow: no number or several numbers, no claim; one number, a claim of it. That is the stored claim itself when it already says that number about that commit; otherwise it is the stored claim's other parts (its table) with the new value.
+
 ## Claims
 
 A ref that cites a **commit** may carry a **claim**: the number its words state about that commit. A claim is made about a commit, never about a bookmark: a bookmark is a name that can move (minted again under the same id, restored under another, pointing elsewhere in another session), so a claim on one could be read at a moment its words never cited. A claim is stored in the `describe` commit beside the ref; whether the record holds it is never stored, it is derived at every read (the `check`, below).
@@ -90,7 +132,7 @@ See the build order on the Interaction Grammar page.
 
 ## Files
 
-`types.ts` the vocabulary · `claim.ts` a ref's claim, its check, the digit rule and the door's whole rule for a stored claim (`storedClaimReadable`) · `claimDoor.ts` the claim's door rules · `sentences.ts` templates · `validate.ts` the validator, both doors · `status.ts` staleness, the construction line, and the served checks
+`types.ts` the vocabulary · `mentions.ts` the mention grammar and its one resolver · `link.ts` typed links: the reader, `parseLinks`, `unparseLinks` · `linkClaim.ts` a link's one number and how a claim follows an edit · `claim.ts` a ref's claim, its check, the digit rule and the door's whole rule for a stored claim (`storedClaimReadable`) · `claimDoor.ts` the claim's door rules · `sentences.ts` templates · `validate.ts` the validator, both doors · `status.ts` staleness, the construction line, and the served checks
 
 ## Shipped after the first cut
 

@@ -6,19 +6,34 @@
  * own link (a click seeks the commit or the bookmark; pointing never does), and
  * whether the words went stale.
  * Editing it is typing: `#s12`, `@coastal` or `@[Formal wear]` become links
- * when the note is saved, and the picker inserts a mention for anything the
- * session holds. A mention that resolves to nothing is refused with its
- * sentence — the words are never saved with a link silently missing.
+ * when the note is saved, `[your words](#s12)` ties your own words to a point
+ * in the record (the brackets and the target leave the text; one ref spans
+ * the words), and the picker inserts a mention for anything the session
+ * holds. A link to a commit whose words state one number offers "check this
+ * number" (`./NumberChecks.tsx`). Opening a stored note writes its refs back
+ * in that notation (`vizfootprint/prose` · `unparseLinks`), so an agent's
+ * links open the same way, and a mention-shaped word the note leaves unlinked
+ * opens escaped (`\#1`), so a note that opens can be saved unchanged, except
+ * for what the cell named when it opened: a link whose target no typed name
+ * reaches (a commit the log does not hold, a bookmark gone or renamed past
+ * what a link can type) opens as plain words with a line naming it, and a
+ * check the door refuses (`./storedCheck.ts`) is named the same way. A note
+ * the notation cannot say (overlapping refs, a link across a line) opens not
+ * at all, with the sentence. A mention that resolves to nothing is refused
+ * with its sentence — the words are never saved with a link silently missing.
  * Saving is a describe: one commit with a cause, like every other act — and
  * the editor stays open, words intact, until the session says it landed.
  */
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { mentionsToRefs } from 'vizfootprint/prose';
-import type { MentionWorld } from 'vizfootprint/prose';
+import { readLinks, resolveLinks } from 'vizfootprint/prose';
+import type { MentionWorld, ProseRef, TypedText } from 'vizfootprint/prose';
 import type { NoteView, ProseRefView, ProseStatusView } from '../adapter/types.js';
 import { ProseText } from '../panels/ProseText.js';
 import type { Linkable } from './linkables.js';
+import { followMarks, openDraft, refsToSave } from './linkMarks.js';
+import type { DroppedLink, LinkMark } from './linkMarks.js';
+import { NumberChecks } from './NumberChecks.js';
 
 /** What a save came back with: landed, or refused with the session's sentence. */
 export type NoteSaveOutcome = { readonly ok: true } | { readonly ok: false; readonly sentence: string };
@@ -29,6 +44,13 @@ export interface NoteCellProps {
   readonly world: MentionWorld;
   /** The picker's list (see `linkablesOf`). */
   readonly linkables: readonly Linkable[];
+  /**
+   * The tables the dashboard holds at the cursor (`state.tables`, by name).
+   * A check must name a table on a dashboard with several, which a note
+   * cannot do yet, so there the cell offers no box. Absent = not known (an
+   * older wire): the boxes are offered and the save's answer says.
+   */
+  readonly tables?: readonly string[];
   /** Who is writing — stamped as the record's `by`. */
   readonly by?: string;
   /** Save one slot (null = back to nothing; a note whose slots are all nothing is gone). The answer decides whether the editor closes. */
@@ -56,7 +78,7 @@ export interface NoteCellProps {
 }
 
 /** A person's record for the note's words: a human edit of the agent's words keeps the agent's basis and model; fresh words are the person's. */
-export function noteRecord(text: string, refs: readonly { readonly span: readonly [number, number]; readonly commit?: string; readonly bookmark?: string; readonly saved?: string; readonly label?: string }[], current: ProseStatusView | undefined, by: string | undefined): Record<string, unknown> {
+export function noteRecord(text: string, refs: readonly ProseRef[], current: ProseStatusView | undefined, by: string | undefined): Record<string, unknown> {
   const fromAgent = current?.author.kind === 'agent' || current?.author.kind === 'humanEdited';
   return {
     text,
@@ -69,12 +91,28 @@ export function noteRecord(text: string, refs: readonly { readonly span: readonl
 
 const GLYPH: Record<Linkable['kind'], string> = { saved: '💾', bookmark: '⚑', selection: '◎', commit: '#' };
 
-export function NoteCell({ note, world, linkables, by, onDescribe, fresh = false, onDiscard, onSeek, onBookmark, onSaved, describeCommit, onPoint, readOnly = false, className }: NoteCellProps): JSX.Element {
+/** The last two readings of the draft by its string: a change reads the new draft once, and the render after it reads none. */
+function lastReads(): (typed: string) => TypedText {
+  const kept = new Map<string, TypedText>();
+  return (typed) => {
+    const known = kept.get(typed);
+    if (known !== undefined) return known;
+    const read = readLinks(typed);
+    kept.set(typed, read);
+    if (kept.size > 2) kept.delete(kept.keys().next().value!);
+    return read;
+  };
+}
+
+export function NoteCell({ note, world, linkables, tables, by, onDescribe, fresh = false, onDiscard, onSeek, onBookmark, onSaved, describeCommit, onPoint, readOnly = false, className }: NoteCellProps): JSX.Element {
   const title = note.prose.find((p) => p.slot === 'title');
   const caption = note.prose.find((p) => p.slot === 'caption');
   const [editing, setEditing] = useState(fresh);
   const [draftTitle, setDraftTitle] = useState('');
   const [draft, setDraft] = useState('');
+  const [marks, setMarks] = useState<readonly LinkMark[]>([]);
+  // the stored links the draft opened without (no typed name reaches their target): named until the save leaves them off
+  const [dropped, setDropped] = useState<readonly DroppedLink[]>([]);
   const [pick, setPick] = useState('');
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -105,9 +143,25 @@ export function NoteCell({ note, world, linkables, by, onDescribe, fresh = false
     if (readOnly && editing) close();
   }, [readOnly, editing]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // the draft is read ONCE per change: that one reading feeds the marks (./linkMarks.ts), the checks and the save
+  const [read] = useState(lastReads);
+  const parsed = useMemo(() => resolveLinks(read(draft), world), [draft, world, read]);
+  const setWords = (next: string): void => {
+    const after = read(next);
+    setMarks((before) => followMarks(read(draft), before, after));
+    setDraft(next);
+  };
   const begin = (): void => {
+    // the stored words open in the notation, so a link an agent wrote opens the way a person types one
+    const opened = caption !== undefined ? openDraft(caption.text, caption.refs ?? [], world, tables) : { ok: true as const, typed: '', marks: [], dropped: [] };
+    if (!opened.ok) {
+      setProblems([opened.sentence]); // the note stays as it is: nothing it holds is lost to an editor that cannot say it
+      return;
+    }
     setDraftTitle(title?.text ?? '');
-    setDraft(caption?.text ?? '');
+    setDraft(opened.typed);
+    setMarks(opened.marks);
+    setDropped(opened.dropped);
     setProblems([]);
     setEditing(true);
   };
@@ -122,7 +176,7 @@ export function NoteCell({ note, world, linkables, by, onDescribe, fresh = false
     const before = draft.slice(0, at !== null ? at.start : draft.length);
     const after = at !== null ? draft.slice(at.end) : '';
     const pad = before.length > 0 && !/\s$/.test(before) ? ' ' : '';
-    setDraft(`${before}${pad}${mention} ${after}`);
+    setWords(`${before}${pad}${mention} ${after}`);
     pendingCaret.current = before.length + pad.length + mention.length + 1;
   };
   const refuse = (sentences: readonly string[]): void => {
@@ -132,18 +186,18 @@ export function NoteCell({ note, world, linkables, by, onDescribe, fresh = false
   };
   const save = async (): Promise<void> => {
     if (saving) return; // one save at a time — Enter in the title while the first is on its way is not a second one
-    const { refs, unresolved } = mentionsToRefs(draft, world);
+    const unresolved = parsed.links.flatMap((l) => (l.sentence !== undefined ? [l.sentence] : []));
     if (unresolved.length > 0) {
-      refuse(unresolved.map((u) => u.sentence)); // refused with the sentence — a link is never silently missing
+      refuse(unresolved); // refused with the sentence — a link is never silently missing
       return;
     }
-    if (draft.trim().length === 0) {
+    if (parsed.text.trim().length === 0) {
       refuse(['a note needs words — remove it instead, if it has nothing to say']);
       return;
     }
     setSaving(true);
     try {
-      const body = await onDescribe(note.id, 'caption', noteRecord(draft, refs, caption, by));
+      const body = await onDescribe(note.id, 'caption', noteRecord(parsed.text, refsToSave(parsed, marks, tables), caption, by));
       if (!body.ok) {
         refuse([body.sentence]); // the words stay in the editor: nothing typed is lost to a refusal
         return;
@@ -225,13 +279,14 @@ export function NoteCell({ note, world, linkables, by, onDescribe, fresh = false
             aria-describedby={problems.length > 0 ? problemsId : undefined}
             rows={4}
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => setWords(e.target.value)}
             onSelect={remember}
             onKeyUp={remember}
             onClick={remember}
             onBlur={remember}
-            placeholder="Write here. #s12 links a commit, @[a saved selection] or @[a bookmark] links by name — or pick one below and press Insert."
+            placeholder="Write here. #s12 links a commit, @[a saved selection] or @[a bookmark] links by name, [your words](#s12) links your own words — or pick one below and press Insert."
           />
+          <NumberChecks links={parsed.links} marks={marks} dropped={dropped} tables={tables} onToggle={(index, checked) => setMarks((m) => m.map((mark, at) => (at === index ? { ...mark, checked } : mark)))} />
           <div className="vzf-note-linker">
             <label className="vzf-soft">
               Link{' '}
