@@ -50,6 +50,7 @@ describe('reading mentions in a note', () => {
       spy.mockRestore();
     }
     expect(mentions).toBe(2);
+    expect(searchedUnits).toBeGreaterThan(0);
     expect(searchedUnits).toBeLessThanOrEqual(note.length);
   });
 
