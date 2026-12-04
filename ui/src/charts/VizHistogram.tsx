@@ -71,6 +71,8 @@ export interface VizHistogramProps {
   readonly label?: string;
   /** The unit word for tooltips (default `'rows'`). */
   readonly countLabel?: string;
+  /** CSS colour of a bin’s solid highlighted part. Defaults to the bin colour. */
+  readonly highlightColor?: string;
   /** The clause-addressable crossfilter selection (RP-1) — the own-interval outline + click-again-clear derive from it. */
   readonly selection?: RenderSelection;
   /** Columns offered by the encoding picker (from adapter state). */
@@ -270,7 +272,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
           return (
             <g key={`${g.x0}`}>
               {/* the highlighted part, UNDER the bar: the bar then wears no fill and keeps its selection outline on top */}
-              <ShareMark share={share} x={px0 + 1} y={barY} width={Math.max(1, px1 - px0 - 2)} height={h} colour="var(--vzf-brand)" />
+              <ShareMark share={share} x={px0 + 1} y={barY} width={Math.max(1, px1 - px0 - 2)} height={h} colour="var(--vzf-brand)" partColour={props.highlightColor} />
               <rect
                 className={`vzf-histbar${sel ? ' vzf-selected' : ''}`}
                 x={px0 + 1}
