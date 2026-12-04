@@ -2,6 +2,7 @@
  * WHAT A BAR CHART IS HANDED: one host-aggregated datum per category, and the
  * props of `<VizBar>` (`./VizBar.tsx`, which draws them).
  */
+import type { NumericAxisOptions } from '../primitives/numberFormat.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
@@ -23,7 +24,7 @@ export interface BarDatum {
   readonly cell?: unknown;
 }
 
-export interface VizBarProps {
+export interface VizBarProps extends NumericAxisOptions {
   /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   readonly viewId?: string;

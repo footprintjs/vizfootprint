@@ -8,6 +8,8 @@ export type { VizLineProps, LinePoint, DatedLinePoint, BandLinePoint, NumericLin
 export { VizMap } from './VizMap.js';
 export type { VizMapProps, RegionDatum, GeoFeature, GeoFeatureCollection, GeoGeometry, GeoRing } from './VizMap.js';
 export { VizTable } from './VizTable.js';
+export type { TableColumnDisplay, TableDisplayOptions } from './tableDisplay.js';
+export type { NumberFormat, NumericAxisOptions } from '../primitives/numberFormat.js';
 export type { VizTableProps, TableRow, SortDirection, TableSortState } from './VizTable.js';
 export { VizHistogram } from './VizHistogram.js';
 export type { VizHistogramProps, HistogramBinDatum } from './VizHistogram.js';

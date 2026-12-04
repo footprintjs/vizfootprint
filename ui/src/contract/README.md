@@ -1590,3 +1590,21 @@ temporal fold exists; any temporal fold suppresses that fallback. Independent
 line words name their layer. No extra query, recording event, interval coercion,
 timer or retry is introduced. The visible and accessible words come from one
 composer; a separate band keeps the existing notes readable.
+
+### Numeric tick labels and table cells
+
+A chart or renderer with numeric axes accepts a per-axis `tickFormat` callback.
+For example, `lineRenderer({ tickFormat: { x: value => value + ' ps' } })` labels
+a numeric time axis in picoseconds. Use a pure function because label fitting can ask
+for a candidate tick more than once. Dates and categories keep their own
+labels. The callback changes display text; coordinates and emitted intervals
+still use the original values. On a layered renderer the top-level format
+applies to the shared guide. A layer can supply its own format for its own axis.
+
+`tableRenderer({ columns: ['time'], columnDisplay: { time: { format: value =>
+value + ' ps', missingText: 'unmeasured' } } })` displays a column in units.
+The same options apply to `VizTable`. A column's `className(value, row)` and
+the table's `rowClassName(row)` can add CSS classes. The native cells expose
+their display text to assistive technology. Sorting still compares raw cells
+and row selection still emits the original ID. With no display options,
+null and undefined appear as an em dash.

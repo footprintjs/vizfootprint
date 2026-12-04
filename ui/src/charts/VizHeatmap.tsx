@@ -37,6 +37,8 @@
  * (`defaultCompat`), y to category/numeric columns (its own compat — a
  * boolean/unknown column has no honest row vocabulary).
  */
+import { binEdgeTicks } from './binEdgeTicks.js';
+import { edgeText, type NumericAxisOptions } from '../primitives/numberFormat.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
@@ -73,7 +75,7 @@ export interface HeatmapCellDatum {
   readonly yCell?: number | string | boolean;
 }
 
-export interface VizHeatmapProps {
+export interface VizHeatmapProps extends NumericAxisOptions {
   /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   readonly viewId?: string;
@@ -285,19 +287,8 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
 
   // x edge ticks, thinned by available pixels (the VizHistogram discipline);
   // the last edge always shows, a colliding stepped label drops instead.
-  const edges: { pos: number; label: string }[] = [];
-  if (cols.length > 0) {
-    const labelW = typeof cols[0]!.x0 === 'string' ? 68 : 44;
-    const fit = Math.max(2, Math.floor((width - padL - PAD.r) / labelW));
-    const step = Math.max(1, Math.ceil((cols.length + 1) / fit));
-    const last = cols[cols.length - 1]!;
-    for (let i = 0; i < cols.length; i += step) {
-      if (Math.abs(x(cols[i]!.p0) - x(last.p1)) < labelW) continue;
-      edges.push({ pos: cols[i]!.p0, label: edgeLabel(cols[i]!.x0) });
-    }
-    edges.push({ pos: last.p1, label: edgeLabel(last.x1) });
-  }
-
+  const xText = (v: number | string) => edgeText(v, props.tickFormat?.x, edgeLabel);
+  const edges = binEdgeTicks(cols, x, width - padL - PAD.r, xText, props.tickFormat?.x);
   const legendW = 18;
   const legendX = (i: number): number => padL + i * (legendW + 2);
 
@@ -317,7 +308,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
             const sel = isSelected(c, yLabel);
             const px0 = x(c.p0);
             const px1 = x(c.p1);
-            const range = `${edgeLabel(c.x0)}–${edgeLabel(c.x1)}`;
+            const range = `${xText(c.x0)}–${xText(c.x1)}`;
             return (
               <rect
                 key={`${c.x0}|${yLabel}`}

@@ -42,6 +42,7 @@
  * applied per-band; the full name always rides the hit column's
  * `aria-label`/`title`.
  */
+import { edgeText, type NumericAxisOptions } from '../primitives/numberFormat.js';
 import { useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
@@ -81,7 +82,7 @@ export interface BoxPlotDatum {
   readonly count: number;
 }
 
-export interface VizBoxPlotProps {
+export interface VizBoxPlotProps extends NumericAxisOptions {
   /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   readonly viewId?: string;
@@ -323,17 +324,11 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
       ...(isDate ? { format: dateOfEpoch } : {}),
     },
   ]);
-  // THE VALUE AXIS'S TICKS, worked out only when this chart draws its axis (a frame layer draws none,
-  // and a tick it never draws must not be able to fail the chart):
-  //  - NUMBERS, chosen the way the scatter and the line choose theirs: round values inside the span
-  //    the axis drew, as many (up to four steps) as have room (`roundTicksThatFit`), each written to
-  //    the step's precision. They used to be even cuts of the data's extent rounded to two decimals,
-  //    which could print one label five times.
-  //  - DATES: four even steps across the extent, each read back as its day, as before. Days that
-  //    would touch are thinned (`ticksThatFit`). A span shorter than a day still reads as one day
-  //    several times: ticks at round days and hours are a date axis's job, which this is not yet.
+  // Only a chart drawing its own axis computes these ticks. Numeric labels use its
+  // fitted round ticks. Dates use four steps spelled as ISO days and thinned for space.
   const dayTicks = (): RoundTick[] => ticks(rawLo, rawHi, 4).map((value) => ({ value, label: new Date(value).toISOString().slice(0, 10) }));
-  const yTicks = (): readonly RoundTick[] => (isDate ? ticksThatFit(dayTicks(), y, 'height') : roundTicksThatFit(rawLo - outerPad, rawHi + outerPad, 4, y, 'height'));
+  const valueText = (v: number | string) => edgeText(v, props.tickFormat?.y, edgeLabel);
+  const yTicks = (): readonly RoundTick[] => (isDate ? ticksThatFit(dayTicks(), y, 'height') : roundTicksThatFit(rawLo - outerPad, rawHi + outerPad, 4, y, 'height', undefined, props.tickFormat?.y));
 
   return (
     <>
@@ -353,7 +348,7 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
           const sel = selected === g.category;
           const boxTop = y(g.q3p);
           const boxBottom = y(g.q1p);
-          const range = `${edgeLabel(g.q1)} – ${edgeLabel(g.q3)}`;
+          const range = `${valueText(g.q1)} – ${valueText(g.q3)}`;
           return (
             <g key={g.category}>
               {/* whiskers: vertical stem + caps, from the box edges to the real data extremes */}
@@ -386,9 +381,9 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
                   cx={cx(i)}
                   cy={y(o.p)}
                   r={3}
-                  aria-label={`${xLabel} ${g.category} outlier · ${yLabel} ${edgeLabel(o.value)}`}
+                  aria-label={`${xLabel} ${g.category} outlier · ${yLabel} ${valueText(o.value)}`}
                 >
-                  <title>{`${g.category} outlier · ${yLabel} ${edgeLabel(o.value)}`}</title>
+                  <title>{`${g.category} outlier · ${yLabel} ${valueText(o.value)}`}</title>
                 </circle>
               ))}
               {/* the full-height transparent HIT area: keyboard + tooltip + click for the whole category column */}
@@ -401,12 +396,12 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
                 role="button"
                 tabIndex={0}
                 aria-pressed={sel}
-                aria-label={`${xLabel} ${g.category} · ${g.count} ${countLabel} · median ${edgeLabel(g.median)}`}
+                aria-label={`${xLabel} ${g.category} · ${g.count} ${countLabel} · median ${valueText(g.median)}`}
                 data-box={g.category}
                 onClick={() => emit(g.category)}
                 onKeyDown={keyActivates(() => emit(g.category))}
               >
-                <title>{`${g.category} · ${g.count} ${countLabel} · box ${range} · median ${edgeLabel(g.median)} · click to ${sel ? 'clear' : 'select'}`}</title>
+                <title>{`${g.category} · ${g.count} ${countLabel} · box ${range} · median ${valueText(g.median)} · click to ${sel ? 'clear' : 'select'}`}</title>
               </rect>
               {/* category tick label — width-aware truncation (fitCategoryLabel); the full name lives on the hit column's own aria-label/title above */}
               {axes && (

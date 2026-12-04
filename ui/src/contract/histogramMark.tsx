@@ -1,10 +1,11 @@
 import { boundField } from '../charts/binding.js';
+import type { NumericAxisOptions } from '../primitives/numberFormat.js';
 import { VizHistogram } from '../charts/VizHistogram.js';
 import type { MarkDraw } from './markDraw.js';
 import { edge, num } from './rowValues.js';
 import { namedField, sentCount } from '../charts/share/index.js';
 
-export interface HistogramRendererOptions {
+export interface HistogramRendererOptions extends NumericAxisOptions {
   /** The row field carrying the HOST-computed lower bucket edge. Default `'x0'`. */
   readonly x0Field?: string;
   /** The row field carrying the HOST-computed upper bucket edge. Default `'x1'`. */
@@ -34,6 +35,7 @@ export function histogramMark(d: MarkDraw, options: HistogramRendererOptions): J
   const data = d.rows.map((r) => ({ x0: edge(r[x0Field]), x1: edge(r[x1Field]), count: num(r[countField]), ...(highlightField === undefined ? {} : { highlightCount: sentCount(r[highlightField]) }) }));
   return (
     <VizHistogram
+      tickFormat={options.tickFormat}
       viewId={d.viewId}
       data={data}
       field={field}

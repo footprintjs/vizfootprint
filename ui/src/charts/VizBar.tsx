@@ -239,7 +239,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
             by the bars' own scale, so a tick and a bar can never be folded from two different numbers.
             Zero is always one of them while the ceiling is a number: a bar's length is read from it. */}
         {drawY && (
-          <Axis orient="left" ticks={placeTicks(roundTicksThatFit(0, max, COUNT_TICK_STEPS, countY, 'height'), countY)} at={PAD.l} range={[PAD.t, axisY]} labelBounds={[0, width]} hue={props.scaleHue} />
+          <Axis orient="left" ticks={placeTicks(roundTicksThatFit(0, max, COUNT_TICK_STEPS, countY, 'height', undefined, props.tickFormat?.y), countY)} at={PAD.l} range={[PAD.t, axisY]} labelBounds={[0, width]} hue={props.scaleHue} />
         )}
         {bands.map(({ category, datum: d }, i) => {
           const cx = bandStart(PAD.l, band, i);

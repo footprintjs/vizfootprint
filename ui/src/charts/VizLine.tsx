@@ -126,6 +126,7 @@
  * What a narrow slot cannot promise is WHICH slot a press lands in, and that
  * the chart says out loud (`crowdedMarksNote`) instead of pretending.
  */
+import { tickWords, type NumericAxisOptions } from '../primitives/numberFormat.js';
 import { useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
@@ -204,7 +205,7 @@ export interface NumericLinePoint {
 /** One point of the line, on a date, on a number or in a category — discriminated on which it carries, never by a prop. */
 export type LinePoint = DatedLinePoint | BandLinePoint | NumericLinePoint;
 
-export interface VizLineProps {
+export interface VizLineProps extends NumericAxisOptions {
   /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   /** Authoritative folded reading, or false when the containing frame draws the note. Absent: original drawn date strings. */
@@ -814,7 +815,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
 
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);
 
-  const tickSpecs = band === undefined ? runAxisTicks(positions, x) : [];
+  const tickSpecs = band === undefined ? runAxisTicks(positions, x, kind === 'numbers' ? props.tickFormat?.x : undefined) : [];
   // the gap law (`segmentsOf`): on a run every consecutive pair connects; on a band only ADJACENT slots do
   const adjacent = band === undefined ? (): boolean => true : (a: SeriesPoint, b: SeriesPoint): boolean => b.at === a.at + 1;
   /**
@@ -822,7 +823,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
    * text on a band or a run of numbers. `formatDate` is a DATE formatter and never sees a number — a
    * number spelled by a date formatter is a lie about what the axis holds.
    */
-  const nameOf = (key: string): string => (kind === 'dates' ? formatDate(key) : key);
+  const nameOf = (key: string): string => (kind === 'dates' ? formatDate(key) : kind === 'numbers' ? props.tickFormat?.x?.(Number(key)) ?? key : key);
   // THE X TICKS, PLACED for the axis part: a run's ≤3 dates with their inward anchors, then a band's
   // one tick per slot, each fitted to its slot (`fitTick`: level and whole, or slanted and shortened
   // with the whole name kept for hover)
@@ -839,7 +840,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // (the span the marks were actually placed on) rather than the raw pair
   // …and only labels that do not touch are drawn: a coarser round step, or the decades that fit
   const yTicks: readonly RoundTick[] =
-    yKind === 'log' ? ticksThatFit(logTicks(y.domain[0], y.domain[1], 4).map((value) => ({ value, label: logTickLabel(value) })), y, 'height') : roundTicksThatFit(vlo, vhi, 4, y, 'height');
+    yKind === 'log' ? ticksThatFit(logTicks(y.domain[0], y.domain[1], 4).map((value) => ({ value, label: (props.tickFormat?.y ?? logTickLabel)(value) })), y, 'height') : roundTicksThatFit(vlo, vhi, 4, y, 'height', undefined, props.tickFormat?.y);
 
   // ZERO IS A PLACE ON THE AXIS (law 12), and on a line it is a place on the VALUE axis only: a difference,
   // a log ratio or a z-score over time crosses zero and the sign is the reading. Its x does not take one —
@@ -876,7 +877,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         className={`vzf-chart vzf-line${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(excluded) + [...zeroNotes, ...outside].map((note) => ` — ${note}`).join('') + crowded + (dateWords ? ` — ${dateWords}` : '')}
+        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + tickWords('x', kind === 'numbers' ? props.tickFormat?.x : undefined, drawX ? xAxisTicks : []) + tickWords('y', props.tickFormat?.y, drawY ? yTicks : []) + excludedNote(excluded) + [...zeroNotes, ...outside].map((note) => ` — ${note}`).join('') + crowded + (dateWords ? ` — ${dateWords}` : '')}
         {...handlers}
       >
         {dateWords && <DateOrderNotes layout={dateLayout} left={pad.l} top={margin.t} />}
@@ -913,7 +914,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
               ))}
             {s.points.map((p) => (
               <circle key={p.key} className={`vzf-line-dot${outlineOf(p)}`} cx={xOf(p.at)} cy={y(p.mean)} r={3.5} fill={seriesColor(s.name)}>
-                <title>{`${nameOf(p.key)}${s.name ? ' · ' + s.name : ''} · mean ${yLabel} ${Math.round(p.mean * 100) / 100} (${p.n} row${p.n === 1 ? '' : 's'})`}</title>
+                <title>{`${nameOf(p.key)}${s.name ? ' · ' + s.name : ''} · mean ${yLabel} ${props.tickFormat?.y?.(p.mean) ?? Math.round(p.mean * 100) / 100} (${p.n} row${p.n === 1 ? '' : 's'})`}</title>
               </circle>
             ))}
           </g>

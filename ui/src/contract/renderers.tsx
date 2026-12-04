@@ -53,6 +53,7 @@
  *     cannot drift from the charts it wraps.
  */
 
+import type { NumericAxisOptions } from '../primitives/numberFormat.js';
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
@@ -191,7 +192,7 @@ function plainView(state: RenderState, handshake: HostHandshake, kind: FrameChar
 
 // ── scatter ────────────────────────────────────────────────────────────────────
 
-export interface ScatterRendererOptions {
+export interface ScatterRendererOptions extends NumericAxisOptions {
   /** The row field carrying a stable point id. Default `'id'`. */
   readonly idField?: string;
   readonly colorOf?: (category: string | undefined) => string;
@@ -229,6 +230,7 @@ function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Element {
   }));
   return (
     <VizScatter
+      tickFormat={options.tickFormat}
       viewId={d.viewId}
       data={data}
       xField={x}
@@ -249,7 +251,7 @@ function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Element {
 
 // ── line ───────────────────────────────────────────────────────────────────────
 
-export interface LineRendererOptions {
+export interface LineRendererOptions extends NumericAxisOptions {
   readonly colorOf?: (series: string | undefined) => string;
 }
 
@@ -355,6 +357,7 @@ function lineMark(d: MarkDraw, options: LineRendererOptions): JSX.Element {
   }));
   return (
     <VizLine
+      tickFormat={options.tickFormat}
       viewId={d.viewId}
       data={data}
       dateOrder={d.dateOrderOnFrame ? false : foldedDateOrder(d.frame, 'x')}
@@ -499,7 +502,7 @@ export function histogramRenderer(options: HistogramRendererOptions = {}): Rende
 
 // ── heatmap ────────────────────────────────────────────────────────────────────
 
-export interface HeatmapRendererOptions {
+export interface HeatmapRendererOptions extends NumericAxisOptions {
   /** The row field carrying the HOST-computed lower x edge. Default `'x0'`. */
   readonly x0Field?: string;
   /** The row field carrying the HOST-computed upper x edge. Default `'x1'`. */
@@ -549,6 +552,7 @@ export function heatmapRenderer(options: HeatmapRendererOptions = {}): Renderer 
       }));
       return (
         <VizHeatmap
+          tickFormat={options.tickFormat}
           viewId={handshake.viewId}
           data={data}
           xField={xField}
@@ -567,7 +571,7 @@ export function heatmapRenderer(options: HeatmapRendererOptions = {}): Renderer 
 
 // ── box plot ───────────────────────────────────────────────────────────────────
 
-export interface BoxPlotRendererOptions {
+export interface BoxPlotRendererOptions extends NumericAxisOptions {
   /** The row field carrying the category label. Default `'category'`. */
   readonly categoryField?: string;
   /** The unit word for tooltips. Default `'rows'`. */
@@ -628,6 +632,7 @@ function boxPlotMark(d: MarkDraw, options: BoxPlotRendererOptions): JSX.Element 
   }));
   return (
     <VizBoxPlot
+      tickFormat={options.tickFormat}
       viewId={d.viewId}
       data={data}
       xField={xField}
@@ -1070,7 +1075,7 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
  * the same defaults the single-mark renderers use, in one bag so a spec can be
  * handed straight to whichever mark the kind names.
  */
-export interface LayeredLayerSpec {
+export interface LayeredLayerSpec extends NumericAxisOptions {
   /** The def's `chartKind`. A kind no frame can draw (map, network, heatmap, table) is REFUSED in words, never dropped. */
   readonly kind: string;
   /** point: the row field carrying a stable id. Default `'id'`. */
@@ -1090,7 +1095,7 @@ export interface LayeredLayerSpec {
   readonly colorOf?: (name: string | undefined) => string;
 }
 
-export interface LayeredRendererOptions {
+export interface LayeredRendererOptions extends NumericAxisOptions {
   /** Per layerId, its mark. A layer with no entry is REFUSED in words — a frame cannot guess what a table should be drawn as. */
   readonly layers?: Readonly<Record<string, LayeredLayerSpec>>;
   /** The merged x axis's label. Default: the field every layer binding that channel agrees on, or none. */
@@ -2016,12 +2021,13 @@ function channelLabel(framed: readonly FramedLayer[], channels: readonly string[
 }
 
 /** Draw one layer with the mark its kind names — the ONE place a framed kind becomes a chart. */
-function layerMark(f: FramedLayer, draw: MarkDraw): JSX.Element {
-  if (f.kind === 'line') return lineMark(draw, f.spec);
-  if (f.kind === 'bar') return barMark(draw, f.spec);
-  if (f.kind === 'point') return pointMark(draw, f.spec);
-  if (f.kind === 'histogram') return histogramMark(draw, f.spec);
-  return boxPlotMark(draw, f.spec); // 'boxplot' — the list is closed by FrameChartKind
+function layerMark(f: FramedLayer, draw: MarkDraw, tickFormat?: NumericAxisOptions['tickFormat']): JSX.Element {
+  const options = tickFormat ? { ...f.spec, tickFormat: { ...tickFormat, ...f.spec.tickFormat } } : f.spec;
+  if (f.kind === 'line') return lineMark(draw, options);
+  if (f.kind === 'bar') return barMark(draw, options);
+  if (f.kind === 'point') return pointMark(draw, options);
+  if (f.kind === 'histogram') return histogramMark(draw, options);
+  return boxPlotMark(draw, options); // 'boxplot' — the list is closed by FrameChartKind
 }
 
 /** A stack this renderer will not draw, said in words in the space the frame would have filled (the `layersRefusal` grammar). */
@@ -2111,6 +2117,7 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
       const words = frameWords(framed, frame);
       return (
         <VizFrame
+          tickFormat={options.tickFormat}
           layers={framed.map((f) => ({
             layerId: f.layer.layerId,
             kind: f.kind,
@@ -2136,7 +2143,7 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
                 ...(draw.axisSide === undefined ? {} : { axisSide: draw.axisSide }),
                 // the ink of this layer's scale, when the frame decided there are two of them (law 4)
                 ...(draw.scaleHue === undefined ? {} : { scaleHue: draw.scaleHue }),
-              }),
+              }, options.tickFormat),
           }))}
           dateOrderNotes={frameDateOrderNotes(framed, frame)}
           domain={frameChartDomain(framed, frame, categories)}

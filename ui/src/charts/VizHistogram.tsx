@@ -41,6 +41,8 @@
  * epoch (`epochOf` — an unparseable edge's bucket is SKIPPED, never guessed)
  * and emitted through the one documented numeric-tuple cast.
  */
+import { binEdgeTicks } from './binEdgeTicks.js';
+import { edgeText, type NumericAxisOptions } from '../primitives/numberFormat.js';
 import { useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
@@ -59,7 +61,7 @@ import { EncodingPicker } from './EncodingPicker.js';
 
 export type { HistogramBinDatum } from './histogramBins.js';
 
-export interface VizHistogramProps {
+export interface VizHistogramProps extends NumericAxisOptions {
   /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   readonly viewId?: string;
@@ -232,19 +234,8 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // a stepped label that would crowd it is dropped instead (stepping already
   // spaces the stepped labels ≥ labelW apart, so the final edge is the one
   // remaining collision to guard).
-  const edges: { pos: number; label: string }[] = [];
-  if (geoms.length > 0) {
-    const labelW = typeof geoms[0]!.x0 === 'string' ? 68 : 44; // date labels are wider than numbers
-    const fit = Math.max(2, Math.floor((width - PAD.l - PAD.r) / labelW));
-    const step = Math.max(1, Math.ceil((geoms.length + 1) / fit));
-    const last = geoms[geoms.length - 1]!;
-    for (let i = 0; i < geoms.length; i += step) {
-      if (Math.abs(x(geoms[i]!.p0) - x(last.p1)) < labelW) continue; // would collide with the final edge label
-      edges.push({ pos: geoms[i]!.p0, label: edgeLabel(geoms[i]!.x0) });
-    }
-    edges.push({ pos: last.p1, label: edgeLabel(last.x1) });
-  }
-
+  const xText = (v: number | string) => edgeText(v, props.tickFormat?.x, edgeLabel);
+  const edges = binEdgeTicks(geoms, x, width - PAD.l - PAD.r, xText, props.tickFormat?.x);
   return (
     <>
       <svg
@@ -264,7 +255,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
           const h = (g.count / max) * plot;
           const barY = plotBottom - h;
           const sel = isSelected(g);
-          const range = `${edgeLabel(g.x0)}–${edgeLabel(g.x1)}`;
+          const range = `${xText(g.x0)}–${xText(g.x1)}`;
           const { share, label: shareLabel } = hl.parts[i]!;
           const said = countWords(share, g.count, countLabel);
           return (

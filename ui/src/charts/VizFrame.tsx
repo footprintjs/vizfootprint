@@ -57,6 +57,7 @@
  * and the alternative is six charts that can only be drawn inside a frame.
  * The pointer law that follows is in styles.css at `.vzf-frame-layer`.
  */
+import { tickWords, type NumberFormat, type NumericAxisOptions } from '../primitives/numberFormat.js';
 import { dateOrderLayout, DateOrderNotes, DateOrderRefusal, type DateOrderNote } from '../dateOrder/index.js';
 import { fitTick } from './tickFit.js';
 import { PAD as LINE_PAD } from './VizLine.js';
@@ -193,7 +194,7 @@ export interface FrameAxis {
   readonly label?: string;
 }
 
-export interface VizFrameProps {
+export interface VizFrameProps extends NumericAxisOptions {
   /** Date-order words in their own band, independent of the two-scale caption. */
   readonly dateOrderNotes?: readonly DateOrderNote[];
   /** The layers in DECLARATION order: first = bottom, and the order they are painted in. */
@@ -305,7 +306,7 @@ function drawnSpan(layers: readonly VizFrameLayer[], channel: 'x' | 'y'): DrawnS
  * (`scaleFor`, which is the one owner of that clamp) rather than the raw pair,
  * so the guide labels the span the layers' marks were actually placed on.
  */
-function spanTicks(scale: FrameAxis['scale'], span: readonly [number, number] | undefined, drawn: DrawnSpan, from: number, to: number, kind: ScaleKind | undefined, along: 'width' | 'height', bounds?: LabelEdges): readonly AxisTick[] {
+function spanTicks(scale: FrameAxis['scale'], span: readonly [number, number] | undefined, drawn: DrawnSpan, from: number, to: number, kind: ScaleKind | undefined, along: 'width' | 'height', bounds?: LabelEdges, format?: NumberFormat): readonly AxisTick[] {
   if (span === undefined || !Number.isFinite(span[0]) || !Number.isFinite(span[1])) return [];
   // THE SPAN THE LAYERS DRAW ON (`drawnSpan`). The guide used to tick the raw pair, so on a constant
   // column its tick stood at the plot's edge while the mark stood in the middle.
@@ -316,8 +317,8 @@ function spanTicks(scale: FrameAxis['scale'], span: readonly [number, number] | 
     scale === 'temporal'
       ? ticksThatFit(said(ticks(lo, hi, FRAME_TICK_STEPS), (value) => dayOf(new Date(value).toISOString())), at, along, bounds)
       : kind === 'log'
-        ? ticksThatFit(said(logTicks(at.domain[0], at.domain[1], FRAME_TICK_STEPS + 1), logTickLabel), at, along, bounds)
-        : roundTicksThatFit(lo, hi, FRAME_TICK_TARGET, at, along, bounds);
+        ? ticksThatFit(said(logTicks(at.domain[0], at.domain[1], FRAME_TICK_STEPS + 1), format ?? logTickLabel), at, along, bounds)
+        : roundTicksThatFit(lo, hi, FRAME_TICK_TARGET, at, along, bounds, format);
   return placeTicks(fitted, at);
 }
 
@@ -346,8 +347,8 @@ function bandTicks(categories: readonly string[] | undefined, from: number, to: 
  * categorical Y is given none, and draws its line and no ticks rather than the
  * x's names down its side.
  */
-function axisTicks(axis: FrameAxis, categories: readonly string[] | undefined, span: readonly [number, number] | undefined, drawn: DrawnSpan, from: number, to: number, room: number, kind: ScaleKind | undefined, along: 'width' | 'height', bounds?: LabelEdges): readonly AxisTick[] {
-  return axis.scale === 'categorical' ? bandTicks(categories, from, to, room) : spanTicks(axis.scale, span, drawn, from, to, kind, along, bounds);
+function axisTicks(axis: FrameAxis, categories: readonly string[] | undefined, span: readonly [number, number] | undefined, drawn: DrawnSpan, from: number, to: number, room: number, kind: ScaleKind | undefined, along: 'width' | 'height', bounds?: LabelEdges, format?: NumberFormat): readonly AxisTick[] {
+  return axis.scale === 'categorical' ? bandTicks(categories, from, to, room) : spanTicks(axis.scale, span, drawn, from, to, kind, along, bounds, format);
 }
 
 /**
@@ -397,14 +398,13 @@ function FrameGuide(props: { readonly frame: VizFrameProps; readonly plot: Frame
   const domain = frame.domain ?? {};
   const zeroNotes = zeroGuideNotes(zeroes.x, zeroes.y);
   const room = Math.max(0, floor - plot.bottom - TICK_SLANT_DROP - (frame.x?.label === undefined ? 0 : AXIS_LABEL_ROOM));
-  // the drawing's two edges: a level x label stays between them, and a y label is squeezed into the room it has
   const bounds: LabelEdges = [0, props.width];
-  // x runs left→right; y runs bottom→top (a value grows upwards), which is the only difference between them
-  const xTicks = frame.x === undefined ? [] : axisTicks(frame.x, domain.categories, domain.x, drawnSpan(frame.layers, 'x'), plot.left, plot.right, room, curveOf(frame.x, domain.transform?.x), 'width', bounds);
-  const yTicks = frame.y === undefined ? [] : axisTicks(frame.y, undefined, domain.y, drawnSpan(frame.layers, 'y'), plot.bottom, plot.top, 0, curveOf(frame.y, domain.transform?.y), 'height');
+  const xTicks = frame.x === undefined ? [] : axisTicks(frame.x, domain.categories, domain.x, drawnSpan(frame.layers, 'x'), plot.left, plot.right, room, curveOf(frame.x, domain.transform?.x), 'width', bounds, frame.tickFormat?.x);
+  const yTicks = frame.y === undefined ? [] : axisTicks(frame.y, undefined, domain.y, drawnSpan(frame.layers, 'y'), plot.bottom, plot.top, 0, curveOf(frame.y, domain.transform?.y), 'height', undefined, frame.tickFormat?.y);
+  const words = tickWords('x', frame.x?.scale === 'quantitative' ? frame.tickFormat?.x : undefined, xTicks)
+    + tickWords('y', frame.y?.scale === 'quantitative' ? frame.tickFormat?.y : undefined, yTicks);
   return (
-    <svg className="vzf-chart vzf-frame-guide" viewBox={`0 0 ${props.width} ${props.height}`} aria-hidden="true">
-      {/* the two axes (`Axis`, the one part every chart's axis is drawn by), under the zero guides */}
+    <svg className="vzf-chart vzf-frame-guide" viewBox={`0 0 ${props.width} ${props.height}`} aria-hidden={words ? undefined : true} role={words ? 'img' : undefined} aria-label={words ? words.slice(3) : undefined}>
       {frame.x !== undefined && <Axis orient="bottom" ticks={xTicks} at={plot.bottom} range={[plot.left, plot.right]} labelBounds={bounds} />}
       {frame.y !== undefined && <Axis orient="left" ticks={yTicks} at={plot.left} range={[plot.top, plot.bottom]} labelBounds={bounds} />}
       {/* the zero guides of the axes the FRAME draws — furniture inside the plot, no tick and no label */}

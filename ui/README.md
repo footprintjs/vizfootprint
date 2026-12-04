@@ -1404,3 +1404,5 @@ the note. See `dateOrder/` for the one model, feature door and word-only compone
 The adapter and warning share `primitives/lineCell.ts`'s numeric-cell discriminator, so mixed numeric axes do not acquire a date warning.
 
 Date-order notes in a stack count occurrences read across its binding layers, not unique table cells. The full basis remains accessible when a small chart uses a compact note; selection consequences are limited to line date intervals. Plain bar, histogram, heat map, box plot and scatter views still omit folded date-order facts.
+
+Numeric tick labels can carry units, for example `scatterRenderer({ tickFormat: { x: n => n + ' ps' } })`. The renderer places each point at its original number. Tables accept per-column text and CSS classes while sorting and selecting the original values. See the [renderer options](src/contract/README.md#numeric-tick-labels-and-table-cells).

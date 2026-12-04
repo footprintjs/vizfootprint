@@ -1,7 +1,8 @@
 import { VizTable, type TableRow } from '../charts/VizTable.js';
 import type { HostHandshake, RenderState } from './types.js';
+import type { TableDisplayOptions } from '../charts/tableDisplay.js';
 
-export interface TableRendererOptions {
+export interface TableRendererOptions extends TableDisplayOptions {
   /** Which fields to render, in order — the host knows its data shape. */
   readonly columns: readonly string[];
   /** The field a row click selects by. Default `'id'`. */
@@ -18,6 +19,8 @@ export function tableMark(state: RenderState, handshake: HostHandshake, options:
       columns={options.columns}
       idField={options.idField}
       labels={options.labels}
+      columnDisplay={options.columnDisplay}
+      rowClassName={options.rowClassName}
       selection={state.selection}
       width={state.size.width}
       height={state.size.height}

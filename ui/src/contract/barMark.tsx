@@ -1,10 +1,11 @@
 import { boundField } from '../charts/binding.js';
+import type { NumericAxisOptions } from '../primitives/numberFormat.js';
 import { VizBar } from '../charts/VizBar.js';
 import type { MarkDraw } from './markDraw.js';
 import { num } from './rowValues.js';
 import { namedField, sentCount } from '../charts/share/index.js';
 
-export interface BarRendererOptions {
+export interface BarRendererOptions extends NumericAxisOptions {
   /** The row field carrying the HOST-aggregated count. Default `'count'`. */
   readonly countField?: string;
   /**
@@ -39,6 +40,7 @@ export function barMark(d: MarkDraw, options: BarRendererOptions): JSX.Element {
   });
   return (
     <VizBar
+      tickFormat={options.tickFormat}
       viewId={d.viewId}
       data={data}
       highlight={highlight}

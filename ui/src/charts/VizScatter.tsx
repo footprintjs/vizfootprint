@@ -24,6 +24,7 @@
  * `AxisLabel`/`useReencodePicker` (the re-encode seam) — the same pieces a
  * consumer-built chart gets.
  */
+import { tickWords, type NumericAxisOptions } from '../primitives/numberFormat.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderRow, RenderSelection } from '../contract/types.js';
@@ -57,7 +58,7 @@ export interface RegressionGeom {
   readonly domain: readonly [number, number];
 }
 
-export interface VizScatterProps {
+export interface VizScatterProps extends NumericAxisOptions {
   /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   readonly viewId?: string;
@@ -226,9 +227,9 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // (`roundTicksThatFit`), a logarithmic one keeps the decades that fit (`ticksThatFit`). An x label
   // stays inside the drawing's two edges (`Axis`).
   const edges = [0, width] as const;
-  const logTicksOf = (lo: number, hi: number): RoundTick[] => logTicks(lo, hi, 5).map((value) => ({ value, label: logTickLabel(value) }));
-  const xTicks: readonly RoundTick[] = xKind === 'log' ? ticksThatFit(logTicksOf(x.domain[0], x.domain[1]), x, 'width', edges) : roundTicksThatFit(xlo, xhi, 5, x, 'width', edges);
-  const yTicks: readonly RoundTick[] = yKind === 'log' ? ticksThatFit(logTicksOf(y.domain[0], y.domain[1]), y, 'height') : roundTicksThatFit(ylo, yhi, 5, y, 'height');
+  const logTicksOf = (lo: number, hi: number, format = logTickLabel): RoundTick[] => logTicks(lo, hi, 5).map((value) => ({ value, label: format(value) }));
+  const xTicks: readonly RoundTick[] = xKind === 'log' ? ticksThatFit(logTicksOf(x.domain[0], x.domain[1], props.tickFormat?.x), x, 'width', edges) : roundTicksThatFit(xlo, xhi, 5, x, 'width', edges, props.tickFormat?.x);
+  const yTicks: readonly RoundTick[] = yKind === 'log' ? ticksThatFit(logTicksOf(y.domain[0], y.domain[1], props.tickFormat?.y), y, 'height') : roundTicksThatFit(ylo, yhi, 5, y, 'height', undefined, props.tickFormat?.y);
 
   // ZERO IS A PLACE ON THE AXIS (law 12): one line inside the plot where a signed scale crosses zero,
   // drawn whenever the chart was TOLD to — a Ramachandran plot's φ and ψ both ask for one.
@@ -266,7 +267,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         className={`vzf-chart vzf-scatter${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + excludedNote(excluded) + [...zeroNotes, ...outside].map((note) => ` — ${note}`).join('')}
+        aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + tickWords('x', props.tickFormat?.x, drawX ? xTicks : []) + tickWords('y', props.tickFormat?.y, drawY ? yTicks : []) + excludedNote(excluded) + [...zeroNotes, ...outside].map((note) => ` — ${note}`).join('')}
         {...handlers}
       >
         {/* the axes (`Axis`, the one part every chart's axis is drawn by) — absent while the FRAME draws
@@ -305,7 +306,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
               r={4}
               fill={colorOf ? colorOf(d.category) : markInk}
             >
-              <title>{`${d.id}${d.category ? ' · ' + d.category : ''} · ${xLabel} ${d.x} · ${yLabel} ${d.y}`}</title>
+              <title>{`${d.id}${d.category ? ' · ' + d.category : ''} · ${xLabel} ${props.tickFormat?.x?.(d.x) ?? d.x} · ${yLabel} ${props.tickFormat?.y?.(d.y) ?? d.y}`}</title>
             </circle>
           );
         })}

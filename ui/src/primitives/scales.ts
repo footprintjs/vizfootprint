@@ -893,16 +893,18 @@ export function labelsFit(ticks: readonly RoundTick[], place: (value: number) =>
  *
  * Under 1 and 2 zero, a multiple of every step, is never the label that goes.
  */
-export function roundTicksThatFit(lo: number, hi: number, target: number, place: (value: number) => number, along: 'width' | 'height', edges?: LabelEdges): readonly RoundTick[] {
+export function roundTicksThatFit(lo: number, hi: number, target: number, place: (value: number) => number, along: 'width' | 'height', edges?: LabelEdges, format?: (value: number) => string): readonly RoundTick[] {
   const most = Number.isFinite(target) ? Math.min(MAX_TICKS, Math.max(1, Math.floor(target))) : target > 0 ? MAX_TICKS : 1;
+  const label = (ticks: readonly RoundTick[]) => format ? ticks.map(tick => ({ value: tick.value, label: format(tick.value) })) : ticks;
   let finest: readonly RoundTick[] | undefined;
   for (let count = most; count >= 1; count--) {
-    const ticks = roundRun(lo, hi, count);
-    if (ticks === undefined) continue;
+    const run = roundRun(lo, hi, count);
+    if (run === undefined) continue;
+    const ticks = label(run);
     finest ??= ticks;
     if (ticks.length >= 2 && labelsFit(ticks, place, along, edges)) return ticks;
   }
-  if (finest === undefined) return roundTicks(lo, hi, most);
+  if (finest === undefined) return label(roundTicks(lo, hi, most));
   if (finest.length < 3) return finest;
   // which multiple of the step each tick is: the step is the distance between two neighbours
   const step = finest[1]!.value - finest[0]!.value;

@@ -43,6 +43,7 @@
  * guesses a "sane" column count; that restraint lives at the call site,
  * where the actual data shape is known.
  */
+import { addClass, cellText, displayFor, type TableDisplayOptions } from './tableDisplay.js';
 import { useMemo, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
@@ -63,7 +64,7 @@ export interface TableSortState {
   readonly dir: SortDirection;
 }
 
-export interface VizTableProps {
+export interface VizTableProps extends TableDisplayOptions {
   /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   readonly viewId?: string;
@@ -104,11 +105,6 @@ function sortRows(data: readonly TableRow[], sort: TableSortState | null): reado
   if (!sort) return data;
   const dir = sort.dir === 'asc' ? 1 : -1;
   return [...data].sort((a, b) => dir * compareCell(a[sort.field], b[sort.field]));
-}
-
-/** A cell's display text — nullish reads as an honest em-dash, never a blank that could be misread as an empty string. */
-function formatCell(value: unknown): string {
-  return value === null || value === undefined ? '—' : String(value);
 }
 
 export function VizTable(props: VizTableProps): JSX.Element {
@@ -225,7 +221,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
                   return (
                     <tr
                       key={id}
-                      className={`vzf-table-row${markClass(id, set)}${dimClass(isKept)}`}
+                      className={addClass(`vzf-table-row${markClass(id, set)}${dimClass(isKept)}`, props.rowClassName?.(row))}
                       tabIndex={0}
                       aria-selected={isSelected && !set.exclude}
                       aria-label={`row ${id}${isSelected ? (set.exclude ? ' excluded' : ' selected') : ''}`}
@@ -234,9 +230,10 @@ export function VizTable(props: VizTableProps): JSX.Element {
                     >
                       {columns.map((field) => {
                         const value = row[field];
+                        const display = displayFor(props.columnDisplay, field);
                         return (
-                          <td key={field} className={typeof value === 'number' ? 'vzf-mono' : undefined}>
-                            {formatCell(value)}
+                          <td key={field} className={addClass(typeof value === 'number' ? 'vzf-mono' : undefined, display?.className?.(value, row))}>
+                            {cellText(value, row, display)}
                           </td>
                         );
                       })}
