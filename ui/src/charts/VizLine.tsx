@@ -126,6 +126,7 @@
  * What a narrow slot cannot promise is WHICH slot a press lands in, and that
  * the chart says out loud (`crowdedMarksNote`) instead of pretending.
  */
+import { drawYTarget } from '../primitives/yTarget.js';
 import { useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
@@ -886,6 +887,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const showLegend = series.length >= 2;
   if (dateLayout.height > 0 && bottom - top < MIN_PLOT) return <DateOrderRefusal words={[dateWords]} />;
 
+  const target = drawYTarget(props.domain?.yTarget, y.domain, y, pad.l, width - pad.r);
+
   return (
     <>
       <svg
@@ -893,7 +896,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         className={`vzf-chart vzf-line${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(excluded) + [...zeroNotes, ...outside].map((note) => ` — ${note}`).join('') + crowded + (dateWords ? ` — ${dateWords}` : '')}
+        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(excluded) + [...zeroNotes, ...outside].map((note) => ` — ${note}`).join('') + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words}
         {...handlers}
       >
         {dateWords && <DateOrderNotes layout={dateLayout} left={pad.l} top={margin.t} />}
@@ -986,6 +989,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
             {note}
           </text>
         ))}
+        {target.mark}
       </svg>
       <EncodingPicker
         open={pickerChannel !== null}

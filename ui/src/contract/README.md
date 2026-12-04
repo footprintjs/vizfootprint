@@ -1598,3 +1598,15 @@ composer; a separate band keeps the existing notes readable.
 `chartKindOptions.test.ts` checks the agent’s chart discovery listing against these factory signatures. Adding a field to a factory also makes it discoverable when its name and requiredness are added to the [catalog](../../../src/agent/chartKinds/README.md).
 
 `chartKindBrush.test.mjs` drags the stock scatter, point and line against typed dashboard columns and compares the session outcome with the agent’s brush listing. For example, a date line sends date-string endpoints that the session accepts.
+
+### A reference on the y axis
+
+Declare a threshold with `frame: { y: { target: { value: 80, label: 'Service goal' } } }`.
+For a band, use `{ range: [65, 80], label: 'Operating range' }` as the target.
+On a layered frame, include the usual `mode`. A shared y draws one reference.
+For an independent y, name the owning layer, for example
+`y: { mode: 'independent', target: { layerId: 'rate', value: 80, label: 'Goal' } }`.
+The named mark uses its own scale, including logarithmic placement. Only the
+part inside the plot is painted. Its accessible name gives the original value
+or range and says when it is outside the axis or only partly visible. Targets
+leave the axis extent and pointer and keyboard controls in the hands of the chart.

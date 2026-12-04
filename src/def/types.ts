@@ -23,6 +23,7 @@
  * model-supplied code string.
  */
 
+import type { YTarget } from './yTarget.js';
 import type { Actor, Cause } from '../cause/index.js';
 import type { RefreshRecord } from './buildDashboard.js';
 import type { EmissionKind, LinkDecl, LinkDefault, LinkGraph } from '../links/types.js';
@@ -536,6 +537,7 @@ export type ChannelResolution =
        * — and the one thing that always holds both is the chart.
        */
       readonly zeroGuide?: boolean;
+      readonly target?: YTarget;
       /**
        * WHAT THE QUANTITY CAN BE — the extent this axis is read on, declared
        * rather than folded. `[-180, 180]` for a backbone torsion angle,
@@ -590,6 +592,7 @@ export type ChannelResolution =
       readonly transform?: 'linear' | 'log';
       /** A line where this channel crosses zero — each layer's own scale is still an AXIS, so it is said here too (see the shared arm). Default: no line. */
       readonly zeroGuide?: boolean;
+      readonly target?: YTarget;
     }
   | {
       /**
@@ -612,6 +615,7 @@ export type ChannelResolution =
       readonly zero?: boolean;
       readonly transform?: 'linear' | 'log';
       readonly zeroGuide?: boolean;
+      readonly target?: YTarget;
       /** What the quantity CAN be, on a view with no layers — see the shared arm. A plain Ramachandran scatter is the figure that asked for it. */
       readonly bounds?: readonly [number, number];
     };
