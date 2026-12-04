@@ -10,6 +10,7 @@
  * silently dropped and never invented — so the caller can refuse the words
  * or ask again. The words themselves stay as typed; the refs ride beside them.
  */
+import { createMentionReader } from './mentionReader.js';
 import type { ProseRef } from './types.js';
 
 /**
@@ -42,26 +43,6 @@ export interface Mentions {
   readonly unresolved: readonly UnresolvedMention[];
 }
 
-/**
- * `#id`, `@[name]`, `@name` — in that order, left to right, never overlapping.
- * A marker inside a word is plain text (`issue#12`, `me@example.com`): a
- * mention starts at a word boundary, so ordinary prose never turns into a
- * link the writer did not mean. The BARE form also stops at a quote or an
- * apostrophe, straight or curly, so `"@coastal"` and `@coastal's` link
- * `coastal` instead of refusing the whole save on a name nobody typed; a name
- * that really carries one is written bracketed, `@[it's mine]`.
- */
-const MENTION = /(?<![\p{L}\p{N}_])(?:#([A-Za-z0-9_-]+)|@\[([^\]\n]+)\]|@([^\s@#\[\],.;:!?()'"\u2019\u201c\u201d]+))/gu;
-
-/** The same grammar anchored at one position: a typed link's target is one mention, read where its parenthesis opens (`./link.ts`). */
-const MENTION_AT = new RegExp(MENTION.source, 'uy');
-
-/** The mention that starts exactly at `index` of `text`, or undefined. The boundary before it is read in `text` itself. */
-export function mentionAt(text: string, index: number): RegExpExecArray | undefined {
-  MENTION_AT.lastIndex = index;
-  return MENTION_AT.exec(text) ?? undefined;
-}
-
 /** What one mention points at: the target a ref carries (with its label), or the sentence that says why it points at nothing. */
 export type MentionTarget = { readonly target: Omit<ProseRef, 'span'> } | { readonly sentence: string };
 
@@ -84,7 +65,13 @@ export function resolveMention(m: RegExpMatchArray, world: MentionWorld): Mentio
 export function mentionsToRefs(text: string, world: MentionWorld): Mentions {
   const refs: ProseRef[] = [];
   const unresolved: UnresolvedMention[] = [];
-  for (const m of text.matchAll(MENTION)) {
+  const read = createMentionReader(text);
+  const markers = /[@#]/g;
+  let marker: RegExpExecArray | null;
+  while ((marker = markers.exec(text)) !== null) {
+    const m = read(marker.index);
+    if (m === undefined) continue;
+    markers.lastIndex = m.index + m[0].length;
     const span: [number, number] = [m.index, m.index + m[0].length];
     const resolved = resolveMention(m, world);
     if ('target' in resolved) refs.push({ span, ...resolved.target });

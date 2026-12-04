@@ -3,7 +3,7 @@
  *
  * A person types `[words](target)`, where the target is one mention the
  * mention grammar already reads (`#s12`, `@[Formal wear]`, `@coastal`:
- * `./mentions.ts`). The notation is INPUT only: on save the words stay in the
+ * `./mentionReader.ts`). The notation is INPUT only: on save the words stay in the
  * text and the brackets and the target leave it, and one ref spans the words
  * with that target, exactly the shape an agent stores. A bare mention keeps
  * working as before and still spans itself.
@@ -36,7 +36,8 @@
  * as the prose door does.
  */
 import { quoted } from '../agent/quoted.js';
-import { mentionAt, resolveMention } from './mentions.js';
+import { createMentionReader, mentionAt, type ReadMention } from './mentionReader.js';
+import { resolveMention } from './mentions.js';
 import type { MentionWorld } from './mentions.js';
 import type { ProseRef } from './types.js';
 
@@ -78,7 +79,7 @@ const LINE_BREAK = /[\n\r]/;
 const WORD_ESCAPES: ReadonlySet<string | undefined> = new Set(['[', ']', '\\', '#', '@']);
 
 /** A link `[words](target)` that opens at `start`, or undefined when the whole form is not there. */
-function linkAt(typed: string, start: number): { readonly words: string; readonly mention: RegExpExecArray; readonly end: number } | undefined {
+function linkAt(typed: string, start: number, read: ReadMention): { readonly words: string; readonly mention: RegExpExecArray; readonly end: number } | undefined {
   let words = '';
   let at = start + 1;
   for (; at < typed.length && typed[at] !== ']'; at++) {
@@ -91,7 +92,7 @@ function linkAt(typed: string, start: number): { readonly words: string; readonl
     else words += ch;
   }
   if (at >= typed.length || words.length === 0 || typed[at + 1] !== '(') return undefined;
-  const mention = mentionAt(typed, at + 2);
+  const mention = read(at + 2);
   if (mention === undefined || typed[at + 2 + mention[0].length] !== ')') return undefined;
   return { words, mention, end: at + 3 + mention[0].length };
 }
@@ -102,8 +103,8 @@ function linkAt(typed: string, start: number): { readonly words: string; readonl
  * of backslashes belongs to the escape (`@coastal\[` is the mention
  * `@coastal` and a literal bracket), and a name left empty is no mention.
  */
-function bareMentionAt(typed: string, at: number): string | undefined {
-  const m = mentionAt(typed, at);
+function bareMentionAt(typed: string, at: number, read: ReadMention): string | undefined {
+  const m = read(at);
   if (m === undefined || m[3] === undefined || !ESCAPES.has(typed[at + m[0].length])) return m?.[0];
   const kept = m[0].replace(/\\+$/, '');
   return kept.length > 1 ? kept : undefined;
@@ -116,6 +117,7 @@ const ESCAPES: ReadonlySet<string | undefined> = new Set(['[', '#', '@']);
 export function readLinks(typed: string): TypedText {
   let text = '';
   const pieces: TypedPiece[] = [];
+  const read = createMentionReader(typed);
   let at = 0;
   while (at < typed.length) {
     const ch = typed[at]!;
@@ -138,7 +140,7 @@ export function readLinks(typed: string): TypedText {
       continue;
     }
     if (ch === '[') {
-      const link = linkAt(typed, at);
+      const link = linkAt(typed, at, read);
       if (link === undefined) {
         text += '[';
         at++;
@@ -149,7 +151,7 @@ export function readLinks(typed: string): TypedText {
       at = link.end;
       continue;
     }
-    const mention = bareMentionAt(typed, at);
+    const mention = bareMentionAt(typed, at, read);
     if (mention !== undefined) {
       pieces.push({ span: [text.length, text.length + mention.length], form: 'mention', mention, at });
       text += mention;

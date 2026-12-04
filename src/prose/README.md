@@ -56,6 +56,8 @@ parseLinks('[3 orders](#s12) came', world)
 // { text: '3 orders came', links: [{ form: 'link', words: '3 orders', ref: { span: [0, 8], commit: 's12', label: '…' } }] }
 ```
 
+While a name such as `@[Formal wear` is being typed, the note reader remembers how far along that line a bracket can close. The unfinished name stays plain text and other mentions on the line can still resolve. Both the note editor and `mentionsToRefs` use this rule.
+
 The grammar, small and closed:
 - Words are one or more characters with no line break and no unescaped `[` or `]`. Inside them a backslash before `[`, `]`, `\`, `#` or `@` stands for that character.
 - Outside a link, a backslash escapes the three characters that can start something: `[`, `#` and `@`. So `\[` is a literal bracket and `\#1` is the words `#1`, never a mention. A run of backslashes before one of them is halved. This is the CommonMark reading, kept to the characters the notation needs: without it, words ending in a backslash right before a link could not be written back, and a mention-shaped word could not stay plain. A backslash anywhere else is itself.
@@ -132,7 +134,7 @@ See the build order on the Interaction Grammar page.
 
 ## Files
 
-`types.ts` the vocabulary · `mentions.ts` the mention grammar and its one resolver · `link.ts` typed links: the reader, `parseLinks`, `unparseLinks` · `linkClaim.ts` a link's one number and how a claim follows an edit · `claim.ts` a ref's claim, its check, the digit rule and the door's whole rule for a stored claim (`storedClaimReadable`) · `claimDoor.ts` the claim's door rules · `sentences.ts` templates · `validate.ts` the validator, both doors · `status.ts` staleness, the construction line, and the served checks
+`types.ts` the vocabulary · `mentionReader.ts` the shared grammar and per-note reader · `mentions.ts` the resolver and ordered refs · `link.ts` typed links: the reader, `parseLinks`, `unparseLinks` · `linkClaim.ts` a link's one number and how a claim follows an edit · `claim.ts` a ref's claim, its check, the digit rule and the door's whole rule for a stored claim (`storedClaimReadable`) · `claimDoor.ts` the claim's door rules · `sentences.ts` templates · `validate.ts` the validator, both doors · `status.ts` staleness, the construction line, and the served checks
 
 ## Shipped after the first cut
 
