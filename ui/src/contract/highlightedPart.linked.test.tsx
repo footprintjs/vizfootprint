@@ -55,7 +55,7 @@ const SIZE = { width: 480, height: 340 };
 /** A highlight reaches this view from another: the one thing a host asks before it sends the field. */
 const highlighted = (selection: RenderSelection): boolean => [...selection.clauses].some(([from, clause]) => from !== selection.selfClauseId && clause.response === 'highlight');
 
-async function dashboard(typed: boolean) {
+async function dashboard(typed: boolean, highlightColor?: string) {
   const columns = { id: { type: 'string', role: 'identifier' }, region: { type: 'string', role: 'dimension' }, t: { type: 'number', role: 'measure' }, cohort: { type: 'string', role: 'dimension' } };
   const session = buildDashboard({
     meta: { title: 'the highlighted part' },
@@ -85,7 +85,7 @@ async function dashboard(typed: boolean) {
   };
   const picker = mount(barRenderer(), 'picker');
   const bars = mount(barRenderer({ highlightCountField: 'bright' }), 'bars');
-  const hist = mount(histogramRenderer({ highlightCountField: 'bright' }), 'hist');
+  const hist = mount(histogramRenderer({ highlightCountField: 'bright', highlightColor }), 'hist');
   // the edges are fixed ONCE, over every row: a highlight never moves them
   const edges = equalWidthBins(ROWS.map((r) => r.t as number), { buckets: 3 });
 
@@ -198,6 +198,23 @@ describe.each([
     expect(store.getState().selections).toEqual([]);
     expect(bars.el.innerHTML).toBe(first.bars);
     expect(hist.el.innerHTML).toBe(first.hist);
+  });
+
+  it('a linked selection uses the host highlight colour and clearing restores the ordinary bins', async () => {
+    const { hist, paint, pick } = await dashboard(typed, '#c35116');
+    await paint();
+    const before = hist.el.innerHTML;
+    pick('picked');
+    await paint();
+    expect([...hist.el.querySelectorAll('.vzf-share-part')].map(part => part.getAttribute('fill')))
+      .toEqual(['#c35116', '#c35116']);
+    expect(labels(hist.el)).toEqual(['1 of 2', '0 of 2', '1 of 2']);
+    expect(names(hist.el, '.vzf-hist-hit')).toEqual([
+      't 0–2 (1 of 2 rows highlighted)', 't 2–4 (0 of 2 rows highlighted)', 't 4–6 (1 of 2 rows highlighted)',
+    ]);
+    pick('picked');
+    await paint();
+    expect(hist.el.innerHTML).toBe(before);
   });
 
   it('a bar the reader selects while the highlight is live is pressed and still counts its highlighted part', async () => {
