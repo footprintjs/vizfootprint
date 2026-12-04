@@ -1,10 +1,10 @@
 import { boundField } from '../charts/binding.js';
-import { VizHistogram } from '../charts/VizHistogram.js';
+import { VizHistogram, type VizHistogramProps } from '../charts/VizHistogram.js';
 import type { MarkDraw } from './markDraw.js';
 import { edge, num } from './rowValues.js';
 import { namedField, sentCount } from '../charts/share/index.js';
 
-export interface HistogramRendererOptions {
+export interface HistogramRendererOptions extends Pick<VizHistogramProps, 'highlightColor'> {
   /** The row field carrying the HOST-computed lower bucket edge. Default `'x0'`. */
   readonly x0Field?: string;
   /** The row field carrying the HOST-computed upper bucket edge. Default `'x1'`. */
@@ -38,6 +38,7 @@ export function histogramMark(d: MarkDraw, options: HistogramRendererOptions): J
       data={data}
       field={field}
       countLabel={options.countLabel}
+      highlightColor={options.highlightColor}
       selection={d.selection}
       width={d.width}
       height={d.height}
