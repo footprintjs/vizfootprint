@@ -104,6 +104,7 @@ export function createAssistant(port: VizToolsPort, options: AssistantOptions = 
     const namespace = tool.name.slice(0, dot);
     const name = dot < 0 ? tool.name : vizToolNames({
       namespace, style: 'api-safe', selectionHistory: available.has(namespace + '.selection_changes'),
+      chartKinds: available.has(namespace + '.chart_kinds'),
     }).encode(tool.name);
     // A custom provider prefix ends in a hyphen. The Viz tool suffixes contain no hyphens.
     roles.set(name.slice(name.lastIndexOf('-') + 1), name);

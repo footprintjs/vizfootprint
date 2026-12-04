@@ -1590,3 +1590,5 @@ temporal fold exists; any temporal fold suppresses that fallback. Independent
 line words name their layer. No extra query, recording event, interval coercion,
 timer or retry is introduced. The visible and accessible words come from one
 composer; a separate band keeps the existing notes readable.
+
+`chartKindOptions.test.ts` checks the agent’s chart discovery listing against these factory signatures. Adding a field to a factory also makes it discoverable when its name and requiredness are added to the [catalog](../../../src/agent/chartKinds/README.md).
