@@ -126,9 +126,13 @@ describe('a commit true of data that has moved', () => {
         commits={[
           { ...base, id: 'c1', value: 'Formal', data: { cells: 'mtime:1;size:2' }, dataMoved: true, moved: [{ table: 'cells', from: 'mtime:1;size:2', to: 'mtime:3;size:4' }] },
           { ...base, id: 'c2', value: 'Work', data: { cells: 'mtime:3;size:4' }, dataMoved: false },
+          { ...base, id: 'old', value: 'Work', dataNotJudged: ['cells'], resourcesNotJudged: ['manual'] },
         ]}
       />,
     );
+    const old = container.querySelector('[data-commit="old"]')!;
+    expect(old.textContent).toContain('Table cells: named with the 3.x check, not comparable (not judged)');
+    expect(old.textContent).toContain('Resource manual: named with the 3.x check, not comparable (not judged)');
     const marks = container.querySelectorAll('.vzf-data-moved');
     expect(marks).toHaveLength(1);
     expect(marks[0]!.textContent).toBe('data moved');

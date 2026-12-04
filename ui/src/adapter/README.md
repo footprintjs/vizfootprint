@@ -451,8 +451,9 @@ in-process path does not ask the session for counts (`overview({ rowCounts:
 true })` costs one engine count per filtered chart, so `mapSession` leaves it
 off): `rowCount` arrives only from a host whose own overview asks. On the
 polled host they arrive only where the server sends them: the demo's
-`/api/state` serves `views` and `activeSelections` whole, and does not serve
-`clearedSelections`.
+`/api/state` serves `views`, `activeSelections` and `clearedSelections` whole.
+For example, after a point selection is cleared, its previous value and
+`clearedBy` commit ID reach the polled adapter in the same row as on the live session.
 
 ### Law 1 again: where a past position's counts are not judged
 
@@ -507,3 +508,5 @@ its version. A wire with no `tables` is read as before.
    the library is on screen", "a rename keeps a note's link working". A test that
    asserts against a hand-built `RawPollState` proves the mapper; only a test
    over a real session proves the two ends agree.
+
+A replay keeps each recorded source version. A table or resource with a 3.x `hash:<8 hex>` stamp on either side is listed in `dataNotJudged` or `resourcesNotJudged` on the commit. An independently comparable sibling can still be marked as moved. A content name verifies a match only when recomputed from the content. Replay reads unsigned stamps and does not establish who wrote them.

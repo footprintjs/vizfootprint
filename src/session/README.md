@@ -2,6 +2,8 @@
 
 One session = one person's (or agent's) walk through a dashboard: a commit log of acts (select, filter, describe, link, …), a cursor into it, branches, bookmarks, and the fold that turns the log into what is on screen. Every act lands as a commit with a cause; reads never land anything.
 
+A recorded clear can be carried across paths. For example, after a match was cleared with `values: null`, `await session.bringOver(clearId)` clears that view on the receiving path and records `cause.replayedFrom` with the original commit ID. A match with `values: []` is still a live match.
+
 Six laws govern this folder, and the sections below are them in order: **1** an act either fully happens or it does not happen at all; **2** a fold result is detached; **3** folding as you walk equals folding a replay; **4** commit identity is per dashboard; **5** a read at a cursor answers about that cursor; **6** a session can replay a log into itself. The sections in between (the view-query port, saved selections, bookmarks) describe doors rather than laws.
 
 ## Where the code lives
@@ -1380,6 +1382,13 @@ And after that bring-over, the citation refused above is honest here — because
 the step is now on this path. The refusal never removed an ability; it named
 the one step that was missing.
 
+Each side of `compare` counts rows in the default table with the filters in force
+at its tip. A filter applies when the table has every column it names, including
+computed columns visible on that branch. For example, replaying a log onto a
+table with `region` alone still applies a region selection and skips an amount
+range. Both selections remain in the record. A backend that cannot count
+returns `rows: null`.
+
 ### The full classification
 
 **A citation here names a file and a symbol, never a line.** This table used to
@@ -2234,3 +2243,5 @@ Pinned by `replay.test.ts`, and by `conformance.test.ts`, which is this door's
 first consumer: law 3 is now stated through law 6's door rather than around it.
 
 See [Continue a drained dashboard reader across a declared join](columnHistory/PUBLIC-JOIN.md) for the opt-in host contract.
+
+Historical row counts and claims that depend on a 3.x HTTP version report `version-incomparable`, even if both stamp strings match or the record carries a growing extent. A multi-page export that needs that comparison refuses with `not-judged`.

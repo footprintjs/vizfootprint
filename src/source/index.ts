@@ -8,7 +8,7 @@
  * the barrel would change what the barrel COSTS to load. `file.ts` imports
  * `node:fs/promises` — carrying it here would drag node into every browser
  * build that touches a data source, so it keeps its own door. `http.ts` imports
- * nothing but this folder's own decoder and hash, and reads the global `fetch`
+ * the shared content name and this folder's decoder, and reads the global `fetch`
  * at CALL time (see its options) — so importing it opens no socket and costs
  * the barrel nothing. It was left off by an earlier reading of this header,
  * which named both carriers together, and the omission meant no import path
@@ -25,6 +25,7 @@ export type { ResourceProgress, ResourceProgressObserver } from './progress.js';
 // the resource shapes' own helpers: what a body's SIZE is, what identifies it, and the facts row a reader gets instead of the payload (./resource.ts)
 export { utf8Bytes, resourceBytes, resourceHash, resourceInfoOf, resourceSnapshotOf, resourceVersionsOf, resourceWhere } from './resource.js';
 export type { ResourceBody } from './resource.js';
+export { compareSourceVersions } from './version.js';
 export { decodeRows } from './decode.js';
 export { inlineSource, inlineVersion, inlineResource } from './inline.js';
 export { httpSource } from './http.js';

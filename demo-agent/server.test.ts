@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { startServer } from './server.mjs';
+import { checkSelectionState } from './selectionState.cases.js';
 import { buildAppBundle, readUiStylesheet } from './build.mjs';
 import { createAnalyst } from './src/core.js';
 import {
@@ -66,6 +67,8 @@ describe('demo-agent server + bundle', () => {
     expect(css.length).toBeGreaterThan(1000);
     expect(css).toContain('.vzf');
   });
+
+  it('serves live and cleared selections at the current cursor', () => checkSelectionState(handle.url, postJSON));
 
   it('a human dispatch lands a user-badged commit', async () => {
     const res = await postJSON(handle.url + '/api/dispatch', {

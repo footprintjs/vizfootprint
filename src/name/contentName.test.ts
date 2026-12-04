@@ -342,6 +342,6 @@ describe('the doors', () => {
   });
 
   it('the folder’s barrel names the hash and the kinds too, for the callers that move next', () => {
-    expect(Object.keys(folder).sort()).toEqual(['CONTENT_KINDS', 'MAX_DEPTH', 'MAX_TEXT_LENGTH', 'canonicalDefinitionText', 'canonicalText', 'contentName', 'contentNameFold', 'contentNameOfBytes', 'contentNameOfText', 'definitionUnreadable', 'sha256', 'sha256Fold']);
+    expect(Object.keys(folder).sort()).toEqual(['CONTENT_KINDS', 'MAX_DEPTH', 'MAX_TEXT_LENGTH', 'asUint8Array', 'canonicalDefinitionText', 'canonicalText', 'contentName', 'contentNameFold', 'contentNameOfBytes', 'contentNameOfText', 'definitionUnreadable', 'sha256', 'sha256Fold']);
   });
 });

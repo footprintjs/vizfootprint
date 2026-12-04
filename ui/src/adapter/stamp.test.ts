@@ -19,4 +19,23 @@ describe('the data stamp on the in-process path', () => {
     expect(commit?.dataMoved).toBe(false);
     view.dispose();
   });
+  it('replays a serialized 3.x log and serves the original stamps with an unjudged past count', async () => {
+    const def = { ...makeDashboardDef(), data: { data: { source: { format: 'rows' as const, via: 'inline' as const, at: SAMPLE_ROWS } } },
+      resources: { manual: { via: 'inline' as const, format: 'text' as const, at: 'hello' } } };
+    const session = buildDashboard(def).createSession();
+    for (const value of ['Formal', 'Work']) {
+      await session.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value, cause: { requestedBy: 'user', computedBy: 'user' } });
+    }
+    const archived = session.log.records.map(c => ({ ...c, data: { data: 'hash:fe12abcd' }, resources: { manual: 'hash:abcdef34' } }));
+    const reopened = buildDashboard(def).createSession();
+    expect((await reopened.replay(JSON.stringify(archived))).ok).toBe(true);
+    reopened.seek(archived[0]!.id);
+    const view = createSessionView(sessionSource(reopened));
+    await view.refresh();
+    expect(view.getState().commits[0]).toMatchObject({ data: archived[0]!.data, resources: archived[0]!.resources,
+      dataNotJudged: ['data'], resourcesNotJudged: ['manual'] });
+    expect(view.getState().notJudged).toContainEqual({ table: 'data', reason: 'version-incomparable' });
+    view.dispose();
+  });
+
 });

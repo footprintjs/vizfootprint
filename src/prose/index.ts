@@ -4,7 +4,8 @@
  * staleness derived at read. See ./README.md.
  */
 export { DASHBOARD_PROSE_ID, NOTE_PROSE_PREFIX, isNoteSubject, PROSE_SLOTS, CLAIM_LEVELS, AUTHOR_KINDS, PROPOSAL_LANE } from './types.js';
-export { mentionsToRefs, mentionAt, resolveMention } from './mentions.js';
+export { mentionAt } from './mentionReader.js';
+export { mentionsToRefs, resolveMention } from './mentions.js';
 export type { MentionWorld, Mentions, UnresolvedMention, MentionTarget } from './mentions.js';
 export { readLinks, parseLinks, resolveLinks, unparseLinks, targetMention, bracketSafe } from './link.js';
 export type { TypedPiece, TypedText, TypedLink, ParsedLinks, Unparsed } from './link.js';

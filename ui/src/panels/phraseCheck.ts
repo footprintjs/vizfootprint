@@ -24,6 +24,7 @@ import type { ClaimCheckView, ProseRefView } from '../adapter/types.js';
 export const REASON_WORDS: Readonly<Record<NonNullable<ClaimCheckView['reason']>, string>> = {
   limit: 'more claims than one read checks',
   'data-replaced': 'the data was replaced since',
+  'version-incomparable': 'a version was named with the 3.x check and cannot be compared',
   'version-unknown': 'which data it was true of is not recorded',
   computed: 'it counts a computed table or column',
   unreadable: 'the count could not be read',
