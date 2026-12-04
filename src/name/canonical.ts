@@ -86,7 +86,7 @@
  * string, per number and per token, and sorted keys are unique.
  */
 
-import { asUint8Array, binaryKind, isBinary, withArticle } from './binary.js';
+import { asUint8Array, binaryKind, isBinary, withArticle, type ObserveNamedBytes } from './binary.js';
 import { QUOTE_LIMIT, quote } from './quote.js';
 
 /** The deepest nesting of objects and arrays this text is written for; one more level is refused. */
@@ -231,13 +231,10 @@ export function canonicalText(value: unknown): string {
 }
 
 /**
- * The canonical text of a dashboard DEFINITION: the same rule, with the two
- * tokens of rule 8 (a function by its name, a `Uint8Array` as hex). Only the
- * definition revision calls it (`../def/revision.ts`). Its refusals begin
- * "the definition's revision:".
+ * Rule 8 for a definition revision. An observer receives the same byte snapshot written as hex.
  */
-export function canonicalDefinitionText(definition: unknown): string {
-  return walk(definition, DEFINITION);
+export function canonicalDefinitionText(definition: unknown, observeBytes?: ObserveNamedBytes): string {
+  return walk(definition, DEFINITION, observeBytes);
 }
 
 /** Two hex digits per byte value, made once. */
@@ -256,7 +253,7 @@ function hexOf(bytes: Uint8Array): string {
 }
 
 /** One walk, by one reading. */
-function walk(value: unknown, reading: Reading): string {
+function walk(value: unknown, reading: Reading, observeBytes?: ObserveNamedBytes): string {
   const parts: string[] = [];
   const stack: Frame[] = [];
   const open = new Set<object>();
@@ -364,7 +361,9 @@ function walk(value: unknown, reading: Reading): string {
       if (bytes !== undefined) {
         // `[bytes ` and `]`, then two hex digits a byte: measured before the hex is made
         if (written + 8 + 2 * bytes.length > MAX_TEXT_LENGTH) throw refuse(tooLong(pathTo(segment), `holds ${bytes.length.toLocaleString('en-US')} bytes, whose text would pass`, reading));
-        emit(`[bytes ${hexOf(bytes)}]`, segment);
+        const named = observeBytes === undefined ? bytes : bytes.slice();
+        emit(`[bytes ${hexOf(named)}]`, segment);
+        observeBytes?.(pathTo(segment), named);
         return;
       }
     }

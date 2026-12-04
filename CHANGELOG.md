@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Breaking: the asynchronous builder now refuses an inline byte resource when its declaration, landed body or version differs from the bytes the revision named, or its serialized declaration omitted those bytes. The builder records which carrier opened each resource and checks every inline byte view even if its declaration later names another carrier. Keep the input stable until the build finishes. Inline byte resources accept a `Uint8Array` from another JavaScript realm. Both dashboard builders use the visible byte range for the body and version, just as the revision does. The standalone inline reader also reports when a view’s bytes are gone.
 - Long notes with unfinished bracketed mentions now read each line for a closing bracket at most once before matching names. Mention text, targets and offsets stay the same.
 - The demo’s `GET /api/state` now includes `clearedSelections` from the session overview. Clearing a pick or range moves it out of `activeSelections`, and the cleared entry identifies its previous value and the commit that cleared it. Before any selection, both lists are empty.
 - `viz.compare` now counts rows on each side using the recorded filters whose columns the default table has at that tip. If replay puts a selection on a table that lacks one of its columns, the count skips that whole selection and still applies the other filters. The comparison continues to show the original recorded changes.

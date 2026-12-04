@@ -71,6 +71,7 @@ import {
   type CommitIdStore,
 } from './types.js';
 import { COMMIT_ID_PREFIX, PICTURE_ID_PREFIX, BOOKMARK_ID_PREFIX, raiseMinted, restoredRecordId } from './recordIds.js';
+import { AsyncResourceBytes } from './asyncResourceBytes.js';
 import { sealDefinition } from './seal.js';
 import { layerLinkViewOf, layerSurfaceOf, ownRowsOf } from './layers.js';
 import { layerAddress } from './layerAddress.js';
@@ -85,9 +86,11 @@ import { validateProseRecord } from '../prose/index.js';
 import type { ProseProblem } from '../prose/index.js';
 import { isRejection } from '../data/index.js';
 import { DEFAULT_RELATION_KIND } from './relations.js';
-import { decodeRows, inlineResource, inlineVersion, isResourceRefusal, isSourceRefusal, isUnchanged, openResource, openSource, resourceBytes, resourceInfoOf, SourceRefusal } from '../source/index.js';
+import { decodeRows, inlineResource, inlineVersion, isResourceRefusal, isSourceRefusal, isUnchanged, openResource, openSource, resourceBytes, SourceRefusal } from '../source/index.js';
+import { openResourceVia } from '../source/open.js';
+import { resourceInfoFromCarrier } from '../source/resource.js';
 import { notGrowing, prefixOf, type LandedPrefix } from './growing.js';
-import type { RefreshDelta, ResourceDecl, ResourceInfo, ResourceProgressObserver, ResourceSnapshot, ResourceSnapshotOptions, SourceAdapter, SourceDecl, SourceInfo, SourceRefusalReason, SourceSnapshot } from '../source/index.js';
+import type { RefreshDelta, ResourceDecl, ResourceInfo, ResourceProgressObserver, ResourceSnapshot, ResourceSnapshotOptions, SourceAdapter, SourceDecl, SourceInfo, SourceRefusalReason, SourceSnapshot, SourceVia } from '../source/index.js';
 import type { ColumnFacet, ColumnInfo } from '../data/index.js';
 import { deepFreeze } from '../detach/index.js';
 
@@ -792,9 +795,9 @@ export async function buildDashboardAsync(def: DashboardDef, options: BuildDashb
   if (problems.length) throw new DashboardDefError(problems);
   const hostProblems = [...judgeProviders(def, options.providers), ...judgeAvailableEngines(options.availableEngines)];
   if (hostProblems.length) throw new DashboardDefError(hostProblems);
-  // ONCE, over the validated def, frozen first, before the first await: nothing an adapter runs can edit the def under its revision,
-  // and a def with no canonical text is refused before anything is fetched or opened
-  const revision = sealDefinition(def);
+  // An async build keeps the named inline bytes for its final comparison across adapter waits.
+  const namedBytes = new AsyncResourceBytes();
+  const revision = sealDefinition(def, namedBytes.remember);
   const available = options.availableEngines ?? DEFAULT_AVAILABLE;
   const notes: string[] = [];
   const sources: Record<string, SourceInfo> = {};
@@ -802,13 +805,12 @@ export async function buildDashboardAsync(def: DashboardDef, options: BuildDashb
   const wasm = wasmBackend(options.openSqlConnection);
   const providers = new Map<string, DataProvider>();
   const engines: Record<string, Engine> = {};
-  // The declared RESOURCES, read before a table: they need no engine and no
-  // connection, so a refused one raises the def's error before anything is
-  // opened. `resources` is the FACTS every reader gets; `bodies` is the
-  // payload, which only `Dashboard.resource` hands out.
+  // Read resources before tables. Only Dashboard.resource exposes a landed body.
   const store = resourceStore();
   for (const [name, decl] of Object.entries(def.resources ?? {})) {
-    landResource(store, name, decl, await readResource(decl, name, options.sources ?? [], options.onResourceProgress));
+    const { via, snapshot } = await readResource(decl, name, options.sources ?? [], options.onResourceProgress);
+    namedBytes.admit(name, via, snapshot);
+    landResource(store, name, decl, snapshot, via);
   }
   // Table → the sentence its landing was refused in (`./declaredTable.ts`, guard 2).
   // The ONE thing the refresh door needs from this loop: a table with a source and no
@@ -1109,7 +1111,9 @@ export async function buildDashboardAsync(def: DashboardDef, options: BuildDashb
     queue = next.catch(() => undefined);
     return next;
   };
-  return assemble(def, revision, options, providers, engines, sources, store, notes, journal, derived, derivedTables, filled, landedColumns, wasm, refresh);
+  const dashboard = assemble(def, revision, options, providers, engines, sources, store, notes, journal, derived, derivedTables, filled, landedColumns, wasm, refresh);
+  namedBytes.verify(def);
+  return dashboard;
 }
 
 /**
@@ -1180,8 +1184,8 @@ interface ResourceStore {
 const resourceStore = (): ResourceStore => ({ landed: new Map(), info: {}, bodies: new Map() });
 
 /** THE ONE WRITE — both builders' first landing and the refresh door's re-landing go through here. */
-function landResource(store: ResourceStore, name: string, decl: ResourceDecl, snap: ResourceSnapshot): void {
-  const info = resourceInfoOf(decl, snap);
+function landResource(store: ResourceStore, name: string, decl: ResourceDecl, snap: ResourceSnapshot, via = decl.via): void {
+  const info = resourceInfoFromCarrier(decl, snap, via);
   store.landed.set(name, { decl, info });
   store.info[name] = info;
   store.bodies.set(name, snap);
@@ -1216,23 +1220,17 @@ function markArriving(store: ResourceStore, name: string): () => void {
 }
 
 /**
- * Read one declared RESOURCE, raising the carrier's refusal as the def's own
- * problem — the {@link readSource} twin, with the two steps a resource does not
- * have: no decode, and no landing judged against a declaration (there are no
- * columns to disagree with).
- *
- * …and a third the TYPE takes away: a first read holds no version, so
- * `ResourceHandle.snapshot`'s narrow overload answers a `ResourceSnapshot` and
- * there is nothing here to guard against an "unchanged" this call cannot
- * receive (`../source/types.ts` · `ResourceHandle`). The rows twin still
- * carries that guard, because `SourceHandle.snapshot` has one signature.
+ * Open the resource through one chosen carrier and retain that carrier with its first snapshot.
+ * The unconditional read has no held version. The adapter's refusal becomes a definition error.
  */
-async function readResource(decl: ResourceDecl, name: string, adapters: readonly SourceAdapter[], onProgress?: ResourceProgressObserver): Promise<ResourceSnapshot> {
+async function readResource(decl: ResourceDecl, name: string, adapters: readonly SourceAdapter[], onProgress?: ResourceProgressObserver): Promise<{ via: SourceVia; snapshot: ResourceSnapshot }> {
   try {
-    const handle = await openResource(decl, name, adapters);
+    const via = decl.via;
+    const handle = await openResourceVia(via, decl, name, adapters);
     try {
       // with no observer the read is asked for exactly as it always was — no options object at all
-      return onProgress === undefined ? await handle.snapshot() : await handle.snapshot({ onProgress });
+      const snapshot = onProgress === undefined ? await handle.snapshot() : await handle.snapshot({ onProgress });
+      return { via, snapshot };
     } finally {
       await handle.close();
     }

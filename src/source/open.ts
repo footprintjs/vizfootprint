@@ -3,7 +3,7 @@ import { inlineSource } from './inline.js';
 import { resourceWhere } from './resource.js';
 import { ResourceRefusal, SourceRefusal } from './types.js';
 import type { DeclaredFold } from './fold/types.js';
-import type { ResourceDecl, ResourceFoldOptions, ResourceFoldResult, ResourceHandle, SourceAdapter, SourceDecl, SourceHandle } from './types.js';
+import type { ResourceDecl, ResourceFoldOptions, ResourceFoldResult, ResourceHandle, SourceAdapter, SourceDecl, SourceHandle, SourceVia } from './types.js';
 
 export async function openSource(decl: SourceDecl, table: string, adapters: readonly SourceAdapter[] = []): Promise<SourceHandle> {
   const adapter = decl.via === 'inline' ? inlineSource : adapters.find((a) => a.via === decl.via);
@@ -24,13 +24,18 @@ export async function openSource(decl: SourceDecl, table: string, adapters: read
  * resources existed is still valid). Neither is ever answered with rows.
  */
 export async function openResource(decl: ResourceDecl, resource: string, adapters: readonly SourceAdapter[] = []): Promise<ResourceHandle> {
-  const adapter = decl.via === 'inline' ? inlineSource : adapters.find((a) => a.via === decl.via);
-  const where = resourceWhere(resource, decl.via);
+  return openResourceVia(decl.via, decl, resource, adapters);
+}
+
+/** The build records this same routing decision with the landed view. */
+export function openResourceVia(via: SourceVia, decl: ResourceDecl, resource: string, adapters: readonly SourceAdapter[]): Promise<ResourceHandle> {
+  const adapter = via === 'inline' ? inlineSource : adapters.find((a) => a.via === via);
+  const where = resourceWhere(resource, via);
   if (adapter === undefined) {
-    throw new ResourceRefusal('no-adapter', `${where}: no adapter for ${decl.via} was passed — import the ${decl.via} carrier (the library's source/${decl.via} module) and pass it in \`sources\``, resource, decl.via);
+    throw new ResourceRefusal('no-adapter', `${where}: no adapter for ${via} was passed — import the ${via} carrier (the library's source/${via} module) and pass it in \`sources\``, resource, via);
   }
   if (adapter.openResource === undefined) {
-    throw new ResourceRefusal('no-adapter', `${where}: the ${decl.via} adapter this host passed carries tables only — it declares no \`openResource\`, and a resource is never read as rows`, resource, decl.via);
+    throw new ResourceRefusal('no-adapter', `${where}: the ${via} adapter this host passed carries tables only — it declares no \`openResource\`, and a resource is never read as rows`, resource, via);
   }
   return adapter.openResource(decl, { resource });
 }

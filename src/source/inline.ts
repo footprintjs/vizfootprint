@@ -3,6 +3,7 @@
  * thing that identifies the payload — its size and a content hash — since no
  * file system or server vouches for it.
  */
+import { asUint8Array } from '../name/index.js';
 import { decodeRows } from './decode.js';
 import { fnv1a } from './hash.js';
 import { resourceBytes, resourceHash, resourceSnapshotOf, resourceWhere, type ResourceBody } from './resource.js';
@@ -28,11 +29,16 @@ function inlineBody(decl: ResourceDecl): ResourceBody | { readonly rejected: str
   if (decl.format === 'text') {
     return typeof decl.at === 'string' ? { format: 'text', body: decl.at } : { rejected: `\`at\` must carry the text when format is text${FROZEN}` };
   }
-  return decl.at instanceof Uint8Array ? { format: 'bytes', body: decl.at } : { rejected: `\`at\` must carry a Uint8Array when format is bytes${FROZEN}` };
+  const at = decl.at;
+  const bytes = asUint8Array(at);
+  if (bytes === 'gone') return { rejected: '`at` holds a Uint8Array whose bytes are gone — pass a view whose bytes are still available' };
+  if (bytes === undefined) return { rejected: `\`at\` must carry a Uint8Array when format is bytes${FROZEN}` };
+  // Keep the original local view (including Buffer). A foreign view lands over the same byte range.
+  return { format: 'bytes', body: at instanceof Uint8Array ? at : bytes };
 }
 
 /** The version an inline resource gets — the same `inline:<size>-<hash>` words, over the body's own bytes. */
-function inlineResourceVersion(landed: ResourceBody): string {
+export function inlineResourceVersion(landed: ResourceBody): string {
   return `inline:${String(resourceBytes(landed))}-${resourceHash(landed)}`;
 }
 
