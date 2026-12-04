@@ -96,7 +96,7 @@ highlighted part, so nothing the reader does to a mark can hide it.
 - **A thin mark has no edge.** Under 3px wide or tall, a 1px edge would cover
   a third of the mark or more at full strength, and a known zero would be
   drawn as a full part; there the muted fill stands alone.
-- A **known part above zero** is solid, in the full colour, the same width,
+- A **known part above zero** is solid, in the mark’s colour by default, the same width,
   standing on the same baseline and the same scale. It ends at a 1px **level
   line** in the theme's ink. Where the total is 2px or taller, a part above
   zero is at least 1px tall and a part short of its total leaves at least 1px
@@ -185,7 +185,7 @@ mark, `src/marks/waffle.js`) and names it from a counter in the module
 (`plot-pattern-1`, …); that counter is the reason this folder writes its
 lines as a path with no id.
 
-**What the colours are measured to do** (`contrast.test.ts`, over 5,000
+**Measured contrast when the total and the part share one colour** (`contrast.test.ts`, over 5,000
 colours, on three grounds of the light and of the dark theme: the page, a
 panel and a raised panel):
 
@@ -240,6 +240,12 @@ puts the second count on each row:
 barRenderer({ highlightCountField: 'bright' });        // rows: { category, count, bright? }
 histogramRenderer({ highlightCountField: 'bright' });  // rows: { x0, x1, count, bright? }
 ```
+
+A histogram can use a separate colour to help readers follow a linked selection.
+For example, `histogramRenderer({ highlightCountField: 'bright', highlightColor: '#c35116' })`
+draws the known positive part in orange. The total keeps its muted bin colour.
+The same option works on a histogram layer or as a prop on `<VizHistogram>`.
+Omitting it uses the bin colour for the highlighted part too.
 
 For a histogram the host computes it with `recountBins` over the rows the
 highlight keeps, on the same fixed edges as the totals.

@@ -59,6 +59,10 @@ canHighlight: namedField(options.highlightCountField) !== undefined,   // render
 The option names a field only when it is a non-empty string, and the flag is
 decided from the options alone, before any row exists.
 
+A host can give the solid histogram overlay a colour to match the source of a link.
+For example, `histogramRenderer({ highlightCountField: 'bright', highlightColor: '#c35116' })`
+draws the highlighted count in orange. The count field still determines the capability.
+
 Two details that are part of the law, not decoration. **The flag is computed at
 the factory**, so the declaration cannot drift from the wiring — you cannot flip
 one without the other. And a frame whose rows carry no highlighted count draws
