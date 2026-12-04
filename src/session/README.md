@@ -1380,6 +1380,13 @@ And after that bring-over, the citation refused above is honest here — because
 the step is now on this path. The refusal never removed an ability; it named
 the one step that was missing.
 
+Each side of `compare` counts rows in the default table with the filters in force
+at its tip. A filter applies when the table has every column it names, including
+computed columns visible on that branch. For example, replaying a log onto a
+table with `region` alone still applies a region selection and skips an amount
+range. Both selections remain in the record. A backend that cannot count
+returns `rows: null`.
+
 ### The full classification
 
 **A citation here names a file and a symbol, never a line.** This table used to

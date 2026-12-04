@@ -1728,10 +1728,9 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   private async rowsAtTip(tip: string): Promise<number | null> {
-    // a read AT a named commit, so it is bounded by THAT commit's extent rather than the
-    // cursor's — `compare` puts two recorded moments beside each other, and each of them
-    // answers over the rows that had arrived when it was recorded
-    return this.selectedCount(this.defaultTable, this.clausesAtTip(tip, this.defaultTable), this.extentStampedAt(this.defaultTable, tip));
+    const table = this.defaultTable;
+    const clauses = await this.judgeableOn(table, this.clausesAtTip(tip, table), tip);
+    return this.selectedCount(table, clauses, this.extentStampedAt(table, tip), tip);
   }
 
   /**
@@ -1944,10 +1943,10 @@ class InteractionSessionImpl implements InteractionSession {
    * or it was computed on a branch the cursor is not on (visible nowhere here).
    * See `src/data/README.md`.
    */
-  private derivedAt(table: string): ReadonlyMap<string, DerivedColumn> {
-    const entries = this.runtime.derived.forTable(this.physicalTableOf(table));
+  private derivedAt(table: string, at?: string): ReadonlyMap<string, DerivedColumn> {
+    const entries = this.runtime.derived.forTable(this.physicalTableOf(table, at));
     if (entries.length === 0) return EMPTY_DERIVED; // fast path: nothing derived on this table
-    return resolveDerived(entries, this.branchPath(this._cursor).map((r) => r.id));
+    return resolveDerived(entries, this.branchPath(at ?? this._cursor).map((r) => r.id));
   }
 
   // ── derived TABLES: the same resolution, one level out (`src/data/derivedTables.ts`) ──
@@ -1962,10 +1961,10 @@ class InteractionSessionImpl implements InteractionSession {
    * reader asking for `by_disease` has not said which parent it was cut from —
    * and two acts that cut that name are two tables whichever parents they read.
    */
-  private derivedTablesAt(): ReadonlyMap<string, DerivedTable> {
+  private derivedTablesAt(at = this._cursor): ReadonlyMap<string, DerivedTable> {
     const entries = this.runtime.derivedTables.all();
     if (entries.length === 0) return EMPTY_DERIVED_TABLES; // fast path: no act has cut a table
-    return resolveDerived(entries, this.branchPath(this._cursor).map((r) => r.id));
+    return resolveDerived(entries, this.branchPath(at).map((r) => r.id));
   }
 
   /**
@@ -1981,10 +1980,10 @@ class InteractionSessionImpl implements InteractionSession {
    * be one shape holding both answers, and every reader of it would have to
    * ask which kind it had before trusting a field.
    */
-  private filledTablesAt(): ReadonlyMap<string, FilledTable> {
+  private filledTablesAt(at = this._cursor): ReadonlyMap<string, FilledTable> {
     const entries = this.runtime.filledTables.all();
     if (entries.length === 0) return EMPTY_FILLED_TABLES; // fast path: no act has filled a declared table
-    return resolveDerived(entries, this.branchPath(this._cursor).map((r) => r.id));
+    return resolveDerived(entries, this.branchPath(at).map((r) => r.id));
   }
 
   /**
@@ -2004,8 +2003,8 @@ class InteractionSessionImpl implements InteractionSession {
    * the act (`../def/actFilled.ts` · `unfilledTableRefusal`). That is the whole
    * cursor law for an act-filled table, and it falls out of this one line.
    */
-  private physicalTableOf(table: string): string {
-    return this.derivedTablesAt().get(table)?.physical ?? this.filledTablesAt().get(table)?.physical ?? table;
+  private physicalTableOf(table: string, at?: string): string {
+    return this.derivedTablesAt(at).get(table)?.physical ?? this.filledTablesAt(at).get(table)?.physical ?? table;
   }
 
   /**
@@ -2019,8 +2018,8 @@ class InteractionSessionImpl implements InteractionSession {
    * cut — a slot the rows are not in, and one `effectiveColumnsOf` correctly
    * does not list, so the column door and the row door would disagree.
    */
-  private derivedSlotsOf(table: string): ReadonlySet<string> {
-    return this.runtime.derived.physicalNames(this.physicalTableOf(table));
+  private derivedSlotsOf(table: string, at?: string): ReadonlySet<string> {
+    return this.runtime.derived.physicalNames(this.physicalTableOf(table, at));
   }
 
   /**
@@ -2121,8 +2120,8 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /** The provider a table NAME reads from at the cursor. Nothing else in this session asks the runtime for a provider by name. */
-  private providerOf(table: string): DataProvider | undefined {
-    return this.runtime.providerFor(this.physicalTableOf(table));
+  private providerOf(table: string, at?: string): DataProvider | undefined {
+    return this.runtime.providerFor(this.physicalTableOf(table, at));
   }
 
   /**
@@ -2276,11 +2275,12 @@ class InteractionSessionImpl implements InteractionSession {
     provider: DataProvider,
     clauses: readonly PredicateClause[],
     options: EvaluateOptions,
+    at?: string,
   ): Promise<EvaluateResult | DataProviderRejection> {
     // the WHOLE physical set, not just this cursor's: a slot another branch's act landed is in
     // the shared store too, and the row door must drop it rather than hand it out as a column
-    const physical = this.physicalTableOf(table); // a derived table answers under its act's own slot
-    const slots = this.derivedSlotsOf(table);
+    const physical = this.physicalTableOf(table, at); // a derived table answers under its act's own slot
+    const slots = this.derivedSlotsOf(table, at);
     // THE EXTENT THIS READ IS ANSWERED OVER (`extentHere`). A caller that named one itself
     // keeps it — the read at a commit, `rowsAtTip`, or a travel's fold (`nearValues`), whose
     // `extent` key holding `undefined` says "read every row that has landed": a position reads
@@ -2289,7 +2289,7 @@ class InteractionSessionImpl implements InteractionSession {
     const extent = 'extent' in options ? options.extent : this.extentHere(table);
     const bounded: EvaluateOptions = extent === undefined ? options : { ...options, extent };
     if (slots.size === 0) return provider.evaluate(physical, clauses.length === 0 ? null : clauses, bounded);
-    const here = this.derivedAt(table);
+    const here = this.derivedAt(table, at);
     const slot = (field: string): string => here.get(field)?.physical ?? field;
     const asked: EvaluateOptions = {
       ...bounded,
@@ -2336,10 +2336,10 @@ class InteractionSessionImpl implements InteractionSession {
     return { ...res, row: renameRowSlots(res.row, back, slots) };
   }
 
-  private async columnsOf(table: string): Promise<readonly ColumnInfo[] | ReadRefusal> {
-    const provider = this.providerOf(table);
+  private async columnsOf(table: string, at?: string): Promise<readonly ColumnInfo[] | ReadRefusal> {
+    const provider = this.providerOf(table, at);
     if (!provider) return { rejected: `no provider for table "${table}"` };
-    const res = await provider.columns(this.physicalTableOf(table));
+    const res = await provider.columns(this.physicalTableOf(table, at));
     // the engine's own rejection rides along, for `allRows`' reason: an act judged
     // against a table an ENGINE could not describe is UNAVAILABLE, not degenerate
     /* v8 ignore next -- every provider's reject() (memory/wasm/server, src/data/*Provider.ts) always supplies a `detail`; `res.reason` fallback is unreachable via the public API */
@@ -2376,15 +2376,15 @@ class InteractionSessionImpl implements InteractionSession {
    * A store column the registry does not know is DECLARED source data, and is
    * visible on every branch: the map does not move with the walker.
    */
-  private async effectiveColumnsOf(table: string): Promise<readonly ResolvedColumn[] | ReadRefusal> {
-    const cols = await this.columnsOf(table);
+  private async effectiveColumnsOf(table: string, at?: string): Promise<readonly ResolvedColumn[] | ReadRefusal> {
+    const cols = await this.columnsOf(table, at);
     if ('rejected' in cols) return cols;
-    const slots = this.derivedSlotsOf(table);
+    const slots = this.derivedSlotsOf(table, at);
     if (slots.size === 0) return cols; // fast path: nothing derived on this table
     // physical → the whole registry row, not just its logical name: the row also carries WHAT THE
     // ACT SAID it was landing, and this is the one door that can say which act a logical name is
     // at this cursor (`../data/derivedColumns.ts` · `DerivedColumn.landed`).
-    const here = new Map([...this.derivedAt(table).values()].map((d) => [d.physical, d] as const));
+    const here = new Map([...this.derivedAt(table, at).values()].map((d) => [d.physical, d] as const));
     const out: ResolvedColumn[] = [];
     for (const c of cols) {
       if (!slots.has(c.name)) {
@@ -2467,17 +2467,15 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /**
-   * The clauses reaching `table` that it can JUDGE — the one narrowing both
-   * readers of a table's clauses call: the live one (`clausesOn`) and the one
-   * at a recorded commit (the claim port, `./claims/`). Two copies of it
-   * would let a count at a commit send a clause the live count drops.
+   * The clauses reaching `table` that it can JUDGE — the same narrowing for live counts, claims and comparisons.
+   * A comparison resolves column names at each recorded tip, even when the cursor is elsewhere.
    */
-  private async judgeableOn(table: string, reaching: PredicateClause[]): Promise<PredicateClause[]> {
+  private async judgeableOn(table: string, reaching: PredicateClause[], at?: string): Promise<PredicateClause[]> {
     if (reaching.length === 0) return reaching; // nothing to judge, so nothing to ask the table about
     // LAW 2, from the ONE owner (`./clausesReaching.ts` · `unjudgeableColumn`): a
     // clause naming a column this table does not have is not a claim about these
     // rows, and handing it to an engine refuses the WHOLE read.
-    const cols = await this.effectiveColumnsOf(table);
+    const cols = await this.effectiveColumnsOf(table, at);
     // a table an engine could not DESCRIBE proves nothing about what it lacks, so
     // nothing is narrowed on that ignorance — the read that follows files the
     // authoritative `needs-backend-data` refusal for the same failure.
@@ -3532,10 +3530,10 @@ class InteractionSessionImpl implements InteractionSession {
    */
 
   /** How many rows the live selection keeps — the engine counts; no row is materialised. */
-  private async selectedCount(table: string, clauses: readonly PredicateClause[], extent?: number): Promise<number | null> {
-    const provider = this.providerOf(table);
+  private async selectedCount(table: string, clauses: readonly PredicateClause[], extent?: number, at?: string): Promise<number | null> {
+    const provider = this.providerOf(table, at);
     if (!provider) return null;
-    const res = await this.ask(table, provider, clauses, { mode: 'count', ...(extent !== undefined ? { extent } : {}) });
+    const res = await this.ask(table, provider, clauses, { mode: 'count', ...(extent !== undefined ? { extent } : {}) }, at);
     return isRejection(res) ? null : res.count;
   }
 
