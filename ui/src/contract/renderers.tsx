@@ -29,7 +29,7 @@
  *     render (an effect) has to defer the push by a microtask, or React warns
  *     that flushSync ran while it was rendering: `ui/gallery/frame.tsx` shows
  *     the one-line shape, and it is the price of the sync render, not a bug.
- *   - The four callbacks wire straight through: a brush/click → `emit`; an
+ *   - A table header sends `onArrange`. A selection gesture sends `emit`; an
  *     axis-label click → `reencodeRequest` (the HOST owns the picker — the
  *     charts' built-in EncodingPicker never opens in contract mode). None of
  *     the nine pans or zooms, and each says so where it counts
@@ -53,6 +53,7 @@
  *     cannot drift from the charts it wraps.
  */
 
+import { tableSortProps } from './arrangement/tableSort.js';
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
@@ -657,23 +658,11 @@ export interface TableRendererOptions {
   readonly labels?: Readonly<Record<string, string>>;
 }
 
-/**
- * Point select by row id · dims under the non-self clauses.
- *
- * It also SORTS: a header click reorders the rows in `VizTable`'s own local
- * state. That reordering is deliberately NOT declared as a capability. It
- * used to be (`canRearrange: true`) and the declaration was empty — no
- * outbound verb carried the new order, no guard read the flag, and the sort
- * reached neither the host nor the trace. A user reordering a table and
- * believing the dashboard recorded it is precisely the failure this library
- * exists to prevent, so the claim is gone while the behaviour stays visible
- * and local (the same class as a scroll position: it changes no rows, no
- * selection and no fold). What an honest recorded reorder would need is
- * listed on `RendererCapabilities` in types.ts.
- */
+/** Row gestures select by ID. Header gestures request a view layout change. */
 export function tableRenderer(options: TableRendererOptions): Renderer {
   return reactRenderer({
     capabilities: {
+      canArrange: true,
       canBrush: false,
       canPointSelect: true,
       canHighlight: true,
@@ -686,6 +675,7 @@ export function tableRenderer(options: TableRendererOptions): Renderer {
         <VizTable
           viewId={handshake.viewId}
           data={state.rows as readonly TableRow[]}
+          {...tableSortProps(state.arrangement, handshake.callbacks.onArrange)}
           columns={options.columns}
           idField={options.idField}
           labels={options.labels}

@@ -28,16 +28,8 @@
  * table, not just styled markup. Numeric cells render with the shared
  * `.vzf-mono` token (monospace + tabular-nums) so digits align in a column.
  *
- * THE SORT IS LOCAL AND UNRECORDED, on purpose and stated rather than left
- * to be assumed. It lives in this component's own `useState`, it emits
- * nothing, and no commit lands: like a scroll position it changes no rows,
- * no selection and no fold, so a replay of the trace reproduces the
- * dashboard exactly without it. The renderer contract therefore declares NO
- * capability for it — the empty `canRearrange` flag was removed (see
- * `contract/types.ts`) — because the one thing a user must never be able to
- * believe is that a reordering was recorded when it was not. If a sort ever
- * has to survive time travel it becomes an ARRANGEMENT commit, not a bigger
- * `useState`.
+ * A standalone table keeps its sort locally. A host can pass the recorded
+ * sort and listen to header changes. Restoring that sort only draws rows.
  *
  * The consumer supplies which fields to show (`columns`) — the chart never
  * guesses a "sane" column count; that restraint lives at the call site,
@@ -83,6 +75,9 @@ export interface VizTableProps {
    * file header). Build it with `selectionForView(state.selections, viewId, 'intersect', state.links, state.clearedSelections)` — the graph decides which clauses reach this view (a `highlight` edge dims, a `none` edge never arrives) and a cleared source is remembered per its edge; the two-argument form applies every clause and ignores both.
    */
   readonly selection?: RenderSelection;
+  /** Supply the current recorded sort, including null for source order. */
+  readonly sort?: TableSortState | null;
+  readonly onSortChange?: (sort: TableSortState | null) => void;
   readonly onEmit?: (emission: ChartEmission) => void;
   readonly width?: number;
   readonly height?: number;
@@ -128,16 +123,16 @@ export function VizTable(props: VizTableProps): JSX.Element {
   const set = selectedSet(props.selected, selection);
   const keep = useBrightPredicate(selection);
 
-  const [sort, setSort] = useState<TableSortState | null>(null);
+  const [localSort, setLocalSort] = useState<TableSortState | null>(null);
+  const sort = props.sort === undefined ? localSort : props.sort;
   const sorted = useMemo(() => sortRows(data, sort), [data, sort]);
   const visibleCount = keep ? data.filter(keep).length : data.length;
 
   const cycleSort = (field: string): void => {
-    setSort((prev) => {
-      if (!prev || prev.field !== field) return { field, dir: 'asc' };
-      if (prev.dir === 'asc') return { field, dir: 'desc' };
-      return null;
-    });
+    const dir = sort?.field === field ? sort.dir : undefined;
+    const next: TableSortState | null = dir === 'desc' ? null : { field, dir: dir === 'asc' ? 'desc' : 'asc' };
+    if (props.sort === undefined) setLocalSort(next);
+    props.onSortChange?.(next);
   };
   const onHeaderKey = (e: KeyboardEvent<HTMLTableCellElement>, field: string): void => {
     if (e.key === 'Enter' || e.key === ' ') {

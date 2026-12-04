@@ -888,13 +888,13 @@ await view.reencodeSet('scatter', { x: 'rating', y: 'price' }, 'swap axes');
 Any charting stack — the five first-party charts, a canvas renderer, a
 wrapped external library — can join the coordinated, cause-tagged dashboard
 by implementing ONE small surface. The protocol is framework-agnostic and
-versioned (`RENDERER_PROTOCOL_VERSION`, currently `1.12`; its unreleased train also adds an optional positive `dateOrder: { compared, conflicted }` witness on folded temporal domains). The laws it is
+versioned (`RENDERER_PROTOCOL_VERSION`, currently `2.0`; its unreleased train also adds an optional positive `dateOrder: { compared, conflicted }` witness on folded temporal domains). The laws it is
 reviewed against — what a capability flag may claim, and why — are written up
 in `src/contract/README.md`.
 
 **The handshake.** The host calls `renderer.mount(el, handshake)`; the
 handshake carries the protocol version the host speaks, the `viewId`, and the
-four callbacks. The renderer answers with a hello: the version IT speaks, its
+the outgoing callbacks. The renderer answers with a hello: the version IT speaks, its
 honest capabilities (`canBrush`, `canPointSelect`, `canHighlight`,
 `canReencode`, `canPanZoom`, `canLayer`, `canBringIntoView`, and which
 `emissionKinds` it produces), and any
@@ -957,7 +957,7 @@ def, and each is addressed as `viewId~layerId` (join it with `layerAddress`
 from this package — the marker has one owner, in `vizfootprint/def`). The
 frame carries them as `RenderState.layers` (draw order, first = bottom), a
 renderer that draws them declares `canLayer`, and the handshake hands it
-**one callback bundle per layer** — the same four verbs, bound to the layer
+**one callback bundle per layer** — the same outgoing gestures, bound to the layer
 address — so a gesture on the edges layer lands ONE commit whose viewId is
 `net~edges`, judged against the edges table. All three are optional: a 1.1
 renderer binds byte-identically, and a host that pushes no layers changes
@@ -990,13 +990,14 @@ cleared POINT selection arrives as `null` at the adapter tier (the session
 projects it that way and JSON cannot carry `undefined`), so a nullish point
 value here always means "cleared".
 
-**Outbound: exactly four verbs.** A renderer's entire voice:
+**Outgoing gestures in protocol 2.0.** A renderer's entire voice:
 
 | verb | meaning |
 |---|---|
 | `emit(emission)` | a selection gesture — the unchanged R3 `{ rawValue, encoding }` shape in DATA space (point, interval, cell, or the SET-1 match); the renderer never builds a clause |
 | `hover(keys \| null)` | ephemeral hover keys; never committed — the one verb that records nothing, which is why it carries no `canHover` capability (nothing is lost when a renderer stays silent) and why no first-party renderer speaks it |
 | `reencodeRequest(channel)` | ask the host to re-encode a channel — the HOST owns the picker and the `reencode` verb |
+| `onArrange({ property, value })` | a renderer with `canArrange` requests a change to the recorded layout, such as a table sort |
 | `navigate(viewState)` | record a pan/zoom view state — lands as the `navigate` dispatch verb, deliberately NON-filtering (a viewport is not a data claim) |
 
 Navigation is capability-guarded on both sides: a renderer that declares
@@ -1276,7 +1277,7 @@ The package is being split into four layers: **theme** (design tokens), **compon
 |---|---|
 | `theme/` | the typed design tokens (`ThemeTokens`, `TOKEN_VARS`), the shipped themes (`slateLight`, `slateDark`) and `<VizTheme>` — replace the theme as a whole, override part of it, or set the same `--vzf-*` properties in plain CSS. Tokens are declared on the OUTERMOST `.vzf` / `.vzf-theme` (never `:root`), so a themed ancestor reaches every component inside it; light+dark via `prefers-color-scheme` with a `data-theme` override that wins both ways. See [`src/theme/README.md`](src/theme/README.md) |
 | `adapter/` | `createSessionView(source)` — the framework-light store (getState/subscribe + action methods incl. `navigate`; **every door that lands an act answers `DescribeOutcome`** — see “A door hands back what the session said”) over EITHER a live `InteractionSession` (`sessionSource`) OR a polled `/api/state` endpoint (`pollingSource`); React binds via `useSessionView`; `ViewView.layers` projected from the overview and `layerRowsFor(session, address)` — the one door for a layer's rows (1.2) |
-| `contract/` | the versioned renderer protocol (see above): `RENDERER_PROTOCOL_VERSION` (1.12, which added the shape a shared channel of `RenderState.frame` takes when its definition declared a curve, a zero line or bounds and the fold could read no cell — 1.1 added the `cell` kind; 1.2 added layers: `RenderState.layers`, `canLayer`, per-layer callback bundles, the `layers-unsupported` gap, and the address helpers re-exported from `vizfootprint/def`; 1.3 added the `neighbourhood` kind; 1.4 added WHICH walk on a neighbourhood emission; 1.5 added `RenderState.frame`, the layers' shared scales folded by the host; 1.6 the logarithmic axis on it; 1.7 `SelectionClauseView.narrowed`; 1.8 `RenderLayer.selection`; 1.9 `SelectionClauseView.via`; 1.10 `HostHandshake.resources`; 1.11 the SECOND INBOUND CALL — `bringIntoView(keys)` with `canBringIntoView` and its two typed gaps, the framing that records nothing), `bindRenderer` + typed gaps, `selectionForView`/`keepPredicate`/`brightPredicate`/`selfSelectedValue`/`selfSelectedInterval`/`selfSelectedSet`/`selfSelectedCell`, the ten reference renderers (`networkRenderer` the first to declare `canLayer`, `layeredRenderer` the generic frame over the 2D marks), `runConformance` (the cell and layers arms), and the capability-honesty law in `src/contract/README.md` |
+| `contract/` | the versioned renderer protocol (see above): `RENDERER_PROTOCOL_VERSION` (2.0 adds arrangement requests; 1.12 added the shape a shared channel of `RenderState.frame` takes when its definition declared a curve, a zero line or bounds and the fold could read no cell — 1.1 added the `cell` kind; 1.2 added layers: `RenderState.layers`, `canLayer`, per-layer callback bundles, the `layers-unsupported` gap, and the address helpers re-exported from `vizfootprint/def`; 1.3 added the `neighbourhood` kind; 1.4 added WHICH walk on a neighbourhood emission; 1.5 added `RenderState.frame`, the layers' shared scales folded by the host; 1.6 the logarithmic axis on it; 1.7 `SelectionClauseView.narrowed`; 1.8 `RenderLayer.selection`; 1.9 `SelectionClauseView.via`; 1.10 `HostHandshake.resources`; 1.11 the SECOND INBOUND CALL — `bringIntoView(keys)` with `canBringIntoView` and its two typed gaps, the framing that records nothing), `bindRenderer` + typed gaps, `selectionForView`/`keepPredicate`/`brightPredicate`/`selfSelectedValue`/`selfSelectedInterval`/`selfSelectedSet`/`selfSelectedCell`, the ten reference renderers (`networkRenderer` the first to declare `canLayer`, `layeredRenderer` the generic frame over the 2D marks), `runConformance` (the cell and layers arms), and the capability-honesty law in `src/contract/README.md` |
 | `primitives/` | the chart-building tier (see above): `<ChartFrame>`, scales + date handling, `<AxisLabel>`/`useReencodePicker`/`defaultCompat`, `useHorizontalBrush`/`<BrushOverlay>`, `pointEmission`/`togglePointEmission`/`keyActivates`, `useKeepPredicate`/`selectedValue`/`dimClass` — compose a chart from these and it is born contract-conformant |
 | `layout/` | `<VizCockpit>` (the flagship — and only — single-screen shell) + `<VizModal>` (the one modal system) + `<VizPanel>`/`<VizCard>` |
 | `charts/` | `<VizScatter>`, `<VizBar>` (category ticks slant and clip to their band when they would collide; values that would collide are omitted — the full label rides a `<title>`), `<VizLine>` (a run of dates, a run of numbers or a band — the drag emits the clause its own axis can answer), `<VizMap>` (SVG choropleth, region click; `coordinates="planar"` for shapes already projected to a screen plane, e.g. us-atlas), `<VizTable>` (sortable rows, click-to-select), `<VizHistogram>` (host-computed buckets, edge-snapped brush), `<VizHeatmap>` (host-computed 2-D cells, one-click compound cell selection — D30), `<VizBoxPlot>` (host-summarized quartiles/whiskers/outliers, click-to-select a category), `<VizNetwork>` (a node-link: TWO tables on one frame — nodes over the layout act's positions, links over `bringOver`'s endpoints — sharing ONE pair of scales computed over the union of both; hover brightens a neighbourhood and records nothing) — controlled; emit the R3 `{rawValue, encoding}` shape (charts never build clauses); dimming/outlines ride the contract's clause-addressable `selection`; axis labels open `<EncodingPicker>` (on VizModal; disabled-with-reason) firing `onReencode(viewId, channel, field)` — or ask the HOST via `onReencodeRequest(channel)` in contract mode |

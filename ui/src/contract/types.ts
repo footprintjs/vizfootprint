@@ -18,17 +18,17 @@
  *                                        where the reader can see them. Records
  *                                        NOTHING — the clause that caused it is
  *                                        already on the record
- *   (outbound, exactly FOUR verbs) ◀─── emit · hover · reencodeRequest ·
- *                                        navigate
+ *   (outbound, five verbs) ◀─── emit · hover · reencodeRequest ·
+ *                                        navigate · onArrange
  *   handshake.layers (1.2)          ───▶ one callback BUNDLE per layer, each
  *                                        bound to the layer ADDRESS — the same
- *                                        four verbs, never a fifth
+ *                                        verbs bound to that layer
  *   handshake.resources (1.10)      ───▶ the declared RESOURCES' bytes, with
  *                                        the version each was vouched for —
  *                                        geometry the plane cannot see, never
  *                                        rows and never a computed value
  *
- * The four outbound callbacks are the ONLY way a renderer talks back. A
+ * The outbound callbacks are the ONLY way a renderer talks back. A
  * renderer never builds a clause (R3 — `emit` carries a plain DATA-space
  * emission), never aggregates its own data (the host owns every
  * bin/aggregate/decimate — see `transforms` on {@link RendererHello}), and
@@ -158,7 +158,7 @@ import type { ResolvedChannel } from 'vizfootprint/def';
  * It is not an unreadable/excluded-row count or a safety claim. Old hosts may
  * omit it; old renderers may ignore it. No recorded clause or event changes.
  */
-export const RENDERER_PROTOCOL_VERSION = '1.12';
+export const RENDERER_PROTOCOL_VERSION = '2.0';
 
 export type { ChartEmission };
 export type { ResolvedChannel };
@@ -235,35 +235,8 @@ export interface RendererCapabilities {
   readonly canReencode: boolean;
   /** Can pan/zoom its viewport (records via `navigate` — never a data claim). */
   readonly canPanZoom: boolean;
-  // There is deliberately NO `canRearrange`. It was declared here and NOTHING
-  // honoured it: the table sorts its own rows in local state, `RendererCallbacks`
-  // has no rearrange verb, and `bindRenderer` never guarded it — so a user
-  // visibly reordered a table and the record never heard about it, which is the
-  // one thing this library exists to prevent. It is removed rather than left
-  // standing, because a flag that lies is worse than a contract that is narrow.
-  // Re-adding it takes four things, in this order: (1) a dispatch verb that
-  // RECORDS an arrangement — the library already has the shape, `navigate` with
-  // the `layout:${scope}` identity, which lands one cause-tagged commit carrying
-  // plain `field`/`value` strings and is restored by time travel; (2) a FIFTH
-  // outbound callback carrying the new order (today's four are the renderer's
-  // entire voice, so this is a protocol MAJOR decision, not a minor add);
-  // (3) a `bindRenderer` guard so a host-driven rearrange on a non-capable view
-  // files a typed gap the way `navigate` does; (4) a conformance step proving
-  // the reorder lands a commit. Squeezing an order through today's `navigate`
-  // callback is NOT the shortcut it looks like: its payload is typed as
-  // DATA-space domains and the host records it as a viewport move, so a sort
-  // would enter the trace under another act's name — a second lie, on the
-  // record this time. Requirement (1) now has a WORKED example, though not on
-  // this protocol: the Sheet is not a bound renderer, and its sort lands through
-  // `navigate` on `layout:sheet:<viewId>` — recorded, inert, restored at a
-  // cursor, no new verb (`../sheet/README.md`, "The sort is an ACT"). That
-  // settles what an arrangement commit LOOKS like; (2)-(4), which are about this
-  // protocol's outbound voice, are still the open half.
-  // Until all four exist, a renderer that reorders says so in
-  // its own docs (see `tableRenderer`) and claims no capability. The removal
-  // did NOT bump `RENDERER_PROTOCOL_VERSION`: no code ever read the flag, and
-  // a third-party hello still carrying the key binds byte-identically (the
-  // guards read version, transforms and emissionKinds — never this).
+  /** Can request a recorded layout change for this view through onArrange. */
+  readonly canArrange?: boolean;
   /** Which R3 emission kinds this renderer produces. */
   readonly emissionKinds: readonly EmissionKind[];
   /**
@@ -295,7 +268,7 @@ export interface RendererCapabilities {
    * A framing caused by a selection is DERIVED from a clause that is already on
    * the record — recording it again would be TWO OWNERS OF ONE FACT, and
    * stepping the cursor back would replay a camera move nobody ever decided.
-   * So `bringIntoView` lands NO commit, ever: it touches none of the four
+   * So `bringIntoView` lands NO commit, ever: it touches none of the
    * outbound verbs, and there is structurally nothing for it to call.
    *
    * Optional so a 1.10 hello stays valid; absent reads as `false`. GUARDED at
@@ -318,11 +291,15 @@ export type NavigateViewState = Readonly<
   Record<string, readonly [number, number] | readonly [string, string]>
 >;
 
-/**
- * The four outbound callbacks — the renderer's ENTIRE voice. Anything a
- * renderer wants to say rides one of these; there is no fifth channel.
- */
+/** One layout property and its serialized value, interpreted by the view that owns it. */
+export interface RendererArrangement {
+  readonly property: string;
+  readonly value: string;
+}
+
+/** Outgoing renderer gestures. A host supplying onArrange owns the layout write. */
 export interface RendererCallbacks {
+  onArrange?(change: RendererArrangement): void;
   /** A selection gesture, as the unchanged R3 emission (DATA space, no clause). */
   emit(emission: ChartEmission): void;
   /**
@@ -372,20 +349,20 @@ export type RenderResource =
   | { readonly format: 'bytes'; readonly body: Uint8Array; readonly version: string; readonly retrievedAt: string }
   | { readonly format: 'text'; readonly body: string; readonly version: string; readonly retrievedAt: string };
 
-/** What the host says at mount: the version it speaks, the view identity, the four callbacks. */
+/** What the host says at mount: the version it speaks, the view identity, the callbacks. */
 export interface HostHandshake {
   readonly protocolVersion: string;
   readonly viewId: string;
   readonly callbacks: RendererCallbacks;
   /**
    * Protocol 1.2: one callback BUNDLE per layer, keyed by `layerId`, each the
-   * same four verbs bound to the layer ADDRESS (`viewId~layerId`) — so a
+   * same verbs bound to the layer ADDRESS (`viewId~layerId`) — so a
    * gesture on the edges layer is `handshake.layers['edges'].emit(...)` and
    * lands ONE commit whose viewId is that address. Absent when the host bound
    * no layers (a plain view's handshake is byte-identical to 1.1).
    *
    * WHY bundles and not a third emission key: the renderer's voice stays
-   * exactly four verbs (the stated law); which layer spoke is carried by WHICH
+   * the same gestures; which layer spoke is carried by WHICH
    * bundle spoke, and the address is minted by `bindRenderer`, never spelled
    * by a renderer — the marker has one owner (`vizfootprint/def`'s `layerAddress`).
    */
@@ -585,6 +562,8 @@ export interface RenderLayer {
  * absent on every plain view.
  */
 export interface RenderState {
+  /** Layout values for this view at the current cursor. An empty object represents the initial layout. */
+  readonly arrangement?: Readonly<Record<string, string>>;
   readonly rows: readonly RenderRow[];
   readonly encodings: RenderEncodings;
   /**
@@ -720,6 +699,8 @@ export interface Renderer {
 export type ContractGapKind =
   | 'protocol-version-mismatch'
   | 'transforms-not-owned'
+  | 'arrange-unsupported'
+  | 'arrange-unavailable'
   | 'navigate-unsupported'
   /** 1.2: a host pushed `RenderState.layers` at a renderer that declares no `canLayer` — the frame was not drawn. */
   | 'layers-unsupported'
@@ -741,7 +722,7 @@ export type ContractGapKind =
  */
 export interface ContractGap {
   readonly code: ContractGapKind;
-  readonly op: 'bind' | 'navigate' | 'update' | 'bringIntoView';
+  readonly op: 'bind' | 'arrange' | 'navigate' | 'update' | 'bringIntoView';
   /** Human-facing detail. INERT — never parsed, never dispatched on. */
   readonly detail: string;
   /** The viewId the request named. */

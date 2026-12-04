@@ -62,12 +62,12 @@ Three things the measurement leaves out on purpose, so that they are not mistake
 
 | | yes | no | not applicable |
 |---|---|---|---|
-| recorded | 45 | 18 | 2 |
-| reaches the agent | 56 | 7 | 2 |
-| the agent can do it | 45 | 18 | 2 |
-| shows on screen | 42 | 20 | 3 |
+| recorded | 46 | 17 | 2 |
+| reaches the agent | 57 | 6 | 2 |
+| the agent can do it | 46 | 17 | 2 |
+| shows on screen | 43 | 19 | 3 |
 
-Gaps by card: L2 0, L3 31, L4 0, new 32.
+Gaps by card: L2 0, L3 27, L4 0, new 32.
 
 | row | what a person does | recorded | reaches the agent | the agent can do it | shows on screen |
 |---|---|---|---|---|---|
@@ -83,7 +83,7 @@ Gaps by card: L2 0, L3 31, L4 0, new 32.
 | `zoom-pan` | Zoom or pan, asked of the chart | **no** (L3) | **no** (L3) | **no** (L3) | **no** (L3) |
 | `zoom-pan-host` | Zoom or pan, asked of the store by a host with its own zoom control | **no** (L3) | **no** (L3) | **no** (L3) | **no** (L3) |
 | `legend-click` | Click a legend entry | **no** (L3) | **no** (L3) | **no** (L3) | **no** (L3) |
-| `table-sort` | Click a column header of the table chart | **no** (L3) | **no** (L3) | **no** (L3) | **no** (L3) |
+| `table-sort` | Click a column header of the table chart | yes | yes | yes | yes |
 | `hover` | Point at a mark | not applicable | not applicable | not applicable | not applicable |
 | `export-rows` | Export the selected rows as files | **no** (new) | **no** (new) | **no** (new) | not applicable |
 | `sheet-sort` | Sort the sheet by a column | yes | yes | yes | yes |
@@ -225,10 +225,10 @@ Gaps by card: L2 0, L3 31, L4 0, new 32.
 
 **`table-sort`** Click a column header of the table chart
 
-- recorded: **no**, gap L3. nothing in the log, the stores or the path events; opt-in journal: nothing
-- reaches the agent: **no**, gap L3. acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: "units", sort
-- the agent can do it: **no**, gap L3. no sequence of the port's tools reaches it: no tool sorts the table chart: its order is the component's own state, and `VizTableProps` takes no sort from its host
-- shows on screen: **no**, gap L3. no tool call to show; a click on the units header: it emits nothing, and the table re-orders its rows
+- recorded: yes. 1 commit by user, with the reason; opt-in journal: navigate by user
+- reaches the agent: yes. acts page: navigate by user; recent acts: navigate by user; selection changes: none; since: layouts, time, paths moved
+- the agent can do it: yes. 1 call (viz.dispatch navigate) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 4 parts change: chart products, commit log, time bar, branch map; chart products, commit log say what was done
 
 **`hover`** Point at a mark
 
@@ -600,14 +600,14 @@ Gaps by card: L2 0, L3 31, L4 0, new 32.
 |---|---|---|---|---|---|
 | store: the screen store's doors: what a panel or a chart can ask of the session for a person | `ui/src/adapter/sessionView.ts · interface SessionView` | 41 | 36 | 5 | 0 |
 | session: the session's own doors | `src/session/session.ts · interface InteractionSession` | 54 | 21 | 33 | 0 |
-| callback: what a renderer can say to its host | `ui/src/contract/types.ts · interface RendererCallbacks` | 4 | 4 | 0 | 0 |
+| callback: what a renderer can say to its host | `ui/src/contract/types.ts · interface RendererCallbacks` | 5 | 5 | 0 | 0 |
 | emission: the kinds of selection a renderer can emit | `ui/src/contract/types.ts · type EmissionKind` | 5 | 5 | 0 | 0 |
-| prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker` | 120 | 90 | 28 | 2 |
+| prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker` | 121 | 91 | 28 | 2 |
 | tool: the agent's tools | `vizfootprint/agent · vizToolDescriptors({ selectionHistory: true }) and openRecentActs(...).descriptor()` | 11 | 6 | 5 | 0 |
 | enum: every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...) | `the same descriptors · every `enum` of every tool's inputSchema` | 39 | 31 | 3 | 5 |
 | act: the kinds of act the ordered journal names | `vizfootprint/session · ORDERED_ACT_KINDS` | 20 | 19 | 1 | 0 |
 
-Rows with no registry member filed under them (see "Parts with no registry"): `vertical-drag`, `legend-click`, `table-sort`, `reencode-after-many`, `link-words`, `uncheck-number`, `go-back-replaced`.
+Rows with no registry member filed under them (see "Parts with no registry"): `vertical-drag`, `legend-click`, `reencode-after-many`, `link-words`, `uncheck-number`, `go-back-replaced`.
 
 ### Registry members that are not an act
 
@@ -634,7 +634,7 @@ One part has no registry: what a component does with a pointer and tells nobody.
 
 1. List every DOM handler in every component file of `ui/src` (`onClick`, `onPointerDown` and the like).
 2. Read each one that does not end in a handler prop or a renderer callback.
-3. One row for each that changes what a chart shows: `table-sort`.
+3. Keep a row for each gesture that changes what a chart shows. The table-sort row began here and now maps to the header callback in the registry.
 4. One row for each gesture a person would expect and no handler answers: `vertical-drag`, `legend-click`. The row proves that nothing answers.
 5. No row for looking without changing: finding text in the sheet, scrolling, the workbook's tabs, pointing at a node of the node-link chart.
 

@@ -4,7 +4,7 @@ The MAP says what could happen, the TRACE records what did, and the FOLD
 derives what is on screen. **This folder is the door any charting stack walks
 through to join that loop.** A renderer says hello (the version it speaks, its
 honest capabilities, the transforms it declares), the host pushes it a
-`RenderState` per frame, and the renderer talks back through exactly four
+`RenderState` per frame, and the renderer talks back through five
 callbacks. `bindRenderer` guards the door; `runConformance` proves a renderer
 actually walks it.
 
@@ -255,46 +255,21 @@ find it.
 
 ## Law 3 — a visible act either reaches the record, or claims nothing
 
-`canRearrange` was declared here, set `true` by the table renderer, and honoured
-by nobody: `RendererCallbacks` had no rearrange verb, `bindRenderer` never read
-the flag, and `<VizTable>`'s column sort lived — and still lives — in its own
-React state. A user reordered a table in front of a dashboard whose whole claim
-is provenance, and the record never heard about it.
+Protocol 2.0 adds `onArrange({ property, value })`. A table declares
+`canArrange: true`. A header sends `sort` with the serialized field and
+direction, or the empty string to clear the order. The host binds a scope for
+the view and passes the change to `SessionView.setLayoutNote`. This records
+one layout act with the requesting actor. The host draws the current layout
+by passing its saved properties in `RenderState.arrangement`, including an
+empty object for the initial order. Drawing a saved layout emits no act.
 
-The flag is gone. The sort is not: it stays visible, local, and now **stated**
-as local in both `VizTable`'s header and `tableRenderer`'s docs. That is the
-honest end of it, because a column sort is the same class of act as a scroll
-position — it changes no rows, no selection and no fold, so a replay of the
-trace reproduces the dashboard exactly without it.
-
-Removing beat pretending, and the reverse would have been worse: today's four
-callbacks are a renderer's entire voice, and the nearest existing verb,
-`navigate`, is typed as DATA-space viewport domains and recorded by the host as
-a viewport move. Pushing a sort order through it would have put the act on the
-trace **under another act's name** — a second lie, on the record this time.
-
-If a sort ever must survive time travel, it becomes an arrangement commit, and
-it takes four things in this order (the same list is in `types.ts`, where
-someone tempted to re-add the flag will read it first):
-
-1. a dispatch verb that RECORDS an arrangement — the library already has the
-   shape: `navigate` with the `layout:${scope}` identity lands one cause-tagged
-   commit carrying plain `field`/`value` strings, and time travel restores it;
-2. a FIFTH outbound callback carrying the new order — a protocol MAJOR
-   decision, since "exactly four verbs" is a stated law, not an accident;
-3. a `bindRenderer` guard, so a host-driven rearrange on a non-capable view
-   files a typed gap the way `navigate` does;
-4. a conformance step proving the reorder lands a commit.
-
-Until all four exist, a renderer that reorders says so in its docs and declares
-nothing.
-
-Removing it did not bump `RENDERER_PROTOCOL_VERSION`, and that is not an
-oversight: no code ever read the flag, so a third-party hello that still
-carries it binds byte-identically — `bindRenderer` reads the version, the
-declared transforms and `emissionKinds`, and nothing else. A version bump
-signals a change in what the protocol *does*; this changed only what it
-claimed.
+`bindRenderer` checks the capability for both the renderer callback and the
+host's `bound.arrange(change)`. An unadvertised request produces
+`arrange-unsupported`. An explicit host request to a capable view with no
+writer produces `arrange-unavailable`. A successful request has reached
+the host callback. The session writer's own result establishes whether it
+landed. Standalone tables without a host writer or a supplied sort keep their
+local sorting behavior. [Host wiring and example](arrangement/README.md).
 
 ## Law 4 — one frame may hold several tables, and a layer speaks through its own bundle (protocol 1.2)
 
@@ -1483,7 +1458,7 @@ where a version mismatch or an unowned transform makes every frame wrong.
 The kit's `bring-into-view` arm asks a declaring renderer four times — the
 plan's rows, the **same rows again**, the empty set, and a row it does not hold
 — and then checks that no commit landed, the fold did not move, no session gap
-was filed and not one of the four outbound verbs spoke. A renderer declaring
+was filed and none of the outbound verbs spoke. A renderer declaring
 nothing is asked once and must come back refused by name.
 
 **It cannot verify that the camera moved.** Nothing at this boundary can — a
@@ -1542,12 +1517,7 @@ structural no-commit check over `bind.ts`).
    `scale` or `domain`) — all optional or unseen by a reader that matches
    `scale` before it reads `domain`, so every one of them stayed a minor. A
    renderer that falls through to "the remaining kind" and then reads `domain`
-   must add that check for 1.12. **An inbound call is a minor where an outbound verb is a major, and
-   that is not a double standard**: "exactly four verbs" is a stated law about
-   the renderer's *voice*, so a fifth changes what a renderer **is**, while an
-   optional inbound call changes only what a renderer may be **asked** — one
-   that declares nothing is never asked, and a host that never asks changes
-   nothing.
+   must add that check for 1.12. Protocol 2.0 adds the outgoing arrangement request and requires the renderer and host to speak the new major.
 
 ## One more habit: the derivation helpers ship in a set
 
