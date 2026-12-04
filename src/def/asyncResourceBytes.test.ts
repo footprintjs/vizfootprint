@@ -6,8 +6,8 @@
  * Outside the slice / no edit  | Original bytes and version     | Same public result
  */
 import { runInNewContext } from 'node:vm';
-import { expect, it } from 'vitest';
-import type { ResourceDecl, SourceAdapter } from '../source/index.js';
+import { describe, expect, it } from 'vitest';
+import type { ResourceDecl, ResourceSnapshot, SourceAdapter } from '../source/index.js';
 import { buildDashboard, buildDashboardAsync } from './index.js';
 import { defRevision } from './revision.js';
 
@@ -18,7 +18,9 @@ function begin(at: Uint8Array, order: 'before' | 'after', readAt = () => at) {
   return startBuild(resources);
 }
 
-function startBuild(resources: Record<string, ResourceDecl>) {
+const captionSnapshot: ResourceSnapshot = { format: 'text', body: 'caption', version: 'v1', retrievedAt: '2026-01-01T00:00:00Z' };
+
+function startBuild(resources: Record<string, ResourceDecl>, response: ResourceSnapshot = captionSnapshot) {
   let start!: () => void;
   let resume!: () => void;
   const started = new Promise<void>(resolve => { start = resolve; });
@@ -32,7 +34,7 @@ function startBuild(resources: Record<string, ResourceDecl>) {
       await gate;
       return {
         capabilities: { live: false, pushdown: false },
-        async snapshot() { return { format: 'text', body: 'caption', version: 'v1', retrievedAt: '2026-01-01T00:00:00Z' }; },
+        async snapshot() { return response; },
         async close() {},
       };
     },
@@ -149,4 +151,42 @@ it.each(['visible', 'outside', 'idle'] as const)('collects both declarations bef
     }
   }
   expect(settlementReads).toBe(1);
+});
+
+describe.each(['before landing', 'after landing'] as const)('carrier declaration changes %s', timing => {
+  it.each(['visible', 'outside', 'stable'])('checks the admitted inline view: %s', async change => {
+    const at = foreignSlice();
+    let via: ResourceDecl['via'] = 'inline';
+    const tile = { format: 'bytes', get via() { return via; }, at } as const;
+    const caption = { format: 'text', via: 'http', at: 'https://example.invalid/caption' } as const;
+    const baseline = buildDashboard({ actors: {}, data: { input: { rows: [] } }, resources: { tile } });
+    const run = startBuild({ tile, caption });
+    if (timing === 'before landing') via = 'http';
+    await run.started;
+    via = 'http';
+    if (change === 'visible') at[1] = 9;
+    if (change === 'outside') new Uint8Array(at.buffer)[0] = 9;
+    run.resume();
+    if (change === 'visible') {
+      await expect(run.build).rejects.toThrow(refused);
+    } else {
+      const dashboard = await run.build;
+      expect(dashboard.revision).toBe(run.revision);
+      expect(dashboard.resources.tile).toMatchObject({ via: 'inline', version: baseline.resources.tile!.version });
+      expect(dashboard.resource('tile')).toMatchObject({ body: Uint8Array.of(7, 8) });
+    }
+  });
+});
+
+it('keeps an external byte snapshot with the carrier that opened it', async () => {
+  let via: ResourceDecl['via'] = 'http';
+  const tile = { format: 'bytes', get via() { return via; }, at: 'https://example.invalid/tile' } as const;
+  const body = Uint8Array.of(7, 8);
+  const run = startBuild({ tile }, { format: 'bytes', body, version: 'remote-v1', retrievedAt: '2026-01-01T00:00:00Z' });
+  await run.started;
+  via = 'inline';
+  run.resume();
+  const dashboard = await run.build;
+  expect(dashboard.resources.tile).toMatchObject({ via: 'http', at: tile.at, version: 'remote-v1' });
+  expect(dashboard.resource('tile')!.body).toBe(body);
 });
