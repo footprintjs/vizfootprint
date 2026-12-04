@@ -676,6 +676,7 @@ export function tableRenderer(options: TableRendererOptions): Renderer {
           viewId={handshake.viewId}
           data={state.rows as readonly TableRow[]}
           {...tableSortProps(state.arrangement, handshake.callbacks.onArrange)}
+          settledSortRequests={state.settledSortRequests}
           columns={options.columns}
           idField={options.idField}
           labels={options.labels}

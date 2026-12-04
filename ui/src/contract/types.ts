@@ -564,6 +564,9 @@ export interface RenderLayer {
 export interface RenderState {
   /** Layout values for this view at the current cursor. An empty object represents the initial layout. */
   readonly arrangement?: Readonly<Record<string, string>>;
+  /** For a bound table: count of sort requests settled in order, including refusals.
+   * Start at zero for each mount and supply it with every arrangement frame. */
+  readonly settledSortRequests?: number;
   readonly rows: readonly RenderRow[];
   readonly encodings: RenderEncodings;
   /**

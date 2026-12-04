@@ -8,25 +8,33 @@ export interface TableSortState {
 }
 
 type Sort = TableSortState | null;
-type Request = { sort: Sort };
+type Request = { sort: Sort; ordinal: number };
 
 function sameOrder(a: Sort, b: Sort) {
   return a?.field === b?.field && a?.dir === b?.dir;
 }
 
 /** Rows draw the host's order. Header gestures also account for requests made since that draw. */
-export function useTableSort(saved: Sort | undefined, onChange?: (next: Sort) => void) {
+export function useTableSort(saved: Sort | undefined, onChange?: (next: Sort) => void, settledSortRequests?: number) {
   const [local, setLocal] = useState<Sort>(null);
   const sort = saved === undefined ? local : saved;
   const pending = useRef<Request[]>([]);
+  const issued = useRef(0);
 
   useLayoutEffect(() => {
     // An intermediate draw can describe the first of several requested orders.
     // A different authoritative order (for example after refusal) replaces those requests.
     const requests = pending.current;
     if (!requests.length) return;
-    const last = requests[requests.length - 1]!;
-    if (saved === undefined || !onChange || sameOrder(last.sort, sort)) {
+    if (saved === undefined || !onChange) {
+      requests.length = 0;
+      return;
+    }
+    if (settledSortRequests !== undefined) {
+      pending.current = requests.filter(request => request.ordinal > settledSortRequests);
+      return;
+    }
+    if (sameOrder(requests[requests.length - 1]!.sort, sort)) {
       requests.length = 0;
       return;
     }
@@ -43,7 +51,7 @@ export function useTableSort(saved: Sort | undefined, onChange?: (next: Sort) =>
       onChange?.(next);
       return;
     }
-    const request = { sort: next };
+    const request = { sort: next, ordinal: ++issued.current };
     pending.current.push(request);
     try {
       onChange!(next);

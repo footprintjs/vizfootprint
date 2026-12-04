@@ -73,6 +73,8 @@ export interface VizTableProps {
   readonly selection?: RenderSelection;
   /** Supply the current recorded sort, including null for source order. */
   readonly sort?: TableSortState | null;
+  /** Number of controlled sort requests settled in order on this mount, including refusals. */
+  readonly settledSortRequests?: number;
   readonly onSortChange?: (sort: TableSortState | null) => void;
   readonly onEmit?: (emission: ChartEmission) => void;
   readonly width?: number;
@@ -119,7 +121,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
   const set = selectedSet(props.selected, selection);
   const keep = useBrightPredicate(selection);
 
-  const { sort, cycle } = useTableSort(props.sort, props.onSortChange);
+  const { sort, cycle } = useTableSort(props.sort, props.onSortChange, props.settledSortRequests);
   const sorted = useMemo(() => sortRows(data, sort), [data, sort]);
   const visibleCount = keep ? data.filter(keep).length : data.length;
 
