@@ -42,6 +42,7 @@
  * applied per-band; the full name always rides the hit column's
  * `aria-label`/`title`.
  */
+import { drawYTarget } from '../primitives/yTarget.js';
 import { useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
@@ -335,13 +336,15 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   const dayTicks = (): RoundTick[] => ticks(rawLo, rawHi, 4).map((value) => ({ value, label: new Date(value).toISOString().slice(0, 10) }));
   const yTicks = (): readonly RoundTick[] => (isDate ? ticksThatFit(dayTicks(), y, 'height') : roundTicksThatFit(rawLo - outerPad, rawHi + outerPad, 4, y, 'height'));
 
+  const target = drawYTarget(props.domain?.yTarget, y.domain, y, PAD.l, width - PAD.r);
+
   return (
     <>
       <svg
         className={`vzf-chart vzf-boxplot${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={(props.ariaLabel ?? `box plot of ${yLabel} by ${xLabel}`) + outside.map((note) => ` — ${note}`).join('')}
+        aria-label={(props.ariaLabel ?? `box plot of ${yLabel} by ${xLabel}`) + outside.map((note) => ` — ${note}`).join('') + target.words}
       >
         {/* axes frame — absent while the FRAME draws one merged guide for the stack */}
         {axes && <line className="vzf-axis" x1={PAD.l} y1={height - PAD.b} x2={width - PAD.r} y2={height - PAD.b} />}
@@ -422,6 +425,7 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
         {axes && <AxisLabel x={14} y={(PAD.t + height - PAD.b) / 2} text={yLabel} channel="y" anchor="middle" rotate={-90} onOpen={openPicker} />}
         <NoteLines className="vzf-outside-note" notes={outside} x={PAD.l} y={PAD.t - 4} />
         <desc>{`view ${viewId}: click a box to select ${xLabel}; click it again to clear`}</desc>
+        {target.mark}
       </svg>
       <EncodingPicker
         open={pickerChannel !== null}

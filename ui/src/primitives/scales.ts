@@ -161,6 +161,8 @@ export function rampStep(value: number, max: number): number {
  * that this layer runs past what the frame was folded over.
  */
 export interface ChartDomain {
+  /** Declared reference on this mark’s numeric y scale. */
+  readonly yTarget?: import('vizfootprint/def').YTarget;
   readonly x?: readonly [number, number];
   readonly y?: readonly [number, number];
   /**

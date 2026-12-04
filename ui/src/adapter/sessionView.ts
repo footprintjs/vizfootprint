@@ -611,7 +611,7 @@ function mapInitial(raw: unknown): { readonly initial: ViewEncoding } | undefine
  * on a hand-built payload), and the mapper's whole job is to keep the shapes it
  * recognises without re-running a validator over them.
  */
-const FRAME_AXIS_KEYS: readonly string[] = ['domain', 'basis', 'guide', 'zero', 'transform', 'zeroGuide', 'bounds'];
+const FRAME_AXIS_KEYS: readonly string[] = ['domain', 'basis', 'guide', 'zero', 'transform', 'zeroGuide', 'bounds', 'target'];
 
 /**
  * The frame as the wire serves it — per channel, ONE of the two shapes the

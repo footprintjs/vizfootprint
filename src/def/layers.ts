@@ -21,6 +21,7 @@
  * real columns), the session's `tableFor` (reads the layer's table off the
  * address), the overview (projects them).
  */
+import { targetProblem } from './yTarget.js';
 import type { ColumnFacet } from '../data/types.js';
 import type { ColumnDecl, EncodingSurface } from '../encoding/index.js';
 import { MAGNITUDE_CHANNELS, POSITIONAL_CHANNELS, ZERO_ANCHORED_KINDS, drawsIntervalBrush, drawsZeroGuide, firstScaleTakenRefusal, frameScaleOf, intervalGestureRefusal, mayTakeFirstScale, noZeroOnALogAxis, resolveFacet, zeroAnchorsChannel, zeroGuideKindRefusal, logOnExtentRefusal, COUNT_MARKS, boundsFitACount, countBoundsRefusal, histogramCountLogRefusal, countOffAxisRefusal, needsANumberRefusal } from '../encoding/index.js';
@@ -174,8 +175,8 @@ function judgeSurface(at: string, layer: Record<string, unknown>, problems: stri
 // ── the frame: who may share a scale ──────────────────────────────────────────
 
 /** The keys a resolution may carry, per mode — anything else is refused by name (R12). An independent channel has no domain, no basis, no zero policy and no bounds: there is nothing folded to apply them to, and no ONE axis for one claim about the quantity; it keeps `transform` and `zeroGuide` because its own scale is still an AXIS. */
-const SHARED_KEYS: readonly string[] = ['mode', 'domain', 'basis', 'guide', 'zero', 'transform', 'zeroGuide', 'bounds'];
-const INDEPENDENT_KEYS: readonly string[] = ['mode', 'guide', 'transform', 'zeroGuide'];
+const SHARED_KEYS: readonly string[] = ['mode', 'domain', 'basis', 'guide', 'zero', 'transform', 'zeroGuide', 'bounds', 'target'];
+const INDEPENDENT_KEYS: readonly string[] = ['mode', 'guide', 'transform', 'zeroGuide', 'target'];
 /**
  * …and on a view with no LAYERS: the axis keys, without the one that resolves layers (`mode`, refused by name below).
  * Exported so the test that walks a plain view's declared keys from the definition to the picture reads the list from
@@ -184,8 +185,8 @@ const INDEPENDENT_KEYS: readonly string[] = ['mode', 'guide', 'transform', 'zero
 export const AXIS_KEYS: readonly string[] = Object.freeze(SHARED_KEYS.filter((key) => key !== 'mode'));
 
 /** The two shapes a resolution entry may be, spelled once each — the layered one names the mode it requires, the layerless one the axis it is. */
-const RESOLUTION_SHAPE = '{ mode: "shared" | "independent", domain?, basis?, guide?, zero?, transform?, zeroGuide?, bounds? }';
-const AXIS_SHAPE = '{ transform?: "linear" | "log", domain?, basis?, guide?, zero?, zeroGuide?, bounds? }';
+const RESOLUTION_SHAPE = '{ mode: "shared" | "independent", domain?, basis?, guide?, zero?, transform?, zeroGuide?, bounds?, target? }';
+const AXIS_SHAPE = '{ transform?: "linear" | "log", domain?, basis?, guide?, zero?, zeroGuide?, bounds?, target? }';
 
 /** The one word a `transform` may be beyond the default — a logarithmic axis, base 10. */
 const LOG = 'log';
@@ -479,9 +480,14 @@ function resolutionOf(raw: Record<string, unknown>, channel: string, layerless: 
 function judgeChannelLaws(at: string, channel: string, resolution: Record<string, unknown>, binders: readonly FrameBinder[], data: unknown, minted: ReadonlyMap<string, MintedTable>, problems: string[]): void {
   if (MAGNITUDE_CHANNELS.has(channel)) judgeZeroAnchoredMarks(at, channel, resolution, binders, problems);
   if (resolution.transform === LOG) judgeLogarithm(at, channel, resolution, binders, data, minted, problems);
+  if (resolution.target !== undefined) {
+    const problem = targetProblem(resolution.target, channel, resolution.mode === 'independent', binders);
+    if (problem !== undefined) problems.push(`${at}.target: ${problem}`);
+    else judgeNumberColumns('target', at, channel, binders, data, minted, problems, (resolution.target as { layerId?: string }).layerId);
+  }
   if (resolution.zeroGuide === true) judgeZeroGuide(at, channel, binders, problems);
   if (isBoundsPair(resolution.bounds)) judgeBounds(at, channel, resolution.bounds, resolution.transform, binders, data, minted, problems);
-  if (typeof resolution.zero === 'boolean') judgeZeroNeedsANumber(at, channel, binders, data, minted, problems);
+  if (typeof resolution.zero === 'boolean') judgeNumberColumns('zero', at, channel, binders, data, minted, problems);
   if (resolution.mode === 'shared') judgeSharedColumns(at, channel, binders, data, minted, problems);
 }
 
@@ -532,12 +538,12 @@ function judgeBounds(at: string, channel: string, bounds: readonly [number, numb
  * not judged here: what it holds is the provider's to say, and the renderer's
  * second fence judges what the fold made of its cells for the keys it can see.
  */
-function judgeZeroNeedsANumber(at: string, channel: string, binders: readonly FrameBinder[], data: unknown, minted: ReadonlyMap<string, MintedTable>, problems: string[]): void {
-  for (const binder of binders.filter((b) => b.channels.includes(channel))) {
+function judgeNumberColumns(setting: string, at: string, channel: string, binders: readonly FrameBinder[], data: unknown, minted: ReadonlyMap<string, MintedTable>, problems: string[], owner?: string): void {
+  for (const binder of binders.filter((b) => b.channels.includes(channel) && (owner === undefined || owner === b.name))) {
     const field = binder.initial?.[channel];
     if (field === undefined) continue;
     const type = declaredFacet(data, binder.table, field, minted).type;
-    if (type !== 'unknown' && type !== 'number') problems.push(`${at}.${needsANumberRefusal('zero', binder.subject, channel, field, `a ${type}`)}`);
+    if (type !== 'unknown' && type !== 'number') problems.push(`${at}.${needsANumberRefusal(setting, binder.subject, channel, field, `a ${type}`)}`);
   }
 }
 

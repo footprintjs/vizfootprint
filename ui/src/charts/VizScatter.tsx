@@ -24,6 +24,7 @@
  * `AxisLabel`/`useReencodePicker` (the re-encode seam) — the same pieces a
  * consumer-built chart gets.
  */
+import { drawYTarget } from '../primitives/yTarget.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderRow, RenderSelection } from '../contract/types.js';
@@ -259,6 +260,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     { channel: 'y', given: props.domain?.y, values: drawable.map((d) => d.y), ...(yKind === undefined ? {} : { kind: yKind }), ...(declaredOn(props.domain, 'y') ? {} : { undeclared: true as const }) },
   ]);
 
+  const target = drawYTarget(props.domain?.yTarget, y.domain, y, pad.l, width - pad.r);
+
   return (
     <>
       <svg
@@ -266,7 +269,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         className={`vzf-chart vzf-scatter${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + excludedNote(excluded) + [...zeroNotes, ...outside].map((note) => ` — ${note}`).join('')}
+        aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + excludedNote(excluded) + [...zeroNotes, ...outside].map((note) => ` — ${note}`).join('') + target.words}
         {...handlers}
       >
         {/* the axes (`Axis`, the one part every chart's axis is drawn by) — absent while the FRAME draws
@@ -340,6 +343,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
             {note}
           </text>
         ))}
+        {target.mark}
       </svg>
       <EncodingPicker
         open={pickerChannel !== null}

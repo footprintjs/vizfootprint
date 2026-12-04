@@ -35,6 +35,7 @@
  * endpoints), and the generic frame renderer.
  */
 import type { ColumnType } from '../data/types.js';
+import type { YTarget } from '../def/yTarget.js';
 import type { ChannelResolution } from '../def/types.js';
 // the ONE owner of which channels carry a magnitude — the same set the def door's law 9 reads
 import { MAGNITUDE_CHANNELS } from './types.js';
@@ -124,6 +125,8 @@ export type ResolvedChannel =
       readonly transform?: 'linear' | 'log';
       /** WHETHER A LINE IS DRAWN WHERE THIS AXIS CROSSES ZERO. Echoed from the declaration, exactly as `transform` is, and absent unless one was declared — see {@link ChannelResolution.zeroGuide} for why the fold does not decide it. */
       readonly zeroGuide?: boolean;
+      /** A reference value or interval, carried independently of the domain fold. */
+      readonly target?: YTarget;
       /**
        * WHAT THE QUANTITY CAN BE — the declared extent this axis is read on
        * ({@link ChannelResolution.bounds}), echoed and NEVER folded. It sits
@@ -147,7 +150,7 @@ export type ResolvedChannel =
        */
       readonly zero?: boolean;
     } & (ResolvedDomain | UnfoldedDomain))
-  | { readonly mode: 'independent'; readonly guide: 'per-layer'; readonly transform?: 'linear' | 'log'; readonly zeroGuide?: boolean };
+  | { readonly mode: 'independent'; readonly guide: 'per-layer'; readonly transform?: 'linear' | 'log'; readonly target?: YTarget; readonly zeroGuide?: boolean };
 
 // ── the defaults, spelled once ────────────────────────────────────────────────
 
@@ -685,8 +688,17 @@ export const FRAME_LAYER_LINT = 4;
  * only {@link zeroPolicyFor} can see them.
  */
 export type EffectiveResolution =
-  | { readonly mode: 'shared'; readonly domain: 'union'; readonly basis: 'table' | 'rows'; readonly guide: 'merged' | 'per-layer'; readonly zero?: boolean; readonly transform?: 'linear' | 'log'; readonly zeroGuide?: boolean; readonly bounds?: readonly [number, number] }
-  | { readonly mode: 'independent'; readonly guide: 'per-layer'; readonly transform?: 'linear' | 'log'; readonly zeroGuide?: boolean };
+  | { readonly mode: 'shared'; readonly domain: 'union'; readonly basis: 'table' | 'rows'; readonly guide: 'merged' | 'per-layer'; readonly zero?: boolean; readonly transform?: 'linear' | 'log'; readonly target?: YTarget; readonly zeroGuide?: boolean; readonly bounds?: readonly [number, number] }
+  | { readonly mode: 'independent'; readonly guide: 'per-layer'; readonly transform?: 'linear' | 'log'; readonly target?: YTarget; readonly zeroGuide?: boolean };
+
+/** Axis settings carried through both shared and independent resolutions. */
+function axisNature(channel: ChannelResolution) {
+  return {
+    ...(channel.transform === undefined ? {} : { transform: channel.transform }),
+    ...(channel.zeroGuide === undefined ? {} : { zeroGuide: channel.zeroGuide }),
+    ...(channel.target === undefined ? {} : { target: channel.target }),
+  };
+}
 
 export function resolutionFor(channel: string, frame?: Readonly<Record<string, ChannelResolution>>): EffectiveResolution {
   const declared = frame?.[channel];
@@ -694,7 +706,7 @@ export function resolutionFor(channel: string, frame?: Readonly<Record<string, C
   // `transform` and `zeroGuide` are the AXIS's own nature and ride on BOTH modes; like `zero` they stay
   // absent where they were not declared, because 'linear' is what every scale already is, a chart drew no
   // zero line before either, and a key nobody typed is not a decision
-  const nature = { ...(declared.transform !== undefined ? { transform: declared.transform } : {}), ...(declared.zeroGuide !== undefined ? { zeroGuide: declared.zeroGuide } : {}) };
+  const nature = axisNature(declared);
   // an independent channel has one guide and no domain by definition: each layer keeps its own scale
   if (declared.mode === 'independent') return { mode: 'independent', guide: 'per-layer', ...nature };
   // `bounds` is the axis's own nature too, but it rides the SHARED arm alone: an independent channel gives
@@ -803,7 +815,7 @@ export function frameDomains(layers: readonly FrameLayer[], frame?: Readonly<Rec
     // the transform and the zero guide are the AXIS's own nature, so they ride BOTH modes: an independent
     // channel folds no domain here, but each layer still builds a scale and draws its own furniture, and
     // both must be what the def asked for
-    const nature = { ...(resolution.transform !== undefined ? { transform: resolution.transform } : {}), ...(resolution.zeroGuide !== undefined ? { zeroGuide: resolution.zeroGuide } : {}) };
+    const nature = axisNature(resolution);
     if (resolution.mode === 'independent') {
       out[channel] = { mode: 'independent', guide: 'per-layer', ...nature };
       continue;
@@ -816,7 +828,7 @@ export function frameDomains(layers: readonly FrameLayer[], frame?: Readonly<Rec
       // BOUNDS say the column is a number (the definition door refuses both on anything else), so the
       // declaration still reaches the picture with that kind (`UnfoldedDomain`). A zero line alone says
       // nothing about the column, so with no type to read there is no entry for it.
-      if (resolution.transform === 'log' || resolution.bounds !== undefined) out[channel] = { mode: 'shared', basis: resolution.basis, guide: resolution.guide, ...nature, ...bounds, unfolded: true, scaleKind: 'quantitative' };
+      if (resolution.transform === 'log' || resolution.bounds !== undefined || resolution.target !== undefined) out[channel] = { mode: 'shared', basis: resolution.basis, guide: resolution.guide, ...nature, ...bounds, unfolded: true, scaleKind: 'quantitative' };
       continue;
     }
     // only the layers whose EXTENT is read on this channel may imply a zero (a histogram's bins are a position),

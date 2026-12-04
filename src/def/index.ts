@@ -4,6 +4,7 @@
  * firewall; offline, no API key.
  */
 
+export type { YTarget } from './yTarget.js';
 export { buildDashboard, buildDashboardAsync } from './buildDashboard.js';
 // One date-order witness for folded axes and original row dates on an own-extent chart.
 export { dateOrderConflictOf } from '../encoding/temporal.js';
