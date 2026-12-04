@@ -85,7 +85,7 @@ import { VizFrame, COUNT_KINDS, isFrameChartKind, type FrameAxis, type FrameChar
 import { VizScatter } from '../charts/VizScatter.js';
 import { VizLine } from '../charts/VizLine.js';
 import { VizMap, type GeoFeatureCollection } from '../charts/VizMap.js';
-import { VizTable, type TableRow } from '../charts/VizTable.js';
+import { tableMark, type TableRendererOptions } from './tableMark.js';
 import { VizHeatmap } from '../charts/VizHeatmap.js';
 import { VizBoxPlot } from '../charts/VizBoxPlot.js';
 import { VizNetwork, type NetworkEdge, type NetworkNode, type NetworkWalkQuestion, type VizNetworkProps } from '../charts/VizNetwork.js';
@@ -648,14 +648,7 @@ function boxPlotMark(d: MarkDraw, options: BoxPlotRendererOptions): JSX.Element 
 
 // ── table ──────────────────────────────────────────────────────────────────────
 
-export interface TableRendererOptions {
-  /** Which fields to render, in order — the host knows its data shape. */
-  readonly columns: readonly string[];
-  /** The field a row click selects by. Default `'id'`. */
-  readonly idField?: string;
-  /** Optional column header overrides (field → display label). */
-  readonly labels?: Readonly<Record<string, string>>;
-}
+export type { TableRendererOptions } from './tableMark.js';
 
 /**
  * Point select by row id · dims under the non-self clauses.
@@ -681,21 +674,7 @@ export function tableRenderer(options: TableRendererOptions): Renderer {
       canPanZoom: false,
       emissionKinds: ['point', 'match'], // SET-1: shift-click adds to the view's own set
     },
-    render(state, handshake) {
-      return (
-        <VizTable
-          viewId={handshake.viewId}
-          data={state.rows as readonly TableRow[]}
-          columns={options.columns}
-          idField={options.idField}
-          labels={options.labels}
-          selection={state.selection}
-          width={state.size.width}
-          height={state.size.height}
-          onEmit={handshake.callbacks.emit}
-        />
-      );
-    },
+    render: (state, handshake) => tableMark(state, handshake, options),
   });
 }
 

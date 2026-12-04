@@ -131,6 +131,7 @@ import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
 import { extentFor, pointerValue, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, epochOf, dayOf, dateOfEpoch, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, outsideNotes, declaredOn, bandOrder, bandWidth, bandCentre, slotsCovered, slotAt, noSlotsCoveredNote, valuesCovered, noValuesCoveredNote, crowdedMarksNote, padOnSide, type ChartDomain, type AxisSide, type RoundTick } from '../primitives/scales.js';
+import { runAxisTicks } from './runAxisTicks.js';
 import { fitTick } from './tickFit.js';
 import { Axis, placeTicks, type AxisTick } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
@@ -813,25 +814,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
 
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);
 
-  // ≤3 ticks on a RUN (either kind): first (start-anchored), last (end-anchored), and the middle
-  // position ONLY when its label physically fits between the edge labels — data values land where they
-  // land, so the middle can crowd an edge under uneven gaps. Date labels are ~10 mono chars ≈ 62
-  // viewBox units, which a number's own text never exceeds, so the fit test is conservative for it.
-  const TICK_LABEL_W = 62;
-  const tickSpecs: { key: string; at: number; anchor: 'start' | 'middle' | 'end' }[] = [];
-  if (band === undefined && positions.length > 0) {
-    const first = positions[0]!;
-    const last = positions[positions.length - 1]!;
-    tickSpecs.push({ ...first, anchor: positions.length === 1 ? 'middle' : 'start' });
-    if (positions.length > 2) {
-      const mid = positions[Math.round((positions.length - 1) / 2)]!;
-      const fits =
-        x(mid.at) - TICK_LABEL_W / 2 > x(first.at) + TICK_LABEL_W + 8 &&
-        x(mid.at) + TICK_LABEL_W / 2 < x(last.at) - TICK_LABEL_W - 8;
-      if (fits) tickSpecs.push({ ...mid, anchor: 'middle' });
-    }
-    if (positions.length > 1) tickSpecs.push({ ...last, anchor: 'end' });
-  }
+  const tickSpecs = band === undefined ? runAxisTicks(positions, x) : [];
   // the gap law (`segmentsOf`): on a run every consecutive pair connects; on a band only ADJACENT slots do
   const adjacent = band === undefined ? (): boolean => true : (a: SeriesPoint, b: SeriesPoint): boolean => b.at === a.at + 1;
   /**
