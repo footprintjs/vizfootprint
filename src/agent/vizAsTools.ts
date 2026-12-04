@@ -39,6 +39,7 @@ export { HIDDEN_NOT_ERASED } from './pathActions.js';
 import { overviewReader } from './overviewReader.js';
 import { readBudgetRequest } from './overviewBudget/request.js';
 import { analysisResultProjector } from './compactAnalysis.js';
+import { readChartKinds } from './chartKinds/catalog.js';
 import { catalog } from './toolMenu/catalog.js';
 import { coerceWhyTarget } from './toolCall/whyTarget.js';
 import { readLensArgs } from './toolCall/lensArgs.js';
@@ -72,7 +73,8 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   const source: Actor = opts?.as ?? session.defaultActor;
 
   const { names, served: staticTools } = catalog({
-    namespace: ns, names: opts?.names, selectionHistory: Boolean(opts?.selectionHistory),
+    namespace: ns, names: opts?.names, chartKinds: opts?.chartKinds,
+    selectionHistory: Boolean(opts?.selectionHistory),
   });
   const history = opts?.selectionHistory && selectionHistoryTool(session, source, names.encode(ns + '.selection_changes'), opts.selectionHistory);
 
@@ -183,6 +185,8 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
           }
           return { ...(await session.compare(args['a'], args['b'])) };
         }
+        case 'chart_kinds':
+          return readChartKinds(args['kind']);
         case 'propose_chart':
           return callProposeChart(args, agentCall, context?.correlationId);
         default:

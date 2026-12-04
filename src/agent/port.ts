@@ -68,6 +68,8 @@ export interface OverviewReadGrant {
 }
 
 export interface VizToolsOptions {
+  /** Offer a read-only listing of the library’s built-in charts and their settings. */
+  chartKinds?: boolean;
   /** Cap compact UTF-8 overview replies. Requires a current scoped readPosition grant. */
   overviewMaxBytes?: number;
   /** Enable native path-event paging on a live, budgeted tool port. */
