@@ -98,7 +98,7 @@ describe('the in-process path carries the resource stamp too', () => {
   it.each(['hash:00000001', 'etag:"v1"'])('keeps the saved stamps and labels old table and resource comparisons separately: %s', recorded => {
     const legacy = 'hash:00000001';
     const record = { id: 's1', parent: null, viewId: 'bar', kind: 'point' as const, field: 'category', value: 'Work',
-      cause: { requestedBy: 'user' }, data: { cells: recorded }, resources: { doc: recorded, other: 'v1' } };
+      cause: { requestedBy: 'user' as const }, data: { cells: recorded }, resources: { doc: recorded, other: 'v1' } };
     const current = { via: 'http', version: legacy, retrievedAt: 'now' };
     const [commit] = mapPollState({ records: [record],
       sources: { cells: { ...current, format: 'csv', rows: 2 } },
