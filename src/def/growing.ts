@@ -25,7 +25,7 @@
  * hand its rows back. The key is only there so a refusal can NAME the row; the
  * digest is what decides.
  */
-import { fnv1a } from '../source/hash.js';
+import { contentName } from '../name/index.js';
 import type { Row } from '../data/types.js';
 
 /** One landed row, as the next reading will be judged against it: what it is called, and what it was. */
@@ -36,30 +36,9 @@ export interface LandedPrefix {
   readonly digest: string;
 }
 
-/**
- * A row's digest — every column and every value, in a fixed column order.
- *
- * COLUMN ORDER IS NOT A DATA FACT (`../data/delta.ts` says so, and both engines
- * agree), so the columns are sorted before they are folded: a reading that
- * hands back the same rows with their keys in another order has not changed
- * anything and must not read as a change.
- *
- * ONE DIVERGENCE FROM `deltaByKey`'s `same`, and it is deliberate: that
- * comparison asks only whether the NEW row's own columns read back off the old
- * one, so a column the new reading DROPPED is not a difference there. Here it
- * is. A prefix has to be the rows that were already landed — not a narrower
- * projection of them — or a number read over the prefix is read over columns
- * the commit never saw.
- */
+/** The canonical content of the whole row, including nested values, in the row domain. */
 export function digestOf(row: Row): string {
-  return fnv1a(
-    Object.keys(row)
-      .sort()
-      // String(): `JSON.stringify(undefined)` is not a string, and a column whose value is
-      // undefined is still a column — spelled, never dropped into a shorter digest
-      .map((column) => `${column}${String(JSON.stringify(row[column]))}`)
-      .join(''),
-  );
+  return contentName('row', row);
 }
 
 /** What a reading leaves behind for the next one to be judged against. */
