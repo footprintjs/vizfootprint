@@ -45,7 +45,7 @@ import { notTheDeclaredTable, unlandedProvider } from './declaredTable.js';
 import { unfilledTableRefusal, withdrawnTableRefusal } from './actFilled.js';
 import { createAlphaInvesting, createLordPlusPlus } from '../fdr/index.js';
 import { absenceByTable } from './builtinAnalyses.js';
-import { DashboardDefError, validateDashboardDef } from './validate.js';
+import { DashboardDefError, validateForBuild } from './validate.js';
 import { registerAnalysisSlot } from './register.js';
 import {
   DEFAULT_INTENTS,
@@ -675,7 +675,7 @@ function makeFdrStepperFactory(def: DashboardDef): () => FdrStepper {
  * built, no engine is touched, no analysis is promoted.
  */
 export function buildDashboard(def: DashboardDef, options: BuildDashboardOptions = {}): Dashboard {
-  const problems = validateDashboardDef(def);
+  const problems = validateForBuild(def);
   if (problems.length) throw new DashboardDefError(problems);
   // the host's own options — the providers it brought and the engines it says it has — judged with the def, before a table is built
   const hostProblems = [...judgeProviders(def, options.providers), ...judgeAvailableEngines(options.availableEngines)];
@@ -791,7 +791,7 @@ export function buildDashboard(def: DashboardDef, options: BuildDashboardOptions
  * retrieval time, row count — is kept as the table's provenance.
  */
 export async function buildDashboardAsync(def: DashboardDef, options: BuildDashboardAsyncOptions = {}): Promise<Dashboard> {
-  const problems = validateDashboardDef(def);
+  const problems = validateForBuild(def);
   if (problems.length) throw new DashboardDefError(problems);
   const hostProblems = [...judgeProviders(def, options.providers), ...judgeAvailableEngines(options.availableEngines)];
   if (hostProblems.length) throw new DashboardDefError(hostProblems);

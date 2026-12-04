@@ -39,6 +39,7 @@ import type { ColumnInfo } from '../data/index.js';
 import { DASHBOARD_PROSE_ID, NOTE_PROSE_PREFIX, validateProseDecls } from '../prose/index.js';
 import { RESOURCE_FORMATS, SOURCE_ARRIVALS, SOURCE_FORMATS, SOURCE_VIAS } from '../source/index.js';
 import { validateCarrierLocator } from './carrierLocator.js';
+import { sealHostLocators, type HostDeclarations } from './hostLocator/admission.js';
 import type { SourceRefusalReason } from '../source/index.js';
 
 /** Thrown when a def is structurally malformed. Carries every problem at once. */
@@ -194,7 +195,7 @@ function judgeGrainPlace(where: string, address: unknown, actors: unknown, place
 }
 
 /** `data[t].source` — three tags and a locator; the laws each carrier adds are the adapter's, at open. */
-function validateSourceDecl(raw: unknown, where: string, problems: string[]): void {
+function validateSourceDecl(raw: unknown, where: string, problems: string[], admitted?: HostDeclarations): void {
   if (!isObject(raw)) {
     problems.push(`${where} must be an object { format, via, at?, options? }`);
     return;
@@ -208,7 +209,7 @@ function validateSourceDecl(raw: unknown, where: string, problems: string[]): vo
   if (raw.arrival !== undefined && !(SOURCE_ARRIVALS as readonly unknown[]).includes(raw.arrival)) {
     problems.push(`${where}.arrival must be one of ${SOURCE_ARRIVALS.join('|')} — is a partial answer a usable answer?`);
   }
-  validateCarrierLocator(raw, where, problems);
+  validateCarrierLocator(raw, where, problems, admitted);
   if (raw.options !== undefined && !isObject(raw.options)) problems.push(`${where}.options, if present, must be an object`);
 }
 
@@ -223,7 +224,7 @@ function validateSourceDecl(raw: unknown, where: string, problems: string[]): vo
  * def holds one — refused here rather than coerced, because coercing would
  * invent a payload the author did not write.
  */
-function validateResourceDecl(raw: unknown, where: string, problems: string[]): void {
+function validateResourceDecl(raw: unknown, where: string, problems: string[], admitted?: HostDeclarations): void {
   if (!isObject(raw)) {
     problems.push(`${where} must be an object { format, via, at?, options? }`);
     return;
@@ -231,7 +232,7 @@ function validateResourceDecl(raw: unknown, where: string, problems: string[]): 
   for (const key of Object.keys(raw)) if (!['format', 'via', 'at', 'options'].includes(key)) problems.push(`${where}.${key} is not a resource key`);
   if (!(RESOURCE_FORMATS as readonly unknown[]).includes(raw.format)) problems.push(`${where}.format must be one of ${RESOURCE_FORMATS.join('|')} — a resource lands as bytes, never as rows`);
   if (!(SOURCE_VIAS as readonly unknown[]).includes(raw.via)) problems.push(`${where}.via must be one of ${SOURCE_VIAS.join('|')}`);
-  validateCarrierLocator(raw, where, problems);
+  validateCarrierLocator(raw, where, problems, admitted);
   if (raw.options !== undefined && !isObject(raw.options)) problems.push(`${where}.options, if present, must be an object`);
 }
 
@@ -649,6 +650,18 @@ function validateActorMeta(meta: unknown, where: string, problems: string[]): vo
  * it is non-empty.
  */
 export function validateDashboardDef(def: unknown): string[] {
+  return collectProblems(def);
+}
+
+/** Internal builder entry. Standalone validation leaves the supplied definition writable. */
+export function validateForBuild(def: unknown): string[] {
+  const admitted: HostDeclarations = [];
+  const problems = collectProblems(def, admitted);
+  if (problems.length === 0) sealHostLocators(admitted, problems);
+  return problems;
+}
+
+function collectProblems(def: unknown, admitted?: HostDeclarations): string[] {
   // Absence columns declared by any table — the encodings pass refuses them on numeric channels.
   const absenceFields = new Set<string>();
   const problems: string[] = [];
@@ -683,7 +696,7 @@ export function validateDashboardDef(def: unknown): string[] {
       if ([hasRows, hasCsv, hasSource, hasFilledBy].filter(Boolean).length > 1) problems.push(`data["${table}"] must set only one of rows, csv, source, filledBy`);
       if (!hasRows && !hasCsv && !hasSource && !hasFilledBy) problems.push(`data["${table}"] must set rows, csv, source, or filledBy`);
       if (hasSource) {
-        validateSourceDecl(src.source, `data["${table}"].source`, problems);
+        validateSourceDecl(src.source, `data["${table}"].source`, problems, admitted);
         // THE RULING (./README.md, "A source table and the wasm engine"): a source's
         // bytes have to land in an engine that can RECEIVE them, and two can —
         // `memory` materialises them in this process, `wasm` lands them in the SQL
@@ -761,7 +774,7 @@ export function validateDashboardDef(def: unknown): string[] {
           problems.push(`resources["${name}"] is also a declared table — one namespace per question: a resource is a declared source that is NOT a table, so it may not share a name with one`);
           continue;
         }
-        validateResourceDecl(decl, `resources["${name}"]`, problems);
+        validateResourceDecl(decl, `resources["${name}"]`, problems, admitted);
       }
     }
   }
