@@ -1,3 +1,4 @@
+import { chartKindsDescriptor } from '../chartKinds/catalog.js';
 import type { VizTool } from '../port.js';
 import { createToolNameMap, type VizToolNameStyle } from '../toolNames.js';
 import { selectionHistoryDescriptor } from '../selectionChanges.js';
@@ -23,15 +24,18 @@ export interface VizDescriptorOptions {
   names?: VizToolNameStyle;
   /** Advertise the scalar history tool when the corresponding live port registers a grant. */
   selectionHistory?: boolean;
+  /** Include the read-only catalog of built-in charts. */
+  chartKinds?: boolean;
 }
 
-function descriptorSet(includeHistory?: boolean): readonly VizTool[] {
-  return includeHistory ? historyDescriptors : baseDescriptors;
+function descriptorSet(options: Pick<VizDescriptorOptions, 'selectionHistory' | 'chartKinds'>): readonly VizTool[] {
+  const tools = options.selectionHistory ? historyDescriptors : baseDescriptors;
+  return options.chartKinds ? [...tools, chartKindsDescriptor] : tools;
 }
 
 export function catalog(options: VizDescriptorOptions) {
   const namespace = options.namespace ?? 'viz';
-  const descriptors = descriptorSet(options.selectionHistory);
+  const descriptors = descriptorSet(options);
   const names = createToolNameMap(namespace, options.names ?? 'dotted', descriptors);
   const served = descriptors.map(tool => ({
     name: names.encode(namespace + '.' + tool.name),
@@ -47,7 +51,7 @@ export function vizToolDescriptors(options: VizDescriptorOptions = {}): VizTool[
 }
 
 /** Map only the tools in the selected menu. A foreign or unregistered wire name has no inverse. */
-export function vizToolNames(options: { namespace?: string; style?: VizToolNameStyle; selectionHistory?: boolean } = {}) {
+export function vizToolNames(options: Omit<VizDescriptorOptions, 'names'> & { style?: VizToolNameStyle } = {}) {
   return createToolNameMap(options.namespace ?? 'viz', options.style ?? 'dotted',
-    descriptorSet(options.selectionHistory));
+    descriptorSet(options));
 }
