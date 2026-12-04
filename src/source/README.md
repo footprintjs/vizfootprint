@@ -122,6 +122,8 @@ Narrow on purpose: a server may legitimately serve CSV as `text/csv`, `text/plai
 
 Some bytes are not rows and never will be. A protein structure file is what a 3D view DRAWS; a map's outline is geometry, not data. The source port's `format` says `rows | csv | json` — a structure is none of them — so two real desks fetched those bytes **by hand**, beside the session: the protein desk with its own `fetch`, the map renderer taking its GeoJSON as a factory option (`mapRenderer({ geo })`, "geometry is host data, not chart data"). In both, **the bytes were on no commit, in no `overview().sources`, carried no version, and were invisible to time travel.** Every number a later stage computed from that file was true *of those bytes*, and nothing recorded which bytes they were. Only the library can close that: a host cannot stamp a commit, fill `sources`, or make time travel honest.
 
+An inline `bytes` resource can carry a `Uint8Array` from another frame. For example, `at: bytes.subarray(4, 8)` lands only that slice: its byte count, version and definition revision use the visible bytes. A live view of length zero is valid. A transferred buffer, or a buffer resized past the view, has lost those bytes and the reader refuses it.
+
 **THE LAW: a resource is a declared source that is not a table. It lands as bytes, it carries a version, the record says which version a commit was true of, and a renderer is offered it — but it is never rows, never decoded, and its bytes never ride a wire that a value may not ride.**
 
 ```ts
