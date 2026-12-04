@@ -38,6 +38,7 @@ import type { EncodingRules, EncodingSurface, FacetSource } from '../encoding/in
 import type { ColumnInfo } from '../data/index.js';
 import { DASHBOARD_PROSE_ID, NOTE_PROSE_PREFIX, validateProseDecls } from '../prose/index.js';
 import { RESOURCE_FORMATS, SOURCE_ARRIVALS, SOURCE_FORMATS, SOURCE_VIAS } from '../source/index.js';
+import { validateCarrierLocator } from './carrierLocator.js';
 import type { SourceRefusalReason } from '../source/index.js';
 
 /** Thrown when a def is structurally malformed. Carries every problem at once. */
@@ -207,8 +208,7 @@ function validateSourceDecl(raw: unknown, where: string, problems: string[]): vo
   if (raw.arrival !== undefined && !(SOURCE_ARRIVALS as readonly unknown[]).includes(raw.arrival)) {
     problems.push(`${where}.arrival must be one of ${SOURCE_ARRIVALS.join('|')} — is a partial answer a usable answer?`);
   }
-  if (raw.via === 'inline' && raw.at === undefined) problems.push(`${where}.at must carry the payload when via is inline`);
-  if ((raw.via === 'file' || raw.via === 'http') && (typeof raw.at !== 'string' || raw.at.length === 0)) problems.push(`${where}.at must be a path or URL string when via is ${String(raw.via)}`);
+  validateCarrierLocator(raw, where, problems);
   if (raw.options !== undefined && !isObject(raw.options)) problems.push(`${where}.options, if present, must be an object`);
 }
 
@@ -231,8 +231,7 @@ function validateResourceDecl(raw: unknown, where: string, problems: string[]): 
   for (const key of Object.keys(raw)) if (!['format', 'via', 'at', 'options'].includes(key)) problems.push(`${where}.${key} is not a resource key`);
   if (!(RESOURCE_FORMATS as readonly unknown[]).includes(raw.format)) problems.push(`${where}.format must be one of ${RESOURCE_FORMATS.join('|')} — a resource lands as bytes, never as rows`);
   if (!(SOURCE_VIAS as readonly unknown[]).includes(raw.via)) problems.push(`${where}.via must be one of ${SOURCE_VIAS.join('|')}`);
-  if (raw.via === 'inline' && raw.at === undefined) problems.push(`${where}.at must carry the payload when via is inline`);
-  if ((raw.via === 'file' || raw.via === 'http') && (typeof raw.at !== 'string' || raw.at.length === 0)) problems.push(`${where}.at must be a path or URL string when via is ${String(raw.via)}`);
+  validateCarrierLocator(raw, where, problems);
   if (raw.options !== undefined && !isObject(raw.options)) problems.push(`${where}.options, if present, must be an object`);
 }
 
