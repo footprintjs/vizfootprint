@@ -197,7 +197,7 @@ port with `pathEventPaging` fewer path events may sit inline. On a port with
   starts at a `since` that is no longer than a position.
 
 ```ts
-const held = await port.call('viz.whats_here', {});         // complete, at 11,260 bytes on the test dashboard
+const held = await port.call('viz.whats_here', {});         // complete, at 11,323 bytes on the test dashboard
 // … a caption 9,000 bytes long lands on one view …
 await port.call('viz.whats_here', { since: held.basis.readPosition });
 // → { ok: true, basis, since: { requested, served: 'partial', reason: 'delta-not-served',

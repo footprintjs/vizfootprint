@@ -1,6 +1,7 @@
 import type { Entry } from '../types.js';
 import type { SwitchEvent } from './pairs.js';
 import { OriginRecorder } from './state.js';
+import { earlierPointerRevision } from '../earlierRevision.js';
 
 export interface OriginPointer {
   readonly version: 2 | 3 | 4;
@@ -20,6 +21,9 @@ function requireMatch(ok: unknown): asserts ok {
 
 /** Strip private fields even from legacy rows that were allowed to carry extra data. */
 export function prepareOriginRestore(data: SavedProfile, pointer: OriginPointer, undo: boolean) {
+  // A pointer that names its dashboard by a 3.x revision is refused in words, never compared (`../earlierRevision.ts`)
+  const earlier = earlierPointerRevision(pointer);
+  if (earlier !== undefined) throw new Error(earlier);
   requireMatch(pointer && (pointer.version === 2 || pointer.version === 3 || pointer.version === 4) &&
     data.version === pointer.version && pointer.lineage === data.lineage &&
     pointer.dashboardRevision === data.dashboardRevision);

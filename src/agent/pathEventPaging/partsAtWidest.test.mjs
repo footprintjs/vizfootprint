@@ -20,7 +20,7 @@
  * | case                                                                       | today                                              | after                                                 |
  * |----------------------------------------------------------------------------|----------------------------------------------------|-------------------------------------------------------|
  * | `{ of: ['paths'] }`, cap 1773: 1 to 9 events, then 10 and more             | `paths` carried, then `omitted: over-budget` for good | `omitted: over-budget` at every count               |
- * | `{ of: ['paths'] }`, the smallest cap that carries `paths`                 | 1773 at 1 to 9 events, 1775 at 10 to 99, 1777 at 100 to 999, 1779 at 1,000 | 1803 at every count                  |
+ * | `{ of: ['paths'] }`, the smallest cap that carries `paths`                 | 1773 at 1 to 9 events, 1775 at 10 to 99, 1777 at 100 to 999, 1779 at 1,000 | 1803 at every count (1866 since 4.0.0's revision, 63 bytes longer; the tests use the caps of today's head) |
  * | every argument shape, budgets around every part's edge, 0 to 2^53 − 1 events (generated) | parts and `omitted` move with the count | one set of parts, one `omitted`                       |
  * | one session grown by renames from 1 to 1,000,000 events, the same ports (generated)      | parts and `omitted` move with the count | one set of parts, one `omitted`                       |
  * | `pathEventsPage` of a served reply                                         | the true numbers of the moment                     | the true numbers of the moment                        |
@@ -134,9 +134,11 @@ describe('generated: one session grown by `viz.paths rename`, asked on the same 
 describe("the review's case: `{ of: ['paths'] }` at a budget where `paths` just fits", () => {
   const overBudget = reply => reply.omitted?.find(row => row.part === 'paths')?.reason;
 
-  it('cap 1773: `paths` is left out for the budget at 1, 9, 10 and 1,000 events alike, and the reply is served', async () => {
+  // Each cap here is 63 bytes above the one this case was reviewed at (the table above): 4.0.0's revision on `basis`
+  // (`r-sha256:` and 64 hex) is 63 bytes longer than 3.x's `r-<8 hex>`, and every reply carries it.
+  it('cap 1836: `paths` is left out for the budget at 1, 9, 10 and 1,000 events alike, and the reply is served', async () => {
     const { session, portFor } = await fixture(1);
-    const port = portFor(1773);
+    const port = portFor(1836);
     let events = 1;
     for (const target of [1, 9, 10, 99, 100, 999, 1000]) {
       renameTo(session, events, target);
@@ -149,9 +151,9 @@ describe("the review's case: `{ of: ['paths'] }` at a budget where `paths` just 
     }
   });
 
-  it('cap 1803 carries `paths` at every count, and cap 1802 at none', async () => {
+  it('cap 1866 carries `paths` at every count, and cap 1865 at none', async () => {
     const { session, portFor } = await fixture(1);
-    const [carries, leaves] = [portFor(1803), portFor(1802)];
+    const [carries, leaves] = [portFor(1866), portFor(1865)];
     let events = 1;
     for (const target of [1, 9, 10, 99, 100, 999, 1000]) {
       renameTo(session, events, target);

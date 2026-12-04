@@ -3,9 +3,9 @@
  * order their keys were written in.
  *
  * It sits beside the repository's one hash (`./hash.ts`) because every caller
- * either hashes this text or compares two of them: a definition's revision
- * (`../def/revision.ts`), a compact analysis receipt (`../agent/`), and the session's own comparisons
- * (`../session/columnHistory/`). No folder that uses it owns it.
+ * either hashes this text or compares two of them: a compact analysis receipt (`../agent/`) and the
+ * session's own comparisons (`../session/columnHistory/`). No folder that uses it owns it. A definition's
+ * revision no longer reads it (4.0.0): it is the content name of `canonicalDefinitionText` (`../name/`).
  */
 
 /**

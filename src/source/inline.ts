@@ -22,11 +22,13 @@ export function inlineVersion(at: unknown): string {
  * place a def can carry a `Uint8Array`, and coercing anything else into one
  * would invent a payload the author did not write.
  */
+const FROZEN = ' — the definition is frozen once it is named, so pass a corrected definition as a new object';
+
 function inlineBody(decl: ResourceDecl): ResourceBody | { readonly rejected: string } {
   if (decl.format === 'text') {
-    return typeof decl.at === 'string' ? { format: 'text', body: decl.at } : { rejected: '`at` must carry the text when format is text' };
+    return typeof decl.at === 'string' ? { format: 'text', body: decl.at } : { rejected: `\`at\` must carry the text when format is text${FROZEN}` };
   }
-  return decl.at instanceof Uint8Array ? { format: 'bytes', body: decl.at } : { rejected: '`at` must carry a Uint8Array when format is bytes' };
+  return decl.at instanceof Uint8Array ? { format: 'bytes', body: decl.at } : { rejected: `\`at\` must carry a Uint8Array when format is bytes${FROZEN}` };
 }
 
 /** The version an inline resource gets — the same `inline:<size>-<hash>` words, over the body's own bytes. */

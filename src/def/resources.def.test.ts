@@ -102,8 +102,13 @@ describe('buildDashboard (synchronous) — an inline resource is already here', 
     try {
       buildDashboard(withResources({ logo: { format: 'bytes', via: 'inline', at: 'not bytes' } }));
     } catch (e) {
-      expect((e as DashboardDefError).problems).toEqual(['resources["logo"]: `at` must carry a Uint8Array when format is bytes']);
+      expect((e as DashboardDefError).problems).toEqual(['resources["logo"]: `at` must carry a Uint8Array when format is bytes — the definition is frozen once it is named, so pass a corrected definition as a new object']);
     }
+    // the sentence is true: the refused def is frozen, and the advice (a corrected def, as a new object) builds
+    const refused = withResources({ logo: { format: 'bytes', via: 'inline', at: 'not bytes' } });
+    expect(() => buildDashboard(refused)).toThrow(DashboardDefError);
+    expect(Object.isFrozen(refused.resources)).toBe(true);
+    expect(buildDashboard({ ...refused, resources: { logo: { format: 'bytes', via: 'inline', at: new Uint8Array([1]) } } }).resource('logo')).toBeDefined();
   });
 
   it('every other via has to be FETCHED, and says which door to use', () => {

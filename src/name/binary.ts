@@ -52,6 +52,24 @@ export function binaryKind(value: unknown): string | undefined {
   return BUFFERS.find(([, byteLength]) => accepts(byteLength, value))?.[0];
 }
 
+const dateTime = Date.prototype.getTime;
+
+/** Is this a `Date` of any realm? The built-in `getTime` refuses anything else, without a throw for a Date and running no code of the value's. */
+const isDate = (value: object): boolean => accepts(dateTime, value);
+
+/**
+ * Is this value bytes of any kind ({@link binaryKind} is not `undefined`)?
+ * Asked where most values are `Date`s (a definition's values that carry a
+ * `toJSON`): a view and a `Date` are known without a throw, and only another
+ * object pays for the raw-buffer getters, which throw for it. A throw for each
+ * value made a definition's reading of 100,000 dated rows five times the plain one.
+ */
+export function isBinary(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false;
+  if (ArrayBuffer.isView(value)) return true;
+  return !isDate(value) && binaryKind(value) !== undefined;
+}
+
 /**
  * A `Uint8Array` of any realm as a view made in this one, over the same bytes
  * (no copy), so nothing the caller's object overrides is asked again.

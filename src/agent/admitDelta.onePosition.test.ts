@@ -68,11 +68,11 @@ describe('q · two answers at one position: the delta names its base, and the do
     expect([early['asOf'], early['gaps'], late['gaps']]).toEqual([late['asOf'], 0, 1]);
     await act(one, 'viz.dispatch', BAND);
     const delta = await here(two, { since: late['asOf'] });
-    expect(delta['since']).toEqual({ requested: 'o-0851b8c9', served: 'delta', madeFrom: 'a-sha256:776b43dfa477ff61342fe26090f7948db3b9d4853093918391a7413d14e73bab' });
+    expect(delta['since']).toEqual({ requested: 'o-0851b8c9', served: 'delta', madeFrom: 'a-sha256:38b505b6714a7f3082e77831767a2bca70931ffbf467d1918ba80125ad947073' });
     expect(text(applySurfaceDelta(late, delta))).toBe(text({ ok: true, answer: await here(two) }));
     expect(applySurfaceDelta(early, delta)).toEqual({
       ok: false,
-      detail: 'The reply holds what moved since position "o-0851b8c9" and names the answer it was made from, "a-sha256:776b43dfa477ff61342fe26090f7948db3b9d4853093918391a7413d14e73bab". ' +
+      detail: 'The reply holds what moved since position "o-0851b8c9" and names the answer it was made from, "a-sha256:38b505b6714a7f3082e77831767a2bca70931ffbf467d1918ba80125ad947073". ' +
         'The answer you hold names that position too, but its content gives another name, so it is not that answer. Nothing was applied. ' +
         'Apply the reply to the answer it was made from, or ask the port that made the reply again with no arguments and keep that whole answer.',
     });
