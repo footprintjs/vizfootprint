@@ -69,6 +69,6 @@ describe('agent discovery of built-in charts', () => {
     const names = vizToolNames({ ...options, style: 'api-safe', selectionHistory: true });
     const wire = names.encode(namespace + '.chart_kinds');
     expect(names.decode(wire)).toBe(namespace + '.chart_kinds');
-    expect(await port.call(wire, { kind: 'histogram' })).toMatchObject({ charts: [{ kind: 'histogram', rendererOptions: { highlightCountField: 'optional' }, zeroGuideAxes: [] }] });
+    expect(await port.call(wire, { kind: 'histogram' })).toMatchObject({ charts: [{ kind: 'histogram', rendererOptions: { highlightCountField: 'optional', highlightColor: 'optional' }, zeroGuideAxes: [] }] });
   });
 });
