@@ -41,6 +41,7 @@
  * epoch (`epochOf` — an unparseable edge's bucket is SKIPPED, never guessed)
  * and emitted through the one documented numeric-tuple cast.
  */
+import { drawYTarget } from '../primitives/yTarget.js';
 import { useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
@@ -247,6 +248,8 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     edges.push({ pos: last.p1, label: edgeLabel(last.x1) });
   }
 
+  const target = drawYTarget(props.domain?.yTarget, [0, max], value => plotBottom - (value / max) * plot, PAD.l, width - PAD.r);
+
   return (
     <>
       <svg
@@ -254,7 +257,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         className={`vzf-chart vzf-histogram${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + excludedNote(excluded) + named.map((note) => ` — ${note}`).join('')}
+        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + excludedNote(excluded) + named.map((note) => ` — ${note}`).join('') + target.words}
         {...handlers}
       >
         {/* baseline */}
@@ -331,6 +334,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         )}
         {/* on the line under the excluded note where there is one: the two would be written across each other */}
         <NoteLines className="vzf-outside-note" notes={outside} x={PAD.l} y={PAD.t - 6 + (excluded > 0 ? 11 : 0)} />
+        {target.mark}
       </svg>
       <EncodingPicker
         open={pickerChannel !== null}

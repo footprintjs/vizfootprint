@@ -57,6 +57,7 @@
  * and the alternative is six charts that can only be drawn inside a frame.
  * The pointer law that follows is in styles.css at `.vzf-frame-layer`.
  */
+import { frameTarget } from './frameTarget.js';
 import { dateOrderLayout, DateOrderNotes, DateOrderRefusal, type DateOrderNote } from '../dateOrder/index.js';
 import { fitTick } from './tickFit.js';
 import { PAD as LINE_PAD } from './VizLine.js';
@@ -165,6 +166,8 @@ export interface FrameLayerDraw {
 
 /** One layer of a frame: which mark it is (for the margin), whether its y is its own, and how to draw it. */
 export interface VizFrameLayer {
+  /** False for a layer that does not bind the declared y channel. */
+  readonly bindsY?: boolean;
   readonly layerId: string;
   readonly kind: FrameChartKind;
   /**
@@ -488,6 +491,8 @@ function layerPad(layer: VizFrameLayer, decided: LayerGuide): FramePad {
  */
 export function VizFrame(props: VizFrameProps): JSX.Element {
   const { layers, width = 520, height = 340, guide = 'merged', words } = props;
+  const domainFor = frameTarget(props.domain, layers, guide);
+  if (typeof domainFor === 'string') return <p className="vzf-chart-refusal" role="status">{domainFor}</p>;
   const guides = layerGuides(layers, guide, words);
   // THE MARGIN UNION, with a right pad only when a right axis is drawn and a caption strip only when
   // there are words — so a frame with neither keeps the plot rectangle it always had
@@ -528,7 +533,7 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
             data-layer={layer.layerId}
             style={{ position: 'absolute', left: box.left, top: box.top, width: box.width, height: box.height }}
           >
-            {layer.render({ width: box.width, height: box.height, domain: props.domain ?? {}, ...decided })}
+            {layer.render({ width: box.width, height: box.height, domain: domainFor(layer), ...decided })}
           </div>
         );
       })}

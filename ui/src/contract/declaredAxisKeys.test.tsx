@@ -121,6 +121,10 @@ const CASES: Readonly<Record<string, { readonly declare: unknown; readonly shows
       expect(low(el)).toBeLessThan(floor(el));
     },
   },
+  target: {
+    declare: { value: 300, label: 'Reference' },
+    shows: el => expect(el.querySelector('.vzf-y-target line')).not.toBeNull(),
+  },
   zeroGuide: {
     declare: true,
     // period never reaches zero, so the chart says in words that the line has no place, where it used to say nothing

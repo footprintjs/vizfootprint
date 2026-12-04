@@ -282,7 +282,7 @@ describe('the frame — per channel, how its scale is resolved across the layers
 
   it('LAW 7: the layerless shape says what a layerless entry is, and its unknown keys are refused on the axis', () => {
     expect(plain('log')).toEqual(['encodings[0].frame, if present, must be an object mapping channel -> { transform?: "linear" | "log" }']);
-    expect(plain({ y: 'log' })).toEqual(['encodings[0].frame.y must be an object { transform?: "linear" | "log", domain?, basis?, guide?, zero?, zeroGuide?, bounds? }']);
+    expect(plain({ y: 'log' })).toEqual(['encodings[0].frame.y must be an object { transform?: "linear" | "log", domain?, basis?, guide?, zero?, zeroGuide?, bounds?, target? }']);
     expect(plain({ y: { logged: true } })).toEqual(['encodings[0].frame.y: unknown key "logged" on an axis']);
     // no mode is needed at all — an entry with only axis keys is complete
     expect(plain({ y: {} })).toEqual([]);
@@ -292,7 +292,7 @@ describe('the frame — per channel, how its scale is resolved across the layers
 
   it('LAW 7: the shape — a mode from the two words, and only the keys that mode has', () => {
     expect(framed('shared')).toEqual(['encodings[0].frame, if present, must be an object mapping channel -> { mode: "shared" | "independent" }']);
-    expect(framed({ y: 'shared' })).toEqual(['encodings[0].frame.y must be an object { mode: "shared" | "independent", domain?, basis?, guide?, zero?, transform?, zeroGuide?, bounds? }']);
+    expect(framed({ y: 'shared' })).toEqual(['encodings[0].frame.y must be an object { mode: "shared" | "independent", domain?, basis?, guide?, zero?, transform?, zeroGuide?, bounds?, target? }']);
     expect(framed({ y: {} })).toEqual(['encodings[0].frame.y.mode must be "shared" or "independent"']);
     expect(framed({ y: { mode: 'fixed' } })).toEqual(['encodings[0].frame.y.mode must be "shared" or "independent"']);
     expect(framed({ y: { mode: 'shared', zeroed: true } })).toEqual(['encodings[0].frame.y: unknown key "zeroed" on a shared channel']);
