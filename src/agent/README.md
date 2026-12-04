@@ -1017,3 +1017,5 @@ each read by name (`toolCall/ownVerb.ts`).
 
 `toolMenu/README.md`, `toolCall/README.md` and `toolArguments/README.md` say
 what each file owns.
+
+A host can enable [chart discovery](./chartKinds/README.md) with `vizAsTools(session, { chartKinds: true })`. Call `viz.chart_kinds` with `{}` for the built-in list or with `{ kind: 'table' }` for one kind’s settings.
