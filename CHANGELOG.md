@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Long notes with unfinished bracketed mentions now read each line for a closing bracket at most once before matching names. Mention text, targets and offsets stay the same.
 - The demo’s `GET /api/state` now includes `clearedSelections` from the session overview. Clearing a pick or range moves it out of `activeSelections`, and the cleared entry identifies its previous value and the commit that cleared it. Before any selection, both lists are empty.
 - `viz.compare` now counts rows on each side using the recorded filters whose columns the default table has at that tip. If replay puts a selection on a table that lacks one of its columns, the count skips that whole selection and still applies the other filters. The comparison continues to show the original recorded changes.
 - Bringing a cleared match or neighbourhood selection onto another path now records the same kind of clear on the receiving view.
