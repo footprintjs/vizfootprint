@@ -320,7 +320,7 @@ describe('buildDashboardAsync — the carriers, the overview, the record, the re
     try {
       const d = await buildDashboardAsync(withResources({ structure: { format: 'text', via: 'http', at } }), { sources: [httpSource()] });
       const held = d.resources.structure!.version;
-      expect(held).toMatch(/^hash:/);
+      expect(held).toMatch(/^resource-sha256:[0-9a-f]{64}$/);
       expect((await d.refresh(['structure'])).resources!.structure).toEqual({ unchanged: true, version: held });
     } finally {
       await new Promise<void>((resolve) => noValidator.close(() => resolve()));

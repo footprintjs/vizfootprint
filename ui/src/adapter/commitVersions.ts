@@ -1,33 +1,41 @@
+import { compareSourceVersions } from 'vizfootprint/source';
 import type { CommitView, ResourceInfoView, SourceInfoView, TableView } from './types.js';
 
-/**
- * Which of the versions a commit was true of the dashboard has since LEFT — the
- * one comparison both stamps make. A name the held map does not carry is not
- * "moved": it is a name nothing vouches for now, and silence is not a change.
- */
-function versionsLeft(stamp: Readonly<Record<string, string>>, held: Readonly<Record<string, { readonly version: string }>>): readonly { readonly name: string; readonly from: string; readonly to: string }[] {
-  return Object.entries(stamp).flatMap(([name, from]) => (held[name] !== undefined && held[name].version !== from ? [{ name, from, to: held[name].version }] : []));
+type Stamp = Readonly<Record<string, string>>;
+type Held = Readonly<Record<string, { readonly version: string }>>;
+
+/** A missing live name cannot prove movement. An old stamp is labelled even without a live reading. */
+function changes(stamp: Stamp, held: Held | undefined, unread?: ReadonlySet<string>) {
+  const moved: { name: string; from: string; to: string }[] = [];
+  const notJudged: string[] = [];
+  for (const [name, from] of Object.entries(stamp)) {
+    const to = held?.[name]?.version;
+    const verdict = compareSourceVersions(from, to);
+    if (verdict === 'not-judged') notJudged.push(name);
+    else if (verdict === 'different' && to !== undefined && !unread?.has(name)) moved.push({ name, from, to });
+  }
+  // A definite move can coexist with a legacy stamp. Preserve the existing result for names absent from the live map.
+  const anyMoved = moved.length > 0 ? true : notJudged.length > 0 || held === undefined ? undefined : false;
+  return { moved, notJudged, anyMoved };
 }
 
-/**
- * A commit true of a data version the table has since left is marked, so a number it shows is not mistaken for
- * reproducible — but only for a table the dashboard reads: a table the wire names `unread` made no number on it.
- */
-export function movedSince(data: Readonly<Record<string, string>> | undefined, sources: Readonly<Record<string, SourceInfoView>> | undefined, tables: readonly TableView[] | undefined): Pick<CommitView, 'dataMoved' | 'moved'> {
-  if (data === undefined || sources === undefined) return {};
-  const unread = new Set((tables ?? []).filter((t) => t.unread === true).map((t) => t.name));
-  const moved = versionsLeft(data, sources).filter(({ name }) => !unread.has(name)).map(({ name, from, to }) => ({ table: name, from, to }));
-  return { dataMoved: moved.length > 0, ...(moved.length > 0 ? { moved } : {}) };
+export function movedSince(data: Stamp | undefined, sources: Readonly<Record<string, SourceInfoView>> | undefined, tables: readonly TableView[] | undefined): Pick<CommitView, 'dataMoved' | 'moved' | 'dataNotJudged'> {
+  if (data === undefined) return {};
+  const unread = new Set((tables ?? []).filter(t => t.unread === true).map(t => t.name));
+  const { moved, notJudged, anyMoved } = changes(data, sources, unread);
+  return {
+    ...(anyMoved !== undefined && { dataMoved: anyMoved }),
+    ...(moved.length > 0 && { moved: moved.map(({ name: table, from, to }) => ({ table, from, to })) }),
+    ...(notJudged.length > 0 && { dataNotJudged: notJudged }),
+  };
 }
 
-/**
- * …and the RESOURCE twin, on the same comparison and for the same reason: a
- * commit standing on a structure file that has since been re-fetched is not
- * reproducible, and saying so is the only honest thing a log can do about bytes
- * it never read as rows.
- */
-export function resourcesMovedSince(resources: Readonly<Record<string, string>> | undefined, held: Readonly<Record<string, ResourceInfoView>> | undefined): Pick<CommitView, 'resourceMoved' | 'movedResources'> {
-  if (resources === undefined || held === undefined) return {};
-  const moved = versionsLeft(resources, held).map(({ name, from, to }) => ({ resource: name, from, to }));
-  return { resourceMoved: moved.length > 0, ...(moved.length > 0 ? { movedResources: moved } : {}) };
+export function resourcesMovedSince(resources: Stamp | undefined, held: Readonly<Record<string, ResourceInfoView>> | undefined): Pick<CommitView, 'resourceMoved' | 'movedResources' | 'resourcesNotJudged'> {
+  if (resources === undefined) return {};
+  const { moved, notJudged, anyMoved } = changes(resources, held);
+  return {
+    ...(anyMoved !== undefined && { resourceMoved: anyMoved }),
+    ...(moved.length > 0 && { movedResources: moved.map(({ name: resource, from, to }) => ({ resource, from, to })) }),
+    ...(notJudged.length > 0 && { resourcesNotJudged: notJudged }),
+  };
 }

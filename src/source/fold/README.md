@@ -83,7 +83,7 @@ residencyOf([accession, seenSoFar]);   // 'streamed'  — the body goes THROUGH 
 residencyOf([accession, entropy]);     // 'retained'  — one `whole` fold, so it lands as it always did
 ```
 
-A streamed read still vouches for what went past it: it counts the bytes and **folds the hash** as they go (`../hash.ts` · `fnv1aFold` — the whole-body hash IS that fold run to the end), so its `version` is byte-identical to the version those bytes would have landed under. Residency therefore cannot change what a number means, which is the only kind of thing this library decides for itself.
+A streamed read still vouches for what went past it: it counts the bytes and **folds the hash** as they go when there is no server validator (`contentNameFold('resource')` over each incoming byte chunk before any text decoding), so its `version` is byte-identical to the version those bytes would have landed under. Residency therefore cannot change what a number means, which is the only kind of thing this library decides for itself.
 
 And the payoff is bigger than the memory: **the byte cap is this library's retention budget, so a read that retains nothing has none to spend** (`../http.ts` · `NO_CAP`). A 169 MB body nobody declared they need whole is not refused `too-large` and is not refused by its declared `content-length` either — while the same body with a `whole` fold is refused at exactly the threshold it always was. A body nobody needs whole stops having a size limit.
 

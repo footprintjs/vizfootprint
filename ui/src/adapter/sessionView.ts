@@ -1136,7 +1136,7 @@ export function mapSaved(list: readonly unknown[] | undefined): SavedSelectionVi
     }];
   });
 }
-const GUARD_REASONS: ReadonlySet<unknown> = new Set(['data-replaced', 'version-unknown', 'count-refused']);
+const GUARD_REASONS: ReadonlySet<unknown> = new Set(['data-replaced', 'version-unknown', 'version-incomparable', 'count-refused']);
 function mapReadiness(analyses: readonly unknown[] | undefined): ReadinessView[] {
   return (analyses ?? []).map((a) => {
     const o = a as ReadinessView & { missingColumns?: readonly string[] };

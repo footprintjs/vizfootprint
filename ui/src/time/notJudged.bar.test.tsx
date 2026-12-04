@@ -46,6 +46,12 @@ describe('the past banner says when the data moved since this point', () => {
     expect(mark.querySelector('.vzf-sr-only')?.textContent).toBe(`${PAST} ${UNKNOWN}`);
   });
 
+  it('labels the 3.x version in the past banner', () => {
+    const state = mapPollState(RAW);
+    const { container } = render(<RawBar commits={state.commits} cursor="r" head="a" viewingPast notJudged={[{ table: 'sales', reason: 'version-incomparable' }]} />);
+    expect(container.querySelector('.vzf-past-banner')?.textContent).toContain('3.x check. Its rows at this point are not judged.');
+  });
+
   it('with nothing listed the banner says exactly what it said before', () => {
     const state = mapPollState(RAW);
     const { container } = render(<RawBar commits={state.commits} cursor="r" head="a" viewingPast notJudged={state.notJudged} />);

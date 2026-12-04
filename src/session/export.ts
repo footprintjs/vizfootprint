@@ -38,6 +38,7 @@
  * search that read a cell differently from the export would be a second answer
  * to one question.
  */
+import { compareSourceVersions } from '../source/version.js';
 import { cellString, type Row, type SortSpec } from '../data/index.js';
 import type { InteractionSession } from './session.js';
 import type { ReachingClause } from './types.js';
@@ -139,6 +140,8 @@ export interface ExportWindow {
 export type ExportWalkRefusal =
   /** A version, a cursor, the projection or the count changed between pages: two shapes never share a file. */
   | 'moved'
+  /** A 3.x version cannot establish continuity between the pages. */
+  | 'not-judged'
   /** A page answered no rows while rows remained: the end the count promised cannot be reached. */
   | 'short'
   /** A page answered a window starting somewhere other than where it was asked, or holding more rows than were asked for: the rows cannot be walked in order. */
@@ -349,6 +352,9 @@ export async function exportWindows(ask: ExportAsk, opts: ExportOptions): Promis
     // of NaN or "10" is a bad count, not a table that moved
     const badPageCount = countSentence(page.count);
     if (badPageCount !== null) return { ok: false, reason: 'count', rejected: badPageCount };
+    if (compareSourceVersions(first.version, page.version) === 'not-judged') {
+      return { ok: false, reason: 'not-judged', rejected: 'A page version was named with the 3.x check. Continuity across these pages cannot be judged.' };
+    }
     const moved = movedSentence(first, page);
     if (moved !== null) return { ok: false, reason: 'moved', rejected: moved };
     const elsewhere = misalignedSentence(page, offset, limit);

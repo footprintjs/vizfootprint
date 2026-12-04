@@ -95,6 +95,25 @@ describe('the in-process path carries the resource stamp too', () => {
     view.dispose();
   });
 
+  it.each(['hash:00000001', 'etag:"v1"'])('keeps the saved stamps and labels old table and resource comparisons separately: %s', recorded => {
+    const legacy = 'hash:00000001';
+    const record = { id: 's1', parent: null, viewId: 'bar', kind: 'point' as const, field: 'category', value: 'Work',
+      cause: { requestedBy: 'user' }, data: { cells: recorded }, resources: { doc: recorded, other: 'v1' } };
+    const current = { via: 'http', version: legacy, retrievedAt: 'now' };
+    const [commit] = mapPollState({ records: [record],
+      sources: { cells: { ...current, format: 'csv', rows: 2 } },
+      resources: { doc: { ...current, format: 'text', bytes: 3 }, other: { ...current, format: 'bytes', version: 'v2', bytes: 1 } },
+    }).commits;
+    expect(commit?.data).toEqual(record.data);
+    expect(commit?.resources).toEqual(record.resources);
+    expect(commit?.dataNotJudged).toEqual(['cells']);
+    expect(commit?.resourcesNotJudged).toEqual(['doc']);
+    expect(commit?.dataMoved).toBeUndefined();
+    expect(commit?.resourceMoved).toBe(true);
+    expect(commit?.movedResources).toEqual([{ resource: 'other', from: 'v1', to: 'v2' }]);
+    const [withoutLive] = mapPollState({ records: [record] }).commits;
+    expect(withoutLive?.resourcesNotJudged).toEqual(recorded === legacy ? ['doc'] : undefined);
+  });
   it('a def with NO resources carries neither key — byte-identical to a state mapped before they existed', async () => {
     const dash = buildDashboard(makeDashboardDef());
     const session = dash.createSession();

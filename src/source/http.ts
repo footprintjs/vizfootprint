@@ -51,14 +51,14 @@
  * {@link countingSink} and never becomes a buffer, so its SIZE stops being a
  * limit: the cap of a body nobody holds is {@link NO_CAP}.
  */
+import { isLegacySourceVersion } from './version.js';
 import { decodeRows } from './decode.js';
 import { declareFolds, residencyOf } from './fold/declare.js';
 import { reportAnswer } from './fold/run.js';
 import type { DeclaredFold, FoldAnswer, FoldTap } from './fold/types.js';
-import { fnv1a } from './hash.js';
 import { declaredLength, reportProgress, tooLargeMidStream, tooLargeOnArrival, totalOf } from './progress.js';
 import type { DeclaredLength, ResourceProgressObserver } from './progress.js';
-import { countingSink, readWhole, sinkFor, textSink, unitOf, type BodySink, type Counted, type Landing } from './httpBody.js';
+import { countingSink, readWhole, sinkFor, unitOf, type BodySink, type Counted, type Landing } from './httpBody.js';
 import { resourceSnapshotOf, resourceWhere } from './resource.js';
 import { ResourceRefusal, SourceRefusal, isResourceRefusal, isSourceRefusal } from './types.js';
 import type { ResourceDecl, ResourceFoldOptions, ResourceFoldResult, ResourceFormat, ResourceSnapshot, ResourceSnapshotOptions, SnapshotOptions, SourceAdapter, SourceDecl, SourceFormat, SourceRefusalReason, SourceSnapshot, SourceUnchanged } from './types.js';
@@ -208,6 +208,7 @@ async function fetchAnswer<T>(args: FetchArgs<T>): Promise<{ readonly res: Respo
     const res = await doFetch(at, { headers: { ...(options.headers ?? {}), ...conditionalOf(since) }, signal: controller.signal });
     if (res.status === 304 && since !== undefined) {
       await drain(res);
+      if (isLegacySourceVersion(since)) throw refuse('unavailable', 'the server returned 304 for a version named with the 3.x check; comparison not judged — request the full body');
       return { unchanged: true, version: since };
     }
     if (res.status === 401 || res.status === 403) {
@@ -260,20 +261,18 @@ function versionOfBody(args: {
   readonly res: Response;
   readonly size: number;
   readonly unit: string;
-  readonly hash: () => string;
+  readonly version: () => string;
   readonly maxBytes: number;
   readonly refuse: Refuse;
 }): string {
-  const { res, size, unit, hash, maxBytes, refuse } = args;
+  const { res, size, unit, version, maxBytes, refuse } = args;
   // the place answered without data — the zero-becomes-absence class, refused by name
   if (size === 0) throw refuse('unavailable', `unavailable (${String(res.status)} with an empty body)`);
   // THE LAST WORD ON THE CAP, for either strategy: a progressive read stops the
   // transfer at this same threshold in this same unit, so its early refusal only
   // ever spares the wire — the verdict is decided here, once, for both.
   if (size > maxBytes) throw refuse('too-large', tooLargeOnArrival(size, unit, declaredLength(res.headers), maxBytes));
-  const etag = res.headers.get('etag');
-  const lastModified = res.headers.get('last-modified');
-  return etag !== null ? `etag:${etag.trim()}` : lastModified !== null ? `last-modified:${lastModified}` : `hash:${hash()}`;
+  return version();
 }
 
 /**
@@ -489,14 +488,13 @@ export function httpSource(options: HttpSourceOptions = {}): SourceAdapter {
             readBody: async (res, abort) => {
               // a response with no readable stream cannot be read in pieces: see `readWhole`
               const stream = readableBodyOf(res);
-              if (stream === undefined) return res.text();
-              const landed = await readProgressively({ stream, format: 'text', resource: table, declared: declaredLength(res.headers), onProgress: undefined, signal: opts?.signal, maxBytes, refuse, abort, sink: textSink(), folding: undefined });
-              return landed.landed.body as string;
+              if (stream === undefined) return readWhole(res, 'text', 'data');
+              return readProgressively({ stream, format: 'text', resource: table, declared: declaredLength(res.headers), onProgress: undefined, signal: opts?.signal, maxBytes, refuse, abort, sink: sinkFor('text', res.headers, 'data'), folding: undefined });
             },
           });
           if ('unchanged' in answer) return answer;
-          const text = answer.body;
-          const version = versionOfBody({ res: answer.res, size: text.length, unit: 'UTF-16 units', hash: () => fnv1a(text), maxBytes, refuse });
+          const text = answer.body.landed.body as string;
+          const version = versionOfBody({ res: answer.res, size: text.length, unit: 'UTF-16 units', version: answer.body.version, maxBytes, refuse });
           // a server that vouches for nothing: the hash decides the conditional read after the read (the bytes moved, the decode is saved)
           if (opts?.sinceVersion !== undefined && opts.sinceVersion === version) return { unchanged: true, version };
           let payload: unknown = text;
@@ -546,19 +544,19 @@ export function httpSource(options: HttpSourceOptions = {}): SourceAdapter {
               // without them. It cannot be read in pieces, so it cannot be capped or
               // reported as it arrives; the one report it CAN honestly make is the
               // arrival, made once the bytes are here.
-              const whole = await readWhole(res, decl.format);
+              const whole = await readWhole(res, decl.format, 'resource');
               if (onProgress !== undefined) reportProgress(onProgress, { resource, bytes: whole.bytes(), ...totalFragmentOf(declared) });
               return whole;
             }
             // observer or none, the body is read through its stream: capped as it arrives
-            return readProgressively({ stream, format: decl.format, resource, declared, onProgress, signal: opts?.signal, maxBytes, refuse, abort, sink: sinkFor(decl.format), folding: undefined });
+            return readProgressively({ stream, format: decl.format, resource, declared, onProgress, signal: opts?.signal, maxBytes, refuse, abort, sink: sinkFor(decl.format, res.headers, 'resource'), folding: undefined });
           },
         });
         if ('unchanged' in answer) return answer;
         const sunk = answer.body;
         // `bytes` counts real bytes; `text` counts UTF-16 units, the same diagnostic the
         // table door quotes for the same reason (the one real cap is Content-Length, before the read)
-        const version = versionOfBody({ res: answer.res, size: sunk.size, unit: unitOf(sunk.landed.format), hash: sunk.hash, maxBytes, refuse });
+        const version = versionOfBody({ res: answer.res, size: sunk.size, unit: unitOf(sunk.landed.format), version: sunk.version, maxBytes, refuse });
         if (opts?.sinceVersion !== undefined && opts.sinceVersion === version) return { unchanged: true, version };
         // …and no decode: there are no columns to judge, so the bytes land as they arrived
         return resourceSnapshotOf(sunk.landed, version, new Date().toISOString());
@@ -591,7 +589,6 @@ export function httpSource(options: HttpSourceOptions = {}): SourceAdapter {
         };
         // …and the cap goes with the retention it was a budget for
         const cap = residency === 'retained' ? maxBytes : NO_CAP;
-        const sink: BodySink<Landing | Counted> = residency === 'retained' ? sinkFor(decl.format) : countingSink(decl.format);
         const answer = await fetchAnswer<Landing | Counted>({
           at,
           options,
@@ -601,6 +598,7 @@ export function httpSource(options: HttpSourceOptions = {}): SourceAdapter {
           refuse,
           beforeBody: () => undefined,
           readBody: async (res, abort) => {
+            const sink: BodySink<Landing | Counted> = residency === 'retained' ? sinkFor(decl.format, res.headers, 'resource') : countingSink(decl.format, res.headers);
             const length = declaredLength(res.headers);
             // A response with no readable stream cannot be folded THROUGH: this transport
             // hands back a whole body, so the folds see it as the one chunk it is — the same
@@ -611,7 +609,7 @@ export function httpSource(options: HttpSourceOptions = {}): SourceAdapter {
           },
         });
         const sunk = answer.body;
-        const version = versionOfBody({ res: answer.res, size: sunk.size, unit: unitOf(decl.format), hash: sunk.hash, maxBytes: cap, refuse });
+        const version = versionOfBody({ res: answer.res, size: sunk.size, unit: unitOf(decl.format), version: sunk.version, maxBytes: cap, refuse });
         const retrievedAt = new Date().toISOString();
         // the body rides the answer EXACTLY when a fold declared it needs it whole, and there is no other door to it
         return { answers, residency, bytes: sunk.bytes(), version, retrievedAt, ...('landed' in sunk ? { landed: resourceSnapshotOf(sunk.landed, version, retrievedAt) } : {}) };
