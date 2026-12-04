@@ -49,14 +49,18 @@ export interface CommitView {
   readonly conflicts?: readonly string[];
   /** The data versions this commit was true of (table → version), when the tables declare sources. */
   readonly data?: Readonly<Record<string, string>>;
-  /** True when a table this commit was true of has since moved to another version — the number it shows may not be reproducible. */
+  /** True when a table this commit was true of has since moved to another version — the number it shows may not be reproducible. Omitted if only a 3.x comparison could decide it. */
   readonly dataMoved?: boolean;
+  /** Tables with a recorded or current 3.x fallback version. */
+  readonly dataNotJudged?: readonly string[];
   /** The tables that moved, each with the version the commit was true of and the version now. */
   readonly moved?: readonly { readonly table: string; readonly from: string; readonly to: string }[];
   /** The RESOURCE versions this commit was true of (name → version), when the def declares resources. */
   readonly resources?: Readonly<Record<string, string>>;
   /** True when a resource this commit was true of has since moved — the same fact as `dataMoved`, about bytes the library never read as rows. */
   readonly resourceMoved?: boolean;
+  /** Resources with a recorded or current 3.x fallback version. */
+  readonly resourcesNotJudged?: readonly string[];
   /** The resources that moved, each with the version the commit was true of and the version now. */
   readonly movedResources?: readonly { readonly resource: string; readonly from: string; readonly to: string }[];
   /** A short, safe label for a chip/dot — never a raw value dump. */
@@ -348,7 +352,7 @@ export interface SelectionView {
 /** One table whose rows at a past position are not the rows its commit saw (`src/session/types.ts` · `NotJudged`), carried by `./notJudged.ts`. */
 export interface NotJudgedView {
   readonly table: string;
-  readonly reason: 'data-replaced' | 'version-unknown';
+  readonly reason: 'data-replaced' | 'version-unknown' | 'version-incomparable';
 }
 
 export interface ReachedViewView {
@@ -716,7 +720,7 @@ export interface ReadinessView {
   readonly selectedRows?: number;
   readonly minPoints?: number;
   /** The `minPoints` guard could not be judged here, so the analysis is not ready: the session's reason (`AnalysisReadiness.guardNotJudged`), or `unstated` for a reason the wire gave that this build does not know. Absent otherwise. */
-  readonly guardNotJudged?: 'data-replaced' | 'version-unknown' | 'count-refused' | 'unstated';
+  readonly guardNotJudged?: 'data-replaced' | 'version-unknown' | 'version-incomparable' | 'count-refused' | 'unstated';
 }
 
 /** Per-view visual-channel → field map (UI-0's `reencode` surface). */

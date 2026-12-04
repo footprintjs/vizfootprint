@@ -5,8 +5,8 @@
  */
 import { asUint8Array } from '../name/index.js';
 import { decodeRows } from './decode.js';
-import { fnv1a } from './hash.js';
-import { resourceBytes, resourceHash, resourceSnapshotOf, resourceWhere, type ResourceBody } from './resource.js';
+import { fnv1a, fnv1aBytes } from './hash.js';
+import { resourceBytes, resourceSnapshotOf, resourceWhere, type ResourceBody } from './resource.js';
 import { ResourceRefusal, SourceRefusal } from './types.js';
 import type { ResourceDecl, ResourceSnapshot, SnapshotOptions, SourceAdapter, SourceDecl, SourceUnchanged } from './types.js';
 
@@ -39,7 +39,8 @@ function inlineBody(decl: ResourceDecl): ResourceBody | { readonly rejected: str
 
 /** The version an inline resource gets — the same `inline:<size>-<hash>` words, over the body's own bytes. */
 export function inlineResourceVersion(landed: ResourceBody): string {
-  return `inline:${String(resourceBytes(landed))}-${resourceHash(landed)}`;
+  const digest = landed.format === 'bytes' ? fnv1aBytes(landed.body) : fnv1a(landed.body);
+  return `inline:${String(resourceBytes(landed))}-${digest}`;
 }
 
 /**

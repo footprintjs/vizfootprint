@@ -2243,3 +2243,5 @@ Pinned by `replay.test.ts`, and by `conformance.test.ts`, which is this door's
 first consumer: law 3 is now stated through law 6's door rather than around it.
 
 See [Continue a drained dashboard reader across a declared join](columnHistory/PUBLIC-JOIN.md) for the opt-in host contract.
+
+Historical row counts and claims that depend on a 3.x HTTP version report `version-incomparable`, even if both stamp strings match or the record carries a growing extent. A multi-page export that needs that comparison refuses with `not-judged`.

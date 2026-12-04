@@ -9,6 +9,7 @@ import type { ReadinessView } from '../adapter/types.js';
 /** Why a minimum could not be checked here, in the screen's words: the analysis is then neither ready nor blocked by its guard. */
 const NOT_JUDGED: Readonly<Record<NonNullable<ReadinessView['guardNotJudged']>, string>> = {
   'data-replaced': 'the data was replaced since this point',
+  'version-incomparable': 'a version was named with the 3.x check and cannot be compared',
   'version-unknown': 'this point does not record which data it saw',
   'count-refused': 'the rows could not be counted',
   unstated: 'the session gave a reason this screen does not know',

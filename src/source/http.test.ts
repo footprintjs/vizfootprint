@@ -104,7 +104,7 @@ describe('httpSource', () => {
     expect(h.capabilities).toEqual({ live: false, pushdown: false });
     const plain = await h.snapshot().then(full);
     expect(plain.rows).toEqual([{ a: 1 }]);
-    expect(plain.version).toMatch(/^hash:[0-9a-f]{8}$/);
+    expect(plain.version).toMatch(/^data-sha256:[0-9a-f]{64}$/);
     expect(typeof plain.retrievedAt).toBe('string');
     await h.close();
   });
@@ -204,9 +204,9 @@ function served(body: string, headers: Readonly<Record<string, string>>): { read
     ok: true,
     headers: new Headers(headers),
     body: null, // nothing to drain: a fake answer holds its text, not a stream
-    text: async (): Promise<string> => {
+    arrayBuffer: async () => {
       read = true;
-      return body;
+      return new TextEncoder().encode(body).buffer;
     },
   };
   return { fetch: (async () => answer) as unknown as typeof fetch, bodyRead: () => read };
@@ -258,7 +258,7 @@ describe('a document is never a table by accident — guard 1, the content type 
     for (const headers of csvHeaders) {
       const snap = await rowsServed('csv', CSV, headers);
       expect(snap.rows).toEqual([{ state: 'Ohio', cases: 3 }]);
-      expect(snap.version).toMatch(/^hash:[0-9a-f]{8}$/);
+      expect(snap.version).toMatch(/^data-sha256:[0-9a-f]{64}$/);
     }
     const jsonHeaders: readonly Readonly<Record<string, string>>[] = [{ 'content-type': 'application/json' }, { 'content-type': 'text/plain' }, { 'content-type': 'application/octet-stream' }, {}];
     for (const headers of jsonHeaders) {

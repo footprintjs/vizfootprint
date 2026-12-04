@@ -179,7 +179,7 @@ describe('a real server — an answer before the data, and a version residency c
     // that would betray a read that hashed something other than the whole body
     const handle = await httpSource().openResource!({ format: 'text', via: 'http', at: `${base}/plain` }, { resource: 'alignment' });
     const asAlways = landed(await handle.snapshot()).version;
-    expect(asAlways).toMatch(/^hash:[0-9a-f]{8}$/);
+    expect(asAlways).toMatch(/^resource-sha256:[0-9a-f]{64}$/);
     expect((await (await foldRead([total])).result).version).toBe(asAlways); // retained
     expect((await (await foldRead([accession])).result).version).toBe(asAlways); // streamed
     // …and the same holds for a `bytes` landing, which is hashed where it lies

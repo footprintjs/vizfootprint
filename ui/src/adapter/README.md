@@ -508,3 +508,5 @@ its version. A wire with no `tables` is read as before.
    the library is on screen", "a rename keeps a note's link working". A test that
    asserts against a hand-built `RawPollState` proves the mapper; only a test
    over a real session proves the two ends agree.
+
+A replay keeps each recorded source version. A table or resource with a 3.x `hash:<8 hex>` stamp on either side is listed in `dataNotJudged` or `resourcesNotJudged` on the commit. An independently comparable sibling can still be marked as moved. A content name verifies a match only when recomputed from the content. Replay reads unsigned stamps and does not establish who wrote them.

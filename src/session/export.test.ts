@@ -316,6 +316,11 @@ describe('exportWindows — the walk', () => {
     expect(calls).toHaveLength(2); // it stopped asking the moment it was refused
   });
 
+  it.each([['hash:abcdef12','hash:abcdef12'], ['v1','hash:00000001'], ['hash:00000001','v2']])('refuses an export needing a 3.x comparison (%s and %s)', async (first, second) => {
+    const { ask } = makeAsk(5, { onPage: { 0: { version: first }, 1: { version: second } } });
+    expect(await exportWindows(ask, { table: 'cells', format: 'csv', pageRows: 2 })).toMatchObject({ ok: false, reason: 'not-judged' });
+  });
+
   it('a VERSION that moved between pages refuses the whole export and names both versions', async () => {
     const { ask } = makeAsk(5, { onPage: { 1: { version: 'v2' } } });
     const res = await exportWindows(ask, { table: 'cells', format: 'csv', pageRows: 2, now: pinned });

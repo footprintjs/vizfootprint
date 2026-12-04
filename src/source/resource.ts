@@ -8,7 +8,7 @@
  * number for both formats — `bytes` measures its own array, `text` is counted
  * in UTF-8, which is what a byte count of text means everywhere else.
  */
-import { fnv1a, fnv1aBytes } from './hash.js';
+import { contentNameOfBytes, contentNameOfText } from '../name/index.js';
 import type { ResourceDecl, ResourceInfo, ResourceSnapshot, SourceVia } from './types.js';
 
 /**
@@ -47,9 +47,9 @@ export function resourceBytes(landed: ResourceBody): number {
   return landed.format === 'bytes' ? landed.body.length : utf8Bytes(landed.body);
 }
 
-/** The content hash a carrier that vouches for nothing else falls back to — the same words for both formats (`hash:<8 hex>`). */
+/** The content hash a carrier that vouches for nothing else falls back to — the shared resource content name. */
 export function resourceHash(landed: ResourceBody): string {
-  return landed.format === 'bytes' ? fnv1aBytes(landed.body) : fnv1a(landed.body);
+  return landed.format === 'bytes' ? contentNameOfBytes('resource', landed.body) : contentNameOfText('resource', landed.body);
 }
 
 /**
