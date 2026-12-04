@@ -1,15 +1,8 @@
 /**
- * FNV-1a — browser-safe, one pass, enough to tell two payloads apart — and it
- * is ONE hash with two doors, which is a law and not a tidiness: the whole-body
- * hash IS the folded hash, run to the end.
- *
- * WHY THAT MATTERS: a body nobody declared they need whole is never held
- * (`./fold/README.md` — residency is derived), so a read that retains nothing
- * still has to vouch for what went past it. It folds the hash as the bytes go
- * by, and the digest is byte-identical to the one the same bytes would have
- * landed with — because it is the same loop. Residency is then an optimisation
- * that cannot change what a version means, which is the only kind of thing this
- * library automates.
+ * The original 32-bit check used by inline source versions and still available
+ * on the source entry. HTTP fallback versions use the content name in ../name.
+ * Whole-body and incremental callers of this check share the same byte or
+ * UTF-16 code-unit loop.
  */
 const SEED = 0x811c9dc5;
 const PRIME = 0x01000193;

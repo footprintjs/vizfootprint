@@ -6,6 +6,7 @@
  * The file carrier reads a temp directory this test writes; the http carrier
  * talks to a real local server, as `./http.test.ts` does.
  */
+import { contentNameOfBytes, contentNameOfText } from '../name/index.js';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -83,9 +84,9 @@ describe('the resource shapes — size, identity, and the facts row', () => {
     const text = { format: 'text', body: 'ab😀' } as const;
     expect(resourceBytes(bytes)).toBe(3);
     expect(resourceBytes(text)).toBe(6);
-    expect(resourceHash(bytes)).toBe(fnv1aBytes(new Uint8Array([1, 2, 3])));
-    expect(resourceHash(text)).toBe(fnv1a('ab😀'));
-    expect(resourceHash(bytes)).toMatch(/^[0-9a-f]{8}$/);
+    expect(resourceHash(bytes)).toBe(contentNameOfBytes('resource', new Uint8Array([1, 2, 3])));
+    expect(resourceHash(text)).toBe(contentNameOfText('resource', 'ab😀'));
+    expect(resourceHash(bytes)).toMatch(/^resource-sha256:[0-9a-f]{64}$/);
   });
 
   it('fnv1aBytes tells two bodies apart, and hashes the bytes where they are', () => {
@@ -334,7 +335,7 @@ describe('the http carrier\'s second door', () => {
     const png = landed(await (await open('bytes', '/mark.png', 'logo')).snapshot());
     expect(png.format).toBe('bytes');
     expect([...png.body]).toEqual([0x89, 0x50, 0x4e, 0x47]);
-    expect(png.version).toMatch(/^hash:[0-9a-f]{8}$/);
+    expect(png.version).toMatch(/^resource-sha256:[0-9a-f]{64}$/);
   });
 
   it('GUARD 1 MEANS NOTHING HERE: a structure file served as text/html is still those bytes', async () => {

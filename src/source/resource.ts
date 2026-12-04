@@ -8,7 +8,7 @@
  * number for both formats — `bytes` measures its own array, `text` is counted
  * in UTF-8, which is what a byte count of text means everywhere else.
  */
-import { fnv1a, fnv1aBytes } from './hash.js';
+import { contentNameOfBytes, contentNameOfText } from '../name/index.js';
 import type { ResourceDecl, ResourceInfo, ResourceSnapshot, SourceVia } from './types.js';
 
 /**
@@ -47,9 +47,9 @@ export function resourceBytes(landed: ResourceBody): number {
   return landed.format === 'bytes' ? landed.body.length : utf8Bytes(landed.body);
 }
 
-/** The content hash a carrier that vouches for nothing else falls back to — the same words for both formats (`hash:<8 hex>`). */
+/** The content hash a carrier that vouches for nothing else falls back to — the shared resource content name. */
 export function resourceHash(landed: ResourceBody): string {
-  return landed.format === 'bytes' ? fnv1aBytes(landed.body) : fnv1a(landed.body);
+  return landed.format === 'bytes' ? contentNameOfBytes('resource', landed.body) : contentNameOfText('resource', landed.body);
 }
 
 /**
@@ -58,11 +58,16 @@ export function resourceHash(landed: ResourceBody): string {
  * arm that could put it here — which is the point of the shape.
  */
 export function resourceInfoOf(decl: ResourceDecl, snapshot: ResourceSnapshot): ResourceInfo {
+  return resourceInfoFromCarrier(decl, snapshot, decl.via);
+}
+
+/** Facts for a landing whose carrier was already chosen. */
+export function resourceInfoFromCarrier(decl: ResourceDecl, snapshot: ResourceSnapshot, via: SourceVia): ResourceInfo {
   return {
     format: decl.format,
-    via: decl.via,
+    via,
     // an inline payload is never repeated; a locator is (the `SourceInfo` law, unchanged)
-    ...(decl.via !== 'inline' && typeof decl.at === 'string' ? { at: decl.at } : {}),
+    ...(via !== 'inline' && typeof decl.at === 'string' ? { at: decl.at } : {}),
     version: snapshot.version,
     retrievedAt: snapshot.retrievedAt,
     bytes: resourceBytes(snapshot),

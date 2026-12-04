@@ -22,6 +22,7 @@ import type { DispatchAction, DispatchResult, FilterRange } from 'vizfootprint/a
 // BR-1 types (src/ is frozen; nothing to fix here), so read them from the
 // barrel that OWNS them, same rule CLAUDE.md states for new public symbols.
 import type {
+  Overview,
   PathInfo,
   PathsState,
   CompareResult,
@@ -103,6 +104,7 @@ export interface AnalystState {
   readonly fdr: unknown;
   readonly analyses: unknown;
   readonly activeSelections: unknown;
+  readonly clearedSelections: Overview['clearedSelections'];
   readonly views: unknown;
   readonly gaps: unknown;
   readonly selectedCount: number;
@@ -326,6 +328,7 @@ export function createAnalyst(options: CreateAnalystOptions): Analyst {
         fdr: overview.fdr,
         analyses: overview.analyses,
         activeSelections: overview.activeSelections,
+        clearedSelections: overview.clearedSelections,
         views: overview.views,
         gaps: session.gaps(),
         selectedCount: selected.length,

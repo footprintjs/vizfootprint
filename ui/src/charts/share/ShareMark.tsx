@@ -77,10 +77,12 @@ export interface ShareMarkProps {
   readonly rx?: number;
   /** The mark's own colour. */
   readonly colour: string;
+  /** Optional fill for the solid part. */
+  readonly partColour?: string;
 }
 
 /** The context, the solid part and the hatch of one mark. Draw it BEFORE the chart's own mark; nothing for `none`. */
-export function ShareMark({ share, x, y, width, height, rx, colour }: ShareMarkProps): JSX.Element | null {
+export function ShareMark({ share, x, y, width, height, rx, colour, partColour = colour }: ShareMarkProps): JSX.Element | null {
   if (share.state === 'none') return null;
   const part = partHeight(share, height);
   const level = y + height - part;
@@ -90,7 +92,7 @@ export function ShareMark({ share, x, y, width, height, rx, colour }: ShareMarkP
     <g className="vzf-share" stroke={NO_TOKEN_STROKE} aria-hidden="true">
       <rect className="vzf-share-context" x={x} y={y} width={width} height={height} rx={rx} fill={colour} fillOpacity={CONTEXT_OPACITY} stroke={edge} strokeWidth={1} aria-hidden="true" style={INERT} />
       {hatch !== '' && <path className="vzf-share-unknown" d={hatch} fill="none" stroke={SHARE_INK} strokeWidth={1} aria-hidden="true" style={INERT} />}
-      {part > 0 && <rect className="vzf-share-part" x={x} y={level} width={width} height={part} rx={rx} fill={colour} stroke="none" aria-hidden="true" style={INERT} />}
+      {part > 0 && <rect className="vzf-share-part" x={x} y={level} width={width} height={part} rx={rx} fill={partColour} stroke="none" aria-hidden="true" style={INERT} />}
       {part > 0 && <line className="vzf-share-level" x1={x} y1={level} x2={x + width} y2={level} stroke={SHARE_INK} strokeWidth={1} aria-hidden="true" style={INERT} />}
     </g>
   );

@@ -481,6 +481,7 @@ export interface TimeState {
  */
 export interface NotJudged {
   readonly table: string;
+  /** A 3.x source version on either side gives version-incomparable. */
   readonly reason: DataReason;
 }
 

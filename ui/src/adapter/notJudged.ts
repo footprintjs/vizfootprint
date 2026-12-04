@@ -17,7 +17,7 @@
 import { own } from './linkedView.js';
 import type { NotJudgedView } from './types.js';
 
-const REASONS: ReadonlySet<unknown> = new Set(['data-replaced', 'version-unknown']);
+const REASONS: ReadonlySet<unknown> = new Set(['data-replaced', 'version-unknown', 'version-incomparable']);
 
 /** The served list, entry by entry; absent when none survives. */
 export function notJudgedOf(raw: unknown): { readonly notJudged?: readonly NotJudgedView[] } {

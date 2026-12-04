@@ -89,3 +89,6 @@ export function asUint8Array(value: unknown): Uint8Array | 'gone' | undefined {
 
 /** `a Uint8Array`, `an ArrayBuffer`: the article goes by sound (a `U` here sounds as "you"). */
 export const withArticle = (kind: string): string => `${/^[AEIO]/.test(kind) ? 'an' : 'a'} ${kind}`;
+
+/** Internal observation of one byte token the definition walk has written. */
+export type ObserveNamedBytes = (path: readonly (string | number)[], bytes: Uint8Array) => void;

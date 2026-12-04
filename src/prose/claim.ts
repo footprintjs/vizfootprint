@@ -38,6 +38,7 @@ export type CheckStatus = (typeof CHECK_STATUSES)[number];
  * Why a claim was not checked, one plain word each:
  * - `limit`: more claims than one read checks (`CLAIMS_PER_READ`); this one was past it.
  * - `data-replaced`: the table's rows were replaced since that position (its data version moved).
+ * - `version-incomparable`: a version was named with the 3.x check.
  * - `version-unknown`: the table's rows can be replaced, and the cited commit did not record which version it was true of.
  * - `computed`: the count would read a table or a column an act computed, which a read does not rebuild at an old position.
  * - `unreadable`: the engine did not answer the count.
@@ -50,7 +51,7 @@ export type CheckStatus = (typeof CHECK_STATUSES)[number];
  *   source's table is joined to this one, and this table lacks a column it names). A chart on the table applies
  *   it and the count does not, so no count is served.
  */
-export const NOT_CHECKED_REASONS = ['limit', 'data-replaced', 'version-unknown', 'computed', 'unreadable', 'claim-not-read', 'table-missing', 'relation-filter'] as const;
+export const NOT_CHECKED_REASONS = ['limit', 'data-replaced', 'version-unknown', 'version-incomparable', 'computed', 'unreadable', 'claim-not-read', 'table-missing', 'relation-filter'] as const;
 export type NotCheckedReason = (typeof NOT_CHECKED_REASONS)[number];
 
 /**

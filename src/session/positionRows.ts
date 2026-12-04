@@ -17,13 +17,14 @@
  *    `data-replaced` (the commit names a version, and the table holds another
  *    now) or `version-unknown` (the commit names none, and the table has one).
  *
- * It never guesses: an unknown is a reason, never a number.
+ * A 3.x check on either side is version-incomparable, even when an extent is known.
  */
+import { compareSourceVersions } from '../source/version.js';
 import type { CommitRecord } from '../log/index.js';
 import type { NotCheckedReason } from '../prose/index.js';
 
 /** Why a position's rows cannot be read again: the two reasons about DATA in the claim reader's list. */
-export type DataReason = Extract<NotCheckedReason, 'data-replaced' | 'version-unknown'>;
+export type DataReason = Extract<NotCheckedReason, 'data-replaced' | 'version-unknown' | 'version-incomparable'>;
 
 /** What a table's data is NOW, for the rule. */
 export interface TableData {
@@ -40,7 +41,9 @@ export function rowsAt(commit: Pick<CommitRecord, 'data' | 'extents'>, table: st
   const extent = commit.extents?.[table];
   const read = extent !== undefined ? { extent } : {};
   const stamped = commit.data?.[table];
-  if (stamped === now.version) return read;
+  const comparison = compareSourceVersions(stamped, now.version);
+  if (comparison === 'not-judged') return { reason: 'version-incomparable' };
+  if (comparison === 'same') return read;
   if (now.growing && extent !== undefined) return read;
   return { reason: stamped === undefined ? 'version-unknown' : 'data-replaced' };
 }
