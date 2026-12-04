@@ -254,3 +254,5 @@ included, which only a key (a MAC or a signature) would catch.
 | `contentName.ts` | the three doors and the fold |
 | `binary.ts` | what is bytes, from any realm, by the engine's own getters |
 | `quote.ts` | caller text in a sentence, quoted, bounded, invisible characters escaped |
+
+During an asynchronous dashboard build, the definition walk passes the bytes it named to the builder. The builder can then compare a resource that lands after another adapter has run with its original byte range.

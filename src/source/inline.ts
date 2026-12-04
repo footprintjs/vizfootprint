@@ -38,7 +38,7 @@ function inlineBody(decl: ResourceDecl): ResourceBody | { readonly rejected: str
 }
 
 /** The version an inline resource gets — the same `inline:<size>-<hash>` words, over the body's own bytes. */
-function inlineResourceVersion(landed: ResourceBody): string {
+export function inlineResourceVersion(landed: ResourceBody): string {
   return `inline:${String(resourceBytes(landed))}-${resourceHash(landed)}`;
 }
 

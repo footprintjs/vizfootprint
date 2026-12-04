@@ -45,7 +45,7 @@
  * {@link isEarlierRevision} knows it, and each place that reads a stored
  * revision refuses it in a sentence that says it was written by 3.x.
  */
-import { canonicalDefinitionText, contentNameOfText } from '../name/index.js';
+import { canonicalDefinitionText, contentNameOfText, type ObserveNamedBytes } from '../name/index.js';
 import type { DashboardDef } from './types.js';
 import { DashboardDefError } from './validate.js';
 
@@ -57,10 +57,10 @@ export const REVISION_PREFIX = 'r-';
  * {@link Dashboard}. Throws a {@link DashboardDefError} with one problem, the
  * canonical text's own sentence, when the def has no canonical text.
  */
-export function defRevision(def: DashboardDef): string {
+export function defRevision(def: DashboardDef, observeBytes?: ObserveNamedBytes): string {
   let text: string;
   try {
-    text = canonicalDefinitionText(def);
+    text = canonicalDefinitionText(def, observeBytes);
   } catch (refusal) {
     // the canonical text throws only its own TypeError or RangeError, each a sentence that names the path
     throw new DashboardDefError([(refusal as Error).message]);

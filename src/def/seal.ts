@@ -3,7 +3,7 @@
  * (`./buildDashboard.ts`).
  */
 import { isPlainContainer } from '../detach/index.js';
-import { definitionUnreadable } from '../name/index.js';
+import { definitionUnreadable, type ObserveNamedBytes } from '../name/index.js';
 import { defRevision } from './revision.js';
 import type { DashboardDef } from './types.js';
 import { DashboardDefError } from './validate.js';
@@ -108,8 +108,8 @@ function freezeDefinition(def: DashboardDef, cursor: Cursor): void {
  * is refused in the same words; that def may be partly frozen, so the
  * sentence says to pass a copy.
  */
-export function sealDefinition(def: DashboardDef): string {
-  const revision = defRevision(def);
+export function sealDefinition(def: DashboardDef, observeBytes?: ObserveNamedBytes): string {
+  const revision = defRevision(def, observeBytes);
   const cursor: Cursor = { where: ROOT };
   try {
     freezeDefinition(def, cursor);

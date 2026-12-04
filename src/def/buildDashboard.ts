@@ -71,6 +71,7 @@ import {
   type CommitIdStore,
 } from './types.js';
 import { COMMIT_ID_PREFIX, PICTURE_ID_PREFIX, BOOKMARK_ID_PREFIX, raiseMinted, restoredRecordId } from './recordIds.js';
+import { AsyncResourceBytes } from './asyncResourceBytes.js';
 import { sealDefinition } from './seal.js';
 import { layerLinkViewOf, layerSurfaceOf, ownRowsOf } from './layers.js';
 import { layerAddress } from './layerAddress.js';
@@ -792,9 +793,9 @@ export async function buildDashboardAsync(def: DashboardDef, options: BuildDashb
   if (problems.length) throw new DashboardDefError(problems);
   const hostProblems = [...judgeProviders(def, options.providers), ...judgeAvailableEngines(options.availableEngines)];
   if (hostProblems.length) throw new DashboardDefError(hostProblems);
-  // ONCE, over the validated def, frozen first, before the first await: nothing an adapter runs can edit the def under its revision,
-  // and a def with no canonical text is refused before anything is fetched or opened
-  const revision = sealDefinition(def);
+  // An async build keeps the named inline bytes for its final comparison across adapter waits.
+  const namedBytes = new AsyncResourceBytes();
+  const revision = sealDefinition(def, namedBytes.remember);
   const available = options.availableEngines ?? DEFAULT_AVAILABLE;
   const notes: string[] = [];
   const sources: Record<string, SourceInfo> = {};
@@ -802,10 +803,7 @@ export async function buildDashboardAsync(def: DashboardDef, options: BuildDashb
   const wasm = wasmBackend(options.openSqlConnection);
   const providers = new Map<string, DataProvider>();
   const engines: Record<string, Engine> = {};
-  // The declared RESOURCES, read before a table: they need no engine and no
-  // connection, so a refused one raises the def's error before anything is
-  // opened. `resources` is the FACTS every reader gets; `bodies` is the
-  // payload, which only `Dashboard.resource` hands out.
+  // Read resources before tables. Only Dashboard.resource exposes a landed body.
   const store = resourceStore();
   for (const [name, decl] of Object.entries(def.resources ?? {})) {
     landResource(store, name, decl, await readResource(decl, name, options.sources ?? [], options.onResourceProgress));
@@ -1109,7 +1107,9 @@ export async function buildDashboardAsync(def: DashboardDef, options: BuildDashb
     queue = next.catch(() => undefined);
     return next;
   };
-  return assemble(def, revision, options, providers, engines, sources, store, notes, journal, derived, derivedTables, filled, landedColumns, wasm, refresh);
+  const dashboard = assemble(def, revision, options, providers, engines, sources, store, notes, journal, derived, derivedTables, filled, landedColumns, wasm, refresh);
+  namedBytes.verify(store.bodies, def);
+  return dashboard;
 }
 
 /**
