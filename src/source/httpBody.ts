@@ -55,7 +55,8 @@ function bytesSink(): BodySink<ReturnType<typeof landingOf>> {
   let size = 0;
   return {
     push(chunk) {
-      chunks.push(chunk);
+      // The transport can refill its view on the next pull. Buffer.slice() would still alias it.
+      chunks.push(new Uint8Array(chunk));
       size += chunk.byteLength;
     },
     size: () => size,

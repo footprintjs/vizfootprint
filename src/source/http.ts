@@ -391,7 +391,8 @@ async function readProgressively<S extends Counted>(args: {
       // AN ANSWER REACHES THE HOST AS SOON AS IT IS COMPUTED — before the report that closes
       // the chunk, because a declared value is what a screen is waiting for and the report is
       // only how far along the wire is
-      if (folding !== undefined) deliver(folding, folding.tap.push(chunk, bytes));
+      // A pure fold can retain its input in its state. Its view must survive a transport reusing the next chunk.
+      if (folding !== undefined) deliver(folding, folding.tap.push(new Uint8Array(chunk), bytes));
       if (onProgress !== undefined) reportProgress(onProgress, { resource, bytes, ...totalFragment });
     }
     // WHOLE OR NOTHING. A stream that ends CLEANLY short of a total this reader
