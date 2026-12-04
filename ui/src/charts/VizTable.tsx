@@ -35,24 +35,20 @@
  * guesses a "sane" column count; that restraint lives at the call site,
  * where the actual data shape is known.
  */
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { RenderSelection } from '../contract/types.js';
 import { clickEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { slotValue } from '../primitives/slotValues.js';
 import { useBrightPredicate, selectedSet, inSet, markClass, dimClass } from '../primitives/useSelection.js';
+import { useTableSort, type TableSortState } from './VizTable/useTableSort.js';
+
+export type { SortDirection, TableSortState } from './VizTable/useTableSort.js';
 
 /** One row of table data — arbitrary fields, keyed by column name. */
 export interface TableRow {
   readonly [field: string]: unknown;
-}
-
-export type SortDirection = 'asc' | 'desc';
-
-export interface TableSortState {
-  readonly field: string;
-  readonly dir: SortDirection;
 }
 
 export interface VizTableProps {
@@ -123,23 +119,10 @@ export function VizTable(props: VizTableProps): JSX.Element {
   const set = selectedSet(props.selected, selection);
   const keep = useBrightPredicate(selection);
 
-  const [localSort, setLocalSort] = useState<TableSortState | null>(null);
-  const sort = props.sort === undefined ? localSort : props.sort;
+  const { sort, cycle } = useTableSort(props.sort, props.onSortChange);
   const sorted = useMemo(() => sortRows(data, sort), [data, sort]);
   const visibleCount = keep ? data.filter(keep).length : data.length;
 
-  const cycleSort = (field: string): void => {
-    const dir = sort?.field === field ? sort.dir : undefined;
-    const next: TableSortState | null = dir === 'desc' ? null : { field, dir: dir === 'asc' ? 'desc' : 'asc' };
-    if (props.sort === undefined) setLocalSort(next);
-    props.onSortChange?.(next);
-  };
-  const onHeaderKey = (e: KeyboardEvent<HTMLTableCellElement>, field: string): void => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      cycleSort(field);
-    }
-  };
 
   const emit = (id: string, key: unknown, additive: boolean): void => {
     // A ROW KEY IS A NAME FOR A VALUE TOO. The id this chart draws, outlines and keys its rows by is
@@ -185,7 +168,9 @@ export function VizTable(props: VizTableProps): JSX.Element {
           <div className="vzf-table-scroll" style={{ maxHeight: height }}>
             <table
               className="vzf-table"
-              aria-label={props.ariaLabel ?? `view ${viewId}: sortable rows — click a header to sort, click a row to select`}
+              aria-label={props.ariaLabel ?? (cycle
+                ? `view ${viewId}: sortable rows — click a header to sort, click a row to select`
+                : `view ${viewId}: rows — click a row to select`)}
             >
               <thead>
                 <tr>
@@ -193,11 +178,18 @@ export function VizTable(props: VizTableProps): JSX.Element {
                     <th
                       key={field}
                       scope="col"
-                      tabIndex={0}
                       aria-sort={ariaSortFor(field)}
-                      aria-label={`sort by ${labels?.[field] ?? field}`}
-                      onClick={() => cycleSort(field)}
-                      onKeyDown={(e) => onHeaderKey(e, field)}
+                      {...(cycle && {
+                        tabIndex: 0,
+                        'aria-label': `sort by ${labels?.[field] ?? field}`,
+                        onClick: () => cycle(field),
+                        onKeyDown: (e: KeyboardEvent<HTMLTableCellElement>) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            cycle(field);
+                          }
+                        },
+                      })}
                     >
                       {labels?.[field] ?? field}
                       {sort?.field === field && (
