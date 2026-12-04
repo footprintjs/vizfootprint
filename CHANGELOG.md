@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The demo’s `GET /api/state` now includes `clearedSelections` from the session overview. Clearing a pick or range moves it out of `activeSelections`, and the cleared entry identifies its previous value and the commit that cleared it. Before any selection, both lists are empty.
 - `viz.compare` now counts rows on each side using the recorded filters whose columns the default table has at that tip. If replay puts a selection on a table that lacks one of its columns, the count skips that whole selection and still applies the other filters. The comparison continues to show the original recorded changes.
 - Bringing a cleared match or neighbourhood selection onto another path now records the same kind of clear on the receiving view.
 - A histogram can set `highlightColor` on the chart, its renderer or its layer in a frame. It colours the solid highlighted count within each bin. The default is the bin colour.
