@@ -2,6 +2,7 @@
  * While a resource is awaited  | Before                         | After
  * Visible edit before landing  | New body under the first name  | Build refused
  * Visible edit after landing   | Body changes under its version | Build refused
+ * A later getter edits a previously read slice | Earlier edit missed | All retained views checked after the reads
  * Outside the slice / no edit  | Original bytes and version     | Same public result
  */
 import { runInNewContext } from 'node:vm';
@@ -11,13 +12,17 @@ import { buildDashboard, buildDashboardAsync } from './index.js';
 import { defRevision } from './revision.js';
 
 function begin(at: Uint8Array, order: 'before' | 'after', readAt = () => at) {
+  const tile = { format: 'bytes', via: 'inline', get at() { return readAt(); } } as const;
+  const caption = { format: 'text', via: 'http', at: 'https://example.invalid/caption' } as const;
+  const resources: Record<string, ResourceDecl> = order === 'before' ? { caption, tile } : { tile, caption };
+  return startBuild(resources);
+}
+
+function startBuild(resources: Record<string, ResourceDecl>) {
   let start!: () => void;
   let resume!: () => void;
   const started = new Promise<void>(resolve => { start = resolve; });
   const gate = new Promise<void>(resolve => { resume = resolve; });
-  const tile = { format: 'bytes', via: 'inline', get at() { return readAt(); } } as const;
-  const caption = { format: 'text', via: 'http', at: 'https://example.invalid/caption' } as const;
-  const resources: Record<string, ResourceDecl> = order === 'before' ? { caption, tile } : { tile, caption };
   const def = { meta: { other: Uint8Array.of(9) }, data: { input: { rows: [{ n: 1 }] } }, actors: {}, resources };
   const adapter: SourceAdapter = {
     via: 'http',
@@ -109,4 +114,39 @@ it('refuses an inline byte range omitted by the declaration’s serialized form'
   Object.defineProperty(tile, 'toJSON', { value: () => ({ format: 'bytes', via: 'inline' }) });
   await expect(buildDashboardAsync({ data: { input: { rows: [] } }, actors: {}, resources: { tile } }))
     .rejects.toThrow(/resources\["tile"\].*revision did not name the inline bytes/);
+});
+
+it.each(['visible', 'outside', 'idle'] as const)('collects both declarations before comparing inline views: %s', async change => {
+  const first = foreignSlice();
+  const second = foreignSlice();
+  let settling = false;
+  let settlementReads = 0;
+  const tile = { format: 'bytes', via: 'inline', at: first } as const;
+  const other = {
+    format: 'bytes', via: 'inline',
+    get at() {
+      if (settling) {
+        settlementReads++;
+        if (change === 'visible') first[1] = 9;
+        if (change === 'outside') new Uint8Array(first.buffer)[0] = 9;
+      }
+      return second;
+    },
+  } as const;
+  const caption = { format: 'text', via: 'http', at: 'https://example.invalid/caption' } as const;
+  const baseline = buildDashboard({ data: { input: { rows: [{ n: 1 }] } }, actors: {}, resources: { tile, other } });
+  const run = startBuild({ tile, other, caption });
+  await run.started;
+  settling = true;
+  run.resume();
+  if (change === 'visible') {
+    await expect(run.build).rejects.toThrow(refused);
+  } else {
+    const dashboard = await run.build;
+    expect(dashboard.revision).toBe(run.revision);
+    for (const name of ['tile', 'other']) {
+      expect(dashboard.resource(name)).toMatchObject({ body: Uint8Array.of(7, 8), version: baseline.resources[name]!.version });
+    }
+  }
+  expect(settlementReads).toBe(1);
 });
