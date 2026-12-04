@@ -149,7 +149,6 @@ import type {
   DiscardResult,
   DispatchAction,
   DispatchResult,
-  FilterRange,
   FindQuery,
   FindInViewResult,
   GapCode,
@@ -1859,30 +1858,9 @@ class InteractionSessionImpl implements InteractionSession {
   #actionForRecipe(recipe: PlanRecipe, cause: Cause, op: 'bringOver' | 'undo' | 'adoptPath'): DispatchAction | { gap: GapRow } {
     switch (recipe.apply) {
       case 'selection':
-        // packet 5: a neighbourhood recipe re-ASKS the walk from its recorded
-        // seed (the answer it carries was true of the rows at that cursor) —
-        // and it re-asks the WALK it recorded, not the default one (R5, one
-        // owner: `wire.ts`'s `walkAsked`), so a brought-over path is a path.
-        if (recipe.kind === 'neighbourhood') {
-          const body = recipe.value as NeighbourhoodValueBody;
-          return { verb: 'select', viewId: recipe.viewId, field: recipe.fields![0], seed: body.seed, ...walkAsked(body), cause };
-        }
-        // D30: a cell recipe re-lands the COMPOUND (its pair rides the recipe).
-        if (recipe.kind === 'cell') {
-          return { verb: 'select', viewId: recipe.viewId, fields: recipe.fields!, values: recipe.value as CellValues, cause };
-        }
-        if (recipe.kind === 'match') {
-          const body = recipe.value as Exclude<MatchValue, null>;
-          return { verb: 'select', viewId: recipe.viewId, field: recipe.field, values: body.values, ...(body.exclude === true ? { exclude: true } : {}), cause };
-        }
-        return recipe.kind === 'point'
-          ? { verb: 'select', viewId: recipe.viewId, field: recipe.field, value: recipe.value, cause }
-          : { verb: 'filter', viewId: recipe.viewId, field: recipe.field, range: recipe.value as FilterRange, cause };
       case 'clear-selection':
-        // Clearing is KIND-FAITHFUL: a cleared cell commit for a cell (D30 — the
-        // recipe's `field` is the joint label, not a column), a cleared match
-        // for a match, a cleared point for a point, a cleared interval otherwise.
-        // Every one of them spells cleared `null` — the one spelling (README, law 6).
+        if (recipe.apply === 'selection' && !isClearedSelection(recipe)) return selectionAction(recipe, cause);
+        // A recorded clear and an undo with no prior selection dispatch the same kind of clear.
         if (recipe.kind === 'neighbourhood') return { verb: 'select', viewId: recipe.viewId, field: recipe.fields![0], seed: null, cause };
         if (recipe.fields !== undefined) {
           return { verb: 'select', viewId: recipe.viewId, fields: recipe.fields, values: null, cause };
