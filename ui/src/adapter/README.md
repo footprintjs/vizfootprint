@@ -451,8 +451,9 @@ in-process path does not ask the session for counts (`overview({ rowCounts:
 true })` costs one engine count per filtered chart, so `mapSession` leaves it
 off): `rowCount` arrives only from a host whose own overview asks. On the
 polled host they arrive only where the server sends them: the demo's
-`/api/state` serves `views` and `activeSelections` whole, and does not serve
-`clearedSelections`.
+`/api/state` serves `views`, `activeSelections` and `clearedSelections` whole.
+For example, after a point selection is cleared, its previous value and
+`clearedBy` commit ID reach the polled adapter in the same row as on the live session.
 
 ### Law 1 again: where a past position's counts are not judged
 

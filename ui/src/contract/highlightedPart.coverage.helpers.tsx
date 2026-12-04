@@ -51,6 +51,7 @@ export interface Drawn {
 }
 
 export interface DrawOptions {
+  readonly highlightColor?: string;
   /** The renderer option, when it is not the fixture's `'hl'`. `null` = no option at all. */
   readonly field?: string | null;
   readonly selection?: RenderSelection;
@@ -61,7 +62,10 @@ export interface DrawOptions {
 export function draw(chart: Chart, door: Door, marks: readonly Mark[], options: DrawOptions = {}): Drawn {
   const size = { ...SIZE, ...(options.width === undefined ? {} : { width: options.width }) };
   const field = options.field === undefined ? 'hl' : options.field;
-  const option = field === null ? {} : { highlightCountField: field };
+  const option = {
+    ...(field === null ? {} : { highlightCountField: field }),
+    ...(options.highlightColor === undefined ? {} : { highlightColor: options.highlightColor }),
+  };
   const selection = options.selection ?? emptySelection('v');
   const ceiling = Math.max(1, ...marks.map((m) => m.total));
   const emit = vi.fn();
@@ -69,7 +73,7 @@ export function draw(chart: Chart, door: Door, marks: readonly Mark[], options: 
     const { container } =
       chart === 'bar'
         ? render(<VizBar viewId="v" data={marks.map((m) => ({ category: m.name, count: m.total }))} {...(field === null ? {} : { highlight: marks.filter((m) => m.sent !== ABSENT).map((m) => ({ category: m.name, count: m.sent as number })) })} selection={selection} onEmit={emit} {...size} />)
-        : render(<VizHistogram viewId="v" field="t" data={marks.map((m, i) => ({ x0: 2 * i, x1: 2 * i + 2, count: m.total, ...(field === null || m.sent === ABSENT ? {} : { highlightCount: m.sent as number }) }))} selection={selection} onEmit={emit} {...size} />);
+        : render(<VizHistogram highlightColor={options.highlightColor} viewId="v" field="t" data={marks.map((m, i) => ({ x0: 2 * i, x1: 2 * i + 2, count: m.total, ...(field === null || m.sent === ABSENT ? {} : { highlightCount: m.sent as number }) }))} selection={selection} onEmit={emit} {...size} />);
     return { svg: container.querySelector('svg')!, root: container, emit, canHighlight: undefined };
   }
   const root = document.createElement('div');

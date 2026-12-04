@@ -89,6 +89,8 @@ shrank past it. Bytes that are gone are not empty content, so they get no name,
 and certainly not the name of empty content. A view that tracks a resizable
 buffer and still fits is named by the bytes it holds now.
 
+The inline resource reader shares this folder’s `asUint8Array` check. A foreign view over part of a buffer can therefore land with the same visible bytes the revision names.
+
 At the value door a `Proxy` around a `Uint8Array` is not bytes (nothing here
 runs a proxy's traps to find out what is behind it) and not data: it is refused
 as an object that is not plain, a sentence that names "a proxy of anything but
@@ -252,3 +254,5 @@ included, which only a key (a MAC or a signature) would catch.
 | `contentName.ts` | the three doors and the fold |
 | `binary.ts` | what is bytes, from any realm, by the engine's own getters |
 | `quote.ts` | caller text in a sentence, quoted, bounded, invisible characters escaped |
+
+During an asynchronous dashboard build, the definition walk passes the bytes it named to the builder. The builder can then compare a resource that lands after another adapter has run with its original byte range.
