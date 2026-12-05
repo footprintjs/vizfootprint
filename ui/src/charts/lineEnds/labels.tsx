@@ -28,9 +28,16 @@ export function lineEndLabels(
   return ends.map(({ text }, index) => ({ name: text, caption: captions[index] }));
 }
 
-export function LineEndLabels({ labels }: { labels: ReturnType<typeof lineEndLabels> }): JSX.Element {
+export function LineEndLabels({ labels, plot }: { labels: ReturnType<typeof lineEndLabels>; plot: PlotBox }): JSX.Element {
   return <g aria-hidden="true" pointerEvents="none">
     {labels.map(({ name, caption }) => caption && <text key={name} className="vzf-line-end-label"
-      x={caption.x} y={caption.y} textLength={caption.width} lengthAdjust="spacingAndGlyphs">{name}</text>)}
+      style={{ pointerEvents: 'none' }} textAnchor="middle" x={caption.x + caption.width / 2} y={caption.y}
+      ref={node => {
+        // The font can paint ink beyond its advance, even with a fixed textLength.
+        if (!node?.getBBox) return;
+        const { x, y, width, height } = node.getBBox();
+        const fits = x >= plot.left && x + width <= plot.right && y >= plot.top && y + height <= plot.bottom;
+        node.style.visibility = fits ? '' : 'hidden';
+      }} textLength={caption.width} lengthAdjust="spacingAndGlyphs">{name}</text>)}
   </g>;
 }

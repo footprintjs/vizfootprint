@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { VizLine } from '../VizLine.js';
-import { lineEndLabels } from './labels.js';
+import { LineEndLabels, lineEndLabels } from './labels.js';
 
 // Case                            | Ordinary line         | endLabels
 // Named ends at the right edge    | Tooltip and legend    | Full caption inside the plot if it fits
@@ -43,7 +43,10 @@ it('preserves the ordinary SVG and describes hidden named ends independently of 
   root.innerHTML = draw(true);
   expect(root.querySelector('svg')!.getAttribute('aria-description')).toBe('Series in legend: South. Named line series: North, South');
   expect([...root.querySelectorAll('.vzf-line-end-label')].map(el => el.textContent)).toEqual(['North']);
-  const group = root.querySelector('.vzf-line-end-label')!.parentElement!;
+  const caption = root.querySelector<SVGTextElement>('.vzf-line-end-label')!;
+  expect(caption.style.pointerEvents).toBe('none');
+  expect(caption.getAttribute('text-anchor')).toBe('middle');
+  const group = caption.parentElement!;
   expect(group.getAttribute('pointer-events')).toBe('none');
   expect(group.getAttribute('aria-hidden')).toBe('true');
   expect(root.querySelectorAll('.vzf-line-dot')).toHaveLength(6);
@@ -66,4 +69,19 @@ it('updates the visible captions and accessible names when the chart or rows cha
   rerender(draw(520, data.map(p => ({ ...p, series: '' }))));
   expect(names()).toEqual([]);
   expect(container.querySelector('svg')!.hasAttribute('aria-description')).toBe(false);
+});
+
+it('withholds an entire overhanging glyph and restores it when the measured box fits', () => {
+  const placed = [{ name: 'A', caption: { x: 10, y: 30, width: 6 } }];
+  const bounds = { x: 0, y: 0, width: 6, height: 12 };
+  const view = () => <svg><LineEndLabels labels={placed} plot={plot} /></svg>;
+  const { container, rerender } = render(view());
+  const text = container.querySelector('text')!;
+  expect(text.getAttribute('x')).toBe('13');
+  Object.defineProperty(text, 'getBBox', { value: vi.fn(() => bounds) });
+  for (const [x, y] of [[-0.5, 0], [195, 0], [0, -0.5], [0, 89], [194, 88]] as const) {
+    Object.assign(bounds, { x, y });
+    rerender(view());
+    expect(text.style.visibility).toBe(x === 194 ? '' : 'hidden');
+  }
 });

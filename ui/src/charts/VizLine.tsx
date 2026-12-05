@@ -875,8 +875,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const seriesColor = (name: string | undefined): string => lineColor(name, colorOf, props.scaleHue);
   const showLegend = names.length > 0;
   const seriesRuns = placed.map(s => ({ ...s, runs: segmentsOf(s.points, adjacent) }));
-  const labels = props.endLabels ? lineEndLabels(seriesRuns, props.dots !== 'none', xOf, y,
-    { left: pad.l, right: width - pad.r, top, bottom }) : undefined;
+  const labelPlot = { left: pad.l, right: width - pad.r, top, bottom };
+  const labels = props.endLabels ? lineEndLabels(seriesRuns, props.dots !== 'none', xOf, y, labelPlot) : undefined;
   const legendDescription = Array.isArray(props.legend) && names.length ? `Series in legend: ${names.join(', ')}` : undefined;
   const endDescription = labels?.length ? `Named line series: ${labels.map(label => label.name).join(', ')}` : undefined;
   if (dateLayout.height > 0 && bottom - top < MIN_PLOT) return <DateOrderRefusal words={[dateWords]} />;
@@ -933,7 +933,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
             </g>
           );
         })}
-        {labels && <LineEndLabels labels={labels} />}
+        {labels && <LineEndLabels labels={labels} plot={labelPlot} />}
         {/* the legend band above the plot — identity is never color-alone across ≥2 series */}
         {showLegend && (
           <g className="vzf-line-legend" aria-hidden="true">
