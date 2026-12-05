@@ -130,6 +130,8 @@ import { useSeriesControls } from './lineSelection/controls.js';
 import { forField } from './lineSelection/selection.js';
 import type { LineSeriesPoint } from './lineSelection/identity.js';
 import { LineEndLabels, lineEndLabels } from './lineEnds/labels.js';
+import { CrosshairGuide } from './lineCrosshair/guide.js';
+import { lineBuckets } from '../primitives/lineBuckets.js';
 import { markerPoints, type LineDotOptions } from './lineDots/markers.js';
 import { layoutLegend, LEGEND_ROW } from './lineLegend/layout.js';
 import { legendNames, lineColor, type LineLegend } from './lineLegend/series.js';
@@ -454,30 +456,9 @@ function bandOf(given: readonly string[] | undefined, data: readonly LinePoint[]
   return bandOrder(given, [...new Set(data.map(keyOf))]);
 }
 
-/** Sum and count per (series, x key), series and keys both in first-seen order. */
-function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<string, { sum: number; n: number }>> {
-  const bySeries = new Map<string | undefined, Map<string, { sum: number; n: number }>>();
-  for (const p of data) {
-    let buckets = bySeries.get(p.series);
-    if (!buckets) {
-      buckets = new Map();
-      bySeries.set(p.series, buckets);
-    }
-    const key = keyOf(p);
-    const b = buckets.get(key);
-    if (b) {
-      b.sum += p.value;
-      b.n += 1;
-    } else {
-      buckets.set(key, { sum: p.value, n: 1 });
-    }
-  }
-  return bySeries;
-}
-
 /** Mean per (series, position): each series' points in position order, only where it has a bucket. */
 function seriesOf(data: readonly LinePoint[], positions: readonly XPosition[]): SeriesGeom[] {
-  return [...bucketise(data).entries()].map(([name, buckets]) => ({
+  return [...lineBuckets(data, keyOf).entries()].map(([name, buckets]) => ({
     name,
     points: positions
       .filter((pos) => buckets.has(pos.key))
@@ -933,6 +914,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
             </g>
           );
         })}
+        {kind === 'numbers' && <CrosshairGuide scale={x} top={top} bottom={bottom} />}
         {labels && <LineEndLabels labels={labels} plot={labelPlot} />}
         {/* the legend band above the plot — identity is never color-alone across ≥2 series */}
         {showLegend && (

@@ -13,6 +13,8 @@ The [chart index](index.ts) exports the bar, line, histogram, box plot, scatter,
 
 The [line-end labels guide](lineEnds/README.md) describes how to label a series at its last drawn end.
 
+The [crosshair guide](lineCrosshair/README.md) describes pointer and keyboard inspection across linked stock lines.
+
 The [line series selection guide](lineSelection/README.md) covers picking a plotted series by its data value with a mouse or keyboard.
 
 Read the [renderer contract](../contract/README.md) to mount a chart on a session and route its emissions. Read the [primitives guide](../primitives/README.md) to reuse an axis or gesture in a new chart.

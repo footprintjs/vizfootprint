@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Hosts can link separate stock line views at mount to inspect one shared numeric x by pointer or keyboard. The readout distinguishes actual zeros, missing values and positions without an observation.
+
 ## 4.8.0 — 2026-12-05
 
 - Hosts can opt separate stock line views into one inferred quantitative x scale. Each view retains its own guide and interactions.

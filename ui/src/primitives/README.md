@@ -13,4 +13,6 @@ pointEmission('region', 'East');
 - [Point selection](pointSelect.ts), [brushes](brush.tsx) and [slot values](slotValues.ts) translate pointer and keyboard actions into chart emissions. [Selection hooks](useSelection.ts) read the supplied selection.
 - [NoteLines](NoteLines.tsx) draws chart notes, and [announce](announce.ts) speaks an interaction through a live region.
 
+The stock line and its readout both use [lineBuckets](lineBuckets.ts) to sum and count observations at each series and x position.
+
 The [index](index.ts) lists the primitives exposed by the package. For a complete chart, see the [chart guide](../charts/README.md).

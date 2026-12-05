@@ -8,6 +8,8 @@ honest capabilities, the transforms it declares), the host pushes it a
 callbacks. `bindRenderer` guards the door; `runConformance` proves a renderer
 actually walks it.
 
+For separate stock line views, the host can supply a directed crosshair at mount with `lineRenderer(options, { crosshair })`. Inspection uses the shared numeric x scale and leaves the renderer’s selection callbacks available for chart gestures. See the [mount example](../adapter/lineCrosshair/README.md).
+
 Everything the surrounding library claims rests on one property: *what you see
 is derived from a recorded trace*. A contract that promises a behaviour it does
 not carry breaks that claim more quietly than a bug does — nothing crashes, a

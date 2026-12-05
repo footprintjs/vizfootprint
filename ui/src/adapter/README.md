@@ -17,6 +17,8 @@ past this folder, to the doors the library owes it.
 
 ---
 
+The [line crosshair](lineCrosshair/README.md) lets a reader inspect one x across separate stock line views.
+
 ## Law 1 — PROJECT what the library serves; never RE-DERIVE it from the log
 
 Every field of `SessionViewState` is one of exactly two things:

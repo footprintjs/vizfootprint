@@ -53,6 +53,8 @@
  *     cannot drift from the charts it wraps.
  */
 
+import type { LineCrosshair } from '../adapter/lineCrosshair/controller.js';
+import { CrosshairPanel } from '../charts/lineCrosshair/panel.js';
 import { tableSortProps } from './arrangement/tableSort.js';
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
@@ -266,20 +268,14 @@ export interface LineRendererOptions extends Pick<VizLineProps, 'colorOf' | 'dot
  * series) the chart's per-date mean is the identity — it never re-aggregates
  * host-prepared data.
  *
- * THREE KINDS, TWO GESTURES (law 13, and the reachability law after it): band
- * versus run is a property of the x COLUMN and the hello is fixed at MOUNT,
- * before any state — so a line honestly declares ALL of the `interval` its
- * drag lands over a run of DATES (as ISO strings) or a run of NUMBERS (as
- * numbers — one kind, each arm addressing its own axis), the `match` the same
- * drag lands over a band of categories (`VizLine`'s band brush, `slotsCovered`), and the `point` its
- * TAP lands on a band, which is how a 5px slot is reachable with one click
- * (`VizLine` · `tapSlot`, the bar's own `clickEmission`). `canPointSelect` says
- * the same thing about the same mount, and for the same reason it cannot be
- * per-state: a band state delivers it and a run state does not. Which kinds a
- * given state delivers is the state's answer, and `runConformance`'s
- * `declared-delivered` step is where a plan says which ones its state can.
+ * A date or numeric brush emits an interval. A category brush emits a match,
+ * and tapping a category emits a point. The mount advertises all three
+ * because its x column is supplied later with each render state.
+ *
+ * Hosts may attach a directed crosshair at mount for numeric lines sharing
+ * an admitted x scale. Inspection uses its own controls and readout.
  */
-export function lineRenderer(options: LineRendererOptions = {}): Renderer {
+export function lineRenderer(options: LineRendererOptions = {}, mount?: { readonly crosshair: LineCrosshair }): Renderer {
   return reactRenderer({
     capabilities: {
       canBrush: true,
@@ -290,7 +286,10 @@ export function lineRenderer(options: LineRendererOptions = {}): Renderer {
       emissionKinds: ['interval', 'match', 'point'],
     },
     render(state, handshake) {
-      return plainView(state, handshake, 'line', (draw) => lineMark(draw, options));
+      const chart = plainView(state, handshake, 'line', (draw) => lineMark(draw, options));
+      return mount?.crosshair
+        ? <CrosshairPanel model={mount.crosshair} id={handshake.viewId} render={state}>{chart}</CrosshairPanel>
+        : chart;
     },
   });
 }
