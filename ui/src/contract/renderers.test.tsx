@@ -1930,8 +1930,8 @@ describe('the frame renderer — a declared curve and a declared extent reach th
     const { el, m } = mountFrame({ layers: { a: { kind: 'point' } } }, ['a']);
     const narrow = { ...SHARED('quantitative', [10, 90]), guide: 'per-layer', bounds: [0, 50] } as unknown as ResolvedChannel;
     m.update(framed([POINTS_LAYER], { x: narrow }));
-    expect(Array.from(el.querySelectorAll('text.vzf-outside-note')).map((t) => t.textContent)).toEqual([
-      'x has 1 value outside its declared bounds [0, 50] — bounds say what the quantity CAN be, so either they are wrong or this data is',
+    expect(Array.from(el.querySelectorAll('.vzf-frame-warnings li')).map((t) => t.textContent)).toEqual([
+      'a — x has 1 value outside its declared bounds [0, 50] — bounds say what the quantity CAN be, so either they are wrong or this data is',
     ]);
     // and the mark is STILL DRAWN, at its true position — past the right edge of the plot, which is why
     // the count is the only thing in the picture that says it is there

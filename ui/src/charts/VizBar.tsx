@@ -27,6 +27,7 @@
  * never the second — `mayTakeFirstScale`, the one predicate the def door and
  * the frame both ask).
  */
+import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useRef } from 'react';
 import { TICK_ANGLE, VALUE_CHAR_PX, fitTick, fitsBand } from './tickFit.js';
@@ -98,7 +99,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   const max = countSpan(props.domain?.y, withYTarget([0, Math.max(...data.map((d) => d.count))], props.domain?.yTarget, 'count'))[1];
   // …and the words for a bar taller than the ceiling it was GIVEN (`outsideNotes`, the one owner): it is
   // drawn at its true length, which runs past the plot's top, so the count is what says it is there
-  const outside = outsideNotes([{ channel: 'y', given: props.domain?.y, values: data.map((d) => d.count), count: true, noun: ['bar', 'bars'], undeclared: true }]);
+  const outsideWords = outsideNotes([{ channel: 'y', given: props.domain?.y, values: data.map((d) => d.count), count: true, noun: ['bar', 'bars'], undeclared: true }]);
   // WHICH AXES THIS CHART DRAWS: both (`true`), neither (`false` — the frame's merged guide), or its COUNT
   // axis alone (`'y'` — one scale of a two-scale frame whose x the frame draws once). Two flags, so the
   // category-side markup below reads one word and the count-side another.
@@ -146,7 +147,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // name) instead of promising a reach it does not have. Empty when the slots are wide enough, so a chart
   // whose marks already clear the floor is byte-identical to the one before this packet.
   const hitWidth = pointerTargetWidth(band);
-  const crowded = crowdedMarksNote(band);
+  const { outside, crowded, report } = useMarkWarnings(outsideWords, crowdedMarksNote(band));
   // THE HIGHLIGHTED PART of each bar, by the one rule every chart reads it with (`./share`): what the
   // host sent for the bar's category (the first entry naming it), its total, and the band its label has
   const hl = highlightedParts(bands.map((b) => b.datum && { sent: highlight?.find((h) => h.category === b.category)?.count, total: b.datum.count, slot: band }), ['bar', 'bars']);
@@ -340,6 +341,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
         <NoteLines className="vzf-outside-note" notes={outside} x={PAD.l} y={PAD.t - 6} />
         {drawX && <AxisLabel x={width / 2} y={height - 8} text={label} channel="category" onOpen={openPicker} />}
         {target.mark}
+        {report}
       </svg>
       <EncodingPicker
         open={pickerChannel !== null}

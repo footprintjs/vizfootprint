@@ -2940,3 +2940,17 @@
 :where(.vzf) .vzf-story-explore { font: inherit; font-size: 11.5px; line-height: 1.2; padding: 3px 10px; border-radius: 999px; border: 1px dashed var(--vzf-brand); background: transparent; color: var(--vzf-brand-deep); cursor: pointer; }
 :where(.vzf) .vzf-story-explore:hover { background: var(--vzf-brand-tint); }
 :where(.vzf) .vzf-story-explore:focus-visible { outline: none; box-shadow: var(--vzf-focus); }
+
+:where(.vzf) .vzf-frame-warnings {
+  max-height: max(2.5em, 33.333%);
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 4px 8px 4px 1.6em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  color: var(--vzf-ink);
+  background: var(--vzf-surface);
+  font-size: 12px;
+  line-height: 1.35;
+}

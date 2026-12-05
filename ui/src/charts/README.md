@@ -20,3 +20,5 @@ use the same linear count scale, with zero at the baseline.
 
 A scatter can name individual points from their source rows with `labelField`.
 See [scatter point labels](scatterLabels/README.md) for the React and renderer options and how crowded points are handled.
+
+A mounted frame collects outside-axis and pointer-crowding notes in [one warning list](frameWarnings/README.md). For example, two point layers with the same warning share one entry that names both layers. Static HTML carries the original mark warnings until hydration.
