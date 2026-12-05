@@ -21,7 +21,7 @@
  * | `{ of: ['paths'] }`, cap 1684: 9 events, then 10                        | served, then refused for good  | refused at both (says the widest reference)|
  * | `{ of: ['paths'] }`, cap 1686 / 1688: 99 then 100 / 999 then 1,000      | served, then refused for good  | refused at both                            |
  * | `{}`, cap 1376 / 1378 / 1380: 9/10, 99/100, 999/1,000 events            | served, then refused for good  | refused at both                            |
- * | the smallest cap that serves 9, 99 or 999 events                        | 1684 / 1686 / 1688             | 1714 at every count from 1 on (`{}`: 1406); 1777 (`{}`: 1469) since 4.0.0's revision, 63 bytes longer |
+ * | the smallest cap that serves 9, 99 or 999 events                        | 1684 / 1686 / 1688             | 1714 at every count from 1 on (`{}`: 1406); 1771 (`{}`: 1457) with the current revision and cursor stamp |
  * | that cap at 10, 100, 1,000 events, on a new port and after renames      | refused                        | served                                     |
  * | a fixed overview at 0 to 1,000,000 events, budgets around the edge, every argument shape (generated) | outcome moves with the count | one outcome |
  * | one session grown by renames from 1 to 1,000,000 events, the same ports (generated)            | outcome moves with the count | one outcome |
@@ -143,8 +143,8 @@ describe("the review's cases: a tight budget at 9/10, 99/100 and 999/1,000 event
       expect(await overview(fb.portFor(reviewed), args)).toStrictEqual(atA);
       // the smallest cap that serves `a` serves `b`, on a new port and on the same port after the renames
       const cap = await smallestServing(fa, args);
-      // 1714 and 1406 before 4.0.0's revision (`r-sha256:` and 64 hex, 63 bytes longer than `r-<8 hex>`), which every reply carries on `basis`
-      expect(cap).toBe(args === pathsOnly ? 1777 : 1469);
+      // The paths subset carries o-s1 once, the ordinary reply twice: six or twelve bytes saved.
+      expect(cap).toBe(args === pathsOnly ? 1771 : 1457);
       expect((await overview(fb.portFor(cap), args)).ok).toBe(true);
       const port = fa.portFor(cap);
       grow(fa.session, b - a, fa.name);
@@ -162,8 +162,8 @@ describe("the review's cases: a tight budget at 9/10, 99/100 and 999/1,000 event
       { why: 'budget-reference', maxBytes: 1763, reservedBytes: reserved }) });
     expect(reply.detail).toContain(`once ${reserved} bytes are kept free`);
     expect(reply.detail).toContain('at its widest');
-    // the same request, once the host has raised the budget by the 14 bytes it was short, is served
-    expect((await overview(f.portFor(1777), pathsOnly)).ok).toBe(true);
+    // the same request, once the host has raised the budget by the eight bytes it was short, is served
+    expect((await overview(f.portFor(1771), pathsOnly)).ok).toBe(true);
   });
 
   it('from 1 event on, the smallest cap that serves is the same at every count', async () => {

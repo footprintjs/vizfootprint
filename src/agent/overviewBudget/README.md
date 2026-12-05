@@ -36,6 +36,18 @@ every omitted part is declared `unchanged-since`, through the same functions
 in `../admitDelta.ts`, and both run its one name check (`isMadeFrom`). Each
 compares the position itself: this form takes `basis.readPosition` alone.
 
+## Reply sizes with cursor offers
+
+These are UTF-8 byte counts for complete serialized replies from the public test fixtures. The earlier Unreleased entries measured intermediate formats. The counts include the metadata the port returned.
+
+| Public call and fixture state | Bytes |
+| --- | ---: |
+| Nine-view fixture, ordinary `viz.whats_here`, before the first selection | 49,110 |
+| One-view fixture, pick then bookmark, read the current position, then request a delta from that position | 1,985 |
+| Nine-view fixture, pick and read a position, save a bookmark, then request a delta from the pre-bookmark position | 2,103 |
+
+Both delta examples include `since.madeFrom`. The corresponding unnamed controls measure 1,898 and 2,016 bytes. An empty cursor uses `o-root`, and the first selection uses `o-s1`. The byte savings depend on which stamp is present and how many times the reply carries it. The public boundary test still admits a complete 16,000-byte reply and refuses to include the extra byte at 16,001. [Public fixture and byte checks](public.test.mjs)
+
 ## A refusal says why
 
 One rule holds on three routes: `viz.whats_here` on a port with
@@ -197,7 +209,7 @@ port with `pathEventPaging` fewer path events may sit inline. On a port with
   starts at a `since` that is no longer than a position.
 
 ```ts
-const held = await port.call('viz.whats_here', {});         // complete, at 11,323 bytes on the test dashboard
+const held = await port.call('viz.whats_here', {});         // complete, with a budget of 11,315 bytes on the test dashboard
 // … a caption 9,000 bytes long lands on one view …
 await port.call('viz.whats_here', { since: held.basis.readPosition });
 // → { ok: true, basis, since: { requested, served: 'partial', reason: 'delta-not-served',

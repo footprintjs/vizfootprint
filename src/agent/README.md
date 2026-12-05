@@ -349,20 +349,21 @@ offers: [                                    offers: [
     kind: 'point' },                           { viewId: 'scatter', kind: 'interval' },
   { offerId: 'o-9c22…', viewId: 'scatter',  …
     kind: 'interval' },                      ],
-  …                                          asOf: 'o-1f3a…'   // the position, once
+  …                                          asOf: 'o-s7'   // the position, once
 ]
 ```
 
-It is called `asOf` rather than `offerId` because that is what it is: not the
-identifier of an offer, but the moment the answer was made. An agent copies it
-back to say which moment it is acting on.
+Copy `asOf` from the overview into a selection or filter. The stamp identifies
+the cursor where the offer applies. An empty dashboard returns `o-root`,
+native commit `s7` returns `o-s7`, and an imported nonstandard commit ID
+uses `o-id:` followed by its JSON string. Treat the whole stamp as opaque.
+After upgrading from 3.x, read `whats_here` again to obtain a current offer.
 
-Nothing was given up. What it proves is that the agent read a CURRENT
-answer, and the act it rides on already names its own view and kind — so the
-node never needed restating in the id. `offerGuard` still checks both halves and
-still says which failed: *"view "display" has no interval voice"*, or *"asOf
-o-… is stale — the position moved since whats_here answered"*. The list is now byte-identical
-across an act, and the only thing that moves is the one field that had to.
+Saving a bookmark leaves the cursor in place. A selection moves it, so an
+immediate retry with the earlier stamp returns `stale-offer`. Returning to the
+earlier cursor makes its stamp current again. The guard checks the named
+view's voice and current cursor. Permission and evidence of who read the
+answer come from the host.
 
 **Worked example (b) — the per-view column list, cut.** `ViewInfo.columns` was
 documented as mirroring `Overview.columns[defaultTable]`. It was stronger than
@@ -543,7 +544,7 @@ Narrowing is exactly when a reader needs the thing it compares against, so
 
 ```ts
 a.basis;
-// { asOf: 'o-1f3a…',        // the POSITION — already the id an act copies back
+// { asOf: 'o-s7',        // the POSITION — already the id an act copies back
 //   revision: 'r-sha256:9c22…', // the DEFINITION: its SHA-256 content name, once at build
 //   data: { cases: 'v-7' },  // what each declared source vouched for when it was read
 //   session: 'sess1' }       // WHICH session folded it
@@ -599,7 +600,7 @@ const first = await port.call('viz.whats_here');
 await port.call('viz.dispatch', { verb: 'reencode', viewId: 'scatter', channel: 'color', field: 'category' });
 
 const delta = await port.call('viz.whats_here', { since: first.asOf });
-delta.since;    // { requested: 'o-1f3a…', served: 'delta', madeFrom: 'a-sha256:…' }   ← the answer it was made from
+delta.since;    // { requested: 'o-s7', served: 'delta', madeFrom: 'a-sha256:…' }   ← the answer it was made from
 delta.views;    // { delta: 'by-id', by: 'viewId',
                 //   order: ['scatter', 'bar', 'cluster', 'display'],   ← every view, in the order they come
                 //   changed: [ { viewId: 'scatter', … } ] }            ← only the one that moved
@@ -735,9 +736,9 @@ const delta = await port.call('viz.whats_here', { since: b.asOf });
 applySurfaceDelta(b, delta); // { ok: true, answer: … } — the full answer now
 applySurfaceDelta(a, delta);
 // { ok: false, detail:
-//   'The reply holds what moved since position "o-0851b8c9", and the answer you hold was
-//    read at position "o-20fd0e45". Nothing was applied. Apply the reply to the answer read
-//    at "o-0851b8c9", or ask again with `since` set to "o-20fd0e45" and no `of`.' }
+//   'The reply holds what moved since position "o-s1", and the answer you hold was
+//    read at position "o-root". Nothing was applied. Apply the reply to the answer read
+//    at "o-s1", or ask again with `since` set to "o-root" and no `of`.' }
 ```
 
 **A delta names the answer it was made from.** Position is not identity.
@@ -824,14 +825,14 @@ await one.call('viz.compare', { a: 'no such path', b: 'main' }); // refused: fil
 const late = await two.call('viz.whats_here');                   // late.asOf === early.asOf; late.gaps is 1
 // … a filter lands …
 const delta = await two.call('viz.whats_here', { since: late.asOf });
-delta.since; // { requested: 'o-0851b8c9', served: 'delta',
-             //   madeFrom: 'a-sha256:38b505b6714a7f3082e77831767a2bca70931ffbf467d1918ba80125ad947073' }
+delta.since; // { requested: 'o-s1', served: 'delta',
+             //   madeFrom: 'a-sha256:3a3add6029c33eaa1cdd3e3bf053483aef68532e221e47261aa4bd33daba0ebb' }
 
 applySurfaceDelta(late, delta);  // { ok: true, answer: … }
 applySurfaceDelta(early, delta);
 // { ok: false, detail:
-//   'The reply holds what moved since position "o-0851b8c9" and names the answer it was made from,
-//    "a-sha256:38b505b6714a7f3082e77831767a2bca70931ffbf467d1918ba80125ad947073". The answer you hold names that position too, but its content gives another
+//   'The reply holds what moved since position "o-s1" and names the answer it was made from,
+//    "a-sha256:3a3add6029c33eaa1cdd3e3bf053483aef68532e221e47261aa4bd33daba0ebb". The answer you hold names that position too, but its content gives another
 //    name, so it is not that answer. Nothing was applied. Apply the reply to the answer it was made
 //    from, or ask the port that made the reply again with no arguments and keep that whole answer.' }
 ```

@@ -31,8 +31,6 @@ export { inlineSource, inlineVersion, inlineResource } from './inline.js';
 export { httpSource } from './http.js';
 export type { HttpSourceOptions } from './http.js';
 export { openSource, openResource, foldResource } from './open.js';
-export { fnv1a, fnv1aBytes, fnv1aFold } from './hash.js';
-export type { Fnv1aFold } from './hash.js';
 // WHY from data/: the delta is the shape the data port's `replaceRows` answers, so its owner is the folder that owns the port (`../data/delta.ts`); this barrel keeps naming it
 export { deltaByKey, DELTA_SAMPLE } from '../data/delta.js';
 export type { RefreshDelta } from '../data/delta.js';

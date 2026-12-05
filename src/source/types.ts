@@ -305,7 +305,7 @@ export interface ResourceFoldResult {
   readonly residency: Residency;
   /** How many bytes went past — the SIZE, which is the one thing a reader can be told about a body it may not be handed. */
   readonly bytes: number;
-  /** What the carrier vouches for, and byte-identical to the version the same bytes land under: the hash is folded, not re-taken (`./hash.ts`). */
+  /** What the carrier vouches for, and byte-identical to the version the same bytes land under: the content name is folded as bytes arrive (`../name/contentName.ts`). */
   readonly version: string;
   /** ISO 8601. */
   readonly retrievedAt: string;

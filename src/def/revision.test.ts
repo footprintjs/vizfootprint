@@ -35,7 +35,7 @@ import { revision3x } from './revision.coverage.helpers.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
 import { untypedDef } from '../agent/admitDelta.coverage.helpers.js';
 import { canonicalDefinitionText, contentNameOfText } from '../name/index.js';
-import { collide } from '../name/collide.coverage.helpers.js';
+import { collide } from '../../test/historical-names/index.mjs';
 import { stableJson } from '../source/stableJson.js';
 import type { SourceAdapter } from '../source/index.js';
 

@@ -106,8 +106,8 @@ describe('the ordinary door: the four inputs of the audit, through the real sess
     expect(text(applySurfaceDelta(b, delta))).toBe(text({ ok: true, answer: await here(port) }));
     expect(applySurfaceDelta(a, delta)).toEqual({
       ok: false,
-      detail: 'The reply holds what moved since position "o-0851b8c9", and the answer you hold was read at position "o-20fd0e45". ' +
-        'Nothing was applied. Apply the reply to the answer read at "o-0851b8c9", or ask again with `since` set to "o-20fd0e45" and no `of`.',
+      detail: 'The reply holds what moved since position "o-s1", and the answer you hold was read at position "o-root". ' +
+        'Nothing was applied. Apply the reply to the answer read at "o-s1", or ask again with `since` set to "o-root" and no `of`.',
     });
   });
 

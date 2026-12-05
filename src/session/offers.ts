@@ -1,6 +1,6 @@
 /**
  * The OFFER: what this dashboard can be acted on with, and the one id that says
- * the agent read a CURRENT answer.
+ * the cursor an offer was issued at.
  *
  * Two functions, and the interesting thing is the LINE BETWEEN them. The list
  * does not move with the cursor — a view's voice is declared, and declaring it
@@ -16,26 +16,10 @@
  * The JUDGE stays in the session, deliberately. `offerGuard` files a typed gap
  * and needs the ledger; these two only compute. So this module is what a guard
  * compares against, never the guard itself.
- *
- * Note the duplicate, rather than hiding it: `fnv1a` here is byte-identical to
- * `src/source/hash.ts`'s. They were not merged, because the session has no
- * other reason to reach into the data-source layer and one shared 8-line hash
- * is a cheaper thing to keep in step than a new dependency between two layers
- * that otherwise never meet.
  */
 import type { LinkGraph } from '../links/index.js';
 import { ENCODING_KIND } from '../links/index.js';
 import type { Offer } from './types.js';
-
-/** FNV-1a over a string — a short, stable id for an offer minted at a position. */
-export function fnv1a(text: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(16).padStart(8, '0');
-}
 
 /**
  * Layer 4, the OFFER (ruling 8): every (view, emission kind) of this
@@ -67,18 +51,15 @@ export function offersOf(views: LinkGraph['views']): Offer[] {
   return out;
 }
 
-/**
- * The one id every offer in an answer is good at: the CURRENT POSITION,
- * hashed. An `asOf` minted by an earlier `whats_here` goes stale the
- * moment the position moves, and the act door says so.
- *
- * It used to be stamped onto every offer — N copies of one fact, and the
- * single largest churning item in an answer, because a select moves all N
- * while their content is identical. The check is unchanged: what an offer
- * proves is that the agent read a CURRENT answer, and the act it rides on
- * already names its own view and kind, so the node never needed restating in
- * the id. One stamp says exactly what N said.
+/** The empty position and session-minted commit IDs each have a short spelling.
+ * Replay also accepts other record IDs. Give those a separate prefix and quote
+ * their exact text, including control characters, so every cursor is distinct.
  */
 export function offerStampOf(cursor: string | null): string {
-  return `o-${fnv1a(cursor ?? 'root')}`;
+  if (cursor === null) return 'o-root';
+  return /^s[1-9][0-9]*$/.test(cursor) ? `o-${cursor}` : `o-id:${JSON.stringify(cursor)}`;
 }
+
+/** The compact offer form issued by 3.x, which carried a hash of the cursor. */
+export const isEarlierOfferStamp = (stamp: unknown): boolean =>
+  typeof stamp === 'string' && stamp.length === 10 && /^o-[0-9a-f]{8}$/.test(stamp);
