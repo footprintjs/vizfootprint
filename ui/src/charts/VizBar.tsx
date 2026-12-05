@@ -34,7 +34,7 @@ import { TICK_ANGLE, VALUE_CHAR_PX, fitTick, fitsBand } from './tickFit.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { NoteLines } from '../primitives/NoteLines.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
-import { bandOrder, bandWidth, bandStart, bandCentre, countSpan, outsideNotes, roundTicksThatFit, slotAt, pointerTargetWidth, crowdedMarksNote } from '../primitives/scales.js';
+import { bandOrder, bandWidth, bandStart, bandCentre, countSpan, type OutsideAsk, roundTicksThatFit, slotAt, pointerTargetWidth, crowdedMarksNote } from '../primitives/scales.js';
 import { clickEmission, matchEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { slotValues, slotPress } from '../primitives/slotValues.js';
 import { announce } from '../primitives/announce.js';
@@ -99,7 +99,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   const max = countSpan(props.domain?.y, withYTarget([0, Math.max(...data.map((d) => d.count))], props.domain?.yTarget, 'count'))[1];
   // …and the words for a bar taller than the ceiling it was GIVEN (`outsideNotes`, the one owner): it is
   // drawn at its true length, which runs past the plot's top, so the count is what says it is there
-  const outsideWords = outsideNotes([{ channel: 'y', given: props.domain?.y, values: data.map((d) => d.count), count: true, noun: ['bar', 'bars'], undeclared: true }]);
+  const outsideAxes: OutsideAsk[] = [{ channel: 'y', given: props.domain?.y, values: data.map((d) => d.count), count: true, noun: ['bar', 'bars'], undeclared: true }];
   // WHICH AXES THIS CHART DRAWS: both (`true`), neither (`false` — the frame's merged guide), or its COUNT
   // axis alone (`'y'` — one scale of a two-scale frame whose x the frame draws once). Two flags, so the
   // category-side markup below reads one word and the count-side another.
@@ -147,7 +147,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // name) instead of promising a reach it does not have. Empty when the slots are wide enough, so a chart
   // whose marks already clear the floor is byte-identical to the one before this packet.
   const hitWidth = pointerTargetWidth(band);
-  const { outside, crowded, report } = useMarkWarnings(outsideWords, crowdedMarksNote(band));
+  const { outside, crowded, report } = useMarkWarnings(outsideAxes, crowdedMarksNote(band));
   // THE HIGHLIGHTED PART of each bar, by the one rule every chart reads it with (`./share`): what the
   // host sent for the bar's category (the first entry naming it), its total, and the band its label has
   const hl = highlightedParts(bands.map((b) => b.datum && { sent: highlight?.find((h) => h.category === b.category)?.count, total: b.datum.count, slot: band }), ['bar', 'bars']);

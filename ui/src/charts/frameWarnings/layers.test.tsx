@@ -77,3 +77,21 @@ it('keeps unrelated frames with the same layer IDs independent', () => {
   expect(container.querySelector('[aria-label="First"] ul')).not.toBeNull();
   expect(container.querySelector('[aria-label="Second"] ul')).toBeNull();
 });
+
+it('keeps the original declared pair when two axes display the same normalized bounds', () => {
+  const layer = (layerId: string, y: readonly [number, number]): VizFrameLayer => ({
+    layerId, kind: 'point', render: () => <VizScatter data={[{id:'one', x:1, y:12}]}
+      domain={{ y, declared: { y: true } }} />,
+  });
+  const frame = (reverse: boolean) => <VizFrame layers={[layer('left', [0, 10]), layer('right', reverse ? [10, 0] : [0, 10])]} />;
+  const { container, rerender } = render(frame(false));
+  const notes = () => [...container.querySelectorAll('li')].map(node => node.textContent);
+  expect(notes()).toEqual([expect.stringMatching(/left, right.*declared bounds \[0, 10\]/)]);
+  rerender(frame(true));
+  expect(notes()).toEqual([
+    expect.stringMatching(/left.*declared bounds \[0, 10\].*given \[0, 10\]/),
+    expect.stringMatching(/right.*declared bounds \[0, 10\].*given \[10, 0\]/),
+  ]);
+  rerender(frame(false));
+  expect(notes()).toEqual([expect.stringMatching(/left, right.*declared bounds \[0, 10\]/)]);
+});

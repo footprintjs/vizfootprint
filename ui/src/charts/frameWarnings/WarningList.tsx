@@ -27,11 +27,11 @@ export function FrameWarnings({ layers, width, height, label, className, childre
     <FramePublisher.Provider value={active ? publish : null}>
       <div className={`vzf-frame${className === undefined ? '' : ' ' + className}`}
         role="group" aria-label={label} data-vzf="frame"
-        style={{ position: 'relative', width, height, ...(notes.size ? { overflow: 'auto' } : {}) }}>
-        {notes.size > 0 && (
+        style={{ position: 'relative', width, height, ...(notes.length ? { overflow: 'auto' } : {}) }}>
+        {notes.length > 0 && (
           <ul className="vzf-frame-warnings" aria-label="Chart warnings" tabIndex={0}>
-            {[...notes].map(([text, ids]) => (
-              <li key={text}>
+            {notes.map(({ key, text, layers: ids }) => (
+              <li key={key}>
                 <strong>{[...ids].map((id, index) => (
                   <Fragment key={id}>{index > 0 && ', '}<span data-warning-layer={id}>{id}</span></Fragment>
                 ))}</strong>

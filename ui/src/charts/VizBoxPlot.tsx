@@ -48,7 +48,7 @@ import { useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
-import { linearScale, extent, ticks, roundTicksThatFit, ticksThatFit, epochOf, dayOf, dateOfEpoch, domainOr, outsideNotes, bandWidth, bandCentre, type ChartDomain, type RoundTick } from '../primitives/scales.js';
+import { linearScale, extent, ticks, roundTicksThatFit, ticksThatFit, epochOf, dayOf, dateOfEpoch, domainOr, type OutsideAsk, bandWidth, bandCentre, type ChartDomain, type RoundTick } from '../primitives/scales.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { NoteLines } from '../primitives/NoteLines.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
@@ -316,7 +316,7 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   // …and the words for a box outside the span it was GIVEN (`outsideNotes`, the one owner): one whose
   // whisker or outlier reaches past either end. It is drawn at its true place, which is past the plot's
   // edge, so the count is what says it is there.
-  const outsideWords = outsideNotes([
+  const outsideAxes: OutsideAsk[] = [
     {
       channel: 'y',
       given: props.domain?.y,
@@ -325,8 +325,8 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
       undeclared: true,
       ...(isDate ? { format: dateOfEpoch } : {}),
     },
-  ]);
-  const { outside, report } = useMarkWarnings(outsideWords);
+  ];
+  const { outside, report } = useMarkWarnings(outsideAxes);
   // THE VALUE AXIS'S TICKS, worked out only when this chart draws its axis (a frame layer draws none,
   // and a tick it never draws must not be able to fail the chart):
   //  - NUMBERS, chosen the way the scatter and the line choose theirs: round values inside the span

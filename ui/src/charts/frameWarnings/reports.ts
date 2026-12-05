@@ -1,8 +1,10 @@
 import { useCallback, useState } from 'react';
 
+export interface Warning { readonly text: string; readonly key: string; readonly span: string }
+
 interface Report {
   readonly layer: string;
-  readonly words: readonly string[];
+  readonly warnings: readonly Warning[];
 }
 type Reports = ReadonlyMap<string, Report>;
 export type Publish = (source: string, report?: Report) => void;
@@ -12,8 +14,8 @@ export function useWarningReports() {
   const publish: Publish = useCallback((source, report) => {
     setReports(previous => {
       const old = previous.get(source);
-      if (old && report && old.layer === report.layer && old.words.length === report.words.length &&
-        old.words.every((word, index) => word === report.words[index])) return previous;
+      if (old && report && old.layer === report.layer && old.warnings.length === report.warnings.length &&
+        old.warnings.every((warning, index) => warning.key === report.warnings[index]!.key)) return previous;
 
       const next = new Map(previous);
       if (report) next.set(source, report);
@@ -24,21 +26,30 @@ export function useWarningReports() {
   return { reports, publish };
 }
 
-/** Keep the mark's units and scope intact. A repeated sentence names each contributor once. */
+/** Group by the original bounds and sentence in layer order. Normalized axes can share a sentence. */
 export function warningsInOrder(layers: readonly { layerId: string }[], reports: Reports) {
-  const byLayer = new Map<string, string[]>();
-  for (const { layer, words } of reports.values()) {
+  const byLayer = new Map<string, Warning[]>();
+  for (const { layer, warnings } of reports.values()) {
     const list = byLayer.get(layer);
-    if (list) list.push(...words);
-    else byLayer.set(layer, [...words]);
+    if (list) list.push(...warnings);
+    else byLayer.set(layer, [...warnings]);
   }
-  const contributors = new Map<string, Set<string>>();
+  const groups = new Map<string, { warning: Warning; layers: Set<string> }>();
+  const seenText = new Set<string>();
+  const ambiguous = new Set<string>();
   for (const { layerId } of layers) {
-    for (const word of byLayer.get(layerId) ?? []) {
-      const ids = contributors.get(word);
-      if (ids) ids.add(layerId);
-      else contributors.set(word, new Set([layerId]));
+    for (const warning of byLayer.get(layerId) ?? []) {
+      const group = groups.get(warning.key);
+      if (group) group.layers.add(layerId);
+      else {
+        groups.set(warning.key, { warning, layers: new Set([layerId]) });
+        if (seenText.has(warning.text)) ambiguous.add(warning.text);
+        seenText.add(warning.text);
+      }
     }
   }
-  return contributors;
+  return Array.from(groups.values(), ({ warning, layers }) => ({
+    key: warning.key, layers,
+    text: ambiguous.has(warning.text) ? `${warning.text} (given [${warning.span}])` : warning.text,
+  }));
 }
