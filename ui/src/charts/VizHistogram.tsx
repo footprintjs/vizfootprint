@@ -168,7 +168,8 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   ]);
   const plot = height - PAD.t - PAD.b;
   const plotBottom = height - PAD.b;
-  const y = linearScale(0, max, plotBottom, PAD.t);
+  const countHeight = linearScale(0, max, 0, plot);
+  const y = (count: number) => plotBottom - countHeight(count);
   // THE HIGHLIGHTED PART of each bin, by the one rule every chart reads it with (`./share`): what the
   // host sent on the bin, its total, and the pixels between its edges, which is the room its label has
   const hl = highlightedParts(geoms.map((g) => ({ sent: g.highlightCount, total: g.count, slot: x(g.p1) - x(g.p0) })), ['bin', 'bins']);
@@ -268,7 +269,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
           const px0 = x(g.p0);
           const px1 = x(g.p1);
           const barY = y(g.count);
-          const h = plotBottom - barY;
+          const h = countHeight(g.count);
           const sel = isSelected(g);
           const range = `${edgeLabel(g.x0)}–${edgeLabel(g.x1)}`;
           const { share, label: shareLabel } = hl.parts[i]!;
