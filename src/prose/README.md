@@ -72,7 +72,7 @@ The grammar, small and closed:
 - Every mention-shaped word no ref covers is escaped, including one only the notation makes a mention (after a link's `)`, or an `@` before a link's `[`). So a note that opens can be saved unchanged: the save neither links nor refuses it.
 - A ref whose target no typed name reaches (a commit this world does not hold, a bookmark gone, a name a saved selection takes, a name the brackets cannot carry such as `a]b` or one with a line break) is handed back in `dropped`, its words written as plain words: the editor names it, and a save keeps the words without it.
 
-It then READS what it wrote, mends what does not read back (a bare mention the reading loses is written as a link, an extra mention is escaped, every mend in one pass, so a record takes one or two passes), and answers only what reads back as the same text, spans and targets. Otherwise it refuses in one sentence (caller words cut and escaped, `./quoted.ts`) and writes nothing. It refuses, among the links it keeps:
+It then READS what it wrote, mends what does not read back (a bare mention the reading loses is written as a link, an extra mention is escaped, every mend in one pass, so a record takes one or two passes), and answers only what reads back as the same text, spans and targets. Otherwise it refuses in one sentence (caller words cut to 60 UTF-16 units and escaped, for example `\u007f` for DEL, in `./quoted.ts`) and writes nothing. It refuses, among the links it keeps:
 - links that overlap (the door allows them; a typed link cannot sit inside another);
 - a span outside the text;
 - words across a line, in the bare form too (a bracketed name may hold a `\r`).

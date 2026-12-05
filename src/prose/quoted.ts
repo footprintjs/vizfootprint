@@ -1,10 +1,8 @@
-export const QUOTED_CHARACTERS = 60;
+import { escapeQuote } from '../name/quote.js';
 
-/** Control (Cc), format (Cf), line separator (Zl) and paragraph separator (Zp) characters that `JSON.stringify` leaves as they are. */
-const UNPRINTED = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
-const unitEscapes = (character: string): string =>
-  Array.from({ length: character.length }, (_, at) => `\\u${character.charCodeAt(at).toString(16).padStart(4, '0')}`).join('');
-const escaped = (text: string): string => JSON.stringify(text.slice(0, QUOTED_CHARACTERS)).replace(UNPRINTED, unitEscapes);
+/** Linked-note and agent refusal sentences show this many UTF-16 units per caller string. */
+export const QUOTED_CHARACTERS = 60;
+const escaped = (text: string): string => escapeQuote(text.slice(0, QUOTED_CHARACTERS));
 const cutNote = (text: string): string =>
   (text.length > QUOTED_CHARACTERS ? ` (the first ${QUOTED_CHARACTERS} of ${text.length} characters)` : '');
 
