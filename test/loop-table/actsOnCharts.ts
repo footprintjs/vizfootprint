@@ -152,9 +152,11 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
       const click = await onChart(s, 'products', (el) => fireEvent.click(need(el.querySelector('th[aria-label="sort by units"]'), 'units header')));
       return `a click on the units header: ${said(click)}, and the table ${click.moved ? 're-orders its rows' : 'does not change'}`;
     },
-    givesReason: false,
-    tells: ['"units"', 'sort'],
-    missing: 'no tool sorts the table chart: its order is the component\'s own state, and `VizTableProps` takes no sort from its host',
+    givesReason: true,
+    // The layout field is a string on the public wire. Require the entire serialized value.
+    tells: [JSON.stringify(arrangementToLayoutValue('sort', [{ field: 'units', dir: 'asc' }])), 'sort'],
+    shows: { 'chart products': [], 'commit log': ['sort'] },
+    agent: (w, why) => dispatch(w, { verb: 'navigate', viewId: 'layout:table:products', field: 'sort', value: arrangementToLayoutValue('sort', [{ field: 'units', dir: 'asc' }]), intent: why }),
   },
   'hover': {
     person: async (_w, s) => {

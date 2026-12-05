@@ -130,6 +130,7 @@ async function renderStateOf(world: World, state: SessionViewState, viewId: stri
   return {
     rows,
     encodings,
+    ...(kind === 'table' && { arrangement: state.layouts?.[`table:${viewId}`] ?? {} }),
     selection: selectionForView(state.selections, viewId, 'intersect', state.links, state.cleared),
     hover: null,
     theme: {},
@@ -204,6 +205,9 @@ export function openScreen(world: World): LiveScreen {
       },
       hover: () => {
         heard.hovers += 1;
+      },
+      onArrange: ({ property, value }) => {
+        pending.push(world.store.setLayoutNote({ scope: `${kind}:${viewId}`, prop: property, value, words: `${viewId}: ${property} = ${value}` }));
       },
       // the host owns the picker: `reencode` has a row of its own, made through the store
       reencodeRequest: () => {},

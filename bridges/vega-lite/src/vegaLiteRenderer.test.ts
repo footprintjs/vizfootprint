@@ -114,7 +114,7 @@ function mountBridge(spec: TopLevelSpec, opts: { debounceMs?: number } = {}) {
   const el = document.createElement('div');
   document.body.appendChild(el);
   const callbacks = noopCallbacks();
-  const mounted = renderer.mount(el, { protocolVersion: '1.0', viewId: 'vl', callbacks });
+  const mounted = renderer.mount(el, { protocolVersion: '2.0', viewId: 'vl', callbacks });
   return { renderer, el, callbacks, mounted, view: () => view };
 }
 
@@ -166,7 +166,7 @@ describe('a transform-carrying spec declares its transforms — the host refuses
   it('driving update() past the refusal throws, never a silent no-op', () => {
     const renderer = vegaLiteRenderer(TRANSFORM_SPEC);
     const mounted = renderer.mount(document.createElement('div'), {
-      protocolVersion: '1.0',
+      protocolVersion: '2.0',
       viewId: 'vl',
       callbacks: noopCallbacks(),
     });
@@ -181,7 +181,7 @@ describe('a transform-carrying spec declares its transforms — the host refuses
 describe('capability derivation', () => {
   it('brush + point + bind:scales → the full honest table', () => {
     const { mounted } = mountBridge(EVERYTHING_SPEC);
-    expect(mounted.hello.protocolVersion).toBe('1.0');
+    expect(mounted.hello.protocolVersion).toBe('2.0');
     expect(mounted.hello.transforms).toEqual([]);
     expect(mounted.hello.capabilities).toEqual({
       canBrush: true,
@@ -220,7 +220,7 @@ describe('mount → update → unmount', () => {
     const detached = document.implementation.createHTMLDocument('detached');
     const el = detached.createElement('div');
     expect(() =>
-      vegaLiteRenderer(BRUSH_SPEC).mount(el, { protocolVersion: '1.0', viewId: 'vl', callbacks: noopCallbacks() }),
+      vegaLiteRenderer(BRUSH_SPEC).mount(el, { protocolVersion: '2.0', viewId: 'vl', callbacks: noopCallbacks() }),
     ).toThrow('window-attached');
   });
 

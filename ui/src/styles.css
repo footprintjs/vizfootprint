@@ -1196,12 +1196,14 @@
   background: var(--vzf-surface);
   padding: var(--vzf-space-1) var(--vzf-space-2);
   border-bottom: 1px solid var(--vzf-line);
-  cursor: pointer;
   user-select: none;
   white-space: nowrap;
 }
-:where(.vzf) .vzf-table thead th:hover,
-:where(.vzf) .vzf-table thead th:focus-visible {
+:where(.vzf) .vzf-table thead th[tabindex] {
+  cursor: pointer;
+}
+:where(.vzf) .vzf-table thead th[tabindex]:hover,
+:where(.vzf) .vzf-table thead th[tabindex]:focus-visible {
   color: var(--vzf-brand);
   outline: none;
 }
