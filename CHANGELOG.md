@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Finished link graphs can be frozen through deeply nested plain records and arrays without exhausting the JavaScript call stack. Definitions and host locators use the same traversal and retain their existing validation limits and refusal paths.
+
 - Internal: session position reads and linked-view row counts now share their table judgements through dedicated session modules. Existing saved records keep their count and version behaviour.
 
 - A shared reader recognises the earlier 3.x spellings for source versions, dashboard revisions, answer names and offer stamps. Saved logs still replay, and each refusal keeps its instructions for obtaining a current value.

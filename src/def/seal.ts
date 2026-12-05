@@ -3,6 +3,7 @@
  * (`./buildDashboard.ts`).
  */
 import { isPlainContainer } from '../detach/index.js';
+import { walkPlain, type Child } from '../detach/walkPlain.js';
 import { definitionUnreadable, type ObserveNamedBytes } from '../name/index.js';
 import { defRevision } from './revision.js';
 import type { DashboardDef } from './types.js';
@@ -39,19 +40,20 @@ const segmentOf = (container: object, key: string | symbol): string | number =>
  * where it is.
  */
 function freezePlain(root: unknown, place: Place | undefined, cursor: Cursor, visited?: WeakSet<object>): void {
-  const stack: [unknown, Place | undefined][] = [[root, place]];
-  while (stack.length > 0) {
-    const [value, where] = stack.pop()!;
-    cursor.where = where;
-    if (!isPlainContainer(value) || (visited ? visited.has(value) : Object.isFrozen(value))) continue;
-    visited?.add(value);
-    Object.freeze(value);
-    for (const key of Reflect.ownKeys(value)) {
-      const child = at(where, segmentOf(value, key));
-      cursor.where = child;
-      stack.push([value[key], child]);
-    }
-  }
+  walkPlain(root, place, {
+    seal: true, visited, isContainer: isPlainContainer,
+    onPath(where) { cursor.where = where; },
+    children(value, where) {
+      const children: Child<Place | undefined>[] = [];
+      for (const key of Reflect.ownKeys(value)) {
+        const child = at(where, segmentOf(value, key));
+        cursor.where = child;
+        children.push([value[key], child]);
+      }
+      // Read siblings in key order. The definition sealer visits the last collected value first.
+      return children.reverse();
+    },
+  });
 }
 
 /**
