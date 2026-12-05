@@ -4,6 +4,8 @@
 
 - Line charts can show series names at their last drawn ends. Captions that fit stay inside the plot, and the chart description includes the names when space is tight.
 
+## 4.6.0 — 2026-12-05
+
 - Line charts can opt into selecting and highlighting a series by its colour-field value. A tap on a drawn mark or Enter or Space on its named control selects the series. Drags still brush the x axis.
 
 ## 4.5.0 — 2026-12-05
