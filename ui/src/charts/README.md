@@ -1,0 +1,14 @@
+# Charts
+
+The React charts draw the data and encodings a caller supplies. For example, give the bar a count for each category. If a linked view highlights part of a bar, pass the separately computed highlighted count in `highlight`.
+
+```tsx
+import { VizBar } from 'vizfootprint-ui';
+
+<VizBar field="region" data={[{ category: 'East', count: 3 }]}
+  highlight={[{ category: 'East', count: 1 }]} />
+```
+
+The [chart index](index.ts) exports the bar, line, histogram, box plot, scatter, heatmap, map, network and table components, plus the frame and encoding picker. [Bar props](barProps.ts) describe the data and event callbacks. The [highlighted counts guide](share/README.md) explains how a missing count differs from zero, and the [table guide](VizTable/README.md) covers sort and layout decisions.
+
+Read the [renderer contract](../contract/README.md) to mount a chart on a session and route its emissions. Read the [primitives guide](../primitives/README.md) to reuse an axis or gesture in a new chart.

@@ -81,3 +81,7 @@ A stored check whose value the words do not state (3 on "5 orders") opens with i
 ## Not here, on purpose
 
 No rich text, no per-cell formulas, no right-click linking yet (the picker, the mention grammar and the typed link are the doors).
+
+## Source map
+
+[NoteCell.tsx](NoteCell.tsx) opens, edits and saves a note. [linkables.ts](linkables.ts) supplies the available targets, and [linkMarks.ts](linkMarks.ts) tracks which typed links keep their checks as the draft changes. For example, when a stored check names a table that has since disappeared, [storedCheck.ts](storedCheck.ts) identifies that condition and [NumberChecks.tsx](NumberChecks.tsx) explains it before saving. The [index](index.ts) lists the public note components and helpers.

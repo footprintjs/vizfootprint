@@ -16,7 +16,7 @@ For a content name, use `contentNameOfText`, `contentNameOfBytes`, or the stream
 
 ## The port
 
-`SourceAdapter { via; open(decl, { table }) → SourceHandle }` and `SourceHandle { capabilities; snapshot() → { rows, version, retrievedAt }; close() }`. One file per carrier: `inline` ships in the barrel, `file` is its own module (`src/source/file.ts`, it needs node), `http` arrives with step 5. A carrier never learns a format: `decodeRows(format, payload)` is the one decoder.
+`SourceAdapter { via; open(decl, { table }) → SourceHandle }` and `SourceHandle { capabilities; snapshot() → { rows, version, retrievedAt }; close() }`. The builder provides `inlineSource` for inline data. For HTTP, import `httpSource` from `vizfootprint/source` and pass `sources: [httpSource()]` to `buildDashboardAsync`. For files in Node, import `fileSource` from `vizfootprint/source/file`. For `via: 'host'`, pass the application's adapter as shown below. The built-in table readers use `decodeRows(format, payload)`.
 
 ### A host-owned carrier
 

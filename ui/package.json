@@ -49,6 +49,9 @@
     "dist",
     "src",
     "types",
+    "!**/*.test.*",
+    "!**/*.fixture.*",
+    "!**/*.coverage.helpers.*",
     "README.md"
   ],
   "sideEffects": [

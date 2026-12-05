@@ -7,7 +7,12 @@ two-mode time-travel bar, a git-graph branch map with named paths, and the hones
 panels (commit log, online-FDR two-truths ledger, gaps, readiness).
 
 Part of the footprintjs family (the explainable-ui / agentthinkingui pattern):
-ESM + UMD bundles, React `>=18` as a peer, one stylesheet, `.d.ts` types.
+ESM + UMD bundles, React `>=18` as a peer, one stylesheet, `.d.ts` types. The packed package includes `src/` for readers of
+the implementation and its guides. Tests and their helpers stay in the repository.
+Import components from `vizfootprint-ui` and styles from `vizfootprint-ui/styles.css`.
+
+The source guides cover [drawing primitives](src/primitives/README.md),
+[charts](src/charts/README.md) and [dashboard panels](src/panels/README.md).
 
 ```
 npm run build      # dist/vizfootprint-ui.{js,umd.js,css} + types/
