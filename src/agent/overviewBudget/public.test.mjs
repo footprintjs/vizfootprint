@@ -36,8 +36,8 @@ describe('whole-reply overview budget', () => {
     const { port, read } = make(session);
     const ordinary = vizAsTools(session);
     const released = await ordinary.call('viz.whats_here');
-    // 49,055 before 4.0.0's revision, `r-sha256:` and 64 hex on `basis`, 63 bytes longer than `r-<8 hex>`
-    expect(bytes(released)).toBe(49118);
+    // The two empty-cursor stamps are each four bytes shorter than the old 10-byte stamp.
+    expect(bytes(released)).toBe(49110);
     expect(port.tools()).toEqual(ordinary.tools());
     const reply = await read();
     expect(reply.overviewCoverage).toBe('partial');
@@ -207,10 +207,9 @@ describe('strict overview reconstruction', () => {
     const ordinary = await native.call('viz.whats_here');
     const current = await read();
     const uncappedDelta = await native.call('viz.whats_here', { since: ordinary.basis.readPosition });
-    // 1,904 bytes before a delta named its base; the name on `since.madeFrom` is the other 87 (29 while it was `a-<length>-<8 hex>`);
-    // both 63 bytes more than before 4.0.0's revision on `basis` (`r-sha256:` and 64 hex, where 3.x wrote `r-<8 hex>`)
-    expect(bytes(uncappedDelta)).toBe(1991);
-    expect(bytes({ ...uncappedDelta, since: { requested: uncappedDelta.since.requested, served: 'delta' } })).toBe(1904);
+    // The delta carries o-s1 once, saving six bytes. Naming the base still adds 87 bytes.
+    expect(bytes(uncappedDelta)).toBe(1985);
+    expect(bytes({ ...uncappedDelta, since: { requested: uncappedDelta.since.requested, served: 'delta' } })).toBe(1898);
     // the ordinary door refuses the older answer too: with a read grant its position is `basis.readPosition`
     expect(oldOrdinary.asOf).toBe(ordinary.asOf);
     expect(applySurfaceDelta(oldOrdinary, uncappedDelta)).toMatchObject({ ok: false, detail: expect.stringContaining(oldOrdinary.basis.readPosition) });
@@ -278,7 +277,7 @@ describe('strict overview reconstruction', () => {
     expect(applySurfaceDelta(current, refusal, opts)).toEqual({ ok: false, detail: doorSentence({ why: 'not-answer' }) });
   });
 
-  it('keeps the nine-view delta at 2,022 bytes and the name of its base, and reconstructs its budgeted counterpart', async () => {
+  it('keeps the nine-view delta at 2,016 bytes plus the name of its base, and reconstructs its budgeted counterpart', async () => {
     const session = makeDashboard(REALISTIC).createSession();
     const grant = grantFor(session);
     const ordinary = vizAsTools(session, { readPosition: () => grant });
@@ -293,8 +292,8 @@ describe('strict overview reconstruction', () => {
     const releasedDelta = await ordinary.call('viz.whats_here', { since: old.basis.readPosition });
     const { madeFrom, ...unnamed } = releasedDelta.since;
     expect(madeFrom).toMatch(/^a-sha256:[0-9a-f]{64}$/);
-    // [1959, 2046] before 4.0.0's revision on `basis`, 63 bytes longer
-    expect([bytes({ ...releasedDelta, since: unnamed }), bytes(releasedDelta)]).toEqual([2022, 2109]);
+    // One o-s1 saves six bytes from the previous [2022, 2109].
+    expect([bytes({ ...releasedDelta, since: unnamed }), bytes(releasedDelta)]).toEqual([2016, 2103]);
     const ordinaryFull = await ordinary.call('viz.whats_here');
     expect(text(applySurfaceDelta(old, releasedDelta).answer)).toBe(text(ordinaryFull));
 
