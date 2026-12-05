@@ -38,12 +38,13 @@ const segmentOf = (container: object, key: string | symbol): string | number =>
  * and with the cursor kept, so a trap or getter that throws is refused naming
  * where it is.
  */
-function freezePlain(root: unknown, place: Place | undefined, cursor: Cursor): void {
+function freezePlain(root: unknown, place: Place | undefined, cursor: Cursor, visited?: WeakSet<object>): void {
   const stack: [unknown, Place | undefined][] = [[root, place]];
   while (stack.length > 0) {
     const [value, where] = stack.pop()!;
     cursor.where = where;
-    if (!isPlainContainer(value) || Object.isFrozen(value)) continue;
+    if (!isPlainContainer(value) || (visited ? visited.has(value) : Object.isFrozen(value))) continue;
+    visited?.add(value);
     Object.freeze(value);
     for (const key of Reflect.ownKeys(value)) {
       const child = at(where, segmentOf(value, key));
@@ -80,16 +81,23 @@ function freezePlain(root: unknown, place: Place | undefined, cursor: Cursor): v
  * table can be added, removed or re-pointed after the build.
  */
 function freezeDefinition(def: DashboardDef, cursor: Cursor): void {
+  // A host locator belongs to the named declaration. Even a shallow-frozen
+  // locator can still have writable children. Inline row payloads remain caller-owned.
+  const hostDeclarations = new WeakSet<object>();
   for (const [table, decl] of Object.entries(def.data)) {
     const declared = at(at(ROOT, 'data'), table);
     for (const [key, value] of Object.entries(decl)) {
-      if (key !== 'rows' && key !== 'source') freezePlain(value, at(declared, key), cursor);
+      if (key === 'source' && value?.via === 'host') freezePlain(value, at(declared, key), cursor, hostDeclarations);
+      else if (key !== 'rows' && key !== 'source') freezePlain(value, at(declared, key), cursor);
     }
     cursor.where = declared;
     Object.freeze(decl); // shallow ON PURPOSE: the payload doors above stay writable
   }
   cursor.where = at(ROOT, 'data');
   Object.freeze(def.data); // …and the walk below stops here, as deepFreeze's short-circuit promises
+  for (const [name, resource] of Object.entries(def.resources ?? {})) {
+    if (resource.via === 'host') freezePlain(resource, at(at(ROOT, 'resources'), name), cursor, hostDeclarations);
+  }
   freezePlain(def, ROOT, cursor);
 }
 

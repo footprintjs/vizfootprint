@@ -6,7 +6,7 @@
  * Host refuses a connection, or SQL cannot load a table | refusal | same refusal
  */
 import { describe, expect, it } from 'vitest';
-import { buildDashboard, buildDashboardAsync, type DashboardDef } from './index.js';
+import { buildDashboard, buildDashboardAsync, type DashboardDef, type SourceAdapter } from './index.js';
 import { wasmBackend, wasmRowBytes } from './wasmBackend.js';
 import { DuckDBStartupError } from '../data/duckdbStartupError.js';
 import { duckdbConnection } from '../data/index.js';
@@ -61,4 +61,64 @@ it('retains one memory table for reads, write-back and refresh after a startup f
   expect(await provider.replaceRows!('cases', [{ id: 'new' }])).toMatchObject({ ok: true });
   expect(await provider.find!('cases', null, { columns: ['id'], text: 'new', from: 0, direction: 'forward' })).toMatchObject({ position: 0 });
   await backend.close();
+});
+
+const hostTable: DashboardDef = {
+  actors: { grid: { actor: 'user' } },
+  data: { cases: { engine: 'wasm', key: 'id', source: { via: 'host', format: 'rows', at: { id: 'store-1' } } } },
+};
+
+it.each(['wasm', 'memory'] as const)('serves and refreshes the host adapter’s versioned rows on %s', async (engine) => {
+  let version = 'first';
+  const reads: (string | undefined)[] = [];
+  const adapter: SourceAdapter = {
+    via: 'host',
+    async open(declaration) {
+      expect(declaration.at).toEqual({ id: 'store-1' });
+      return {
+        capabilities: { live: false, pushdown: false },
+        async snapshot(options) {
+          reads.push(options?.sinceVersion);
+          return options?.sinceVersion === version ? { unchanged: true, version }
+            : { rows: [{ id: version }], version, retrievedAt: '2026-01-01T00:00:00Z' };
+        },
+        async close() {},
+      };
+    },
+  };
+  const dashboard = await buildDashboardAsync(hostTable, {
+    sources: [adapter], ...(engine === 'memory' ? { openSqlConnection: unavailable() } : {}),
+  });
+  try {
+    const session = dashboard.createSession({ as: 'user' });
+    const query = { table: 'cases', columns: ['id'] };
+    const read = () => session.viewQuery(query);
+    expect(dashboard.engines).toEqual({ cases: engine });
+    expect((await session.overview()).engines).toEqual(dashboard.engines);
+    expect(dashboard.notes).toEqual(engine === 'memory' ? [expect.stringMatching(/memory.*"cases".*DuckDB-WASM.*absolute URL/)] : []);
+    expect(await read()).toMatchObject({ ok: true, rows: [{ id: 'first' }] });
+    expect(dashboard.sources.cases).toMatchObject({ via: 'host', version: 'first' });
+    const pick = await session.dispatch({ verb: 'select', viewId: 'grid', field: 'id', value: 'first',
+      cause: { requestedBy: 'user', computedBy: 'user' } });
+    expect(pick.ok && pick.commit?.data).toEqual({ cases: 'first' });
+    expect((await dashboard.refresh()).tables.cases).toEqual({ unchanged: true, version: 'first' });
+    version = 'next';
+    expect((await dashboard.refresh()).tables.cases).toMatchObject({ changed: true, from: 'first', to: 'next' });
+    expect(await read()).toMatchObject({ ok: true, rows: [] }); // the earlier selection still filters this session
+    expect(await dashboard.createSession().viewQuery(query)).toMatchObject({ ok: true, rows: [{ id: 'next' }] });
+    expect(dashboard.sources.cases).toMatchObject({ via: 'host', version: 'next' });
+    expect(dashboard.journal().at(-1)?.tables.cases).toMatchObject({ from: 'first', to: 'next' });
+    expect(pick.ok && pick.commit?.data).toEqual({ cases: 'first' });
+    expect(reads).toEqual([undefined, 'first', 'first']);
+  } finally {
+    await dashboard.close();
+  }
+});
+
+it('refuses an unavailable host carrier before attempting DuckDB startup', async () => {
+  let opens = 0;
+  await expect(buildDashboardAsync(hostTable, {
+    openSqlConnection: async () => { opens++; return unavailable()(); },
+  })).rejects.toMatchObject({ reason: 'no-adapter' });
+  expect(opens).toBe(0);
 });

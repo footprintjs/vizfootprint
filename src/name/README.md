@@ -27,12 +27,11 @@ fold.text('second piece');
 fold.name();                                  // === contentNameOfText('resource', 'first piece, second piece')
 ```
 
-**Who calls it.** The answer name (`../agent/answerName.ts`, kind `answer`, at
-the value door) and the definition's revision (`../def/revision.ts`, kind
-`revision`, at the text door over `canonicalDefinitionText`, rule 8). The other
-callers move one per pull request of 4.0.0, in this order: the http and resource versions, a
-growing row's digest, the inline versions, then the `asOf` stamp (which will
-carry the cursor instead of a hash) and the old check is deleted.
+**Who calls it.** The answer and each landed row of a growing source use the
+value door. The definition's revision uses the text door over
+`canonicalDefinitionText` (rule 8). HTTP tables and resources without a server
+validator use the received bytes. The remaining callers move separately: the
+inline versions, then the `asOf` stamp, which will carry the cursor.
 `./architecture.test.ts` lists the files that still hold a hash, by name, and
 refuses a new one; each of those pull requests deletes one line of that list.
 

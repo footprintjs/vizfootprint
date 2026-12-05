@@ -34,22 +34,12 @@ const holdsFrame = (): boolean => /readonly frame\?:/.test(read('types.ts'));
 /** The GENERIC frame renderer really ships: `layeredRenderer` draws the def's stack of 2D marks (R6). */
 const holdsFrameRenderer = (): boolean => /export function layeredRenderer\(/.test(read('renderers.tsx'));
 
-/**
- * The contract really speaks a version AT OR PAST the logarithmic-axis minor
- * (protocol 1.6) — the version the prose claims. 1.7 added `narrowed` on the
- * clause view, so the pin is "1.6 or later within the major", not "exactly
- * 1.6": the log-axis law stays true across the minors that follow it.
- */
-const holdsLogMinor = (): boolean => {
-  const m = /RENDERER_PROTOCOL_VERSION = '1\.(\d+)'/.exec(read('types.ts'));
-  return m !== null && Number(m[1]) >= 6;
+/** Protocol 2 retains the inbound frame features from the 1.x minors. */
+const speaksAtLeast = (major: number, minor: number): boolean => {
+  const version = /RENDERER_PROTOCOL_VERSION = '(\d+)\.(\d+)'/.exec(read('types.ts'));
+  return version !== null && (Number(version[1]) > major || (Number(version[1]) === major && Number(version[2]) >= minor));
 };
-
-/** The minor the contract speaks, as a number — `null` when the constant is not the `'1.<n>'` this file reads. */
-const minorSpoken = (): number | null => {
-  const m = /RENDERER_PROTOCOL_VERSION = '1\.(\d+)'/.exec(read('types.ts'));
-  return m === null ? null : Number(m[1]);
-};
+const holdsLogMinor = (): boolean => speaksAtLeast(1, 6);
 
 /**
  * The contract really speaks a version AT OR PAST the narrowed-clause minor
@@ -58,7 +48,7 @@ const minorSpoken = (): number | null => {
  * the major", not "exactly 1.7": the narrowed-clause law stays true across the
  * minors that follow it.
  */
-const holdsNarrowedMinor = (): boolean => (minorSpoken() ?? 0) >= 7 && /readonly narrowed\?: \{ readonly column: string; readonly reason: string \};/.test(read('types.ts'));
+const holdsNarrowedMinor = (): boolean => speaksAtLeast(1, 7) && /readonly narrowed\?: \{ readonly column: string; readonly reason: string \};/.test(read('types.ts'));
 
 /**
  * The contract really speaks a version AT OR PAST the fold-per-layer minor
@@ -66,7 +56,7 @@ const holdsNarrowedMinor = (): boolean => (minorSpoken() ?? 0) >= 7 && /readonly
  * view, so — the `holdsLogMinor` precedent again — the pin is "1.8 or later
  * within the major", not "exactly 1.8".
  */
-const holdsPerLayerMinor = (): boolean => (minorSpoken() ?? 0) >= 8 && /readonly selection\?: RenderSelection;/.test(read('types.ts'));
+const holdsPerLayerMinor = (): boolean => speaksAtLeast(1, 8) && /readonly selection\?: RenderSelection;/.test(read('types.ts'));
 
 /**
  * The contract really speaks a version AT OR PAST the clause-travels-a-relation
@@ -74,7 +64,7 @@ const holdsPerLayerMinor = (): boolean => (minorSpoken() ?? 0) >= 8 && /readonly
  * resources on the handshake, so — the `holdsPerLayerMinor` precedent again —
  * the pin is "1.9 or later within the major", not "exactly 1.9".
  */
-const holdsTravelledMinor = (): boolean => (minorSpoken() ?? 0) >= 9 && /readonly via\?: \{/.test(read('types.ts'));
+const holdsTravelledMinor = (): boolean => speaksAtLeast(1, 9) && /readonly via\?: \{/.test(read('types.ts'));
 
 /** The contract really speaks the BYTES-ON-THE-HANDSHAKE minor (protocol 1.10): the version, and `resources` on the handshake — never on the frame. */
 /**
@@ -84,7 +74,7 @@ const holdsTravelledMinor = (): boolean => (minorSpoken() ?? 0) >= 9 && /readonl
  * is "1.10 or later within the major", not "exactly 1.10": the resource law
  * stays true across the minors that follow it.
  */
-const holdsResourceMinor = (): boolean => (minorSpoken() ?? 0) >= 10 && /readonly resources\?: Readonly<Record<string, RenderResource>>;/.test(read('types.ts'));
+const holdsResourceMinor = (): boolean => speaksAtLeast(1, 10) && /readonly resources\?: Readonly<Record<string, RenderResource>>;/.test(read('types.ts'));
 
 /**
  * The contract really speaks the BRING-ROWS-INTO-VIEW minor (protocol 1.11):
@@ -94,7 +84,7 @@ const holdsResourceMinor = (): boolean => (minorSpoken() ?? 0) >= 10 && /readonl
  */
 const holdsFramingMinor = (): boolean =>
   // the framing minor is 1.11; a later minor still speaks it (1.12 added unavailable spans and positive dateOrder metadata on `RenderState.frame`)
-  (minorSpoken() ?? 0) >= 11 &&
+  speaksAtLeast(1, 11) &&
   /bringIntoView\?\(keys: readonly string\[\]\): void;/.test(read('types.ts')) &&
   /readonly canBringIntoView\?: boolean;/.test(read('types.ts')) &&
   /'bring-into-view-unsupported'/.test(read('types.ts')) &&

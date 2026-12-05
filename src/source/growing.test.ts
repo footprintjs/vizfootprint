@@ -10,6 +10,12 @@
  *   **A number over a growing source states the extent it was computed over,
  *   and a commit records the extent it was true of.**
  *
+ * Growing-row identity cases:
+ *   same file version                      → unchanged
+ *   nested properties reordered + new row  → append accepted
+ *   landed array reordered                 → refused; landed version and count stay
+ *   missing, null and non-finite readings  → follow canonical value identity
+ *
  * The assertion that matters most is the time-travel one, and it is its own
  * describe block below: land at one extent, land again at a larger one, seek
  * back, and the number matches the FIRST extent.
@@ -22,6 +28,7 @@ import { buildDashboard, buildDashboardAsync, validateDashboardDef } from '../de
 import type { DashboardDef } from '../def/index.js';
 import { basisOf, extentsOf } from '../agent/basis.js';
 import { digestOf, notGrowing, prefixOf } from '../def/growing.js';
+import { contentName } from '../name/index.js';
 import { fileSource } from './file.js';
 import { CauseSelectionSession, deserializeLog, parseCommitLog, replayLog, serializeLog, type CommitRecord } from '../log/index.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
@@ -45,8 +52,8 @@ afterAll(async () => {
 });
 
 /** Write the file and move its mtime forward, so the conditional read sees a new version on any file system. */
-async function land(at: string, csv: string): Promise<void> {
-  await writeFile(at, csv);
+async function land(at: string, contents: string): Promise<void> {
+  await writeFile(at, contents);
   clock += 2000;
   const when = new Date(Date.now() + clock);
   await utimes(at, when, when);
@@ -195,6 +202,43 @@ describe('the declaration is falsified, not trusted', () => {
     await land(at, G2);
     expect('changed' in (await dash.refresh()).tables['data']!).toBe(true);
     expect(dash.sources['data']!.rows).toBe(5);
+  });
+
+  it('accepts a growing JSON file with reordered object properties and refuses a changed sample sequence', async () => {
+    const at = join(dir, 'measurements.json');
+    const first = { id: 1, price: 40, rating: 3, category: 'Casual', region: 'N', reading: { unit: 'mm', samples: [2, 4] } };
+    const second = { ...first, id: 2 };
+    await land(at, JSON.stringify([first]));
+    const def: DashboardDef = { ...makeDashboardDef(), data: { data: { source: { format: 'json', via: 'file', at, arrival: 'growing' }, key: 'id' } } };
+    const dash = await buildDashboardAsync(def, { sources: [fileSource] });
+    expect((await dash.refresh()).tables['data']).toEqual({ unchanged: true, version: dash.sources['data']!.version });
+
+    const reordered = { ...first, reading: { samples: [2, 4], unit: 'mm' } };
+    await land(at, JSON.stringify([reordered, second]));
+    expect((await dash.refresh()).tables['data']).toMatchObject({ changed: true });
+    expect(dash.sources['data']!.rows).toBe(2);
+    const landed = { ...dash.sources['data']! };
+
+    await land(at, JSON.stringify([{ ...first, reading: { unit: 'mm', samples: [4, 2] } }, second]));
+    expect((await dash.refresh()).tables['data']).toEqual({
+      refused: true,
+      reason: 'not-growing',
+      message: 'data["data"] declares arrival "growing", so a row already landed never changes — row "1" (position 0) came back different',
+    });
+    expect(dash.sources['data']).toEqual(landed);
+  });
+
+  it('keeps the canonical value name of each landed row, including absent and non-finite measurements', () => {
+    const values = [null, NaN, Infinity, -Infinity, 'NaN'];
+    const names = values.map((value) => {
+      const row = { id: 1, value };
+      const [held] = prefixOf([row], 'id');
+      expect(held).toEqual({ key: '1', digest: contentName('row', row) });
+      return held!.digest;
+    });
+    expect(new Set(names).size).toBe(values.length);
+    expect(digestOf({ id: 1, value: undefined })).toBe(digestOf({ id: 1 }));
+    expect(digestOf({ id: 1 })).not.toBe(digestOf({ id: 1, value: null }));
   });
 
   it('the prefix is judged by value and not by column order, and a column the new reading DROPPED is a change', () => {

@@ -149,6 +149,20 @@ describe('VizTable — sorting (asc -> desc -> none, aria-sort)', () => {
     expect(first.textContent).toBe('Casual'); // C < F < P
   });
 
+  it('a fresh standalone table starts in source order after an earlier mount sorted the same rows', () => {
+    const first = render(<VizTable data={ROWS} columns={COLUMNS} />);
+    const header = () => screen.getByRole('columnheader', { name: /sort by price/ });
+    const order = () => screen.getAllByRole('row').slice(1).map((row) => row.getAttribute('aria-label'));
+    fireEvent.click(header());
+    expect(header().getAttribute('aria-sort')).toBe('ascending');
+    expect(order()).toEqual(['row d01', 'row d03', 'row d02']);
+    first.unmount();
+
+    render(<VizTable data={ROWS} columns={COLUMNS} />);
+    expect(header().getAttribute('aria-sort')).toBe('none');
+    expect(order()).toEqual(['row d01', 'row d02', 'row d03']);
+  });
+
   it('clicking a DIFFERENT column resets to ascending on the new column (only one column sorted at a time)', () => {
     render(<VizTable data={ROWS} columns={COLUMNS} />);
     const priceHeader = screen.getByRole('columnheader', { name: /sort by price/ });

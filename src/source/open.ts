@@ -5,10 +5,17 @@ import { ResourceRefusal, SourceRefusal } from './types.js';
 import type { DeclaredFold } from './fold/types.js';
 import type { ResourceDecl, ResourceFoldOptions, ResourceFoldResult, ResourceHandle, SourceAdapter, SourceDecl, SourceHandle, SourceVia } from './types.js';
 
+function missingAdapter(via: SourceVia): string {
+  const advice = via === 'host'
+    ? 'pass your own host adapter in `sources`'
+    : `import the ${via} carrier (the library's source/${via} module) and pass it in \`sources\``;
+  return `no adapter for ${via} was passed — ${advice}`;
+}
+
 export async function openSource(decl: SourceDecl, table: string, adapters: readonly SourceAdapter[] = []): Promise<SourceHandle> {
   const adapter = decl.via === 'inline' ? inlineSource : adapters.find((a) => a.via === decl.via);
   if (adapter === undefined) {
-    throw new SourceRefusal('no-adapter', `table "${table}" declares a source via ${decl.via}, and no adapter for ${decl.via} was passed — import the ${decl.via} carrier (the library's source/${decl.via} module) and pass it in \`sources\``, table, decl.via);
+    throw new SourceRefusal('no-adapter', `table "${table}" declares a source via ${decl.via}, and ${missingAdapter(decl.via)}`, table, decl.via);
   }
   return adapter.open(decl, { table });
 }
@@ -32,7 +39,7 @@ export function openResourceVia(via: SourceVia, decl: ResourceDecl, resource: st
   const adapter = via === 'inline' ? inlineSource : adapters.find((a) => a.via === via);
   const where = resourceWhere(resource, via);
   if (adapter === undefined) {
-    throw new ResourceRefusal('no-adapter', `${where}: no adapter for ${via} was passed — import the ${via} carrier (the library's source/${via} module) and pass it in \`sources\``, resource, via);
+    throw new ResourceRefusal('no-adapter', `${where}: ${missingAdapter(via)}`, resource, via);
   }
   if (adapter.openResource === undefined) {
     throw new ResourceRefusal('no-adapter', `${where}: the ${via} adapter this host passed carries tables only — it declares no \`openResource\`, and a resource is never read as rows`, resource, via);

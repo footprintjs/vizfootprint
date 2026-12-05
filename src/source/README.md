@@ -1,6 +1,6 @@
 # source — where a table's rows come from
 
-Three independent tags on a table, stated as data, and one small port — and the same three tags on a RESOURCE, which is a declared source that is not a table (its own section below). A **format** says what shape the bytes are (`rows`, `csv`, `json`); a **via** says how they travel (`inline`, `file`, `http`); **at** says where. The query port (`DataProvider`) is untouched: a source produces rows, the provider judges clauses over them. A table's source carries one more, optional, tag — **arrival**, whether a partial reading of it is a usable answer — with its own section below.
+Three independent tags on a table, stated as data, and one small port — and the same three tags on a RESOURCE, which is a declared source that is not a table (its own section below). A **format** says what shape the bytes are (`rows`, `csv`, `json`); a **via** says how they travel (`inline`, `file`, `http`, `host`); **at** says where. The query port (`DataProvider`) is untouched: a source produces rows, the provider judges clauses over them. A table's source carries one more, optional, tag — **arrival**, whether a partial reading of it is a usable answer — with its own section below.
 
 ```ts
 data: {
@@ -15,6 +15,21 @@ dashboard.sources.cells   // { format, via, at, version: 'mtime:…;size:…', r
 ## The port
 
 `SourceAdapter { via; open(decl, { table }) → SourceHandle }` and `SourceHandle { capabilities; snapshot() → { rows, version, retrievedAt }; close() }`. One file per carrier: `inline` ships in the barrel, `file` is its own module (`src/source/file.ts`, it needs node), `http` arrives with step 5. A carrier never learns a format: `decodeRows(format, payload)` is the one decoder.
+
+### A host-owned carrier
+
+Use `via: 'host'` when the application knows how to find the data. Pass the adapter in `sources` to `buildDashboardAsync`. The host implements `open` for tables and `openResource` for any resources it serves. The synchronous builder directs external sources to the asynchronous entry.
+
+```ts
+const def = {
+  actors: {},
+  data: { inventory: { source: { via: 'host', format: 'rows', at: { collection: 'inventory' } } } },
+} satisfies DashboardDef;
+const dashboard = await buildDashboardAsync(def, { sources: [inventoryAdapter] });
+// inventoryAdapter.via === 'host'. Its open(decl, { table }) receives decl.at.
+```
+
+Use strings, numbers, booleans, null, plain objects with stored fields, or dense arrays for `at`. For a date, pass its ISO string. A mutable date, custom serialization function or getter-backed field is refused before the adapter opens. Its meaning belongs to your adapter. **Never put a token or another secret in `at`.** It sits in the definition and contributes to its revision. Keep credentials in the adapter. Return a content fingerprint such as SHA-256 for the data version. The version is only as sharp as what the host vouches for. When a conditional read supplies that same version, the adapter can answer `{ unchanged: true, version }`. A changed reading goes through the ordinary refresh and data journal.
 
 The port has a SECOND, optional door — `openResource(decl, { resource }) → ResourceHandle` — which is the same transport and the same version with the decode step skipped. Its read takes one option a table's does not (`ResourceSnapshotOptions.onProgress`: tell me how it is going), because its body may be 169 MB. It is the whole of "a resource is a declared source that is not a table" (its own section below).
 

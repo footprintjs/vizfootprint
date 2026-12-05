@@ -137,8 +137,8 @@ describe('canLayer is a promise about the BOUND renderer (protocol 1.2)', () => 
     { layerId: 'nodes', table: 'nodes', rows: [{ id: 'flu', group: 'viral' }, { id: 'cold', group: 'viral' }], encodings: { color: 'group' } },
   ] as const;
 
-  it('the protocol this build speaks is 1.12 — unavailable spans and positive temporal dateOrder witnesses are additive frame metadata', () => {
-    expect(RENDERER_PROTOCOL_VERSION).toBe('1.12');
+  it('the protocol this build speaks is 2.0, adding the outbound arrangement gesture', () => {
+    expect(RENDERER_PROTOCOL_VERSION).toBe('2.0');
     const frame = frameDomains([{layerId:'a',channels:{x:{type:'date',values:['2026-04-02T01:00:00Z','2026-04-01T20:00:00-05:00']}}}]);
     expect(frame.x).toMatchObject({dateOrder:{compared:2,conflicted:2}});
   });
@@ -230,7 +230,7 @@ describe('canLayer is a promise about the BOUND renderer (protocol 1.2)', () => 
     });
     const el = document.createElement('div');
     document.body.appendChild(el);
-    const res = bindRenderer(sixteen(barRenderer()), el, { viewId: 'v', callbacks: callbacks() });
+    const res = bindRenderer(sixteen(barRenderer()), el, { viewId: 'v', callbacks: callbacks(), hostProtocolVersion: '1.12' });
     if (!res.ok) throw new Error('bind failed');
     expect(res.view.protocolVersion).toBe('1.6');
     const rows: RenderRow[] = [{ category: 'A', count: 10, region: 'North' }, { category: 'B', count: 6, region: 'South' }];
@@ -259,7 +259,7 @@ describe('canLayer is a promise about the BOUND renderer (protocol 1.2)', () => 
     });
     const el = document.createElement('div');
     document.body.appendChild(el);
-    const res = bindRenderer(seventeen(layeredRenderer()), el, { viewId: 'net', callbacks: callbacks() });
+    const res = bindRenderer(seventeen(layeredRenderer()), el, { viewId: 'net', callbacks: callbacks(), hostProtocolVersion: '1.12' });
     if (!res.ok) throw new Error('bind failed');
     expect(res.view.protocolVersion).toBe('1.7');
     const frame = { ...state([{ id: 'flu' }], highlightFromOther()), layers: LAYERS };
@@ -286,7 +286,7 @@ describe('canLayer is a promise about the BOUND renderer (protocol 1.2)', () => 
     });
     const el = document.createElement('div');
     document.body.appendChild(el);
-    const res = bindRenderer(eighteen(barRenderer()), el, { viewId: 'v', callbacks: callbacks() });
+    const res = bindRenderer(eighteen(barRenderer()), el, { viewId: 'v', callbacks: callbacks(), hostProtocolVersion: '1.12' });
     if (!res.ok) throw new Error('bind failed');
     expect(res.view.protocolVersion).toBe('1.8');
     const rows: RenderRow[] = [{ category: 'A', count: 10, region: 'North' }, { category: 'B', count: 6, region: 'South' }];
@@ -469,9 +469,9 @@ describe('the node-link declares canLayer, and every one of its flags has its ot
   });
 });
 
-// ── the removed canRearrange — a visible act that reaches nothing claims nothing ──
+// A standalone table keeps its header gesture when the host supplies no arrangement writer.
 
-describe('no renderer declares a rearrange capability (the flag nothing honoured)', () => {
+describe('only the table declares the arrangement capability', () => {
   const factories: readonly (readonly [string, Renderer])[] = [
     ['scatter', scatterRenderer()],
     ['line', lineRenderer()],
@@ -484,15 +484,15 @@ describe('no renderer declares a rearrange capability (the flag nothing honoured
     ['network', networkRenderer()],
   ];
 
-  it('the hello of all nine carries no canRearrange key at all', () => {
+  it('only the table advertises canArrange', () => {
     for (const [name, renderer] of factories) {
       const { m } = mounted(renderer);
-      expect(`${name}: ${String('canRearrange' in m.hello.capabilities)}`).toBe(`${name}: false`);
+      expect(m.hello.capabilities.canArrange, name).toBe(name === 'table' ? true : undefined);
       m.unmount();
     }
   });
 
-  it('the table still sorts, and the sort stays LOCAL: the rows reorder, and not one outbound verb is spoken', () => {
+  it('a table with no arrangement writer or recorded layout still sorts locally', () => {
     const cbs = callbacks();
     const { el, m } = mounted(tableRenderer({ columns: ['id', 'n'] }), cbs);
     m.update(state([{ id: 'b', n: 2 }, { id: 'a', n: 1 }]));
