@@ -1,6 +1,5 @@
 import { asUint8Array, type ObserveNamedBytes } from '../name/index.js';
-import { inlineResourceVersion } from '../source/inline.js';
-import type { ResourceSnapshot, SourceVia } from '../source/index.js';
+import { resourceHash, type ResourceSnapshot, type SourceVia } from '../source/index.js';
 import type { DashboardDef } from './types.js';
 import { DashboardDefError } from './validate.js';
 
@@ -38,7 +37,7 @@ export class AsyncResourceBytes {
       const expected = this.named.get(name);
       if (expected === undefined) throw new DashboardDefError([`resources[${JSON.stringify(name)}]: the revision did not name the inline bytes — declare the resource as plain data`]);
       if (!holds(expected, declared) || !holds(expected, body) ||
-          inlineResourceVersion({ format: 'bytes', body: expected }) !== version) {
+          resourceHash({ format: 'bytes', body: expected }) !== version) {
         throw new DashboardDefError([`resources[${JSON.stringify(name)}]: the inline bytes changed or became unavailable during the build — build again with a stable byte view`]);
       }
     }

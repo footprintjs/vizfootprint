@@ -15,7 +15,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  fnv1a,
   fnv1aBytes,
   httpSource,
   inlineResource,
@@ -167,20 +166,20 @@ describe('the law in the TYPE: only a conditional read may answer `unchanged`', 
 });
 
 describe('the inline carrier\'s second door', () => {
-  it('text lands as a string and bytes as real bytes, each with the `inline:<size>-<hash>` version', async () => {
+  it('text lands as a string and bytes as real bytes, each with its resource content name', async () => {
     const h = await openResource({ format: 'text', via: 'inline', at: PDB }, 'structure');
     expect(h.capabilities).toEqual({ live: false, pushdown: false });
     const snap = landed(await h.snapshot());
     expect(snap.format).toBe('text');
     expect(snap.body).toBe(PDB);
-    expect(snap.version).toBe(`inline:${String(utf8Bytes(PDB))}-${fnv1a(PDB)}`);
+    expect(snap.version).toBe(contentNameOfText('resource', PDB));
     expect(typeof snap.retrievedAt).toBe('string');
     await h.close();
 
     const bytes = landed(await (await openResource({ format: 'bytes', via: 'inline', at: new Uint8Array([7, 8]) }, 'logo')).snapshot());
     expect(bytes.format).toBe('bytes');
     expect(bytes.body).toEqual(new Uint8Array([7, 8]));
-    expect(bytes.version).toBe(`inline:2-${fnv1aBytes(new Uint8Array([7, 8]))}`);
+    expect(bytes.version).toBe(contentNameOfBytes('resource', new Uint8Array([7, 8])));
   });
 
   it('a conditional read on the version it already answered moves nothing', async () => {

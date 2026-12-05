@@ -8,7 +8,7 @@
  */
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { buildDashboard, buildDashboardAsync } from './index.js';
+import { buildDashboard, buildDashboardAsync, contentNameOfBytes } from './index.js';
 import { defRevision } from './revision.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
 import { inlineResource, openResource } from '../source/index.js';
@@ -29,6 +29,7 @@ describe.each([
     expect(foreign).not.toBeInstanceOf(Uint8Array);
     const local = new Uint8Array(contents);
     const expected = await build(definition(local));
+    expect(expected.resources.tile!.version).toBe(contentNameOfBytes('resource', local));
     const def = definition(foreign);
     expect(defRevision(def)).toBe(expected.revision);
 

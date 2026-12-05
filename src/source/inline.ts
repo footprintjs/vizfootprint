@@ -1,20 +1,13 @@
-/**
- * The inline carrier: the payload is the def itself. Its version is the one
- * thing that identifies the payload — its size and a content hash — since no
- * file system or server vouches for it.
- */
-import { asUint8Array } from '../name/index.js';
+/** The inline carrier names the table or resource payload supplied by the definition. */
+import { asUint8Array, contentName, contentNameOfText } from '../name/index.js';
 import { decodeRows } from './decode.js';
-import { fnv1a, fnv1aBytes } from './hash.js';
-import { resourceBytes, resourceSnapshotOf, resourceWhere, type ResourceBody } from './resource.js';
+import { resourceHash, resourceSnapshotOf, resourceWhere, type ResourceBody } from './resource.js';
 import { ResourceRefusal, SourceRefusal } from './types.js';
 import type { ResourceDecl, ResourceSnapshot, SnapshotOptions, SourceAdapter, SourceDecl, SourceUnchanged } from './types.js';
 
-
-/** The version an inline payload gets: `inline:<size>-<hash>` — the same words from both builders. */
+/** Keep supplied text verbatim and name structured rows by their canonical value. */
 export function inlineVersion(at: unknown): string {
-  const text = typeof at === 'string' ? at : JSON.stringify(at);
-  return `inline:${String(text.length)}-${fnv1a(text)}`;
+  return typeof at === 'string' ? contentNameOfText('inline', at) : contentName('inline', at);
 }
 
 /**
@@ -37,12 +30,6 @@ function inlineBody(decl: ResourceDecl): ResourceBody | { readonly rejected: str
   return { format: 'bytes', body: at instanceof Uint8Array ? at : bytes };
 }
 
-/** The version an inline resource gets — the same `inline:<size>-<hash>` words, over the body's own bytes. */
-export function inlineResourceVersion(landed: ResourceBody): string {
-  const digest = landed.format === 'bytes' ? fnv1aBytes(landed.body) : fnv1a(landed.body);
-  return `inline:${String(resourceBytes(landed))}-${digest}`;
-}
-
 /**
  * THE INLINE LANDING BOTH BUILDERS MAKE, and the one the carrier wraps: the
  * payload is already here, so there is nothing to await — which is exactly why
@@ -54,7 +41,7 @@ export function inlineResourceVersion(landed: ResourceBody): string {
 export function inlineResource(decl: ResourceDecl): ResourceSnapshot | { readonly rejected: string } {
   const landed = inlineBody(decl);
   if ('rejected' in landed) return landed;
-  return resourceSnapshotOf(landed, inlineResourceVersion(landed), new Date().toISOString());
+  return resourceSnapshotOf(landed, resourceHash(landed), new Date().toISOString());
 }
 
 export const inlineSource: SourceAdapter = {

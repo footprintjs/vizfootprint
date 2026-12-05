@@ -63,7 +63,6 @@ const markersIn = (text: string): string[] => MARKERS.filter(([, pattern]) => pa
  * line when its file stops holding one; never add one.
  */
 const STILL_HOLDING = new Map([
-  ['src/source/inline.ts', 'the inline table and inline resource versions (pull request 6)'],
   ['src/session/offers.ts', 'the copy of the old check behind the `asOf` stamp, which will carry the cursor instead (pull request 7)'],
   ['src/source/index.ts', 'the old check, re-exported on `vizfootprint/source` (pull request 7)'],
   ['src/source/hash.ts', 'the old check itself, deleted last (pull request 7)'],

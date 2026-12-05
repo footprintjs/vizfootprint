@@ -30,8 +30,9 @@ fold.name();                                  // === contentNameOfText('resource
 **Who calls it.** The answer and each landed row of a growing source use the
 value door. The definition's revision uses the text door over
 `canonicalDefinitionText` (rule 8). HTTP tables and resources without a server
-validator use the received bytes. The remaining callers move separately: the
-inline versions, then the `asOf` stamp, which will carry the cursor.
+validator use the received bytes. Inline table text uses the text door, while
+structured table payloads use the value door. Inline resources name text or the
+visible bytes under the resource kind. The offer stamp moves separately.
 `./architecture.test.ts` lists the files that still hold a hash, by name, and
 refuses a new one; each of those pull requests deletes one line of that list.
 

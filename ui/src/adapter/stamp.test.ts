@@ -19,14 +19,17 @@ describe('the data stamp on the in-process path', () => {
     expect(commit?.dataMoved).toBe(false);
     view.dispose();
   });
-  it('replays a serialized 3.x log and serves the original stamps with an unjudged past count', async () => {
+  it.each([
+    ['hash:fe12abcd', 'hash:abcdef34'],
+    ['inline:2255-f4815fa1', 'inline:5-4f9f2cab'],
+  ])('replays saved table %s and resource %s and leaves the past count unjudged', async (tableVersion, resourceVersion) => {
     const def = { ...makeDashboardDef(), data: { data: { source: { format: 'rows' as const, via: 'inline' as const, at: SAMPLE_ROWS } } },
       resources: { manual: { via: 'inline' as const, format: 'text' as const, at: 'hello' } } };
     const session = buildDashboard(def).createSession();
     for (const value of ['Formal', 'Work']) {
       await session.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value, cause: { requestedBy: 'user', computedBy: 'user' } });
     }
-    const archived = session.log.records.map(c => ({ ...c, data: { data: 'hash:fe12abcd' }, resources: { manual: 'hash:abcdef34' } }));
+    const archived = session.log.records.map(c => ({ ...c, data: { data: tableVersion }, resources: { manual: resourceVersion } }));
     const reopened = buildDashboard(def).createSession();
     expect((await reopened.replay(JSON.stringify(archived))).ok).toBe(true);
     reopened.seek(archived[0]!.id);
