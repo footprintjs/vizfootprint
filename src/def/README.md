@@ -996,8 +996,8 @@ For a source-backed table, the revision covers only its declaration, including i
 A numeric y channel can declare `target: { value: 80, label: 'Goal' }` or
 `target: { range: [65, 80], label: 'Operating range' }` in its frame entry.
 The label names the reference for readers. An independent target names its
-axis with `layerId`. A shared one is drawn once. The reference contributes
-no values to the folded domain. See the UI contract's “A reference on the y axis”.
+axis with `layerId`. A shared one is drawn once. The fold retains the data extent. The renderer includes valid reference values in an
+automatic y axis and keeps declared bounds fixed. See the UI contract's “A reference on the y axis”.
 
 The definition and frame renderers use `yTargetOwner` to check a y target and
 choose the layer that paints it. For example, a shared target omits `layerId`;

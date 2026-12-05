@@ -1,3 +1,4 @@
+import { roundTickFormat } from './roundTickFormat.js';
 /** A pure linear scale with an inverse (data ⇄ pixel), no chart-library dep. */
 export interface LinearScale {
   (v: number): number;
@@ -675,13 +676,6 @@ export interface RoundTick {
   readonly label: string;
 }
 
-const SUFFIXES: readonly (readonly [number, string])[] = [
-  [1e12, 'T'],
-  [1e9, 'B'],
-  [1e6, 'M'],
-  [1e3, 'k'],
-];
-
 /**
  * THE TICKS OF A LINEAR AXIS: the multiples of a round step that lie inside
  * `[lo, hi]`, each with its label.
@@ -712,14 +706,19 @@ const SUFFIXES: readonly (readonly [number, string])[] = [
  */
 export function roundTicks(lo: number, hi: number, target: number): RoundTick[] {
   // `String` writes a number so that it reads back as itself: two different ends never read alike
-  return roundRun(lo, hi, target) ?? [Math.min(lo, hi), Math.max(lo, hi)].map((value) => ({ value, label: String(value) }));
+  return roundRun(lo, hi, target)?.ticks ?? [Math.min(lo, hi), Math.max(lo, hi)].map((value) => ({ value, label: String(value) }));
 }
 
 /** `roundTicks` without its last resort: `undefined` where no honest run of round ticks exists, so a caller that can do better than the two ends knows to. */
-function roundRun(lo: number, hi: number, target: number): RoundTick[] | undefined {
-  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return [];
+interface RoundAxis {
+  readonly ticks: RoundTick[];
+  readonly format: (value: number) => string;
+}
+
+function roundRun(lo: number, hi: number, target: number): RoundAxis | undefined {
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return { ticks: [], format: String };
   const [a, b] = lo <= hi ? [lo, hi] : [hi, lo];
-  if (a === b) return [{ value: a, label: String(a) }];
+  if (a === b) return { ticks: [{ value: a, label: String(a) }], format: String };
   const parts = stepParts(b - a, target);
   const step = parts === undefined ? 0 : stepValue(parts, 1);
   // a bound that IS a multiple of the step must count as one, whatever the last bit of the division
@@ -745,22 +744,8 @@ function roundRun(lo: number, hi: number, target: number): RoundTick[] | undefin
   }
   // a round step is 1, 2 or 5 times a power of ten: its decimals are that power's
   const power = parts.exponent;
-  const decimals = Math.max(0, -power);
   const largest = Math.max(Math.abs(first), Math.abs(first + count)) * step;
-  // ONE WAY OF WRITING FOR THE WHOLE AXIS, chosen so that neighbouring ticks never read alike:
-  //  - a unit (k, M, B, T) from ten thousand up, when the step is no finer than a thousandth of it;
-  //  - the value in full, to the step's decimals, for an axis whose largest tick is between a
-  //    ten-thousandth and 1e15;
-  //  - otherwise (very small or very large) exponent form, carrying as many digits as it takes to
-  //    tell one tick from the next.
-  const unit = largest >= 10_000 && largest < 1e15 ? SUFFIXES.find(([size]) => largest >= size)! : undefined;
-  const unitDecimals = unit === undefined ? 0 : Math.max(0, Math.log10(unit[0]) - power);
-  const write: (value: number) => string =
-    unit !== undefined && unitDecimals <= 3
-      ? (value) => `${(value / unit[0]).toFixed(unitDecimals)}${unit[1]}`
-      : largest >= 1e-4 && largest < 1e15
-        ? (value) => value.toFixed(decimals)
-        : (value) => value.toExponential(Math.max(0, digits - 1));
+  const { write, format } = roundTickFormat(largest, power, digits);
   const ticks: RoundTick[] = [];
   for (let i = 0; i <= count; i++) {
     const index = first + i;
@@ -768,7 +753,7 @@ function roundRun(lo: number, hi: number, target: number): RoundTick[] | undefin
     const value = stepValue(parts, index);
     ticks.push(index === 0 ? { value: 0, label: '0' } : { value, label: write(value) });
   }
-  return ticks;
+  return { ticks, format };
 }
 
 /** The fewest significant digits a pointer's value keeps on a logarithmic axis. */
@@ -896,31 +881,37 @@ export function labelsFit(ticks: readonly RoundTick[], place: (value: number) =>
  * Under 1 and 2 zero, a multiple of every step, is never the label that goes.
  */
 export function roundTicksThatFit(lo: number, hi: number, target: number, place: (value: number) => number, along: 'width' | 'height', edges?: LabelEdges): readonly RoundTick[] {
+  return roundAxisThatFits(lo, hi, target, place, along, edges).ticks;
+}
+
+/** The same fitted tick run also formats values placed between its ticks. */
+export function roundAxisThatFits(lo: number, hi: number, target: number, place: (value: number) => number, along: 'width' | 'height', edges?: LabelEdges): RoundAxis {
   const most = Number.isFinite(target) ? Math.min(MAX_TICKS, Math.max(1, Math.floor(target))) : target > 0 ? MAX_TICKS : 1;
-  let finest: readonly RoundTick[] | undefined;
+  let finestRun: RoundAxis | undefined;
   for (let count = most; count >= 1; count--) {
-    const ticks = roundRun(lo, hi, count);
-    if (ticks === undefined) continue;
-    finest ??= ticks;
-    if (ticks.length >= 2 && labelsFit(ticks, place, along, edges)) return ticks;
+    const run = roundRun(lo, hi, count);
+    if (run === undefined) continue;
+    finestRun ??= run;
+    if (run.ticks.length >= 2 && labelsFit(run.ticks, place, along, edges)) return run;
   }
-  if (finest === undefined) return roundTicks(lo, hi, most);
-  if (finest.length < 3) return finest;
+  if (finestRun === undefined) return { ticks: roundTicks(lo, hi, most), format: String };
+  const { ticks: finest, format } = finestRun;
+  if (finest.length < 3) return finestRun;
   // which multiple of the step each tick is: the step is the distance between two neighbours
   const step = finest[1]!.value - finest[0]!.value;
   const multiple = (tick: RoundTick): number => Math.round(tick.value / step);
   const fits = (ticks: readonly RoundTick[]): boolean => ticks.length >= 2 && labelsFit(ticks, place, along, edges);
   for (let every = 2; every < finest.length; every++) {
     const ticks = finest.filter((tick) => multiple(tick) % every === 0);
-    if (fits(ticks)) return ticks;
+    if (fits(ticks)) return { ticks, format };
   }
   const [first, last] = [finest[0]!, finest[finest.length - 1]!];
   const zero = finest.find((tick) => tick.value === 0);
   if (zero !== undefined && zero !== first && zero !== last) {
     // a pair with the further end was already tried above, as every k-th from zero: what is left is zero beside a near end
-    for (const pair of [[zero, last], [first, zero]]) if (fits(pair)) return pair;
+    for (const pair of [[zero, last], [first, zero]]) if (fits(pair)) return { ticks: pair, format };
   }
-  return [first, last];
+  return { ticks: [first, last], format };
 }
 
 /**

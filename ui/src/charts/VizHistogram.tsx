@@ -41,7 +41,7 @@
  * epoch (`epochOf` — an unparseable edge's bucket is SKIPPED, never guessed)
  * and emitted through the one documented numeric-tuple cast.
  */
-import { drawYTarget } from '../primitives/yTarget.js';
+import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
@@ -116,6 +116,7 @@ export interface VizHistogramProps {
 export const PAD = { l: 30, r: 30, t: 20, b: 48 };
 
 export function VizHistogram(props: VizHistogramProps): JSX.Element {
+  const frameFormat = useFrameYFormat();
   const {
     viewId = 'histogram',
     data,
@@ -157,7 +158,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // the frame's ceiling when a frame gave one (never below 1, so a bin always has height), this chart's own
   // maximum otherwise. Through `countSpan` (zero up to the ceiling, never below one; `domainOr` inside it holds the guard): a ceiling that is
   // not a finite number is not a ceiling, and scaling by it would draw every bin at nothing.
-  const max = countSpan(props.domain?.y, [0, Math.max(...geoms.map((g) => g.count))])[1];
+  const max = countSpan(props.domain?.y, withYTarget([0, Math.max(...geoms.map((g) => g.count))], props.domain?.yTarget, 'count'))[1];
   // …and the words for a bin outside the span it was GIVEN (`outsideNotes`, the one owner): on x a bin
   // that starts before the span or ends after it, on y a bin taller than the ceiling. Each is drawn at
   // its true place, which is past the plot's edge, so the count is what says it is there.
@@ -250,7 +251,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     edges.push({ pos: last.p1, label: edgeLabel(last.x1) });
   }
 
-  const target = drawYTarget(props.domain?.yTarget, [0, max], y, PAD.l, width - PAD.r);
+  const target = drawYTarget(props.domain?.yTarget, [0, max], y, PAD.l, width - PAD.r, 4, undefined, frameFormat);
 
   return (
     <>

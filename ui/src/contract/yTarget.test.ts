@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 /**
- * Case | Today | After
- * Typed or inferred numeric y, threshold | Unknown axis key | One labelled rule at the mark's y pixel
- * Band crossing a plot edge | Unknown axis key | Only its intersection is shaded; the label retains the declared range
- * Threshold outside the domain | Unknown axis key | Accessible off-scale value, no rule at the edge
- * Independent y scales | No way to name the intended axis | Only the named layer draws its target
- * Shared y | No target | One target across the plot
- * Missing owner, malformed range or nonnumeric axis | No target declaration | Refusal in words
- * Target omitted | Ordinary marks, guides and gestures | Same marks, guides and gestures
+ * | Case | Today | After |
+ * | --- | --- | --- |
+ * | Linear rule and band on a numeric y | Raw numbers in the accessible name only | A visible label and matching accessible value use the owning axis’s units and distinguish off-tick values |
+ * | Automatic extent with an outside numeric reference | Data extent stays fixed | Include the rule or eligible band endpoints and move all marks on the shared scale |
+ * | Explicit bounds | Outside or clipped status is available only to assistive technology | Preserve the bound and label the outside, partial or touching reference visibly |
+ * | Independent y | Target belongs to the named layer | Draw once, format on its owner and extend only its owner's automatic scale |
+ * | Count and log axes | An outside reference is not painted | Keep zero-anchored counts and positive log domains; report unplaceable values visibly |
+ * | No reference, unbound plain y, invalid ownership | Ordinary chart or existing refusal | Preserve those same marks, interactions and words |
  */
 import { afterEach, expect, it, vi } from 'vitest';
 import { buildDashboard } from 'vizfootprint/agent';
@@ -74,14 +74,14 @@ it('places one shared target and binds an independent target to the named right 
   expect((right.querySelector('.vzf-y-target line') as SVGElement).style.pointerEvents).toBe('none');
 });
 it('clips the band against the visible domain and keeps the full range in its name', async () => {
-  const el = await draw({ target: { range: [-5, 5], label: 'Operating range' } });
+  const el = await draw({ bounds: [0, 10], target: { range: [-5, 5], label: 'Operating range' } });
   const band = el.querySelector('.vzf-y-target rect')!;
   expect(Number(band.getAttribute('height'))).toBe(Number(positions(el)[0]) - Number(positions(el)[1]));
   expect(label(el)).toContain('Operating range: -5 to 5');
   expect(label(el)).toContain('partially visible');
 });
 it('reports an off-scale target without painting an edge rule', async () => {
-  const el = await draw({ target: { ...line, value: 11 } });
+  const el = await draw({ bounds: [0, 10], target: { ...line, value: 11 } });
   expect(el.querySelector('.vzf-y-target')).toBeNull();
   expect(label(el)).toContain('outside the y axis');
 });
@@ -128,7 +128,7 @@ it.each([
   [{ range: [10, 12], label: 'Touch' }, 'touches the edge', false],
   [{ range: [-9, -4], label: 'Below' }, 'outside the y axis', false],
 ])('clips the range %j in data units', async (target, words, visible) => {
-  const el = await draw({ target });
+  const el = await draw({ bounds: [0, 10], target });
   expect(label(el)).toContain(words);
   expect(!!el.querySelector('.vzf-y-target rect')).toBe(visible);
 });
@@ -152,4 +152,31 @@ it.each([false, true])('checks an externally supplied owner against the shared d
   const corrected = await draw(shared, typed, true);
   expect(corrected.querySelectorAll('.vzf-y-target')).toHaveLength(1);
   expect(corrected.querySelector('[data-layer="high"] .vzf-y-target')).not.toBeNull();
+});
+
+it.each([false, true])('shows and includes a valid automatic target on declared columns %s', async typed => {
+  const el = await draw({ target: { label: 'Budget', value: 20 } }, typed);
+  expect(el.querySelector('.vzf-y-target-label')?.textContent).toContain('Budget: 20');
+  expect(el.querySelector('.vzf-y-target line')).not.toBeNull();
+  expect(Number(positions(el)[2])).toBeGreaterThan(targetY(el));
+});
+
+it('shows an outside bounded target visibly without moving the points', async () => {
+  const reference = await draw({ bounds: [0, 10], target: { label: 'Budget', value: 20 } });
+  expect(reference.querySelector('.vzf-y-target-label')?.textContent).toContain('Budget: 20 (outside the y axis)');
+  expect(reference.querySelector('.vzf-y-target line')).toBeNull();
+  expect(positions(reference)).toEqual(positions(await draw({ bounds: [0, 10] })));
+});
+
+it('extends only the named independent scale and retains its sibling’s ticks and points', async () => {
+  const base = await draw({ mode: 'independent' }, true, true);
+  const el = await draw({ mode: 'independent', target: { label: 'Goal', value: 400, layerId: 'high' } }, true, true);
+  const low = (plot: Element) => plot.querySelector('[data-layer="low"]')!;
+  const high = (plot: Element) => plot.querySelector('[data-layer="high"]')!;
+  expect(positions(low(el))).toEqual(positions(low(base)));
+  expect(low(el).querySelector('[data-axis-orient="left"]')!.textContent).toEqual(low(base).querySelector('[data-axis-orient="left"]')!.textContent);
+  expect(positions(high(el))).not.toEqual(positions(high(base)));
+  expect(targetY(high(el))).toBeLessThan(Number(positions(high(el))[2]));
+  expect(high(el).querySelector('.vzf-y-target-label')?.textContent).toBe('Goal: 400 on layer high');
+  expect(low(el).querySelector('.vzf-y-target-label')).toBeNull();
 });

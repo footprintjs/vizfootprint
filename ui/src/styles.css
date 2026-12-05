@@ -825,6 +825,24 @@
    the labelled axes stay on the edges, where they are readable. Dashed, so it never reads as a
    mark or as a second axis line, and on a token of its own (`--vzf-zero`) which deliberately does
    NOT fall back to `--vzf-scale-hue`: a scale's hue names its marks, and this is furniture. */
+/* Let the reference label wrap at the plot edge. Its spacer yields room for
+   extra lines when the reference itself is near the bottom of the plot. */
+.vzf-y-target-layout {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: 100%;
+  box-sizing: border-box;
+  padding-inline: 4px;
+}
+.vzf-y-target-label {
+  flex: none;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--vzf-ink, currentColor);
+  background: var(--vzf-surface, white);
+  font: 12px/1.25 var(--vzf-font-mono, monospace);
+}
 :where(.vzf) .vzf-zero {
   stroke: var(--vzf-zero, var(--vzf-ink-faint));
   stroke-width: 1;

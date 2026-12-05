@@ -1577,10 +1577,13 @@ On a layered frame, include the usual `mode`. A shared y draws one reference.
 For an independent y, name the owning layer, for example
 `y: { mode: 'independent', target: { layerId: 'rate', value: 80, label: 'Goal' } }`.
 The renderer uses the definition’s target-owner check, then checks the supplied scale and rows.
-The named mark uses its own scale, including logarithmic placement. Only the
-part inside the plot is painted. Its accessible name gives the original value
-or range and says when it is outside the axis or only partly visible. Targets
-leave the axis extent and pointer and keyboard controls in the hands of the chart.
+The named mark uses its own scale, including logarithmic placement. An automatic axis
+includes the target endpoints it can draw. Count axes start at zero and log axes use
+positive values. Explicit bounds stay fixed. The visible label and accessible name
+use the owning axis’s units, retaining extra digits between ticks. When a suffix loses
+precision, the label prints the original number. Long labels wrap within the plot. Both identify an
+outside or partly visible target. Only the part inside the plot is painted.
+The reference and label leave pointer and keyboard controls available.
 
 ## Source map
 
