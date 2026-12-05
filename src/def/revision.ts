@@ -49,6 +49,8 @@ import { canonicalDefinitionText, contentNameOfText, type ObserveNamedBytes } fr
 import type { DashboardDef } from './types.js';
 import { DashboardDefError } from './validate.js';
 
+export { isEarlierRevision } from '../earlier/index.js';
+
 /** The prefix a revision carries, so a reader can tell it from an `asOf` (`o-…`), a commit id (`s7`) or an answer name (`a-…`). */
 export const REVISION_PREFIX = 'r-';
 
@@ -70,9 +72,3 @@ export function defRevision(def: DashboardDef, observeBytes?: ObserveNamedBytes)
 
 /** Is this value a revision as {@link defRevision} writes one? Exactly 73 characters, so a long string is not read to its end. */
 export const isRevision = (value: unknown): value is string => typeof value === 'string' && /^r-sha256:[0-9a-f]{64}$/.test(value);
-
-/**
- * Is this value a revision as a library of version 3 wrote one, `r-<8 lowercase hex>`?
- * A read position (`r-` and a UUID) is not: the pattern ends after the eight digits.
- */
-export const isEarlierRevision = (value: unknown): value is string => typeof value === 'string' && /^r-[0-9a-f]{8}$/.test(value);

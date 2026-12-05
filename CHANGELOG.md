@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A shared reader recognises the earlier 3.x spellings for source versions, dashboard revisions, answer names and offer stamps. Saved logs still replay, and each refusal keeps its instructions for obtaining a current value.
+
 - The UI package now includes its implementation sources, types and guides without repository-only tests, fixtures or coverage helpers. The same entry points remain available for charts, rendering, editing and stories.
 - Test maintenance: split the million-event paging, four-gesture browser and 10,000-seed simulation checks into bounded cases. Each suite still checks its full workload and original deadline.
 

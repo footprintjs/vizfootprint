@@ -51,7 +51,7 @@
  * {@link countingSink} and never becomes a buffer, so its SIZE stops being a
  * limit: the cap of a body nobody holds is {@link NO_CAP}.
  */
-import { isLegacySourceVersion } from './version.js';
+import { isEarlierSourceVersion } from '../earlier/index.js';
 import { decodeRows } from './decode.js';
 import { declareFolds, residencyOf } from './fold/declare.js';
 import { reportAnswer } from './fold/run.js';
@@ -208,7 +208,7 @@ async function fetchAnswer<T>(args: FetchArgs<T>): Promise<{ readonly res: Respo
     const res = await doFetch(at, { headers: { ...(options.headers ?? {}), ...conditionalOf(since) }, signal: controller.signal });
     if (res.status === 304 && since !== undefined) {
       await drain(res);
-      if (isLegacySourceVersion(since)) throw refuse('unavailable', 'the server returned 304 for a version named with the 3.x check; comparison not judged — request the full body');
+      if (isEarlierSourceVersion(since)) throw refuse('unavailable', 'the server returned 304 for a version named with the 3.x check; comparison not judged — request the full body');
       return { unchanged: true, version: since };
     }
     if (res.status === 401 || res.status === 403) {

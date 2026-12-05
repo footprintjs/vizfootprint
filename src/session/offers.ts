@@ -21,6 +21,8 @@ import type { LinkGraph } from '../links/index.js';
 import { ENCODING_KIND } from '../links/index.js';
 import type { Offer } from './types.js';
 
+export { isEarlierOfferStamp } from '../earlier/index.js';
+
 /**
  * Layer 4, the OFFER (ruling 8): every (view, emission kind) of this
  * dashboard that reads rows of its own — a view's voice is declared, it does
@@ -59,7 +61,3 @@ export function offerStampOf(cursor: string | null): string {
   if (cursor === null) return 'o-root';
   return /^s[1-9][0-9]*$/.test(cursor) ? `o-${cursor}` : `o-id:${JSON.stringify(cursor)}`;
 }
-
-/** The compact offer form issued by 3.x, which carried a hash of the cursor. */
-export const isEarlierOfferStamp = (stamp: unknown): boolean =>
-  typeof stamp === 'string' && stamp.length === 10 && /^o-[0-9a-f]{8}$/.test(stamp);
