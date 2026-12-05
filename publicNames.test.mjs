@@ -3,7 +3,9 @@
  * own, so no name ends in a version, and no declared format, schema, kind,
  * code or key name ends in a number.
  *
- * WHAT IT READS. Every source file in the repository (`.ts`, `.tsx`, `.mts`,
+ * WHAT IT READS. Every source file Git knows, committed or new and not ignored
+ * (so never a build's output, such as `ui/types/`, which exists only after a
+ * build and would make the input differ between machines): `.ts`, `.tsx`, `.mts`,
  * `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`: the packages, their tests and
  * fixtures, `studio/`, `demo/`, `demo-agent/`, `ui/gallery`, `scripts/`,
  * `test/`, `examples/`, `bench/`, `spikes/`), every `README.md`, and every
@@ -31,12 +33,17 @@
  * EXEMPT, by name: the files that must spell an earlier name (`EXEMPT` below).
  *
  * WHAT IT STILL CANNOT SEE is listed, and pinned, in the last test.
+ *
+ * ONE TEST PER FILE. Each file is its own test, so no test's work grows with
+ * the repository: the whole pass in one test took 15 s of its 30 s limit on a
+ * loaded CI runner, and timed out once.
  */
 import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
-import { readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const NOT_READ = new Set(['node_modules', 'dist', 'coverage', 'docs']);
@@ -180,20 +187,18 @@ function findings(text, fileName = 'source.ts') {
   return [...versionEndedWords(text), ...(CODE.test(fileName) ? parsedFindings(text, fileName) : declaredInProse(text))];
 }
 
-function* filesUnder(dir) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (NOT_READ.has(entry.name) || entry.name.startsWith('.')) continue;
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) yield* filesUnder(path);
-    else {
-      const name = relative(HERE, path).split('\\').join('/');
-      if (CODE.test(name) || isProse(name)) yield name;
-    }
-  }
+/** The source files Git knows: committed, or new and not ignored. A tracked file deleted on disk is not read. */
+function sourceFiles() {
+  const listed = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: HERE, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  return [...new Set(listed.split('\0'))]
+    .filter(name => name !== '' && (CODE.test(name) || isProse(name)))
+    .filter(name => !name.split('/').slice(0, -1).some(dir => NOT_READ.has(dir) || dir.startsWith('.')))
+    .filter(name => existsSync(join(HERE, name)))
+    .sort();
 }
 
 describe('no public name ends in a version or a number', () => {
-  const files = [...filesUnder(HERE)];
+  const files = sourceFiles();
   const read = name => readFileSync(join(HERE, name), 'utf8');
 
   it('reads the packages, their tests and fixtures, the apps, the scripts and the READMEs', () => {
@@ -206,11 +211,11 @@ describe('no public name ends in a version or a number', () => {
     expect(files.length).toBeGreaterThan(1200);
     expect(files).not.toContain('CHANGELOG.md');
     expect(files.some(file => /(?:^|\/)(?:node_modules|dist|coverage|docs)\//.test(file))).toBe(false);
+    expect(files.some(file => file.startsWith('ui/types/')), 'a build output is never read').toBe(false);
   });
 
-  it('finds none outside the exempt files', () => {
-    const found = files.filter(file => !EXEMPT.has(file)).flatMap(file => findings(read(file), file).map(what => `${file} ${what}`));
-    expect(found).toEqual([]);
+  it.each(files.filter(file => !EXEMPT.has(file)))('finds none in %s', file => {
+    expect(findings(read(file), file)).toEqual([]);
   });
 
   it('exempts only files that are read and do spell an earlier name', () => {
