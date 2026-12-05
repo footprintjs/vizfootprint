@@ -17,3 +17,6 @@ A frame with a shared y span draws a target on its last bound layer. For example
 a per-layer guide can still show one shared y span; its target omits `layerId`.
 For separate local scales name the bound layer. Histogram bins and targets
 use the same linear count scale, with zero at the baseline.
+
+A scatter can name individual points from their source rows with `labelField`.
+See [scatter point labels](scatterLabels/README.md) for the React and renderer options and how crowded points are handled.

@@ -1,5 +1,5 @@
 /** Names accepted by each built-in UI renderer factory. The UI contract test checks every key and its requiredness. */
-const scatter = { idField: 'optional', colorOf: 'optional' } as const;
+const scatter = { idField: 'optional', labelField: 'optional', colorOf: 'optional' } as const;
 
 export const rendererOptions = {
   line: { colorOf: 'optional' },
