@@ -2,7 +2,7 @@ import type { RenderRow } from './types.js';
 import type { scaleKindOf } from 'vizfootprint/def';
 import { boundField } from '../charts/binding.js';
 import type { MarkDraw } from './markDraw.js';
-import { lineCellIsNumber } from '../primitives/lineCell.js';
+import { lineCellIsNumber, lineNumberOf } from '../primitives/lineCell.js';
 import { num } from './rowValues.js';
 
 export function lineData(d: Pick<MarkDraw, 'rows' | 'encodings' | 'domain'>, scale: ReturnType<typeof scaleKindOf> | undefined) {
@@ -17,7 +17,6 @@ export function lineData(d: Pick<MarkDraw, 'rows' | 'encodings' | 'domain'>, sca
   // …and the number itself, or NaN for a cell holding nothing a number can be read from. NOT `num`,
   // which answers 0: a position is not a magnitude, and an unplaceable x drawn AT ZERO is a value the
   // row does not have. NaN is what the chart SKIPS (`runPositionOf`, its own never-guess law).
-  const xNumber = (v: unknown): number => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : Number.NaN);
   const xOf = (r: RenderRow): { category: string; cell: unknown } | { at: number } | { date: string; cell: unknown } => {
     const v = r[dateField];
     // A BAND'S LABEL IS `String(cell)` AND THE CLAUSE CARRIES THE CELL, so the row's own value rides
@@ -26,7 +25,7 @@ export function lineData(d: Pick<MarkDraw, 'rows' | 'encodings' | 'domain'>, sca
     // `63`. A band over a STRING column hands a cell identical to its label, which is what makes that
     // band byte-identical to the chart before the value ever travelled.
     if (onBand) return { category: String(v), cell: v };
-    return onNumber(v) ? { at: xNumber(v) } : { date: String(v), cell: v };
+    return onNumber(v) ? { at: lineNumberOf(v) } : { date: String(v), cell: v };
   };
   const data = d.rows.map((r) => {
     const point = { ...xOf(r), value: num(r[valueField]) };

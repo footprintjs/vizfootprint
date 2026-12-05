@@ -514,3 +514,50 @@ A replay keeps each recorded source version. A table or resource with a 3.x `has
 | [commitVersions.ts](commitVersions.ts), [compareView.ts](compareView.ts), [stepNav.ts](stepNav.ts) | Which sources or resources moved, how two positions differ, and which commit a step reaches. |
 | [frame.ts](frame.ts), [layerRows.ts](layerRows.ts) | The requested frame and the rows a session serves for its layers. |
 | [linkedView.ts](linkedView.ts), [notJudged.ts](notJudged.ts), [proseRefs.ts](proseRefs.ts) | Where a selection reaches, which counts the record could not judge, and what the record says about a cited phrase. |
+
+## Shared x scales across separate line views
+
+Use `lineScaleGroup` with a named host declaration and the windows the stock
+line views are about to draw. It infers one linear quantitative x span over
+those windows and returns one frame map. Supply the numeric column declaration
+for an empty source when its window projects only the row key. Separate views keep their own guides,
+layout, y domain and interaction address. A successful empty view receives the
+same span with its usual empty presentation. An all-empty group supplies no
+span.
+
+The host owns the cut. Before reading, capture the current cursor and each
+table's version (including `null` for inline data) in a fresh `LineScaleCut`.
+Use the same cut object on every member prepared from that update. A cursor
+move, source refresh, binding change or change to what the recipient may see
+starts a new cut. Its authority must cover all the rows before their combined
+extent is served to that recipient. After any awaits, read the host's current
+cut again and call `lineScaleGroup` synchronously. The cut identity, each
+window's cursor and version, completeness, and whether the historical rows
+were judged all take part in admission. A nonempty window includes both the
+bound x field and its governing state field when declared. Independently
+sampled windows with no common cut remain unavailable.
+
+Replace the entire group result in one host render update with the same
+admitted rows. Merge only the current reply's x override into each view's own
+fresh frame. A refused reply carries an empty map, which clears any previous
+group span. Start every publication from the current views’ local frames.
+
+```ts
+import { lineScaleGroup } from 'vizfootprint-ui';
+
+const group = { id: 'volume', views: ['near', 'far'] };
+const result = lineScaleGroup(group, currentCut, preparedMembers);
+for (const [viewId, state] of localStates) {
+  // localStates contains this update's ordinary frames, before grouping.
+  nextStates.set(viewId, { ...state, frame: { ...state.frame, ...result.frames[viewId] } });
+}
+presentTogether(nextStates);
+```
+
+Report the reason when the result is unavailable. An explicit per-view bound
+or host-supplied x domain, including identical ones, makes the entire inferred
+group unavailable. Supply an explicit host override as `member.hostDomain`
+so it can be declined while the local override remains effective. Incompatible
+views, scale settings, and differing declared units also refuse the group.
+The helper never rereads session data. It checks the aggregate row limit
+before inspecting any cells.
