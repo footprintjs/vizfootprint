@@ -45,19 +45,27 @@ export function profileStatisticAssertion(result: ProfileResult, options: Profil
   if (selected.type !== column.type || selected.role !== column.role || selected.unit !== column.unit || selected.meaning !== column.meaning) {
     invalid('Result field metadata does not match its declared schema');
   }
-  count(selected.known, 'known'); count(selected.unknown, 'unknown'); count(result.population?.selected, 'selected population');
-  if (selected.known + selected.unknown !== result.population.selected) invalid('Field coverage does not match the selected population');
+  const known = selected.known;
+  count(known, 'known');
+  const unknown = selected.unknown;
+  count(unknown, 'unknown');
+  const population = result.population?.selected;
+  count(population, 'selected population');
+  if (known + unknown !== population) invalid('Field coverage does not match the selected population');
   if (!selected.statistics || !Object.hasOwn(selected.statistics, input.statistic)) invalid('The requested statistic is absent from the result');
   const value = selected.statistics[input.statistic];
   if (value !== null && (typeof value !== 'number' || !Number.isFinite(value))) invalid('A statistic must be a finite number or null');
-  const undefinedEstimate = selected.known === 0 || (input.statistic === 'stddevSample' && selected.known < 2);
+  const undefinedEstimate = known === 0 || (input.statistic === 'stddevSample' && known < 2);
   if ((value === null) !== undefinedEstimate) invalid('The statistic does not match its declared known-value coverage');
   const conventions = declaration(result.conventions);
   if (conventions?.missing !== 'null-or-undefined' || conventions.invalid !== 'refuse' || conventions.predicate !== 'only-true' ||
       conventions.statisticsPopulation !== 'known-selected-values' || result.execution?.exact !== true) {
     invalid('Unsupported profile statistic population or execution conventions');
   }
-  textId(result.resultRef, 'resultRef'); textId(result.operationId, 'operationId');
+  const resultRef = result.resultRef;
+  textId(resultRef, 'resultRef');
+  const operationId = result.operationId;
+  textId(operationId, 'operationId');
   const quantile = input.statistic === 'median' || input.statistic === 'p95';
   return declaration({
     subject: {
@@ -71,11 +79,11 @@ export function profileStatisticAssertion(result: ProfileResult, options: Profil
       quantile ? plan.quantileMethod : null, 'IEEE-754', 'exact-selected-population']),
     value: value === null ? {
       kind: 'unknown',
-      reason: selected.known === 0 ? 'No known selected values' : 'Sample standard deviation requires at least two known selected values',
+      reason: known === 0 ? 'No known selected values' : 'Sample standard deviation requires at least two known selected values',
     } : value,
     epoch: input.epoch,
     stratum: input.stratum,
-    provenance: canonicalText({ resultRef: result.resultRef, operationId: result.operationId,
-      field: input.field, statistic: input.statistic, known: selected.known, unknown: selected.unknown }),
+    provenance: canonicalText({ resultRef, operationId,
+      field: input.field, statistic: input.statistic, known, unknown }),
   });
 }

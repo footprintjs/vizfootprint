@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { conflictsOf, participates } from 'contextfootprint';
 import type { Assertion as TheirAssertion } from 'contextfootprint';
 import type { ProfileAssertion } from './assertion.types.js';
-import { profileStatisticAssertion } from './assertion.js';
+import { profileStatisticAssertion } from '../index.js';
 import { createArrayProfileProvider } from './memory.js';
 import { profileData } from './run.js';
 import type { ProfilePlan, ProfileResult, ProfileSchema } from './types.js';
@@ -211,6 +211,37 @@ describe('profile statistic assertions', () => {
     const saved = JSON.parse(JSON.stringify(projected)) as ProfileAssertion;
     expect(conflictsOf([saved, { ...projected, value: 99 }])).toHaveLength(1);
   });
+
+  it.each(['known', 'unknown', 'resultRef', 'operationId'] as const)(
+    'writes the validated %s to parseable JSON and refuses an invalid first read',
+    async key => {
+      const result = await fixture();
+      const field = result.fields.find(f => f.field === stamp.field)!;
+      const isCount = key === 'known' || key === 'unknown';
+      const valid = isCount ? field[key] : result[key];
+      const invalid = isCount ? NaN : '';
+      function reading(first: string | number, later: string | number) {
+        let reads = 0;
+        const selected = { ...field };
+        const receipt = { ...result, fields: [selected] };
+        Object.defineProperty(isCount ? selected : receipt, key, {
+          get: () => ++reads === 1 ? first : later,
+        });
+        return { receipt, reads: () => reads };
+      }
+
+      const stable = observed(result);
+      const moving = reading(valid, invalid);
+      const reopened = JSON.parse(JSON.stringify(observed(moving.receipt))) as ProfileAssertion;
+      expect(JSON.parse(reopened.provenance)[key]).toBe(valid);
+      expect(reopened).toEqual(stable);
+      expect(moving.reads()).toBe(1);
+
+      const initiallyInvalid = reading(invalid, valid);
+      expect(() => observed(initiallyInvalid.receipt)).toThrow(key);
+      expect(initiallyInvalid.reads()).toBe(1);
+    },
+  );
 
   it('returns a frozen detached observation without mutating the receipt', async () => {
     const result = await fixture();
