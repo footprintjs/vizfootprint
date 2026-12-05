@@ -463,7 +463,8 @@ export interface TimeState {
    * entry each, with why (`./positionRows.ts`): replaced since
    * (`data-replaced`), or the commit names no version for a table that has one
    * (`version-unknown`, every second table of a log recorded before every
-   * table was stamped). A count that reads a listed table is not judged: that
+   * table was stamped), or either version uses the 3.x check
+   * (`version-incomparable`). A count that reads a listed table is not judged: that
    * view's `rowCount` is absent; when the default table is listed,
    * `selectedRowCount` is `null`, `analyses[].selectedRows` is absent and a
    * `minPoints` analysis is not ready. Behind the head only; absent when every
@@ -477,7 +478,8 @@ export interface TimeState {
  * One table whose rows at a position are not the rows that position's commit
  * saw, in the claim reader's words: `data-replaced` (the commit names the data
  * version it was true of, and the table holds another now) or
- * `version-unknown` (the commit names none, and the table has one).
+ * `version-unknown` (the commit names none, and the table has one), or
+ * `version-incomparable` (either version uses the earlier 3.x check).
  */
 export interface NotJudged {
   readonly table: string;
@@ -1342,7 +1344,7 @@ export interface AnalysisReadiness {
   readonly selectedRows?: number;
   /**
    * Present when the `minPoints` guard could not be judged here, because the
-   * selected count could not be read: `data-replaced` / `version-unknown` (the
+   * selected count could not be read: `data-replaced` / `version-unknown` / `version-incomparable` (the
    * default table's rows here are not the rows this position's commit saw,
    * `TimeState.notJudged`) or `count-refused` (the engine could not count).
    * The analysis is then not `ready`, and `blockedBy` is absent: nothing
