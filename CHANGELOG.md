@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.0.1 — 2026-12-04
 
 - Content-name refusals now print DEL and C1 controls in caller text as visible escapes, such as `\u007f`. Linked-note and agent refusals use the same escaping rule.
 
