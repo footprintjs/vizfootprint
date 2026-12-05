@@ -31,7 +31,7 @@ describe('the def door — data[t].source', () => {
     const at = (source: unknown): string[] => validateDashboardDef({ ...makeDashboardDef(), data: { data: { source } } } as unknown);
     expect(at('rows')).toContain('data["data"].source must be an object { format, via, at?, options? }');
     expect(at({ format: 'xml', via: 'inline', at: '', extra: 1 })).toEqual(expect.arrayContaining(['data["data"].source.extra is not a source key', 'data["data"].source.format must be one of rows|csv|json']));
-    expect(at({ format: 'csv', via: 'ftp', at: 'x' })).toContain('data["data"].source.via must be one of inline|file|http');
+    expect(at({ format: 'csv', via: 'ftp', at: 'x' })).toContain('data["data"].source.via must be one of inline|file|http|host');
     expect(at({ format: 'csv', via: 'inline' })).toContain('data["data"].source.at must carry the payload when via is inline');
     expect(at({ format: 'csv', via: 'file' })).toContain('data["data"].source.at must be a path or URL string when via is file');
     expect(at({ format: 'csv', via: 'http', at: '' })).toContain('data["data"].source.at must be a path or URL string when via is http');

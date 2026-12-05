@@ -70,7 +70,7 @@ describe('the def door — resources', () => {
     expect(problemsOf({ s: 'text' })).toContain('resources["s"] must be an object { format, via, at?, options? }');
     expect(problemsOf({ '': { format: 'text', via: 'inline', at: 'x' } })).toEqual(['resources[""]: a resource name must be a non-empty string']);
     expect(problemsOf({ s: { format: 'csv', via: 'inline', at: 'x' } })).toContain('resources["s"].format must be one of bytes|text — a resource lands as bytes, never as rows');
-    expect(problemsOf({ s: { format: 'text', via: 'ftp', at: 'x' } })).toContain('resources["s"].via must be one of inline|file|http');
+    expect(problemsOf({ s: { format: 'text', via: 'ftp', at: 'x' } })).toContain('resources["s"].via must be one of inline|file|http|host');
     expect(problemsOf({ s: { format: 'text', via: 'inline' } })).toContain('resources["s"].at must carry the payload when via is inline');
     expect(problemsOf({ s: { format: 'text', via: 'file' } })).toContain('resources["s"].at must be a path or URL string when via is file');
     expect(problemsOf({ s: { format: 'text', via: 'http', at: '' } })).toContain('resources["s"].at must be a path or URL string when via is http');
