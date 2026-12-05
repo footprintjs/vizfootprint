@@ -707,7 +707,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const seriesField = props.selectSeries ? encoding.color : undefined;
   const controls = useSeriesControls(seriesField, data, props.selection, onEmit);
   const frameLegend = useContext(FrameLegendActions);
-  const inlineActions = props.selectSeries ? controls.legendActions(names) : undefined;
+  const inlineActions = props.selectSeries && names.length > 0 ? controls.legendActions(names) : undefined;
   const keyActions = frameLegend ?? inlineActions;
   const xSelection = seriesField === undefined ? props.selection : forField(props.selection, dateField);
   const set = selectedSet(undefined, xSelection);
@@ -920,7 +920,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
           const paths = runs.filter(run => run.length > 1);
           const markers = markerPoints(props.dots, s.points, runs);
           return (
-            <g key={s.name ?? '__single__'} className="vzf-line-series" {...controls.group(s.name, paths.length > 0 || markers.length > 0, keyActions?.has(s.name ?? '') === true)}>
+            <g key={s.name ?? '__single__'} className="vzf-line-series" {...controls.group(s.name, paths.length > 0 || markers.length > 0, keyActions)}>
               {paths.map((segment) => (
                   <path
                     key={`seg${segment[0]!.key}`}

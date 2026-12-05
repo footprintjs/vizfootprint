@@ -43,7 +43,7 @@ export function lineSeriesControls(
     return { label: 'Select series ' + name, pressed: info.selected, activate: info.pick };
   }
 
-  function group(name: string | undefined, visible: boolean, legendOwnsFocus: boolean) {
+  function group(name: string | undefined, visible: boolean, legend?: ReadonlyMap<string, SeriesAction>) {
     if (!visible || name === undefined) return {};
     const info = series(name);
     if (!info) return {};
@@ -56,7 +56,7 @@ export function lineSeriesControls(
     const pick = action(name, info);
     return {
       ...mark, 'data-vzf-series': name,
-      ...(!legendOwnsFocus && {
+      ...(!legend?.has(name) && {
         role: 'button', tabIndex: 0, 'aria-label': pick.label, 'aria-pressed': pick.pressed,
         onKeyDown: keyActivates(pick.activate),
       }),

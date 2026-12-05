@@ -66,6 +66,6 @@ it('requires a bound field, an emitter and a currently admitted identity at tap 
   expect(result.current.tap(mark)).toBe(false);
   rerender({ field: 'team', callback: emit });
   expect(result.current.tap(mark)).toBe(false);
-  expect(result.current.group(undefined, true, false)).toEqual({});
+  expect(result.current.group(undefined, true)).toEqual({});
   expect(emit).not.toHaveBeenCalled();
 });
