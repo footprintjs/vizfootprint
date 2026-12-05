@@ -35,13 +35,14 @@
  * guesses a "sane" column count; that restraint lives at the call site,
  * where the actual data shape is known.
  */
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { RenderSelection } from '../contract/types.js';
 import { clickEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { slotValue } from '../primitives/slotValues.js';
 import { useBrightPredicate, selectedSet, inSet, markClass, dimClass } from '../primitives/useSelection.js';
+import { missingSortField, sortRows } from './VizTable/sortRows.js';
 import { useTableSort, type TableSortState } from './VizTable/useTableSort.js';
 
 export type { SortDirection, TableSortState } from './VizTable/useTableSort.js';
@@ -75,28 +76,13 @@ export interface VizTableProps {
   readonly sort?: TableSortState | null;
   /** Number of controlled sort requests settled in order on this mount, including refusals. */
   readonly settledSortRequests?: number;
+  /** Explanation shown when the renderer cannot apply a saved sort. */
+  readonly sortNotice?: string;
   readonly onSortChange?: (sort: TableSortState | null) => void;
   readonly onEmit?: (emission: ChartEmission) => void;
   readonly width?: number;
   readonly height?: number;
   readonly className?: string;
-}
-
-/** A cell value as its sort string — nullish sorts as `''` (first), everything else stringifies. */
-function sortKeyOf(v: unknown): string {
-  return v === null || v === undefined ? '' : String(v);
-}
-
-/** Two numbers compare numerically; everything else (including booleans — "false" < "true" holds under locale compare too) falls back to a locale string compare. */
-function compareCell(a: unknown, b: unknown): number {
-  if (typeof a === 'number' && typeof b === 'number') return a - b;
-  return sortKeyOf(a).localeCompare(sortKeyOf(b));
-}
-
-function sortRows(data: readonly TableRow[], sort: TableSortState | null): readonly TableRow[] {
-  if (!sort) return data;
-  const dir = sort.dir === 'asc' ? 1 : -1;
-  return [...data].sort((a, b) => dir * compareCell(a[sort.field], b[sort.field]));
 }
 
 /** A cell's display text — nullish reads as an honest em-dash, never a blank that could be misread as an empty string. */
@@ -121,7 +107,13 @@ export function VizTable(props: VizTableProps): JSX.Element {
   const set = selectedSet(props.selected, selection);
   const keep = useBrightPredicate(selection);
 
-  const { sort, cycle } = useTableSort(props.sort, props.onSortChange, props.settledSortRequests);
+  const savedField = props.sort?.field;
+  const missingField = useMemo(() => missingSortField(data, savedField), [data, savedField]);
+  const sortNotice = props.sortNotice ?? (missingField
+    ? 'The supplied rows do not carry the saved sort field. Rows are shown in the supplied order.'
+    : undefined);
+  const { sort, cycle } = useTableSort(missingField ? null : props.sort, props.onSortChange, props.settledSortRequests);
+  const sortNoticeId = useId();
   const sorted = useMemo(() => sortRows(data, sort), [data, sort]);
   const visibleCount = keep ? data.filter(keep).length : data.length;
 
@@ -156,6 +148,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
       style={{ width, height }}
       data-vzf-chart="table"
     >
+      {sortNotice && <p role="status" id={sortNoticeId}>{sortNotice}</p>}
       {data.length === 0 ? (
         <div className="vzf-empty" role="status">
           no rows to show
@@ -170,6 +163,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
           <div className="vzf-table-scroll" style={{ maxHeight: height }}>
             <table
               className="vzf-table"
+              aria-describedby={sortNotice ? sortNoticeId : undefined}
               aria-label={props.ariaLabel ?? (cycle
                 ? `view ${viewId}: sortable rows — click a header to sort, click a row to select`
                 : `view ${viewId}: rows — click a row to select`)}
