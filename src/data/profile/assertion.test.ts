@@ -196,6 +196,22 @@ describe('profile statistic assertions', () => {
     expect(assertion.subject).not.toEqual(observed(await fixture()).subject);
   });
 
+  it('keeps the released comparison and provenance bytes for escaped text and a signed-zero literal', async () => {
+    const result = await fixture(undefined, schema, {
+      ...plan, where: { op: 'eq', args: [{ col: 'duration' }, { lit: -0 }] },
+    });
+    const projected = profileStatisticAssertion(result, { ...stamp, scope: '雪\u0000\ud800' });
+    expect([projected.subject.id, projected.predicate, projected.provenance]).toMatchInlineSnapshot(`
+      [
+        "["viz-profile-selection",1,"雪\\u0000\\ud800","requests","snapshot-1","requests","client-a",1,{"args":[{"col":"duration"},{"lit":0}],"op":"eq"}]",
+        "["viz-profile-statistic",1,"duration","mean","ms","one completed request","Completed duration","known-selected-values","null-or-undefined","refuse","only-true",null,"IEEE-754","exact-selected-population"]",
+        "{"field":"duration","known":1,"operationId":"profile-1","resultRef":"result-1","statistic":"mean","unknown":0}",
+      ]
+    `);
+    const saved = JSON.parse(JSON.stringify(projected)) as ProfileAssertion;
+    expect(conflictsOf([saved, { ...projected, value: 99 }])).toHaveLength(1);
+  });
+
   it('returns a frozen detached observation without mutating the receipt', async () => {
     const result = await fixture();
     const before = JSON.stringify(result);

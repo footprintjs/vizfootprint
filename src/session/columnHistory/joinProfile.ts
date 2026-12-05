@@ -1,6 +1,6 @@
 import { holdsLayerMarker, layerAddress } from '../../def/layerAddress.js';
 import type { DashboardDef } from '../../def/types.js';
-import { stableJson } from '../../source/stableJson.js';
+import { canonicalText } from '../../name/canonical.js';
 import { digest } from '../orderedHistory/journal.js';
 import type { CheckpointProfile } from './checkpoint.js';
 import { copyData, fixedInlineProfile, MAX_ROWS, requireProof, verifyInlineRows } from './profile.js';
@@ -65,14 +65,14 @@ export function joinProfile(input: DashboardDef) {
 }
 
 function prefixOf(original: ReturnType<typeof fixedInlineProfile>) {
-  return stableJson({ shape: original.shape, columns: original.columns, rowIds: original.rowIds });
+  return canonicalText({ shape: original.shape, columns: original.columns, rowIds: original.rowIds });
 }
 
 function checkpointProfile(def: DashboardDef, tables: readonly ReturnType<typeof fixedInlineProfile>[]): CheckpointProfile {
   return {
-    identity: () => digest(stableJson({ profile: 'additive-join', def, columns: tables.map(table => table.columns) })),
+    identity: () => digest(canonicalText({ profile: 'additive-join', def, columns: tables.map(table => table.columns) })),
     async rowDigest(session) {
-      return digest(stableJson(await Promise.all(tables.map(table => verifyInlineRows(table, session)))));
+      return digest(canonicalText(await Promise.all(tables.map(table => verifyInlineRows(table, session)))));
     },
   };
 }

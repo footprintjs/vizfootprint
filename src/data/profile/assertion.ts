@@ -1,3 +1,4 @@
+import { canonicalText } from '../../name/canonical.js';
 import type { AssertionStratum, ProfileAssertion } from './assertion.types.js';
 import type { ProfileResult, ProfileStatistic } from './types.js';
 import { PROFILE_STATISTICS } from './operations.types.js';
@@ -14,15 +15,6 @@ export interface ProfileStatisticAssertionOptions {
   readonly epoch: number;
   /** Explicit current assertion or retained quotation; the host establishes which applies. */
   readonly stratum: AssertionStratum;
-}
-
-/** Stable serialization of already validated JSON; object insertion order is not identity. */
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
-  if (value !== null && typeof value === 'object') {
-    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonical((value as Record<string, unknown>)[key])}`).join(',')}}`;
-  }
-  return JSON.stringify(value);
 }
 
 function count(value: unknown, label: string): asserts value is number {
@@ -70,10 +62,10 @@ export function profileStatisticAssertion(result: ProfileResult, options: Profil
   return declaration({
     subject: {
       kind: 'profile-selection',
-      id: canonical(['viz-profile-selection', 1, input.scope, schema.source.id, schema.source.version,
+      id: canonicalText(['viz-profile-selection', 1, input.scope, schema.source.id, schema.source.version,
         schema.table, plan.selectionRef, plan.ops, plan.where ?? null]),
     },
-    predicate: canonical(['viz-profile-statistic', 1, input.field, input.statistic,
+    predicate: canonicalText(['viz-profile-statistic', 1, input.field, input.statistic,
       column.unit ?? null, schema.grain, column.meaning, conventions.statisticsPopulation,
       conventions.missing, conventions.invalid, conventions.predicate,
       quantile ? plan.quantileMethod : null, 'IEEE-754', 'exact-selected-population']),
@@ -83,7 +75,7 @@ export function profileStatisticAssertion(result: ProfileResult, options: Profil
     } : value,
     epoch: input.epoch,
     stratum: input.stratum,
-    provenance: canonical({ resultRef: result.resultRef, operationId: result.operationId,
+    provenance: canonicalText({ resultRef: result.resultRef, operationId: result.operationId,
       field: input.field, statistic: input.statistic, known: selected.known, unknown: selected.unknown }),
   });
 }

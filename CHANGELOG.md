@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Column-history checkpoints and profile statistic assertions now share the canonical text writer for validated data. Existing checkpoints reopen with their original row and definition digests, and saved assertions keep their comparison keys.
+
 - Frames now use the definition’s y-target rules. A named layer on a shared y scale is refused with guidance to omit the layer ID. Histogram bins and references use one count scale.
 - Finished link graphs can be frozen through deeply nested plain records and arrays without exhausting the JavaScript call stack. Definitions and host locators use the same traversal and retain their existing validation limits and refusal paths.
 
