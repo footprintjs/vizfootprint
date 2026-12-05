@@ -1596,3 +1596,5 @@ The reference and label leave pointer and keyboard controls available.
 | [arrangement/guard.ts](arrangement/guard.ts), [arrangement/tableSort.ts](arrangement/tableSort.ts) | Checking renderer support for a recorded arrangement and communicating the table sort it can apply. See the [arrangement guide](arrangement/README.md). |
 
 Use `scatterRenderer({ labelField: 'name' })` or `layers: { samples: { kind: 'point', labelField: 'name' } }` in the layered renderer to draw names beside points. [Scatter point labels](../charts/scatterLabels/README.md) describes which values are shown and how labels fit.
+
+Use `lineRenderer({ dots: 'ends' })` to show a marker at each end of a continuous run. A line in a layered renderer takes the same option on its own layer. [Line markers](../charts/lineDots/README.md) covers all three modes.

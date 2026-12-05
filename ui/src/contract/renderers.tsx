@@ -86,7 +86,7 @@ import { withYTarget } from '../primitives/yTarget.js';
 import { targetScaleRefusal } from './yTarget.js';
 import { VizFrame, COUNT_KINDS, isFrameChartKind, type FrameAxis, type FrameChartKind } from '../charts/VizFrame.js';
 import { VizScatter } from '../charts/VizScatter.js';
-import { VizLine } from '../charts/VizLine.js';
+import { VizLine, type VizLineProps } from '../charts/VizLine.js';
 import { VizMap, type GeoFeatureCollection } from '../charts/VizMap.js';
 import { VizTable, type TableRow } from '../charts/VizTable.js';
 import { VizHeatmap } from '../charts/VizHeatmap.js';
@@ -257,9 +257,7 @@ function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Element {
 
 // ── line ───────────────────────────────────────────────────────────────────────
 
-export interface LineRendererOptions {
-  readonly colorOf?: (series: string | undefined) => string;
-}
+export interface LineRendererOptions extends Pick<VizLineProps, 'colorOf' | 'dots'> {}
 
 /**
  * Time brush on x · axis re-encode requests. The HOST passes rows already
@@ -365,6 +363,7 @@ function lineMark(d: MarkDraw, options: LineRendererOptions): JSX.Element {
     <VizLine
       viewId={d.viewId}
       data={data}
+      dots={options.dots}
       dateOrder={d.dateOrderOnFrame ? false : foldedDateOrder(d.frame, 'x')}
       dateField={dateField}
       valueField={valueField}
@@ -1089,7 +1088,7 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
  * the same defaults the single-mark renderers use, in one bag so a spec can be
  * handed straight to whichever mark the kind names.
  */
-export interface LayeredLayerSpec extends Pick<HistogramRendererOptions, 'highlightColor'>, Pick<ScatterRendererOptions, 'labelField'> {
+export interface LayeredLayerSpec extends Pick<HistogramRendererOptions, 'highlightColor'>, Pick<ScatterRendererOptions, 'labelField'>, Pick<LineRendererOptions, 'dots'> {
   /** The def's `chartKind`. A kind no frame can draw (map, network, heatmap, table) is REFUSED in words, never dropped. */
   readonly kind: string;
   /** point: the row field carrying a stable id. Default `'id'`. */

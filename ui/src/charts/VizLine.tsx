@@ -126,6 +126,7 @@
  * What a narrow slot cannot promise is WHICH slot a press lands in, and that
  * the chart says out loud (`crowdedMarksNote`) instead of pretending.
  */
+import { markerPoints, type LineDotOptions } from './lineDots/markers.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useMemo } from 'react';
@@ -205,7 +206,7 @@ export interface NumericLinePoint {
 /** One point of the line, on a date, on a number or in a category — discriminated on which it carries, never by a prop. */
 export type LinePoint = DatedLinePoint | BandLinePoint | NumericLinePoint;
 
-export interface VizLineProps {
+export interface VizLineProps extends LineDotOptions {
   /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   /** Authoritative folded reading, or false when the containing frame draws the note. Absent: original drawn date strings. */
@@ -919,28 +920,27 @@ export function VizLine(props: VizLineProps): JSX.Element {
         {/* the zero guide — furniture, edge to edge across the plot, under the series and over the axis;
             drawn by whoever draws this axis, so a layer under a merged guide draws none */}
         {zeroY !== undefined && 'at' in zeroY && <line className="vzf-zero" x1={pad.l} y1={zeroY.at} x2={width - pad.r} y2={zeroY.at} />}
-        {/* one path per RUN of adjacent points (a run of dates is one run; a band breaks at every empty slot —
-            `segmentsOf`) + a dot per point — the placeable points; see `placed` above. A run of one point draws
-            its dot and no path: a line needs two points. */}
-        {placed.map((s) => (
-          <g key={s.name ?? '__single__'} className="vzf-line-series">
-            {segmentsOf(s.points, adjacent)
-              .filter((segment) => segment.length > 1)
-              .map((segment) => (
-                <path
-                  key={`seg${segment[0]!.key}`}
-                  className="vzf-line-path"
-                  d={segment.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.at)},${y(p.mean)}`).join(' ')}
-                  stroke={seriesColor(s.name)}
-                />
+        {placed.map((s) => {
+          const runs = segmentsOf(s.points, adjacent);
+          return (
+            <g key={s.name ?? '__single__'} className="vzf-line-series">
+              {runs.filter((segment) => segment.length > 1)
+                .map((segment) => (
+                  <path
+                    key={`seg${segment[0]!.key}`}
+                    className="vzf-line-path"
+                    d={segment.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.at)},${y(p.mean)}`).join(' ')}
+                    stroke={seriesColor(s.name)}
+                  />
+                ))}
+              {markerPoints(props.dots, s.points, runs).map((p) => (
+                <circle key={p.key} className={`vzf-line-dot${outlineOf(p)}`} cx={xOf(p.at)} cy={y(p.mean)} r={3.5} fill={seriesColor(s.name)}>
+                  <title>{`${nameOf(p.key)}${s.name ? ' · ' + s.name : ''} · mean ${yLabel} ${Math.round(p.mean * 100) / 100} (${p.n} row${p.n === 1 ? '' : 's'})`}</title>
+                </circle>
               ))}
-            {s.points.map((p) => (
-              <circle key={p.key} className={`vzf-line-dot${outlineOf(p)}`} cx={xOf(p.at)} cy={y(p.mean)} r={3.5} fill={seriesColor(s.name)}>
-                <title>{`${nameOf(p.key)}${s.name ? ' · ' + s.name : ''} · mean ${yLabel} ${Math.round(p.mean * 100) / 100} (${p.n} row${p.n === 1 ? '' : 's'})`}</title>
-              </circle>
-            ))}
-          </g>
-        ))}
+            </g>
+          );
+        })}
         {/* the legend band above the plot — identity is never color-alone across ≥2 series */}
         {showLegend && (
           <g className="vzf-line-legend" aria-hidden="true">
