@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.9.0 — 2026-12-05
 
 - A host can set `brushAxis` to `y` on a scatter chart or point layer to select a numeric interval on its vertical axis. The default brush still selects on x.
 
