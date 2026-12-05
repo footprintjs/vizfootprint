@@ -3,7 +3,7 @@
  * be read over a table, used by every read that answers at a position: the
  * claim reader (`./claims/position.ts` · `standAt`), the overview's counts
  * (`selectedRowCount`, `analyses[].selectedRows`, `views[].rowCount`) and the
- * mark on `viewQuery` (`session.ts` · `rowsHere`).
+ * mark on `viewQuery` (`positionJudgement.ts` · `rowsHere`).
  *
  * A commit says which data version it was true of (`CommitRecord.data`) and,
  * for a growing source, which extent (`CommitRecord.extents`). Three answers:
