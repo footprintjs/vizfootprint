@@ -126,12 +126,13 @@
  * What a narrow slot cannot promise is WHICH slot a press lands in, and that
  * the chart says out loud (`crowdedMarksNote`) instead of pretending.
  */
+import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
-import { extentFor, pointerValue, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, epochOf, dayOf, dateOfEpoch, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, outsideNotes, declaredOn, bandOrder, bandWidth, bandCentre, slotsCovered, slotAt, noSlotsCoveredNote, valuesCovered, noValuesCoveredNote, crowdedMarksNote, padOnSide, type ChartDomain, type AxisSide, type RoundTick } from '../primitives/scales.js';
+import { extentFor, pointerValue, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, epochOf, dayOf, dateOfEpoch, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, type OutsideAsk, declaredOn, bandOrder, bandWidth, bandCentre, slotsCovered, slotAt, noSlotsCoveredNote, valuesCovered, noValuesCoveredNote, crowdedMarksNote, padOnSide, type ChartDomain, type AxisSide, type RoundTick } from '../primitives/scales.js';
 import { fitTick } from './tickFit.js';
 import { Axis, placeTicks, type AxisTick } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
@@ -645,7 +646,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // the WCAG floor they name), in its accessible name and in the picture, in the same register it says a
   // value is not drawn. A RUN takes none: its x is a continuum with no slots to crowd, and its own gesture
   // is the interval brush — so a dated line is byte-identical to the chart before this packet.
-  const crowded = band === undefined ? '' : crowdedMarksNote(slot);
+  const crowdWords = band === undefined ? '' : crowdedMarksNote(slot);
   // WHICH CURVE THE VALUE AXIS IS DRAWN ON (the x's is `xKind`, above).
   const yKind = props.domain?.transform?.y;
   // a mean the transform cannot place has NO position: it is left out of the picture AND out of the
@@ -876,12 +877,13 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // …and the words for a mean outside the extent the value axis was DECLARED on (`outsideNotes`, the one
   // owner) — counted off the means this chart PLACED, so one a logarithm already excluded is not said twice
   // …and for a position outside the span the x axis was given (a run of numbers or dates; a band has no span)
-  const outside = outsideNotes([
+  const outsideAxes: OutsideAsk[] = [
     ...(band === undefined
       ? [{ channel: 'x', given: props.domain?.x, values: positions.map((p) => p.at), noun: ['position', 'positions'] as const, ...(declaredOn(props.domain, 'x') ? {} : { undeclared: true as const }), ...(xKind === undefined ? {} : { kind: xKind }), ...(kind === 'numbers' ? {} : { format: dateOfEpoch }) }]
       : []),
     { channel: 'y', given: props.domain?.y, values: allMeans.map((p) => p.mean), ...(yKind === undefined ? {} : { kind: yKind }), ...(declaredOn(props.domain, 'y') ? {} : { undeclared: true as const }) },
-  ]);
+  ];
+  const { outside, crowded, report } = useMarkWarnings(outsideAxes, crowdWords);
 
   // one answer, read by path, dot and legend swatch alike: the series' colour where the chart is split, `markInk` where it is not
   const seriesColor = (name: string | undefined): string => (colorOf ? colorOf(name) : markInk);
@@ -991,6 +993,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
           </text>
         ))}
         {target.mark}
+        {report}
       </svg>
       <EncodingPicker
         open={pickerChannel !== null}

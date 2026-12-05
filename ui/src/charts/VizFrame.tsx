@@ -57,6 +57,7 @@
  * and the alternative is six charts that can only be drawn inside a frame.
  * The pointer law that follows is in styles.css at `.vzf-frame-layer`.
  */
+import { FrameWarnings, MarkWarningLayer } from './frameWarnings/WarningList.js';
 import { frameTarget, frameTargetFormat } from './frameTarget.js';
 import { dateOrderLayout, DateOrderNotes, DateOrderRefusal, type DateOrderNote } from '../dateOrder/index.js';
 import { fitTick } from './tickFit.js';
@@ -515,13 +516,8 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
   const name = props.ariaLabel ?? `${String(layers.length)} layers on one frame`;
   if (dateLayout.height > 0 && plot.bottom - plot.top < 40) return <DateOrderRefusal words={dateWords.map(note => note.full)} />;
   return (
-    <div
-      className={`vzf-frame${props.className === undefined ? '' : ' ' + props.className}`}
-      style={{ position: 'relative', width, height }}
-      role="group"
-      aria-label={(words === undefined ? name : `${name} — ${words}`) + zeroGuideNotes(zeroes.x, zeroes.y).map((note) => ` — ${note}`).join('') + dateWords.map(note => ` — ${note.full}`).join('')}
-      data-vzf="frame"
-    >
+    <FrameWarnings layers={layers} width={width} height={height} className={props.className}
+      label={(words === undefined ? name : `${name} — ${words}`) + zeroGuideNotes(zeroes.x, zeroes.y).map((note) => ` — ${note}`).join('') + dateWords.map(note => ` — ${note.full}`).join('')}>
       {frameGuide ? <FrameGuide frame={props} plot={plot} width={width} height={height} floor={floor} zeroes={zeroes} /> : null}
       <FrameYFormat.Provider value={formatY}>{layers.map((layer, i) => {
         const decided = guides[i]!;
@@ -536,7 +532,9 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
             data-layer={layer.layerId}
             style={{ position: 'absolute', left: box.left, top: box.top, width: box.width, height: box.height }}
           >
-            {layer.render({ width: box.width, height: box.height, domain: domainFor(layer), ...decided })}
+            <MarkWarningLayer layer={layer.layerId}>
+              {layer.render({ width: box.width, height: box.height, domain: domainFor(layer), ...decided })}
+            </MarkWarningLayer>
           </div>
         );
       })}</FrameYFormat.Provider>
@@ -548,6 +546,6 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
           {words}
         </p>
       )}
-    </div>
+    </FrameWarnings>
   );
 }

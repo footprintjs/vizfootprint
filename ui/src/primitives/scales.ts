@@ -95,6 +95,8 @@ const DATE_RANGE_MS = 8.64e15;
  */
 export function dateOfEpoch(epoch: number): string {
   if (!(Math.abs(epoch) <= DATE_RANGE_MS)) return String(epoch);
+  // Date clips fractional milliseconds even though the scale draws their exact positions.
+  if (!Number.isInteger(epoch)) return `${epoch} ms from 1970-01-01 00:00 UTC`;
   const iso = new Date(epoch).toISOString();
   return iso.endsWith('T00:00:00.000Z') ? dayOf(iso) : iso;
 }

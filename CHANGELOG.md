@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A mounted layered frame shows one visible and accessible list of outside-axis and crowded-mark warnings. Matching warnings name every contributing layer. Different counts or bounds keep separate entries.
+
 ## 4.2.0 — 2026-12-05
 
 - Scatter charts and point layers can use `labelField` to show names beside dots. Named points keep their accessible names and tooltips when their captions cannot fit.

@@ -90,7 +90,7 @@ describe('paint order and the pointer', () => {
     expect(container.querySelector('[data-layer="under"]')?.className).toContain('vzf-frame-base');
     expect(container.querySelector('[data-layer="over"]')?.className).toContain('vzf-frame-over');
     // the guide is painted BENEATH the marks: it comes first in the one box
-    expect(container.querySelector('.vzf-frame')?.firstElementChild?.classList.contains('vzf-frame-guide')).toBe(true);
+    expect(container.querySelector('.vzf-frame-plot')?.firstElementChild?.classList.contains('vzf-frame-guide')).toBe(true);
   });
 });
 
