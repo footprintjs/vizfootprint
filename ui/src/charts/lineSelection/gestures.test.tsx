@@ -27,7 +27,7 @@ it('a canceled press never selects a series and a later release cannot complete 
   const emit = vi.fn();
   const { container } = render(<VizLine selectSeries encoding={encoding} data={points} onEmit={emit} />);
   const svg = container.querySelector('svg')!;
-  const dot = container.querySelector('[aria-label="Select series false"] circle')!;
+  const dot = container.querySelector('.vzf-line-series[data-vzf-series="false"] circle')!;
   pointer(dot, 'pointerdown', 150); pointer(svg, 'pointercancel', 150); pointer(svg, 'pointerup', 150);
   expect(emit).not.toHaveBeenCalled();
   pointer(dot, 'pointerdown', 85); pointer(svg, 'pointerup', 550);

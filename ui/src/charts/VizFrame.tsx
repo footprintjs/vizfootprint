@@ -53,6 +53,7 @@
  * The pointer law that follows is in styles.css at `.vzf-frame-layer`.
  */
 import { frameKeys } from './lineLegend/FrameKeys.js';
+import { FrameLegendActions } from './lineSelection/controls.js';
 import type { FrameSeriesKey } from './lineLegend/frameKey.js';
 import { FrameWarnings, MarkWarningLayer } from './frameWarnings/WarningList.js';
 import { frameTarget, frameTargetFormat } from './frameTarget.js';
@@ -533,7 +534,9 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
             style={{ position: 'absolute', left: box.left, top: box.top, width: box.width, height: box.height }}
           >
             <MarkWarningLayer layer={layer.layerId}>
-              {layer.render({ width: box.width, height: box.height, domain: domainFor(layer), ...decided })}
+              <FrameLegendActions.Provider value={layer.seriesKey?.actions}>
+                {layer.render({ width: box.width, height: box.height, domain: domainFor(layer), ...decided })}
+              </FrameLegendActions.Provider>
             </MarkWarningLayer>
           </div>
         );

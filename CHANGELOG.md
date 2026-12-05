@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- With series selection enabled, a displayed line legend selects its series by click or keyboard.
+
 ## 4.8.0 — 2026-12-05
 
 - Hosts can opt separate stock line views into one inferred quantitative x scale. Each view retains its own guide and interactions.
