@@ -2,9 +2,11 @@
 
 ## Unreleased
 
-- With series selection enabled, a displayed line legend selects its series by click or keyboard.
-
 - A host can set `brushAxis` to `y` on a scatter chart or point layer to select a numeric interval on its vertical axis. The default brush still selects on x.
+
+## 4.8.1 — 2026-12-05
+
+- With series selection enabled, a displayed line legend selects its series by click or keyboard.
 
 ## 4.8.0 — 2026-12-05
 
