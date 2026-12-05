@@ -42,7 +42,7 @@ import type { RenderSelection } from '../contract/types.js';
 import { clickEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { slotValue } from '../primitives/slotValues.js';
 import { useBrightPredicate, selectedSet, inSet, markClass, dimClass } from '../primitives/useSelection.js';
-import { sortRows } from './VizTable/sortRows.js';
+import { missingSortField, sortRows } from './VizTable/sortRows.js';
 import { useTableSort, type TableSortState } from './VizTable/useTableSort.js';
 
 export type { SortDirection, TableSortState } from './VizTable/useTableSort.js';
@@ -107,7 +107,12 @@ export function VizTable(props: VizTableProps): JSX.Element {
   const set = selectedSet(props.selected, selection);
   const keep = useBrightPredicate(selection);
 
-  const { sort, cycle } = useTableSort(props.sort, props.onSortChange, props.settledSortRequests);
+  const savedField = props.sort?.field;
+  const missingField = useMemo(() => missingSortField(data, savedField), [data, savedField]);
+  const sortNotice = props.sortNotice ?? (missingField
+    ? 'The supplied rows do not carry the saved sort field. Rows are shown in the supplied order.'
+    : undefined);
+  const { sort, cycle } = useTableSort(missingField ? null : props.sort, props.onSortChange, props.settledSortRequests);
   const sortNoticeId = useId();
   const sorted = useMemo(() => sortRows(data, sort), [data, sort]);
   const visibleCount = keep ? data.filter(keep).length : data.length;
@@ -143,7 +148,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
       style={{ width, height }}
       data-vzf-chart="table"
     >
-      {props.sortNotice && <p role="status" id={sortNoticeId}>{props.sortNotice}</p>}
+      {sortNotice && <p role="status" id={sortNoticeId}>{sortNotice}</p>}
       {data.length === 0 ? (
         <div className="vzf-empty" role="status">
           no rows to show
@@ -158,7 +163,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
           <div className="vzf-table-scroll" style={{ maxHeight: height }}>
             <table
               className="vzf-table"
-              aria-describedby={props.sortNotice ? sortNoticeId : undefined}
+              aria-describedby={sortNotice ? sortNoticeId : undefined}
               aria-label={props.ariaLabel ?? (cycle
                 ? `view ${viewId}: sortable rows — click a header to sort, click a row to select`
                 : `view ${viewId}: rows — click a row to select`)}
