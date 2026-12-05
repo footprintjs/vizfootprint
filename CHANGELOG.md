@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.4.0 — 2026-12-05
 
 - Line charts can show dots at the ends of each continuous run, hide all dots, or keep the default dot at every plotted point.
 
