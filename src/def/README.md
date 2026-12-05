@@ -981,6 +981,10 @@ Both builders accept an inline `Uint8Array` from another frame. For a subarray, 
 | `series.ts` | the long-form series contract |
 | `recordIds.ts` | the id counters |
 
+For a growing table, refresh compares the previously landed rows in order. For example, a reading with `{ unit: "mm", samples: [2, 4] }` can put `samples` first and still append a row. Changing the samples to `[4, 2]` refuses the refresh and leaves the landed rows in place. An omitted field and a field set to `undefined` count as absent. An explicit `null`, `NaN` and either infinity are distinct values.
+
+This comparison covers only the rows that have landed. The source supplies their keys and chooses the order of future rows.
+
 ## The revision (4.0.0)
 
 For a source-backed table, the revision covers only its declaration, including its carrier and locator. Rows returned by the adapter never enter the definition revision. A host can rebuild the same declaration after the rows change and see the new source version under the same revision. [Host adapter example](../source/README.md#a-host-owned-carrier)
