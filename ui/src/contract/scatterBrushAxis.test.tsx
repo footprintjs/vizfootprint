@@ -52,7 +52,7 @@ it.each([
     const svg = el.querySelector<SVGSVGElement>('svg.vzf-scatter')!;
     // A layer may be letterboxed. Its actual SVG transform maps clientY to chart units.
     if (layered) Object.defineProperty(svg, 'getScreenCTM', { value: () => ({
-      inverse: () => ({ transformPoint: ({ y }: { y: number }) => ({ y: (y - 40) / 2 }) }),
+      inverse: () => ({ b: 0, d: 0.5, f: -20 }),
     }) });
     if (reverse && axis === 'y') vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue({
       left: 0, top: 40, width: 800, height: 600,

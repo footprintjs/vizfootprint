@@ -6,12 +6,18 @@ export interface BrushRange { start: number; span: number }
 
 export function brushPosition(axis: BrushAxis, event: PointerEvent<SVGSVGElement>, extent: number): number {
   const svg = event.currentTarget;
-  const rect = svg.getBoundingClientRect();
-  if (axis === 'x') return (event.clientX - rect.left) * (extent / (rect.width || extent));
-  // A letterboxed SVG's visible plot can be shorter than its CSS box.
+  if (axis === 'x') {
+    const rect = svg.getBoundingClientRect();
+    return (event.clientX - rect.left) * (extent / (rect.width || extent));
+  }
+  // Use the y row of the screen-to-SVG transform, including rotation and letterboxing.
   const matrix = svg.getScreenCTM?.();
-  return matrix ? matrix.inverse().transformPoint({ x: event.clientX, y: event.clientY }).y
-    : (event.clientY - rect.top) * (extent / (rect.height || extent));
+  if (matrix) {
+    const { b, d, f } = matrix.inverse();
+    return b * event.clientX + d * event.clientY + f;
+  }
+  const rect = svg.getBoundingClientRect();
+  return (event.clientY - rect.top) * (extent / (rect.height || extent));
 }
 
 /** The measured span on one axis covers the plot along the other. */
