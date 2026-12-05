@@ -40,6 +40,7 @@ export function mapClaimCheck(raw: unknown): ClaimCheckView | undefined {
     ...(typeof x.recorded === 'number' && Number.isSafeInteger(x.recorded) && x.recorded >= 0 ? { recorded: x.recorded } : {}),
     ...(typeof x.at === 'string' ? { at: x.at } : {}),
     ...(reason !== undefined ? { reason } : {}),
+    ...(status === 'not-checked' && x.reason !== undefined && reason === undefined && { reasonUnstated: true as const }),
   };
 }
 

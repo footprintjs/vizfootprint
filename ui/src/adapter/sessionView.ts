@@ -88,7 +88,7 @@ import { mapCompareResult, type RawCompareResult } from './compareView.js';
 import { mapServedRefs } from './proseRefs.js';
 import { activePath, pathToRoot, stepBackTarget, stepForwardTarget } from './stepNav.js';
 import { own, reachesOf, releasedOf, rowCountOf } from './linkedView.js';
-import { notJudgedOf } from './notJudged.js';
+import { guardReasonOf, notJudgedOf } from './notJudged.js';
 import type { NavigateViewState } from '../contract/types.js';
 // the sheet's arrangement grammar has ONE owner (`../sheet/README.md`); this door
 // spells nothing out for itself, so the act and the read can never disagree
@@ -429,6 +429,7 @@ interface StatePieces {
   head: string | null;
   viewingPast: boolean;
   notJudged?: readonly NotJudgedView[];
+  notJudgedReports?: SessionViewState['notJudgedReports'];
   cursorTests: number;
   ledgerBase: Omit<LedgerView, 'cursorTests' | 'honesty'>;
   gaps: GapView[];
@@ -502,6 +503,7 @@ function finalize(p: StatePieces): SessionViewState {
     activePathIds,
     viewingPast: p.viewingPast,
     ...(p.notJudged !== undefined ? { notJudged: p.notJudged } : {}),
+    ...(p.notJudgedReports !== undefined && { notJudgedReports: p.notJudgedReports }),
     ledger,
     gaps: p.gaps,
     readiness: p.readiness,
@@ -1136,7 +1138,6 @@ export function mapSaved(list: readonly unknown[] | undefined): SavedSelectionVi
     }];
   });
 }
-const GUARD_REASONS: ReadonlySet<unknown> = new Set(['data-replaced', 'version-unknown', 'version-incomparable', 'count-refused']);
 function mapReadiness(analyses: readonly unknown[] | undefined): ReadinessView[] {
   return (analyses ?? []).map((a) => {
     const o = a as ReadinessView & { missingColumns?: readonly string[] };
@@ -1151,7 +1152,7 @@ function mapReadiness(analyses: readonly unknown[] | undefined): ReadinessView[]
       selectedRows: o.selectedRows,
       minPoints: o.minPoints,
       // a reason this build does not know still says the guard was not judged: never a bare `blocked:`
-      ...(guard === undefined ? {} : { guardNotJudged: GUARD_REASONS.has(guard) ? (guard as ReadinessView['guardNotJudged']) : 'unstated' }),
+      ...(guard === undefined ? {} : { guardNotJudged: guardReasonOf(guard) }),
     };
   });
 }

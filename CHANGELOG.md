@@ -4,6 +4,8 @@
 
 - Content-name refusals now print DEL and C1 controls in caller text as visible escapes, such as `\u007f`. Linked-note and agent refusals use the same escaping rule.
 
+- Behind the head, the time bar now names a table even when a newer session supplies an unfamiliar reason its count was not judged. The banner, compact mark, analysis readiness and cited phrase use “reason not stated” for unfamiliar reasons. The adapter keeps the three known reasons in `notJudged`. When a response includes an unfamiliar reason, `notJudgedReports` supplies the complete list in wire order.
+
 ## 4.0.0 — 2026-12-04
 
 - Breaking: an offer’s `asOf` now carries its cursor, for example `o-root` on an empty dashboard or `o-s7` at commit `s7`. Read a fresh offer from `whats_here` before acting with a saved 3.x stamp. Saving a bookmark leaves the offer current. Moving the cursor makes it stale until the cursor returns. The stamp grants no permission. The `vizfootprint/source` exports `fnv1a`, `fnv1aBytes`, `fnv1aFold` and `Fnv1aFold` are retired. Use the content-name functions on `vizfootprint/def` to verify content. Identifying its supplier requires separate evidence. Earlier Unreleased examples for answer and revision names measured replies before this cursor spelling changed. The [overview budget guide](src/agent/overviewBudget/README.md#reply-sizes-with-cursor-offers) gives the final tested sizes for the same fixtures.

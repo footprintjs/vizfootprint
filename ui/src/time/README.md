@@ -10,13 +10,12 @@
 | door | `useTimeTravel.ts` · `TimeTravel`, `useTimeTravel`, `timeTravelOf` | `TimeTravel` is the interface: a model, `viewingPast` and five actions, each handing back what the session said. `useTimeTravel(view)` is the adapter that fills it from a session view. |
 | component | `TimeTravelBar.tsx` | Draws the model. It imports no rule and derives nothing from the log. |
 
-Where a table the counts read was replaced since the position the cursor
-stands on, or the record names no version for it, the session says so (`SessionViewState.notJudged`, `../adapter/README.md`), and the
-place that already says "viewing the past" says that too: the banner and the
-compact mark's hover and screen-reader text add one sentence per table
-(`notJudgedWords.ts` · `notJudgedSentence`), e.g. *The data in "sales" was
-replaced since this point: the charts show today's rows.* With nothing listed
-they read exactly as before. `useTimeTravel` carries the list as `notJudged`.
+Behind the head, the banner and compact mark name each table whose count the
+session could not judge. The mark includes the same words on hover and in its
+screen-reader text. For an unfamiliar reason it says, for example, *Rows in
+"sales" are not judged here: reason not stated.* With no entry the bar shows
+the ordinary past-position message. `useTimeTravel` carries the adapter's
+known list and optional complete list straight to the bar.
 
 Why: a consumer can keep the data logic and draw their own bar, or keep the bar
 and feed it from their own store. Before this split the bar worked out the
