@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.2.0 — 2026-12-05
 
 - Scatter charts and point layers can use `labelField` to show names beside dots. Named points keep their accessible names and tooltips when their captions cannot fit.
 
