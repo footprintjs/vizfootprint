@@ -22,7 +22,6 @@ import { chromium } from 'playwright-core';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 
-/** Pinned browser build (playwright chromium_headless_shell rev 1208). */
 // The headless shell playwright-core installed for ITS OWN version (`npx playwright install
 // chromium-headless-shell`) — never a hand-typed build number, which rots the moment the
 // dependency moves. Override with VZF_CHROME when a machine keeps Chrome elsewhere.
@@ -126,11 +125,8 @@ async function runDetectorControl(browser) {
   }
 }
 
-/**
- * Full X4 bench: `reps` interleaved (nolog, log) pairs, aggregated summary.
- * Interleaving cancels warm-up / thermal drift between the two arms.
- */
-export async function runX4({ reps = 3, rows = 100_000, frames = 180, seed = 42 } = {}) {
+/** One browser and one watchdog for all interleaved gestures. Each gesture still opens a fresh page. */
+export async function openX4(gestures) {
   const bundle = await buildPageBundle();
 
   const browser = await chromium.launch({
@@ -151,36 +147,49 @@ export async function runX4({ reps = 3, rows = 100_000, frames = 180, seed = 42 
         /* already dead */
       }
     },
-    reps * 2 * perRunBudgetMs,
+    gestures * perRunBudgetMs,
   );
   if (typeof deadline.unref === 'function') deadline.unref();
 
-  /** @type {any[]} */
+  return {
+    detectorControl: () => runDetectorControl(browser),
+    gesture: config => runOnce(browser, bundle, config),
+    async close() {
+      clearTimeout(deadline);
+      // close() with a safety net: if the renderer wedged, SIGKILL after 5s.
+      const closeKill = setTimeout(() => {
+        try {
+          browser.process()?.kill('SIGKILL');
+        } catch {
+          /* already dead */
+        }
+      }, 5_000);
+      if (typeof closeKill.unref === 'function') closeKill.unref();
+      await browser.close().catch(() => {});
+      clearTimeout(closeKill);
+    },
+  };
+}
+
+/** Full X4 CLI run with the same detector, gesture order and aggregate as the test. */
+export async function runX4({ reps = 3, rows = 100_000, frames = 180, seed = 42 } = {}) {
+  const bench = await openX4(reps * 2);
   const runs = [];
-  let detectorControl;
   try {
-    detectorControl = await runDetectorControl(browser);
+    const detectorControl = await bench.detectorControl();
     for (let rep = 0; rep < reps; rep++) {
-      for (const mode of /** @type {const} */ (['nolog', 'log'])) {
-        const result = await runOnce(browser, bundle, { mode, rows, frames, seed });
+      for (const mode of ['nolog', 'log']) {
+        const result = await bench.gesture({ mode, rows, frames, seed });
         runs.push({ rep, ...result });
       }
     }
+    return summarizeX4(runs, detectorControl);
   } finally {
-    clearTimeout(deadline);
-    // close() with a safety net: if the renderer wedged, SIGKILL after 5s.
-    const closeKill = setTimeout(() => {
-      try {
-        browser.process()?.kill('SIGKILL');
-      } catch {
-        /* already dead */
-      }
-    }, 5_000);
-    if (typeof closeKill.unref === 'function') closeKill.unref();
-    await browser.close().catch(() => {});
-    clearTimeout(closeKill);
+    await bench.close();
   }
+}
 
+export function summarizeX4(runs, detectorControl) {
   const byMode = (m) => runs.filter((r) => r.mode === m);
   const agg = (m) => {
     const rs = byMode(m);
