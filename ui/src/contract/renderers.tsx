@@ -79,7 +79,8 @@ import { barMark, type BarRendererOptions } from './barMark.js';
 import { histogramMark, type HistogramRendererOptions } from './histogramMark.js';
 import { namedField } from '../charts/share/index.js';
 import { lineData } from './lineData.js';
-import { framedLineKey } from '../charts/lineLegend/frameKey.js';
+import { framedLineKey, type FrameSeriesKey } from '../charts/lineLegend/frameKey.js';
+import { lineSeriesControls } from '../charts/lineSelection/controls.js';
 import { foldedDateOrder, frameDateOrderNotes } from '../dateOrder/index.js';
 import { stackSpan } from '../frameSpan/index.js';
 import { bandOrder, countSpan, epochOf, type ChartDomain, type AxisSide, type ScaleKind } from '../primitives/scales.js';
@@ -2117,11 +2118,19 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
         <VizFrame
           layers={framed.map((f) => {
             const domain = layerDomain(f, framed, frame, categories, frameDraws);
-            const legend = f.kind === 'line' ? f.spec.legend : undefined;
-            // A one-series line can omit its key beside a split line. Both use their bound x scale.
+            const selection = f.layer.selection ?? state.selection;
+            const callbacks = handshake.layers?.[f.layer.layerId] ?? handshake.callbacks;
+            // Use this layer's bound scale, typed data and address for both its key and marks.
             const input = f.kind === 'line' ? lineData({ ...f.layer, domain }, xBinding(f, frame)?.scale) : undefined;
+            let seriesKey: FrameSeriesKey | undefined;
+            if (input && f.spec.legend && f.spec.legend.length > 0) {
+              const key = framedLineKey(input.data, f.spec.legend, f.spec.colorOf);
+              seriesKey = f.spec.selectSeries
+                ? { ...key, actions: lineSeriesControls(f.layer.encodings.color, input.data, selection, callbacks.emit).legendActions(key.names) }
+                : key;
+            }
             return {
-              seriesKey: input && legend && legend.length > 0 ? framedLineKey(input.data, legend, f.spec.colorOf) : undefined,
+              seriesKey,
               layerId: f.layer.layerId,
               kind: f.kind,
               // its own y (an independent or per-layer y it binds) takes an edge on a two-axis frame — the frame picks which
@@ -2133,11 +2142,11 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
                   rows: f.layer.rows,
                   encodings: f.layer.encodings,
                   // the fold at THIS layer's address (1.8); the frame's one fold where the host pushed none (1.7)
-                  selection: f.layer.selection ?? state.selection,
+                  selection,
                   width: draw.width,
                   height: draw.height,
                   // the LAYER speaks whenever it has a bundle; with none the view speaks and the address is lost, not the gesture
-                  callbacks: handshake.layers?.[f.layer.layerId] ?? handshake.callbacks,
+                  callbacks,
                   // ONLY what THIS layer binds — never the frame's whole fold (`draw.domain`), because
                   // an axis a layer never declared is not its axis: a bar that binds no y keeps its own
                   // count ceiling rather than taking somebody else's value span as its height

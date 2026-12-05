@@ -4,9 +4,9 @@ const LEGEND_CHAR = 6.4;
 const LEGEND_GAP = 14;
 
 /** Lay the legend's names out in rows that fit `maxWidth`, left to right; one name alone on a row may exceed it (never dropped). */
-export function layoutLegend(names: readonly string[], maxWidth: number): { readonly items: readonly { readonly x: number; readonly row: number }[]; readonly height: number } {
+export function layoutLegend(names: readonly string[], maxWidth: number): { readonly items: readonly { readonly x: number; readonly row: number; readonly width: number }[]; readonly height: number } {
   if (names.length === 0) return { items: [], height: 0 };
-  const items: { x: number; row: number }[] = [];
+  const items: { x: number; row: number; width: number }[] = [];
   let x = 0;
   let row = 0;
   for (const name of names) {
@@ -15,7 +15,7 @@ export function layoutLegend(names: readonly string[], maxWidth: number): { read
       x = 0;
       row++;
     }
-    items.push({ x, row });
+    items.push({ x, row, width: w });
     x += w + LEGEND_GAP;
   }
   return { items, height: (row + 1) * LEGEND_ROW + 4 };

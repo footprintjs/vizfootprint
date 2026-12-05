@@ -1,9 +1,11 @@
 import { runPositionOf, type LinePoint } from '../VizLine.js';
 import { listedNames, type SeriesColor } from './series.js';
+import type { SeriesAction } from '../lineSelection/controls.js';
 
 export interface FrameSeriesKey {
   readonly names: readonly string[];
   readonly colorOf?: SeriesColor;
+  readonly actions?: ReadonlyMap<string, SeriesAction>;
 }
 
 /** The stock renderer has already normalized each x to a band slot or a native run point. */
