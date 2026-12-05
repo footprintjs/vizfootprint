@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.8.0 — 2026-12-05
 
 - Hosts can opt separate stock line views into one inferred quantitative x scale. Each view retains its own guide and interactions.
 
