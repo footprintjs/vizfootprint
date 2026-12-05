@@ -258,7 +258,7 @@ function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Element {
 
 // ── line ───────────────────────────────────────────────────────────────────────
 
-export interface LineRendererOptions extends Pick<VizLineProps, 'colorOf' | 'dots' | 'legend' | 'endLabels'> {}
+export interface LineRendererOptions extends Pick<VizLineProps, 'colorOf' | 'dots' | 'legend' | 'selectSeries' | 'endLabels'> {}
 
 /**
  * Time brush on x · axis re-encode requests. The HOST passes rows already
@@ -284,7 +284,7 @@ export function lineRenderer(options: LineRendererOptions = {}): Renderer {
     capabilities: {
       canBrush: true,
       canPointSelect: true, // on a BAND: a tap selects the slot under the pointer (the reachability law)
-      canHighlight: false,
+      canHighlight: options.selectSeries === true,
       canReencode: true,
       canPanZoom: false,
       emissionKinds: ['interval', 'match', 'point'],
@@ -339,6 +339,8 @@ function lineMark(d: MarkDraw, options: LineRendererOptions, input?: ReturnType<
       data={data}
       dots={options.dots}
       legend={options.legend}
+      selectSeries={options.selectSeries}
+      encoding={options.selectSeries ? d.encodings : undefined}
       endLabels={options.endLabels}
       dateOrder={d.dateOrderOnFrame ? false : foldedDateOrder(d.frame, 'x')}
       dateField={dateField}
@@ -1064,7 +1066,7 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
  * the same defaults the single-mark renderers use, in one bag so a spec can be
  * handed straight to whichever mark the kind names.
  */
-export interface LayeredLayerSpec extends Pick<HistogramRendererOptions, 'highlightColor'>, Pick<ScatterRendererOptions, 'labelField'>, Pick<LineRendererOptions, 'dots' | 'legend' | 'endLabels'> {
+export interface LayeredLayerSpec extends Pick<HistogramRendererOptions, 'highlightColor'>, Pick<ScatterRendererOptions, 'labelField'>, Pick<LineRendererOptions, 'dots' | 'legend' | 'selectSeries' | 'endLabels'> {
   /** The def's `chartKind`. A kind no frame can draw (map, network, heatmap, table) is REFUSED in words, never dropped. */
   readonly kind: string;
   /** point: the row field carrying a stable id. Default `'id'`. */
@@ -1219,7 +1221,11 @@ function frameCapabilities(options: LayeredRendererOptions): RendererCapabilitie
   return {
     canBrush: marks.some((m) => MARK_CAPABILITIES[m.kind].brush),
     canPointSelect: marks.some((m) => MARK_CAPABILITIES[m.kind].point),
-    canHighlight: marks.some((m) => (m.kind === 'bar' || m.kind === 'histogram' ? namedField(m.spec.highlightCountField) !== undefined : MARK_CAPABILITIES[m.kind].highlight)),
+    canHighlight: marks.some(({ kind, spec }) => {
+      if (kind === 'bar' || kind === 'histogram') return namedField(spec.highlightCountField) !== undefined;
+      if (kind === 'line') return spec.selectSeries === true;
+      return MARK_CAPABILITIES[kind].highlight;
+    }),
     canReencode: false, // the merged guide's labels are TEXT: a click would have to ask WHICH layer to re-encode
     canPanZoom: false,
     // which layer emits which kind is the layer's own business, and the host reads it off the commit's address

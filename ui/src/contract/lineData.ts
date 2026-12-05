@@ -28,10 +28,11 @@ export function lineData(d: Pick<MarkDraw, 'rows' | 'encodings' | 'domain'>, sca
     if (onBand) return { category: String(v), cell: v };
     return onNumber(v) ? { at: xNumber(v) } : { date: String(v), cell: v };
   };
-  const data = d.rows.map((r) => ({
-    ...xOf(r),
-    value: num(r[valueField]),
-    series: seriesField !== undefined ? String(r[seriesField]) : undefined,
-  }));
+  const data = d.rows.map((r) => {
+    const point = { ...xOf(r), value: num(r[valueField]) };
+    if (seriesField === undefined) return { ...point, series: undefined };
+    const cell = r[seriesField];
+    return { ...point, series: String(cell), seriesValue: cell };
+  });
   return { dateField, valueField, data };
 }
