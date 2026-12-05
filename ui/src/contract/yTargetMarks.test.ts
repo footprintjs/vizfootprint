@@ -33,7 +33,10 @@ it.each(['bar', 'boxplot', 'histogram', 'line'] as const)('%s keeps the ordinary
   const svg = el.querySelector('svg[aria-label]')!;
   const guide = svg.querySelector('.vzf-y-target')!;
   expect(Number(guide.querySelector('line')!.getAttribute('y1'))).toBe(Number(guide.getAttribute('height')) / 2);
-  expect(svg.getAttribute('aria-label')).toContain('Goal: 2');
+  const visible = svg.querySelector('.vzf-y-target-label')!;
+  expect(visible.textContent).toBe('Goal: 2');
+  expect((visible as SVGElement).style.pointerEvents).toBe('none');
+  expect(svg.getAttribute('aria-label')).toContain(visible.textContent);
   if (kind === 'histogram') {
     const bin = svg.querySelectorAll('.vzf-histbar')[1]!;
     const ruleY = Number(guide.getAttribute('y')) + Number(guide.querySelector('line')!.getAttribute('y1'));

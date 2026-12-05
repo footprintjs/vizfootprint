@@ -82,6 +82,7 @@ import { lineCellIsNumber } from '../primitives/lineCell.js';
 import { foldedDateOrder, frameDateOrderNotes } from '../dateOrder/index.js';
 import { stackSpan } from '../frameSpan/index.js';
 import { bandOrder, countSpan, epochOf, type ChartDomain, type AxisSide, type ScaleKind } from '../primitives/scales.js';
+import { withYTarget } from '../primitives/yTarget.js';
 import { targetScaleRefusal } from './yTarget.js';
 import { VizFrame, COUNT_KINDS, isFrameChartKind, type FrameAxis, type FrameChartKind } from '../charts/VizFrame.js';
 import { VizScatter } from '../charts/VizScatter.js';
@@ -1503,7 +1504,10 @@ function sharedYReaders(framed: readonly FramedLayer[], frame: Readonly<Record<s
  */
 function sharedYSpan(framed: readonly FramedLayer[], frame: Readonly<Record<string, ResolvedChannel>> | undefined, span: readonly [number, number] | undefined): readonly [number, number] | undefined {
   if (span === undefined) return undefined;
-  return sharedYReaders(framed, frame).count === undefined ? span : countSpan(span, span);
+  const count = sharedYReaders(framed, frame).count !== undefined;
+  const y = frame?.y;
+  const extent = count ? countSpan(span, span) : span;
+  return y?.mode === 'shared' && y.bounds === undefined ? withYTarget(extent, y.target, count ? 'count' : y.transform) : extent;
 }
 
 /**
@@ -1904,7 +1908,8 @@ function frameChartDomain(framed: readonly FramedLayer[], frame: Readonly<Record
   // the raw fold: the guide widens it by the count's rule itself (`VizFrame.tsx · drawnSpan`). For the
   // layers that bind this y that is the span `sharedYSpan` hands them (a count that binds no y beside
   // them is refused, `countOffAxisRefusal`)
-  const y = spanOf(on('y'));
+  const rawY = spanOf(on('y'));
+  const y = frame?.y?.target === undefined ? rawY : sharedYSpan(framed, frame, rawY);
   const onAxis = (axis: 'x' | 'y'): readonly string[] => axisChannels(framed, axis);
   return { ...(frame?.y?.target === undefined ? {} : { yTarget: frame.y.target }), ...(x === undefined ? {} : { x }), ...(y === undefined ? {} : { y }), ...(categories === undefined ? {} : { categories }), ...transformAsk(frame, onAxis), ...zeroGuideAsk(frame, onAxis) };
 }

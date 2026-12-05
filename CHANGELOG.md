@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Frames now use the definition’s y-target rules. A named layer on a shared y scale is refused with guidance to omit the layer ID. Histogram bins and references use one count scale.
+- Numeric y targets now show their label and value in the owning axis’s units. Automatic axes include valid targets. A target beyond fixed bounds is identified visibly and in the chart’s accessible name.
+
+- Frames now use the definition’s y-target rules. A named layer on a shared y scale is refused with guidance to omit the layer ID. Histogram bins and references use one count scale. The new `yTargetOwner` helper in `vizfootprint/def` identifies the layer that owns a y target or explains why the reference cannot be assigned.
 - Finished link graphs can be frozen through deeply nested plain records and arrays without exhausting the JavaScript call stack. Definitions and host locators use the same traversal and retain their existing validation limits and refusal paths.
 
 - Internal: session position reads and linked-view row counts now share their table judgements through dedicated session modules. Existing saved records keep their count and version behaviour.

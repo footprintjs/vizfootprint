@@ -24,7 +24,7 @@
  * `AxisLabel`/`useReencodePicker` (the re-encode seam) — the same pieces a
  * consumer-built chart gets.
  */
-import { drawYTarget } from '../primitives/yTarget.js';
+import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderRow, RenderSelection } from '../contract/types.js';
@@ -143,6 +143,7 @@ export interface VizScatterProps {
 export const PAD = { l: 52, r: 18, t: 18, b: 44 };
 
 export function VizScatter(props: VizScatterProps): JSX.Element {
+  const frameFormat = useFrameYFormat();
   const {
     viewId = 'scatter',
     data,
@@ -189,7 +190,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   const pad = padOnSide(PAD, props.axisSide);
   const [xlo, xhi] = domainOr(props.domain?.x, roomyExtent(drawable, (d) => d.x, xKind), xKind);
   const x = scaleFor(xKind)(xlo, xhi, pad.l, width - pad.r);
-  const [ylo, yhi] = domainOr(props.domain?.y, roomyExtent(drawable, (d) => d.y, yKind), yKind);
+  const [ylo, yhi] = domainOr(props.domain?.y, withYTarget(roomyExtent(drawable, (d) => d.y, yKind), props.domain?.yTarget, yKind), yKind);
   const y = scaleFor(yKind)(ylo, yhi, height - pad.b, pad.t);
   const axes = props.axes ?? true;
   // WHICH AXES THIS CHART DRAWS: both (`true`), neither (`false` — the frame's merged guide), or its y
@@ -260,7 +261,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     { channel: 'y', given: props.domain?.y, values: drawable.map((d) => d.y), ...(yKind === undefined ? {} : { kind: yKind }), ...(declaredOn(props.domain, 'y') ? {} : { undeclared: true as const }) },
   ]);
 
-  const target = drawYTarget(props.domain?.yTarget, y.domain, y, pad.l, width - pad.r);
+  const target = drawYTarget(props.domain?.yTarget, y.domain, y, pad.l, width - pad.r, 5, yKind, frameFormat);
 
   return (
     <>

@@ -27,7 +27,7 @@
  * never the second — `mayTakeFirstScale`, the one predicate the def door and
  * the frame both ask).
  */
-import { drawYTarget } from '../primitives/yTarget.js';
+import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useRef } from 'react';
 import { TICK_ANGLE, VALUE_CHAR_PX, fitTick, fitsBand } from './tickFit.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
@@ -63,6 +63,7 @@ const MIN_PLOT = 40;
 const COUNT_TICK_STEPS = 3;
 
 export function VizBar(props: VizBarProps): JSX.Element {
+  const frameFormat = useFrameYFormat();
   const {
     viewId = 'bar',
     data,
@@ -94,7 +95,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // the frame's ceiling when a frame gave one (never below 1, so a band always has height), this chart's own
   // maximum otherwise. Through `countSpan` (zero up to the ceiling, never below one; `domainOr` inside it holds the guard): a ceiling that is
   // not a finite number is not a ceiling, and dividing by it would draw every bar at NaN.
-  const max = countSpan(props.domain?.y, [0, Math.max(...data.map((d) => d.count))])[1];
+  const max = countSpan(props.domain?.y, withYTarget([0, Math.max(...data.map((d) => d.count))], props.domain?.yTarget, 'count'))[1];
   // …and the words for a bar taller than the ceiling it was GIVEN (`outsideNotes`, the one owner): it is
   // drawn at its true length, which runs past the plot's top, so the count is what says it is there
   const outside = outsideNotes([{ channel: 'y', given: props.domain?.y, values: data.map((d) => d.count), count: true, noun: ['bar', 'bars'], undeclared: true }]);
@@ -218,7 +219,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
     run.current = null;
   };
 
-  const target = drawYTarget(props.domain?.yTarget, [0, max], countY, PAD.l, width - PAD.r);
+  const target = drawYTarget(props.domain?.yTarget, [0, max], countY, PAD.l, width - PAD.r, COUNT_TICK_STEPS, undefined, frameFormat);
 
   return (
     <>
