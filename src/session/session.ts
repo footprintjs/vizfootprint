@@ -106,7 +106,7 @@ import { tablesInfoOf } from './tablesInfo.js';
 import { stampCause } from './stampCause.js';
 import { addressesOf, labelAt, layerAddressesOf, layerInfosOf, metaOf, placeOf, surfaceOf, surfacedAddressesOf, tableOf, type Place } from './layers.js';
 import { computeEffectiveEncodings, fitsWithFollows, followSentence } from './effectiveEncodings.js';
-import { offerStampOf, offersOf } from './offers.js';
+import { isEarlierOfferStamp, offerStampOf, offersOf } from './offers.js';
 import { branchPathOf, commitsElsewhereThan, stepsSinceAncestor } from './branchPath.js';
 import { clauseOfLive, clearAction, copyClause, kindOfAct, probeClause, recordClause, selectionAction, selectionInfoOf, walkAsked } from './wire.js';
 import { ANALYSIS_FIELD, ANNOTATION_FIELD, CHART_FIELD, DASHBOARD_ACTOR_META, LAYOUT_SOURCE_META, LAYOUT_VALUE_MAX, NOTE_ACTOR_META, RESERVED_PROBE_FIELDS, analysisActOf, chartViewId, encodingViewId, linkViewId, type AnalysisAct } from './namespaces.js';
@@ -1322,7 +1322,7 @@ class InteractionSessionImpl implements InteractionSession {
     return offersOf(this.runtime.links.views);
   }
 
-  /** The position, hashed — the one id every offer in an answer is good at. See `./offers.ts`. */
+  /** The current cursor — the one id every offer in an answer is good at. See `./offers.ts`. */
   private offerStamp(): string {
     return offerStampOf(this._cursor);
   }
@@ -1336,6 +1336,7 @@ class InteractionSessionImpl implements InteractionSession {
       return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, `this session requires the \`asOf\` from whats_here${voiced ? ` — the current position is ${current}` : ` — and view "${viewId}" has no ${kind} voice`}`, viewId), actor);
     }
     if (!voiced) return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, `asOf ${asOf} names view "${viewId}" ${kind} — view "${viewId}" has no ${kind} voice`, viewId), actor);
+    if (isEarlierOfferStamp(asOf)) return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, 'This offer uses the 3.x stamp. Read whats_here again and use its asOf for this position.', viewId), actor);
     if (asOf !== current) return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, `asOf ${asOf} is stale — the position moved since whats_here answered; the current position is ${current}`, viewId), actor);
     return null;
   }

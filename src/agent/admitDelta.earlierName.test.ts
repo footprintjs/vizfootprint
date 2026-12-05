@@ -20,7 +20,7 @@
 import { describe, it, expect } from 'vitest';
 import { applySurfaceDelta, buildDashboard, vizAsTools } from './index.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
-import { fnv1a } from '../source/hash.js';
+import { oldCheck } from '../../test/historical-names/index.mjs';
 import { stableJson } from '../source/stableJson.js';
 import { DELIVERY_KEYS, answerName } from './answerName.js';
 import { doorSentence } from './overviewBudget/doorRefusal.js';
@@ -42,7 +42,7 @@ function earlierName(answer: Answer): string {
   const basis = content['basis'] as Answer;
   content['basis'] = Object.fromEntries(Object.entries(basis).filter(([key]) => key !== 'readPosition'));
   const stable = stableJson(content);
-  return `a-${stable.length}-${fnv1a(stable)}`;
+  return `a-${stable.length}-${oldCheck(stable)}`;
 }
 const withName = (delta: Answer, madeFrom: unknown): Answer => ({ ...delta, since: { ...(delta['since'] as Answer), madeFrom } });
 

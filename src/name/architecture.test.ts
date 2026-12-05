@@ -7,13 +7,9 @@
  *    folder of `src/`, no package, no Node builtin, no platform crypto. That is
  *    what lets every door, browser ones included, carry it.
  *
- * 2. A HASH LIVES ONLY HERE. Once the callers have moved, no shipping file of
- *    the library outside this folder holds a hash function, calls a platform
- *    digest or names the old check. Today some still do, and they are listed
- *    by name in {@link STILL_HOLDING}: each later pull request of 4.0.0 moves
- *    one caller and deletes its line. A file NOT on the list that gains a hash
- *    fails here, and so does a line left behind once its file no longer holds
- *    one.
+ * 2. Content hashes belong here. The existing ordered-history checkpoint
+ *    uses the platform digest. Its exception covers only that operation.
+ *    No shipping file, including the naming folder, may use the old check.
  *
  * WHAT IT READS: every `.ts`, `.tsx`, `.mts`, `.js` and `.mjs` file under the
  * three shipping trees (`src/`, `ui/src/`, `bridges/vega-lite/src/`) that is
@@ -46,7 +42,7 @@ const sources = (tree: string): ReadonlyArray<{ readonly file: string; readonly 
 /** What a hash looks like in source, each with the words a failure prints. */
 const MARKERS: ReadonlyArray<readonly [string, RegExp]> = [
   ['an FNV constant (the old check)', /0x811c9dc5|0x0?1000193\b|\b2166136261\b|\b16777619\b/i],
-  ['the old check by name', /\bfnv1a(?:Bytes|Fold)?\b/],
+  ['the old check by name', /\bfnv1a(?:Bytes|Fold)?\b/i],
   ['a SHA-2, SHA-1 or MD5 constant', /0x6a09e667|0x428a2f98|0x67452301|0xefcdab89/i],
   ['a Murmur or CRC constant', /0xcc9e2d51|0x1b873593|0xedb88320|0x04c11db7/i],
   // `subtle.digest`, `subtle?.digest`, `subtle['digest']`, `subtle?.["digest"]`
@@ -56,18 +52,6 @@ const MARKERS: ReadonlyArray<readonly [string, RegExp]> = [
 
 /** The markers a text holds, by their words. */
 const markersIn = (text: string): string[] => MARKERS.filter(([, pattern]) => pattern.test(text)).map(([words]) => words);
-
-/**
- * The files outside `src/name/` that still hold a hash today, and the pull
- * request of 4.0.0 that moves each (the order of the design note). Delete a
- * line when its file stops holding one; never add one.
- */
-const STILL_HOLDING = new Map([
-  ['src/session/offers.ts', 'the copy of the old check behind the `asOf` stamp, which will carry the cursor instead (pull request 7)'],
-  ['src/source/index.ts', 'the old check, re-exported on `vizfootprint/source` (pull request 7)'],
-  ['src/source/hash.ts', 'the old check itself, deleted last (pull request 7)'],
-  ['src/session/orderedHistory/journal.ts', 'the checkpoint digest, SHA-256 through WebCrypto (pull request 8, optional)'],
-]);
 
 /** The code of a file without its comments, so a header may say what the file does not use. */
 const code = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -104,18 +88,15 @@ describe('a hash lives only in src/name', () => {
     expect(markersIn(home.text)).toEqual(['a SHA-2, SHA-1 or MD5 constant']);
   });
 
-  it('no file outside it holds one, except those still listed, by name', () => {
-    const found = all
-      .filter(({ file }) => !file.startsWith('src/name/'))
-      .filter(({ file, text }) => markersIn(text).length > 0 && !STILL_HOLDING.has(file))
-      .map(({ file, text }) => `${file}: ${markersIn(text).join(', ')}`);
-    expect(found, `a hash belongs in src/name (contentName, sha256); these files hold one of their own:\n${found.join('\n')}`).toEqual([]);
-  });
-
-  it('every listed file still holds one: a file that no longer does has its line deleted', () => {
-    const byFile = new Map(all.map(({ file, text }) => [file, text]));
-    const stale = [...STILL_HOLDING.keys()].filter((file) => markersIn(byFile.get(file) ?? '').length === 0);
-    expect(stale, `delete these lines from STILL_HOLDING: ${stale.join(', ')}`).toEqual([]);
+  it('only the naming primitive and the existing checkpoint use a digest', () => {
+    const found = all.flatMap(({ file, text }) => {
+      const markers = markersIn(code(text));
+      return markers.length ? [[file, markers]] : [];
+    });
+    expect(found.sort()).toEqual([
+      ['src/name/sha256.ts', ['a SHA-2, SHA-1 or MD5 constant']],
+      ['src/session/orderedHistory/journal.ts', ['a platform digest']],
+    ]);
   });
 
   it('a comment block or line is not code; a comment after code on its line is still read (strict on purpose)', () => {
@@ -126,6 +107,7 @@ describe('a hash lives only in src/name', () => {
     expect(markersIn('let h = 0x811c9dc5;')).toEqual(['an FNV constant (the old check)']);
     expect(markersIn('Math.imul(h, 16777619)')).toEqual(['an FNV constant (the old check)']);
     expect(markersIn("import { fnv1aFold } from './hash.js';")).toEqual(['the old check by name']);
+    expect(markersIn('export type Fnv1aFold = unknown')).toEqual(['the old check by name']);
     expect(markersIn('const H = [0x6A09E667];')).toEqual(['a SHA-2, SHA-1 or MD5 constant']);
     expect(markersIn('crc ^= 0xEDB88320;')).toEqual(['a Murmur or CRC constant']);
     expect(markersIn("await crypto.subtle.digest('SHA-256', bytes)")).toEqual(['a platform digest']);

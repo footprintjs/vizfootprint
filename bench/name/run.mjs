@@ -7,7 +7,7 @@
  * (`name-bench.bundle.mjs`, gitignored by the root `.gitignore`'s bundle rule).
  *
  * `head` is stamped from a READ-ONLY `git rev-parse`, with `+dirty` when
- * `src/name` or `src/source/hash.ts` differs from it: a number is quotable only
+ * `src/name` or `bench/name/bench-entry.ts` differs from it: a number is quotable only
  * against the code that produced it.
  */
 import { spawnSync } from 'node:child_process';
@@ -35,7 +35,7 @@ await esbuild.build({
 
 const git = (args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' }).stdout.trim();
 const head = git(['rev-parse', '--short', 'HEAD']);
-const dirty = git(['status', '--porcelain', 'src/name', 'src/source/hash.ts']).length > 0 ? '+dirty' : '';
+const dirty = git(['status', '--porcelain', 'src/name', 'bench/name/bench-entry.ts']).length > 0 ? '+dirty' : '';
 
 const child = spawnSync(process.execPath, ['--max-old-space-size=4096', bundle], {
   env: process.env,

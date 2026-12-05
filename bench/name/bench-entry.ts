@@ -1,10 +1,9 @@
 /**
- * NAME BENCH — what the strong content name costs, beside the 32-bit check it
- * replaces, on the same input.
+ * NAME BENCH — what a strong content name costs for text and bytes.
  *
  * TWO SHAPES of content per size: a TEXT (`contentNameOfText` encodes it to
- * UTF-8 as it hashes; `fnv1a` reads UTF-16 units) and BYTES
- * (`contentNameOfBytes` and `fnv1aBytes` both read them as they are). THREE SIZES: 1 KB, 100 KB, 10 MB.
+ * UTF-8 as it hashes) and BYTES (`contentNameOfBytes` reads them directly).
+ * THREE SIZES: 1 KB, 100 KB, 10 MB.
  * The text is ASCII JSON with one two-byte and one three-byte character in
  * every 64, so the encoder's multi-byte arms run too.
  *
@@ -18,7 +17,6 @@
  */
 import { createHash } from 'node:crypto';
 import { contentNameOfBytes, contentNameOfText } from '../../src/name/index.js';
-import { fnv1a, fnv1aBytes } from '../../src/source/hash.js';
 
 const SIZES = [
   { label: '1 KB', bytes: 1024, reps: 2000 },
@@ -59,9 +57,7 @@ for (const size of SIZES) {
   }
   measures.push(
     { size: size.label, utf8Bytes: bytes.length, shape: 'text', arm: 'contentNameOf…', ...time(() => contentNameOfText('data', text), size.reps) },
-    { size: size.label, utf8Bytes: bytes.length, shape: 'text', arm: 'fnv1a (today)', ...time(() => fnv1a(text), size.reps) },
     { size: size.label, utf8Bytes: bytes.length, shape: 'bytes', arm: 'contentNameOf…', ...time(() => contentNameOfBytes('data', bytes), size.reps) },
-    { size: size.label, utf8Bytes: bytes.length, shape: 'bytes', arm: 'fnv1aBytes (today)', ...time(() => fnv1aBytes(bytes), size.reps) },
   );
 }
 

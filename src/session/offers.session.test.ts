@@ -1,4 +1,11 @@
 /**
+ * | Case | Earlier release | Cursor stamp |
+ * |---|---|---|
+ * | Empty dashboard / first selection | Short hash | o-root / o-s1 |
+ * | Bookmark / move / seek back | Follows cursor | Same / stale / usable again |
+ * | Earlier printed offer on a voiced act | Could land at its old position | Refusal identifies 3.x and asks for a fresh offer |
+ * | Imported commit named root or eight hex digits | Old namespace ambiguous | Each record has its own stamp, distinct from the empty and 3.x forms |
+ *
  * Layer 4 offers (step 6) and saved selections: whats_here serves every
  * reachable (view, kind), and ONE `asOf` — the position they are all good
  * at — beside them; an act may name it; a stale one is refused by naming the
@@ -28,13 +35,13 @@ describe('offers', () => {
     expect(views.find((v) => v.viewId === 'scatter')?.does).toBeUndefined();
     // an offer names its NODE and nothing else — the position is not stamped N times
     expect(Object.keys(offers[0]!).sort()).toEqual(['kind', 'viewId']);
-    expect(/^o-[0-9a-f]{8}$/.test(asOf)).toBe(true);
+    expect(asOf).toBe('o-root');
     expect(offers.some((o) => (o.kind as string) === 'encoding')).toBe(false);
     expect((await s.overview()).offers).toEqual(offers); // the same position, the same answer
     await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause: userCause('pick') });
     const after = await s.overview();
     expect(after.offers).toEqual(offers); // a voice is DECLARED — the list itself never moves
-    expect(after.asOf).not.toBe(asOf); // only the position did
+    expect(after.asOf).toBe('o-s1');
   });
   it('an act naming the current offer lands; a stale one is refused by naming the current one; an unreachable node is refused', async () => {
     const s = buildDashboard(withDoes()).createSession();
@@ -52,6 +59,58 @@ describe('offers', () => {
     expect(!unreachable.ok && unreachable.rejection.detail).toBe('asOf o-00000000 names view "display" interval — view "display" has no interval voice');
     expect(s.gaps().map((g) => g.code)).toEqual(['stale-offer', 'stale-offer']);
   });
+  it('refuses a 3.x offer for this cursor and lets the caller read a usable replacement', async () => {
+    const s = buildDashboard(withDoes()).createSession({ requireOffer: true });
+    const act = { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause: userCause() } as const;
+    const old = await s.dispatch({ ...act, asOf: 'o-20fd0e45' }); // the actual 3.x root offer
+    expect(old.ok).toBe(false);
+    if (!old.ok) {
+      expect(old.rejection.code).toBe('stale-offer');
+      expect(old.rejection.detail).toMatch(/3\.x.*whats_here/);
+    }
+    expect(s.cursor()).toBeNull();
+    const fresh = await s.overview();
+    expect((await s.dispatch({ ...act, asOf: fresh.asOf })).ok).toBe(true);
+  });
+
+  it('gives malformed offers the ordinary stale response', async () => {
+    const s = buildDashboard(withDoes()).createSession();
+    for (const stamp of ['o-XXXXXXXX', 'o-123456789', 'o-s2']) {
+      const result = await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', asOf: stamp, cause: userCause() });
+      expect(!result.ok && result.rejection.detail).toContain('the current position is o-root');
+    }
+    expect(s.cursor()).toBeNull();
+  });
+
+  it('keeps the offer through a bookmark, rejects it after a move and accepts it again after seeking back', async () => {
+    const s = buildDashboard(withDoes()).createSession({ requireOffer: true });
+    const act = { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause: userCause() } as const;
+    const first = await s.dispatch({ ...act, asOf: (await s.overview()).asOf });
+    const stamp = (await s.overview()).asOf;
+    expect(stamp).toBe('o-s1');
+    expect(s.bookmark('here').ok).toBe(true);
+    expect((await s.dispatch({ ...act, asOf: stamp })).ok).toBe(true);
+    expect((await s.dispatch({ ...act, asOf: stamp })).ok).toBe(false);
+    s.seek(id(first));
+    expect((await s.overview()).asOf).toBe(stamp);
+    expect((await s.dispatch({ ...act, asOf: stamp })).ok).toBe(true);
+  });
+
+  it.each(['root', '20fd0e45', 'id:root'])('keeps imported cursor %s distinct from the empty position and earlier offers', async (cursor) => {
+    const s = buildDashboard(withDoes()).createSession();
+    const first = await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause: userCause() });
+    if (!first.ok || !first.commit) throw new Error('expected a selection');
+    const restored = buildDashboard(withDoes()).createSession({ requireOffer: true });
+    expect((await restored.replay([{ ...first.commit, id: cursor }])).ok).toBe(true);
+    expect(restored.cursor()).toBe(cursor);
+    const stamp = (await restored.overview()).asOf;
+    expect(stamp).toBe(`o-id:${JSON.stringify(cursor)}`);
+    const act = { verb: 'filter', viewId: 'scatter', field: 'price', range: [1, 2], cause: userCause() } as const;
+    expect((await restored.dispatch({ ...act, asOf: 'o-root' })).ok).toBe(false);
+    expect((await restored.dispatch({ ...act, asOf: 'o-20fd0e45' })).ok).toBe(false);
+    expect((await restored.dispatch({ ...act, asOf: stamp })).ok).toBe(true);
+  });
+
   it('a session that requires offers refuses an act that names none, and says which offer would do', async () => {
     const s = buildDashboard(withDoes()).createSession({ requireOffer: true });
     const bare = await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause: userCause('pick') });

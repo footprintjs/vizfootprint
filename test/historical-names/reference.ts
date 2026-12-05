@@ -2,7 +2,7 @@
  * MEETING IN THE MIDDLE OVER THE OLD CHECK — for tests only.
  *
  * The 32-bit check every name used before `src/name/` (FNV-1a over UTF-16
- * units, as `../source/hash.ts` computes it), written out here so a test does
+ * units, as the 3.x source entry computed it), written out here so a test does
  * not move when the callers do, and the way the design note found a collision
  * on it: ten characters chosen by meeting in the middle over the FNV-1a state
  * (the step is invertible, so no birthday search is needed), in place of one

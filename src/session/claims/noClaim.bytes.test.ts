@@ -28,11 +28,8 @@
  * pick filters three charts, so both comparisons take that one key off the
  * `views` rows first, and nothing else.
  *
- * IN 4.0.0 THE REVISION IS SPELLED ANEW: `r-sha256:` and 64 hex, where 3.1.0
- * and `fa7bd8e` wrote `r-<8 hex>` (`basis.revision` of `whatsHere`). Both
- * comparisons put back the revision those heads wrote for the same def
- * (`../../def/revision.coverage.helpers.ts`), and nothing else, so they still
- * say that nothing but its spelling moved.
+ * Historical comparisons put back the 3.x revision for the same definition
+ * and the 3.x offer stamp for the same cursor. The original fixture is retained.
  */
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -40,7 +37,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { buildDashboard } from '../../def/index.js';
 import { vizAsTools } from '../../agent/vizAsTools.js';
 import { makeDashboardDef } from '../dashboard.fixture.js';
-import { withRevision3x } from '../../def/revision.coverage.helpers.js';
+import { withNames3x } from '../../def/revision.coverage.helpers.js';
 import type { Cause } from '../../cause/index.js';
 
 const FIXTURE = new URL('./noClaim.bytes.test.json', import.meta.url);
@@ -105,17 +102,17 @@ describe('a record with no claim keeps its bytes, and so does every reply about 
     expect(served.some((ref) => Object.hasOwn(ref, 'check'))).toBe(false);
   });
 
-  it('describe replies, a refusal, the overview and whats_here equal what 3.1.0 served, but for the `reaches` main added on a selection row, the `rowCount` on a view row and the revision\'s spelling', async () => {
+  it('describe replies, a refusal, the overview and whats_here equal what 3.1.0 served, but for the `reaches` main added on a selection row, the `rowCount` on a view row and the revision and offer spellings', async () => {
     const served = await scenario();
     if (process.env.VZF_WRITE_BYTES === '1') writeFileSync(FIXTURE, masked(served));
-    const now = masked(without310Additions(withRevision3x(served, makeDashboardDef())));
+    const now = masked(without310Additions(withNames3x(served, makeDashboardDef())));
     expect(now).toBe(readFileSync(FIXTURE, 'utf8'));
     expect(masked(served)).not.toBe(now); // this scenario's selections DO reach charts, so the narrowing is not idle
   });
 
-  it('the same replies, whole but for `views[].rowCount` and the revision\'s spelling, equal what main `fa7bd8e` served: the branch adds nothing to a record without a claim', async () => {
+  it('the same replies, whole but for `views[].rowCount` and the revision and offer spellings, equal what main `fa7bd8e` served: the branch adds nothing to a record without a claim', async () => {
     const served = await scenario();
-    expect(createHash('sha256').update(masked(withoutRowCount(withRevision3x(served, makeDashboardDef())))).digest('hex')).toBe(MAIN_SHA256);
+    expect(createHash('sha256').update(masked(withoutRowCount(withNames3x(served, makeDashboardDef())))).digest('hex')).toBe(MAIN_SHA256);
     expect(masked(served)).not.toBe(masked(withoutRowCount(served))); // the pick DOES filter charts, so the narrowing is not idle
   });
 });

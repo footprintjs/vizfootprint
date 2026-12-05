@@ -12,6 +12,8 @@ const dashboard = await buildDashboardAsync(def, { sources: [fileSource] });
 dashboard.sources.cells   // { format, via, at, version: 'mtime:…;size:…', retrievedAt, rows }
 ```
 
+For a content name, use `contentNameOfText`, `contentNameOfBytes`, or the streaming `contentNameFold` from `vizfootprint/def`. These replace the 3.x `fnv1a`, `fnv1aBytes` and `fnv1aFold` helpers formerly exported from `vizfootprint/source`. Recompute a name from the original content.
+
 ## The port
 
 `SourceAdapter { via; open(decl, { table }) → SourceHandle }` and `SourceHandle { capabilities; snapshot() → { rows, version, retrievedAt }; close() }`. One file per carrier: `inline` ships in the barrel, `file` is its own module (`src/source/file.ts`, it needs node), `http` arrives with step 5. A carrier never learns a format: `decodeRows(format, payload)` is the one decoder.

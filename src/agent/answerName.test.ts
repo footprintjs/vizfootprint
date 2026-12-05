@@ -19,7 +19,7 @@ import type { VizToolsPort } from './index.js';
 import type { InteractionSession } from '../session/index.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
 import { canonicalText, contentName } from '../name/index.js';
-import { fnv1a } from '../source/hash.js';
+import { oldCheck } from '../../test/historical-names/index.mjs';
 import { stableJson } from '../source/stableJson.js';
 import {
   ANSWER_NAME_PREFIX, BASIS_DELIVERY_KEYS, DELIVERY_KEYS, answerName, earlierAnswerName, isAnswerName, isEarlierAnswerName, printedName,
@@ -30,7 +30,7 @@ import { act, basisOf, here, text, BAND, PICK, REBIND, type Answer } from './adm
 /** The name 3.x wrote, worked out here from the old check, so a test can show two answers it gave one name. */
 const earlier = (answer: Answer): string => {
   const stable = stableJson(answer);
-  return `a-${stable.length}-${fnv1a(stable)}`;
+  return `a-${stable.length}-${oldCheck(stable)}`;
 };
 /** The SHA-256 of the kind and the text, by Node's own crypto: a check made without the library's hash. */
 const byNode = (text: string): string => `a-sha256:${createHash('sha256').update('vizfootprint:answer\u0000' + text, 'utf8').digest('hex')}`;

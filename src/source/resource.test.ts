@@ -15,7 +15,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  fnv1aBytes,
   httpSource,
   inlineResource,
   inlineSource,
@@ -88,9 +87,10 @@ describe('the resource shapes — size, identity, and the facts row', () => {
     expect(resourceHash(bytes)).toMatch(/^resource-sha256:[0-9a-f]{64}$/);
   });
 
-  it('fnv1aBytes tells two bodies apart, and hashes the bytes where they are', () => {
-    expect(fnv1aBytes(new Uint8Array([1, 2, 3]))).not.toBe(fnv1aBytes(new Uint8Array([1, 2, 4])));
-    expect(fnv1aBytes(new Uint8Array())).toMatch(/^[0-9a-f]{8}$/);
+  it('resourceHash names the empty view and distinguishes changed bytes', () => {
+    const hash = (bytes: number[]) => resourceHash({ format: 'bytes', body: new Uint8Array(bytes) });
+    expect(hash([1, 2, 3])).not.toBe(hash([1, 2, 4]));
+    expect(hash([])).toBe(contentNameOfBytes('resource', new Uint8Array()));
   });
 
   it('resourceSnapshotOf stamps a read body, and the pair stays narrowed', () => {

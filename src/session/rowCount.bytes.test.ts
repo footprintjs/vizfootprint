@@ -17,16 +17,15 @@
  * or changed any other part fails here. To see the bytes the hash stands for,
  * run this scenario on `9b3280b` and print `masked(served)`.
  *
- * Since 4.0.0 the definition's revision is `r-sha256:` and 64 hex; the answer
- * carries it on `basis`. The comparison puts back the revision main wrote for
- * the same def (`../def/revision.coverage.helpers.ts`), and nothing else.
+ * Historical comparisons put back the 3.x revision for the same definition
+ * and the 3.x offer stamp for the same cursor. The original fixture is retained.
  */
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { buildDashboard } from '../def/index.js';
 import { vizAsTools } from '../agent/vizAsTools.js';
 import { linkedDef, person } from './rowCount.fixture.js';
-import { withRevision3x } from '../def/revision.coverage.helpers.js';
+import { withNames3x } from '../def/revision.coverage.helpers.js';
 import type { InteractionSession } from './index.js';
 
 /** Main `9b3280b`'s bytes for this scenario (hashed there, before the count existed). */
@@ -81,9 +80,7 @@ describe('a count read changes no other part of the overview, and moves nothing'
   it('the overview not asked carries no count; with `rowCount` taken off the agent\'s `views` rows, every reading hashes to what main served; the cursor and the log are the same before and after each read', async () => {
     const served = await scenario();
     for (const r of Object.values(served) as { overview: unknown }[]) expect(JSON.stringify(r.overview)).not.toContain('"rowCount"');
-    // 4.0.0 names the definition with `r-sha256:` and 64 hex where main wrote `r-<8 hex>`: with this head's revision put back
-    // as the one main wrote for the same def, and nothing else, the bytes are main's
-    expect(createHash('sha256').update(masked(withoutRowCount(withRevision3x(served, linkedDef())))).digest('hex')).toBe(MAIN_SHA256);
+    expect(createHash('sha256').update(masked(withoutRowCount(withNames3x(served, linkedDef())))).digest('hex')).toBe(MAIN_SHA256);
     expect(masked(served)).not.toBe(masked(withoutRowCount(served))); // the agent's answers ARE counted, so the comparison is not idle
     for (const r of Object.values(served) as { before: unknown; after: unknown }[]) expect(r.after).toEqual(r.before);
   });

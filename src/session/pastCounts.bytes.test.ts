@@ -14,10 +14,8 @@
  * the whole dashboard). To see the bytes the hash stands for, run this
  * scenario on `89eb629` and print `masked(served)`.
  *
- * 4.0.0 names the definition `r-sha256:` and 64 hex where main wrote
- * `r-<8 hex>`: the comparison puts this head's revision back as the one main
- * wrote for the same def, and nothing else, so it still proves that nothing
- * but the revision's spelling moved.
+ * Historical comparisons put back the 3.x revision for the same definition
+ * and the 3.x offer stamp for the same cursor. The original fixture is retained.
  */
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -26,7 +24,7 @@ import type { DashboardDef, SourceAdapter } from '../def/index.js';
 import type { Row } from '../data/index.js';
 import { vizAsTools } from '../agent/vizAsTools.js';
 import { linkedDef, person, SALES } from './rowCount.fixture.js';
-import { withRevision3x } from '../def/revision.coverage.helpers.js';
+import { withNames3x } from '../def/revision.coverage.helpers.js';
 import type { DispatchAction, InteractionSession } from './index.js';
 
 /** Main `89eb629`'s bytes for this scenario. */
@@ -82,7 +80,7 @@ async function scenario(): Promise<{ served: Record<string, unknown>; def: Dashb
 describe('the head, and a past position over the same data, are served as main served them', () => {
   it('every reading hashes to main\'s bytes', async () => {
     const { served, def } = await scenario();
-    const asMain = masked(withRevision3x(served, def));
+    const asMain = masked(withNames3x(served, def));
     if (process.env['PRINT_PAST_COUNTS'] !== undefined) process.stdout.write(`${createHash('sha256').update(asMain).digest('hex')}\n`);
     expect(createHash('sha256').update(asMain).digest('hex')).toBe(MAIN_SHA256);
     expect(asMain).not.toBe(masked(served)); // the readings DO carry the revision, so the mapping is not idle

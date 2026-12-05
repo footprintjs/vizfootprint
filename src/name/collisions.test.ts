@@ -6,8 +6,8 @@
  * the middle over the FNV-1a state (the step is invertible, so no birthday
  * search is needed), in place of one free text of a real input — a bookmark
  * label in a served answer, a definition's title, a row's label. The old check
- * is written out in `./collide.coverage.helpers.ts` (FNV-1a, 32 bits, over
- * UTF-16 units, as `../source/hash.ts` computes it), so this test does not
+ * is written out in `test/historical-names/reference.ts` (FNV-1a, 32 bits, over
+ * UTF-16 units, as 3.x computed it), so this test does not
  * move when the callers do: it shows the two texts share the old check, and
  * differ by name.
  */
@@ -17,7 +17,7 @@ import { makeDashboardDef } from '../session/dashboard.fixture.js';
 import { stableJson } from '../source/stableJson.js';
 import { canonicalText } from './canonical.js';
 import { contentName, contentNameOfText } from './contentName.js';
-import { collide, oldCheck } from './collide.coverage.helpers.js';
+import { collide, oldCheck } from '../../test/historical-names/index.mjs';
 
 describe('the old check, written out here, is FNV-1a 32', () => {
   it.each([

@@ -1,19 +1,11 @@
-# bench/name — what the strong content name costs, beside the check it replaces
+# Name benchmark
 
-`src/name` names content with SHA-256 computed synchronously in plain
-TypeScript, where the library used a 32-bit FNV-1a check. Before any caller
-moves to it, this bench says what one name costs on the same input as today's
-check, so a sentence about speed quotes a number this folder produced.
+The benchmark measures the cost of naming UTF-8 text and bytes with the library’s synchronous SHA-256 implementation.
 
     npm run bench:name              # writes results.json + table.md here
     node bench/name/run.mjs /tmp    # …or the report anywhere else
 
-**Two shapes, three sizes.** A text (`contentNameOfText` encodes it to UTF-8
-as it hashes; `fnv1a` reads UTF-16 units) and the same content as bytes
-(`contentNameOfBytes` and `fnv1aBytes` read them as they are), at 1 KB, 100 KB and
-10 MB. The text is ASCII JSON with a two-byte and a three-byte character in
-every unit, so the encoder's multi-byte arms run. One number is the wall time of
-one call over the whole content: median and max over n, warm-ups discarded.
+It times the same input as text and as bytes at 1 KB, 100 KB and 10 MB. Each input includes multibyte characters. The report gives the median and maximum after warm-up.
 
 **The control comes first.** Before a size is timed, both doors must equal
 the SHA-256 `node:crypto` computes over the kind, U+0000 and the same bytes; a
@@ -35,5 +27,4 @@ arms within one run, not runs with each other. What the runs show, and no more:
 One run of this code under load 22 to 29 was discarded: every arm was about
 twice as slow, and its order was the same.
 
-**When the old check is deleted** (the last caller's pull request), the
-`fnv1a` arms go with it: this bench then measures the name alone.
+The checked-in comparison includes the retired 3.x check. New runs measure the content name alone.
