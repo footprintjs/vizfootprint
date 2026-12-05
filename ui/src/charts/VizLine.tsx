@@ -126,6 +126,7 @@
  * What a narrow slot cannot promise is WHICH slot a press lands in, and that
  * the chart says out loud (`crowdedMarksNote`) instead of pretending.
  */
+import { LineEndLabels, lineEndLabels } from './lineEnds/labels.js';
 import { markerPoints, type LineDotOptions } from './lineDots/markers.js';
 import { layoutLegend, LEGEND_ROW } from './lineLegend/layout.js';
 import { legendNames, lineColor, type LineLegend } from './lineLegend/series.js';
@@ -209,6 +210,8 @@ export interface NumericLinePoint {
 export type LinePoint = DatedLinePoint | BandLinePoint | NumericLinePoint;
 
 export interface VizLineProps extends LineDotOptions {
+  /** Show the names of plotted series beside their last drawn ends when space permits. */
+  readonly endLabels?: boolean;
   /** Show only these series names in the legend, or hide the key entirely. */
   readonly legend?: LineLegend;
   /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
@@ -868,6 +871,11 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // The same colour is used by marks and their legend swatches.
   const seriesColor = (name: string | undefined): string => lineColor(name, colorOf, props.scaleHue);
   const showLegend = names.length > 0;
+  const seriesRuns = placed.map(s => ({ ...s, runs: segmentsOf(s.points, adjacent) }));
+  const labels = props.endLabels ? lineEndLabels(seriesRuns, props.dots !== 'none', xOf, y,
+    { left: pad.l, right: width - pad.r, top, bottom }) : undefined;
+  const legendDescription = Array.isArray(props.legend) && names.length ? `Series in legend: ${names.join(', ')}` : undefined;
+  const endDescription = labels?.length ? `Named line series: ${labels.map(label => label.name).join(', ')}` : undefined;
   if (dateLayout.height > 0 && bottom - top < MIN_PLOT) return <DateOrderRefusal words={[dateWords]} />;
 
   const target = drawYTarget(props.domain?.yTarget, y.domain, y, pad.l, width - pad.r, 4, yKind, frameFormat);
@@ -876,7 +884,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
     <>
       <svg
         ref={svgRef}
-        aria-description={Array.isArray(props.legend) && names.length ? `Series in legend: ${names.join(', ')}` : undefined}
+        aria-description={[legendDescription, endDescription].filter(Boolean).join('. ') || undefined}
         className={`vzf-chart vzf-line${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="img"
@@ -900,8 +908,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
         {/* the zero guide — furniture, edge to edge across the plot, under the series and over the axis;
             drawn by whoever draws this axis, so a layer under a merged guide draws none */}
         {zeroY !== undefined && 'at' in zeroY && <line className="vzf-zero" x1={pad.l} y1={zeroY.at} x2={width - pad.r} y2={zeroY.at} />}
-        {placed.map((s) => {
-          const runs = segmentsOf(s.points, adjacent);
+        {seriesRuns.map((s) => {
+          const { runs } = s;
           return (
             <g key={s.name ?? '__single__'} className="vzf-line-series">
               {runs.filter((segment) => segment.length > 1)
@@ -921,6 +929,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
             </g>
           );
         })}
+        {labels && <LineEndLabels labels={labels} />}
         {/* the legend band above the plot — identity is never color-alone across ≥2 series */}
         {showLegend && (
           <g className="vzf-line-legend" aria-hidden="true">

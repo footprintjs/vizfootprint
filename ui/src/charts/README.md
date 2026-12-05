@@ -11,6 +11,8 @@ import { VizBar } from 'vizfootprint-ui';
 
 The [chart index](index.ts) exports the bar, line, histogram, box plot, scatter, heatmap, map, network and table components, plus the frame and encoding picker. [Bar props](barProps.ts) describe the data and event callbacks. The [highlighted counts guide](share/README.md) explains how a missing count differs from zero, and the [table guide](VizTable/README.md) covers sort and layout decisions.
 
+The [line-end labels guide](lineEnds/README.md) describes how to label a series at its last drawn end.
+
 Read the [renderer contract](../contract/README.md) to mount a chart on a session and route its emissions. Read the [primitives guide](../primitives/README.md) to reuse an axis or gesture in a new chart.
 
 A frame with a shared y span draws a target on its last bound layer. For example,

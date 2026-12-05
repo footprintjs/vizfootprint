@@ -43,7 +43,7 @@ describe('agent discovery of built-in charts', () => {
     const [line] = await read('line');
     expect(line!.zeroGuideAxes).toEqual(['y']);
     expect(line!.intervalBrushScales).toEqual(['quantitative', 'temporal']);
-    expect(line!.rendererOptions).toEqual({ colorOf: 'optional', dots: 'optional', legend: 'optional' });
+    expect(line!.rendererOptions).toEqual({ colorOf: 'optional', dots: 'optional', legend: 'optional', endLabels: 'optional' });
     line!.channels[0]!.channel = 'changed';
     line!.rendererOptions['colorOf'] = 'changed';
     expect((await read('line'))[0]).toMatchObject({ channels: [{ channel: 'x' }, { channel: 'y' }, { channel: 'color' }], rendererOptions: { colorOf: 'optional', legend: 'optional' } });
