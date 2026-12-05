@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.8.1 — 2026-12-05
 
 - With series selection enabled, a displayed line legend selects its series by click or keyboard.
 
