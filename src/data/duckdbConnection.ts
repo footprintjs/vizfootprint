@@ -59,6 +59,7 @@
  * a real handle.
  */
 
+import { DuckDBStartupError } from './duckdbStartupError.js';
 import { loadTableSQL, type LoadingConnection, type SqlConnection, type TableData } from './sqlConnection.js';
 import { csvLandingOf, csvReaderSQL, rowsLandingOf, rowsReaderSQL } from './landing.js';
 import { literalToSQL } from './predicate.js';
@@ -447,7 +448,7 @@ export const BUNDLE_INSTANTIATE_TIMEOUT_MS = 20_000;
  * ({@link DuckDBBundle}) always has one.
  */
 export function bundleTimeoutSentence(bundle: { readonly mainModule: string; readonly mainWorker: string | null }, ms: number): string {
-  return `DuckDB-WASM did not open within ${String(ms)}ms — the module ("${bundle.mainModule}") or the worker ("${String(bundle.mainWorker)}") a self-hosted bundles map named may not be reachable there`;
+  return `DuckDB-WASM did not open within ${String(ms)}ms — the module ("${bundle.mainModule}") or the worker ("${String(bundle.mainWorker)}") did not finish starting`;
 }
 
 /**
@@ -513,23 +514,30 @@ async function openInBrowser(options: DuckDBConnectionOptions): Promise<SqlConne
   // The worker is loaded from a blob that imports the bundle's own script — the recipe
   // DuckDB-WASM documents and Mosaic's own connector uses (`connectors/wasm.js`, `initDatabase`).
   const workerUrl = URL.createObjectURL(new Blob([workerScriptFor(bundle.mainWorker)], { type: 'text/javascript' }));
-  const worker = new Worker(workerUrl);
-  const logger = options.log === true ? new duckdb.ConsoleLogger() : new duckdb.VoidLogger();
-  const database = new duckdb.AsyncDuckDB(logger, worker);
+  let worker: Worker | undefined;
+  // A blocked worker can emit an error without ever settling DuckDB's instantiate promise.
+  let reportError: ((event: ErrorEvent) => void) | undefined;
   try {
-    await withTimeout(database.instantiate(bundle.mainModule, bundle.pthreadWorker), BUNDLE_INSTANTIATE_TIMEOUT_MS, bundleTimeoutSentence(bundle, BUNDLE_INSTANTIATE_TIMEOUT_MS));
+    worker = new Worker(workerUrl);
+    const logger = options.log === true ? new duckdb.ConsoleLogger() : new duckdb.VoidLogger();
+    const database = new duckdb.AsyncDuckDB(logger, worker);
+    const failed = new Promise<never>((_, reject) => {
+      reportError = event => reject(new Error(event.message || `the browser reported a startup error for DuckDB worker "${String(bundle.mainWorker)}"`));
+    });
+    worker.addEventListener('error', reportError!);
+    const start = async (): Promise<SqlConnection> => {
+      await database.instantiate(bundle.mainModule, bundle.pthreadWorker);
+      await database.open(READ_CONFIG);
+      return sqlConnectionOver(database, await database.connect());
+    };
+    return await withTimeout(Promise.race([start(), failed]), BUNDLE_INSTANTIATE_TIMEOUT_MS, bundleTimeoutSentence(bundle, BUNDLE_INSTANTIATE_TIMEOUT_MS));
   } catch (error) {
-    // the worker never finished opening: nothing to close but the worker and the blob that named it
-    worker.terminate();
-    URL.revokeObjectURL(workerUrl);
+    worker?.terminate();
     throw error;
+  } finally {
+    if (reportError) worker!.removeEventListener('error', reportError);
+    URL.revokeObjectURL(workerUrl);
   }
-  // BEFORE the first connection, exactly where Mosaic's own connector sets its
-  // config (`@uwdata/mosaic-core`, `connectors/wasm.ts`): a query config is read
-  // when a statement runs, and a connection opened first would already be running them.
-  await database.open(READ_CONFIG);
-  URL.revokeObjectURL(workerUrl);
-  return sqlConnectionOver(database, await database.connect());
 }
 /* v8 ignore stop */
 
@@ -574,7 +582,11 @@ export function duckdbConnection(options: DuckDBConnectionOptions = {}): () => P
   return async (): Promise<SqlConnection> => {
     // Judged before the import, so a caller in neither host pays no download to hear "not here".
     const host = options.host ?? duckdbHostOf(hostFactsOf(globalThis as HostGlobals));
-    if (host === 'neither') throw new Error(NO_DUCKDB_HOST);
-    return OPENERS[host](options);
+    if (host === 'neither') throw new DuckDBStartupError(NO_DUCKDB_HOST);
+    try {
+      return await OPENERS[host](options);
+    } catch (cause) {
+      throw new DuckDBStartupError(cause);
+    }
   };
 }
