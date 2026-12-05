@@ -893,9 +893,19 @@
 :where(.vzf) .vzf-dot {
   transition: opacity 0.15s ease;
 }
+.vzf-line-end-label,
 .vzf-point-label {
   font: 10px var(--vzf-font-mono, monospace);
   fill: var(--vzf-ink, currentColor);
+}
+/* The alternate measurement applies on a live change of inherited direction. */
+.vzf-line-end-label[data-end-on-switch="hide-rtl"]:dir(rtl),
+.vzf-line-end-label[data-end-on-switch="hide-ltr"]:dir(ltr) {
+  visibility: hidden;
+}
+.vzf-line-end-label[data-end-on-switch="show-rtl"]:dir(rtl),
+.vzf-line-end-label[data-end-on-switch="show-ltr"]:dir(ltr) {
+  visibility: inherit;
 }
 :where(.vzf) .vzf-line-series.vzf-dim,
 :where(.vzf) .vzf-point-label.vzf-dim,
