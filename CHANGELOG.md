@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Line charts can opt into selecting and highlighting a series by its colour-field value. A tap on a drawn mark or Enter or Space on its named control selects the series. Drags still brush the x axis.
+
 ## 4.5.0 — 2026-12-05
 
 - Line legends can show a chosen list of series names or be hidden. A split line with either setting can share a frame. Listed series appear in a key below the plot, and every series stays drawn.

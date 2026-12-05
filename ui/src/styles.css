@@ -897,6 +897,7 @@
   font: 10px var(--vzf-font-mono, monospace);
   fill: var(--vzf-ink, currentColor);
 }
+:where(.vzf) .vzf-line-series.vzf-dim,
 :where(.vzf) .vzf-point-label.vzf-dim,
 :where(.vzf) .vzf-dot.vzf-dim {
   opacity: 0.16;
@@ -1055,6 +1056,12 @@
 :where(.vzf) .vzf-line-dot {
   transition: opacity 0.15s ease;
 }
+:where(.vzf) .vzf-line-series[role="button"] { cursor: pointer; }
+:where(.vzf) .vzf-series-selected .vzf-line-path,
+:where(.vzf) .vzf-line-series:focus-visible .vzf-line-path { stroke-width: 4; }
+:where(.vzf) .vzf-series-selected .vzf-line-dot,
+:where(.vzf) .vzf-line-series:focus-visible .vzf-line-dot { stroke: var(--vzf-ink); stroke-width: 2; }
+:where(.vzf) .vzf-series-excluded .vzf-line-path { stroke-dasharray: 3 2; }
 /* A BAND IS A RANGE TOO (law 13): a band line's own clause is a MATCH over slots, so the points in
    those slots wear the outline every selected mark wears — and the dashed one for an exclude set.
    The node-link's `.vzf-dot` pair is the precedent; a DATED line has no point to outline (its own
