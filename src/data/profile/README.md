@@ -244,3 +244,5 @@ events (apart from elapsed time). Group filters also reconstruct their exact con
 rows through `profileData`. The Worker has no `document` or `window`.
 This verifies the small-data execution path in both hosts; it does not transfer
 large captures into a browser or provide a production Worker job service.
+
+A statistic assertion keeps the canonical JSON text of its selection and statistic as its comparison keys. For example, an assertion saved before a writer upgrade still compares with a later assertion about the same selection, mean and epoch. Its provenance remains JSON text containing the operation and result references.

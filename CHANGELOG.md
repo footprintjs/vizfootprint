@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Column-history checkpoints and profile statistic assertions now share the canonical text writer for validated data. Existing checkpoints reopen with their original row and definition digests, and saved assertions keep their comparison keys.
+
 - Numeric y targets now show their label and value in the owning axis’s units. Automatic axes include valid targets. A target beyond fixed bounds is identified visibly and in the chart’s accessible name.
 
 - Frames now use the definition’s y-target rules. A named layer on a shared y scale is refused with guidance to omit the layer ID. Histogram bins and references use one count scale. The new `yTargetOwner` helper in `vizfootprint/def` identifies the layer that owns a y target or explains why the reference cannot be assigned.

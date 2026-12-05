@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { conflictsOf, participates } from 'contextfootprint';
 import type { Assertion as TheirAssertion } from 'contextfootprint';
 import type { ProfileAssertion } from './assertion.types.js';
-import { profileStatisticAssertion } from './assertion.js';
+import { profileStatisticAssertion } from '../index.js';
 import { createArrayProfileProvider } from './memory.js';
 import { profileData } from './run.js';
 import type { ProfilePlan, ProfileResult, ProfileSchema } from './types.js';
@@ -195,6 +195,53 @@ describe('profile statistic assertions', () => {
     expect(assertion.predicate).not.toBe(observed(await fixture()).predicate);
     expect(assertion.subject).not.toEqual(observed(await fixture()).subject);
   });
+
+  it('keeps the released comparison and provenance bytes for escaped text and a signed-zero literal', async () => {
+    const result = await fixture(undefined, schema, {
+      ...plan, where: { op: 'eq', args: [{ col: 'duration' }, { lit: -0 }] },
+    });
+    const projected = profileStatisticAssertion(result, { ...stamp, scope: '雪\u0000\ud800' });
+    expect([projected.subject.id, projected.predicate, projected.provenance]).toMatchInlineSnapshot(`
+      [
+        "["viz-profile-selection",1,"雪\\u0000\\ud800","requests","snapshot-1","requests","client-a",1,{"args":[{"col":"duration"},{"lit":0}],"op":"eq"}]",
+        "["viz-profile-statistic",1,"duration","mean","ms","one completed request","Completed duration","known-selected-values","null-or-undefined","refuse","only-true",null,"IEEE-754","exact-selected-population"]",
+        "{"field":"duration","known":1,"operationId":"profile-1","resultRef":"result-1","statistic":"mean","unknown":0}",
+      ]
+    `);
+    const saved = JSON.parse(JSON.stringify(projected)) as ProfileAssertion;
+    expect(conflictsOf([saved, { ...projected, value: 99 }])).toHaveLength(1);
+  });
+
+  it.each(['known', 'unknown', 'resultRef', 'operationId'] as const)(
+    'writes the validated %s to parseable JSON and refuses an invalid first read',
+    async key => {
+      const result = await fixture();
+      const field = result.fields.find(f => f.field === stamp.field)!;
+      const isCount = key === 'known' || key === 'unknown';
+      const valid = isCount ? field[key] : result[key];
+      const invalid = isCount ? NaN : '';
+      function reading(first: string | number, later: string | number) {
+        let reads = 0;
+        const selected = { ...field };
+        const receipt = { ...result, fields: [selected] };
+        Object.defineProperty(isCount ? selected : receipt, key, {
+          get: () => ++reads === 1 ? first : later,
+        });
+        return { receipt, reads: () => reads };
+      }
+
+      const stable = observed(result);
+      const moving = reading(valid, invalid);
+      const reopened = JSON.parse(JSON.stringify(observed(moving.receipt))) as ProfileAssertion;
+      expect(JSON.parse(reopened.provenance)[key]).toBe(valid);
+      expect(reopened).toEqual(stable);
+      expect(moving.reads()).toBe(1);
+
+      const initiallyInvalid = reading(invalid, valid);
+      expect(() => observed(initiallyInvalid.receipt)).toThrow(key);
+      expect(initiallyInvalid.reads()).toBe(1);
+    },
+  );
 
   it('returns a frozen detached observation without mutating the receipt', async () => {
     const result = await fixture();

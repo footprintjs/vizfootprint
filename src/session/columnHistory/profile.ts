@@ -1,4 +1,5 @@
 import type { DashboardDef } from '../../def/types.js';
+import { canonicalText } from '../../name/canonical.js';
 import { stableJson } from '../../source/stableJson.js';
 import { keyedRowId } from '../rowIdentity.js';
 import type { InteractionSession } from '../session.js';
@@ -95,8 +96,8 @@ export function fixedInlineProfile(input: DashboardDef) {
   return {
     def: def as unknown as DashboardDef, table, view, key, columns,
     rows: source.rows as Record<string, Scalar>[], rowIds: [...ids],
-    shape: stableJson(def), order: JSON.stringify(columns),
-    identity: () => digest(stableJson({ def, columns })),
+    shape: canonicalText(def), order: JSON.stringify(columns),
+    identity: () => digest(canonicalText({ def, columns })),
   };
 }
 
@@ -125,7 +126,7 @@ export function verifyAddedColumn(original: FixedProfile, target: FixedProfile, 
   const changed = prior.data[target.table]!;
   delete (changed.columns as Record<string, unknown>)[column];
   for (const row of changed.rows!) delete (row as Record<string, unknown>)[column];
-  requireProof(stableJson(prior) === original.shape);
+  requireProof(canonicalText(prior) === original.shape);
 }
 
 export async function verifyInlineRows(profile: FixedProfile, session: InteractionSession) {
@@ -133,7 +134,7 @@ export async function verifyInlineRows(profile: FixedProfile, session: Interacti
     table: profile.table, viewId: null, columns: profile.columns, limit: MAX_ROWS,
   });
   requireProof(result.ok && result.key === profile.key && result.count === profile.rows.length &&
-    stableJson(result.rows) === stableJson(profile.rows) &&
-    stableJson(result.rowIds) === stableJson(profile.rowIds));
+    stableJson(result.rows) === canonicalText(profile.rows) &&
+    stableJson(result.rowIds) === canonicalText(profile.rowIds));
   return digest(stableJson(result.rows));
 }
