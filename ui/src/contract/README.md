@@ -1580,7 +1580,8 @@ The renderer uses the definition’s target-owner check, then checks the supplie
 The named mark uses its own scale, including logarithmic placement. An automatic axis
 includes the target endpoints it can draw. Count axes start at zero and log axes use
 positive values. Explicit bounds stay fixed. The visible label and accessible name
-use the owning axis’s units, retaining extra digits between ticks. Both identify an
+use the owning axis’s units, retaining extra digits between ticks. When a suffix loses
+precision, the label prints the original number. Long labels wrap within the plot. Both identify an
 outside or partly visible target. Only the part inside the plot is painted.
 The reference and label leave pointer and keyboard controls available.
 

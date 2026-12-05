@@ -53,7 +53,7 @@ export function drawYTarget(target: YTarget | undefined, domain: readonly [numbe
   const status = outside ? ' (outside the y axis)' : touches ? ' (touches the edge of the y axis)' :
     lo < start || hi > end ? ' (partially visible)' : '';
   const text = name + owner + status;
-  const labelY = outside ? top + 14 : Math.max(top + 14, place(end) - 4);
+  const labelOffset = outside ? 0 : Math.max(0, place(end) - top - 18);
   const ink = 'var(--vzf-ink-soft, currentColor)';
   return {
     words: ' — ' + text,
@@ -62,7 +62,12 @@ export function drawYTarget(target: YTarget | undefined, domain: readonly [numbe
         {rule ? <line x1={0} x2={width} y1={place(end) - top} y2={place(end) - top} stroke={ink} strokeDasharray="5 3" style={{ pointerEvents: 'none' }} />
           : <rect x={0} y={place(end) - top} width={width} height={place(start) - place(end)} fill={ink} fillOpacity={0.16} style={{ pointerEvents: 'none' }} />}
       </svg>}
-      <text className="vzf-y-target-label" x={left + 4} y={Math.min(bottom, labelY)} style={{ pointerEvents: 'none' }} aria-hidden="true">{text}</text>
+      <foreignObject x={left} y={top} width={width} height={height} style={{ pointerEvents: 'none' }} aria-hidden="true">
+        <div className="vzf-y-target-layout">
+          <div style={{ flexBasis: labelOffset }} />
+          <span className="vzf-y-target-label" style={{ pointerEvents: 'none' }}>{text}</span>
+        </div>
+      </foreignObject>
     </>,
   };
 }

@@ -27,8 +27,15 @@ export function roundTickFormat(largest: number, power: number, digits: number) 
     if (value === 0) return '0';
     const label = write(value);
     if (unit !== undefined && unitDecimals <= 3) {
-      const scaled = value / unit[0];
-      return Number(label.slice(0, -1)) === scaled ? label : String(scaled) + unit[1];
+      // Decode the displayed decimal with its suffix before accepting it. Dividing in
+      // binary can map adjacent values to one quotient, or a nonzero subnormal to zero.
+      const readsAsValue = (text: string): boolean => {
+        const [coefficient, exponent = '0'] = text.split('e');
+        return Number(coefficient + 'e' + (Number(exponent) + Math.log10(unit[0]))) === value;
+      };
+      if (readsAsValue(label.slice(0, -1))) return label;
+      const scaled = String(value / unit[0]);
+      return readsAsValue(scaled) ? scaled + unit[1] : String(value);
     }
     if (Number(label) === value) return label;
     return label.includes('e') ? value.toExponential() : String(value);
