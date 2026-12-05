@@ -66,10 +66,10 @@ describe('decodeRows — a format never knows a carrier', () => {
 });
 
 describe('inlineSource — the payload is the def itself', () => {
-  it('decodes text, a list, or an object; the version is the payload size and a content hash', async () => {
+  it('decodes text, a list, or an object; the version names the payload', async () => {
     const text = await (await inlineSource.open({ format: 'csv', via: 'inline', at: 'a\n1\n2' }, { table: 't' })).snapshot().then(full);
     expect(text.rows).toEqual([{ a: 1 }, { a: 2 }]);
-    expect(text.version).toMatch(/^inline:5-[0-9a-f]{8}$/);
+    expect(text.version).toMatch(/^inline-sha256:[0-9a-f]{64}$/);
     expect(text.version).toBe(inlineVersion('a\n1\n2'));
     const list = await (await inlineSource.open({ format: 'rows', via: 'inline', at: [{ a: 1 }] }, { table: 't' })).snapshot().then(full);
     expect(list.version).toBe(inlineVersion([{ a: 1 }]));

@@ -1,6 +1,6 @@
 /**
- * The original 32-bit check used by inline source versions and still available
- * on the source entry. HTTP fallback versions use the content name in ../name.
+ * The legacy 32-bit check remains available on the source entry.
+ * Current source versions use the content name in ../name.
  * Whole-body and incremental callers of this check share the same byte or
  * UTF-16 code-unit loop.
  */

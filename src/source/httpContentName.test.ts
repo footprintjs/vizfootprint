@@ -69,10 +69,10 @@ describe('HTTP content names', () => {
       expect(await handle.snapshot()).toMatchObject({ body: '�', version: version('resource', bytes) });
     }
   });
-  it('names a resource body as text or bytes and preserves the inline version', () => {
+  it('names a resource body as text or bytes through both HTTP and inline carriers', () => {
     expect(resourceHash({ format: 'text', body: 'é' })).toBe(version('resource', Uint8Array.of(195, 169)));
     expect(resourceHash({ format: 'bytes', body: payload })).toBe(version('resource', payload));
-    expect(inlineResource({ via: 'inline', format: 'text', at: 'abc' })).toMatchObject({ version: 'inline:3-1a47e90b' });
+    expect(inlineResource({ via: 'inline', format: 'text', at: 'abc' })).toMatchObject({ version: version('resource', new TextEncoder().encode('abc')) });
   });
   it.each([
     [{ etag: '"hash:00000001"', 'last-modified': 'yesterday' }, 'etag:"hash:00000001"'],
