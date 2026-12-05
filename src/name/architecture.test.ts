@@ -90,13 +90,18 @@ describe('a hash lives only in src/name', () => {
 
   it('only the naming primitive and the existing checkpoint use a digest', () => {
     const found = all.flatMap(({ file, text }) => {
-      const markers = markersIn(code(text));
+      const source = code(text);
+      if (file === 'src/session/orderedHistory/journal.ts') {
+        const checkpointDigest = "crypto.subtle.digest('SHA-256', new TextEncoder().encode(body))";
+        expect(source).toContain(checkpointDigest);
+        // Remove just the existing call. Another digest in this file still fails.
+        expect(markersIn(source.replace(checkpointDigest, '')), file).toEqual([]);
+        return [];
+      }
+      const markers = markersIn(source);
       return markers.length ? [[file, markers]] : [];
     });
-    expect(found.sort()).toEqual([
-      ['src/name/sha256.ts', ['a SHA-2, SHA-1 or MD5 constant']],
-      ['src/session/orderedHistory/journal.ts', ['a platform digest']],
-    ]);
+    expect(found).toEqual([['src/name/sha256.ts', ['a SHA-2, SHA-1 or MD5 constant']]]);
   });
 
   it('a comment block or line is not code; a comment after code on its line is still read (strict on purpose)', () => {
