@@ -47,7 +47,7 @@ import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
 import { selfSelectedInterval } from '../contract/selection.js';
-import { pointerValue, dateOfEpoch, domainOr, countSpan, scaleFor, excludedNote, outsideNotes, type ChartDomain } from '../primitives/scales.js';
+import { pointerValue, dateOfEpoch, domainOr, countSpan, linearScale, scaleFor, excludedNote, outsideNotes, type ChartDomain } from '../primitives/scales.js';
 import { edgePos, edgeLabel, toGeoms, type BinGeom, type HistogramBinDatum } from './histogramBins.js';
 import { NoteLines } from '../primitives/NoteLines.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
@@ -168,6 +168,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   ]);
   const plot = height - PAD.t - PAD.b;
   const plotBottom = height - PAD.b;
+  const y = linearScale(0, max, plotBottom, PAD.t);
   // THE HIGHLIGHTED PART of each bin, by the one rule every chart reads it with (`./share`): what the
   // host sent on the bin, its total, and the pixels between its edges, which is the room its label has
   const hl = highlightedParts(geoms.map((g) => ({ sent: g.highlightCount, total: g.count, slot: x(g.p1) - x(g.p0) })), ['bin', 'bins']);
@@ -248,7 +249,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     edges.push({ pos: last.p1, label: edgeLabel(last.x1) });
   }
 
-  const target = drawYTarget(props.domain?.yTarget, [0, max], value => plotBottom - (value / max) * plot, PAD.l, width - PAD.r);
+  const target = drawYTarget(props.domain?.yTarget, [0, max], y, PAD.l, width - PAD.r);
 
   return (
     <>
@@ -266,8 +267,8 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         {geoms.map((g, i) => {
           const px0 = x(g.p0);
           const px1 = x(g.p1);
-          const h = (g.count / max) * plot;
-          const barY = plotBottom - h;
+          const barY = y(g.count);
+          const h = plotBottom - barY;
           const sel = isSelected(g);
           const range = `${edgeLabel(g.x0)}–${edgeLabel(g.x1)}`;
           const { share, label: shareLabel } = hl.parts[i]!;
