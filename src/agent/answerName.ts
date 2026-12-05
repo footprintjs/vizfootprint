@@ -42,6 +42,8 @@ import { contentName } from '../name/index.js';
 import { isPlainObject } from './plainObject.js';
 import { quoted } from './quoted.js';
 
+export { earlierAnswerName, isEarlierAnswerName } from '../earlier/index.js';
+
 /** The prefix a name carries, so a reader can tell it from a position (`o-…`, `r-…`). */
 export const ANSWER_NAME_PREFIX = 'a-';
 
@@ -74,17 +76,3 @@ export const isAnswerName = (value: unknown): value is string =>
  * other value is quoted and cut like all untrusted text.
  */
 export const printedName = (value: unknown): string => (isAnswerName(value) || isRevision(value) ? `"${value}"` : quoted(value));
-
-/** Is this value a name as a library of version 3 wrote one, `a-<length>-<8 hex>`? A length of at most 16 digits. */
-export const isEarlierAnswerName = (value: unknown): value is string =>
-  typeof value === 'string' && /^a-[1-9][0-9]{0,15}-[0-9a-f]{8}$/.test(value);
-
-/**
- * The one sentence both forms of the door say for a delta whose `since.madeFrom`
- * is an earlier name: what is true of it. Each form adds that nothing was
- * applied and its own way to ask for the answer again, which every version
- * of a port serves whole, with no name to check.
- */
-export const earlierAnswerName = (name: string): string =>
-  `The reply is a delta whose \`since.madeFrom\`, ${quoted(name)}, is an answer name made by an earlier version of this library (3.x), ` +
-  'which this version never compares with an answer, so it cannot tell which answer the reply was made from.';
