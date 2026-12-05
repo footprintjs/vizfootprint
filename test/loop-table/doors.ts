@@ -15,7 +15,7 @@ const charts = (prop: string): string[] => ['VizBar', 'VizBoxPlot', 'VizHeatmap'
 export const DOORS: Readonly<Record<string, readonly string[]>> = {
   'select': [
     'store.emit', 'callback.emit', 'emission.point', 'act.select', 'viz.dispatch.verb.select', 'viz.dispatch.kind.point', 'session.dispatch', 'tool.viz.dispatch',
-    ...charts('onEmit'), 'prop.VizMapProps.onEmit', 'prop.VizTableProps.onEmit', 'prop.SheetProps.onSelect', 'prop.SheetRowProps.onPick', 'prop.HorizontalBrushOptions.onTap',
+    ...charts('onEmit'), 'prop.VizMapProps.onEmit', 'prop.VizTableProps.onEmit', 'prop.SheetProps.onSelect', 'prop.SheetRowProps.onPick', 'prop.HorizontalBrushOptions.onTap', 'prop.HorizontalBrushOptions.onMarkTap',
   ],
   'table-sort': ['callback.onArrange', 'prop.VizTableProps.onSortChange'],
   'select-many': ['emission.match', 'viz.dispatch.kind.match'],

@@ -126,6 +126,9 @@
  * What a narrow slot cannot promise is WHICH slot a press lands in, and that
  * the chart says out loud (`crowdedMarksNote`) instead of pretending.
  */
+import { useSeriesControls } from './lineSelection/controls.js';
+import { forField } from './lineSelection/selection.js';
+import type { LineSeriesPoint } from './lineSelection/identity.js';
 import { markerPoints, type LineDotOptions } from './lineDots/markers.js';
 import { layoutLegend, LEGEND_ROW } from './lineLegend/layout.js';
 import { legendNames, lineColor, type LineLegend } from './lineLegend/series.js';
@@ -154,14 +157,12 @@ export { lineCompat } from './lineCompat.js';
 import { lineDateOrder, dateOrderNote, dateOrderLayout, DateOrderNotes, DateOrderRefusal, type DateOrderReading } from '../dateOrder/index.js';
 
 /** A point on a RUN of dates. */
-export interface DatedLinePoint {
+export interface DatedLinePoint extends LineSeriesPoint {
   /** Original date text; positions use instants, recorded intervals compare the text. */
   readonly date: string;
   /** Original row cell when an adapter made the display string. Presence preserves unknown/non-string evidence; absent means date itself is the original string. */
   readonly cell?: unknown;
   readonly value: number;
-  /** Optional series split (coloured via `colorOf`). */
-  readonly series?: string;
 }
 
 /**
@@ -170,7 +171,7 @@ export interface DatedLinePoint {
  * of the x COLUMN, not of the mark — the same line, the same series, the same
  * mean per bucket and the same y; only WHERE a bucket sits differs.
  */
-export interface BandLinePoint {
+export interface BandLinePoint extends LineSeriesPoint {
   /** The category whose slot this point sits in (the band's label). */
   readonly category: string;
   /**
@@ -183,8 +184,6 @@ export interface BandLinePoint {
    */
   readonly cell?: unknown;
   readonly value: number;
-  /** Optional series split (coloured via `colorOf`). */
-  readonly series?: string;
 }
 
 /**
@@ -197,18 +196,18 @@ export interface BandLinePoint {
  * and `Date.parse('13')` answers nothing at all), so the two runs cannot share
  * one key.
  */
-export interface NumericLinePoint {
+export interface NumericLinePoint extends LineSeriesPoint {
   /** Where this point sits on the axis — the x column's own number. */
   readonly at: number;
   readonly value: number;
-  /** Optional series split (coloured via `colorOf`). */
-  readonly series?: string;
 }
 
 /** One point of the line, on a date, on a number or in a category — discriminated on which it carries, never by a prop. */
 export type LinePoint = DatedLinePoint | BandLinePoint | NumericLinePoint;
 
 export interface VizLineProps extends LineDotOptions {
+  /** Pick and highlight the original value of the bound colour field. */
+  readonly selectSeries?: boolean;
   /** Show only these series names in the legend, or hide the key entirely. */
   readonly legend?: LineLegend;
   /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
@@ -701,13 +700,16 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // THE VIEW'S OWN SET — read for the band's outlines and for the POLARITY a band drag keeps (`VizBar` ·
   // `endRun` passes the same `set.exclude`: a drag inside an exclude-set removes from it, it never flips).
   // With no `selection` it is the empty keep-set, so `markClass` returns '' and a run is untouched.
-  const set = selectedSet(undefined, props.selection);
+  const seriesField = props.selectSeries ? encoding.color : undefined;
+  const controls = useSeriesControls(seriesField, data, props.selection, onEmit);
+  const xSelection = seriesField === undefined ? props.selection : forField(props.selection, dateField);
+  const set = selectedSet(undefined, xSelection);
   // …AND THE RUN'S OWN LIVE INTERVAL, which closes the numeric arm's round trip: the clause a numeric
   // drag emitted comes back through the read door and the points inside it wear the outline
   // (`selfSelectedInterval`, the ONE owner of "what interval does this view itself hold" — the very
   // function `VizHistogram` reads for the same clause). A run of DATES asks for none, which is what
   // keeps that arm byte-identical with or without the prop.
-  const ownSpan = kind === 'numbers' && props.selection !== undefined ? selfSelectedInterval(props.selection) : null;
+  const ownSpan = kind === 'numbers' && xSelection !== undefined ? selfSelectedInterval(xSelection) : null;
   /** The outline a point earns from the view's OWN clause: its slot on a band, its place in the interval on a numeric run, nothing on a run of dates. */
   const outlineOf = (p: SeriesPoint): string => {
     if (band !== undefined) return markClass(p.key, set);
@@ -772,6 +774,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // data date per endpoint, so the emitted bounds are actual column values (or
   // nothing). One `snap` slot, the kind picks the arm.
   const { svgRef, brush, handlers } = useHorizontalBrush({
+    onMarkTap: seriesField === undefined ? undefined : controls.tap,
     plotLeft: pad.l,
     plotRight: width - pad.r,
     width,
@@ -879,7 +882,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         aria-description={Array.isArray(props.legend) && names.length ? `Series in legend: ${names.join(', ')}` : undefined}
         className={`vzf-chart vzf-line${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
-        role="img"
+        role={seriesField === undefined || !onEmit ? 'img' : 'group'}
         aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(excluded) + [...zeroNotes, ...outside].map((note) => ` — ${note}`).join('') + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words}
         {...handlers}
       >
@@ -902,10 +905,11 @@ export function VizLine(props: VizLineProps): JSX.Element {
         {zeroY !== undefined && 'at' in zeroY && <line className="vzf-zero" x1={pad.l} y1={zeroY.at} x2={width - pad.r} y2={zeroY.at} />}
         {placed.map((s) => {
           const runs = segmentsOf(s.points, adjacent);
+          const paths = runs.filter(run => run.length > 1);
+          const markers = markerPoints(props.dots, s.points, runs);
           return (
-            <g key={s.name ?? '__single__'} className="vzf-line-series">
-              {runs.filter((segment) => segment.length > 1)
-                .map((segment) => (
+            <g key={s.name ?? '__single__'} className="vzf-line-series" {...controls.group(s.name, paths.length > 0 || markers.length > 0)}>
+              {paths.map((segment) => (
                   <path
                     key={`seg${segment[0]!.key}`}
                     className="vzf-line-path"
@@ -913,7 +917,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
                     stroke={seriesColor(s.name)}
                   />
                 ))}
-              {markerPoints(props.dots, s.points, runs).map((p) => (
+              {markers.map((p) => (
                 <circle key={p.key} className={`vzf-line-dot${outlineOf(p)}`} cx={xOf(p.at)} cy={y(p.mean)} r={3.5} fill={seriesColor(s.name)}>
                   <title>{`${nameOf(p.key)}${s.name ? ' · ' + s.name : ''} · mean ${yLabel} ${Math.round(p.mean * 100) / 100} (${p.n} row${p.n === 1 ? '' : 's'})`}</title>
                 </circle>

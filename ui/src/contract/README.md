@@ -1598,3 +1598,5 @@ Use `scatterRenderer({ labelField: 'name' })` or `layers: { samples: { kind: 'po
 Use `lineRenderer({ dots: 'ends' })` to show a marker at each end of a continuous run. A line in a layered renderer takes the same option on its own layer. [Line markers](../charts/lineDots/README.md) covers all three modes.
 
 Use `lineRenderer({ legend: false })` to hide the key. A [line layer’s explicit legend](../charts/lineLegend/README.md) can list series outside a shared plot.
+
+A stock line can opt into series selection with `lineRenderer({ selectSeries: true })` or the same option on a line layer. Its bound colour column supplies the point value. A drag starting on the line still brushes x. [Series selection and direct component use](../charts/lineSelection/README.md)

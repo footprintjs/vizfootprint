@@ -82,6 +82,8 @@ export interface HorizontalBrushOptions {
    * with its own tap gesture (the histogram's click-a-bucket) overrides it.
    */
   onTap?(px: number): void;
+  /** An admitted mark may consume a completed tap before the ordinary x tap. */
+  onMarkTap?(downTarget: EventTarget): boolean;
   onEmit?(emission: ChartEmission): void;
 }
 
@@ -107,9 +109,9 @@ function intervalOf(rawValue: [number, number] | null, field: string): ChartEmis
 }
 
 export function useHorizontalBrush(options: HorizontalBrushOptions): HorizontalBrush {
-  const { plotLeft, plotRight, width, field, snap, select, onTap, onEmit } = options;
+  const { plotLeft, plotRight, width, field, snap, select, onTap, onMarkTap, onEmit } = options;
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const dragRef = useRef<{ x0: number } | null>(null);
+  const dragRef = useRef<{ x0: number; target: EventTarget } | null>(null);
   const [brush, setBrush] = useState<BrushGeometry | null>(null);
 
   const clampX = (px: number): number => Math.max(plotLeft, Math.min(plotRight, px));
@@ -130,7 +132,7 @@ export function useHorizontalBrush(options: HorizontalBrushOptions): HorizontalB
     const target = ev.target as Element;
     if (typeof target.closest === 'function' && target.closest('.vzf-axis-group')) return;
     const px = pxFromEvent(ev);
-    dragRef.current = { x0: px };
+    dragRef.current = { x0: px, target: ev.target };
     svgRef.current?.setPointerCapture?.(ev.pointerId);
     setBrush({ x: px, w: 0 });
   };
@@ -147,6 +149,7 @@ export function useHorizontalBrush(options: HorizontalBrushOptions): HorizontalB
     if (Math.abs(px - drag.x0) < 4) {
       // a click, not a drag — the completion discipline's tap arm
       setBrush(null);
+      if (onMarkTap?.(drag.target)) return;
       if (onTap) onTap(px);
       else onEmit?.({ rawValue: null, encoding: { kind: 'interval', field } });
       return;
@@ -167,7 +170,7 @@ export function useHorizontalBrush(options: HorizontalBrushOptions): HorizontalB
   return {
     svgRef,
     brush,
-    handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp },
+    handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onMarkTap ? () => { dragRef.current = null; setBrush(null); } : onPointerUp },
   };
 }
 
