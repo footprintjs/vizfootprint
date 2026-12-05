@@ -330,8 +330,9 @@ export function lineRenderer(options: LineRendererOptions = {}): Renderer {
  * describe('lineRenderer — a layerless line over a category (packet V, the
  * blocking finding)').
  */
-function lineMark(d: MarkDraw, options: LineRendererOptions, input = lineData(d)): JSX.Element {
-  const { dateField, valueField, data } = input;
+function lineMark(d: MarkDraw, options: LineRendererOptions, input?: ReturnType<typeof lineData>): JSX.Element {
+  const folded = sharedOn(d.frame, 'x');
+  const { dateField, valueField, data } = input ?? lineData(d, folded && kindOf(folded));
   return (
     <VizLine
       viewId={d.viewId}
@@ -2109,10 +2110,11 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
         <VizFrame
           layers={framed.map((f) => {
             const domain = layerDomain(f, framed, frame, categories, frameDraws);
-            const names = f.kind === 'line' && f.spec.legend;
-            const input = names && names.length > 0 ? lineData({ ...f.layer, domain }) : undefined;
+            const legend = f.kind === 'line' ? f.spec.legend : undefined;
+            // Normalize once on this layer's accepted x scale. Hidden and listed keys use the same marks.
+            const input = legend === undefined ? undefined : lineData({ ...f.layer, domain }, xBinding(f, frame)?.scale);
             return {
-              seriesKey: input && names ? framedLineKey(input.data, names, f.spec.colorOf) : undefined,
+              seriesKey: input && legend && legend.length > 0 ? framedLineKey(input.data, legend, f.spec.colorOf) : undefined,
               layerId: f.layer.layerId,
               kind: f.kind,
               // its own y (an independent or per-layer y it binds) takes an edge on a two-axis frame — the frame picks which

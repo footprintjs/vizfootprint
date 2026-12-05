@@ -1,13 +1,11 @@
 import type { RenderRow } from './types.js';
-import { scaleKindOf } from 'vizfootprint/def';
+import type { scaleKindOf } from 'vizfootprint/def';
 import { boundField } from '../charts/binding.js';
 import type { MarkDraw } from './markDraw.js';
 import { lineCellIsNumber } from '../primitives/lineCell.js';
 import { num } from './rowValues.js';
 
-export function lineData(d: Pick<MarkDraw, 'rows' | 'encodings' | 'domain' | 'frame'>) {
-  const x = d.frame?.x;
-  const scale = x?.mode === 'shared' ? scaleKindOf(x) : undefined;
+export function lineData(d: Pick<MarkDraw, 'rows' | 'encodings' | 'domain'>, scale: ReturnType<typeof scaleKindOf> | undefined) {
   const dateField = boundField(d.encodings, 'x', 'date');
   const valueField = boundField(d.encodings, 'y', 'value');
   const seriesField = d.encodings['color'];
