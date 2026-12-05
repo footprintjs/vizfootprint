@@ -53,8 +53,8 @@ import { TABLE, type CHARTS, type ChartId, type World } from './world.js';
 const SIZE = { width: 400, height: 300 };
 const COLUMNS = ['id', 'region', 'product', 'units', 'price'];
 
-const RENDERERS: Readonly<Record<(typeof CHARTS)[ChartId], () => Renderer>> = {
-  scatter: () => scatterRenderer(),
+const RENDERERS: Readonly<Record<(typeof CHARTS)[ChartId], (world: World) => Renderer>> = {
+  scatter: (world) => scatterRenderer({ brushAxis: world.scatterBrushAxis }),
   bar: () => barRenderer(),
   table: () => tableRenderer({ columns: COLUMNS, idField: 'id' }),
   heatmap: () => heatmapRenderer(),
@@ -215,7 +215,7 @@ export function openScreen(world: World): LiveScreen {
         pending.push(world.store.navigate(viewId, viewState));
       },
     };
-    const result = bindRenderer(RENDERERS[kind](), el, { viewId, callbacks });
+    const result = bindRenderer(RENDERERS[kind](world), el, { viewId, callbacks });
     if (!result.ok) throw new Error(`the ${kind} renderer did not bind`);
     mounted.set(viewId, { el, bound: result.view });
   }

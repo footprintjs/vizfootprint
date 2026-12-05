@@ -14,3 +14,5 @@ pointEmission('region', 'East');
 - [NoteLines](NoteLines.tsx) draws chart notes, and [announce](announce.ts) speaks an interaction through a live region.
 
 The [index](index.ts) lists the primitives exposed by the package. For a complete chart, see the [chart guide](../charts/README.md).
+
+[Brush geometry](brushAxis.tsx) places a single-axis drag in SVG coordinates and draws its band across the other axis. The scatter and the public horizontal brush use the same pointer completion rules.

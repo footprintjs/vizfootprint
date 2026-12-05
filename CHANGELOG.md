@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A host can set `brushAxis` to `y` on a scatter chart or point layer to select a numeric interval on its vertical axis. The default brush still selects on x.
+
 ## 4.8.0 — 2026-12-05
 
 - Hosts can opt separate stock line views into one inferred quantitative x scale. Each view retains its own guide and interactions.
