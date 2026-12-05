@@ -1580,3 +1580,13 @@ The named mark uses its own scale, including logarithmic placement. Only the
 part inside the plot is painted. Its accessible name gives the original value
 or range and says when it is outside the axis or only partly visible. Targets
 leave the axis extent and pointer and keyboard controls in the hands of the chart.
+
+## Source map
+
+[types.ts](types.ts) defines the handshake, updates and events. [bind.ts](bind.ts) connects a renderer to a host, and [conformance.ts](conformance.ts) exercises its advertised behaviour. [renderers.tsx](renderers.tsx) supplies built-in renderer factories. For example, `barRenderer()` takes host counts and uses [barMark.tsx](barMark.tsx) to draw them.
+
+| Files | Responsibility |
+| --- | --- |
+| [markDraw.ts](markDraw.ts), [barMark.tsx](barMark.tsx), [histogramMark.tsx](histogramMark.tsx), [rowValues.ts](rowValues.ts) | The mark drawing contract, its bar and histogram implementations, and the row values those marks read. |
+| [selection.ts](selection.ts), [yTarget.ts](yTarget.ts) | How selections reach a view, and when a declared y target can be drawn. |
+| [arrangement/guard.ts](arrangement/guard.ts), [arrangement/tableSort.ts](arrangement/tableSort.ts) | Checking renderer support for a recorded arrangement and communicating the table sort it can apply. See the [arrangement guide](arrangement/README.md). |

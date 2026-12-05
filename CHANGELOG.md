@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The UI package now includes its implementation sources, types and guides without repository-only tests, fixtures or coverage helpers. The same entry points remain available for charts, rendering, editing and stories.
+
 ## 4.0.1 — 2026-12-04
 
 - Content-name refusals now print DEL and C1 controls in caller text as visible escapes, such as `\u007f`. Linked-note and agent refusals use the same escaping rule.

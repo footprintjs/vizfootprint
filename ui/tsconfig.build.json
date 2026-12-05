@@ -7,5 +7,5 @@
     "outDir": "types"
   },
   "include": ["src"],
-  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/*.test.helper.tsx"]
+  "exclude": ["src/**/*.test.*", "src/**/*.fixture.*", "src/**/*.coverage.helpers.*"]
 }
