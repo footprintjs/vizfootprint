@@ -2111,8 +2111,8 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
           layers={framed.map((f) => {
             const domain = layerDomain(f, framed, frame, categories, frameDraws);
             const legend = f.kind === 'line' ? f.spec.legend : undefined;
-            // Normalize once on this layer's accepted x scale. Hidden and listed keys use the same marks.
-            const input = legend === undefined ? undefined : lineData({ ...f.layer, domain }, xBinding(f, frame)?.scale);
+            // A one-series line can omit its key beside a split line. Both use their bound x scale.
+            const input = f.kind === 'line' ? lineData({ ...f.layer, domain }, xBinding(f, frame)?.scale) : undefined;
             return {
               seriesKey: input && legend && legend.length > 0 ? framedLineKey(input.data, legend, f.spec.colorOf) : undefined,
               layerId: f.layer.layerId,
