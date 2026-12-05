@@ -313,7 +313,7 @@ function basisOf(frame: Readonly<Record<string, ChannelResolution>> | undefined,
  * state column speaks for every other column. That is why a def with `governs`
  * or `carries` passes its declaration here.
  */
-function silenceFor(request: FoldRequest, table: string): TableSilence {
+export function silenceFor(request: FoldRequest, table: string): TableSilence {
   const declared = request.absence?.[table] ?? declsOf(request.columns[table]);
   return declared === undefined ? silenceOfNothing() : silenceOfDecl(declared);
 }
@@ -336,7 +336,7 @@ function declsOf(columns: readonly FrameColumn[] | undefined): readonly AbsenceD
  * unreadable date for a temporal one and `null` for a categorical one — and
  * dropping says what is meant.
  */
-function cellsFor(rows: readonly Row[], field: string, silence: TableSilence): readonly unknown[] {
+export function cellsFor(rows: readonly Row[], field: string, silence: TableSilence): readonly unknown[] {
   const governing = silence.silenceFor(field);
   if (governing === undefined) return rows.map((row) => row[field]);
   const silent = silenceTestOf(governing);

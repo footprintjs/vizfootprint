@@ -39,6 +39,8 @@ export type { LayerRowsSessionLike, LayerRowsWindow } from './layerRows.js';
 // nothing itself, so an axis cannot disagree with the marks under it
 export { frameFor, viewFrameFor, FRAME_ROW_LIMIT } from './frame.js';
 export type { FrameSessionLike, FrameLayerRef, FrameColumn, FrameRequest, ViewFrameRequest } from './frame.js';
+export { lineScaleGroup } from './lineScaleGroup.js';
+export type { LineScaleGroup, LineScaleCut, LineScaleMember, LineScaleGroupResult } from './lineScaleGroup.js';
 
 export {
   pathToRoot,
