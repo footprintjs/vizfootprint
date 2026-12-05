@@ -504,3 +504,13 @@ its version. A wire with no `tables` is read as before.
    over a real session proves the two ends agree.
 
 A replay keeps each recorded source version. A table or resource with a 3.x `hash:<8 hex>` stamp on either side is listed in `dataNotJudged` or `resourcesNotJudged` on the commit. An independently comparable sibling can still be marked as moved. A content name verifies a match only when recomputed from the content. Replay reads unsigned stamps and does not establish who wrote them.
+
+## Source map
+
+[sessionView.ts](sessionView.ts) builds the state defined by [types.ts](types.ts) for both hosts. React subscribers use [useSessionView.ts](useSessionView.ts). The [index](index.ts) lists the public adapter exports.
+
+| Files | What they read |
+| --- | --- |
+| [commitVersions.ts](commitVersions.ts), [compareView.ts](compareView.ts), [stepNav.ts](stepNav.ts) | Which sources or resources moved, how two positions differ, and which commit a step reaches. |
+| [frame.ts](frame.ts), [layerRows.ts](layerRows.ts) | The requested frame and the rows a session serves for its layers. |
+| [linkedView.ts](linkedView.ts), [notJudged.ts](notJudged.ts), [proseRefs.ts](proseRefs.ts) | Where a selection reaches, which counts the record could not judge, and what the record says about a cited phrase. |

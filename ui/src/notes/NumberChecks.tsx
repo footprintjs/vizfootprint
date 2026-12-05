@@ -26,7 +26,7 @@ const NO_NUMBER = {
 } as const;
 
 /** The one line on a dashboard with several tables. */
-export const SEVERAL_TABLES = 'this dashboard has several tables; a check must name one, which a note cannot do yet';
+const SEVERAL_TABLES = 'this dashboard has several tables; a check must name one, which a note cannot do yet';
 
 /** Why a stored check is not kept, after the link's words. */
 function notKept(fault: StoredCheckFault): string {

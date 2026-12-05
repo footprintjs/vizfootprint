@@ -1,0 +1,15 @@
+# Dashboard panels
+
+Panels render the session view an application supplies. [ReadinessPanel](ReadinessPanel.tsx), for example, lists declared analyses, explains a minimum it cannot check and offers a run button for a ready analysis when the caller supplies `onAnalyze`.
+
+```tsx
+import { ReadinessPanel } from 'vizfootprint-ui';
+
+<ReadinessPanel analyses={state.readiness} onAnalyze={runAnalysis} />
+```
+
+- [CommitLog](CommitLog.tsx), [FdrLedger](FdrLedger.tsx) and [GapsPanel](GapsPanel.tsx) show history, decision evidence and reported gaps.
+- [SelectionChips](SelectionChips.tsx) describes active selections. [SavedSelections](SavedSelections.tsx) shows named selections.
+- [ProseText](ProseText.tsx) renders the author's text with its references. [PhraseLink](PhraseLink.tsx) renders a cited span, [phraseCheck](phraseCheck.ts) interprets the supplied status, and [reasonWords](reasonWords.ts) supplies explanations shared with readiness and the time bar.
+
+The [panel index](index.ts) lists component and prop exports. The [adapter](../adapter/README.md) describes how the in-process and polled session readers populate their inputs.

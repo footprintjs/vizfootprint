@@ -9,7 +9,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { parseLinks } from 'vizfootprint/prose';
 import type { MentionWorld } from 'vizfootprint/prose';
 import type { ProseRefView } from '../adapter/types.js';
-import { NumberChecks, SEVERAL_TABLES } from './NumberChecks.js';
+import { NumberChecks } from './NumberChecks.js';
 
 afterEach(cleanup);
 const WORLD: MentionWorld = { commits: new Map([['s1', 'one']]), bookmarks: new Map(), saved: new Map() };
@@ -27,7 +27,7 @@ describe('NumberChecks', () => {
     ]);
     expect(lines('[3 orders](#s1)', [{ span: [0, 8], commit: 's1', claim: { measure: 'rows', value: 3 } }], ['orders', 'stores'])).toEqual([
       '“3 orders”: the check of 3 it carried cannot be kept: this dashboard has several tables, and the check names none; saving keeps the link without it',
-      SEVERAL_TABLES,
+      'this dashboard has several tables; a check must name one, which a note cannot do yet',
     ]);
   });
   it('a check that already names one of several tables keeps its box, which says the table', () => {
