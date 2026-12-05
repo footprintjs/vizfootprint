@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.6.0 — 2026-12-05
 
 - Line charts can opt into selecting and highlighting a series by its colour-field value. A tap on a drawn mark or Enter or Space on its named control selects the series. Drags still brush the x axis.
 
