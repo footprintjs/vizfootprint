@@ -62,12 +62,12 @@ Three things the measurement leaves out on purpose, so that they are not mistake
 
 | | yes | no | not applicable |
 |---|---|---|---|
-| recorded | 46 | 17 | 2 |
-| reaches the agent | 57 | 6 | 2 |
+| recorded | 47 | 16 | 2 |
+| reaches the agent | 58 | 5 | 2 |
 | the agent can do it | 46 | 17 | 2 |
 | shows on screen | 43 | 19 | 3 |
 
-Gaps by card: L2 0, L3 27, L4 0, new 32.
+Gaps by card: L2 0, L3 24, L4 0, new 33.
 
 | row | what a person does | recorded | reaches the agent | the agent can do it | shows on screen |
 |---|---|---|---|---|---|
@@ -79,7 +79,7 @@ Gaps by card: L2 0, L3 27, L4 0, new 32.
 | `select-neighbourhood` | Pick a node and its neighbours in a node-link chart | yes | yes | yes | **no** (new) |
 | `clear` | Clear one chart's selection | yes | yes | yes | yes |
 | `clear-all` | Clear every selection | yes | yes | yes | yes |
-| `vertical-drag` | Drag down a scatter plot (a range on y) | **no** (L3) | **no** (L3) | yes | **no** (L3) |
+| `vertical-drag` | Drag down a scatter plot set to brush y | yes | yes | yes | **no** (new) |
 | `zoom-pan` | Zoom or pan, asked of the chart | **no** (L3) | **no** (L3) | **no** (L3) | **no** (L3) |
 | `zoom-pan-host` | Zoom or pan, asked of the store by a host with its own zoom control | **no** (L3) | **no** (L3) | **no** (L3) | **no** (L3) |
 | `legend-click` | Click a legend entry | **no** (L3) | **no** (L3) | **no** (L3) | **no** (L3) |
@@ -195,12 +195,12 @@ Gaps by card: L2 0, L3 27, L4 0, new 32.
 - the agent can do it: yes. 2 calls (viz.dispatch select, viz.dispatch filter) end in the person's state; every entry they added names agent
 - shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips, commit log say what was done
 
-**`vertical-drag`** Drag down a scatter plot (a range on y)
+**`vertical-drag`** Drag down a scatter plot set to brush y
 
-- recorded: **no**, gap L3. 1 commit by user, with the reason; the entry does not hold: "price"; opt-in journal: clear by user
-- reaches the agent: **no**, gap L3. acts page: clear by user; recent acts: clear by user; selection changes: unavailable (unsupported-value); since: time, paths moved; not told: "price"
-- the agent can do it: yes. the person's gesture does not leave "kind":"interval","field":"price", and 1 call (viz.dispatch filter) does; every entry it added names agent
-- shows on screen: **no**, gap L3. no part the gesture changed says: price (changed: commit log, time bar, branch map); a drag down the plot is read as a click: it emits interval null
+- recorded: yes. 1 commit by user, with the reason; opt-in journal: filter by user
+- reaches the agent: yes. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: regions, products, grid; row counts read: regions 1, grid 1
+- the agent can do it: yes. 1 call (viz.dispatch filter) ends in the person's state; every entry it added names agent
+- shows on screen: **no**, gap new. after the agent's call the screen differs from the person's in: chart sizes
 
 **`zoom-pan`** Zoom or pan, asked of the chart
 
@@ -635,7 +635,7 @@ One part has no registry: what a component does with a pointer and tells nobody.
 1. List every DOM handler in every component file of `ui/src` (`onClick`, `onPointerDown` and the like).
 2. Read each one that does not end in a handler prop or a renderer callback.
 3. Keep a row for each gesture that changes what a chart shows. The table-sort row began here and now maps to the header callback in the registry.
-4. One row for each gesture a person would expect and no handler answers: `vertical-drag`, `legend-click`. The row proves that nothing answers.
+4. The vertical-drag row opts the scatter into y brushing and compares its emitted range with the agent’s filter. The default scatter still brushes x.
 5. No row for looking without changing: finding text in the sheet, scrolling, the workbook's tabs, pointing at a node of the node-link chart.
 
 One more row has no registry member of its own: `reencode-after-many`. It is the row `reencode` made again after a multi-select, kept because its evidence line pins that the acts page and `viz.selection_changes` stay unavailable for every act that comes after one value they cannot carry.

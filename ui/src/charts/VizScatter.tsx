@@ -1,6 +1,6 @@
 /**
  * `<VizScatter>` — a responsive SVG scatter (x × y, coloured by category) with a
- * horizontal BRUSH. It is a CONTROLLED component and a REFERENCE IMPLEMENTATION
+ * one-axis brush (horizontal by default). It is a CONTROLLED component and a REFERENCE IMPLEMENTATION
  * of the renderer contract (RP-1): dimming comes from the clause-addressable
  * `selection` — the chart folds every OTHER view's clause over each datum's
  * source `row` (dim under everyone's brush but my own; the self clause is
@@ -18,11 +18,10 @@
  * picker); otherwise it opens the built-in {@link EncodingPicker} (the React
  * convenience layer).
  *
- * Composed from the PUBLIC primitives (`../primitives`): scales +
- * `useHorizontalBrush`/`BrushOverlay` (the gesture machinery + completion
+ * Composed from the chart primitives (`../primitives`): scales +
+ * `useAxisBrush` (the gesture machinery + completion
  * discipline) + `useBrightPredicate`/`dimClass` (self-excluded dim-not-hide) +
- * `AxisLabel`/`useReencodePicker` (the re-encode seam) — the same pieces a
- * consumer-built chart gets.
+ * `AxisLabel`/`useReencodePicker` (the re-encode seam).
  */
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { DOT_RADIUS, scatterLabels } from './scatterLabels/index.js';
@@ -34,7 +33,8 @@ import { roundTicksThatFit, ticksThatFit, pointerValue, domainOr, scaleFor, plac
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { zeroGuideFor, zeroGuideNotes } from '../primitives/zeroGuide.js';
-import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
+import { BrushBand } from '../primitives/brushAxis.js';
+import { useAxisBrush } from '../primitives/brush.js';
 import { useBrightPredicate, dimClass } from '../primitives/useSelection.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
@@ -70,6 +70,8 @@ export interface VizScatterProps {
   readonly yField?: string;
   /** Source row field for optional inline names. Crowded dots retain their accessible names. */
   readonly labelField?: string;
+  /** Axis used for interval gestures. Defaults to x. */
+  readonly brushAxis?: 'x' | 'y';
   readonly xLabel?: string;
   readonly yLabel?: string;
   readonly colorOf?: (category: string | undefined) => string;
@@ -209,16 +211,16 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // (a chart coloured by category keeps `colorOf`'s answer — identity is never colour-alone)
   const markInk = props.scaleHue ?? 'var(--vzf-brand)';
 
-  // drag→interval on x — the brush primitive's completion discipline (a sub-4px
+  // Drag along the configured axis — the brush primitive's completion discipline (a sub-4px
   // release emits the CLEARED interval); snap = this chart's own scale invert
   // a drag records THE VALUE UNDER THE POINTER, as it is, and the axis's own end where the pointer was
   // held at an edge of the plot (`pointerValue`, the one owner of that rule)
-  const { svgRef, brush, handlers } = useHorizontalBrush({
-    plotLeft: pad.l,
-    plotRight: width - pad.r,
-    width,
-    field: xField,
-    snap: (loPx, hiPx) => [pointerValue(x, loPx), pointerValue(x, hiPx)],
+  const axis = props.brushAxis ?? 'x';
+  const vertical = axis === 'y';
+  const { svgRef, range, handlers } = useAxisBrush({
+    axis, min: vertical ? pad.t : pad.l, max: vertical ? height - pad.b : width - pad.r, extent: vertical ? height : width,
+    field: vertical ? yField : xField,
+    snap: (lo, hi) => vertical ? [pointerValue(y, hi), pointerValue(y, lo)] : [pointerValue(x, lo), pointerValue(x, hi)],
     onEmit,
   });
 
@@ -332,7 +334,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
             style={{ pointerEvents: 'none' }} aria-hidden="true">{text}</text>
         ))}
         {/* brush */}
-        <BrushOverlay brush={brush} y={pad.t} height={height - pad.t - pad.b} />
+        <BrushBand axis={axis} range={range} crossStart={vertical ? pad.l : pad.t}
+          crossSpan={vertical ? width - pad.r - pad.l : height - pad.t - pad.b} />
         {/* interactive axis labels — the y label faces its edge: rotated to read upward on the left, downward on the right */}
         {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" onOpen={openPicker} />}
         {drawY && <AxisLabel x={props.axisSide === 'right' ? width - 14 : 14} y={height / 2} text={yLabel} channel="y" anchor="middle" rotate={props.axisSide === 'right' ? 90 : -90} hue={props.scaleHue} onOpen={openPicker} />}

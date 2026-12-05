@@ -101,20 +101,21 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
 
   // ── gestures a chart keeps to itself ──
   'vertical-drag': {
+    open: async () => ({ ...await openWorld(), scatterBrushAxis: 'y' }),
     person: async (_w, s) => {
       const drag = await onChart(s, 'sizes', (el) => {
         fireEvent.pointerDown(scatter(el), { clientX: 200, clientY: 40, pointerId: 1 });
         fireEvent.pointerMove(scatter(el), { clientX: 200, clientY: 220, pointerId: 1 });
         fireEvent.pointerUp(scatter(el), { clientX: 200, clientY: 220, pointerId: 1 });
       });
-      return `a drag down the plot is read as a click: ${said(drag)}`;
+      dragged = need(drag.emissions[0], 'vertical interval emission').rawValue;
     },
     givesReason: true,
     tells: ['"price"'],
     records: ['"price"'],
     holds: ['"kind":"interval","field":"price"'],
     // the act a drag down the plot asks for: a range on y, which the agent makes with the range filter
-    agent: (w, why) => dispatch(w, { verb: 'filter', viewId: 'sizes', field: 'price', range: [5, 6], intent: why }),
+    agent: (w, why) => dispatch(w, { verb: 'filter', viewId: 'sizes', field: 'price', range: dragged, intent: why }),
   },
   'zoom-pan': {
     person: async (_w, s) => {

@@ -34,8 +34,9 @@
  * `<BrushOverlay>` renders the live drag rectangle with the shared
  * `.vzf-brush` styling hook (theme-token fill, both palettes).
  */
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
+import { BrushBand, brushPosition, type BrushAxis, type BrushRange } from './brushAxis.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 
 /** The live drag rectangle, in viewBox units. */
@@ -109,21 +110,29 @@ function intervalOf(rawValue: [number, number] | null, field: string): ChartEmis
 }
 
 export function useHorizontalBrush(options: HorizontalBrushOptions): HorizontalBrush {
-  const { plotLeft, plotRight, width, field, snap, select, onTap, onMarkTap, onEmit } = options;
-  const svgRef = useRef<SVGSVGElement | null>(null);
-  const dragRef = useRef<{ x0: number; target: EventTarget } | null>(null);
-  const [brush, setBrush] = useState<BrushGeometry | null>(null);
+  const { plotLeft, plotRight, width } = options;
+  const { svgRef, handlers, range } = useAxisBrush({ ...options, axis: 'x', min: plotLeft, max: plotRight, extent: width });
+  const brush = useMemo(() => range && { x: range.start, w: range.span }, [range]);
+  return { svgRef, handlers, brush };
+}
 
-  const clampX = (px: number): number => Math.max(plotLeft, Math.min(plotRight, px));
-  const pxFromEvent = (ev: ReactPointerEvent): number => {
-    const svg = svgRef.current;
-    /* v8 ignore next -- pxFromEvent is only called from the pointer handlers, all four
-       bound directly to this same ref'd <svg>; React attaches the ref before any pointer
-       event can reach them, so svgRef.current is never null here in practice */
-    if (!svg) return plotLeft;
-    const rect = svg.getBoundingClientRect();
-    const scale = width / (rect.width || width);
-    return clampX((ev.clientX - rect.left) * scale);
+type AxisBrushOptions = Omit<HorizontalBrushOptions, 'plotLeft' | 'plotRight' | 'width'> & {
+  axis: BrushAxis; min: number; max: number; extent: number;
+};
+
+/** One pointer sequence measures one axis, in the units of its SVG viewBox. */
+export function useAxisBrush({ axis, min, max, extent, field, snap, select, onTap, onMarkTap, onEmit }: AxisBrushOptions) {
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const dragRef = useRef<{ start: number; target: EventTarget } | null>(null);
+  const [range, setRange] = useState<BrushRange | null>(null);
+  useLayoutEffect(() => {
+    dragRef.current = null;
+    setRange(null);
+  }, [axis]);
+
+  const pxFromEvent = (ev: ReactPointerEvent<SVGSVGElement>): number => {
+    const px = brushPosition(axis, ev, extent);
+    return Math.max(min, Math.min(max, px));
   };
 
   const onPointerDown = (ev: ReactPointerEvent<SVGSVGElement>): void => {
@@ -132,36 +141,36 @@ export function useHorizontalBrush(options: HorizontalBrushOptions): HorizontalB
     const target = ev.target as Element;
     if (typeof target.closest === 'function' && target.closest('.vzf-axis-group')) return;
     const px = pxFromEvent(ev);
-    dragRef.current = { x0: px, target: ev.target };
+    dragRef.current = { start: px, target: ev.target };
     svgRef.current?.setPointerCapture?.(ev.pointerId);
-    setBrush({ x: px, w: 0 });
+    setRange({ start: px, span: 0 });
   };
   const onPointerMove = (ev: ReactPointerEvent<SVGSVGElement>): void => {
     if (!dragRef.current) return;
     const px = pxFromEvent(ev);
-    setBrush({ x: Math.min(dragRef.current.x0, px), w: Math.abs(px - dragRef.current.x0) });
+    setRange({ start: Math.min(dragRef.current.start, px), span: Math.abs(px - dragRef.current.start) });
   };
   const onPointerUp = (ev: ReactPointerEvent<SVGSVGElement>): void => {
     const drag = dragRef.current;
     if (!drag) return;
     dragRef.current = null;
     const px = pxFromEvent(ev);
-    if (Math.abs(px - drag.x0) < 4) {
+    if (Math.abs(px - drag.start) < 4) {
       // a click, not a drag — the completion discipline's tap arm
-      setBrush(null);
+      setRange(null);
       if (onMarkTap?.(drag.target)) return;
       if (onTap) onTap(px);
       else onEmit?.({ rawValue: null, encoding: { kind: 'interval', field } });
       return;
     }
-    const lo = Math.min(drag.x0, px);
-    const hi = Math.max(drag.x0, px);
+    const lo = Math.min(drag.start, px);
+    const hi = Math.max(drag.start, px);
     // ONE completion, two arms: the interval this hook has always snapped, or — on a scale whose span is
     // not an interval — whatever the chart's own `select` makes of the same clamped range (law 13)
     const emission = select === undefined ? intervalOf(snap(lo, hi), field) : select(lo, hi);
     if (emission === null) {
       // nothing to snap to, or no slot covered — never fabricate a selection
-      setBrush(null);
+      setRange(null);
       return;
     }
     onEmit?.(emission);
@@ -169,8 +178,8 @@ export function useHorizontalBrush(options: HorizontalBrushOptions): HorizontalB
 
   return {
     svgRef,
-    brush,
-    handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onMarkTap ? () => { dragRef.current = null; setBrush(null); } : onPointerUp },
+    range,
+    handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: axis === 'y' || onMarkTap ? () => { dragRef.current = null; setRange(null); } : onPointerUp },
   };
 }
 
@@ -185,6 +194,5 @@ export interface BrushOverlayProps {
 /** The live drag rectangle — the shared `.vzf-brush` styling hook. */
 export function BrushOverlay(props: BrushOverlayProps): JSX.Element | null {
   const { brush, y, height } = props;
-  if (!brush || brush.w <= 0) return null;
-  return <rect className="vzf-brush" x={brush.x} y={y} width={brush.w} height={height} rx={2} />;
+  return <BrushBand axis="x" range={brush && { start: brush.x, span: brush.w }} crossStart={y} crossSpan={height} />;
 }

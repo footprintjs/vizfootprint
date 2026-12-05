@@ -70,6 +70,8 @@ export type ToolResult = Record<string, unknown>;
 export interface World {
   /** The charts this world's screen draws, with the mark each is drawn as. */
   readonly charts: Readonly<Record<string, (typeof CHARTS)[ChartId]>>;
+  /** Explicit host option for the scatter's y-interval row. */
+  readonly scatterBrushAxis?: 'y';
   readonly session: InteractionSession;
   /** The person's screen store. Every act through it is made as `user`, the store's default. */
   readonly store: SessionView;
