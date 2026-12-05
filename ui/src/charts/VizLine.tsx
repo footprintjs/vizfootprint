@@ -126,16 +126,17 @@
  * What a narrow slot cannot promise is WHICH slot a press lands in, and that
  * the chart says out loud (`crowdedMarksNote`) instead of pretending.
  */
-import { useSeriesControls } from './lineSelection/controls.js';
+import { FrameLegendActions, useSeriesControls } from './lineSelection/controls.js';
+import { LineLegendBand } from './lineLegend/LineLegendBand.js';
 import { forField } from './lineSelection/selection.js';
 import type { LineSeriesPoint } from './lineSelection/identity.js';
 import { LineEndLabels, lineEndLabels } from './lineEnds/labels.js';
 import { markerPoints, type LineDotOptions } from './lineDots/markers.js';
-import { layoutLegend, LEGEND_ROW } from './lineLegend/layout.js';
+import { layoutLegend } from './lineLegend/layout.js';
 import { legendNames, lineColor, type LineLegend } from './lineLegend/series.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
-import { useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
@@ -705,6 +706,9 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // With no `selection` it is the empty keep-set, so `markClass` returns '' and a run is untouched.
   const seriesField = props.selectSeries ? encoding.color : undefined;
   const controls = useSeriesControls(seriesField, data, props.selection, onEmit);
+  const frameLegend = useContext(FrameLegendActions);
+  const inlineActions = props.selectSeries ? controls.legendActions(names) : undefined;
+  const keyActions = frameLegend ?? inlineActions;
   const xSelection = seriesField === undefined ? props.selection : forField(props.selection, dateField);
   const set = selectedSet(undefined, xSelection);
   // …AND THE RUN'S OWN LIVE INTERVAL, which closes the numeric arm's round trip: the clause a numeric
@@ -916,7 +920,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
           const paths = runs.filter(run => run.length > 1);
           const markers = markerPoints(props.dots, s.points, runs);
           return (
-            <g key={s.name ?? '__single__'} className="vzf-line-series" {...controls.group(s.name, paths.length > 0 || markers.length > 0)}>
+            <g key={s.name ?? '__single__'} className="vzf-line-series" {...controls.group(s.name, paths.length > 0 || markers.length > 0, keyActions?.has(s.name ?? '') === true)}>
               {paths.map((segment) => (
                   <path
                     key={`seg${segment[0]!.key}`}
@@ -934,19 +938,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
           );
         })}
         {labels && <LineEndLabels labels={labels} plot={labelPlot} />}
-        {/* the legend band above the plot — identity is never color-alone across ≥2 series */}
-        {showLegend && (
-          <g className="vzf-line-legend" aria-hidden="true">
-            {names.map((name, i) => (
-              <g key={name ?? '__single__'} transform={`translate(${pad.l + legend.items[i]!.x}, ${pad.t + legend.items[i]!.row * LEGEND_ROW})`}>
-                <rect width={8} height={8} rx={2} fill={seriesColor(name)} />
-                <text className="vzf-tick" x={12} y={7.5}>
-                  {name ?? 'all'}
-                </text>
-              </g>
-            ))}
-          </g>
-        )}
+        {showLegend && <LineLegendBand names={names} items={legend.items} left={pad.l} top={pad.t}
+          seriesColor={seriesColor} actions={inlineActions} />}
         {/* the live drag rectangle — the SAME overlay on a run and on a band (law 13): what differs is the
             clause the release lands, never whether a reader can see the drag they are making */}
         <BrushOverlay brush={brush} y={top} height={height - top - pad.b} />

@@ -27,7 +27,7 @@ it('a canceled press never selects a series and a later release cannot complete 
   const emit = vi.fn();
   const { container } = render(<VizLine selectSeries encoding={encoding} data={points} onEmit={emit} />);
   const svg = container.querySelector('svg')!;
-  const dot = container.querySelector('[aria-label="Select series false"] circle')!;
+  const dot = container.querySelector('.vzf-line-series[data-vzf-series="false"] circle')!;
   pointer(dot, 'pointerdown', 150); pointer(svg, 'pointercancel', 150); pointer(svg, 'pointerup', 150);
   expect(emit).not.toHaveBeenCalled();
   pointer(dot, 'pointerdown', 85); pointer(svg, 'pointerup', 550);
@@ -66,6 +66,6 @@ it('requires a bound field, an emitter and a currently admitted identity at tap 
   expect(result.current.tap(mark)).toBe(false);
   rerender({ field: 'team', callback: emit });
   expect(result.current.tap(mark)).toBe(false);
-  expect(result.current.group(undefined, true)).toEqual({});
+  expect(result.current.group(undefined, true, false)).toEqual({});
   expect(emit).not.toHaveBeenCalled();
 });
