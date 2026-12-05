@@ -42,6 +42,7 @@ import { buildDashboard, vizAsTools, vizToolDescriptors } from 'vizfootprint';
 import { BUILTIN_ANALYSES } from 'vizfootprint/def';
 import { LENS_MEMO_DEPTH } from './src/agent/overviewReader.ts';
 import { ENCODING_RESPONSES, LINK_RESPONSES } from './src/links/index.ts';
+import { createSessionView, sessionSource } from './ui/src/adapter/index.ts';
 
 const here = (path) => new URL(path, import.meta.url);
 const read = (path) => readFileSync(here(path), 'utf8');
@@ -315,10 +316,28 @@ describe('README.md: each pinned "Not yet" line is still a gap in the code', () 
     });
   });
 
-  it('the plain table says its sort is unrecorded, and the session view still has the door that records the sheet\'s', () => {
-    expect(notYet).toContain('**A sort in the plain table is not recorded.**');
-    expect(read('./ui/src/charts/VizTable.tsx')).toContain('THE SORT IS LOCAL AND UNRECORDED');
-    expect(read('./ui/src/adapter/sessionView.ts')).toContain('async setSheetSort(viewId, sort)');
+  it('distinguishes a standalone table sort from the table and sheet sorts a host records', async () => {
+    expect(notYet).toContain('**A standalone table keeps its sort locally.**');
+    expect(notYet).toContain('wiring `onArrange` to `setLayoutNote`');
+    expect(notYet).toContain('A `Sheet` host records its sort with `setSheetSort`');
+    expect(readme).toContain('A host can record table header sorts.');
+
+    const session = smallSession();
+    const view = createSessionView(sessionSource(session));
+    const sort = [{ field: 'a', dir: 'asc' }];
+    const value = JSON.stringify(sort);
+    try {
+      expect(await view.setLayoutNote({ scope: 'table:chart', prop: 'sort', value, words: 'Sort by a' })).toEqual({ ok: true });
+      expect(session.commits('anywhere')).toHaveLength(1);
+      expect(await view.setSheetSort('chart', sort)).toEqual({ ok: true });
+      expect(session.commits('anywhere')).toHaveLength(2);
+      expect((await session.overview()).layouts).toMatchObject({
+        'table:chart': { sort: value },
+        'sheet:chart': { sort: value },
+      });
+    } finally {
+      view.dispose();
+    }
   });
 
   it('foottrace is imported in the two places the line names, and nowhere else in the source of the four packages', () => {

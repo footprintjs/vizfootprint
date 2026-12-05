@@ -28,39 +28,27 @@
  * table, not just styled markup. Numeric cells render with the shared
  * `.vzf-mono` token (monospace + tabular-nums) so digits align in a column.
  *
- * THE SORT IS LOCAL AND UNRECORDED, on purpose and stated rather than left
- * to be assumed. It lives in this component's own `useState`, it emits
- * nothing, and no commit lands: like a scroll position it changes no rows,
- * no selection and no fold, so a replay of the trace reproduces the
- * dashboard exactly without it. The renderer contract therefore declares NO
- * capability for it — the empty `canRearrange` flag was removed (see
- * `contract/types.ts`) — because the one thing a user must never be able to
- * believe is that a reordering was recorded when it was not. If a sort ever
- * has to survive time travel it becomes an ARRANGEMENT commit, not a bigger
- * `useState`.
+ * A standalone table keeps its sort locally. A host can pass the recorded
+ * sort and listen to header changes. Restoring that sort only draws rows.
  *
  * The consumer supplies which fields to show (`columns`) — the chart never
  * guesses a "sane" column count; that restraint lives at the call site,
  * where the actual data shape is known.
  */
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { RenderSelection } from '../contract/types.js';
 import { clickEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { slotValue } from '../primitives/slotValues.js';
 import { useBrightPredicate, selectedSet, inSet, markClass, dimClass } from '../primitives/useSelection.js';
+import { useTableSort, type TableSortState } from './VizTable/useTableSort.js';
+
+export type { SortDirection, TableSortState } from './VizTable/useTableSort.js';
 
 /** One row of table data — arbitrary fields, keyed by column name. */
 export interface TableRow {
   readonly [field: string]: unknown;
-}
-
-export type SortDirection = 'asc' | 'desc';
-
-export interface TableSortState {
-  readonly field: string;
-  readonly dir: SortDirection;
 }
 
 export interface VizTableProps {
@@ -83,6 +71,11 @@ export interface VizTableProps {
    * file header). Build it with `selectionForView(state.selections, viewId, 'intersect', state.links, state.clearedSelections)` — the graph decides which clauses reach this view (a `highlight` edge dims, a `none` edge never arrives) and a cleared source is remembered per its edge; the two-argument form applies every clause and ignores both.
    */
   readonly selection?: RenderSelection;
+  /** Supply the current recorded sort, including null for source order. */
+  readonly sort?: TableSortState | null;
+  /** Number of controlled sort requests settled in order on this mount, including refusals. */
+  readonly settledSortRequests?: number;
+  readonly onSortChange?: (sort: TableSortState | null) => void;
   readonly onEmit?: (emission: ChartEmission) => void;
   readonly width?: number;
   readonly height?: number;
@@ -128,23 +121,10 @@ export function VizTable(props: VizTableProps): JSX.Element {
   const set = selectedSet(props.selected, selection);
   const keep = useBrightPredicate(selection);
 
-  const [sort, setSort] = useState<TableSortState | null>(null);
+  const { sort, cycle } = useTableSort(props.sort, props.onSortChange, props.settledSortRequests);
   const sorted = useMemo(() => sortRows(data, sort), [data, sort]);
   const visibleCount = keep ? data.filter(keep).length : data.length;
 
-  const cycleSort = (field: string): void => {
-    setSort((prev) => {
-      if (!prev || prev.field !== field) return { field, dir: 'asc' };
-      if (prev.dir === 'asc') return { field, dir: 'desc' };
-      return null;
-    });
-  };
-  const onHeaderKey = (e: KeyboardEvent<HTMLTableCellElement>, field: string): void => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      cycleSort(field);
-    }
-  };
 
   const emit = (id: string, key: unknown, additive: boolean): void => {
     // A ROW KEY IS A NAME FOR A VALUE TOO. The id this chart draws, outlines and keys its rows by is
@@ -190,7 +170,9 @@ export function VizTable(props: VizTableProps): JSX.Element {
           <div className="vzf-table-scroll" style={{ maxHeight: height }}>
             <table
               className="vzf-table"
-              aria-label={props.ariaLabel ?? `view ${viewId}: sortable rows — click a header to sort, click a row to select`}
+              aria-label={props.ariaLabel ?? (cycle
+                ? `view ${viewId}: sortable rows — click a header to sort, click a row to select`
+                : `view ${viewId}: rows — click a row to select`)}
             >
               <thead>
                 <tr>
@@ -198,11 +180,18 @@ export function VizTable(props: VizTableProps): JSX.Element {
                     <th
                       key={field}
                       scope="col"
-                      tabIndex={0}
                       aria-sort={ariaSortFor(field)}
-                      aria-label={`sort by ${labels?.[field] ?? field}`}
-                      onClick={() => cycleSort(field)}
-                      onKeyDown={(e) => onHeaderKey(e, field)}
+                      {...(cycle && {
+                        tabIndex: 0,
+                        'aria-label': `sort by ${labels?.[field] ?? field}`,
+                        onClick: () => cycle(field),
+                        onKeyDown: (e: KeyboardEvent<HTMLTableCellElement>) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            cycle(field);
+                          }
+                        },
+                      })}
                     >
                       {labels?.[field] ?? field}
                       {sort?.field === field && (

@@ -51,7 +51,7 @@ flowchart LR
 | Stage | Works today | Does not work yet |
 |---|---|---|
 | Data → chart | A dashboard declared as data. Rows read in memory or in DuckDB. New columns and declared analyses. A check of which column fits which axis. | Rows that stream in while the dashboard is open. |
-| Research | Recorded acts by a person or an agent. Linked charts. Named paths through the history. Nine tools for an agent. | Some gestures are not recorded: a pan or zoom, and a sort in the plain table. Going back, bookmarking and renaming a path add no commit. |
+| Research | Recorded acts by a person or an agent. Linked charts. A host can record table header sorts. Named paths through the history. Nine tools for an agent. | Pan and zoom remain unrecorded. A standalone table keeps its sort locally. Going back, bookmarking and renaming a path add no commit. |
 | Story | Words with an author. Notes whose phrases cite a commit, a bookmark or a saved selection (a set of filters kept under a name). Bookmarks told as a story, act by act. | In a story, a phrase in the text is not a link to a chart. |
 
 [Not yet](#not-yet) lists the gaps, one line each.
@@ -282,7 +282,7 @@ These are gaps between the idea above and the code today.
 - **A phrase in a story is not a link.** In the studio's story view, the citations of a passage are listed in a strip under the charts. Pressing a citation that the story can place moves the charts to the cited moment. Pointing at a phrase in the text does nothing.
 - **A pan or zoom is not recorded.** The session accepts the move and adds no commit.
 - **Going back, bookmarking and renaming a path are not commits.** Going back to an earlier step moves the position and adds no commit. By default nothing keeps who went back, or why. A bookmark is kept beside the log with who made it; the reason given is not kept. A path rename is written to a journal of path events, without who did it or why.
-- **A sort in the plain table is not recorded.** `VizTable` keeps its sort to itself. The other table component, `Sheet`, has its sort recorded when the host lands it with `setSheetSort`.
+- **A standalone table keeps its sort locally.** By default, a fresh `VizTable` starts in source order. On a bound table, a host can record each header sort by wiring `onArrange` to `setLayoutNote`. Passing the saved arrangement back to the renderer restores the order after reopening. A `Sheet` host records its sort with `setSheetSort`. [Table host wiring](ui/src/contract/arrangement/README.md)
 - **A legend cannot be clicked.** The legends of `VizLine`, `VizMap` and `VizHeatmap` are labels only.
 - **The screen is not told when an agent acts.** After an agent's tool call, a host on the same session calls `refresh()`. A host that polls a server sees the act on its next poll.
 - **`since` compares state, not acts.** It returns the parts of the picture that moved, not the acts that moved them. The list of acts in between is a separate read that a host must grant. `since` works from the last four positions the agent read. From any other position the agent gets the whole answer, and the answer says so.

@@ -16,34 +16,10 @@
  * Every gap is BOTH returned to the caller and offered to `onGap` (so an app
  * can surface contract gaps beside the session's own in `<GapsPanel>`).
  *
- * WHY `canPanZoom`, `canLayer` AND `canBringIntoView` ARE THE ONLY CAPABILITIES
- * GUARDED HERE. A guard belongs where the HOST drives an act that would
- * otherwise vanish: `navigate` is the one verb a host can push INTO a view,
- * so a non-capable
- * view has to refuse out loud or the request is lost with no trace. The
- * rest need no guard, and adding one would be theatre: `canBrush` /
- * `canPointSelect` describe gestures the USER makes, and those ride `emit`,
- * which the session records whether or not the flag was set; `canHighlight`
- * and `canReencode` describe what a renderer does with state the host
- * pushes, where absence is visible on screen rather than silent. `canLayer`
- * (protocol 1.2) is the second guard, and it is the inbound twin of the
- * first: a host that pushes `RenderState.layers` at a renderer that cannot
- * draw them would otherwise get ONE table drawn and no word about the
- * other — absence that is NOT visible, because the frame looks complete.
- * So `update` refuses the whole frame with a typed `layers-unsupported` gap
- * rather than draw half of it. `canBringIntoView` (protocol 1.11) is the
- * third, and it is the `canLayer` reason applied to an ACT rather than to a
- * frame: a host asks a 3D view to bring the selected residue where the reader
- * can see it, the view cannot, and the rows are still recoloured — so the
- * dashboard looks complete while the reader hunts a mark behind the molecule.
- * That absence is not visible either, so the ask is refused BY NAME
- * (`bring-into-view-unsupported`), and a renderer that declared the capability
- * and wired no method is named separately (`bring-into-view-undelivered`) —
- * the opposite diagnosis deserves its own word. The flags remain declarations
- * a host READS, and exactly three of them are enforced. A new capability
- * earns a guard here only if a host-driven request could otherwise go
- * unrecorded, or a pushed
- * frame could be drawn as a lie — see this folder's README.md.
+ * The host checks navigation, layer drawing, row framing and arrangements.
+ * An unsupported request gets a gap with the target view or layer address.
+ * Renderer gestures and host requests both pass through the arrangement guard
+ * before they reach a layout writer.
  *
  * LAYER BUNDLES (1.2): a host that binds layers passes their ids and ONE
  * wiring function; this file mints the address of each (`viewId~layerId`,
@@ -58,6 +34,7 @@
  * resource records nothing and hides nothing.
  */
 
+import { arrangementGuard } from './arrangement/guard.js';
 import { layerAddress } from 'vizfootprint/def';
 import {
   RENDERER_PROTOCOL_VERSION,
@@ -68,6 +45,7 @@ import {
   type NavigateViewState,
   type Renderer,
   type RendererCallbacks,
+  type RendererArrangement,
   type RendererCapabilities,
   type RenderResource,
   type RenderState,
@@ -75,7 +53,7 @@ import {
 
 /**
  * Protocol 1.2: the layers a host binds under one view — their ids, and how
- * the host wires the four verbs for ONE address (the same wiring it did for
+ * the host wires the outbound gestures for ONE address (the same wiring it did for
  * `callbacks`, with the layer address where the viewId went). `bindRenderer`
  * calls `callbacksFor` once per id with the minted address.
  */
@@ -86,7 +64,7 @@ export interface LayerBindings {
 
 export interface BindOptions {
   readonly viewId: string;
-  /** The four outbound verbs, host-wired (e.g. via a SessionView). */
+  /** The outbound gestures, host-wired (e.g. via a SessionView). */
   readonly callbacks: RendererCallbacks;
   /** The version the host speaks. Default: this build's own. */
   readonly hostProtocolVersion?: string;
@@ -152,6 +130,8 @@ export interface BoundRenderer {
    * files a typed gap and nothing is recorded.
    */
   navigate(viewState: NavigateViewState): NavigateOutcome;
+  /** Request the same layout write as a header gesture. Success means the host received the request. */
+  arrange(change: RendererArrangement): { readonly ok: true } | { readonly ok: false; readonly gap: ContractGap };
   /**
    * PROTOCOL 1.11 — HOST-driven framing: bring these rows where the reader can
    * see them. An EVENT, so it is a call and not a field on the frame; the whole
@@ -183,7 +163,9 @@ export function bindRenderer(renderer: Renderer, el: Element, options: BindOptio
     return gap;
   };
 
-  const mounted: MountedRenderer = renderer.mount(el, handshakeOf(hostVersion, options));
+  let canArrange = false;
+  const arrangements = arrangementGuard(() => canArrange, file);
+  const mounted: MountedRenderer = renderer.mount(el, handshakeOf(hostVersion, options, arrangements.guard));
 
   if (!speaksSameMajor(hostVersion, mounted.hello.protocolVersion)) {
     mounted.unmount(); // refusal to bind — never leave a half-mounted view behind
@@ -213,6 +195,7 @@ export function bindRenderer(renderer: Renderer, el: Element, options: BindOptio
   }
 
   const capabilities = mounted.hello.capabilities;
+  canArrange = capabilities.canArrange === true;
   return {
     ok: true,
     view: {
@@ -238,6 +221,7 @@ export function bindRenderer(renderer: Renderer, el: Element, options: BindOptio
         mounted.update(state);
         return { ok: true };
       },
+      arrange: (change) => arrangements.request(options.viewId, options.callbacks, change),
       navigate(viewState) {
         if (!capabilities.canPanZoom) {
           return {
@@ -291,23 +275,28 @@ export function bindRenderer(renderer: Renderer, el: Element, options: BindOptio
         mounted.bringIntoView(keys);
         return { ok: true };
       },
-      unmount: () => mounted.unmount(),
+      unmount() {
+        canArrange = false;
+        mounted.unmount();
+      },
     },
   };
 }
 
 // ── the handshake ─────────────────────────────────────────────────────────────
 
+type GuardCallbacks = (target: string, callbacks: RendererCallbacks) => RendererCallbacks;
+
 /**
  * What the host says at mount. The `layers` key exists only when layers were
- * bound — a plain view's handshake is byte-identical to a 1.1 host's.
+ * bound. Each callback bundle routes arrangements through its own address.
  */
-function handshakeOf(hostVersion: string, options: BindOptions): HostHandshake {
+function handshakeOf(hostVersion: string, options: BindOptions, guard: GuardCallbacks): HostHandshake {
   return {
     protocolVersion: hostVersion,
     viewId: options.viewId,
-    callbacks: options.callbacks,
-    ...(options.layers !== undefined ? { layers: layerBundlesOf(options.viewId, options.layers) } : {}),
+    callbacks: guard(options.viewId, options.callbacks),
+    ...(options.layers !== undefined ? { layers: layerBundlesOf(options.viewId, options.layers, guard) } : {}),
     // 1.10: OFFERED as the host handed them in — a resource's bytes are not copied here,
     // because the snapshot is already the carrier's own answer and a copy of a structure
     // file per mount is the most expensive possible way to say nothing new
@@ -316,8 +305,11 @@ function handshakeOf(hostVersion: string, options: BindOptions): HostHandshake {
 }
 
 /** One bundle per layer, keyed by layerId, each wired by the host to the minted address. */
-function layerBundlesOf(viewId: string, layers: LayerBindings): Readonly<Record<string, RendererCallbacks>> {
+function layerBundlesOf(viewId: string, layers: LayerBindings, guard: GuardCallbacks): Readonly<Record<string, RendererCallbacks>> {
   const bundles: Record<string, RendererCallbacks> = {};
-  for (const layerId of layers.layerIds) bundles[layerId] = layers.callbacksFor(layerAddress(viewId, layerId));
+  for (const layerId of layers.layerIds) {
+    const target = layerAddress(viewId, layerId);
+    bundles[layerId] = guard(target, layers.callbacksFor(target));
+  }
   return bundles;
 }
