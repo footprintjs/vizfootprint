@@ -31,12 +31,13 @@
  * to 64 bytes above the smallest one main served at 0 events (30 at 1 to 9
  * events, 2 fewer for each further digit of the count) now refuses.
  */
+import { liveRenameRanges } from './liveRenameRanges.coverage.helpers.mjs';
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../../fdr/rng.js';
 import { MIN_OVERVIEW_BYTES } from '../overviewBudget/wire.js';
 import { refusalSentence } from '../overviewBudget/refusal.js';
 import { widestReference } from './packing.js';
-import { asked, bytes, drawShape, fixture, overview, pathsOnly, renameTo, standIn } from './public.coverage.helpers.mjs';
+import { asked, bytes, drawShape, fixture, overview, pathsOnly, standIn } from './public.coverage.helpers.mjs';
 
 const COUNTS = [0, 1, 9, 10, 99, 100, 999, 1000, 10_000, 1_000_000];
 
@@ -81,31 +82,12 @@ describe('generated: one overview, the same in every part but the number of path
   });
 });
 
-describe('generated: one session grown by `viz.paths rename`, asked on the same ports', () => {
-  it('twelve drawn argument shapes, budgets around each edge, from 1 to 1,000,000 events', async () => {
-    const next = mulberry32(101);
-    const shapes = Array.from({ length: 12 }, () => drawShape(next));
-    const { session, portFor } = await fixture(1);
-    const asks = [];
-    for (const shape of shapes) {
-      for (const cap of await budgetsAround(async cap => (await overview(portFor(cap), shape)).ok, next)) {
-        asks.push({ shape, cap, port: portFor(cap) });
-      }
-    }
-    const expected = [];
-    for (const { shape, port } of asks) expected.push(outcome(await overview(port, shape)));
-    expect(expected).toContain('served');
-    let events = 1;
-    for (const target of COUNTS.slice(2)) {
-      renameTo(session, events, target);
-      events = target;
-      const seen = [];
-      for (const { shape, port } of asks) seen.push(outcome(await overview(port, shape)));
-      expect(seen, JSON.stringify({ events, shapes })).toStrictEqual(expected);
-    }
-    const served = await overview(portFor(16_000));
-    expect(served.pathEventsPage.eventsTotal).toBe(1_000_000);
-  }, 60_000);
+const shapeDraw = mulberry32(101);
+liveRenameRanges({
+  shapes: Array.from({ length: 12 }, () => drawShape(shapeDraw)),
+  budgets: ask => budgetsAround(async cap => (await ask(cap)).ok, shapeDraw),
+  decision: outcome,
+  checkBaseline: decisions => expect(decisions).toContain('served'),
 });
 
 describe("the review's cases: a tight budget at 9/10, 99/100 and 999/1,000 events", () => {
