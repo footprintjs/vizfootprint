@@ -4,6 +4,8 @@
 
 - A shared reader recognises the earlier 3.x spellings for source versions, dashboard revisions, answer names and offer stamps. Saved logs still replay, and each refusal keeps its instructions for obtaining a current value.
 
+- Test maintenance: split the million-event paging, four-gesture browser and 10,000-seed simulation checks into bounded cases. Each suite still checks its full workload and original deadline.
+
 ## 4.0.1 — 2026-12-04
 
 - Content-name refusals now print DEL and C1 controls in caller text as visible escapes, such as `\u007f`. Linked-note and agent refusals use the same escaping rule.

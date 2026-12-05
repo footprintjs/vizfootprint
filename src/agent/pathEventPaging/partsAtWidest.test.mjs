@@ -30,6 +30,7 @@
  * The comparison against main that measures the band is in the pull request,
  * not here: it needs main's code.
  */
+import { liveRenameRanges } from './liveRenameRanges.coverage.helpers.mjs';
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../../fdr/rng.js';
 import { MIN_OVERVIEW_BYTES } from '../overviewBudget/wire.js';
@@ -103,32 +104,14 @@ describe('generated: one overview, the same in every part but the number of path
   });
 });
 
-describe('generated: one session grown by `viz.paths rename`, asked on the same ports', () => {
-  it("the review's four argument shapes, budgets around each part's edge, from 1 to 1,000,000 events", async () => {
-    const next = mulberry32(7);
-    const shapes = [pathsOnly, {}, { of: ['paths', 'views'] }, { of: ['paths'], since: 'x'.repeat(38) }];
-    const { session, portFor } = await fixture(1);
-    const asks = [];
-    for (const shape of shapes) {
-      for (const cap of budgetsAround(await edgesOf(cap => overview(portFor(cap), shape)), next)) {
-        asks.push({ shape, port: portFor(cap) });
-      }
-    }
-    const expected = [];
-    for (const { shape, port } of asks) expected.push(decided(await overview(port, shape)));
-    let events = 1;
-    for (const target of COUNTS.slice(2, -1)) {
-      renameTo(session, events, target);
-      events = target;
-      const seen = [];
-      for (const { shape, port } of asks) {
-        const reply = await overview(port, shape);
-        expectTrueReference(reply, events, JSON.stringify({ shape, events }));
-        seen.push(decided(reply));
-      }
-      expect(seen, JSON.stringify({ events })).toStrictEqual(expected);
-    }
-  }, 60_000);
+const shapeDraw = mulberry32(7);
+liveRenameRanges({
+  shapes: [pathsOnly, {}, { of: ['paths', 'views'] }, { of: ['paths'], since: 'x'.repeat(38) }],
+  budgets: async ask => budgetsAround(await edgesOf(ask), shapeDraw),
+  decision(reply, shape, events) {
+    expectTrueReference(reply, events, JSON.stringify({ shape, events }));
+    return decided(reply);
+  },
 });
 
 describe("the review's case: `{ of: ['paths'] }` at a budget where `paths` just fits", () => {

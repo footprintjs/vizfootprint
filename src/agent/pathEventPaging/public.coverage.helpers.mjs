@@ -108,9 +108,10 @@ export function drawShape(next) {
 }
 
 /** The agent's own way to grow the journal, between two names of one length so `paths.list` keeps its size. */
-export function renameTo(session, from, events) {
+export function renameTo(session, from, events, admit) {
   let count = from;
   while (count < events) {
+    admit?.();
     const [name, next] = count % 2 ? ['main', 'nain'] : ['nain', 'main'];
     expect(session.renamePath(name, next).ok).toBe(true);
     count++;
