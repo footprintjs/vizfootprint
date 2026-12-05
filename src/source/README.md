@@ -24,12 +24,14 @@ A resource handle has a second door of its own — `fold(folds, options) → Res
 
 - **A def with a non-inline source is built with `buildDashboardAsync`**; the synchronous builder refuses it with a sentence rather than pretending.
 - **Capabilities are declared at open and only what is declared may be relied on**; `pushdown` is `false` for every adapter today.
-- **What the adapter can vouch for is the version**: a file's mtime and size (taken after the bytes, never before), an inline payload's size and content hash (`inline:<size>-<hash>`, the same words from both builders). A commit stamping that version is step 7.
+- **What the adapter can vouch for is the version**: a file's mtime and size (taken after the bytes, never before), and the content name for an inline source. Both dashboard builders use the same name.
 - **A document is never a table by accident** — two guards, two owners, each judging only what it can see (its own section below).
 - **A JSON object is a table only when the def says so** (`options: { as: 'one-row' }`, the FeatureCollection case); a payload that says `rows` is judged on what it says. An error envelope from a door is never a one-row table by accident.
 - **A refusal names the table**: every carrier sentence starts with `table "<name>"`, and the async builder raises it as a `DashboardDefError` — the same shape the sync door uses.
 - **A source table runs where its rows are landed** — in memory (the default), or on the wasm engine when it says so (`buildDashboardAsync` lands the carrier's rows in the SQL backend); any other `engine` beside a `source` is refused at the def door rather than silently overridden.
 - **`engine: 'auto'` resolves to memory with a note** until a measured bench exists; the placeholder thresholds are not a capacity claim.
+
+For example, `inlineVersion('[{"a":1}]')` names the JSON text as supplied, including any whitespace. For a structured row list such as `[{ a: 1 }]`, it names the canonical value. Both forms use `inline-sha256:<64 hex>`. Inline text and byte resources use `resource-sha256:<64 hex>` over the text encoding or the visible byte range. See the [encoding rule](../name/README.md). A saved 3.x `inline:<size>-<8 hex>` stamp remains readable. A comparison involving that stamp is reported as “not judged”.
 
 ## How the data ARRIVES — three kinds, and the one question that separates them
 

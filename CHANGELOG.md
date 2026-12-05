@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Breaking: inline table versions returned by `inlineVersion` and the dashboard builders now use `inline-sha256:<64 hex>`. Inline resources use `resource-sha256:<64 hex>`. Recompute a current name from the original text, structured table value or visible resource bytes. Saved 3.x inline stamps still replay, and comparisons involving them are reported as “not judged”.
 - Refreshing an append-only table now compares the full content of each previously landed row. Reordering fields within an object preserves the row, while reordering an array or replacing an explicit null with a non-finite measurement changes it. This check covers only rows that have already landed. The source supplies their keys and determines the order of future rows.
 
 - A host can enable `chartKinds` on its agent port. The read-only `viz.chart_kinds` tool lists the library’s built-in charts, their encoding channels, supported zero guides and interval brushes, and required and optional renderer settings. Scatter and point admit dates on x and list the numeric brush their stock renderer can land. A line also lists its date brush. Call it with a kind for one chart. The default nine tools keep their existing names and descriptions.

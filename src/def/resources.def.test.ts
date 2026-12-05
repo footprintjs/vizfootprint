@@ -12,7 +12,7 @@ import { createServer } from 'node:http';
 import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildDashboard, buildDashboardAsync, validateDashboardDef, DashboardDefError } from './index.js';
+import { buildDashboard, buildDashboardAsync, validateDashboardDef, DashboardDefError, contentNameOfText } from './index.js';
 import { fileSource } from '../source/file.js';
 import { httpSource, utf8Bytes } from '../source/index.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
@@ -84,8 +84,7 @@ describe('buildDashboard (synchronous) — an inline resource is already here', 
   it('lands text and bytes, carries the FACTS, and hands the body through the one door', () => {
     const d = buildDashboard(withResources({ structure: { format: 'text', via: 'inline', at: PDB }, logo: { format: 'bytes', via: 'inline', at: new Uint8Array([0x89, 0x50]) } }));
     expect(d.resources.structure).toMatchObject({ format: 'text', via: 'inline', bytes: utf8Bytes(PDB) });
-    // the same `inline:<size>-<hash>` words a table's inline source gets
-    expect(d.resources.structure!.version).toMatch(new RegExp(`^inline:${String(utf8Bytes(PDB))}-[0-9a-f]{8}$`));
+    expect(d.resources.structure!.version).toBe(contentNameOfText('resource', PDB));
     expect(typeof d.resources.structure!.retrievedAt).toBe('string');
     expect(d.resources.structure!.at).toBeUndefined(); // an inline payload is never repeated
     expect(d.resources.logo!.bytes).toBe(2);
