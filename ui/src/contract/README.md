@@ -1576,6 +1576,7 @@ For a band, use `{ range: [65, 80], label: 'Operating range' }` as the target.
 On a layered frame, include the usual `mode`. A shared y draws one reference.
 For an independent y, name the owning layer, for example
 `y: { mode: 'independent', target: { layerId: 'rate', value: 80, label: 'Goal' } }`.
+The renderer uses the definition’s target-owner check, then checks the supplied scale and rows.
 The named mark uses its own scale, including logarithmic placement. Only the
 part inside the plot is painted. Its accessible name gives the original value
 or range and says when it is outside the axis or only partly visible. Targets

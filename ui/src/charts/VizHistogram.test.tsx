@@ -61,6 +61,14 @@ function brushOn(svg: Element, fromX: number, toX: number): void {
 }
 
 describe('VizHistogram — rendering host-owned bins', () => {
+  it('preserves a positive count height smaller than a pixel coordinate can distinguish from the baseline', () => {
+    const { container } = render(<VizHistogram height={340} data={[{ x0: 0, x1: 1, count: 1 }, { x0: 1, x1: 2, count: 1e20 }]} />);
+    const bars = container.querySelectorAll('.vzf-histbar');
+    const height = (i: number) => Number(bars[i]!.getAttribute('height'));
+    expect(height(0)).toBeGreaterThan(0);
+    expect(height(0) * 1e20).toBeCloseTo(height(1), 10);
+  });
+
   it('renders one bar + one full-height hit area per bucket, counts above non-empty bars', () => {
     const { container } = render(<VizHistogram data={BINS} field="price" />);
     expect(container.querySelectorAll('rect.vzf-histbar')).toHaveLength(4);

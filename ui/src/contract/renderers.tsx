@@ -185,12 +185,12 @@ function plainView(state: RenderState, handshake: HostHandshake, kind: FrameChar
   // the view as the one layer it is. Its table is not known at this door and no question asked here reads it.
   const self: FramedLayer = { layer: { layerId: handshake.viewId, table: '', rows: state.rows, encodings: state.encodings }, kind, spec: { kind } };
   const named = (): string => `view "${handshake.viewId}"`;
-  const refused = layerRefusal([self], state.frame, named, '');
+  const boundY = state.encodings.y === undefined ? undefined : state.frame?.y;
+  const refused = layerRefusal([self], state.frame, boundY, named, '');
   if (refused !== null) return frameRefusal(refused);
   // nothing else draws this view's axes, so it is asked for all of its own furniture
   const domain = layerDomain(self, [self], state.frame, fullBandOrder([self], state.frame), { x: false, y: false });
-  const yTarget = state.encodings.y === undefined ? undefined : state.frame?.y?.target;
-  return mark(viewDraw(state, handshake, yTarget === undefined ? domain : { ...domain, yTarget }));
+  return mark(viewDraw(state, handshake, boundY?.target === undefined ? domain : { ...domain, yTarget: boundY.target }));
 }
 
 // ── scatter ────────────────────────────────────────────────────────────────────
@@ -1285,7 +1285,7 @@ function stackRefusal(framed: readonly FramedLayer[], frame: Readonly<Record<str
   }
   // WHAT A LAYER CANNOT BE BY ITSELF, whatever stands beside it (`layerRefusal`, the list a view drawn
   // alone is judged by too)
-  const alone = layerRefusal(framed, frame, layerNamed, ', or give it a frame of its own');
+  const alone = layerRefusal(framed, frame, frame?.y, layerNamed, ', or give it a frame of its own');
   if (alone !== null) return alone;
   if (bands.length > 1) {
     // TWO BANDS LINE UP ONLY OFF ONE CATEGORY LIST. Without it each lays its slots
@@ -1367,13 +1367,13 @@ function countOffAxisRefusal(framed: readonly FramedLayer[], frame: Readonly<Rec
  * `named` says what is being refused (a layer, or a view), and `apart` is the
  * way out only a layer has: a frame of its own. A view alone already has one.
  */
-function layerRefusal(framed: readonly FramedLayer[], frame: Readonly<Record<string, ResolvedChannel>> | undefined, named: Subject, apart: string): string | null {
+function layerRefusal(framed: readonly FramedLayer[], frame: Readonly<Record<string, ResolvedChannel>> | undefined, targetY: ResolvedChannel | undefined, named: Subject, apart: string): string | null {
   const point = framed.find((f) => f.kind === 'point' && bandX(f, frame));
   if (point !== undefined) {
     // a point is on a band only because `xBinding` found its column folded as categories, so the binding is there
     return `${named(point)} is a point on a band — column "${xBinding(point, frame)!.column}" is a category — and a point chart draws no band in this version. Draw it as a line${apart}.`;
   }
-  return targetScaleRefusal(frame?.y, framed) ?? logExtentRefusal(framed, frame, named) ?? countBoundsRefusal(framed, frame, named) ?? numberSettingRefusal(framed, frame, named) ?? zeroGuideRefusal(framed, frame, named) ?? intervalBrushRefusal(framed, frame, named);
+  return targetScaleRefusal(targetY, framed) ?? logExtentRefusal(framed, frame, named) ?? countBoundsRefusal(framed, frame, named) ?? numberSettingRefusal(framed, frame, named) ?? zeroGuideRefusal(framed, frame, named) ?? intervalBrushRefusal(framed, frame, named);
 }
 
 /**

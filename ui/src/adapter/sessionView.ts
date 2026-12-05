@@ -45,7 +45,7 @@ import type { ChannelResolution, OpName, SavedSelection } from 'vizfootprint/def
 // the op-vocabulary version a declaration is written against — read from the
 // library and never restated, so a build that moved on refuses this act by name;
 // and `layerAddress`, the layer marker's one owner — an address is JOINED here, never spelled
-import { OPS_VERSION, layerAddress } from 'vizfootprint/def';
+import { AXIS_KEYS, OPS_VERSION, layerAddress } from 'vizfootprint/def';
 import { movedSince, resourcesMovedSince } from './commitVersions.js';
 import type { Cause } from 'vizfootprint/cause';
 import type { ChartEmission } from 'vizfootprint/selection';
@@ -605,25 +605,13 @@ function mapInitial(raw: unknown): { readonly initial: ViewEncoding } | undefine
   return { initial: Object.fromEntries(Object.entries(raw as Record<string, unknown>).filter(([, f]) => typeof f === 'string')) as ViewEncoding };
 }
 /**
- * THE KEYS THAT DESCRIBE AN AXIS rather than the layers over it — the reader's
- * copy of the def door's `AXIS_KEYS` (`src/def/layers.ts`), and the list that
- * decides whether a mode-less entry is a DECLARATION or noise.
- *
- * It is a list here and not a call into the def door because this mapper reads
- * a WIRE: whatever arrives has already been judged (or was never judged at all,
- * on a hand-built payload), and the mapper's whole job is to keep the shapes it
- * recognises without re-running a validator over them.
- */
-const FRAME_AXIS_KEYS: readonly string[] = ['domain', 'basis', 'guide', 'zero', 'transform', 'zeroGuide', 'bounds', 'target'];
-
-/**
  * The frame as the wire serves it — per channel, ONE of the two shapes the
  * declaration has, and nothing else.
  *
  *   1. A RESOLUTION, naming one of the two modes (`shared` / `independent`):
  *      how a channel's scale is resolved across the view's LAYERS.
  *   2. AN AXIS ALONE, with no mode at all and at least one
- *      {@link FRAME_AXIS_KEYS}: what a LAYERLESS view declares, because the def
+ *      {@link AXIS_KEYS}: what a LAYERLESS view declares, because the def
  *      door refuses `mode` by name where there are no layers to resolve
  *      (`src/def/layers.ts` · `judgeResolution`). `transform`, `zeroGuide` and
  *      `bounds` are legal there, and this is the arm that carries them.
@@ -651,7 +639,7 @@ function mapFrame(raw: unknown): Readonly<Record<string, ChannelResolution>> {
       continue;
     }
     // the axis alone: no mode, and something of the axis's own to say
-    if (mode === undefined && FRAME_AXIS_KEYS.some((key) => key in decl)) out[channel] = decl as ChannelResolution;
+    if (mode === undefined && AXIS_KEYS.some((key) => key in decl)) out[channel] = decl as ChannelResolution;
   }
   return out;
 }

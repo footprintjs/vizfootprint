@@ -391,8 +391,8 @@ reader's door instead of the writer's — the same defect, one layer over.
 
 So the mapper keeps **two arms**: a resolution naming one of the two modes, or
 **an axis alone** — no mode, and at least one of `domain`, `basis`, `guide`,
-`zero`, `transform`, `zeroGuide`, `bounds` (`FRAME_AXIS_KEYS`, the reader's copy
-of the def door's own list). Anything else is still dropped rather than
+`zero`, `transform`, `zeroGuide`, `bounds` or `target`. The adapter reads this
+list from the definition's `AXIS_KEYS`, so a plain view carries a target just as it carries bounds. Anything else is still dropped rather than
 defaulted, for the reason it always was: a channel with no entry ALREADY means
 shared/union/table/merged, so dropping a malformed one lands on the library's
 own default instead of inventing a second one here — and an entry with no mode

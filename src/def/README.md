@@ -998,3 +998,7 @@ A numeric y channel can declare `target: { value: 80, label: 'Goal' }` or
 The label names the reference for readers. An independent target names its
 axis with `layerId`. A shared one is drawn once. The reference contributes
 no values to the folded domain. See the UI contract's “A reference on the y axis”.
+
+The definition and frame renderers use `yTargetOwner` to check a y target and
+choose the layer that paints it. For example, a shared target omits `layerId`;
+on independent y scales a target names the layer whose scale it uses.

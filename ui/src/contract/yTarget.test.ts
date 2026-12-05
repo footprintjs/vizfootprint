@@ -24,7 +24,7 @@ const layers = ['low', 'high'].map(layerId => ({
 const cleanups: (() => void)[] = [];
 afterEach(() => { for (const close of cleanups.splice(0)) close(); });
 
-async function draw(y: Record<string, unknown>, typed = false, stacked = false) {
+async function draw(y: Record<string, unknown>, typed = false, stacked = false, pushedOwner?: string) {
   const encodings = { x: 'x', y: 'low' };
   const dashboard = buildDashboard({
     meta: { title: 'Targets' }, data: { t: { rows, ...(typed ? { columns: { low: { type: 'number' }, high: { type: 'number' }, x: { type: 'number' } } } : {}) } },
@@ -43,7 +43,8 @@ async function draw(y: Record<string, unknown>, typed = false, stacked = false) 
   const renderer = stacked ? layeredRenderer({ layers: { low: { kind: 'point' }, high: { kind: 'point' } } }) : scatterRenderer();
   const el = document.createElement('div');
   const handle = renderer.mount(el, { viewId: 'v', protocolVersion: RENDERER_PROTOCOL_VERSION, callbacks: { emit: vi.fn(), hover: vi.fn(), reencodeRequest: vi.fn(), navigate: vi.fn() } });
-  handle.update({ encodings, frame, rows, theme: {}, size: { width: 500, height: 300 }, hover: null,
+  const displayed = pushedOwner === undefined ? frame : { ...frame, y: { ...frame.y!, target: { ...line, layerId: pushedOwner } } };
+  handle.update({ encodings, frame: displayed, rows, theme: {}, size: { width: 500, height: 300 }, hover: null,
     selection: emptySelection('v'), ...(stacked ? { layers: stack.map(l => ({ ...l, rows })) } : {}) });
   cleanups.push(() => handle.unmount());
   return el;
@@ -139,4 +140,16 @@ it('clips a band crossing zero before projecting it on a logarithmic y axis', as
   expect(Number(rect.getAttribute('y'))).toBeCloseTo(Number(svg.getAttribute('height')) / 2);
   expect(Number(rect.getAttribute('height'))).toBeCloseTo(Number(svg.getAttribute('height')) / 2);
   expect(label(el)).toContain('Low: -1 to 10 (partially visible)');
+});
+
+it.each([false, true])('checks an externally supplied owner against the shared definition on declared columns %s', async typed => {
+  const shared = { mode: 'shared', guide: 'per-layer', target: line };
+  const refusal = 'omit layerId for a shared y scale';
+  await expect(draw({ ...shared, target: { ...line, layerId: 'high' } }, typed, true)).rejects.toThrow(refusal);
+  const pushed = await draw(shared, typed, true, 'high');
+  expect(pushed.querySelector('[role="status"]')?.textContent).toContain(refusal);
+  expect(pushed.querySelector('.vzf-y-target')).toBeNull();
+  const corrected = await draw(shared, typed, true);
+  expect(corrected.querySelectorAll('.vzf-y-target')).toHaveLength(1);
+  expect(corrected.querySelector('[data-layer="high"] .vzf-y-target')).not.toBeNull();
 });

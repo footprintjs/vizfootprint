@@ -1,3 +1,4 @@
+import { yTargetOwner } from 'vizfootprint/def';
 import type { ChartDomain } from '../primitives/scales.js';
 import type { VizFrameLayer } from './VizFrame.js';
 
@@ -5,11 +6,10 @@ import type { VizFrameLayer } from './VizFrame.js';
 export function frameTarget(domain: ChartDomain | undefined, layers: readonly VizFrameLayer[], guide: 'merged' | 'per-layer'): string | ((layer: VizFrameLayer) => ChartDomain) {
   if (domain?.yTarget === undefined) return () => domain ?? {};
   const { yTarget, ...ordinary } = domain;
-  const eligible = layers.filter(layer => layer.bindsY !== false);
-  if (yTarget.layerId === undefined && guide === 'per-layer' && domain.y === undefined && eligible.length > 1) {
-    return 'Name the target layerId to choose its y scale.';
-  }
-  const owner = yTarget.layerId === undefined ? eligible.at(-1) : eligible.find(layer => layer.layerId === yTarget.layerId);
-  if (owner === undefined) return 'The target needs a layer with a bound y scale.';
-  return layer => layer === owner ? domain : ordinary;
+  const bindings = layers.map(layer => ({ layerId: layer.layerId, chartKind: layer.kind, bindsY: layer.bindsY !== false }));
+  // Without a folded span, a direct composition may have several local y scales.
+  const mode = guide === 'per-layer' && domain.y === undefined ? 'per-layer' : 'shared';
+  const owner = yTargetOwner(yTarget, 'y', mode, bindings);
+  if (typeof owner === 'string') return owner;
+  return layer => layer === layers[owner] ? domain : ordinary;
 }

@@ -10,8 +10,8 @@ const layers: VizFrameLayer[] = ['a', 'b'].map(layerId => ({
 }));
 it('requires an unambiguous axis for directly composed layers and gives only its owner the declaration', () => {
   const render = (list: VizFrameLayer[], layerId?: string) => renderToStaticMarkup(<VizFrame guide="per-layer" layers={list} domain={{yTarget: { ...target, ...(layerId ? { layerId } : {}) }}} />);
-  expect(render(layers)).toContain('Name the target layerId');
-  expect(render(layers, 'missing')).toContain('bound y scale');
+  expect(render(layers)).toContain('name the independent y scale with layerId');
+  expect(render(layers, 'missing')).toContain('must name a layer that binds y');
   expect(render(layers, 'b').match(/<i>Limit<\/i>/g)).toHaveLength(1);
   expect(render([{ ...layers[0]!, bindsY: false }, layers[1]!])).toContain('<i>Limit</i>');
 });
@@ -33,8 +33,9 @@ it('requires a usable independent scale at the renderer and permits the native c
   expect(targetScaleRefusal({ ...y, target }, [])).toContain('layerId');
   expect(targetScaleRefusal(y, [])).toContain('layerId');
   const empty = { mode: 'shared', basis: 'table', guide: 'merged', unfolded: true, scaleKind: 'quantitative', target } as const;
-  expect(targetScaleRefusal(empty, [])).toContain('numeric domain');
-  expect(targetScaleRefusal({ ...empty, bounds: [0, 5] }, [])).toBeNull();
+  const bound = [{ kind: 'point', layer: { ...layer, rows: [] } }];
+  expect(targetScaleRefusal(empty, bound)).toContain('numeric domain');
+  expect(targetScaleRefusal({ ...empty, bounds: [0, 5] }, bound)).toBeNull();
 });
 it('leaves the native draw domain intact when a directly composed frame has no declaration', () => {
   expect(renderToStaticMarkup(<VizFrame layers={layers} />)).not.toContain('Limit');
