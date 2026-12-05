@@ -34,6 +34,9 @@ export interface ProseClaim {
 export const CHECK_STATUSES = ['holds', 'differs', 'cites', 'not-held', 'off-branch', 'not-checked'] as const;
 export type CheckStatus = (typeof CHECK_STATUSES)[number];
 
+/** Reasons a position's recorded rows cannot be compared to the table held now. */
+export const DATA_VERSION_REASONS = ['data-replaced', 'version-unknown', 'version-incomparable'] as const;
+
 /**
  * Why a claim was not checked, one plain word each:
  * - `limit`: more claims than one read checks (`CLAIMS_PER_READ`); this one was past it.
@@ -51,7 +54,7 @@ export type CheckStatus = (typeof CHECK_STATUSES)[number];
  *   source's table is joined to this one, and this table lacks a column it names). A chart on the table applies
  *   it and the count does not, so no count is served.
  */
-export const NOT_CHECKED_REASONS = ['limit', 'data-replaced', 'version-unknown', 'version-incomparable', 'computed', 'unreadable', 'claim-not-read', 'table-missing', 'relation-filter'] as const;
+export const NOT_CHECKED_REASONS = ['limit', ...DATA_VERSION_REASONS, 'computed', 'unreadable', 'claim-not-read', 'table-missing', 'relation-filter'] as const;
 export type NotCheckedReason = (typeof NOT_CHECKED_REASONS)[number];
 
 /**

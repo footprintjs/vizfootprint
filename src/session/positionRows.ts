@@ -21,10 +21,10 @@
  */
 import { compareSourceVersions } from '../source/version.js';
 import type { CommitRecord } from '../log/index.js';
-import type { NotCheckedReason } from '../prose/index.js';
+import type { DATA_VERSION_REASONS } from '../prose/index.js';
 
-/** Why a position's rows cannot be read again: the two reasons about DATA in the claim reader's list. */
-export type DataReason = Extract<NotCheckedReason, 'data-replaced' | 'version-unknown' | 'version-incomparable'>;
+/** Reasons shared by position reads, claim checks and their UI readers. */
+export type DataReason = (typeof DATA_VERSION_REASONS)[number];
 
 /** What a table's data is NOW, for the rule. */
 export interface TableData {

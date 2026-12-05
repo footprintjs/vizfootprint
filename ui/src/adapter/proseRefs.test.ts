@@ -41,8 +41,8 @@ describe('mapClaimCheck', () => {
     expect(mapClaimCheck(['holds'])).toBeUndefined();
     expect(mapClaimCheck('holds')).toBeUndefined();
   });
-  it('drops an unknown reason alone, so the ref still reads "not checked"', () => {
-    expect(mapClaimCheck({ status: 'not-checked', at: 's2', reason: 'a-future-reason' })).toEqual({ status: 'not-checked', at: 's2' });
+  it('retains an unstated reason without its raw value', () => {
+    expect(mapClaimCheck({ status: 'not-checked', at: 's2', reason: 'a-future-reason' })).toEqual({ status: 'not-checked', at: 's2', reasonUnstated: true });
     expect(mapClaimCheck({ status: 'not-checked', reason: 'limit' })).toEqual({ status: 'not-checked', reason: 'limit' });
   });
   it('keeps a recorded count only when it is a whole number from 0, and a position only when it is an id', () => {

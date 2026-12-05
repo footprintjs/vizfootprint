@@ -12,7 +12,7 @@ export type { TypedPiece, TypedText, TypedLink, ParsedLinks, Unparsed } from './
 export { NO_NUMBER_REASONS, wordsNumber, claimAfterEdit } from './linkClaim.js';
 export type { NoNumberReason, WordsNumber, LinkNow, LinkBefore } from './linkClaim.js';
 export type { ProseSlot, ClaimLevel, AuthorKind, ProseAuthor, ProseBasis, ProseRef, ServedRef, ProseRecord, ProseProposal, ProposalStatus, ProseDecl, ProseStatus, ProseProblem, ProseSurface } from './types.js';
-export { CLAIM_MEASURES, CHECK_STATUSES, NOT_CHECKED_REASONS, carriesClaim, claimFaults, isProseClaim, spanDigitsAgree, digitRuns, storedClaimReadable, GROUPING_SEPARATORS } from './claim.js';
+export { CLAIM_MEASURES, CHECK_STATUSES, DATA_VERSION_REASONS, NOT_CHECKED_REASONS, carriesClaim, claimFaults, isProseClaim, spanDigitsAgree, digitRuns, storedClaimReadable, GROUPING_SEPARATORS } from './claim.js';
 export type { ClaimMeasure, ProseClaim, ClaimFault, CheckStatus, NotCheckedReason, ClaimCheck, ReadableClaimRef } from './claim.js';
 export { PROSE_SENTENCES, fillProse } from './sentences.js';
 export { validateProseRecord, validateProseDecls, proseRefuses } from './validate.js';

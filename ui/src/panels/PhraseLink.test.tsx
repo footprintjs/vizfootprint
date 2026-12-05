@@ -15,8 +15,8 @@
  * | 5 | commit   | cites, at s1                    | elsewhere       | nothing said                  | button, "(cites #s1)"                                                 |
  * | 6 | commit   | not-held                        | any             | a button that seeks nowhere   | plain words, no control, "(cited #s9, not held)", never "here"        |
  * | 7 | commit   | off-branch, at s5               | at s5           | a button                      | plain words, no control, "(cites #s5, on another path)", never "here" |
- * | 8 | commit   | not-checked × each of 8 reasons | elsewhere       | nothing said                  | button, "(not checked: <the reason in words>)"                        |
- * | 9 | commit   | not-checked, reason unknown/absent | —            | —                             | button, "(not checked)", no guess                                     |
+ * | 8 | commit   | not-checked × each known reason | elsewhere       | nothing said                  | button, "(not checked: <the reason in words>)"                        |
+ * | 9 | commit   | not-checked, unknown / absent reason | — | — | "not checked: reason not stated" / "not checked" |
  * |10 | commit   | a status this build does not know (by hand) | —  | —                             | button, "(not checked)"                                               |
  * |11 | bookmark | none                            | at its commit   | numbered button               | button → onBookmark(id); never "here" (only a commit ref is)          |
  * |12 | bookmark | cites, at s3                    | at s3           | —                             | button, "(cites #s3)", NOT here: the check's `at` is not the ref's own commit |
@@ -28,7 +28,7 @@
  * |18 | commit   | holds, through a real session   | before/after a click | —                        | `./PhraseLink.session.test.tsx`                                       |
  * |19 | commit, bookmark, saved | none / cites    | NO cursor passed | —                            | none is "here" (the guard: an absent position never equals an absent cursor) |
  * |20 | saved    | cites with a stray `at` s3 (by hand) | at s3      | —                             | not "here"                                                            |
- * |21 | commit   | not-checked, reason `constructor`, `toString`, `valueOf`, `hasOwnProperty`, `__proto__` | — | —     | "(not checked)": a reason is an own key of the table or unknown       |
+ * |21 | commit   | reason named like an inherited property | — | — | "not checked: reason not stated" |
  * |22 | commit   | holds, inside a sentence        | —               | —                             | the status is its own `vzf-phrase-status` element (`user-select: none`); the author's text nodes are unchanged and in order |
  * |23 | commit   | cites, the phrase IS `#s2`      | —               | —                             | the status is not drawn (`vzf-sr-only`), the name reads "#s2 (cites #s2)" once; other statuses always drawn |
  * |24 | any linked, in one text | —               | —               | —                             | the host hears the ONE ref the text points at (pointer wins, else focus, else `null`), only on a change; focus A, pointer B, pointer away → A, B, A |
@@ -37,6 +37,7 @@ import { readFileSync } from 'node:fs';
 import { StrictMode } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { mapClaimCheck } from '../adapter/proseRefs.js';
 import { CHECK_STATUSES, NOT_CHECKED_REASONS } from 'vizfootprint/prose';
 import { PhraseLink } from './PhraseLink.js';
 import { ProseText } from './ProseText.js';
@@ -290,20 +291,23 @@ describe('what the record says, in words', () => {
     expect(new Set(said).size, 'no two reasons read the same').toBe(NOT_CHECKED_REASONS.length);
   });
 
-  it('rows 9–10: a reason or a status this build does not know reads "not checked" and guesses nothing', () => {
+  it('rows 9–10: an unfamiliar supplied reason stays unstated; an unfamiliar status reads "not checked"', () => {
     expect(draw(commit({ status: 'not-checked' })).querySelector('.vzf-phrase-status')!.textContent).toBe(' (not checked)');
     cleanup();
-    expect(draw(commit({ status: 'not-checked', reason: 'a-future-reason' } as unknown as ClaimCheckView)).querySelector('.vzf-phrase-status')!.textContent).toBe(' (not checked)');
+    expect(draw(commit({ status: 'not-checked', reason: 'a-future-reason' } as unknown as ClaimCheckView)).querySelector('.vzf-phrase-status')!.textContent).toBe(' (not checked: reason not stated)');
+    cleanup();
+    const fromWire = mapClaimCheck({ status: 'not-checked', reason: 'private-future-value' });
+    expect(draw(commit(fromWire)).textContent).toContain('not checked: reason not stated');
     cleanup();
     const root = draw(commit({ status: 'holds-roughly', recorded: 8, at: 's2' } as unknown as ClaimCheckView));
     expect(root.querySelector('.vzf-phrase-status')!.textContent).toBe(' (not checked)');
     expect(root.tagName).toBe('BUTTON');
   });
 
-  it('row 21: a reason named like something every object inherits reads "not checked", never JavaScript source', () => {
+  it('row 21: an inherited property name reads "reason not stated"', () => {
     for (const reason of ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__']) {
       const root = draw(commit({ status: 'not-checked', reason } as unknown as ClaimCheckView));
-      expect(root.querySelector('.vzf-phrase-status')!.textContent, reason).toBe(' (not checked)');
+      expect(root.querySelector('.vzf-phrase-status')!.textContent, reason).toBe(' (not checked: reason not stated)');
       cleanup();
     }
   });

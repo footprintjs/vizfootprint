@@ -23,8 +23,8 @@ const RAW: RawPollState = {
   viewingPast: true,
 };
 const PAST = 'Viewing the past — act now (or step forward) to branch here.';
-const REPLACED = 'The data in "sales" was replaced since this point: the charts show today\'s rows.';
-const UNKNOWN = 'This point does not record which data in "sales" it saw: the charts show today\'s rows.';
+const REPLACED = 'Rows in "sales" are not judged here: the data was replaced since this point. The charts show today\'s rows.';
+const UNKNOWN = 'Rows in "sales" are not judged here: this point does not record which data it saw. The charts show today\'s rows.';
 
 describe('the past banner says when the data moved since this point', () => {
   it('the words, one per reason, each true wherever the session lists the table', () => {
@@ -49,7 +49,7 @@ describe('the past banner says when the data moved since this point', () => {
   it('labels the 3.x version in the past banner', () => {
     const state = mapPollState(RAW);
     const { container } = render(<RawBar commits={state.commits} cursor="r" head="a" viewingPast notJudged={[{ table: 'sales', reason: 'version-incomparable' }]} />);
-    expect(container.querySelector('.vzf-past-banner')?.textContent).toContain('3.x check. Its rows at this point are not judged.');
+    expect(container.querySelector('.vzf-past-banner')?.textContent).toContain('3.x check and cannot be compared.');
   });
 
   it('with nothing listed the banner says exactly what it said before', () => {

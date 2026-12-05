@@ -27,6 +27,7 @@ export interface TimeTravel {
   readonly viewingPast: boolean;
   /** Behind the head: the tables whose data moved since this point (`SessionViewState.notJudged`); absent otherwise. */
   readonly notJudged?: SessionViewState['notJudged'];
+  readonly notJudgedReports?: SessionViewState['notJudgedReports'];
   readonly onSeek: (commitId: string) => Promise<DescribeOutcome>;
   readonly onStepBack: () => Promise<DescribeOutcome>;
   readonly onStepForward: () => Promise<DescribeOutcome>;
@@ -61,5 +62,5 @@ export function useTimeTravel(view: SessionView): TimeTravel {
     }),
     [view],
   );
-  return { model, viewingPast: state.viewingPast, ...(state.notJudged !== undefined ? { notJudged: state.notJudged } : {}), ...actions };
+  return { model, viewingPast: state.viewingPast, ...(state.notJudged !== undefined ? { notJudged: state.notJudged } : {}), ...(state.notJudgedReports !== undefined && { notJudgedReports: state.notJudgedReports }), ...actions };
 }

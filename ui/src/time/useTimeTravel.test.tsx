@@ -1,4 +1,8 @@
 // @vitest-environment jsdom
+// Case                 Visible past banner                  Count for the other table
+// Earlier wire reason  Known explanation                    Judged as served
+// Future wire reason   Named table with no reason disclosed  Judged as served
+// No entry             Ordinary past banner                  Judged as served
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { mapPollState, type RawPollState, type SessionView } from '../adapter/sessionView.js';
@@ -63,12 +67,47 @@ describe('useTimeTravel — the door over a session view', () => {
     expect(calls).toEqual([['seek', 'a'], ['stepForward'], ['returnToNow'], ['stepBack'], ['bookmark', 'here']]);
   });
 
+  it('retains a future table reason through the poll, hook and rendered bar beside a judged count', () => {
+    const wire = {
+      ...RAW, viewingPast: true,
+      views: [{ viewId: 'orders', actor: 'user', rowCount: 7 }],
+      notJudged: [
+        { table: 'sales', reason: 'data-replaced' },
+        { table: 'visits', reason: 'internal-future-code' },
+      ],
+    };
+    const state = mapPollState(wire);
+    const { container } = render(<Bar view={fakeView(state).view} seen={[]} />);
+    const banner = container.querySelector('.vzf-past-banner')!.textContent!;
+    expect(banner).toContain('"visits"');
+    expect(banner).toContain('"sales"');
+    expect(banner).toContain('Rows in "visits" are not judged here: reason not stated.');
+    expect(banner).not.toContain('internal-future-code');
+    expect(banner).not.toContain('"orders"');
+    expect(state.views.find(v => v.viewId === 'orders')?.rowCount).toBe(7);
+  });
+
+  it('shows an unknown-only reply in the compact accessible mark with no legacy field', () => {
+    const state = mapPollState({ ...RAW, viewingPast: true, notJudged: [{ table: 'stock', reason: 'private-future-code' }] });
+    expect(state).not.toHaveProperty('notJudged');
+    function CompactBar(): JSX.Element {
+      return <TimeTravelBar compact {...useTimeTravel(view)} />;
+    }
+    const view = fakeView(state).view;
+    const { container } = render(<CompactBar />);
+    const mark = container.querySelector('[data-vzf="past-mark"]')!;
+    expect(mark.getAttribute('title')).toContain('Rows in "stock" are not judged here: reason not stated.');
+    expect(mark.querySelector('.vzf-sr-only')?.textContent).toBe(mark.getAttribute('title'));
+    expect(container.innerHTML).not.toContain('private-future-code');
+  });
+
   it('carries the tables whose data moved since a past point, and the bar says so; none listed, the key is absent', () => {
-    const listed = { ...mapPollState(RAW), viewingPast: true, notJudged: [{ table: 'sales', reason: 'data-replaced' as const }] };
+    const listed = mapPollState({ ...RAW, viewingPast: true, notJudged: [{ table: 'sales', reason: 'data-replaced' }] });
+    expect(listed).not.toHaveProperty('notJudgedReports');
     const seen: TimeTravel[] = [];
     const { container } = render(<Bar view={fakeView(listed).view} seen={seen} />);
     expect(seen[0]!.notJudged).toEqual(listed.notJudged);
-    expect(container.querySelector('.vzf-past-banner')?.textContent).toContain('The data in "sales" was replaced since this point');
+    expect(container.querySelector('.vzf-past-banner')?.textContent).toContain('Rows in "sales" are not judged here: the data was replaced since this point');
     cleanup();
     const none: TimeTravel[] = [];
     render(<Bar view={fakeView({ ...mapPollState(RAW), viewingPast: true }).view} seen={none} />);

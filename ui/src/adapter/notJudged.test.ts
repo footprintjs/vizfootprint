@@ -17,7 +17,8 @@ describe('notJudgedOf: what it carries and what it drops', () => {
     ['absent', undefined, {}],
     ['not a list (an object keyed by table)', { sales: 'data-replaced' }, {}],
     ['an empty list: absent, never []', [], {}],
-    ['a reason this build does not know', [{ table: 'sales', reason: 'limit' }], {}],
+    ['a reason this build does not know', [{ table: 'sales', reason: 'limit' }], { notJudgedReports: [{ table: 'sales', reason: 'unstated' }] }],
+    ['an unfamiliar reason with no printable value', [{ table: 'sales', reason: {} }], { notJudgedReports: [{ table: 'sales', reason: 'unstated' }] }],
     ['a table that is not a string', [{ table: 7, reason: 'data-replaced' }], {}],
     ['entries that are not objects', [null, 'sales', 3], {}],
     ['one good entry among bad ones', [null, { table: 'sales' }, ENTRY], { notJudged: [ENTRY] }],
@@ -41,7 +42,10 @@ describe('both hosts carry it into the state', () => {
     const base = { records: [], cursor: null, head: null };
     expect(mapPollState({ ...base, viewingPast: true, notJudged: [ENTRY] }).notJudged).toEqual([ENTRY]);
     expect('notJudged' in mapPollState(base)).toBe(false);
-    expect('notJudged' in mapPollState({ ...base, notJudged: [{ table: 'sales', reason: 'nope' }] })).toBe(false);
+    const mixed = mapPollState({ ...base, notJudged: [{ table: 'stock', reason: 'constructor' }, ENTRY] });
+    expect(mixed.notJudged).toEqual([ENTRY]);
+    expect(mixed.notJudgedReports).toEqual([{ table: 'stock', reason: 'unstated' }, ENTRY]);
+    expect(JSON.stringify(mixed)).not.toContain('constructor');
   });
 
   it('an in-process session: a replaced past position reaches the state; the head does not', async () => {

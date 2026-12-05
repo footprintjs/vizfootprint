@@ -68,6 +68,7 @@ export type {
   // one chart of `SelectionView.reaches` — what a selection's link sends there
   ReachedViewView,
   NotJudgedView,
+  NotJudgedReport,
   BranchView,
   PathView,
   PathEventView,

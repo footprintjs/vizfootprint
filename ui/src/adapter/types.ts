@@ -15,7 +15,7 @@
 import type { Actor } from 'vizfootprint/cause';
 // the frame's DECLARATION shape — the library's own, never a twin (the frame door folds it)
 import type { ChannelResolution } from 'vizfootprint/def';
-import type { CheckStatus, NotCheckedReason, ProseClaim } from 'vizfootprint/prose';
+import type { CheckStatus, DATA_VERSION_REASONS, NotCheckedReason, ProseClaim } from 'vizfootprint/prose';
 // the cockpit's arrangement codec — ONE owner of what `layout:dashboard.order` carries
 import { cellOrderFromLayoutValue } from '../layout/arrangement.js';
 
@@ -260,6 +260,8 @@ export interface ClaimCheckView {
   readonly at?: string;
   /** Why the count was not read (`not-checked`). Absent when the wire sent a reason this build does not know. */
   readonly reason?: NotCheckedReason;
+  /** A reason accompanied a not-checked result but was outside this reader's vocabulary. */
+  readonly reasonUnstated?: true;
 }
 
 export interface EffectiveEncodingView {
@@ -352,7 +354,13 @@ export interface SelectionView {
 /** One table whose rows at a past position are not the rows its commit saw (`src/session/types.ts` · `NotJudged`), carried by `./notJudged.ts`. */
 export interface NotJudgedView {
   readonly table: string;
-  readonly reason: 'data-replaced' | 'version-unknown' | 'version-incomparable';
+  readonly reason: (typeof DATA_VERSION_REASONS)[number];
+}
+
+/** A reported table, including one whose reason this screen cannot interpret. */
+export interface NotJudgedReport {
+  readonly table: string;
+  readonly reason: NotJudgedView['reason'] | 'unstated';
 }
 
 export interface ReachedViewView {
@@ -720,7 +728,7 @@ export interface ReadinessView {
   readonly selectedRows?: number;
   readonly minPoints?: number;
   /** The `minPoints` guard could not be judged here, so the analysis is not ready: the session's reason (`AnalysisReadiness.guardNotJudged`), or `unstated` for a reason the wire gave that this build does not know. Absent otherwise. */
-  readonly guardNotJudged?: 'data-replaced' | 'version-unknown' | 'version-incomparable' | 'count-refused' | 'unstated';
+  readonly guardNotJudged?: NotJudgedView['reason'] | 'count-refused' | 'unstated';
 }
 
 /** Per-view visual-channel → field map (UI-0's `reencode` surface). */
@@ -945,6 +953,8 @@ export interface SessionViewState {
   readonly viewingPast: boolean;
   /** Behind the head: each table whose rows here are not the rows the cursor's commit saw, and why (`overview().time.notJudged`). No count over it is judged, and the charts draw today's rows. Absent otherwise. */
   readonly notJudged?: readonly NotJudgedView[];
+  /** Complete wire order when a reason is unfamiliar. Otherwise `notJudged` is already complete. */
+  readonly notJudgedReports?: readonly NotJudgedReport[];
   readonly ledger: LedgerView;
   readonly gaps: readonly GapView[];
   readonly readiness: readonly ReadinessView[];
