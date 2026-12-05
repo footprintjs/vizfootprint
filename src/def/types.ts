@@ -173,7 +173,7 @@ export interface DataSourceDef {
   readonly columns?: Readonly<Record<string, ColumnDecl>>;
   /**
    * Where the rows come from, as three tags (see src/source/README.md):
-   * `format` (rows | csv | json), `via` (inline | file | http), `at`. Mutually
+   * `format` (rows | csv | json), `via` (inline | file | http | host), `at`. Mutually
    * exclusive with `rows` / `csv`, which say `{ format, via: 'inline' }` the
    * short way. A non-inline source needs `buildDashboardAsync`.
    */

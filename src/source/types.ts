@@ -19,8 +19,8 @@ import type { DeclaredFold, FoldAnswerObserver, Residency } from './fold/types.j
 export const SOURCE_FORMATS = ['rows', 'csv', 'json'] as const;
 export type SourceFormat = (typeof SOURCE_FORMATS)[number];
 
-/** How they travel. `inline` is the def itself; `file` is a path or file URL read by the process; `http` is declared now and carried by the adapter of step 5. */
-export const SOURCE_VIAS = ['inline', 'file', 'http'] as const;
+/** How the data travels. A host supplies the adapter for its own opaque locator. */
+export const SOURCE_VIAS = ['inline', 'file', 'http', 'host'] as const;
 export type SourceVia = (typeof SOURCE_VIAS)[number];
 
 /**
@@ -69,7 +69,7 @@ export interface SourceDecl {
    * same answer a monotone fold's claim gets, falsified rather than trusted.
    */
   readonly arrival?: SourceArrival;
-  /** Where: the inline payload itself (`via: 'inline'`), or a path / URL string. */
+  /** Inline payload, file path, URL, or required plain locator data for the host adapter. */
   readonly at?: unknown;
   /** Per-carrier options, echoed to the adapter (a CSV delimiter, a JSON path). */
   readonly options?: Readonly<Record<string, unknown>>;
@@ -202,7 +202,7 @@ export type ResourceFormat = (typeof RESOURCE_FORMATS)[number];
 export interface ResourceDecl {
   readonly format: ResourceFormat;
   readonly via: SourceVia;
-  /** Where: the inline payload itself (`via: 'inline'`), or a path / URL string. */
+  /** Inline payload, file path, URL, or required plain locator data for the host adapter. */
   readonly at?: unknown;
   /** Per-carrier options, echoed to the adapter. */
   readonly options?: Readonly<Record<string, unknown>>;

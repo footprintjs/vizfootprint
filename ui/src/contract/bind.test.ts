@@ -90,7 +90,7 @@ describe('protocol version helpers', () => {
 });
 
 describe('bindRenderer', () => {
-  it('binds an honest same-major renderer and hands the handshake through (viewId + host version + the four callbacks)', () => {
+  it('binds an honest same-major renderer and hands the handshake through (viewId + host version + the supplied callbacks)', () => {
     const { renderer, handshake } = fakeRenderer();
     const el = document.createElement('div');
     const cbs = callbacks();
@@ -102,7 +102,8 @@ describe('bindRenderer', () => {
     expect(res.view.capabilities).toEqual(CAPS);
     expect(handshake()!.viewId).toBe('scatter');
     expect(handshake()!.protocolVersion).toBe(RENDERER_PROTOCOL_VERSION);
-    expect(handshake()!.callbacks).toBe(cbs);
+    handshake()!.callbacks.hover(['key']);
+    expect(cbs.hover).toHaveBeenCalledWith(['key']);
     // update/unmount pass through to the mounted renderer
     res.view.update(state());
     expect(el.textContent).toBe('drawn');
@@ -111,13 +112,13 @@ describe('bindRenderer', () => {
   });
 
   it('a minor difference still binds (same-major policy)', () => {
-    const { renderer } = fakeRenderer({ protocolVersion: '1.9' });
+    const { renderer } = fakeRenderer({ protocolVersion: '2.9' });
     const res = bindRenderer(renderer, document.createElement('div'), { viewId: 'v', callbacks: callbacks() });
     expect(res.ok).toBe(true);
   });
 
   it('a MAJOR mismatch refuses to bind: typed gap, onGap notified, renderer unmounted', () => {
-    const { renderer, log } = fakeRenderer({ protocolVersion: '2.0' });
+    const { renderer, log } = fakeRenderer({ protocolVersion: '1.12' });
     const gaps: ContractGap[] = [];
     const res = bindRenderer(renderer, document.createElement('div'), {
       viewId: 'scatter',
@@ -129,7 +130,7 @@ describe('bindRenderer', () => {
     expect(res.gap.code).toBe('protocol-version-mismatch');
     expect(res.gap.op).toBe('bind');
     expect(res.gap.target).toBe('scatter');
-    expect(res.gap.detail).toContain('2.0');
+    expect(res.gap.detail).toContain('1.12');
     expect(res.gap.detail).toContain(RENDERER_PROTOCOL_VERSION);
     expect(gaps).toEqual([res.gap]);
     expect(log).toEqual(['mount', 'unmount']); // never left half-mounted

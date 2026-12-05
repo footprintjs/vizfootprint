@@ -53,7 +53,7 @@ import { intervalRawValue, navigateViewState, pointRawValue, type DateFormat } f
  * a bridge speaks the protocol it was built for; the host's bind guard is
  * what compares the two (the versioning policy in ui/src/contract/types.ts).
  */
-export const VEGA_LITE_BRIDGE_PROTOCOL = '1.0';
+export const VEGA_LITE_BRIDGE_PROTOCOL = '2.0';
 
 /** The bridge-owned named data source host rows land in. */
 export const VEGA_LITE_DATA_NAME = 'vzf_rows';

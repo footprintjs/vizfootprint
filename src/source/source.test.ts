@@ -59,9 +59,9 @@ describe('decodeRows — a format never knows a carrier', () => {
     expect(decodeRows('json', { rows: [1, 2] })).toEqual({ rejected: 'format json: `rows` must be a list of row objects' });
     expect(decodeRows('json', { rows: 'nope' }, { as: 'one-row' })).toEqual({ rejected: 'format json: `rows` must be a list of row objects' });
   });
-  it('the vocabularies are the three formats and the three carriers', () => {
+  it('the vocabularies are the supported formats and carriers', () => {
     expect(SOURCE_FORMATS).toEqual(['rows', 'csv', 'json']);
-    expect(SOURCE_VIAS).toEqual(['inline', 'file', 'http']);
+    expect(SOURCE_VIAS).toEqual(['inline', 'file', 'http', 'host']);
   });
 });
 
