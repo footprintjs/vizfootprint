@@ -27,6 +27,7 @@
  */
 
 import { afterAll, beforeAll, describe, it, expect } from 'vitest';
+import { workloadDeadline } from '../../test/workload/deadline.mjs';
 import { openX4, summarizeX4 } from './runner.mjs';
 
 // Case | Before | After
@@ -41,14 +42,14 @@ describe('X4 (R15): commit log stays out of the Mosaic 60Hz hot path', { shuffle
   let bench: Awaited<ReturnType<typeof openX4>>;
   let detector: Awaited<ReturnType<typeof bench.detectorControl>>;
   const runs: Awaited<ReturnType<typeof bench.gesture>>[] = [];
-  let started: number;
+  let deadline: ReturnType<typeof workloadDeadline>;
   beforeAll(async () => {
-    started = performance.now();
-    bench = await openX4(4);
+    deadline = workloadDeadline(BENCH_TIMEOUT_MS);
+    bench = await openX4(4, deadline);
   }, BENCH_TIMEOUT_MS);
   afterAll(async () => {
     await bench?.close();
-    expect(performance.now() - started).toBeLessThan(BENCH_TIMEOUT_MS);
+    deadline.remaining();
   }, BENCH_TIMEOUT_MS);
 
   it('detects the deliberate long task in the measurement browser', async () => {
@@ -77,6 +78,7 @@ describe('X4 (R15): commit log stays out of the Mosaic 60Hz hot path', { shuffle
   }
 
   it('R13: compares the checksums and main-thread budget across all four gestures', () => {
+    deadline.remaining();
     expect(runs.map(r => r.mode)).toEqual(['nolog', 'log', 'nolog', 'log']);
     expect(new Set(runs.map(r => r.checksum)).size).toBe(1);
     const { summary } = summarizeX4(runs, detector);

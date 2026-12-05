@@ -58,3 +58,5 @@ return page;
 A host that sends these bytes to another recipient rechecks the captured grant and recipient immediately before enqueue. The in-process port qualifies the tool result. The MCP server requires a separate host delivery bridge before it can serve this option.
 
 Run the two million-event test suites by file. Each suite keeps one live session and the same budgeted ports. For example, the port that answers at nine events also answers at ten and at one million. Each growth case performs at most 50,000 renames, and the whole sequence keeps its 60-second deadline.
+
+The deadline is checked before each rename and before and after each asynchronous read. A stalled overview uses only the time remaining in the original workload. Once the deadline expires, later shape searches and growth cases cannot start more work.

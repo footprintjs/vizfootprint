@@ -7,20 +7,18 @@
  * CLI: `node bench/x4/run.mjs` (thin wrapper, prints the table).
  *
  * Robustness notes (earned the hard way in this packet):
- *  - The hard-abort watchdog SIGKILLs the browser child process directly and
- *    never awaits browser.close() — a stalled renderer hangs close() too.
+ *  - All measurements share a deadline. Its abort stops the owned browser process.
  *  - The page side has its own watchdog (see page-entry.ts) so evaluate()
  *    returns a `stalled` result instead of hanging forever.
  */
 
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import esbuild from 'esbuild';
-import { chromium } from 'playwright-core';
+import { openOwnedBrowser } from './ownedBrowser.mjs';
+import { workloadDeadline } from '../../test/workload/deadline.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const require = createRequire(import.meta.url);
 
 // The headless shell playwright-core installed for ITS OWN version (`npx playwright install
 // chromium-headless-shell`) — never a hand-typed build number, which rots the moment the
@@ -63,112 +61,56 @@ export async function buildPageBundle() {
   return out.text;
 }
 
-/**
- * Run one bench config in a FRESH page.
- * @param {import('playwright-core').Browser} browser
- * @param {string} bundle
- * @param {{mode: 'log'|'nolog', rows: number, frames: number, seed: number}} cfg
- */
-async function runOnce(browser, bundle, cfg) {
-  const page = await browser.newPage();
-  try {
-    await page.setContent('<!doctype html><html><body></body></html>');
-    await page.addScriptTag({ content: bundle });
-    /** @type {import('./page-entry.ts').BenchResult} */
-    const result = await page.evaluate(
-      (c) => globalThis.X4Bench.runBench(c),
-      cfg,
-    );
-    return result;
-  } finally {
-    await page.close().catch(() => {});
-  }
-}
-
 const mean = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0);
 
 /**
  * Positive control: prove the longtask detector is LIVE in this browser build
  * before trusting a 0-vs-0 delta. Blocks the main thread ~80ms off a timer
  * and expects PerformanceObserver('longtask') to report it.
- * @param {import('playwright-core').Browser} browser
  */
-async function runDetectorControl(browser) {
-  const page = await browser.newPage();
-  try {
-    await page.setContent('<!doctype html><html><body></body></html>');
-    return await page.evaluate(async () => {
-      const durations = [];
-      const po = new PerformanceObserver((list) => {
-        for (const e of list.getEntries()) durations.push(e.duration);
-      });
-      po.observe({ entryTypes: ['longtask'] });
-      await new Promise((resolve) => {
-        setTimeout(() => {
-          const until = performance.now() + 80;
-          while (performance.now() < until) {
-            /* deliberate 80ms block */
-          }
-          resolve();
-        }, 0);
-      });
-      await new Promise((r) => setTimeout(r, 300));
-      for (const e of po.takeRecords()) durations.push(e.duration);
-      po.disconnect();
-      return {
-        longTasks: durations.length,
-        maxDurationMs: durations.length ? Math.max(...durations) : 0,
-      };
+async function runDetectorControl(page) {
+  return page.evaluate(async () => {
+    const durations = [];
+    const po = new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) durations.push(e.duration);
     });
-  } finally {
-    await page.close().catch(() => {});
-  }
+    po.observe({ entryTypes: ['longtask'] });
+    await new Promise((resolve) => {
+      setTimeout(() => {
+        const until = performance.now() + 80;
+        while (performance.now() < until) {
+          /* deliberate 80ms block */
+        }
+        resolve();
+      }, 0);
+    });
+    await new Promise((r) => setTimeout(r, 300));
+    for (const e of po.takeRecords()) durations.push(e.duration);
+    po.disconnect();
+    return {
+      longTasks: durations.length,
+      maxDurationMs: durations.length ? Math.max(...durations) : 0,
+    };
+  });
 }
 
-/** One browser and one watchdog for all interleaved gestures. Each gesture still opens a fresh page. */
-export async function openX4(gestures) {
-  const bundle = await buildPageBundle();
-
-  const browser = await chromium.launch({
-    // unset ⇒ playwright-core launches the headless shell it installed for its own version
-    ...(CHROME_EXECUTABLE !== undefined ? { executablePath: CHROME_EXECUTABLE } : {}),
-    headless: true,
-  });
-
-  // HARD abort: generous overall deadline; SIGKILL the child, never await close.
-  const perRunBudgetMs = 60_000;
-  const deadline = setTimeout(
-    () => {
-      // eslint-disable-next-line no-console
-      console.error('X4 HARD TIMEOUT — SIGKILLing browser');
-      try {
-        browser.process()?.kill('SIGKILL');
-      } catch {
-        /* already dead */
-      }
-    },
-    gestures * perRunBudgetMs,
-  );
-  if (typeof deadline.unref === 'function') deadline.unref();
-
-  return {
-    detectorControl: () => runDetectorControl(browser),
-    gesture: config => runOnce(browser, bundle, config),
-    async close() {
-      clearTimeout(deadline);
-      // close() with a safety net: if the renderer wedged, SIGKILL after 5s.
-      const closeKill = setTimeout(() => {
-        try {
-          browser.process()?.kill('SIGKILL');
-        } catch {
-          /* already dead */
-        }
-      }, 5_000);
-      if (typeof closeKill.unref === 'function') closeKill.unref();
-      await browser.close().catch(() => {});
-      clearTimeout(closeKill);
-    },
-  };
+/** One deadline includes setup, the detector and all gestures in their original order. */
+export async function openX4(gestures, deadline = workloadDeadline(gestures * 60_000)) {
+  try {
+    const bundle = await deadline.run(buildPageBundle);
+    const owned = await openOwnedBrowser(deadline, CHROME_EXECUTABLE);
+    return {
+      close: owned.close,
+      detectorControl: () => owned.withPage(runDetectorControl),
+      gesture: cfg => owned.withPage(async page => {
+        await deadline.run(() => page.addScriptTag({ content: bundle }));
+        return deadline.run(() => page.evaluate(c => globalThis.X4Bench.runBench(c), cfg));
+      }),
+    };
+  } catch (error) {
+    deadline.dispose();
+    throw error;
+  }
 }
 
 /** Full X4 CLI run with the same detector, gesture order and aggregate as the test. */
