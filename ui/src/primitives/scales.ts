@@ -1,3 +1,4 @@
+import { roundTickFormat } from './roundTickFormat.js';
 /** A pure linear scale with an inverse (data ⇄ pixel), no chart-library dep. */
 export interface LinearScale {
   (v: number): number;
@@ -675,13 +676,6 @@ export interface RoundTick {
   readonly label: string;
 }
 
-const SUFFIXES: readonly (readonly [number, string])[] = [
-  [1e12, 'T'],
-  [1e9, 'B'],
-  [1e6, 'M'],
-  [1e3, 'k'],
-];
-
 /**
  * THE TICKS OF A LINEAR AXIS: the multiples of a round step that lie inside
  * `[lo, hi]`, each with its label.
@@ -745,22 +739,8 @@ function roundRun(lo: number, hi: number, target: number): RoundTick[] | undefin
   }
   // a round step is 1, 2 or 5 times a power of ten: its decimals are that power's
   const power = parts.exponent;
-  const decimals = Math.max(0, -power);
   const largest = Math.max(Math.abs(first), Math.abs(first + count)) * step;
-  // ONE WAY OF WRITING FOR THE WHOLE AXIS, chosen so that neighbouring ticks never read alike:
-  //  - a unit (k, M, B, T) from ten thousand up, when the step is no finer than a thousandth of it;
-  //  - the value in full, to the step's decimals, for an axis whose largest tick is between a
-  //    ten-thousandth and 1e15;
-  //  - otherwise (very small or very large) exponent form, carrying as many digits as it takes to
-  //    tell one tick from the next.
-  const unit = largest >= 10_000 && largest < 1e15 ? SUFFIXES.find(([size]) => largest >= size)! : undefined;
-  const unitDecimals = unit === undefined ? 0 : Math.max(0, Math.log10(unit[0]) - power);
-  const write: (value: number) => string =
-    unit !== undefined && unitDecimals <= 3
-      ? (value) => `${(value / unit[0]).toFixed(unitDecimals)}${unit[1]}`
-      : largest >= 1e-4 && largest < 1e15
-        ? (value) => value.toFixed(decimals)
-        : (value) => value.toExponential(Math.max(0, digits - 1));
+  const write = roundTickFormat(largest, power, digits);
   const ticks: RoundTick[] = [];
   for (let i = 0; i <= count; i++) {
     const index = first + i;
