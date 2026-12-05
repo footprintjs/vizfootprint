@@ -126,7 +126,7 @@
  * What a narrow slot cannot promise is WHICH slot a press lands in, and that
  * the chart says out loud (`crowdedMarksNote`) instead of pretending.
  */
-import { drawYTarget } from '../primitives/yTarget.js';
+import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
@@ -556,6 +556,7 @@ function layoutLegend(names: readonly string[], maxWidth: number): { readonly it
 }
 
 export function VizLine(props: VizLineProps): JSX.Element {
+  const frameFormat = useFrameYFormat();
   const {
     viewId = 'line',
     data,
@@ -658,7 +659,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const excluded = everySeries.reduce((n, s) => n + s.points.length, 0) - allMeans.length;
   // the chart's own room at each end is a share of the data's span (`roomyExtent`), which a LOGARITHMIC
   // axis takes none of; that helper is also log-aware about a chart with nothing placeable
-  const [vlo, vhi] = domainOr(props.domain?.y, roomyExtent(allMeans, (p) => p.mean, yKind), yKind);
+  const [vlo, vhi] = domainOr(props.domain?.y, withYTarget(roomyExtent(allMeans, (p) => p.mean, yKind), props.domain?.yTarget, yKind), yKind);
   const axes = props.axes ?? true;
   // WHICH AXES THIS CHART DRAWS: both (`true`), neither (`false` — the frame's merged guide), or its y
   // alone (`'y'` — its own scale on a frame whose x is drawn once by the frame). Two flags, so the
@@ -887,7 +888,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const showLegend = series.length >= 2;
   if (dateLayout.height > 0 && bottom - top < MIN_PLOT) return <DateOrderRefusal words={[dateWords]} />;
 
-  const target = drawYTarget(props.domain?.yTarget, y.domain, y, pad.l, width - pad.r);
+  const target = drawYTarget(props.domain?.yTarget, y.domain, y, pad.l, width - pad.r, 4, yKind, frameFormat);
 
   return (
     <>

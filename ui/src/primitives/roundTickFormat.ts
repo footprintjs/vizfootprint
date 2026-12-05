@@ -22,5 +22,16 @@ export function roundTickFormat(largest: number, power: number, digits: number) 
       : largest >= 1e-4 && largest < 1e15
         ? (value) => value.toFixed(decimals)
         : (value) => value.toExponential(Math.max(0, digits - 1));
-  return write;
+  // Targets between ticks keep the tick unit, with enough digits to identify their actual value.
+  const format = (value: number): string => {
+    if (value === 0) return '0';
+    const label = write(value);
+    if (unit !== undefined && unitDecimals <= 3) {
+      const scaled = value / unit[0];
+      return Number(label.slice(0, -1)) === scaled ? label : String(scaled) + unit[1];
+    }
+    if (Number(label) === value) return label;
+    return label.includes('e') ? value.toExponential() : String(value);
+  };
+  return { write, format };
 }

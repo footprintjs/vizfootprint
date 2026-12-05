@@ -42,7 +42,7 @@
  * applied per-band; the full name always rides the hit column's
  * `aria-label`/`title`.
  */
-import { drawYTarget } from '../primitives/yTarget.js';
+import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
@@ -236,6 +236,7 @@ function toGeoms(data: readonly BoxPlotDatum[]): BoxGeom[] {
 }
 
 export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
+  const frameFormat = useFrameYFormat();
   const {
     viewId = 'boxplot',
     data,
@@ -273,7 +274,7 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   // rather than a fixed constant). The axis is ticked across the span it DRAWS.
   const allYs = geoms.flatMap((g) => [g.loP, g.hiP, ...g.outlierGeoms.map((o) => o.p)]);
   // the frame's domain when a frame gave one, this chart's own extent otherwise (../primitives/scales.ts)
-  const [rawLo, rawHi] = domainOr(props.domain?.y, extent(allYs, (v) => v, 0));
+  const [rawLo, rawHi] = domainOr(props.domain?.y, withYTarget(extent(allYs, (v) => v, 0), props.domain?.yTarget));
   // the outer pad is breathing room around THIS chart's own extent; a frame's axis is taken as it comes
   const outerPad = props.domain?.y === undefined ? (rawHi - rawLo) * 0.08 : 0;
   const y = linearScale(rawLo - outerPad, rawHi + outerPad, height - PAD.b, PAD.t);
@@ -336,7 +337,7 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   const dayTicks = (): RoundTick[] => ticks(rawLo, rawHi, 4).map((value) => ({ value, label: new Date(value).toISOString().slice(0, 10) }));
   const yTicks = (): readonly RoundTick[] => (isDate ? ticksThatFit(dayTicks(), y, 'height') : roundTicksThatFit(rawLo - outerPad, rawHi + outerPad, 4, y, 'height'));
 
-  const target = drawYTarget(props.domain?.yTarget, y.domain, y, PAD.l, width - PAD.r);
+  const target = drawYTarget(props.domain?.yTarget, y.domain, y, PAD.l, width - PAD.r, 4, undefined, frameFormat);
 
   return (
     <>

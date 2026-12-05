@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Numeric y targets now show their label and value in the owning axis’s units. Automatic axes include valid targets. A target beyond fixed bounds is identified visibly and in the chart’s accessible name.
+
 - Frames now use the definition’s y-target rules. A named layer on a shared y scale is refused with guidance to omit the layer ID. Histogram bins and references use one count scale.
 - Finished link graphs can be frozen through deeply nested plain records and arrays without exhausting the JavaScript call stack. Definitions and host locators use the same traversal and retain their existing validation limits and refusal paths.
 

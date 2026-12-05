@@ -57,7 +57,7 @@
  * and the alternative is six charts that can only be drawn inside a frame.
  * The pointer law that follows is in styles.css at `.vzf-frame-layer`.
  */
-import { frameTarget } from './frameTarget.js';
+import { frameTarget, frameTargetFormat } from './frameTarget.js';
 import { dateOrderLayout, DateOrderNotes, DateOrderRefusal, type DateOrderNote } from '../dateOrder/index.js';
 import { fitTick } from './tickFit.js';
 import { PAD as LINE_PAD } from './VizLine.js';
@@ -65,6 +65,7 @@ import { PAD as BAR_PAD } from './VizBar.js';
 import { PAD as POINT_PAD } from './VizScatter.js';
 import { PAD as HISTOGRAM_PAD } from './VizHistogram.js';
 import { PAD as BOXPLOT_PAD } from './VizBoxPlot.js';
+import { FrameYFormat } from '../primitives/yTarget.js';
 import { dayOf, ticks, domainOr, countSpan, scaleFor, logTicks, logTickLabel, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, bandWidth, bandCentre, padOnSide, type ChartDomain, type ScaleKind, type AxisSide, type LabelEdges, type RoundTick } from '../primitives/scales.js';
 import { Axis, placeTicks, type AxisTick } from '../primitives/Axis.js';
 import { zeroGuideFor, zeroGuideNotes, type ZeroGuide } from '../primitives/zeroGuide.js';
@@ -509,6 +510,8 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
   // the zero guides of the axes THIS frame draws (law 12) — decided once, drawn in the guide and said in
   // the label; a frame drawing no guide has no axis of its own, so it has no zero of its own either
   const zeroes = frameGuide ? frameZeroes(props, plot) : {};
+  const formatY = frameGuide && props.y?.scale === 'quantitative'
+    ? frameTargetFormat(props.domain, FRAME_TICK_TARGET, plot, curveOf(props.y, props.domain?.transform?.y), drawnSpan(layers, 'y')) : undefined;
   const name = props.ariaLabel ?? `${String(layers.length)} layers on one frame`;
   if (dateLayout.height > 0 && plot.bottom - plot.top < 40) return <DateOrderRefusal words={dateWords.map(note => note.full)} />;
   return (
@@ -520,7 +523,7 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
       data-vzf="frame"
     >
       {frameGuide ? <FrameGuide frame={props} plot={plot} width={width} height={height} floor={floor} zeroes={zeroes} /> : null}
-      {layers.map((layer, i) => {
+      <FrameYFormat.Provider value={formatY}>{layers.map((layer, i) => {
         const decided = guides[i]!;
         const box = frameLayerBox(layerPad(layer, decided), plot);
         return (
@@ -536,7 +539,7 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
             {layer.render({ width: box.width, height: box.height, domain: domainFor(layer), ...decided })}
           </div>
         );
-      })}
+      })}</FrameYFormat.Provider>
       {dateLayout.height > 0 && <svg aria-hidden="true" viewBox={`0 0 ${width} ${height}`} style={{ position: 'absolute', inset: 0, width, height, pointerEvents: 'none' }}><DateOrderNotes layout={dateLayout} left={plot.left} top={union.t} /></svg>}
       {words === undefined ? null : (
         // the caption strip: inside the frame's height, beneath the x axis label, spanning the plot — the
