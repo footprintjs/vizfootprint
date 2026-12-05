@@ -33,7 +33,7 @@
  * `vitest.config.ts`'s `testTimeout: 30_000` (Q11) already accommodates it.
  */
 
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
 import { lordPlusPlus } from '../../src/fdr/index.js';
 import { buildBrushStream } from './scenario.js';
 import { bhRejectsAny, benjaminiHochberg } from './batch-bh.js';
@@ -52,15 +52,24 @@ function bhPeekEverRejects(pvals: readonly number[], q: number): boolean {
   return false;
 }
 
-describe('A2 — realized FDR: batch BH (peeking) violates alpha, LORD++ holds', () => {
-  it('reports both realized FDRs against the target over 10k seeded sims', () => {
+// Case | Before | After
+// Seeds 1000–10999 | One loop | Twenty consecutive ranges of 500
+// Realized FDR | Three whole-cohort totals | The same totals folded from the observed ranges
+describe('A2 — realized FDR: batch BH (peeking) violates alpha, LORD++ holds', { shuffle: false, concurrent: false }, () => {
+  const batchSize = 500;
+  const batches = Array.from({ length: SIMS / batchSize }, (_, i) => BASE_SEED + i * batchSize);
+  const measured = new Map<number, { trials: number; bhPeekFalse: number; bhOnceFalse: number; lordFalse: number }>();
+  let started: number;
+  beforeAll(() => { started = performance.now(); });
+
+  it.each(batches)('measures 500 consecutive simulations starting at seed %i', first => {
     let bhPeekFalse = 0;
     let bhOnceFalse = 0;
     let lordFalse = 0;
-
-    for (let s = 0; s < SIMS; s++) {
+    let trials = 0;
+    for (let seed = first; seed < first + batchSize; seed++) {
       // Real L1 commit log -> real hypothesisRecordsFromLog adapter -> stream.
-      const { stream, pValues: pvals } = buildBrushStream({ seed: BASE_SEED + s, n: N, len: LEN });
+      const { stream, pValues: pvals } = buildBrushStream({ seed, n: N, len: LEN });
 
       // (i) adaptive/peeking BH
       if (bhPeekEverRejects(pvals, ALPHA)) bhPeekFalse++;
@@ -70,7 +79,25 @@ describe('A2 — realized FDR: batch BH (peeking) violates alpha, LORD++ holds',
 
       // (ii) LORD++ online over the same (now log-derived) stream
       if (lordPlusPlus(stream, { alpha: ALPHA }).discoveries.length > 0) lordFalse++;
+      trials++;
     }
+    expect(trials).toBe(batchSize);
+    measured.set(first, { trials, bhPeekFalse, bhOnceFalse, lordFalse });
+  });
+
+  it('reports both realized FDRs against the target over all 10k seeded simulations', () => {
+    expect([...measured.keys()].sort((a, b) => a - b)).toEqual(batches);
+    let bhPeekFalse = 0;
+    let bhOnceFalse = 0;
+    let lordFalse = 0;
+    let trials = 0;
+    for (const batch of measured.values()) {
+      trials += batch.trials;
+      bhPeekFalse += batch.bhPeekFalse;
+      bhOnceFalse += batch.bhOnceFalse;
+      lordFalse += batch.lordFalse;
+    }
+    expect(trials).toBe(SIMS);
 
     const bhPeekFDR = bhPeekFalse / SIMS;
     const bhOnceFDR = bhOnceFalse / SIMS;
@@ -113,5 +140,6 @@ describe('A2 — realized FDR: batch BH (peeking) violates alpha, LORD++ holds',
     // use, not from BH being a poor procedure.
     expect(Math.abs(bhOnceFDR - ALPHA)).toBeLessThan(5 * se);
     expect(bhPeekFDR).toBeGreaterThan(bhOnceFDR + 0.05);
+    expect(performance.now() - started).toBeLessThan(30_000);
   });
 });
