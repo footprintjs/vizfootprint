@@ -15,6 +15,7 @@
  * the analyses. `isRejection`/`reject` here are the DATA port's, not
  * `vizfootprint/selection`'s same-named pair — that door judges a selection.
  */
+export { compareSortValues } from './compareSortValues.js';
 export type {
   CellClause,
   CellSide,

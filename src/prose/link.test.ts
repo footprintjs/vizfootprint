@@ -207,7 +207,7 @@ describe('unparseLinks: a stored record opens as the typed words that give it ba
     expect(refused('ab', [{ span: [1, 5], commit: 's1' }])).toBe(`this note cannot open as typed words: a link spans characters 1 to 5, and the words have 2; ${STAYS}`);
     expect(refused('ab', [{ span: [1, 1], commit: 's1' }])).toContain('spans characters 1 to 1');
   });
-  it('caller words in a refusal are cut and escaped (the bounded quoting of ../agent/quoted.ts)', () => {
+  it('caller words in a refusal are cut and escaped (the bounded quoting of ./quoted.ts)', () => {
     const long = 'x'.repeat(70);
     expect(refused(`${long}‮`, [{ span: [0, 71], commit: 's1' }, { span: [1, 71], commit: 's2' }])).toContain(`"${'x'.repeat(60)}" (the first 60 of 71 characters)`);
     expect(refused('a‮b', [{ span: [0, 3], commit: 's1' }, { span: [1, 3], commit: 's2' }])).toContain('"a\\u202eb"');

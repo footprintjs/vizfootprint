@@ -1,0 +1,16 @@
+import { escapeQuote } from '../name/quote.js';
+
+/** Linked-note and agent refusal sentences show this many UTF-16 units per caller string. */
+export const QUOTED_CHARACTERS = 60;
+const escaped = (text: string): string => escapeQuote(text.slice(0, QUOTED_CHARACTERS));
+const cutNote = (text: string): string =>
+  (text.length > QUOTED_CHARACTERS ? ` (the first ${QUOTED_CHARACTERS} of ${text.length} characters)` : '');
+
+/** One value as a sentence may print it: a string quoted and cut, nothing as `none`, anything else named as not a string. */
+export function quoted(value: unknown): string {
+  if (value === undefined) return 'none';
+  return typeof value === 'string' ? escaped(value) + cutNote(value) : 'a value that is not a string';
+}
+
+/** A name printed without quotation marks, escaped and cut the same way. */
+export const unquoted = (text: string): string => escaped(text).slice(1, -1) + cutNote(text);
