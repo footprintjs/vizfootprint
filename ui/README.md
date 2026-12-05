@@ -852,7 +852,7 @@ What the record says about the phrase is written beside it in words, from the `c
 | `cites` | a link | `cites #s1` (a saved selection: its name); not drawn when the phrase is that very `#s1` |
 | `not-held` | plain words, no link | `cited #s9, not held` |
 | `off-branch` | plain words, no link | `cites #s5, on another path` |
-| `not-checked` | a link, dashed underline | `not checked: <why>`, one phrase per reason; a reason this build does not know reads `not checked` |
+| `not-checked` | a link, dashed underline | `not checked: <why>`, one phrase per reason; an unfamiliar supplied reason reads `not checked: reason not stated`; an absent reason reads `not checked` |
 
 Only `holds` says "holds at", and a number from the record is printed only where it differs from the words. A check whose status this build does not know is dropped by the adapter, so the phrase says nothing about the record rather than guess; a reason is looked up among the table's own keys only, so `constructor` or `__proto__` reads `not checked`. The words are the author's: rendered as text, never as HTML, and never cut, however long.
 

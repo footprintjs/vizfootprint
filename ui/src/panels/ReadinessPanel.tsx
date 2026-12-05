@@ -4,17 +4,10 @@
  * and any missing columns. When `onAnalyze` is supplied a READY row becomes a
  * button that declares the analysis. Controlled by the adapter's `readiness`.
  */
+import { guardWords } from './reasonWords.js';
 import type { ReadinessView } from '../adapter/types.js';
 
-/** Why a minimum could not be checked here, in the screen's words: the analysis is then neither ready nor blocked by its guard. */
-const NOT_JUDGED: Readonly<Record<NonNullable<ReadinessView['guardNotJudged']>, string>> = {
-  'data-replaced': 'the data was replaced since this point',
-  'version-incomparable': 'a version was named with the 3.x check and cannot be compared',
-  'version-unknown': 'this point does not record which data it saw',
-  'count-refused': 'the rows could not be counted',
-  unstated: 'the session gave a reason this screen does not know',
-};
-const notJudgedText = (a: ReadinessView): string => `not judged here: ${NOT_JUDGED[a.guardNotJudged!]}, so its minimum of ${String(a.minPoints)} rows cannot be checked`;
+const notJudgedText = (a: ReadinessView): string => `not judged here: ${guardWords(a.guardNotJudged)}, so its minimum of ${String(a.minPoints)} rows cannot be checked`;
 
 export interface ReadinessPanelProps {
   readonly analyses: readonly ReadinessView[];
