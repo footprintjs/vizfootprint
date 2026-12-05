@@ -258,17 +258,53 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('a wrong bundle pat
     await handle.close();
   });
 
-  it('settles — never a page error — and names the wrong path in the build notes, for BOTH wasm tables', async () => {
-    expect(await page.locator('[data-wasm-error]').count(), 'the page threw instead of noting the failure').toBe(0);
-    expect(await page.locator('[data-wasm-done]').count(), 'the proof never reached the end').toBe(1);
+  it('names the unavailable bundle once and serves the original rows and CSV from memory', async () => {
+    expect(await page.locator('[data-wasm-error]').count()).toBe(0);
     const notes = await json<string[]>(page, 'notes');
-    expect(notes, notes.join('\n')).toHaveLength(2); // the rows table and the csv table both waited on the one connection that never opened
-    for (const note of notes) expect(note).toMatch(/DuckDB-WASM did not open within 20000ms.*duckdb-(mvp|eh)\.wasm.*duckdb-browser-(mvp|eh)\.worker\.js.*may not be reachable there/s);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatch(/memory.*DuckDB-WASM could not start/);
+    expect(notes[0]).toMatch(/did not open within 20000ms|worker|WebAssembly/i);
+    expect(await text(page, 'engine')).toBe('memory');
+    const sorted = await json<Window>(page, 'sorted');
+    expect(sorted.ok, sorted.rejected).toBe(true);
+    expect(sorted.count).toBe(WASM_ROW_COUNT);
+    expect(sorted.rows).toEqual(byAmountDesc(ROWS).slice(0, 10));
+    expect((await json<Window>(page, 'csv')).rows).toEqual(WASM_CSV_ROWS);
   });
-
-  it('every read of the table answers the SAME cause, as a rejection — never a value guessed at', async () => {
-    const window = await json<Window>(page, 'sorted');
-    expect(window.ok).toBe(false);
-    expect(window.rejected, 'a stuck connection must still name itself on every later read').toMatch(/DuckDB-WASM did not open within 20000ms/);
-  });
+  it.each([
+    { name: 'blocks the blob worker', policy: "worker-src 'none'", engine: 'memory', blocked: 'worker-src' },
+    { name: 'blocks WebAssembly compilation', policy: "script-src 'self'; worker-src 'self' blob:; connect-src 'self'", engine: 'memory', blocked: 'script-src' },
+    { name: 'admits the self-hosted bundle', policy: "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'", engine: 'wasm', blocked: undefined },
+  ])('uses $engine when the page policy $name', async ({ policy, engine, blocked }) => {
+    const strict = await browser.newPage();
+    try {
+      await strict.route('**/wasm', async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, headers: { ...response.headers(), 'Content-Security-Policy': policy } });
+      });
+      await strict.addInitScript(() => {
+        document.addEventListener('securitypolicyviolation', event => {
+          document.documentElement.dataset['blockedDirective'] = event.effectiveDirective;
+        });
+      });
+      await strict.goto(`${handle.url}/wasm`);
+      await strict.waitForSelector('[data-wasm-done]', { timeout: 45_000 });
+      expect(await text(strict, 'engine')).toBe(engine);
+      const notes = await json<string[]>(strict, 'notes');
+      if (blocked) {
+        expect(notes).toHaveLength(1);
+        expect(notes[0]).toMatch(/using the memory engine.*DuckDB-WASM could not start/i);
+      } else {
+        expect(notes).toEqual([]);
+      }
+      if (blocked === 'worker-src') {
+        expect(await strict.locator('html').getAttribute('data-blocked-directive')).toBe('worker-src');
+        expect(notes[0]).toMatch(/worker|content security policy/i);
+        expect(notes[0]).not.toContain('did not open within');
+      }
+      expect((await json<Window>(strict, 'sorted')).rows).toEqual(byAmountDesc(ROWS).slice(0, 10));
+    } finally {
+      await strict.close();
+    }
+  }, 60_000);
 });

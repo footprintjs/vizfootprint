@@ -17,8 +17,8 @@
  *      which cannot await anything — still answers on the first read.
  *   3. A FAILURE IS A SENTENCE, NEVER A THROW. {@link WasmBackend.settle} never
  *      rejects: the async door reads its outcomes as build notes, and the very
- *      same failure reaches a reader as the provider's own
- *      `no-backend-connection` refusal.
+ *      failed host connection or table load reaches readers as a refusal.
+ *      If DuckDB itself cannot start, the table's bytes go to memory.
  *   4. WHOEVER OPENED IT CLOSES IT. {@link WasmBackend.close} closes the
  *      connection THIS backend opened and nothing else: a host that passed
  *      `openSqlConnection` keeps its own database open, because the host may be
@@ -33,11 +33,15 @@
 import {
   canLoad,
   duckdbConnection,
+  memoryProvider,
   wasmProvider,
   type DataProvider,
   type SqlConnection,
   type TableData,
 } from '../data/index.js';
+
+import { DuckDBStartupError } from '../data/duckdbStartupError.js';
+import { startupProvider, type StartupFailure } from './wasmStartup.js';
 
 // ── The data: a table's bytes, and what its landing said. ────────────────
 
@@ -107,7 +111,8 @@ export interface WasmBackend {
    * given this build's shared opener, so construction stays inert: nothing is
    * imported, opened or landed until a read needs an answer.
    */
-  provider(table: string, bytes: WasmBytes): DataProvider;
+  provider(table: string, bytes: WasmBytes, layout?: 'row' | 'column'): DataProvider;
+  readonly startupFailure: StartupFailure | undefined;
   /**
    * Open the connection and land every remembered table NOW, and say what each
    * landing said. Never rejects, and answers `[]` without opening anything when
@@ -170,6 +175,7 @@ async function land(connection: SqlConnection, table: string, data: TableData): 
 export function wasmBackend(open?: () => Promise<SqlConnection>, openOwn?: () => Promise<SqlConnection>): WasmBackend {
   const bytes = new Map<string, TableData>();
   let landing: Promise<Landed> | undefined;
+  let startupFailure: StartupFailure | undefined;
   let closed = false;
   // WHY the OWNER is a fact about the option and not about the connection: a
   // host that passed `openSqlConnection` may be handing out the same database
@@ -181,9 +187,8 @@ export function wasmBackend(open?: () => Promise<SqlConnection>, openOwn?: () =>
   // `whenLanded()`'s deferred: made once, up front, and cheap — nothing is
   // opened by making it. It settles ONCE, the first time `landing` itself
   // settles (below), whichever caller triggers that — `settle()` or the first
-  // read through `provider().open`. A failed open resolves it (never rejects
-  // it) with synthetic `failed` outcomes, the same words `settle()`'s own
-  // catch would quote, so a caller of `whenLanded()` never has to catch. No
+  // read through `provider().open`. Both doors observe the same settled
+  // outcomes, including fallback or refusal when an opener fails. No
   // "already settled" guard is needed here: `ready()` below arms this exactly
   // ONCE (its own `first` gate), on a `landing` promise that itself can only
   // ever settle once — a caller cannot make it fire twice.
@@ -218,26 +223,36 @@ export function wasmBackend(open?: () => Promise<SqlConnection>, openOwn?: () =>
     if (first) {
       landing.then(
         ({ outcomes }) => resolveWhenLanded(outcomes),
-        (error: unknown) => resolveWhenLanded([...bytes.keys()].map((table) => ({ table, failed: noConnectionRefusal(table, causeOf(error)) }))),
+        (error: unknown) => {
+          if (error instanceof DuckDBStartupError) {
+            startupFailure = { cause: error.message, tables: [...bytes.keys()] };
+            resolveWhenLanded(startupFailure.tables.map(table => ({ table, loaded: true })));
+          } else {
+            resolveWhenLanded([...bytes.keys()].map(table => ({ table, failed: noConnectionRefusal(table, causeOf(error)) })));
+          }
+        },
       );
     }
     return landing;
   };
 
   return {
-    provider(table: string, carried: WasmBytes): DataProvider {
+    get startupFailure() { return startupFailure; },
+    provider(table: string, carried: WasmBytes, layout?: 'row' | 'column'): DataProvider {
       bytes.set(table, carried.data);
-      return wasmProvider({ sources: [table], open: async () => (await ready()).connection });
+      const sql = wasmProvider({ sources: [table], open: async () => (await ready()).connection });
+      let memory: DataProvider | undefined;
+      return startupProvider(sql, () => {
+        if (!startupFailure) return undefined;
+        memory ??= memoryProvider(carried.data.kind === 'rows' ? carried.data.rows : carried.data.text, { tableName: table, layout });
+        return memory;
+      });
     },
 
     async settle(): Promise<readonly WasmLoadOutcome[]> {
       if (bytes.size === 0) return [];
-      try {
-        return (await ready()).outcomes;
-      } catch (error) {
-        const cause = causeOf(error);
-        return [...bytes.keys()].map((table) => ({ table, failed: noConnectionRefusal(table, cause) }));
-      }
+      ready();
+      return whenLandedPromise;
     },
 
     whenLanded(): Promise<readonly WasmLoadOutcome[]> {

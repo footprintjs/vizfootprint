@@ -38,6 +38,7 @@ import {
   type StubEngine,
 } from '../data/index.js';
 // This build's ONE wasm backend: where a def's bytes meet a SQL connection (./wasmBackend.ts).
+import { engineInfo } from './wasmStartup.js';
 import { wasmBackend, wasmBytesOf, wasmRowBytes, type WasmBackend } from './wasmBackend.js';
 // GUARD 2 of "a document is never a table by accident": the declaration a landing is judged against (./declaredTable.ts).
 import { notTheDeclaredTable, unlandedProvider } from './declaredTable.js';
@@ -644,7 +645,7 @@ function buildProvider(
     case 'wasm':
       // The declared bytes, and this build's ONE connection. Still inert: nothing
       // opens and nothing lands until a read needs an answer (`./wasmBackend.ts`).
-      return wasm.provider(table, wasmBytesOf(source));
+      return wasm.provider(table, wasmBytesOf(source), source.layout);
     case 'server':
       return serverProvider({ tables: [table] });
   }
@@ -867,7 +868,7 @@ export async function buildDashboardAsync(def: DashboardDef, options: BuildDashb
       providers.set(
         table,
         source.engine === 'wasm'
-          ? wasm.provider(table, wasmRowBytes(snap.rows))
+          ? wasm.provider(table, wasmRowBytes(snap.rows), source.layout)
           : memoryProvider(snap.rows, { tableName: table, ...(source.layout ? { layout: source.layout } : {}) }),
       );
       sources[table] = {
@@ -1612,6 +1613,7 @@ function assemble(def: DashboardDef, revision: string, options: BuildDashboardOp
   // the reach law's evidence, read off the def ONCE by the owner both doors share (./tableReach.ts)
   const links = materializeLinks([...linkViews, ...layerViews], def.links ?? [], def.linkDefault ?? 'crossfilter', tableReachOf(def));
 
+  const info = engineInfo(engines, notes, () => wasm.startupFailure, wasmLazyNote);
   const runtime: DashboardRuntime = {
     def,
     revision,
@@ -1619,7 +1621,7 @@ function assemble(def: DashboardDef, revision: string, options: BuildDashboardOp
     defaultTable,
     tables,
     providerFor: (table) => providers.get(table),
-    engines,
+    get engines() { return info().engines; },
     analyses,
     views,
     links,
@@ -1633,7 +1635,7 @@ function assemble(def: DashboardDef, revision: string, options: BuildDashboardOp
     hostTables: new Set(Object.keys(def.data).filter((table) => options.providers?.[table] !== undefined)),
     // the FACTS only — the runtime is what every session holds, and a session serves an overview (`./types.ts` · `DashboardRuntime.resources`)
     resources: store.info,
-    notes,
+    get notes() { return info().notes; },
     keys,
     relations,
     journal,
@@ -1661,7 +1663,7 @@ function assemble(def: DashboardDef, revision: string, options: BuildDashboardOp
   return {
     def,
     revision,
-    engines,
+    get engines() { return info().engines; },
     // `sources` is the one build-time record that MOVES — `refresh()` replaces
     // a table's entry — so a reader gets a frozen COPY, not the live object.
     get sources() {
@@ -1677,7 +1679,7 @@ function assemble(def: DashboardDef, revision: string, options: BuildDashboardOp
     // landing was refused) answers `undefined` — never an empty body, which a
     // renderer would draw as a structure with no atoms.
     resource: (name) => store.bodies.get(name),
-    notes,
+    get notes() { return info().notes; },
     // a synchronous dashboard holds inline sources only, which never move; a table with no source has nothing to refresh —
     // the answer is still journaled, so the tab can say "asked at 14:02: unchanged" instead of nothing.
     // It takes no `RefreshOptions` on purpose: an inline payload is the def's own text, so there is

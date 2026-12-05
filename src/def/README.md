@@ -248,7 +248,9 @@ buildDashboard(def).notes;
 //    buildDashboardAsync to have them landed before the dashboard is returned' ]
 ```
 
-ONE connection serves every wasm table in a build — two databases could not see each other's tables — it is opened at most once, and a def with no wasm table never opens one at all. A landing that FAILS is a build note *and* a `no-backend-connection` refusal on the first read of that table, never a throw past the door: a def with two wasm tables must not lose the one that landed because the other did not.
+ONE connection serves every wasm table in a build — two databases could not see each other's tables — it is opened at most once, and a def with no wasm table never opens one at all. If DuckDB-WASM cannot start, every table waiting on that connection uses its own declared or fetched data in memory. Read `dashboard.engines` and `dashboard.notes` after the async build, or after the first backend read on a synchronous dashboard. One note lists the affected tables and the startup error. A custom connection's refusal and a failed load into an open database retain their usual refusal. See the [browser policy and bundle requirements](../data/README.md#browser-content-security-policy).
+
+A landing that FAILS is a build note *and* a `no-backend-connection` refusal on the first read of that table, never a throw past the door: a def with two wasm tables must not lose the one that landed because the other did not.
 
 ### Whoever opened it closes it
 
