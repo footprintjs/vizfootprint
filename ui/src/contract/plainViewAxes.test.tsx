@@ -305,3 +305,25 @@ describe('what one layer cannot be is refused the same way alone and in a stack'
   });
 });
 
+
+it('keeps an unbound y target out of an x-only scatter and draws it when y is bound', () => {
+  const el = document.createElement('div');
+  const port = scatterRenderer().mount(el, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'v',
+    callbacks: { emit: vi.fn(), hover: vi.fn(), reencodeRequest: vi.fn(), navigate: vi.fn() } });
+  const x = channel([1, 10]);
+  const y = channel([0, 4], { target: { label: 'Goal', value: 2 } });
+  const rows = [{ t: 1, y: 0 }, { t: 4, y: 2 }, { t: 10, y: 4 }];
+  const update = (encodings: RenderState['encodings'], frame: Frame) =>
+    port.update({ rows, encodings, frame, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 500, height: 320 } });
+  try {
+    update({ x: 't' }, { x });
+    const ordinary = el.innerHTML;
+    expect(el.querySelectorAll('.vzf-dot')).toHaveLength(3);
+    update({ x: 't' }, { x, y });
+    expect(el.innerHTML).toBe(ordinary);
+    update({ x: 't', y: 'y' }, { x, y });
+    expect(el.querySelectorAll('.vzf-y-target')).toHaveLength(1);
+    update({ x: 't' }, { x });
+    expect(el.innerHTML).toBe(ordinary);
+  } finally { port.unmount(); }
+});
