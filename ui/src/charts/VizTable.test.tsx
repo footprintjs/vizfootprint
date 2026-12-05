@@ -142,7 +142,7 @@ describe('VizTable — sorting (asc -> desc -> none, aria-sort)', () => {
     expect(idsInOrder()).toEqual(['row d01', 'row d02', 'row d03']); // back to input order
   });
 
-  it('sorts a string column via locale compare', () => {
+  it('sorts the category names in ascending text order', () => {
     const { container } = render(<VizTable data={ROWS} columns={COLUMNS} />);
     fireEvent.click(screen.getByRole('columnheader', { name: /sort by category/ }));
     const first = container.querySelector('tbody tr td')!;

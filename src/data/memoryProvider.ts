@@ -20,6 +20,7 @@
  */
 
 import { cellString } from './cellText.js';
+import { compareSortValues } from './compareSortValues.js';
 import { parseCSVTyped } from './csv.js';
 import { deltaByKey } from './delta.js';
 import { matchesClause, resolvePredicateSQL } from './predicate.js';
@@ -176,49 +177,6 @@ function fieldAt(store: TableStore, field: string, i: number): unknown {
   return store.layout === 'row' ? store.rows[i]?.[field] : store.columns[field]?.[i];
 }
 
-/** Absent for a sort: null, undefined, or a number that is not a number — the absence law's cell states are the session's, not the engine's. */
-function isAbsent(v: unknown): boolean {
-  return v === null || v === undefined || (typeof v === 'number' && Number.isNaN(v)) || (v instanceof Date && Number.isNaN(v.getTime())); // an invalid date is a date that is not one
-}
-
-/** The text of a value for the sort's last resort, or null when the value cannot say itself (a null-prototype object, a throwing toString) — it then sorts after everything. */
-function textOf(v: unknown): string | null {
-  if (typeof v === 'string') return v; // the common case pays no try
-  try {
-    return String(v);
-  } catch {
-    return null;
-  }
-}
-
-/** The rank a present value sorts in: numbers, then dates, then booleans, then everything by its text, then what has no text. Ranks never mix, so the order is total. */
-function rankOf(v: unknown): 0 | 1 | 2 | 3 | 4 {
-  if (typeof v === 'string') return 3;
-  if (typeof v === 'number') return 0;
-  if (v instanceof Date) return 1;
-  if (typeof v === 'boolean') return 2;
-  return textOf(v) === null ? 4 : 3;
-}
-
-/** A difference that is a number: two infinities are equal (their difference is NaN), never a scramble — only the sign of a comparator is read, so an infinite difference is fine as it is. */
-function finiteDiff(d: number): number {
-  return Number.isNaN(d) ? 0 : d;
-}
-
-/** Two present values in ONE total order: by rank first, then within the rank — so `2`, `10` and `"100"` sort as 2, 10, "100", never in a loop. */
-function comparePresent(a: unknown, b: unknown): number {
-  const ra = rankOf(a);
-  const rb = rankOf(b);
-  if (ra !== rb) return ra - rb;
-  if (ra === 0) return finiteDiff((a as number) - (b as number));
-  if (ra === 1) return finiteDiff((a as Date).getTime() - (b as Date).getTime());
-  if (ra === 2) return a === b ? 0 : a ? 1 : -1;
-  if (ra === 4) return 0; // neither can say itself: equal, and source order decides
-  const sa = textOf(a)!; // rank 3: the text exists
-  const sb = textOf(b)!;
-  return sa < sb ? -1 : sa > sb ? 1 : 0;
-}
-
 /**
  * ONE permutation of the table's rows for a sort spec: stable (ties keep
  * source order), absent values first or last per key, built once and cached
@@ -227,22 +185,12 @@ function comparePresent(a: unknown, b: unknown): number {
  */
 function sortPermutation(store: TableStore, sort: readonly SortSpec[]): Int32Array {
   const n = storeRowCount(store);
-  const keys = sort.map((k) => ({ field: k.field, sign: k.dir === 'desc' ? -1 : 1, absentFirst: k.absent === 'first' }));
   const order = new Int32Array(n);
   for (let i = 0; i < n; i++) order[i] = i;
   order.sort((x, y) => {
-    for (const k of keys) {
-      const a = fieldAt(store, k.field, x);
-      const b = fieldAt(store, k.field, y);
-      const aa = isAbsent(a);
-      const ba = isAbsent(b);
-      if (aa || ba) {
-        if (aa && ba) continue;
-        // absent values sit at the same end regardless of direction — a person reading a descending column still finds the blanks together
-        return (aa ? -1 : 1) * (k.absentFirst ? 1 : -1);
-      }
-      const c = comparePresent(a, b);
-      if (c !== 0) return c * k.sign;
+    for (const key of sort) {
+      const result = compareSortValues(fieldAt(store, key.field, x), fieldAt(store, key.field, y), key);
+      if (result !== 0) return result;
     }
     return x - y; // stable: source order breaks every tie
   });
