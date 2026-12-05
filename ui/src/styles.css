@@ -893,6 +893,11 @@
 :where(.vzf) .vzf-dot {
   transition: opacity 0.15s ease;
 }
+.vzf-point-label {
+  font: 10px var(--vzf-font-mono, monospace);
+  fill: var(--vzf-ink, currentColor);
+}
+:where(.vzf) .vzf-point-label.vzf-dim,
 :where(.vzf) .vzf-dot.vzf-dim {
   opacity: 0.16;
 }

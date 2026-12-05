@@ -197,6 +197,8 @@ function plainView(state: RenderState, handshake: HostHandshake, kind: FrameChar
 // ── scatter ────────────────────────────────────────────────────────────────────
 
 export interface ScatterRendererOptions {
+  /** Source field containing the optional visible and accessible point name. */
+  readonly labelField?: string;
   /** The row field carrying a stable point id. Default `'id'`. */
   readonly idField?: string;
   readonly colorOf?: (category: string | undefined) => string;
@@ -236,6 +238,7 @@ function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Element {
     <VizScatter
       viewId={d.viewId}
       data={data}
+      labelField={options.labelField}
       xField={x}
       yField={y}
       selection={d.selection}
@@ -1086,7 +1089,7 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
  * the same defaults the single-mark renderers use, in one bag so a spec can be
  * handed straight to whichever mark the kind names.
  */
-export interface LayeredLayerSpec extends Pick<HistogramRendererOptions, 'highlightColor'> {
+export interface LayeredLayerSpec extends Pick<HistogramRendererOptions, 'highlightColor'>, Pick<ScatterRendererOptions, 'labelField'> {
   /** The def's `chartKind`. A kind no frame can draw (map, network, heatmap, table) is REFUSED in words, never dropped. */
   readonly kind: string;
   /** point: the row field carrying a stable id. Default `'id'`. */

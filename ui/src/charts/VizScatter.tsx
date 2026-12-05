@@ -24,6 +24,7 @@
  * `AxisLabel`/`useReencodePicker` (the re-encode seam) — the same pieces a
  * consumer-built chart gets.
  */
+import { DOT_RADIUS, scatterLabels } from './scatterLabels/index.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
@@ -66,6 +67,8 @@ export interface VizScatterProps {
   /** DATA fields the axes encode (also the brush emit field) — defaults, overridden by `encoding.x` / `encoding.y`. */
   readonly xField?: string;
   readonly yField?: string;
+  /** Source row field for optional inline names. Crowded dots retain their accessible names. */
+  readonly labelField?: string;
   readonly xLabel?: string;
   readonly yLabel?: string;
   readonly colorOf?: (category: string | undefined) => string;
@@ -263,13 +266,16 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
 
   const target = drawYTarget(props.domain?.yTarget, y.domain, y, pad.l, width - pad.r, 5, yKind, frameFormat);
 
+  const labels = props.labelField === undefined ? undefined : scatterLabels(drawable, props.labelField, x, y,
+    { left: pad.l, right: width - pad.r, top: pad.t, bottom: height - pad.b }, keep);
+
   return (
     <>
       <svg
         ref={svgRef}
         className={`vzf-chart vzf-scatter${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
-        role="img"
+        role={labels ? 'group' : 'img'}
         aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + excludedNote(excluded) + [...zeroNotes, ...outside].map((note) => ` — ${note}`).join('') + target.words}
         {...handlers}
       >
@@ -298,21 +304,31 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
           />
         )}
         {/* points — the placeable ones; see `drawable` above */}
-        {drawable.map((d) => {
-          const kept = keep && d.row ? keep(d.row) : true;
+        {drawable.map((d, i) => {
+          const label = labels?.[i];
+          const kept = label ? label.kept : keep && d.row ? keep(d.row) : true;
+          const title = `${d.id}${d.category ? ' · ' + d.category : ''} · ${xLabel} ${d.x} · ${yLabel} ${d.y}`;
+          const name = label?.text === undefined ? undefined : label.text + ' · ' + title;
           return (
             <circle
               key={d.id}
               className={`vzf-dot${dimClass(kept)}`}
+              role={name === undefined ? undefined : 'img'}
+              aria-label={name}
               cx={x(d.x)}
               cy={y(d.y)}
-              r={4}
+              r={DOT_RADIUS}
               fill={colorOf ? colorOf(d.category) : markInk}
             >
-              <title>{`${d.id}${d.category ? ' · ' + d.category : ''} · ${xLabel} ${d.x} · ${yLabel} ${d.y}`}</title>
+              <title>{name ?? title}</title>
             </circle>
           );
         })}
+        {labels?.map(({ caption, text, kept }, i) => caption && (
+          <text key={i} className={`vzf-point-label${dimClass(kept)}`}
+            x={caption.x} y={caption.y} textLength={caption.width} lengthAdjust="spacingAndGlyphs"
+            style={{ pointerEvents: 'none' }} aria-hidden="true">{text}</text>
+        ))}
         {/* brush */}
         <BrushOverlay brush={brush} y={pad.t} height={height - pad.t - pad.b} />
         {/* interactive axis labels — the y label faces its edge: rotated to read upward on the left, downward on the right */}
