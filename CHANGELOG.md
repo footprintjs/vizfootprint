@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.7.0 — 2026-12-05
 
 - Line charts can show series names at their last drawn ends. Captions that fit stay inside the plot, and the chart description includes the names when space is tight.
 
