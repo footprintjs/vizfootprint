@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Line legends can show a chosen list of series names or be hidden. A split line with either setting can share a frame. Listed series appear in a key below the plot, and every series stays drawn.
+
 - Line charts can show dots at the ends of each continuous run, hide all dots, or keep the default dot at every plotted point.
 
 ## 4.3.0 — 2026-12-05

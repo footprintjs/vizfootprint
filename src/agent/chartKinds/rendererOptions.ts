@@ -2,7 +2,7 @@
 const scatter = { idField: 'optional', labelField: 'optional', colorOf: 'optional' } as const;
 
 export const rendererOptions = {
-  line: { colorOf: 'optional', dots: 'optional' },
+  line: { colorOf: 'optional', dots: 'optional', legend: 'optional' },
   scatter,
   point: scatter,
   bar: { countField: 'optional', highlightCountField: 'optional', colorOf: 'optional' },

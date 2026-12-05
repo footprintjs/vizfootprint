@@ -78,7 +78,8 @@ import { num, edge } from './rowValues.js';
 import { barMark, type BarRendererOptions } from './barMark.js';
 import { histogramMark, type HistogramRendererOptions } from './histogramMark.js';
 import { namedField } from '../charts/share/index.js';
-import { lineCellIsNumber } from '../primitives/lineCell.js';
+import { lineData } from './lineData.js';
+import { framedLineKey } from '../charts/lineLegend/frameKey.js';
 import { foldedDateOrder, frameDateOrderNotes } from '../dateOrder/index.js';
 import { stackSpan } from '../frameSpan/index.js';
 import { bandOrder, countSpan, epochOf, type ChartDomain, type AxisSide, type ScaleKind } from '../primitives/scales.js';
@@ -178,7 +179,7 @@ function viewDraw(state: RenderState, handshake: HostHandshake, domain: ChartDom
  *
  * The stack's other refusals judge one layer against another (a band under a
  * run, two bands, two scales, a count beside a line) or a layer's place in a
- * shared box (a line split into series), and a view alone has neither.
+ * shared box (a split line with its default legend), and a view alone has neither.
  */
 function plainView(state: RenderState, handshake: HostHandshake, kind: FrameChartKind, mark: (draw: MarkDraw) => JSX.Element): JSX.Element {
   const declared = AXES.some((axis) => state.encodings[AXIS_CHANNELS[kind][axis]] !== undefined && state.frame?.[AXIS_CHANNELS[kind][axis]] !== undefined);
@@ -257,7 +258,7 @@ function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Element {
 
 // ── line ───────────────────────────────────────────────────────────────────────
 
-export interface LineRendererOptions extends Pick<VizLineProps, 'colorOf' | 'dots'> {}
+export interface LineRendererOptions extends Pick<VizLineProps, 'colorOf' | 'dots' | 'legend'> {}
 
 /**
  * Time brush on x · axis re-encode requests. The HOST passes rows already
@@ -329,41 +330,14 @@ export function lineRenderer(options: LineRendererOptions = {}): Renderer {
  * describe('lineRenderer — a layerless line over a category (packet V, the
  * blocking finding)').
  */
-function lineMark(d: MarkDraw, options: LineRendererOptions): JSX.Element {
-  const dateField = boundField(d.encodings, 'x', 'date');
-  const valueField = boundField(d.encodings, 'y', 'value');
-  const seriesField = d.encodings['color'];
-  const folded = sharedOn(d.frame, 'x');
-  const scale = folded === undefined ? undefined : kindOf(folded);
-  const onBand = d.domain.categories !== undefined || scale === 'categorical';
-  // a NUMBER on x is a numeric run: the fold's own answer where the host folded one, the row's own
-  // value type where it did not — read per ROW, so the chart's `xKindOf` stays the only thing that
-  // decides which axis a mixed bag lands on
-  const onNumber = (v: unknown): boolean => lineCellIsNumber(v, scale);
-  // …and the number itself, or NaN for a cell holding nothing a number can be read from. NOT `num`,
-  // which answers 0: a position is not a magnitude, and an unplaceable x drawn AT ZERO is a value the
-  // row does not have. NaN is what the chart SKIPS (`runPositionOf`, its own never-guess law).
-  const xNumber = (v: unknown): number => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : Number.NaN);
-  const xOf = (r: RenderRow): { category: string; cell: unknown } | { at: number } | { date: string; cell: unknown } => {
-    const v = r[dateField];
-    // A BAND'S LABEL IS `String(cell)` AND THE CLAUSE CARRIES THE CELL, so the row's own value rides
-    // BESIDE the label it is drawn under (`VizLine`'s `BandLinePoint.cell` → `slotValues`, the one
-    // owner): a band over a boolean column selects `true`, a band over a column of numbers selects
-    // `63`. A band over a STRING column hands a cell identical to its label, which is what makes that
-    // band byte-identical to the chart before the value ever travelled.
-    if (onBand) return { category: String(v), cell: v };
-    return onNumber(v) ? { at: xNumber(v) } : { date: String(v), cell: v };
-  };
-  const data = d.rows.map((r) => ({
-    ...xOf(r),
-    value: num(r[valueField]),
-    series: seriesField !== undefined ? String(r[seriesField]) : undefined,
-  }));
+function lineMark(d: MarkDraw, options: LineRendererOptions, input = lineData(d)): JSX.Element {
+  const { dateField, valueField, data } = input;
   return (
     <VizLine
       viewId={d.viewId}
       data={data}
       dots={options.dots}
+      legend={options.legend}
       dateOrder={d.dateOrderOnFrame ? false : foldedDateOrder(d.frame, 'x')}
       dateField={dateField}
       valueField={valueField}
@@ -1088,7 +1062,7 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
  * the same defaults the single-mark renderers use, in one bag so a spec can be
  * handed straight to whichever mark the kind names.
  */
-export interface LayeredLayerSpec extends Pick<HistogramRendererOptions, 'highlightColor'>, Pick<ScatterRendererOptions, 'labelField'>, Pick<LineRendererOptions, 'dots'> {
+export interface LayeredLayerSpec extends Pick<HistogramRendererOptions, 'highlightColor'>, Pick<ScatterRendererOptions, 'labelField'>, Pick<LineRendererOptions, 'dots' | 'legend'> {
   /** The def's `chartKind`. A kind no frame can draw (map, network, heatmap, table) is REFUSED in words, never dropped. */
   readonly kind: string;
   /** point: the row field carrying a stable id. Default `'id'`. */
@@ -1772,14 +1746,14 @@ function frameWords(framed: readonly FramedLayer[], frame: Readonly<Record<strin
 }
 
 /**
- * A LINE SPLIT INTO SERIES lays its legend INSIDE its own box, which moves its
+ * A split line with its default settings lays its legend INSIDE its own box, which moves its
  * plot top off every other layer's — the one thing a chart does to its own
  * margin that the frame cannot see. Refused rather than drawn a few pixels
  * high.
  */
 function colouredLineRefusal(framed: readonly FramedLayer[]): string | null {
   for (const f of framed) {
-    if (f.kind !== 'line') continue;
+    if (f.kind !== 'line' || f.spec.legend === false || Array.isArray(f.spec.legend)) continue;
     const field = f.layer.encodings['color'];
     if (field === undefined) continue;
     const series = new Set(f.layer.rows.map((row) => String(row[field])));
@@ -2038,8 +2012,8 @@ function channelLabel(framed: readonly FramedLayer[], channels: readonly string[
 }
 
 /** Draw one layer with the mark its kind names — the ONE place a framed kind becomes a chart. */
-function layerMark(f: FramedLayer, draw: MarkDraw): JSX.Element {
-  if (f.kind === 'line') return lineMark(draw, f.spec);
+function layerMark(f: FramedLayer, draw: MarkDraw, input?: ReturnType<typeof lineData>): JSX.Element {
+  if (f.kind === 'line') return lineMark(draw, { ...f.spec, legend: false }, input);
   if (f.kind === 'bar') return barMark(draw, f.spec);
   if (f.kind === 'point') return pointMark(draw, f.spec);
   if (f.kind === 'histogram') return histogramMark(draw, f.spec);
@@ -2089,7 +2063,7 @@ function frameRefusal(sentence: string): JSX.Element {
  * wrong: an unframeable kind, a run over bands (a line whose x column is a date
  * or a number, over a bar — a line whose x is a category IS a band and draws),
  * a point on a band, two bands with no category list, a box plot on a shared
- * band, a line split into series, or — on a per-layer guide over two or more
+ * band, a split line with its default legend, or — on a per-layer guide over two or more
  * layers — an x left to the layers, a third own y, a histogram or box plot
  * with a y of its own, or a BAR that would take the second scale rather than
  * the first (`twoScalesRefusal`), a count and a line on one shared y that no
@@ -2133,34 +2107,40 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
       const words = frameWords(framed, frame);
       return (
         <VizFrame
-          layers={framed.map((f) => ({
-            layerId: f.layer.layerId,
-            kind: f.kind,
-            // its own y (an independent or per-layer y it binds) takes an edge on a two-axis frame — the frame picks which
-            ownY: ownY(f, frame),
-            bindsY: f.layer.encodings.y !== undefined,
-            render: (draw) =>
-              layerMark(f, {
-                viewId: handshake.viewId,
-                rows: f.layer.rows,
-                encodings: f.layer.encodings,
-                // the fold at THIS layer's address (1.8); the frame's one fold where the host pushed none (1.7)
-                selection: f.layer.selection ?? state.selection,
-                width: draw.width,
-                height: draw.height,
-                // the LAYER speaks whenever it has a bundle; with none the view speaks and the address is lost, not the gesture
-                callbacks: handshake.layers?.[f.layer.layerId] ?? handshake.callbacks,
-                // ONLY what THIS layer binds — never the frame's whole fold (`draw.domain`), because
-                // an axis a layer never declared is not its axis: a bar that binds no y keeps its own
-                // count ceiling rather than taking somebody else's value span as its height
-                domain: { ...layerDomain(f, framed, frame, categories, frameDraws), ...(draw.domain.yTarget === undefined ? {} : { yTarget: draw.domain.yTarget }) },
-                dateOrderOnFrame: true,
-                axes: draw.axes,
-                ...(draw.axisSide === undefined ? {} : { axisSide: draw.axisSide }),
-                // the ink of this layer's scale, when the frame decided there are two of them (law 4)
-                ...(draw.scaleHue === undefined ? {} : { scaleHue: draw.scaleHue }),
-              }),
-          }))}
+          layers={framed.map((f) => {
+            const domain = layerDomain(f, framed, frame, categories, frameDraws);
+            const names = f.kind === 'line' && f.spec.legend;
+            const input = names && names.length > 0 ? lineData({ ...f.layer, domain }) : undefined;
+            return {
+              seriesKey: input && names ? framedLineKey(input.data, names, f.spec.colorOf) : undefined,
+              layerId: f.layer.layerId,
+              kind: f.kind,
+              // its own y (an independent or per-layer y it binds) takes an edge on a two-axis frame — the frame picks which
+              ownY: ownY(f, frame),
+              bindsY: f.layer.encodings.y !== undefined,
+              render: (draw) =>
+                layerMark(f, {
+                  viewId: handshake.viewId,
+                  rows: f.layer.rows,
+                  encodings: f.layer.encodings,
+                  // the fold at THIS layer's address (1.8); the frame's one fold where the host pushed none (1.7)
+                  selection: f.layer.selection ?? state.selection,
+                  width: draw.width,
+                  height: draw.height,
+                  // the LAYER speaks whenever it has a bundle; with none the view speaks and the address is lost, not the gesture
+                  callbacks: handshake.layers?.[f.layer.layerId] ?? handshake.callbacks,
+                  // ONLY what THIS layer binds — never the frame's whole fold (`draw.domain`), because
+                  // an axis a layer never declared is not its axis: a bar that binds no y keeps its own
+                  // count ceiling rather than taking somebody else's value span as its height
+                  domain: { ...domain, ...(draw.domain.yTarget === undefined ? {} : { yTarget: draw.domain.yTarget }) },
+                  dateOrderOnFrame: true,
+                  axes: draw.axes,
+                  ...(draw.axisSide === undefined ? {} : { axisSide: draw.axisSide }),
+                  // the ink of this layer's scale, when the frame decided there are two of them (law 4)
+                  ...(draw.scaleHue === undefined ? {} : { scaleHue: draw.scaleHue }),
+                }, input),
+            };
+          })}
           dateOrderNotes={frameDateOrderNotes(framed, frame)}
           domain={frameChartDomain(framed, frame, categories)}
           guide={guide}

@@ -24,3 +24,5 @@ See [scatter point labels](scatterLabels/README.md) for the React and renderer o
 A mounted frame collects outside-axis and pointer-crowding notes in [one warning list](frameWarnings/README.md). For example, two point layers with the same warning share one entry that names both layers. Static HTML carries the original mark warnings until hydration.
 
 Use `dots="ends"` on a line to mark the ends of each continuous run. See [line markers](lineDots/README.md) for gaps, singletons and the stock renderer options.
+
+A [line legend](lineLegend/README.md) can show selected series names or be hidden while every series stays drawn.

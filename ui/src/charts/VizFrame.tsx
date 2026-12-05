@@ -43,20 +43,17 @@
  * by), and the caption adds its strip below, each ONLY when drawn — a frame
  * with neither is byte-identical to the frame before they existed.
  *
- * WHAT THIS COMPONENT DOES NOT DO, by design:
- *   - It never reads a row. A layer arrives as a `render` callback, so the
- *     frame knows a MARK KIND (for the margin) and nothing else about the data
- *     — which is what lets the contract renderer, the gallery and a test all
- *     compose the same frame out of whatever they already have.
- *   - It draws no legend and its axis labels are TEXT, not the charts'
- *     re-encode affordance: a click on a merged axis would have to ask WHICH
- *     layer to re-encode, and the frame has no honest answer in this version.
+ * Layers supply their draw callback and any series key. The frame draws the
+ * keys after the common plot and reads no rows. Its merged axis labels carry
+ * text only because a re-encode action needs a specific layer.
  *
  * The stack is N svgs in one box rather than one svg with N groups: every
  * chart component owns its own `<svg>` (plus the encoding picker beside it),
  * and the alternative is six charts that can only be drawn inside a frame.
  * The pointer law that follows is in styles.css at `.vzf-frame-layer`.
  */
+import { frameKeys } from './lineLegend/FrameKeys.js';
+import type { FrameSeriesKey } from './lineLegend/frameKey.js';
 import { FrameWarnings, MarkWarningLayer } from './frameWarnings/WarningList.js';
 import { frameTarget, frameTargetFormat } from './frameTarget.js';
 import { dateOrderLayout, DateOrderNotes, DateOrderRefusal, type DateOrderNote } from '../dateOrder/index.js';
@@ -168,6 +165,8 @@ export interface FrameLayerDraw {
 
 /** One layer of a frame: which mark it is (for the margin), whether its y is its own, and how to draw it. */
 export interface VizFrameLayer {
+  /** Names and swatches to show outside the shared plot. A custom line supplies legend={false} inside. */
+  readonly seriesKey?: FrameSeriesKey;
   /** False for a layer that does not bind the declared y channel. */
   readonly bindsY?: boolean;
   readonly layerId: string;
@@ -517,6 +516,7 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
   if (dateLayout.height > 0 && plot.bottom - plot.top < 40) return <DateOrderRefusal words={dateWords.map(note => note.full)} />;
   return (
     <FrameWarnings layers={layers} width={width} height={height} className={props.className}
+      afterPlot={frameKeys(layers, guides.map(g => 'scaleHue' in g ? g.scaleHue : undefined))}
       label={(words === undefined ? name : `${name} — ${words}`) + zeroGuideNotes(zeroes.x, zeroes.y).map((note) => ` — ${note}`).join('') + dateWords.map(note => ` — ${note.full}`).join('')}>
       {frameGuide ? <FrameGuide frame={props} plot={plot} width={width} height={height} floor={floor} zeroes={zeroes} /> : null}
       <FrameYFormat.Provider value={formatY}>{layers.map((layer, i) => {
