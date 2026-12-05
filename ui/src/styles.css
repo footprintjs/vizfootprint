@@ -2954,3 +2954,7 @@
   font-size: 12px;
   line-height: 1.35;
 }
+
+:where(.vzf) .vzf-frame-keys { padding: 0.25rem 0.5rem; overflow-wrap: anywhere; }
+:where(.vzf) .vzf-frame-keys ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; padding: 0; margin: 0; }
+:where(.vzf) .vzf-frame-keys li > span { display: inline-block; width: 0.65em; height: 0.65em; margin-right: 0.35em; }

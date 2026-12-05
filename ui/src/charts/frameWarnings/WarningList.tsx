@@ -15,11 +15,12 @@ interface FrameWarningsProps {
   height: number;
   label: string;
   className?: string;
+  afterPlot?: ReactNode;
   children: ReactNode;
 }
 
 /** Keep the plot's original dimensions and callbacks while the list changes. */
-export function FrameWarnings({ layers, width, height, label, className, children }: FrameWarningsProps) {
+export function FrameWarnings({ layers, width, height, label, className, children, afterPlot }: FrameWarningsProps) {
   const active = useMountedFrame();
   const { reports, publish } = useWarningReports();
   const notes = warningsInOrder(layers, reports);
@@ -27,7 +28,7 @@ export function FrameWarnings({ layers, width, height, label, className, childre
     <FramePublisher.Provider value={active ? publish : null}>
       <div className={`vzf-frame${className === undefined ? '' : ' ' + className}`}
         role="group" aria-label={label} data-vzf="frame"
-        style={{ position: 'relative', width, height, ...(notes.length ? { overflow: 'auto' } : {}) }}>
+        style={{ position: 'relative', width, height, ...(notes.length || afterPlot ? { overflow: 'auto' } : {}) }}>
         {notes.length > 0 && (
           <ul className="vzf-frame-warnings" aria-label="Chart warnings" tabIndex={0}>
             {notes.map(({ key, text, layers: ids }) => (
@@ -41,6 +42,7 @@ export function FrameWarnings({ layers, width, height, label, className, childre
           </ul>
         )}
         <div className="vzf-frame-plot" style={{ position: 'relative', width, height }}>{children}</div>
+        {afterPlot}
       </div>
     </FramePublisher.Provider>
   );

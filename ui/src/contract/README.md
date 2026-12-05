@@ -555,9 +555,7 @@ that door for the same reason — a point on a band is refused here, and the
 door refusing it too is the two agreeing.
 
 Not in this version: per-layer opacity/visible dials, annotation layers,
-re-encoding one layer of a frame, a map frame with an inset, a legend on a layer
-(a line split into series lays one inside its own box, so the frame refuses it —
-see below), a point on a band (`VizScatter` places x on a run of numbers; a
+re-encoding one layer of a frame, a map frame with an inset, a point on a band (`VizScatter` places x on a run of numbers; a
 point whose x column is categorical is classified as a band and refused in
 words), a brush on a band line (a sweep across slots is a match over the
 categories crossed, `VizBar`'s law — a kind the line does not claim yet), a box
@@ -854,7 +852,7 @@ picture that would be drawn a lie, not one that would merely be empty:
 | a point on a band (a point whose x column is a category) | classified as a band — that is the column's fact — and refused because `VizScatter` draws no band in this version |
 | two band layers with no category list folded | each would order its slots by its own rows, so "Formal" would be two different slots — two band LINES included |
 | a box plot sharing a band | it reads no category list in this version |
-| a line split into 2+ series | its legend sits inside its own box and moves its plot top off the frame's |
+| a line split into 2+ series with its default legend | its legend sits inside its own box and moves its plot top off the frame's |
 | a layer with no mark named | a frame draws what the def declared; it never guesses |
 | an x left to the layers, on two or more (a per-layer or independent x, or one never folded) | *x is per-layer on layers "a" and "b" — one frame has one x, drawn once by the frame. Declare guide: 'merged' on x, or draw one layer.* |
 | a THIRD y of its own | *layers "temp", "rain" and "wind" each draw a y of their own — a frame has two sides, left and right, and no third. Draw two of them here, and the rest on a frame of their own.* |
@@ -1598,3 +1596,5 @@ The reference and label leave pointer and keyboard controls available.
 Use `scatterRenderer({ labelField: 'name' })` or `layers: { samples: { kind: 'point', labelField: 'name' } }` in the layered renderer to draw names beside points. [Scatter point labels](../charts/scatterLabels/README.md) describes which values are shown and how labels fit.
 
 Use `lineRenderer({ dots: 'ends' })` to show a marker at each end of a continuous run. A line in a layered renderer takes the same option on its own layer. [Line markers](../charts/lineDots/README.md) covers all three modes.
+
+Use `lineRenderer({ legend: false })` to hide the key. A [line layer’s explicit legend](../charts/lineLegend/README.md) can list series outside a shared plot.

@@ -127,6 +127,8 @@
  * the chart says out loud (`crowdedMarksNote`) instead of pretending.
  */
 import { markerPoints, type LineDotOptions } from './lineDots/markers.js';
+import { layoutLegend, LEGEND_ROW } from './lineLegend/layout.js';
+import { legendNames, lineColor, type LineLegend } from './lineLegend/series.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useMemo } from 'react';
@@ -207,6 +209,8 @@ export interface NumericLinePoint {
 export type LinePoint = DatedLinePoint | BandLinePoint | NumericLinePoint;
 
 export interface VizLineProps extends LineDotOptions {
+  /** Show only these series names in the legend, or hide the key entirely. */
+  readonly legend?: LineLegend;
   /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   /** Authoritative folded reading, or false when the containing frame draws the note. Absent: original drawn date strings. */
@@ -372,7 +376,7 @@ function slotRowOf(p: LinePoint): SlotRow {
  * which points exist — and the reason the two runs are ONE arm with two
  * readers rather than two geometries.
  */
-function runPositionOf(p: LinePoint): number | null {
+export function runPositionOf(p: LinePoint): number | null {
   if (!isNumericPoint(p)) return epochOf(keyOf(p));
   return Number.isFinite(p.at) ? p.at : null;
 }
@@ -534,29 +538,6 @@ const SLANT_PAD = 40;
 const AXIS_LABEL_ROOM = 24;
 /** The plot height a slant may never take the chart below. */
 const MIN_PLOT = 40;
-/** One legend row's height, and the width the tick font takes per character (a measure, not a rule — SVG cannot ask before it draws). */
-const LEGEND_ROW = 14;
-const LEGEND_CHAR = 6.4;
-const LEGEND_GAP = 14;
-
-/** Lay the legend's names out in rows that fit `maxWidth`, left to right; one name alone on a row may exceed it (never dropped). */
-function layoutLegend(names: readonly string[], maxWidth: number): { readonly items: readonly { readonly x: number; readonly row: number }[]; readonly height: number } {
-  if (names.length < 2) return { items: [], height: 0 };
-  const items: { x: number; row: number }[] = [];
-  let x = 0;
-  let row = 0;
-  for (const name of names) {
-    const w = 12 + name.length * LEGEND_CHAR;
-    if (x > 0 && x + w > maxWidth) {
-      x = 0;
-      row++;
-    }
-    items.push({ x, row });
-    x += w + LEGEND_GAP;
-  }
-  return { items, height: (row + 1) * LEGEND_ROW + 4 };
-}
-
 export function VizLine(props: VizLineProps): JSX.Element {
   const frameFormat = useFrameYFormat();
   const {
@@ -628,7 +609,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // kind has already ruled out band/numeric points: read the original cell, never a converted Date string.
   const dateNote = useMemo(() => kind === 'dates' ? dateOrderNote(props.dateOrder ?? lineDateOrder(undefined, scoped.map(p => 'cell' in p ? p.cell : (p as DatedLinePoint).date))) : undefined, [kind, props.dateOrder, scoped, dateField]);
   const dateWords = dateNote?.full ?? '';
-  const legend = layoutLegend(series.map((s) => s.name ?? 'all'), width - margin.l - margin.r);
+  const names = legendNames(series.map(s => s.name), props.legend);
+  const legend = layoutLegend(names.map(name => name ?? 'all'), width - margin.l - margin.r);
   const dateLayout = dateOrderLayout(dateNote ? [dateNote] : [], width - margin.l - margin.r, height - margin.t - margin.b - legend.height - MIN_PLOT);
   const pad = dateLayout.height === 0 ? margin : { ...margin, t: margin.t + dateLayout.height };
   // the frame's domain when a frame gave one, this chart's own extent otherwise (../primitives/scales.ts)
@@ -671,10 +653,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // WHERE THE Y AXIS STANDS: the plot edge on its side. `Axis` reads away from the plot on either side
   // and wears the hue its scale was handed (`scaleHue`), or nothing at all when no hue was handed.
   const yAxisX = props.axisSide === 'right' ? width - pad.r : pad.l;
-  // what an UNSPLIT mark is drawn with: the hue its scale was handed, the brand where there is none
-  // (a chart split into series keeps `colorOf`'s answer — identity is never colour-alone)
-  const markInk = props.scaleHue ?? 'var(--vzf-brand)';
-  // ≥2 series carry a legend ABOVE the plot, never over it: the band's rows are laid out first and the plot starts
+  // Visible legend entries sit ABOVE the plot: the band's rows are laid out first and the plot starts
   // below them, so a legend of nine regions cannot sit on top of nine spiky lines (identity is never colour-alone).
   const top = pad.t + legend.height;
   // A BAND'S LABELS: one tick per slot at its centre, flat when it fits its slot and slanted (with the plot
@@ -886,9 +865,9 @@ export function VizLine(props: VizLineProps): JSX.Element {
   ];
   const { outside, crowded, report } = useMarkWarnings(outsideAxes, crowdWords);
 
-  // one answer, read by path, dot and legend swatch alike: the series' colour where the chart is split, `markInk` where it is not
-  const seriesColor = (name: string | undefined): string => (colorOf ? colorOf(name) : markInk);
-  const showLegend = series.length >= 2;
+  // The same colour is used by marks and their legend swatches.
+  const seriesColor = (name: string | undefined): string => lineColor(name, colorOf, props.scaleHue);
+  const showLegend = names.length > 0;
   if (dateLayout.height > 0 && bottom - top < MIN_PLOT) return <DateOrderRefusal words={[dateWords]} />;
 
   const target = drawYTarget(props.domain?.yTarget, y.domain, y, pad.l, width - pad.r, 4, yKind, frameFormat);
@@ -897,6 +876,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
     <>
       <svg
         ref={svgRef}
+        aria-description={Array.isArray(props.legend) && names.length ? `Series in legend: ${names.join(', ')}` : undefined}
         className={`vzf-chart vzf-line${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="img"
@@ -944,11 +924,11 @@ export function VizLine(props: VizLineProps): JSX.Element {
         {/* the legend band above the plot — identity is never color-alone across ≥2 series */}
         {showLegend && (
           <g className="vzf-line-legend" aria-hidden="true">
-            {series.map((s, i) => (
-              <g key={s.name ?? '__single__'} transform={`translate(${pad.l + legend.items[i]!.x}, ${pad.t + legend.items[i]!.row * LEGEND_ROW})`}>
-                <rect width={8} height={8} rx={2} fill={seriesColor(s.name)} />
+            {names.map((name, i) => (
+              <g key={name ?? '__single__'} transform={`translate(${pad.l + legend.items[i]!.x}, ${pad.t + legend.items[i]!.row * LEGEND_ROW})`}>
+                <rect width={8} height={8} rx={2} fill={seriesColor(name)} />
                 <text className="vzf-tick" x={12} y={7.5}>
-                  {s.name ?? 'all'}
+                  {name ?? 'all'}
                 </text>
               </g>
             ))}
