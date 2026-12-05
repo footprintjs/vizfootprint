@@ -1,4 +1,5 @@
 import { frameDomains, type AbsenceDecl, type FrameLayer, type ResolvedChannel, type ViewEncodingDecl } from 'vizfootprint/def';
+import type { Row, TableSilence } from 'vizfootprint/data';
 import type { ViewQueryResult } from 'vizfootprint/session';
 import { lineNumberOf } from '../primitives/lineCell.js';
 import { cellsFor, FRAME_ROW_LIMIT, silenceFor, type FrameColumn } from './frame.js';
@@ -43,7 +44,13 @@ export type LineScaleGroupResult =
   | { readonly ok: true; readonly groupId: string; readonly frames: LineScaleFrames }
   | { readonly ok: false; readonly groupId: string; readonly reason: LineScaleRefusal; readonly viewId?: string; readonly frames: LineScaleFrames };
 
-type AdmittedMember = LineScaleMember & { readonly window: Extract<ViewQueryResult, { ok: true }> };
+interface AdmittedMember {
+  readonly viewId: string;
+  readonly field: string;
+  readonly rows: readonly Row[];
+  readonly silence: TableSilence;
+  readonly zeroGuide: boolean | undefined;
+}
 const NO_FRAMES: LineScaleFrames = Object.freeze(Object.create(null) as LineScaleFrames);
 
 /**
@@ -69,7 +76,7 @@ export function lineScaleGroup(
     const member = members.get(viewId);
     if (!member) return refuse('missing-member', viewId);
     if (member.cut !== current) return refuse('stale-member', viewId);
-    const { view, table, encodings, columns, window, hostDomain, unit } = member;
+    const { view, table, encodings, columns, absence, window, hostDomain, unit } = member;
     if (view.viewId !== viewId || view.chartKind !== 'line' || (view.layers?.length ?? 0) > 0) {
       return refuse('unsupported-view', viewId);
     }
@@ -90,12 +97,16 @@ export function lineScaleGroup(
     if (window.cursor !== current.cursor || window.version !== current.tableVersions.get(table)) {
       return refuse('stale-member', viewId);
     }
-    if (window.start !== 0 || window.rows.length !== window.count || (window.count > 0 && !window.columns.includes(field)) || (window.notJudged?.length ?? 0) > 0) {
+    const silence = silenceFor({ columns: { [table]: columns }, ...(absence === undefined ? {} : { absence: { [table]: absence } }) }, table);
+    const state = silence.silenceFor(field)?.state;
+    const needed = state === undefined ? [field] : [field, state];
+    if (window.start !== 0 || window.rows.length !== window.count || (window.notJudged?.length ?? 0) > 0
+      || (window.count > 0 && needed.some(column => !window.columns.includes(column)))) {
       return refuse('incomplete-window', viewId);
     }
     rows += window.rows.length;
     if (rows > FRAME_ROW_LIMIT) return refuse('row-limit', viewId);
-    admitted.push({ ...member, window });
+    admitted.push({ viewId, field, rows: window.rows, silence, zeroGuide: axis?.zeroGuide });
   }
 
   // Every admitted member is already quantitative. The common fold can supply only
@@ -107,17 +118,15 @@ export function lineScaleGroup(
 
   const domain = Object.freeze(x.domain);
   const frames: Record<string, LineScaleFrame> = Object.create(null);
-  for (const { view } of admitted) {
-    frames[view.viewId] = Object.freeze({ x: Object.freeze({ ...x, domain, zeroGuide: view.frame?.x?.zeroGuide }) });
+  for (const { viewId, zeroGuide } of admitted) {
+    frames[viewId] = Object.freeze({ x: Object.freeze({ ...x, domain, zeroGuide }) });
   }
   return { ok: true, groupId: group.id, frames: Object.freeze(frames) };
 }
 
-function scaleInput({ view, table, columns, absence, window, encodings }: AdmittedMember): FrameLayer {
-  const field = encodings.x!;
-  const silence = silenceFor({ columns: { [table]: columns }, ...(absence === undefined ? {} : { absence: { [table]: absence } }) }, table);
+function scaleInput({ viewId, field, rows, silence }: AdmittedMember): FrameLayer {
   return {
-    layerId: view.viewId, chartKind: 'line',
-    channels: { x: { type: 'number', values: cellsFor(window.rows, field, silence).map(lineNumberOf) } },
+    layerId: viewId, chartKind: 'line',
+    channels: { x: { type: 'number', values: cellsFor(rows, field, silence).map(lineNumberOf) } },
   };
 }

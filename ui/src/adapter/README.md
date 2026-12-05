@@ -533,8 +533,9 @@ starts a new cut. Its authority must cover all the rows before their combined
 extent is served to that recipient. After any awaits, read the host's current
 cut again and call `lineScaleGroup` synchronously. The cut identity, each
 window's cursor and version, completeness, and whether the historical rows
-were judged all take part in admission. A set of independently sampled
-windows with no common cut remains unavailable.
+were judged all take part in admission. A nonempty window includes both the
+bound x field and its governing state field when declared. Independently
+sampled windows with no common cut remain unavailable.
 
 Replace the entire group result in one host render update with the same
 admitted rows. Merge only the current reply's x override into each view's own

@@ -76,6 +76,29 @@ describe('a host-owned set of independent line scales', () => {
     expect(lineScaleGroup(group, baseCut, members(withZero('near', [10]), bare, withZero('empty', []))).frames.far?.x.domain).toEqual([0, 80]);
   });
 
+  it('requires the governing state column before a nonempty window can influence the span', () => {
+    const far = member('far', [20, 140]);
+    const columns = [...quantitative, { field: 'quality', type: 'string', absence: ['present', 'unknown'] }];
+    const absence = { field: 'quality', states: ['present', 'unknown'], governs: ['measure'] };
+    const base = windowOf('far', [20, 140], baseCut);
+    const complete = {
+      ...base, columns: ['measure', 'quality'],
+      rows: [{ measure: 20, quality: 'present' }, { measure: 140, quality: 'present' }],
+    };
+    for (const governed of [{ ...far, absence }, { ...far, columns }]) {
+      const accepted = lineScaleGroup(group, baseCut, members(undefined, { ...governed, window: complete }));
+      expect(accepted.frames.far?.x.domain).toEqual([10, 140]);
+      const withdrawal = lineScaleGroup(group, baseCut, members(undefined, { ...governed, window: base }));
+      expect(withdrawal).toMatchObject({ ...noFrame('incomplete-window'), viewId: 'far' });
+    }
+    const unrelated = { ...far, absence: { ...absence, governs: ['score'] } };
+    expect(lineScaleGroup(group, baseCut, members(undefined, unrelated)).frames.far?.x.domain).toEqual([10, 140]);
+    const empty = { ...member('empty', []), absence,
+      window: { ...windowOf('empty', [], baseCut), columns: ['id'] },
+    };
+    expect(lineScaleGroup(group, baseCut, members(undefined, undefined, empty)).frames.empty?.x.domain).toEqual([10, 80]);
+  });
+
   it('replaces the complete map on a valid refresh and removes it for a refused or stale update', () => {
     let published = lineScaleGroup(group, baseCut, members()).frames;
     expect(published.near?.x.domain).toEqual([10, 80]);
