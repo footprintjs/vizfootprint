@@ -4,7 +4,7 @@
  *
  * There are two honest ways to keep that law, and they cost different things:
  *
- *  - **FREEZE** the thing on the way out. No allocation, no copy — but it is a
+ *  - **FREEZE** the thing on the way out. No copy — but it is a
  *    one-way door: whatever is frozen can never be written again, by anyone.
  *    Use it where the value is genuinely finished (a validated def, the
  *    materialized link graph, a landed commit) — the TRACE and the MAP.
@@ -22,7 +22,7 @@
  * its own instance fields, and this module must never be the reason a
  * dashboard stops working. The consequence is stated plainly so nobody has to
  * guess: fields hanging off a class instance inside a frozen graph are NOT
- * protected. Every field of every plain object is.
+ * protected. A shallow-frozen plain object also stops the walk, as described below.
  *
  * THE FROZEN ⇒ DEEPLY-FROZEN ASSUMPTION. `deepFreeze` stops at an already
  * frozen object, which makes re-freezing a mostly-frozen graph cheap (the link
@@ -35,7 +35,7 @@
  * neither is reachable from anything this function walks:
  *
  *  - `def.data` and each table declaration under it (`../def/seal.ts ·
- *    freezeDefinition`, which walks this law with a path of its own). That one is DELIBERATE and load-bearing: the stop is
+ *    freezeDefinition`, which uses the shared walk with definition paths). That one is DELIBERATE and load-bearing: the stop is
  *    exactly what keeps an author's bulk `rows` writable. Everything else under
  *    a table declaration is deep-frozen by hand first, so nothing is missed.
  *  - `CHART_REQUIREMENTS` (src/encoding/requirements.ts), a module-level
@@ -49,6 +49,8 @@
  * object, add it to this list or use `deepFreeze` instead.
  */
 
+import { walkPlain, type Child, type Plain } from './walkPlain.js';
+
 /** True for the two shapes we recurse into: plain objects (or null-prototype ones) and arrays. */
 export function isPlainContainer(value: unknown): value is Record<PropertyKey, unknown> {
   if (value === null || typeof value !== 'object') return false;
@@ -57,15 +59,19 @@ export function isPlainContainer(value: unknown): value is Record<PropertyKey, u
   return proto === Object.prototype || proto === null;
 }
 
+// Read one key at a time: a later getter can observe an earlier child already frozen.
+function* ownValues(container: Plain): IterableIterator<Child<undefined>> {
+  for (const key of Reflect.ownKeys(container)) yield [container[key], undefined];
+}
+
+const finishedValue = { seal: true, isContainer: isPlainContainer, children: ownValues };
+
 /**
  * Freeze `value` and every plain object/array reachable from it, and return it.
  * Idempotent, cycle-safe (a frozen node is never re-entered), and a no-op on
  * primitives, functions and class instances.
  */
 export function deepFreeze<T>(value: T): T {
-  if (!isPlainContainer(value)) return value;
-  if (Object.isFrozen(value)) return value; // already done — and, by this module's law, done deeply
-  Object.freeze(value);
-  for (const key of Reflect.ownKeys(value)) deepFreeze(value[key]);
+  walkPlain(value, undefined, finishedValue);
   return value;
 }

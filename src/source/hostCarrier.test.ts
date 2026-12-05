@@ -122,6 +122,17 @@ describe('host-owned table and resource carrier', () => {
     });
   }
 
+  it('seals a deeply nested locator through a shallow-frozen ancestor before the adapter opens it', async () => {
+    const host = fixture();
+    const leaf = { key: 'original' };
+    let at: unknown = leaf;
+    for (let i = 0; i < 5_000; i++) at = [at];
+    const locator = Object.freeze({ at });
+    await buildDashboardAsync(defFor(locator), { sources: [host.adapter] });
+    expect(host.opened[0]).toBe(locator);
+    expect(Reflect.set(leaf, 'key', 'changed')).toBe(false);
+  });
+
   it('refuses a hidden locator or an accessor before the adapter can receive a different declaration', async () => {
     const host = fixture();
     const read = vi.fn(() => 'a different locator');

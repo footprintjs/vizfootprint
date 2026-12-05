@@ -13,7 +13,7 @@ are exactly two ways to do that, and each read surface picks one on cost:
 
 | way | cost | use it when |
 |---|---|---|
-| `deepFreeze(x)` | no allocation; one-way door | the value is finished: the validated def (the MAP), a landed commit (the TRACE), the materialized link graph |
+| `deepFreeze(x)` | no copy of the data; uses a traversal stack | the value is finished: the validated def (the MAP), a landed commit (the TRACE), the materialized link graph |
 | `copyValue(x)`, or a plain spread | one allocation | the object is not yours to freeze — someone else still writes to it: a store's list, a ledger that grows, or a payload the CALLER handed in and is still using |
 
 The second row is the one people forget, because detaching cuts both ways. A
@@ -28,3 +28,10 @@ STOPS at anything already frozen, which is what keeps re-freezing the link
 graph cheap; that shortcut has exactly two documented exceptions in this repo.
 Read the header of `deepFreeze.ts` before adding a third: it lists both, and
 says what to do instead.
+
+The walk uses an explicit stack. For example, a finished link graph can contain
+20,000 nested arrays without exhausting the JavaScript call stack. It freezes
+each ordinary child before reading the next key. Definition sealing reports
+the path of a failed read or freeze. Host locator validation checks stored
+descriptors before descending and can inspect a value without freezing it.
+Both keep their existing canonical naming limits.

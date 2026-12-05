@@ -29,7 +29,7 @@
  * | D1 | host provider, no version| the host's rows move                               | behind                 | served over today        | served over today: nothing to compare        |
  * | E1 | versioned                | a formula column defined, then redefined           | behind                 | served                   | served: not a data replacement               |
  * | F2 | replay, stamped log      | the dashboard holds another version                | behind / head          | served over today        | not judged / served                          |
- * | F3 | replay, no data stamp    | the source is versioned                            | behind                 | served                   | not judged, `version-unknown`                |
+ * | F3 | replay, no data stamp    | the source is versioned                            | behind / head / behind | served                   | `version-unknown` / served / `version-unknown`                |
  * | F5 | replay, no extents       | the dashboard's source grows, at another version   | behind                 | served at an invented extent | no extent written; not judged            |
  * | F6 | replay, extents stamped  | the dashboard's source does not grow, another version | behind              | served at the extent     | not judged (rows not an append)              |
  * | H1 | versioned                | replaced; a claim on the commit                    | —                      | the claim `data-replaced`| the same word as the counts' fact            |
@@ -283,10 +283,14 @@ describe('F: a replayed log is judged by its own stamps', () => {
   it('F3: a log whose records name no data version, replayed over a versioned source: `version-unknown`, the claim reader\'s word', async () => {
     const walk = await sourced();
     const pick = await act(walk.s, pickB('North'));
-    await act(walk.s, brushA(10, 40));
+    const head = await act(walk.s, pickB('South'));
     const unstamped = JSON.stringify(walk.s.log.records.map(({ data: _data, ...rest }) => rest));
     const { s } = await sourced();
     expect((await s.replay(unstamped)).ok).toBe(true);
+    s.seek(pick);
+    expect(await read(s)).toEqual(notJudgedPick(SALES, 'North', 'version-unknown'));
+    s.seek(head);
+    expect(await read(s)).toEqual(servedPick(SALES, 'South'));
     s.seek(pick);
     expect(await read(s)).toEqual(notJudgedPick(SALES, 'North', 'version-unknown'));
   });
