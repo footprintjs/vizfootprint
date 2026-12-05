@@ -243,6 +243,8 @@ a version stored in a log) is only that word. And it does not say who made
 something: an exported log or checkpoint can be rewritten whole, names
 included, which only a key (a MAC or a signature) would catch.
 
+A refusal quotes caller text as JSON and escapes the remaining control and format characters and both Unicode line separators. For example, a field containing DEL is printed with the six visible characters `\u007f`. The default limit for a quoted name is 40 UTF-16 units.
+
 ## Files
 
 | file | one job |

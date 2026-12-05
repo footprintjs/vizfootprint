@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Content-name refusals now print DEL and C1 controls in caller text as visible escapes, such as `\u007f`. Linked-note and agent refusals use the same escaping rule.
+
 - Behind the head, the time bar now names a table even when a newer session supplies an unfamiliar reason its count was not judged. The banner, compact mark, analysis readiness and cited phrase use “reason not stated” for unfamiliar reasons. The adapter keeps the three known reasons in `notJudged`. When a response includes an unfamiliar reason, `notJudgedReports` supplies the complete list in wire order.
 - Table headers now order mixed values and blanks consistently with the memory data provider. A table displays an explanation when it cannot apply a saved sort.
 

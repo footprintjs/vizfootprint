@@ -724,7 +724,7 @@ after the example.
   as a JSON string (a newline is printed as `\n`), with every other control,
   format or line-separator character written as `\uXXXX` too, so none of them
   is printed as itself. It says what it cut and counts what it left out
-  (`quoted.ts`). The bound is on each quoted string, not on the sentence.
+  (`quoted.ts` uses the same quoting as linked notes). For example, a name containing DEL shows `\u007f`. The bound applies to each quoted string.
 
 ```ts
 const a = await port.call('viz.whats_here');
