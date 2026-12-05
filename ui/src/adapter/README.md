@@ -457,26 +457,20 @@ For example, after a point selection is cleared, its previous value and
 
 ### Law 1 again: where a past position's counts are not judged
 
-Behind the head, where a table the counts read was replaced since (or the
-record names no version for it), the session judges no count over it and
-lists each such table in `Overview.time.notJudged` (`src/session/README.md`, "How many rows a
-linked chart keeps"). `notJudged.ts` · `notJudgedOf` carries it onto
-`SessionViewState.notJudged` through both hosts (`mapSession` reads
-`overview.time.notJudged`, `mapPollState` reads `notJudged` beside
-`viewingPast`): a list, each entry kept only when its own `table` is a string
-and its own `reason` is one this build knows (`data-replaced`,
-`version-unknown`), extra fields dropped, absent when nothing is left (never
-`[]`). OPTIONAL for the same reason as `rowCount`: absence is the session's
-answer (every counted table can be read here). The time bar reads it
-(`../time/README.md`). A polled host carries it only where its server sends
-it; the demo agent's state does not yet.
+Behind the head, the session reports tables whose recorded rows it cannot judge.
+Both hosts read the list through `notJudgedOf`. The existing `notJudged`
+field contains entries with a recognized data version reason. When a response
+also contains an unfamiliar reason, `notJudgedReports` contains the full list
+in wire order. A reader can use `state.notJudgedReports ?? state.notJudged`.
+On an unknown-only reply the legacy field is absent and the complete list contains each named table.
+An entry needs its own string table name and a supplied reason. An unfamiliar
+reason becomes `unstated`. With no usable entries, both fields are absent.
 
-The same reading carries `ReadinessView.guardNotJudged` (`mapReadiness`): an
-analysis whose `minPoints` floor could not be checked because the count could
-not be read (`data-replaced`, `version-unknown`, `count-refused`). A value
-this build does not know is carried as `unstated`, so the panel still says the
-minimum was not judged (in general words) and never prints an empty
-`blocked:`; the readiness panel then says why and offers no run.
+The core's `DATA_VERSION_REASONS` covers a replaced table, a missing version
+and an incomparable 3.x version. The readiness reader also recognizes
+`count-refused`. The time bar, readiness panel and cited phrase use
+`../panels/reasonWords.ts` for the explanations. A phrase with an unfamiliar supplied
+reason carries `reasonUnstated: true`. A phrase with no check stays quiet.
 
 A commit's `dataMoved` / `moved` (`movedSince`) names a table only when the
 dashboard reads it: a table row the wire marks `unread` (`TableInfo.unread`: a

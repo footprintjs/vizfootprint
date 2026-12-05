@@ -9,29 +9,18 @@
  *    for `holds` and `differs`, and only as the record served it;
  *  - a ref with NO check (a record with no claim, an older wire) says nothing
  *    about the record: missing is shown as missing, never as "holds";
- *  - a `not-checked` whose reason this build does not know says "not checked"
- *    and guesses nothing more (a reason is looked up among the table's OWN
- *    keys, so `constructor` or `__proto__` is a reason it does not know);
+ *  - a `not-checked` whose reason this build does not know says "reason not stated"
+ *    without printing the wire value. With no supplied reason it just says
+ *    "not checked";
  *  - a `cites` sentence that would only repeat the phrase (a `#s2` that cites
  *    `#s2`) is `echo`: read in the phrase's name, not drawn a second time.
  *
  * "Here" belongs to a commit ref alone: `position` is the ref's own commit,
  * never a check's `at` (a bookmark or saved ref names no commit of its own).
  */
+import { NOT_CHECKED_REASONS } from 'vizfootprint/prose';
+import { REASON_WORDS } from './reasonWords.js';
 import type { ClaimCheckView, ProseRefView } from '../adapter/types.js';
-
-/** Why a count was not read, one short phrase per reason the session lists (`NOT_CHECKED_REASONS`). */
-export const REASON_WORDS: Readonly<Record<NonNullable<ClaimCheckView['reason']>, string>> = {
-  limit: 'more claims than one read checks',
-  'data-replaced': 'the data was replaced since',
-  'version-incomparable': 'a version was named with the 3.x check and cannot be compared',
-  'version-unknown': 'which data it was true of is not recorded',
-  computed: 'it counts a computed table or column',
-  unreadable: 'the count could not be read',
-  'claim-not-read': 'the claim is not in a form the library reads',
-  'table-missing': 'the table it counts is not held, or not named',
-  'relation-filter': 'a filter reaches the table through a relation',
-};
 
 /** How a phrase looks beside its words: the session's status, or `quiet` when the ref carries no check. */
 export type PhraseTone = ClaimCheckView['status'] | 'quiet';
@@ -74,7 +63,8 @@ export function phraseCheck(ref: ProseRefView, words?: string): PhraseCheck {
       return { linked: false, tone: 'off-branch', sentence: `cites ${where}, on another path` };
     default: {
       // `not-checked`, and any status a host hands over by hand that this build does not know
-      const reason = check.reason !== undefined && Object.hasOwn(REASON_WORDS, check.reason) ? REASON_WORDS[check.reason] : undefined;
+      const reason = check.reason === undefined && !check.reasonUnstated ? undefined
+        : REASON_WORDS[NOT_CHECKED_REASONS.find(r => r === check.reason) ?? 'unstated'];
       return { linked: true, tone: 'not-checked', sentence: reason !== undefined ? `not checked: ${reason}` : 'not checked', ...at };
     }
   }

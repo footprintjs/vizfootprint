@@ -907,7 +907,7 @@ is not `ready`, `guardNotJudged` saying why), and `time.notJudged` lists each
 table the counts read that does not pass, in the claim reader's words
 (`data-replaced`; `version-unknown` when the commit names no version for a
 table that has one — every second table of a log recorded before every table
-was stamped). A refresh that brings the same version back is not a
+was stamped; `version-incomparable` when either side uses a 3.x check). A refresh that brings the same version back is not a
 replacement; neither is a formula column; an earlier version brought back
 whole is read again. A `viewQuery` window there serves today's rows under that
 position's clauses and lists the same tables in `notJudged` (the sheet does

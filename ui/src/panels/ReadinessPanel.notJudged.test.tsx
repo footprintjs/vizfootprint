@@ -63,9 +63,13 @@ describe('the readiness panel at a position whose minimum could not be checked',
     for (const [reason, words] of [
       ['version-unknown', 'this point does not record which data it saw'],
       ['count-refused', 'the rows could not be counted'],
-      ['nonsense', 'the session gave a reason this screen does not know'],
+      ['nonsense', 'reason not stated'],
+      ['version-incomparable', 'a version was named with the 3.x check and cannot be compared'],
     ] as const) {
-      const { container } = render(<ReadinessPanel analyses={[row(reason)]} onAnalyze={() => {}} />);
+      const sibling = { id: 'peer', kind: 'transform', produces: 'evidence', ready: true };
+      const analyses = mapPollState({ ...base, analyses: [{ ...sibling, id: 'reg', ready: false, minPoints: 4, guardNotJudged: reason }, sibling] }).readiness;
+      const { container } = render(<ReadinessPanel analyses={analyses} onAnalyze={() => {}} />);
+      expect(container.querySelector('[data-analysis="peer"] button')?.textContent).toBe('run');
       expect(container.querySelector('.vzf-blocked')?.textContent).toBe(`not judged here: ${words}, so its minimum of 4 rows cannot be checked`);
       cleanup();
     }

@@ -124,6 +124,8 @@ A person and an agent write a claim through the same door; the commit's cause sa
 | `off-branch` | the cited position is not on the lineage of the words |
 | `not-checked` | the count was not read at that position; `reason` says why (`NOT_CHECKED_REASONS`) |
 
+The data version subset of `NOT_CHECKED_REASONS` is exported as `DATA_VERSION_REASONS`. Position and readiness readers share that vocabulary.
+
 Limits: the library does not scan prose for numbers, so a phrase with no ref has no check; a claim does not change `basis` or `stale`; proposals carry their claims as written and are not checked until they are the words; a layer's words are checked but no read serves them. How the check is read, the reasons, the per-read limit and the full list of what is not checked are in [`../session/claims/README.md`](../session/claims/README.md) ("Limits").
 
 ## What is not here yet
