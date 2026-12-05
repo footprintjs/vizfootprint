@@ -35,7 +35,7 @@
  * refuses in one sentence and writes nothing. Spans count UTF-16 code units,
  * as the prose door does.
  */
-import { quoted } from '../agent/quoted.js';
+import { quoted } from './quoted.js';
 import { createMentionReader, mentionAt, type ReadMention } from './mentionReader.js';
 import { resolveMention } from './mentions.js';
 import type { MentionWorld } from './mentions.js';
