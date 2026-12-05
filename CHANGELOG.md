@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.1.0 — 2026-12-05
 
 - Column-history checkpoints and profile statistic assertions now share the canonical text writer for validated data. Existing checkpoints reopen with their original row and definition digests, and saved assertions keep their comparison keys.
 
