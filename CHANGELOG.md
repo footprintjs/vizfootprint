@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.3.0 — 2026-12-05
 
 - A mounted layered frame shows one visible and accessible list of outside-axis and crowded-mark warnings. Matching warnings name every contributing layer. Different counts or bounds keep separate entries.
 
