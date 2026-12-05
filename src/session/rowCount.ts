@@ -38,7 +38,7 @@
  * its count is asked on every read (`RowCountPort.keeps`). Only a number is
  * kept; an engine that did not answer is asked again at the next read.
  */
-import { isRejection, type DataProviderRejection, type EvaluateResult } from '../data/index.js';
+import { isRejection, type DataProviderRejection, type EvaluateResult, type ResolvedColumn } from '../data/index.js';
 import type { ReadRefusal, ViewReach, ViewReachRefused } from './viewReadTypes.js';
 
 /** What a count may ask of the session: the reads the window door makes, and nothing that moves the cursor or lands a commit. */
@@ -57,6 +57,35 @@ export interface RowCountPort {
   keeps(table: string): boolean;
   /** Are the rows this read takes (its table's, and every table a filter travelled into it from) the rows this position's commit saw (`./positionRows.ts`)? No: no count is judged. */
   judged(reach: ViewReach): boolean;
+}
+
+type ColumnsOf = (table: string) => Promise<readonly ResolvedColumn[] | ReadRefusal>;
+
+/** The session's live window and source reads. Each overview pass gets a fresh columns cache. */
+export interface RowCountReads extends Pick<RowCountPort, 'key' | 'count' | 'judged' | 'versionOf'> {
+  clausesFor(viewId: string): ViewReach['clauses'];
+  columnsOf: ColumnsOf;
+  reach(viewId: string, columnsOf: ColumnsOf): ReturnType<RowCountPort['reach']>;
+  hostTables(): ReadonlySet<string> | undefined;
+}
+
+/** A host can change its rows without changing a version. Older hand-built runtimes can only keep versioned tables. */
+function keepsCountOver(table: string, reads: RowCountReads): boolean {
+  const host = reads.hostTables();
+  return host === undefined ? reads.versionOf(table) !== null : !host.has(table);
+}
+
+function rowCountPort(reads: RowCountReads): RowCountPort {
+  const columnsOf = columnsOncePerVersion(reads.columnsOf, reads.versionOf);
+  return {
+    key: reads.key,
+    count: reads.count,
+    judged: reads.judged,
+    versionOf: reads.versionOf,
+    reachedByFilter: (viewId) => reads.clausesFor(viewId).some((c) => c.response === 'filter'),
+    reach: (viewId) => reads.reach(viewId, columnsOf),
+    keeps: (table) => keepsCountOver(table, reads),
+  };
 }
 
 /** One view's count and the table it was counted over. */
@@ -90,6 +119,13 @@ export function reachedViews(viewIds: Iterable<string>, port: Pick<RowCountPort,
 export class RowCounts {
   #key: string | undefined;
   #counts = new Map<string, number>();
+
+  /** If no filter reaches a view the overview can continue without waiting for counts. */
+  rowCountsHere(viewIds: Iterable<string>, reads: RowCountReads): Promise<ReadonlyMap<string, number>> | undefined {
+    const counting = rowCountPort(reads);
+    const filtered = reachedViews(viewIds, counting);
+    return filtered.length === 0 ? undefined : this.read(filtered, counting);
+  }
 
   /**
    * The count of every view in `reached` (see {@link reachedViews}), in that
