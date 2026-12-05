@@ -1,4 +1,5 @@
 import type { JSX } from 'react';
+import { measureEndInk } from './ink.js';
 import { placeCaptions, type PlotBox } from '../scatterLabels/layout.js';
 
 interface PlottedPoint { readonly at: number; readonly mean: number }
@@ -29,15 +30,9 @@ export function lineEndLabels(
 }
 
 export function LineEndLabels({ labels, plot }: { labels: ReturnType<typeof lineEndLabels>; plot: PlotBox }): JSX.Element {
-  return <g aria-hidden="true" pointerEvents="none">
+  return <g aria-hidden="true" pointerEvents="none" ref={group => measureEndInk(group, plot)}>
     {labels.map(({ name, caption }) => caption && <text key={name} className="vzf-line-end-label"
       style={{ pointerEvents: 'none' }} textAnchor="middle" x={caption.x + caption.width / 2} y={caption.y}
-      ref={node => {
-        // The font can paint ink beyond its advance, even with a fixed textLength.
-        if (!node?.getBBox) return;
-        const { x, y, width, height } = node.getBBox();
-        const fits = x >= plot.left && x + width <= plot.right && y >= plot.top && y + height <= plot.bottom;
-        node.style.visibility = fits ? '' : 'hidden';
-      }} textLength={caption.width} lengthAdjust="spacingAndGlyphs">{name}</text>)}
+      textLength={caption.width} lengthAdjust="spacingAndGlyphs">{name}</text>)}
   </g>;
 }

@@ -82,6 +82,6 @@ it('withholds an entire overhanging glyph and restores it when the measured box 
   for (const [x, y] of [[-0.5, 0], [195, 0], [0, -0.5], [0, 89], [194, 88]] as const) {
     Object.assign(bounds, { x, y });
     rerender(view());
-    expect(text.style.visibility).toBe(x === 194 ? '' : 'hidden');
+    expect(text.getAttribute('visibility')).toBe(x === 194 ? 'inherit' : 'hidden');
   }
 });

@@ -82,6 +82,41 @@ describe.skipIf(chrome !== undefined && !existsSync(chrome))('line-end captions 
       expect(await boxes('rtl')).toEqual(ltr);
     } finally { await page.close(); }
   });
+  it.each(['A🟡', '🟡A'])('keeps the live fit of %s equal to a fresh mount in either direction', async name => {
+    const page = await browser.newPage();
+    try {
+      await page.setContent('<section><main class="vzf"></main></section>');
+      await page.addStyleTag({ content: css });
+      await page.addScriptTag({ content: script });
+      for (const start of ['ltr', 'rtl']) {
+        const result = await page.evaluate(([name, start]) => {
+          const host = document.querySelector('section')!;
+          const read = () => {
+            const label = host.querySelector<SVGTextElement>('text.vzf-line-end-label')!;
+            const box = label.getBBox();
+            return { name: label.closest('svg')!.getAttribute('aria-description'),
+              fits: box.x >= 52 && box.x + box.width <= 77, visible: getComputedStyle(label).visibility === 'visible' };
+          };
+          host.dir = start;
+          chart.drawSingle(95, name);
+          const initial = read();
+          host.dir = start === 'ltr' ? 'rtl' : 'ltr';
+          const switched = read();
+          chart.drawSingle(95, name);
+          const fresh = read();
+          host.dir = start;
+          return { initial, switched, fresh, restored: read() };
+        }, [name, start] as const);
+        expect(result.switched).toEqual(result.fresh);
+        expect(result.restored).toEqual(result.initial);
+        for (const state of Object.values(result)) {
+          expect(state.name).toBe('Named line series: ' + name);
+          expect(state.visible).toBe(state.fits);
+        }
+      }
+    } finally { await page.close(); }
+  });
+
   it('keeps the complete name accessible when its glyph extends outside a tight slot', async () => {
     const page = await browser.newPage();
     try {
