@@ -981,6 +981,16 @@ Both builders accept an inline `Uint8Array` from another frame. For a subarray, 
 | `series.ts` | the long-form series contract |
 | `recordIds.ts` | the id counters |
 
+For a growing table, refresh compares the previously landed rows in order. For example, a reading with `{ unit: "mm", samples: [2, 4] }` can put `samples` first and still append a row. Changing the samples to `[4, 2]` refuses the refresh and leaves the landed rows in place. An omitted field and a field set to `undefined` count as absent. An explicit `null`, `NaN` and either infinity are distinct values.
+
+This comparison covers only the rows that have landed. The source supplies their keys and chooses the order of future rows.
+
 ## The revision (4.0.0)
 
 `dashboard.revision` is `r-sha256:<64 lowercase hex>`: the SHA-256 content name, kind `revision`, of the definition's canonical text (`../name/README.md`, rule 8), made once by `buildDashboard` and `buildDashboardAsync` before any source is read. Two definitions share a revision exactly when they differ only in the ways the one list in `../name/README.md` ("Which different values share a text", (a) to (h)) names: among them key order, `-0` and `0`, a key holding `undefined` and no key, a hole and `null`, a `Date` and its ISO string, an analysis function's body and other properties under one name (the stated limit), and how inline bytes are held; every other difference gives two revisions. One step both builders take (`./seal.ts · sealDefinition`) names the def and then freezes it, synchronously, before anything is opened or awaited, so the revision is computed over exactly the def the dashboard holds and the frozen declaration stays in place across adapter waits. Inline byte storage can still be edited by its owner, so the asynchronous builder verifies its landing at return. The walk goes first, so every value with no canonical text (a throwing getter, a proxy whose trap throws, nesting past 10,000 levels…) is refused in words before anything is frozen, and that sentence's advice can be followed on the same object; a value whose freeze still throws is refused in the same words, naming the path. A def refused after the seal (a source that cannot be read, an inline resource whose `at` does not match its format, the sync builder's "build it with buildDashboardAsync") is frozen, and its sentence says so where it asks for a change. A definition with no canonical text (a `Map`, a class instance, a bigint, a cycle, bytes that are not a `Uint8Array`, inline content past the canonical ceiling) is refused at build as one `DashboardDefError` problem whose sentence names the path. 3.x wrote `r-<8 hex>`, a 32-bit check over `stableJson`; `isEarlierRevision` recognises that form so every door that reads a stored revision (a checkpoint, a path-origin pointer, the join door, the delta door) refuses it with a sentence saying 3.x wrote it, and never compares it with a revision of this version. Tested in `./revision.test.ts`.
+
+A numeric y channel can declare `target: { value: 80, label: 'Goal' }` or
+`target: { range: [65, 80], label: 'Operating range' }` in its frame entry.
+The label names the reference for readers. An independent target names its
+axis with `layerId`. A shared one is drawn once. The reference contributes
+no values to the folded domain. See the UI contract's “A reference on the y axis”.

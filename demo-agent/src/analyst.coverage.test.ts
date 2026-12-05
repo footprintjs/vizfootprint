@@ -101,6 +101,31 @@ describe('forwarded history menus', () => {
   });
 });
 
+it.each(['dotted', 'api-safe'] as const)('forwards chart discovery through the advertised %s name', async names => {
+  const { session } = buildAnalystSurface(CSV);
+  const namespace = 'sales-west';
+  const port = vizAsTools(session, { namespace, names, chartKinds: true });
+  const wire = vizToolNames({ namespace, style: 'api-safe', chartKinds: true }).encode(namespace + '.chart_kinds');
+  const calls: string[] = [];
+  const bodies: string[] = [];
+  const provider = mock({ respond: req => {
+    const reply = req.messages.find(message => message.role === 'tool');
+    if (reply) {
+      bodies.push(reply.content ?? '');
+      return 'done';
+    }
+    return { content: '', toolCalls: [{ id: 'catalog-read', name: wire, args: { kind: 'table' } }], stopReason: 'tool_use' as const };
+  } });
+  const assistant = createAssistant({
+    tools: () => port.tools(),
+    call: (name, args, context) => { calls.push(name); return port.call(name, args, context); },
+  }, { provider });
+  expect((await assistant.send('What options does a table take?')).text).toBe('done');
+  expect(calls).toEqual([names === 'dotted' ? namespace + '.chart_kinds' : wire]);
+  expect(bodies).toHaveLength(1);
+  expect(JSON.parse(bodies[0]!)).toMatchObject({ charts: [{ kind: 'table', rendererOptions: { columns: 'required' } }] });
+});
+
 describe('send() — the "Recent conversation" transcript prefix only appears from the SECOND turn (analyst.ts:139-141)', () => {
   it('turn 1 sees no prefix; turn 2 (same assistant instance) sees the prefix', async () => {
     const { port } = buildAnalystSurface(CSV);

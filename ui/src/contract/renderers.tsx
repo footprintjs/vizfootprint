@@ -82,6 +82,7 @@ import { lineCellIsNumber } from '../primitives/lineCell.js';
 import { foldedDateOrder, frameDateOrderNotes } from '../dateOrder/index.js';
 import { stackSpan } from '../frameSpan/index.js';
 import { bandOrder, countSpan, epochOf, type ChartDomain, type AxisSide, type ScaleKind } from '../primitives/scales.js';
+import { targetScaleRefusal } from './yTarget.js';
 import { VizFrame, COUNT_KINDS, isFrameChartKind, type FrameAxis, type FrameChartKind } from '../charts/VizFrame.js';
 import { VizScatter } from '../charts/VizScatter.js';
 import { VizLine } from '../charts/VizLine.js';
@@ -187,7 +188,9 @@ function plainView(state: RenderState, handshake: HostHandshake, kind: FrameChar
   const refused = layerRefusal([self], state.frame, named, '');
   if (refused !== null) return frameRefusal(refused);
   // nothing else draws this view's axes, so it is asked for all of its own furniture
-  return mark(viewDraw(state, handshake, layerDomain(self, [self], state.frame, fullBandOrder([self], state.frame), { x: false, y: false })));
+  const domain = layerDomain(self, [self], state.frame, fullBandOrder([self], state.frame), { x: false, y: false });
+  const yTarget = state.encodings.y === undefined ? undefined : state.frame?.y?.target;
+  return mark(viewDraw(state, handshake, yTarget === undefined ? domain : { ...domain, yTarget }));
 }
 
 // ── scatter ────────────────────────────────────────────────────────────────────
@@ -1370,7 +1373,7 @@ function layerRefusal(framed: readonly FramedLayer[], frame: Readonly<Record<str
     // a point is on a band only because `xBinding` found its column folded as categories, so the binding is there
     return `${named(point)} is a point on a band — column "${xBinding(point, frame)!.column}" is a category — and a point chart draws no band in this version. Draw it as a line${apart}.`;
   }
-  return logExtentRefusal(framed, frame, named) ?? countBoundsRefusal(framed, frame, named) ?? numberSettingRefusal(framed, frame, named) ?? zeroGuideRefusal(framed, frame, named) ?? intervalBrushRefusal(framed, frame, named);
+  return targetScaleRefusal(frame?.y, framed) ?? logExtentRefusal(framed, frame, named) ?? countBoundsRefusal(framed, frame, named) ?? numberSettingRefusal(framed, frame, named) ?? zeroGuideRefusal(framed, frame, named) ?? intervalBrushRefusal(framed, frame, named);
 }
 
 /**
@@ -1409,7 +1412,7 @@ function numberSettingRefusal(framed: readonly FramedLayer[], frame: Readonly<Re
       const column = f.layer.encodings[channel];
       const shared = sharedOn(frame, channel);
       if (column === undefined || shared === undefined) continue;
-      const setting = shared.transform === 'log' ? 'transform "log"' : shared.bounds !== undefined ? 'bounds' : shared.zero !== undefined ? 'zero' : undefined;
+      const setting = shared.transform === 'log' ? 'transform "log"' : shared.bounds !== undefined ? 'bounds' : shared.zero !== undefined ? 'zero' : shared.target !== undefined ? 'target' : undefined;
       if (setting === undefined) continue;
       // a band by the mark's nature, whatever the column: nothing to bind instead
       if (axis === 'x' && BAND_MARKS.includes(f.kind)) return `${setting} needs a number axis — ${named(f)} binds ${channel} to "${column}", and a ${f.kind}'s ${channel} is a band. Drop it.`;
@@ -1903,7 +1906,7 @@ function frameChartDomain(framed: readonly FramedLayer[], frame: Readonly<Record
   // them is refused, `countOffAxisRefusal`)
   const y = spanOf(on('y'));
   const onAxis = (axis: 'x' | 'y'): readonly string[] => axisChannels(framed, axis);
-  return { ...(x === undefined ? {} : { x }), ...(y === undefined ? {} : { y }), ...(categories === undefined ? {} : { categories }), ...transformAsk(frame, onAxis), ...zeroGuideAsk(frame, onAxis) };
+  return { ...(frame?.y?.target === undefined ? {} : { yTarget: frame.y.target }), ...(x === undefined ? {} : { x }), ...(y === undefined ? {} : { y }), ...(categories === undefined ? {} : { categories }), ...transformAsk(frame, onAxis), ...zeroGuideAsk(frame, onAxis) };
 }
 
 /**
@@ -2128,6 +2131,7 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
             kind: f.kind,
             // its own y (an independent or per-layer y it binds) takes an edge on a two-axis frame — the frame picks which
             ownY: ownY(f, frame),
+            bindsY: f.layer.encodings.y !== undefined,
             render: (draw) =>
               layerMark(f, {
                 viewId: handshake.viewId,
@@ -2142,7 +2146,7 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
                 // ONLY what THIS layer binds — never the frame's whole fold (`draw.domain`), because
                 // an axis a layer never declared is not its axis: a bar that binds no y keeps its own
                 // count ceiling rather than taking somebody else's value span as its height
-                domain: layerDomain(f, framed, frame, categories, frameDraws),
+                domain: { ...layerDomain(f, framed, frame, categories, frameDraws), ...(draw.domain.yTarget === undefined ? {} : { yTarget: draw.domain.yTarget }) },
                 dateOrderOnFrame: true,
                 axes: draw.axes,
                 ...(draw.axisSide === undefined ? {} : { axisSide: draw.axisSide }),

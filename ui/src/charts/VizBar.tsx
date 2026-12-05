@@ -27,6 +27,7 @@
  * never the second — `mayTakeFirstScale`, the one predicate the def door and
  * the frame both ask).
  */
+import { drawYTarget } from '../primitives/yTarget.js';
 import { useRef } from 'react';
 import { TICK_ANGLE, VALUE_CHAR_PX, fitTick, fitsBand } from './tickFit.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
@@ -217,6 +218,8 @@ export function VizBar(props: VizBarProps): JSX.Element {
     run.current = null;
   };
 
+  const target = drawYTarget(props.domain?.yTarget, [0, max], countY, PAD.l, width - PAD.r);
+
   return (
     <>
       <svg
@@ -224,7 +227,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         ref={svgRef}
         role="group"
-        aria-label={(props.ariaLabel ?? `count by ${label}`) + crowded + named.map((note) => ` — ${note}`).join('')}
+        aria-label={(props.ariaLabel ?? `count by ${label}`) + crowded + named.map((note) => ` — ${note}`).join('') + target.words}
         onPointerMove={moveRun}
         onPointerUp={endRun}
         onPointerCancel={cancelRun}
@@ -335,6 +338,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
         )}
         <NoteLines className="vzf-outside-note" notes={outside} x={PAD.l} y={PAD.t - 6} />
         {drawX && <AxisLabel x={width / 2} y={height - 8} text={label} channel="category" onOpen={openPicker} />}
+        {target.mark}
       </svg>
       <EncodingPicker
         open={pickerChannel !== null}
