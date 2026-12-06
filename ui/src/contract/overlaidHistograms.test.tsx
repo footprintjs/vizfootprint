@@ -130,7 +130,7 @@ describe.each([
     expect(steps(el)[1]!.getAttribute('d')).toContain(`V${String(top)}H`);
   });
 
-  it('a press on a column, by key or pointer, selects the bin\'s interval', () => {
+  it('a press on a column by key selects the bin\'s interval', () => {
     const { el, voice } = draw(BINS);
     fireEvent.keyDown(columns(el)[1]!, { key: 'Enter' });
     expect(voice.emit).toHaveBeenLastCalledWith({ rawValue: [10, 20], encoding: { kind: 'interval', field: 'value' } });

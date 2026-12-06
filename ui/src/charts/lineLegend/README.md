@@ -4,6 +4,8 @@ Use `<VizLine data={points} legend={['East']} />` or `lineRenderer({ legend: ['E
 
 A split line can share a frame when its layer supplies `legend: false` or an explicit list, for example `layeredRenderer({ layers: { trend: { kind: 'line', legend: ['East'] } } })`. Omitting that option on a split layer keeps the existing refusal. A frame places each layer’s named key below the plot. Scroll the frame for keys that extend past its height. Its marks and guides share the same plotting rectangle at every width. When composing `VizFrame` directly, a custom layer can supply `seriesKey: { names: ['East'], colorOf }` and pass `legend={false}` and the same `colorOf` to its line.
 
+A key can also show an outline's dash (`seriesKey: { names, colorOf, dashOf }`): each entry is then a short stroke in its colour and dash instead of a square, as an overlaid histogram's groups are drawn (`../groups`).
+
 `series.ts` selects entries and resolves the mark colour. `layout.ts` lays out the standalone SVG key. `frameKey.ts` picks names from the layer’s normalized line data and `FrameKeys.tsx` renders the layer lists.
 
 With `selectSeries` enabled, a displayed legend entry with one typed value is a

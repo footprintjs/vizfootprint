@@ -1028,6 +1028,10 @@ from a second host-computed number on the row: `highlightCountField: 'brightCase
 on `barRenderer` or `histogramRenderer` draws each total muted with the part solid
 over it, says `3 of 9`, and declares `canHighlight: true`; without it, neither.
 Send the field only while a highlight is live (`src/charts/share/README.md`).
+A bar or histogram bound on `group` draws one mark per group: bars side by side
+in each category's band, or each group's bins as an outline step over shared
+edges, with rows host-aggregated one per category (or bin) and group
+(`src/charts/groups/README.md`).
 
 **Conformance kit v0.** `runConformance(plan)` mounts ANY renderer against a
 real scripted session and walks the full loop in order — version-guard,

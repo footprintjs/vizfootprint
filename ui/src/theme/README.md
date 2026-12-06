@@ -20,7 +20,7 @@ consumer to change.
   The brand, fonts, radii and spacing of an ancestor's theme survive it. The
   tokens that do differ are reset to the shipped values: the ground, ink and
   lines, the accent tints, `agentDeep`, `onAgent`, `clay`, the ramp, the
-  shadows and the glass. To keep your own, restate them on the forced element:
+  group palette, the shadows and the glass. To keep your own, restate them on the forced element:
   `<VizTheme mode="dark" tokens={{ colors: accentColors('brand', x, 'dark') }}>`.
 - **The theme rules have zero specificity.** Every part of their selectors sits
   in `:where()`, so any host rule that names `.vzf` or `.vzf-theme` wins,
@@ -176,7 +176,7 @@ root.
 
 | group | what it holds |
 |---|---|
-| `colors` | the ground and surfaces, ink, lines, the five accents (each with deep, tint and on-colour), the honesty line (`clay`), the magnitude ramp, the two y-scale hues, the modal's glass |
+| `colors` | the ground and surfaces, ink, lines, the five accents (each with deep, tint and on-colour), the honesty line (`clay`), the magnitude ramp, the group palette (`groupBlue` … `groupRed`, one hue per group of a grouped bar or overlaid histogram, in that order), the two y-scale hues, the modal's glass |
 | `fontFamily` | `display`, `body`, `mono` |
 | `typography` | `scale`, a multiplier on every text size |
 | `spacing` | `xxs` to `xxl` |

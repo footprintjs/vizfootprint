@@ -36,6 +36,8 @@ export { boundField } from './binding.js';
 // contract renderers build (`hover={hoverPort(keys, onHover)}`).
 export { hoverPort } from './hover/index.js';
 export type { HoverPort, HoverRows } from './hover/index.js';
+// THE GROUP LIMIT — how many groups a grouped bar or an overlaid histogram draws (one palette hue each); more are refused in words.
+export { MAX_GROUPS } from './groups/groups.js';
 // ChartFrame / AxisLabel / scales / defaultCompat moved to the public
 // primitives tier (../primitives) — re-exported from the package root there.
 export type { DateOrderReading, DateOrderNote } from '../dateOrder/index.js';
