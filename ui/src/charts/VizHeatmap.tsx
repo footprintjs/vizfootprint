@@ -41,7 +41,7 @@ import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
 import { selfSelectedCell } from '../contract/selection.js';
-import { EMPTY_FILL, epochOf, dayOf, dateOfEpoch, rampStep, SEQ_RAMP_STEPS, domainOr, scaleFor, placeable, excludedNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
+import { TICK_GAP_PX, TICK_LINE_PX, EMPTY_FILL, epochOf, dayOf, dateOfEpoch, rampStep, SEQ_RAMP_STEPS, domainOr, scaleFor, placeable, excludedNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
@@ -52,7 +52,7 @@ import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { defaultCompat, type Compatibility } from '../primitives/compat.js';
 import { EncodingPicker } from './EncodingPicker.js';
-import { edgeTicks } from './edgeTicks.js';
+import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 
@@ -295,9 +295,20 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
 
   const legendW = 18;
   const legendX = (i: number): number => padL + i * (legendW + 2);
-  // a height that leaves the plot no room: refused in words naming the height needed (`./refusal/plotRoom.ts`, the one owner),
-  // never drawn at no height or a negative one. The chart's other warnings still go to the collection above it.
-  const cramped = plotRoomRefusal('heatmap', height, top + PAD.b);
+  // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
+  // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
+  const cramped = plotRoomRefusal('heatmap', { width, height }, {
+    width: {
+      plotAt: (w) => w - labelGutter(w).padL - PAD.r,
+      // the edge labels under the columns, chosen by the same rule on a plot that long
+      ...(axes ? { labelsFit: (length: number) => { const at = scaleFor(xKind)(d0, d1, 0, length); return edgeLabelsFit(cols, edgeTicks(cols, at, length), at); } } : {}),
+    },
+    height: {
+      plotAt: (h) => h - top - PAD.b,
+      // one row label per row: each row at least a line of tick text and the gap the axes keep
+      ...(axes ? { labelsFit: (length: number) => length / Math.max(1, rows.length) >= TICK_LINE_PX + TICK_GAP_PX } : {}),
+    },
+  });
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   return (

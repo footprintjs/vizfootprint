@@ -141,7 +141,7 @@ import { useContext, useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
-import { extentFor, pointerValue, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, epochOf, dayOf, dateOfEpoch, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, type OutsideAsk, declaredOn, bandOrder, bandWidth, bandCentre, slotsCovered, slotAt, noSlotsCoveredNote, valuesCovered, noValuesCoveredNote, crowdedMarksNote, padOnSide, type ChartDomain, type AxisSide, type RoundTick } from '../primitives/scales.js';
+import { extentFor, labelsFit, pointerValue, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, epochOf, dayOf, dateOfEpoch, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, type OutsideAsk, declaredOn, bandOrder, bandWidth, bandCentre, slotsCovered, slotAt, noSlotsCoveredNote, valuesCovered, noValuesCoveredNote, crowdedMarksNote, padOnSide, type ChartDomain, type AxisSide, type RoundTick } from '../primitives/scales.js';
 import { fitTick } from './tickFit.js';
 import { Axis, placeTicks, type AxisTick } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
@@ -694,7 +694,9 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // exactly, so nothing about a dated line moves.
   const bandLabels = drawX && band !== undefined ? band : [];
   const slanted = bandLabels.some((name) => fitTick(name, slot, 0).rotate);
-  const padB = slanted ? Math.min(pad.b + SLANT_PAD, Math.max(pad.b, height - top - MIN_PLOT)) : pad.b;
+  /** The bottom margin at a height: the slant's room, given up down to MIN_PLOT (a function, so the room check reads the same law). */
+  const padBAt = (h: number): number => (slanted ? Math.min(pad.b + SLANT_PAD, Math.max(pad.b, h - top - MIN_PLOT)) : pad.b);
+  const padB = padBAt(height);
   const tickRoom = Math.max(0, padB - TICK_SLANT_DROP - AXIS_LABEL_ROOM);
   const bottom = height - padB;
   const y = scaleFor(yKind)(vlo, vhi, bottom, top);
@@ -877,8 +879,9 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // to the step's precision; a LOGARITHMIC one at decades, read off the scale's own clamped domain
   // (the span the marks were actually placed on) rather than the raw pair
   // …and only labels that do not touch are drawn: a coarser round step, or the decades that fit
-  const yTicks: readonly RoundTick[] =
-    yKind === 'log' ? ticksThatFit(logTicks(y.domain[0], y.domain[1], 4).map((value) => ({ value, label: logTickLabel(value) })), y, 'height') : roundTicksThatFit(vlo, vhi, 4, y, 'height');
+  const lineYTicks = (sy: typeof y): readonly RoundTick[] =>
+    yKind === 'log' ? ticksThatFit(logTicks(sy.domain[0], sy.domain[1], 4).map((value) => ({ value, label: logTickLabel(value) })), sy, 'height') : roundTicksThatFit(vlo, vhi, 4, sy, 'height');
+  const yTicks = lineYTicks(y);
 
   // ZERO IS A PLACE ON THE AXIS (law 12), and on a line it is a place on the VALUE axis only: a difference,
   // a log ratio or a z-score over time crosses zero and the sign is the reading. Its x does not take one —
@@ -902,9 +905,25 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const legendDescription = Array.isArray(props.legend) && names.length ? `Series in legend: ${names.join(', ')}` : undefined;
   const endDescription = labels?.length ? `Named line series: ${labels.map(label => label.name).join(', ')}` : undefined;
   if (dateLayout.height > 0 && bottom - top < MIN_PLOT) return <DateOrderRefusal words={[dateWords]} />;
-  // a height that leaves the plot no room: refused in words naming the height needed (`./refusal/plotRoom.ts`, the one owner),
-  // never drawn at no height or a negative one. The chart's other warnings still go to the collection above it.
-  const cramped = plotRoomRefusal('line chart', height, top + padB);
+  // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
+  // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
+  // The labels this chart draws along a run's x, on a plot `length` long: its first and last (its middle label
+  // is drawn only where it fits), anchored inward at the two ends of the run. Asked of the run spanning the
+  // plot, which is what the size decides; a declared axis wider than the run places them by the data, at any
+  // size. A band's labels slant and shorten to their slots (`fitTick`) and crowded slots are drawn and said
+  // (`crowdedMarksNote`), so a band asks only the length.
+  const xLabelsFit = (length: number): boolean => {
+    if (band !== undefined || positions.length < 2) return true;
+    const ends = [positions[0]!, positions[positions.length - 1]!].map((p, i) => ({ value: i * length, label: nameOf(p.key) }));
+    return labelsFit(ends, (v) => v, 'width', [0, length]);
+  };
+  const cramped = plotRoomRefusal('line chart', { width, height }, {
+    width: { plotAt: (w) => w - pad.l - pad.r, ...(drawX ? { labelsFit: xLabelsFit } : {}) },
+    height: {
+      plotAt: (h) => h - top - padBAt(h),
+      ...(drawY ? { labelsFit: (length: number) => { const sy = scaleFor(yKind)(vlo, vhi, top + length, top); return labelsFit(lineYTicks(sy), sy, 'height'); } } : {}),
+    },
+  });
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   const target = drawYTarget(props.domain?.yTarget, y.domain, y, pad.l, width - pad.r, 4, yKind, frameFormat);

@@ -189,7 +189,9 @@ describe('FIT — `N of T` or the total alone, all or nothing, and never fewer l
   });
 
   it.each(CHARTS)('%s, generated: at every width and count, a live chart draws the labels the ordinary chart draws, each as its total or as its share', (chart) => {
-    for (const width of [90, 140, 220, 360, 600, 900]) {
+    // 104 px, the narrowest here, is the least width a histogram's edge labels fit (`charts/refusal/plotRoom.ts`); at
+    // the 90 px this test drew once its two edge labels stood on each other, which is now refused in words
+    for (const width of [104, 140, 220, 360, 600, 900]) {
       for (const count of [1, 2, 3, 6, 12, 30]) {
         for (const scale of [1, 40, 5000]) {
           const totals = Array.from({ length: count }, (_, i) => (i + 1) * scale);

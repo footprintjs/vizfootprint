@@ -10,15 +10,23 @@ The sentence is the caller's: it says what was given and what to do so the chart
 
 ## Room for the plot (`plotRoom.ts`)
 
-Every chart with a plot box (histogram, bar, scatter, line, box plot, heatmap) reserves room around its plot for its axis, its notes and its key or legend, and draws the plot in what its height leaves. Given too little height, that is nothing or less than nothing. A chart that drew anyway put every mark at no height or at a negative one, which a browser rejects (`<rect> attribute height: A negative value is not valid`) and a reader sees as an empty box. So each chart asks one owner, `plotRoomRefusal(chart, height, reserved)`, before it draws. A plot shorter than `MIN_PLOT_HEIGHT` (1 px) is refused in words that name the height that draws:
+Every chart with a plot box (histogram, bar, scatter, line, box plot, heatmap) reserves room around its plot for its axes, its notes and its key or legend, and draws the plot in what its size leaves. Given too little, that is nothing or less than nothing: a chart that drew anyway put its marks at no size, at a negative one (`<rect> attribute height: A negative value is not valid`) or mirrored outside the drawing (a histogram 20 px wide drew its bins backwards). Given a little more, the plot has a size and its axis labels are drawn on top of each other. So each chart asks one owner, `plotRoomRefusal(chart, { width, height }, { width, height })`, before it draws, once for each axis. The chart hands each axis as an `AxisRoom`:
+
+- `plotAt(size)` — its plot's length along that axis at a size: the chart's own layout, so a margin that grows or gives way with the size (a slant's room, the heatmap's label gutter) is counted;
+- `labelsFit(length)` — whether the labels it draws along that axis keep the gap the axes keep between labels (`labelsFit`, `edgeLabelsFit` in `../edgeTicks.ts`), asked of the chart's own tick rule on a plot that long. Absent when the chart draws no labels it fits there (`axes={false}`; a band's labels, which slant and shorten to their slots and whose crowding the chart already says, `crowdedMarksNote`).
+
+An axis has room when its plot is at least `MIN_PLOT_LENGTH` long (24 px: two lines of tick text and the gap between them) and its labels fit. Otherwise the chart is refused in words naming what is missing, the width, the height or both, and the least whole size at which that axis has room (searched upward with the other size held, so following it draws):
 
 ```
-this histogram is 68 px tall, which leaves its plot no room inside its margins — give it a height of at least 69 px.
+this scatter plot is 320 px wide and 63 px tall, too short to draw its plot readably — give it a height of at least 86 px.
+this histogram is 1 px wide and 1 px tall, too small to draw its plot readably — give it a width of at least 104 px and a height of at least 92 px.
 ```
 
-A fractional height is said rounded down and the height named is rounded up, so the sentence never claims more room than there is, and following it always draws. The chart's other warnings still go to the collection beside the refusal, so a plain view whose list takes room settles at once. The edges, with no notes: histogram and bar 69 px, scatter and line 63 px, box plot 65 px, heatmap 81 px; a chart drawing more than one note line itself, or a key or legend, needs that much more. A chart given room draws exactly as before.
+A fractional size is said rounded down. The chart's other warnings still go to the collection beside the refusal, so a plain view whose list takes room settles at once. The floors, with no notes and the other side 320 px: histogram 104 × 92, bar 76 × 92, scatter 94 × 86, line over two dates 194 × 86 (its two date labels), box plot 88 × 88, heatmap over two rows 100 × 108 (a row is at least a line of text and its gap); a chart drawing more than one note line itself, or a key or legend, needs that much more height. A chart given room draws exactly as before.
+
+Named, not fixed: a line's first and last x labels are judged as the run spanning the plot; a declared x axis much wider than the run places them by the data, close together at any size. The heatmap's label gutter narrows below 300 px, so its plot is a little wider at 299 px than at 300; the floor search assumes the room only grows, which holds for every floor these charts reach.
 
 | File | One job |
 | --- | --- |
 | `ChartRefusal.tsx` | the sentence in the chart's place and in the warning collection |
-| `plotRoom.ts` | whether a chart's height leaves its plot room, and the words when it does not |
+| `plotRoom.ts` | whether a chart's size leaves its plot room to draw readably along both axes, and the words when it does not |

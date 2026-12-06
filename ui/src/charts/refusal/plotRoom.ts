@@ -1,30 +1,76 @@
 /**
- * IS THERE ROOM TO DRAW A PLOT — the one owner of that question for every chart with a plot box.
+ * IS THERE ROOM TO DRAW A PLOT READABLY — the one owner of that question for every chart with a plot box.
  *
  * A chart reserves room around its plot (its margins: axis ticks and label, notes, a key or a legend)
- * and draws its plot in what the height leaves. Given too little height, that is nothing or less than
- * nothing, and a chart that drew anyway put every mark at no height or at a negative one (a browser
- * logs `<rect> attribute height: A negative value is not valid`). So a chart asks this before it draws:
- * a plot shorter than `MIN_PLOT_HEIGHT` is refused in words that name the height needed, through the
- * chart's refusal (`ChartRefusal`), never drawn silently.
+ * and draws its plot in what its size leaves. Given too little, that is nothing or less than nothing: a
+ * chart that drew anyway put its marks at no size, at a negative one, or mirrored outside the drawing.
+ * Given a little more, the plot has a size and its axis labels are drawn on top of each other. So a
+ * chart asks this before it draws, along both axes. An axis has room when its plot is at least
+ * `MIN_PLOT_LENGTH` long and the labels the chart draws along it keep the gap the axes keep between
+ * labels (`labelsFit`, asked of the chart's own tick rule). Otherwise the chart is refused in words that
+ * name what is missing (width, height or both) and the size that draws, through `ChartRefusal`.
  */
+import { TICK_GAP_PX, TICK_LINE_PX } from '../../primitives/scales.js';
 
-/** The fewest pixels a plot may be tall. Below it every mark would be drawn at no height or upside down. */
-export const MIN_PLOT_HEIGHT = 1;
+/** The least length a plot may have along either axis: two lines of tick label and the gap the axes keep between them. */
+export const MIN_PLOT_LENGTH = 2 * TICK_LINE_PX + TICK_GAP_PX;
 
-/** A pixel count as a reader is told it: whole pixels as they are, a fraction to one decimal, rounded DOWN so a height is never said to be more than it is. */
-function pixels(n: number): string {
-  return String(Math.floor(n * 10) / 10);
+/** The largest size the search for the size that draws will name: past it, the chart says what it needs is more than this. */
+const LARGEST = 1 << 20;
+
+/** One axis of a chart, as this owner asks about it. */
+export interface AxisRoom {
+  /** The plot's length along this axis when the chart is `size` wide (or tall): the chart's own layout, so a margin that grows with the size is counted. */
+  readonly plotAt: (size: number) => number;
+  /** Do the labels the chart draws along this axis keep their gap on a plot this long? Absent: the chart draws no labels it fits along this axis. */
+  readonly labelsFit?: (length: number) => boolean;
+}
+
+/** Does this axis have room at this size? */
+function roomAt(axis: AxisRoom, size: number): boolean {
+  const length = axis.plotAt(size);
+  return length >= MIN_PLOT_LENGTH && (axis.labelsFit?.(length) ?? true);
 }
 
 /**
- * The sentence a chart is refused with when its `height` leaves its plot less than `MIN_PLOT_HEIGHT`
- * once its margins take `reserved`; `undefined` when the plot has room. `chart` names the chart in the
- * sentence (`'histogram'`). The height it names is the least that draws: the margins do not grow with
- * the height at these sizes, so a chart given it has a plot `MIN_PLOT_HEIGHT` tall or more.
+ * The least whole size at which the axis has room, searched from `from` upward (the room only grows with
+ * the size: a longer plot, and labels further apart). Doubling finds a size with room, then halving
+ * finds the least.
  */
-export function plotRoomRefusal(chart: string, height: number, reserved: number): string | undefined {
-  if (height - reserved >= MIN_PLOT_HEIGHT) return undefined;
-  const given = Number.isFinite(height) ? `is ${pixels(height)} px tall` : `has a height of ${String(height)}`;
-  return `this ${chart} ${given}, which leaves its plot no room inside its margins — give it a height of at least ${String(Math.ceil(reserved + MIN_PLOT_HEIGHT))} px.`;
+function leastSize(axis: AxisRoom, from: number): number {
+  let lo = Number.isFinite(from) ? Math.max(0, Math.floor(from)) : 0;
+  let hi = Math.max(1, lo * 2);
+  while (!roomAt(axis, hi)) {
+    if (hi >= LARGEST) return LARGEST;
+    lo = hi;
+    hi *= 2;
+  }
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (roomAt(axis, mid)) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}
+
+/** A pixel count as a reader is told it: whole pixels as they are, a fraction to one decimal, rounded DOWN so a size is never said to be more than it is. */
+function pixels(n: number): string {
+  return Number.isFinite(n) ? String(Math.floor(n * 10) / 10) : String(n);
+}
+
+/**
+ * The sentence a chart of `size` is refused with when either axis lacks room; `undefined` when both have
+ * it. `chart` names the chart in the sentence (`'histogram'`). Each size it names is the least whole size
+ * at which that axis has room, so a chart given it draws.
+ */
+export function plotRoomRefusal(chart: string, size: { readonly width: number; readonly height: number }, axes: { readonly width: AxisRoom; readonly height: AxisRoom }): string | undefined {
+  const wide = roomAt(axes.width, size.width);
+  const tall = roomAt(axes.height, size.height);
+  if (wide && tall) return undefined;
+  const asks = [
+    ...(wide ? [] : [`a width of at least ${String(leastSize(axes.width, size.width))} px`]),
+    ...(tall ? [] : [`a height of at least ${String(leastSize(axes.height, size.height))} px`]),
+  ];
+  const short = !wide && !tall ? 'small' : wide ? 'short' : 'narrow';
+  return `this ${chart} is ${pixels(size.width)} px wide and ${pixels(size.height)} px tall, too ${short} to draw its plot readably — give it ${asks.join(' and ')}.`;
 }

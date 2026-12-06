@@ -49,7 +49,7 @@ import { useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
-import { linearScale, extent, ticks, roundTicksThatFit, ticksThatFit, epochOf, dayOf, dateOfEpoch, domainOr, type OutsideAsk, bandWidth, bandCentre, type ChartDomain, type RoundTick } from '../primitives/scales.js';
+import { linearScale, extent, ticks, labelsFit, roundTicksThatFit, ticksThatFit, epochOf, dayOf, dateOfEpoch, domainOr, type OutsideAsk, bandWidth, bandCentre, type ChartDomain, type RoundTick } from '../primitives/scales.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { togglePointEmission, keyActivates } from '../primitives/pointSelect.js';
@@ -342,12 +342,20 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   //    would touch are thinned (`ticksThatFit`). A span shorter than a day still reads as one day
   //    several times: ticks at round days and hours are a date axis's job, which this is not yet.
   const dayTicks = (): RoundTick[] => ticks(rawLo, rawHi, 4).map((value) => ({ value, label: new Date(value).toISOString().slice(0, 10) }));
-  const yTicks = (): readonly RoundTick[] => (isDate ? ticksThatFit(dayTicks(), y, 'height') : roundTicksThatFit(rawLo - outerPad, rawHi + outerPad, 4, y, 'height'));
+  const yTicksOn = (sy: typeof y): readonly RoundTick[] => (isDate ? ticksThatFit(dayTicks(), sy, 'height') : roundTicksThatFit(rawLo - outerPad, rawHi + outerPad, 4, sy, 'height'));
+  const yTicks = (): readonly RoundTick[] => yTicksOn(y);
 
   const target = drawYTarget(props.domain?.yTarget, y.domain, y, PAD.l, width - PAD.r, 4, undefined, frameFormat);
-  // a height that leaves the plot no room: refused in words naming the height needed (`./refusal/plotRoom.ts`, the one owner),
-  // never drawn at no height or a negative one. The chart's other warnings still go to the collection above it.
-  const cramped = plotRoomRefusal('box plot', height, top + PAD.b);
+  // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
+  // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
+  const cramped = plotRoomRefusal('box plot', { width, height }, {
+    // the category labels shorten to their slots (`fitCategoryLabel`), so only the plot's own length is asked of the width
+    width: { plotAt: (w) => w - PAD.l - PAD.r },
+    height: {
+      plotAt: (h) => h - top - PAD.b,
+      ...(axes ? { labelsFit: (length: number) => { const sy = linearScale(rawLo - outerPad, rawHi + outerPad, top + length, top); return labelsFit(yTicksOn(sy), sy, 'height'); } } : {}),
+    },
+  });
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   return (

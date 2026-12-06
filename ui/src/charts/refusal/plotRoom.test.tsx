@@ -1,25 +1,31 @@
 // @vitest-environment jsdom
 /**
- * IS THERE ROOM TO DRAW A PLOT: every chart with a plot box asks one owner (`plotRoom.ts`) before it
- * draws, and a height that leaves its plot less than one pixel is refused in words naming the height
- * that draws. Before, the chart drew anyway: at the edge minus one its full-height columns, brush and
- * plot were 0 px tall, and below that every plot-high rect had a NEGATIVE height (the browser logs
- * `<rect> attribute height: A negative value is not valid`). The edges below are each chart's own
- * margins plus one pixel: histogram 20 + 48, a grouped histogram 320 wide adds its key (18), bar
- * 20 + 48, a grouped bar adds its key and the gap under it (28), scatter and line 18 + 44, box plot
- * 16 + 48, heatmap 16 + 64.
+ * IS THERE ROOM TO DRAW A PLOT READABLY: every chart with a plot box asks one owner (`plotRoom.ts`) before
+ * it draws, along BOTH axes, and a size that leaves either axis too little is refused in words naming what
+ * is missing (the width, the height or both) and the size that draws. An axis has room when its plot is at
+ * least `MIN_PLOT_LENGTH` (24 px: two lines of tick text and their gap) long AND the labels the chart draws
+ * along it keep the gap the axes keep between labels, asked of the chart's own tick rule on a plot that long.
  *
- * | case                                                                  | before                                                   | after                                                                 |
- * |-----------------------------------------------------------------------|----------------------------------------------------------|-----------------------------------------------------------------------|
- * | each chart used directly, at its edge height (plot 1 px)              | drawn                                                    | drawn, the same markup (no rect below zero)                           |
- * | each chart, one pixel under its edge (plot 0 px)                      | drawn: zero-height columns, brush and plot               | refused: `this histogram is 68 px tall, … at least 69 px.`           |
- * | each chart at 1 px                                                    | drawn with negative-height rects                         | refused; the height it names draws                                    |
- * | a chart drawing two note lines itself (top margin grows by 11)        | drawn, negative under 80 px                              | the edge grows with the notes: 80 px                                  |
- * | a plain view through its renderer, too short                          | negative marks under its warning list                    | the sentence in its place and in its warning list                     |
- * | a plain view with a warning, too short once the list takes its room   | negative marks under the list                            | refused, the warning kept beside the refusal, settled in one render   |
- * | a frame layer whose frame is too short                                | negative marks in the layer                              | that layer refused in its place and in the frame's warning list       |
- * | a fractional or not-a-number height                                   | drawn                                                    | said rounded down / as given; the height named is rounded up          |
- * | any chart given room                                                  | drawn                                                    | byte-identical (the 71 fingerprints in contract/layers/markup.test)   |
+ * Before: only the height was asked, and only for one pixel of plot. At width 20 a histogram mirrored its
+ * bins outside the drawing, a bar chart drew 0 px bars and a scatter plot ran its x backwards; at the old
+ * 1 px edge a scatter plot drew its y labels 0.9 px apart and a box plot 0.65 px apart. The floors below are
+ * each chart's own margins plus the length its labels need (found by the owner's search, pinned here so a
+ * change to a margin or a tick rule is seen): each is drawn at its floor with every label clear of the next,
+ * and refused one pixel under it.
+ *
+ * | case                                                                 | before                                              | after                                                                                |
+ * |----------------------------------------------------------------------|-----------------------------------------------------|--------------------------------------------------------------------------------------|
+ * | each chart at its height floor (width 320)                           | drawn                                               | drawn, every tick label clear of the next                                            |
+ * | each chart one pixel under its height floor                          | drawn, y labels on each other (or a 0 px plot)      | refused: `… too short … — give it a height of at least N px.`                        |
+ * | each chart at its width floor (height 320)                           | drawn                                               | drawn, every tick label clear of the next                                            |
+ * | each chart one pixel under its width floor                           | drawn: mirrored bins, 0 px bars, a reversed x       | refused: `… too narrow … — give it a width of at least N px.`                        |
+ * | each chart at 1 × 1 px                                               | drawn with negative-height rects                    | refused naming both; the size it names draws                                         |
+ * | a chart drawing two note lines itself (top margin grows by 11)       | drawn                                               | the height floor grows with the notes                                                |
+ * | a plain view through its renderer, too short / too narrow            | negative or mirrored marks under its warning list   | the sentence in its place and in its warning list                                    |
+ * | a plain view with a warning, too short once the list takes its room  | negative marks under the list                       | refused, the warning kept beside the refusal, settled in one render                  |
+ * | a frame layer whose frame is too short                               | negative marks in the layer                         | that layer refused in its place and in the frame's warning list                      |
+ * | a fractional or not-a-number size; an axis that never has room       | drawn                                               | said rounded down / as given; the size named is whole; past 2^20 px the cap is named |
+ * | any chart given room                                                 | drawn                                               | byte-identical (the 71 fingerprints in contract/layers/markup.test)                  |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
@@ -29,7 +35,8 @@ import { VizScatter } from '../VizScatter.js';
 import { VizLine } from '../VizLine.js';
 import { VizBoxPlot } from '../VizBoxPlot.js';
 import { VizHeatmap } from '../VizHeatmap.js';
-import { MIN_PLOT_HEIGHT, plotRoomRefusal } from './plotRoom.js';
+import { MIN_PLOT_LENGTH, plotRoomRefusal, type AxisRoom } from './plotRoom.js';
+import { TICK_CHAR_PX, TICK_GAP_PX, TICK_LINE_PX } from '../../primitives/scales.js';
 import {
   barRenderer,
   boxPlotRenderer,
@@ -56,47 +63,122 @@ afterEach(() => {
 const BINS = [{ x0: 0, x1: 10, count: 4 }, { x0: 10, x1: 20, count: 9 }];
 const GROUPED_BINS = [{ x0: 0, x1: 10, group: 'a', count: 4 }, { x0: 0, x1: 10, group: 'b', count: 2 }, { x0: 10, x1: 20, group: 'a', count: 9 }];
 const BOX = [{ category: 'A', q1: 2, median: 3, q3: 4, whiskerLo: 1, whiskerHi: 5, outliers: [9], count: 3 }];
+const CELLS = [{ x0: 0, x1: 10, y: 'a', count: 3 }, { x0: 10, x1: 20, y: 'b', count: 1 }];
 
-/** A chart used directly: its name in the sentence, how it is drawn at a height, and the least height that draws. */
-type Direct = readonly [chart: string, noun: string, draw: (height: number) => JSX.Element, edge: number];
+/** The other size while one axis is searched. */
+const ROOMY = 320;
+
+/** A chart used directly: its noun in the sentence, how it is drawn at a size, and its floors (width at height 320, height at width 320). */
+type Direct = readonly [chart: string, noun: string, draw: (width: number, height: number) => JSX.Element, widthFloor: number, heightFloor: number];
 const DIRECT: readonly Direct[] = [
-  ['histogram', 'histogram', (h) => <VizHistogram data={BINS} height={h} />, 69],
-  ['grouped histogram, 320 wide', 'histogram', (h) => <VizHistogram data={GROUPED_BINS} groupField="g" width={320} height={h} />, 87],
-  ['bar', 'bar chart', (h) => <VizBar data={[{ category: 'East', count: 3 }]} height={h} />, 69],
-  ['grouped bar', 'bar chart', (h) => <VizBar data={[{ category: 'East', group: 'a', count: 3 }, { category: 'East', group: 'b', count: 1 }]} groupField="g" height={h} />, 97],
-  ['scatter', 'scatter plot', (h) => <VizScatter data={[{ id: 'a', x: 1, y: 1 }, { id: 'b', x: 2, y: 3 }]} height={h} />, 63],
-  ['line', 'line chart', (h) => <VizLine data={[{ date: '2026-04-01', value: 1 }, { date: '2026-04-02', value: 2 }]} height={h} />, 63],
-  ['box plot', 'box plot', (h) => <VizBoxPlot data={BOX} height={h} />, 65],
-  ['heatmap', 'heatmap', (h) => <VizHeatmap data={[{ x0: 0, x1: 10, y: 'a', count: 3 }]} height={h} />, 81],
+  ['histogram', 'histogram', (w, h) => <VizHistogram data={BINS} width={w} height={h} />, 104, 92],
+  ['grouped histogram', 'histogram', (w, h) => <VizHistogram data={GROUPED_BINS} groupField="g" width={w} height={h} />, 104, 110],
+  ['bar', 'bar chart', (w, h) => <VizBar data={[{ category: 'East', count: 3 }]} width={w} height={h} />, 76, 92],
+  ['grouped bar', 'bar chart', (w, h) => <VizBar data={[{ category: 'East', group: 'a', count: 3 }, { category: 'East', group: 'b', count: 1 }]} groupField="g" width={w} height={h} />, 76, 120],
+  ['scatter', 'scatter plot', (w, h) => <VizScatter data={[{ id: 'a', x: 1, y: 1 }, { id: 'b', x: 2, y: 3 }]} width={w} height={h} />, 94, 86],
+  ['line', 'line chart', (w, h) => <VizLine data={[{ date: '2026-04-01', value: 1 }, { date: '2026-04-02', value: 2 }]} width={w} height={h} />, 194, 86],
+  ['box plot', 'box plot', (w, h) => <VizBoxPlot data={BOX} width={w} height={h} />, 88, 88],
+  ['heatmap', 'heatmap', (w, h) => <VizHeatmap data={CELLS} width={w} height={h} />, 100, 108],
   // two note lines drawn by the chart itself (a bin outside the given x span, a bin over the given ceiling): the top margin grows by one line
-  ['histogram with two note lines', 'histogram', (h) => <VizHistogram data={BINS} domain={{ x: [5, 15], y: [0, 5] }} height={h} />, 80],
+  ['histogram with two note lines', 'histogram', (w, h) => <VizHistogram data={BINS} domain={{ x: [5, 15], y: [0, 5] }} width={w} height={h} />, 84, 103],
 ];
 
 const refusal = (root: ParentNode): string | undefined => root.querySelector('.vzf-chart-refusal')?.textContent ?? undefined;
-const sentence = (noun: string, height: number, edge: number): string =>
-  `this ${noun} is ${String(height)} px tall, which leaves its plot no room inside its margins — give it a height of at least ${String(edge)} px.`;
+const sentence = (noun: string, width: number, height: number, ask: { width?: number; height?: number }): string => {
+  const asks = [...(ask.width === undefined ? [] : [`a width of at least ${String(ask.width)} px`]), ...(ask.height === undefined ? [] : [`a height of at least ${String(ask.height)} px`])];
+  const short = ask.width !== undefined && ask.height !== undefined ? 'small' : ask.width === undefined ? 'short' : 'narrow';
+  return `this ${noun} is ${String(width)} px wide and ${String(height)} px tall, too ${short} to draw its plot readably — give it ${asks.join(' and ')}.`;
+};
 const rectHeights = (root: ParentNode): number[] => [...root.querySelectorAll('rect[height]')].map((r) => Number(r.getAttribute('height')));
+const rectWidths = (root: ParentNode): number[] => [...root.querySelectorAll('rect[width]')].map((r) => Number(r.getAttribute('width')));
+
+/**
+ * Every pair of flat tick labels that stand too close, measured the way the axes measure them: labels in one
+ * row (one `y`) by their widths (`TICK_CHAR_PX` a character) about where their anchor puts them, labels in one
+ * column (one `x`) by a line of text each. Empty when every label is clear of the next.
+ */
+function crowdedLabels(root: ParentNode): string[] {
+  // the axes' labels only: a key's names are laid out by the key (`GroupKey`), each in its own placed group
+  const flat = [...root.querySelectorAll('text.vzf-tick')].filter((t) => t.closest('.vzf-group-key') === null && !t.hasAttribute('transform') && (t.textContent ?? '') !== '');
+  const by = (attr: 'x' | 'y'): Map<string, Element[]> => {
+    const groups = new Map<string, Element[]>();
+    for (const t of flat) groups.set(t.getAttribute(attr)!, [...(groups.get(t.getAttribute(attr)!) ?? []), t]);
+    return groups;
+  };
+  const crowded: string[] = [];
+  for (const row of by('y').values()) {
+    const spans = row
+      .map((t) => {
+        const at = Number(t.getAttribute('x'));
+        const w = (t.textContent ?? '').length * TICK_CHAR_PX;
+        const anchor = t.getAttribute('text-anchor') ?? 'start';
+        const lo = anchor === 'middle' ? at - w / 2 : anchor === 'end' ? at - w : at;
+        return { text: t.textContent ?? '', lo, hi: lo + w };
+      })
+      .sort((a, b) => a.lo - b.lo);
+    spans.forEach((s, i) => { if (i > 0 && s.lo - spans[i - 1]!.hi < TICK_GAP_PX) crowded.push(`${spans[i - 1]!.text}|${s.text}`); });
+  }
+  for (const column of by('x').values()) {
+    const ys = column.map((t) => ({ text: t.textContent ?? '', at: Number(t.getAttribute('y')) })).sort((a, b) => a.at - b.at);
+    ys.forEach((s, i) => { if (i > 0 && s.at - ys[i - 1]!.at < TICK_LINE_PX + TICK_GAP_PX) crowded.push(`${ys[i - 1]!.text}/${s.text}`); });
+  }
+  return crowded;
+}
 
 describe('a chart used directly', () => {
-  it.each(DIRECT)('%s draws at its edge height, with no rect below zero', (_name, _noun, draw, edge) => {
-    const { container } = render(draw(edge));
+  it.each(DIRECT)('%s draws at its height floor, every tick label clear of the next', (_name, _noun, draw, _w, heightFloor) => {
+    const { container } = render(draw(ROOMY, heightFloor));
     expect(refusal(container)).toBeUndefined();
     expect(container.querySelector('svg.vzf-chart')).not.toBeNull();
+    expect(container.querySelectorAll('text.vzf-tick').length).toBeGreaterThan(0);
+    expect(crowdedLabels(container)).toEqual([]);
     expect(rectHeights(container).every((h) => h >= 0)).toBe(true);
   });
 
-  it.each(DIRECT)('%s one pixel under its edge is refused in words naming the edge, drawing nothing', (_name, noun, draw, edge) => {
-    const { container } = render(draw(edge - 1));
+  it.each(DIRECT)('%s one pixel under its height floor is refused for its height alone, drawing nothing', (_name, noun, draw, _w, heightFloor) => {
+    const { container } = render(draw(ROOMY, heightFloor - 1));
     expect(container.querySelector('svg.vzf-chart')).toBeNull();
-    expect(refusal(container)).toBe(sentence(noun, edge - 1, edge));
+    expect(refusal(container)).toBe(sentence(noun, ROOMY, heightFloor - 1, { height: heightFloor }));
   });
 
-  it.each(DIRECT)('%s at 1 px is refused, and the height its sentence names draws', (_name, _noun, draw) => {
-    const first = render(draw(1));
-    const named = Number(/at least (\d+) px/.exec(refusal(first.container)!)![1]);
-    first.unmount();
-    const { container } = render(draw(named));
+  it.each(DIRECT)('%s draws at its width floor, every tick label clear of the next', (_name, _noun, draw, widthFloor) => {
+    const { container } = render(draw(widthFloor, ROOMY));
+    expect(refusal(container)).toBeUndefined();
     expect(container.querySelector('svg.vzf-chart')).not.toBeNull();
+    expect(crowdedLabels(container)).toEqual([]);
+    expect(rectWidths(container).every((w) => w >= 0)).toBe(true);
+  });
+
+  it.each(DIRECT)('%s one pixel under its width floor is refused for its width alone, drawing nothing', (_name, noun, draw, widthFloor) => {
+    const { container } = render(draw(widthFloor - 1, ROOMY));
+    expect(container.querySelector('svg.vzf-chart')).toBeNull();
+    expect(refusal(container)).toBe(sentence(noun, widthFloor - 1, ROOMY, { width: widthFloor }));
+  });
+
+  it.each(DIRECT)('%s at 1 × 1 px is refused naming both, and the size its sentence names draws', (_name, _noun, draw) => {
+    const first = render(draw(1, 1));
+    const said = refusal(first.container)!;
+    expect(said).toContain('too small');
+    const [, w, h] = /width of at least (\d+) px and a height of at least (\d+) px/.exec(said)!;
+    first.unmount();
+    const { container } = render(draw(Number(w), Number(h)));
+    expect(container.querySelector('svg.vzf-chart')).not.toBeNull();
+    expect(crowdedLabels(container)).toEqual([]);
+  });
+
+  it('the old 1 px edge drew labels on each other: a scatter plot at 63 px tall and a box plot at 65 px are refused', () => {
+    const scatter = render(DIRECT[4]![2](ROOMY, 63));
+    expect(refusal(scatter.container)).toBe(sentence('scatter plot', ROOMY, 63, { height: 86 }));
+    scatter.unmount();
+    expect(refusal(render(DIRECT[6]![2](ROOMY, 65)).container)).toBe(sentence('box plot', ROOMY, 65, { height: 88 }));
+  });
+
+  it('width 20 drew mirrored bins, 0 px bars and a reversed x: each is refused for its width', () => {
+    for (const [, noun, draw, widthFloor] of [DIRECT[0]!, DIRECT[2]!, DIRECT[4]!]) {
+      const { container, unmount } = render(draw(20, ROOMY));
+      expect(refusal(container)).toBe(sentence(noun, 20, ROOMY, { width: widthFloor }));
+      unmount();
+    }
   });
 });
 
@@ -159,24 +241,55 @@ describe('a plain view through its renderer', () => {
     errors.mockRestore();
   });
 
+  it('a plain view too narrow is refused for its width, in its place and in its warning list', () => {
+    const el = mount(scatterRenderer(), { rows: POINTS, encodings: { x: 'x', y: 'y' }, size: { width: 40, height: 300 } });
+    expect(el.querySelector('svg.vzf-chart')).toBeNull();
+    const said = refusal(el)!;
+    expect(said).toMatch(/^this scatter plot is \d+ px wide and \d+ px tall, too narrow to draw its plot readably — give it a width of at least \d+ px\.$/);
+    expect(listed(el).some((text) => text.endsWith(said))).toBe(true);
+  });
+
   it('a frame too short refuses its layer in the layer\'s place and in the frame\'s warning list', () => {
     const el = mount(layeredRenderer({ layers: { h: { kind: 'histogram' } } }), { layers: [{ layerId: 'h', table: 't', rows: BINS, encodings: { x: 'x0', y: 'count' } }], size: { width: 420, height: 60 } }, ['h']);
     const said = el.querySelector('.vzf-frame-layer .vzf-chart-refusal')!.textContent!;
-    expect(said).toBe(sentence('histogram', 68, 69));
+    expect(said).toBe(sentence('histogram', FRAME_LAYER.width, FRAME_LAYER.height, { height: FRAME_LAYER.floor }));
     expect(listed(el).some((text) => text.endsWith(said))).toBe(true);
   });
 });
 
+/** The size a 420 × 60 frame hands its histogram layer, and the height that draws it. */
+const FRAME_LAYER = { width: 420, height: 68, floor: 92 };
+
+/** An axis that has room once its size is at least `floor` (the plot is the size itself, labels always fit past it). */
+const axisFrom = (floor: number): AxisRoom => ({ plotAt: (size) => size, labelsFit: (length) => length >= floor });
+const ROOM: AxisRoom = { plotAt: (size) => size };
+
 describe('plotRoomRefusal, the words', () => {
-  it('says nothing while the plot has its least height', () => {
-    expect(plotRoomRefusal('histogram', 68 + MIN_PLOT_HEIGHT, 68)).toBeUndefined();
+  it('says nothing while both axes have their least length', () => {
+    expect(plotRoomRefusal('histogram', { width: MIN_PLOT_LENGTH, height: MIN_PLOT_LENGTH }, { width: ROOM, height: ROOM })).toBeUndefined();
   });
 
-  it('says a fractional height rounded down, and names a height rounded up', () => {
-    expect(plotRoomRefusal('histogram', 67.58, 68.4)).toBe(sentence('histogram', 67.5, 70));
+  it('asks a plot of at least two lines of tick text and their gap along each axis', () => {
+    expect(MIN_PLOT_LENGTH).toBe(2 * TICK_LINE_PX + TICK_GAP_PX);
+    expect(plotRoomRefusal('histogram', { width: MIN_PLOT_LENGTH - 1, height: MIN_PLOT_LENGTH }, { width: ROOM, height: ROOM })).toBe(sentence('histogram', 23, 24, { width: 24 }));
   });
 
-  it('names a height that is not a number as it was given', () => {
-    expect(plotRoomRefusal('heatmap', Number.NaN, 80)).toBe('this heatmap has a height of NaN, which leaves its plot no room inside its margins — give it a height of at least 81 px.');
+  it('names the least size at which the labels fit, found from the size given upward and from below it', () => {
+    expect(plotRoomRefusal('scatter plot', { width: 400, height: 50 }, { width: ROOM, height: axisFrom(137) })).toBe(sentence('scatter plot', 400, 50, { height: 137 }));
+    expect(plotRoomRefusal('scatter plot', { width: 0, height: 400 }, { width: axisFrom(1000), height: ROOM })).toBe(sentence('scatter plot', 0, 400, { width: 1000 }));
+  });
+
+  it('says a fractional size rounded down, and names a whole size', () => {
+    expect(plotRoomRefusal('histogram', { width: 67.58, height: 300 }, { width: axisFrom(68.4), height: ROOM })).toBe(sentence('histogram', 67.5, 300, { width: 69 }));
+  });
+
+  it('names a size that is not a number as it was given, and searches from nothing', () => {
+    expect(plotRoomRefusal('heatmap', { width: 300, height: Number.NaN }, { width: ROOM, height: axisFrom(81) })).toBe(
+      'this heatmap is 300 px wide and NaN px tall, too short to draw its plot readably — give it a height of at least 81 px.',
+    );
+  });
+
+  it('names its largest size, 2^20 px, for an axis that has no room at any size', () => {
+    expect(plotRoomRefusal('line chart', { width: 10, height: 10 }, { width: { plotAt: () => 0 }, height: ROOM })).toBe(sentence('line chart', 10, 10, { width: 1 << 20, height: 24 }));
   });
 });

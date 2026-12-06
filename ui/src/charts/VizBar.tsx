@@ -34,7 +34,7 @@ import { useRef } from 'react';
 import { TICK_ANGLE, VALUE_CHAR_PX, fitTick, fitsBand } from './tickFit.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
-import { bandOrder, bandWidth, bandStart, bandCentre, countSpan, type OutsideAsk, roundTicksThatFit, slotAt, pointerTargetWidth, crowdedMarksNote } from '../primitives/scales.js';
+import { bandOrder, bandWidth, bandStart, bandCentre, countSpan, type OutsideAsk, labelsFit, roundTicksThatFit, slotAt, pointerTargetWidth, crowdedMarksNote } from '../primitives/scales.js';
 import { clickEmission, matchEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { slotValues, slotPress } from '../primitives/slotValues.js';
 import { announce } from '../primitives/announce.js';
@@ -154,7 +154,9 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // CATEGORY ticks are the frame's too — so giving up 40px of plot for labels this chart is not drawing
   // would move its baseline off every other layer's.
   const slanted = drawX && bands.some((b) => fitTick(b.category, band, 0).rotate);
-  const padB = slanted ? Math.min(PAD.b + SLANT_PAD, Math.max(PAD.b, height - top - MIN_PLOT)) : PAD.b;
+  /** The bottom margin at a height: the slant's room, given up down to MIN_PLOT (a function, so the room check reads the same law). */
+  const padBAt = (h: number): number => (slanted ? Math.min(PAD.b + SLANT_PAD, Math.max(PAD.b, h - top - MIN_PLOT)) : PAD.b);
+  const padB = padBAt(height);
   const tickRoom = Math.max(0, padB - 12 - AXIS_LABEL_ROOM);
   const plot = Math.max(0, height - top - padB);
   const axisY = height - padB;
@@ -270,9 +272,18 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // groups a reader could not tell apart (more than the palette holds, or two values that print alike): the
   // chart is refused in words, never truncated and never merged
   if (grouping?.refused !== undefined) return <ChartRefusal sentence={grouping.refused} />;
-  // a height that leaves the plot no room: refused in words naming the height needed (`./refusal/plotRoom.ts`, the one owner),
-  // never drawn at no height or a negative one. The chart's other warnings still go to the collection above it.
-  const cramped = plotRoomRefusal('bar chart', height, top + padB);
+  // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
+  // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
+  const cramped = plotRoomRefusal('bar chart', { width, height }, {
+    // the category labels slant and shorten to their slots (`fitTick`), and crowded slots are drawn and said
+    // (`crowdedMarksNote`), so only the plot's own length is asked of the width
+    width: { plotAt: (w) => w - PAD.l - PAD.r },
+    height: {
+      plotAt: (h) => h - top - padBAt(h),
+      // the count axis this chart draws with `axes="y"`, ticked by the same rule, on a plot that long
+      ...(drawY ? { labelsFit: (length: number) => { const at = (value: number): number => length - (value / max) * length; return labelsFit(roundTicksThatFit(0, max, COUNT_TICK_STEPS, at, 'height'), at, 'height'); } } : {}),
+    },
+  });
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
   const inkOf = (group: string): string => groupInk(groupRead!, group, colorOf);
 

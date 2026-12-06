@@ -52,7 +52,7 @@ import { selfSelectedInterval } from '../contract/selection.js';
 import { pointerValue, dateOfEpoch, domainOr, countSpan, linearScale, scaleFor, excludedNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
 import { edgePos, edgeLabel, toGeoms, type BinGeom, type HistogramBinDatum } from './histogramBins.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
-import { edgeTicks } from './edgeTicks.js';
+import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { keyActivates } from '../primitives/pointSelect.js';
 import { useReencodePicker } from '../primitives/reencode.js';
@@ -288,9 +288,16 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // groups a reader could not tell apart, or bins that do not share their edges: refused in words, never
   // truncated, merged or overlapped
   if (overlay?.refused !== undefined) return <ChartRefusal sentence={overlay.refused} />;
-  // a height that leaves the plot no room: refused in words naming the height needed (`./refusal/plotRoom.ts`, the one owner),
-  // never drawn at no height or a negative one. The chart's other warnings still go to the collection above it.
-  const cramped = plotRoomRefusal('histogram', height, top + PAD.b);
+  // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
+  // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
+  const cramped = plotRoomRefusal('histogram', { width, height }, {
+    width: {
+      plotAt: (w) => w - PAD.l - PAD.r,
+      // the edge labels as this chart thins them, on a plot that long (none while the frame draws the guide)
+      ...(axes ? { labelsFit: (length: number) => { const at = scaleFor(xKind)(d0, d1, 0, length); return edgeLabelsFit(spans, edgeTicks(spans, at, length), at); } } : {}),
+    },
+    height: { plotAt: (h) => h - top - PAD.b },
+  });
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   return (

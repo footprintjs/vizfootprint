@@ -45,3 +45,13 @@ export function edgeTicks(spans: readonly EdgeSpan[], x: (at: number) => number,
   }
   return edges;
 }
+
+/**
+ * Is the axis `edgeTicks` gave readable? Its labels keep apart by construction, so what is left to ask is
+ * whether it has two of them (one label gives no scale; `roundTicksThatFit` keeps two for the same reason)
+ * when the buckets span any width. Buckets with no width at all stand at one place, where one label is all
+ * there is to say. An axis with no buckets has nothing to label.
+ */
+export function edgeLabelsFit(spans: readonly EdgeSpan[], ticks: readonly EdgeTick[], x: (at: number) => number): boolean {
+  return spans.length === 0 || ticks.length >= 2 || x(spans[0]!.p0) === x(spans[spans.length - 1]!.p1);
+}
