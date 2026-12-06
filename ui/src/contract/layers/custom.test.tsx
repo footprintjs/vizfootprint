@@ -20,6 +20,7 @@
  * | a passed list of one / of none                         | —                                       | the sentence names the one kind / "no" marks       |
  * | a passed adapter for a first-party kind, real path     | the library's point                     | the passed adapter draws it (buildDashboard → store → frameFor) |
  * | a `VizFrame` layer of a kind it knows no margin for    | (not typed)                             | refused in words; with a pad, placed               |
+ * | its facts declare values past the data (`extent`)      | (no such fact)                          | the shared span widens to hold them (law 4)        |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent } from '@testing-library/dom';
@@ -181,6 +182,19 @@ describe('a layer the library did not write, drawn through the port', () => {
     cleanups.push(() => mounted.unmount());
     expect(refusalOf(el)).toBe('layer "d": a dot\'s radius is a positive number, and -1 is not one.');
     expect(mounted.hello.capabilities.emissionKinds).toEqual([]);
+  });
+});
+
+describe('law 4: what a layer adds to a shared scale', () => {
+  it('a value its facts declare past the data widens the shared span, for every layer on it', () => {
+    const reaching: ReturnType<typeof dotAdapter> = { ...dotAdapter(), facts: () => ({ ...DOT_FACTS, extent: { x: [20] } }) };
+    const plain = mount({ layers: { d: dotSpec, l: { kind: 'line' } }, adapters: [...defaultLayerAdapters, dotAdapter()] }, [LINE, DOTS], RUN);
+    const wide = mount({ layers: { d: dotSpec, l: { kind: 'line' } }, adapters: [...defaultLayerAdapters, reaching] }, [LINE, DOTS], RUN);
+    cleanups.push(() => plain.mounted.unmount(), () => wide.mounted.unmount());
+    const cx = (el: Element): number => Number(el.querySelectorAll('circle.dot')[1]!.getAttribute('cx'));
+    // the dot at x 8 stood near the right edge of 0…10; on 0…20 it stands left of the middle
+    expect(cx(wide.el)).toBeLessThan(cx(plain.el));
+    expect(wide.el.querySelector('[data-layer="l"]')!.innerHTML).not.toBe(plain.el.querySelector('[data-layer="l"]')!.innerHTML);
   });
 });
 

@@ -72,7 +72,7 @@ import {
   type RenderSelection,
   type RenderState,
 } from './types.js';
-import { frameDomains, firstScaleTakenRefusal, intervalGestureRefusal, zeroGuideKindRefusal, boundsFitACount, countBoundsRefusal as countBoundsSentence, countOffAxisRefusal as countOffAxisSentence, scaleKindOf, needsANumberRefusal, type ResolvedChannel } from 'vizfootprint/def';
+import { frameDomains, firstScaleTakenRefusal, intervalGestureRefusal, zeroGuideKindRefusal, boundsFitACount, countBoundsRefusal as countBoundsSentence, countOffAxisRefusal as countOffAxisSentence, scaleKindOf, needsANumberRefusal, type ResolvedChannel, type NoteDecl } from 'vizfootprint/def';
 import { boundField } from '../charts/binding.js';
 import type { MarkDraw } from './markDraw.js';
 import { num, edge } from './rowValues.js';
@@ -86,6 +86,8 @@ import type { LayerAdapter, LayerFacts } from './layers/types.js';
 import { FailedLayer, layerElement } from './layers/bridge.js';
 import { attempt } from './layers/failure.js';
 import { frameLayers, type FailedLayer as UnframedLayer, type FramedLayer } from './layers/framed.js';
+import { widenedFrame } from './layers/extent.js';
+import { checkedNotes, framedNotes, notesOverlay } from './layers/notes/frame.js';
 import { frameCapabilities, layerNamer } from './layers/named.js';
 import { defaultLayerAdapters } from './layers/defaults.js';
 import { barLayer } from './layers/bar.js';
@@ -935,6 +937,13 @@ export interface LayeredRendererOptions extends WarningPlacementOption {
    * (`defaultLayerAdapters`). Passed explicitly, never registered: two frames may draw with two lists.
    */
   readonly adapters?: readonly LayerAdapter[];
+  /**
+   * The view's NOTES (`ViewEncodingDecl.notes`, read from the definition the host built the view from):
+   * words on the frame's own axes, drawn above every layer by the notes layer
+   * (`./layers/notes`). A note an axis cannot place is a warning, never drawn; on an axis with no
+   * declared bounds the notes widen the shared scale to hold them. Absent or empty = no notes layer.
+   */
+  readonly notes?: readonly NoteDecl[];
   /** The merged x axis's label. Default: the field every layer binding that channel agrees on, or none. */
   readonly xLabel?: string;
   /** The merged y axis's label. Same default. */
@@ -1763,6 +1772,14 @@ function channelLabel(framed: readonly FramedLayer[], channels: readonly string[
   return fields.size === 1 ? [...fields][0] : undefined;
 }
 
+/** The stack's shared resolution of each axis, under the axis's own name — what the notes layer places on (`./layers/notes/place.ts`). */
+function sharedAxes(framed: readonly FramedLayer[], frame: Readonly<Record<string, ResolvedChannel>> | undefined): Readonly<Record<string, ResolvedChannel>> {
+  return Object.fromEntries(AXES.flatMap((axis) => {
+    const shared = sharedAxis(framed, frame, axis);
+    return shared === undefined ? [] : [[axis, shared.resolved]];
+  }));
+}
+
 /**
  * THE FOLD AS ONE LAYER IS HANDED IT (`MarkDraw.frame`): the channels this
  * layer binds and no other — the `layerDomain` law again, so a scale folded
@@ -1841,6 +1858,8 @@ function frameRefusal(sentence: string): JSX.Element {
  */
 export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer {
   const name = layerNamer(options.adapters ?? defaultLayerAdapters);
+  // checked once, so the notes layer is mounted from one spec for the renderer's life
+  const notes = checkedNotes(options.notes);
   return reactRenderer({
     capabilities: frameCapabilities(Object.values(options.layers ?? {}), name),
     render(state, handshake) {
@@ -1855,9 +1874,12 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
       // Resolve only the axes each layer actually binds, using the existing mark/channel owner.
       const assessed = stackSpan(state.frame, framed.map(f => ({ layerId: f.layer.layerId, encodings: f.layer.encodings, channels: [f.facts.channels.x, f.facts.channels.y] })));
       if ('refused' in assessed) return frameRefusal(assessed.refused);
-      const frame = assessed.frame;
-      const refusal = stackRefusal(framed, frame);
+      // what the stack refuses is judged on the host's fold; what it draws on reaches what its layers add (law 4)
+      const refusal = stackRefusal(framed, assessed.frame);
       if (refusal !== null) return frameRefusal(refusal);
+      const noted = notes === undefined ? undefined : framedNotes(notes, layers);
+      const extents = [...framed, ...(noted === undefined || 'failed' in noted ? [] : [noted])].map((f) => f.facts.extent);
+      const frame = widenedFrame(assessed.frame, { x: axisChannels(framed, 'x'), y: axisChannels(framed, 'y') }, extents);
       const x = frameAxisOf(framed, frame, 'x', options.xLabel);
       const y = frameAxisOf(framed, frame, 'y', options.yLabel);
       const guide = frameGuide(frame);
@@ -1929,6 +1951,7 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
           height={state.size.height}
           ariaLabel={`${String(entries.length)} layers on one frame`}
           warningPlacement={options.warningPlacement}
+          {...(noted === undefined ? {} : { overlay: notesOverlay(noted, { viewId: handshake.viewId, selection: state.selection, callbacks: handshake.callbacks, axes: sharedAxes(framed, frame) }) })}
         />
       );
     },

@@ -60,8 +60,8 @@ function unboundChannel(facts: LayerFacts, layer: RenderLayer): string | undefin
   return undefined;
 }
 
-/** One named layer, asked its facts and its words; a throw, no words or a channel it does not bind fail it alone. */
-function frameOne(layer: RenderLayer, { adapter, spec }: NamedLayer): FramedLayer | FailedLayer {
+/** One named layer, asked its facts and its words; a throw, no words or a channel it does not bind fail it alone. The frame's notes layer is asked the same way (`./notes/frame.tsx`). */
+export function frameOne(layer: RenderLayer, { adapter, spec }: NamedLayer): FramedLayer | FailedLayer {
   const { kind } = adapter;
   const id = layer.layerId;
   const facts = attempt(id, kind, 'facts', () => adapter.facts(spec, layer.rows, layer.encodings));

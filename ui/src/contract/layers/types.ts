@@ -61,6 +61,16 @@ export interface LayerFacts {
    */
   readonly dateText: boolean;
   readonly refusals: LayerRefusals;
+  /**
+   * LAW 4, WHAT IT ADDS TO A SHARED SCALE besides its rows: the values it places
+   * on each axis (a note's coordinates — a number, a category, a date as the
+   * axis reads dates). The frame widens a shared number or date axis that
+   * declares no bounds to reach them, so the layer is never clipped silently
+   * (the Vega-Lite `datum` rule, Observable Plot's reference marks). A category
+   * a band does not hold is not added: a band is the data's. Absent = its rows
+   * are all it places.
+   */
+  readonly extent?: { readonly x?: readonly (number | string)[]; readonly y?: readonly (number | string)[] };
 }
 
 /**
