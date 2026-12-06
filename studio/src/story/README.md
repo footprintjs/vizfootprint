@@ -128,6 +128,8 @@ And what the story could not honour at all joins the same strip as one quiet lin
 (`storyDroppedNote`, on `vizfootprint-ui/story`), naming what was cited and stopping: no link, no
 repair, because this post declined to vouch for that citation and a link would hand it back.
 
+**A citation of a saved selection is linked to the charts, when the page links it** (`linking`, `vizfootprint-ui` · `usePhraseLinking`). It still sends nobody anywhere — a press is not a seek, because a picture stands at no moment — but once linked it is a BUTTON, the control the keyboard reaches as the pointer does (the tooltip-trigger pattern), and pointing at it or focusing it lights the rows the picture holds on the stage's charts, through the same dashboard hover the charts are drawn under; and the charts pointing at any of those rows mark it, solid for all and dashed for some, with the words in its `aria-description`. A touch tap never hovers. Hover is not a gesture the read-only guard swallows: it records nothing. `StoryPage` holds the page's one hover, hands it to both lenses on `StoryLens.hover` (with `savedRows`, when its session reads them) and links the strip.
+
 A beat that cites nothing shows nothing under the figure. The strip is the honesty made visible —
 what these words rest on, and what they could not — and where there is none to show, it is empty.
 

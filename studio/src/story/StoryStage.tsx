@@ -32,6 +32,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent
 import { createPortal } from 'react-dom';
 import { ScrollyView, assemblePost } from 'storydeck';
 import type { Section } from 'storydeck';
+import { useLinkedPhrases, type LinkedPhrase, type PhraseLinking } from 'vizfootprint-ui';
 import { firstBeatIndexes, refName, sectionIndexOf, storyDroppedNote } from 'vizfootprint-ui/story';
 import type { StoryBookmark, StoryPost, StoryRef, StoryRefAt, StorySection } from 'vizfootprint-ui/story';
 import { sessionAsStoryFigure } from './sessionAsStoryFigure.js';
@@ -73,10 +74,19 @@ export interface StoryStageProps {
   readonly beatDoor?: (bookmark: StoryBookmark) => ReactNode;
   /** What the stage says when a story has no bookmarks yet. */
   readonly emptyNote?: ReactNode;
+  /**
+   * Link the strip's citations of SAVED SELECTIONS to the charts, both ways
+   * (`vizfootprint-ui` · `usePhraseLinking`, over the same dashboard hover the
+   * charts are drawn under): pointing at or focusing one lights its rows, and
+   * one is marked when the charts point at any of its rows. Hover is not a
+   * gesture the read-only guard swallows — it records nothing. Absent = they
+   * are names only, as before.
+   */
+  readonly linking?: PhraseLinking;
   readonly className?: string;
 }
 
-export function StoryStage({ post, session, children, dwellMs = DEFAULT_DWELL_MS, beatDoor, emptyNote, className }: StoryStageProps): JSX.Element {
+export function StoryStage({ post, session, children, dwellMs = DEFAULT_DWELL_MS, beatDoor, emptyNote, linking, className }: StoryStageProps): JSX.Element {
   // The assembled post: StoryDeck turns the body Markdown into per-section prose and joins the
   // slides by key. Rebuilt only when the post itself changes — a 1 Hz poll re-renders the host,
   // and re-rendering Markdown every second would be a new story every second.
@@ -150,6 +160,7 @@ export function StoryStage({ post, session, children, dwellMs = DEFAULT_DWELL_MS
               door={beatDoor === undefined || bookmark === undefined ? null : beatDoor(bookmark)}
               said={now.said}
               onGoToRef={goToRef}
+              linking={linking}
             >
               {children}
             </StageBeat>,
@@ -169,6 +180,7 @@ interface StageBeatProps {
   /** The figure's answer to the latest citation the reader clicked — `null` when it landed or none was clicked. */
   readonly said: string | null;
   readonly onGoToRef: (ref: StoryRef, at: StoryRefAt) => void;
+  readonly linking: PhraseLinking | undefined;
   readonly children: ReactNode;
 }
 
@@ -187,7 +199,8 @@ interface StageBeatProps {
  * shows nothing. (What a BEAT's seek answered is the lens's to print, under
  * all of this: the figure hands it back as the seek's answer.)
  */
-function StageBeat({ beat, section, door, said, onGoToRef, children }: StageBeatProps): JSX.Element {
+function StageBeat({ beat, section, door, said, onGoToRef, linking, children }: StageBeatProps): JSX.Element {
+  const linked = useLinkedPhrases(linking); // the strip is one text: one hover voice for its citations
   const pause = (e: ReactPointerEvent | ReactMouseEvent): void => {
     e.preventDefault();
     e.stopPropagation();
@@ -219,7 +232,7 @@ function StageBeat({ beat, section, door, said, onGoToRef, children }: StageBeat
             <span className="vzf-story-cites" data-vzf="story-cites">
               <span className="vzf-story-cites-lead">this beat cites:</span>
               {cites.map((cite, i) => (
-                <StoryCite key={i} n={i + 1} cite={cite} onGoToRef={onGoToRef} />
+                <StoryCite key={i} n={i + 1} cite={cite} onGoToRef={onGoToRef} linked={cite.at === undefined ? linked(String(i), cite.saved) : undefined} />
               ))}
             </span>
           ) : null}
@@ -248,6 +261,8 @@ interface StoryCiteProps {
   readonly n: number;
   readonly cite: StoryRef;
   readonly onGoToRef: (ref: StoryRef, at: StoryRefAt) => void;
+  /** A saved selection's citation linked to the charts: its hover voice, look and words. Absent = a name only. */
+  readonly linked?: LinkedPhrase;
 }
 
 /**
@@ -258,13 +273,28 @@ interface StoryCiteProps {
  * A citation the story landed NOWHERE keeps its name and gets no anchor. That
  * is a saved picture: dashboard-wide logic, standing at no moment on the spine,
  * so there is nowhere honest to send anyone and a link would only pretend.
+ * Linked (`linked`), it lights the rows the picture holds while pointed at or
+ * focused, so it becomes a BUTTON: a control the keyboard reaches as the
+ * pointer does, with the native button role and its words in
+ * `aria-description` — the tooltip-trigger pattern of the WAI-ARIA practices.
+ * It still sends nobody anywhere: a press is not a seek, because a picture
+ * stands at no moment, and in the story lens it is not an act either.
  */
-function StoryCite({ n, cite, onGoToRef }: StoryCiteProps): JSX.Element {
+function StoryCite({ n, cite, onGoToRef, linked }: StoryCiteProps): JSX.Element {
   const named = refName(cite);
   const at = cite.at;
   if (at === undefined) {
+    const nowhere = 'cited, and it stands at no moment on this spine — a saved picture is logic, not a step';
+    if (linked !== undefined) {
+      return (
+        <button type="button" className="vzf-story-cite vzf-story-cite-nowhere" title={nowhere} {...linked.handlers} data-hovered={linked['data-hovered']} aria-description={linked['aria-description']}>
+          <span className="vzf-story-cite-n">{n}</span>
+          {named}
+        </button>
+      );
+    }
     return (
-      <span className="vzf-story-cite vzf-story-cite-nowhere" title="cited, and it stands at no moment on this spine — a saved picture is logic, not a step">
+      <span className="vzf-story-cite vzf-story-cite-nowhere" title={nowhere}>
         <span className="vzf-story-cite-n">{n}</span>
         {named}
       </span>

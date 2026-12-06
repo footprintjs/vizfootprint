@@ -27,6 +27,8 @@
  * and all. Off by default.
  */
 import type { ProseRefView } from '../adapter/types.js';
+import { useLinkedPhrases } from '../linkedPhrases/useLinkedPhrases.js';
+import type { PhraseLinking } from '../linkedPhrases/savedRows.js';
 import { PhraseLink } from './PhraseLink.js';
 import { phraseCheck } from './phraseCheck.js';
 import { usePointedRef } from './pointedRef.js';
@@ -46,6 +48,12 @@ export interface ProseTextProps {
    * (`./pointedRef.ts`). Each `ProseText` reports its own phrases only. Never an act — the cursor does not move.
    */
   readonly onPoint?: (ref: ProseRefView | null) => void;
+  /**
+   * Link the phrases to the charts, both ways (`../linkedPhrases`): a phrase citing a saved selection lights its rows on
+   * the dashboard's hover while pointed at or focused, and is marked when the hover holds any of its rows. Absent = no
+   * phrase is linked, and the markup is the one it always had.
+   */
+  readonly linking?: PhraseLinking;
   /** The commit the cursor stands at, for a host that keeps words on screen while it moves: a commit phrase citing it is marked "here". */
   readonly cursor?: string | null;
   /** Read `**bold**` and `` `code` `` as formatting instead of literal characters. Off by default — nothing else is ever formatted. */
@@ -127,13 +135,14 @@ export function pieces(text: string, refs: readonly ProseRefView[] = []): readon
   return out;
 }
 
-export function ProseText({ text, refs = [], describeCommit, onSeek, onBookmark, onSaved, onPoint, cursor, markdown = false, className }: ProseTextProps): JSX.Element {
+export function ProseText({ text, refs = [], describeCommit, onSeek, onBookmark, onSaved, onPoint, linking, cursor, markdown = false, className }: ProseTextProps): JSX.Element {
   const map = markdown ? runs(text) : null;
   const cutPieces = pieces(text, refs);
   // the phrases that are controls, by their ref's index: only they can be pointed at
   const linked = new Map<number, ProseRefView>();
   for (const piece of cutPieces) if (piece.ref !== undefined && phraseCheck(piece.ref).linked) linked.set(piece.index, piece.ref);
   const handlersFor = usePointedRef(linked, onPoint);
+  const linkedPhrase = useLinkedPhrases(linking); // the text's one hover voice, asked before its phrases are drawn
   /** The words of one piece: cut by the marks when the caller asked for them, the characters themselves when it did not. */
   const marked = (from: number, to: number): JSX.Element | string =>
     map === null ? (
@@ -149,7 +158,7 @@ export function ProseText({ text, refs = [], describeCommit, onSeek, onBookmark,
         piece.ref === undefined ? (
           <span key={i}>{marked(piece.from, piece.to)}</span>
         ) : (
-          <PhraseLink key={i} cited={piece.ref} words={map === null ? piece.text : cut(text, map, piece.from, piece.to).map((mark) => mark.text).join('')} cursor={cursor} describeCommit={describeCommit} onSeek={onSeek} onBookmark={onBookmark} onSaved={onSaved} pointing={linked.has(piece.index) ? handlersFor(piece.index) : undefined}>
+          <PhraseLink key={i} cited={piece.ref} words={map === null ? piece.text : cut(text, map, piece.from, piece.to).map((mark) => mark.text).join('')} cursor={cursor} describeCommit={describeCommit} onSeek={onSeek} onBookmark={onBookmark} onSaved={onSaved} pointing={linked.has(piece.index) ? handlersFor(piece.index) : undefined} linked={linked.has(piece.index) ? linkedPhrase(String(piece.index), piece.ref.saved) : undefined}>
             {marked(piece.from, piece.to)}
           </PhraseLink>
         ),

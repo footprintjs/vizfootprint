@@ -39,6 +39,8 @@ export * from './branches/index.js';
 export * from './panels/index.js';
 export * from './sources/index.js';
 export * from './notes/index.js';
+// words linked to the charts both ways, through the one hover owner: the dashboard's one hover, the rows a cited saved selection holds, one text's voice
+export * from './linkedPhrases/index.js';
 // the Sheet's PUBLIC surface: the renderer, the two adapters, the cache the
 // grid composes, and the port's types. The pure helpers stay in
 // `./sheet/index.js` for a host that builds its own renderer over the port.

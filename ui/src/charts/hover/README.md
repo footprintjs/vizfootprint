@@ -93,9 +93,28 @@ Through the renderer contract the renderers build the port themselves from
 line reads a row's id from `idField` (default `'id'`), and a bar or a bin reads
 its listed ids from `rowIdsField` (default `'rowIds'`).
 
+## Beyond the charts
+
+A hover shared across a dashboard NAMES ITS TABLE (`tableHover.ts`,
+`TableHover`): a row id names a row only within its table, so two tables keyed
+`1..N` would otherwise light loan 2 for book 2. Each view reads the ids on its
+own table (`hoverOn`; `hoverPortOn(hover, table, set)` is the port, which also
+says its marks' ids as rows of that table). `related` carries the same rows to
+another table, and only the session can fill it, from a relation it holds
+(`InteractionSession · savedRows`); a chart's own hover names its own table
+alone and lights nothing on another.
+
+The table and the words ask the same rule. The `Sheet` takes `hover` and reads
+it on its `table`: a row whose id is there wears the look and says `hovered` in
+its description (a row is one row, so it is all or nothing), and a grid with no
+`table` lights nothing. A text whose phrases cite saved selections is one voice
+too (`../../linkedPhrases`): a phrase is a mark whose rows are the rows its
+selection holds, so a phrase sets the hover on pointer and focus, says nothing
+on touch, and is marked `all` or `some` by `markHover`, on the hover's table.
+
 ## Known limits
 
-- The box plot, heatmap, table, map and network do not use this folder yet. The
+- The box plot, heatmap, map and network do not use this folder yet. The
   network's own hover brightens a node's neighbourhood inside the chart and
   speaks nothing; it is a different rule (which nodes stay bright), not a copy
   of this one.
