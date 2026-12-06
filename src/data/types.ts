@@ -49,6 +49,16 @@ export type ColumnType = 'number' | 'string' | 'boolean' | 'date' | 'unknown';
 export interface ColumnInfo {
   readonly name: string;
   readonly type: ColumnType;
+  /**
+   * How many DISTINCT values the column holds, not counting a missing cell
+   * (null, undefined — what an empty CSV cell reads as — `NaN`, an invalid
+   * Date). Present only when whoever read the rows counted them exactly
+   * (`describeTable` does; no built-in provider counts them yet), so an absent
+   * count is "nobody counted", never "many".
+   */
+  readonly cardinality?: number;
+  /** How many cells hold a value, by the same rule as {@link cardinality}. Absent when nobody counted. */
+  readonly nonMissing?: number;
 }
 
 // ── Column facets (the encoding plane's input; see src/encoding/README.md) ──
@@ -159,6 +169,20 @@ export interface ColumnFacet {
    * never guessed — a mismatch is refused only when BOTH columns declare one.
    */
   readonly unit?: string;
+  /**
+   * How many distinct non-missing values the column holds, carried from the
+   * column's reading ({@link ColumnInfo.cardinality}) when it was counted, and
+   * absent when it was not. A FACT about the data, never declared: the default
+   * ranking policy reads it to offer a column of one value last
+   * (`../encoding/recommend.ts`).
+   */
+  readonly cardinality?: number;
+  /**
+   * How many cells of the column hold a value, carried like
+   * {@link cardinality}. The ranking needs both: one distinct value across two
+   * rows or more cannot vary, while one row proves nothing.
+   */
+  readonly nonMissing?: number;
 }
 
 // ── The clause kinds this seam evaluates. ──────────────────────────────────
