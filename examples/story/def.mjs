@@ -39,13 +39,15 @@ export const SKETCH = {
 /**
  * The notes on the `when` chart, in the chart's own data values: the day of
  * 2025 a loan went out on x (1 January = 1), the days it was kept on y. Declared, so no act writes them and every beat
- * shows them; the words of the beats say when to look.
+ * shows them; the words of the beats say when to look. The arrow's tail stands
+ * well below the top, so its words (which hang below a tail when the arrow
+ * points up) never share a line with the region's label at the band's top.
  *
  * @type {readonly NoteDecl[]}
  */
 export const WHEN_NOTES = [
   { kind: 'region', x: [dayOfYear(SEASON.from), dayOfYear(SEASON.to)], label: 'mid-June to August' },
-  { kind: 'arrow', from: { x: 300, y: 54 }, to: { x: LONGEST.day, y: LONGEST.days }, text: `one ladder, ${String(LONGEST.days)} days` },
+  { kind: 'arrow', from: { x: 300, y: 36 }, to: { x: LONGEST.day, y: LONGEST.days }, text: `one ladder, ${String(LONGEST.days)} days` },
   { kind: 'text', at: { x: 4, y: LIMIT_DAYS }, text: `the ${String(LIMIT_DAYS)}-day limit` },
 ];
 

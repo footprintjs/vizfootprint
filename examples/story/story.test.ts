@@ -15,6 +15,7 @@
  * | the page, opened from its own bytes    | —                  | boots with no network: the front matter, six beats, the four panels drawn                                |
  * | each chart's box                       | —                  | does not flex (a sliver in a real browser); the story lens asks ≥ 240 px; every SVG sized, no mark < 0   |
  * | each beat, scrolled to                 | —                  | the charts show that beat's state: rows kept, bars per category or per category and branch               |
+ * | the scatter's notes                    | —                  | the region's label and the arrow's words stand on different lines                                        |
  * | an anchored citation                   | —                  | clicking it seeks to the moment it names and moves the narrative to the beat that tells it              |
  * | explore from here                      | —                  | forks a path of the reader's own and opens the cockpit; the story keeps its six beats                    |
  */
@@ -192,6 +193,15 @@ describe('the page, opened from its own bytes with no network', () => {
     // jsdom lays nothing out and cannot evaluate clamp(), so the asked minimum is read from the page's own stylesheet
     const asked = /\.story-panel \.story-panel-box\{[^}]*height:\s*clamp\((\d+)px/.exec(page.document.querySelector('style')!.textContent ?? '');
     expect(Number(asked?.[1])).toBeGreaterThanOrEqual(240);
+  });
+
+  it('sets the region\'s label and the arrow\'s words apart: the arrow\'s words start well below the label (at the fixture\'s box)', async () => {
+    await goBeat(0);
+    const top = (words: string): number => Number([...charts().querySelectorAll('[data-layer="notes"] text')].find((t) => t.textContent === words)?.getAttribute('y'));
+    const label = WHEN_NOTES.find((n) => n.kind === 'region')!;
+    const arrow = WHEN_NOTES.find((n) => n.kind === 'arrow')!;
+    // both hang from their y; more than one line and a half apart, they cannot share a line whatever their width
+    expect(top('text' in arrow ? arrow.text : '') - top('label' in label ? label.label : '')).toBeGreaterThan(24);
   });
 
   it.each(BEATS.map((name, i) => [i, name] as const))('beat %i (%s), scrolled to, shows its state on the charts', async (i) => {
