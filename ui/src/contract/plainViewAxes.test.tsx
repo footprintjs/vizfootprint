@@ -18,7 +18,7 @@
  * | `bounds`                                     | the data's own extent   | the declared extent                                |
  * | a span folded to reach zero                  | the data's own extent   | the folded span: the axis starts at zero           |
  * | only the span this data reaches              | its own extent, roomy   | the folded span, with no margin at its ends        |
- * | bounds the data runs past                    | drawn roomy, in silence | drawn on the bounds, and said in words             |
+ * | bounds the data runs past                    | drawn roomy, in silence | drawn on the bounds, and said in the view's warning list |
  * | `zeroGuide: true` where the mark draws none  | dropped                 | refused in words, naming the view                  |
  * | a histogram's x folded as categories         | drawn, its drag mute    | refused in words, naming the view                  |
  * | a scatter's x folded as categories           | every point at x = 0    | refused in words: a point draws no band            |
@@ -53,6 +53,8 @@ function draw(renderer: Renderer, rows: readonly RenderRow[], encodings: Readonl
 }
 const ticks = (el: HTMLElement, orient: 'bottom' | 'left'): string[] => [...el.querySelectorAll(`[data-axis-orient="${orient}"] text.vzf-tick`)].map((t) => t.textContent ?? '');
 const num = (node: Element, name: string): number => Number(node.getAttribute(name));
+/** The view's warning collection: a plain view's notes are listed there, never drawn over its plot. */
+const listed = (el: HTMLElement): string[] => [...el.querySelectorAll('ul.vzf-frame-warnings li')].map((li) => li.textContent ?? '');
 
 const POINTS: readonly RenderRow[] = [1, 10, 100, 1000].map((x, i) => ({ id: `p${String(i)}`, x, y: i - 1 }));
 const XY = { x: 'x', y: 'y' };
@@ -109,13 +111,13 @@ describe('a plain scatter', () => {
 
   it('says in words what stands outside declared bounds', () => {
     const el = draw(scatterRenderer(), POINTS, XY, { x: channel([1, 1000], { bounds: [0, 500] }) });
-    expect([...el.querySelectorAll('text.vzf-outside-note')].map((t) => t.textContent)).toEqual(['x has 1 value outside its declared bounds [0, 500] — bounds say what the quantity CAN be, so either they are wrong or this data is']);
+    expect(listed(el)).toEqual(['v — x has 1 value outside its declared bounds [0, 500] — bounds say what the quantity CAN be, so either they are wrong or this data is']);
   });
 
   it('a mark outside a FOLDED span is said without the word "declared": nothing was declared, and nobody is blamed', () => {
     // a fold that does not hold a row the chart draws (it happens: a fold reads one column, or reads a cell differently)
     const el = draw(scatterRenderer(), POINTS, XY, { x: channel([1, 500]) });
-    expect([...el.querySelectorAll('text.vzf-outside-note')].map((t) => t.textContent)).toEqual(['x has 1 value outside the span this axis was given [1, 500]']);
+    expect(listed(el)).toEqual(['v — x has 1 value outside the span this axis was given [1, 500]']);
   });
 
   it('ignores a key on a channel it does not bind', () => {
@@ -204,7 +206,7 @@ describe('a plain histogram, box plot and bar', () => {
   it('a box plot says in words which boxes reach past declared bounds', () => {
     const box: readonly RenderRow[] = [{ category: 'A', q1: 2, median: 3, q3: 4, whiskerLo: 1, whiskerHi: 5, outliers: [12], count: 4 }];
     const el = draw(boxPlotRenderer(), box, { x: 'category', y: 'price' }, { y: channel([1, 12], { bounds: [0, 10] }) });
-    expect([...el.querySelectorAll('text.vzf-outside-note')].map((t) => t.textContent)).toEqual(['y has 1 box that reaches outside the span this axis was given [0, 10]']);
+    expect(listed(el)).toEqual(['v — y has 1 box that reaches outside the span this axis was given [0, 10]']);
   });
 
   it('a bar that binds y is drawn on the folded count, from zero, and says which bars are taller than declared bounds', () => {
@@ -217,7 +219,7 @@ describe('a plain histogram, box plot and bar', () => {
     expect(folded[1]!).toBeCloseTo(own[1]! / 2, 6);
     document.body.innerHTML = '';
     const el = draw(barRenderer(), bars, { category: 'category', y: 'count' }, { y: channel([0, 8], { bounds: [0, 5] }) });
-    expect([...el.querySelectorAll('text.vzf-outside-note')].map((t) => t.textContent)).toEqual(['y has 1 bar outside the span this axis was given [0, 5]']);
+    expect(listed(el)).toEqual(['v — y has 1 bar outside the span this axis was given [0, 5]']);
   });
 
   it('a histogram whose x was folded as categories is refused in words: a band has no between for its drag', () => {

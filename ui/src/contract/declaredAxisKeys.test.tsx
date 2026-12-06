@@ -130,8 +130,9 @@ const CASES: Readonly<Record<string, { readonly declare: unknown; readonly shows
     // period never reaches zero, so the chart says in words that the line has no place, where it used to say nothing
     shows: (el, own) => {
       // the sentence quotes the FOLDED span: on the baseline's own padded axis zero has a place and the line would be drawn
-      expect([...el.querySelectorAll('text.vzf-zero-note')].map((t) => t.textContent ?? '')).toEqual(['y was asked for a zero guide, but its axis runs [30, 3000] — zero is not a place on it, so there is no line to draw']);
-      expect(own.querySelectorAll('text.vzf-zero-note')).toHaveLength(0);
+      expect([...el.querySelectorAll('ul.vzf-frame-warnings li')].map((t) => t.textContent ?? '')).toEqual([expect.stringMatching(/ — y was asked for a zero guide, but its axis runs \[30, 3000\] — zero is not a place on it, so there is no line to draw$/)]);
+      expect(el.querySelectorAll('text.vzf-zero-note')).toHaveLength(0);
+      expect(own.querySelectorAll('ul.vzf-frame-warnings')).toHaveLength(0);
     },
   },
   bounds: {
@@ -188,7 +189,7 @@ describe('a declared key reaches the picture when the fold has no span for its a
     scatterRenderer().mount(el, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'dots', callbacks: { emit: vi.fn(), hover: vi.fn(), reencodeRequest: vi.fn(), navigate: vi.fn() } }).update({ rows: (answer.ok ? answer.rows : []).map((row) => ({ ...row })) as RenderRow[], encodings, selection: emptySelection('dots'), hover: null, theme: {}, size: { width: 400, height: 300 }, frame });
     expect(yTicks(el)).toEqual(['1', '10']);
     expect(el.querySelectorAll('circle.vzf-dot')).toHaveLength(0);
-    expect(el.querySelector('text.vzf-excluded-note')!.textContent).toBe('3 values are not drawn: a logarithmic axis has no place for zero or a negative number');
+    expect(el.querySelector('ul.vzf-frame-warnings li')!.textContent).toBe('dots — 3 values are not drawn: a logarithmic axis has no place for zero or a negative number');
   });
 });
 

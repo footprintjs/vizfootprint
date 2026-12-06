@@ -74,10 +74,30 @@ export interface ZeroGuideAsk {
  */
 export function zeroGuideFor(ask: ZeroGuideAsk): ZeroGuide | undefined {
   if (ask.asked !== true) return undefined;
-  if (ask.transform === 'log') return { refused: `${ask.channel} was asked for a zero guide, and ${noZeroOnALogAxis('zeroGuide')}` };
+  const refused = refusalOf(ask);
+  return refused === undefined ? { at: ask.place(0) } : { refused };
+}
+
+/** What a guide's verdict is decided from: everything {@link zeroGuideFor} is asked except where zero lands. */
+export type ZeroGuideQuestion = Omit<ZeroGuideAsk, 'place'>;
+
+/** The sentence for an asked guide its axis has no place for: its curve and its span decide it, never a pixel. */
+function refusalOf(ask: ZeroGuideQuestion): string | undefined {
+  if (ask.transform === 'log') return `${ask.channel} was asked for a zero guide, and ${noZeroOnALogAxis('zeroGuide')}`;
   const [lo, hi] = ask.domain;
-  if (!zeroOnAxis(lo, hi)) return { refused: `${ask.channel} was asked for a zero guide, but its axis runs [${axisNumber(lo)}, ${axisNumber(hi)}] — zero is not a place on it, so there is no line to draw` };
-  return { at: ask.place(0) };
+  if (!zeroOnAxis(lo, hi)) return `${ask.channel} was asked for a zero guide, but its axis runs [${axisNumber(lo)}, ${axisNumber(hi)}] — zero is not a place on it, so there is no line to draw`;
+  return undefined;
+}
+
+/**
+ * The same sentences as {@link zeroGuideNotes}, asked BEFORE the chart lays out its plot (no `place`
+ * yet): a chart draws them in its top margin, so it must count them before it knows where the plot starts.
+ */
+export function zeroGuideRefusals(...asks: readonly ZeroGuideQuestion[]): readonly string[] {
+  return asks.flatMap((ask) => {
+    const refused = ask.asked === true ? refusalOf(ask) : undefined;
+    return refused === undefined ? [] : [refused];
+  });
 }
 
 /** The sentences a chart shows for the guides it was asked for and could not draw, in the order they were asked — empty for a chart that drew every one of them (or was asked for none). */

@@ -93,8 +93,10 @@ describe('D30 first source review regressions',()=>{
   const {el}=mount(layeredRenderer({layers:{a:{kind:'line'}}}),state({layers,frame}));
   const last=Math.max(...[...el.querySelectorAll('.vzf-date-order-note tspan')].map(n=>Number(n.getAttribute('y'))));
   const axis=el.querySelector('.vzf-frame-guide [data-axis-orient="left"] .vzf-axis')!;
-  const plotTop=Number(axis.getAttribute('y1'));const zero=Number(el.querySelector('.vzf-frame-guide .vzf-zero-note')!.getAttribute('y'));
-  expect({last,zero,plotTop}).toEqual({last:66,zero:84,plotTop:90});expect(plotTop).toBe(last+24);expect(zero).toBe(last+18);expect(plotTop).toBeGreaterThan(zero);
+  const plotTop=Number(axis.getAttribute('y1'));
+  // the zero note is an entry of the mounted frame's warning list, so nothing is drawn between the band and the plot
+  expect(el.querySelector('.vzf-frame-guide .vzf-zero-note')).toBeNull();expect(el.querySelector('ul.vzf-frame-warnings li')!.textContent).toMatch(/zero guide/);
+  expect({last,plotTop}).toEqual({last:66,plotTop:90});expect(plotTop).toBe(last+24);
  });
  it('a pointer-only render reuses the witness; new rows or field recompute it',()=>{
   pointerSupport();const spy=vi.spyOn(def,'dateOrderConflictOf');const el=document.createElement('div');document.body.append(el);const root=createRoot(el);cleanups.push(()=>root.unmount());

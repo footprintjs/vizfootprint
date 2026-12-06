@@ -3,8 +3,9 @@ import { VizHistogram, type VizHistogramProps } from '../charts/VizHistogram.js'
 import type { MarkDraw } from './markDraw.js';
 import { edge, num } from './rowValues.js';
 import { namedField, sentCount } from '../charts/share/index.js';
+import type { WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
 
-export interface HistogramRendererOptions extends Pick<VizHistogramProps, 'highlightColor'> {
+export interface HistogramRendererOptions extends Pick<VizHistogramProps, 'highlightColor'>, WarningPlacementOption {
   /** The row field carrying the HOST-computed lower bucket edge. Default `'x0'`. */
   readonly x0Field?: string;
   /** The row field carrying the HOST-computed upper bucket edge. Default `'x1'`. */

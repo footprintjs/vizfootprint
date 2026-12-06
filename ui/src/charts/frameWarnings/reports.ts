@@ -2,6 +2,9 @@ import { useCallback, useState } from 'react';
 
 export interface Warning { readonly text: string; readonly key: string; readonly span: string }
 
+/** One entry of the collection: a sentence and the layers that reported it. */
+export interface Note { readonly key: string; readonly text: string; readonly layers: ReadonlySet<string> }
+
 interface Report {
   readonly layer: string;
   readonly warnings: readonly Warning[];
@@ -26,8 +29,12 @@ export function useWarningReports() {
   return { reports, publish };
 }
 
-/** Group by the original bounds and sentence in layer order. Normalized axes can share a sentence. */
-export function warningsInOrder(layers: readonly { layerId: string }[], reports: Reports) {
+/**
+ * Group by the original bounds and sentence in layer order. Normalized axes can share a sentence.
+ * `own` are the frame's own sentences (a zero guide it was asked for on its merged axis): they belong
+ * to no layer, so they come first and name none.
+ */
+export function warningsInOrder(layers: readonly { layerId: string }[], reports: Reports, own: readonly string[] = []): Note[] {
   const byLayer = new Map<string, Warning[]>();
   for (const { layer, warnings } of reports.values()) {
     const list = byLayer.get(layer);
@@ -48,8 +55,9 @@ export function warningsInOrder(layers: readonly { layerId: string }[], reports:
       }
     }
   }
-  return Array.from(groups.values(), ({ warning, layers }) => ({
+  const frame: Note[] = own.map(text => ({ key: `frame:${text}`, text, layers: new Set<string>() }));
+  return [...frame, ...Array.from(groups.values(), ({ warning, layers }) => ({
     key: warning.key, layers,
     text: ambiguous.has(warning.text) ? `${warning.text} (given [${warning.span}])` : warning.text,
-  }));
+  }))];
 }

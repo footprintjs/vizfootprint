@@ -55,7 +55,7 @@ describe('a plain view', () => {
     const el = drawn(scatterRenderer(), rows, XY, { y: unfolded('quantitative', { transform: 'log' }) });
     expect(yTicks(el)).toEqual(['1', '10']);
     expect(el.querySelectorAll('circle.vzf-dot')).toHaveLength(0);
-    expect(el.querySelector('text.vzf-excluded-note')!.textContent).toBe('2 values are not drawn: a logarithmic axis has no place for zero or a negative number');
+    expect(el.querySelector('ul.vzf-frame-warnings li')!.textContent).toBe('v — 2 values are not drawn: a logarithmic axis has no place for zero or a negative number');
     // with no entry, which is what the fold used to answer, the same data is a linear axis and no word
     document.body.innerHTML = '';
     const before = drawn(scatterRenderer(), rows, XY);

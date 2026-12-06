@@ -43,6 +43,7 @@
  * `aria-label`/`title`.
  */
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
+import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
@@ -50,7 +51,6 @@ import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
 import { linearScale, extent, ticks, roundTicksThatFit, ticksThatFit, epochOf, dayOf, dateOfEpoch, domainOr, type OutsideAsk, bandWidth, bandCentre, type ChartDomain, type RoundTick } from '../primitives/scales.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
-import { NoteLines } from '../primitives/NoteLines.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { togglePointEmission, keyActivates } from '../primitives/pointSelect.js';
 import { slotPress } from '../primitives/slotValues.js';
@@ -278,7 +278,27 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   const [rawLo, rawHi] = domainOr(props.domain?.y, withYTarget(extent(allYs, (v) => v, 0), props.domain?.yTarget));
   // the outer pad is breathing room around THIS chart's own extent; a frame's axis is taken as it comes
   const outerPad = props.domain?.y === undefined ? (rawHi - rawLo) * 0.08 : 0;
-  const y = linearScale(rawLo - outerPad, rawHi + outerPad, height - PAD.b, PAD.t);
+  // date-domain ticks read back through the FULL ISO day (display only — the
+  // emitted category never rides this label, so no edge-precision rule applies)
+  const isDate = geoms.length > 0 && typeof geoms[0]!.q1 === 'string';
+  // …and the words for a box outside the span it was GIVEN (`outsideNotes`, the one owner): one whose
+  // whisker or outlier reaches past either end. It is drawn at its true place, which is past the plot's
+  // edge, so the count is what says it is there.
+  const outsideAxes: OutsideAsk[] = [
+    {
+      channel: 'y',
+      given: props.domain?.y,
+      values: geoms.map((g) => { const ends = [g.loP, g.hiP, g.q1p, g.q3p, ...g.outlierGeoms.map((o) => o.p)]; return [Math.min(...ends), Math.max(...ends)] as const; }),
+      noun: ['box', 'boxes'],
+      undeclared: true,
+      ...(isDate ? { format: dateOfEpoch } : {}),
+    },
+  ];
+  const { outside, groups, report } = useMarkWarnings(outsideAxes);
+  // the top margin grows only when this chart draws more than one note line itself (`noteRoom`), decided
+  // before the plot is laid out, so the first render is already right
+  const top = PAD.t + noteRoom(groups);
+  const y = linearScale(rawLo - outerPad, rawHi + outerPad, height - PAD.b, top);
   const axes = props.axes ?? true;
 
   // the slot geometry is `bandWidth`/`bandCentre` (../primitives/scales.ts), the ONE owner shared with the bar's
@@ -310,23 +330,6 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
 
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);
 
-  // date-domain ticks read back through the FULL ISO day (display only — the
-  // emitted category never rides this label, so no edge-precision rule applies)
-  const isDate = geoms.length > 0 && typeof geoms[0]!.q1 === 'string';
-  // …and the words for a box outside the span it was GIVEN (`outsideNotes`, the one owner): one whose
-  // whisker or outlier reaches past either end. It is drawn at its true place, which is past the plot's
-  // edge, so the count is what says it is there.
-  const outsideAxes: OutsideAsk[] = [
-    {
-      channel: 'y',
-      given: props.domain?.y,
-      values: geoms.map((g) => { const ends = [g.loP, g.hiP, g.q1p, g.q3p, ...g.outlierGeoms.map((o) => o.p)]; return [Math.min(...ends), Math.max(...ends)] as const; }),
-      noun: ['box', 'boxes'],
-      undeclared: true,
-      ...(isDate ? { format: dateOfEpoch } : {}),
-    },
-  ];
-  const { outside, report } = useMarkWarnings(outsideAxes);
   // THE VALUE AXIS'S TICKS, worked out only when this chart draws its axis (a frame layer draws none,
   // and a tick it never draws must not be able to fail the chart):
   //  - NUMBERS, chosen the way the scatter and the line choose theirs: round values inside the span
@@ -353,7 +356,7 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
         {axes && <line className="vzf-axis" x1={PAD.l} y1={height - PAD.b} x2={width - PAD.r} y2={height - PAD.b} />}
         {/* the value axis (`Axis`, the one part every chart's axis is drawn by): a label wider than the
             margin is squeezed into it, never cut off by the edge of the drawing */}
-        {axes && <Axis orient="left" ticks={placeTicks(yTicks(), y)} at={PAD.l} range={[PAD.t, height - PAD.b]} labelBounds={[0, width]} />}
+        {axes && <Axis orient="left" ticks={placeTicks(yTicks(), y)} at={PAD.l} range={[top, height - PAD.b]} labelBounds={[0, width]} />}
         {/* boxes */}
         {geoms.map((g, i) => {
           const sel = selected === g.category;
@@ -401,9 +404,9 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
               <rect
                 className="vzf-box-hit"
                 x={PAD.l + band * i}
-                y={PAD.t}
+                y={top}
                 width={band}
-                height={height - PAD.t - PAD.b}
+                height={height - top - PAD.b}
                 role="button"
                 tabIndex={0}
                 aria-pressed={sel}
@@ -425,8 +428,9 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
         })}
         {/* the two interactive axis labels — the re-encode affordance rides the guide, so the frame owns both or neither */}
         {axes && <AxisLabel x={(PAD.l + width - PAD.r) / 2} y={height - 8} text={xLabel} channel="x" onOpen={openPicker} />}
-        {axes && <AxisLabel x={14} y={(PAD.t + height - PAD.b) / 2} text={yLabel} channel="y" anchor="middle" rotate={-90} onOpen={openPicker} />}
-        <NoteLines className="vzf-outside-note" notes={outside} x={PAD.l} y={PAD.t - 4} />
+        {axes && <AxisLabel x={14} y={(top + height - PAD.b) / 2} text={yLabel} channel="y" anchor="middle" rotate={-90} onOpen={openPicker} />}
+        {/* the notes no warning collection holds: one stack in the top margin, never inside the plot */}
+        <MarginNotes groups={groups} x={PAD.l} y={PAD.t - 4} />
         <desc>{`view ${viewId}: click a box to select ${xLabel}; click it again to clear`}</desc>
         {target.mark}
         {report}

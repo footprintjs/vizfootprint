@@ -257,15 +257,15 @@ describe('VizFrame — a merged guide draws the stack’s zero, because it draws
     expect(Array.from(container.querySelectorAll('[data-domain]')).map((el) => JSON.parse(el.getAttribute('data-domain') ?? '{}')['zeroGuide'])).toEqual([{ x: true, y: true }, { x: true, y: true }]);
   });
 
-  it('refuses an axis with no zero on it in words, in the plot and in its accessible label', () => {
+  it('refuses an axis with no zero on it in words, as the first entry of its warning list (the frame\'s own, naming no layer)', () => {
     const { container } = render(
       <VizFrame layers={[fake('a', 'point')]} x={{ scale: 'quantitative' }} y={{ scale: 'quantitative' }} domain={{ x: [12, 48], y: [-180, 180], zeroGuide: { x: true, y: true } }} />,
     );
-    expect(notesOf(container)).toEqual(['x was asked for a zero guide, but its axis runs [12, 48] — zero is not a place on it, so there is no line to draw']);
+    // mounted, the frame's warning collection holds it: not svg text, and not repeated in the frame's name
+    expect(notesOf(container)).toEqual([]);
+    expect(Array.from(container.querySelectorAll('ul.vzf-frame-warnings li')).map((li) => li.textContent)).toEqual(['x was asked for a zero guide, but its axis runs [12, 48] — zero is not a place on it, so there is no line to draw']);
     expect(guidesOf(container)).toHaveLength(1); // y still drawn: one refusal never suppresses the other axis
-    expect(container.querySelector('[role="group"]')!.getAttribute('aria-label')).toBe(
-      '1 layers on one frame — x was asked for a zero guide, but its axis runs [12, 48] — zero is not a place on it, so there is no line to draw',
-    );
+    expect(container.querySelector('[role="group"]')!.getAttribute('aria-label')).toBe('1 layers on one frame');
   });
 
   it('an axis the frame does NOT draw carries no zero of its own — a band, a date, an axis it was never given, or a guide it does not own', () => {

@@ -355,7 +355,7 @@ describe('when the targets would overlap they cannot all be honoured — the slo
     expect(css).toMatch(/\.vzf-crowded-note \{\n\s+fill: var\(--vzf-ink-faint\);\n\s+font-family: var\(--vzf-font-mono\);/);
   });
 
-  it('A BAND LINE says it too, beside its own excluded note and never over it', () => {
+  it('A BAND LINE says it too, on the line below its own excluded note and never over it', () => {
     const data = Array.from({ length: 30 }, (_, i) => ({ category: `c${String(i)}`, value: i }));
     const bare = render(<VizLine data={data} width={300} height={300} dateField="shelf" />);
     const slot = Math.round(lineSlot(300, 30) * 10) / 10; // 7.7
@@ -366,7 +366,8 @@ describe('when the targets would overlap they cannot all be honoured — the slo
     // c0 carries a 0, which a logarithmic value axis has no place for: both facts, both said, one above the other
     const both = render(<VizLine data={data} width={300} height={300} dateField="shelf" domain={{ transform: { y: 'log' } }} />);
     expect(both.container.querySelector('text.vzf-excluded-note')!.textContent).toContain('1 value is not drawn');
-    expect(Number(both.container.querySelector('text.vzf-crowded-note')!.getAttribute('y'))).toBe(Number(alone) - 11);
+    expect(Number(both.container.querySelector('text.vzf-excluded-note')!.getAttribute('y'))).toBe(Number(alone));
+    expect(Number(both.container.querySelector('text.vzf-crowded-note')!.getAttribute('y'))).toBe(Number(alone) + 11);
   });
 
   it('A WIDE BAND LINE says nothing at all — and neither does a chart with no band', () => {
