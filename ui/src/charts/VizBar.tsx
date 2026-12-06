@@ -41,9 +41,10 @@ import { announce } from '../primitives/announce.js';
 import { inSet, markClass, selectedSet } from '../primitives/useSelection.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
-import { ShareMark, countWords, highlightedParts, shareCover, shareTip } from './share/index.js';
+import { ShareMark, countWords, highlightedParts, shareTip } from './share/index.js';
 import { EncodingPicker } from './EncodingPicker.js';
-import { hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice } from './hover/index.js';
+import { hoverWords, markHover, useHoverVoice } from './hover/index.js';
+import { BarButton, BarHit } from './barMarks.js';
 import type { VizBarProps } from './barProps.js';
 
 export type { BarDatum, VizBarProps } from './barProps.js';
@@ -266,61 +267,27 @@ export function VizBar(props: VizBarProps): JSX.Element {
           const tip = `click to select ${category}${shareTip(share)}${said === undefined ? '' : ` · ${said}`}`;
           return (
             <g key={category} {...voice.both(hovered, category)}>
-              {/* THE POINTER TARGET — transparent, over the mark's whole slot column, and UNDER the marks
-                  so the drawn bar keeps its own hover and its own tooltip (and a browser driver's click on
-                  the bar is never intercepted by a sibling it cannot see). It carries the same two gestures
-                  the bar does, so a press anywhere in the column lands that bar's selection and a drag-run
-                  may start from the empty air above a 3px bar. Never for an EMPTY band: no mark, no target.
-
-                  The library's own precedent, and this one's ONE difference from it: `.vzf-box-hit` and
-                  `.vzf-hist-hit` are full-height transparent columns too, and they carry the `role`,
-                  the `aria-label` and the keyboard — because a box and a histogram bucket never had one.
-                  A BAR already IS the accessible button (role, aria-pressed, aria-label, Enter/Space), so
-                  this target is `aria-hidden` and adds no second button per category: one mark, one button,
-                  and the target is a pointer affordance only. It is also bounded (`pointerTargetWidth`)
-                  where those two take the whole band, so it swallows as little of a stacked frame's canvas
-                  as the reachability law allows (the pointer law at `.vzf-frame-over`, styles.css). */}
+              {/* the pointer target, under the marks (`./barMarks.tsx` · `BarHit`); never for an EMPTY band */}
               {d === undefined ? null : (
-                <rect
-                  className="vzf-mark-hit"
-                  x={tx - hitWidth / 2}
-                  y={top}
-                  width={hitWidth}
-                  height={plot}
-                  aria-hidden="true"
-                  onClick={(e) => emit(category, e.shiftKey || e.metaKey || e.ctrlKey)}
-                  onPointerDown={() => beginRun(category)}
-                >
-                  <title>{tip}</title>
-                </rect>
+                <BarHit x={tx - hitWidth / 2} y={top} width={hitWidth} height={plot} tip={tip} onPress={(additive) => emit(category, additive)} onPointerDown={() => beginRun(category)} />
               )}
               {/* the highlighted part, UNDER the bar: the bar then wears no fill and stays the one button, its outline on top */}
               <ShareMark share={share} x={cx + band * 0.12} y={barY} width={band * 0.76} height={h} rx={3} colour={colour} />
-              {d === undefined ? null : <rect
-                className={`vzf-barrect${markClass(category, set)}${hoverClass(hovered)}`}
-                {...hoverAttrs(hovered)}
+              {d === undefined ? null : <BarButton
+                selectedClass={markClass(category, set)}
+                hovered={hovered}
+                share={share}
                 x={cx + band * 0.12}
                 y={barY}
                 width={band * 0.76}
                 height={h}
-                rx={3}
                 fill={colour}
-                {...shareCover(share)}
-                role="button"
-                tabIndex={0}
-                aria-pressed={isSel && !set.exclude}
-                aria-label={`select ${category} (${countWords(share, d.count)})${isSel && set.exclude ? ' — excluded' : ''}${said === undefined ? '' : ` — ${said}`}`}
-                style={{ cursor: 'pointer' }}
-                onClick={(e) => emit(category, e.shiftKey || e.metaKey || e.ctrlKey)}
-                onKeyDown={(e) => {
-                  if (e.key !== 'Enter' && e.key !== ' ') return;
-                  e.preventDefault();
-                  emit(category, e.shiftKey || e.metaKey || e.ctrlKey);
-                }}
+                pressed={isSel && !set.exclude}
+                ariaLabel={`select ${category} (${countWords(share, d.count)})${isSel && set.exclude ? ' — excluded' : ''}${said === undefined ? '' : ` — ${said}`}`}
+                tip={tip}
+                onPress={(additive) => emit(category, additive)}
                 onPointerDown={() => beginRun(category)}
-              >
-                <title>{tip}</title>
-              </rect>}
+              />}
               {showValues && d !== undefined ? (
                 <text className="vzf-barval" x={tx} y={barY - 5} textAnchor="middle">
                   {shareLabel ?? d.count}
