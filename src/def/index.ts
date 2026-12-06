@@ -57,6 +57,9 @@ export type { LayerAddressParts } from './layerAddress.js';
 // A view that draws a declared resource as an image: its declaration and the one owner of its laws (./pictures.ts).
 export { PICTURE_TYPES, pictureProblems, pictureFormatRefusal, pictureSelectionRefusal } from './pictures.js';
 export type { PictureDecl, PictureType } from './pictures.js';
+// Notes on a chart — words on the frame's own axes, declared as data — and the one owner of their shape (./notes.ts).
+export { NOTE_KINDS, noteProblems, noteWords } from './notes.js';
+export type { NoteDecl, NoteValue, NotePoint, TextNote, ArrowNote, RegionNote } from './notes.js';
 // The one quote a sentence prints a caller's text with (../name/quote.ts) — so a renderer's refusal quotes a name as the def door does.
 export { quote } from '../name/quote.js';
 export { validateLayers, validateFrame, layerSurfaceOf, layerSurfacesOf, AXIS_KEYS } from './layers.js';
