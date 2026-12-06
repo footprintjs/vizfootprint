@@ -3,6 +3,7 @@ import { VizHistogram, type VizHistogramProps } from '../charts/VizHistogram.js'
 import type { MarkDraw } from './markDraw.js';
 import { edge, num } from './rowValues.js';
 import { namedField, sentCount } from '../charts/share/index.js';
+import { hoverPort, rowIdsOf } from '../charts/hover/index.js';
 import type { WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
 
 export interface HistogramRendererOptions extends Pick<VizHistogramProps, 'highlightColor'>, WarningPlacementOption {
@@ -22,6 +23,17 @@ export interface HistogramRendererOptions extends Pick<VizHistogramProps, 'highl
   readonly highlightCountField?: string;
   /** The unit word for tooltips. Default `'rows'`. */
   readonly countLabel?: string;
+  /**
+   * The row field LISTING the rows each bucket counts, one entry per row, so the
+   * bucket can take part in the contract's `hover`: it is drawn hovered when any
+   * of them is in `RenderState.hover`, and says them on the `hover` verb.
+   * Host-computed like the count. Only a STRING entry is a row id (`../charts/hover`
+   * · `rowIdOf`): any other entry — a number such as `1` included — is a row
+   * with no id, counted but never hovered, so `[1, 2]` names no row. Default
+   * `'rowIds'`; a row without a list names no rows, and its bucket neither shows
+   * nor says a hover.
+   */
+  readonly rowIdsField?: string;
 }
 
 /** One layer (or one view) of host-binned buckets. */
@@ -32,7 +44,8 @@ export function histogramMark(d: MarkDraw, options: HistogramRendererOptions): J
   const countField = options.countField ?? 'count';
   const highlightField = namedField(options.highlightCountField);
   // what the host sent on the row, as sent (`sentCount`): the chart's one rule reads it (`../charts/share`)
-  const data = d.rows.map((r) => ({ x0: edge(r[x0Field]), x1: edge(r[x1Field]), count: num(r[countField]), ...(highlightField === undefined ? {} : { highlightCount: sentCount(r[highlightField]) }) }));
+  const rowIdsField = options.rowIdsField ?? 'rowIds';
+  const data = d.rows.map((r) => ({ x0: edge(r[x0Field]), x1: edge(r[x1Field]), count: num(r[countField]), rowIds: rowIdsOf(r[rowIdsField]), ...(highlightField === undefined ? {} : { highlightCount: sentCount(r[highlightField]) }) }));
   return (
     <VizHistogram
       viewId={d.viewId}
@@ -41,6 +54,7 @@ export function histogramMark(d: MarkDraw, options: HistogramRendererOptions): J
       countLabel={options.countLabel}
       highlightColor={options.highlightColor}
       selection={d.selection}
+      hover={hoverPort(d.hover, d.callbacks.hover)}
       width={d.width}
       height={d.height}
       domain={d.domain}

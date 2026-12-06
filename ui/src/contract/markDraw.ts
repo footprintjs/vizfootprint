@@ -17,6 +17,12 @@ export interface MarkDraw {
   readonly selection: RenderSelection;
   readonly width: number;
   readonly height: number;
+  /**
+   * The host's hover (`RenderState.hover`): the row ids it is hovering, or null. A plain view's and
+   * every layer of a frame alike — the frame has one hover, and a layer's marks read it by their own
+   * row ids (`../charts/hover`). Drawn as decoration only; it never changes what a mark emits.
+   */
+  readonly hover: readonly string[] | null;
   /** Whose voice a gesture on this mark is — the view's, or the layer's own bundle (the 1.2 law). */
   readonly callbacks: RendererCallbacks;
   /** The frame's scales, or `{}` for a mark on its own extents (which is byte-identical to the chart before frames existed). */

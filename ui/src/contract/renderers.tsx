@@ -34,10 +34,12 @@
  *     charts' built-in EncodingPicker never opens in contract mode). None of
  *     the nine pans or zooms, and each says so where it counts
  *     (`canPanZoom: false` — a host-driven navigate lands a typed gap
- *     instead of silently recording nothing). None of the nine speaks `hover`
- *     either, and no capability says so BY DESIGN: hover records nothing, so
- *     a host loses nothing by discovering the silence at runtime — see the
- *     note on `RendererCallbacks.hover` in types.ts.
+ *     instead of silently recording nothing). The scatter, line, bar and
+ *     histogram speak `hover` both ways (`RenderState.hover` drawn as an
+ *     outline, the `hover` verb on pointer and focus — `../charts/hover`, the
+ *     one owner); the other five do not yet, and no capability says either BY
+ *     DESIGN: hover records nothing, so a host loses nothing by discovering
+ *     the silence at runtime — see the note on `RendererCallbacks.hover` in types.ts.
  *   - Every capability here is a promise about the BOUND renderer, never
  *     about the chart underneath it (the capability-honesty law — types.ts
  *     header, worked example in this folder's README.md). Where a chart can
@@ -73,6 +75,7 @@ import {
 } from './types.js';
 import { frameDomains, firstScaleTakenRefusal, mayTakeFirstScale, drawsIntervalBrush, drawsZeroGuide, intervalGestureRefusal, zeroGuideKindRefusal, logOnExtentRefusal, boundsFitACount, countBoundsRefusal as countBoundsSentence, histogramCountLogRefusal, countOffAxisRefusal as countOffAxisSentence, scaleKindOf, needsANumberRefusal, type ResolvedChannel } from 'vizfootprint/def';
 import { boundField } from '../charts/binding.js';
+import { hoverPort, rowIdOf } from '../charts/hover/index.js';
 import type { MarkDraw } from './markDraw.js';
 import { num, edge } from './rowValues.js';
 import { barMark, type BarRendererOptions } from './barMark.js';
@@ -143,6 +146,7 @@ function viewDraw(state: RenderState, handshake: HostHandshake, domain: ChartDom
     rows: state.rows,
     encodings: state.encodings,
     selection: state.selection,
+    hover: state.hover,
     width: state.size.width,
     height: state.size.height,
     callbacks: handshake.callbacks,
@@ -245,6 +249,8 @@ function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Element {
     y: num(r[y]),
     category: color !== undefined ? String(r[color]) : undefined,
     row: r,
+    // the row's own id, never the index fallback above: an index is no row id a host holds (`../charts/hover`)
+    rowIds: [rowIdOf(r[idField])],
   }));
   return (
     <VizScatter
@@ -254,6 +260,7 @@ function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Element {
       xField={x}
       yField={y}
       selection={d.selection}
+      hover={hoverPort(d.hover, d.callbacks.hover)}
       colorOf={options.colorOf}
       width={d.width}
       height={d.height}
@@ -269,7 +276,10 @@ function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Element {
 
 // ── line ───────────────────────────────────────────────────────────────────────
 
-export interface LineRendererOptions extends Pick<VizLineProps, 'colorOf' | 'dots' | 'legend' | 'selectSeries' | 'endLabels'>, WarningPlacementOption {}
+export interface LineRendererOptions extends Pick<VizLineProps, 'colorOf' | 'dots' | 'legend' | 'selectSeries' | 'endLabels'>, WarningPlacementOption {
+  /** The row field carrying a row's id, which a point and its series say on the `hover` verb and are drawn hovered by. Default `'id'`. */
+  readonly idField?: string;
+}
 
 /**
  * Time brush on x · axis re-encode requests. The HOST passes rows already
@@ -343,7 +353,7 @@ export function lineRenderer(options: LineRendererOptions = {}): Renderer {
  */
 function lineMark(d: MarkDraw, options: LineRendererOptions, input?: ReturnType<typeof lineData>): JSX.Element {
   const folded = sharedOn(d.frame, 'x');
-  const { dateField, valueField, data } = input ?? lineData(d, folded && kindOf(folded));
+  const { dateField, valueField, data } = input ?? lineData(d, folded && kindOf(folded), options.idField);
   return (
     <VizLine
       viewId={d.viewId}
@@ -357,6 +367,7 @@ function lineMark(d: MarkDraw, options: LineRendererOptions, input?: ReturnType<
       dateField={dateField}
       valueField={valueField}
       selection={d.selection}
+      hover={hoverPort(d.hover, d.callbacks.hover)}
       colorOf={options.colorOf}
       width={d.width}
       height={d.height}
@@ -1080,8 +1091,10 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
 export interface LayeredLayerSpec extends Pick<HistogramRendererOptions, 'highlightColor'>, Pick<ScatterRendererOptions, 'labelField' | 'brushAxis'>, Pick<LineRendererOptions, 'dots' | 'legend' | 'selectSeries' | 'endLabels'> {
   /** The def's `chartKind`. A kind no frame can draw (map, network, heatmap, table) is REFUSED in words, never dropped. */
   readonly kind: string;
-  /** point: the row field carrying a stable id. Default `'id'`. */
+  /** point · line: the row field carrying a stable STRING id (the id a mark says on the `hover` verb; a number is no id). Default `'id'`. */
   readonly idField?: string;
+  /** bar · histogram: the row field listing the rows each mark counts (string ids; any other entry is a row with no id), for the `hover` verb and `RenderState.hover`. Default `'rowIds'`. */
+  readonly rowIdsField?: string;
   /** bar · histogram: the row field carrying the host-aggregated count. Default `'count'`. */
   readonly countField?: string;
   /** bar · histogram: the row field carrying the host-aggregated HIGHLIGHTED count (the part of each mark a highlight keeps). */
@@ -2131,7 +2144,7 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
             const selection = f.layer.selection ?? state.selection;
             const callbacks = handshake.layers?.[f.layer.layerId] ?? handshake.callbacks;
             // Use this layer's bound scale, typed data and address for both its key and marks.
-            const input = f.kind === 'line' ? lineData({ ...f.layer, domain }, xBinding(f, frame)?.scale) : undefined;
+            const input = f.kind === 'line' ? lineData({ ...f.layer, domain }, xBinding(f, frame)?.scale, f.spec.idField) : undefined;
             let seriesKey: FrameSeriesKey | undefined;
             if (input && f.spec.legend && f.spec.legend.length > 0) {
               const key = framedLineKey(input.data, f.spec.legend, f.spec.colorOf);
@@ -2153,6 +2166,8 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
                   encodings: f.layer.encodings,
                   // the fold at THIS layer's address (1.8); the frame's one fold where the host pushed none (1.7)
                   selection,
+                  // the frame has ONE hover; each layer's marks read it by their own row ids
+                  hover: state.hover,
                   width: draw.width,
                   height: draw.height,
                   // the LAYER speaks whenever it has a bundle; with none the view speaks and the address is lost, not the gesture

@@ -119,7 +119,7 @@ export const TABLE: readonly Row[] = [
     na(BY_CONTRACT, 'nothing in the log, the stores or the path events; opt-in journal: nothing'),
     na(BY_CONTRACT, 'acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: hover'),
     na(BY_CONTRACT, 'no sequence of the port\'s tools reaches it: pointing is not an act a tool can make'),
-    na(BY_CONTRACT, 'no tool call to show; a pointer over a mark: the chart calls hover 0 times and it emits nothing')),
+    na(BY_CONTRACT, 'no tool call to show; a pointer over a mark: the chart calls hover once and it emits nothing')),
   row('export-rows', 'Export the selected rows as files',
     no('new', 'nothing in the log, the stores or the path events; opt-in journal: nothing'),
     no('new', 'acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: export'),

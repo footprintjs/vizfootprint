@@ -155,12 +155,13 @@ import { announce } from '../primitives/announce.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { EncodingPicker } from './EncodingPicker.js';
+import { hoverAttrs, hoverClass, hoverWords, markHover, namedWithHover, useHoverVoice, type HoverPort, type HoverRows } from './hover/index.js';
 import { lineCompat } from './lineCompat.js';
 export { lineCompat } from './lineCompat.js';
 import { lineDateOrder, dateOrderNote, dateOrderLayout, DateOrderNotes, DateOrderRefusal, type DateOrderReading } from '../dateOrder/index.js';
 
 /** A point on a RUN of dates. */
-export interface DatedLinePoint extends LineSeriesPoint {
+export interface DatedLinePoint extends LineSeriesPoint, HoverRows {
   /** Original date text; positions use instants, recorded intervals compare the text. */
   readonly date: string;
   /** Original row cell when an adapter made the display string. Presence preserves unknown/non-string evidence; absent means date itself is the original string. */
@@ -174,7 +175,7 @@ export interface DatedLinePoint extends LineSeriesPoint {
  * of the x COLUMN, not of the mark — the same line, the same series, the same
  * mean per bucket and the same y; only WHERE a bucket sits differs.
  */
-export interface BandLinePoint extends LineSeriesPoint {
+export interface BandLinePoint extends LineSeriesPoint, HoverRows {
   /** The category whose slot this point sits in (the band's label). */
   readonly category: string;
   /**
@@ -199,7 +200,7 @@ export interface BandLinePoint extends LineSeriesPoint {
  * and `Date.parse('13')` answers nothing at all), so the two runs cannot share
  * one key.
  */
-export interface NumericLinePoint extends LineSeriesPoint {
+export interface NumericLinePoint extends LineSeriesPoint, HoverRows {
   /** Where this point sits on the axis — the x column's own number. */
   readonly at: number;
   readonly value: number;
@@ -268,6 +269,8 @@ export interface VizLineProps extends LineDotOptions {
    * law.
    */
   readonly selection?: RenderSelection;
+  /** The host's hover and the `hover` verb (`./hover`): a point any of whose rows is hovered wears the outline, and a series' path is widened when any of its rows is; the pointer over a point says its rows, over a path (or focus on a series) the series' rows. */
+  readonly hover?: HoverPort;
   /**
    * Columns the x picker may treat as date-capable even when their REPORTED
    * type is not `'date'` (providers type ISO-8601 strings as `'string'` —
@@ -436,6 +439,8 @@ interface XPosition {
 interface SeriesPoint extends XPosition {
   readonly mean: number;
   readonly n: number;
+  /** The rows this mean is taken over, one entry per row that listed its id (`./hover`); `n` counts them all. */
+  readonly ids: readonly (string | undefined)[];
 }
 
 interface SeriesGeom {
@@ -457,8 +462,8 @@ function bandOf(given: readonly string[] | undefined, data: readonly LinePoint[]
 }
 
 /** Sum and count per (series, x key), series and keys both in first-seen order. */
-function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<string, { sum: number; n: number }>> {
-  const bySeries = new Map<string | undefined, Map<string, { sum: number; n: number }>>();
+function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<string, { sum: number; n: number; ids: (string | undefined)[] }>> {
+  const bySeries = new Map<string | undefined, Map<string, { sum: number; n: number; ids: (string | undefined)[] }>>();
   for (const p of data) {
     let buckets = bySeries.get(p.series);
     if (!buckets) {
@@ -470,8 +475,9 @@ function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<stri
     if (b) {
       b.sum += p.value;
       b.n += 1;
+      b.ids.push(...(p.rowIds ?? []));
     } else {
-      buckets.set(key, { sum: p.value, n: 1 });
+      buckets.set(key, { sum: p.value, n: 1, ids: [...(p.rowIds ?? [])] });
     }
   }
   return bySeries;
@@ -485,7 +491,7 @@ function seriesOf(data: readonly LinePoint[], positions: readonly XPosition[]): 
       .filter((pos) => buckets.has(pos.key))
       .map((pos) => {
         const b = buckets.get(pos.key)!;
-        return { key: pos.key, at: pos.at, mean: b.sum / b.n, n: b.n };
+        return { key: pos.key, at: pos.at, mean: b.sum / b.n, n: b.n, ids: b.ids };
       }),
   }));
 }
@@ -726,6 +732,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // With no `selection` it is the empty keep-set, so `markClass` returns '' and a run is untouched.
   const seriesField = props.selectSeries ? encoding.color : undefined;
   const controls = useSeriesControls(seriesField, data, props.selection, onEmit);
+  const voice = useHoverVoice(props.hover);
   const frameLegend = useContext(FrameLegendActions);
   const inlineActions = props.selectSeries && names.length > 0 ? controls.legendActions(names) : undefined;
   const keyActions = frameLegend ?? inlineActions;
@@ -928,21 +935,30 @@ export function VizLine(props: VizLineProps): JSX.Element {
           const { runs } = s;
           const paths = runs.filter(run => run.length > 1);
           const markers = markerPoints(props.dots, s.points, runs);
+          // the series' rows as it draws them, under the host's hover (`./hover`, the one rule)
+          const line = markHover(props.hover, s.points.flatMap((p) => p.ids), s.points.reduce((n, p) => n + p.n, 0));
+          const lineSaid = hoverWords(line);
           return (
-            <g key={s.name ?? '__single__'} className="vzf-line-series" {...controls.group(s.name, paths.length > 0 || markers.length > 0, keyActions)}>
+            <g key={s.name ?? '__single__'} className="vzf-line-series" {...namedWithHover(controls.group(s.name, paths.length > 0 || markers.length > 0, keyActions), line)} {...voice.focus(line, JSON.stringify(['series', s.name ?? null]))}>
               {paths.map((segment) => (
                   <path
                     key={`seg${segment[0]!.key}`}
-                    className="vzf-line-path"
+                    className={`vzf-line-path${hoverClass(line)}`}
+                    {...hoverAttrs(line)}
+                    {...voice.pointer(line, JSON.stringify(['series', s.name ?? null]))}
                     d={segment.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.at)},${y(p.mean)}`).join(' ')}
                     stroke={seriesColor(s.name)}
-                  />
+                  >{lineSaid === undefined ? null : <title>{`${s.name ?? yLabel} · ${lineSaid}`}</title>}</path>
                 ))}
-              {markers.map((p) => (
-                <circle key={p.key} className={`vzf-line-dot${outlineOf(p)}`} cx={xOf(p.at)} cy={y(p.mean)} r={3.5} fill={seriesColor(s.name)}>
-                  <title>{`${nameOf(p.key)}${s.name ? ' · ' + s.name : ''} · mean ${yLabel} ${Math.round(p.mean * 100) / 100} (${p.n} row${p.n === 1 ? '' : 's'})`}</title>
-                </circle>
-              ))}
+              {markers.map((p) => {
+                const dot = markHover(props.hover, p.ids, p.n);
+                const said = hoverWords(dot);
+                return (
+                  <circle key={p.key} className={`vzf-line-dot${outlineOf(p)}${hoverClass(dot)}`} {...hoverAttrs(dot)} {...voice.pointer(dot, JSON.stringify(['dot', s.name ?? null, p.key]))} cx={xOf(p.at)} cy={y(p.mean)} r={3.5} fill={seriesColor(s.name)}>
+                    <title>{`${nameOf(p.key)}${s.name ? ' · ' + s.name : ''} · mean ${yLabel} ${Math.round(p.mean * 100) / 100} (${p.n} row${p.n === 1 ? '' : 's'})${said === undefined ? '' : ' · ' + said}`}</title>
+                  </circle>
+                );
+              })}
             </g>
           );
         })}

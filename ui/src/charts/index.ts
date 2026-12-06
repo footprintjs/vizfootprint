@@ -31,6 +31,11 @@ export type { EncodingPickerProps } from './EncodingPicker.js';
 // a host resolves it the same way the charts and the contract renderers do,
 // instead of writing a fourth copy of `encoding[channel] ?? fallback`.
 export { boundField } from './binding.js';
+// THE ONE hover rule — "is this mark hovered": a mark's row ids against the host's
+// `RenderState.hover`. Exported so a React caller hands a chart the same port the
+// contract renderers build (`hover={hoverPort(keys, onHover)}`).
+export { hoverPort } from './hover/index.js';
+export type { HoverPort, HoverRows } from './hover/index.js';
 // ChartFrame / AxisLabel / scales / defaultCompat moved to the public
 // primitives tier (../primitives) — re-exported from the package root there.
 export type { DateOrderReading, DateOrderNote } from '../dateOrder/index.js';

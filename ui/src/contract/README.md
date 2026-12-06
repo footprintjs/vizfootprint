@@ -240,18 +240,52 @@ which the session records whether or not a flag was set. `canHighlight` and
 absence is visible on screen rather than silent.
 
 **`hover` is the case that settles the rule.** It is declared on the callbacks,
-carried on `RenderState`, collected by the conformance kit — and no first-party
-renderer speaks it. That looked like a gap ("a host cannot ask who hovers"), and
-it is not one, because hover is the single verb on the rail that **records
-nothing**. This library deliberately does not log transient state; a hover is
-derived from a pointer, never from the trace, and it never lands a commit. So a
-renderer that never hovers loses nothing that a host needed to know in advance:
-push `state.hover` to everyone, and a renderer without a hover concept ignores
-it. There is no gap to file because there is no act to lose. The channel stays
-(it is the protocol's only home for a crosshair a host wants to coordinate, and
-the kit proves such a hover reaches the host and never reaches the trace) and
-carries no `canHover` — by decision, now written down where the next reader will
-find it.
+carried on `RenderState`, collected by the conformance kit — and only some
+first-party renderers speak it. That looks like a gap ("a host cannot ask who
+hovers"), and it is not one, because hover is the single verb on the rail that
+**records nothing**. This library deliberately does not log transient state; a
+hover is derived from a pointer, never from the trace, and it never lands a
+commit. So a renderer that never hovers loses nothing that a host needed to know
+in advance: push `state.hover` to everyone, and a renderer without a hover
+concept ignores it. There is no gap to file because there is no act to lose. The
+channel carries no `canHover` — by decision, now written down where the next
+reader will find it — and the kit proves a hover reaches the host and never
+reaches the trace.
+
+**The renderers that speak it.** The scatter, line, bar and histogram renderers
+speak `hover` both ways, through one owner (`../charts/hover`). Inbound, a mark
+any of whose rows is in `state.hover` wears an outline — solid only when every
+one of its rows is hovered, dashed when only some are — and an aggregate mark
+says how many in its accessible name (`select East (3) — 1 of 3 rows hovered`).
+The count is of ROWS: a row with no id is never hovered, so its mark stays
+partly hovered, and a bar or bin that counts more rows than it lists says only
+what its list shows (`at least 2 of 14 rows hovered`). A line's path is widened
+instead of outlined, and long-dashed too when only some of its rows are hovered;
+its title and its series button say how many. Outbound, the pointer entering a
+mark, or keyboard focus landing on a focusable one, says the mark's row ids.
+Leaving or blurring says what still has the pointer or focus, else `null`, and
+a chart whose hovered mark disappears in an update, or that is unmounted, says
+`null` once, so no hover is left standing. A touch pointer says nothing, and
+neither does the focus its tap lands, because the tap is already the selection.
+That is Vega-Lite's point selection on `pointerover` / `pointerout`, with
+WAI-ARIA's rule that focus reveals what the pointer does. A point or a line
+reads a row's id from `idField` (default `'id'`); a bar or a bin is
+host-aggregated, so the host lists its rows on `rowIdsField` (default
+`'rowIds'`), the same way it sends the count. An id is a string, compared as a
+selection compares a row's key (the cell itself, SameValueZero), so `1` and
+`'1'` are two rows; a host whose key column holds numbers sends string ids,
+such as the session's `rowIds`:
+
+```ts
+const rows = groups.map((g) => ({ region: g.region, count: g.rows.length, rowIds: g.rows.map((r) => r.id) }));
+bar.update({ rows, encodings: { category: 'region' }, selection, hover: ['r1'], theme, size });
+// the East bar: data-hovered="some", aria-label "select East (3) — 1 of 3 rows hovered"
+```
+
+A frame's layers all read the frame's one `hover`, and each layer speaks through
+its own bundle. The box plot, heatmap, table, map and network renderers do not
+speak it yet; the network's own hover brightens a node's neighbourhood and stays
+inside the chart.
 
 ## Law 3 — a visible act either reaches the record, or claims nothing
 

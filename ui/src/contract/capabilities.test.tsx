@@ -602,10 +602,10 @@ describe('bringing rows into view is a promise about the BOUND renderer (protoco
   });
 });
 
-// ── hover — declared, deliberately unspoken, and deliberately unflagged ───────
+// ── hover — declared, spoken by some, and deliberately unflagged ──────────────
 
 describe('hover is the channel that records nothing (so it carries no capability)', () => {
-  it('no first-party renderer speaks hover, and none claims a canHover flag', () => {
+  it('a renderer with no hover concept (the table) stays silent, and none claims a canHover flag', () => {
     const cbs = callbacks();
     const { el, m } = mounted(tableRenderer({ columns: ['id'] }), cbs);
     m.update(state([{ id: 'a' }]));
@@ -616,12 +616,14 @@ describe('hover is the channel that records nothing (so it carries no capability
     m.unmount();
   });
 
-  it('a host may push RenderState.hover at any renderer: it is accepted and ignored, never a crash and never a claim', () => {
+  it('a host may push RenderState.hover at any renderer: it is drawn as decoration or ignored, never a crash and never a claim', () => {
     const { el, m } = mounted(scatterRenderer());
     m.update({ ...state([{ id: 'a', x: 1, y: 2 }]), hover: ['a'] });
     expect(el.querySelectorAll('circle.vzf-dot')).toHaveLength(1);
+    expect(el.querySelectorAll('circle.vzf-dot[data-hovered="all"]')).toHaveLength(1);
     m.update({ ...state([{ id: 'a', x: 1, y: 2 }]), hover: null });
     expect(el.querySelectorAll('circle.vzf-dot')).toHaveLength(1);
+    expect(el.querySelectorAll('[data-hovered]')).toHaveLength(0);
     m.unmount();
   });
 });

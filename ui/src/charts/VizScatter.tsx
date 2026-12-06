@@ -40,8 +40,9 @@ import { useBrightPredicate, dimClass } from '../primitives/useSelection.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { EncodingPicker } from './EncodingPicker.js';
+import { hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort, type HoverRows } from './hover/index.js';
 
-export interface ScatterDatum {
+export interface ScatterDatum extends HoverRows {
   readonly id: string;
   readonly x: number;
   readonly y: number;
@@ -83,6 +84,8 @@ export interface VizScatterProps {
    * Build it with `selectionForView(state.selections, viewId, 'intersect', state.links, state.clearedSelections)` — the graph decides which clauses reach this view (a `highlight` edge dims, a `none` edge never arrives) and a cleared source is remembered per its edge; the two-argument form applies every clause and ignores both.
    */
   readonly selection?: RenderSelection;
+  /** The host's hover and the `hover` verb (`./hover`): a point whose row is hovered wears the outline; the pointer over a point says its row id. */
+  readonly hover?: HoverPort;
   readonly regression?: RegressionGeom | null;
   /** Columns offered by the encoding picker (from adapter state). */
   readonly columns?: readonly ColumnView[];
@@ -175,6 +178,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
 
   // the self-excluded crossfilter fold — recomputed only when the selection changes
   const keep = useBrightPredicate(selection);
+  const voice = useHoverVoice(props.hover);
 
   // which curve each axis is drawn on — `scaleFor` is the ONE owner of the answer (../primitives/scales.ts)
   const xKind = props.domain?.transform?.x;
@@ -323,12 +327,16 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         {drawable.map((d, i) => {
           const label = labels?.[i];
           const kept = label ? label.kept : keep && d.row ? keep(d.row) : true;
-          const title = `${d.id}${d.category ? ' · ' + d.category : ''} · ${xLabel} ${d.x} · ${yLabel} ${d.y}`;
+          const hovered = markHover(props.hover, d.rowIds);
+          const said = hoverWords(hovered);
+          const title = `${d.id}${d.category ? ' · ' + d.category : ''} · ${xLabel} ${d.x} · ${yLabel} ${d.y}${said === undefined ? '' : ' · ' + said}`;
           const name = label?.text === undefined ? undefined : label.text + ' · ' + title;
           return (
             <circle
               key={d.id}
-              className={`vzf-dot${dimClass(kept)}`}
+              className={`vzf-dot${dimClass(kept)}${hoverClass(hovered)}`}
+              {...hoverAttrs(hovered)}
+              {...voice.pointer(hovered, d.id)}
               role={name === undefined ? undefined : 'img'}
               aria-label={name}
               cx={x(d.x)}

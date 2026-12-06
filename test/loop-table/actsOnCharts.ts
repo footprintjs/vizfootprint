@@ -167,7 +167,7 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
         fireEvent.pointerMove(dot, { clientX: 130, clientY: 240 });
         fireEvent.mouseOver(dot);
       });
-      return `a pointer over a mark: the chart calls hover ${String(point.hovers)} times and ${said(point)}`;
+      return `a pointer over a mark: the chart calls hover ${point.hovers === 1 ? 'once' : `${String(point.hovers)} times`} and ${said(point)}`;
     },
     givesReason: false,
     tells: ['hover'],

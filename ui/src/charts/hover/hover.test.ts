@@ -1,0 +1,107 @@
+/**
+ * The one owner of "is this mark hovered", table by table. What a chart SAYS
+ * (`voice.ts`) is in `voice.test.tsx`; the renderers' own cases (both
+ * directions, every chart, the frame, the session) are in
+ * `../../contract/hover*.test.tsx`.
+ *
+ * | question                         | answer                                                                                 |
+ * |----------------------------------|----------------------------------------------------------------------------------------|
+ * | which cell is a row id           | a string, as it is; nothing else — `1` is never `'1'` (a selection's SameValueZero)     |
+ * | which rows an aggregate lists    | one entry per listed row, in the order sent; a non-string entry is a row with no id     |
+ * | the host sent `null` or `[]`     | nothing is hovered                                                                     |
+ * | a mark's hovered count           | its ROWS whose id the host hovers — two rows sharing an id are two                      |
+ * | a mark's row count               | the larger of the rows listed and the count it was drawn from — a count only when it is a whole number ≥ 0 (not NaN, Infinity, 2.5, -3) |
+ * | look                             | none / `all` (every row) / `some` (fewer, or a row with no id, or unlisted rows)        |
+ * | words                            | none / `hovered` / `all N rows hovered` / `K of N rows hovered` / `at least K of N …`    |
+ * | a name built elsewhere           | `… — <words>` when hovered and named; otherwise the props as they were                  |
+ */
+import { describe, expect, it, vi } from 'vitest';
+import { distinctIds, hoverAttrs, hoverClass, hoverPort, hoverWords, markHover, namedWithHover, rowIdOf, rowIdsOf } from './index.js';
+
+describe('row ids', () => {
+  it.each([
+    ['r1', 'r1'],
+    ['', ''],
+    // a number is never spelled into a string id: 1 and '1' stay two rows
+    [1, undefined],
+    [Number.NaN, undefined],
+    [true, undefined],
+    [null, undefined],
+    [undefined, undefined],
+    [{ id: 'r1' }, undefined],
+  ])('rowIdOf(%j) is %j', (cell, id) => {
+    expect(rowIdOf(cell)).toBe(id);
+  });
+
+  it.each([
+    [['r1', 'r2', 'r1', 3, null], ['r1', 'r2', 'r1', undefined, undefined]],
+    [[1, '1'], [undefined, '1']],
+    [[], []],
+    ['r1', []],
+    [undefined, []],
+    [{ 0: 'r1', length: 1 }, []],
+  ])('rowIdsOf(%j) is %j — one entry per row', (cell, ids) => {
+    expect(rowIdsOf(cell)).toEqual(ids);
+  });
+
+  it('distinctIds keeps the first of each and skips a missing one', () => {
+    expect(distinctIds(['b', undefined, 'a', 'b'])).toEqual(['b', 'a']);
+  });
+});
+
+describe('is this mark hovered', () => {
+  it.each([[null], [[]]] as const)('the host sent %j: nothing is hovered', (keys) => {
+    expect(hoverPort(keys).hovered).toBeNull();
+    expect(markHover(hoverPort(keys), ['r1'])).toEqual({ ids: ['r1'], hovered: 0, rows: 1, listed: true });
+  });
+
+  it('a port carries its voice only when it was given one', () => {
+    const say = vi.fn();
+    expect(hoverPort(['r1'], say)).toEqual({ hovered: new Set(['r1']), say });
+    expect(hoverPort(['r1'])).toEqual({ hovered: new Set(['r1']) });
+  });
+
+  it.each([
+    // [hovered keys, the mark's rows, its count, hovered, class, attribute, words]
+    [['r9'], ['r1'], 0, 0, '', {}, undefined],
+    [['r1'], ['r1'], 0, 1, ' vzf-hovered', { 'data-hovered': 'all' }, 'hovered'],
+    [['r1', 'r2', 'r3'], ['r1', 'r2', 'r3'], 3, 3, ' vzf-hovered', { 'data-hovered': 'all' }, 'all 3 rows hovered'],
+    [['r2'], ['r1', 'r2', 'r3'], 3, 1, ' vzf-hovered', { 'data-hovered': 'some' }, '1 of 3 rows hovered'],
+    // two rows that share an id are two rows
+    [['a'], ['a', 'a'], 0, 2, ' vzf-hovered', { 'data-hovered': 'all' }, 'all 2 rows hovered'],
+    [['a'], ['a', 'a', 'b'], 0, 2, ' vzf-hovered', { 'data-hovered': 'some' }, '2 of 3 rows hovered'],
+    // a row with no id can never be hovered, so its mark is never "all"
+    [['a', 'b'], ['a', 'b', undefined], 0, 2, ' vzf-hovered', { 'data-hovered': 'some' }, '2 of 3 rows hovered'],
+    // a bin of 14 rows that lists 2: it says only what its list shows
+    [['r1', 'r2'], ['r1', 'r2'], 14, 2, ' vzf-hovered', { 'data-hovered': 'some' }, 'at least 2 of 14 rows hovered'],
+    // a count that is not a count (not a whole number from zero up) is no count: the list alone speaks
+    [['r1', 'r2'], ['r1', 'r2', 'r3'], Number.NaN, 2, ' vzf-hovered', { 'data-hovered': 'some' }, '2 of 3 rows hovered'],
+    [['r1', 'r2'], ['r1', 'r2', 'r3'], Number.POSITIVE_INFINITY, 2, ' vzf-hovered', { 'data-hovered': 'some' }, '2 of 3 rows hovered'],
+    [['r1', 'r2'], ['r1', 'r2', 'r3'], 2.5, 2, ' vzf-hovered', { 'data-hovered': 'some' }, '2 of 3 rows hovered'],
+    [['r1', 'r2'], ['r1', 'r2'], 14.5, 2, ' vzf-hovered', { 'data-hovered': 'all' }, 'all 2 rows hovered'],
+    [['r1', 'r2'], ['r1', 'r2'], -3, 2, ' vzf-hovered', { 'data-hovered': 'all' }, 'all 2 rows hovered'],
+    // a count below the list is no smaller than the list
+    [['r1', 'r2'], ['r1', 'r2'], 1, 2, ' vzf-hovered', { 'data-hovered': 'all' }, 'all 2 rows hovered'],
+  ] as const)('hover %j over a mark of rows %j counting %i', (keys, rowIds, rows, count, cls, attrs, words) => {
+    const h = markHover(hoverPort(keys), rowIds, rows);
+    expect(h.hovered).toBe(count);
+    expect(hoverClass(h)).toBe(cls);
+    expect(hoverAttrs(h)).toEqual(attrs);
+    expect(hoverWords(h)).toBe(words);
+  });
+
+  it('no port and no rows are no hover', () => {
+    expect(markHover(undefined, ['r1'])).toEqual({ ids: ['r1'], hovered: 0, rows: 1, listed: true });
+    expect(markHover(hoverPort(['r1']))).toEqual({ ids: [], hovered: 0, rows: 0, listed: true });
+  });
+
+  it('a name built elsewhere gains the words only when it is hovered and named', () => {
+    const some = markHover(hoverPort(['a']), ['a', 'b']);
+    const none = markHover(hoverPort(['z']), ['a', 'b']);
+    const named = { role: 'button', 'aria-label': 'Select series x' };
+    expect(namedWithHover(named, some)).toEqual({ role: 'button', 'aria-label': 'Select series x — 1 of 2 rows hovered' });
+    expect(namedWithHover(named, none)).toBe(named);
+    expect(namedWithHover({ className: 'g' }, some)).toEqual({ className: 'g' });
+    expect(namedWithHover({ 'aria-label': 3 }, some)).toEqual({ 'aria-label': 3 });
+  });
+});
