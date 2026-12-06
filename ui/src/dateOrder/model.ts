@@ -1,6 +1,6 @@
 /**
  * Date-order presentation. The fold is authoritative even without a positive
- * witness; only a line's original row cells can supply the own-extent fallback.
+ * witness; only a layer that places its own date cells (a line) can supply the own-extent fallback.
  * No engine reads, parser, counter, cache or selection policy lives in this module.
  */
 import { dateOrderConflictOf, type DateOrderConflict, type ResolvedChannel } from 'vizfootprint/def';
@@ -34,19 +34,23 @@ export function dateOrderNote(reading: DateOrderReading | undefined | false, cha
     short: `${channel}: ${conflicted}/${compared} text ≠ time order`,
   };
 }
-/** Shared facts once per bound axis; independent line fallbacks name their layer. */
-export function frameDateOrderNotes(layers: readonly { readonly kind: string; readonly layer: RenderLayer }[], frame: Readonly<Record<string, ResolvedChannel>> | undefined): readonly DateOrderNote[] {
+/**
+ * Shared facts once per bound axis; independent own-cell fallbacks name their layer. `dateText` is the
+ * layer's adapter's fact (`LayerFacts.dateText`): it places its x column's own date strings and matches a
+ * selected range by text (a line) — asked of the adapter, never read off the kind's name.
+ */
+export function frameDateOrderNotes(layers: readonly { readonly dateText: boolean; readonly layer: RenderLayer }[], frame: Readonly<Record<string, ResolvedChannel>> | undefined): readonly DateOrderNote[] {
   const notes: DateOrderNote[] = [];
   for (const channel of ['x', 'y']) {
     const bound = layers.filter(({ layer }) => layer.encodings[channel] !== undefined);
     if (bound.length === 0) continue;
-    const note = dateOrderNote(foldedDateOrder(frame, channel, bound.length), channel, channel === 'x' && bound.some(({ kind }) => kind === 'line'));
+    const note = dateOrderNote(foldedDateOrder(frame, channel, bound.length), channel, channel === 'x' && bound.some(({ dateText }) => dateText));
     if (note) notes.push(note);
   }
   const x = frame?.['x'];
   if (foldedDateOrder(frame, 'x') === undefined && !(x?.mode === 'shared' && x.scale !== undefined)) {
-    for (const { kind, layer } of layers) {
-      if (kind !== 'line' || layer.encodings['x'] === undefined) continue;
+    for (const { dateText, layer } of layers) {
+      if (!dateText || layer.encodings['x'] === undefined) continue;
       // The same raw-cell discriminator that produces numeric line points: a mixed
       // bag with one number is drawn numerically, so its date-shaped subset is not a date axis.
       if (layer.rows.some(row => lineCellIsNumber(row[layer.encodings['x']!]))) continue;

@@ -24,7 +24,7 @@ import { createSessionView, sessionSource, viewFrameFor, type ViewFrameRequest }
 import { barRenderer, boxPlotRenderer, histogramRenderer, layeredRenderer, lineRenderer, scatterRenderer } from '../../contract/renderers.js';
 import { emptySelection } from '../../contract/selection.js';
 import { RENDERER_PROTOCOL_VERSION, type Renderer, type RenderRow, type ResolvedChannel } from '../../contract/types.js';
-import { VizFrame, framePad, framePlotBox, type VizFrameLayer } from '../VizFrame.js';
+import { VizFrame, framePad, framePlotBox, isFrameChartKind, type VizFrameLayer } from '../VizFrame.js';
 import { VizScatter } from '../VizScatter.js';
 import { VizBar } from '../VizBar.js';
 import type { WarningPlacement } from './WarningNotes.js';
@@ -87,7 +87,7 @@ describe('a frame', () => {
     expect(badge.className).toBe('vzf-warning-badge');
     expect(frame.querySelector('.vzf-frame-plot')!.previousElementSibling).toBe(badge);
     expect(frame.style.overflow).toBe('');
-    const plot = framePlotBox(framePad(layers.map(l => l.kind)), 260, 200);
+    const plot = framePlotBox(framePad(layers.map(l => l.kind).filter(isFrameChartKind)), 260, 200);
     expect([badge.style.left, badge.style.top, badge.style.width, badge.style.height]).toEqual(
       [plot.left, plot.top, plot.right - plot.left, plot.bottom - plot.top].map(n => `${String(n)}px`));
   });

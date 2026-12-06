@@ -1,0 +1,90 @@
+# `ui/src/contract/layers` — the layer port
+
+A frame (`layeredRenderer`) draws a definition's stack of layers over one plot box. Each layer is drawn through an **adapter**: one object per mark kind that answers what the frame asks about that kind and draws the layer into the SVG `<g>` the frame gives it.
+
+## Why
+
+A scientific figure needs marks the library does not have: a note on the chart, a sequence logo, a field's own glyph. Before this port the frame's kinds were a closed list, and the frame asked about each one with a `kind === '…'` test scattered through `renderers.tsx`. Now the frame asks the adapter, so a consumer's layer is asked exactly what the library's own five are asked, and adding a kind means writing an adapter, not editing the frame.
+
+The convention is Observable Plot's custom mark: a mark declares the channels it binds to the plot's scales, draws plain SVG, and is passed explicitly in the list a plot draws (`marks: [...]`), never registered. Here the declaration is `facts`, the drawing is `mount`, and the list is `adapters`.
+
+## The port
+
+```ts
+interface LayerAdapter<Spec> {
+  readonly kind: string;                                     // the definition's chartKind it draws
+  check(spec): { spec: Spec } | { refused: string };          // its options; a refusal is a sentence
+  facts(spec: Spec, rows, encodings): LayerFacts;             // what the frame asks about the layer
+  describe(spec: Spec, rows): string;                         // the layer in words: its mount's accessible name
+  mount(g: SVGGElement, draw: MarkDraw, spec: Spec, context: LayerContext): { update(draw): void; unmount(): void };
+  seriesKey?(spec: Spec, draw): FrameSeriesKey | undefined;   // names beside the plot (a line's legend)
+}
+interface LayerContext { report(warnings: readonly string[]): void } // the layer's warnings, into the frame's collection
+```
+
+- **Framework-free.** `mount` draws into the `<g>`, which spans the layer's box (its pad included) at one user unit per pixel. A consumer needs no React.
+- **`facts` answers every per-kind question**: the channels its axes are bound on, whether its x is a band, a run or its column's, whether its y is a count, its margin, its capabilities and emission kinds, which edge of a two-scale frame it may take, the scales its drag can be drawn over, where it draws a zero guide, whether its default legend sits in its own box, whether it reads its x column's dates as text (`dateText`: the frame's date-order note), and the sentences only its kind can say (a point on a band, a logarithmic y under a length, a box plot on a shared band). `facts` is asked with no rows when the frame states its capabilities at mount, so what a mark can do must not depend on its rows.
+- **Passed explicitly.** `layeredRenderer({ layers, adapters })`; the default list is `defaultLayerAdapters` (line, bar, point, histogram, boxplot). The first adapter whose `kind` a spec names draws it. A kind no adapter in the list draws is refused in words.
+- **Acts go through `draw.callbacks`**, the layer's own bundle, as for every mark: an adapter never writes the record.
+
+## Laws the frame enforces now
+
+On every adapter, the library's five included (`portLaws.test.tsx`):
+
+1. **A failure stays in its layer.** A throw from `check`, `facts`, `describe`, `seriesKey`, `mount` or `update` replaces that layer alone with one sentence (`layer "r" is not drawn: the ring adapter's mount threw "boom".`), in its own box and in the frame's warning collection; the renderer's `mount()` and `update()` never throw for it, and every other layer still draws. A failed `update` unmounts the adapter; a throw from `unmount` is swallowed, since the layer is already gone. With no layer left to draw, the frame is refused in the first one's sentence. A layer that failed claims no capability. (A `check` that RETURNS a refusal, a layer with no spec, and a kind no adapter draws still refuse the whole frame, as before: those are the stack's own mistakes, not one layer's.)
+2. **Warnings go through the collection.** A layer reports with `context.report(sentences)`; each call replaces the last, `[]` clears them. A library mark inside a frame reports through the collection's own context; mounted through the port with no React around it, its notes go to `context.report` and are never drawn inside its box.
+3. **A layer in words.** `describe` is required; the frame names the layer's mount with it (`role="group"`, `aria-label`). An empty, blank or non-string answer refuses that layer. The library's five draw inline, where their charts already carry their own names; their `describe` says their rows (`a line over 12 rows`, `3 bars`).
+4. **Scale contributions.** The channel `facts.channels` names for an axis is the one the layer binds for it. Only where the layer binds none of that axis's own channels (`x` or `category` on x, `y` on y) may it name one of them unbound, which leaves it without that axis (a line drawn with no x, a count whose y is its own). A channel it does not bind while it binds another for that axis (`category` named, `x` bound), or a name of its own, refuses that layer alone, so it can never take an axis away from the other layers. `facts` is handed the layer's bindings for this: the library's bar names `category`, or `x` where the layer binds that (`barMark.tsx` · `barSlotChannel`, which the bar also draws its slots from).
+
+The frame never asks a kind's name for a decision: the y-target check reads `facts.countY`, the date-order note reads `facts.dateText`, so a consumer's adapter named `bar` or `line` gets none of their behaviour. (The definition door's own laws still name kinds: which kinds may own a y target, for one.)
+
+## Laws the conformance checker will add (not built)
+
+A public check any adapter can run outside a frame: `facts` asked with and without rows gives the same capabilities; every field of `facts` is present and well-typed (a missing `pad` is today refused by `VizFrame`, for the whole frame); `mount` → `update` → `unmount` leaves the `<g>` empty and writes nothing outside it; gestures emit only the declared `emissionKinds`; the accessible name says what is drawn; markup is deterministic for a given draw.
+
+## One bridge, both ways (`bridge.tsx`)
+
+The library's five kinds keep their React marks (`barMark`, `lineMark`, …) behind one bridge, `reactLayer`, which decides the path, and never creates or unmounts a React root while React is rendering:
+
+- A frame drawing a bridged adapter renders its mark **inline**, in the frame's own tree, so its markup is byte-identical to 4.10.0 (`markup.test.tsx` holds the fingerprints captured before the port). The mark is found by the adapter's `mount` function, so `{ ...lineLayer, kind: 'myline' }` is drawn inline too.
+- A bridged `mount` called by a React frame (a consumer's adapter that wraps it) renders through the frame's **portal** into the `<g>`.
+- A bridged `mount` called with no React around it renders into the `<g>` through a **React root of its own**, synchronously, and reports its notes through `context.report`.
+
+Any other adapter is mounted into its `<g>` in a layout effect, once, updated with each draw, and unmounted with the frame.
+
+## Example
+
+A dot layer in plain DOM, beside the library's own kinds:
+
+```ts
+import { defaultLayerAdapters, layeredRenderer, type LayerAdapter } from 'vizfootprint-ui';
+
+const dots: LayerAdapter<{ radius: number }> = {
+  kind: 'dot',
+  check: () => ({ spec: { radius: 3 } }),
+  facts: () => ({
+    channels: { x: 'x', y: 'y' }, x: 'column', countY: false, pad: { l: 30, r: 10, t: 10, b: 30 },
+    brush: false, point: true, highlight: false, emissionKinds: ['point'], ySide: 'either',
+    brushScales: [], zeroGuideChannels: [], legendInBox: false, dateText: false, refusals: {},
+  }),
+  describe: (_spec, rows) => `${rows.length} dots`,
+  mount(g, draw, spec, context) {
+    const paint = (d) => {
+      /* one <circle> per d.rows entry, placed on d.domain.x and d.domain.y */
+      // a warning goes to the frame's list, never into the picture; [] clears it
+      const hidden = d.rows.filter((row) => typeof row.y !== 'number').length;
+      context.report(hidden > 0 ? [`${hidden} dots have no number for y and are not drawn.`] : []);
+    };
+    paint(draw);
+    return { update: paint, unmount: () => g.replaceChildren() };
+  },
+};
+
+layeredRenderer({ layers: { trend: { kind: 'line' }, samples: { kind: 'dot' } }, adapters: [...defaultLayerAdapters, dots] });
+```
+
+`custom.test.tsx` draws this fixture alone, beside a line, and through `buildDashboard` → store → `frameFor`; `portLaws.test.tsx` holds a case for each law above.
+
+## Not in this folder yet
+
+The notes layer, grouped bars and overlaid histograms, the picture panel, and the public conformance check above are later steps of the figure design. A spec for a consumer's own adapter is typed as the library's spec bag today: build it as a value (`const samples = { kind: 'dot', radius: 4 }`) and read its own keys in `check`.

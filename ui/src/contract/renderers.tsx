@@ -67,37 +67,45 @@ import {
   type RendererCapabilities,
   type RenderEncodings,
   type RenderLayer,
-  type EmissionKind,
   type RendererCallbacks,
   type RenderRow,
   type RenderSelection,
   type RenderState,
 } from './types.js';
-import { frameDomains, firstScaleTakenRefusal, mayTakeFirstScale, drawsIntervalBrush, drawsZeroGuide, intervalGestureRefusal, zeroGuideKindRefusal, logOnExtentRefusal, boundsFitACount, countBoundsRefusal as countBoundsSentence, histogramCountLogRefusal, countOffAxisRefusal as countOffAxisSentence, scaleKindOf, needsANumberRefusal, type ResolvedChannel } from 'vizfootprint/def';
+import { frameDomains, firstScaleTakenRefusal, intervalGestureRefusal, zeroGuideKindRefusal, boundsFitACount, countBoundsRefusal as countBoundsSentence, countOffAxisRefusal as countOffAxisSentence, scaleKindOf, needsANumberRefusal, type ResolvedChannel } from 'vizfootprint/def';
 import { boundField } from '../charts/binding.js';
-import { hoverPort, rowIdOf } from '../charts/hover/index.js';
 import type { MarkDraw } from './markDraw.js';
 import { num, edge } from './rowValues.js';
 import { barMark, type BarRendererOptions } from './barMark.js';
+import { pointMark, type ScatterRendererOptions } from './pointMark.js';
+import { lineMark, type LineRendererOptions } from './lineMark.js';
+import { boxPlotMark, type BoxPlotRendererOptions } from './boxPlotMark.js';
+import { sharedOn, type SharedChannel } from './sharedChannel.js';
+import type { LayeredLayerSpec } from './layers/spec.js';
+import type { LayerAdapter, LayerFacts } from './layers/types.js';
+import { FailedLayer, layerElement } from './layers/bridge.js';
+import { attempt } from './layers/failure.js';
+import { frameLayers, type FailedLayer as UnframedLayer, type FramedLayer } from './layers/framed.js';
+import { frameCapabilities, layerNamer } from './layers/named.js';
+import { defaultLayerAdapters } from './layers/defaults.js';
+import { barLayer } from './layers/bar.js';
+import { boxPlotLayer } from './layers/boxplot.js';
+import { histogramLayer } from './layers/histogram.js';
+import { lineLayer } from './layers/line.js';
+import { pointLayer } from './layers/point.js';
 import { histogramMark, type HistogramRendererOptions } from './histogramMark.js';
 import { namedField } from '../charts/share/index.js';
-import { lineData } from './lineData.js';
-import { framedLineKey, type FrameSeriesKey } from '../charts/lineLegend/frameKey.js';
-import { lineSeriesControls } from '../charts/lineSelection/controls.js';
-import { foldedDateOrder, frameDateOrderNotes } from '../dateOrder/index.js';
+import { frameDateOrderNotes } from '../dateOrder/index.js';
 import { stackSpan } from '../frameSpan/index.js';
 import { bandOrder, countSpan, epochOf, type ChartDomain, type AxisSide, type ScaleKind } from '../primitives/scales.js';
 import { withYTarget } from '../primitives/yTarget.js';
 import { targetScaleRefusal } from './yTarget.js';
 import { ViewWarnings } from '../charts/frameWarnings/WarningList.js';
 import type { WarningPlacement, WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
-import { VizFrame, COUNT_KINDS, FRAME_PADS, framePlotBox, isFrameChartKind, type FrameAxis, type FrameChartKind } from '../charts/VizFrame.js';
-import { VizScatter, type VizScatterProps } from '../charts/VizScatter.js';
-import { VizLine, type VizLineProps } from '../charts/VizLine.js';
+import { VizFrame, framePlotBox, type FrameAxis, type VizFrameLayer } from '../charts/VizFrame.js';
 import { VizMap, type GeoFeatureCollection } from '../charts/VizMap.js';
 import { VizTable, type TableRow } from '../charts/VizTable.js';
 import { VizHeatmap } from '../charts/VizHeatmap.js';
-import { VizBoxPlot } from '../charts/VizBoxPlot.js';
 import { VizNetwork, type NetworkEdge, type NetworkNode, type NetworkWalkQuestion, type VizNetworkProps } from '../charts/VizNetwork.js';
 
 /** The bridge spec: declared capabilities + a pure state→element function. */
@@ -188,19 +196,21 @@ function viewDraw(state: RenderState, handshake: HostHandshake, domain: ChartDom
  * run, two bands, two scales, a count beside a line) or a layer's place in a
  * shared box (a split line with its default legend), and a view alone has neither.
  */
-function plainView(state: RenderState, handshake: HostHandshake, kind: FrameChartKind, mark: (draw: MarkDraw) => JSX.Element, placement?: WarningPlacement): JSX.Element {
+function plainView(state: RenderState, handshake: HostHandshake, adapter: LayerAdapter<LayeredLayerSpec>, mark: (draw: MarkDraw) => JSX.Element, placement?: WarningPlacement): JSX.Element {
+  // the view as the one layer it is, asked the stack's questions through its kind's adapter. Its table is
+  // not known at this door and no question asked here reads it.
+  const spec = { kind: adapter.kind };
+  const self: FramedLayer = { layer: { layerId: handshake.viewId, table: '', rows: state.rows, encodings: state.encodings }, kind: adapter.kind, spec, adapter, facts: adapter.facts(spec, state.rows, state.encodings), description: adapter.describe(spec, state.rows) };
   // the view's warnings go to the one collection, like a frame's: never drawn over its plot or axes. A list
   // takes its room from the chart's height, so the view stays inside the size its host gave it
   const collected = (domain: ChartDomain): JSX.Element => (
     <ViewWarnings viewId={handshake.viewId} width={state.size.width} height={state.size.height} placement={placement}
-      plot={framePlotBox(FRAME_PADS[kind], state.size.width, state.size.height)}>
+      plot={framePlotBox(self.facts.pad, state.size.width, state.size.height)}>
       {(height) => mark(viewDraw(height === state.size.height ? state : { ...state, size: { ...state.size, height } }, handshake, domain))}
     </ViewWarnings>
   );
-  const declared = AXES.some((axis) => state.encodings[AXIS_CHANNELS[kind][axis]] !== undefined && state.frame?.[AXIS_CHANNELS[kind][axis]] !== undefined);
+  const declared = AXES.some((axis) => state.encodings[self.facts.channels[axis]] !== undefined && state.frame?.[self.facts.channels[axis]] !== undefined);
   if (!declared) return collected({});
-  // the view as the one layer it is. Its table is not known at this door and no question asked here reads it.
-  const self: FramedLayer = { layer: { layerId: handshake.viewId, table: '', rows: state.rows, encodings: state.encodings }, kind, spec: { kind } };
   const named = (): string => `view "${handshake.viewId}"`;
   const boundY = state.encodings.y === undefined ? undefined : state.frame?.y;
   const refused = layerRefusal([self], state.frame, boundY, named, '');
@@ -212,13 +222,7 @@ function plainView(state: RenderState, handshake: HostHandshake, kind: FrameChar
 
 // ── scatter ────────────────────────────────────────────────────────────────────
 
-export interface ScatterRendererOptions extends Pick<VizScatterProps, 'brushAxis'>, WarningPlacementOption {
-  /** Source field containing the optional visible and accessible point name. */
-  readonly labelField?: string;
-  /** The row field carrying a stable point id. Default `'id'`. */
-  readonly idField?: string;
-  readonly colorOf?: (category: string | undefined) => string;
-}
+export type { ScatterRendererOptions } from './pointMark.js';
 
 /** Interval brush on the configured axis · dims under the non-self clauses · axis re-encode requests. */
 export function scatterRenderer(options: ScatterRendererOptions = {}): Renderer {
@@ -232,54 +236,14 @@ export function scatterRenderer(options: ScatterRendererOptions = {}): Renderer 
       emissionKinds: ['interval'],
     },
     render(state, handshake) {
-      return plainView(state, handshake, 'point', (draw) => pointMark(draw, options), options.warningPlacement);
+      return plainView(state, handshake, pointLayer, (draw) => pointMark(draw, options), options.warningPlacement);
     },
   });
 }
 
-/** One layer (or one view) of points. */
-function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Element {
-  const x = boundField(d.encodings, 'x', 'x');
-  const y = boundField(d.encodings, 'y', 'y');
-  const color = d.encodings['color'];
-  const idField = options.idField ?? 'id';
-  const data = d.rows.map((r, i) => ({
-    id: String(r[idField] ?? i),
-    x: num(r[x]),
-    y: num(r[y]),
-    category: color !== undefined ? String(r[color]) : undefined,
-    row: r,
-    // the row's own id, never the index fallback above: an index is no row id a host holds (`../charts/hover`)
-    rowIds: [rowIdOf(r[idField])],
-  }));
-  return (
-    <VizScatter
-      viewId={d.viewId}
-      data={data}
-      labelField={options.labelField} brushAxis={options.brushAxis}
-      xField={x}
-      yField={y}
-      selection={d.selection}
-      hover={hoverPort(d.hover, d.callbacks.hover)}
-      colorOf={options.colorOf}
-      width={d.width}
-      height={d.height}
-      domain={d.domain}
-      axes={d.axes}
-      {...(d.axisSide === undefined ? {} : { axisSide: d.axisSide })}
-      {...(d.scaleHue === undefined ? {} : { scaleHue: d.scaleHue })}
-      onEmit={d.callbacks.emit}
-      onReencodeRequest={d.callbacks.reencodeRequest}
-    />
-  );
-}
-
 // ── line ───────────────────────────────────────────────────────────────────────
 
-export interface LineRendererOptions extends Pick<VizLineProps, 'colorOf' | 'dots' | 'legend' | 'selectSeries' | 'endLabels'>, WarningPlacementOption {
-  /** The row field carrying a row's id, which a point and its series say on the `hover` verb and are drawn hovered by. Default `'id'`. */
-  readonly idField?: string;
-}
+export type { LineRendererOptions } from './lineMark.js';
 
 /**
  * Time brush on x · axis re-encode requests. The HOST passes rows already
@@ -311,74 +275,9 @@ export function lineRenderer(options: LineRendererOptions = {}): Renderer {
       emissionKinds: ['interval', 'match', 'point'],
     },
     render(state, handshake) {
-      return plainView(state, handshake, 'line', (draw) => lineMark(draw, options), options.warningPlacement);
+      return plainView(state, handshake, lineLayer, (draw) => lineMark(draw, options), options.warningPlacement);
     },
   });
-}
-
-/**
- * One layer (or one view) of a line. Its points carry a NUMBER when the x
- * column holds one, a CATEGORY when the x column was folded as one — `domain.categories` when a multi-layer FRAME
- * merged a band order for the stack (`layerDomain` gives it exactly when the
- * column this layer binds to x was folded as categorical), or `d.frame`'s own
- * resolution of the `x` channel for a PLAIN view with no stack to merge one
- * from (`sharedOn` — the SAME test the layered path asks through
- * `xBinding`/`bandX`, so a line never answers "is my x a band" two ways) —
- * and a DATE otherwise: band versus run is the x column's, read off the fold,
- * never off a prop of the mark.
- *
- * THE THIRD ARM, AND THE DEFECT IT CLOSES (162 marks before a drag and 162
- * after, the refusal ledger climbing once per drag): every non-band row used
- * to become `{ date: String(value) }`, so a NUMBER reached the chart as a
- * date-shaped string — `Date.parse('107')` answers the year 0107 and
- * `Date.parse('13')` answers nothing at all — and the interval the drag landed
- * carried date-shaped strings a numeric column can never answer. A number on x
- * is now passed AS A NUMBER (`VizLine`'s `NumericLinePoint`) and the chart's
- * own one owner of "what kind is this axis" (`xKindOf`) does the deciding.
- * TWO READINGS OF THE EVIDENCE, in this order: the FOLD's answer when the host
- * folded one for the channel (`sharedOn(d.frame, 'x')?.scale`, whose one owner
- * is `frameScaleOf` — so a numeric column arriving as text is still a numeric
- * axis), and the row's OWN value type when it did not. This renderer decides
- * nothing about the axis; it hands the chart each row's quantity faithfully.
- *
- * THE BUG THE SECOND ARM FIXED: `viewDraw` builds no band order of its own
- * to merge (there is no stack), so a layerless view's `domain.categories` was
- * ALWAYS undefined (since `plainView` it is the fold's own list where the frame
- * holds one for x) — a line over a category the door had just accepted built
- * DATED points regardless, `Date.parse` could not place "flu" or "TX", and
- * every point was silently skipped. The door and the renderer agreeing is
- * exactly what this packet's law requires — pinned in `renderers.test.tsx`,
- * describe('lineRenderer — a layerless line over a category (packet V, the
- * blocking finding)').
- */
-function lineMark(d: MarkDraw, options: LineRendererOptions, input?: ReturnType<typeof lineData>): JSX.Element {
-  const folded = sharedOn(d.frame, 'x');
-  const { dateField, valueField, data } = input ?? lineData(d, folded && kindOf(folded), options.idField);
-  return (
-    <VizLine
-      viewId={d.viewId}
-      data={data}
-      dots={options.dots}
-      legend={options.legend}
-      selectSeries={options.selectSeries}
-      encoding={options.selectSeries ? d.encodings : undefined}
-      endLabels={options.endLabels}
-      dateOrder={d.dateOrderOnFrame ? false : foldedDateOrder(d.frame, 'x')}
-      dateField={dateField}
-      valueField={valueField}
-      selection={d.selection}
-      hover={hoverPort(d.hover, d.callbacks.hover)}
-      colorOf={options.colorOf}
-      width={d.width}
-      height={d.height}
-      domain={d.domain}
-      axes={d.axes}
-      {...(d.axisSide === undefined ? {} : { axisSide: d.axisSide })}
-      {...(d.scaleHue === undefined ? {} : { scaleHue: d.scaleHue })}
-      onEmit={d.callbacks.emit}
-      onReencodeRequest={d.callbacks.reencodeRequest}
-    />
-  );
 }
 
 // ── bar ────────────────────────────────────────────────────────────────────────
@@ -409,7 +308,7 @@ export function barRenderer(options: BarRendererOptions = {}): Renderer {
       emissionKinds: ['point', 'match'], // SET-1: shift-click adds to the view's own set
     },
     render(state, handshake) {
-      return plainView(state, handshake, 'bar', (draw) => barMark(draw, options), options.warningPlacement);
+      return plainView(state, handshake, barLayer, (draw) => barMark(draw, options), options.warningPlacement);
     },
   });
 }
@@ -499,7 +398,7 @@ export function histogramRenderer(options: HistogramRendererOptions = {}): Rende
       emissionKinds: ['interval'],
     },
     render(state, handshake) {
-      return plainView(state, handshake, 'histogram', (draw) => histogramMark(draw, options), options.warningPlacement);
+      return plainView(state, handshake, histogramLayer, (draw) => histogramMark(draw, options), options.warningPlacement);
     },
   });
 }
@@ -574,22 +473,7 @@ export function heatmapRenderer(options: HeatmapRendererOptions = {}): Renderer 
 
 // ── box plot ───────────────────────────────────────────────────────────────────
 
-export interface BoxPlotRendererOptions extends WarningPlacementOption {
-  /** The row field carrying the category label. Default `'category'`. */
-  readonly categoryField?: string;
-  /** The unit word for tooltips. Default `'rows'`. */
-  readonly countLabel?: string;
-}
-
-/** A summary field from a host row — numbers and ISO strings pass through, anything else is 0. */
-function stat(v: unknown): number | string {
-  return typeof v === 'number' || typeof v === 'string' ? v : 0;
-}
-
-/** A row's outliers array, defensively typed (a malformed host row degrades to none, never a crash). */
-function outliersOf(v: unknown): readonly (number | string)[] {
-  return Array.isArray(v) ? v.filter((o): o is number | string => typeof o === 'number' || typeof o === 'string') : [];
-}
+export type { BoxPlotRendererOptions } from './boxPlotMark.js';
 
 /**
  * Point select on the category (click-again clears) · axis re-encode
@@ -609,48 +493,9 @@ export function boxPlotRenderer(options: BoxPlotRendererOptions = {}): Renderer 
       emissionKinds: ['point'],
     },
     render(state, handshake) {
-      return plainView(state, handshake, 'boxplot', (draw) => boxPlotMark(draw, options), options.warningPlacement);
+      return plainView(state, handshake, boxPlotLayer, (draw) => boxPlotMark(draw, options), options.warningPlacement);
     },
   });
-}
-
-/** One layer (or one view) of host-summarized boxes. */
-function boxPlotMark(d: MarkDraw, options: BoxPlotRendererOptions): JSX.Element {
-  const xField = boundField(d.encodings, 'x', 'category');
-  const yField = boundField(d.encodings, 'y', 'value');
-  const categoryField = options.categoryField ?? 'category';
-  const countLabel = options.countLabel;
-  const data = d.rows.map((r) => ({
-    category: String(r[categoryField]),
-    // the clause carries the CELL, not the label (`BoxPlotDatum.cell` — the `BarDatum.cell` law on the
-    // band this mark stands on, through the same one owner)
-    cell: r[categoryField],
-    q1: stat(r['q1']),
-    median: stat(r['median']),
-    q3: stat(r['q3']),
-    whiskerLo: stat(r['whiskerLo']),
-    whiskerHi: stat(r['whiskerHi']),
-    outliers: outliersOf(r['outliers']),
-    count: typeof r['count'] === 'number' ? r['count'] : 0,
-  }));
-  return (
-    <VizBoxPlot
-      viewId={d.viewId}
-      data={data}
-      xField={xField}
-      yField={yField}
-      countLabel={countLabel}
-      selection={d.selection}
-      width={d.width}
-      height={d.height}
-      domain={d.domain}
-      // a histogram and a box plot take neither side of a two-scale frame (law 2, refused upstream by
-      // `stackRefusal`), so `'y'` never arrives here; `=== true` keeps the chart's boolean prop honest without a cast
-      axes={d.axes === true}
-      onEmit={d.callbacks.emit}
-      onReencodeRequest={d.callbacks.reencodeRequest}
-    />
-  );
 }
 
 // ── table ──────────────────────────────────────────────────────────────────────
@@ -1079,48 +924,22 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
 
 // ── the frame (R6 — the first GENERIC layered renderer) ───────────────────────
 
-/**
- * One layer's MARK, as the host names it. The contract carries rows, never
- * marks (`RenderLayer` has no `chartKind`), because a renderer is free to draw
- * rows however it likes — so a frame renderer, whose whole job is to draw the
- * def's stack, is told here which mark each layer is and which row fields that
- * mark reads. `kind` is the def's `LayerDecl.chartKind`; the field names are
- * the same defaults the single-mark renderers use, in one bag so a spec can be
- * handed straight to whichever mark the kind names.
- */
-export interface LayeredLayerSpec extends Pick<HistogramRendererOptions, 'highlightColor'>, Pick<ScatterRendererOptions, 'labelField' | 'brushAxis'>, Pick<LineRendererOptions, 'dots' | 'legend' | 'selectSeries' | 'endLabels'> {
-  /** The def's `chartKind`. A kind no frame can draw (map, network, heatmap, table) is REFUSED in words, never dropped. */
-  readonly kind: string;
-  /** point · line: the row field carrying a stable STRING id (the id a mark says on the `hover` verb; a number is no id). Default `'id'`. */
-  readonly idField?: string;
-  /** bar · histogram: the row field listing the rows each mark counts (string ids; any other entry is a row with no id), for the `hover` verb and `RenderState.hover`. Default `'rowIds'`. */
-  readonly rowIdsField?: string;
-  /** bar · histogram: the row field carrying the host-aggregated count. Default `'count'`. */
-  readonly countField?: string;
-  /** bar · histogram: the row field carrying the host-aggregated HIGHLIGHTED count (the part of each mark a highlight keeps). */
-  readonly highlightCountField?: string;
-  /** histogram: the row fields carrying the host-computed bucket edges. Default `'x0'`/`'x1'`. */
-  readonly x0Field?: string;
-  readonly x1Field?: string;
-  /** boxplot: the row field carrying the category label. Default `'category'`. */
-  readonly categoryField?: string;
-  /** histogram · boxplot: the unit word for tooltips. Default `'rows'`. */
-  readonly countLabel?: string;
-  /** The colour of one series/category. Takes `undefined` because a line's series and a point's category can both be absent. */
-  readonly colorOf?: (name: string | undefined) => string;
-}
+export type { LayeredLayerSpec } from './layers/spec.js';
 
 export interface LayeredRendererOptions extends WarningPlacementOption {
   /** Per layerId, its mark. A layer with no entry is REFUSED in words — a frame cannot guess what a table should be drawn as. */
   readonly layers?: Readonly<Record<string, LayeredLayerSpec>>;
+  /**
+   * The adapters this frame draws with (`./layers`): the first whose `kind` a spec names draws that
+   * layer, and a kind none of them draws is refused in words. Default: the library's five
+   * (`defaultLayerAdapters`). Passed explicitly, never registered: two frames may draw with two lists.
+   */
+  readonly adapters?: readonly LayerAdapter[];
   /** The merged x axis's label. Default: the field every layer binding that channel agrees on, or none. */
   readonly xLabel?: string;
   /** The merged y axis's label. Same default. */
   readonly yLabel?: string;
 }
-
-/** A channel the host folded a domain for — the only arm of `ResolvedChannel` that carries numbers. */
-type SharedChannel = Extract<ResolvedChannel, { readonly mode: 'shared' }>;
 
 /** The three kinds a shared channel folds as. */
 type ScaleOfColumn = ReturnType<typeof scaleKindOf>;
@@ -1136,43 +955,6 @@ type ScaleOfColumn = ReturnType<typeof scaleKindOf>;
  */
 const kindOf = scaleKindOf;
 
-/** One layer with the mark its spec names. */
-interface FramedLayer {
-  readonly layer: RenderLayer;
-  readonly kind: FrameChartKind;
-  readonly spec: LayeredLayerSpec;
-}
-
-/**
- * WHICH CHANNEL each mark's axes are bound on. A bar's x is its `category`
- * channel, not `x` — a bar is declared with `channels: ['category']` and
- * `barMark` reads that binding, so the frame must look for the bar's x
- * resolution under the same name the def wrote. `undefined` = this mark binds
- * no channel on that axis (a bar or a histogram whose y is a host-aggregated
- * COUNT, not a bound column), and then the frame gives it no domain there and
- * it keeps its own ceiling.
- */
-const AXIS_CHANNELS: Readonly<Record<FrameChartKind, { readonly x: string; readonly y: string }>> = Object.freeze({
-  line: { x: 'x', y: 'y' },
-  point: { x: 'x', y: 'y' },
-  histogram: { x: 'x', y: 'y' },
-  boxplot: { x: 'x', y: 'y' },
-  bar: { x: 'category', y: 'y' },
-});
-
-/**
- * BAND VERSUS RUN IS A PROPERTY OF THE X COLUMN, NOT OF THE MARK. Two marks
- * decide it by themselves — a bar and a box plot make slots of whatever they
- * are given, and a histogram's bins sit on a number — and the other two (a line,
- * a point) take it from the column they bind to x: categorical means a band,
- * a number or a date means a run. The column's kind is the FOLD's answer
- * (`frameScaleOf` in `src/encoding/frame.ts` is the one owner of "a string or a
- * boolean folds as categorical"; the frame carries it as `ResolvedChannel.scale`),
- * so the classification here never re-derives a type from the rows.
- */
-const BAND_MARKS: readonly FrameChartKind[] = ['bar', 'boxplot'];
-const RUN_MARKS: readonly FrameChartKind[] = ['histogram'];
-
 /**
  * What this layer binds to x — the column, and the scale the frame folded it as
  * (`undefined` where it folded none: independent, or not shared) — or nothing
@@ -1181,17 +963,27 @@ const RUN_MARKS: readonly FrameChartKind[] = ['histogram'];
  * this layer never declared.
  */
 function xBinding(f: FramedLayer, frame: Readonly<Record<string, ResolvedChannel>> | undefined): { readonly column: string; readonly scale: SharedChannel['scale'] | undefined } | undefined {
-  const channel = AXIS_CHANNELS[f.kind].x;
+  const channel = f.facts.channels.x;
   const column = f.layer.encodings[channel];
   if (column === undefined) return undefined;
   const resolved = frame?.[channel];
   return { column, scale: resolved !== undefined && resolved.mode === 'shared' ? kindOf(resolved) : undefined };
 }
 
-/** Is this layer's x a band? Its mark's answer where the mark has one; the x column's otherwise. */
+/**
+ * IS THIS LAYER'S x A BAND? Band versus run is a property of the x COLUMN, not
+ * of the mark — except for the marks that decide it by themselves: a bar and a
+ * box plot make slots of whatever they are given, and a histogram's bins sit
+ * on a number (`LayerFacts.x`). A line and a point take it from the column they
+ * bind to x: categorical means a band, a number or a date means a run. The
+ * column's kind is the FOLD's answer (`frameScaleOf` in `src/encoding/frame.ts`
+ * is the one owner of "a string or a boolean folds as categorical"; the frame
+ * carries it as `ResolvedChannel.scale`), so this never re-derives a type from
+ * the rows.
+ */
 function bandX(f: FramedLayer, frame: Readonly<Record<string, ResolvedChannel>> | undefined): boolean {
-  if (BAND_MARKS.includes(f.kind)) return true;
-  if (RUN_MARKS.includes(f.kind)) return false;
+  if (f.facts.x === 'band') return true;
+  if (f.facts.x !== 'column') return false;
   return xBinding(f, frame)?.scale === 'categorical';
 }
 
@@ -1204,74 +996,10 @@ const SCALE_TYPE_WORDS: Readonly<Record<ScaleOfColumn, string>> = Object.freeze(
 
 /** Why this layer's x is a run, naming the column and its type — or the fact that the frame folded nothing for it. */
 function runXWords(f: FramedLayer, frame: Readonly<Record<string, ResolvedChannel>> | undefined): string {
-  if (f.kind === 'histogram') return 'its bins sit on a number';
+  if (typeof f.facts.x === 'object') return f.facts.x.run;
   const x = xBinding(f, frame);
   if (x === undefined) return 'it binds no column to x';
   return x.scale === undefined ? `column "${x.column}" was not folded on this frame` : `column "${x.column}" is ${SCALE_TYPE_WORDS[x.scale]}`;
-}
-
-/**
- * WHAT EACH FRAMED MARK REALLY DOES — the same claims its own single-mark
- * renderer makes, so a frame's capabilities are the UNION of the marks it was
- * told to draw and never a claim about one it does not draw. A frame of bars
- * does not brush; a frame with a line in it does.
- *
- * The capability-honesty law of this file, one level up: a capability is a
- * promise about the BOUND renderer. A bar's and a histogram's highlight is the
- * one that is also a promise about the SPEC — each can only draw the
- * highlighted PART its host aggregated, so it stays false until
- * `highlightCountField` names a field, exactly as in `barRenderer`.
- */
-const MARK_CAPABILITIES: Readonly<Record<FrameChartKind, { readonly brush: boolean; readonly point: boolean; readonly highlight: boolean; readonly kinds: readonly EmissionKind[] }>> = Object.freeze({
-  // a line's drag lands an interval over a run and a MATCH over a band (law 13), and its TAP on a band
-  // lands the POINT that makes a 5px slot reachable — all three, because the frame's own x may be either
-  line: { brush: true, point: true, highlight: false, kinds: ['interval', 'match', 'point'] },
-  point: { brush: true, point: false, highlight: true, kinds: ['interval'] },
-  bar: { brush: false, point: true, highlight: false, kinds: ['point', 'match'] },
-  histogram: { brush: true, point: false, highlight: false, kinds: ['interval'] },
-  boxplot: { brush: false, point: true, highlight: false, kinds: ['point'] },
-});
-
-/** The framed marks a host named, with their specs — the only marks the capabilities may speak for. */
-function namedMarks(options: LayeredRendererOptions): readonly { readonly kind: FrameChartKind; readonly spec: LayeredLayerSpec }[] {
-  const out: { kind: FrameChartKind; spec: LayeredLayerSpec }[] = [];
-  for (const spec of Object.values(options.layers ?? {})) if (isFrameChartKind(spec.kind)) out.push({ kind: spec.kind, spec });
-  return out;
-}
-
-/** A frame's capabilities: the union of the marks it draws, computed at MOUNT off the specs — never asserted. */
-function frameCapabilities(options: LayeredRendererOptions): RendererCapabilities {
-  const marks = namedMarks(options);
-  return {
-    canBrush: marks.some((m) => MARK_CAPABILITIES[m.kind].brush),
-    canPointSelect: marks.some((m) => MARK_CAPABILITIES[m.kind].point),
-    canHighlight: marks.some(({ kind, spec }) => {
-      if (kind === 'bar' || kind === 'histogram') return namedField(spec.highlightCountField) !== undefined;
-      if (kind === 'line') return spec.selectSeries === true;
-      return MARK_CAPABILITIES[kind].highlight;
-    }),
-    canReencode: false, // the merged guide's labels are TEXT: a click would have to ask WHICH layer to re-encode
-    canPanZoom: false,
-    // which layer emits which kind is the layer's own business, and the host reads it off the commit's address
-    emissionKinds: [...new Set(marks.flatMap((m) => MARK_CAPABILITIES[m.kind].kinds))],
-    canLayer: true,
-  };
-}
-
-/** Every layer with the mark its spec names, or the SENTENCE the first layer that cannot be framed gets. */
-function framedLayers(layers: readonly RenderLayer[], options: LayeredRendererOptions): readonly FramedLayer[] | string {
-  const framed: FramedLayer[] = [];
-  for (const layer of layers) {
-    const spec = options.layers?.[layer.layerId];
-    if (spec === undefined) {
-      return `layer "${layer.layerId}": no mark was named for it — a frame draws what the def declared, so pass its chartKind in this renderer's \`layers\` option.`;
-    }
-    if (!isFrameChartKind(spec.kind)) {
-      return `layer "${layer.layerId}": a ${spec.kind} owns its own frame — a frame draws line, bar, point, histogram and boxplot marks. Draw it on a frame of its own.`;
-    }
-    framed.push({ layer, kind: spec.kind, spec });
-  }
-  return framed;
 }
 
 /**
@@ -1303,11 +1031,11 @@ function stackRefusal(framed: readonly FramedLayer[], frame: Readonly<Record<str
     if (bandsOf(sharedAxis(bands, frame, 'x')?.resolved) === undefined) {
       return `layers "${bands[0]!.layer.layerId}" and "${bands[1]!.layer.layerId}" both draw bands, and the frame folded no category list for them — each would order its slots by its own rows. Share their x channel as a categorical one, or give each a frame of its own.`;
     }
-    const box = bands.find((f) => f.kind === 'boxplot');
-    // A BOX PLOT ORDERS ITS SLOTS BY ITS OWN ROWS in this version (it reads no
-    // category list), so it cannot be the layer that lines up with another band.
-    if (box !== undefined) {
-      return `layer "${box.layer.layerId}" is a box plot on a shared band: a box plot orders its slots by its own rows in this version, so it cannot line up with layer "${bands.find((f) => f !== box)!.layer.layerId}". Give it a frame of its own.`;
+    // A MARK THAT ORDERS ITS SLOTS BY ITS OWN ROWS (a box plot reads no category list in this
+    // version) cannot be the layer that lines up with another band; its adapter says why
+    for (const f of bands) {
+      const said = f.facts.refusals.sharedBand;
+      if (said !== undefined) return said(`layer "${f.layer.layerId}"`, `layer "${bands.find((other) => other !== f)!.layer.layerId}"`);
     }
   }
   const line = colouredLineRefusal(framed);
@@ -1350,7 +1078,7 @@ function stackRefusal(framed: readonly FramedLayer[], frame: Readonly<Record<str
  * and layers a host builds by hand.
  */
 function countOffAxisRefusal(framed: readonly FramedLayer[], frame: Readonly<Record<string, ResolvedChannel>> | undefined): string | null {
-  const count = framed.find((f) => COUNT_KINDS.has(f.kind) && f.layer.encodings['y'] === undefined);
+  const count = framed.find((f) => f.facts.countY && f.layer.encodings['y'] === undefined);
   const reader = framed.find((f) => f.layer.encodings['y'] !== undefined);
   if (count === undefined || reader === undefined) return null;
   if (frame?.['y'] === undefined && frameGuide(frame) === 'merged') return null;
@@ -1377,12 +1105,13 @@ function countOffAxisRefusal(framed: readonly FramedLayer[], frame: Readonly<Rec
  * way out only a layer has: a frame of its own. A view alone already has one.
  */
 function layerRefusal(framed: readonly FramedLayer[], frame: Readonly<Record<string, ResolvedChannel>> | undefined, targetY: ResolvedChannel | undefined, named: Subject, apart: string): string | null {
-  const point = framed.find((f) => f.kind === 'point' && bandX(f, frame));
-  if (point !== undefined) {
-    // a point is on a band only because `xBinding` found its column folded as categories, so the binding is there
-    return `${named(point)} is a point on a band — column "${xBinding(point, frame)!.column}" is a category — and a point chart draws no band in this version. Draw it as a line${apart}.`;
+  for (const f of framed) {
+    // a mark that draws no band, on an x its column makes one: its adapter's own words (a point's)
+    const onBand = f.facts.refusals.onBand;
+    const x = f.facts.x === 'column' ? xBinding(f, frame) : undefined;
+    if (onBand !== undefined && x?.scale === 'categorical') return onBand(named(f), x.column, apart);
   }
-  return targetScaleRefusal(targetY, framed) ?? logExtentRefusal(framed, frame, named) ?? countBoundsRefusal(framed, frame, named) ?? numberSettingRefusal(framed, frame, named) ?? zeroGuideRefusal(framed, frame, named) ?? intervalBrushRefusal(framed, frame, named);
+  return targetScaleRefusal(targetY, framed.map((f) => ({ layer: f.layer, kind: f.kind, countY: f.facts.countY }))) ?? logExtentRefusal(framed, frame, named) ?? countBoundsRefusal(framed, frame, named) ?? numberSettingRefusal(framed, frame, named) ?? zeroGuideRefusal(framed, frame, named) ?? intervalBrushRefusal(framed, frame, named);
 }
 
 /**
@@ -1417,14 +1146,14 @@ function layerRefusal(framed: readonly FramedLayer[], frame: Readonly<Record<str
 function numberSettingRefusal(framed: readonly FramedLayer[], frame: Readonly<Record<string, ResolvedChannel>> | undefined, named: Subject): string | null {
   for (const f of framed) {
     for (const axis of AXES) {
-      const channel = AXIS_CHANNELS[f.kind][axis];
+      const channel = f.facts.channels[axis];
       const column = f.layer.encodings[channel];
       const shared = sharedOn(frame, channel);
       if (column === undefined || shared === undefined) continue;
       const setting = shared.transform === 'log' ? 'transform "log"' : shared.bounds !== undefined ? 'bounds' : shared.zero !== undefined ? 'zero' : shared.target !== undefined ? 'target' : undefined;
       if (setting === undefined) continue;
       // a band by the mark's nature, whatever the column: nothing to bind instead
-      if (axis === 'x' && BAND_MARKS.includes(f.kind)) return `${setting} needs a number axis — ${named(f)} binds ${channel} to "${column}", and a ${f.kind}'s ${channel} is a band. Drop it.`;
+      if (axis === 'x' && f.facts.x === 'band') return `${setting} needs a number axis — ${named(f)} binds ${channel} to "${column}", and a ${f.kind}'s ${channel} is a band. Drop it.`;
       if (kindOf(shared) === 'quantitative') continue;
       return `${needsANumberRefusal(setting, named(f), channel, column, `on an axis the frame folded as ${SCALE_TYPE_WORDS[kindOf(shared)]}`)}. Drop it, or bind ${channel} to a number.`;
     }
@@ -1439,7 +1168,8 @@ function numberSettingRefusal(framed: readonly FramedLayer[], frame: Readonly<Re
  * Without this the declared curve was dropped and the chart drew a linear axis
  * with no word.
  *
- * TWO SENTENCES, each with its owner:
+ * A mark whose y is a length carries its sentence (`LayerRefusals.logY`), each
+ * with its owner in the definition door:
  *   - a BAR and a BOX: law 11c. The definition door refuses the declaration
  *     (`zeroAnchorsChannel`, its predicate); this is the second fence, for a
  *     frame folded by hand, in the door's own sentence (`logOnExtentRefusal`).
@@ -1449,14 +1179,12 @@ function numberSettingRefusal(framed: readonly FramedLayer[], frame: Readonly<Re
  *     definition door and here.
  */
 function logExtentRefusal(framed: readonly FramedLayer[], frame: Readonly<Record<string, ResolvedChannel>> | undefined, named: Subject): string | null {
-  const f = framed.find((one) => LENGTH_KINDS.has(one.kind) && one.layer.encodings['y'] !== undefined && frame?.['y']?.transform === 'log');
-  if (f === undefined) return null;
-  if (f.kind === 'histogram') return histogramCountLogRefusal(named(f));
-  return logOnExtentRefusal(named(f), f.kind, 'y');
+  for (const f of framed) {
+    const logY = f.facts.refusals.logY;
+    if (logY !== undefined && f.layer.encodings['y'] !== undefined && frame?.['y']?.transform === 'log') return logY(named(f));
+  }
+  return null;
 }
-
-/** The marks whose y is drawn as a LENGTH and never on a logarithmic curve: the counts, and the box. */
-const LENGTH_KINDS: ReadonlySet<FrameChartKind> = new Set([...COUNT_KINDS, 'boxplot']);
 
 /**
  * BOUNDS A COUNT CANNOT STAND ON: a bar or a histogram that binds a shared y
@@ -1472,7 +1200,7 @@ const LENGTH_KINDS: ReadonlySet<FrameChartKind> = new Set([...COUNT_KINDS, 'boxp
  */
 function countBoundsRefusal(framed: readonly FramedLayer[], frame: Readonly<Record<string, ResolvedChannel>> | undefined, named: Subject): string | null {
   const bounds = sharedOn(frame, 'y')?.bounds;
-  const f = framed.find((one) => COUNT_KINDS.has(one.kind) && one.layer.encodings['y'] !== undefined);
+  const f = framed.find((one) => one.facts.countY && one.layer.encodings['y'] !== undefined);
   if (bounds === undefined || f === undefined || sharedYReaders(framed, frame).position !== undefined) return null;
   return boundsFitACount(bounds) ? null : countBoundsSentence(named(f), f.kind, bounds);
 }
@@ -1481,7 +1209,7 @@ function countBoundsRefusal(framed: readonly FramedLayer[], frame: Readonly<Reco
  * DOES A COUNT READ THIS STACK'S SHARED, NUMERIC y, and which layer reads it as
  * a position? A COUNT is a bar or a histogram bin, a length from zero; a
  * POSITION is a line, a point, a box. Every mark's y channel is the one name
- * `y` (`AXIS_CHANNELS`), so there is one shared y to ask about. Nothing where
+ * `y` (`LayerFacts.channels`), so there is one shared y to ask about. Nothing where
  * it is not shared or is not a number. (A count on a logarithmic y never gets
  * here: {@link logExtentRefusal} refuses it first.)
  */
@@ -1489,7 +1217,7 @@ function sharedYReaders(framed: readonly FramedLayer[], frame: Readonly<Record<s
   const shared = sharedOn(frame, 'y');
   if (shared === undefined || kindOf(shared) !== 'quantitative') return {};
   const readers = framed.filter((f) => f.layer.encodings['y'] !== undefined);
-  const [count, position] = [readers.find((f) => COUNT_KINDS.has(f.kind)), readers.find((f) => !COUNT_KINDS.has(f.kind))];
+  const [count, position] = [readers.find((f) => f.facts.countY), readers.find((f) => !f.facts.countY)];
   return { ...(count === undefined ? {} : { count }), ...(position === undefined ? {} : { position }) };
 }
 
@@ -1521,12 +1249,13 @@ function sharedYSpan(framed: readonly FramedLayer[], frame: Readonly<Record<stri
 /**
  * WOULD "RESOLVE y AS INDEPENDENT" DRAW THIS STACK? Only as the two-axis
  * figure: exactly two layers that bind y (a frame has two sides and no third,
- * `twoScalesRefusal`), the count being a mark that may take the first scale
- * (`mayTakeFirstScale`, the def door's own answer: a bar, never a histogram).
- * Asked before a refusal names that way out ({@link wayOut}).
+ * `twoScalesRefusal`), the count being a mark that may take an edge of a
+ * two-scale frame (`LayerFacts.ySide`; a bar's is the def door's own answer,
+ * `mayTakeFirstScale`: a bar, never a histogram). Asked before a refusal names
+ * that way out ({@link wayOut}).
  */
 function twoScalesOpen(framed: readonly FramedLayer[], count: FramedLayer): boolean {
-  return mayTakeFirstScale(count.kind, 'y') && framed.filter((f) => f.layer.encodings['y'] !== undefined).length === 2;
+  return count.facts.ySide !== 'none' && framed.filter((f) => f.layer.encodings['y'] !== undefined).length === 2;
 }
 
 /**
@@ -1538,7 +1267,7 @@ function twoScalesOpen(framed: readonly FramedLayer[], count: FramedLayer): bool
  */
 function wayOut(framed: readonly FramedLayer[], count: FramedLayer): string {
   if (twoScalesOpen(framed, count)) return `Declare the ${count.kind} first and resolve y as independent, so each layer has a y of its own`;
-  const counts = framed.filter((f) => COUNT_KINDS.has(f.kind) && f.layer.encodings['y'] !== undefined);
+  const counts = framed.filter((f) => f.facts.countY && f.layer.encodings['y'] !== undefined);
   return counts.length === 1 ? `Draw the ${count.kind} on a frame of its own` : `Draw layers ${nameList(counts)} on a frame of their own`;
 }
 
@@ -1606,12 +1335,12 @@ function countMixRefusal(framed: readonly FramedLayer[], frame: Readonly<Record<
  */
 function intervalBrushRefusal(framed: readonly FramedLayer[], frame: Readonly<Record<string, ResolvedChannel>> | undefined, named: Subject = layerNamed): string | null {
   for (const f of framed) {
-    const kinds = MARK_CAPABILITIES[f.kind].kinds;
+    const kinds = f.facts.emissionKinds;
     if (!kinds.includes('interval')) continue;
     const x = xBinding(f, frame);
     // no column bound to x, or a channel this frame folded nothing for: no scale kind, no evidence
     if (x?.scale === undefined) continue;
-    if (drawsIntervalBrush(f.kind, x.scale)) continue;
+    if (f.facts.brushScales.includes(x.scale)) continue;
     // …and a mark with a SECOND kind still has a voice on this x — the line's band brush lands its match
     if (kinds.some((kind) => kind !== 'interval')) continue;
     return intervalGestureRefusal(named(f), f.kind, x.scale, x.column);
@@ -1637,8 +1366,8 @@ function intervalBrushRefusal(framed: readonly FramedLayer[], frame: Readonly<Re
 function zeroGuideRefusal(framed: readonly FramedLayer[], frame: Readonly<Record<string, ResolvedChannel>> | undefined, named: Subject = layerNamed): string | null {
   for (const f of framed) {
     for (const axis of AXES) {
-      const channel = AXIS_CHANNELS[f.kind][axis];
-      if (f.layer.encodings[channel] === undefined || frame?.[channel]?.zeroGuide !== true || drawsZeroGuide(f.kind, channel)) continue;
+      const channel = f.facts.channels[axis];
+      if (f.layer.encodings[channel] === undefined || frame?.[channel]?.zeroGuide !== true || f.facts.zeroGuideChannels.includes(channel)) continue;
       return zeroGuideKindRefusal(named(f), f.kind, channel);
     }
   }
@@ -1703,17 +1432,14 @@ function twoScalesRefusal(framed: readonly FramedLayer[], frame: Readonly<Record
   // for the words), so the two twins of law 9 cannot drift; `own` holds at most two here (a third
   // returned above), which is why the second one's index is all "would take the second scale" needs.
   for (const [index, f] of own.entries()) {
-    if (SIDED_KINDS.includes(f.kind)) continue;
-    if (!mayTakeFirstScale(f.kind, AXIS_CHANNELS[f.kind].y)) {
+    if (f.facts.ySide === 'either') continue;
+    if (f.facts.ySide === 'none') {
       return `layer "${f.layer.layerId}" is a ${f.kind} with a y of its own — a ${f.kind}'s extent is read against one baseline, so it takes neither side of a two-scale frame. Declare guide: 'merged' on y, or draw it on a frame of its own.`;
     }
     if (index > 0) return firstScaleTakenRefusal(`layer "${f.layer.layerId}"`, f.kind, `layer "${own[0]!.layer.layerId}"`);
   }
   return null;
 }
-
-/** The marks that can stand a y axis on either edge (`axisSide`): a line and a point — position marks, whose y may be read off any baseline. A BAR stands on the left edge alone (`mayTakeFirstScale`), which is why it is not one of these. */
-const SIDED_KINDS: readonly FrameChartKind[] = Object.freeze(['line', 'point']);
 
 /** TWO OR MORE layer ids as a sentence lists them: `"a", "b" and "c"` — both refusals that call it name at least two (a stack of two, or a third own y), so there is no one-name arm. */
 function nameList(framed: readonly FramedLayer[]): string {
@@ -1734,7 +1460,7 @@ function mergedX(framed: readonly FramedLayer[], frame: Readonly<Record<string, 
  * law that gives a y-unbound bar no merged axis of its own (`layerDomain`).
  */
 function ownY(f: FramedLayer, frame: Readonly<Record<string, ResolvedChannel>> | undefined): boolean {
-  const channel = AXIS_CHANNELS[f.kind].y;
+  const channel = f.facts.channels.y;
   if (f.layer.encodings[channel] === undefined) return false;
   return sharedOn(frame, channel)?.guide !== 'merged';
 }
@@ -1769,7 +1495,7 @@ function frameWords(framed: readonly FramedLayer[], frame: Readonly<Record<strin
   const own = framed.filter((f) => ownY(f, frame));
   if (own.length !== 2 || sharedOn(frame, 'y') !== undefined) return undefined;
   // both bind their y (that is what `ownY` asked first), so each has a field to name
-  const fieldOf = (f: FramedLayer): string => f.layer.encodings[AXIS_CHANNELS[f.kind].y]!;
+  const fieldOf = (f: FramedLayer): string => f.layer.encodings[f.facts.channels.y]!;
   const [left, right] = [own[0]!, own[1]!];
   const [leftField, rightField] = [fieldOf(left), fieldOf(right)];
   const collide = leftField === rightField;
@@ -1785,12 +1511,12 @@ function frameWords(framed: readonly FramedLayer[], frame: Readonly<Record<strin
  */
 function colouredLineRefusal(framed: readonly FramedLayer[]): string | null {
   for (const f of framed) {
-    if (f.kind !== 'line' || f.spec.legend === false || Array.isArray(f.spec.legend)) continue;
+    if (!f.facts.legendInBox) continue;
     const field = f.layer.encodings['color'];
     if (field === undefined) continue;
     const series = new Set(f.layer.rows.map((row) => String(row[field])));
     if (series.size > 1) {
-      return `layer "${f.layer.layerId}" is a line split into ${String(series.size)} series: its legend sits inside its own box and moves its plot top off the frame's. Draw one series per layer, or give it a frame of its own.`;
+      return `layer "${f.layer.layerId}" is a ${f.kind} split into ${String(series.size)} series: its legend sits inside its own box and moves its plot top off the frame's. Draw one series per layer, or give it a frame of its own.`;
     }
   }
   return null;
@@ -1800,18 +1526,12 @@ function colouredLineRefusal(framed: readonly FramedLayer[]): string | null {
  * The CHANNELS a stack's axis is bound on, in declaration order, first-seen: one
  * name when every mark agrees (`x`, or `y`), and TWO on x when a bar — whose x
  * is its `category` channel — stands with a mark whose x is `x`. The def shares
- * CHANNELS, and an axis is where the marks' channels MEET: `AXIS_CHANNELS` is
+ * CHANNELS, and an axis is where the marks' channels MEET: `LayerFacts.channels` is
  * what knows a bar's `category` is its x, so this is the one place that can say
  * two names are one axis.
  */
 function axisChannels(framed: readonly FramedLayer[], axis: 'x' | 'y'): readonly string[] {
-  return [...new Set(framed.map((f) => AXIS_CHANNELS[f.kind][axis]))];
-}
-
-/** The resolution the host folded for a channel, when it was shared. */
-function sharedOn(frame: Readonly<Record<string, ResolvedChannel>> | undefined, channel: string): SharedChannel | undefined {
-  const resolved = frame?.[channel];
-  return resolved !== undefined && resolved.mode === 'shared' ? resolved : undefined;
+  return [...new Set(framed.map((f) => f.facts.channels[axis]))];
 }
 
 /**
@@ -1897,7 +1617,7 @@ function fullBandOrder(framed: readonly FramedLayer[], frame: Readonly<Record<st
   return framed
     .filter((f) => bandX(f, frame))
     .reduce<readonly string[]>((union, f) => {
-      const field = f.layer.encodings[AXIS_CHANNELS[f.kind].x];
+      const field = f.layer.encodings[f.facts.channels.x];
       return field === undefined ? union : bandOrder(union, f.layer.rows.map((r) => String(r[field]))); // "this layer never declared that axis" — the same silence `layerDomain` keeps
     }, given);
 }
@@ -1978,7 +1698,7 @@ function transformAsk(frame: Readonly<Record<string, ResolvedChannel>> | undefin
  * outrun the guide's tick count.
  */
 function layerDomain(f: FramedLayer, framed: readonly FramedLayer[], frame: Readonly<Record<string, ResolvedChannel>> | undefined, categories: readonly string[] | undefined, frameDraws: Readonly<Record<'x' | 'y', boolean>>): ChartDomain {
-  const channels = AXIS_CHANNELS[f.kind];
+  const channels = f.facts.channels;
   const bound = (channel: string): SharedChannel | undefined => {
     if (f.layer.encodings[channel] === undefined) return undefined; // this layer never declared that axis
     const resolved = frame?.[channel];
@@ -2043,14 +1763,25 @@ function channelLabel(framed: readonly FramedLayer[], channels: readonly string[
   return fields.size === 1 ? [...fields][0] : undefined;
 }
 
-/** Draw one layer with the mark its kind names — the ONE place a framed kind becomes a chart. */
-function layerMark(f: FramedLayer, draw: MarkDraw, input?: ReturnType<typeof lineData>): JSX.Element {
-  if (f.kind === 'line') return lineMark(draw, { ...f.spec, legend: false }, input);
-  if (f.kind === 'bar') return barMark(draw, f.spec);
-  if (f.kind === 'point') return pointMark(draw, f.spec);
-  if (f.kind === 'histogram') return histogramMark(draw, f.spec);
-  return boxPlotMark(draw, f.spec); // 'boxplot' — the list is closed by FrameChartKind
+/**
+ * THE FOLD AS ONE LAYER IS HANDED IT (`MarkDraw.frame`): the channels this
+ * layer binds and no other — the `layerDomain` law again, so a scale folded
+ * over somebody else's column says nothing about an axis this layer never
+ * declared. A line asks it whether its x is a band.
+ */
+function boundFold(f: FramedLayer, frame: Readonly<Record<string, ResolvedChannel>> | undefined): Pick<MarkDraw, 'frame'> {
+  return frame === undefined ? {} : { frame: Object.fromEntries(Object.entries(frame).filter(([channel]) => f.layer.encodings[channel] !== undefined)) };
 }
+
+/**
+ * A LAYER THAT FAILED, as the frame places it: its sentence in its own box and
+ * in the warning collection. It binds nothing and keeps no margin, so the
+ * scales and the margin are the drawing layers' alone.
+ */
+function failedSlot(f: UnframedLayer): VizFrameLayer {
+  return { layerId: f.layer.layerId, kind: f.kind, pad: NO_PAD, countY: false, ownY: false, bindsY: false, render: () => <FailedLayer sentence={f.failed} /> };
+}
+const NO_PAD = Object.freeze({ l: 0, r: 0, t: 0, b: 0 });
 
 /** A stack this renderer will not draw, said in words in the space the frame would have filled (the `layersRefusal` grammar). */
 function frameRefusal(sentence: string): JSX.Element {
@@ -2109,17 +1840,20 @@ function frameRefusal(sentence: string): JSX.Element {
  * edge (law 2).
  */
 export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer {
+  const name = layerNamer(options.adapters ?? defaultLayerAdapters);
   return reactRenderer({
-    capabilities: frameCapabilities(options),
+    capabilities: frameCapabilities(Object.values(options.layers ?? {}), name),
     render(state, handshake) {
       const layers = state.layers ?? [];
       // a frame IS its layers: with none there is no stack, and drawing `state.rows`
       // as some default mark would be this renderer inventing a picture
       if (layers.length === 0) return frameRefusal('this frame carried no layers — a frame is its layers, so there is nothing to draw. Push at least one layer, or bind a single-mark renderer for a plain view.');
-      const framed = framedLayers(layers, options);
-      if (typeof framed === 'string') return frameRefusal(framed);
+      const framing = frameLayers(layers, options.layers, name);
+      if (typeof framing === 'string') return frameRefusal(framing);
+      // only the layers that draw take part in the scales and the refusals; a failed one keeps its place
+      const { entries, framed } = framing;
       // Resolve only the axes each layer actually binds, using the existing mark/channel owner.
-      const assessed = stackSpan(state.frame, framed.map(f => ({ layerId: f.layer.layerId, encodings: f.layer.encodings, channels: [...axisChannels([f], 'x'), ...axisChannels([f], 'y')] })));
+      const assessed = stackSpan(state.frame, framed.map(f => ({ layerId: f.layer.layerId, encodings: f.layer.encodings, channels: [f.facts.channels.x, f.facts.channels.y] })));
       if ('refused' in assessed) return frameRefusal(assessed.refused);
       const frame = assessed.frame;
       const refusal = stackRefusal(framed, frame);
@@ -2139,28 +1873,28 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
       const words = frameWords(framed, frame);
       return (
         <VizFrame
-          layers={framed.map((f) => {
+          layers={entries.map((f) => {
+            if ('failed' in f) return failedSlot(f);
             const domain = layerDomain(f, framed, frame, categories, frameDraws);
             const selection = f.layer.selection ?? state.selection;
             const callbacks = handshake.layers?.[f.layer.layerId] ?? handshake.callbacks;
-            // Use this layer's bound scale, typed data and address for both its key and marks.
-            const input = f.kind === 'line' ? lineData({ ...f.layer, domain }, xBinding(f, frame)?.scale, f.spec.idField) : undefined;
-            let seriesKey: FrameSeriesKey | undefined;
-            if (input && f.spec.legend && f.spec.legend.length > 0) {
-              const key = framedLineKey(input.data, f.spec.legend, f.spec.colorOf);
-              seriesKey = f.spec.selectSeries
-                ? { ...key, actions: lineSeriesControls(f.layer.encodings.color, input.data, selection, callbacks.emit).legendActions(key.names) }
-                : key;
-            }
+            // the fold of what THIS layer binds: the key and the marks read the same one
+            const fold = boundFold(f, frame);
+            // the names and swatches beside the plot, where the layer's kind has a key (a line's legend)
+            const key = attempt(f.layer.layerId, f.kind, 'seriesKey', () => f.adapter.seriesKey?.(f.spec, { rows: f.layer.rows, encodings: f.layer.encodings, domain, selection, callbacks, ...fold }));
+            if ('failed' in key) return failedSlot({ ...f, failed: key.failed });
             return {
-              seriesKey,
+              seriesKey: key.value,
               layerId: f.layer.layerId,
               kind: f.kind,
+              // its margin and whether its y is a count, as its adapter says: the frame's margin and y guide read them
+              pad: f.facts.pad,
+              countY: f.facts.countY,
               // its own y (an independent or per-layer y it binds) takes an edge on a two-axis frame — the frame picks which
               ownY: ownY(f, frame),
               bindsY: f.layer.encodings.y !== undefined,
               render: (draw) =>
-                layerMark(f, {
+                layerElement(f.adapter, f.spec, {
                   viewId: handshake.viewId,
                   rows: f.layer.rows,
                   encodings: f.layer.encodings,
@@ -2177,14 +1911,15 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
                   // count ceiling rather than taking somebody else's value span as its height
                   domain: { ...domain, ...(draw.domain.yTarget === undefined ? {} : { yTarget: draw.domain.yTarget }) },
                   dateOrderOnFrame: true,
+                  ...fold,
                   axes: draw.axes,
                   ...(draw.axisSide === undefined ? {} : { axisSide: draw.axisSide }),
                   // the ink of this layer's scale, when the frame decided there are two of them (law 4)
                   ...(draw.scaleHue === undefined ? {} : { scaleHue: draw.scaleHue }),
-                }, input),
+                }, { layerId: f.layer.layerId, kind: f.kind, description: f.description }),
             };
           })}
-          dateOrderNotes={frameDateOrderNotes(framed, frame)}
+          dateOrderNotes={frameDateOrderNotes(framed.map((f) => ({ layer: f.layer, dateText: f.facts.dateText })), frame)}
           domain={frameChartDomain(framed, frame, categories)}
           guide={guide}
           {...(x === undefined ? {} : { x })}
@@ -2192,7 +1927,7 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
           {...(words === undefined ? {} : { words })}
           width={state.size.width}
           height={state.size.height}
-          ariaLabel={`${String(framed.length)} layers on one frame`}
+          ariaLabel={`${String(entries.length)} layers on one frame`}
           warningPlacement={options.warningPlacement}
         />
       );

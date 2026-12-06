@@ -8,7 +8,8 @@ import { frameDomains, type ResolvedChannel } from 'vizfootprint/def';
 import { dateOrderNote, dateOrderLayout, foldedDateOrder, frameDateOrderNotes, lineDateOrder } from './model.js';
 const mixed=['2026-04-01T23:00:00-05:00','2026-04-02T01:00:00Z','2026-04-02T05:00:00Z'];
 const frame=frameDomains([{layerId:'a',channels:{x:{type:'date',values:mixed}}}]);
-const layer=(kind='line',cells:readonly unknown[]=mixed)=>({kind,layer:{layerId:'a',table:'t',encodings:{x:'d'},rows:cells.map(d=>({d}))}});
+// `dateText` is the adapter's fact; of the kinds below, only a line's adapter says it places its own date cells
+const layer=(kind='line',cells:readonly unknown[]=mixed)=>({dateText:kind==='line',layer:{layerId:'a',table:'t',encodings:{x:'d'},rows:cells.map(d=>({d}))}});
 describe('date-order presentation reads one observed owner',()=>{
  it('absence and a folded no-witness answer do not mean safe and do not fall back',()=>{
    expect(dateOrderNote(undefined)?.full ?? '').toBe('');expect(dateOrderNote(false)?.full ?? '').toBe('');
@@ -27,7 +28,7 @@ describe('date-order presentation reads one observed owner',()=>{
    for (const kind of ['histogram','heatmap','boxplot','scatter']) expect(frameDateOrderNotes([layer(kind)],undefined)).toEqual([]);
    const categorical={x:{mode:'shared',basis:'table',guide:'merged',scale:'categorical',domain:mixed}} as const;
    expect(frameDateOrderNotes([layer()],categorical)).toEqual([]);
-   expect(frameDateOrderNotes([{kind:'line',layer:{...layer().layer,encodings:{}}}],undefined)).toEqual([]);
+   expect(frameDateOrderNotes([{dateText:true,layer:{...layer().layer,encodings:{}}}],undefined)).toEqual([]);
  });
  it('absent, refused/unfolded and old frame entries never invent a table count',()=>{
    const old={x:{mode:'shared',basis:'table',guide:'merged',scale:'temporal',domain:[mixed[1]!,mixed[2]!]}} as const;

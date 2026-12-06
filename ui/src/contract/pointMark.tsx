@@ -1,0 +1,51 @@
+import { VizScatter, type VizScatterProps } from '../charts/VizScatter.js';
+import { boundField } from '../charts/binding.js';
+import { hoverPort, rowIdOf } from '../charts/hover/index.js';
+import type { WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
+import type { MarkDraw } from './markDraw.js';
+import { num } from './rowValues.js';
+
+export interface ScatterRendererOptions extends Pick<VizScatterProps, 'brushAxis'>, WarningPlacementOption {
+  /** Source field containing the optional visible and accessible point name. */
+  readonly labelField?: string;
+  /** The row field carrying a stable point id. Default `'id'`. */
+  readonly idField?: string;
+  readonly colorOf?: (category: string | undefined) => string;
+}
+
+/** One layer (or one view) of points. */
+export function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Element {
+  const x = boundField(d.encodings, 'x', 'x');
+  const y = boundField(d.encodings, 'y', 'y');
+  const color = d.encodings['color'];
+  const idField = options.idField ?? 'id';
+  const data = d.rows.map((r, i) => ({
+    id: String(r[idField] ?? i),
+    x: num(r[x]),
+    y: num(r[y]),
+    category: color !== undefined ? String(r[color]) : undefined,
+    row: r,
+    // the row's own id, never the index fallback above: an index is no row id a host holds (`../charts/hover`)
+    rowIds: [rowIdOf(r[idField])],
+  }));
+  return (
+    <VizScatter
+      viewId={d.viewId}
+      data={data}
+      labelField={options.labelField} brushAxis={options.brushAxis}
+      xField={x}
+      yField={y}
+      selection={d.selection}
+      hover={hoverPort(d.hover, d.callbacks.hover)}
+      colorOf={options.colorOf}
+      width={d.width}
+      height={d.height}
+      domain={d.domain}
+      axes={d.axes}
+      {...(d.axisSide === undefined ? {} : { axisSide: d.axisSide })}
+      {...(d.scaleHue === undefined ? {} : { scaleHue: d.scaleHue })}
+      onEmit={d.callbacks.emit}
+      onReencodeRequest={d.callbacks.reencodeRequest}
+    />
+  );
+}
