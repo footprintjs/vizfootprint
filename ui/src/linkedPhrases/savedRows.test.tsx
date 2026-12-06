@@ -11,6 +11,7 @@
  * | the render between a new `when` and its effect | — | already reads nothing: no paint lights rows from the position left |
  * | a source that throws (an Error, or anything) | — | a refusal in its words (`engine`) |
  * | unmount before the answer | — | nothing set after |
+ * | `usePhraseLinking` with no source / with one | its texts showed "reading" forever | `rowsOf` absent: the page reads no rows, and its texts know it / a reader |
  * | `savedRowsWhen` over two states | — | equal when cursor, selections, saved and tables are equal (other fields ignored); different when any of the four moves |
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -18,7 +19,8 @@ import { act, render } from '@testing-library/react';
 import type { JSX } from 'react';
 import type { SavedRowsResult } from 'vizfootprint/session';
 import type { SessionViewState } from '../adapter/types.js';
-import { savedRowsWhen, useSavedRows, type SavedRowsSource } from './savedRows.js';
+import { createDashboardHover } from './dashboardHover.js';
+import { savedRowsWhen, usePhraseLinking, useSavedRows, type SavedRowsSource } from './savedRows.js';
 
 const answer = (savedId: string, rowIds: string[]): SavedRowsResult => ({ ok: true, savedId, name: savedId, table: 'd', rowIds, related: [], views: [] });
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 0)));
@@ -117,5 +119,18 @@ describe('savedRowsWhen — when the rows are asked again', () => {
   });
   it.each([['cursor', 'c2'], ['selections', [{ viewId: 'v' }]], ['saved', [{ id: 'p1' }]], ['tables', [{ name: 'books' }]]] as const)('moves with %s', (field, value) => {
     expect(savedRowsWhen(state({ [field]: value }))).not.toBe(savedRowsWhen(state()));
+  });
+});
+
+describe('usePhraseLinking', () => {
+  function Linking({ source }: { readonly source: SavedRowsSource | undefined }): JSX.Element {
+    const linking = usePhraseLinking(createDashboardHover(), source, ['p1'], 1);
+    return <span>{typeof linking.rowsOf}</span>;
+  }
+
+  it('with no source it reads no rows, and says so (`rowsOf` absent); with one, it reads', () => {
+    const a = render(<Linking source={undefined} />);
+    const b = render(<Linking source={{ savedRows: (id) => answer(id, ['r1']) }} />);
+    expect([a.container.textContent, b.container.textContent]).toEqual(['undefined', 'function']);
   });
 });

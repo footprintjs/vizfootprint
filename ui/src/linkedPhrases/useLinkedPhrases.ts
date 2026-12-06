@@ -41,7 +41,10 @@
  * again) a phrase is still drawn: it answers `reading`, with no press, and it
  * lights nothing — the rows of the moment left are not the rows of this one,
  * so they are never shown as current. A host keeps the same element on screen
- * (focus stays where it was). A pin on it is taken off the charts for the read
+ * (focus stays where it was). Its handlers keep the pointer and focus it holds
+ * (`HoverVoice · pending`), so when the rows arrive while the reader is still
+ * on it, they are lit. A page that reads no rows at all (`rowsOf` absent)
+ * draws a saved phrase as the words it always was: nothing is ever read. A pin on it is taken off the charts for the read
  * but stays this phrase's (`aria-pressed` stays true): when the new rows
  * arrive they are pinned in its place. Another text pinning meanwhile wins.
  */
@@ -90,7 +93,8 @@ interface Mine {
 /**
  * The text's voice: call once per render, before its phrases are drawn. Each
  * phrase is then asked by its key and the saved-selection id it cites; a
- * commit or bookmark phrase, or a text with no linking, answers `undefined` —
+ * commit or bookmark phrase, a text with no linking, or a saved phrase on a
+ * page that reads no rows (`rowsOf` absent), answers `undefined` —
  * its markup is the one it always had; one whose rows are being read answers
  * `reading`.
  */
@@ -160,11 +164,15 @@ export function useLinkedPhrases(linking: PhraseLinking | undefined, options: Li
   const look = hoverPort(hover?.ids ?? null, undefined, hover?.partly);
   return (key, savedId) => {
     if (linking === undefined) return undefined;
-    const rows = phraseRows(savedId, savedId === undefined ? undefined : linking.rowsOf(savedId));
+    // a page that reads no rows (`rowsOf` absent): a saved phrase lights nothing, so it is the words it always was
+    const read = linking.rowsOf;
+    if (savedId !== undefined && read === undefined) return undefined;
+    const rows = phraseRows(savedId, savedId === undefined ? undefined : read!(savedId));
     if (rows.kind === 'seek') return undefined;
     if (rows.kind === 'reading') {
       waiting.current.add(key);
-      return { handlers: {}, reading: true, pin: { 'aria-pressed': mine.current?.key === key, onClick: NOTHING, onKeyDown: NOTHING } };
+      // its handlers keep the pointer and focus it holds, saying nothing: when the rows arrive the voice says them
+      return { handlers: voice.pending(key), reading: true, pin: { 'aria-pressed': mine.current?.key === key, onClick: NOTHING, onKeyDown: NOTHING } };
     }
     if (rows.kind === 'refused') return { handlers: {}, 'aria-description': rows.said };
     spoken.current.set(keyOf(rows.rows.ids), rows.rows);

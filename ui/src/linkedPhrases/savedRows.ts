@@ -31,8 +31,12 @@ export interface PhraseLinking {
   /** The dashboard's pin (`DashboardHover · pinned`), and its door: a press pins, a second press or Escape lets go. */
   readonly pinned: HoverPin | null;
   readonly setPin: (next: HoverPin | null) => void;
-  /** The session's answer for one saved selection, or `undefined` while it is being read. */
-  readonly rowsOf: (savedId: string) => SavedRowsResult | undefined;
+  /**
+   * The session's answer for one saved selection, or `undefined` while it is being read — or no reader
+   * at all (`undefined`) when the page reads no rows: its saved phrases then light nothing and are
+   * words, never a phrase waiting for rows that will not come.
+   */
+  readonly rowsOf: ((savedId: string) => SavedRowsResult | undefined) | undefined;
 }
 
 /**
@@ -72,11 +76,12 @@ export function useSavedRows(source: SavedRowsSource | undefined, savedIds: read
 
 /**
  * The linking a host hands its texts: the ONE dashboard hover, and the rows of
- * every saved selection the texts cite, read from `source` at `when`.
+ * every saved selection the texts cite, read from `source` at `when`. With no
+ * `source` it reads nothing, and says so: `rowsOf` is `undefined`.
  */
 export function usePhraseLinking(hover: DashboardHover, source: SavedRowsSource | undefined, savedIds: readonly string[], when: unknown): PhraseLinking {
   const keys = useDashboardHover(hover);
   const pinned = useDashboardPin(hover);
   const rowsOf = useSavedRows(source, savedIds, when);
-  return { hover: keys, setHover: hover.set, pinned, setPin: hover.pin, rowsOf };
+  return { hover: keys, setHover: hover.set, pinned, setPin: hover.pin, rowsOf: source === undefined ? undefined : rowsOf };
 }

@@ -68,7 +68,10 @@ drift. So each chart asks this folder, and only draws what it is told.
   tap lands (known by the press before it; any key pressed afterwards clears
   that, so keyboard focus always speaks): its tap is the press that selects.
   A mark with no row ids says nothing either, because an id no host holds is
-  not a hover. Nothing is throttled. Where a mark is entered is the chart's own pointer target: a
+  not a hover. A mark drawn while its rows are not known yet (`pending`, a
+  phrase whose rows are being read) keeps the pointer and focus it holds and
+  says nothing; when a later render draws it with rows while it still holds
+  them, the voice says them. Nothing is throttled. Where a mark is entered is the chart's own pointer target: a
   bar's whole band (its pointer column, the bar, its value and its tick label),
   a bin's full-height column, a point's dot, a line's dot or path.
 

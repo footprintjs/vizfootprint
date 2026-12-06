@@ -21,6 +21,10 @@
  * | a re-render that keeps the mark                   | nothing                                                 |
  * | unmount with a hover standing / with none         | `null` once / nothing                                   |
  * | the voice is taken away with a hover standing     | nothing, and no throw                                   |
+ * | a focused (or pointed) mark turns PENDING          | `null` once; drawn with rows again while still held: its ids |
+ * | focus or the pointer lands on a pending mark       | nothing; when it is drawn with rows: its ids            |
+ * | a pending mark left (blur, leave) before its rows  | nothing then, nothing when the rows come                |
+ * | a pending mark with no voice                       | no handlers                                             |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
@@ -30,7 +34,7 @@ import { hoverPort, markHover, useHoverVoice, type HoverPort } from './index.js'
 polyfillPointerEvent();
 afterEach(cleanup);
 
-type Mode = 'both' | 'pointer' | 'focus';
+type Mode = 'both' | 'pointer' | 'focus' | 'pending';
 interface Mark { readonly ids: readonly string[]; readonly mode?: Mode; readonly name?: string }
 
 function Marks({ port, marks }: { readonly port: HoverPort; readonly marks: readonly Mark[] }) {
@@ -39,7 +43,10 @@ function Marks({ port, marks }: { readonly port: HoverPort; readonly marks: read
     <svg>
       {marks.map((m, i) => {
         const h = markHover(port, m.ids);
-        return <rect key={`${String(i)}:${m.ids.join()}`} data-ids={m.ids.join()} tabIndex={0} {...voice[m.mode ?? 'both'](h, m.name ?? m.ids.join())} />;
+        const name = m.name ?? m.ids.join();
+        const handlers = m.mode === 'pending' ? voice.pending(name) : voice[m.mode ?? 'both'](h, name);
+        // a named mark is one element across its states (its rows, pending), as a phrase is
+        return <rect key={m.name ?? `${String(i)}:${m.ids.join()}`} data-ids={m.ids.join()} data-name={m.name} tabIndex={0} {...handlers} />;
       })}
     </svg>
   );
@@ -201,5 +208,53 @@ describe('no hover is left standing', () => {
     redraw([A], hoverPort(null));
     unmount();
     expect(say.mock.calls).toEqual([[['a1', 'a2']]]);
+  });
+});
+
+describe('a pending mark: drawn, held, its rows not known yet', () => {
+  const P = (ids: readonly string[], pending = false): Mark => ({ ids, name: 'P', ...(pending ? { mode: 'pending' as const } : {}) });
+
+  it('a focused mark turns pending: null once; drawn with rows while still focused, its rows; a pointed one the same', () => {
+    const { container, say, redraw } = chart([P(['p1'])]);
+    const el = container.querySelector('[data-name="P"]')!;
+    fireEvent.focus(el);
+    redraw([P([], true)]);
+    redraw([P([], true)]);
+    redraw([P(['p2'])]);
+    expect(say.mock.calls).toEqual([[['p1']], [null], [['p2']]]);
+    fireEvent.blur(el);
+    say.mockClear();
+    fireEvent.pointerEnter(el);
+    redraw([P([], true)]);
+    redraw([P(['p3'])]);
+    expect(say.mock.calls).toEqual([[['p2']], [null], [['p3']]]);
+  });
+
+  it('focus or the pointer landing on a pending mark says nothing; its rows, when drawn, are said', () => {
+    const { container, say, redraw } = chart([P([], true)]);
+    const el = container.querySelector('[data-name="P"]')!;
+    fireEvent.focus(el);
+    fireEvent.pointerEnter(el, { pointerType: 'mouse' });
+    expect(say).not.toHaveBeenCalled();
+    redraw([P(['p1'])]);
+    expect(say.mock.calls).toEqual([[['p1']]]);
+  });
+
+  it('a pending mark left before its rows come says nothing, then or after', () => {
+    const { container, say, redraw } = chart([P([], true)]);
+    const el = container.querySelector('[data-name="P"]')!;
+    fireEvent.focus(el);
+    fireEvent.blur(el);
+    fireEvent.pointerEnter(el);
+    fireEvent.pointerLeave(el);
+    redraw([P(['p1'])]);
+    expect(say).not.toHaveBeenCalled();
+  });
+
+  it('with no voice a pending mark has no handlers', () => {
+    const { container } = render(<Marks port={hoverPort(null)} marks={[P([], true)]} />);
+    const el = container.querySelector('[data-name="P"]')!;
+    fireEvent.focus(el);
+    expect(el.getAttribute('tabindex')).toBe('0');
   });
 });

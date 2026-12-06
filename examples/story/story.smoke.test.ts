@@ -9,10 +9,12 @@
  * | the page at each width | at 390 the grid kept two columns: the page scrolled sideways and the histogram and the points were refused (91 and 94 px) | one column below 821 px, two above; no sideways scroll; no chart refused |
  * | the `when` chart's notes | the season's label and the arrowhead sat on the 61-day ladder; the arrow's words on six loans at 33–36 days; the limit's words on four at 15–16 | no note's words and no arrowhead cover a loan's dot, and no arrow's line runs through one, at every width |
  * | the notes' words against each other | — | apart, where the plot is wide enough to hold them side by side (800 and up) |
+ * | every chart inside its box | at 390 the timeline's warning list stood above a plot as tall as the whole box, so the box cut the x axis and most loans by 62 px | each chart's drawing (its SVGs and layers) stands inside its panel's box at every width; the timeline's warnings are behind a badge ("1 warning"), which covers no loan |
  *
  * At 390 the `when` plot is about 100 px wide: its two band labels are each
  * about that wide, so they meet each other there, and the wider one is cut at
- * the plot's edge and said to be (the chart's own warning) — never over a loan.
+ * the plot's edge and said to be (the chart's own warning, behind its badge) —
+ * never over a loan.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright-core';
@@ -34,6 +36,8 @@ interface Measured {
   readonly dots: number;
   readonly covered: readonly string[];
   readonly wordsMeet: readonly string[];
+  /** Each chart drawing that stands outside its panel's box, by how far. */
+  readonly outside: readonly string[];
 }
 
 async function measure(page: Page): Promise<Measured> {
@@ -72,6 +76,22 @@ async function measure(page: Page): Promise<Measured> {
         if (n > 0) covered.push(`${name}: ${String(n)} loan(s) under its line`);
       }
     }
+    // a warning badge stands over the plot: it must not hide a loan either
+    for (const badge of notes?.closest('.story-panel')?.querySelectorAll('.vzf-warning-toggle') ?? []) {
+      const n = dots.filter((d) => onDot(badge.getBoundingClientRect(), d)).length;
+      if (n > 0) covered.push(`the warning badge: ${String(n)} loan(s) under it`);
+    }
+    // every chart's drawing inside its panel's box (the box hides what overflows it)
+    const outside: string[] = [];
+    for (const box of document.querySelectorAll('.story-charts-story .story-panel-box')) {
+      const b = box.getBoundingClientRect();
+      for (const part of box.querySelectorAll('svg, .vzf-frame-layer, .vzf-frame-plot')) {
+        const r = part.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0 || (part.tagName.toLowerCase() === 'svg' && part.closest('svg') !== part)) continue;
+        const over = Math.max(b.top - r.top, r.bottom - b.bottom, b.left - r.left, r.right - b.right);
+        if (over > 0.5) outside.push(`${part.getAttribute('class') ?? part.tagName} in "${box.closest('.story-panel')?.querySelector('.story-panel-title')?.textContent ?? ''}": ${over.toFixed(0)} px outside`);
+      }
+    }
     const wordsMeet: string[] = [];
     words.forEach((one, i) => words.slice(i + 1).forEach((two) => {
       const meet = one.box.left < two.box.right && two.box.left < one.box.right && one.box.top < two.box.bottom && two.box.top < one.box.bottom;
@@ -87,6 +107,7 @@ async function measure(page: Page): Promise<Measured> {
       dots: dots.length,
       covered,
       wordsMeet,
+      outside,
     };
   });
 }
@@ -127,6 +148,10 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('the story page in 
 
   it.each(WIDTHS.filter((w) => w >= 800))('at %i px: the notes’ words stand apart from each other', (width) => {
     expect(at.get(width)!.wordsMeet).toEqual([]);
+  });
+
+  it.each(WIDTHS)('at %i px: every chart is drawn inside its box', (width) => {
+    expect(at.get(width)!.outside).toEqual([]);
   });
 
   it('the page threw nothing at any width', () => {

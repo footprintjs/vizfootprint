@@ -55,8 +55,8 @@ export const ARROW_GAP = 0.2;
 export const shortOf = (from, to, share) => ({ x: to.x + (from.x - to.x) * share, y: to.y + (from.y - to.y) * share });
 
 const LADDER_TAIL = { x: 320, y: 54 };
-/** The top of the late band: above the longest loan, so the plot reaches it and leaves a row for the labels above every loan. */
-export const LATE_TOP = 75;
+/** The top of the late band: above the longest loan, so the plot reaches it and leaves a row above every loan for the labels (and, on a phone, the warning badge). */
+export const LATE_TOP = 80;
 
 /**
  * The notes on the `when` chart, in the chart's own data values: the day of

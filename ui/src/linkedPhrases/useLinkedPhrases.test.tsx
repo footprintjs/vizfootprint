@@ -6,6 +6,8 @@
  * |---|---|---|
  * | no linking | words linked by click only | no phrase linked: markup unchanged |
  * | a saved phrase whose rows are not read yet | — | unchanged; pointing lights nothing |
+ * | a page that reads no rows (`rowsOf` absent) | — | the markup it always had, at once and later; no phrase waits for rows |
+ * | the pointer (or focus) still on a phrase when its rows arrive | the phrase stayed dark | its rows are said, through the one hover |
  * | a saved phrase the session refused (a selection it no longer holds) | — | lights nothing; its description gives the session's sentence |
  * | a DROPPED ref (the record says the selection is not held) | plain words with "not held" | the same plain words; no handlers; lights nothing even with an answer |
  * | a selection that holds no rows | — | lights nothing (an empty id list is no hover); says "it holds no rows" |
@@ -35,9 +37,9 @@ const REFS: readonly ProseRefView[] = [
   { span: [18, 22], saved: 'p3', label: 'gone', check: { status: 'not-held' } },
 ];
 
-function Words({ hover, rows }: { readonly hover: DashboardHover; readonly rows: Readonly<Record<string, SavedRowsResult>> }): JSX.Element {
+function Words({ hover, rows, reads = true }: { readonly hover: DashboardHover; readonly rows: Readonly<Record<string, SavedRowsResult>>; readonly reads?: boolean }): JSX.Element {
   const keys = useDashboardHover(hover);
-  const linking: PhraseLinking = { hover: keys, setHover: hover.set, pinned: useDashboardPin(hover), setPin: hover.pin, rowsOf: (id) => rows[id] };
+  const linking: PhraseLinking = { hover: keys, setHover: hover.set, pinned: useDashboardPin(hover), setPin: hover.pin, rowsOf: reads ? (id) => rows[id] : undefined };
   return <ProseText text={TEXT} refs={REFS} linking={linking} />;
 }
 
@@ -67,6 +69,30 @@ describe('useLinkedPhrases', () => {
     const { container } = render(<Words hover={hover} rows={{}} />);
     fireEvent.pointerEnter(phrase(container, 'east'));
     expect(hover.get()).toBeNull();
+  });
+
+  it('a page that reads no rows: every phrase is the markup it always had, and nothing waits', () => {
+    const plain = render(<ProseText text={TEXT} refs={REFS} />).container.innerHTML;
+    cleanup();
+    const hover = createDashboardHover();
+    const view = render(<Words hover={hover} rows={{ p1: ok('p1', ['r1']) }} reads={false} />);
+    expect(view.container.innerHTML).toBe(plain);
+    fireEvent.pointerEnter(phrase(view.container, 'east'));
+    expect(hover.get()).toBeNull();
+  });
+
+  it('the pointer, or focus, still on a phrase when its rows arrive: its rows are said', () => {
+    const hover = createDashboardHover();
+    const view = render(<Words hover={hover} rows={{}} />);
+    fireEvent.pointerEnter(phrase(view.container, 'east'));
+    view.rerender(<Words hover={hover} rows={{ p1: ok('p1', ['r1', 'r2']) }} />);
+    expect(hover.get()).toEqual(on(['r1', 'r2']));
+    fireEvent.pointerLeave(phrase(view.container, 'east'));
+    fireEvent.focus(phrase(view.container, 'east'));
+    view.rerender(<Words hover={hover} rows={{}} />); // read again: dark meanwhile
+    expect(hover.get()).toBeNull();
+    view.rerender(<Words hover={hover} rows={{ p1: ok('p1', ['r3']) }} />);
+    expect(hover.get()).toEqual(on(['r3']));
   });
 
   it('a phrase the session refused lights nothing and says why', () => {

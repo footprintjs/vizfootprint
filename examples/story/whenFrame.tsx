@@ -54,7 +54,12 @@ export function WhenFrame({ view, state, session, rows, size, hover }: WhenFrame
       reencodeRequest: () => {},
       navigate: () => {},
     });
-    const result = bindRenderer(layeredRenderer({ layers: { [LAYER]: { kind: 'point' } }, xLabel: 'day of 2025 it went out', yLabel: 'days kept' }), el, {
+    // a frame's warning list stands above its plot and the plot keeps the host's whole height, so the
+    // frame's box scrolls (the library's frame law: a layer's warnings may depend on its height, so the
+    // plot is never resized by them). A panel of fixed height would show the list and cut the plot; the
+    // badge — the library's choice for a dense dashboard — keeps every warning one press away and the
+    // whole plot in the box
+    const result = bindRenderer(layeredRenderer({ layers: { [LAYER]: { kind: 'point' } }, xLabel: 'day of 2025 it went out', yLabel: 'days kept', warningPlacement: 'badge' }), el, {
       viewId: VIEW,
       callbacks: verbs(VIEW),
       layers: { layerIds: [LAYER], callbacksFor: verbs },

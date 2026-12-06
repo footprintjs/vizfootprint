@@ -150,7 +150,13 @@ section's beat lets it go — the strip's pins and the words' pins alike.
 phrase stays the same button: `aria-disabled`, lighting nothing, its tooltip and `aria-description`
 saying its rows are being read. So focus never drops to the page and a Tab walk keeps its place. A pin
 on it is taken off the charts for that moment rather than showing the rows of the moment the reader
-left as current, and `aria-pressed` stays true; the new rows are pinned when they arrive.
+left as current, and `aria-pressed` stays true; the new rows are pinned when they arrive. A phrase
+still focused or pointed at when its rows arrive is lit with them (a Tab onto the next beat's phrase,
+which moves the beat, lights that phrase's rows once they are read).
+
+**A page whose session reads no saved rows** (no `savedRows`, or no source handed to
+`usePhraseLinking`) links by click only: a saved phrase, in the words and in the strip, is words
+with its tooltip, never a toggle waiting for rows.
 
 ## The citation strip
 

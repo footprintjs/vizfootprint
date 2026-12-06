@@ -22,6 +22,8 @@
  * | the cursor moves with "east" focused (its rows read again) | the button became a span and back: focus dropped to the page, a Tab walk lost its place | the same button stays focused; while its rows are read it is `aria-disabled` and says so; then it is live again |
  * | "east" pinned, the cursor moving within its beat | the pin went with the swapped element | it stays pressed, off the charts while the rows are read, pinned again with the new rows |
  * | "east" pinned, another section becoming the active beat | the pin went (by accident) | the pin is let go (the rule: a pin lasts while its section is the active beat) |
+ * | a page whose session reads no saved rows (no source) | toggles stuck "being read", aria-disabled | "east" in the words and its strip citation are words, named in their tooltips; nothing waits |
+ * | "east" focused (or pointed at) while the cursor moves | dark after its rows arrived | its rows are lit again once they arrive |
  * | hover, a pin, a seek's pointer | — | no commit |
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -114,14 +116,15 @@ interface StageProps {
   readonly s: Story;
   readonly hover: DashboardHover;
   readonly linked: boolean;
-  readonly source?: SavedRowsSource;
+  /** Where the rows are read; `null`: the page reads none. Absent: the session. */
+  readonly source?: SavedRowsSource | null;
   readonly post?: StoryPost;
   readonly seeks: string[];
 }
 
 function Stage({ s, hover, linked, source, post, seeks }: StageProps): JSX.Element {
   const state = useSessionView(s.view);
-  const linking = usePhraseLinking(hover, source ?? (s.session as SavedRowsSource), [s.id], savedRowsWhen(state));
+  const linking = usePhraseLinking(hover, source === null ? undefined : (source ?? (s.session as SavedRowsSource)), [s.id], savedRowsWhen(state));
   const keys = useDashboardHover(hover);
   const session = { getState: () => s.view.getState(), seek: (id: string) => (seeks.push(id), s.view.seek(id)) };
   return (
@@ -141,7 +144,7 @@ const EAST = { table: 'd', ids: ['r1', 'r2', 'r3'] };
 const ABOUT = 'the saved selection "east": pointing lights its rows on the charts; press to keep its rows lit, press again or Escape to let go';
 const DRAWN = 'lit on 1 of 2 views; on "scatter" all 3 rows are filtered out';
 
-async function staged(options: { readonly linked?: boolean; readonly source?: SavedRowsSource | ((s: Story) => SavedRowsSource); readonly post?: (s: Story) => StoryPost } = {}) {
+async function staged(options: { readonly linked?: boolean; readonly source?: SavedRowsSource | null | ((s: Story) => SavedRowsSource); readonly post?: (s: Story) => StoryPost } = {}) {
   const s = await story();
   const hover = createDashboardHover();
   const seeks: string[] = [];
@@ -296,6 +299,45 @@ describe('a beat’s words in the flow: their citations are controls, linked to 
     expect([east() === el, el.getAttribute('aria-pressed'), hover.get()]).toEqual([true, 'true', EAST]);
     await toSecondBeat();
     expect([east() === el, el.getAttribute('aria-pressed'), hover.get()]).toEqual([true, 'false', null]);
+  });
+
+  it('a page that reads no saved rows: "east" in the words and in the strip is words, named in its tooltip — never a toggle waiting for rows', async () => {
+    await staged({ source: null });
+    await toSecondBeat();
+    const firstBeat = async (): Promise<void> => {
+      const io = FakeIO.all[FakeIO.all.length - 1]!;
+      await act(async () => io.cb([{ isIntersecting: true, target: io.els[0]! }]));
+      await settle();
+    };
+    await firstBeat();
+    expect(east().outerHTML).toBe('<span class="vzf-phrase vzf-phrase-plain vzf-story-phrase" data-ref-saved="p1" title="the saved selection &quot;east&quot;"><strong>east</strong></span>');
+    expect(document.querySelector('.vzf-story-cite-nowhere')!.outerHTML).toBe('<span class="vzf-story-cite vzf-story-cite-nowhere" title="cited, and it stands at no moment on this spine — a saved picture is logic, not a step"><span class="vzf-story-cite-n">1</span>east</span>');
+    expect(document.querySelectorAll('[aria-disabled]')).toHaveLength(0);
+  });
+
+  it('"east" focused while the cursor moves: dark while its rows are read, lit again once they arrive', async () => {
+    const rows = gate();
+    const { s, hover } = await staged({ source: rows.source });
+    const el = east();
+    el.focus();
+    fireEvent.focus(el);
+    expect(hover.get()).toEqual(EAST);
+    rows.hold();
+    await act(async () => void (await s.view.seek(s.picked)));
+    expect(hover.get()).toBeNull();
+    await rows.release();
+    expect([document.activeElement === el, hover.get(), barLooks()]).toEqual([true, EAST, ['all', '-', '-']]);
+  });
+
+  it('"east" pointed at while the cursor moves: lit again once its rows arrive', async () => {
+    const rows = gate();
+    const { s, hover } = await staged({ source: rows.source });
+    fireEvent.pointerEnter(east());
+    rows.hold();
+    await act(async () => void (await s.view.seek(s.picked)));
+    expect(hover.get()).toBeNull();
+    await rows.release();
+    expect(hover.get()).toEqual(EAST);
   });
 
   it('hovering, pinning and pointing at a seek on the stage land no commit', async () => {
