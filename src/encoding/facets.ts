@@ -133,7 +133,8 @@ function facetOf(col: ResolvedColumn, source: FacetSource, silence: TableSilence
     ...(vocabulary !== undefined ? { absence: vocabulary } : {}),
     ...(decl?.label !== undefined ? { label: decl.label } : {}),
     ...(decl?.unit !== undefined ? { unit: decl.unit } : {}),
-    // A count is the READING's, like the type an act's word leaves alone: no declaration speaks for it.
+    // The counts are the READING's, like the type an act's word leaves alone: no declaration speaks for it.
     ...(col.cardinality !== undefined ? { cardinality: col.cardinality } : {}),
+    ...(col.nonMissing !== undefined ? { nonMissing: col.nonMissing } : {}),
   };
 }

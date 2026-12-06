@@ -88,14 +88,22 @@ export interface ColumnDescription {
   /** True when the column held MORE distinct values than `distinct` reports — the count is the cap, not the truth. */
   readonly distinctCapped: boolean;
   /**
-   * How many distinct values, NOT counting a missing cell (null, undefined, an
-   * empty CSV cell) — `distinct` without the absence, the way pandas'
-   * `nunique()` counts. It is the column fact the encoding plane's default
-   * ranking reads (`ColumnFacet.cardinality`): a column whose every value is
-   * the same is offered last. Absent when the count stopped at the cap
+   * How many distinct values, NOT counting a missing cell — null, undefined,
+   * an empty CSV cell, `NaN`, an invalid Date — the way pandas' `nunique()`
+   * counts. A text placeholder such as "NA" is a value (the typing rule's call,
+   * unchanged). It is one of the two column facts the encoding plane's default
+   * ranking reads (`ColumnFacet.cardinality`): a column of one value in two
+   * rows or more is offered last. Absent when the count stopped at the cap
    * (`distinctCapped`), because a count that stopped is not the column's.
    */
   readonly cardinality?: number;
+  /**
+   * How many cells hold a value, by the same rule as `cardinality` — pandas'
+   * `count()`. Counted exactly on every row, cap or no cap. It is what lets the
+   * ranking tell "one value, repeated" from "one row": a single row proves
+   * nothing about whether a column varies.
+   */
+  readonly nonMissing: number;
   /** The least and greatest value — numbers for a `number` column, dates for a `date` one. Absent otherwise, and absent when the column carried none. */
   readonly extent?: readonly [number, number] | readonly [Date, Date];
 }
@@ -142,15 +150,18 @@ function dateExtent(field: string): RowRecorder<readonly [Date, Date] | null> {
  * 500k-row file would retain 500k of them to report a capped 1000. It stops one
  * PAST the cap, which is all `distinctCapped` needs to be true.
  */
-function distinctValues(field: string, cap: number): RowRecorder<{ readonly values: readonly unknown[]; readonly count: number }> {
+function distinctValues(field: string, cap: number): RowRecorder<{ readonly values: readonly unknown[]; readonly count: number; readonly nonMissing: number }> {
   const seen = new Set<unknown>();
   // A separate set for dates, keyed by the instant: a string that looked like one could not collide.
   const dated = new Set<number>();
   const values: unknown[] = [];
+  // Counted on EVERY row, before the cap stops the retention: a counter costs nothing to keep exact.
+  let nonMissing = 0;
   return {
     step: (row) => {
-      if (values.length > cap) return;
       const value = row[field];
+      if (holdsValue(value)) nonMissing += 1;
+      if (values.length > cap) return;
       if (value instanceof Date) {
         const at = value.getTime();
         if (dated.has(at)) return;
@@ -163,8 +174,25 @@ function distinctValues(field: string, cap: number): RowRecorder<{ readonly valu
       }
       values.push(value);
     },
-    result: () => ({ values, count: values.length }),
+    result: () => ({ values, count: values.length, nonMissing }),
   };
+}
+
+/**
+ * WHETHER A CELL HOLDS A VALUE — the one rule `cardinality` and `nonMissing`
+ * share. Missing: null and undefined (an empty CSV cell reads as null), `NaN`
+ * (a number that is not one — such a column "honestly has no span"), and an
+ * invalid Date (a date that is not one, which {@link dateExtent} skips too).
+ * A text placeholder such as "NA" IS a value: what a cell holds is the typing
+ * rule's to say (`parseCSVTyped`), and this door adds no second sniffer.
+ * `sample` and `distinct` keep their own rule (a `NaN` is listed and counted),
+ * unchanged.
+ */
+function holdsValue(value: unknown): boolean {
+  if (value === null || value === undefined) return false;
+  if (typeof value === 'number') return !Number.isNaN(value);
+  if (value instanceof Date) return !Number.isNaN(value.getTime());
+  return true;
 }
 
 /**
@@ -248,7 +276,7 @@ export function describeTable(input: string | readonly Row[], options: DescribeT
   const types = folded['#types'] as Readonly<Record<string, ColumnType>>;
 
   const columns = names.map((name): ColumnDescription => {
-    const seen = folded[`d:${name}`] as { readonly values: readonly unknown[]; readonly count: number };
+    const seen = folded[`d:${name}`] as { readonly values: readonly unknown[]; readonly count: number; readonly nonMissing: number };
     // `columnTypes(names)` pre-creates a tally per NAME, so every column asked
     // for is answered — even one every row left empty (`unknown`).
     const type = types[name]!;
@@ -260,9 +288,11 @@ export function describeTable(input: string | readonly Row[], options: DescribeT
       sample: seen.values.slice(0, sampleSize),
       distinct: Math.min(seen.count, cap),
       distinctCapped: capped,
-      // Read off the SAME retained values — the absence is at most one of them (null and undefined are
-      // listed once) — so this is not a second walk and cannot disagree with `distinct`.
-      ...(capped ? {} : { cardinality: seen.values.filter((value) => value !== null && value !== undefined).length }),
+      // Read off the SAME retained values, so this is not a second walk: every distinct value is there
+      // once, and `holdsValue` drops the missing ones (null/undefined listed once, one NaN, invalid
+      // Dates — all keyed by a NaN instant, so listed once too).
+      ...(capped ? {} : { cardinality: seen.values.filter(holdsValue).length }),
+      nonMissing: seen.nonMissing,
       ...(span !== null ? { extent: span } : {}),
     };
   });

@@ -11,6 +11,10 @@
  * | a column with two values or more | as today | as today |
  * | a column with no value at all (every cell empty, `cardinality` 0) | as today | as today — "every row holds the same value" would be false of it |
  * | a column nobody counted (no `cardinality`: a `FitColumn` without it, a provider's column) | as today | as today — no evidence, no demotion |
+ * | a column of `NaN` only, or `NaN` beside one value ([NaN, 0, 0]) | all-NaN: cardinality 1, demoted with a false sentence; [NaN, 0, 0]: cardinality 2, not demoted | `NaN` is missing, like an empty cell: all-NaN has no value (not demoted), [NaN, 0, 0] holds one value in two rows (demoted) |
+ * | a one-row table (every column has one value in one row) | every column demoted; a date lost `date-on-an-axis` | nothing demoted — one row proves nothing; the rule needs one distinct value in at least TWO cells (`nonMissing` ≥ 2) |
+ * | a text placeholder such as "NA" among the 0s | — | a value (the sniffer reads the column as text): two values, not demoted |
+ * | `cardinality` 1 but nobody counted the cells (no `nonMissing`) | — | not demoted — no evidence that more than one row holds it |
  * | which columns FIT, and the sentences refusing the rest, on every channel of every kind | — | identical with and without the count (the recommender's law) |
  * | `proposeCharts` over a table with a constant column | proposals bind the constant column at cost 1 | the varying columns take those slots; the constant one only where nothing else fits |
  * | a host's own rule about its own tag (a column it marks as a placeholder) | — | the host's data, slotted into the list it passes (`policyRecommender(mine)`); the library ships no such tag |
@@ -31,9 +35,10 @@ const ONE_VALUE_REASON = (column: string): string =>
 const CSV = ['pair,dG,spread,code,group', 'A,-3.2,0.0,1,x', 'B,-1.15,0.0,2,y', 'C,0.4,0.0,1,x', 'D,2.75,,3,y'].join('\n');
 
 /** The wizard's own step: the description's type and count, nothing declared. */
-const described = (input: string | readonly Row[]): FitColumn[] => describeTable(input).columns.map((c) => ({ name: c.name, type: c.type, cardinality: c.cardinality }));
-/** The same columns with the count withheld — what the plane saw before this rule. */
-const uncounted = (columns: readonly FitColumn[]): FitColumn[] => columns.map(({ cardinality: _dropped, ...rest }) => rest);
+const described = (input: string | readonly Row[]): FitColumn[] =>
+  describeTable(input).columns.map((c) => ({ name: c.name, type: c.type, cardinality: c.cardinality, nonMissing: c.nonMissing }));
+/** The same columns with the counts withheld — what the plane saw before this rule. */
+const uncounted = (columns: readonly FitColumn[]): FitColumn[] => columns.map(({ cardinality: _distinct, nonMissing: _cells, ...rest }) => rest);
 
 /** The fitting columns on one channel, in the default policy's order. A channel the kind marks optional (a line's colour) is asked for by name. */
 const ranked = (columns: readonly FitColumn[], chartKind: string, channel: string): readonly Fit[] =>
@@ -44,7 +49,7 @@ describe('a column of one value is offered last, through the wizard\'s door', ()
   const columns = described(CSV);
 
   it('the description counts the spread as ONE value — the empty cell is not one', () => {
-    expect(columns.find((c) => c.name === 'spread')).toEqual({ name: 'spread', type: 'number', cardinality: 1 });
+    expect(columns.find((c) => c.name === 'spread')).toEqual({ name: 'spread', type: 'number', cardinality: 1, nonMissing: 3 });
   });
 
   it.each([
@@ -82,8 +87,8 @@ describe('a column of one value is offered last, through the wizard\'s door', ()
 describe('the cases beside it', () => {
   it('a declared measure of one value is demoted on a magnitude — the count speaks before the declaration', () => {
     const columns: FitColumn[] = [
-      { name: 'flat', type: 'number', role: 'measure', cardinality: 1 },
-      { name: 'cases', type: 'number', role: 'measure', cardinality: 40 },
+      { name: 'flat', type: 'number', role: 'measure', cardinality: 1, nonMissing: 40 },
+      { name: 'cases', type: 'number', role: 'measure', cardinality: 40, nonMissing: 40 },
     ];
     expect(order(ranked(columns, 'line', 'y'))).toEqual(['cases', 'flat']);
   });
@@ -96,24 +101,49 @@ describe('the cases beside it', () => {
 
   it('a string column of one value is demoted on a category channel, and a declared identifier still follows it', () => {
     const columns: FitColumn[] = [
-      { name: 'site', type: 'string', role: 'identifier', cardinality: 4 },
-      { name: 'batch', type: 'string', cardinality: 1 },
-      { name: 'group', type: 'string', cardinality: 2 },
+      { name: 'site', type: 'string', role: 'identifier', cardinality: 4, nonMissing: 4 },
+      { name: 'batch', type: 'string', cardinality: 1, nonMissing: 4 },
+      { name: 'group', type: 'string', cardinality: 2, nonMissing: 4 },
     ];
     expect(order(ranked(columns, 'line', 'color'))).toEqual(['group', 'batch', 'site']);
   });
 
-  it('two values, no value at all, and nobody counting: nothing moves', () => {
-    const facet = (cardinality: number | undefined) => resolveFacets([{ name: 'v', type: 'number', ...(cardinality === undefined ? {} : { cardinality }) }])[0]!;
-    expect(placeIn(facet(2), 'y').rule).toBe('an-order-on-an-axis');
-    expect(placeIn(facet(0), 'y').rule).toBe('an-order-on-an-axis');
-    expect(placeIn(facet(undefined), 'y').rule).toBe('an-order-on-an-axis');
-    expect(placeIn(facet(1), 'y')).toEqual({ rule: 'one-value-last', rank: 1, reason: ONE_VALUE_REASON('v') });
+  it('two values, no value at all, one cell, and nobody counting: nothing moves', () => {
+    const facet = (cardinality: number | undefined, nonMissing: number | undefined) =>
+      resolveFacets([{ name: 'v', type: 'number', ...(cardinality === undefined ? {} : { cardinality }), ...(nonMissing === undefined ? {} : { nonMissing }) }])[0]!;
+    expect(placeIn(facet(2, 5), 'y').rule).toBe('an-order-on-an-axis');
+    expect(placeIn(facet(0, 0), 'y').rule).toBe('an-order-on-an-axis');
+    expect(placeIn(facet(undefined, undefined), 'y').rule).toBe('an-order-on-an-axis');
+    // one value in ONE cell proves nothing, and a count of distinct values without a count of cells is not evidence of repetition
+    expect(placeIn(facet(1, 1), 'y').rule).toBe('an-order-on-an-axis');
+    expect(placeIn(facet(1, undefined), 'y').rule).toBe('an-order-on-an-axis');
+    expect(placeIn(facet(1, 2), 'y')).toEqual({ rule: 'one-value-last', rank: 1, reason: ONE_VALUE_REASON('v') });
   });
 
-  it('the facet carries the count only when one was given — an uncounted column\'s facet is the one it always was', () => {
+  it('a one-row table demotes nothing — a date keeps its place on an axis', () => {
+    const columns = described([{ when: new Date('2026-01-01'), n: 3, label: 'a' }]);
+    expect(columns.map((c) => [c.name, c.cardinality, c.nonMissing])).toEqual([['when', 1, 1], ['n', 1, 1], ['label', 1, 1]]);
+    const x = ranked(columns, 'line', 'x');
+    expect(order(x)).toEqual(['when', 'n', 'label']);
+    expect(placeIn(resolveFacets([{ name: 'when', type: 'date', cardinality: 1, nonMissing: 1 }])[0]!, 'x').rule).toBe('date-on-an-axis');
+    expect(x.map((f) => f.reason)).not.toContain(ONE_VALUE_REASON('when'));
+  });
+
+  it('NaN is not a value: an all-NaN column is not demoted, and [NaN, 0, 0] is', () => {
+    const columns = described([{ nan: Number.NaN, mixed: Number.NaN, dG: 1 }, { nan: Number.NaN, mixed: 0, dG: 2 }, { nan: Number.NaN, mixed: 0, dG: 3 }]);
+    expect(order(ranked(columns, 'line', 'y'))).toEqual(['nan', 'dG', 'mixed']);
+    expect(ranked(columns, 'line', 'y').find((f) => f.field === 'nan')!.reason).not.toBe(ONE_VALUE_REASON('nan'));
+  });
+
+  it('a text placeholder such as "NA" is a value: a column of 0s and "NA" holds two, and is not demoted', () => {
+    const columns = described('v,dG\n0,1\nNA,2\n0,3\n');
+    expect(columns[0]).toEqual({ name: 'v', type: 'string', cardinality: 2, nonMissing: 3 });
+    expect(placeIn(resolveFacets([{ name: 'v', type: 'string', cardinality: 2, nonMissing: 3 }])[0]!, 'color').rule).toBeNull();
+  });
+
+  it('the facet carries the counts only when they were given — an uncounted column\'s facet is the one it always was', () => {
     expect(resolveFacets([{ name: 'v', type: 'number' }])).toEqual([{ field: 'v', type: 'number', scale: 'continuous' }]);
-    expect(resolveFacets([{ name: 'v', type: 'number', cardinality: 3 }])).toEqual([{ field: 'v', type: 'number', scale: 'continuous', cardinality: 3 }]);
+    expect(resolveFacets([{ name: 'v', type: 'number', cardinality: 3, nonMissing: 7 }])).toEqual([{ field: 'v', type: 'number', scale: 'continuous', cardinality: 3, nonMissing: 7 }]);
   });
 });
 
@@ -134,7 +164,7 @@ describe('the law, over every kind and channel: ordering only, never membership'
     const fits = ranked(columns, kind, channel);
     const at = fits.findIndex((f) => f.field === 'spread');
     if (at === -1) return; // it does not fit here, and membership is not the rule's to change
-    const facets = resolveFacets(columns.map((c) => ({ name: c.name, type: c.type!, ...(c.cardinality === undefined ? {} : { cardinality: c.cardinality }) })));
+    const facets = resolveFacets(columns.map((c) => ({ name: c.name, type: c.type!, ...(c.cardinality === undefined ? {} : { cardinality: c.cardinality }), ...(c.nonMissing === undefined ? {} : { nonMissing: c.nonMissing }) })));
     for (const later of fits.slice(at + 1)) expect(placeIn(facets.find((f) => f.field === later.field)!, channel).rank).toBeGreaterThan(0);
   });
 });
@@ -147,8 +177,8 @@ describe('a host\'s own tag stays the host\'s rule', () => {
       ...RANKING_POLICY,
     ];
     const columns: FitColumn[] = [
-      { name: 'pending', type: 'number', cardinality: 12 },
-      { name: 'dG', type: 'number', cardinality: 40 },
+      { name: 'pending', type: 'number', cardinality: 12, nonMissing: 12 },
+      { name: 'dG', type: 'number', cardinality: 40, nonMissing: 40 },
     ];
     const fits = whatFits({ columns, chartKind: 'line', channels: ['x', 'y'], ports: { recommender: policyRecommender(mine) } })['y']!.filter((f) => f.ok);
     expect(fits.map((f) => [f.field, f.reason])).toEqual([

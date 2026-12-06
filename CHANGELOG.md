@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The default ranking policy (`RANKING_POLICY`) offers a column whose every value is the same last on every channel, behind every preferred column and every column no rule names, with its own sentence. Missing cells do not count as a value. It reads a new fact, `cardinality` (distinct non-missing values): `describeTable` reports it, a `FitColumn` carries it, and the column facet copies it. A column nobody counted ranks as before. This changes the default ORDER only: which columns fit, and every refusal sentence, are unchanged, and no API was removed. `placeIn` now returns rank `7` rather than `6` for a declared identifier, because the identifier rule is one place further down the list; identifiers are still offered last.
+- The default ranking policy (`RANKING_POLICY`) offers a column whose every value is the same, in at least two cells, last on every channel, behind every preferred column and every column no rule names, with its own sentence. Missing cells (null, undefined, an empty CSV cell, `NaN`, an invalid Date) are not values; a text placeholder such as `"NA"` is. It reads two new facts, `cardinality` (distinct non-missing values) and `nonMissing` (cells holding a value): `describeTable` reports them, a `FitColumn` carries them, and the column facet copies them. A column nobody counted ranks as before. `ColumnDescription.nonMissing` is always present, so a hand-built `ColumnDescription` needs it. This changes the default ORDER only: which columns fit, and every refusal sentence, are unchanged, and no API was removed. `placeIn` now returns rank `7` rather than `6` for a declared identifier, because the identifier rule is one place further down the list; identifiers are still offered last.
 
 ## 4.9.0 — 2026-12-05
 

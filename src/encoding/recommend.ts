@@ -109,12 +109,15 @@ export const DEFAULT_RANKING_REASON = 'no rule in this policy names "{column}" f
  * every channel. A demotion's rank still follows its position, so on a channel
  * that admits a declared identifier the identifier sits after it — both are
  * demoted, and only the identifier's sentence says "after every column that
- * names something shared". It reads a COUNT the data gave
- * (`ColumnFacet.cardinality`, which never counts a missing cell); a facet
- * nobody counted carries none, and the rule says nothing about it — the plane
- * ranks on evidence, never on ignorance. Exactly one, not "at most one": a
- * column with no value at all is not a column whose rows hold the same value,
- * and the sentence would be false of it.
+ * names something shared". It reads two COUNTS the data gave
+ * (`ColumnFacet.cardinality` and `.nonMissing`, neither counting a missing
+ * cell — null, undefined, `NaN`, an invalid Date); a facet nobody counted
+ * carries none, and the rule says nothing about it — the plane ranks on
+ * evidence, never on ignorance. Exactly one distinct value, not "at most one":
+ * a column with no value at all is not a column whose rows hold the same value.
+ * And at least TWO cells holding it: one row proves nothing about whether a
+ * column varies, and without this a one-row table would demote every column
+ * and cost a date its place on an axis.
  *
  * WHY the fourth rule exists (`an-order-on-an-axis`): a line's x takes a
  * category since the door and the frame renderer agreed on the band line
@@ -138,7 +141,7 @@ export const DEFAULT_RANKING_REASON = 'no rule in this policy names "{column}" f
 export const RANKING_POLICY: readonly RankingRule[] = Object.freeze([
   {
     id: 'one-value-last',
-    when: (facet) => facet.cardinality === 1,
+    when: (facet) => facet.cardinality === 1 && (facet.nonMissing ?? 0) >= 2,
     place: 'last',
     because: 'every row of "{column}" that holds a value holds the same one, so a chart of it shows no difference — it is offered after every column a rule prefers and every column no rule names',
   },

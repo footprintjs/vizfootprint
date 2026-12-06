@@ -116,7 +116,7 @@ whatFits({ columns: nodes, chartKind: 'network', channels: ['x', 'y'] })['x'];
 
 ```ts
 const described = describeTable(csv);                     // vizfootprint/data
-const columns = described.columns.map((c) => ({ name: c.name, type: c.type, cardinality: c.cardinality, ...declaredBy(person, c.name) }));
+const columns = described.columns.map((c) => ({ name: c.name, type: c.type, cardinality: c.cardinality, nonMissing: c.nonMissing, ...declaredBy(person, c.name) }));
 
 whatFits({ columns, absence: { field: 'report_state', states: [...] }, chartKind: 'line', channels: ['x', 'y'] })['y'];
 // [ { field: 'cases', ok: true }, { field: 'ytd', ok: true },
@@ -159,18 +159,18 @@ Two things are shapes, not strategies: a facet is declared on the column (a per-
 | 5 | `an-order-on-an-axis` | `x`, `y` | a `continuous` column | *"sales" is continuous — it carries an order of its own, and x is an ordered axis; a category has no order to read along one* |
 | 6 | `dimension-on-a-category` | any category channel | role `dimension` | *"disease" is a declared dimension, and color carries a category* |
 | — | *the default* | — | everything else | *no rule in this policy names "report_state" for color — it is offered among the columns no rule names, in the order the table lists them* |
-| 1 | `one-value-last` | every channel | a column of ONE value (`cardinality` 1) | *every row of "spread" that holds a value holds the same one, so a chart of it shows no difference — it is offered after every column a rule prefers and every column no rule names* |
+| 1 | `one-value-last` | every channel | ONE value in two cells or more (`cardinality` 1, `nonMissing` ≥ 2) | *every row of "spread" that holds a value holds the same one, so a chart of it shows no difference — it is offered after every column a rule prefers and every column no rule names* |
 | 7 | `an-identifier-last` | every channel | role `identifier` | *"jurisdiction" is a declared identifier, and one mark per row is a list rather than a chart…* |
 
 **First match wins, and a rule either PREFERS a column or DEMOTES it** — both stated against the same middle, the columns no rule named at all. That is why the default sits between rules 6 and 1 in the table above: a rule's POSITION says who speaks first, and `place` says which side of the unnamed columns it speaks from. `placeIn(facet, channel)` returns the band as a number (negative preferred, `0` the default, positive demoted) beside the rule's id and its sentence.
 
 **Rule 1 speaks first because a column that cannot vary must not be lifted by a rule about its type.** A spread that is 0.0 in every row is a continuous number, so rule 5 would name it and offer it among the first on any axis; a declared measure of one value would be named by rule 3. First match wins, so a demotion placed after those rules would never reach the column it is about. Speaking first, it holds the column behind every preferred column and every column no rule names, on every channel. A demotion's rank still follows its position, so on a channel where a declared identifier is demoted too (a colour, say) the identifier sits after it: both are demoted, and they say why in their own sentences.
 
-It reads a COUNT, `ColumnFacet.cardinality`: how many distinct values the column holds, **not counting a missing cell** (null, undefined, an empty CSV cell — pandas' `nunique()` rule). A spread of 0.0 with a few empty cells is still one value, because the empty cells draw nothing and the rows that draw show no difference. A column with no value at all (`cardinality` 0) is not demoted: "every row holds the same value" would be false of it. The count is a fact the DATA gives, never a declaration: `describeTable` reports it per column (`cardinality`, absent once its distinct count stopped at the cap), a `FitColumn` carries it, and `resolveFacets` copies it from the column's reading onto the facet. A column nobody counted has none, and the rule says nothing about it — no built-in provider counts values yet, so a dashboard's own facets are ranked as before.
+It reads two COUNTS: `ColumnFacet.cardinality`, how many distinct values the column holds, and `ColumnFacet.nonMissing`, how many cells hold one (pandas' `nunique()` and `count()`). **Neither counts a missing cell**: null, undefined, an empty CSV cell, `NaN`, an invalid Date. A text placeholder such as `"NA"` is a value, because the typing rule says what a cell holds and this rule adds no second sniffer. A spread of 0.0 with a few empty or `NaN` cells is still one value, because those cells draw nothing and the rows that draw show no difference. The rule needs **at least two cells** holding that one value: one row proves nothing about whether a column varies, and without this a one-row table would demote every column and cost a date its place on an axis. A column with no value at all (`cardinality` 0, an all-`NaN` column among them) is not demoted: "every row holds the same value" would be false of it. The counts are facts the DATA gives, never declarations: `describeTable` reports them per column (`cardinality` is absent once its distinct count stopped at the cap), a `FitColumn` carries them, and `resolveFacets` copies them from the column's reading onto the facet. A column nobody counted has neither, and the rule says nothing about it — no built-in provider counts values yet, so a dashboard's own facets are ranked as before.
 
 ```ts
 const columns = describeTable('pair,dG,spread\nA,-3.2,0.0\nB,-1.15,0.0\nC,0.4,\n').columns
-  .map((c) => ({ name: c.name, type: c.type, cardinality: c.cardinality }));
+  .map((c) => ({ name: c.name, type: c.type, cardinality: c.cardinality, nonMissing: c.nonMissing }));
 whatFits({ columns, chartKind: 'line', channels: ['x', 'y'], ports: { recommender: policyRecommender() } })['y'];
 // dG, then spread — with the sentence above; without the count, rule 5 would have named both
 ```
