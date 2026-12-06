@@ -12,14 +12,16 @@
  * | an interval selection over bins 15–65, two groups | each selected bin a full-height column: 8% ink fill, 2 px stroke    | an outline, no fill, round the bin's tallest group, under every group outline |
  * | the outline's place                              | the plot's full height                                              | where the ungrouped histogram's selected bar of that count stands, to the pixel |
  * | the bin's column (press, keyboard, words)        | wore `vzf-selected` and the paint                                   | `aria-pressed` alone, as on the ungrouped histogram; no paint                 |
- * | a selected bin whose groups all count 0          | a full-height painted column                                        | nothing to outline (no zero-height mark); `aria-pressed` says it              |
+ * | a selected bin whose groups all count 0          | a full-height painted column                                        | an outline of the least height (4 px) on the baseline: seen selected          |
  * | plain renderer and frame layer                   | the same column                                                     | the same outline through both doors                                           |
  * | a grouped histogram with no selection            | drawn                                                               | byte-identical (fingerprints captured on main a7ac975)                        |
- * | the ungrouped histogram                          | selected bar stroked                                                | unchanged                                                                     |
+ * | the ungrouped histogram, a selected bar ≥ 4 px   | selected bar stroked                                                | unchanged                                                                     |
+ * | the ungrouped histogram, a selected bin of 0     | a bar of no height, stroke and all not drawn: no selection seen     | the same least-height outline on the baseline                                 |
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MIN_SELECTED_HEIGHT } from '../selectedBin.js';
 import { emptySelection, histogramRenderer, layeredRenderer, RENDERER_PROTOCOL_VERSION, type RenderLayer, type RenderRow, type RenderState, type RendererCallbacks } from '../../contract/index.js';
 
 // seven bins of ten from 5 to 75; 2024 has no row for 55–65, and 65–75 counts nothing in either group
@@ -69,19 +71,28 @@ describe.each([
   ['the plain renderer', plain],
   ['a frame layer', framed],
 ] as const)('a selected bin of an overlaid histogram, through %s', (_door, draw) => {
-  it('is outlined round its tallest group, one outline per selected bin with a count, and no column is painted', () => {
+  it('is outlined round its tallest group, one outline per selected bin, and no column is painted', () => {
     const el = draw(ROWS, GROUPED, interval(15, 65));
     expect(columns(el).map((c) => c.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'true', 'true', 'true', 'true', 'false']);
     expect(columns(el).map((c) => c.getAttribute('class'))).toEqual(Array(7).fill('vzf-hist-hit'));
-    // 55–65 is selected but counts nothing (2023's 0, no 2024 row): nothing to outline
-    expect(outlines(el)).toHaveLength(4);
+    expect(outlines(el)).toHaveLength(5);
     expect(outlines(el).every((r) => r.getAttribute('aria-hidden') === 'true')).toBe(true);
+  });
+
+  it('outlines a selected bin whose groups all count zero at the least height, on the baseline', () => {
+    const el = draw(ROWS, GROUPED, interval(15, 65));
+    // 55–65 is selected but counts nothing (2023's 0, no 2024 row)
+    const empty = outlines(el)[4]!;
+    const column = columns(el)[5]!;
+    expect(Number(empty.getAttribute('height'))).toBe(MIN_SELECTED_HEIGHT);
+    expect(Number(empty.getAttribute('y')) + MIN_SELECTED_HEIGHT).toBeCloseTo(Number(column.getAttribute('y')) + Number(column.getAttribute('height')), 9);
+    expect(Number(empty.getAttribute('x'))).toBeCloseTo(Number(column.getAttribute('x')) + 1, 9);
   });
 
   it('stands on the baseline, inside its column, and no taller than it', () => {
     const el = draw(ROWS, GROUPED, interval(15, 65));
     const pressed = columns(el).filter((c) => c.getAttribute('aria-pressed') === 'true');
-    expect(outlines(el)).toHaveLength(4);
+    expect(outlines(el)).toHaveLength(5);
     const bottom = (r: Element): number => Number(r.getAttribute('y')) + Number(r.getAttribute('height'));
     outlines(el).forEach((outline, i) => {
       expect(bottom(outline)).toBeCloseTo(bottom(pressed[i]!), 9);
@@ -93,16 +104,35 @@ describe.each([
   it('is drawn under every group outline, so it covers none of them', () => {
     const el = draw(ROWS, GROUPED, interval(15, 65));
     const marks = [...el.querySelectorAll('rect.vzf-hist-selected, path.vzf-histstep')].map((m) => m.tagName.toLowerCase());
-    expect(marks).toEqual(['rect', 'rect', 'rect', 'rect', 'path', 'path']);
+    expect(marks).toEqual(['rect', 'rect', 'rect', 'rect', 'rect', 'path', 'path']);
   });
 });
 
-it('stands where the ungrouped histogram\'s selected bar of that count stands, to the pixel, on one frame', () => {
-  // a frame draws the key beside the plot, so the grouped and ungrouped layer share one plot box
+it('stands where the ungrouped histogram\'s selection of that count stands, to the pixel, on one frame', () => {
+  // a frame draws the key beside the plot, so the grouped and ungrouped layer share one plot box. The
+  // ungrouped selection is the stroked bar, or the least-height outline where the bar is too short to carry it.
   const grouped = framed(ROWS, GROUPED, interval(15, 65));
-  const bars = [...framed(TALLEST, { x: 'value' }, interval(15, 65)).querySelectorAll('rect.vzf-histbar.vzf-selected')].filter((r) => Number(r.getAttribute('height')) > 0);
-  expect(bars).toHaveLength(4);
-  expect(outlines(grouped).map(box)).toEqual(bars.map(box));
+  const ungrouped = framed(TALLEST, { x: 'value' }, interval(15, 65));
+  const marks = [...ungrouped.querySelectorAll('rect.vzf-histbar.vzf-selected, rect.vzf-hist-selected')].filter((r) => r.classList.contains('vzf-hist-selected') || Number(r.getAttribute('height')) >= MIN_SELECTED_HEIGHT);
+  expect(marks).toHaveLength(5);
+  expect(outlines(grouped).map(box)).toEqual(marks.map(box));
+});
+
+describe('a selected bin of the ordinary histogram', () => {
+  const BARS: readonly RenderRow[] = [{ x0: 0, x1: 10, count: 6 }, { x0: 10, x1: 20, count: 0 }];
+  it('that counts nothing wears the least-height outline on the baseline, where its bar of no height draws nothing', () => {
+    const el = plain(BARS, { x: 'value' }, interval(10, 20));
+    const bar = el.querySelectorAll('rect.vzf-histbar')[1]!;
+    expect(bar.getAttribute('height')).toBe('0');
+    expect(outlines(el)).toHaveLength(1);
+    expect(Number(outlines(el)[0]!.getAttribute('height'))).toBe(MIN_SELECTED_HEIGHT);
+    expect(Number(outlines(el)[0]!.getAttribute('y')) + MIN_SELECTED_HEIGHT).toBeCloseTo(Number(bar.getAttribute('y')), 9);
+    expect(outlines(el)[0]!.getAttribute('x')).toBe(bar.getAttribute('x'));
+  });
+
+  it('whose bar carries its stroke wears no outline beside it', () => {
+    expect(outlines(plain(BARS, { x: 'value' }, interval(0, 10)))).toHaveLength(0);
+  });
 });
 
 describe('a grouped histogram with no selection', () => {

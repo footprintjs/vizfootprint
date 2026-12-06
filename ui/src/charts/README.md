@@ -33,6 +33,8 @@ Use `dots="ends"` on a line to mark the ends of each continuous run. See [line m
 
 A [line legend](lineLegend/README.md) can show selected series names or be hidden while every series stays drawn.
 
+A selected histogram bin wears an ink outline. A bin that counts nothing draws a bar of no height, which a browser does not draw, stroke and all, so its selection is a 4 px outline on the baseline ([`selectedBin.tsx`](selectedBin.tsx)); its words and axis still say zero.
+
 Give a bar `groupField` and a datum per category and group, and it draws the groups side by side in each band; give a histogram `groupField` and a bin per edge pair and group, and it overlays each group as an outline step. The renderers do the same when the view binds `group`. See [groups](groups/README.md) for the order, the limit and what each one says.
 
 Use `scatterRenderer({ brushAxis: 'y' })` when a drag should select a range on the vertical axis. The same setting works on `<VizScatter>` and on a point layer in `layeredRenderer`. Both drag directions emit one interval on the currently bound numeric field, with the lower data value first. A movement shorter than four SVG units along that axis clears the selection. An omitted axis or an explicit `'x'` uses the horizontal brush.

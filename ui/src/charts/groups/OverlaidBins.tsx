@@ -4,6 +4,7 @@ import { hoverAttrs, hoverClass, hoverWords, markHover, type HoverPort, type Hov
 import { stepPath } from './steps.js';
 import { dashNote, groupDash, groupInk, groupOf, type GroupRead } from './groups.js';
 import type { GroupPlan } from './plan.js';
+import { SelectedBinOutline } from '../selectedBin.js';
 
 /** What a host hands an overlaid histogram that it draws no part of: a bin's highlighted count. */
 interface Highlighted {
@@ -57,8 +58,10 @@ interface OverlaidBinsProps {
  *
  * A SELECTED BUCKET wears the ordinary histogram's selection: an ink outline,
  * no fill, round the bar it would draw, here as tall as the bucket's tallest
- * group. It is drawn under the outlines and covers none of them, so every
- * group's shape stays readable in a selection (`.vzf-hist-selected`). The
+ * group, and never shorter than `MIN_SELECTED_HEIGHT` (`../selectedBin.tsx`), so a
+ * bucket whose groups all count zero is still seen selected. It is drawn under
+ * the outlines and covers none of them, so every group's shape stays readable
+ * in a selection (`.vzf-hist-selected`). The
  * column keeps no paint of its own: it is the press and the words.
  */
 export function OverlaidBins(props: OverlaidBinsProps): JSX.Element {
@@ -73,20 +76,11 @@ export function OverlaidBins(props: OverlaidBinsProps): JSX.Element {
         const hovered = markHover(props.hover, members.flatMap((g) => g.rowIds ?? []), members.reduce((n, g) => n + g.count, 0));
         const hoverSaid = hoverWords(hovered);
         const sel = props.isSelected(bin);
-        // the selection's height: the bucket's tallest group, where its bar's top would be (nothing to outline at a count of zero)
+        // the selection's height: the bucket's tallest group, where its bar's top would be (`SelectedBinOutline` keeps a least height, so a bucket counting nothing is still seen selected)
         const tallest = Math.max(...members.map((g) => g.count));
         return (
           <g key={`${bin.x0}`} {...props.voice.both(hovered, `${bin.x0}`)}>
-            {sel && tallest > 0 && (
-              <rect
-                className="vzf-hist-selected"
-                x={x(bin.p0) + 1}
-                y={props.y(tallest)}
-                width={Math.max(1, x(bin.p1) - x(bin.p0) - 2)}
-                height={props.plotBottom - props.y(tallest)}
-                aria-hidden="true"
-              />
-            )}
+            {sel && <SelectedBinOutline x0={x(bin.p0)} x1={x(bin.p1)} top={props.y(tallest)} baseline={props.plotBottom} />}
             <rect
               className={`vzf-hist-hit${hoverClass(hovered)}`}
               {...hoverAttrs(hovered)}

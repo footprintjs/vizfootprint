@@ -58,6 +58,7 @@ import { keyActivates } from '../primitives/pointSelect.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { ShareMark, countWords, highlightedParts, shareCover } from './share/index.js';
+import { MIN_SELECTED_HEIGHT, SelectedBinOutline } from './selectedBin.js';
 import { EncodingPicker } from './EncodingPicker.js';
 import { hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort } from './hover/index.js';
 import { GroupKey, groupKeyLayout } from './groups/GroupKey.js';
@@ -343,6 +344,8 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
                 {...shareCover(share)}
                 aria-hidden="true"
               />
+              {/* a selected bar too short to carry its stroke (a bin counting nothing draws none) wears the least-height outline */}
+              {sel && h < MIN_SELECTED_HEIGHT && <SelectedBinOutline x0={px0} x1={px1} top={barY} baseline={plotBottom} />}
               {g.count > 0 && (
                 <text className="vzf-barval" x={(px0 + px1) / 2} y={barY - 5} textAnchor="middle" aria-hidden="true">
                   {shareLabel ?? g.count}
