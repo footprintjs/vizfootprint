@@ -3,16 +3,21 @@
  * THE STORY STRIP'S CITATIONS OF SAVED SELECTIONS, LINKED TO THE STAGE'S CHARTS.
  *
  * A real dashboard (r1–r6; region East = r1 r2 r3), a saved selection `east`,
- * the dashboard's caption citing it, a bookmark, `toStory` → the stage, and a
- * real `VizScatter` on the stage drawn under the same dashboard hover the strip
- * links through (`usePhraseLinking`, read from the session).
+ * the dashboard's caption citing it, a bookmark at a beat whose live selection
+ * is `bars = North`, `toStory` → the stage, and on it a real `VizBar` and a
+ * real `VizScatter`, EACH DRAWING ITS OWN VIEW'S WINDOW at that beat (`bars`:
+ * every region, its own clause left off; `scatter`: North only), both under the
+ * same dashboard hover the strip links through (`usePhraseLinking`, read from
+ * the session) on table `d`.
  *
  * | case | before | after |
  * |---|---|---|
- * | the `east` citation, linked | a name only, unfocusable | focusable; pointing lights r1 r2 r3 on the scatter; leaving clears it |
+ * | the `east` citation, linked | a name only, unfocusable | a BUTTON (`type="button"`, its words in `aria-description`); pointing lights the East bar; the scatter draws no East row, so none of its dots lights; leaving clears it |
+ * | its words | "3 of 3 rows are filtered out here" while the bars chart drew all three | "lit on 1 of 2 views; on "scatter" all 3 rows are filtered out" — per view, from each view's own window |
  * | keyboard focus, then blur | — | hovers like a pointer; blur clears |
  * | a touch tap | — | never hovers |
- * | the scatter pointed at r1, at a beat whose live selection (North) removes East | the citation unmarked | `some`, "3 of 3 rows are filtered out here; 1 of 3 rows of this phrase are pointed at" |
+ * | the bars chart pointed at East | the scatter (static points) pointed at r1, a row its window does not draw | the citation `all`, "…; all 3 rows of this phrase are pointed at" |
+ * | the scatter pointed at its one dot (North) | — | the citation unmarked |
  * | no `linking` | — | the citation is the name it was, to the byte |
  * | hover on the stage | — | no commit (the read-only stage records nothing) |
  */
@@ -20,7 +25,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { JSX } from 'react';
 import { buildDashboard } from 'vizfootprint/def';
-import { VizScatter, createDashboardHover, hoverPort, savedRowsWhen, useDashboardHover, usePhraseLinking, useSessionView, createSessionView, sessionSource, type DashboardHover, type SavedRowsSource } from 'vizfootprint-ui';
+import { VizBar, VizScatter, createDashboardHover, hoverPortOn, savedRowsWhen, useDashboardHover, usePhraseLinking, useSessionView, createSessionView, sessionSource, type DashboardHover, type SavedRowsSource } from 'vizfootprint-ui';
 import { toStory } from 'vizfootprint-ui/story';
 import { polyfillPointerEvent } from '../../../ui/src/contract/pointerEvent.coverage.helpers.js';
 import { StoryStage } from './StoryStage.js';
@@ -43,7 +48,6 @@ const ROWS = [
   { id: 'r5', region: 'West', t: 6, v: 4 },
   { id: 'r6', region: 'North', t: 4, v: 6 },
 ];
-const POINTS = ROWS.map((r) => ({ id: r.id, x: r.t, y: r.v, rowIds: [r.id] }));
 const cause = { requestedBy: 'user', computedBy: 'user' } as const;
 
 async function story() {
@@ -61,7 +65,16 @@ async function story() {
   if (!said.ok) throw new Error(said.sentence);
   session.bookmark('Start');
   await view.refresh();
-  return { session, view, post: toStory(view.getState()), id: east.saved.id };
+  // what each view draws at this beat — its own window, the way a host binds its charts
+  const bars = await session.viewQuery({ viewId: 'bars', columns: ['region'] });
+  const scatter = await session.viewQuery({ viewId: 'scatter', columns: ['t', 'v'] });
+  if (!bars.ok || !scatter.ok) throw new Error('no window');
+  const regions = ['East', 'West', 'North'].map((region) => {
+    const rowIds = bars.rowIds.filter((_, i) => bars.rows[i]!['region'] === region);
+    return { category: region, count: rowIds.length, rowIds };
+  });
+  const points = scatter.rows.map((r, i) => ({ id: scatter.rowIds[i]!, x: r['t'] as number, y: r['v'] as number, rowIds: [scatter.rowIds[i]!] }));
+  return { session, view, post: toStory(view.getState()), id: east.saved.id, regions, points };
 }
 
 function Stage({ s, hover, linked }: { readonly s: Awaited<ReturnType<typeof story>>; readonly hover: DashboardHover; readonly linked: boolean }): JSX.Element {
@@ -70,7 +83,8 @@ function Stage({ s, hover, linked }: { readonly s: Awaited<ReturnType<typeof sto
   const keys = useDashboardHover(hover);
   return (
     <StoryStage post={s.post} session={s.view} dwellMs={0} {...(linked ? { linking } : {})}>
-      <VizScatter data={POINTS} xField="t" yField="v" hover={hoverPort(keys, hover.set)} />
+      <VizBar field="region" data={s.regions} hover={hoverPortOn(keys, 'd', hover.set)} />
+      <VizScatter data={s.points} xField="t" yField="v" hover={hoverPortOn(keys, 'd', hover.set)} />
     </StoryStage>
   );
 }
@@ -78,6 +92,9 @@ function Stage({ s, hover, linked }: { readonly s: Awaited<ReturnType<typeof sto
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 0)));
 const cite = (): HTMLElement => document.querySelector<HTMLElement>('.vzf-story-cite-nowhere')!;
 const dots = (): string[] => [...document.querySelectorAll('circle.vzf-dot')].map((c) => c.getAttribute('data-hovered') ?? '-');
+const barLooks = (): string[] => [...document.querySelectorAll('.vzf-barrect')].map((b) => b.getAttribute('data-hovered') ?? '-');
+const EAST = { table: 'd', ids: ['r1', 'r2', 'r3'] };
+const WORDS = 'lit on 1 of 2 views; on "scatter" all 3 rows are filtered out';
 
 async function staged(linked = true) {
   const s = await story();
@@ -89,20 +106,21 @@ async function staged(linked = true) {
 }
 
 describe('the story strip links a saved selection\'s citation to the stage\'s charts', () => {
-  it('pointing at the citation lights its rows on the stage; leaving clears it', async () => {
+  it('the citation is a button with its words; pointing lights the East bar — and no scatter dot, since the scatter draws no East row; leaving clears it', async () => {
     const { hover } = await staged();
-    expect(cite().tabIndex).toBe(0);
+    expect([cite().tagName, cite().getAttribute('type'), cite().getAttribute('aria-description')]).toEqual(['BUTTON', 'button', WORDS]);
+    expect(dots()).toEqual(['-']);
     fireEvent.pointerEnter(cite());
-    expect(hover.get()).toEqual(['r1', 'r2', 'r3']);
-    expect(dots()).toEqual(['all', 'all', 'all', '-', '-', '-']);
+    expect(hover.get()).toEqual(EAST);
+    expect({ bars: barLooks(), dots: dots() }).toEqual({ bars: ['all', '-', '-'], dots: ['-'] });
     fireEvent.pointerLeave(cite());
-    expect(dots()).toEqual(['-', '-', '-', '-', '-', '-']);
+    expect(barLooks()).toEqual(['-', '-', '-']);
   });
 
   it('keyboard focus hovers like a pointer, blur clears; a touch tap never hovers', async () => {
     const { hover } = await staged();
     fireEvent.focus(cite());
-    expect(hover.get()).toEqual(['r1', 'r2', 'r3']);
+    expect(hover.get()).toEqual(EAST);
     fireEvent.blur(cite());
     expect(hover.get()).toBeNull();
     fireEvent.pointerEnter(cite(), { pointerType: 'touch' });
@@ -111,10 +129,13 @@ describe('the story strip links a saved selection\'s citation to the stage\'s ch
     expect(hover.get()).toBeNull();
   });
 
-  it('the stage\'s chart pointing at r1 marks the citation as partly pointed at, in words — beside the rows the beat\'s own filter removed', async () => {
+  it('the bars chart pointed at East marks the citation, in the look and in words; the scatter’s one dot (North) marks nothing', async () => {
     await staged();
+    fireEvent.pointerEnter(document.querySelector('.vzf-barrect')!);
+    expect([cite().getAttribute('data-hovered'), cite().getAttribute('aria-description')]).toEqual(['all', `${WORDS}; all 3 rows of this phrase are pointed at`]);
+    fireEvent.pointerLeave(document.querySelector('.vzf-barrect')!);
     fireEvent.pointerEnter(document.querySelector('circle.vzf-dot')!);
-    expect([cite().getAttribute('data-hovered'), cite().getAttribute('aria-description')]).toEqual(['some', '3 of 3 rows are filtered out here; 1 of 3 rows of this phrase are pointed at']);
+    expect([cite().getAttribute('data-hovered'), cite().getAttribute('aria-description')]).toEqual([null, WORDS]);
   });
 
   it('no linking: the citation is the name it was, unfocusable', async () => {

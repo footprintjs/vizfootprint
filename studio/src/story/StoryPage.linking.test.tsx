@@ -9,7 +9,7 @@
  * | case | before | after |
  * |---|---|---|
  * | the lens | `view`, `session`, `path` | also `hover` (the page's one) and `savedRows` (the session's read) |
- * | pointing at the strip's `casual` citation | a name only | the figure's hover = the rows `casual` holds (the session's own answer); leaving clears it |
+ * | pointing at the strip's `casual` citation | a name only | a button; the figure's hover = the rows `casual` holds, on its table (the session's own answer); leaving clears it |
  * | a session that does not read saved rows | — | no `savedRows` on the lens; the citation is a name only |
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -74,10 +74,11 @@ describe('StoryPage hands one hover to its lenses and its strip', () => {
     expect(seen?.savedRows).toBeDefined();
     const answer = await session!.savedRows('p1');
     if (!answer.ok) throw new Error(answer.rejected);
-    const cite = view.container.querySelector<HTMLElement>('.vzf-story-cite-nowhere')!;
-    await waitFor(() => expect(cite.tabIndex).toBe(0));
+    // once its rows are read, the citation becomes a button
+    await waitFor(() => expect(view.container.querySelector('button.vzf-story-cite-nowhere')).not.toBeNull());
+    const cite = view.container.querySelector<HTMLElement>('button.vzf-story-cite-nowhere')!;
     fireEvent.pointerEnter(cite);
-    expect(view.getByTestId('hovered').textContent).toBe(JSON.stringify(answer.rowIds));
+    expect(view.getByTestId('hovered').textContent).toBe(JSON.stringify({ table: answer.table, ids: answer.rowIds }));
     fireEvent.pointerLeave(cite);
     expect(view.getByTestId('hovered').textContent).toBe('null');
     expect(await seen!.savedRows!.savedRows('p1')).toEqual(answer);

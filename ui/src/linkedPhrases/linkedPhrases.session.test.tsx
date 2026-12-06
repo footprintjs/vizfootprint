@@ -21,7 +21,8 @@
  * | pointer on the commit phrase, the bookmark phrase | a click seeks | still a click-to-seek link; pointing lights nothing |
  * | a chart points at the East bar | phrases unmarked | `east` `all` ("all 3 rows of this phrase are pointed at"), `pair` `some` ("1 of 2 …"), `west` unmarked |
  * | two phrases citing overlapping selections (`pair` pointed) | — | `east` and `west` are each marked `some`: 1 of 3, 1 of 2 |
- * | a live filter removes some of a phrase's rows | the phrase said nothing | its description says "3 of 3 rows are filtered out here" / "1 of 2 rows …"; its hover still lights every row it holds |
+ * | a live filter on `hist` removes some of a phrase's rows | the phrase said nothing | said PER VIEW: `east` "lit on 1 of 7 views; on "scatter", … all 3 rows are filtered out" (`hist`, the filtered view, draws them all — its own clause is left off); `pair` "lit on 7 of 7 views; on … 1 of 2 rows …"; `west` nothing; its hover still lights every row it holds |
+ * | a hover of the SAME ids on another table (`loans`: r1 r2 r3) | bare ids: East lit on every chart, the sheet and the phrases | nothing lit, no row, no phrase marked — the ids name another table's rows |
  * | hover in and out, pointer and keyboard | — | the log, the commits, the gaps, the fold: unchanged to the byte |
  * | a note with no saved-selection mention | — | its markup with linking is the markup without it, to the byte |
  *
@@ -36,7 +37,10 @@ import { Sheet } from '../sheet/Sheet.js';
 import { sessionSheetData } from '../sheet/sessionSheetData.js';
 import { NoteCell, linkablesOf, mentionWorldOf } from '../notes/index.js';
 import type { NoteView } from '../adapter/types.js';
+import { hoverOn } from '../charts/hover/index.js';
 import { createDashboardHover, useDashboardHover, usePhraseLinking, type DashboardHover, type SavedRowsSource } from './index.js';
+
+const onD = (ids: string[]) => ({ table: 'd', ids });
 
 polyfillPointerEvent();
 
@@ -77,8 +81,9 @@ async function desk(typed: boolean) {
   const rows = await viewRows(session);
 
   const hover = createDashboardHover();
-  const views = KINDS.map((kind) => ({ kind, ...mount(RENDERERS[kind](), kind, { ...spies(), hover: hover.set }) }));
-  const paint = (): void => views.forEach((v) => v.mounted.update(stateOf(v.kind, rows[v.kind], ENCODINGS[v.kind], hover.get())));
+  // every view here draws table `d`: each reads the hover's ids on `d` and says its marks as rows of `d`
+  const views = KINDS.map((kind) => ({ kind, ...mount(RENDERERS[kind](), kind, { ...spies(), hover: (ids) => hover.set(ids === null ? null : { table: 'd', ids }) }) }));
+  const paint = (): void => views.forEach((v) => v.mounted.update(stateOf(v.kind, rows[v.kind], ENCODINGS[v.kind], hoverOn(hover.get(), 'd'))));
   hover.subscribe(paint);
   paint();
   const onSaved = vi.fn();
@@ -133,7 +138,7 @@ describe.each([
   it('text → charts: pointing at `east` lights all of East on every view and the table; leaving clears it', async () => {
     const d = await desk(typed);
     fireEvent.pointerEnter(d.phrase('east'));
-    expect(d.hover.get()).toEqual(['r1', 'r2', 'r3']);
+    expect(d.hover.get()).toEqual(onD(['r1', 'r2', 'r3']));
     expect(looks(d)).toEqual({ bars: ['all', '-', '-'], scatter: ['all', 'all', 'all', '-', '-', '-'], line: ['all', '-'], sheet: ['all', 'all', 'all', '-', '-', '-'] });
     fireEvent.pointerLeave(d.phrase('east'));
     expect(d.hover.get()).toBeNull();
@@ -143,7 +148,7 @@ describe.each([
   it('text → charts: `pair` lights part of two bars and two series — partial is drawn as partial', async () => {
     const d = await desk(typed);
     fireEvent.pointerEnter(d.phrase('pair'));
-    expect(d.hover.get()).toEqual(['r1', 'r4']);
+    expect(d.hover.get()).toEqual(onD(['r1', 'r4']));
     expect(looks(d)).toEqual({ bars: ['some', 'some', '-'], scatter: ['all', '-', '-', 'all', '-', '-'], line: ['some', 'some'], sheet: ['all', '-', '-', 'all', '-', '-'] });
     expect(d.views[0]!.el.querySelector('.vzf-barrect')!.getAttribute('aria-label')).toMatch(/— 1 of 3 rows hovered$/);
   });
@@ -152,7 +157,7 @@ describe.each([
     const d = await desk(typed);
     fireEvent.keyDown(d.phrase('west'), { key: 'Tab' });
     fireEvent.focus(d.phrase('west'));
-    expect(d.hover.get()).toEqual(['r4', 'r5']);
+    expect(d.hover.get()).toEqual(onD(['r4', 'r5']));
     fireEvent.blur(d.phrase('west'));
     expect(d.hover.get()).toBeNull();
   });
@@ -187,7 +192,7 @@ describe.each([
   it('charts → text: a chart pointing at the East bar marks `east` all, `pair` some, `west` not at all — in the look and in words', async () => {
     const d = await desk(typed);
     fireEvent.pointerEnter(d.views[0]!.el.querySelector('.vzf-barrect')!);
-    expect(d.hover.get()).toEqual(['r1', 'r2', 'r3']);
+    expect(d.hover.get()).toEqual(onD(['r1', 'r2', 'r3']));
     const mark = (w: string) => [d.phrase(w).getAttribute('data-hovered'), d.phrase(w).getAttribute('aria-description')];
     expect(mark('east')).toEqual(['all', 'all 3 rows of this phrase are pointed at']);
     expect(mark('pair')).toEqual(['some', '1 of 2 rows of this phrase are pointed at']);
@@ -202,16 +207,26 @@ describe.each([
     expect(d.phrase('west').getAttribute('aria-description')).toBe('1 of 2 rows of this phrase are pointed at');
   });
 
-  it('rows the live filter removed are SAID, and the hover still lights every row the selection holds', async () => {
+  it('rows the live filter removed are SAID per view — the filtered view itself draws them all — and the hover still lights every row the selection holds', async () => {
+    // the histogram's own clause is left off its own window, so it draws every row; the six other views draw what the filter keeps
+    const SIX = '"scatter", "line", "bars", "stack", "stack~pts" and "stack~trend"';
     const d = await desk(typed);
     await d.session.dispatch({ verb: 'filter', viewId: 'hist', field: 't', range: [3, 7], cause: { requestedBy: 'user', computedBy: 'user' } });
     await d.rerender('filtered');
-    await waitFor(() => expect(d.phrase('east').getAttribute('aria-description')).toBe('3 of 3 rows are filtered out here'));
-    expect(d.phrase('pair').getAttribute('aria-description')).toBe('1 of 2 rows are filtered out here');
-    expect(d.phrase('west').hasAttribute('aria-description')).toBe(false);
+    await waitFor(() => expect(d.phrase('east').getAttribute('aria-description')).toBe(`lit on 1 of 7 views; on ${SIX} all 3 rows are filtered out`));
+    expect([d.phrase('pair').getAttribute('aria-description'), d.phrase('west').getAttribute('aria-description')]).toEqual([`lit on 7 of 7 views; on ${SIX} 1 of 2 rows are filtered out`, null]);
     fireEvent.pointerEnter(d.phrase('pair'));
-    expect(d.hover.get()).toEqual(['r1', 'r4']);
-    expect(d.phrase('pair').getAttribute('aria-description')).toBe('1 of 2 rows are filtered out here; all 2 rows of this phrase are pointed at');
+    expect(d.hover.get()).toEqual(onD(['r1', 'r4']));
+    expect(d.phrase('pair').getAttribute('aria-description')).toBe(`lit on 7 of 7 views; on ${SIX} 1 of 2 rows are filtered out; all 2 rows of this phrase are pointed at`);
+  });
+
+  it('a hover of the same ids on another table lights nothing anywhere: no mark, no sheet row, no phrase', async () => {
+    const d = await desk(typed);
+    act(() => d.hover.set({ table: 'loans', ids: ['r1', 'r2', 'r3'] }));
+    expect(looks(d)).toEqual(NOTHING);
+    expect(['east', 'pair', 'west'].map((w) => d.phrase(w).getAttribute('data-hovered'))).toEqual([null, null, null]);
+    act(() => d.hover.set(onD(['r1', 'r2', 'r3'])));
+    expect(looks(d).sheet).toEqual(['all', 'all', 'all', '-', '-', '-']);
   });
 
   it('hover in and out, by pointer and keyboard, writes nothing: the log, the commits, the gaps and the fold are unchanged', async () => {
@@ -252,7 +267,7 @@ describe('a note with no saved-selection mention renders byte-identical', () => 
     const plain = render(<NoteCell note={note} world={mentionWorldOf(state)} linkables={[]} onDescribe={() => ({ ok: true })} />).container.innerHTML;
     cleanup();
     const linked = render(<Linked />).container;
-    act(() => hover.set(['r1']));
+    act(() => hover.set(onD(['r1'])));
     expect(linked.innerHTML).toBe(plain);
   });
 });

@@ -20,7 +20,7 @@ import type { SavedRowsResult } from 'vizfootprint/session';
 import type { SessionViewState } from '../adapter/types.js';
 import { savedRowsWhen, useSavedRows, type SavedRowsSource } from './savedRows.js';
 
-const answer = (savedId: string, rowIds: string[]): SavedRowsResult => ({ ok: true, savedId, name: savedId, table: 'd', rowIds, shown: rowIds.length });
+const answer = (savedId: string, rowIds: string[]): SavedRowsResult => ({ ok: true, savedId, name: savedId, table: 'd', rowIds, related: [], views: [] });
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 0)));
 
 function Probe({ source, ids, when, read }: { readonly source: SavedRowsSource | undefined; readonly ids: readonly string[]; readonly when: unknown; readonly read: readonly string[] }): JSX.Element {

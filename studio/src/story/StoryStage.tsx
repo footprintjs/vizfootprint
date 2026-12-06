@@ -274,19 +274,27 @@ interface StoryCiteProps {
  * is a saved picture: dashboard-wide logic, standing at no moment on the spine,
  * so there is nowhere honest to send anyone and a link would only pretend.
  * Linked (`linked`), it lights the rows the picture holds while pointed at or
- * focused — so it takes the keyboard's focus, as the pointer can reach it —
- * and still sends nobody anywhere: a click does nothing.
+ * focused, so it becomes a BUTTON: a control the keyboard reaches as the
+ * pointer does, with the native button role and its words in
+ * `aria-description` — the tooltip-trigger pattern of the WAI-ARIA practices.
+ * It still sends nobody anywhere: a press is not a seek, because a picture
+ * stands at no moment, and in the story lens it is not an act either.
  */
 function StoryCite({ n, cite, onGoToRef, linked }: StoryCiteProps): JSX.Element {
   const named = refName(cite);
   const at = cite.at;
   if (at === undefined) {
+    const nowhere = 'cited, and it stands at no moment on this spine — a saved picture is logic, not a step';
+    if (linked !== undefined) {
+      return (
+        <button type="button" className="vzf-story-cite vzf-story-cite-nowhere" title={nowhere} {...linked.handlers} data-hovered={linked['data-hovered']} aria-description={linked['aria-description']}>
+          <span className="vzf-story-cite-n">{n}</span>
+          {named}
+        </button>
+      );
+    }
     return (
-      <span
-        className="vzf-story-cite vzf-story-cite-nowhere"
-        title="cited, and it stands at no moment on this spine — a saved picture is logic, not a step"
-        {...(linked === undefined ? {} : { tabIndex: 0, ...linked.handlers, 'data-hovered': linked['data-hovered'], 'aria-description': linked['aria-description'] })}
-      >
+      <span className="vzf-story-cite vzf-story-cite-nowhere" title={nowhere}>
         <span className="vzf-story-cite-n">{n}</span>
         {named}
       </span>

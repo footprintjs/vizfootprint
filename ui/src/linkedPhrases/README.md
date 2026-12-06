@@ -4,20 +4,23 @@ Pointing at a phrase lights the marks it is about on every chart, and pointing a
 
 | file | owns |
 |---|---|
-| `dashboardHover.ts` | the dashboard's ONE hover: the row ids every view is drawn under, and the one door to set them (`createDashboardHover`, `useDashboardHover`) |
+| `dashboardHover.ts` | the dashboard's ONE hover: the rows every view is drawn under, ON A NAMED TABLE (`TableHover`, from `../charts/hover`), and the one door to set them (`createDashboardHover`, `useDashboardHover`) |
+| `viewTable.ts` | the table a view or a layer draws, so its port reads the hover there (`viewTableOf`) |
 | `savedRows.ts` | the rows each cited saved selection holds, asked of the session (`useSavedRows`, `usePhraseLinking`) and when to ask again (`savedRowsWhen`) |
-| `phraseRows.ts` | what one phrase lights and what it says (`phraseRows`, `filteredWords`, `pointedWords`) |
+| `phraseRows.ts` | what one phrase lights and what it says (`phraseRows`, `drawnWords`, `filteredWords`, `pointedWords`) |
 | `useLinkedPhrases.ts` | one text's hover voice, look and words (`useLinkedPhrases`) |
 
 ## Where the hover is held
 
-Before this folder no first-party host held a hover across a dashboard: each chart took a port (`hoverPort`) from whoever drew it, and nothing shared one, so a chart's hover reached no other view. A host now makes one `DashboardHover` per dashboard and hands it to every chart (`hoverPort(useDashboardHover(hover), hover.set)`, or `RenderState.hover` through the renderer contract) and to every text. The studio's desk holds one and puts it on its projection (`desk.hover`, `desk.setHover`); a story page holds one for both of its lenses and its strip. There is no second hover state.
+Before this folder no first-party host held a hover across a dashboard: each chart took a port (`hoverPort`) from whoever drew it, and nothing shared one, so a chart's hover reached no other view. A host now makes one `DashboardHover` per dashboard and hands it to every chart, each on ITS table (`hoverPortOn(useDashboardHover(hover), table, hover.set)`, or `hoverOn(hover.get(), table)` into `RenderState.hover` through the renderer contract), to the sheet (`hover`, read on its `table`) and to every text. The studio's desk holds one and puts it on its projection (`desk.hover`, `desk.setHover`, `desk.hoverPortOf(viewId)`); a story page holds one for both of its lenses and its strip. There is no second hover state.
+
+**The hover names its table.** A row id names a row only within its table: two tables keyed `1..N` share every id and none of the rows, so a hover of bare ids would light loan 2 for book 2. The hover is `{ table, ids, related? }`, and a view reads only the ids on its own table. `related` is the same rows on another table, and only the session fills it, from a relation it holds (`savedRows` · `related`); a chart's own hover names its own table alone, so it lights nothing on another table.
 
 ## The laws
 
-- **What a phrase lights.** A phrase citing a SAVED SELECTION lights the rows the selection holds: the session's read `savedRows(id)` (`src/session/savedRows.ts`), every condition ANDed over the default table, by the ids a window names rows by. A phrase citing a COMMIT or a BOOKMARK lights nothing: a commit is a moment and a bookmark names one, neither is a set of rows, and inventing one would claim what the record does not hold. It stays what it was, a click-to-seek link (a button marked `data-vzf-seek`, its tooltip naming the commit), byte for byte. A DROPPED ref (the record says the selection is not held) stays plain words with its sentence, as before, and lights nothing.
-- **Never fewer rows, silently.** The hover holds every row the selection holds, even the rows the live selections removed: each chart draws what it draws. The removed rows are SAID, in the phrase's description: `3 of 5 rows are filtered out here`, `its one row is filtered out here`, `it holds no rows here`. A read the session refused (a selection it no longer holds, a walk, more than `SAVED_ROWS_LIMIT` rows) lights nothing and says `pointing lights nothing: <the session's sentence>`.
-- **Marked by the one rule.** A phrase is marked when the hover holds any of its rows, by `markHover` (rows counted once per row, string ids, SameValueZero, so `1` is never `'1'`): `data-hovered="all"` only when every row is pointed at, else `some`. The look is the charts' outline, solid for all and dashed for some, and the words say it: `2 of 4 rows of this phrase are pointed at`, `all 4 rows of this phrase are pointed at`, `its one row is pointed at`.
+- **What a phrase lights.** A phrase citing a SAVED SELECTION lights the rows the selection holds: the session's read `savedRows(id)` (`src/session/savedRows.ts`), every condition ANDed over the default table, by the ids a window names rows by — on that table, and on each other table ONE relation the session holds carries them to (declared, or minted by an aggregate), by that table's own ids. A phrase citing a COMMIT or a BOOKMARK lights nothing: a commit is a moment and a bookmark names one, neither is a set of rows, and inventing one would claim what the record does not hold. It stays what it was, a click-to-seek link (a button marked `data-vzf-seek`, its tooltip naming the commit), byte for byte. A DROPPED ref (the record says the selection is not held) stays plain words with its sentence, as before, and lights nothing.
+- **Never fewer rows, silently — and said per view.** The hover holds every row the selection holds, even the rows the live selections removed: each chart draws what it draws. What each view draws of them is SAID, in the phrase's description, from that view's OWN window (`savedRows` · `views`): crossfilter leaves a view's own clause off, so the view a selection was made on still draws rows a single global count would have called filtered out. `lit on 2 of 3 views; on "loans by month" 3 of 5 rows are filtered out`; views that say the same thing are named together (`on "scatter", "line" and "bars" all 3 rows are filtered out`); a view on a table nothing carries the rows to counts in the "of"; `it holds no rows`; a window that could not judge says `read over today's rows of "books": <why>`. Nothing is said when every view draws every row. A read the session refused (a selection it no longer holds, a walk, more than `SAVED_ROWS_LIMIT` rows) lights nothing and says `pointing lights nothing: <the session's sentence>`.
+- **Marked by the one rule.** A phrase is marked when the hover holds any of its rows ON THE HOVER'S TABLE (its own rows, or the rows a relation carried there), by `markHover` (rows counted once per row, string ids, SameValueZero, so `1` is never `'1'`): `data-hovered="all"` only when every row is pointed at, else `some`. The look is the charts' outline, solid for all and dashed for some, and the words say it: `2 of 4 rows of this phrase are pointed at`, `all 4 rows of this phrase are pointed at`, `its one row is pointed at`.
 - **One voice per text.** A text is one voice (`useHoverVoice`), exactly as a chart is: its phrases are its marks. The pointer entering a phrase, or keyboard focus landing on it (the WAI-ARIA rule: what the pointer reveals, focus reveals), sets the hover; leaving or blurring says what still has the pointer or focus in that text, else `null`; a phrase that stops being drawn, or a text that unmounts, takes back the hover it left standing.
 - **Touch.** A touch pointer sets nothing, and nor does the focus its tap lands (the hover owner's rule): on a touch screen the tap is the click, so a tap on a phrase seeks or applies, once, and never also hovers.
 - **Hover is never recorded.** No commit, no act, no cursor move: the hover reaches the charts and the words and nothing else.
@@ -29,7 +32,7 @@ The words go in the phrase's `aria-description` (WAI-ARIA 1.3; `aria-details` wo
 ## Example
 
 ```tsx
-import { NoteCell, createDashboardHover, hoverPort, savedRowsWhen, useDashboardHover, usePhraseLinking, VizBar } from 'vizfootprint-ui';
+import { NoteCell, createDashboardHover, hoverPortOn, savedRowsWhen, useDashboardHover, usePhraseLinking, VizBar } from 'vizfootprint-ui';
 
 const hover = createDashboardHover(); // one per dashboard
 
@@ -39,7 +42,7 @@ function Dashboard({ session, state, note, bars }) {
   const linking = usePhraseLinking(hover, session, cited, savedRowsWhen(state)); // an in-process session is the source
   return (
     <>
-      <VizBar field="region" data={bars} hover={hoverPort(keys, hover.set)} />
+      <VizBar field="region" data={bars} hover={hoverPortOn(keys, 'books', hover.set)} /> {/* the bars draw table `books` */}
       <NoteCell note={note} world={world} linkables={linkables} onDescribe={describe} linking={linking} />
     </>
   );
@@ -52,4 +55,5 @@ function Dashboard({ session, state, note, bars }) {
 
 - The rows are read from an in-process session (`InteractionSession · savedRows`). A polled source has no endpoint for them yet, so a host on one passes no source and its words link by click only.
 - A saved selection on a layer that reads another table, or holding a walk, lights nothing and says so; a walk is asked again only when applied.
+- A CHART's hover lights only its own table: carrying rows across a relation is the session's read, asked for a saved selection, not on every pointer move. Only a direct relation carries; a table joined by two relations, or reached only through a third table, lights nothing.
 - The dashboard's own words beside a chart (`desk.words`) are not linked yet; the notes and the story strip are.

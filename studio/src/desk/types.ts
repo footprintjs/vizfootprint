@@ -29,7 +29,8 @@ import type {
   ColumnView,
   DashboardHover,
   FitView,
-  HoverKeys,
+  HoverPort,
+  HoverState,
   ProseStatusView,
   RenderSelection,
   SessionView,
@@ -110,14 +111,20 @@ export interface DeskProjection {
   /** The words a commit anchor shows on hover — the same sentence everywhere. */
   describeCommit(commitId: string): string | undefined;
   /**
-   * THE DASHBOARD'S ONE HOVER — the row ids every view is drawn under. Hand it
-   * to each chart with its door, `hoverPort(desk.hover, desk.setHover)`, so a
-   * chart, a note's linked phrase and the story strip all read and set the same
+   * THE DASHBOARD'S ONE HOVER — the rows every view is drawn under, on a named
+   * table (`TableHover`: a row id names a row only within its table). A chart,
+   * a note's linked phrase and the story strip all read and set the same
    * hover. Ephemeral: it is never recorded and never an act.
    */
-  readonly hover: HoverKeys;
+  readonly hover: HoverState;
   /** Set the dashboard's hover — what a chart's or a phrase's voice says. */
-  setHover(keys: HoverKeys): void;
+  setHover(next: HoverState): void;
+  /**
+   * The port to hand the chart at `address` (`hover={desk.hoverPortOf(viewId)}`): it reads the hover's ids on the
+   * table that address draws (`viewTableOf`) and says its marks' ids as rows of that table. An address the state does
+   * not hold lights nothing and says nothing.
+   */
+  hoverPortOf(address: string): HoverPort;
 }
 
 // ── what the host hands the desk ───────────────────────────────────────────

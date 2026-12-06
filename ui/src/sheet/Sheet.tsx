@@ -72,7 +72,7 @@ import { createBlockCache, type BlockCache } from './blockCache.js';
 // the clipboard door and the one sentence for a browser that refuses it — a module of
 // its own, so the grid never reaches through the export FORM to put text on a clipboard
 import { clipboardRefusal, writeClipboard } from './clipboard.js';
-import { hoverAttrs, hoverPort, hoverWords, markHover } from '../charts/hover/index.js';
+import { hoverAttrs, hoverOn, hoverPort, hoverWords, markHover, type HoverState } from '../charts/hover/index.js';
 import type { SheetColumn, SheetData, SheetFindAnswer, SheetFindRequest, SheetWindow } from './types.js';
 
 /** One row's height in pixels — fixed, so a scroll position IS a row index. */
@@ -338,10 +338,12 @@ export interface SheetProps {
   /** The row the session's own clause holds, by its row id — marked, so a person sees which row they picked. */
   readonly selectedRowId?: string;
   /**
-   * The dashboard's hover (`RenderState.hover`): row ids. A row whose id is in it wears the hover owner's look
-   * (`../charts/hover`) and says `hovered` in its description. A row is one row, so it is all hovered or not at all.
+   * The dashboard's hover: rows ON A NAMED TABLE (`TableHover`). The grid reads the ids on its own `table`
+   * (`hoverOn` — the hover's own, or the rows a held relation carried there); a row whose id is among them wears the
+   * hover owner's look (`../charts/hover`) and says `hovered` in its description. A grid with no `table` lights
+   * nothing: a row id names a row only within its table. A row is one row, so it is all hovered or not at all.
    */
-  readonly hover?: readonly string[] | null;
+  readonly hover?: HoverState;
   readonly rowHeight?: number;
   /** The OUTER height in pixels, frame included. Leave it out and the sheet measures the box it was given. */
   readonly height?: number;
@@ -954,7 +956,7 @@ export function Sheet(props: SheetProps): JSX.Element {
   const room = Math.floor((canvasHeight - scrollTop) / rowHeight);
   const rows = win?.rows ?? [];
   const rowIds = win?.rowIds ?? [];
-  const hovered = hoverPort(hover);
+  const hovered = hoverPort(hoverOn(hover, table));
   const start = win?.start ?? 0;
   const shown = Math.min(rows.length, room);
 

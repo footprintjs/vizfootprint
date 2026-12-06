@@ -8,7 +8,10 @@
  * | a saved phrase whose rows are not read yet | — | unchanged; pointing lights nothing |
  * | a saved phrase the session refused (a selection it no longer holds) | — | lights nothing; its description gives the session's sentence |
  * | a DROPPED ref (the record says the selection is not held) | plain words with "not held" | the same plain words; no handlers; lights nothing even with an answer |
- * | a selection that holds no rows here | — | lights nothing (an empty id list is no hover); says "it holds no rows here" |
+ * | a selection that holds no rows | — | lights nothing (an empty id list is no hover); says "it holds no rows" |
+ * | pointing at a phrase whose rows a relation carries to another table | bare ids | the hover names the phrase's table and carries the related rows |
+ * | a chart hovers ids on ANOTHER table that collide with the phrase's | the phrase was marked (`'r1'` is `'r1'`) | not marked: the ids are another table's rows |
+ * | a chart hovers rows on a table a relation carried the phrase's rows to | — | marked by its rows THERE, all or some, in words |
  * | the pointer leaves while another phrase has focus | — | the focused phrase's rows stay, then blur clears |
  * | the text unmounts while a phrase is pointed | — | the hover it left standing is taken back, once |
  * | `bothHandlers` | — | each event calls both sets, the first set first; one-sided names pass through |
@@ -38,7 +41,16 @@ function Words({ hover, rows }: { readonly hover: DashboardHover; readonly rows:
   return <ProseText text={TEXT} refs={REFS} linking={linking} />;
 }
 
-const ok = (savedId: string, rowIds: string[]): SavedRowsResult => ({ ok: true, savedId, name: savedId, table: 'd', rowIds, shown: rowIds.length });
+const ok = (savedId: string, rowIds: string[], related: { table: string; rowIds: string[] }[] = []): SavedRowsResult => ({
+  ok: true,
+  savedId,
+  name: savedId,
+  table: 'd',
+  rowIds,
+  related: related.map((r) => ({ ...r, via: { near: 'id', far: 'ref' } })),
+  views: [{ viewId: 'v', table: 'd', reach: 'rows', held: rowIds.length, drawn: rowIds.length }],
+});
+const on = (ids: string[], table = 'd') => ({ table, ids });
 const phrase = (c: HTMLElement, words: string) => [...c.querySelectorAll<HTMLElement>('.vzf-phrase')].find((p) => p.textContent?.startsWith(words))!;
 
 describe('useLinkedPhrases', () => {
@@ -74,16 +86,16 @@ describe('useLinkedPhrases', () => {
     expect(gone.textContent).toBe('gone (cited saved selection "gone", not held)');
     fireEvent.pointerEnter(gone);
     expect(hover.get()).toBeNull();
-    act(() => hover.set(['r9']));
+    act(() => hover.set(on(['r9'])));
     expect(gone.hasAttribute('data-hovered')).toBe(false);
   });
 
-  it('a selection that holds no rows here lights nothing and says so', () => {
+  it('a selection that holds no rows lights nothing and says so', () => {
     const hover = createDashboardHover();
     const { container } = render(<Words hover={hover} rows={{ p1: ok('p1', []) }} />);
     fireEvent.pointerEnter(phrase(container, 'east'));
     expect(hover.get()).toBeNull();
-    expect(phrase(container, 'east').getAttribute('aria-description')).toBe('it holds no rows here');
+    expect(phrase(container, 'east').getAttribute('aria-description')).toBe('it holds no rows');
   });
 
   it('the pointer leaving one phrase while another has focus keeps the focused rows; blur clears', () => {
@@ -91,9 +103,9 @@ describe('useLinkedPhrases', () => {
     const { container } = render(<Words hover={hover} rows={{ p1: ok('p1', ['r1']), p2: ok('p2', ['r4']) }} />);
     fireEvent.focus(phrase(container, 'west'));
     fireEvent.pointerEnter(phrase(container, 'east'));
-    expect(hover.get()).toEqual(['r1']);
+    expect(hover.get()).toEqual(on(['r1']));
     fireEvent.pointerLeave(phrase(container, 'east'));
-    expect(hover.get()).toEqual(['r4']);
+    expect(hover.get()).toEqual(on(['r4']));
     fireEvent.blur(phrase(container, 'west'));
     expect(hover.get()).toBeNull();
   });
@@ -102,9 +114,39 @@ describe('useLinkedPhrases', () => {
     const hover = createDashboardHover();
     const view = render(<Words hover={hover} rows={{ p1: ok('p1', ['r1']) }} />);
     fireEvent.pointerEnter(phrase(view.container, 'east'));
-    expect(hover.get()).toEqual(['r1']);
+    expect(hover.get()).toEqual(on(['r1']));
     view.unmount();
     expect(hover.get()).toBeNull();
+  });
+});
+
+describe('useLinkedPhrases — the hover names its table', () => {
+  const carried = { p1: ok('p1', ['r1', 'r2'], [{ table: 'loans', rowIds: ['l1', 'l2', 'l3'] }]) };
+
+  it('pointing at a phrase sets its rows on its table, with the rows a relation carried', () => {
+    const hover = createDashboardHover();
+    const { container } = render(<Words hover={hover} rows={carried} />);
+    fireEvent.pointerEnter(phrase(container, 'east'));
+    expect(hover.get()).toEqual({ table: 'd', ids: ['r1', 'r2'], related: [{ table: 'loans', ids: ['l1', 'l2', 'l3'] }] });
+  });
+
+  it('a chart hovering ids on another table that collide with the phrase’s marks nothing', () => {
+    const hover = createDashboardHover();
+    const { container } = render(<Words hover={hover} rows={carried} />);
+    act(() => hover.set(on(['r1', 'r2'], 'shelves')));
+    expect(phrase(container, 'east').hasAttribute('data-hovered')).toBe(false);
+    act(() => hover.set(on(['r1', 'r2'])));
+    expect(phrase(container, 'east').getAttribute('data-hovered')).toBe('all');
+  });
+
+  it('a chart hovering rows on the table a relation carried the phrase to marks it by its rows there', () => {
+    const hover = createDashboardHover();
+    const { container } = render(<Words hover={hover} rows={carried} />);
+    act(() => hover.set(on(['l2'], 'loans')));
+    expect(phrase(container, 'east').getAttribute('data-hovered')).toBe('some');
+    expect(phrase(container, 'east').getAttribute('aria-description')).toBe('1 of 3 rows of this phrase are pointed at');
+    act(() => hover.set(on(['l1', 'l2', 'l3'], 'loans')));
+    expect(phrase(container, 'east').getAttribute('data-hovered')).toBe('all');
   });
 });
 

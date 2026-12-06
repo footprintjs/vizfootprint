@@ -11,15 +11,20 @@
  *    or a text that unmounts, takes back a hover it left standing;
  *  - a TOUCH pointer says nothing, and nor does the focus its tap lands, so a
  *    tap on a phrase seeks (or applies) and never also hovers;
- *  - a phrase is marked when the hover holds any of its rows, `all` only when
- *    every one is (`markHover`, `hoverAttrs`).
- * Hover is never recorded: nothing here reaches the session.
+ *  - a phrase is marked when the hover holds any of its rows ON THE HOVER'S
+ *    TABLE (its own, or the rows a relation carried there), `all` only when
+ *    every one of them is (`markHover`, `hoverAttrs`).
+ * What a phrase sets is its rows WITH their table (`TableHover`): the voice
+ * speaks a mark's ids, and the text hands the dashboard the table and the
+ * carried rows those ids came with. Hover is never recorded: nothing here
+ * reaches the session.
  *
  * The words go in the phrase's `aria-description` — read when a reader reaches
  * the phrase, never announced on a pointer move, and focus never moves.
  */
-import { hoverAttrs, hoverPort, markHover, useHoverVoice } from '../charts/hover/index.js';
-import type { FocusHover, PointerHover } from '../charts/hover/index.js';
+import { useRef } from 'react';
+import { hoverAttrs, hoverOn, hoverPort, markHover, useHoverVoice } from '../charts/hover/index.js';
+import type { FocusHover, PointerHover, TableHover } from '../charts/hover/index.js';
 import { phraseRows, pointedWords } from './phraseRows.js';
 import type { PhraseLinking } from './savedRows.js';
 
@@ -37,18 +42,28 @@ export interface LinkedPhrase {
  * no linking, answers `undefined` — its markup is the one it always had.
  */
 export function useLinkedPhrases(linking: PhraseLinking | undefined): (key: string, savedId: string | undefined) => LinkedPhrase | undefined {
-  const port = hoverPort(linking?.hover ?? null, linking?.setHover);
-  const voice = useHoverVoice(linking === undefined ? undefined : port);
+  // the rows each phrase drawn THIS render stands for, by the ids its mark speaks: the voice says one held
+  // mark's ids, and every mark it can hold was drawn this render, so the lookup always answers
+  const spoken = useRef(new Map<string, TableHover>());
+  spoken.current = new Map();
+  const hover = linking?.hover ?? null;
+  const say = linking === undefined ? undefined : (ids: readonly string[] | null) => linking.setHover(ids === null ? null : spoken.current.get(keyOf(ids))!);
+  const voice = useHoverVoice(say === undefined ? undefined : hoverPort(null, say));
+  // the look reads the hover on ITS table: a phrase's rows there, its own or carried
+  const look = hoverPort(hover?.ids ?? null);
   return (key, savedId) => {
     if (linking === undefined) return undefined;
     const rows = phraseRows(savedId, savedId === undefined ? undefined : linking.rowsOf(savedId));
     if (rows.kind === 'seek' || rows.kind === 'reading') return undefined;
     if (rows.kind === 'refused') return { handlers: {}, 'aria-description': rows.said };
-    const h = markHover(port, rows.rowIds);
+    spoken.current.set(keyOf(rows.rows.ids), rows.rows);
+    const h = markHover(look, hoverOn(rows.rows, hover?.table) ?? []);
     const said = [rows.said, pointedWords(h)].filter((w) => w !== undefined).join('; ');
-    return { handlers: voice.both(h, key), ...hoverAttrs(h), ...(said === '' ? {} : { 'aria-description': said }) };
+    return { handlers: voice.both(markHover(undefined, rows.rows.ids), key), ...hoverAttrs(h), ...(said === '' ? {} : { 'aria-description': said }) };
   };
 }
+
+const keyOf = (ids: readonly string[]): string => ids.join('\u001f');
 
 type Handlers = Readonly<Record<string, ((e: never) => void) | undefined>>;
 

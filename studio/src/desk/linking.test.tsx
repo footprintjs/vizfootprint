@@ -9,7 +9,9 @@
  *
  * | case | before | after |
  * |---|---|---|
- * | the projection | no hover anywhere on the desk | `desk.hover` (`null` at first) and `desk.setHover` — one hover for every cell |
+ * | the projection | no hover anywhere on the desk | `desk.hover` (`null` at first), `desk.setHover`, and `desk.hoverPortOf(address)` — one hover for every cell, each cell on its own table |
+ * | a hover of the same ids on ANOTHER table | bare ids: the bars lit | the bars (table `books`) light nothing |
+ * | `hoverPortOf` an address the state does not hold | — | lights nothing and says nothing: no table, no guess |
  * | `savedRows` given · pointer on the `poetry` phrase | nothing | the hover = the poetry rows: the poetry bar `all`, the others not; leaving clears it |
  * | `savedRows` given · the poetry bar pointed at | the phrase unmarked | the phrase `all`, "all 2 rows of this phrase are pointed at" |
  * | `savedRows` given · the commit phrase pointed at | a click seeks | lights nothing |
@@ -20,7 +22,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { VizBar, createDashboardHover, hoverPort, type DashboardHover, type SavedRowsSource } from 'vizfootprint-ui';
+import { VizBar, createDashboardHover, type DashboardHover, type SavedRowsSource } from 'vizfootprint-ui';
 import { Desk } from './Desk.js';
 import { DeskFigure } from './figure.js';
 import { cause, openLibrary, stubObservers } from './desk.fixture.js';
@@ -56,7 +58,7 @@ async function library() {
 
 const cells =
   (bars: readonly { category: string; count: number; rowIds: string[] }[]): DeskCharts =>
-  (desk) => [{ id: 'shelves', render: (): ReactNode => <VizBar field="shelf" data={bars} hover={hoverPort(desk.hover, desk.setHover)} /> }];
+  (desk) => [{ id: 'shelves', render: (): ReactNode => <VizBar field="shelf" data={bars} hover={desk.hoverPortOf('shelves')} /> }];
 
 const phrase = (words: string): HTMLElement => [...document.querySelectorAll<HTMLElement>('.vzf-phrase')].find((p) => p.textContent?.startsWith(words))!;
 const barLooks = (): string[] => [...document.querySelectorAll('.vzf-barrect')].map((b) => b.getAttribute('data-hovered') ?? '-');
@@ -104,7 +106,7 @@ describe('the desk holds one hover, and its notes link to its charts', () => {
     await waitFor(() => expect(phrase('poetry')).toBeTruthy());
     await settle();
     fireEvent.pointerEnter(phrase('poetry'));
-    expect(hover.get()).toEqual(poetryRows);
+    expect(hover.get()).toEqual({ table: 'books', ids: poetryRows });
     act(() => hover.set(null));
     expect(barLooks()).toEqual(['-', '-', '-']);
   });
@@ -114,8 +116,31 @@ describe('the desk holds one hover, and its notes link to its charts', () => {
     const hover = createDashboardHover();
     render(<DeskFigure view={view} charts={cells(bars)} hover={hover} />);
     await waitFor(() => expect(document.querySelectorAll('.vzf-barrect')).toHaveLength(3));
-    act(() => hover.set(poetryRows.slice(0, 1)));
+    act(() => hover.set({ table: 'books', ids: poetryRows.slice(0, 1) }));
     expect(barLooks()).toEqual(['some', '-', '-']);
+  });
+
+  it('the same ids on another table light nothing: a row id names a row only within its table', async () => {
+    const { view, bars, poetryRows } = await library();
+    const hover = createDashboardHover();
+    render(<DeskFigure view={view} charts={cells(bars)} hover={hover} />);
+    await waitFor(() => expect(document.querySelectorAll('.vzf-barrect')).toHaveLength(3));
+    act(() => hover.set({ table: 'loans', ids: poetryRows }));
+    expect(barLooks()).toEqual(['-', '-', '-']);
+    act(() => hover.set({ table: 'books', ids: poetryRows }));
+    expect(barLooks()).toEqual(['all', '-', '-']);
+  });
+
+  it('a port for an address the state does not hold lights nothing and says nothing', async () => {
+    const { view, bars, poetryRows } = await library();
+    const hover = createDashboardHover();
+    hover.set({ table: 'books', ids: poetryRows });
+    const lost: DeskCharts = (desk) => [{ id: 'shelves', render: (): ReactNode => <VizBar field="shelf" data={bars} hover={desk.hoverPortOf('gone')} /> }];
+    render(<DeskFigure view={view} charts={lost} hover={hover} />);
+    await waitFor(() => expect(document.querySelectorAll('.vzf-barrect')).toHaveLength(3));
+    expect(barLooks()).toEqual(['-', '-', '-']);
+    fireEvent.pointerEnter(document.querySelector('.vzf-barrect')!);
+    expect(hover.get()).toEqual({ table: 'books', ids: poetryRows });
   });
 });
 

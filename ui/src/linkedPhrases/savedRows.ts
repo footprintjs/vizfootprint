@@ -15,7 +15,8 @@
 import { useEffect, useState } from 'react';
 import type { SavedRowsResult } from 'vizfootprint/session';
 import type { SessionViewState } from '../adapter/types.js';
-import type { DashboardHover, HoverKeys } from './dashboardHover.js';
+import type { HoverState } from '../charts/hover/index.js';
+import type { DashboardHover } from './dashboardHover.js';
 import { useDashboardHover } from './dashboardHover.js';
 
 /** Where a saved selection's rows are read: an in-process session satisfies it as it is. */
@@ -25,8 +26,8 @@ export interface SavedRowsSource {
 
 /** What a text needs to link its phrases to the charts: the dashboard's hover, its door, and each cited selection's rows. */
 export interface PhraseLinking {
-  readonly hover: HoverKeys;
-  readonly setHover: (keys: HoverKeys) => void;
+  readonly hover: HoverState;
+  readonly setHover: (next: HoverState) => void;
   /** The session's answer for one saved selection, or `undefined` while it is being read. */
   readonly rowsOf: (savedId: string) => SavedRowsResult | undefined;
 }
