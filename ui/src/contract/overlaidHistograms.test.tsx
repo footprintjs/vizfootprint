@@ -18,10 +18,13 @@
  * | rows with no group value                      | (no groups)                                              | not drawn, counted and said                                                |
  * | a highlighted count sent                      | the highlighted part, solid                              | not drawn on outlines, and said                                            |
  * | a press or a drag                             | the bin's interval                                       | the same interval on the binned column                                     |
+ * | groups whose bin edges differ (0–10 and 5–15) | (no groups)                                              | refused in words naming the groups and edges; never overlapping columns    |
+ * | two bins for one group and pair of edges      | (no groups)                                              | the first drawn, the rest said                                             |
+ * | group order, across row orders and filters    | (no groups)                                              | sorted, or the frame's one order (`domain.groups`): hue and dash kept      |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent } from '@testing-library/dom';
-import { buildDashboard } from 'vizfootprint/def';
+import { buildDashboard, type ResolvedChannel } from 'vizfootprint/def';
 import { GROUP_DASHES, GROUP_INKS, MAX_GROUPS } from '../charts/groups/groups.js';
 import { histogramLayer } from './layers/histogram.js';
 import { emptySelection, histogramRenderer, layeredRenderer, RENDERER_PROTOCOL_VERSION, type RenderLayer, type RenderRow, type RenderState, type RendererCallbacks } from './index.js';
@@ -203,5 +206,73 @@ describe('overlaid histograms, through the real path', () => {
     const { el } = plain(answer.rows);
     expect(steps(el).map((path) => path.getAttribute('data-group'))).toEqual(['2023', '2024']);
     expect(columns(el)).toHaveLength(3);
+  });
+});
+
+/** A plain histogram view handed a frame, kept mounted so its rows can be updated. */
+function updatable(frame?: Readonly<Record<string, ResolvedChannel>>) {
+  const el = document.createElement('div');
+  document.body.append(el);
+  const mounted = histogramRenderer().mount(el, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'v', callbacks: callbacks() });
+  cleanups.push(() => mounted.unmount());
+  const update = (rows: readonly RenderRow[]) => mounted.update({ rows, encodings: GROUPED, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 420, height: 320 }, ...(frame === undefined ? {} : { frame }) } satisfies RenderState);
+  return { el, update };
+}
+
+/** Each outline's group, colour and dash. */
+const outlines = (el: Element) => steps(el).map((step) => [step.getAttribute('data-group'), step.getAttribute('stroke'), step.getAttribute('stroke-dasharray')]);
+const OVERLAPPING: readonly RenderRow[] = [
+  { x0: 0, x1: 10, year: 'A', count: 3 },
+  { x0: 10, x1: 20, year: 'A', count: 4 },
+  { x0: 5, x1: 15, year: 'B', count: 2 },
+];
+
+describe.each([
+  ['the plain renderer', plain],
+  ['a frame layer', framed],
+] as const)('overlaid histograms stand on one set of edges, through %s', (_door, draw) => {
+  it('refuses groups whose bin edges differ, naming the groups and edges, drawing no overlapping columns', () => {
+    const { el } = draw(OVERLAPPING);
+    expect(columns(el)).toHaveLength(0);
+    expect(steps(el)).toHaveLength(0);
+    expect(el.querySelector('.vzf-chart-refusal')!.textContent).toBe('bins of A (0–10) and B (5–15) overlap without sharing their edges, and 1 more bin overlap the same way — overlaid groups are drawn on one set of bin edges. Bin every group on the same edges.');
+  });
+
+  it('draws the first of two bins for one group and pair of edges, and says the second', () => {
+    const { el } = draw([...BINS, { x0: 0, x1: 10, year: '2023', count: 40 }]);
+    expect(columns(el)[0]!.getAttribute('aria-label')).toBe('value 0–10 (2023: 4 rows, 2024: 6 rows)');
+    expect(says(el, '1 bin repeats a group and bin already drawn and is not drawn (the first is): 2023 0–10: 40.')).toBe(true);
+  });
+
+  it('gives every group the same colour and dash whichever order the rows arrive in', () => {
+    const { el } = draw(BINS);
+    const { el: reversed } = draw([...BINS].reverse());
+    expect(outlines(reversed)).toEqual(outlines(el));
+    expect(outlines(el)).toEqual([['2023', GROUP_INKS[0], null], ['2024', GROUP_INKS[1], GROUP_DASHES[1]]]);
+  });
+});
+
+describe('overlaid histograms keep each group\'s colour and dash', () => {
+  const FRAME = { year: { mode: 'shared', basis: 'table', guide: 'merged', scale: 'categorical', domain: ['2023', '2024'] } } as const;
+  const BOUND = { group: FRAME.year };
+
+  it('across a filter, under the frame\'s order: 2024 alone keeps the second colour and dash', () => {
+    const { el, update } = updatable(BOUND);
+    update(BINS.filter((bin) => bin['year'] === '2024'));
+    expect(outlines(el)).toEqual([['2024', GROUP_INKS[1], GROUP_DASHES[1]]]);
+    expect(el.querySelector('svg.vzf-histogram')!.getAttribute('aria-label')).toBe('histogram of value, grouped by year: 2023 and 2024 (no rows for 2023)');
+  });
+
+  it.each([
+    ['refused for differing edges', OVERLAPPING, 'no bins drawn: bins of A (0–10) and B (5–15) overlap without sharing their edges, and 1 more bin overlap the same way — overlaid groups are drawn on one set of bin edges. Bin every group on the same edges.'],
+    ['with a repeated bin', [...BINS, { x0: 0, x1: 10, year: '2023', count: 40 }], '5 bins, grouped by year: 2023 and 2024; 1 bin repeats a group and bin already drawn and is not drawn (the first is): 2023 0–10: 40.'],
+  ] as const)('describes the layer %s', (_case, rows, words) => {
+    expect(histogramLayer.describe({ kind: 'histogram' }, rows, GROUPED)).toBe(words);
+  });
+
+  it('keys no frame for a layer refused for differing edges, and keys the frame\'s order otherwise', () => {
+    const key = (rows: readonly RenderRow[], groups?: readonly string[]) => histogramLayer.seriesKey!({ kind: 'histogram' }, { rows, encodings: GROUPED, domain: groups === undefined ? {} : { groups }, selection: emptySelection('v'), callbacks: callbacks() });
+    expect(key(OVERLAPPING)).toBeUndefined();
+    expect(key(BINS, ['2024', '2023'])).toMatchObject({ names: ['2024', '2023'] });
   });
 });

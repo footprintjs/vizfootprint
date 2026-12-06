@@ -1,36 +1,97 @@
 /**
- * The group rules, one at a time: which cells name a group, the order, the
- * limit, the sentences, the ink and dash, a band's sub-slots and a group's
- * step. The charts that draw by them are tested through their real doors in
+ * The group rules, one at a time: what a group is (its value with its type),
+ * the order, the limit, the sentences, the ink and dash, one mark per place,
+ * shared bin edges, a band's sub-slots and a group's step. The charts that
+ * draw by them are tested through their real doors in
  * `../../contract/groupedBars.test.tsx` and `../../contract/overlaidHistograms.test.tsx`.
  */
 import { describe, expect, it } from 'vitest';
 import type { BinGeom } from '../histogramBins.js';
 import { bandSlots } from './bandSlots.js';
-import { GROUP_DASHES, GROUP_INKS, MAX_GROUPS, dashNote, groupDash, groupFieldOf, groupInk, groupName, groupWords, groupedName, missingGroupNote, readGroups, tooManyGroups } from './groups.js';
+import { GROUP_DASHES, GROUP_INKS, MAX_GROUPS, dashNote, firstOfEach, groupDash, groupFieldOf, groupInk, groupOf, groupOrder, groupRefusal, groupWords, groupedName, missingGroupNote, readGroups, repeatNote } from './groups.js';
+import { binOverlap, groupedBars, overlaidBins } from './plan.js';
 import { sharedBins, stepPath } from './steps.js';
 
-describe('which cells name a group', () => {
+/** The groups of these cells, as a chart reads them. */
+const read = (cells: readonly unknown[], given?: readonly string[]) => readGroups('year', cells, given);
+
+describe('what a group is: its value, with its type', () => {
+  const JAN = new Date('2024-01-01T00:00:00.000Z');
   it.each([
     ['a string', 'East', 'East'],
     ['a number', 2024, '2024'],
     ['zero', 0, '0'],
+    ['minus zero, the same value as zero (SameValueZero)', -0, '0'],
     ['a boolean', false, 'false'],
-    ['an empty string', '', undefined],
-    ['a blank string', '  ', undefined],
-    ['null', null, undefined],
-    ['undefined', undefined, undefined],
-    ['NaN', Number.NaN, undefined],
-    ['Infinity', Number.POSITIVE_INFINITY, undefined],
-    ['an object', { name: 'East' }, undefined],
-  ])('%s', (_case, cell, name) => {
-    expect(groupName(cell)).toBe(name);
+    ['a date, named as the library writes one', JAN, '2024-01-01T00:00:00.000Z'],
+    ['another date object at the same instant', new Date(JAN.getTime()), '2024-01-01T00:00:00.000Z'],
+  ])('%s is a group', (_case, cell, name) => {
+    expect(groupOf(read([cell, 'other']), cell)).toBe(name);
+  });
+
+  it.each([
+    ['an empty string', ''],
+    ['a blank string', '  '],
+    ['null', null],
+    ['undefined', undefined],
+    ['NaN', Number.NaN],
+    ['Infinity', Number.POSITIVE_INFINITY],
+    ['an invalid date', new Date('nope')],
+    ['an object', { name: 'East' }],
+  ])('%s names no group, and is counted', (_case, cell) => {
+    const groups = read(['East', cell]);
+    expect(groupOf(groups, cell)).toBeUndefined();
+    expect(groups.missing).toBe(1);
+    expect(groups.names).toEqual(['East']);
+  });
+
+  it('holds 0 and -0, and two dates at one instant, as one group each', () => {
+    expect(read([0, -0, JAN, new Date(JAN.getTime())]).names).toEqual(['0', '2024-01-01T00:00:00.000Z']);
+  });
+
+  it.each([
+    ['a number and a string', [1, '1'], '"year" holds 1 (a number) and "1" (text), which print alike — a bar chart names each group by how it prints, so the two would read as one. Give the column one type.'],
+    ['a boolean and a string', [true, 'true'], '"year" holds true (true or false) and "true" (text), which print alike — a bar chart names each group by how it prints, so the two would read as one. Give the column one type.'],
+    ['a string and a date', ['2024-01-01T00:00:00.000Z', JAN], '"year" holds "2024-01-01T00:00:00.000Z" (text) and 2024-01-01T00:00:00.000Z (a date), which print alike — a bar chart names each group by how it prints, so the two would read as one. Give the column one type.'],
+  ])('refuses %s that print alike, never merging them', (_case, cells, sentence) => {
+    const groups = read(cells);
+    expect(groupOf(groups, cells[0])).toBe(groupOf(groups, cells[1]));
+    expect(groupRefusal(groups, 'bar chart')).toBe(sentence);
+  });
+
+  it('a cell of a group the read does not hold is in no group', () => {
+    expect(groupOf(read(['2023']), '2024')).toBeUndefined();
   });
 });
 
-describe('the groups a chart reads', () => {
-  it('keeps first-appearance order, counts each name once, and counts the cells that name none', () => {
-    expect(readGroups('year', ['2024', null, '2023', '2024', '', 2023])).toEqual({ field: 'year', names: ['2024', '2023'], missing: 2 });
+describe('the order groups are drawn in', () => {
+  it.each([
+    ['numbers ascending, as numbers', [2024, 10, 9, 2023], ['9', '10', '2023', '2024']],
+    ['text by code unit', ['b', 'B', 'a'], ['B', 'a', 'b']],
+    ['dates ascending', [new Date(2), new Date(1)], [new Date(1).toISOString(), new Date(2).toISOString()]],
+    ['booleans, false first', [true, false], ['false', 'true']],
+  ])('sorted with no order given: %s', (_case, cells, names) => {
+    expect(read(cells).names).toEqual(names);
+  });
+
+  it('never the order rows arrive in: reversed rows give one order', () => {
+    const rows = ['2024', '2023', '2025', '2023'];
+    expect(read(rows).names).toEqual(read([...rows].reverse()).names);
+  });
+
+  it('a given order first, as given, then the groups it does not name, sorted', () => {
+    expect(groupOrder(['North', 'East'], ['West', 'East', 'Centre'])).toEqual(['North', 'East', 'Centre', 'West']);
+  });
+
+  it('skips a blank or repeated name in a given order', () => {
+    expect(groupOrder(['', 'a', ' ', 'a'], ['b'])).toEqual(['a', 'b']);
+  });
+
+  it('keeps a given group with no rows in its place, and says it has none', () => {
+    const groups = read(['2024'], ['2023', '2024']);
+    expect(groups.names).toEqual(['2023', '2024']);
+    expect(groups.absent).toEqual(['2023']);
+    expect(groupedName(groups)).toBe(', grouped by year: 2023 and 2024 (no rows for 2023)');
   });
 
   it('finds the field on the group channel, or none', () => {
@@ -50,18 +111,22 @@ describe('the groups a chart reads', () => {
   it.each([
     [['2023', '2024'], ', grouped by year: 2023 and 2024'],
     [[], ', grouped by year: no group drawn'],
-  ])('names %j in a chart\'s accessible name', (names, words) => {
-    expect(groupedName({ field: 'year', names, missing: 0 })).toBe(words);
+  ])('names %j in a chart\'s accessible name', (cells, words) => {
+    expect(groupedName(read(cells))).toBe(words);
   });
 });
 
 describe('the limit', () => {
-  const read = (count: number) => ({ field: 'year', names: Array.from({ length: count }, (_, i) => String(i)), missing: 0 });
+  const many = (count: number) => read(Array.from({ length: count }, (_, i) => String(i)));
 
   it('has one hue for every group it draws, and one more group is refused', () => {
     expect(GROUP_INKS).toHaveLength(MAX_GROUPS);
-    expect(tooManyGroups(read(MAX_GROUPS), 'bar chart')).toBeUndefined();
-    expect(tooManyGroups(read(MAX_GROUPS + 1), 'bar chart')).toBe('9 groups in "year" — a bar chart draws at most 8 groups, one colour each. Bind group to a column with at most 8 values, or narrow the rows to 8 of its values.');
+    expect(groupRefusal(many(MAX_GROUPS), 'bar chart')).toBeUndefined();
+    expect(groupRefusal(many(MAX_GROUPS + 1), 'bar chart')).toBe('9 groups in "year" — a bar chart draws at most 8 groups, one colour each. Bind group to a column with at most 8 values, or narrow the rows to 8 of its values.');
+  });
+
+  it('counts a given group with no rows: it keeps a hue', () => {
+    expect(groupRefusal(read(['0'], Array.from({ length: MAX_GROUPS + 1 }, (_, i) => String(i))), 'bar chart')).toMatch(/^9 groups/);
   });
 });
 
@@ -71,28 +136,95 @@ describe('the sentences', () => {
     [1, '1 bar has no value in "year" and is not drawn.'],
     [3, '3 bars have no value in "year" and are not drawn.'],
   ])('%i rows with no group', (missing, sentence) => {
-    expect(missingGroupNote({ field: 'year', names: ['a'], missing }, ['bar', 'bars'])).toBe(sentence);
+    expect(missingGroupNote(read(['a', ...Array.from({ length: missing }, () => null)]), ['bar', 'bars'])).toBe(sentence);
   });
 
   it.each([
     [['a', 'b', 'c', 'd'], undefined],
     [['a', 'b', 'c', 'd', 'e'], 'e is drawn with a solid outline like a — only 4 dashes stay distinct; colour and the key tell them apart.'],
     [['a', 'b', 'c', 'd', 'e', 'f'], 'e and f are drawn with a solid outline like a — only 4 dashes stay distinct; colour and the key tell them apart.'],
-  ])('groups %j past the last dash', (names, sentence) => {
-    expect(dashNote({ field: 'year', names, missing: 0 })).toBe(sentence);
+  ])('groups %j past the last dash', (cells, sentence) => {
+    expect(dashNote(read(cells))).toBe(sentence);
   });
 });
 
 describe('ink and dash', () => {
-  const read = { field: 'year', names: ['a', 'b', 'c', 'd', 'e'], missing: 0 };
+  const groups = read(['a', 'b', 'c', 'd', 'e']);
 
   it('a group wears the hue of its place, or the host\'s colour', () => {
-    expect(read.names.map((name) => groupInk(read, name))).toEqual(GROUP_INKS.slice(0, 5));
-    expect(groupInk(read, 'b', (name) => `ink-${name}`)).toBe('ink-b');
+    expect(groups.names.map((name) => groupInk(groups, name))).toEqual(GROUP_INKS.slice(0, 5));
+    expect(groupInk(groups, 'b', (name) => `ink-${name}`)).toBe('ink-b');
   });
 
   it('a group takes the dash of its place, solid past the last', () => {
-    expect(read.names.map((name) => groupDash(read, name))).toEqual([...GROUP_DASHES, '']);
+    expect(groups.names.map((name) => groupDash(groups, name))).toEqual([...GROUP_DASHES, '']);
+  });
+
+  it('a group keeps its hue when a filter leaves it alone, under a given order', () => {
+    const order = ['2023', '2024'];
+    const all = read(['2023', '2024'], order);
+    const filtered = read(['2024'], order);
+    expect(groupInk(filtered, '2024')).toBe(groupInk(all, '2024'));
+    expect(groupInk(filtered, '2024')).toBe(GROUP_INKS[1]);
+  });
+});
+
+describe('one mark per place', () => {
+  it('keeps the first item for each place and returns the rest, in order', () => {
+    expect(firstOfEach(['a1', 'b1', 'a2', 'a3'], (s) => s[0]!)).toEqual({ kept: ['a1', 'b1'], repeated: ['a2', 'a3'] });
+  });
+
+  it.each([
+    [[], undefined],
+    [['East · 2024: 9'], '1 bar repeats a category and group already drawn and is not drawn (the first is): East · 2024: 9.'],
+    [['a', 'b'], '2 bars repeat a category and group already drawn and are not drawn (the first is): a and b.'],
+    [['a', 'b', 'c', 'd', 'e', 'f', 'g'], '7 bars repeat a category and group already drawn and are not drawn (the first is): a, b, c, d, e and 2 more.'],
+  ])('says %j', (repeated, sentence) => {
+    expect(repeatNote(repeated, ['bar', 'bars'], 'category and group')).toBe(sentence);
+  });
+
+  it('a grouped bar chart draws the first row for a category and group, and says the rest', () => {
+    const plan = groupedBars('year', [{ category: 'East', group: '2024', count: 5 }, { category: 'East', group: '2024', count: 9 }, { category: 'West', group: '2024', count: 2 }], undefined);
+    expect(plan.marks.map((d) => d.count)).toEqual([5, 2]);
+    expect(plan.notes).toEqual(['1 bar repeats a category and group already drawn and is not drawn (the first is): East · 2024: 9.']);
+  });
+
+  it('an overlaid histogram draws the first bin for a group and pair of edges, and says the rest', () => {
+    const { plan } = overlaidBins('kind', [{ x0: 0, x1: 10, count: 3, group: 'a' }, { x0: 0, x1: 10, count: 8, group: 'a' }], undefined);
+    expect(plan.marks.map((g) => g.count)).toEqual([3]);
+    expect(plan.notes).toEqual(['1 bin repeats a group and bin already drawn and is not drawn (the first is): a 0–10: 8.']);
+    expect(plan.refused).toBeUndefined();
+  });
+});
+
+describe('one set of bin edges', () => {
+  const bin = (p0: number, p1: number, group: string): BinGeom => ({ x0: p0, x1: p1, p0, p1, count: 1, group });
+  const groups = read(['A', 'B', 'C']);
+
+  it.each([
+    ['the same edges in every group', [bin(0, 10, 'A'), bin(10, 20, 'A'), bin(0, 10, 'B'), bin(10, 20, 'B')]],
+    ['a group missing a bin the others have', [bin(0, 10, 'A'), bin(10, 20, 'A'), bin(10, 20, 'B')]],
+    ['groups on disjoint bins', [bin(0, 10, 'A'), bin(20, 30, 'B')]],
+    ['no bins', []],
+  ])('draws %s', (_case, geoms) => {
+    expect(binOverlap(groups, geoms)).toBeUndefined();
+  });
+
+  it.each([
+    ['bins across groups that overlap', [bin(0, 10, 'A'), bin(10, 20, 'A'), bin(5, 15, 'B')], 'bins of A (0–10) and B (5–15) overlap without sharing their edges, and 1 more bin overlap the same way — overlaid groups are drawn on one set of bin edges. Bin every group on the same edges.'],
+    ['one bin inside another', [bin(0, 20, 'A'), bin(5, 10, 'B'), bin(5, 10, 'C')], 'bins of A (0–20) and B and C (5–10) overlap without sharing their edges — overlaid groups are drawn on one set of bin edges. Bin every group on the same edges.'],
+    ['bins starting on one edge and ending on two', [bin(0, 10, 'A'), bin(0, 20, 'B')], 'bins of A (0–10) and B (0–20) overlap without sharing their edges — overlaid groups are drawn on one set of bin edges. Bin every group on the same edges.'],
+    ['an overlap beside a group named twice on one pair of edges', [bin(0, 10, 'A'), bin(0, 10, 'A'), bin(5, 15, 'B')], 'bins of A (0–10) and B (5–15) overlap without sharing their edges — overlaid groups are drawn on one set of bin edges. Bin every group on the same edges.'],
+    ['bins of one group that overlap', [bin(0, 10, 'A'), bin(5, 15, 'A')], 'bins of A (0–10) and A (5–15) overlap without sharing their edges — overlaid groups are drawn on one set of bin edges. Bin every group on the same edges.'],
+    ['several overlaps', [bin(0, 10, 'A'), bin(2, 12, 'B'), bin(4, 14, 'C'), bin(6, 16, 'A')], 'bins of A (0–10) and B (2–12) overlap without sharing their edges, and 2 more bins overlap the same way — overlaid groups are drawn on one set of bin edges. Bin every group on the same edges.'],
+  ])('refuses %s, naming the groups and edges', (_case, geoms, sentence) => {
+    expect(binOverlap(groups, geoms)).toBe(sentence);
+  });
+
+  it('an overlaid histogram whose groups\' edges differ is refused, and one with too many groups says that first', () => {
+    const data = [{ x0: 0, x1: 10, count: 3, group: 'A' }, { x0: 5, x1: 15, count: 2, group: 'B' }];
+    expect(overlaidBins('kind', data, undefined).plan.refused).toMatch(/^bins of A \(0–10\) and B \(5–15\) overlap/);
+    expect(overlaidBins('kind', [...data, { x0: 0, x1: 10, count: 1, group: 1 }, { x0: 0, x1: 10, count: 1, group: '1' }], undefined).plan.refused).toMatch(/print alike/);
   });
 });
 

@@ -2,7 +2,8 @@ import { keyActivates } from '../../primitives/pointSelect.js';
 import { edgeLabel, type BinGeom } from '../histogramBins.js';
 import { hoverAttrs, hoverClass, hoverWords, markHover, type HoverPort, type HoverVoice } from '../hover/index.js';
 import { stepPath } from './steps.js';
-import { dashNote, groupDash, groupInk, groupName, missingGroupNote, type GroupRead } from './groups.js';
+import { dashNote, groupDash, groupInk, groupOf, type GroupRead } from './groups.js';
+import type { GroupPlan } from './plan.js';
 
 /** What a host hands an overlaid histogram that it draws no part of: a bin's highlighted count. */
 interface Highlighted {
@@ -11,16 +12,17 @@ interface Highlighted {
 }
 
 /**
- * WHAT AN OVERLAID HISTOGRAM SAYS about its groups, in its warning list: the
- * bins that name no group (not drawn), the groups past the last dash (drawn
- * solid), and a highlighted part it was sent and does not draw — outlines
- * have no fill to show a part of, so it is said rather than dropped.
+ * WHAT AN OVERLAID HISTOGRAM SAYS about its groups, in its warning list: what
+ * its plan does not draw (bins naming no group, bins repeating a group's
+ * edges), the groups past the last dash (drawn solid), and a highlighted part
+ * it was sent and does not draw — outlines have no fill to show a part of, so
+ * it is said rather than dropped.
  */
-export function overlayNotes(read: GroupRead, bins: readonly Highlighted[]): string[] {
+export function overlayNotes(plan: GroupPlan<unknown>, bins: readonly Highlighted[]): string[] {
   const highlighted = bins.some((bin) => bin.highlightCount !== undefined && bin.highlightCount !== null);
   return [
-    missingGroupNote(read, ['bin', 'bins']),
-    dashNote(read),
+    ...plan.notes,
+    dashNote(plan.read),
     highlighted ? `the highlighted part of each bin is not drawn on overlaid outlines — unbind group to see it.` : undefined,
   ].filter((note): note is string => note !== undefined);
 }
@@ -61,7 +63,7 @@ export function OverlaidBins(props: OverlaidBinsProps): JSX.Element {
         const members = geoms.filter((g) => g.p0 === bin.p0 && g.p1 === bin.p1);
         const range = `${edgeLabel(bin.x0)}–${edgeLabel(bin.x1)}`;
         // each group's count in this bucket, in the groups' order; a group with no bin here is not named
-        const counts = read.names.flatMap((name) => members.filter((g) => groupName(g.group) === name).map((g) => `${name}: ${String(g.count)} ${props.countLabel}`)).join(', ');
+        const counts = read.names.flatMap((name) => members.filter((g) => groupOf(read, g.group) === name).map((g) => `${name}: ${String(g.count)} ${props.countLabel}`)).join(', ');
         const hovered = markHover(props.hover, members.flatMap((g) => g.rowIds ?? []), members.reduce((n, g) => n + g.count, 0));
         const hoverSaid = hoverWords(hovered);
         const sel = props.isSelected(bin);
@@ -86,11 +88,12 @@ export function OverlaidBins(props: OverlaidBinsProps): JSX.Element {
           </g>
         );
       })}
-      {read.names.map((name) => (
+      {/* one outline per group these rows hold; a group of the order with no row draws none (its key entry stays) */}
+      {read.names.filter((name) => !read.absent.includes(name)).map((name) => (
         <path
           key={name}
           className="vzf-histstep"
-          d={stepPath(geoms.filter((g) => groupName(g.group) === name), x, props.y, props.plotBottom)}
+          d={stepPath(geoms.filter((g) => groupOf(read, g.group) === name), x, props.y, props.plotBottom)}
           stroke={groupInk(read, name, props.colorOf)}
           strokeDasharray={groupDash(read, name) || undefined}
           data-group={name}

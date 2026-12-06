@@ -1,7 +1,10 @@
 import { logOnExtentRefusal } from 'vizfootprint/def';
 import { FRAME_PADS } from '../../charts/VizFrame.js';
 import { namedField } from '../../charts/share/index.js';
-import { barMark, barSlotChannel } from '../barMark.js';
+import { barData, barMark, barSlotChannel, type BarRendererOptions } from '../barMark.js';
+import { groupFieldOf } from '../../charts/groups/groups.js';
+import { groupedBars, type GroupPlan } from '../../charts/groups/plan.js';
+import type { RenderRow } from '../types.js';
 import { reactLayer } from './bridge.js';
 import { groupSeriesKey, markWords } from './grouped.js';
 import { acceptAsGiven, brushScalesOf, lengthSideOf, zeroGuideChannelsOf } from './laws.js';
@@ -38,8 +41,14 @@ export const barLayer = reactLayer<LayeredLayerSpec>({
       refusals: { logY: (subject) => logOnExtentRefusal(subject, 'bar', 'y') },
     };
   },
-  describe: (_spec, rows, encodings) => markWords(rows, encodings ?? {}, ['bar', 'bars'], 'bar chart'),
+  describe: (spec, rows, encodings) => markWords(rows.length, barGroups(spec, rows, encodings ?? {}, undefined), ['bar', 'bars']),
   mark: (draw, spec) => barMark(draw, spec, false),
   // a grouped layer's groups, named beside the plot; the bar draws its own key only standing alone
-  seriesKey: (spec, draw) => groupSeriesKey(draw.rows, draw.encodings, spec.colorOf, false),
+  seriesKey: (spec, draw) => groupSeriesKey(barGroups(spec, draw.rows, draw.encodings, draw.domain.groups), spec.colorOf, false),
 });
+
+/** A grouped bar layer's plan — the one its chart draws by — or none where it binds no group. */
+function barGroups(spec: BarRendererOptions, rows: readonly RenderRow[], encodings: Readonly<Record<string, string>>, given: readonly string[] | undefined): GroupPlan<unknown> | undefined {
+  const field = groupFieldOf(encodings);
+  return field === undefined ? undefined : groupedBars(field, barData(rows, encodings, spec), given);
+}

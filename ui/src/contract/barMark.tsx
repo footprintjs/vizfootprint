@@ -1,5 +1,6 @@
 import { boundField } from '../charts/binding.js';
-import { VizBar } from '../charts/VizBar.js';
+import { VizBar, type BarDatum } from '../charts/VizBar.js';
+import type { RenderRow } from './types.js';
 import type { MarkDraw } from './markDraw.js';
 import { num } from './rowValues.js';
 import { namedField, sentCount } from '../charts/share/index.js';
@@ -47,19 +48,26 @@ export function barSlotChannel(encodings: Readonly<Record<string, string>>): 'ca
   return encodings['category'] === undefined && encodings['x'] !== undefined ? 'x' : 'category';
 }
 
-/** One layer (or one view) of bars. `ownKey` false: a frame draws a grouped layer's key beside the plot, so the bar draws none in its box. */
-export function barMark(d: MarkDraw, options: BarRendererOptions, ownKey = true): JSX.Element {
-  const highlightField = namedField(options.highlightCountField);
-  const field = boundField(d.encodings, barSlotChannel(d.encodings), 'category');
+/** A layer's rows as the bars the chart draws, one owner: the mark reads it, and so do its adapter's words (`./layers/bar.ts`). */
+export function barData(rows: readonly RenderRow[], encodings: Readonly<Record<string, string>>, options: BarRendererOptions): BarDatum[] {
+  const field = boundField(encodings, barSlotChannel(encodings), 'category');
   const countField = options.countField ?? 'count';
   // the row's own category CELL rides beside the label it is drawn under — the clause carries the
   // value, not the spelling (`BarDatum.cell` → `../primitives/slotValues.ts`, the one owner)
   const rowIdsField = options.rowIdsField ?? 'rowIds';
   // GROUPED where the layer binds `group` (`groupFieldOf`): each row's group cell rides beside its category,
   // and the chart reads it by the group rules (`../charts/groups`); unbound, the datum is as it always was
+  const groupField = groupFieldOf(encodings);
+  return rows.map((r) => ({ category: String(r[field]), cell: r[field], count: num(r[countField]), rowIds: rowIdsOf(r[rowIdsField]), ...(groupField === undefined ? {} : { group: r[groupField] }) }));
+}
+
+/** One layer (or one view) of bars. `ownKey` false: a frame draws a grouped layer's key beside the plot, so the bar draws none in its box. */
+export function barMark(d: MarkDraw, options: BarRendererOptions, ownKey = true): JSX.Element {
+  const highlightField = namedField(options.highlightCountField);
+  const field = boundField(d.encodings, barSlotChannel(d.encodings), 'category');
   const groupField = groupFieldOf(d.encodings);
   const grouped = (r: (typeof d.rows)[number]) => (groupField === undefined ? {} : { group: r[groupField] });
-  const data = d.rows.map((r) => ({ category: String(r[field]), cell: r[field], count: num(r[countField]), rowIds: rowIdsOf(r[rowIdsField]), ...grouped(r) }));
+  const data = barData(d.rows, d.encodings, options);
   // WHAT THE HOST SENT, AS SENT: a row that carries nothing on the field names no bar, and a cell
   // that is not a number reaches the chart as one it cannot read (`sentCount`), never as zero. Whether
   // a highlight is live, and what each bar then shows, is the chart's one rule (`../charts/share`).

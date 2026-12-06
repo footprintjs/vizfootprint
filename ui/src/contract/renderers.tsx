@@ -81,6 +81,7 @@ import { pointMark, type ScatterRendererOptions } from './pointMark.js';
 import { lineMark, type LineRendererOptions } from './lineMark.js';
 import { boxPlotMark, type BoxPlotRendererOptions } from './boxPlotMark.js';
 import { sharedOn, type SharedChannel } from './sharedChannel.js';
+import { GROUP_CHANNEL, groupFieldOf, groupOrder } from '../charts/groups/groups.js';
 import type { LayeredLayerSpec } from './layers/spec.js';
 import type { LayerAdapter, LayerFacts } from './layers/types.js';
 import { FailedLayer, layerElement } from './layers/bridge.js';
@@ -213,7 +214,8 @@ function plainView(state: RenderState, handshake: HostHandshake, adapter: LayerA
     </ViewWarnings>
   );
   const declared = AXES.some((axis) => state.encodings[self.facts.channels[axis]] !== undefined && state.frame?.[self.facts.channels[axis]] !== undefined);
-  if (!declared) return collected({});
+  // a view bound on `group` with the group channel folded takes the frame's order of its groups, axes declared or not
+  if (!declared) return collected(groupFieldOf(state.encodings) !== undefined && state.frame?.[GROUP_CHANNEL] !== undefined ? { groups: groupDomain([self], state.frame) } : {});
   const named = (): string => `view "${handshake.viewId}"`;
   const boundY = state.encodings.y === undefined ? undefined : state.frame?.y;
   const refused = layerRefusal([self], state.frame, boundY, named, '');
@@ -1711,6 +1713,8 @@ function layerDomain(f: FramedLayer, framed: readonly FramedLayer[], frame: Read
   // the span every reader of this y draws on: the count's, where a count reads it (`sharedYSpan`)
   const y = sharedYSpan(framed, frame, spanOf(bound(channels.y)));
   const boundCategories = bound(channels.x) === undefined ? undefined : categories;
+  // the groups' one order, for a layer bound on `group` only (`groupDomain`)
+  const groups = groupFieldOf(f.layer.encodings) === undefined ? undefined : groupDomain(framed, frame);
   // WHICH PAIR IS A DECLARATION (`ChartDomain.declared`): the one read off `bounds`. Only this door knows;
   // a chart told nothing says only that a mark stands outside the span it was given, and blames nobody
   const declares = (span: readonly [number, number] | undefined, channel: SharedChannel | undefined): boolean => span !== undefined && channel?.bounds !== undefined;
@@ -1731,7 +1735,26 @@ function layerDomain(f: FramedLayer, framed: readonly FramedLayer[], frame: Read
   // the frame draws. So the chart now draws the guide it was asked for whatever `axes` says, and the ask
   // stops here for an axis that is not this layer's to draw.
   const zero = zeroGuideAsk(frame, (axis) => (frameDraws[axis] ? [] : onBound(axis)));
-  return { ...(x === undefined ? {} : { x }), ...(y === undefined ? {} : { y }), ...declared, ...(boundCategories === undefined ? {} : { categories: boundCategories }), ...transformAsk(frame, onBound), ...zero };
+  return { ...(x === undefined ? {} : { x }), ...(y === undefined ? {} : { y }), ...declared, ...(boundCategories === undefined ? {} : { categories: boundCategories }), ...(groups === undefined ? {} : { groups }), ...transformAsk(frame, onBound), ...zero };
+}
+
+/**
+ * THE GROUPS' ONE ORDER ON THIS FRAME (`ChartDomain.groups`): the frame's fold of
+ * the `group` channel where it folded a list (a categorical column, over the
+ * table its basis names — unfiltered by default), then every group the grouped
+ * layers hold that it does not name, sorted (`groupOrder`, the one owner). One
+ * list for every grouped layer, so one group is one sub-slot and one hue on
+ * every layer, and — where the fold read the table — under every filter. A
+ * number or date column folds a span, not a list: its groups are the layers'
+ * own, sorted, so they agree across layers and row orders but a group filtered
+ * away gives up its place.
+ */
+function groupDomain(framed: readonly FramedLayer[], frame: Readonly<Record<string, ResolvedChannel>> | undefined): readonly string[] {
+  const cells = framed.flatMap((f) => {
+    const field = groupFieldOf(f.layer.encodings);
+    return field === undefined ? [] : f.layer.rows.map((r) => r[field]);
+  });
+  return groupOrder(bandsOf(sharedOn(frame, GROUP_CHANNEL)), cells);
 }
 
 /**

@@ -63,7 +63,8 @@ import { GroupKey, groupKeyLayout } from './groups/GroupKey.js';
 import { GroupRefusal } from './groups/GroupRefusal.js';
 import { OverlaidBins, overlayNotes } from './groups/OverlaidBins.js';
 import { sharedBins } from './groups/steps.js';
-import { groupName, groupedName, readGroups, tooManyGroups } from './groups/groups.js';
+import { groupedName } from './groups/groups.js';
+import { overlaidBins, type GroupPlan } from './groups/plan.js';
 
 export type { HistogramBinDatum } from './histogramBins.js';
 
@@ -158,17 +159,22 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // own `field` otherwise; label, accessible name and emit all use it.
   const field = boundField(encoding, 'x', props.field ?? 'value');
   const label = props.label ?? field;
-  // GROUPED (`groupField`): the groups in first-appearance order, and the rows that name none — counted and
-  // said, never drawn (`./groups`, the one owner). Ungrouped, `data` is what was given, untouched.
-  const groupRead = props.groupField === undefined ? undefined : readGroups(props.groupField, given.map((d) => d.group));
-  const data = useMemo(() => (groupRead === undefined ? given : given.filter((d) => groupName(d.group) !== undefined)), [given, props.groupField]);
 
   // WHICH CURVE THE BIN AXIS IS DRAWN ON. Only x: this chart's y is a COUNT read as a length from a
   // baseline, and on a logarithmic axis a bar four times as long is not four times the value (the
   // def door's law 11c, `zeroAnchorsChannel`) — so `transform.y` is ignored. Log-spaced bins on x
   // are exactly the legitimate case that law leaves open.
   const xKind = props.domain?.transform?.x;
-  const { geoms, excluded } = useMemo(() => toGeoms(data, xKind), [data, xKind]);
+  // GROUPED (`groupField`): the groups in the order the frame gave (`domain.groups`), else sorted, and the bins
+  // drawn — one per group and pair of edges — with the rest said, or the chart refused when the groups'
+  // edges differ (`./groups/plan.ts`, the one owner the adapter's words read too). Ungrouped, the bins as given.
+  const placed = useMemo((): { readonly geoms: readonly BinGeom[]; readonly excluded: number; readonly overlay?: GroupPlan<BinGeom> } => {
+    if (props.groupField === undefined) return toGeoms(given, xKind);
+    const { plan, excluded } = overlaidBins(props.groupField, given, props.domain?.groups, xKind);
+    return { geoms: plan.marks, excluded, overlay: plan };
+  }, [given, xKind, props.groupField, props.domain?.groups]);
+  const { geoms, excluded, overlay } = placed;
+  const groupRead = overlay?.read;
   // THE BUCKETS a reader presses and the axis spans: one per pair of edges. Ungrouped they are the bins as
   // given; grouped, the distinct edges of every group's bins (`./groups/steps.ts`)
   const spans = groupRead === undefined ? geoms : sharedBins(geoms);
@@ -197,7 +203,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     { channel: 'x', given: props.domain?.x, values: geoms.map((g) => [g.p0, g.p1] as const), noun: ['bin', 'bins'], undeclared: true, ...(xKind === undefined ? {} : { kind: xKind }), ...(dated ? { format: dateOfEpoch } : {}) },
     { channel: 'y', given: props.domain?.y, values: geoms.map((g) => g.count), count: true, noun: ['bin', 'bins'], undeclared: true },
   ];
-  const groupNotes = groupRead === undefined ? [] : overlayNotes(groupRead, data);
+  const groupNotes = overlay === undefined ? [] : overlayNotes(overlay, given);
   const { excluded: unheld, outside, grouped, groups, report } = useMarkWarnings(outsideAxes, { excluded, ...(groupNotes.length === 0 ? {} : { groups: groupNotes }) });
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`), decided
   // before the plot is laid out, so the first render is already right; a grouped chart standing alone
@@ -292,9 +298,9 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   }
 
   const target = drawYTarget(props.domain?.yTarget, [0, max], y, PAD.l, width - PAD.r, 4, undefined, frameFormat);
-  // more groups than the palette can tell apart: the chart is refused in words with the count, never truncated
-  const refused = groupRead === undefined ? undefined : tooManyGroups(groupRead, 'histogram');
-  if (refused !== undefined) return <GroupRefusal sentence={refused} />;
+  // groups a reader could not tell apart, or bins that do not share their edges: refused in words, never
+  // truncated, merged or overlapped
+  if (overlay?.refused !== undefined) return <GroupRefusal sentence={overlay.refused} />;
 
   return (
     <>

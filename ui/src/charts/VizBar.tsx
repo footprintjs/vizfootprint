@@ -49,7 +49,8 @@ import { bandSlots } from './groups/bandSlots.js';
 import { GroupedBand } from './groups/GroupedBand.js';
 import { GroupKey, groupKeyLayout } from './groups/GroupKey.js';
 import { GroupRefusal } from './groups/GroupRefusal.js';
-import { groupInk, groupName, groupedName, missingGroupNote, readGroups, tooManyGroups } from './groups/groups.js';
+import { groupInk, groupOf, groupedName } from './groups/groups.js';
+import { groupedBars } from './groups/plan.js';
 import type { VizBarProps } from './barProps.js';
 
 export type { BarDatum, VizBarProps } from './barProps.js';
@@ -93,10 +94,12 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // this chart's own `field` otherwise; everything below names only this.
   const field = boundField(encoding, 'category', props.field ?? 'category');
   const label = props.label ?? field;
-  // GROUPED (`groupField`): the groups in first-appearance order, and the rows that name none — counted and
-  // said, never drawn (`./groups`, the one owner). Ungrouped, `data` is what was given, untouched.
-  const groupRead = props.groupField === undefined ? undefined : readGroups(props.groupField, given.map((d) => d.group));
-  const data = groupRead === undefined ? given : given.filter((d) => groupName(d.group) !== undefined);
+  // GROUPED (`groupField`): the groups in the order the frame gave (`domain.groups`), else sorted, and the bars
+  // drawn — one per category and group, each naming a group — with the rest said (`./groups/plan.ts`, the
+  // one owner the adapter's words read too). Ungrouped, `data` is what was given, untouched.
+  const grouping = props.groupField === undefined ? undefined : groupedBars(props.groupField, given, props.domain?.groups);
+  const groupRead = grouping?.read;
+  const data = grouping === undefined ? given : grouping.marks;
   // explicit `selected` wins; otherwise the outline derives from the fold's own point OR match clause (SET-1)
   const set = selectedSet(props.selected, selection);
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);
@@ -138,7 +141,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   const band = bandWidth(PAD.l, width - PAD.r, bands.length);
   // the notes this chart draws itself are decided before its plot is laid out: the top margin grows only
   // when it draws more than one line (`noteRoom`, the one owner), so the first render is already right
-  const groupNotes = groupRead === undefined ? [] : [missingGroupNote(groupRead, ['bar', 'bars'])].filter((note): note is string => note !== undefined);
+  const groupNotes = grouping === undefined ? [] : grouping.notes;
   const { outside, crowded, grouped, groups, report } = useMarkWarnings(outsideAxes, { crowded: crowdedMarksNote(band), ...(groupNotes.length === 0 ? {} : { groups: groupNotes }) });
   // a grouped chart standing alone draws its key at the top of its own box, below its notes (a frame draws it beside the plot)
   const key = groupRead !== undefined && props.groupKey !== false ? groupKeyLayout(groupRead, width - PAD.l - PAD.r, 'fill') : undefined;
@@ -174,11 +177,11 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // host sent for the bar's category (the first entry naming it), its total, and the band its label has
   // GROUPED: one sub-slot per group in every band (`./groups/bandSlots.ts`), the bar for that category and group or nothing,
   // and each bar's highlighted part matched by its category AND its group
-  const slots = groupRead === undefined ? undefined : bands.map((b, i) => bandSlots(bandStart(PAD.l, band, i), band, groupRead.names, (g) => data.find((d) => d.category === b.category && groupName(d.group) === g)));
+  const slots = groupRead === undefined ? undefined : bands.map((b, i) => bandSlots(bandStart(PAD.l, band, i), band, groupRead.names, (g) => data.find((d) => d.category === b.category && groupOf(groupRead, d.group) === g)));
   const hl = highlightedParts(
     slots === undefined
       ? bands.map((b) => b.datum && { sent: highlight?.find((h) => h.category === b.category)?.count, total: b.datum.count, slot: band })
-      : slots.flat().map((slot) => slot.datum && { sent: highlight?.find((h) => h.category === slot.datum!.category && groupName(h.group) === slot.group)?.count, total: slot.datum.count, slot: slot.room }),
+      : slots.flat().map((slot) => slot.datum && { sent: highlight?.find((h) => h.category === slot.datum!.category && groupOf(groupRead!, h.group) === slot.group)?.count, total: slot.datum.count, slot: slot.room }),
     ['bar', 'bars'],
   );
   // said in the chart's name, not drawn: the note line is the tallest bar's label line (`./share` · `unknownInName`)
@@ -263,9 +266,9 @@ export function VizBar(props: VizBarProps): JSX.Element {
         {category}
       </text>
     );
-  // more groups than the palette can tell apart: the chart is refused in words with the count, never truncated
-  const refused = groupRead === undefined ? undefined : tooManyGroups(groupRead, 'bar chart');
-  if (refused !== undefined) return <GroupRefusal sentence={refused} />;
+  // groups a reader could not tell apart (more than the palette holds, or two values that print alike): the
+  // chart is refused in words, never truncated and never merged
+  if (grouping?.refused !== undefined) return <GroupRefusal sentence={grouping.refused} />;
   const inkOf = (group: string): string => groupInk(groupRead!, group, colorOf);
 
   return (

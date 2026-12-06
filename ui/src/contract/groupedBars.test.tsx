@@ -9,7 +9,11 @@
  * | a bar with no `group` (plain view, frame layer)   | one bar per category                                        | byte-identical (the 71 fingerprints in layers/markup.test.tsx)        |
  * | `group` bound, plain renderer and frame layer     | `group` ignored: a band per row, each drawn with the first row's count | one band per category, one sub-slot per group, side by side    |
  * | a category with no row for a group                | (no groups)                                                 | its sub-slot stays empty; the other bars keep their places            |
- * | group order across categories                     | (no groups)                                                 | first appearance in the rows, the same sub-slot in every band         |
+ * | group order across categories                     | (no groups)                                                 | sorted (numbers, dates, text), the same sub-slot in every band        |
+ * | group order across filters and layers             | (no groups)                                                 | the frame's one order (`domain.groups`): a group keeps hue and slot   |
+ * | rows reversed                                     | (no groups)                                                 | the same order, hues and slots                                        |
+ * | `1` and `"1"` in the group column                 | (no groups)                                                 | refused in words naming both values and their types                   |
+ * | two rows for one category and group               | (no groups)                                                 | the first drawn (as an ungrouped bar shows a repeated category), the rest said |
  * | colour                                            | the brand for every bar                                     | one palette hue per group, or the host's `colorOf(group)`            |
  * | words                                             | `select East (12)`                                          | `East, 2024: 12 — selects East`; the chart's name lists the groups    |
  * | key, standing alone                               | none                                                        | a key in the chart's own box, swatch + name per group                 |
@@ -22,7 +26,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent } from '@testing-library/dom';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { buildDashboard } from 'vizfootprint/def';
+import { buildDashboard, frameDomains, type ResolvedChannel } from 'vizfootprint/def';
 import { polyfillPointerEvent } from './pointerEvent.coverage.helpers.js';
 import { createSessionView, sessionSource } from '../adapter/sessionView.js';
 import { VizBar } from '../charts/VizBar.js';
@@ -103,7 +107,7 @@ describe.each([
     expect(xOf(w24!) - xOf(e24!)).toBeCloseTo(band / 2, 6);
   });
 
-  it('keeps the groups in first-appearance order, the same sub-slot in every band', () => {
+  it('keeps the groups in one sorted order, the same sub-slot in every band', () => {
     // North's rows come 2024 first; its 2023 bar still takes the first sub-slot, as East's
     const { el } = draw(ROWS);
     const [e23, e24, , n23, n24] = bars(el);
@@ -243,5 +247,121 @@ describe('grouped bars, through the real path', () => {
     if (!answer.ok) throw new Error('the session refused the view');
     const { el } = plain(answer.rows, view.encoding as Record<string, string>);
     expect(names(el)).toEqual(['East, 2023: 5 — selects East', 'East, 2024: 12 — selects East', 'West, 2024: 7 — selects West', 'North, 2023: 3 — selects North', 'North, 2024: 4 — selects North']);
+  });
+});
+
+/** A plain bar view handed a frame, kept mounted so its rows can be updated. */
+function updatable(frame?: Readonly<Record<string, ResolvedChannel>>) {
+  const el = document.createElement('div');
+  document.body.append(el);
+  const mounted = barRenderer().mount(el, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'v', callbacks: callbacks() });
+  cleanups.push(() => mounted.unmount());
+  const update = (rows: readonly RenderRow[]) => mounted.update({ rows, encodings: GROUPED, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 480, height: 320 }, ...(frame === undefined ? {} : { frame }) } satisfies RenderState);
+  return { el, update };
+}
+
+/** Each bar's name, fill and x: what a reader tells a group by. */
+const drawn = (el: Element) => bars(el).map((bar) => [bar.getAttribute('aria-label'), bar.getAttribute('fill'), xOf(bar)]);
+/** The frame's fold of the group channel over the whole table, as the library folds it. */
+const TABLE_FRAME = frameDomains([{ layerId: 'v', chartKind: 'bar', channels: { group: { type: 'string', values: ['2023', '2024'] } } }]);
+
+describe.each([
+  ['the plain renderer', plain],
+  ['a frame layer', framed],
+] as const)('grouped bars tell every group apart, through %s', (_door, draw) => {
+  it('refuses 1 and "1" in the group column, naming both, never drawing one bar for two rows', () => {
+    const { el } = draw([{ region: 'East', year: 1, count: 5 }, { region: 'East', year: '1', count: 9 }]);
+    expect(bars(el)).toHaveLength(0);
+    expect(el.querySelector('.vzf-chart-refusal')!.textContent).toBe('"year" holds 1 (a number) and "1" (text), which print alike — a bar chart names each group by how it prints, so the two would read as one. Give the column one type.');
+  });
+
+  it('draws the first of two rows for one category and group, as an ungrouped bar does, and says the second', () => {
+    const { el } = draw([{ region: 'East', year: '2024', count: 5 }, { region: 'East', year: '2024', count: 9 }, { region: 'West', year: '2024', count: 2 }]);
+    expect(names(el)).toEqual(['East, 2024: 5 — selects East', 'West, 2024: 2 — selects West']);
+    expect(listed(el).filter((text) => text.endsWith(' — 1 bar repeats a category and group already drawn and is not drawn (the first is): East · 2024: 9.'))).toHaveLength(1);
+  });
+
+  it('gives every group the same hue and sub-slot whichever order the rows arrive in', () => {
+    const { el } = draw(ROWS);
+    const { el: reversed } = draw([...ROWS].reverse());
+    expect(drawn(reversed).map(([, fill, x]) => [fill, x]).sort()).toEqual(drawn(el).map(([, fill, x]) => [fill, x]).sort());
+    expect(bars(reversed).find((bar) => bar.getAttribute('aria-label')!.startsWith('East, 2024'))!.getAttribute('fill')).toBe(GROUP_INKS[1]);
+  });
+});
+
+describe('grouped bars keep each group\'s hue and sub-slot', () => {
+  it('the frame\'s fold of the group channel over the table is a list of its groups', () => {
+    expect(TABLE_FRAME['group']).toMatchObject({ mode: 'shared', scale: 'categorical', domain: ['2023', '2024'] });
+  });
+
+  it('across a filter and an update: 2024 alone keeps the second hue and the second sub-slot, the first left empty', () => {
+    const { el, update } = updatable(TABLE_FRAME);
+    update(ROWS.slice(0, 2)); // East 2023 and East 2024
+    const [, before] = drawn(el);
+    update([ROWS[1]!]); // filtered to East 2024
+    expect(drawn(el)).toEqual([before]);
+    expect(before![1]).toBe(GROUP_INKS[1]);
+    // the chart says the group it holds no row for, and still keys it
+    expect(el.querySelector('svg.vzf-bar')!.getAttribute('aria-label')).toBe('count by region, grouped by year: 2023 and 2024 (no rows for 2023)');
+    expect([...el.querySelectorAll('.vzf-group-key text')].map((t) => t.textContent)).toEqual(['2023', '2024']);
+  });
+
+  it('without a frame list, a filter to one group gives it the first hue: a sorted order cannot keep a place for a group it never saw', () => {
+    const { el, update } = updatable();
+    update([ROWS[1]!]);
+    expect(drawn(el)[0]![1]).toBe(GROUP_INKS[0]);
+  });
+
+  it('across layers on one frame: a layer holding 2024 alone wears the hue the other layer gives 2024', () => {
+    const el = document.createElement('div');
+    document.body.append(el);
+    const mounted = layeredRenderer({ layers: { a: { kind: 'bar' }, b: { kind: 'bar' } } }).mount(el, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'v', callbacks: callbacks(), layers: { a: callbacks(), b: callbacks() } });
+    cleanups.push(() => mounted.unmount());
+    const layers: RenderLayer[] = [
+      { layerId: 'a', table: 't', rows: ROWS, encodings: GROUPED },
+      { layerId: 'b', table: 't', rows: [{ region: 'South', year: '2024', count: 3 }], encodings: GROUPED },
+    ];
+    // two band layers share one category list (else the frame refuses them); the group channel folds none here
+    const frame = { category: { mode: 'shared', basis: 'table', guide: 'merged', scale: 'categorical', domain: ['East', 'West', 'North', 'South'] } } as const;
+    mounted.update({ rows: [], encodings: {}, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 480, height: 320 }, layers, frame } satisfies RenderState);
+    const south = bars(el).find((bar) => bar.getAttribute('aria-label')!.startsWith('South, 2024'))!;
+    expect(south.getAttribute('fill')).toBe(GROUP_INKS[1]);
+    // and it stands in the second sub-slot of its band, as 2024 does in every band
+    const [e23, e24] = bars(el);
+    const band = (xOf(south) - xOf(e24!)) / 3; // South is the fourth band, East the first
+    expect(xOf(south) - xOf(e23!)).toBeCloseTo(3 * band + (xOf(e24!) - xOf(e23!)), 6);
+  });
+
+  it('beside an ungrouped layer: only the grouped layers\' groups make the order, and the ungrouped bars keep their own ink', () => {
+    const el = document.createElement('div');
+    document.body.append(el);
+    const mounted = layeredRenderer({ layers: { a: { kind: 'bar' }, b: { kind: 'bar' } } }).mount(el, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'v', callbacks: callbacks(), layers: { a: callbacks(), b: callbacks() } });
+    cleanups.push(() => mounted.unmount());
+    const layers: RenderLayer[] = [
+      { layerId: 'a', table: 't', rows: ROWS, encodings: GROUPED },
+      // its `year` cells name a group no grouped layer holds: they must not take a place in the order
+      { layerId: 'b', table: 't', rows: [{ region: 'South', year: '1999', count: 3 }], encodings: { category: 'region', y: 'count' } },
+    ];
+    const frame = { category: { mode: 'shared', basis: 'table', guide: 'merged', scale: 'categorical', domain: ['East', 'West', 'North', 'South'] } } as const;
+    mounted.update({ rows: [], encodings: {}, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 480, height: 320 }, layers, frame } satisfies RenderState);
+    expect(bars(el).map((bar) => bar.getAttribute('fill'))).toEqual([GROUP_INKS[0], GROUP_INKS[1], GROUP_INKS[1], GROUP_INKS[0], GROUP_INKS[1], 'var(--vzf-brand)']);
+    expect([...el.querySelectorAll('.vzf-frame-keys li')].map((li) => li.textContent)).toEqual(['2023', '2024']);
+  });
+
+  it('the frame\'s key lists the groups in the order the bars are drawn in', () => {
+    const key = barLayer.seriesKey!({ kind: 'bar' }, { rows: [ROWS[1]!], encodings: GROUPED, domain: { groups: ['2025', '2024'] }, selection: emptySelection('v'), callbacks: callbacks() });
+    expect(key).toMatchObject({ names: ['2025', '2024'] });
+    expect(key!.colorOf!('2024')).toBe(GROUP_INKS[1]);
+  });
+
+  it.each([
+    ['refused for alike values', [{ region: 'East', year: 1, count: 5 }, { region: 'East', year: '1', count: 9 }], 'no bars drawn: "year" holds 1 (a number) and "1" (text), which print alike — a bar chart names each group by how it prints, so the two would read as one. Give the column one type.'],
+    ['with a repeated category and group', [{ region: 'East', year: '2024', count: 5 }, { region: 'East', year: '2024', count: 9 }], 'one bar, grouped by year: 2024; 1 bar repeats a category and group already drawn and is not drawn (the first is): East · 2024: 9.'],
+  ] as const)('describes the layer %s', (_case, rows, words) => {
+    expect(barLayer.describe({ kind: 'bar' }, rows, GROUPED)).toBe(words);
+  });
+
+  it('keys no frame for a layer refused for alike values', () => {
+    expect(barLayer.seriesKey!({ kind: 'bar' }, { rows: [{ region: 'East', year: 1, count: 5 }, { region: 'East', year: '1', count: 9 }], encodings: GROUPED, domain: {}, selection: emptySelection('v'), callbacks: callbacks() })).toBeUndefined();
   });
 });
