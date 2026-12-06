@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A plain scatter, line, bar, histogram or box plot drawn through its renderer now shows its outside-bounds and crowded-marks warnings in the same warning list a layered frame uses, instead of drawing them in its picture; the list, not the chart's accessible name, now carries them. A chart used directly, with no list above it, draws the crowded-marks sentence in its margin note stack, no longer over its marks and axis labels.
+- A host can pass `warningPlacement: 'badge'` to `VizFrame`, the layered renderer, and the scatter, line, bar, histogram and box plot renderers. The badge is a button such as "2 warnings" in the chart's corner. It opens the same list over the chart, so the plot keeps its full size. The default, `'list'`, is unchanged.
+
 ## 4.9.0 — 2026-12-05
 
 - A host can set `brushAxis` to `y` on a scatter chart or point layer to select a numeric interval on its vertical axis. The default brush still selects on x.

@@ -20,6 +20,8 @@ export type { VizBoxPlotProps, BoxPlotDatum } from './VizBoxPlot.js';
 // composes its own stack aligns to the same boxes the frame does.
 export { VizFrame, FRAME_PADS, CAPTION_ROOM, isFrameChartKind, framePad, framePlotBox, frameLayerBox } from './VizFrame.js';
 export type { VizFrameProps, VizFrameLayer, FrameChartKind, FrameAxis, FrameLayerDraw, FramePad, FramePlotBox } from './VizFrame.js';
+// where a chart shows its one warning collection: a list above the plot, or a badge overlaid in its corner
+export type { WarningPlacement } from './frameWarnings/WarningNotes.js';
 export { VizNetwork } from './VizNetwork.js';
 export type { VizNetworkProps, NetworkNode, NetworkEdge, NetworkWalk } from './VizNetwork.js';
 export { EncodingPicker } from './EncodingPicker.js';

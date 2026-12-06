@@ -86,6 +86,8 @@ import { stackSpan } from '../frameSpan/index.js';
 import { bandOrder, countSpan, epochOf, type ChartDomain, type AxisSide, type ScaleKind } from '../primitives/scales.js';
 import { withYTarget } from '../primitives/yTarget.js';
 import { targetScaleRefusal } from './yTarget.js';
+import { ViewWarnings } from '../charts/frameWarnings/WarningList.js';
+import type { WarningPlacement, WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
 import { VizFrame, COUNT_KINDS, isFrameChartKind, type FrameAxis, type FrameChartKind } from '../charts/VizFrame.js';
 import { VizScatter, type VizScatterProps } from '../charts/VizScatter.js';
 import { VizLine, type VizLineProps } from '../charts/VizLine.js';
@@ -182,9 +184,15 @@ function viewDraw(state: RenderState, handshake: HostHandshake, domain: ChartDom
  * run, two bands, two scales, a count beside a line) or a layer's place in a
  * shared box (a split line with its default legend), and a view alone has neither.
  */
-function plainView(state: RenderState, handshake: HostHandshake, kind: FrameChartKind, mark: (draw: MarkDraw) => JSX.Element): JSX.Element {
+function plainView(state: RenderState, handshake: HostHandshake, kind: FrameChartKind, mark: (draw: MarkDraw) => JSX.Element, placement?: WarningPlacement): JSX.Element {
+  // the view's warnings go to the one collection, like a frame's: never drawn over its plot or axes
+  const collected = (domain: ChartDomain): JSX.Element => (
+    <ViewWarnings viewId={handshake.viewId} width={state.size.width} height={state.size.height} placement={placement}>
+      {mark(viewDraw(state, handshake, domain))}
+    </ViewWarnings>
+  );
   const declared = AXES.some((axis) => state.encodings[AXIS_CHANNELS[kind][axis]] !== undefined && state.frame?.[AXIS_CHANNELS[kind][axis]] !== undefined);
-  if (!declared) return mark(viewDraw(state, handshake, {}));
+  if (!declared) return collected({});
   // the view as the one layer it is. Its table is not known at this door and no question asked here reads it.
   const self: FramedLayer = { layer: { layerId: handshake.viewId, table: '', rows: state.rows, encodings: state.encodings }, kind, spec: { kind } };
   const named = (): string => `view "${handshake.viewId}"`;
@@ -193,12 +201,12 @@ function plainView(state: RenderState, handshake: HostHandshake, kind: FrameChar
   if (refused !== null) return frameRefusal(refused);
   // nothing else draws this view's axes, so it is asked for all of its own furniture
   const domain = layerDomain(self, [self], state.frame, fullBandOrder([self], state.frame), { x: false, y: false });
-  return mark(viewDraw(state, handshake, boundY?.target === undefined ? domain : { ...domain, yTarget: boundY.target }));
+  return collected(boundY?.target === undefined ? domain : { ...domain, yTarget: boundY.target });
 }
 
 // ── scatter ────────────────────────────────────────────────────────────────────
 
-export interface ScatterRendererOptions extends Pick<VizScatterProps, 'brushAxis'> {
+export interface ScatterRendererOptions extends Pick<VizScatterProps, 'brushAxis'>, WarningPlacementOption {
   /** Source field containing the optional visible and accessible point name. */
   readonly labelField?: string;
   /** The row field carrying a stable point id. Default `'id'`. */
@@ -218,7 +226,7 @@ export function scatterRenderer(options: ScatterRendererOptions = {}): Renderer 
       emissionKinds: ['interval'],
     },
     render(state, handshake) {
-      return plainView(state, handshake, 'point', (draw) => pointMark(draw, options));
+      return plainView(state, handshake, 'point', (draw) => pointMark(draw, options), options.warningPlacement);
     },
   });
 }
@@ -259,7 +267,7 @@ function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Element {
 
 // ── line ───────────────────────────────────────────────────────────────────────
 
-export interface LineRendererOptions extends Pick<VizLineProps, 'colorOf' | 'dots' | 'legend' | 'selectSeries' | 'endLabels'> {}
+export interface LineRendererOptions extends Pick<VizLineProps, 'colorOf' | 'dots' | 'legend' | 'selectSeries' | 'endLabels'>, WarningPlacementOption {}
 
 /**
  * Time brush on x · axis re-encode requests. The HOST passes rows already
@@ -291,7 +299,7 @@ export function lineRenderer(options: LineRendererOptions = {}): Renderer {
       emissionKinds: ['interval', 'match', 'point'],
     },
     render(state, handshake) {
-      return plainView(state, handshake, 'line', (draw) => lineMark(draw, options));
+      return plainView(state, handshake, 'line', (draw) => lineMark(draw, options), options.warningPlacement);
     },
   });
 }
@@ -388,7 +396,7 @@ export function barRenderer(options: BarRendererOptions = {}): Renderer {
       emissionKinds: ['point', 'match'], // SET-1: shift-click adds to the view's own set
     },
     render(state, handshake) {
-      return plainView(state, handshake, 'bar', (draw) => barMark(draw, options));
+      return plainView(state, handshake, 'bar', (draw) => barMark(draw, options), options.warningPlacement);
     },
   });
 }
@@ -478,7 +486,7 @@ export function histogramRenderer(options: HistogramRendererOptions = {}): Rende
       emissionKinds: ['interval'],
     },
     render(state, handshake) {
-      return plainView(state, handshake, 'histogram', (draw) => histogramMark(draw, options));
+      return plainView(state, handshake, 'histogram', (draw) => histogramMark(draw, options), options.warningPlacement);
     },
   });
 }
@@ -553,7 +561,7 @@ export function heatmapRenderer(options: HeatmapRendererOptions = {}): Renderer 
 
 // ── box plot ───────────────────────────────────────────────────────────────────
 
-export interface BoxPlotRendererOptions {
+export interface BoxPlotRendererOptions extends WarningPlacementOption {
   /** The row field carrying the category label. Default `'category'`. */
   readonly categoryField?: string;
   /** The unit word for tooltips. Default `'rows'`. */
@@ -588,7 +596,7 @@ export function boxPlotRenderer(options: BoxPlotRendererOptions = {}): Renderer 
       emissionKinds: ['point'],
     },
     render(state, handshake) {
-      return plainView(state, handshake, 'boxplot', (draw) => boxPlotMark(draw, options));
+      return plainView(state, handshake, 'boxplot', (draw) => boxPlotMark(draw, options), options.warningPlacement);
     },
   });
 }
@@ -1087,7 +1095,7 @@ export interface LayeredLayerSpec extends Pick<HistogramRendererOptions, 'highli
   readonly colorOf?: (name: string | undefined) => string;
 }
 
-export interface LayeredRendererOptions {
+export interface LayeredRendererOptions extends WarningPlacementOption {
   /** Per layerId, its mark. A layer with no entry is REFUSED in words — a frame cannot guess what a table should be drawn as. */
   readonly layers?: Readonly<Record<string, LayeredLayerSpec>>;
   /** The merged x axis's label. Default: the field every layer binding that channel agrees on, or none. */
@@ -2168,6 +2176,7 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
           width={state.size.width}
           height={state.size.height}
           ariaLabel={`${String(framed.length)} layers on one frame`}
+          warningPlacement={options.warningPlacement}
         />
       );
     },

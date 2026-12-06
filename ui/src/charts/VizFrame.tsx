@@ -56,6 +56,7 @@ import { frameKeys } from './lineLegend/FrameKeys.js';
 import { FrameLegendActions } from './lineSelection/controls.js';
 import type { FrameSeriesKey } from './lineLegend/frameKey.js';
 import { FrameWarnings, MarkWarningLayer } from './frameWarnings/WarningList.js';
+import type { WarningPlacement } from './frameWarnings/WarningNotes.js';
 import { frameTarget, frameTargetFormat } from './frameTarget.js';
 import { dateOrderLayout, DateOrderNotes, DateOrderRefusal, type DateOrderNote } from '../dateOrder/index.js';
 import { fitTick } from './tickFit.js';
@@ -222,6 +223,8 @@ export interface VizFrameProps {
   readonly height?: number;
   readonly className?: string;
   readonly ariaLabel?: string;
+  /** Where the frame's one warning collection is shown: `'list'` above the plot (the default) or a `'badge'` overlaid in its corner. */
+  readonly warningPlacement?: WarningPlacement;
 }
 
 /** How many steps a NUMBER axis of the merged guide asks for. A target: the round step nearest to it is taken (`roundTicksThatFit`), and fewer when the labels would touch. */
@@ -516,7 +519,7 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
   const name = props.ariaLabel ?? `${String(layers.length)} layers on one frame`;
   if (dateLayout.height > 0 && plot.bottom - plot.top < 40) return <DateOrderRefusal words={dateWords.map(note => note.full)} />;
   return (
-    <FrameWarnings layers={layers} width={width} height={height} className={props.className}
+    <FrameWarnings layers={layers} width={width} height={height} className={props.className} placement={props.warningPlacement}
       afterPlot={frameKeys(layers, guides.map(g => 'scaleHue' in g ? g.scaleHue : undefined))}
       label={(words === undefined ? name : `${name} — ${words}`) + zeroGuideNotes(zeroes.x, zeroes.y).map((note) => ` — ${note}`).join('') + dateWords.map(note => ` — ${note.full}`).join('')}>
       {frameGuide ? <FrameGuide frame={props} plot={plot} width={width} height={height} floor={floor} zeroes={zeroes} /> : null}

@@ -25,7 +25,7 @@ use the same linear count scale, with zero at the baseline.
 A scatter can name individual points from their source rows with `labelField`.
 See [scatter point labels](scatterLabels/README.md) for the React and renderer options and how crowded points are handled.
 
-A mounted frame collects outside-axis and pointer-crowding notes in [one warning list](frameWarnings/README.md). For example, two point layers with the same warning share one entry that names both layers. Static HTML carries the original mark warnings until hydration.
+A mounted frame collects outside-axis and pointer-crowding notes in [one warning list](frameWarnings/README.md). For example, two point layers with the same warning share one entry that names both layers. Static HTML carries the original mark warnings until hydration. A plain view drawn by its renderer has the same list, and `warningPlacement: 'badge'` puts either one behind a button in the chart's corner.
 
 Use `dots="ends"` on a line to mark the ends of each continuous run. See [line markers](lineDots/README.md) for gaps, singletons and the stock renderer options.
 

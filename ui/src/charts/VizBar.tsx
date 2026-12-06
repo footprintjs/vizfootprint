@@ -330,15 +330,11 @@ export function VizBar(props: VizBarProps): JSX.Element {
             </g>
           );
         })}
-        {/* the words for marks a pointer cannot separate, IN THE PICTURE — the accessible name above
-            already carries the fact for a screen reader, and a sighted reader meets it only here. The
-            same register, and the same corner, the excluded note wears on this library's other charts. */}
-        {crowded !== '' && (
-          <text className="vzf-crowded-note" x={width - PAD.r} y={axisY - 6} textAnchor="end">
-            {crowded.replace(/^ — /, '')}
-          </text>
-        )}
         <NoteLines className="vzf-outside-note" notes={outside} x={PAD.l} y={PAD.t - 6} />
+        {/* the words for marks a pointer cannot separate, when no warning collection holds them (static
+            markup, or this chart used by itself): in the top margin, continuing the stack above, never
+            over the bars or the axis labels. The accessible name above carries the same fact. */}
+        <NoteLines className="vzf-crowded-note" notes={crowded === '' ? [] : [crowded.replace(/^ — /, '')]} x={PAD.l} y={PAD.t - 6 + outside.length * 11} />
         {drawX && <AxisLabel x={width / 2} y={height - 8} text={label} channel="category" onOpen={openPicker} />}
         {target.mark}
         {report}

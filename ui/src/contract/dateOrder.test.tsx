@@ -96,7 +96,7 @@ describe('date-order words at the real and legacy doors',()=>{
   const last=Math.max(...[...warning.querySelectorAll('tspan')].map(n=>Number(n.getAttribute('y'))));
   const axis=el.querySelector('[data-axis-orient="left"] .vzf-axis')!;
   expect(last+10).toBeLessThan(Number(axis.getAttribute('y2')));
-  expect(el.querySelector('.vzf-excluded-note')).not.toBeNull();expect(el.querySelector('.vzf-outside-note')).not.toBeNull();
+  expect(el.querySelector('.vzf-excluded-note')).not.toBeNull();expect(el.querySelector('.vzf-frame-warnings li')?.textContent).toMatch(/outside/);
  });
  it('keeps the existing refusal for two independent x axes instead of changing that gate',async()=>{
   const liveState=await live(true,true,true);

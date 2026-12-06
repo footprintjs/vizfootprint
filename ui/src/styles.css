@@ -2974,6 +2974,42 @@
   font-size: 12px;
   line-height: 1.35;
 }
+/* THE BADGE (`warningPlacement: 'badge'`): the same collection behind one button in the top-right
+   corner, laid over the chart so the plot keeps every pixel. The layer covers the box only to bound
+   the open list's height; it takes the pointer only on its button and its list. */
+:where(.vzf) .vzf-warning-badge {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  pointer-events: none;
+}
+:where(.vzf) .vzf-warning-toggle {
+  pointer-events: auto;
+  margin: 2px;
+  padding: 1px 8px;
+  border: 1px solid var(--vzf-line);
+  border-radius: 999px;
+  background: var(--vzf-surface);
+  color: var(--vzf-ink);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+:where(.vzf) .vzf-warning-toggle:focus-visible { outline: none; box-shadow: var(--vzf-focus); }
+:where(.vzf) .vzf-frame-warnings.vzf-warning-overlay:not(.vzf-sr-only) {
+  pointer-events: auto;
+  width: auto;
+  max-width: 100%;
+  max-height: none;
+  min-height: 0;
+  flex: 0 1 auto;
+  border: 1px solid var(--vzf-line);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
 
 :where(.vzf) .vzf-frame-keys { padding: 0.25rem 0.5rem; overflow-wrap: anywhere; }
 :where(.vzf) .vzf-frame-keys button { background: none; color: inherit; font: inherit; border: 1px solid transparent; border-radius: 2px; cursor: pointer; }

@@ -3,8 +3,9 @@ import { VizBar } from '../charts/VizBar.js';
 import type { MarkDraw } from './markDraw.js';
 import { num } from './rowValues.js';
 import { namedField, sentCount } from '../charts/share/index.js';
+import type { WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
 
-export interface BarRendererOptions {
+export interface BarRendererOptions extends WarningPlacementOption {
   /** The row field carrying the HOST-aggregated count. Default `'count'`. */
   readonly countField?: string;
   /**

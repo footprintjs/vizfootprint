@@ -955,14 +955,6 @@ export function VizLine(props: VizLineProps): JSX.Element {
             {excludedNote(excluded).replace(/^ — /, '')}
           </text>
         )}
-        {/* the words for marks a pointer cannot separate — bottom-right beside the excluded note, one
-            line above it when both are there (they are two different facts about the same picture and
-            neither may cover the other), and in the accessible name above */}
-        {crowded !== '' && (
-          <text className="vzf-crowded-note" x={width - pad.r} y={bottom - 6 - (excluded > 0 ? 11 : 0)} textAnchor="end">
-            {crowded.replace(/^ — /, '')}
-          </text>
-        )}
         {/* a zero guide this value axis has no place for, REFUSED IN WORDS — bottom-LEFT, opposite the
             excluded note, and in the accessible name above; never a line clamped to an edge */}
         {zeroNotes.map((note, i) => (
@@ -978,6 +970,15 @@ export function VizLine(props: VizLineProps): JSX.Element {
             {note}
           </text>
         ))}
+        {/* …and the words for marks a pointer cannot separate, when no warning collection holds them (static
+            markup, or this chart used by itself): on top of the same stack, and above the excluded note's
+            line when that line has nothing else on it, so no two sentences share a baseline. The
+            accessible name above carries the same fact. */}
+        {crowded !== '' && (
+          <text className="vzf-crowded-note" x={pad.l} y={bottom - 6 - Math.max(zeroNotes.length + outside.length, excluded > 0 ? 1 : 0) * 11} textAnchor="start">
+            {crowded.replace(/^ — /, '')}
+          </text>
+        )}
         {target.mark}
         {report}
       </svg>

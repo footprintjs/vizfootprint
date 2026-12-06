@@ -621,9 +621,10 @@ selects the wrong residue is worse than a click that misses. So:
   slots tile the axis, so bounding by the slot is exactly the bound that keeps
   every target disjoint;
 - and when the slot is under the minimum the chart **says the marks are closer
-  together than a pointer can separate** (`crowdedMarksNote`), in the picture
-  and in its accessible name, in the same register it says a value is not drawn
-  (`.vzf-crowded-note` beside `.vzf-excluded-note`). One sentence, **derived
+  together than a pointer can separate** (`crowdedMarksNote`), in its warning
+  list (or its warning badge, `warningPlacement: 'badge'`). A chart used directly,
+  with no list, puts it in its margin note stack (`.vzf-crowded-note`) and in its
+  accessible name. One sentence, **derived
   from the measured slot width** and not from the row count — the same 185 marks
   in a 3000px pane have no problem at all — and absent when the slots are wide
   enough:
