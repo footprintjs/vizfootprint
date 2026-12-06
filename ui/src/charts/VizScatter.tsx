@@ -222,7 +222,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     { channel: 'x', given: props.domain?.x, values: drawable.map((d) => d.x), ...(xKind === undefined ? {} : { kind: xKind }), ...(declaredOn(props.domain, 'x') ? {} : { undeclared: true as const }) },
     { channel: 'y', given: props.domain?.y, values: drawable.map((d) => d.y), ...(yKind === undefined ? {} : { kind: yKind }), ...(declaredOn(props.domain, 'y') ? {} : { undeclared: true as const }) },
   ];
-  const { excluded: unheld, zero, outside, groups, report } = useMarkWarnings(outsideAxes, { excluded, zero: zeroNotes });
+  const notes = { excluded, zero: zeroNotes };
+  const { excluded: unheld, zero, outside, groups, report, linesAt } = useMarkWarnings(outsideAxes, notes);
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`)
   const room = noteRoom(groups);
   const pad = room === 0 ? sided : { ...sided, t: sided.t + room };
@@ -299,16 +300,14 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
   // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
   const cramped = plotRoomRefusal('scatter plot', { width, height }, {
-    width: {
-      plotAt: (w) => w - pad.l - pad.r,
-      ...(drawX ? { labelsFit: (length: number) => { const sx = scaleFor(xKind)(xlo, xhi, pad.l, pad.l + length); const at = [0, pad.l + length + pad.r] as const; return labelsFit(xTicksOn(sx, at), sx, 'width', at); } } : {}),
-    },
-    height: {
-      plotAt: (h) => h - pad.t - pad.b,
-      ...(drawY ? { labelsFit: (length: number) => { const sy = scaleFor(yKind)(ylo, yhi, pad.t + length, pad.t); return labelsFit(yTicksOn(sy), sy, 'height'); } } : {}),
+    // the margins at a size: the sided pad, its top grown by the notes' lines as above
+    layoutAt: (at) => { const lines = linesAt(notes); return { plot: { width: at.width - sided.l - sided.r, height: at.height - sided.t - lines.room - sided.b }, entries: lines.entries }; },
+    labelsFit: {
+      ...(drawX ? { width: (length: number) => { const sx = scaleFor(xKind)(xlo, xhi, pad.l, pad.l + length); const at = [0, pad.l + length + pad.r] as const; return labelsFit(xTicksOn(sx, at), sx, 'width', at); } } : {}),
+      ...(drawY ? { height: (length: number) => { const sy = scaleFor(yKind)(ylo, yhi, pad.t + length, pad.t); return labelsFit(yTicksOn(sy), sy, 'height'); } } : {}),
     },
   }, view);
-  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} forSize /></>;
+  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   return (
     <>

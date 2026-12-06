@@ -31,7 +31,12 @@ describe('useViewRoom', () => {
   it('is the layout\'s size and chart size inside one layout', () => {
     const room = read((probe) => <ViewRoomLayer size={{ width: 300, height: 200 }} chartAt={(v) => ({ width: v.width, height: v.height - 20 })}>{probe}</ViewRoomLayer>);
     expect(room!.size).toEqual({ width: 300, height: 200 });
-    expect(room!.chartAt({ width: 300, height: 120 })).toEqual({ width: 300, height: 100 });
+    expect(room!.chartAt({ width: 300, height: 120 }, 0)).toEqual({ width: 300, height: 100 });
+  });
+
+  it('hands the chart\'s entries to the layout', () => {
+    const room = read((probe) => <ViewRoomLayer size={{ width: 300, height: 200 }} chartAt={(v, entries) => ({ width: v.width, height: v.height - 10 * entries })}>{probe}</ViewRoomLayer>);
+    expect(room!.chartAt({ width: 300, height: 120 }, 2)).toEqual({ width: 300, height: 100 });
   });
 
   it('names the outermost size inside two, and asks the outer layout before the inner one', () => {
@@ -41,6 +46,6 @@ describe('useViewRoom', () => {
       </ViewRoomLayer>
     ));
     expect(room!.size).toEqual({ width: 300, height: 200 });
-    expect(room!.chartAt({ width: 300, height: 120 })).toEqual({ width: 310, height: 108 });
+    expect(room!.chartAt({ width: 300, height: 120 }, 0)).toEqual({ width: 310, height: 108 });
   });
 });

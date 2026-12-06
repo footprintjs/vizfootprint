@@ -146,20 +146,25 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // the notes this chart draws itself are decided before its plot is laid out: the top margin grows only
   // when it draws more than one line (`noteRoom`, the one owner), so the first render is already right
   const groupNotes = grouping === undefined ? [] : grouping.notes;
-  const { outside, crowded, grouped, groups, report } = useMarkWarnings(outsideAxes, { crowded: crowdedMarksNote(band), ...(groupNotes.length === 0 ? {} : { groups: groupNotes }) });
+  /** The notices at a band width: the crowded-marks sentence comes and goes with the slots' width. */
+  const notesAt = (slot: number) => ({ crowded: crowdedMarksNote(slot), ...(groupNotes.length === 0 ? {} : { groups: groupNotes }) });
+  const { outside, crowded, grouped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notesAt(band));
   // a grouped chart standing alone draws its key at the top of its own box, below its notes (a frame draws it beside the plot)
-  const key = groupRead !== undefined && props.groupKey !== false ? groupKeyLayout(groupRead, width - PAD.l - PAD.r, 'fill') : undefined;
+  const keyAt = (w: number) => (groupRead !== undefined && props.groupKey !== false ? groupKeyLayout(groupRead, w - PAD.l - PAD.r, 'fill') : undefined);
+  /** The plot's top at a width: the notes' room, then the key's rows and the gap under them (a function, so the room check reads the same layout). */
+  const topAt = (w: number, room: number): number => { const k = keyAt(w); return k === undefined ? PAD.t + room : PAD.t + room + k.height + KEY_GAP; };
+  const key = keyAt(width);
   const keyTop = PAD.t + noteRoom(groups);
-  const top = key === undefined ? PAD.t + noteRoom(groups) : keyTop + key.height + KEY_GAP;
+  const top = topAt(width, noteRoom(groups));
   // ticks: flat when they fit their band; slanted (and the plot shorter) when any does not
   // (a short chart cannot give the slant its full room — the plot keeps MIN_PLOT and the ticks clip harder).
   // No ticks, no tick room: with `axes={false}` the guide is the FRAME's — and with `axes="y"` the
   // CATEGORY ticks are the frame's too — so giving up 40px of plot for labels this chart is not drawing
   // would move its baseline off every other layer's.
-  const slanted = drawX && bands.some((b) => fitTick(b.category, band, 0).rotate);
+  const slantedAt = (slot: number): boolean => drawX && bands.some((b) => fitTick(b.category, slot, 0).rotate);
   /** The bottom margin at a height: the slant's room, given up down to MIN_PLOT (a function, so the room check reads the same law). */
-  const padBAt = (h: number): number => (slanted ? Math.min(PAD.b + SLANT_PAD, Math.max(PAD.b, h - top - MIN_PLOT)) : PAD.b);
-  const padB = padBAt(height);
+  const padBAt = (h: number, at: number, slant: boolean): number => (slant ? Math.min(PAD.b + SLANT_PAD, Math.max(PAD.b, h - at - MIN_PLOT)) : PAD.b);
+  const padB = padBAt(height, top, slantedAt(band));
   const tickRoom = Math.max(0, padB - 12 - AXIS_LABEL_ROOM);
   const plot = Math.max(0, height - top - padB);
   const axisY = height - padB;
@@ -278,16 +283,19 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
   // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
   const cramped = plotRoomRefusal('bar chart', { width, height }, {
-    // the category labels slant and shorten to their slots (`fitTick`), and crowded slots are drawn and said
-    // (`crowdedMarksNote`), so only the plot's own length is asked of the width
-    width: { plotAt: (w) => w - PAD.l - PAD.r },
-    height: {
-      plotAt: (h) => h - top - padBAt(h),
-      // the count axis this chart draws with `axes="y"`, ticked by the same rule, on a plot that long
-      ...(drawY ? { labelsFit: (length: number) => { const at = (value: number): number => length - (value / max) * length; return labelsFit(roundTicksThatFit(0, max, COUNT_TICK_STEPS, at, 'height'), at, 'height'); } } : {}),
+    // the chart's layout at a size: its slots, their notices, its key and its slant room. The category labels
+    // slant and shorten to their slots (`fitTick`), and crowded slots are drawn and said (`crowdedMarksNote`),
+    // so no labels are judged along the width
+    layoutAt: (at) => {
+      const slot = bandWidth(PAD.l, at.width - PAD.r, bands.length);
+      const lines = linesAt(notesAt(slot));
+      const t = topAt(at.width, lines.room);
+      return { plot: { width: at.width - PAD.l - PAD.r, height: at.height - t - padBAt(at.height, t, slantedAt(slot)) }, entries: lines.entries };
     },
+    // the count axis this chart draws with `axes="y"`, ticked by the same rule, on a plot that long
+    ...(drawY ? { labelsFit: { height: (length: number) => { const at = (value: number): number => length - (value / max) * length; return labelsFit(roundTicksThatFit(0, max, COUNT_TICK_STEPS, at, 'height'), at, 'height'); } } } : {}),
   }, view);
-  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} forSize /></>;
+  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
   const inkOf = (group: string): string => groupInk(groupRead!, group, colorOf);
 
   return (

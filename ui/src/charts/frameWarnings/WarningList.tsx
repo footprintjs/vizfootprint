@@ -74,7 +74,6 @@ export function ViewWarnings({ viewId, children, width, height, plot, placement 
 }) {
   const { publish, notes } = useCollection([{ layerId: viewId }], []);
   const taken = placement === 'badge' ? 0 : listRoom(notes.length, height);
-  const kept = notes.filter((note) => note.forSize !== true).length;
   return (
     <FramePublisher.Provider value={publish}>
       {notes.length > 0 && (
@@ -86,9 +85,9 @@ export function ViewWarnings({ viewId, children, width, height, plot, placement 
         </div>
       )}
       <MarkWarningLayer layer={viewId}>
-        {/* the chart's size at any view size, by the rule above: what a refusal for size names (`../refusal/viewRoom.tsx`).
-            It counts the entries the view keeps when the chart draws, so a refusal for size is left out of its own answer. */}
-        <ViewRoomLayer size={{ width, height }} chartAt={(view) => ({ width: view.width, height: placement === 'badge' ? view.height : view.height - listRoom(kept, view.height) })}>
+        {/* the chart's size at any view size, by the rule above, for the entries the chart keeps in the list there:
+            what a refusal for size is judged on and names (`../refusal/viewRoom.tsx`) */}
+        <ViewRoomLayer size={{ width, height }} chartAt={(view, entries) => ({ width: view.width, height: placement === 'badge' ? view.height : view.height - listRoom(entries, view.height) })}>
           {children(height - taken)}
         </ViewRoomLayer>
       </MarkWarningLayer>

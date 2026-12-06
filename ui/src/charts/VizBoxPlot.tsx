@@ -299,7 +299,7 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
       ...(isDate ? { format: dateOfEpoch } : {}),
     },
   ];
-  const { outside, groups, report } = useMarkWarnings(outsideAxes);
+  const { outside, groups, report, linesAt } = useMarkWarnings(outsideAxes);
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`), decided
   // before the plot is laid out, so the first render is already right
   const top = PAD.t + noteRoom(groups);
@@ -352,14 +352,12 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
   // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
   const cramped = plotRoomRefusal('box plot', { width, height }, {
-    // the category labels shorten to their slots (`fitCategoryLabel`), so only the plot's own length is asked of the width
-    width: { plotAt: (w) => w - PAD.l - PAD.r },
-    height: {
-      plotAt: (h) => h - top - PAD.b,
-      ...(axes ? { labelsFit: (length: number) => { const sy = linearScale(rawLo - outerPad, rawHi + outerPad, top + length, top); return labelsFit(yTicksOn(sy), sy, 'height'); } } : {}),
-    },
+    // the margins at a size, the top grown by the notes' lines as above. The category labels shorten to their
+    // slots (`fitCategoryLabel`), so no labels are judged along the width
+    layoutAt: (at) => { const lines = linesAt({}); return { plot: { width: at.width - PAD.l - PAD.r, height: at.height - PAD.t - lines.room - PAD.b }, entries: lines.entries }; },
+    ...(axes ? { labelsFit: { height: (length: number) => { const sy = linearScale(rawLo - outerPad, rawHi + outerPad, top + length, top); return labelsFit(yTicksOn(sy), sy, 'height'); } } } : {}),
   }, view);
-  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} forSize /></>;
+  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   return (
     <>

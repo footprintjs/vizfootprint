@@ -631,8 +631,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // chart confesses it (`crowdedMarksNote`, ../primitives/scales.ts — the one owner of the words and of
   // the WCAG floor they name), in its accessible name and in the picture, in the same register it says a
   // value is not drawn. A RUN takes none: its x is a continuum with no slots to crowd, and its own gesture
-  // is the interval brush — so a dated line is byte-identical to the chart before this packet.
-  const crowdWords = band === undefined ? '' : crowdedMarksNote(slot);
+  // is the interval brush — so a dated line is byte-identical to the chart before this packet (`notesAt`, below).
   // WHICH CURVE THE VALUE AXIS IS DRAWN ON (the x's is `xKind`, above).
   const yKind = props.domain?.transform?.y;
   // a mean the transform cannot place has NO position: it is left out of the picture AND out of the
@@ -661,45 +660,54 @@ export function VizLine(props: VizLineProps): JSX.Element {
       : []),
     { channel: 'y', given: props.domain?.y, values: allMeans.map((p) => p.mean), ...(yKind === undefined ? {} : { kind: yKind }), ...(declaredOn(props.domain, 'y') ? {} : { undeclared: true as const }) },
   ];
-  const { excluded: unheld, zero, outside, crowded, groups, report } = useMarkWarnings(outsideAxes, { excluded, zero: zeroNotes, crowded: crowdWords });
-  // the top margin grows only when this chart draws more than one note line itself (`noteRoom`)
-  const room = noteRoom(groups);
-  const margin = room === 0 ? sided : { ...sided, t: sided.t + room };
+  /** The notices at a slot width: on a band the crowded-marks sentence comes and goes with the slots' width. */
+  const notesAt = (slotWidth: number) => ({ excluded, zero: zeroNotes, crowded: band === undefined ? '' : crowdedMarksNote(slotWidth) });
+  const { excluded: unheld, zero, outside, crowded, groups, report, linesAt } = useMarkWarnings(outsideAxes, notesAt(slot));
   // kind has already ruled out band/numeric points: read the original cell, never a converted Date string.
   const dateNote = useMemo(() => kind === 'dates' ? dateOrderNote(props.dateOrder ?? lineDateOrder(undefined, scoped.map(p => 'cell' in p ? p.cell : (p as DatedLinePoint).date))) : undefined, [kind, props.dateOrder, scoped, dateField]);
   const dateWords = dateNote?.full ?? '';
   const names = legendNames(series.map(s => s.name), props.legend);
-  const legend = layoutLegend(names.map(name => name ?? 'all'), width - margin.l - margin.r);
-  const dateLayout = dateOrderLayout(dateNote ? [dateNote] : [], width - margin.l - margin.r, height - margin.t - margin.b - legend.height - MIN_PLOT);
-  const pad = dateLayout.height === 0 ? margin : { ...margin, t: margin.t + dateLayout.height };
-  // the frame's domain when a frame gave one, this chart's own extent otherwise (../primitives/scales.ts)
-  const [elo, ehi] = domainOr(props.domain?.x, extentFor(positions, (d) => d.at, 0, xKind), xKind);
-  // a run of numbers is placed on the curve the frame declared (`scaleFor`, the one owner of the
-  // logarithmic clamp); dates and an undeclared x are linear, as they always were
-  const x = scaleFor(xKind)(elo, ehi, pad.l, width - pad.r);
-  const xOf = (at: number): number => (band === undefined ? x(at) : bandCentre(pad.l, slot, at));
   const axes = props.axes ?? true;
   // WHICH AXES THIS CHART DRAWS: both (`true`), neither (`false` — the frame's merged guide), or its y
   // alone (`'y'` — its own scale on a frame whose x is drawn once by the frame). Two flags, so the
   // x-side markup below reads one word and the y-side another.
   const drawX = axes === true;
   const drawY = axes !== false;
-  // WHERE THE Y AXIS STANDS: the plot edge on its side. `Axis` reads away from the plot on either side
-  // and wears the hue its scale was handed (`scaleHue`), or nothing at all when no hue was handed.
-  const yAxisX = props.axisSide === 'right' ? width - pad.r : pad.l;
-  // Visible legend entries sit ABOVE the plot: the band's rows are laid out first and the plot starts
-  // below them, so a legend of nine regions cannot sit on top of nine spiky lines (identity is never colour-alone).
-  const top = pad.t + legend.height;
   // A BAND'S LABELS: one tick per slot at its centre, flat when it fits its slot and slanted (with the plot
   // giving up SLANT_PAD, never below MIN_PLOT) when any does not — `VizBar`'s own law, through the same
   // `fitTick`. No ticks, no tick room: with `axes={false}` the guide is the FRAME's, and giving up plot for
   // labels this chart is not drawing would move its baseline off every other layer's. A run keeps PAD.b
   // exactly, so nothing about a dated line moves.
   const bandLabels = drawX && band !== undefined ? band : [];
-  const slanted = bandLabels.some((name) => fitTick(name, slot, 0).rotate);
-  /** The bottom margin at a height: the slant's room, given up down to MIN_PLOT (a function, so the room check reads the same law). */
-  const padBAt = (h: number): number => (slanted ? Math.min(pad.b + SLANT_PAD, Math.max(pad.b, h - top - MIN_PLOT)) : pad.b);
-  const padB = padBAt(height);
+  /**
+   * THIS CHART'S MARGINS AT A SIZE — one function, so the chart draws by it and the room check finds the
+   * size that draws by it (`./refusal/plotRoom.ts`). `room` is its notes' lines (`noteRoom`) and `slotWidth`
+   * its band's slots at that width. The top margin grows only when this chart draws more than one note line
+   * itself; the legend's rows and the date-order band stand below the notes; the slant takes its room from
+   * the bottom, never below MIN_PLOT.
+   */
+  const layoutAt = (w: number, h: number, room: number, slotWidth: number) => {
+    const margin = room === 0 ? sided : { ...sided, t: sided.t + room };
+    const legend = layoutLegend(names.map(name => name ?? 'all'), w - margin.l - margin.r);
+    const dateLayout = dateOrderLayout(dateNote ? [dateNote] : [], w - margin.l - margin.r, h - margin.t - margin.b - legend.height - MIN_PLOT);
+    const pad = dateLayout.height === 0 ? margin : { ...margin, t: margin.t + dateLayout.height };
+    // Visible legend entries sit ABOVE the plot: the band's rows are laid out first and the plot starts
+    // below them, so a legend of nine regions cannot sit on top of nine spiky lines (identity is never colour-alone).
+    const top = pad.t + legend.height;
+    const slanted = bandLabels.some((name) => fitTick(name, slotWidth, 0).rotate);
+    const padB = slanted ? Math.min(pad.b + SLANT_PAD, Math.max(pad.b, h - top - MIN_PLOT)) : pad.b;
+    return { margin, legend, dateLayout, pad, top, padB };
+  };
+  const { margin, legend, dateLayout, pad, top, padB } = layoutAt(width, height, noteRoom(groups), slot);
+  // the frame's domain when a frame gave one, this chart's own extent otherwise (../primitives/scales.ts)
+  const [elo, ehi] = domainOr(props.domain?.x, extentFor(positions, (d) => d.at, 0, xKind), xKind);
+  // a run of numbers is placed on the curve the frame declared (`scaleFor`, the one owner of the
+  // logarithmic clamp); dates and an undeclared x are linear, as they always were
+  const x = scaleFor(xKind)(elo, ehi, pad.l, width - pad.r);
+  const xOf = (at: number): number => (band === undefined ? x(at) : bandCentre(pad.l, slot, at));
+  // WHERE THE Y AXIS STANDS: the plot edge on its side. `Axis` reads away from the plot on either side
+  // and wears the hue its scale was handed (`scaleHue`), or nothing at all when no hue was handed.
+  const yAxisX = props.axisSide === 'right' ? width - pad.r : pad.l;
   const tickRoom = Math.max(0, padB - TICK_SLANT_DROP - AXIS_LABEL_ROOM);
   const bottom = height - padB;
   const y = scaleFor(yKind)(vlo, vhi, bottom, top);
@@ -921,13 +929,19 @@ export function VizLine(props: VizLineProps): JSX.Element {
     return labelsFit(ends, (v) => v, 'width', [0, length]);
   };
   const cramped = plotRoomRefusal('line chart', { width, height }, {
-    width: { plotAt: (w) => w - pad.l - pad.r, ...(drawX ? { labelsFit: xLabelsFit } : {}) },
-    height: {
-      plotAt: (h) => h - top - padBAt(h),
-      ...(drawY ? { labelsFit: (length: number) => { const sy = scaleFor(yKind)(vlo, vhi, top + length, top); return labelsFit(lineYTicks(sy), sy, 'height'); } } : {}),
+    // the margins at a size, by the one layout above, with the notices that size has
+    layoutAt: (at) => {
+      const slotWidth = band === undefined ? 0 : bandWidth(sided.l, at.width - sided.r, band.length);
+      const lines = linesAt(notesAt(slotWidth));
+      const laid = layoutAt(at.width, at.height, lines.room, slotWidth);
+      return { plot: { width: at.width - laid.pad.l - laid.pad.r, height: at.height - laid.top - laid.padB }, entries: lines.entries };
+    },
+    labelsFit: {
+      ...(drawX ? { width: xLabelsFit } : {}),
+      ...(drawY ? { height: (length: number) => { const sy = scaleFor(yKind)(vlo, vhi, top + length, top); return labelsFit(lineYTicks(sy), sy, 'height'); } } : {}),
     },
   }, view);
-  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} forSize /></>;
+  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   const target = drawYTarget(props.domain?.yTarget, y.domain, y, pad.l, width - pad.r, 4, yKind, frameFormat);
 

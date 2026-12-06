@@ -7,7 +7,8 @@
  * be refused, because the list took its room again.
  *
  * So whatever lays a chart out inside a view says so here, once: the size the host gave it (`size`), and
- * `chartAt`, the chart's size when the view is a given size, computed by the SAME layout that draws it.
+ * `chartAt`, the chart's size when the view is a given size and the chart keeps a given number of entries
+ * in the view's warning list, computed by the SAME layout that draws it.
  * The room check (`plotRoom.ts`) names the view's size, and searches the view sizes through `chartAt`
  * for the least one that draws. Layers of layout compose: an inner one is asked with what the outer one
  * hands it, and the sentence names the outermost size, the one the host set.
@@ -24,8 +25,12 @@ export interface Size {
 export interface ViewRoom {
   /** The size the host gave the view: what a refusal names. */
   readonly size: Size;
-  /** The chart's size when the view is `view`: the layout that draws it, so a size found through it draws. */
-  readonly chartAt: (view: Size) => Size;
+  /**
+   * The chart's size when the view is `view` and the chart keeps `entries` entries in the view's warning
+   * list (a layout whose list takes no room ignores them): the layout that draws it, so a size found
+   * through it draws.
+   */
+  readonly chartAt: (view: Size, entries: number) => Size;
 }
 
 const Room = createContext<ViewRoom | undefined>(undefined);
@@ -42,6 +47,6 @@ export function useViewRoom(): ViewRoom | undefined {
  */
 export function ViewRoomLayer({ size, chartAt, children }: ViewRoom & { readonly children: ReactNode }): JSX.Element {
   const outer = useContext(Room);
-  const room: ViewRoom = outer === undefined ? { size, chartAt } : { size: outer.size, chartAt: (view) => chartAt(outer.chartAt(view)) };
+  const room: ViewRoom = outer === undefined ? { size, chartAt } : { size: outer.size, chartAt: (view, entries) => chartAt(outer.chartAt(view, entries), entries) };
   return <Room.Provider value={room}>{children}</Room.Provider>;
 }

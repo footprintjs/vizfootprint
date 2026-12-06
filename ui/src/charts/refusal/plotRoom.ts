@@ -12,7 +12,12 @@
  * name what is missing (width, height or both) and the size that draws, through `ChartRefusal`.
  *
  * The sizes it names are the host's: inside a view (a plain view's warning list, a frame's layer box)
- * the view's size, and the least view size whose layout gives the chart room (`viewRoom.tsx`).
+ * the view's size (`viewRoom.tsx`). Every size is judged on the layout that will draw: the chart's own
+ * (`ChartRoom.layoutAt`, its margins, key, legend and notices at that size) inside the view's (its
+ * warning list counting the entries the chart keeps when it draws, never the refusal's own line, which
+ * goes once the size is met). The sentence names only a side that is short: the least width first, then
+ * the least height at that width. So the size named draws, one pixel less on a named side does not,
+ * and a side not named already had room.
  */
 import { TICK_GAP_PX, TICK_LINE_PX } from '../../primitives/scales.js';
 import type { Size, ViewRoom } from './viewRoom.js';
@@ -23,18 +28,21 @@ export const MIN_PLOT_LENGTH = 2 * TICK_LINE_PX + TICK_GAP_PX;
 /** The largest size the search for the size that draws will name: past it, the chart says what it needs is more than this. */
 const LARGEST = 1 << 20;
 
-/** One axis of a chart, as this owner asks about it. */
-export interface AxisRoom {
-  /** The plot's length along this axis when the chart is `size` wide (or tall): the chart's own layout, so a margin that grows with the size is counted. */
-  readonly plotAt: (size: number) => number;
-  /** Do the labels the chart draws along this axis keep their gap on a plot this long? Absent: the chart draws no labels it fits along this axis. */
-  readonly labelsFit?: (length: number) => boolean;
+/** A chart's plot as this owner asks about it: its own layout at any size, and the labels it fits along each axis. */
+export interface ChartRoom {
+  /**
+   * The chart's plot when it is drawn at `size`, and the entries its notices add to the warning list
+   * above it there (`useMarkWarnings` · `linesAt`): the chart's own layout, so a margin, key, legend or
+   * notice that comes, goes or grows with the size is counted.
+   */
+  readonly layoutAt: (size: Size) => { readonly plot: Size; readonly entries: number };
+  /** Do the labels the chart draws along an axis keep their gap on a plot this long? Absent: it draws no labels it fits along that axis. */
+  readonly labelsFit?: { readonly width?: (length: number) => boolean; readonly height?: (length: number) => boolean };
 }
 
-/** Does this axis have room when the chart is this size along it? */
-function roomAt(axis: AxisRoom, size: number): boolean {
-  const length = axis.plotAt(size);
-  return length >= MIN_PLOT_LENGTH && (axis.labelsFit?.(length) ?? true);
+/** Has an axis room along a plot this long? */
+function fits(room: ChartRoom, axis: 'width' | 'height', length: number): boolean {
+  return length >= MIN_PLOT_LENGTH && (room.labelsFit?.[axis]?.(length) ?? true);
 }
 
 /**
@@ -63,24 +71,41 @@ function pixels(n: number): string {
   return Number.isFinite(n) ? String(Math.floor(n * 10) / 10) : String(n);
 }
 
+/** How many rounds the chart's notices and the view's list may take to agree on a size before the last answer stands. */
+const SETTLE_ROUNDS = 4;
+
 /**
- * The sentence a chart of `size` is refused with when either axis lacks room; `undefined` when both have
- * it. `chart` names the chart in the sentence (`'histogram'`). `view` is the layout the chart is drawn
- * inside (`useViewRoom`), absent for a chart used directly. The sentence names the host's size, and each
- * size it asks for is the least whole size of the host's at which that axis has room (the other side
- * held), found through the same layout, so a view given it draws.
+ * The chart's plot when the HOST's size is `view`, on the layout that will draw: the view hands the chart
+ * its size given the entries the chart keeps in the list, and the chart's notices at that size say how
+ * many entries those are (they depend on the width, through a crowded-marks sentence, not on the list's
+ * room). Settles in a round or two; the refusal's own line is never counted.
  */
-export function plotRoomRefusal(chart: string, size: Size, axes: { readonly width: AxisRoom; readonly height: AxisRoom }, view?: ViewRoom): string | undefined {
-  const wide = roomAt(axes.width, size.width);
-  const tall = roomAt(axes.height, size.height);
-  if (wide && tall) return undefined;
-  const host = view ?? { size, chartAt: (at: Size): Size => at };
-  const widthDraws = (width: number): boolean => roomAt(axes.width, host.chartAt({ width, height: host.size.height }).width);
-  const heightDraws = (height: number): boolean => roomAt(axes.height, host.chartAt({ width: host.size.width, height }).height);
-  const asks = [
-    ...(wide ? [] : [`a width of at least ${String(leastSize(widthDraws, host.size.width))} px`]),
-    ...(tall ? [] : [`a height of at least ${String(leastSize(heightDraws, host.size.height))} px`]),
-  ];
-  const short = !wide && !tall ? 'small' : wide ? 'short' : 'narrow';
-  return `this ${chart} is ${pixels(host.size.width)} px wide and ${pixels(host.size.height)} px tall, too ${short} to draw its plot readably — give it ${asks.join(' and ')}.`;
+function plotAt(room: ChartRoom, host: ViewRoom, view: Size): Size {
+  let entries = 0;
+  let layout = room.layoutAt(host.chartAt(view, entries));
+  for (let round = 1; round < SETTLE_ROUNDS && layout.entries !== entries; round++) {
+    entries = layout.entries;
+    layout = room.layoutAt(host.chartAt(view, entries));
+  }
+  return layout.plot;
+}
+
+/**
+ * The sentence a chart is refused with when its plot lacks room on the layout that will draw, or
+ * `undefined` when it has room (the chart then draws). `chart` names the chart (`'histogram'`), `size` is
+ * the size it was handed, and `view` the layout it is drawn inside (`useViewRoom`), absent for a chart
+ * used directly. The sentence names the host's size and only the sides that are short: the least width
+ * at the host's height first, then the least height at that width.
+ */
+export function plotRoomRefusal(chart: string, size: Size, room: ChartRoom, view?: ViewRoom): string | undefined {
+  const host: ViewRoom = view ?? { size, chartAt: (at) => at };
+  const given = plotAt(room, host, host.size);
+  if (fits(room, 'width', given.width) && fits(room, 'height', given.height)) return undefined;
+  const narrow = !fits(room, 'width', given.width);
+  const width = narrow ? leastSize((w) => fits(room, 'width', plotAt(room, host, { width: w, height: host.size.height }).width), host.size.width) : host.size.width;
+  const short = !fits(room, 'height', plotAt(room, host, { width, height: host.size.height }).height);
+  const height = short ? leastSize((h) => fits(room, 'height', plotAt(room, host, { width, height: h }).height), host.size.height) : host.size.height;
+  const asks = [...(narrow ? [`a width of at least ${String(width)} px`] : []), ...(short ? [`a height of at least ${String(height)} px`] : [])];
+  const missing = narrow && short ? 'small' : narrow ? 'narrow' : 'short';
+  return `this ${chart} is ${pixels(host.size.width)} px wide and ${pixels(host.size.height)} px tall, too ${missing} to draw its plot readably — give it ${asks.join(' and ')}.`;
 }

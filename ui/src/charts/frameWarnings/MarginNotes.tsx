@@ -11,7 +11,11 @@ export const NOTE_STEP = 11;
  * was given, never by the plot's pixels, so the first render (static markup included) is already right.
  */
 export function noteRoom(groups: readonly NoteGroup[]): number {
-  const lines = groups.reduce((n, group) => n + group.notes.length, 0);
+  return noteLinesRoom(groups.reduce((n, group) => n + group.notes.length, 0));
+}
+
+/** The top margin's growth for this many note lines: the first line stands in the margin the chart keeps, each further line adds a step. */
+export function noteLinesRoom(lines: number): number {
   return Math.max(0, lines - 1) * NOTE_STEP;
 }
 

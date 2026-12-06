@@ -210,13 +210,17 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     { channel: 'y', given: props.domain?.y, values: geoms.map((g) => g.count), count: true, noun: ['bin', 'bins'], undeclared: true },
   ];
   const groupNotes = overlay === undefined ? [] : overlayNotes(overlay, given);
-  const { excluded: unheld, outside, grouped, groups, report } = useMarkWarnings(outsideAxes, { excluded, ...(groupNotes.length === 0 ? {} : { groups: groupNotes }) });
+  const notes = { excluded, ...(groupNotes.length === 0 ? {} : { groups: groupNotes }) };
+  const { excluded: unheld, outside, grouped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notes);
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`), decided
   // before the plot is laid out, so the first render is already right; a grouped chart standing alone
   // draws its key below its notes (a frame draws it beside the plot)
-  const key = groupRead !== undefined && props.groupKey !== false ? groupKeyLayout(groupRead, width - PAD.l - PAD.r, 'outline') : undefined;
+  const keyAt = (w: number) => (groupRead !== undefined && props.groupKey !== false ? groupKeyLayout(groupRead, w - PAD.l - PAD.r, 'outline') : undefined);
+  /** The plot's top at a width: the notes' room, then the key's rows (a function, so the room check reads the same layout). */
+  const topAt = (w: number, room: number): number => { const k = keyAt(w); return k === undefined ? PAD.t + room : PAD.t + room + k.height; };
+  const key = keyAt(width);
   const keyTop = PAD.t + noteRoom(groups);
-  const top = key === undefined ? PAD.t + noteRoom(groups) : keyTop + key.height;
+  const top = topAt(width, noteRoom(groups));
   const plot = height - top - PAD.b;
   const plotBottom = height - PAD.b;
   const countHeight = linearScale(0, max, 0, plot);
@@ -295,14 +299,11 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
   // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
   const cramped = plotRoomRefusal('histogram', { width, height }, {
-    width: {
-      plotAt: (w) => w - PAD.l - PAD.r,
-      // the edge labels as this chart thins them, on a plot that long (none while the frame draws the guide)
-      ...(axes ? { labelsFit: (length: number) => { const at = scaleFor(xKind)(d0, d1, 0, length); return edgeLabelsFit(spans, edgeTicks(spans, at, length), at); } } : {}),
-    },
-    height: { plotAt: (h) => h - top - PAD.b },
+    layoutAt: (at) => { const lines = linesAt(notes); return { plot: { width: at.width - PAD.l - PAD.r, height: at.height - topAt(at.width, lines.room) - PAD.b }, entries: lines.entries }; },
+    // the edge labels as this chart thins them, on a plot that long (none while the frame draws the guide)
+    ...(axes ? { labelsFit: { width: (length: number) => { const at = scaleFor(xKind)(d0, d1, 0, length); return edgeLabelsFit(spans, edgeTicks(spans, at, length), at); } } } : {}),
   }, view);
-  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} forSize /></>;
+  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   return (
     <>

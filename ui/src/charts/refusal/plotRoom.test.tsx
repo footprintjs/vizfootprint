@@ -27,6 +27,8 @@
  * | a frame's point layer in a 60 × 60 frame                             | (first push: "70 px wide and 62 px tall", its box)  | names the frame's 60 × 60 and the frame size 94 × 86, which draws                    |
  * | a plain view with a warning, too short once the list takes its room  | negative marks under the list                       | refused, the warning kept beside the refusal, settled in one render                  |
  * | a frame layer whose frame is too short                               | negative marks in the layer                         | that layer refused in its place and in the frame's warning list                      |
+ * | a keyed chart narrow and short: the key's rows shrink with the width | (4edd525: height searched at the narrow width)      | names the width only, the height at that width being enough                          |
+ * | a view whose chart says one more notice when narrow                  | (4edd525: the refusal's own list line counted)      | the entries settled at each size, the refusal's line never counted                   |
  * | a fractional or not-a-number size; an axis that never has room       | drawn                                               | said rounded down / as given; the size named is whole; past 2^20 px the cap is named |
  * | any chart given room                                                 | drawn                                               | byte-identical (the 71 fingerprints in contract/layers/markup.test)                  |
  */
@@ -38,7 +40,8 @@ import { VizScatter } from '../VizScatter.js';
 import { VizLine } from '../VizLine.js';
 import { VizBoxPlot } from '../VizBoxPlot.js';
 import { VizHeatmap } from '../VizHeatmap.js';
-import { MIN_PLOT_LENGTH, plotRoomRefusal, type AxisRoom } from './plotRoom.js';
+import { MIN_PLOT_LENGTH, plotRoomRefusal, type ChartRoom } from './plotRoom.js';
+import type { ViewRoom } from './viewRoom.js';
 import { TICK_CHAR_PX, TICK_GAP_PX, TICK_LINE_PX } from '../../primitives/scales.js';
 import {
   barRenderer,
@@ -299,36 +302,61 @@ describe('the size a view names is the size its host sets, found through the lay
 /** A 420 × 60 frame, named as the host sized it (its layer's own box is 68 px tall), and the frame height that draws its histogram layer. */
 const FRAME_LAYER = { width: 420, height: 60, floor: 92 };
 
-/** An axis that has room once its size is at least `floor` (the plot is the size itself, labels always fit past it). */
-const axisFrom = (floor: number): AxisRoom => ({ plotAt: (size) => size, labelsFit: (length) => length >= floor });
-const ROOM: AxisRoom = { plotAt: (size) => size };
+/** A chart whose plot is its whole size, with no notices, whose labels fit along an axis once the plot is at least that long. */
+const bare = (labels: { width?: number; height?: number } = {}): ChartRoom => ({
+  layoutAt: (at) => ({ plot: at, entries: 0 }),
+  labelsFit: {
+    ...(labels.width === undefined ? {} : { width: (length: number) => length >= labels.width! }),
+    ...(labels.height === undefined ? {} : { height: (length: number) => length >= labels.height! }),
+  },
+});
 
 describe('plotRoomRefusal, the words', () => {
   it('says nothing while both axes have their least length', () => {
-    expect(plotRoomRefusal('histogram', { width: MIN_PLOT_LENGTH, height: MIN_PLOT_LENGTH }, { width: ROOM, height: ROOM })).toBeUndefined();
+    expect(plotRoomRefusal('histogram', { width: MIN_PLOT_LENGTH, height: MIN_PLOT_LENGTH }, bare())).toBeUndefined();
   });
 
-  it('asks a plot of at least two lines of tick text and their gap along each axis', () => {
+  it('asks a plot of at least two lines of tick text and their gap along each axis, and names only the side that is short', () => {
     expect(MIN_PLOT_LENGTH).toBe(2 * TICK_LINE_PX + TICK_GAP_PX);
-    expect(plotRoomRefusal('histogram', { width: MIN_PLOT_LENGTH - 1, height: MIN_PLOT_LENGTH }, { width: ROOM, height: ROOM })).toBe(sentence('histogram', 23, 24, { width: 24 }));
+    expect(plotRoomRefusal('histogram', { width: MIN_PLOT_LENGTH - 1, height: MIN_PLOT_LENGTH }, bare())).toBe(sentence('histogram', 23, 24, { width: 24 }));
   });
 
   it('names the least size at which the labels fit, found from the size given upward and from below it', () => {
-    expect(plotRoomRefusal('scatter plot', { width: 400, height: 50 }, { width: ROOM, height: axisFrom(137) })).toBe(sentence('scatter plot', 400, 50, { height: 137 }));
-    expect(plotRoomRefusal('scatter plot', { width: 0, height: 400 }, { width: axisFrom(1000), height: ROOM })).toBe(sentence('scatter plot', 0, 400, { width: 1000 }));
+    expect(plotRoomRefusal('scatter plot', { width: 400, height: 50 }, bare({ height: 137 }))).toBe(sentence('scatter plot', 400, 50, { height: 137 }));
+    expect(plotRoomRefusal('scatter plot', { width: 0, height: 400 }, bare({ width: 1000 }))).toBe(sentence('scatter plot', 0, 400, { width: 1000 }));
   });
 
   it('says a fractional size rounded down, and names a whole size', () => {
-    expect(plotRoomRefusal('histogram', { width: 67.58, height: 300 }, { width: axisFrom(68.4), height: ROOM })).toBe(sentence('histogram', 67.5, 300, { width: 69 }));
+    expect(plotRoomRefusal('histogram', { width: 67.58, height: 300 }, bare({ width: 68.4 }))).toBe(sentence('histogram', 67.5, 300, { width: 69 }));
   });
 
   it('names a size that is not a number as it was given, and searches from nothing', () => {
-    expect(plotRoomRefusal('heatmap', { width: 300, height: Number.NaN }, { width: ROOM, height: axisFrom(81) })).toBe(
+    expect(plotRoomRefusal('heatmap', { width: 300, height: Number.NaN }, bare({ height: 81 }))).toBe(
       'this heatmap is 300 px wide and NaN px tall, too short to draw its plot readably — give it a height of at least 81 px.',
     );
   });
 
   it('names its largest size, 2^20 px, for an axis that has no room at any size', () => {
-    expect(plotRoomRefusal('line chart', { width: 10, height: 10 }, { width: { plotAt: () => 0 }, height: ROOM })).toBe(sentence('line chart', 10, 10, { width: 1 << 20, height: 24 }));
+    const never: ChartRoom = { layoutAt: (at) => ({ plot: { width: 0, height: at.height }, entries: 0 }) };
+    expect(plotRoomRefusal('line chart', { width: 10, height: 10 }, never)).toBe(sentence('line chart', 10, 10, { width: 1 << 20, height: 24 }));
+  });
+
+  it('finds the least width first, then the height at that width: a top margin that shrinks with the width is counted', () => {
+    // a key that wraps onto a second row, 50 px, below 100 px wide
+    const keyed: ChartRoom = { layoutAt: (at) => ({ plot: { width: at.width, height: at.height - (at.width < 100 ? 50 : 0) }, entries: 0 }), labelsFit: { width: (length) => length >= 100 } };
+    // at 60 px wide the plot is 10 px tall; at the width that draws it is 60, so the height is not named
+    expect(plotRoomRefusal('bar chart', { width: 60, height: 60 }, keyed)).toBe(sentence('bar chart', 60, 60, { width: 100 }));
+  });
+
+  it('measures on the layout that will draw: the notices that size has, in the view\'s list, and never the refusal\'s own line', () => {
+    // a list taking 20 px a line; a crowded-marks line below 100 px wide on top of one other notice
+    const view: ViewRoom = { size: { width: 60, height: 50 }, chartAt: (at, entries) => ({ width: at.width, height: at.height - 20 * entries }) };
+    const crowded: ChartRoom = { layoutAt: (at) => ({ plot: at, entries: at.width < 100 ? 2 : 1 }), labelsFit: { width: (length) => length >= 100 } };
+    // at 100 px wide one notice is left, so 30 px of the 50 is plot: the height has room and is not named
+    expect(plotRoomRefusal('line chart', { width: 60, height: 10 }, crowded, view)).toBe(sentence('line chart', 60, 50, { width: 100 }));
+    // a notice count that never settles stops after a few rounds, on the last answer
+    const restless: ChartRoom = { layoutAt: (at) => ({ plot: { width: at.width, height: at.height }, entries: at.height % 2 === 0 ? 1 : 0 }) };
+    const odd: ViewRoom = { size: { width: 60, height: 60 }, chartAt: (at, entries) => ({ width: at.width, height: at.height - entries }) };
+    expect(plotRoomRefusal('line chart', { width: 60, height: 60 }, restless, odd)).toBeUndefined();
   });
 });

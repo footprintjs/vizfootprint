@@ -248,7 +248,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   const x = scaleFor(xKind)(d0, d1, padL, width - PAD.r);
   // the input cells whose bucket the transform could not place: the marks not drawn
   const excluded = excludedCols.size === 0 ? 0 : data.filter((c) => excludedCols.has(`${c.x0}`)).length;
-  const { excluded: unheld, outside, groups, report } = useMarkWarnings(outsideAxes, { excluded });
+  const { excluded: unheld, outside, groups, report, linesAt } = useMarkWarnings(outsideAxes, { excluded });
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`), decided
   // before the plot is laid out, so the first render is already right
   const top = PAD.t + noteRoom(groups);
@@ -301,18 +301,20 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
   // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
   const cramped = plotRoomRefusal('heatmap', { width, height }, {
-    width: {
-      plotAt: (w) => w - labelGutter(w).padL - PAD.r,
-      // the edge labels under the columns, chosen by the same rule on a plot that long
-      ...(axes ? { labelsFit: (length: number) => { const at = scaleFor(xKind)(d0, d1, 0, length); return edgeLabelsFit(cols, edgeTicks(cols, at, length), at); } } : {}),
-    },
-    height: {
-      plotAt: (h) => h - top - PAD.b,
-      // one row label per row: each row at least a line of tick text and the gap the axes keep
-      ...(axes ? { labelsFit: (length: number) => length / Math.max(1, rows.length) >= TICK_LINE_PX + TICK_GAP_PX } : {}),
-    },
+    // the margins at a size: the label gutter the width gives, the top grown by the notes' lines as above
+    layoutAt: (at) => { const lines = linesAt({ excluded }); return { plot: { width: at.width - labelGutter(at.width).padL - PAD.r, height: at.height - PAD.t - lines.room - PAD.b }, entries: lines.entries }; },
+    ...(axes
+      ? {
+          labelsFit: {
+            // the edge labels under the columns, chosen by the same rule on a plot that long
+            width: (length: number) => { const at = scaleFor(xKind)(d0, d1, 0, length); return edgeLabelsFit(cols, edgeTicks(cols, at, length), at); },
+            // one row label per row: each row at least a line of tick text and the gap the axes keep
+            height: (length: number) => length / Math.max(1, rows.length) >= TICK_LINE_PX + TICK_GAP_PX,
+          },
+        }
+      : {}),
   }, view);
-  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} forSize /></>;
+  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   return (
     <>
