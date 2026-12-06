@@ -42,7 +42,9 @@ drift. So each chart asks this folder, and only draws what it is told.
   with the WAI-ARIA rule that focus reveals what the pointer does. A touch
   pointer says nothing: its tap is the press that selects. A mark with no row
   ids says nothing either, because an id no host holds is not a hover. Nothing
-  is throttled.
+  is throttled. Where a mark is entered is the chart's own pointer target: a
+  bar's whole band (its pointer column, the bar, its value and its tick label),
+  a bin's full-height column, a point's dot, a line's dot or path.
 
 ## Example
 

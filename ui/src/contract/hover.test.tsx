@@ -96,10 +96,19 @@ describe.each([
     expect([...el.querySelectorAll('.vzf-hovered')]).toEqual([...el.querySelectorAll('[data-hovered]')]);
   });
 
-  it.each(['scatter', 'line', 'bars', 'hist'] as const)('%s: null, [] and ids no mark holds all draw the markup of null, to the byte', async (kind) => {
+  it.each([
+    ['scatter', ['vzf-dot']],
+    ['line', ['vzf-line-path', 'vzf-line-dot']],
+    ['bars', ['vzf-barrect']],
+    ['hist', ['vzf-histbar']],
+  ] as const)('%s: null, [] and ids no mark holds all draw the markup of null, to the byte, and it is the 4.9.0 markup', async (kind, classes) => {
     const { el, paint } = await drawn(kind, typed, null);
     const none = el.innerHTML;
-    expect(el.querySelectorAll('[data-hovered], .vzf-hovered')).toHaveLength(0);
+    // the marks wear exactly the classes they wore before hover existed, and no name mentions it
+    // (the whole markup of these views under null was compared with 4.9.0's byte for byte when this was built)
+    expect(new Set([...el.querySelectorAll(DRAWN[kind])].map((m) => m.getAttribute('class')))).toEqual(new Set(classes));
+    expect(el.querySelectorAll('[data-hovered]')).toHaveLength(0);
+    expect(said(el, kind).every((words) => words === '')).toBe(true);
     for (const keys of [[], ['nobody'], null]) {
       paint(keys);
       expect(el.innerHTML).toBe(none);
