@@ -14,7 +14,7 @@
 
 import type { Actor } from 'vizfootprint/cause';
 // the frame's DECLARATION shape — the library's own, never a twin (the frame door folds it)
-import type { ChannelResolution } from 'vizfootprint/def';
+import type { ChannelResolution, NoteDecl } from 'vizfootprint/def';
 import type { CheckStatus, DATA_VERSION_REASONS, NotCheckedReason, ProseClaim } from 'vizfootprint/prose';
 // the cockpit's arrangement codec — ONE owner of what `layout:dashboard.order` carries
 import { cellOrderFromLayoutValue } from '../layout/arrangement.js';
@@ -150,6 +150,15 @@ export interface ViewView {
    * declares none and on an older wire.
    */
   readonly frame?: Readonly<Record<string, ChannelResolution>>;
+  /**
+   * THE NOTES: words on the frame's own axes (`ViewEncodingDecl.notes`), as
+   * the overview projects them — the def's own list, unjudged here. A host
+   * hands them to the renderer AS THEY ARE, on `RenderState.notes`, the way it
+   * hands it the layers; the frame's notes layer judges them with the def
+   * door's own rule and says what it refuses. Absent on a view that declares
+   * none and on an older wire.
+   */
+  readonly notes?: readonly NoteDecl[];
   /** Which point/interval/cell/match SELECTION kinds this view can emit (R3 capability). */
   readonly selectionKinds: readonly ('point' | 'interval' | 'cell' | 'match' | 'neighbourhood')[];
   readonly canProbe: boolean;

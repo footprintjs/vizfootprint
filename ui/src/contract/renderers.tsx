@@ -72,7 +72,7 @@ import {
   type RenderSelection,
   type RenderState,
 } from './types.js';
-import { frameDomains, firstScaleTakenRefusal, intervalGestureRefusal, zeroGuideKindRefusal, boundsFitACount, countBoundsRefusal as countBoundsSentence, countOffAxisRefusal as countOffAxisSentence, scaleKindOf, needsANumberRefusal, type ResolvedChannel, type NoteDecl } from 'vizfootprint/def';
+import { frameDomains, firstScaleTakenRefusal, intervalGestureRefusal, zeroGuideKindRefusal, boundsFitACount, countBoundsRefusal as countBoundsSentence, countOffAxisRefusal as countOffAxisSentence, scaleKindOf, needsANumberRefusal, type ResolvedChannel } from 'vizfootprint/def';
 import { boundField } from '../charts/binding.js';
 import type { MarkDraw } from './markDraw.js';
 import { num, edge } from './rowValues.js';
@@ -86,8 +86,9 @@ import type { LayerAdapter, LayerFacts } from './layers/types.js';
 import { FailedLayer, layerElement } from './layers/bridge.js';
 import { attempt } from './layers/failure.js';
 import { frameLayers, type FailedLayer as UnframedLayer, type FramedLayer } from './layers/framed.js';
-import { widenedFrame } from './layers/extent.js';
-import { checkedNotes, framedNotes, notesOverlay } from './layers/notes/frame.js';
+import { widenedFrame, type ExtentAxis } from './layers/extent.js';
+import { framedNotes, notesChecker, notesOverlay } from './layers/notes/frame.js';
+import { valueAxis } from './layers/placeable.js';
 import { frameCapabilities, layerNamer } from './layers/named.js';
 import { defaultLayerAdapters } from './layers/defaults.js';
 import { barLayer } from './layers/bar.js';
@@ -937,13 +938,6 @@ export interface LayeredRendererOptions extends WarningPlacementOption {
    * (`defaultLayerAdapters`). Passed explicitly, never registered: two frames may draw with two lists.
    */
   readonly adapters?: readonly LayerAdapter[];
-  /**
-   * The view's NOTES (`ViewEncodingDecl.notes`, read from the definition the host built the view from):
-   * words on the frame's own axes, drawn above every layer by the notes layer
-   * (`./layers/notes`). A note an axis cannot place is a warning, never drawn; on an axis with no
-   * declared bounds the notes widen the shared scale to hold them. Absent or empty = no notes layer.
-   */
-  readonly notes?: readonly NoteDecl[];
   /** The merged x axis's label. Default: the field every layer binding that channel agrees on, or none. */
   readonly xLabel?: string;
   /** The merged y axis's label. Same default. */
@@ -1772,6 +1766,23 @@ function channelLabel(framed: readonly FramedLayer[], channels: readonly string[
   return fields.size === 1 ? [...fields][0] : undefined;
 }
 
+/**
+ * EACH AXIS AS LAW 4 READS IT (`./layers/extent.ts` · `widenedFrame`): the
+ * channels it is bound on, and the axis a value placed by its data value
+ * stands on — the stack's shared resolution of it, the band's one order, and
+ * a count's floor at zero (`countSpan`, which the frame draws a count's y
+ * from) — judged by the one owner the notes layer draws by
+ * (`./layers/placeable.ts` · `valueAxis`).
+ */
+function frameAxes(framed: readonly FramedLayer[], frame: Readonly<Record<string, ResolvedChannel>> | undefined, categories: readonly string[] | undefined): Readonly<Record<'x' | 'y', ExtentAxis>> {
+  const shared = sharedAxes(framed, frame);
+  const counts = framed.some((f) => f.facts.countY);
+  return {
+    x: { channels: axisChannels(framed, 'x'), on: valueAxis(shared.x, 'x', categories) },
+    y: { channels: axisChannels(framed, 'y'), on: valueAxis(shared.y, 'y', categories, counts) },
+  };
+}
+
 /** The stack's shared resolution of each axis, under the axis's own name — what the notes layer places on (`./layers/notes/place.ts`). */
 function sharedAxes(framed: readonly FramedLayer[], frame: Readonly<Record<string, ResolvedChannel>> | undefined): Readonly<Record<string, ResolvedChannel>> {
   return Object.fromEntries(AXES.flatMap((axis) => {
@@ -1858,8 +1869,8 @@ function frameRefusal(sentence: string): JSX.Element {
  */
 export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer {
   const name = layerNamer(options.adapters ?? defaultLayerAdapters);
-  // checked once, so the notes layer is mounted from one spec for the renderer's life
-  const notes = checkedNotes(options.notes);
+  // the view's notes arrive on the render state (protocol 2.1), checked once per list, so the same list keeps one mount
+  const notesOf = notesChecker();
   return reactRenderer({
     capabilities: frameCapabilities(Object.values(options.layers ?? {}), name),
     render(state, handshake) {
@@ -1877,9 +1888,12 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
       // what the stack refuses is judged on the host's fold; what it draws on reaches what its layers add (law 4)
       const refusal = stackRefusal(framed, assessed.frame);
       if (refusal !== null) return frameRefusal(refusal);
+      const notes = notesOf(state.notes);
       const noted = notes === undefined ? undefined : framedNotes(notes, layers);
       const extents = [...framed, ...(noted === undefined || 'failed' in noted ? [] : [noted])].map((f) => f.facts.extent);
-      const frame = widenedFrame(assessed.frame, { x: axisChannels(framed, 'x'), y: axisChannels(framed, 'y') }, extents);
+      // the ONE band union every layer AND the merged guide draw off — see `fullBandOrder`; a band never widens, so it is the same before and after
+      const categories = fullBandOrder(framed, assessed.frame);
+      const frame = widenedFrame(assessed.frame, frameAxes(framed, assessed.frame, categories), extents);
       const x = frameAxisOf(framed, frame, 'x', options.xLabel);
       const y = frameAxisOf(framed, frame, 'y', options.yLabel);
       const guide = frameGuide(frame);
@@ -1889,8 +1903,6 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
       // (`layerDomain`), so a zero guide is drawn once and by whoever draws its axis.
       const hasOwnGuide = guide === 'merged' || framed.length > 1;
       const frameDraws = { x: hasOwnGuide && x !== undefined, y: hasOwnGuide && y !== undefined };
-      // the ONE band union every layer AND the merged guide draw off — see `fullBandOrder`
-      const categories = fullBandOrder(framed, frame);
       // the words for two scales (law 3), or nothing — one owner, `twoScalesSentence`
       const words = frameWords(framed, frame);
       return (

@@ -41,7 +41,7 @@ import type {
   ApplySavedOptions,
   ApplySavedResult,
 } from 'vizfootprint/session';
-import type { ChannelResolution, OpName, SavedSelection } from 'vizfootprint/def';
+import type { ChannelResolution, NoteDecl, OpName, SavedSelection } from 'vizfootprint/def';
 // the op-vocabulary version a declaration is written against — read from the
 // library and never restated, so a build that moved on refuses this act by name;
 // and `layerAddress`, the layer marker's one owner — an address is JOINED here, never spelled
@@ -539,6 +539,8 @@ function mapViews(views: readonly unknown[] | undefined): ViewView[] {
       layers?: unknown;
       /** The frame (1.5): `views[].frame` serialized — per channel, the declared resolution. Absent on a view that declares none. */
       frame?: unknown;
+      /** The notes: `views[].notes` serialized — the def's list, carried as it is (the frame's notes layer judges it). Absent on a view that declares none. */
+      notes?: unknown;
       canProbe?: boolean;
       /** Why no clause can be about this view (`views[].silent` serialized). Absent on a view with a voice, and on an older wire. */
       silent?: unknown;
@@ -550,6 +552,9 @@ function mapViews(views: readonly unknown[] | undefined): ViewView[] {
       label: o.label,
       ...(o.layers !== undefined ? { layers: mapLayers(o.layers) } : {}),
       ...(o.frame !== undefined ? { frame: mapFrame(o.frame) } : {}),
+      // carried AS IT IS: the frame judges notes with the def door's rule and says each refusal, so dropping a
+      // malformed entry here would hide a word the author wrote; only a wire that is not a list carries none
+      ...(Array.isArray(o.notes) ? { notes: o.notes as readonly NoteDecl[] } : {}),
       selectionKinds: o.selectionKinds ?? [],
       canProbe: o.canProbe ?? true,
       ...(mapSilence(o.silent) !== undefined ? { silent: mapSilence(o.silent)! } : {}),

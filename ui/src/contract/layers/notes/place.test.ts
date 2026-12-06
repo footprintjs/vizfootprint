@@ -7,6 +7,7 @@
  * |--------------------------------------------------|-----------------------------------------------------|
  * | no shared resolution for the axis                | none: the frame has no shared axis                  |
  * | a shared axis with no span (declared, unfolded)  | none: no span folded from the data                  |
+ * | a folded axis the draw hands no span for         | none: no span folded from the data                  |
  * | a band on y                                      | none: a band only along x in this version           |
  * | a date outside the span the axis is drawn on     | refused, the span said as dates                     |
  * | a number on a band of numbers written as text    | placed in its slot                                  |
@@ -30,13 +31,15 @@ describe('the axis a note is placed on', () => {
     ['an independent axis', { x: { mode: 'independent', guide: 'per-layer' } as ResolvedChannel }, {}, 'the frame has no shared x axis to place it on'],
     ['a declared axis with no span', { x: shared({ unfolded: true, scaleKind: 'quantitative', bounds: undefined }) }, {}, 'the x axis has no span folded from the data to place it on'],
     ['a band with no categories', { x: shared({ unfolded: true, scaleKind: 'categorical' }) }, {}, 'the x axis has no span folded from the data to place it on'],
+    ['a folded axis the draw hands no span for', { x: shared({ scale: 'quantitative', domain: [0, 10] }) }, {}, 'the x axis has no span folded from the data to place it on'],
+    ['a date axis whose own ends cannot be read', { x: shared({ scale: 'temporal', domain: ['soon', '2026-03-01'] }) }, { x: [0, 1] }, 'the x axis has no span folded from the data to place it on'],
   ] as const)('%s: none, and the reason', (_case, frame, domain, why) => {
     expect(placeOn(noteAxis(draw(frame, domain), 'x'), 1)).toEqual({ refused: why });
   });
 
   it('a band on y is not placed in this version, and says so', () => {
     const axis = noteAxis(draw({ y: shared({ scale: 'categorical', domain: ['a', 'b'] }) }, {}), 'y');
-    expect(placeOn(axis, 'a')).toEqual({ refused: 'the y axis is a band of categories, and a note is placed on a band only along x in this version' });
+    expect(placeOn(axis, 'a')).toEqual({ refused: 'the y axis is a band of categories, and a value is placed on a band only along x in this version' });
   });
 
   it('a date outside the span the axis is drawn on is refused, the span said as dates', () => {

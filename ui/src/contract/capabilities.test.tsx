@@ -137,8 +137,8 @@ describe('canLayer is a promise about the BOUND renderer (protocol 1.2)', () => 
     { layerId: 'nodes', table: 'nodes', rows: [{ id: 'flu', group: 'viral' }, { id: 'cold', group: 'viral' }], encodings: { color: 'group' } },
   ] as const;
 
-  it('the protocol this build speaks is 2.0, adding the outbound arrangement gesture', () => {
-    expect(RENDERER_PROTOCOL_VERSION).toBe('2.0');
+  it('the protocol this build speaks is 2.1: the outbound arrangement gesture of 2.0, and the notes of a view on the render state', () => {
+    expect(RENDERER_PROTOCOL_VERSION).toBe('2.1');
     const frame = frameDomains([{layerId:'a',channels:{x:{type:'date',values:['2026-04-02T01:00:00Z','2026-04-01T20:00:00-05:00']}}}]);
     expect(frame.x).toMatchObject({dateOrder:{compared:2,conflicted:2}});
   });

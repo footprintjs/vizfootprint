@@ -1,10 +1,6 @@
 import { noteWords, quote, type NoteDecl, type NoteValue } from 'vizfootprint/def';
 import { countWords } from '../laws.js';
-
-/** A coordinate as a sentence prints it: a number as it is, a category or a date quoted (`quote`, the library's one). */
-export function valueWords(value: NoteValue): string {
-  return typeof value === 'number' ? String(value) : quote(value);
-}
+import { valueWords } from '../placeable.js';
 
 /** A note as a sentence names it: its words, and its place in the list, the path the def door names. */
 export function noteName(note: NoteDecl, index: number): string {
@@ -14,6 +10,11 @@ export function noteName(note: NoteDecl, index: number): string {
 /** The warning a note the frame cannot place is said in, in the frame's one warning collection. */
 export function notDrawn(note: NoteDecl, index: number, why: string): string {
   return `${noteName(note, index)} is not drawn: ${why}.`;
+}
+
+/** The warning a note drawn with its words cut at the plot's edge is said in: words longer than the plot itself, which no anchor holds. */
+export function cutAtEdge(note: NoteDecl, index: number, cut: 'wider' | 'taller'): string {
+  return `${noteName(note, index)} is cut at the plot's edge: its words are ${cut} than the plot.`;
 }
 
 /** A place, in words: the axes it names. */

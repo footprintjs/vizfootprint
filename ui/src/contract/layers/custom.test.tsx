@@ -187,7 +187,7 @@ describe('a layer the library did not write, drawn through the port', () => {
 
 describe('law 4: what a layer adds to a shared scale', () => {
   it('a value its facts declare past the data widens the shared span, for every layer on it', () => {
-    const reaching: ReturnType<typeof dotAdapter> = { ...dotAdapter(), facts: () => ({ ...DOT_FACTS, extent: { x: [20] } }) };
+    const reaching: ReturnType<typeof dotAdapter> = { ...dotAdapter(), facts: () => ({ ...DOT_FACTS, extent: [{ x: [20] }] }) };
     const plain = mount({ layers: { d: dotSpec, l: { kind: 'line' } }, adapters: [...defaultLayerAdapters, dotAdapter()] }, [LINE, DOTS], RUN);
     const wide = mount({ layers: { d: dotSpec, l: { kind: 'line' } }, adapters: [...defaultLayerAdapters, reaching] }, [LINE, DOTS], RUN);
     cleanups.push(() => plain.mounted.unmount(), () => wide.mounted.unmount());

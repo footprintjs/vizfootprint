@@ -11,22 +11,25 @@ The conventions are the known ones: Vega-Lite's `text`, `rule` and `rect` marks 
 ## Example
 
 ```ts
-import { layeredRenderer } from 'vizfootprint-ui';
+import { bindRenderer, layeredRenderer } from 'vizfootprint-ui';
 
-const view = dashboard.def.encodings!.find((e) => e.viewId === 'sales')!;
-layeredRenderer({ layers: { sold: { kind: 'line' } }, notes: view.notes });
+const view = store.getState().views.find((v) => v.viewId === 'sales')!;
+const bound = bindRenderer(layeredRenderer({ layers: { sold: { kind: 'line' } } }), el, { viewId: 'sales', callbacks });
+// each frame: the layers, the folded frame, and the view's notes as the overview serves them
+bound.update({ rows, encodings, selection, hover, theme, size, layers, frame, notes: view.notes });
 ```
 
-The host reads the notes from the definition, as it reads the view's `chartKind`. The frame adds the notes layer itself when `notes` holds any; `notes` absent or empty draws exactly what a frame drew before notes existed. The adapter is not in `defaultLayerAdapters`, because no definition layer names it: the frame is its one owner.
+The notes travel the way the frame does, with no hand wiring: the definition declares them (`ViewEncodingDecl.notes`), the session overview projects them verbatim (`views[].notes`), the ui adapter carries them (`ViewView.notes`), and the host passes them on the render state as they are (`RenderState.notes`, protocol 2.1). There is no renderer option for them: one path. The frame adds the notes layer itself when `notes` holds any; `notes` absent or empty draws exactly what a frame drew before notes existed. The same list (by reference) keeps the layer mounted across draws; a new list mounts it afresh. The adapter is not in `defaultLayerAdapters`, because no definition layer names it: the frame is its one owner.
 
 ## The laws it keeps
 
 - **Above the data, on the frame's axes.** The layer is `VizFrame`'s `overlay`: it spans the plot box exactly, keeps no margin and counts in no guide or margin decision. It is handed the stack's shared resolution of each axis (`draw.frame.x`, `draw.frame.y`) and the spans the layers draw on (`VizFrame` · `drawnSpan`: a flat span widened, a count's axis from zero), and places through the axis's own scale (`scaleFor`, on the declared curve) or the band's slot geometry (`bandStart`, `bandCentre`). A range on a band covers its slots whole.
-- **Law 4, it widens a scale it may widen.** Its facts declare every coordinate it places (`LayerFacts.extent`). On a shared number or date axis with no declared bounds, the frame widens the span to reach them (`../extent.ts` · `widenedFrame`), so every mark and the guide move with it and the note is inside the plot. It never widens declared bounds (what the quantity can be), never adds a category to a band (the band is the data's), and never adds what the axis cannot place. What a stack refuses is still judged on the host's fold, so a note never makes a stack refusable.
+- **Law 4, it widens a scale it may widen — only for a note it draws.** Its facts declare each note's coordinates as one mark (`LayerFacts.extent`). On a shared number or date axis with no declared bounds, the frame widens the span to reach them (`../extent.ts` · `widenedFrame`), so every mark and the guide move with it and the note is inside the plot. A note counts only when every value it names can be placed, judged by the same rule the layer draws by (`../placeable.ts` · `valueAt`): a note off the band, outside the bounds, at zero on a logarithm, below zero on a count, or with an unreadable date is a warning, and it moves no axis — not even the one it could have stood on. It never widens declared bounds (what the quantity can be), never adds a category to a band (the band is the data's). What a stack refuses is still judged on the host's fold, so a note never makes a stack refusable.
 - **Law 2, a note it cannot place is said, never drawn.** One warning per note, through `context.report`, in the frame's one warning collection, naming the note by its words and its path: *the note "East" (notes[0]) is not drawn: x "East" is not a category on the x axis.* The reasons: a category not on the band, a value outside the axis's declared bounds, zero or a negative number on a logarithmic axis, a date the axis cannot read, a value of the wrong kind for the axis, a value outside the span the axis is drawn on (a negative value on a count axis), and an axis the frame shares none of, or has no span for.
+- **Never clipped silently.** The words stay inside the plot: at an edge they are anchored at their other end, or set on their other side of the point or the arrow's tail (the frame-anchor practice of d3-annotation and Observable Plot's `frameAnchor`); a region's label moves to the band's far end. Words that no anchor holds are moved inside. Words longer or taller than the plot itself are drawn cut at its edge, and said: *the note "…" (notes[0]) is cut at the plot's edge: its words are wider than the plot.* The width is an estimate (7 pixels a character at 11 pixels, the tick labels' rule scaled), used only to decide this.
 - **Law 3, the notes in words.** `describe` lists every note, drawn or not: *3 notes: text "Peak" at x "2026-10-01", y 9; arrow "Start" from x … to x …; region "Target" over y 4 to 6*. It is the accessible name of the layer's mount.
-- **No voice.** It binds no channel, takes no selection, claims no capability and emits nothing; it never records. Hover does not apply. Every element it draws carries `pointer-events: none`, so a press reaches the marks beneath.
-- **One rule for its input.** `check` runs the definition door's own `noteProblems` on what it was handed, so a note that skipped the door is refused in the door's words. A refusal, a throw from any hook, or a data layer also called `notes` replaces the notes layer alone with one sentence; the data layers still draw.
+- **No voice.** It binds no channel, takes no selection, claims no capability and emits nothing; it never records. Hover does not apply. Every element it draws carries `pointer-events: none`, so a press reaches the marks beneath. Its classes are `vzf-chart-note`, `vzf-chart-note-<kind>`, `vzf-chart-note-words`, `-line`, `-head` and `-band`; no stylesheet rule reaches them (`.vzf-note` is the prose note card's).
+- **One rule for its input.** `check` runs the definition door's own `noteListProblems` on what it was handed (a list of at most `MAX_NOTES`, 50, each note's shape), so notes that skipped the door are refused in the door's words — a longer list by its count, never cut short. A refusal, a throw from any hook, or a data layer also called `notes` replaces the notes layer alone with one sentence; the data layers still draw.
 
 The layer is mounted through the port like any adapter of its own (a layout effect), so a frame rendered to static HTML shows no notes until it mounts.
 
@@ -39,7 +42,7 @@ Notes on a view drawn alone (a single-mark renderer): the definition door refuse
 | file | one job |
 |---|---|
 | `adapter.ts` | `notesLayer`, the adapter: check, facts (with `extent`), describe, mount |
-| `place.ts` | the axis a note is placed on, and where one value stands or why it cannot |
-| `draw.ts` | the SVG of each note, and the warnings for the notes not drawn |
+| `place.ts` | the axis a note is placed on, and where one value stands in pixels or why it cannot (what a value can stand on is `../placeable.ts`, shared with law 4) |
+| `draw.ts` | the SVG of each note, its words kept inside the plot, and the warnings for the notes not drawn or cut |
 | `words.ts` | the notes in words, and the sentence a warning names a note by |
-| `frame.tsx` | the notes on a frame: checked once, framed like a layer, drawn as the overlay |
+| `frame.tsx` | the notes on a frame: checked once per list, framed like a layer, drawn as the overlay |

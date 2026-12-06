@@ -6,7 +6,7 @@
  * |---------------------------------------------------------------|-------------------------------------|------------------------------------------------------------------------|
  * | a text, an arrow, a region on a number axis                   | no way to draw a note               | drawn above the layers, at the pixel a mark of that value stands at   |
  * | the same on a logarithmic, a date and a band axis             | —                                   | the same: the axis's own scale, or the band's slot                    |
- * | a definition's notes, through buildDashboard → store → frameFor | —                                 | the same notes drawn                                                   |
+ * | a definition's notes: overview → store → RenderState.notes    | —                                   | the same notes drawn, with no hand wiring and no renderer option       |
  * | a category not on the band                                    | —                                   | not drawn; a warning naming the note                                   |
  * | a value outside declared bounds                               | —                                   | not drawn; a warning; the axis stays on its bounds                    |
  * | zero or a negative number on a logarithmic axis               | —                                   | not drawn; a warning                                                   |
@@ -20,12 +20,17 @@
  * | notes that skipped the def door; a `check` that throws         | —                                   | the notes layer alone is replaced by a sentence; the data still draws |
  * | a data layer called `notes`                                    | —                                   | the notes are not drawn; the sentence says to rename the layer        |
  * | a new state                                                    | —                                   | the notes are redrawn on the new scales, mounted once                 |
+ * | a note it cannot place on one axis, placeable on the other    | —                                   | it moves NO axis: the ticks and marks are the frame's without it      |
+ * | words at an edge of the plot                                   | —                                   | anchored at their other end or set on their other side, inside the plot |
+ * | words wider than the plot                                      | —                                   | drawn cut at its edge, and said in the warnings                        |
+ * | the class names                                                | —                                   | `vzf-chart-note…`; no rule of the stylesheet (the prose `.vzf-note` card) reaches them |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent } from '@testing-library/dom';
 import { render } from '@testing-library/react';
 import { VizFrame, type FrameLayerDraw } from '../../../charts/VizFrame.js';
-import { buildDashboard, type DashboardDef, type NoteDecl } from 'vizfootprint/def';
+import { notesLayer } from './adapter.js';
+import { buildDashboard, quote, type DashboardDef, type NoteDecl } from 'vizfootprint/def';
 import { createSessionView, sessionSource } from '../../../adapter/sessionView.js';
 import { frameFor, type FrameRequest } from '../../../adapter/frame.js';
 import {
@@ -79,21 +84,22 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function mount(options: LayeredRendererOptions, layers: readonly RenderLayer[], frame: Frame | undefined) {
+function mount(options: LayeredRendererOptions, layers: readonly RenderLayer[], frame: Frame | undefined, notes?: unknown) {
   const el = document.createElement('div');
   document.body.append(el);
   const view = callbacks();
   const bundles = Object.fromEntries(layers.map((l) => [l.layerId, callbacks()]));
   const mounted = layeredRenderer(options).mount(el, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'v', callbacks: view, layers: bundles });
-  const push = (next: readonly RenderLayer[], nextFrame: Frame | undefined = frame): void =>
-    mounted.update({ rows: [], encodings: {}, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 400, height: 300 }, layers: next, ...(nextFrame === undefined ? {} : { frame: nextFrame }) });
+  // the notes ride the render state (protocol 2.1), the way the layers do
+  const push = (next: readonly RenderLayer[], nextFrame: Frame | undefined = frame, nextNotes: unknown = notes): void =>
+    mounted.update({ rows: [], encodings: {}, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 400, height: 300 }, layers: next, ...(nextFrame === undefined ? {} : { frame: nextFrame }), ...(nextNotes === undefined ? {} : { notes: nextNotes as readonly NoteDecl[] }) });
   push(layers);
   cleanups.push(() => mounted.unmount());
   return { el, view, bundles, push };
 }
 
 /** A setting drawn with these notes. */
-const drawn = (setting: Setting, notes: readonly NoteDecl[] | undefined, frame: Frame = setting.frame) => mount({ layers: { [setting.layer.layerId]: setting.spec }, ...(notes === undefined ? {} : { notes }) }, [setting.layer], frame);
+const drawn = (setting: Setting, notes: readonly NoteDecl[] | undefined, frame: Frame = setting.frame) => mount({ layers: { [setting.layer.layerId]: setting.spec } }, [setting.layer], frame, notes);
 
 /** A point in the frame's own pixels: the element's attributes, offset by the box its layer stands in. */
 function at(el: Element, x: string, y: string): readonly [number, number] {
@@ -115,7 +121,7 @@ describe('each kind of note on each kind of axis stands where a mark of the same
   it.each(kinds)('a text at a mark’s place, on a %s axis', (name) => {
     const setting = SETTINGS[name];
     const { el } = drawn(setting, [{ kind: 'text', at: setting.b, text: 'Peak' }]);
-    const words = el.querySelector('[data-layer="notes"] g.vzf-note-text > text')!;
+    const words = el.querySelector('[data-layer="notes"] g.vzf-chart-note-text > text')!;
     expect(words.textContent).toBe('Peak');
     near(at(words, 'x', 'y'), at(marks(el, setting)[1]!, 'cx', 'cy'));
   });
@@ -123,13 +129,13 @@ describe('each kind of note on each kind of axis stands where a mark of the same
   it.each(kinds)('an arrow from one mark to another, on a %s axis', (name) => {
     const setting = SETTINGS[name];
     const { el } = drawn(setting, [{ kind: 'arrow', from: setting.a, to: setting.b, text: 'Rise' }]);
-    const line = el.querySelector('g.vzf-note-arrow > line.vzf-note-line')!;
+    const line = el.querySelector('g.vzf-chart-note-arrow > line.vzf-chart-note-line')!;
     const [first, second] = marks(el, setting);
     near(at(line, 'x1', 'y1'), at(first!, 'cx', 'cy'));
     near(at(line, 'x2', 'y2'), at(second!, 'cx', 'cy'));
     // the head points at `to`, and the words are centred on the tail, below it, since this arrow points up
-    expect(el.querySelector('g.vzf-note-arrow > path.vzf-note-head')!.getAttribute('d')).toMatch(new RegExp(`^M${line.getAttribute('x2')!},${line.getAttribute('y2')!}L`));
-    const words = el.querySelector('g.vzf-note-arrow > text')!;
+    expect(el.querySelector('g.vzf-chart-note-arrow > path.vzf-chart-note-head')!.getAttribute('d')).toMatch(new RegExp(`^M${line.getAttribute('x2')!},${line.getAttribute('y2')!}L`));
+    const words = el.querySelector('g.vzf-chart-note-arrow > text')!;
     expect([words.textContent, words.getAttribute('text-anchor'), words.getAttribute('dominant-baseline')]).toEqual(['Rise', 'middle', 'hanging']);
     expect(words.getAttribute('x')).toBe(line.getAttribute('x1'));
     expect(Number(words.getAttribute('y'))).toBeGreaterThan(Number(line.getAttribute('y1')));
@@ -138,7 +144,7 @@ describe('each kind of note on each kind of axis stands where a mark of the same
   it.each(kinds)('a region over x from one mark to another, across the whole plot, on a %s axis', (name) => {
     const setting = SETTINGS[name];
     const { el } = drawn(setting, [{ kind: 'region', x: [setting.a.x, setting.b.x] as never, label: 'Span' }]);
-    const band = el.querySelector('g.vzf-note-region > rect.vzf-note-band')!;
+    const band = el.querySelector('g.vzf-chart-note-region > rect.vzf-chart-note-band')!;
     const [first, second] = marks(el, setting).map((mark) => at(mark, 'cx', 'cy')[0]);
     const [left, width] = [at(band, 'x', 'y')[0], Number(band.getAttribute('width'))];
     if (name === 'band') {
@@ -152,13 +158,13 @@ describe('each kind of note on each kind of axis stands where a mark of the same
     }
     expect(Number(band.getAttribute('y'))).toBe(0);
     expect(Number(band.getAttribute('height'))).toBe(Number.parseFloat((notesLayerOf(el) as HTMLElement).style.height));
-    expect(el.querySelector('g.vzf-note-region > text')!.textContent).toBe('Span');
+    expect(el.querySelector('g.vzf-chart-note-region > text')!.textContent).toBe('Span');
   });
 
   it('a region over y spans the plot’s width, from one value to the other', () => {
     const setting = SETTINGS.linear;
     const { el } = drawn(setting, [{ kind: 'region', y: [9, 3], label: 'Range' }]);
-    const band = el.querySelector('rect.vzf-note-band')!;
+    const band = el.querySelector('rect.vzf-chart-note-band')!;
     const [first, second] = marks(el, setting).map((mark) => at(mark, 'cx', 'cy')[1]);
     expect(at(band, 'x', 'y')[1]).toBeCloseTo(second!, 1);
     expect(at(band, 'x', 'y')[1] + Number(band.getAttribute('height'))).toBeCloseTo(first!, 1);
@@ -171,7 +177,7 @@ describe('each kind of note on each kind of axis stands where a mark of the same
   ])('a text with %s', (_case, place, anchoring) => {
     const setting = SETTINGS.linear;
     const { el } = drawn(setting, [{ kind: 'text', at: place, text: 'Edge' }]);
-    const words = el.querySelector('g.vzf-note-text > text')!;
+    const words = el.querySelector('g.vzf-chart-note-text > text')!;
     const mark = at(marks(el, setting)[1]!, 'cx', 'cy');
     const placed = at(words, 'x', 'y');
     if ('x' in place) expect(placed[0]).toBeCloseTo(mark[0], 1);
@@ -181,34 +187,58 @@ describe('each kind of note on each kind of axis stands where a mark of the same
 
   it('an arrow pointing down keeps its words above its tail', () => {
     const { el } = drawn(SETTINGS.linear, [{ kind: 'arrow', from: { x: 8, y: 9 }, to: { x: 2, y: 3 }, text: 'Fall' }]);
-    const [line, words] = [el.querySelector('line.vzf-note-line')!, el.querySelector('g.vzf-note-arrow > text')!];
+    const [line, words] = [el.querySelector('line.vzf-chart-note-line')!, el.querySelector('g.vzf-chart-note-arrow > text')!];
     expect(words.getAttribute('dominant-baseline')).toBe('auto');
     expect(Number(words.getAttribute('y'))).toBeLessThan(Number(line.getAttribute('y1')));
   });
 });
 
 describe('a definition’s notes, through the real path', () => {
-  it.each([true, false])('buildDashboard → store → frameFor → the frame draws the notes the definition declared (typed columns: %s)', async (typed) => {
+  it.each([true, false])('buildDashboard → session overview → store → RenderState.notes → the frame draws the notes the definition declared (typed columns: %s)', async (typed) => {
     const rows = [{ day: '2026-02-01', units: 3 }, { day: '2026-10-01', units: 9 }];
     // values the data holds, so the notes stand on the axis whether the column folds as dates (typed) or as text (a band)
     const notes: NoteDecl[] = [{ kind: 'text', at: { x: '2026-10-01', y: 9 }, text: 'Peak' }, { kind: 'region', x: ['2026-02-01', '2026-10-01'], label: 'Year' }];
     const def = {
       data: { sales: { rows, ...(typed ? { columns: { day: { type: 'date' }, units: { type: 'number' } } } : {}) } },
-      actors: { v: { actor: 'user', label: 'Sales' } },
-      encodings: [{ viewId: 'v', chartKind: 'line', channels: ['x', 'y'], layers: [{ layerId: 'l', table: 'sales', chartKind: 'line', channels: ['x', 'y'], initial: { x: 'day', y: 'units' } }], notes }],
+      actors: { v: { actor: 'user', label: 'Sales' }, plain: { actor: 'user', label: 'Plain' } },
+      encodings: [
+        { viewId: 'v', chartKind: 'line', channels: ['x', 'y'], layers: [{ layerId: 'l', table: 'sales', chartKind: 'line', channels: ['x', 'y'], initial: { x: 'day', y: 'units' } }], notes },
+        { viewId: 'plain', chartKind: 'line', channels: ['x', 'y'], layers: [{ layerId: 'm', table: 'sales', chartKind: 'line', channels: ['x', 'y'], initial: { x: 'day', y: 'units' } }] },
+      ],
     } as unknown as DashboardDef;
-    const dashboard = buildDashboard(def);
-    const session = dashboard.createSession({ as: 'user' });
+    const session = buildDashboard(def).createSession({ as: 'user' });
+    // the overview projects the view's notes verbatim, as it projects its frame — and a view that declares none carries no key
+    const overview = await session.overview();
+    expect(overview.views.find((v) => v.viewId === 'v')!.notes).toEqual(notes);
+    expect('notes' in overview.views.find((v) => v.viewId === 'plain')!).toBe(false);
     const store = createSessionView(sessionSource(session), { as: 'user' });
     cleanups.push(() => store.dispose());
     await store.refresh();
+    const view = store.getState().views.find((v) => v.viewId === 'v')!;
+    expect(store.getState().views.find((v) => v.viewId === 'plain')!.notes).toBeUndefined();
     const layer = { layerId: 'l', table: 'sales', chartKind: 'line', rows, encodings: { x: 'day', y: 'units' } };
     const folded = await frameFor(session, { viewId: 'v', columns: store.getState().columns as FrameRequest['columns'], layers: [layer] });
-    // the host reads the notes from the definition it built the view from, as it reads the chartKind
-    const { el } = mount({ layers: { l: { kind: 'line', dots: 'all' } }, notes: dashboard.def.encodings![0]!.notes! }, [layer], folded);
+    // the host hands the view's notes on as they are, the way it hands the layers: no hand-made list, no renderer option
+    const { el } = mount({ layers: { l: { kind: 'line', dots: 'all' } } }, [layer], folded, view.notes);
     expect(warnings(el)).toEqual([]);
-    near(at(el.querySelector('g.vzf-note-text > text')!, 'x', 'y'), at(el.querySelectorAll('circle.vzf-line-dot')[1]!, 'cx', 'cy'));
-    expect(el.querySelector('g.vzf-note-region > text')!.textContent).toBe('Year');
+    near(at(el.querySelector('g.vzf-chart-note-text > text')!, 'x', 'y'), at(el.querySelectorAll('circle.vzf-line-dot')[1]!, 'cx', 'cy'));
+    expect(el.querySelector('g.vzf-chart-note-region > text')!.textContent).toBe('Year');
+  });
+
+  it('the same list keeps the notes layer mounted across draws; a new list mounts it afresh', () => {
+    const setting = SETTINGS.linear;
+    const notes: NoteDecl[] = [{ kind: 'text', at: { x: 8, y: 9 }, text: 'Peak' }];
+    const mounts = vi.spyOn(notesLayer, 'mount');
+    cleanups.push(() => mounts.mockRestore());
+    const { el, push } = drawn(setting, notes);
+    expect(mounts).toHaveBeenCalledTimes(1);
+    push([setting.layer], setting.frame, notes);
+    expect(mounts).toHaveBeenCalledTimes(1);
+    push([setting.layer], setting.frame, [{ kind: 'text', at: { x: 2, y: 3 }, text: 'Start' }]);
+    expect(mounts).toHaveBeenCalledTimes(2);
+    expect(el.querySelector('g.vzf-chart-note-text > text')!.textContent).toBe('Start');
+    push([setting.layer], setting.frame, []);
+    expect(notesLayerOf(el)).toBeNull();
   });
 });
 
@@ -226,21 +256,53 @@ describe('a note the axis cannot place is not drawn, and is said as a warning na
     const { el } = drawn(setting, [note as NoteDecl, kept], frame ?? setting.frame);
     expect(warnings(el)).toEqual([`notes — ${sentence}`]);
     // the note it cannot place is not drawn; the other note still is
-    expect([...el.querySelectorAll('[data-layer="notes"] g.vzf-note')].map((g) => g.getAttribute('data-note'))).toEqual(['1']);
+    expect([...el.querySelectorAll('[data-layer="notes"] g.vzf-chart-note')].map((g) => g.getAttribute('data-note'))).toEqual(['1']);
   });
 
   it('a negative y on a count axis is outside the span the axis is drawn on, which starts at zero', () => {
     const bars: RenderLayer = { layerId: 'b', table: 't', rows: [{ category: 'North', count: 4 }, { category: 'South', count: 8 }], encodings: { category: 'category', y: 'count' } };
-    const { el } = mount({ layers: { b: { kind: 'bar' } }, notes: [{ kind: 'text', at: { x: 'South', y: -3 }, text: 'Debt' }] }, [bars], { category: bands(['North', 'South']), y: numbers([4, 8]) });
+    const { el } = mount({ layers: { b: { kind: 'bar' } } }, [bars], { category: bands(['North', 'South']), y: numbers([4, 8]) }, [{ kind: 'text', at: { x: 'South', y: -3 }, text: 'Debt' }]);
     expect(warnings(el)).toEqual(['notes — the note "Debt" (notes[0]) is not drawn: y -3 is outside the span the y axis is drawn on [0, 8].']);
   });
 
   it('a note never makes a stack refusable: a count and a line on one y, with a note below zero, still draw', () => {
     const bars: RenderLayer = { layerId: 'b', table: 't', rows: [{ category: 'North', count: 4 }, { category: 'South', count: 8 }], encodings: { category: 'category', y: 'count' } };
     const line: RenderLayer = { layerId: 'l', table: 't', rows: [{ category: 'North', units: 2 }, { category: 'South', units: 6 }], encodings: { x: 'category', y: 'units' } };
-    const { el } = mount({ layers: { b: { kind: 'bar' }, l: { kind: 'line' } }, notes: [{ kind: 'text', at: { x: 'North', y: -3 }, text: 'Low' }] }, [bars, line], { category: bands(['North', 'South']), x: bands(['North', 'South']), y: numbers([2, 8]) });
+    const { el } = mount({ layers: { b: { kind: 'bar' }, l: { kind: 'line' } } }, [bars, line], { category: bands(['North', 'South']), x: bands(['North', 'South']), y: numbers([2, 8]) }, [{ kind: 'text', at: { x: 'North', y: -3 }, text: 'Low' }]);
     expect(el.querySelector('.vzf-chart-refusal')).toBeNull();
     expect(warnings(el)).toEqual(['notes — the note "Low" (notes[0]) is not drawn: y -3 is outside the span the y axis is drawn on [0, 8].']);
+  });
+
+  it.each([
+    ['a category not on the band, with a y far past the data', SETTINGS.band, { kind: 'text', at: { x: 'Zed', y: 1000 }, text: 'Zed' }],
+    ['an arrow with one end off the band', SETTINGS.band, { kind: 'arrow', from: { x: 'North', y: 3 }, to: { x: 'Zed', y: 1000 }, text: 'Off' }],
+    ['a string on the number y, with an x far past the data', SETTINGS.linear, { kind: 'text', at: { x: 500, y: 'high' }, text: 'High' }],
+  ] as const)('a note it cannot place stretches no axis, not even the one it could place on: %s', (_case, setting, note) => {
+    const without = (el: Element): string => {
+      const copy = el.cloneNode(true) as Element;
+      copy.querySelectorAll('[data-layer="notes"], .vzf-frame-warnings').forEach((node) => node.remove());
+      // a frame with warnings scrolls them into reach (`overflow: auto` on its box); everything else must be the same
+      return copy.innerHTML.replace(' overflow: auto;', '');
+    };
+    const plain = drawn(setting, undefined);
+    const noted = drawn(setting, [note as NoteDecl]);
+    expect(warnings(noted.el)).toHaveLength(1);
+    // the ticks, the guide and every mark are the frame's with no notes
+    expect(without(noted.el)).toBe(without(plain.el));
+  });
+
+  it.each([
+    ['a y below zero on the count axis: not drawn, so the number x stays', -3, true],
+    ['a y the count axis holds: drawn, so the number x widens to it', 2, false],
+  ] as const)('a count beside a line on one number x — %s', (_case, y, same) => {
+    const counts: RenderLayer = { layerId: 'h', table: 't', rows: [{ v: 2, count: 1 }, { v: 4, count: 2 }, { v: 8, count: 1 }], encodings: { x: 'v', y: 'count' } };
+    const line: RenderLayer = { layerId: 'l', table: 't', rows: [{ v: 2, n: 1 }, { v: 4, n: 2 }, { v: 8, n: 3 }], encodings: { x: 'v', y: 'n' } };
+    const options = { layers: { h: { kind: 'histogram' }, l: { kind: 'line' } } } as const;
+    const frame = { x: numbers([0, 10]), y: numbers([1, 3]) };
+    const plain = mount(options, [counts, line], frame);
+    const noted = mount(options, [counts, line], frame, [{ kind: 'text', at: { x: 50, y }, text: 'Far' }]);
+    expect(noted.el.querySelector('[data-layer="l"]')!.outerHTML === plain.el.querySelector('[data-layer="l"]')!.outerHTML).toBe(same);
+    expect(warnings(noted.el)).toHaveLength(same ? 1 : 0);
   });
 
   it('a note the axis cannot place does not move the axis, and the marks draw as with no notes', () => {
@@ -291,7 +353,7 @@ describe('the notes in words, and no voice', () => {
 
   it('a press or a pointer on a note emits nothing and hovers nothing; a note takes no pointer', () => {
     const { el, view, bundles } = drawn(SETTINGS.linear, [{ kind: 'text', at: { x: 8, y: 9 }, text: 'Peak' }, { kind: 'arrow', from: { x: 2, y: 3 }, to: { x: 8, y: 9 }, text: 'Up' }, { kind: 'region', x: [2, 8], label: 'All' }]);
-    for (const node of el.querySelectorAll('[data-layer="notes"] g.vzf-note *')) {
+    for (const node of el.querySelectorAll('[data-layer="notes"] g.vzf-chart-note *')) {
       expect(node.getAttribute('style')).toBe('pointer-events: none');
       fireEvent.click(node);
       fireEvent.pointerOver(node);
@@ -300,6 +362,52 @@ describe('the notes in words, and no voice', () => {
       expect(voice.emit).not.toHaveBeenCalled();
       expect(voice.hover).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe('the words stay inside the plot, or are said to be cut', () => {
+  /** The words' box as drawn, estimated the way the layer keeps them inside (7px a character, 13px a line). */
+  function wordsBox(words: Element): readonly [number, number, number, number] {
+    const [x, y, w, h] = [Number(words.getAttribute('x')), Number(words.getAttribute('y')), [...(words.textContent ?? '')].length * 7, 13];
+    const left = { start: x, middle: x - w / 2, end: x - w }[words.getAttribute('text-anchor') as 'start'];
+    const top = { hanging: y, middle: y - h / 2, auto: y - h }[words.getAttribute('dominant-baseline') as 'auto'];
+    return [left, top, left + w, top + h];
+  }
+
+  it.each([
+    ['an arrow from the top of the y axis: its words are not above the plot', { kind: 'arrow', from: { x: 5, y: 10 }, to: { x: 8, y: 3 }, text: 'Falling' }],
+    ['a text at the largest x, anchored in the middle: its right half is not lost', { kind: 'text', at: { x: 10, y: 5 }, text: 'Right edge' }],
+    ['a text at the smallest x and the largest y', { kind: 'text', at: { x: 0, y: 10 }, text: 'Corner' }],
+    ['a region at the right edge, its label longer than the band', { kind: 'region', x: [9, 10], label: 'Late in the year' }],
+  ] as const)('%s', (_case, note) => {
+    const { el } = drawn(SETTINGS.linear, [note as NoteDecl]);
+    const box = notesLayerOf(el) as HTMLElement;
+    const [left, top, right, bottom] = wordsBox(el.querySelector('g.vzf-chart-note > text')!);
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(right).toBeLessThanOrEqual(Number.parseFloat(box.style.width));
+    expect(bottom).toBeLessThanOrEqual(Number.parseFloat(box.style.height));
+    expect(warnings(el)).toEqual([]);
+  });
+
+  it('words wider than the plot are drawn cut at its edge, and the warning says so', () => {
+    const text = 'A note whose words run far longer than any plot this frame could ever hold on one line';
+    const { el } = drawn(SETTINGS.linear, [{ kind: 'text', at: { x: 5, y: 5 }, text }]);
+    expect(el.querySelectorAll('g.vzf-chart-note')).toHaveLength(1);
+    // a long name is quoted the library's one way (`quote`, which shortens it and says by how much)
+    expect(warnings(el)).toEqual([`notes — the note ${quote(text)} (notes[0]) is cut at the plot's edge: its words are wider than the plot.`]);
+  });
+});
+
+describe('the class names: no rule of the stylesheet reaches a chart note', () => {
+  it('no element a note draws carries a `vzf-note…` class (the prose note card), and no rule names `vzf-chart-note`', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync(process.cwd().endsWith('/ui') ? 'src/styles.css' : 'ui/src/styles.css', 'utf8');
+    expect(css).not.toMatch(/vzf-chart-note/);
+    const { el } = drawn(SETTINGS.linear, [{ kind: 'text', at: { x: 8, y: 9 }, text: 'Peak' }, { kind: 'arrow', from: { x: 2, y: 3 }, to: { x: 8, y: 9 }, text: 'Up' }, { kind: 'region', x: [2, 8], label: 'All' }]);
+    const nodes = [...el.querySelectorAll('[data-layer="notes"] svg.vzf-layer-mount *')];
+    expect(nodes.length).toBeGreaterThan(0);
+    for (const node of nodes) expect([...node.classList].filter((name) => name.startsWith('vzf-note'))).toEqual([]);
   });
 });
 
@@ -318,7 +426,7 @@ describe('a frame with no notes draws what it drew before notes existed', () => 
 describe('the notes layer fails alone, in a sentence; the data layers still draw', () => {
   it.each([
     ['notes that skipped the def door', [{ kind: 'text', at: { x: 2 }, text: ' ' }], 'notes — layer "notes" is not drawn: notes[0].text is required: the note\'s words, with at least one character a reader can see.'],
-    ['notes that are not a list', 'Peak', 'notes — layer "notes" is not drawn: notes must be a list of notes.'],
+    ['notes that are not a list', 'Peak', 'notes — layer "notes" is not drawn: notes must be a list of notes: { kind: "text", at, text }, { kind: "arrow", from, to, text } or { kind: "region", x or y, label }.'],
     ['a check that throws', new Proxy([{ kind: 'text', at: { x: 2 }, text: 'x' }], { get: (target, key) => (key === 'flatMap' ? () => { throw new Error('no reading'); } : Reflect.get(target, key)) }), 'notes — layer "notes" is not drawn: the notes adapter\'s check threw "no reading".'],
   ])('%s', (_case, notes, sentence) => {
     const { el } = drawn(SETTINGS.linear, notes as never);
@@ -329,9 +437,9 @@ describe('the notes layer fails alone, in a sentence; the data layers still draw
 
   it('a data layer called "notes": the notes are not drawn, and the sentence says how to draw them', () => {
     const layer = { ...SETTINGS.linear.layer, layerId: 'notes' };
-    const { el } = mount({ layers: { notes: { kind: 'point' } }, notes: [{ kind: 'text', at: { x: 2, y: 3 }, text: 'x' }] }, [layer], SETTINGS.linear.frame);
+    const { el } = mount({ layers: { notes: { kind: 'point' } } }, [layer], SETTINGS.linear.frame, [{ kind: 'text', at: { x: 2, y: 3 }, text: 'x' }]);
     expect(warnings(el)).toEqual(['notes — layer "notes" is not drawn: a data layer of this frame is also called "notes" — rename that layer to draw the notes above it.']);
-    expect(el.querySelectorAll('g.vzf-note')).toHaveLength(0);
+    expect(el.querySelectorAll('g.vzf-chart-note')).toHaveLength(0);
   });
 });
 
@@ -339,10 +447,10 @@ describe('a new state', () => {
   it('redraws the notes on the new scales, and warns afresh', () => {
     const setting = SETTINGS.linear;
     const { el, push } = drawn(setting, [{ kind: 'text', at: { x: 8, y: 9 }, text: 'Peak' }]);
-    const before = el.querySelector('g.vzf-note-text > text')!.getAttribute('x');
+    const before = el.querySelector('g.vzf-chart-note-text > text')!.getAttribute('x');
     push([setting.layer], { x: numbers([0, 100], { bounds: [0, 100] }), y: numbers([0, 10]) });
-    expect(el.querySelector('g.vzf-note-text > text')!.getAttribute('x')).not.toBe(before);
-    near(at(el.querySelector('g.vzf-note-text > text')!, 'x', 'y'), at(marks(el, setting)[1]!, 'cx', 'cy'));
+    expect(el.querySelector('g.vzf-chart-note-text > text')!.getAttribute('x')).not.toBe(before);
+    near(at(el.querySelector('g.vzf-chart-note-text > text')!, 'x', 'y'), at(marks(el, setting)[1]!, 'cx', 'cy'));
     push([setting.layer], { x: numbers([0, 5], { bounds: [0, 5] }), y: numbers([0, 10]) });
     expect(warnings(el)).toEqual(['notes — the note "Peak" (notes[0]) is not drawn: x 8 is outside the x axis\'s declared bounds [0, 5].']);
   });

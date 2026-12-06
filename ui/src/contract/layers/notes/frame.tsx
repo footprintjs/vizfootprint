@@ -14,9 +14,7 @@ export const NOTES_LAYER_ID = 'notes';
 export type CheckedNotes = NamedLayer | { readonly failed: string };
 
 /**
- * THE VIEW'S NOTES, CHECKED ONCE, when the renderer is made — so the spec the
- * notes layer is mounted from is one object for the renderer's life, and the
- * layer is mounted once and updated with each draw. Nothing when there are no
+ * THE VIEW'S NOTES, CHECKED — one list at a time. Nothing when there are no
  * notes: a frame with none draws exactly what it drew before notes existed.
  * A refusal or a throw from `check` fails the notes layer alone; the data
  * layers still draw.
@@ -27,6 +25,20 @@ export function checkedNotes(notes: unknown): CheckedNotes | undefined {
   const answer = attempt(NOTES_LAYER_ID, notesLayer.kind, 'check', () => notesLayer.check(spec));
   if ('failed' in answer) return answer;
   return 'refused' in answer.value ? { failed: layerRefused(NOTES_LAYER_ID, answer.value.refused) } : { adapter: notesLayer, spec: answer.value.spec };
+}
+
+/**
+ * THE NOTES ON THE RENDER STATE, checked once per list (`RenderState.notes`,
+ * protocol 2.1): a renderer's own checker, so the same list — by reference —
+ * hands back the same checked spec, and the notes layer stays mounted across
+ * draws (a layer mounts once per spec). A new list is checked afresh.
+ */
+export function notesChecker(): (notes: unknown) => CheckedNotes | undefined {
+  let last: { readonly notes: unknown; readonly checked: CheckedNotes | undefined } | undefined;
+  return (notes) => {
+    if (last === undefined || last.notes !== notes) last = { notes, checked: checkedNotes(notes) };
+    return last.checked;
+  };
 }
 
 const NOTES_ROW: RenderLayer = Object.freeze({ layerId: NOTES_LAYER_ID, table: '', rows: Object.freeze([]), encodings: Object.freeze({}) });
