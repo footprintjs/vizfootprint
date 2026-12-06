@@ -582,6 +582,20 @@
   box-shadow: var(--vzf-shadow-sm);
   padding: var(--vzf-space-3);
 }
+/* the flow band wrapped onto rows (VizCockpit · flowCellStyles): a chart that declares the least width it draws in
+   is never given less on a desktop screen; the rows share the band's height, so nothing scrolls. The mobile
+   carousel (≤700px) never reads these. */
+@media (min-width: 701px) {
+  :where(.vzf) .vzf-cockpit-charts[data-flow-rows] {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+  }
+  :where(.vzf) .vzf-cockpit-charts[data-flow-rows] > .vzf-cockpit-cell {
+    flex: var(--vzf-flow-grow) 0 var(--vzf-flow-basis);
+    height: var(--vzf-flow-height);
+  }
+}
 /* ── LY-1: drag-to-reorder — the grip shows on hover, drags with the pointer ── */
 :where(.vzf) .vzf-drag-handle {
   position: absolute;

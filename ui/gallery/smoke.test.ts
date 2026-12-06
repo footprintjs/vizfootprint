@@ -155,6 +155,28 @@ async function expectNoPageOrShellScroll(page: Page): Promise<void> {
   expect(m.shellScrollW, 'the cockpit shell must not scroll horizontally').toBeLessThanOrEqual(m.shellClientW);
 }
 
+/**
+ * The flow band's rows as laid out: the band's height, the gap between rows, and each cell's height with
+ * the share of the band's height its row has. Since the band wraps rather than give a chart less than the
+ * least width it draws in (`CockpitChart.minWidth`), a cell is as tall as its row's share, not the band.
+ */
+async function bandRows(page: Page): Promise<{ rows: number; cells: { id: string | null; cellH: number; share: number }[] }> {
+  return page.evaluate(() => {
+    const band = document.querySelector('[data-vzf="cockpit-charts"]') as HTMLElement;
+    const cells = Array.from(band.querySelectorAll(':scope > .vzf-cockpit-cell')) as HTMLElement[];
+    const tops = [...new Set(cells.map((c) => Math.round(c.getBoundingClientRect().top)))];
+    const gap = Number.parseFloat(getComputedStyle(band).rowGap) || 0;
+    const share = (band.clientHeight - gap * (tops.length - 1)) / tops.length;
+    return { rows: tops.length, cells: cells.map((c) => ({ id: c.getAttribute('data-chart'), cellH: c.getBoundingClientRect().height, share })) };
+  });
+}
+
+/** No chart on the page is refused for its size: each has the room it draws in. */
+async function expectNoRefusal(page: Page): Promise<void> {
+  const refused = await page.evaluate(() => Array.from(document.querySelectorAll('[data-vzf="cockpit-charts"] .vzf-chart-refusal')).map((el) => el.textContent ?? ''));
+  expect(refused, 'every chart has the room it draws in').toEqual([]);
+}
+
 describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui gallery smoke (real headless Chromium)', () => {
   let handle: Awaited<ReturnType<typeof startGallery>>;
   let browser: Browser;
@@ -225,7 +247,13 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
       const sr = svg.getBoundingClientRect();
       return { frameW: fr.width, frameH: fr.height, svgW: sr.width, svgH: sr.height, viewBox: svg.getAttribute('viewBox') };
     });
-    expect(chart.frameH, 'the chart band must be tall (fills remaining height), not the old fixed 340px').toBeGreaterThan(340);
+    // the band fills the remaining height (not the old fixed 340px); its flow rows share it, and a cell takes its row's whole share
+    const laid = await bandRows(page);
+    expect(laid.cells[0]!.share * laid.rows, 'the chart band must be tall (fills remaining height), not the old fixed 340px').toBeGreaterThan(340);
+    for (const c of laid.cells) expect(c.cellH, `${String(c.id)} takes its row's share of the band's height`).toBeGreaterThanOrEqual(c.share - 1);
+    // at this constrained desktop viewport the band wraps onto two rows, so that every chart has the width it draws in
+    expect(laid.rows).toBe(2);
+    await expectNoRefusal(page);
     expect(Math.abs(chart.svgH - chart.frameH)).toBeLessThanOrEqual(2);
     expect(Math.abs(chart.svgW - chart.frameW)).toBeLessThanOrEqual(2);
     // viewBox == CSS box 1:1 — within a pixel: ChartFrame measures offsetWidth
@@ -1172,14 +1200,16 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
         heroH: hero.getBoundingClientRect().height,
         thumbHs: thumbs.map((t) => t.getBoundingClientRect().height),
         overlays: thumbs.filter((t) => t.querySelector('[data-vzf="focus-thumb"]')).length,
-        liveSvgs: thumbs.filter((t) => t.querySelector('svg')).length,
+        liveSvgs: thumbs.filter((t) => t.querySelector('svg, .vzf-chart-refusal')).length,
       };
     });
     expect(shape.heroId).toBe('scatter');
     expect(shape.thumbHs.length).toBeGreaterThanOrEqual(5);
     for (const h of shape.thumbHs) expect(shape.heroH).toBeGreaterThan(h * 3); // genuinely maximized
     expect(shape.overlays).toBe(shape.thumbHs.length); // every thumb swaps on click
-    expect(shape.liveSvgs).toBe(shape.thumbHs.length); // thumbs are scaled-down LIVE cells, not stills
+    // thumbs are scaled-down LIVE cells, not stills: each draws, or, a plot chart with no room at the rail's
+    // size, says so in words as any live chart without room does
+    expect(shape.liveSvgs).toBe(shape.thumbHs.length);
     await expectNoPageOrShellScroll(page);
     await maybeScreenshot(page, { path: path.join(SHOTS, 'gallery-layout-focus.png'), fullPage: false });
     await page.emulateMedia({ colorScheme: 'dark' });
@@ -1357,9 +1387,13 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
     await page.waitForTimeout(400);
     const flow = await measureCells();
     expectFilled(flow, 'flow');
-    for (const c of flow.filter((x) => x.firstParty)) {
-      expect(c.cellH, `flow/${c.id}: the tall cell really is tall`).toBeGreaterThan(900);
+    // the tall cells: each takes its flow row's whole share of the 1100 px band (the band wraps rather than give
+    // a chart less than the width it draws in, so a cell is a row's height, not the band's)
+    for (const c of (await bandRows(page)).cells) {
+      expect(c.cellH, `flow/${String(c.id)}: the tall cell takes its row's share`).toBeGreaterThanOrEqual(c.share - 1);
+      expect(c.cellH, `flow/${String(c.id)}: the tall cell really is tall`).toBeGreaterThan(400);
     }
+    await expectNoRefusal(page);
     await expectNoPageOrShellScroll(page);
     await page.setViewportSize({ width: 1180, height: 640 });
   }, 45_000);

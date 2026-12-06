@@ -23,7 +23,8 @@
  * (switcher click, thumbnail click, drag-to-reorder drop) only CALLS
  * `onLayoutChange` — wire it to `view.setLayout` and the arrangement lands as
  * a recorded commit that time-travels with the story. Three presets, v1:
- *   - `flow`  — the weighted band (the original look, unchanged);
+ *   - `flow`  — the weighted band (the original look), wrapped onto the fewest
+ *               rows that give every chart its declared `minWidth` (`./flowRows.ts`);
  *   - `grid`  — equal cells, two rows;
  *   - `focus` — one maximized chart over a compact thumbnail rail of the
  *               others (scaled-down LIVE cells — same React tree, same keys,
@@ -52,12 +53,21 @@ import { ChartFrame, type ChartSize } from '../primitives/ChartFrame.js';
 import { VizModal } from './VizModal.js';
 import { useLayoutMorph } from './layoutMorph.js';
 import { cockpitSlots, homeSaid } from './arrangement.js';
+import { flowRows, type FlowRoom } from './flowRows.js';
+import { useFlowRoom } from './useFlowRoom.js';
 
 /** One chart cell — rendered at its measured size so it fills its share of the middle band. */
 export interface CockpitChart {
   readonly id: string;
   /** Relative width on the desktop grid (default 1 — e.g. 3 vs 2 gives a wider scatter). */
   readonly weight?: number;
+  /**
+   * The least width, in px, this chart draws in: the width its chart frame (the `size` `render` receives)
+   * must have, as the chart's own refusal names it. On the desktop flow band, a chart that would get less
+   * makes the band wrap onto the fewest rows that give every chart its width (`./flowRows.ts`); the rows
+   * share the height, so nothing scrolls. Omitted: the chart takes its weighted share, whatever it is.
+   */
+  readonly minWidth?: number;
   /** A one-line caption under the chart. */
   readonly caption?: ReactNode;
   /** Render the chart; pass `size.width`/`size.height` straight to the chart's props. */
@@ -213,6 +223,30 @@ function bandStyle(preset: LayoutPreset, charts: readonly CockpitChart[]): CSSPr
   }
   // flow — the weighted band (and the degenerate 0/1-chart case for every preset)
   return { gridTemplateColumns: charts.map((c) => `minmax(0, ${c.weight ?? 1}fr)`).join(' ') };
+}
+
+/**
+ * The flow band wrapped onto rows (`./flowRows.ts`): each cell's place as CSS variables the desktop
+ * stylesheet reads (`[data-flow-rows]` in styles.css — the mobile carousel never reads them). A cell grows
+ * from a basis one pixel under its weighted share of its row, so its row never overflows onto the next,
+ * and takes its row's share of the band's height.
+ */
+function flowCellStyles(charts: readonly CockpitChart[], rows: readonly number[], room: FlowRoom): CSSProperties[] {
+  const styles: CSSProperties[] = [];
+  let start = 0;
+  for (const length of rows) {
+    const row = charts.slice(start, start + length);
+    const total = row.reduce((sum, c) => sum + (c.weight ?? 1), 0);
+    for (const c of row) {
+      styles.push({
+        '--vzf-flow-grow': String(c.weight ?? 1),
+        '--vzf-flow-basis': `calc((100% - ${String(room.gap * (length - 1))}px) * ${String((c.weight ?? 1) / total)} - 1px)`,
+        '--vzf-flow-height': `calc((100% - ${String(room.gap * (rows.length - 1))}px) / ${String(rows.length)})`,
+      } as CSSProperties);
+    }
+    start += length;
+  }
+  return styles;
 }
 
 /** Everything a keyboard could reach in the charts band (see the read-only effect). */
@@ -434,6 +468,11 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
   const [overId, setOverId] = useState<string | null>(null);
   const activeReport = reports.find((r) => r.id === openId) ?? null;
 
+  // the flow band wraps onto rows when a chart's declared least width does not fit its weighted share
+  const flowRoom = useFlowRoom(stripRef, preset === 'flow' && charts.some((c) => c.minWidth !== undefined));
+  const rows = flowRows(charts, flowRoom);
+  const flowStyles = flowRoom !== undefined && rows.length > 1 ? flowCellStyles(charts, rows, flowRoom) : undefined;
+
   // morph on arrangement change ONLY (transform/opacity — chart internals never re-render per frame)
   useLayoutMorph(stripRef, `${preset}|${focusedId ?? ''}|${charts.map((c) => c.id).join(',')}`);
 
@@ -651,6 +690,7 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
           className="vzf-cockpit-charts"
           data-vzf="cockpit-charts"
           data-preset={preset}
+          data-flow-rows={flowStyles === undefined ? undefined : rows.length}
           ref={stripRef}
           onScroll={onStripScroll}
           // Read-only: these two swallow an ACT before the mark's own handler
@@ -660,10 +700,10 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
           onKeyDownCapture={pauseKey}
           style={bandStyle(preset, charts)}
         >
-          {charts.map((c) => {
+          {charts.map((c, i) => {
             const isFocused = focusedId === c.id;
             const isThumb = focusedId !== null && !isFocused;
-            const placement = cellStyle(c.id);
+            const placement = flowStyles?.[i] ?? cellStyle(c.id);
             return (
               <section
                 key={c.id}
