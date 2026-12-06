@@ -150,10 +150,16 @@ the host's context.
 
 **A pin is released when its section stops being the active beat.** Until then it stays until it is
 pressed again or Escape; scrolling within the same section's beat keeps it, and scrolling to another
-section's beat lets it go — the strip's pins and the words' pins alike. The text also forgets the
-pointer and focus its phrases held (`HoverVoice · forget`): a mouse click leaves focus on the phrase,
-and that focus must not light its rows again on every later beat. Only a fresh pointer or focus
-lights it there.
+section's beat lets it go — the strip's pins and the words' pins alike. "Let go" belongs to the
+text whose own moment ENDS: a section's words pass `active` (their section is the active beat), and
+when it turns false they let the pin go and forget the pointer and focus their phrases held
+(`HoverVoice · forget`) — a mouse click leaves focus on the phrase, and that focus must not light its
+rows again on every later beat. The words of the beat being entered forget nothing, so a Tab onto
+its phrase, or a pointer resting on one, is lit when its rows arrive. The strip is one text for the
+stage's life, showing one section after another, so each citation is keyed as a phrase OF ITS
+SECTION (`<section>:<n>`): a new active section draws new phrases, the old ones are no longer drawn,
+and the undraw rule lets the pin and the held focus go while the button element (and the focus on
+it) stays.
 
 **Every cursor move reads a saved phrase's rows again.** While the session answers (a moment), the
 phrase stays the same button: `aria-disabled`, lighting nothing, its tooltip and `aria-description`

@@ -24,6 +24,9 @@
  * | "east" pinned, another section becoming the active beat | the pin went (by accident) | the pin is let go (the rule: a pin lasts while its section is the active beat) |
  * | a page whose session reads no saved rows (no source) | toggles stuck "being read", aria-disabled | "east" in the words and its strip citation are words, named in their tooltips; nothing waits |
  * | "east" focused (or pointed at) while the cursor moves | dark after its rows arrived | its rows are lit again once they arrive |
+ * | a Tab from beat 1's "east" onto beat 2's, which becomes the active beat | (5865432: every text forgot on every beat change, so it went dark) | beat 2's "east" lit once its rows arrive |
+ * | a pointer resting on beat 2's "east" as beat 2 becomes the active beat | (5865432: dark) | lit once its rows arrive |
+ * | the strip's "east" clicked, then another section (citing it too) becoming the active beat | — | the same button, still focused; its pin let go and nothing lit (a strip citation is a phrase of its section); a fresh pointer lights it |
  * | "east" clicked (focus stays on it), the mouse moved away, another section becoming the active beat | the held focus re-lit its rows on every later beat, even after the pin was let go | nothing lit when the new beat's rows arrive; a fresh pointer or focus lights it |
  * | hover, a pin, a seek's pointer | — | no commit |
  */
@@ -70,9 +73,11 @@ const ROWS = [
 ];
 const cause = { requestedBy: 'user', computedBy: 'user' } as const;
 const WORDS = 'the **east** leads; North was picked `first`.';
+const LATER = 'later, **east** again.';
 const span = (words: string): [number, number] => [WORDS.indexOf(words), WORDS.indexOf(words) + words.length];
 
-async function story() {
+/** `bothCite`: beat 2's caption cites the saved selection too (`LATER`), so a Tab can walk from one beat's phrase to the next's. */
+async function story(bothCite = false) {
   const session = buildDashboard({
     meta: { title: 'regions' },
     data: { d: { rows: ROWS, key: 'id' } },
@@ -94,7 +99,7 @@ async function story() {
   });
   if (!said.ok) throw new Error(said.sentence);
   session.bookmark('Start');
-  const plain = await view.describe('dashboard', 'caption', { text: 'nothing cited here', author: { kind: 'human' } });
+  const plain = await view.describe('dashboard', 'caption', bothCite ? { text: LATER, author: { kind: 'human' }, refs: [{ span: [LATER.indexOf('east'), LATER.indexOf('east') + 4], saved: east.saved.id, label: 'east' }] } : { text: 'nothing cited here', author: { kind: 'human' } });
   if (!plain.ok) throw new Error(plain.sentence);
   session.bookmark('Later');
   await view.refresh();
@@ -145,8 +150,8 @@ const EAST = { table: 'd', ids: ['r1', 'r2', 'r3'] };
 const ABOUT = 'the saved selection "east": pointing lights its rows on the charts; press to keep its rows lit, press again or Escape to let go';
 const DRAWN = 'lit on 1 of 2 views; on "scatter" all 3 rows are filtered out';
 
-async function staged(options: { readonly linked?: boolean; readonly source?: SavedRowsSource | null | ((s: Story) => SavedRowsSource); readonly post?: (s: Story) => StoryPost } = {}) {
-  const s = await story();
+async function staged(options: { readonly linked?: boolean; readonly source?: SavedRowsSource | null | ((s: Story) => SavedRowsSource); readonly post?: (s: Story) => StoryPost; readonly bothCite?: boolean } = {}) {
+  const s = await story(options.bothCite);
   const hover = createDashboardHover();
   const seeks: string[] = [];
   const source = typeof options.source === 'function' ? options.source(s) : options.source;
@@ -349,6 +354,47 @@ describe('a beat’s words in the flow: their citations are controls, linked to 
     expect(hover.get()).toEqual(EAST);
     fireEvent.pointerLeave(el, { pointerType: 'mouse' });
     expect(hover.get()).toBeNull();
+  });
+
+  it('a Tab from beat 1’s "east" onto beat 2’s, which becomes the active beat: beat 2’s rows are lit once they arrive', async () => {
+    const { hover } = await staged({ bothCite: true });
+    const [first, second] = [...flow().querySelectorAll<HTMLElement>('button[data-ref-saved]')];
+    fireEvent.keyDown(first!, { key: 'Tab' });
+    first!.focus();
+    fireEvent.focus(first!);
+    expect(hover.get()).toEqual(EAST);
+    // Tab: the keydown lands on beat 1's phrase, focus moves to beat 2's, and scrolling there makes it the active beat
+    fireEvent.keyDown(first!, { key: 'Tab' });
+    fireEvent.blur(first!);
+    second!.focus();
+    fireEvent.focus(second!);
+    await toSecondBeat();
+    expect([document.activeElement === second, hover.get(), barLooks()]).toEqual([true, EAST, ['all', '-', '-']]);
+  });
+
+  it('the strip: its "east" clicked in beat 1, the mouse moved away, beat 2 (citing "east" too) becoming active — the same button stays focused, its pin let go, nothing lit; a fresh pointer lights it', async () => {
+    const { hover } = await staged({ bothCite: true });
+    const strip = (): HTMLElement => document.querySelector<HTMLElement>('.vzf-story-cites button.vzf-story-cite-nowhere')!;
+    const el = strip();
+    fireEvent.pointerEnter(el, { pointerType: 'mouse' });
+    fireEvent.pointerDown(el, { pointerType: 'mouse' });
+    el.focus();
+    fireEvent.focus(el);
+    fireEvent.click(el);
+    fireEvent.pointerLeave(el, { pointerType: 'mouse' });
+    expect([hover.get(), el.getAttribute('aria-pressed')]).toEqual([EAST, 'true']);
+    await toSecondBeat();
+    expect([strip() === el, document.activeElement === el, el.getAttribute('aria-pressed'), hover.get(), barLooks()]).toEqual([true, true, 'false', null, ['-', '-', '-']]);
+    fireEvent.pointerEnter(el, { pointerType: 'mouse' });
+    expect(hover.get()).toEqual(EAST);
+  });
+
+  it('a pointer resting on beat 2’s "east" as beat 2 becomes the active beat: lit once its rows arrive', async () => {
+    const { hover } = await staged({ bothCite: true });
+    const second = [...flow().querySelectorAll<HTMLElement>('button[data-ref-saved]')][1]!;
+    fireEvent.pointerEnter(second, { pointerType: 'mouse' });
+    await toSecondBeat();
+    expect([hover.get(), barLooks()]).toEqual([EAST, ['all', '-', '-']]);
   });
 
   it('"east" pointed at while the cursor moves: lit again once its rows arrive', async () => {

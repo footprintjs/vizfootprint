@@ -23,8 +23,12 @@
  * answers, the phrase stays the SAME button — `aria-disabled`, lighting
  * nothing and saying so (`./cite.tsx` · `READING`) — so focus never drops and a
  * Tab walk keeps its place. A PIN lasts while its section is the active beat
- * (`activeSection`): staying on it keeps the pin (re-pinned to the new rows
- * when they arrive); scrolling to another section's beat lets it go.
+ * (`active`): staying on it keeps the pin (re-pinned to the new rows when they
+ * arrive); scrolling to another section's beat ends this text's moment, which
+ * lets the pin go and forgets the pointer and focus its phrases held, so the
+ * focus a click left here does not light later beats. Becoming the active beat
+ * does nothing: a focus a Tab just put on one of these phrases, or a pointer
+ * resting on one, stays lit.
  *
  * The words are one TEXT, so one hover voice (`useLinkedPhrases`), separate
  * from the strip's. Marks are cut the way `ProseText` cuts them (`marksBetween`:
@@ -46,16 +50,16 @@ export interface StoryWordsProps {
   readonly onGoToRef: (ref: StoryRef, at: StoryRefAt) => void;
   /** The page's linking of saved selections to the charts. Absent = a saved phrase is words only. */
   readonly linking: PhraseLinking | undefined;
-  /** The key of the section that is the active beat: a pin on a phrase is let go when it changes. */
-  readonly activeSection: string | undefined;
+  /** Whether this section is the active beat: when it stops being so, a pin on a phrase is let go and held focus is forgotten. */
+  readonly active: boolean;
 }
 
 /** One ref of a slot's words: landed on the spine, or dropped with its reason. */
 type Cited = { readonly landed: StoryRef } | { readonly dropped: StoryDroppedRef };
 
-export function StoryWords({ bookmark, section, onGoToRef, linking, activeSection }: StoryWordsProps): JSX.Element {
-  // the beat's words are one text: one hover voice for its phrases; a pin lasts while the active beat's section stays the same
-  const linked = useLinkedPhrases(linking, { letGoWhen: activeSection });
+export function StoryWords({ bookmark, section, onGoToRef, linking, active }: StoryWordsProps): JSX.Element {
+  // the beat's words are one text: one hover voice for its phrases; its moment is its section being the active beat
+  const linked = useLinkedPhrases(linking, { active });
   return (
     <div className="vzf-story-words-drawn" data-vzf="story-words-drawn">
       {STORY_SLOTS.map((slot) => {

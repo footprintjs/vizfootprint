@@ -34,11 +34,15 @@
  * the new rows lit. `aria-pressed` is read from the dashboard's pin, so it is
  * true exactly while this phrase's rows are pinned — another text pinning
  * makes it false. Still never recorded. A host whose texts stand for a moment
- * (a story's beat) may say when a pin must go with `letGoWhen`: when that value
- * changes, the text lets its pin go, and its voice forgets the pointer and the
- * focus it holds (`HoverVoice · forget`) — a phrase that keeps focus across
- * the change (the click that pinned it left it there) is not lit again when
- * its rows for the new moment arrive; only a fresh enter or focus lights it.
+ * (a story's section while it is the active beat) says whether the text's
+ * moment is the current one with `active`: when it goes from true to false,
+ * the text lets its pin go and its voice forgets the pointer and the focus it
+ * holds (`HoverVoice · forget`) — a phrase that keeps focus after its moment
+ * ended (the click that pinned it left it there) is not lit again when later
+ * rows arrive; only a fresh enter or focus lights it. Becoming active does
+ * nothing, so a focus a Tab just put on the next moment's phrase, or a pointer
+ * resting there, stays lit. The take-back is the text's own: a hover a chart
+ * put on the dashboard since this text spoke is left alone.
  *
  * WHILE ITS ROWS ARE READ AGAIN (the cursor moved, so the session is asked
  * again) a phrase is still drawn: it answers `reading`, with no press, and it
@@ -68,10 +72,14 @@ export interface LinkedPhrase {
   readonly reading?: true;
 }
 
-/** What a host may say about one text's pin. */
+/** What a host may say about one text's moment. */
 export interface LinkedPhrasesOptions {
-  /** When this value changes, the text lets its pin go — a story's active beat: a pin lasts while the reader stays on the beat. */
-  readonly letGoWhen?: unknown;
+  /**
+   * Whether the text's moment is the current one — a story's section while it is the active beat.
+   * When it goes from `true` to `false` the text lets its pin go and its voice forgets the pointer and
+   * focus it holds. Becoming active, or staying so, does nothing. Absent: always active.
+   */
+  readonly active?: boolean;
 }
 
 /** A press that does nothing: the rows it would pin are being read. */
@@ -117,6 +125,8 @@ export function useLinkedPhrases(linking: PhraseLinking | undefined, options: Li
   const mine = useRef<Mine | null>(null);
   const latest = useRef(linking);
   latest.current = linking;
+  // the hover this text's voice last set on the dashboard (`null`: none, or taken back)
+  const said = useRef<TableHover | null>(null);
   const ours = (pinned: PhraseLinking['pinned'] | undefined): boolean => pinned?.owner === owner.current;
   useLayoutEffect(() => {
     const was = mine.current;
@@ -143,14 +153,19 @@ export function useLinkedPhrases(linking: PhraseLinking | undefined, options: Li
       was.setPin({ owner: owner.current, key: was.key, rows: now });
     }
   });
-  // the host's moment moved on (`letGoWhen`): let the pin go, and forget the pointer and focus the voice
-  // holds — rows that arrive later are this moment's, so they light only on a fresh enter or focus
-  // (this runs before the voice re-reads what it drew, which is declared below)
-  const moment = useRef(options.letGoWhen);
+  // the text's moment ENDED (`active` went from true to false): let the pin go, and forget the pointer and
+  // focus the voice holds — rows that arrive later light only on a fresh enter or focus. Becoming active
+  // does nothing: a focus a Tab just put here, or a pointer resting here, is the reader's now. A hover
+  // this text set is taken back only while it still stands (the dashboard's hover is what it said); one a
+  // chart put there since is not this text's to clear. (This runs before the voice re-reads what it drew,
+  // which is declared below.)
+  const wasActive = useRef(options.active ?? true);
   useLayoutEffect(() => {
-    if (Object.is(moment.current, options.letGoWhen)) return;
-    moment.current = options.letGoWhen;
-    voice.forget();
+    const active = options.active ?? true;
+    const ended = wasActive.current && !active;
+    wasActive.current = active;
+    if (!ended) return;
+    voice.forget(JSON.stringify(latest.current?.hover ?? null) === JSON.stringify(said.current));
     const was = mine.current;
     mine.current = null;
     if (was !== null && (latest.current === undefined || ours(latest.current.pinned))) was.setPin(null);
@@ -164,7 +179,13 @@ export function useLinkedPhrases(linking: PhraseLinking | undefined, options: Li
     [],
   );
   const hover = linking?.hover ?? null;
-  const say = linking === undefined ? undefined : (ids: readonly string[] | null) => linking.setHover(ids === null ? null : spoken.current.get(keyOf(ids))!);
+  const say =
+    linking === undefined
+      ? undefined
+      : (ids: readonly string[] | null) => {
+          said.current = ids === null ? null : spoken.current.get(keyOf(ids))!;
+          linking.setHover(said.current);
+        };
   const voice = useHoverVoice(say === undefined ? undefined : hoverPort(null, say));
   // the look reads the hover on ITS table: a phrase's rows there, its own or carried
   const look = hoverPort(hover?.ids ?? null, undefined, hover?.partly);

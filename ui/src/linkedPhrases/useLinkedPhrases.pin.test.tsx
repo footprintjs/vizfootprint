@@ -17,9 +17,11 @@
  * | the pinned phrase's rows are read again (the cursor moved) | the phrase was not drawn and the pin went | the same button stays, `aria-pressed` true, no press; the pin is off the charts (nothing stale lit) and comes back with the new rows |
  * | another text pins while this one's rows are read | — | the other's pin stands; the new rows do not take it back |
  * | the pinned phrase stops being drawn | — | lets go |
- * | the host's moment moves on (`letGoWhen` changes) | — | lets go; unchanged, the pin stays |
- * | a clicked phrase keeps focus as the moment moves on, then its rows arrive | the voice still held the focus and lit the rows on every later moment | nothing lit; only a fresh focus or pointer lights it |
+ * | the text's moment ends (`active` true → false) | — | lets go; staying active, becoming active, or `active` absent: the pin stays |
+ * | a clicked phrase keeps focus after its moment ends, then rows arrive | the voice still held the focus and lit the rows on every later moment | nothing lit; only a fresh focus or pointer lights it |
+ * | a Tab (or a resting pointer) onto a phrase of a text that then becomes active | (5865432: every text forgot on every change, so it went dark) | lit when its rows arrive |
  * | keyboard focus on a phrase whose rows are read again within one moment | — | still lit when they arrive (the voice holds it) |
+ * | the moment ends after a chart took the dashboard's hover | (the text's take-back cleared the chart's hover) | the chart's hover stays; the text's later blur says nothing |
  * | the text unmounts while pinned | — | lets go |
  * | a phrase the session refused, or no linking | — | no pin |
  */
@@ -37,11 +39,11 @@ const ok = (savedId: string, rowIds: string[]): SavedRowsResult => ({ ok: true, 
 const on = (ids: string[]) => ({ table: 'd', ids });
 
 /** Buttons for each cited id, wearing the voice's handlers and the pin, as the story strip's citations do. */
-function Cites({ hover, rows, ids, linked = true, moment }: { readonly hover: DashboardHover; readonly rows: Readonly<Record<string, SavedRowsResult>>; readonly ids: readonly string[]; readonly linked?: boolean; readonly moment?: string }): JSX.Element {
+function Cites({ hover, rows, ids, linked = true, active }: { readonly hover: DashboardHover; readonly rows: Readonly<Record<string, SavedRowsResult>>; readonly ids: readonly string[]; readonly linked?: boolean; readonly active?: boolean }): JSX.Element {
   const keys = useDashboardHover(hover);
   const pinned = useDashboardPin(hover);
   const linking: PhraseLinking | undefined = linked ? { hover: keys, setHover: hover.set, pinned, setPin: hover.pin, rowsOf: (id) => rows[id] } : undefined;
-  const phrase = useLinkedPhrases(linking, { letGoWhen: moment });
+  const phrase = useLinkedPhrases(linking, active === undefined ? {} : { active });
   return (
     <>
       {ids.map((id, i) => {
@@ -176,23 +178,36 @@ describe('a press pins the lighting', () => {
     expect([hover.get(), cite(view.container, 'p1').getAttribute('aria-pressed'), cite(view.container, 'p2').getAttribute('aria-pressed')]).toEqual([on(['r4']), 'false', 'true']);
   });
 
-  it('the host’s moment moving on lets the pin go; staying keeps it; a moment change with nothing pinned, or another text’s pin, changes nothing', () => {
+  it('the text’s moment ending (active true → false) lets the pin go; staying active, or becoming active, keeps it; an end with nothing pinned, or another text’s pin, changes nothing', () => {
     const hover = createDashboardHover();
-    const view = render(<Cites hover={hover} rows={ROWS} ids={['p1']} moment="a" />);
+    const view = render(<Cites hover={hover} rows={ROWS} ids={['p1']} active={false} />);
     fireEvent.click(cite(view.container, 'p1'));
-    view.rerender(<Cites hover={hover} rows={ROWS} ids={['p1']} moment="a" />);
+    // becoming active, then staying so: nothing is let go
+    view.rerender(<Cites hover={hover} rows={ROWS} ids={['p1']} active />);
+    view.rerender(<Cites hover={hover} rows={ROWS} ids={['p1']} active />);
     expect(hover.get()).toEqual(on(['r1', 'r2']));
-    view.rerender(<Cites hover={hover} rows={ROWS} ids={['p1']} moment="b" />);
+    view.rerender(<Cites hover={hover} rows={ROWS} ids={['p1']} active={false} />);
     expect([hover.get(), cite(view.container, 'p1').getAttribute('aria-pressed')]).toEqual([null, 'false']);
+    // staying inactive: nothing more
+    view.rerender(<Cites hover={hover} rows={ROWS} ids={['p1']} active={false} />);
     const other = render(<Cites hover={hover} rows={ROWS} ids={['p2']} />);
     fireEvent.click(cite(other.container, 'p2'));
-    view.rerender(<Cites hover={hover} rows={ROWS} ids={['p1']} moment="c" />);
+    view.rerender(<Cites hover={hover} rows={ROWS} ids={['p1']} active />);
+    view.rerender(<Cites hover={hover} rows={ROWS} ids={['p1']} active={false} />);
     expect(hover.get()).toEqual(on(['r4']));
   });
 
-  it('a clicked phrase keeps focus as the moment moves on: its rows for the new moment light nothing; a fresh focus or pointer does', () => {
+  it('absent `active` is always active: a text that never says so never lets go by it', () => {
     const hover = createDashboardHover();
-    const view = render(<Cites hover={hover} rows={ROWS} ids={['p1']} moment="a" />);
+    const view = render(<Cites hover={hover} rows={ROWS} ids={['p1']} />);
+    fireEvent.click(cite(view.container, 'p1'));
+    view.rerender(<Cites hover={hover} rows={ROWS} ids={['p1']} active />);
+    expect(hover.get()).toEqual(on(['r1', 'r2']));
+  });
+
+  it('a clicked phrase keeps focus after its moment ends: later rows light nothing; a fresh focus or pointer does', () => {
+    const hover = createDashboardHover();
+    const view = render(<Cites hover={hover} rows={ROWS} ids={['p1']} active />);
     const p1 = cite(view.container, 'p1');
     // a mouse click: the pointer enters, the press focuses and pins, the pointer moves away; focus stays on the button
     fireEvent.pointerEnter(p1, { pointerType: 'mouse' });
@@ -201,11 +216,11 @@ describe('a press pins the lighting', () => {
     fireEvent.click(p1);
     fireEvent.pointerLeave(p1, { pointerType: 'mouse' });
     expect(hover.get()).toEqual(on(['r1', 'r2']));
-    // the reader scrolls on: the moment moves and the rows are read again, then arrive
-    view.rerender(<Cites hover={hover} rows={{}} ids={['p1']} moment="b" />);
+    // the reader scrolls on: this text's moment ends and the rows are read again, then arrive, again and again
+    view.rerender(<Cites hover={hover} rows={{}} ids={['p1']} active={false} />);
     expect([hover.get(), p1.getAttribute('aria-pressed')]).toEqual([null, 'false']);
-    view.rerender(<Cites hover={hover} rows={{ p1: ok('p1', ['r7']) }} ids={['p1']} moment="b" />);
-    view.rerender(<Cites hover={hover} rows={{ p1: ok('p1', ['r8']) }} ids={['p1']} moment="c" />);
+    view.rerender(<Cites hover={hover} rows={{ p1: ok('p1', ['r7']) }} ids={['p1']} active={false} />);
+    view.rerender(<Cites hover={hover} rows={{ p1: ok('p1', ['r8']) }} ids={['p1']} active={false} />);
     expect([hover.get(), p1.getAttribute('aria-pressed')]).toEqual([null, 'false']);
     fireEvent.pointerEnter(p1, { pointerType: 'mouse' });
     expect(hover.get()).toEqual(on(['r8']));
@@ -217,16 +232,54 @@ describe('a press pins the lighting', () => {
     expect(hover.get()).toEqual(on(['r8']));
   });
 
-  it('keyboard focus on a phrase whose rows are read again within one moment is still lit when they arrive', () => {
+  it('a Tab onto a phrase of a text that then becomes active: lit when its rows arrive; a pointer resting there the same', () => {
     const hover = createDashboardHover();
-    const view = render(<Cites hover={hover} rows={ROWS} ids={['p1']} moment="a" />);
+    const view = render(<Cites hover={hover} rows={ROWS} ids={['p1', 'p2']} active={false} />);
     const p1 = cite(view.container, 'p1');
     fireEvent.keyDown(p1, { key: 'Tab' });
     fireEvent.focus(p1);
-    view.rerender(<Cites hover={hover} rows={{}} ids={['p1']} moment="a" />);
-    expect(hover.get()).toBeNull();
-    view.rerender(<Cites hover={hover} rows={{ p1: ok('p1', ['r7']) }} ids={['p1']} moment="a" />);
+    expect(hover.get()).toEqual(on(['r1', 'r2']));
+    // the focus scrolls the text into view: it becomes active, and the cursor moving reads its rows again
+    view.rerender(<Cites hover={hover} rows={{}} ids={['p1', 'p2']} active />);
+    view.rerender(<Cites hover={hover} rows={{ p1: ok('p1', ['r7']), p2: ROWS.p2 }} ids={['p1', 'p2']} active />);
     expect(hover.get()).toEqual(on(['r7']));
+    fireEvent.blur(p1);
+    expect(hover.get()).toBeNull();
+    const p2 = cite(view.container, 'p2');
+    view.rerender(<Cites hover={hover} rows={ROWS} ids={['p1', 'p2']} active={false} />);
+    fireEvent.pointerEnter(p2, { pointerType: 'mouse' });
+    view.rerender(<Cites hover={hover} rows={{}} ids={['p1', 'p2']} active />);
+    view.rerender(<Cites hover={hover} rows={ROWS} ids={['p1', 'p2']} active />);
+    expect(hover.get()).toEqual(on(['r4']));
+  });
+
+  it('keyboard focus on a phrase whose rows are read again within one moment is still lit when they arrive', () => {
+    const hover = createDashboardHover();
+    const view = render(<Cites hover={hover} rows={ROWS} ids={['p1']} active />);
+    const p1 = cite(view.container, 'p1');
+    fireEvent.keyDown(p1, { key: 'Tab' });
+    fireEvent.focus(p1);
+    view.rerender(<Cites hover={hover} rows={{}} ids={['p1']} active />);
+    expect(hover.get()).toBeNull();
+    view.rerender(<Cites hover={hover} rows={{ p1: ok('p1', ['r7']) }} ids={['p1']} active />);
+    expect(hover.get()).toEqual(on(['r7']));
+  });
+
+  it('the moment ending takes back only the hover the text still owns: a chart’s hover put there since stays', () => {
+    const hover = createDashboardHover();
+    const view = render(<Cites hover={hover} rows={ROWS} ids={['p1']} active />);
+    const p1 = cite(view.container, 'p1');
+    fireEvent.keyDown(p1, { key: 'Tab' });
+    fireEvent.focus(p1);
+    expect(hover.get()).toEqual(on(['r1', 'r2']));
+    // a chart's pointer takes the dashboard's hover without the text saying null
+    act(() => hover.set(on(['c9'])));
+    view.rerender(<Cites hover={hover} rows={ROWS} ids={['p1']} active={false} />);
+    expect(hover.get()).toEqual(on(['c9']));
+    // nothing of the text's is left to take back later: its blur says nothing either
+    act(() => hover.set(on(['c8'])));
+    fireEvent.blur(p1);
+    expect(hover.get()).toEqual(on(['c8']));
   });
 
   it('the text unmounting while pinned lets go; unmounting unpinned leaves the hover alone', () => {

@@ -28,6 +28,7 @@
  * | pointer on A, focus on B, blur B                   | A's ids, B's ids, A's ids: a live mark speaks itself    |
  * | focus on a lit B, the pointer enters a pending P   | nothing: B stays lit; P drawn with rows: its ids        |
  * | forget, with a hover standing / with none          | `null` once / nothing; a later render re-lights nothing |
+ * | forget(false): the host says the hover is not its own | nothing, then or on the blur after                    |
  * | a fresh enter or focus after forget                | its ids                                                 |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -305,7 +306,7 @@ describe('forget: the host lets go of what the voice holds', () => {
     let voice: HoverVoice | undefined;
     const say = vi.fn();
     const view = render(<Marks port={hoverPort(null, say)} marks={marks} onVoice={(v) => (voice = v)} />);
-    return { ...view, say, forget: () => voice!.forget(), redraw: (next: readonly Mark[]) => view.rerender(<Marks port={hoverPort(null, say)} marks={next} onVoice={(v) => (voice = v)} />) };
+    return { ...view, say, forget: (takeBack?: boolean) => voice!.forget(takeBack), redraw: (next: readonly Mark[]) => view.rerender(<Marks port={hoverPort(null, say)} marks={next} onVoice={(v) => (voice = v)} />) };
   }
 
   it('with a hover standing: null once; a later render re-lights nothing; the blur and leave after say nothing', () => {
@@ -318,6 +319,15 @@ describe('forget: the host lets go of what the voice holds', () => {
     fireEvent.blur(p);
     fireEvent.pointerLeave(p);
     expect(say.mock.calls).toEqual([[['p1']], [['p1']], [null]]);
+  });
+
+  it('forget(false), the hover no longer the voice’s own: it says nothing, then or on the blur after', () => {
+    const { container, say, forget } = held([P(['p1'])]);
+    const p = container.querySelector('[data-name="P"]')!;
+    fireEvent.focus(p);
+    forget(false);
+    fireEvent.blur(p);
+    expect(say.mock.calls).toEqual([[['p1']]]);
   });
 
   it('a pending mark held when forgotten is not lit when its rows arrive; a fresh focus lights it', () => {

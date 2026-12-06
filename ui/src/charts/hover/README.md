@@ -74,9 +74,11 @@ drift. So each chart asks this folder, and only draws what it is told.
   them, the voice says them. Entering or focusing a pending mark never takes
   back the hover another mark holds: the voice skips it and says the other held
   mark, while a live mark says its own ids on enter and focus. A host whose
-  moment moves on (a story's beat) can make the voice `forget` the pointer and
-  focus it holds: a hover still standing is taken back, and a later render does
-  not re-light those marks; only a fresh enter or focus does. Nothing is throttled. Where a mark is entered is the chart's own pointer target: a
+  moment ends (a story's section stops being the active beat) can make the
+  voice `forget` the pointer and focus it holds: a hover still standing is
+  taken back (`forget(false)` when the host knows the hover is no longer the
+  voice's own: it then says nothing), and a later render does not re-light
+  those marks; only a fresh enter or focus does. Nothing is throttled. Where a mark is entered is the chart's own pointer target: a
   bar's whole band (its pointer column, the bar, its value and its tick label),
   a bin's full-height column, a point's dot, a line's dot or path.
 

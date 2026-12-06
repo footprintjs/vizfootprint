@@ -192,7 +192,7 @@ export function StoryStage({ post, session, children, dwellMs = DEFAULT_DWELL_MS
         const told = post.sections[at];
         /* v8 ignore next -- a host exists only for a section this post tells, with the bookmark it was built from */
         if (words === undefined || told === undefined) return null;
-        return createPortal(<StoryWords bookmark={words} section={told} onGoToRef={goToRef} linking={linking} activeSection={now.beat?.sectionKey} />, el, key);
+        return createPortal(<StoryWords bookmark={words} section={told} onGoToRef={goToRef} linking={linking} active={now.beat?.sectionKey === key} />, el, key);
       })}
       {host === null
         ? null
@@ -243,8 +243,13 @@ interface StageBeatProps {
  * all of this: the figure hands it back as the seek's answer.)
  */
 function StageBeat({ beat, section, door, said, onGoToRef, linking, children }: StageBeatProps): JSX.Element {
-  // the strip is one text: one hover voice for its citations; a pin lasts while its section is the active beat
-  const linked = useLinkedPhrases(linking, { letGoWhen: beat?.sectionKey });
+  // the strip is one text, drawn for the life of the stage: one hover voice for its citations. It shows the
+  // active beat's section, so each citation is known as a phrase OF THAT SECTION (`<section>:<n>`): when
+  // another section becomes the active beat its phrases are no longer drawn, which lets a pin on one go and
+  // forgets the pointer and focus the voice held for it (the hover owner's undraw rule) — while the button
+  // element stays (React's key is the place), so focus does not drop to the page
+  const linked = useLinkedPhrases(linking);
+  const sectionKey = beat?.sectionKey;
   const pause = (e: ReactPointerEvent | ReactMouseEvent): void => {
     if (disclosure(e.target)) return;
     e.preventDefault();
@@ -278,7 +283,7 @@ function StageBeat({ beat, section, door, said, onGoToRef, linking, children }: 
             <span className="vzf-story-cites" data-vzf="story-cites">
               <span className="vzf-story-cites-lead">this beat cites:</span>
               {cites.map((cite, i) => (
-                <StoryCite key={i} n={i + 1} cite={cite} onGoToRef={onGoToRef} linked={cite.at === undefined ? linked(String(i), cite.saved) : undefined} />
+                <StoryCite key={i} n={i + 1} cite={cite} onGoToRef={onGoToRef} linked={cite.at === undefined ? linked(`${String(sectionKey)}:${String(i)}`, cite.saved) : undefined} />
               ))}
             </span>
           ) : null}
