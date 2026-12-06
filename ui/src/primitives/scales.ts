@@ -187,10 +187,12 @@ export interface ChartDomain {
   /**
    * THE GROUPS' ORDER for a mark bound on `group` (`../charts/groups` ·
    * `groupOrder`): group n takes sub-slot n and hue n. The frame hands every
-   * grouped layer the same list — its fold of the channel over the table, then
-   * the groups its layers hold that the fold does not name, sorted — so a group
-   * keeps its place and colour across filters, updates and layers. Absent, a
-   * grouped chart sorts its own groups; a chart with no `group` ignores it.
+   * grouped layer the same list — its fold of the channel over the table (a
+   * list whatever the column's type: `frameDomains`), then the groups its
+   * layers hold that the fold does not name, sorted — so a group keeps its
+   * place and colour across filters, updates and layers. Absent (rows passed
+   * by hand with no domain), a grouped chart sorts its own groups; a chart
+   * with no `group` ignores it.
    */
   readonly groups?: readonly string[];
   /**

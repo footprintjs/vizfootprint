@@ -1,7 +1,7 @@
 import type { BarDatum } from '../barProps.js';
 import { edgeLabel, toGeoms, type BinGeom, type HistogramBinDatum } from '../histogramBins.js';
 import type { ScaleKind } from '../../primitives/scales.js';
-import { firstOfEach, groupOf, groupRefusal, groupWords, missingGroupNote, readGroups, repeatNote, type GroupRead } from './groups.js';
+import { firstOfEach, groupOf, groupRefusal, groupWords, readGroups, repeatNote, unplacedNotes, type GroupRead } from './groups.js';
 
 /**
  * WHAT A GROUPED CHART DRAWS, decided once and read by the chart and by its
@@ -12,7 +12,7 @@ import { firstOfEach, groupOf, groupRefusal, groupWords, missingGroupNote, readG
 export interface GroupPlan<T> {
   readonly read: GroupRead;
   readonly marks: readonly T[];
-  /** What is not drawn, in words: rows naming no group, marks repeating a place already drawn. */
+  /** What is not drawn, in words: rows no group stands for, marks repeating a place already drawn. */
   readonly notes: readonly string[];
   readonly refused?: string;
 }
@@ -23,7 +23,8 @@ function planOf<T extends { readonly group?: unknown }>(read: GroupRead, marks: 
     return group === undefined ? [] : [{ mark, group }];
   });
   const { kept, repeated } = firstOfEach(named, ({ mark, group }) => placeOf(mark, group));
-  const notes = [missingGroupNote(read, noun), repeatNote(repeated.map(({ mark, group }) => labelOf(mark, group)), noun, place)].filter((note): note is string => note !== undefined);
+  const repeats = repeatNote(repeated.map(({ mark, group }) => labelOf(mark, group)), noun, place);
+  const notes = [...unplacedNotes(read, noun), ...(repeats === undefined ? [] : [repeats])];
   const refused = groupRefusal(read, chart);
   return { read, marks: kept.map(({ mark }) => mark), notes, ...(refused === undefined ? {} : { refused }) };
 }

@@ -25,5 +25,7 @@ export function groupSeriesKey(plan: GroupPlan<unknown> | undefined, colorOf: ((
   if (plan === undefined || plan.read.names.length === 0 || plan.refused !== undefined) return undefined;
   const read: GroupRead = plan.read;
   const ink = (name: string | undefined): string => groupInk(read, name!, colorOf);
-  return outline ? { names: read.names, colorOf: ink, dashOf: (name) => groupDash(read, name) } : { names: read.names, colorOf: ink };
+  // one key for the frame, headed by the grouped column: every grouped layer draws its groups in the frame's one order
+  const shared = { names: read.names, colorOf: ink, heading: read.field };
+  return outline ? { ...shared, dashOf: (name: string) => groupDash(read, name) } : shared;
 }

@@ -24,7 +24,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent } from '@testing-library/dom';
-import { buildDashboard, type ResolvedChannel } from 'vizfootprint/def';
+import { buildDashboard, frameDomains, type ResolvedChannel } from 'vizfootprint/def';
 import { GROUP_DASHES, GROUP_INKS, MAX_GROUPS } from '../charts/groups/groups.js';
 import { histogramLayer } from './layers/histogram.js';
 import { emptySelection, histogramRenderer, layeredRenderer, RENDERER_PROTOCOL_VERSION, type RenderLayer, type RenderRow, type RenderState, type RendererCallbacks } from './index.js';
@@ -122,12 +122,13 @@ describe.each([
   });
 
   it.each([
-    ['null', null],
-    ['an empty string', ''],
-    ['no cell', undefined],
-  ])('says the bins whose group is %s, and draws none of them', (_what, cell) => {
+    ['null', null, 'no value in "year"'],
+    ['an empty string', '', 'empty text in "year"'],
+    ['no cell', undefined, 'no value in "year"'],
+    ['NaN', Number.NaN, 'a value in "year" that no group can stand for (NaN)'],
+  ])('says the bins whose group is %s in true words, and draws none of them', (_what, cell, what) => {
     const { el } = draw([...BINS, { x0: 0, x1: 10, year: cell, count: 50 }]);
-    expect(says(el, '1 bin has no value in "year" and is not drawn.')).toBe(true);
+    expect(says(el, `1 bin has ${what} and is not drawn.`)).toBe(true);
     // the bin it would have drawn at 50 moves no axis: 11 is still the tallest
     const top = Number(columns(el)[0]!.getAttribute('y'));
     expect(steps(el)[1]!.getAttribute('d')).toContain(`V${String(top)}H`);
@@ -274,5 +275,36 @@ describe('overlaid histograms keep each group\'s colour and dash', () => {
     const key = (rows: readonly RenderRow[], groups?: readonly string[]) => histogramLayer.seriesKey!({ kind: 'histogram' }, { rows, encodings: GROUPED, domain: groups === undefined ? {} : { groups }, selection: emptySelection('v'), callbacks: callbacks() });
     expect(key(OVERLAPPING)).toBeUndefined();
     expect(key(BINS, ['2024', '2023'])).toMatchObject({ names: ['2024', '2023'] });
+  });
+});
+
+/** A histogram layer on the layered renderer, handed a frame, kept mounted so its rows can be updated. */
+function layeredUpdatable(frame: Readonly<Record<string, ResolvedChannel>>) {
+  const el = document.createElement('div');
+  document.body.append(el);
+  const mounted = layeredRenderer({ layers: { h: { kind: 'histogram' } } }).mount(el, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'v', callbacks: callbacks(), layers: { h: callbacks() } });
+  cleanups.push(() => mounted.unmount());
+  const update = (rows: readonly RenderRow[]) => mounted.update({ rows: [], encodings: {}, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 420, height: 320 }, layers: [{ layerId: 'h', table: 't', rows, encodings: GROUPED }], frame } satisfies RenderState);
+  return { el, update };
+}
+
+describe.each([
+  ['number', 'number', [2023, 2024]],
+  ['date', 'date', [new Date('2023-01-01T00:00:00.000Z'), new Date('2024-01-01T00:00:00.000Z')]],
+  ['text', 'string', ['2023', '2024']],
+] as const)('a %s group keeps its colour and dash under a filter', (_kind, type, [first, second]) => {
+  const frame = frameDomains([{ layerId: 'v', chartKind: 'histogram', channels: { group: { type, values: [first, second] } } }]);
+  const both: readonly RenderRow[] = [{ x0: 0, x1: 10, year: first, count: 4 }, { x0: 0, x1: 10, year: second, count: 6 }];
+
+  it.each([
+    ['the plain renderer', updatable],
+    ['a frame layer', layeredUpdatable],
+  ] as const)('through %s: filtered to its second group, that group keeps colour 2 and dash 2', (_door, mount) => {
+    const { el, update } = mount(frame);
+    update(both);
+    const [, before] = outlines(el);
+    update([both[1]!]);
+    expect(outlines(el)).toEqual([before]);
+    expect(before!.slice(1)).toEqual([GROUP_INKS[1], GROUP_DASHES[1]]);
   });
 });

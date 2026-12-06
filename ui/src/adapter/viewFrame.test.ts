@@ -172,3 +172,20 @@ describe('viewFrameFor — over a real session, from a real definition', () => {
     expect(await live(undefined)).toEqual({});
   });
 });
+
+describe('the group channel is folded whenever a view or a layer binds it', () => {
+  const YEARS: readonly Row[] = [{ r: 'East', c: 5, y: 2024 }, { r: 'East', c: 3, y: 2023 }];
+  const GROUPED: Omit<ViewFrameRequest, 'frame'> = { viewId: 'bars', table: 't', chartKind: 'bar', encodings: { category: 'r', y: 'c', group: 'y' }, columns: { t: [{ field: 'r', type: 'string' }, { field: 'c', type: 'number' }, { field: 'y', type: 'number' }] } };
+
+  it('a plain view that declared nothing still gets the list of its groups, read from the table with nobody\'s clause', async () => {
+    const { asked, session } = recording({ 'table:t': YEARS });
+    expect(await viewFrameFor(session, GROUPED)).toEqual({ group: { mode: 'shared', basis: 'table', guide: 'merged', scale: 'categorical', domain: ['2023', '2024'] } });
+    expect(asked).toEqual([{ viewId: null, table: 't', limit: FRAME_ROW_LIMIT }]);
+  });
+
+  it('layers on a frame get the same list, a number column included', async () => {
+    const { session } = recording({ 'table:t': YEARS });
+    const frame = await frameFor(session, { viewId: 'stack', layers: [{ layerId: 'a', table: 't', chartKind: 'bar', encodings: { category: 'r', y: 'c', group: 'y' } }], columns: GROUPED.columns });
+    expect(frame['group']).toEqual({ mode: 'shared', basis: 'table', guide: 'merged', scale: 'categorical', domain: ['2023', '2024'] });
+  });
+});

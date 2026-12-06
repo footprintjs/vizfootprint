@@ -36,7 +36,7 @@
  */
 
 import type { ChannelResolution, ResolvedChannel, FrameLayer, ChannelValues } from 'vizfootprint/def';
-import { frameDomains, layerAddress, resolutionFor } from 'vizfootprint/def';
+import { frameDomains, GROUP_CHANNEL, layerAddress, resolutionFor } from 'vizfootprint/def';
 import type { AbsenceDecl } from 'vizfootprint/def';
 import type { ColumnType, Row, TableSilence } from 'vizfootprint/data';
 import { silenceOfDecl, silenceOfNothing, silenceTestOf } from 'vizfootprint/data';
@@ -207,6 +207,13 @@ export interface ViewFrameRequest extends Omit<FrameRequest, 'layers' | 'frame'>
  * bound.view.update({ ...state, ...(Object.keys(frame).length > 0 ? { frame } : {}) });
  * ```
  *
+ * THE GROUP CHANNEL IS THE ONE EXCEPTION: bound, it is folded whether or not
+ * the definition declared anything about it, into the LIST of its groups
+ * (`frameDomains` folds `group` as a list whatever its column's type). A list
+ * draws no axis and takes no margin, and without it a grouped bar or histogram
+ * would order its groups from the rows it is drawing, so a filter would move a
+ * group to another sub-slot and colour.
+ *
  * ONLY WHAT WAS DECLARED IS FOLDED, and this is the point of a second door
  * rather than `frameFor` with one layer. `frameFor` folds every channel a layer
  * binds, declared or not, because layers on one frame need one scale. A view
@@ -231,7 +238,9 @@ export interface ViewFrameRequest extends Omit<FrameRequest, 'layers' | 'frame'>
  */
 export async function viewFrameFor(session: FrameSessionLike, request: ViewFrameRequest): Promise<Readonly<Record<string, ResolvedChannel>>> {
   const declared = request.frame ?? {};
-  const encodings = Object.fromEntries(Object.entries(request.encodings).filter(([channel]) => declared[channel] !== undefined));
+  // the declared axes, and the GROUP channel whenever it is bound: its list (over the table, unless the
+  // definition said otherwise) is what keeps a group in one sub-slot and one colour under a filter
+  const encodings = Object.fromEntries(Object.entries(request.encodings).filter(([channel]) => declared[channel] !== undefined || channel === GROUP_CHANNEL));
   if (Object.keys(encodings).length === 0) return {};
   const self: FrameLayerRef = { layerId: request.viewId, table: request.table, chartKind: request.chartKind, encodings };
   // the view's own address is its id: there is no layer under it to name

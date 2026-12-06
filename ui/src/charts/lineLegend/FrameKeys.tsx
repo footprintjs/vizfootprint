@@ -4,8 +4,16 @@ import { lineColor } from './series.js';
 type LayerKey = { layerId: string; seriesKey?: FrameSeriesKey };
 
 export function frameKeys(layers: readonly LayerKey[], hues: readonly (string | undefined)[]) {
-  const keys = layers.flatMap(({ layerId, seriesKey }, index) =>
-    seriesKey?.names.length ? [{ layerId, ...seriesKey, hue: hues[index] }] : []);
+  const headings = new Set<string>();
+  const keys = layers.flatMap(({ layerId, seriesKey }, index) => {
+    if (!seriesKey?.names.length) return [];
+    // a frame-wide key (a grouped layer's groups) is drawn once, under its own heading
+    if (seriesKey.heading !== undefined) {
+      if (headings.has(seriesKey.heading)) return [];
+      headings.add(seriesKey.heading);
+    }
+    return [{ ...seriesKey, layerId: seriesKey.heading ?? layerId, hue: hues[index] }];
+  });
   if (!keys.length) return null;
   return (
     <div className="vzf-frame-keys">

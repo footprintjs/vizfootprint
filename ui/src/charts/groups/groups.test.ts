@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BinGeom } from '../histogramBins.js';
 import { bandSlots } from './bandSlots.js';
-import { GROUP_DASHES, GROUP_INKS, MAX_GROUPS, dashNote, firstOfEach, groupDash, groupFieldOf, groupInk, groupOf, groupOrder, groupRefusal, groupWords, groupedName, missingGroupNote, readGroups, repeatNote } from './groups.js';
+import { GROUP_DASHES, GROUP_INKS, MAX_GROUPS, dashNote, firstOfEach, groupDash, groupFieldOf, groupInk, groupOf, groupOrder, groupRefusal, groupWords, groupedName, readGroups, repeatNote, unplacedNotes } from './groups.js';
 import { binOverlap, groupedBars, overlaidBins } from './plan.js';
 import { sharedBins, stepPath } from './steps.js';
 
@@ -23,6 +23,7 @@ describe('what a group is: its value, with its type', () => {
     ['zero', 0, '0'],
     ['minus zero, the same value as zero (SameValueZero)', -0, '0'],
     ['a boolean', false, 'false'],
+    ['a bigint', 12n, '12'],
     ['a date, named as the library writes one', JAN, '2024-01-01T00:00:00.000Z'],
     ['another date object at the same instant', new Date(JAN.getTime()), '2024-01-01T00:00:00.000Z'],
   ])('%s is a group', (_case, cell, name) => {
@@ -30,19 +31,30 @@ describe('what a group is: its value, with its type', () => {
   });
 
   it.each([
-    ['an empty string', ''],
-    ['a blank string', '  '],
-    ['null', null],
-    ['undefined', undefined],
-    ['NaN', Number.NaN],
-    ['Infinity', Number.POSITIVE_INFINITY],
-    ['an invalid date', new Date('nope')],
-    ['an object', { name: 'East' }],
-  ])('%s names no group, and is counted', (_case, cell) => {
-    const groups = read(['East', cell]);
-    expect(groupOf(groups, cell)).toBeUndefined();
-    expect(groups.missing).toBe(1);
+    ['null: no value', [null], ['1 bar has no value in "year" and is not drawn.']],
+    ['undefined: no value', [undefined, undefined], ['2 bars have no value in "year" and are not drawn.']],
+    ['an empty string: empty text, a value but none a key can show', [''], ['1 bar has empty text in "year" and is not drawn.']],
+    ['a blank string: empty text', ['  ', '\t'], ['2 bars have empty text in "year" and are not drawn.']],
+    ['NaN, named as it is', [Number.NaN], ['1 bar has a value in "year" that no group can stand for (NaN) and is not drawn.']],
+    ['the infinities and an invalid date, each named once', [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, new Date('nope'), Number.POSITIVE_INFINITY], ['4 bars have a value in "year" that no group can stand for (Infinity, -Infinity and Invalid Date) and are not drawn.']],
+    ['each kind in its own words', [null, '', Number.NaN], ['1 bar has no value in "year" and is not drawn.', '1 bar has empty text in "year" and is not drawn.', '1 bar has a value in "year" that no group can stand for (NaN) and is not drawn.']],
+  ])('%s: never a group, and said in true words', (_case, cells, notes) => {
+    const groups = read(['East', ...cells]);
+    for (const cell of cells) expect(groupOf(groups, cell)).toBeUndefined();
     expect(groups.names).toEqual(['East']);
+    expect(unplacedNotes(groups, ['bar', 'bars'])).toEqual(notes);
+    expect(groupRefusal(groups, 'bar chart')).toBeUndefined();
+  });
+
+  it.each([
+    ['an object', { name: 'East' }, '"year" holds {"name":"East"}, which is not a category — a group value must be text, a number, a boolean or a date.'],
+    ['an array', ['a', 'b'], '"year" holds ["a","b"], which is not a category — a group value must be text, a number, a boolean or a date.'],
+    ['a long object, cut short', { text: 'x'.repeat(60) }, `"year" holds {"text":"${'x'.repeat(31)}…, which is not a category — a group value must be text, a number, a boolean or a date.`],
+  ])('refuses %s: it is not a category, and never said to be missing', (_case, cell, sentence) => {
+    const groups = read(['East', cell, { other: 1 }]);
+    expect(groupOf(groups, cell)).toBeUndefined();
+    expect(unplacedNotes(groups, ['bar', 'bars'])).toEqual([]);
+    expect(groupRefusal(groups, 'bar chart')).toBe(sentence);
   });
 
   it('holds 0 and -0, and two dates at one instant, as one group each', () => {
@@ -52,6 +64,7 @@ describe('what a group is: its value, with its type', () => {
   it.each([
     ['a number and a string', [1, '1'], '"year" holds 1 (a number) and "1" (text), which print alike — a bar chart names each group by how it prints, so the two would read as one. Give the column one type.'],
     ['a boolean and a string', [true, 'true'], '"year" holds true (true or false) and "true" (text), which print alike — a bar chart names each group by how it prints, so the two would read as one. Give the column one type.'],
+    ['a bigint and a number', [1n, 1], '"year" holds 1 (a big integer) and 1 (a number), which print alike — a bar chart names each group by how it prints, so the two would read as one. Give the column one type.'],
     ['a string and a date', ['2024-01-01T00:00:00.000Z', JAN], '"year" holds "2024-01-01T00:00:00.000Z" (text) and 2024-01-01T00:00:00.000Z (a date), which print alike — a bar chart names each group by how it prints, so the two would read as one. Give the column one type.'],
   ])('refuses %s that print alike, never merging them', (_case, cells, sentence) => {
     const groups = read(cells);
@@ -85,6 +98,14 @@ describe('the order groups are drawn in', () => {
 
   it('skips a blank or repeated name in a given order', () => {
     expect(groupOrder(['', 'a', ' ', 'a'], ['b'])).toEqual(['a', 'b']);
+  });
+
+  it.each([
+    ['a group the given order names is not listed again', ['2024'], ['2023', '2024'], ['2024', '2023']],
+    ['two values that print alike across cells are one name', undefined, [1, '1', 2], ['1', '2']],
+    ['a given name and an alike value of another type are one name', ['1'], ['1', 1], ['1']],
+  ])('lists each name once: %s', (_case, given, cells, names) => {
+    expect(groupOrder(given, cells)).toEqual(names);
   });
 
   it('keeps a given group with no rows in its place, and says it has none', () => {
@@ -131,12 +152,8 @@ describe('the limit', () => {
 });
 
 describe('the sentences', () => {
-  it.each([
-    [0, undefined],
-    [1, '1 bar has no value in "year" and is not drawn.'],
-    [3, '3 bars have no value in "year" and are not drawn.'],
-  ])('%i rows with no group', (missing, sentence) => {
-    expect(missingGroupNote(read(['a', ...Array.from({ length: missing }, () => null)]), ['bar', 'bars'])).toBe(sentence);
+  it('says nothing when every row names a group', () => {
+    expect(unplacedNotes(read(['a', 'b']), ['bar', 'bars'])).toEqual([]);
   });
 
   it.each([

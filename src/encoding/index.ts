@@ -82,4 +82,7 @@ export { intervalAddresses, unaddressableIntervalRefusal } from './frame.js';
 // predicate under both (`valueAddresses`). Asked by the SESSION's probe door and by the conformance
 // kit, so a clause that can keep no row is refused by name instead of landing a commit that kept nothing
 export { valueAddresses, unaddressableClause, unaddressableValueRefusal } from './frame.js';
+// what a group value is, and a frame's list of them — the fold and the grouped charts read one owner
+export { GROUP_CHANNEL, groupList, groupValueOf } from './groupValues.js';
+export type { GroupValue } from './groupValues.js';
 export type { AddressedClauseKind, ChannelValues, EffectiveResolution, FrameLayer, FrameNote, ResolvedChannel, ResolvedDomain, UnfoldedDomain } from './frame.js';

@@ -131,13 +131,20 @@ describe.each([
   });
 
   it.each([
-    ['null', null],
-    ['an empty string', ''],
-    ['no cell', undefined],
-  ])('says the rows whose group is %s, and draws none of them', (_what, cell) => {
+    ['null', null, 'no value in "year"'],
+    ['an empty string', '', 'empty text in "year"'],
+    ['no cell', undefined, 'no value in "year"'],
+    ['Infinity', Number.POSITIVE_INFINITY, 'a value in "year" that no group can stand for (Infinity)'],
+  ])('says the rows whose group is %s in true words, and draws none of them', (_what, cell, what) => {
     const { el } = draw([...ROWS, { region: 'West', year: cell, count: 9 }, { region: 'East', year: cell, count: 2 }]);
     expect(bars(el)).toHaveLength(ROWS.length);
-    expect(listed(el).filter((text) => text.endsWith(' — 2 bars have no value in "year" and are not drawn.'))).toHaveLength(1);
+    expect(listed(el).filter((text) => text.endsWith(` — 2 bars have ${what} and are not drawn.`))).toHaveLength(1);
+  });
+
+  it('refuses a group value that is an object, in words, never calling it missing', () => {
+    const { el } = draw([...ROWS, { region: 'West', year: { y: 2024 }, count: 9 }]);
+    expect(bars(el)).toHaveLength(0);
+    expect(el.querySelector('.vzf-chart-refusal')!.textContent).toBe('"year" holds {"y":2024}, which is not a category — a group value must be text, a number, a boolean or a date.');
   });
 
   it('a press on a grouped bar selects its category: a point carries one field', () => {
@@ -363,5 +370,72 @@ describe('grouped bars keep each group\'s hue and sub-slot', () => {
 
   it('keys no frame for a layer refused for alike values', () => {
     expect(barLayer.seriesKey!({ kind: 'bar' }, { rows: [{ region: 'East', year: 1, count: 5 }, { region: 'East', year: '1', count: 9 }], encodings: GROUPED, domain: {}, selection: emptySelection('v'), callbacks: callbacks() })).toBeUndefined();
+  });
+});
+
+/** A bar view on the layered renderer, handed a frame, kept mounted so its rows can be updated. */
+function layeredUpdatable(frame: Readonly<Record<string, ResolvedChannel>>) {
+  const el = document.createElement('div');
+  document.body.append(el);
+  const mounted = layeredRenderer({ layers: { b: { kind: 'bar' } } }).mount(el, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'v', callbacks: callbacks(), layers: { b: callbacks() } });
+  cleanups.push(() => mounted.unmount());
+  const update = (rows: readonly RenderRow[]) => mounted.update({ rows: [], encodings: {}, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 480, height: 320 }, layers: [{ layerId: 'b', table: 't', rows, encodings: GROUPED }], frame } satisfies RenderState);
+  return { el, update };
+}
+
+const JAN_2023 = new Date('2023-01-01T00:00:00.000Z');
+const JAN_2024 = new Date('2024-01-01T00:00:00.000Z');
+
+describe.each([
+  ['number', 'number', [2023, 2024]],
+  ['date', 'date', [JAN_2023, JAN_2024]],
+  ['text', 'string', ['2023', '2024']],
+] as const)('a %s group keeps its hue and sub-slot under a filter', (_kind, type, [first, second]) => {
+  // the library's own fold of the group channel over the whole table: a list, whatever the column's type
+  const frame = frameDomains([{ layerId: 'v', chartKind: 'bar', channels: { group: { type, values: [first, second] } } }]);
+  const both: readonly RenderRow[] = [{ region: 'East', year: first, count: 5 }, { region: 'East', year: second, count: 12 }];
+
+  it.each([
+    ['the plain renderer', updatable],
+    ['a frame layer', layeredUpdatable],
+  ] as const)('through %s: filtered to its second group, that group keeps hue 2 and sub-slot 2', (_door, mount) => {
+    const { el, update } = mount(frame);
+    update(both);
+    const [, before] = drawn(el);
+    update([both[1]!]);
+    expect(drawn(el)).toEqual([before]);
+    expect(before![1]).toBe(GROUP_INKS[1]);
+  });
+});
+
+describe('groups are frame-wide', () => {
+  /** Two grouped bar layers on one frame sharing a category list. */
+  function twoLayers(a: readonly RenderRow[], b: readonly RenderRow[], bEncodings: Readonly<Record<string, string>> = GROUPED) {
+    const el = document.createElement('div');
+    document.body.append(el);
+    const mounted = layeredRenderer({ layers: { a: { kind: 'bar' }, b: { kind: 'bar' } } }).mount(el, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'v', callbacks: callbacks(), layers: { a: callbacks(), b: callbacks() } });
+    cleanups.push(() => mounted.unmount());
+    const frame = { category: { mode: 'shared', basis: 'table', guide: 'merged', scale: 'categorical', domain: ['East', 'West', 'North', 'South'] } } as const;
+    mounted.update({ rows: [], encodings: {}, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 480, height: 320 }, layers: [{ layerId: 'a', table: 't', rows: a, encodings: GROUPED }, { layerId: 'b', table: 't', rows: b, encodings: bEncodings }], frame } satisfies RenderState);
+    return el;
+  }
+
+  it('refuses 1 in one layer and "1" in another, in words naming the layers and both values', () => {
+    const el = twoLayers([{ region: 'East', year: 1, count: 5 }], [{ region: 'South', year: '1', count: 9 }]);
+    expect(bars(el)).toHaveLength(0);
+    expect(el.textContent).toContain('across layers "a" and "b": "year" holds 1 (a number) and "1" (text), which print alike — a frame names each group by how it prints, so the two would read as one. Give the column one type.');
+  });
+
+  it('refuses grouped layers bound to different columns', () => {
+    const el = twoLayers(ROWS, [{ region: 'South', kind: 'x', count: 9 }], { category: 'region', y: 'count', group: 'kind' });
+    expect(bars(el)).toHaveLength(0);
+    expect(el.textContent).toContain('layers "a" and "b" group by different columns ("year" and "kind") — one frame draws one set of groups, one colour each. Bind group to one column on every layer, or give each a frame of its own.');
+  });
+
+  it('lists each group once in the frame\'s key, under the grouped column, however many layers hand it', () => {
+    const el = twoLayers(ROWS, [{ region: 'South', year: '2024', count: 3 }]);
+    const keys = [...el.querySelectorAll('.vzf-frame-keys > div')];
+    expect(keys.map((key) => key.querySelector('strong')!.textContent)).toEqual(['year']);
+    expect([...el.querySelectorAll('.vzf-frame-keys li')].map((li) => li.textContent)).toEqual(['2023', '2024']);
   });
 });

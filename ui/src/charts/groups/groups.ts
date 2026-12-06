@@ -7,10 +7,11 @@
  * adapters' words (`../../contract/layers`) and the frame that hands every
  * layer one order (`../../contract/renderers.tsx`).
  */
-import { cellString, compareSortValues } from 'vizfootprint/data';
+import { cellString } from 'vizfootprint/data';
+import { GROUP_CHANNEL, groupList, groupValueOf } from 'vizfootprint/def';
 
-/** The channel a mark's groups are bound on. */
-export const GROUP_CHANNEL = 'group';
+/** The channel a mark's groups are bound on (the library's one name for it). */
+export { GROUP_CHANNEL };
 
 /**
  * THE MOST GROUPS A CHART DRAWS. One hue per group, and the group palette
@@ -44,13 +45,6 @@ export const GROUP_INKS: readonly string[] = Object.freeze([
  */
 export const GROUP_DASHES: readonly string[] = Object.freeze(['', '6 3', '2 3', '8 3 2 3']);
 
-/** One group value as the chart holds it: its identity (the value with its type), the name it is drawn and said with, and the value itself. */
-interface GroupCell {
-  readonly id: string;
-  readonly name: string;
-  readonly value: unknown;
-}
-
 /** The groups a chart was handed: the bound field, its groups in drawing order, and what it cannot draw. */
 export interface GroupRead {
   readonly field: string;
@@ -62,8 +56,14 @@ export interface GroupRead {
   readonly names: readonly string[];
   /** Names in that order that no row here holds: their sub-slots and outlines stay empty, and the chart's name says so. */
   readonly absent: readonly string[];
-  /** Rows whose group cell holds no value: counted and said, never drawn and never put in a group of their own. */
+  /** Rows whose group cell holds no value (null or undefined): counted and said, never drawn. */
   readonly missing: number;
+  /** Rows whose group cell is empty or blank text: a value, but none a key could show — counted and said as such, never drawn. */
+  readonly empty: number;
+  /** Rows whose group cell is a value no group stands for (NaN, an infinity, an invalid date): counted, and named as they are. */
+  readonly unplaceable: { readonly rows: number; readonly names: readonly string[] };
+  /** The first cell that is no category at all (an object, an array), as written: the chart is refused. */
+  readonly refused?: string;
   /** The first two DIFFERENT values that print alike (`1` and `"1"`), or none: the chart is refused rather than draw them as one group. */
   readonly alike?: readonly [unknown, unknown];
   /** Each group's identity → its name. */
@@ -80,66 +80,39 @@ export function groupFieldOf(encodings: Readonly<Record<string, string>>): strin
 }
 
 /**
- * A GROUP CELL AS A GROUP, or none. A group is its VALUE WITH ITS TYPE —
- * SameValueZero, as a selection compares a row's key (`vizfootprint/data` ·
- * `membershipOf`), and a date by its instant — so `1` and `"1"` are two groups,
- * never one: the id carries the type. Named as the library writes a cell
- * (`cellString`). A non-empty string, a finite number, a boolean or a valid
- * date is a group; anything else (null, an empty string, NaN, an object) names
- * none.
- */
-function groupCell(cell: unknown): GroupCell | undefined {
-  if (typeof cell === 'string') return cell.trim() === '' ? undefined : { id: `s:${cell}`, name: cell, value: cell };
-  // `String(-0)` is "0": SameValueZero holds 0 and -0 as one value, and so does the id
-  if (typeof cell === 'number') return Number.isFinite(cell) ? { id: `n:${String(cell)}`, name: String(cell), value: cell } : undefined;
-  if (typeof cell === 'boolean') return { id: `b:${String(cell)}`, name: String(cell), value: cell };
-  if (cell instanceof Date && !Number.isNaN(cell.getTime())) return { id: `d:${String(cell.getTime())}`, name: cellString(cell), value: cell };
-  return undefined;
-}
-
-/** The distinct groups of a set of cells, by identity, in the order they first appear. */
-function distinctGroups(cells: readonly unknown[]): GroupCell[] {
-  const found = new Map<string, GroupCell>();
-  for (const cell of cells) {
-    const group = groupCell(cell);
-    if (group !== undefined && !found.has(group.id)) found.set(group.id, group);
-  }
-  return [...found.values()];
-}
-
-/** The library's one total order over cells (`compareSortValues`): numbers ascending, then dates ascending, then booleans, then text by code unit. */
-const ASCENDING = { dir: 'asc', absent: 'last' } as const;
-
-/**
  * THE ORDER GROUPS ARE DRAWN IN, one owner — which sub-slot and which hue each
- * group takes. A FULL ORDER GIVEN (the frame's fold of the `group` channel over
- * the unfiltered table, `ChartDomain.groups`) comes first, as given, so a group
- * keeps its sub-slot and its hue across filters, updates and every layer on
- * the frame; then any group the cells hold that it does not name, SORTED by the
- * library's one total order. With no order given, the groups sorted — never
- * the order rows arrive in, so reversing the rows moves nothing. (A sorted
- * order is stable under reordering, not under a filter: a group filtered away
- * gives up its place. Only a given order keeps it, which is why the frame
- * hands one.)
+ * group takes. A FULL ORDER GIVEN (`ChartDomain.groups`: the frame's fold of
+ * the `group` channel over the unfiltered table, a list whatever the column's
+ * type) comes first, as given, so a group keeps its sub-slot and its hue
+ * across filters, updates and every layer on the frame; then any group the
+ * cells hold that it does not name, in the library's one sorted order
+ * (`groupList`). With no order given — a host that passes rows by hand with no
+ * domain — the groups sorted: reversing the rows moves nothing, but a group a
+ * filter removed gives up its place, which is why the host hands a list.
  */
 export function groupOrder(given: readonly string[] | undefined, cells: readonly unknown[]): readonly string[] {
-  const named = (given ?? []).filter((name) => name.trim() !== '');
-  const order = [...new Set(named)];
-  const rest = distinctGroups(cells).filter((group) => !order.includes(group.name));
-  rest.sort((a, b) => compareSortValues(a.value, b.value, ASCENDING));
-  for (const group of rest) if (!order.includes(group.name)) order.push(group.name);
-  return order;
+  const order = [...new Set((given ?? []).filter((name) => name.trim() !== ''))];
+  return [...order, ...groupList(cells).filter((name) => !order.includes(name))];
 }
 
-/** The groups of a set of cells, in drawing order (`groupOrder`), with what cannot be drawn: rows naming none, and values that print alike. */
+/** The groups of a set of cells, in drawing order (`groupOrder`), with what cannot be drawn and why. */
 export function readGroups(field: string, cells: readonly unknown[], given?: readonly string[]): GroupRead {
   const ids = new Map<string, string>();
   const byName = new Map<string, unknown>();
   let missing = 0;
+  let empty = 0;
+  let unplaceable = 0;
+  const unplaced: string[] = [];
+  let refused: string | undefined;
   let alike: readonly [unknown, unknown] | undefined;
   for (const cell of cells) {
-    const group = groupCell(cell);
-    if (group === undefined) missing += 1;
+    const group = groupValueOf(cell);
+    if (group.kind === 'absent') missing += 1;
+    else if (group.kind === 'empty') empty += 1;
+    else if (group.kind === 'unplaceable') {
+      unplaceable += 1;
+      if (!unplaced.includes(group.name)) unplaced.push(group.name);
+    } else if (group.kind === 'refused') refused ??= group.name;
     else if (!ids.has(group.id)) {
       if (alike === undefined && byName.has(group.name)) alike = [byName.get(group.name), group.value];
       ids.set(group.id, group.name);
@@ -147,13 +120,23 @@ export function readGroups(field: string, cells: readonly unknown[], given?: rea
     }
   }
   const names = groupOrder(given, cells);
-  return { field, names, absent: names.filter((name) => !byName.has(name)), missing, ...(alike === undefined ? {} : { alike }), ids };
+  return {
+    field,
+    names,
+    absent: names.filter((name) => !byName.has(name)),
+    missing,
+    empty,
+    unplaceable: { rows: unplaceable, names: unplaced },
+    ...(refused === undefined ? {} : { refused }),
+    ...(alike === undefined ? {} : { alike }),
+    ids,
+  };
 }
 
 /** The group a cell is in, by its identity — `undefined` for a cell naming no group, or one this read does not hold. */
 export function groupOf(read: GroupRead, cell: unknown): string | undefined {
-  const group = groupCell(cell);
-  return group === undefined ? undefined : read.ids.get(group.id);
+  const group = groupValueOf(cell);
+  return group.kind === 'group' ? read.ids.get(group.id) : undefined;
 }
 
 /** Names as a sentence lists them: `2023`, `2023 and 2024`, `2023, 2024 and 2025`. */
@@ -167,30 +150,52 @@ function typedWords(value: unknown): string {
   if (typeof value === 'string') return `"${value}" (text)`;
   if (typeof value === 'number') return `${String(value)} (a number)`;
   if (typeof value === 'boolean') return `${String(value)} (true or false)`;
+  if (typeof value === 'bigint') return `${String(value)} (a big integer)`;
   return `${cellString(value)} (a date)`;
 }
 
+/** The most characters of a refused value a sentence shows. */
+const SHOWN = 40;
+
 /**
- * Why the chart is not drawn, or `undefined` when it can draw its groups. Two
- * reasons, both in words: two different values that PRINT ALIKE (a reader could
- * not tell their bars, colours or key entries apart, so the chart will not
- * draw them as two groups nor merge them into one), and more groups than the
- * palette can tell apart.
+ * Why the chart is not drawn, or `undefined` when it can draw its groups.
+ * Three reasons, each in words: a value that is NO CATEGORY (an object or an
+ * array: there is no group it could name), two different values that PRINT
+ * ALIKE (a reader could not tell their bars, colours or key entries apart, so
+ * the chart will not draw them as two groups nor merge them into one), and
+ * more groups than the palette can tell apart.
  */
 export function groupRefusal(read: GroupRead, chart: string): string | undefined {
-  if (read.alike !== undefined) {
-    const [a, b] = read.alike;
-    return `"${read.field}" holds ${typedWords(a)} and ${typedWords(b)}, which print alike — a ${chart} names each group by how it prints, so the two would read as one. Give the column one type.`;
+  if (read.refused !== undefined) {
+    const shown = read.refused.length > SHOWN ? `${read.refused.slice(0, SHOWN)}…` : read.refused;
+    return `"${read.field}" holds ${shown}, which is not a category — a group value must be text, a number, a boolean or a date.`;
   }
+  const alike = alikeRefusal(read, chart);
+  if (alike !== undefined) return alike;
   if (read.names.length <= MAX_GROUPS) return undefined;
   return `${read.names.length} groups in "${read.field}" — a ${chart} draws at most ${MAX_GROUPS} groups, one colour each. Bind group to a column with at most ${MAX_GROUPS} values, or narrow the rows to ${MAX_GROUPS} of its values.`;
 }
 
-/** The sentence for the rows that name no group, which are not drawn; `undefined` when every row names one. */
-export function missingGroupNote(read: GroupRead, noun: readonly [one: string, many: string]): string | undefined {
-  if (read.missing === 0) return undefined;
-  const subject = read.missing === 1 ? `1 ${noun[0]} has` : `${read.missing} ${noun[1]} have`;
-  return `${subject} no value in "${read.field}" and ${read.missing === 1 ? 'is' : 'are'} not drawn.`;
+/**
+ * THE SENTENCES FOR THE ROWS NO GROUP STANDS FOR, which are not drawn — each
+ * in its own true words, so a present value is never called missing: no value
+ * (null), empty text, and a value no group can stand for, named as it is
+ * (`NaN`, `Infinity`, `Invalid Date`). Empty when every row names a group.
+ */
+export function unplacedNotes(read: GroupRead, noun: readonly [one: string, many: string]): string[] {
+  const rows = (count: number, what: string): string => `${count === 1 ? `1 ${noun[0]} has` : `${count} ${noun[1]} have`} ${what} and ${count === 1 ? 'is' : 'are'} not drawn.`;
+  return [
+    read.missing === 0 ? undefined : rows(read.missing, `no value in "${read.field}"`),
+    read.empty === 0 ? undefined : rows(read.empty, `empty text in "${read.field}"`),
+    read.unplaceable.rows === 0 ? undefined : rows(read.unplaceable.rows, `a value in "${read.field}" that no group can stand for (${groupWords(read.unplaceable.names)})`),
+  ].filter((note): note is string => note !== undefined);
+}
+
+/** Why two values that print alike cannot be drawn as groups, or `undefined` when no two do. Asked per chart, and by a frame across its layers. */
+export function alikeRefusal(read: GroupRead, chart: string): string | undefined {
+  if (read.alike === undefined) return undefined;
+  const [a, b] = read.alike;
+  return `"${read.field}" holds ${typedWords(a)} and ${typedWords(b)}, which print alike — a ${chart} names each group by how it prints, so the two would read as one. Give the column one type.`;
 }
 
 /** The sentence for the groups past the last dash, which are drawn solid; `undefined` when every group has a dash of its own. */
