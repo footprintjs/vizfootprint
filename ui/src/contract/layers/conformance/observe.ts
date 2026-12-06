@@ -2,17 +2,20 @@ import { layeredRenderer } from '../../renderers.js';
 import { emptySelection } from '../../selection.js';
 import { RENDERER_PROTOCOL_VERSION, type ChartEmission, type MountedRenderer, type RenderRow, type RendererCallbacks } from '../../types.js';
 import type { LayerAdapter } from '../types.js';
-import { spyOn, type SpyRecord } from './spy.js';
+import { spyOn, type Deferred, type Spy, type SpyRecord } from './spy.js';
+import { emissionOf, type EmissionRead } from './values.js';
 import type { LayerConformanceCase } from './types.js';
 
-/** When an act was called: while the frame drew the layer, while a pointer hovered its marks, or on a click. */
-export type Phase = 'draw' | 'hover' | 'click';
+/** When an act was called: while the frame drew the layer, while a pointer hovered its marks, on a click, or as it was unmounted. */
+export type Phase = 'draw' | 'hover' | 'click' | 'unmount';
 
-/** One call of an acting verb on the layer's callbacks (emit, navigate, reencodeRequest), and when. */
+/** One call of an acting verb on the layer's callbacks (emit, navigate, reencodeRequest), when, and from what deferred work. */
 export interface Act {
   readonly verb: 'emit' | 'navigate' | 'reencodeRequest';
   readonly phase: Phase;
-  readonly emission?: ChartEmission;
+  readonly emission?: EmissionRead;
+  /** The timer, interval or animation frame it set in that phase which made the act, if one did. */
+  readonly from?: Deferred['what'];
 }
 
 /** How many elements of the layer wear the shared hover owner's attribute. */
@@ -27,16 +30,18 @@ export type Observation =
   | {
       readonly record: SpyRecord;
       readonly acts: readonly Act[];
-      /** The mount's accessible name after the first draw, and after the update. */
-      readonly names: readonly [string | null, string | null];
+      /** The mount's accessible name after the first draw, and after the update (absent when the update failed). */
+      readonly names: readonly [string | null, (string | null)?];
       /** The frame's warning list entries under this layer, after the first draw. */
       readonly listed: readonly string[];
       /** The `<g>`'s text after the first draw. */
       readonly text: string;
-      /** Under the case's hover, then after it cleared. Absent when the case names no hover. */
+      /** Under the case's hover, then after it cleared. Absent when the case names no hover, or the layer failed under it. */
       readonly hover?: readonly [HoverCount, HoverCount];
-      /** The `<g>`'s markup after the update to the next rows, and in a fresh mount of those rows. */
-      readonly markup: readonly [string, string];
+      /** The sentence the layer stands replaced by once a later draw (under the hover, as it cleared, or the update) failed it. */
+      readonly updated?: string;
+      /** The `<g>`'s markup after the update to the next rows, and in a fresh mount of those rows. Absent when the update failed. */
+      readonly markup?: readonly [string, string];
     };
 
 /** The rows the update draws: the case's own, or its rows without their last one. */
@@ -50,6 +55,22 @@ const VIEW = 'conformance';
 async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
   await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/** How many rounds of deferred work one phase runs before it moves on: work that keeps setting more is left pending, and said at unmount. */
+const ROUNDS = 20;
+
+/**
+ * Ends a phase: lets promises and a framework's scheduled work land, then runs
+ * every timer and frame the adapter set (whatever its delay), and again for
+ * what those set, so an act it deferred is seen in the phase that set it up.
+ */
+async function finish(spy: Spy): Promise<void> {
+  for (let round = 0; round < ROUNDS; round += 1) {
+    await settle();
+    if (spy.runDue() === 0) return;
+  }
+  await settle();
 }
 
 /** The element whose `data-layer` is this id: compared as text, so an id needs no escaping. */
@@ -76,18 +97,30 @@ function hoverCount(g: Element): HoverCount {
   return { all: g.querySelectorAll('[data-hovered="all"]').length, some: g.querySelectorAll('[data-hovered="some"]').length };
 }
 
-/** Pointer and focus events on one element, the way a reader hovers it: in, then out. */
+const pointer = (type: string, bubbles: boolean): Event => new MouseEvent(type, { bubbles, cancelable: bubbles });
+const focus = (type: string, bubbles: boolean): Event => new FocusEvent(type, { bubbles });
+
+/** A reader's hover over one element, as a browser fires it: over and enter, a move, focus; then out, leave, blur. */
 function hoverOver(target: Element): void {
-  for (const type of ['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'focusin', 'pointerout', 'pointerleave', 'mouseout', 'mouseleave', 'focusout']) {
-    target.dispatchEvent(new MouseEvent(type, { bubbles: true }));
-  }
+  const events = [
+    pointer('pointerover', true), pointer('pointerenter', false), pointer('mouseover', true), pointer('mouseenter', false),
+    pointer('pointermove', true), pointer('mousemove', true), focus('focusin', true), focus('focus', false),
+    pointer('pointerout', true), pointer('pointerleave', false), pointer('mouseout', true), pointer('mouseleave', false),
+    focus('focusout', true), focus('blur', false),
+  ];
+  for (const event of events) target.dispatchEvent(event);
+}
+
+/** A reader's click on one element, as a browser fires it: down, up, click. */
+function clickOn(target: Element): void {
+  for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) target.dispatchEvent(pointer(type, true));
 }
 
 /** A frame of one layer, the case's, drawn with the spied adapter alone; `push` draws a state. */
-function frameOf(adapter: LayerAdapter, c: LayerConformanceCase, onAct: (act: Omit<Act, 'phase'>) => void) {
+function frameOf(adapter: LayerAdapter, c: LayerConformanceCase, onAct: (act: Omit<Act, 'phase' | 'from'>) => void) {
   const el = document.createElement('div');
   document.body.append(el);
-  const act = (verb: Act['verb']) => (emission?: ChartEmission) => onAct(emission === undefined ? { verb } : { verb, emission });
+  const act = (verb: Act['verb']) => (emission?: ChartEmission) => onAct(verb === 'emit' ? { verb, emission: emissionOf(emission) } : { verb });
   // one bundle for the layer and the view: the frame has only this layer, so whatever speaks is it
   const bundle: RendererCallbacks = { emit: act('emit'), navigate: () => act('navigate')(), reencodeRequest: () => act('reencodeRequest')(), hover: () => {} };
   const mounted: MountedRenderer = layeredRenderer({ layers: { [c.name]: c.spec }, adapters: [adapter] }).mount(el, {
@@ -121,31 +154,37 @@ function frameOf(adapter: LayerAdapter, c: LayerConformanceCase, onAct: (act: Om
 
 /** The `<g>`'s markup in a fresh frame of these rows, or the sentence that frame stands replaced by. */
 function freshMarkup(adapter: LayerAdapter, c: LayerConformanceCase, rows: readonly RenderRow[]): string {
-  const { adapter: spied, record } = spyOn(adapter);
-  const frame = frameOf(spied, c, () => {});
+  const spy = spyOn(adapter);
+  const frame = frameOf(spy.adapter, c, () => {});
   try {
     const failed = frame.push(rows, null);
-    return failed ?? record.g!.innerHTML;
+    return failed ?? spy.record.g!.innerHTML;
   } finally {
     frame.close();
+    spy.stop();
   }
 }
 
 /**
  * ONE CASE, DRAWN THROUGH THE FRAME the library draws every layer with
- * (`layeredRenderer`), alone, and watched: the first draw, the case's hover
- * and its clearing, a pointer over every element, the update to the next
- * rows, a click on every element, and the frame's unmount. A fresh frame of
- * the next rows is drawn beside it, for its markup.
+ * (`layeredRenderer`), alone, and watched, phase by phase: the first draw,
+ * the case's hover and its clearing; a reader's hover over every element;
+ * the update to the next rows; a reader's click on every element; the
+ * frame's unmount. Each phase ends by running what the adapter deferred in
+ * it (`finish`). A fresh frame of the next rows is drawn beside it, for its
+ * markup.
  */
 export async function observe(adapter: LayerAdapter, c: LayerConformanceCase): Promise<Observation> {
-  const { adapter: spied, record } = spyOn(adapter);
+  const spy = spyOn(adapter);
+  const { record } = spy;
   let phase: Phase = 'draw';
   const acts: Act[] = [];
-  const frame = frameOf(spied, c, (one) => acts.push({ ...one, phase }));
+  const frame = frameOf(spy.adapter, c, (one) => acts.push({ ...one, phase, ...(record.running === null ? {} : { from: record.running }) }));
   const { el } = frame;
+  let closed = false;
   try {
     const first = frame.push(c.rows, null);
+    await finish(spy);
     if (first !== undefined) return { failed: first };
     const g = record.g!;
     const nameOf = (): string | null => g.closest('svg')!.getAttribute('aria-label');
@@ -153,28 +192,43 @@ export async function observe(adapter: LayerAdapter, c: LayerConformanceCase): P
     const listed = listedFor(el, c.name);
     const text = g.textContent!;
     let hover: readonly [HoverCount, HoverCount] | undefined;
+    // the sentence a layer that drew stands replaced by once a later draw failed it: it stays failed
+    let lost: string | undefined;
     if (c.hover !== undefined) {
-      // a layer that fails under the hover or as it clears stays failed: the update below says so
-      frame.push(c.rows, c.hover.keys);
+      lost = frame.push(c.rows, c.hover.keys);
+      await finish(spy);
       const during = hoverCount(g);
-      frame.push(c.rows, null);
-      hover = [during, hoverCount(g)];
+      lost ??= frame.push(c.rows, null);
+      await finish(spy);
+      if (lost === undefined) hover = [during, hoverCount(g)];
     }
     phase = 'hover';
-    for (const target of [...g.querySelectorAll('*')]) hoverOver(target);
-    await settle();
+    spy.watch(() => {
+      for (const target of [...g.querySelectorAll('*')]) hoverOver(target);
+    });
+    await finish(spy);
     phase = 'draw';
     const next = nextRowsOf(c);
-    const updated = frame.push(next, null);
-    if (updated !== undefined) return { failed: updated };
-    const markup = g.innerHTML;
-    const nextName = nameOf();
-    phase = 'click';
-    for (const target of [...g.querySelectorAll('*')]) target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    await settle();
-    phase = 'draw';
-    return { record, acts, names: [firstName, nextName], listed, text, ...(hover === undefined ? {} : { hover }), markup: [markup, freshMarkup(adapter, c, next)] };
-  } finally {
+    const updated = lost ?? frame.push(next, null);
+    await finish(spy);
+    let drawn: { readonly markup: string; readonly name: string | null } | undefined;
+    if (updated === undefined) {
+      drawn = { markup: g.innerHTML, name: nameOf() };
+      phase = 'click';
+      spy.watch(() => {
+        for (const target of [...g.querySelectorAll('*')]) clickOn(target);
+      });
+      await finish(spy);
+    }
+    phase = 'unmount';
+    closed = true;
     frame.close();
+    await finish(spy);
+    const seen = { record, acts, listed, text, ...(hover === undefined ? {} : { hover }) };
+    if (drawn === undefined) return { ...seen, names: [firstName], updated: updated! };
+    return { ...seen, names: [firstName, drawn.name], markup: [drawn.markup, freshMarkup(adapter, c, next)] };
+  } finally {
+    if (!closed) frame.close();
+    spy.stop();
   }
 }

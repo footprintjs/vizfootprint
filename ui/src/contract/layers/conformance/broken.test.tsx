@@ -24,6 +24,14 @@
  * | facts unstable / capabilities depend on rows / extent unreadable / a stray kind | a wrong hello or axis | `facts` fails |
  * | its own hover attribute / "all" for a partial hover / a hover left standing | a host hover unseen, overstated or stale | `hover` fails |
  * | writes an attribute, a node or a text outside its `<g>` / leaves nodes or a listener / update ignores the rows | leaks, stale pictures | `lifecycle` fails |
+ * | unmount throws / a timer it set throws         | swallowed by the frame; "no hook threw" | `draws` fails, naming it           |
+ * | emits on pointermove, mousemove, pointerenter, mouseleave or focus | not driven: passed | `callbacks` fails: on a pointer hover |
+ * | emits on a hover from a timer (0 ms, 30 ms, nested) or a frame; from a timer or promise as it drew; from a timer set at unmount | misnamed, or passed | `callbacks` fails, saying what deferred it and when |
+ * | an interval left running / an animation loop never stopped | unseen          | `lifecycle` fails                                 |
+ * | no words, or an unbound channel, or a missing fact, only on the update | `draws` failed, `words` "did not draw" | `words` / `facts` fails, naming the update |
+ * | facts throws only on the update                | —                          | `draws` fails with the frame's sentence           |
+ * | a report, an emission or a console line that throws or cannot be printed | the check threw | the owning step fails in words   |
+ * | a window listener left by a click / a node or attribute written outside its `<g>` on a hover or from a click's timer | "left nothing behind" | `lifecycle` fails |
  */
 import { describe, expect, it } from 'vitest';
 import type { LayerAdapter } from '../types.js';
@@ -42,13 +50,13 @@ describe('an adapter that keeps every law', () => {
     expect(failing(report)).toEqual([]);
     expect(report.ok).toBe(true);
     expect(Object.fromEntries(report.steps.map((step) => [step.step, step.detail]))).toEqual({
-      draws: '2 cases drew, and no hook threw',
-      callbacks: 'on 2 cases, nothing acted while it was drawn or hovered, and a click on every element emitted 3 emissions, each of a kind its facts declare',
+      draws: '2 cases drew, and no hook threw (unmount and the timers and frames it set included)',
+      callbacks: 'on 2 cases, nothing acted while it was drawn, hovered or unmounted, nor from a timer or frame it set then, and a click on every element emitted 3 emissions, each of a kind its facts declare',
       warnings: "on 2 cases, every report was a list of sentences, none went to the console or into its box, and the one case holding a value it cannot draw was said in the frame's list",
       words: 'on 2 cases, its description was words, the same each time, held every word the case asked for, and named its mount',
       facts: 'on 2 cases, its facts were whole and stable, named channels it binds, and claimed the same capabilities without rows',
       hover: 'on one case, the host\'s hover reached the elements the case names through data-hovered, and cleared (not judged: "gap" names no hover)',
-      lifecycle: 'on 2 cases, it drew only inside its <g>, an update drew what a fresh mount draws, and unmount left nothing behind',
+      lifecycle: "on 2 cases, through its hooks, a reader's hover (pointer and mouse over, enter, move, out and leave; focus and blur) and click (down, up, click) on every element, and the timers and animation frames it set in them, it wrote only inside its <g>; an update drew what a fresh mount draws; and unmount left no node in its <g>, no listener on the page and no timer running",
     });
   });
 });
@@ -94,6 +102,43 @@ const BROKEN: readonly { readonly name: string; readonly step: LayerConformanceS
   { name: 'nodes left', step: 'lifecycle', adapter: dots({ unmount: () => {} }), says: 'case "run": unmount left 2 nodes in its <g>' },
   { name: 'a listener left', step: 'lifecycle', adapter: dots({ mount: () => document.addEventListener('keydown', () => {}) }), says: 'unmount left a "keydown" listener on the document' },
   { name: 'an update that ignores the rows', step: 'lifecycle', adapter: dots({ stale: true }), says: 'an update to the next rows drew other markup than a fresh mount of them' },
+  // finding 1: a throw the frame swallows is still the check's
+  { name: 'unmount throws', step: 'draws', adapter: dots({ unmount: (g) => { g.replaceChildren(); boom(); } }), says: 'case "run": the dot adapter\'s unmount threw "boom".' },
+  { name: 'a timer it set throws', step: 'draws', adapter: dots({ mount: () => void setTimeout(boom, 0) }), says: 'case "run": a timer it set threw "boom".' },
+  // finding 2: every event of a reader's hover is a hover
+  ...(['pointermove', 'mousemove', 'pointerenter', 'mouseleave', 'focus'] as const).map((type) => ({
+    name: `emits on ${type}`, step: 'callbacks' as const, adapter: dots({ paint: (g, d) => g.firstElementChild?.addEventListener(type, () => d.callbacks.emit({ rawValue: 1, encoding: { kind: 'point', field: 'x' } })) }), says: 'case "run": it called emit on a pointer hover',
+  })),
+  // finding 3: an act deferred by a timer or a frame is caught, and said as what it was
+  ...([
+    { name: 'a timer at 0 ms', defer: (act: () => void) => void setTimeout(act, 0), from: 'a timer' },
+    { name: 'a timer at 30 ms', defer: (act: () => void) => void setTimeout(act, 30), from: 'a timer' },
+    { name: 'an animation frame', defer: (act: () => void) => void requestAnimationFrame(act), from: 'an animation frame' },
+    { name: 'a timer a timer set', defer: (act: () => void) => void setTimeout(() => setTimeout(act, 5), 5), from: 'a timer' },
+  ]).map(({ name, defer, from }) => ({
+    name: `emits on a hover from ${name}`, step: 'callbacks' as const, adapter: dots({ paint: (g, d) => g.firstElementChild?.addEventListener('pointerover', () => defer(() => d.callbacks.emit({ rawValue: 1, encoding: { kind: 'point', field: 'x' } }))) }), says: `case "run": it called emit from ${from} it set on a pointer hover`,
+  })),
+  { name: 'emits from a timer set as it drew', step: 'callbacks', adapter: dots({ paint: (_g, d) => void setTimeout(() => d.callbacks.emit({ rawValue: 1, encoding: { kind: 'point', field: 'x' } }), 100) }), says: 'it called emit from a timer it set while it was drawn' },
+  { name: 'emits from a promise as it drew', step: 'callbacks', adapter: dots({ paint: (_g, d) => void Promise.resolve().then(() => d.callbacks.emit({ rawValue: 1, encoding: { kind: 'point', field: 'x' } })) }), says: 'it called emit while it was drawn' },
+  { name: 'emits from a timer set as it unmounted', step: 'callbacks', adapter: dots({ unmount: (g) => { g.replaceChildren(); setTimeout(() => g.dispatchEvent(new Event('gone')), 0); } , paint: (g, d) => g.addEventListener('gone', () => d.callbacks.emit({ rawValue: 1, encoding: { kind: 'point', field: 'x' } })) }), says: 'it called emit from a timer it set as it was unmounted' },
+  { name: 'an interval left running', step: 'lifecycle', adapter: dots({ mount: () => void setInterval(() => {}, 1000) }), says: 'case "run": unmount left an interval it set running — clear it at unmount.' },
+  { name: 'an animation loop never stopped', step: 'lifecycle', adapter: dots({ mount: () => { const loop = (): void => void requestAnimationFrame(loop); loop(); } }), says: 'case "run": after unmount, work it set (an animation frame) kept setting more — stop it at unmount.' },
+  // finding 4: words are judged on the update too, and an update the frame refuses for them is theirs
+  { name: 'no words on update', step: 'words', adapter: dots({ describe: (rows) => (rows.length === 3 ? '3 dots' : '') }), says: 'case "run": its describe gave no words on update (for the next rows) — the frame refuses a layer with no sentence for a reader who cannot see it.' },
+  { name: 'an unbound channel on update', step: 'facts', adapter: dots({ facts: (rows) => (rows.length === 2 ? { ...FACTS, channels: { x: 'when', y: 'y' } } : FACTS) }), says: 'case "run": on update (the next rows), facts put its x on channel "when", and the layer binds its x on "x" — name "x".' },
+  // finding 5: what it hands back is read once, guarded
+  { name: 'a report whose reading throws', step: 'warnings', adapter: dots({ report: (c) => { try { c.report(new Proxy([], { get: boom }) as never); } catch { /* the frame reads it too */ } } }), says: 'it reported a list whose reading threw "boom", which is not a list of sentences' },
+  { name: 'an emission that is not one', step: 'callbacks', adapter: dots({ click: (d) => d.callbacks.emit(null as never) }), says: 'it emitted null, which is not an emission' },
+  { name: 'an emission whose reading throws', step: 'callbacks', adapter: dots({ click: (d) => d.callbacks.emit(new Proxy({}, { ownKeys: boom }) as never) }), says: 'it emitted an emission whose reading threw "boom", which is not an emission' },
+  { name: 'a console line of no text', step: 'warnings', adapter: dots({ report: () => console.warn(Object.create(null), 2n) }), says: 'it wrote "{} 2" to the console' },
+  { name: 'a report that cannot be printed', step: 'warnings', adapter: dots({ report: (c) => { try { c.report(new Proxy({}, { get: boom }) as never); } catch { /* the frame reads it too */ } } }), says: 'it reported a value that cannot be read as text, which is not a list of sentences' },
+  { name: 'a missing fact on update', step: 'facts', adapter: dots({ facts: (rows) => (rows.length === 2 ? { ...FACTS, legendInBox: 'no' } : FACTS) }), says: 'case "run": on update (the next rows), facts.legendInBox' },
+  { name: 'an emission with no kind', step: 'callbacks', adapter: dots({ click: (d) => d.callbacks.emit({ rawValue: 1, encoding: null } as never) }), says: 'it emitted {"rawValue":1,"encoding":null}, which is not an emission' },
+  { name: 'facts throws on update', step: 'draws', adapter: dots({ facts: (rows) => (rows.length === 2 ? boom() : FACTS) }), says: 'case "run": layer "run" is not drawn: the dot adapter\'s facts threw "boom".' },
+  // finding 6: a reader's hover and click are watched like its hooks
+  { name: 'a window listener left by a click', step: 'lifecycle', adapter: dots({ click: () => window.addEventListener('resize', () => {}) }), says: 'case "run": unmount left a "resize" listener on the window.' },
+  { name: 'a node outside its <g> on a hover', step: 'lifecycle', adapter: dots({ paint: (g) => g.firstElementChild?.addEventListener('pointerover', () => document.body.append(document.createElement('i'))) }), says: 'case "run": it wrote the content of <body>, outside its <g>.' },
+  { name: 'a write outside its <g> from a click\'s timer', step: 'lifecycle', adapter: dots({ click: () => void setTimeout(() => document.body.setAttribute('data-clicked', 'yes'), 50) }), says: 'it wrote the attribute "data-clicked" of <body>, outside its <g>' },
 ];
 
 describe('a broken adapter fails exactly the step of the law it breaks', () => {

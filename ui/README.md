@@ -1057,8 +1057,10 @@ each violation at the exact step.
 the same for one layer of a frame: it draws a layer adapter through
 `layeredRenderer` on the cases its author gives (rows, bindings, spec and the
 frame's scales) and reports, per law of the layer port, whether every case held
-it, in a sentence, never a throw: it draws (a throw from any hook is the frame's
-sentence), acts only through its callbacks and never while drawing or hovering,
+it, in a sentence, never a throw (its own inputs are read once, guarded): it draws
+(a throw from any hook is a sentence, unmount and the timers it sets included), acts
+only through its callbacks and never while drawing, hovering or unmounting (acts a
+timer or animation frame defers are run and caught),
 warns through the frame's list and says a value it cannot draw, describes itself
 in the words that name its mount, gives whole facts naming channels it binds, wears
 the shared hover owner's look under a host hover, and leaves nothing behind after
