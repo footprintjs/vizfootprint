@@ -6,8 +6,9 @@
  *
  * | case                                                  | today                      | after                                                                   |
  * |-------------------------------------------------------|----------------------------|-------------------------------------------------------------------------|
- * | png, jpeg, webp bytes; svg as bytes or text           | no picture kind            | `<figure>`: `<img alt src="blob:…">` with the declared media type        |
- * | an svg carrying a script                              | no picture kind            | drawn by `<img>` only: no `<svg>`, no `<script>` enters the page         |
+ * | png, jpeg, webp bytes                                 | no picture kind            | `<figure>`: `<img alt draggable=false src="blob:…">`, the media type; revoked at unmount |
+ * | an svg (bytes or text) carrying a script              | no picture kind            | `src` is a `data:image/svg+xml;base64,` URL, never `blob:`; no `<svg>`/`<script>` in the page |
+ * | an svg where no object URL can be made; a large svg   | no picture kind            | still drawn; encoded whole                                               |
  * | the caption                                           | no picture kind            | the source line, then `resource "…" · version … · read …`               |
  * | the box                                               | no picture kind            | exactly the host's size; the image `object-fit: contain` in what is left |
  * | the resource moved since (a real refresh)             | no picture kind            | "the resource has moved since: … was v1, now v2 — remount …"            |
@@ -49,30 +50,63 @@ describe('the picture panel draws a declared resource', () => {
     ['png', { format: 'bytes', via: 'inline', at: PNG }, 'image/png'],
     ['jpeg', { format: 'bytes', via: 'inline', at: JPEG }, 'image/jpeg'],
     ['webp', { format: 'bytes', via: 'inline', at: WEBP }, 'image/webp'],
-    ['svg', { format: 'bytes', via: 'inline', at: new TextEncoder().encode(SVG) }, 'image/svg+xml'],
-    ['svg', { format: 'text', via: 'inline', at: SVG }, 'image/svg+xml'],
-  ] as const)('a %s (%o) is an <img> of an object URL with its media type, its alt and its caption', async (type, resource, mediaType) => {
+  ] as const)('a %s is an <img> of an object URL (blob:) with its media type, its alt and its caption', async (type, resource, mediaType) => {
     const { dashboard, mount } = await openPicture(pictureDef(resource, { ...PICTURE, type }));
     const { el, bound } = mount();
     bound.update(stateOf());
     const image = img(el);
-    expect(image.alt).toBe(PICTURE.alt);
+    expect([image.alt, image.draggable]).toEqual([PICTURE.alt, false]);
     expect(image.getAttribute('src')).toBe('blob:test/1');
     expect(urls.made).toHaveLength(1);
     expect(urls.made[0]!.type).toBe(mediaType);
     // the blob holds exactly the bytes the dashboard handed out
-    const handed = dashboard.resource('micrograph')!;
-    const expected = typeof handed.body === 'string' ? new TextEncoder().encode(handed.body) : handed.body;
-    expect([...(await bytesOf(urls.made[0]!))]).toEqual([...expected]);
+    expect([...(await bytesOf(urls.made[0]!))]).toEqual([...(dashboard.resource('micrograph')!.body as Uint8Array)]);
     const version = dashboard.resources.micrograph!;
     expect([...el.querySelectorAll('figcaption > span')].map((s) => s.textContent)).toEqual([
       PICTURE.source,
       `resource "micrograph" · version ${version.version} · read ${version.retrievedAt}`,
       '',
     ]);
+    expect(el.querySelector('.vzf-chart-refusal')).toBeNull();
+    // an object URL is let go with its panel
+    bound.unmount();
+    expect(urls.revoked).toEqual(['blob:test/1']);
+  });
+
+  it.each([
+    ['bytes', { format: 'bytes', via: 'inline', at: new TextEncoder().encode(SVG) }],
+    ['text', { format: 'text', via: 'inline', at: SVG }],
+  ] as const)('SECURITY: an svg landed as %s is drawn from a data: URL, never a same-origin blob:, so its script cannot run in the page', async (_format, resource) => {
+    const { mount } = await openPicture(pictureDef(resource, { ...PICTURE, type: 'svg' }));
+    const { el, bound } = mount();
+    bound.update(stateOf());
+    const image = img(el);
+    const src = image.getAttribute('src')!;
+    expect(src.startsWith('data:image/svg+xml;base64,')).toBe(true);
+    expect(src).not.toMatch(/^blob:/);
+    expect(urls.create).not.toHaveBeenCalled();
+    // the data: URL carries exactly the file, byte for byte
+    expect(new TextDecoder().decode(Uint8Array.from(atob(src.slice('data:image/svg+xml;base64,'.length)), (c) => c.charCodeAt(0)))).toBe(SVG);
+    expect([image.alt, image.draggable]).toEqual([PICTURE.alt, false]);
     // never markup of its own: an SVG enters the page only as an image
     expect(el.querySelector('svg, script, object, iframe, embed')).toBeNull();
-    expect(el.querySelector('.vzf-chart-refusal')).toBeNull();
+    bound.unmount();
+    expect(urls.revoked).toEqual([]); // a data: URL has nothing to revoke
+  });
+
+  it('an svg needs no object URL, so it still draws where the environment cannot make one', async () => {
+    urls.withdraw();
+    const { mount } = await openPicture(pictureDef({ format: 'text', via: 'inline', at: SVG }, { ...PICTURE, type: 'svg' }));
+    const { el, bound } = mount();
+    bound.update(stateOf());
+    expect(img(el).getAttribute('src')).toMatch(/^data:image\/svg\+xml;base64,/);
+  });
+
+  it('a large svg is encoded whole, past one chunk of the base64 encoder', () => {
+    const big = `<svg xmlns="http://www.w3.org/2000/svg"><desc>${'x'.repeat(100_000)}</desc></svg>`;
+    const { el, bound } = mountPicture({ ...PICTURE, type: 'svg' }, { micrograph: { format: 'text', body: big, version: 'v1', retrievedAt: 't1' } });
+    bound.update(stateOf());
+    expect(atob(img(el).getAttribute('src')!.split(',')[1]!)).toBe(big);
   });
 
   it('fits the box the host gives: the panel is exactly its size, and the image is contained in what the caption leaves', async () => {

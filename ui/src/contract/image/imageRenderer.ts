@@ -7,11 +7,12 @@
  *   1.10), the declaration from the factory option. What it may draw is decided
  *   once at mount (`./plan.ts`); every way it cannot is said in words in the
  *   panel, never left blank.
- * - The image is an `<img>` whose `src` is an object URL (`blob:`) made from the
- *   bytes with the declared media type — an SVG too. An SVG drawn by `<img>`
- *   runs no script and loads nothing, and it is never put into the page as
- *   markup. The URL is made once per mount and revoked when the browser fails
- *   to decode it and at unmount, so no URL outlives its panel.
+ * - The image is an `<img draggable=false>` of an address made from the bytes
+ *   with the declared media type (`./url.ts`): a `data:` URL for an SVG, so its
+ *   script can never run in the page's origin, and an object URL (`blob:`) for a
+ *   raster type. An SVG is never put into the page as markup. The address is
+ *   made once per mount; an object URL is revoked when the browser fails to
+ *   decode it and at unmount, so none outlives its panel.
  * - It fits the box the host gives: the figure is exactly `RenderState.size`,
  *   and the image takes what the caption leaves, with `object-fit: contain` — the
  *   whole picture, its proportions kept, never larger than the box.
@@ -22,6 +23,7 @@ import type { PictureDecl } from 'vizfootprint/def';
 import { RENDERER_PROTOCOL_VERSION, type RendererCapabilities, type Renderer, type RenderResource } from '../types.js';
 import { movedWords, provenanceWords } from './caption.js';
 import { planPicture, undecodedWords } from './plan.js';
+import { pictureUrl, type PictureUrl } from './url.js';
 
 export interface ImageRendererOptions {
   /** The view's picture as the definition declares it, for example `dashboard.def.pictures?.find((p) => p.viewId === 'cell')`. */
@@ -62,15 +64,14 @@ export function imageRenderer(options: ImageRendererOptions): Renderer {
       el.replaceChildren(root);
 
       let refusals: readonly string[] = plan.drawable ? [] : plan.sentences;
-      let url: string | undefined;
+      let address: PictureUrl | undefined;
       if (plan.drawable) {
-        if (typeof URL.createObjectURL !== 'function') refusals = [NO_OBJECT_URL];
-        else url = URL.createObjectURL(new Blob([plan.resource.body as BlobPart], { type: plan.mediaType }));
+        address = pictureUrl(plan.picture.type, plan.resource.body, plan.mediaType);
+        if (address === undefined) refusals = [NO_OBJECT_URL];
       }
       const release = (): void => {
-        if (url === undefined) return;
-        URL.revokeObjectURL(url);
-        url = undefined;
+        address?.release();
+        address = undefined;
       };
 
       let moved: HTMLElement | undefined;
@@ -90,10 +91,11 @@ export function imageRenderer(options: ImageRendererOptions): Renderer {
         box.className = 'vzf-picture-box';
         Object.assign(box.style, { flex: '1 1 auto', minHeight: '0', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' });
         figure.append(box);
-        if (url !== undefined && picture !== undefined) {
+        if (address !== undefined && picture !== undefined) {
           const img = doc.createElement('img');
           img.alt = picture.alt;
           img.decoding = 'async';
+          img.draggable = false;
           Object.assign(img.style, { display: 'block', width: '100%', height: '100%', objectFit: 'contain' });
           img.addEventListener('error', () => {
             if (!live) return; // a load that ends after unmount draws nothing
@@ -102,7 +104,7 @@ export function imageRenderer(options: ImageRendererOptions): Renderer {
             paint();
             sayMoved();
           }, { once: true });
-          img.src = url;
+          img.src = address.src;
           box.append(img);
         } else {
           const words = doc.createElement('div');
