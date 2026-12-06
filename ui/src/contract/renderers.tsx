@@ -151,6 +151,11 @@ export function reactRenderer(spec: ReactRendererSpec): Renderer {
   };
 }
 
+/** The ids hovered only in part (protocol 2.2), when the host pushed any — absent otherwise, so a 2.1 host's draw is unchanged. */
+function partlyOf(state: RenderState): { readonly hoverPartly?: readonly string[] } {
+  return state.hoverPartly === undefined || state.hoverPartly === null ? {} : { hoverPartly: state.hoverPartly };
+}
+
 /** A whole view as one mark's material: its rows, its voice, its own guide, and the scales it was declared (`{}` = its own extents). */
 function viewDraw(state: RenderState, handshake: HostHandshake, domain: ChartDomain): MarkDraw {
   return {
@@ -159,6 +164,7 @@ function viewDraw(state: RenderState, handshake: HostHandshake, domain: ChartDom
     encodings: state.encodings,
     selection: state.selection,
     hover: state.hover,
+    ...partlyOf(state),
     width: state.size.width,
     height: state.size.height,
     callbacks: handshake.callbacks,
@@ -1979,6 +1985,7 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
                   selection,
                   // the frame has ONE hover; each layer's marks read it by their own row ids
                   hover: state.hover,
+                  ...partlyOf(state),
                   width: draw.width,
                   height: draw.height,
                   // the LAYER speaks whenever it has a bundle; with none the view speaks and the address is lost, not the gesture

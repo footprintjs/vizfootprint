@@ -38,7 +38,7 @@
  * every time — which is what lets it be tested without a screen.
  */
 import type { CommitRecord } from 'vizfootprint/log';
-import type { RestorableBookmark, RestorableSaved, ReplayResult, RestoreResult, NewPathResult } from 'vizfootprint/session';
+import type { RestorableBookmark, RestorableSaved, ReplayResult, RestoreResult, NewPathResult, SavedRowsResult } from 'vizfootprint/session';
 import { createSessionView, sessionSource, type SessionLike, type SessionView } from '../../adapter/sessionView.js';
 import { toStory, type StoryOptions, type StoryPost } from '../toStory.js';
 import { formatBytes, type StoryPayload, type StoryDataNote } from './payload.js';
@@ -61,6 +61,8 @@ export interface StoryPageSession extends SessionLike {
   restoreBookmarks(list: readonly RestorableBookmark[]): RestoreResult;
   /** The door "explore from here" walks through, and the one that answers for it. */
   newPathAt(commitId: string, name?: string): NewPathResult;
+  /** The rows a saved selection holds — what a story's linked citation lights on the charts. Absent = its citations link by click only. */
+  savedRows?(savedId: string): Promise<SavedRowsResult>;
 }
 
 /** What the page says about itself above the story — every number of it measured, none written down. */

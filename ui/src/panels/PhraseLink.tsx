@@ -38,6 +38,8 @@ import type { JSX, ReactNode } from 'react';
 import type { ProseRefView } from '../adapter/types.js';
 import { citedWords, phraseCheck } from './phraseCheck.js';
 import type { PointingHandlers } from './pointedRef.js';
+import { bothHandlers } from '../linkedPhrases/useLinkedPhrases.js';
+import type { LinkedPhrase } from '../linkedPhrases/useLinkedPhrases.js';
 
 export interface PhraseLinkProps {
   /** The ref the phrase cites (named `cited`: React keeps `ref` for itself). */
@@ -55,9 +57,11 @@ export interface PhraseLinkProps {
   readonly onSaved?: (savedId: string) => void;
   /** The handlers of the text that keeps the pointing (`usePointedRef`, `./pointedRef.ts`). Never an act and never a seek. */
   readonly pointing?: PointingHandlers;
+  /** The phrase linked to the charts (`../linkedPhrases` · `useLinkedPhrases`): its hover voice, its look and its words. Absent = not linked. */
+  readonly linked?: LinkedPhrase;
 }
 
-export function PhraseLink({ cited, children, words, cursor, describeCommit, onSeek, onBookmark, onSaved, pointing }: PhraseLinkProps): JSX.Element {
+export function PhraseLink({ cited, children, words, cursor, describeCommit, onSeek, onBookmark, onSaved, pointing, linked }: PhraseLinkProps): JSX.Element {
   const look = phraseCheck(cited, words ?? (typeof children === 'string' ? children : undefined));
   const sentence = look.sentence !== undefined ? <span className={look.echo ? 'vzf-phrase-status vzf-sr-only' : 'vzf-phrase-status'}> ({look.sentence})</span> : null;
   const targets = { 'data-ref-commit': cited.commit, 'data-ref-bookmark': cited.bookmark, 'data-ref-saved': cited.saved, 'data-check': look.tone };
@@ -87,7 +91,9 @@ export function PhraseLink({ cited, children, words, cursor, describeCommit, onS
       aria-current={here ? 'true' : undefined}
       title={title}
       onClick={go}
-      {...pointing}
+      {...bothHandlers(pointing, linked?.handlers)}
+      data-hovered={linked?.['data-hovered']}
+      aria-description={linked?.['aria-description']}
     >
       {children}
       {sentence}

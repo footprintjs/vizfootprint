@@ -164,9 +164,14 @@ import type { NoteDecl, ResolvedChannel } from 'vizfootprint/def';
  * passes the layers. Optional, and absent on a view that declares none, so a
  * 2.0 renderer never reads it and a host that pushes none draws byte-identically;
  * the minor stays compatible. A host can tell a renderer that draws notes by
- * the minor it speaks.
+ * the minor it speaks. 2.2 ADDED `RenderState.hoverPartly` — the hovered row
+ * ids that are hovered only IN PART (a row standing for more rows than the
+ * hover holds: an aggregate's group of which a cited selection holds some).
+ * Optional; a 2.1 renderer ignores it and draws those rows unhovered (never as
+ * wholly hovered, because `hover` lists only the whole ids), and a host that
+ * pushes none draws byte-identically. The minor stays compatible.
  */
-export const RENDERER_PROTOCOL_VERSION = '2.1';
+export const RENDERER_PROTOCOL_VERSION = '2.2';
 
 export type { ChartEmission };
 export type { ResolvedChannel };
@@ -598,6 +603,17 @@ export interface RenderState {
    * capability flag.
    */
   readonly hover: readonly string[] | null;
+  /**
+   * Protocol 2.2: the row ids hovered only IN PART, or absent — a row that
+   * stands for more rows than the hover holds (an aggregate's group of which a
+   * cited selection holds some). `hover` lists only the WHOLLY hovered ids, so
+   * a renderer that ignores this (2.1) draws such a row unhovered, never as
+   * wholly hovered. The first-party renderers read it through the hover owner
+   * (`hoverPort`, `../charts/hover`) and draw the mark `some`: dashed, never
+   * solid, and its words say `hovered only in part`. A host fills both from the
+   * dashboard's hover with `renderHoverOn(hover, table)`.
+   */
+  readonly hoverPartly?: readonly string[] | null;
   readonly theme: Readonly<Record<string, string>>;
   readonly size: { readonly width: number; readonly height: number };
   /**

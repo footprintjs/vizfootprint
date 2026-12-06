@@ -47,6 +47,7 @@ import { pathMoveInProgress } from './orderedHistory/pathOrigin/state.js';
 import { landed as recordLanding, side, hydrateNavigation, bookmarkCounter, commitCounter, restoreCommitCounter, savedCounter, undoRows, prepareUndoLanding, rememberLinkLanding } from './orderedHistory/recording.js';
 import { dispatchNativeUndo, takeNativeUndo, type UndoOperation } from './orderedHistory/undo/operation.js';
 import { rowIdOf } from './rowIdentity.js';
+import { readSavedRows, type SavedRowsPlace, type SavedRowsResult } from './savedRows.js';
 import { capturePathEventOverview, pathEventOverview, projectPaths, type OverviewProjection } from './pathEventOverview.js';
 import { listSessionPaths, pathToRewind } from './pathQueries.js';
 import { recordById, replayInput } from '../log/log.js';
@@ -532,6 +533,14 @@ export interface InteractionSession {
   applySaved(name: string, cause: Cause, opts?: ApplySavedOptions): Promise<ApplySavedResult>;
   /** Put saved selections back whole (a host's persistence) — judged, never re-stamped; refused entries named, and any record the store had to re-id said so. */
   restoreSaved(list: readonly RestorableSaved[]): RestoreResult;
+  /**
+   * THE ROWS A SAVED SELECTION HOLDS, for a pointer — a READ (nothing lands):
+   * the default table's rows that pass every condition, by the ids a window
+   * names them by, and how many of them the live selections keep here. A
+   * picture whose rows cannot be read exactly is refused in words, never
+   * answered with fewer rows (`./savedRows.ts`).
+   */
+  savedRows(savedId: string): Promise<SavedRowsResult>;
 
   /**
    * BOOKMARKS — names on moments, beside the log. `bookmarks()` lists the
@@ -3043,9 +3052,22 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   async viewQuery(query: ViewQuery = {}): Promise<ViewQueryResult> {
+    return this.windowOf(query, []);
+  }
+
+  /**
+   * THE ONE WINDOW READ: `viewQuery`'s whole path — whose eyes, the version read
+   * beside the rows and checked after them, the ids a window names rows by, and
+   * what it could not judge — with `also` ANDed onto the clauses that reach.
+   * `viewQuery` asks it with none; `savedRows` with a saved picture's own
+   * conditions, so a picture's rows are read through the door every window is
+   * read through, never a second one.
+   */
+  private async windowOf(query: ViewQuery, also: readonly PredicateClause[]): Promise<ViewQueryResult> {
     const reach = await this.viewClauses(query);
     if (!reach.ok) return reach;
-    const { table, provider, version, sorted, clauses, filters, key } = reach;
+    const { table, provider, version, sorted, clauses, key } = reach;
+    const filters = [...reach.filters, ...also];
     let columns = query.columns;
     if (columns === undefined) {
       // the SAME reading the clauses were judged against (`ViewReach.columns`) — never a second one
@@ -3231,6 +3253,36 @@ class InteractionSessionImpl implements InteractionSession {
     const at = store.list.findIndex((c) => c.id === id);
     if (next === null) store.list.splice(at, 1);
     else store.list[at] = next;
+  }
+
+  async savedRows(savedId: string): Promise<SavedRowsResult> {
+    const table = this.defaultTable;
+    return readSavedRows(savedId, {
+      table,
+      saved: (id) => this.runtime.saved.list.find((c) => c.id === id),
+      holdsView: (viewId) => this.holdsView(viewId),
+      tableFor: (viewId) => this.tableFor(viewId),
+      columns: () => this.effectiveColumnsOf(table),
+      tablesHere: () => this.tablesAt(),
+      relations: () => this.relationsAt(),
+      places: () => this.rowPlaces(),
+      window: (query, also) => this.windowOf(query, also),
+    });
+  }
+
+  /**
+   * Every address that DRAWS rows, with its table and the name a person knows
+   * it by: each view that is not a picture (a picture draws none) and not a
+   * frame (a frame draws through its layers), then each layer.
+   */
+  private rowPlaces(): readonly SavedRowsPlace[] {
+    const out: SavedRowsPlace[] = [];
+    for (const address of addressesOf(this.runtime.views.values())) {
+      if (this.placeOf(address)!.view.picture !== undefined || this.frameOf(address) !== undefined) continue;
+      const label = labelAt(this.runtime.views, address);
+      out.push({ address, table: this.tableFor(address), ...(label !== undefined ? { label } : {}) });
+    }
+    return out;
   }
 
   restoreSaved(list: readonly RestorableSaved[]): RestoreResult {

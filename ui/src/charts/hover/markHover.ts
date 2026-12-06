@@ -9,6 +9,12 @@
  * when every one of its rows is: two rows that share one id are two rows, a row
  * with no id can never be hovered (so its mark stays partly hovered), and an
  * aggregate that counts more rows than it lists says only what its list shows.
+ *
+ * A ROW CAN BE HOVERED IN PART (`HoverPort.partly`): a row that stands for
+ * many rows of another table — an aggregate's group — of which the hover holds
+ * only some (`TableHover.related[].partly`, the session's coverage). It counts
+ * as hovered, and keeps its mark `some`: never "all" unless every row is wholly
+ * hovered.
  */
 import { distinctIds } from './rowIds.js';
 
@@ -28,11 +34,17 @@ export interface HoverPort {
   readonly hovered: ReadonlySet<string> | null;
   /** The outbound verb (`RendererCallbacks.hover`), spoken through `useHoverVoice`. Absent = the chart speaks no hover. */
   readonly say?: (keys: readonly string[] | null) => void;
+  /** Row ids hovered only IN PART (a row standing for more rows than the hover holds); absent = none. */
+  readonly partly?: ReadonlySet<string>;
 }
 
-/** The port for what a renderer was handed: the frame's `hover` and the voice that speaks for this mark. */
-export function hoverPort(keys: readonly string[] | null, say?: (keys: readonly string[] | null) => void): HoverPort {
-  return { hovered: keys === null || keys.length === 0 ? null : new Set(keys), ...(say === undefined ? {} : { say }) };
+/**
+ * The port for what a renderer was handed: the frame's `hover` and the voice that speaks for this mark — and, from a
+ * host that knows it, the ids hovered only in part (absent or empty = none, and the port is the one it always was).
+ */
+export function hoverPort(keys: readonly string[] | null, say?: (keys: readonly string[] | null) => void, partly?: readonly string[] | null): HoverPort {
+  const inPart = partly === undefined || partly === null || partly.length === 0 ? undefined : new Set(partly);
+  return { hovered: keys === null || keys.length === 0 ? null : new Set(keys), ...(say === undefined ? {} : { say }), ...(inPart === undefined ? {} : { partly: inPart }) };
 }
 
 /** One mark's hover: the ids it says, how many of its rows are hovered, and how many rows it has. */
@@ -45,6 +57,8 @@ export interface MarkHover {
   readonly rows: number;
   /** Whether every row was listed. When not, `hovered` is a floor: an unlisted row may be hovered too. */
   readonly listed: boolean;
+  /** Of the hovered rows, those hovered only in part (present only when any are). */
+  readonly partly?: number;
 }
 
 /**
@@ -60,14 +74,20 @@ export function markHover(port: HoverPort | undefined, rowIds: readonly (string 
   const counted = Number.isInteger(rows) && rows >= 0 ? rows : 0;
   const total = Math.max(counted, rowIds.length);
   const set = port?.hovered;
+  const inPart = port?.partly;
   let hovered = 0;
-  if (set !== null && set !== undefined) for (const id of rowIds) if (id !== undefined && set.has(id)) hovered += 1;
-  return { ids, hovered, rows: total, listed: rowIds.length >= total };
+  let partly = 0;
+  for (const id of rowIds) {
+    if (id === undefined) continue;
+    if (inPart?.has(id) === true) partly += 1;
+    else if (set?.has(id) === true) hovered += 1;
+  }
+  return { ids, hovered: hovered + partly, rows: total, listed: rowIds.length >= total, ...(partly > 0 ? { partly } : {}) };
 }
 
-/** Whether every row of the mark is hovered — the one test the look and the words share. */
+/** Whether every row of the mark is WHOLLY hovered — the one test the look and the words share. */
 function allHovered(h: MarkHover): boolean {
-  return h.hovered === h.rows;
+  return h.hovered === h.rows && h.partly === undefined;
 }
 
 /** The class a hovered mark wears, as a suffix (`' vzf-hovered'`), or `''` — the `dimClass` shape. */
@@ -89,15 +109,17 @@ export function hoverAttrs(h: MarkHover): { readonly 'data-hovered'?: 'all' | 's
 /**
  * The words a hovered mark adds to its accessible name and its tooltip:
  * `hovered` for a mark of one row, `all 3 rows hovered`, `2 of 3 rows hovered`,
- * or `at least 2 of 14 rows hovered` when the mark counts rows it did not list —
+ * or `at least 2 of 14 rows hovered` when the mark counts rows it did not list,
+ * and `hovered only in part` / `…, 1 of them only in part` for rows hovered in part —
  * never more rows than are hovered, and never "all" unless every row is.
  * `undefined` when the mark is not hovered, so its name is the one it always had.
  */
 export function hoverWords(h: MarkHover): string | undefined {
   if (h.hovered === 0) return undefined;
-  if (h.rows === 1) return 'hovered';
+  const inPart = h.partly === undefined ? '' : `, ${String(h.partly)} of them only in part`;
+  if (h.rows === 1) return h.partly === undefined ? 'hovered' : 'hovered only in part';
   if (allHovered(h)) return `all ${String(h.rows)} rows hovered`;
-  return `${h.listed ? '' : 'at least '}${String(h.hovered)} of ${String(h.rows)} rows hovered`;
+  return `${h.listed ? '' : 'at least '}${String(h.hovered)} of ${String(h.rows)} rows hovered${inPart}`;
 }
 
 /**
