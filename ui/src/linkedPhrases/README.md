@@ -1,0 +1,55 @@
+# linkedPhrases — words linked to the charts, both ways
+
+Pointing at a phrase lights the marks it is about on every chart, and pointing at marks marks the phrases about them. This is the linked text of Barry and Card's *Visualizing MBTA Data* (2014), the hover-linked text of Idyll and Distill articles, and Vega-Lite's `point` selection on `pointerover` linking views, applied to the words a note or a story already carries. It adds no capture: the links are the refs the record already holds, and the hover is the one the charts already speak (`../charts/hover`).
+
+| file | owns |
+|---|---|
+| `dashboardHover.ts` | the dashboard's ONE hover: the row ids every view is drawn under, and the one door to set them (`createDashboardHover`, `useDashboardHover`) |
+| `savedRows.ts` | the rows each cited saved selection holds, asked of the session (`useSavedRows`, `usePhraseLinking`) and when to ask again (`savedRowsWhen`) |
+| `phraseRows.ts` | what one phrase lights and what it says (`phraseRows`, `filteredWords`, `pointedWords`) |
+| `useLinkedPhrases.ts` | one text's hover voice, look and words (`useLinkedPhrases`) |
+
+## Where the hover is held
+
+Before this folder no first-party host held a hover across a dashboard: each chart took a port (`hoverPort`) from whoever drew it, and nothing shared one, so a chart's hover reached no other view. A host now makes one `DashboardHover` per dashboard and hands it to every chart (`hoverPort(useDashboardHover(hover), hover.set)`, or `RenderState.hover` through the renderer contract) and to every text. The studio's desk holds one and puts it on its projection (`desk.hover`, `desk.setHover`); a story page holds one for both of its lenses and its strip. There is no second hover state.
+
+## The laws
+
+- **What a phrase lights.** A phrase citing a SAVED SELECTION lights the rows the selection holds: the session's read `savedRows(id)` (`src/session/savedRows.ts`), every condition ANDed over the default table, by the ids a window names rows by. A phrase citing a COMMIT or a BOOKMARK lights nothing: a commit is a moment and a bookmark names one, neither is a set of rows, and inventing one would claim what the record does not hold. It stays what it was, a click-to-seek link (a button marked `data-vzf-seek`, its tooltip naming the commit), byte for byte. A DROPPED ref (the record says the selection is not held) stays plain words with its sentence, as before, and lights nothing.
+- **Never fewer rows, silently.** The hover holds every row the selection holds, even the rows the live selections removed: each chart draws what it draws. The removed rows are SAID, in the phrase's description: `3 of 5 rows are filtered out here`, `its one row is filtered out here`, `it holds no rows here`. A read the session refused (a selection it no longer holds, a walk, more than `SAVED_ROWS_LIMIT` rows) lights nothing and says `pointing lights nothing: <the session's sentence>`.
+- **Marked by the one rule.** A phrase is marked when the hover holds any of its rows, by `markHover` (rows counted once per row, string ids, SameValueZero, so `1` is never `'1'`): `data-hovered="all"` only when every row is pointed at, else `some`. The look is the charts' outline, solid for all and dashed for some, and the words say it: `2 of 4 rows of this phrase are pointed at`, `all 4 rows of this phrase are pointed at`, `its one row is pointed at`.
+- **One voice per text.** A text is one voice (`useHoverVoice`), exactly as a chart is: its phrases are its marks. The pointer entering a phrase, or keyboard focus landing on it (the WAI-ARIA rule: what the pointer reveals, focus reveals), sets the hover; leaving or blurring says what still has the pointer or focus in that text, else `null`; a phrase that stops being drawn, or a text that unmounts, takes back the hover it left standing.
+- **Touch.** A touch pointer sets nothing, and nor does the focus its tap lands (the hover owner's rule): on a touch screen the tap is the click, so a tap on a phrase seeks or applies, once, and never also hovers.
+- **Hover is never recorded.** No commit, no act, no cursor move: the hover reaches the charts and the words and nothing else.
+
+## The accessible pattern
+
+The words go in the phrase's `aria-description` (WAI-ARIA 1.3; `aria-details` would point at a separate element, and there is none worth a reader's detour). A screen reader reads the description when the reader reaches the phrase, after its name. Nothing is announced on a pointer move, there is no live region, and focus never moves: a description that changed while the reader was elsewhere is read when they arrive. A phrase with nothing to say has no description at all.
+
+## Example
+
+```tsx
+import { NoteCell, createDashboardHover, hoverPort, savedRowsWhen, useDashboardHover, usePhraseLinking, VizBar } from 'vizfootprint-ui';
+
+const hover = createDashboardHover(); // one per dashboard
+
+function Dashboard({ session, state, note, bars }) {
+  const keys = useDashboardHover(hover);
+  const cited = note.prose.flatMap((p) => (p.refs ?? []).flatMap((r) => (r.saved ? [r.saved] : [])));
+  const linking = usePhraseLinking(hover, session, cited, savedRowsWhen(state)); // an in-process session is the source
+  return (
+    <>
+      <VizBar field="region" data={bars} hover={hoverPort(keys, hover.set)} />
+      <NoteCell note={note} world={world} linkables={linkables} onDescribe={describe} linking={linking} />
+    </>
+  );
+}
+// pointing at "@[coastal]" in the note: the bars holding coastal rows wear the outline, solid or dashed;
+// pointing at a bar: "coastal" wears it too, described "2 of 4 rows of this phrase are pointed at"
+```
+
+## Known limits
+
+- The rows are read from an in-process session (`InteractionSession · savedRows`). A polled source has no endpoint for them yet, so a host on one passes no source and its words link by click only.
+- A saved selection on a layer that reads another table, or holding a walk, lights nothing and says so; a walk is asked again only when applied.
+- The dashboard's own words beside a chart (`desk.words`) are not linked yet; the notes and the story strip are.

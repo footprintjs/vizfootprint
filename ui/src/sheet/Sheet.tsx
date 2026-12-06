@@ -72,6 +72,7 @@ import { createBlockCache, type BlockCache } from './blockCache.js';
 // the clipboard door and the one sentence for a browser that refuses it — a module of
 // its own, so the grid never reaches through the export FORM to put text on a clipboard
 import { clipboardRefusal, writeClipboard } from './clipboard.js';
+import { hoverAttrs, hoverPort, hoverWords, markHover } from '../charts/hover/index.js';
 import type { SheetColumn, SheetData, SheetFindAnswer, SheetFindRequest, SheetWindow } from './types.js';
 
 /** One row's height in pixels — fixed, so a scroll position IS a row index. */
@@ -336,6 +337,11 @@ export interface SheetProps {
   readonly onArrange?: (prop: SheetArrangementProp, value: SheetArrangementValues[SheetArrangementProp]) => void;
   /** The row the session's own clause holds, by its row id — marked, so a person sees which row they picked. */
   readonly selectedRowId?: string;
+  /**
+   * The dashboard's hover (`RenderState.hover`): row ids. A row whose id is in it wears the hover owner's look
+   * (`../charts/hover`) and says `hovered` in its description. A row is one row, so it is all hovered or not at all.
+   */
+  readonly hover?: readonly string[] | null;
   readonly rowHeight?: number;
   /** The OUTER height in pixels, frame included. Leave it out and the sheet measures the box it was given. */
   readonly height?: number;
@@ -350,7 +356,7 @@ export interface SheetProps {
 }
 
 export function Sheet(props: SheetProps): JSX.Element {
-  const { data, viewId, table, columns, readOnly = false, onSelect, selectedRowId, sort, onSort, hidden, order, frozen, onArrange, version, cursor, className } = props;
+  const { data, viewId, table, columns, readOnly = false, onSelect, selectedRowId, hover = null, sort, onSort, hidden, order, frozen, onArrange, version, cursor, className } = props;
   const rowHeight = props.rowHeight ?? SHEET_ROW_HEIGHT;
   const canvasMax = props.canvasMax ?? SHEET_CANVAS_MAX;
 
@@ -948,6 +954,7 @@ export function Sheet(props: SheetProps): JSX.Element {
   const room = Math.floor((canvasHeight - scrollTop) / rowHeight);
   const rows = win?.rows ?? [];
   const rowIds = win?.rowIds ?? [];
+  const hovered = hoverPort(hover);
   const start = win?.start ?? 0;
   const shown = Math.min(rows.length, room);
 
@@ -977,23 +984,28 @@ export function Sheet(props: SheetProps): JSX.Element {
         <div className="vzf-sheet-body" role="rowgroup" ref={bodyRef} style={{ height: bodyHeight }} onScroll={onScroll} data-vzf="sheet-body">
           <div className="vzf-sheet-canvas" role="presentation" style={{ height: canvasHeight }} />
           <div className="vzf-sheet-rows" role="presentation" style={{ top: scrollTop }}>
-            {rows.slice(0, shown).map((row, i) => (
-              <SheetRow
-                key={rowIds[i] ?? String(start + i)}
-                row={row}
-                index={start + i}
-                columns={ordered}
-                numeric={numeric}
-                frozenAt={frozenAt}
-                rowHeight={rowHeight}
-                focusedRow={focus.row === start + i}
-                focusedCol={focus.col}
-                selected={selectedRowId !== undefined && rowIds[i] === selectedRowId}
-                clickable={canSelect}
-                onPick={selectRow}
-                onRefuseEdit={refuseEdit}
-              />
-            ))}
+            {rows.slice(0, shown).map((row, i) => {
+              const h = markHover(hovered, [rowIds[i]]); // the hover owner's one question, for a mark of one row
+              return (
+                <SheetRow
+                  key={rowIds[i] ?? String(start + i)}
+                  row={row}
+                  index={start + i}
+                  columns={ordered}
+                  numeric={numeric}
+                  frozenAt={frozenAt}
+                  rowHeight={rowHeight}
+                  focusedRow={focus.row === start + i}
+                  focusedCol={focus.col}
+                  selected={selectedRowId !== undefined && rowIds[i] === selectedRowId}
+                  hovered={hoverAttrs(h)['data-hovered']}
+                  hoverSaid={hoverWords(h)}
+                  clickable={canSelect}
+                  onPick={selectRow}
+                  onRefuseEdit={refuseEdit}
+                />
+              );
+            })}
           </div>
         </div>
       </div>
@@ -1165,23 +1177,29 @@ interface SheetRowProps {
   readonly focusedRow: boolean;
   readonly focusedCol: number;
   readonly selected: boolean;
+  /** The hover owner's look for this row: `all` when its id is hovered (a row is one row), else absent. */
+  readonly hovered: 'all' | 'some' | undefined;
+  /** The hover owner's words for it (`hovered`), else absent. */
+  readonly hoverSaid: string | undefined;
   readonly clickable: boolean;
   readonly onPick: (row: Row) => void;
   readonly onRefuseEdit: (column: string) => void;
 }
 
 /** One row: plain text nodes, memoized — a scroll re-renders the rows that moved, never the ones that did not. */
-const SheetRow = memo(function SheetRow({ row, index, columns, numeric, frozenAt, rowHeight, focusedRow, focusedCol, selected, clickable, onPick, onRefuseEdit }: SheetRowProps): JSX.Element {
+const SheetRow = memo(function SheetRow({ row, index, columns, numeric, frozenAt, rowHeight, focusedRow, focusedCol, selected, hovered, hoverSaid, clickable, onPick, onRefuseEdit }: SheetRowProps): JSX.Element {
   // the SECOND click of a double-click never selects — the first one already did, exactly as a spreadsheet behaves
   const pick = (event: ReactMouseEvent<HTMLDivElement>): void => {
     if (event.detail <= 1) onPick(row);
   };
   return (
     <div
-      className={`vzf-sheet-row${clickable ? ' vzf-sheet-pickable' : ''}${selected ? ' vzf-sheet-picked' : ''}`}
+      className={`vzf-sheet-row${clickable ? ' vzf-sheet-pickable' : ''}${selected ? ' vzf-sheet-picked' : ''}${hovered === undefined ? '' : ' vzf-hovered'}`}
       role="row"
       aria-rowindex={index + 2}
       aria-selected={selected}
+      data-hovered={hovered}
+      aria-description={hoverSaid}
       style={{ height: rowHeight }}
       data-row={index}
       onClick={clickable ? pick : undefined}

@@ -123,6 +123,8 @@ carries StoryDeck, and a host that never tells a story never loads it.
 | the charts band, the layout presets, drag-to-reorder, the ✎ on every cell | `charts` — the cells themselves |
 | the editor drawer | extra `aside` tabs, if you have an analyst or a debugger |
 | notes, their mentions and their anchors | — |
+| the dashboard's ONE hover (`desk.hover`, `desk.setHover`) — hand it to each chart as `hoverPort(desk.hover, desk.setHover)` | `hover` — only if you share one beyond the desk |
+| notes' phrases linked to the charts, both ways | `savedRows` — your session (`session.savedRows`); without it the words link by click only |
 | the commit log and the branch map | — |
 | the fork toast and the paths modal | — |
 | the silences panel | `silences` — the groups, and what your vocabulary means |

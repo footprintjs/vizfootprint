@@ -23,6 +23,8 @@ import { StoryPage } from 'vizfootprint-studio/story';   // the story-shaped pag
 />
 ```
 
+A session that reads a saved selection's rows (`StoryPageSession.savedRows`, optional — a real session has it) lets the story page link the strip's citations of saved selections to the charts; see `studio/src/story/README.md`.
+
 ## Why it is a BUILD and not a button in the cockpit
 
 Everything in a `DashboardDef` is data **except the analyses, which are code with a `run()`**. A page

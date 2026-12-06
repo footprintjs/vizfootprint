@@ -93,9 +93,19 @@ Through the renderer contract the renderers build the port themselves from
 line reads a row's id from `idField` (default `'id'`), and a bar or a bin reads
 its listed ids from `rowIdsField` (default `'rowIds'`).
 
+## Beyond the charts
+
+The table and the words ask the same rule. The `Sheet` takes `hover` and a row
+whose id is in it wears the look and says `hovered` in its description (a row
+is one row, so it is all or nothing). A text whose phrases cite saved
+selections is one voice too (`../../linkedPhrases`): a phrase is a mark whose
+rows are the rows its selection holds, so a phrase sets the hover on pointer
+and focus, says nothing on touch, and is marked `all` or `some` by
+`markHover`.
+
 ## Known limits
 
-- The box plot, heatmap, table, map and network do not use this folder yet. The
+- The box plot, heatmap, map and network do not use this folder yet. The
   network's own hover brightens a node's neighbourhood inside the chart and
   speaks nothing; it is a different rule (which nodes stay bright), not a copy
   of this one.

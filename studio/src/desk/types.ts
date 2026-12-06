@@ -27,10 +27,13 @@ import type {
   CockpitMenuItem,
   CockpitReport,
   ColumnView,
+  DashboardHover,
   FitView,
+  HoverKeys,
   ProseStatusView,
   RenderSelection,
   SessionView,
+  SavedRowsSource,
   SessionViewState,
   SheetColumn,
   SheetData,
@@ -106,6 +109,15 @@ export interface DeskProjection {
   savePicture(name: string, what?: { readonly viewId: string }): void;
   /** The words a commit anchor shows on hover — the same sentence everywhere. */
   describeCommit(commitId: string): string | undefined;
+  /**
+   * THE DASHBOARD'S ONE HOVER — the row ids every view is drawn under. Hand it
+   * to each chart with its door, `hoverPort(desk.hover, desk.setHover)`, so a
+   * chart, a note's linked phrase and the story strip all read and set the same
+   * hover. Ephemeral: it is never recorded and never an act.
+   */
+  readonly hover: HoverKeys;
+  /** Set the dashboard's hover — what a chart's or a phrase's voice says. */
+  setHover(keys: HoverKeys): void;
 }
 
 // ── what the host hands the desk ───────────────────────────────────────────
@@ -262,6 +274,19 @@ export interface DeskProps {
    */
   readonly view: SessionView | (() => SessionView);
   readonly charts: DeskCharts;
+  /**
+   * The dashboard's hover, when the host shares one beyond this desk (a story
+   * page hands the same one to its story lens). Omitted = the desk holds its own.
+   */
+  readonly hover?: DashboardHover;
+  /**
+   * Where a saved selection's rows are read — the host's session satisfies it
+   * as it is (`session.savedRows`). Given one, a note's phrase citing a saved
+   * selection lights its rows on the charts while pointed at or focused, and is
+   * marked when the charts point at any of them. Omitted = the words link by
+   * click only, as before.
+   */
+  readonly savedRows?: SavedRowsSource;
   /** The landing page. Given one, the desk shows it and mounts nothing else until the reader goes in. */
   readonly front?: (enter: () => void) => ReactNode;
   /**

@@ -23,6 +23,7 @@ import {
   TimeTravelBar,
   VizCockpit,
   bookmarkTarget,
+  createDashboardHover,
   currentBookmarkIndex,
   orderedBookmarks,
   useSessionView,
@@ -36,6 +37,7 @@ import { ChartEditor } from 'vizfootprint-ui/editor';
 import { JumpBox } from './JumpBox.js';
 import { WindowReadout } from './WindowReadout.js';
 import { DashboardSummary } from './prose.js';
+import { useDeskLinking } from './linking.js';
 import { useNoteCells } from './notes.js';
 import { useDeskProjection } from './projection.js';
 import { DataPanel } from './panels/DataPanel.js';
@@ -103,8 +105,11 @@ function DeskBody(props: DeskProps): ReactNode {
     openAside(EDIT_TAB);
   };
 
-  const { desk, notice, anchors } = useDeskProjection({ view, state, readOnly, acts: { openAside, editChart } });
-  const notes = useNoteCells({ state, view, readOnly, by: 'you', anchors });
+  // the dashboard's ONE hover: the host's when it shares one, else the desk's own, for the desk's life
+  const [hover] = useState(() => props.hover ?? createDashboardHover());
+  const { desk, notice, anchors } = useDeskProjection({ view, state, readOnly, acts: { openAside, editChart }, hover });
+  const linking = useDeskLinking({ hover, source: props.savedRows, state });
+  const notes = useNoteCells({ state, view, readOnly, by: 'you', anchors, linking });
 
   // Called ONCE, unconditionally, from this body — so a host may (and for a real
   // table should) memoize its arithmetic with hooks inside it.

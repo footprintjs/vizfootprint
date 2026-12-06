@@ -37,9 +37,9 @@
  * `explore` are the host's too. A page component that guessed at either would
  * be guessing about the one thing the host actually knows.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useSessionView } from 'vizfootprint-ui';
+import { createDashboardHover, savedRowsWhen, usePhraseLinking, useSessionView, type DashboardHover, type SavedRowsSource } from 'vizfootprint-ui';
 import type { StoryOptions, StoryBookmark } from 'vizfootprint-ui/story';
 import { bootStory, frontMatterLine, type PageLens, type StoryBoot, type StoryFront, type StoryPageOpen } from 'vizfootprint-ui/story/page';
 import { readStoryPayload } from 'vizfootprint-ui/story/payload';
@@ -59,6 +59,13 @@ export type StoryLensName = 'story' | 'explore';
 export interface StoryLens extends PageLens {
   /** Which named path the reader is standing on — `null` before any act, and the author's until they open a door. */
   readonly path: string | null;
+  /**
+   * The page's ONE dashboard hover. Hand it to the charts (`hoverPort(useDashboardHover(lens.hover), lens.hover.set)`,
+   * or a desk's `hover` prop): the story strip's citations of saved selections light and read the same hover.
+   */
+  readonly hover: DashboardHover;
+  /** Where a saved selection's rows are read (the page's session, when it reads them) — a desk's `savedRows` prop. */
+  readonly savedRows?: SavedRowsSource;
 }
 
 export interface StoryPageProps<Data = unknown> {
@@ -137,7 +144,13 @@ function StoryPageDesk({ boot, figure, explore, dwellMs }: StoryPageDeskProps): 
   const state = useSessionView(view);
   const [lens, setLens] = useState<StoryLensName>('story');
   const [refusal, setRefusal] = useState<string | null>(null);
-  const lensProps: StoryLens = { view, session, path: state.paths.current };
+  // the page's ONE hover, for both lenses and the strip; the rows a cited saved selection holds, read from the session
+  // (a session that cannot read them leaves every citation unread: it lights nothing and links by click only)
+  const [hover] = useState(createDashboardHover);
+  const savedRows = useMemo<SavedRowsSource | undefined>(() => (session.savedRows === undefined ? undefined : { savedRows: (id) => session.savedRows!(id) }), [session]);
+  const lensProps: StoryLens = { view, session, path: state.paths.current, hover, ...(savedRows === undefined ? {} : { savedRows }) };
+  const cited = post.sections.flatMap((s) => (s.refs ?? []).flatMap((r) => (r.saved === undefined ? [] : [r.saved])));
+  const linking = usePhraseLinking(hover, savedRows, cited, savedRowsWhen(state));
 
   /**
    * The door. ONE act — a new named path at the moment the beat names — and the
@@ -172,7 +185,7 @@ function StoryPageDesk({ boot, figure, explore, dwellMs }: StoryPageDeskProps): 
     <>
       <StoryFrontMatter front={front} title={post.meta.title} lens={lens} onLens={setLens} path={state.paths.current} refusal={refusal} />
       {lens === 'story' ? (
-        <StoryStage post={post} session={view} beatDoor={beatDoor} {...(dwellMs === undefined ? {} : { dwellMs })}>
+        <StoryStage post={post} session={view} beatDoor={beatDoor} linking={linking} {...(dwellMs === undefined ? {} : { dwellMs })}>
           {figure(lensProps)}
         </StoryStage>
       ) : (

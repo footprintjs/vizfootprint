@@ -3120,3 +3120,20 @@
 :where(.vzf) .vzf-frame-keys ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; padding: 0; margin: 0; }
 :where(.vzf) .vzf-frame-keys :is(li, button) > span { display: inline-block; width: 0.65em; height: 0.65em; margin-right: 0.35em; }
 :where(.vzf) .vzf-frame-keys .vzf-key-stroke { margin-right: 0.35em; vertical-align: middle; }
+
+/* ── LINKED PHRASES and the sheet's rows (`linkedPhrases`, `charts/hover`): the same hover look as a mark ──
+   A phrase citing a saved selection (in a note, or in a story's citation strip), and a sheet row, wear the hover owner's outline when the dashboard's
+   hover holds their rows: solid when all of them, dashed when only some. A sheet row draws it inside
+   itself, so the rows above and below do not clip it. */
+:where(.vzf) .vzf-phrase[data-hovered],
+:where(.vzf) .vzf-story-cite[data-hovered] {
+  outline: 2px solid var(--vzf-ink);
+  outline-offset: 1px;
+}
+:where(.vzf) .vzf-phrase[data-hovered='some'],
+:where(.vzf) .vzf-story-cite[data-hovered='some'] {
+  outline-style: dashed;
+}
+:where(.vzf) .vzf-sheet-row.vzf-hovered {
+  outline-offset: -2px;
+}

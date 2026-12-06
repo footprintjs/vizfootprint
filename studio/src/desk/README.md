@@ -7,7 +7,8 @@ map of the files, for whoever is about to change one.
 |---|---|
 | `types.ts` | THE CONTRACT — `DeskProps`, `DeskProjection`, `DeskChart`, and the law they encode. Read this first; every other file here is an implementation of a line in it. |
 | `Desk.tsx` | the shell: the session's lifetime, the top strip, the band, the aside, the menu, the reports, present mode. The only file that knows the whole. |
-| `projection.tsx` | the session → `DeskProjection`. Every field is a projection or an act; nothing here re-derives a fact from the log. |
+| `projection.tsx` | the session → `DeskProjection`. Every field is a projection or an act, except the dashboard's hover (`hover`, `setHover`), which is neither because it is never recorded; nothing here re-derives a fact from the log. |
+| `linking.ts` | which saved selections the notes cite, handed to the library's `usePhraseLinking` with the desk's hover, so a note's phrase and the charts light each other. |
 | `prose.tsx` | the words plane, drawn: a view's slots with their author and staleness, the dashboard summary, the drafts. |
 | `notes.tsx` | the Text tool: notes as cells, opened-not-committed. |
 | `figure.tsx` | the pinned figure — `pickFigureCells`, its refusal sentence, `FigureGrid`, `DeskFigure`. Shared by the Story tab and the story page. |
