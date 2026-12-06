@@ -882,6 +882,7 @@ picture that would be drawn a lie, not one that would merely be empty:
 | the stack | the reason |
 |---|---|
 | a kind that owns its own frame (map, network, heatmap, table) | a frame draws the 2D marks; the others are frames |
+| a kind no adapter in a passed `adapters` list draws | the frame draws with the list it was given ([layers/](layers/README.md)); a library kind left out is told to pass its adapter |
 | a run over bands (a line whose x column is a date or a number, over a bar) | *layer "b" draws its x as a run — column "when" is a date — over layer "a"'s bands; a line over bands must bind a category to x, or take a frame of its own.* A line whose x column IS a category is a band and draws; a histogram is a run by its mark (its bins sit on a number) |
 | a point on a band (a point whose x column is a category) | classified as a band — that is the column's fact — and refused because `VizScatter` draws no band in this version |
 | two band layers with no category list folded | each would order its slots by its own rows, so "Formal" would be two different slots — two band LINES included |
@@ -1623,7 +1624,8 @@ The reference and label leave pointer and keyboard controls available.
 
 | Files | Responsibility |
 | --- | --- |
-| [markDraw.ts](markDraw.ts), [barMark.tsx](barMark.tsx), [histogramMark.tsx](histogramMark.tsx), [rowValues.ts](rowValues.ts) | The mark drawing contract, its bar and histogram implementations, and the row values those marks read. |
+| [markDraw.ts](markDraw.ts), [barMark.tsx](barMark.tsx), [histogramMark.tsx](histogramMark.tsx), [pointMark.tsx](pointMark.tsx), [lineMark.tsx](lineMark.tsx), [boxPlotMark.tsx](boxPlotMark.tsx), [rowValues.ts](rowValues.ts) | The mark drawing contract, its five implementations, and the row values those marks read. |
+| [layers/](layers/README.md) | The layer port: each mark kind of a frame as an adapter (`LayerAdapter`), the library's five on it (`defaultLayerAdapters`), and the one React bridge. A frame draws with `layeredRenderer({ adapters })`. |
 | [selection.ts](selection.ts), [yTarget.ts](yTarget.ts) | How selections reach a view, and when a declared y target can be drawn. |
 | [arrangement/guard.ts](arrangement/guard.ts), [arrangement/tableSort.ts](arrangement/tableSort.ts) | Checking renderer support for a recorded arrangement and communicating the table sort it can apply. See the [arrangement guide](arrangement/README.md). |
 
