@@ -88,7 +88,7 @@ import { withYTarget } from '../primitives/yTarget.js';
 import { targetScaleRefusal } from './yTarget.js';
 import { ViewWarnings } from '../charts/frameWarnings/WarningList.js';
 import type { WarningPlacement, WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
-import { VizFrame, COUNT_KINDS, isFrameChartKind, type FrameAxis, type FrameChartKind } from '../charts/VizFrame.js';
+import { VizFrame, COUNT_KINDS, FRAME_PADS, framePlotBox, isFrameChartKind, type FrameAxis, type FrameChartKind } from '../charts/VizFrame.js';
 import { VizScatter, type VizScatterProps } from '../charts/VizScatter.js';
 import { VizLine, type VizLineProps } from '../charts/VizLine.js';
 import { VizMap, type GeoFeatureCollection } from '../charts/VizMap.js';
@@ -187,7 +187,8 @@ function viewDraw(state: RenderState, handshake: HostHandshake, domain: ChartDom
 function plainView(state: RenderState, handshake: HostHandshake, kind: FrameChartKind, mark: (draw: MarkDraw) => JSX.Element, placement?: WarningPlacement): JSX.Element {
   // the view's warnings go to the one collection, like a frame's: never drawn over its plot or axes
   const collected = (domain: ChartDomain): JSX.Element => (
-    <ViewWarnings viewId={handshake.viewId} width={state.size.width} height={state.size.height} placement={placement}>
+    <ViewWarnings viewId={handshake.viewId} width={state.size.width} height={state.size.height} placement={placement}
+      plot={framePlotBox(FRAME_PADS[kind], state.size.width, state.size.height)}>
       {mark(viewDraw(state, handshake, domain))}
     </ViewWarnings>
   );

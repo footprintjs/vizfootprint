@@ -42,6 +42,7 @@
  * and emitted through the one documented numeric-tuple cast.
  */
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
+import { MarginNotes, useNoteMargin } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
@@ -50,7 +51,6 @@ import type { RenderSelection } from '../contract/types.js';
 import { selfSelectedInterval } from '../contract/selection.js';
 import { pointerValue, dateOfEpoch, domainOr, countSpan, linearScale, scaleFor, excludedNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
 import { edgePos, edgeLabel, toGeoms, type BinGeom, type HistogramBinDatum } from './histogramBins.js';
-import { NoteLines } from '../primitives/NoteLines.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { keyActivates } from '../primitives/pointSelect.js';
@@ -117,6 +117,9 @@ export interface VizHistogramProps {
 export const PAD = { l: 30, r: 30, t: 20, b: 48 };
 
 export function VizHistogram(props: VizHistogramProps): JSX.Element {
+  // the top margin grows only when this chart draws more than one note line itself (`useNoteMargin`)
+  const margin = useNoteMargin();
+  const top = PAD.t + margin.room;
   const frameFormat = useFrameYFormat();
   const {
     viewId = 'histogram',
@@ -168,8 +171,9 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     { channel: 'x', given: props.domain?.x, values: geoms.map((g) => [g.p0, g.p1] as const), noun: ['bin', 'bins'], undeclared: true, ...(xKind === undefined ? {} : { kind: xKind }), ...(dated ? { format: dateOfEpoch } : {}) },
     { channel: 'y', given: props.domain?.y, values: geoms.map((g) => g.count), count: true, noun: ['bin', 'bins'], undeclared: true },
   ];
-  const { outside, report } = useMarkWarnings(outsideAxes);
-  const plot = height - PAD.t - PAD.b;
+  const { excluded: unheld, outside, groups, report } = useMarkWarnings(outsideAxes, { excluded });
+  margin.fit(groups);
+  const plot = height - top - PAD.b;
   const plotBottom = height - PAD.b;
   const countHeight = linearScale(0, max, 0, plot);
   const y = (count: number) => plotBottom - countHeight(count);
@@ -262,7 +266,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         className={`vzf-chart vzf-histogram${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + excludedNote(excluded) + named.map((note) => ` — ${note}`).join('') + target.words}
+        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + excludedNote(unheld) + named.map((note) => ` — ${note}`).join('') + target.words}
         {...handlers}
       >
         {/* baseline */}
@@ -302,7 +306,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
               <rect
                 className="vzf-hist-hit"
                 x={px0}
-                y={PAD.t}
+                y={top}
                 width={Math.max(1, px1 - px0)}
                 height={plot}
                 role="button"
@@ -327,18 +331,12 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
           </g>
         ))}
         {/* brush */}
-        <BrushOverlay brush={brush} y={PAD.t} height={plot} />
+        <BrushOverlay brush={brush} y={top} height={plot} />
         {/* the interactive x axis label — the re-encode affordance */}
         {axes && <AxisLabel x={(PAD.l + width - PAD.r) / 2} y={height - 8} text={label} channel="x" onOpen={openPicker} />}
-        {/* the words for what a transform could not place, IN THE PICTURE (`excludedNote` already
-            carries it into the accessible name for a screen reader) */}
-        {excluded > 0 && (
-          <text className="vzf-excluded-note" x={width - PAD.r} y={PAD.t - 6} textAnchor="end">
-            {excludedNote(excluded).replace(/^ — /, '')}
-          </text>
-        )}
-        {/* on the line under the excluded note where there is one: the two would be written across each other */}
-        <NoteLines className="vzf-outside-note" notes={outside} x={PAD.l} y={PAD.t - 6 + (excluded > 0 ? 11 : 0)} />
+        {/* the notes no warning collection holds (static markup, or this chart used by itself): one stack
+            in the top margin, never inside the plot or over an axis label. The accessible name carries the same. */}
+        <MarginNotes groups={groups} x={PAD.l} y={PAD.t - 6} />
         {target.mark}
         {report}
       </svg>

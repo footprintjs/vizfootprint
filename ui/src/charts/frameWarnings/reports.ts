@@ -29,8 +29,12 @@ export function useWarningReports() {
   return { reports, publish };
 }
 
-/** Group by the original bounds and sentence in layer order. Normalized axes can share a sentence. */
-export function warningsInOrder(layers: readonly { layerId: string }[], reports: Reports): Note[] {
+/**
+ * Group by the original bounds and sentence in layer order. Normalized axes can share a sentence.
+ * `own` are the frame's own sentences (a zero guide it was asked for on its merged axis): they belong
+ * to no layer, so they come first and name none.
+ */
+export function warningsInOrder(layers: readonly { layerId: string }[], reports: Reports, own: readonly string[] = []): Note[] {
   const byLayer = new Map<string, Warning[]>();
   for (const { layer, warnings } of reports.values()) {
     const list = byLayer.get(layer);
@@ -51,8 +55,9 @@ export function warningsInOrder(layers: readonly { layerId: string }[], reports:
       }
     }
   }
-  return Array.from(groups.values(), ({ warning, layers }) => ({
+  const frame: Note[] = own.map(text => ({ key: `frame:${text}`, text, layers: new Set<string>() }));
+  return [...frame, ...Array.from(groups.values(), ({ warning, layers }) => ({
     key: warning.key, layers,
     text: ambiguous.has(warning.text) ? `${warning.text} (given [${warning.span}])` : warning.text,
-  }));
+  }))];
 }

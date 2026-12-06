@@ -41,8 +41,9 @@ import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
 import { selfSelectedCell } from '../contract/selection.js';
-import { EMPTY_FILL, epochOf, dayOf, dateOfEpoch, rampStep, SEQ_RAMP_STEPS, domainOr, scaleFor, placeable, excludedNote, outsideNotes, type ChartDomain } from '../primitives/scales.js';
-import { NoteLines } from '../primitives/NoteLines.js';
+import { EMPTY_FILL, epochOf, dayOf, dateOfEpoch, rampStep, SEQ_RAMP_STEPS, domainOr, scaleFor, placeable, excludedNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
+import { useMarkWarnings } from './frameWarnings/markWarnings.js';
+import { MarginNotes, useNoteMargin } from './frameWarnings/MarginNotes.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { keyActivates } from '../primitives/pointSelect.js';
 import { slotPress } from '../primitives/slotValues.js';
@@ -175,6 +176,9 @@ function yCompat(channel: string, column: ColumnView): Compatibility {
 }
 
 export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
+  // the top margin grows only when this chart draws more than one note line itself (`useNoteMargin`)
+  const margin = useNoteMargin();
+  const top = PAD.t + margin.room;
   const {
     viewId = 'heatmap',
     data,
@@ -233,19 +237,21 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   const [d0, d1] = domainOr(props.domain?.x, cols.length > 0 ? [cols[0]!.p0, cols[cols.length - 1]!.p1] : xKind === 'log' ? [0, 0] : [0, 1], xKind);
   // …and the words for a column outside the span it was GIVEN (`outsideNotes`, the one owner): one that
   // starts before the span or ends after it is drawn at its true place, past the plot's edge
-  const outside = outsideNotes([
+  const outsideAxes: OutsideAsk[] = [
     { channel: 'x', given: props.domain?.x, values: cols.map((c) => [c.p0, c.p1] as const), noun: ['column', 'columns'], undeclared: true, ...(xKind === undefined ? {} : { kind: xKind }), ...(cols.length > 0 && typeof cols[0]!.x0 === 'string' ? { format: dateOfEpoch } : {}) },
-  ]);
+  ];
   const axes = props.axes ?? true;
   const { padL, maxChars } = labelGutter(width);
   const x = scaleFor(xKind)(d0, d1, padL, width - PAD.r);
   const plotBottom = height - PAD.b;
-  const plotH = plotBottom - PAD.t;
+  const plotH = plotBottom - top;
   const rowH = rows.length > 0 ? plotH / rows.length : plotH;
-  const rowY = (label: string): number => PAD.t + rows.indexOf(label) * rowH;
+  const rowY = (label: string): number => top + rows.indexOf(label) * rowH;
 
   // the input cells whose bucket the transform could not place: the marks not drawn
   const excluded = excludedCols.size === 0 ? 0 : data.filter((c) => excludedCols.has(`${c.x0}`)).length;
+  const { excluded: unheld, outside, groups, report } = useMarkWarnings(outsideAxes, { excluded });
+  margin.fit(groups);
 
   const counts = new Map(data.map((c) => [`${c.x0}|${c.y}`, c.count]));
   const max = Math.max(0, ...data.map((c) => c.count));
@@ -307,7 +313,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
         className={`vzf-chart vzf-heatmap${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={(props.ariaLabel ?? `${countLabel} by ${xField} and ${yField}`) + excludedNote(excluded) + outside.map((note) => ` — ${note}`).join('')}
+        aria-label={(props.ariaLabel ?? `${countLabel} by ${xField} and ${yField}`) + excludedNote(unheld) + outside.map((note) => ` — ${note}`).join('')}
       >
         {/* cells: color = count on the shared ramp; 0 = the honest neutral */}
         {rows.map((yLabel) =>
@@ -382,16 +388,11 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
         </g>
         {/* the two interactive axis labels — both re-encode affordances */}
         {axes && <AxisLabel x={(padL + width - PAD.r) / 2} y={height - 8} text={xField} channel="x" onOpen={openPicker} />}
-        {axes && <AxisLabel x={14} y={(PAD.t + plotBottom) / 2} text={yField} channel="y" rotate={-90} onOpen={openPicker} />}
-        {/* the words for what a transform could not place, IN THE PICTURE (`excludedNote` already
-            carries it into the accessible name for a screen reader) */}
-        {excluded > 0 && (
-          <text className="vzf-excluded-note" x={width - PAD.r} y={PAD.t - 4} textAnchor="end">
-            {excludedNote(excluded).replace(/^ — /, '')}
-          </text>
-        )}
-        {/* on the line under the excluded note where there is one: the two would be written across each other */}
-        <NoteLines className="vzf-outside-note" notes={outside} x={padL} y={PAD.t - 4 + (excluded > 0 ? 11 : 0)} />
+        {axes && <AxisLabel x={14} y={(top + plotBottom) / 2} text={yField} channel="y" rotate={-90} onOpen={openPicker} />}
+        {/* what a transform could not place and a column outside its span: one stack in the top margin
+            (`MarginNotes`), never inside the plot or over an axis label; the accessible name carries the same */}
+        <MarginNotes groups={groups} x={padL} y={PAD.t - 4} />
+        {report}
         <desc>{`view ${viewId}: click a cell to select ${xField} and ${yField} together; click it again to clear`}</desc>
       </svg>
       <EncodingPicker

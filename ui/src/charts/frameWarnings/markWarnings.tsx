@@ -1,5 +1,6 @@
 import { createContext, useContext, useId, useLayoutEffect, useSyncExternalStore } from 'react';
-import { outsideNotes, type OutsideAsk } from '../../primitives/scales.js';
+import { excludedNote, outsideNotes, type OutsideAsk } from '../../primitives/scales.js';
+import type { NoteGroup } from './MarginNotes.js';
 import type { Publish, Warning } from './reports.js';
 
 interface Owner { layer: string; publish: Publish }
@@ -18,13 +19,44 @@ function MarkReport({ layer, publish, warnings }: Owner & { warnings: readonly W
   return null;
 }
 
-export function useMarkWarnings(axes: readonly OutsideAsk[], crowded = '') {
-  const owner = useContext(WarningLayer);
-  if (!owner) return { outside: outsideNotes(axes), crowded, report: null };
+/** Every notice a mark can give besides its outside-bounds sentences. */
+export interface MarkNotes {
+  /** How many values a logarithmic axis could not place (`excludedNote`). */
+  readonly excluded?: number;
+  /** A zero guide refused in words (`zeroGuideNotes`). */
+  readonly zero?: readonly string[];
+  /** The crowded-marks sentence, with its leading separator (`crowdedMarksNote`). */
+  readonly crowded?: string;
+}
 
-  const warnings: Warning[] = axes.flatMap(axis => outsideNotes([axis]).map(text => ({
-    text, key: JSON.stringify([text, axis.given]), span: axis.given!.join(', '),
-  })));
-  if (crowded) warnings.push({ text: crowded.replace(/^ — /, ''), key: crowded, span: '' });
-  return { outside: [], crowded: '', report: warnings.length ? <MarkReport {...owner} warnings={warnings} /> : null };
+const strip = (words: string) => words.replace(/^ — /, '');
+
+/**
+ * A mark's notices go to the warning collection above it. With none (static markup, or a chart used
+ * by itself) the chart draws them: `groups` is the one stack, in the order its accessible name reads.
+ */
+export function useMarkWarnings(axes: readonly OutsideAsk[], notes: MarkNotes = {}) {
+  const owner = useContext(WarningLayer);
+  const excluded = notes.excluded ?? 0;
+  const zero = notes.zero ?? [];
+  const crowded = notes.crowded ?? '';
+  if (!owner) {
+    const outside = outsideNotes(axes);
+    const groups: NoteGroup[] = [
+      { className: 'vzf-excluded-note', notes: excluded > 0 ? [strip(excludedNote(excluded))] : [] },
+      { className: 'vzf-zero-note', notes: zero },
+      { className: 'vzf-outside-note', notes: outside },
+      { className: 'vzf-crowded-note', notes: crowded ? [strip(crowded)] : [] },
+    ];
+    return { excluded, zero, outside, crowded, groups, report: null };
+  }
+
+  const plain = (text: string): Warning => ({ text, key: text, span: '' });
+  const warnings: Warning[] = [
+    ...(excluded > 0 ? [plain(strip(excludedNote(excluded)))] : []),
+    ...zero.map(plain),
+    ...axes.flatMap(axis => outsideNotes([axis]).map(text => ({ text, key: JSON.stringify([text, axis.given]), span: axis.given!.join(', ') }))),
+  ];
+  if (crowded) warnings.push({ text: strip(crowded), key: crowded, span: '' });
+  return { excluded: 0, zero: [], outside: [], crowded: '', groups: [], report: warnings.length ? <MarkReport {...owner} warnings={warnings} /> : null };
 }

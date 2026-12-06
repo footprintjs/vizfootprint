@@ -24,6 +24,7 @@
  * `AxisLabel`/`useReencodePicker` (the re-encode seam).
  */
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
+import { MarginNotes, useNoteMargin } from './frameWarnings/MarginNotes.js';
 import { DOT_RADIUS, scatterLabels } from './scatterLabels/index.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import type { ChartEmission } from 'vizfootprint/selection';
@@ -149,6 +150,8 @@ export interface VizScatterProps {
 export const PAD = { l: 52, r: 18, t: 18, b: 44 };
 
 export function VizScatter(props: VizScatterProps): JSX.Element {
+  // the top margin grows only when this chart draws more than one note line itself (`useNoteMargin`)
+  const margin = useNoteMargin();
   const frameFormat = useFrameYFormat();
   const {
     viewId = 'scatter',
@@ -193,7 +196,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // axis takes none of; that helper is also log-aware about an empty `drawable`
   // THE MARGIN THIS INSTANCE DRAWS INSIDE: `PAD` with its y-axis room on the side the axis stands
   // on (`padOnSide`, the one owner of that swap). With no side asked it IS `PAD`, so nothing moves.
-  const pad = padOnSide(PAD, props.axisSide);
+  const sided = padOnSide(PAD, props.axisSide);
+  const pad = margin.room === 0 ? sided : { ...sided, t: sided.t + margin.room };
   const [xlo, xhi] = domainOr(props.domain?.x, roomyExtent(drawable, (d) => d.x, xKind), xKind);
   const x = scaleFor(xKind)(xlo, xhi, pad.l, width - pad.r);
   const [ylo, yhi] = domainOr(props.domain?.y, withYTarget(roomyExtent(drawable, (d) => d.y, yKind), props.domain?.yTarget, yKind), yKind);
@@ -266,7 +270,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     { channel: 'x', given: props.domain?.x, values: drawable.map((d) => d.x), ...(xKind === undefined ? {} : { kind: xKind }), ...(declaredOn(props.domain, 'x') ? {} : { undeclared: true as const }) },
     { channel: 'y', given: props.domain?.y, values: drawable.map((d) => d.y), ...(yKind === undefined ? {} : { kind: yKind }), ...(declaredOn(props.domain, 'y') ? {} : { undeclared: true as const }) },
   ];
-  const { outside, report } = useMarkWarnings(outsideAxes);
+  const { excluded: unheld, zero, outside, groups, report } = useMarkWarnings(outsideAxes, { excluded, zero: zeroNotes });
+  margin.fit(groups);
 
   const target = drawYTarget(props.domain?.yTarget, y.domain, y, pad.l, width - pad.r, 5, yKind, frameFormat);
 
@@ -280,7 +285,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         className={`vzf-chart vzf-scatter${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role={labels ? 'group' : 'img'}
-        aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + excludedNote(excluded) + [...zeroNotes, ...outside].map((note) => ` — ${note}`).join('') + target.words}
+        aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside].map((note) => ` — ${note}`).join('') + target.words}
         {...handlers}
       >
         {/* the axes (`Axis`, the one part every chart's axis is drawn by) — absent while the FRAME draws
@@ -339,32 +344,11 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         {/* interactive axis labels — the y label faces its edge: rotated to read upward on the left, downward on the right */}
         {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" onOpen={openPicker} />}
         {drawY && <AxisLabel x={props.axisSide === 'right' ? width - 14 : 14} y={height / 2} text={yLabel} channel="y" anchor="middle" rotate={props.axisSide === 'right' ? 90 : -90} hue={props.scaleHue} onOpen={openPicker} />}
-        {/* the words for what a transform could not place, IN THE PICTURE — `excludedNote` already
-            carries this fact into the accessible name for a screen reader; a sighted reader meets it
-            only here, so a log-log scatter that silently omits hundreds of rows does not look like one
-            that has none */}
-        {excluded > 0 && (
-          <text className="vzf-excluded-note" x={width - pad.r} y={pad.t - 6} textAnchor="end">
-            {excludedNote(excluded).replace(/^ — /, '')}
-          </text>
-        )}
-        {/* a zero guide this axis has no place for is REFUSED IN WORDS, here and in the accessible name
-            above — never clamped to an edge (that would draw zero where zero is not) and never silently
-            dropped (that would leave the declaration in the record with nothing in the picture answering
-            to it). The lines stack from the top margin down, left-aligned, opposite the excluded note. */}
-        {zeroNotes.map((note, i) => (
-          <text key={`zn${i}`} className="vzf-zero-note" x={pad.l} y={pad.t - 6 + i * 11} textAnchor="start">
-            {note}
-          </text>
-        ))}
-        {/* …and a value outside the extent the axis was DECLARED on, in the same register and continuing the
-            same stack: the mark IS drawn, at its true position, which at that position is off the plot — so
-            the count is the only thing in the picture that says it exists (`outsideNotes`). */}
-        {outside.map((note, i) => (
-          <text key={`on${i}`} className="vzf-outside-note" x={pad.l} y={pad.t - 6 + (zeroNotes.length + i) * 11} textAnchor="start">
-            {note}
-          </text>
-        ))}
+        {/* the notes no warning collection holds (static markup, or this chart used by itself), in ONE
+            stack from the top margin down: what a logarithm could not place, a zero guide refused in words
+            (never clamped to an edge), a value outside the span its axis was given. Never inside the plot
+            or over an axis label; the accessible name above carries the same sentences. */}
+        <MarginNotes groups={groups} x={sided.l} y={sided.t - 6} />
         {target.mark}
         {report}
       </svg>

@@ -21,10 +21,10 @@ export function WarningItems({ notes, id, className, focusable = true }: Warning
       aria-label="Chart warnings" tabIndex={focusable ? 0 : -1} id={id}>
       {notes.map(({ key, text, layers: ids }) => (
         <li key={key}>
-          <strong>{[...ids].map((id, index) => (
+          {ids.size > 0 && <><strong>{[...ids].map((id, index) => (
             <Fragment key={id}>{index > 0 && ', '}<span data-warning-layer={id}>{id}</span></Fragment>
-          ))}</strong>
-          {' — '}{text}
+          ))}</strong>{' — '}</>}
+          {text}
         </li>
       ))}
     </ul>

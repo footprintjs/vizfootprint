@@ -1779,7 +1779,7 @@ describe('the frame renderer — zero is a place on the axis', () => {
     // …and no layer says the refusal twice either: an off-axis domain under a merged guide is the FRAME's
     // sentence alone
     m.update(framed([POINTS_LAYER, second], { x: zeroOn(SHARED('quantitative', [12, 48])), y: SHARED('quantitative', [0, 10]) }));
-    expect(Array.from(el.querySelectorAll('text.vzf-zero-note')).map((t) => t.textContent)).toEqual([
+    expect(Array.from(el.querySelectorAll('text.vzf-zero-note, ul.vzf-frame-warnings li')).map((t) => t.textContent).filter((t) => t?.includes('zero guide'))).toEqual([
       'x was asked for a zero guide, but its axis runs [12, 48] — zero is not a place on it, so there is no line to draw',
     ]);
     m.unmount();

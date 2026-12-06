@@ -2974,12 +2974,12 @@
   font-size: 12px;
   line-height: 1.35;
 }
-/* THE BADGE (`warningPlacement: 'badge'`): the same collection behind one button in the top-right
-   corner, laid over the chart so the plot keeps every pixel. The layer covers the box only to bound
-   the open list's height; it takes the pointer only on its button and its list. */
+/* THE BADGE (`warningPlacement: 'badge'`): the same collection behind one button, laid over the
+   chart so the plot keeps every pixel. The layer covers the PLOT RECTANGLE (its box comes inline), so
+   the button stands in the plot's top-right corner, never over an axis label, and the open list is no
+   taller than the plot. It takes the pointer only on its button and its open list. */
 :where(.vzf) .vzf-warning-badge {
   position: absolute;
-  inset: 0;
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -2989,18 +2989,18 @@
 :where(.vzf) .vzf-warning-toggle {
   pointer-events: auto;
   margin: 2px;
-  padding: 1px 8px;
+  padding: 0 8px;
   border: 1px solid var(--vzf-line);
   border-radius: 999px;
   background: var(--vzf-surface);
   color: var(--vzf-ink);
   font: inherit;
   font-size: 11px;
-  line-height: 1.35;
+  line-height: 16px;
   cursor: pointer;
 }
 :where(.vzf) .vzf-warning-toggle:focus-visible { outline: none; box-shadow: var(--vzf-focus); }
-:where(.vzf) .vzf-frame-warnings.vzf-warning-overlay:not(.vzf-sr-only) {
+:where(.vzf) .vzf-frame-warnings.vzf-warning-overlay {
   pointer-events: auto;
   width: auto;
   max-width: 100%;
@@ -3009,6 +3009,21 @@
   flex: 0 1 auto;
   border: 1px solid var(--vzf-line);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+/* closed: out of sight, still read by a screen reader. Its own rule, one class more specific than the
+   open list's, so the order of rules in this file cannot undo it. */
+:where(.vzf) .vzf-frame-warnings.vzf-warning-overlay.vzf-warning-closed {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+  box-shadow: none;
+  pointer-events: none;
 }
 
 :where(.vzf) .vzf-frame-keys { padding: 0.25rem 0.5rem; overflow-wrap: anywhere; }

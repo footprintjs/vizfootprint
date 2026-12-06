@@ -11,7 +11,7 @@ pointEmission('region', 'East');
 
 - [Scales](scales.ts), [axes](Axis.tsx), [labels](AxisLabel.tsx) and [ChartFrame](ChartFrame.tsx) handle the drawing area, ticks and units. [Zero guides](zeroGuide.ts) and [y targets](yTarget.tsx) position reference marks.
 - [Point selection](pointSelect.ts), [brushes](brush.tsx) and [slot values](slotValues.ts) translate pointer and keyboard actions into chart emissions. [Selection hooks](useSelection.ts) read the supplied selection.
-- [NoteLines](NoteLines.tsx) draws chart notes, and [announce](announce.ts) speaks an interaction through a live region.
+- [announce](announce.ts) speaks an interaction through a live region. A chart's own notes are drawn by [MarginNotes](../charts/frameWarnings/MarginNotes.tsx), in its top margin.
 
 The [index](index.ts) lists the primitives exposed by the package. For a complete chart, see the [chart guide](../charts/README.md).
 

@@ -1,18 +1,21 @@
 // @vitest-environment jsdom
 /**
- * Where a chart shows its one warning collection (`warningPlacement`), and every chart's notices in it.
+ * Where a chart shows its one warning collection (`warningPlacement`).
  *
- * | case                                                        | 4.9.0                                         | after                                                     |
- * |-------------------------------------------------------------|-----------------------------------------------|-----------------------------------------------------------|
- * | frame (layeredRenderer / VizFrame), option absent, 2 notes  | list above the plot                           | byte-identical                                            |
- * | frame, `'list'`                                             | (no option)                                   | the same markup as absent                                 |
- * | frame, `'badge'`, 0 notes                                   | (no option)                                   | no button, no list                                        |
- * | frame, `'badge'`, 1 note / many notes                       | (no option)                                   | "1 warning" / "2 warnings" button over the corner, plot not moved |
- * | plain bar / line view, crowded slots (renderer)             | sentence drawn in the svg near the x axis     | an entry of the view's collection; nothing in the svg     |
- * | plain scatter/line/bar/histogram/box view, outside bounds    | sentence drawn in the svg                     | an entry of the view's collection, list or badge          |
- * | plain view, 0 notes                                         | svg alone                                     | no list, no button, the plot keeps its box                |
- * | chart used directly, no collection, crowded slots           | bottom-right, the sentence runs over the axes | top margin (bar) / the left note stack (line)             |
- * | keyboard on the badge                                       | (no option)                                   | badge.test.tsx                                            |
+ * | case                                                        | 4.9.0                                    | after                                                        |
+ * |-------------------------------------------------------------|------------------------------------------|--------------------------------------------------------------|
+ * | frame (layeredRenderer / VizFrame), option absent, 2 notes  | list above the plot                      | byte-identical                                               |
+ * | frame, `'list'`                                             | (no option)                              | the same markup as absent                                    |
+ * | frame, `'badge'`, 0 notes                                   | (no option)                              | no button, no list                                           |
+ * | frame, `'badge'`, 1 / many notes                            | (no option)                              | "1 warning" / "2 warnings" in the plot's top-right corner     |
+ * | frame or view, an unknown placement (`'badges'`)            | (no option)                              | the default list (the `brushAxis` rule)                      |
+ * | plain bar / line view, crowded slots                        | sentence drawn in the svg                | an entry of the view's collection, list or badge             |
+ * | plain scatter/line/bar/histogram/box view, outside bounds   | sentence drawn in the svg                | an entry of the view's collection, list or badge             |
+ * | plain view, 0 notes, list or badge                          | svg alone                                | svg alone: no box, no list, no button (quietMarkup.test.tsx) |
+ * | plain view whose notes come and go                          | svg text comes and goes                  | the box comes and goes with the entries                      |
+ * | every other notice (log, zero guide, frame's own)           |                                          | everyNotice.test.tsx                                         |
+ * | chart used directly                                         |                                          | marginNotes.test.tsx                                         |
+ * | badge keyboard, pointer and position                        | (no option)                              | badge.test.tsx, badgePosition.test.tsx                       |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
@@ -21,10 +24,9 @@ import { createSessionView, sessionSource, viewFrameFor, type ViewFrameRequest }
 import { barRenderer, boxPlotRenderer, histogramRenderer, layeredRenderer, lineRenderer, scatterRenderer } from '../../contract/renderers.js';
 import { emptySelection } from '../../contract/selection.js';
 import { RENDERER_PROTOCOL_VERSION, type Renderer, type RenderRow, type ResolvedChannel } from '../../contract/types.js';
-import { VizFrame, type VizFrameLayer } from '../VizFrame.js';
+import { VizFrame, framePad, framePlotBox, type VizFrameLayer } from '../VizFrame.js';
 import { VizScatter } from '../VizScatter.js';
-import { VizBar, PAD as BAR_PAD } from '../VizBar.js';
-import { VizLine, PAD as LINE_PAD } from '../VizLine.js';
+import { VizBar } from '../VizBar.js';
 import type { WarningPlacement } from './WarningNotes.js';
 
 const dispose: (() => void)[] = [];
@@ -77,13 +79,17 @@ describe('a frame', () => {
     const list = frame.querySelector('ul.vzf-frame-warnings')!;
     expect(button.getAttribute('aria-controls')).toBe(list.id);
     expect(list.getAttribute('aria-label')).toBe('Chart warnings');
-    expect(list.classList.contains('vzf-sr-only')).toBe(true);
+    expect(list.className).toBe('vzf-frame-warnings vzf-warning-overlay vzf-warning-closed');
     expect(list.getAttribute('tabindex')).toBe('-1');
     expect(entries(frame)).toHaveLength(layers.length);
-    // overlaid: the badge layer is the only thing before the plot, and nothing makes the box scroll
-    expect(button.parentElement!.className).toBe('vzf-warning-badge');
-    expect(frame.querySelector('.vzf-frame-plot')!.previousElementSibling).toBe(button.parentElement);
+    // overlaid on the PLOT rectangle: the badge layer is the only thing before the plot, nothing makes the box scroll
+    const badge = button.parentElement!;
+    expect(badge.className).toBe('vzf-warning-badge');
+    expect(frame.querySelector('.vzf-frame-plot')!.previousElementSibling).toBe(badge);
     expect(frame.style.overflow).toBe('');
+    const plot = framePlotBox(framePad(layers.map(l => l.kind)), 260, 200);
+    expect([badge.style.left, badge.style.top, badge.style.width, badge.style.height]).toEqual(
+      [plot.left, plot.top, plot.right - plot.left, plot.bottom - plot.top].map(n => `${String(n)}px`));
   });
 
   it('as a badge with nothing to say shows no button and no list', () => {
@@ -161,43 +167,38 @@ describe('a plain view', () => {
       expect(toggle(el) === null).toBe(placement === 'list');
     });
 
-  it('with nothing to say draws no list and no button, and the plot keeps the view box', () => {
+  it('with nothing to say adds nothing around the chart', () => {
     const el = mount(barRenderer({ warningPlacement: 'badge' }), many.slice(0, 3), { category: 'category' });
-    const view = el.querySelector<HTMLElement>('[data-vzf="view"]')!;
-    expect(view.querySelector('ul, button.vzf-warning-toggle')).toBeNull();
-    expect(view.style.overflow).toBe('');
-    expect(view.firstElementChild!.className).toBe('vzf-frame-plot');
-  });
-});
-
-// ── a chart with no collection above it ──────────────────────────────────────
-
-describe('a chart used directly', () => {
-  it('a bar puts crowded words in its top margin, clear of the bars and both axes', () => {
-    const { container } = render(<VizBar data={many} field="shelf" width={360} height={340} />);
-    const note = container.querySelector('text.vzf-crowded-note')!;
-    expect(note.textContent).toMatch(CROWDED);
-    expect(Number(note.getAttribute('y'))).toBe(BAR_PAD.t - 6);
-    expect(Number(note.getAttribute('x'))).toBe(BAR_PAD.l);
-    expect(note.getAttribute('text-anchor')).toBe('start');
+    expect(el.querySelector('.vzf')!.firstElementChild!.tagName.toLowerCase()).toBe('svg');
+    expect(el.querySelector('[data-vzf="view"], ul, button.vzf-warning-toggle')).toBeNull();
   });
 
-  it('a bar continues the margin stack below a sentence about bounds', () => {
-    const { container } = render(<VizBar data={many} field="shelf" width={360} height={340} domain={{ y: [0, 5] }} />);
-    const outside = container.querySelector('text.vzf-outside-note')!;
-    const crowded = container.querySelector('text.vzf-crowded-note')!;
-    expect(Number(crowded.getAttribute('y'))).toBe(Number(outside.getAttribute('y')) + 11);
+  it('adds its box while there are entries and takes it away when there are none', () => {
+    const channel = { mode: 'shared', basis: 'table', guide: 'merged', scale: 'quantitative', domain: [0, 12], bounds: [0, 5] } as ResolvedChannel;
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const handle = barRenderer().mount(el, { viewId: 'v', protocolVersion: RENDERER_PROTOCOL_VERSION,
+      callbacks: { emit: vi.fn(), hover: vi.fn(), navigate: vi.fn(), reencodeRequest: vi.fn() } });
+    dispose.push(() => { handle.unmount(); el.remove(); });
+    const push = (count: number) => handle.update({ rows: [{ category: 'A', count }], encodings: { category: 'category', y: 'count' },
+      selection: emptySelection('v'), hover: null, theme: {}, size: { width: 260, height: 200 }, frame: { y: channel } });
+    push(2);
+    expect(el.querySelector('[data-vzf="view"]')).toBeNull();
+    push(12);
+    expect(entries(el)).toEqual(['v — y has 1 bar outside the span this axis was given [0, 5]']);
+    expect(el.querySelectorAll('svg.vzf-bar')).toHaveLength(1);
+    push(3);
+    expect(el.querySelector('[data-vzf="view"], ul')).toBeNull();
+    expect(el.querySelectorAll('svg.vzf-bar')).toHaveLength(1);
   });
 
-  it('a band line puts crowded words on its left note stack, never on the excluded note\'s line', () => {
-    const rows = many.map(({ category }, i) => ({ category, value: i }));
-    const bare = render(<VizLine data={rows} width={300} height={300} dateField="shelf" />);
-    const alone = bare.container.querySelector('text.vzf-crowded-note')!;
-    expect(Number(alone.getAttribute('x'))).toBe(LINE_PAD.l);
-    expect(alone.getAttribute('text-anchor')).toBe('start');
+  it.each(['badges', 'none'])('treats an unknown placement (%s) as the default list, as `brushAxis` treats an unknown axis', (placement) => {
+    const el = mount(barRenderer({ warningPlacement: placement as WarningPlacement }), many, { category: 'category' }, {}, { width: 360, height: 240 });
+    expect(toggle(el)).toBeNull();
+    expect(el.querySelector('ul.vzf-frame-warnings')!.getAttribute('tabindex')).toBe('0');
     cleanup();
-    const both = render(<VizLine data={rows} width={300} height={300} dateField="shelf" domain={{ transform: { y: 'log' } }} />);
-    const excluded = both.container.querySelector('text.vzf-excluded-note')!;
-    expect(Number(both.container.querySelector('text.vzf-crowded-note')!.getAttribute('y'))).toBe(Number(excluded.getAttribute('y')) - 11);
+    const { container } = render(<VizFrame layers={[bars]} width={260} height={200} warningPlacement={placement as WarningPlacement} />);
+    expect(toggle(container)).toBeNull();
+    expect(entries(container)).toHaveLength(1);
   });
 });

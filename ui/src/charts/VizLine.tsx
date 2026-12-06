@@ -135,6 +135,7 @@ import { markerPoints, type LineDotOptions } from './lineDots/markers.js';
 import { layoutLegend } from './lineLegend/layout.js';
 import { legendNames, lineColor, type LineLegend } from './lineLegend/series.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
+import { MarginNotes, useNoteMargin } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useContext, useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
@@ -542,6 +543,8 @@ const AXIS_LABEL_ROOM = 24;
 /** The plot height a slant may never take the chart below. */
 const MIN_PLOT = 40;
 export function VizLine(props: VizLineProps): JSX.Element {
+  // the top margin grows only when this chart draws more than one note line itself (`useNoteMargin`)
+  const noteMargin = useNoteMargin();
   const frameFormat = useFrameYFormat();
   const {
     viewId = 'line',
@@ -608,7 +611,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
 
   // THE MARGIN THIS INSTANCE DRAWS INSIDE: `PAD` with its y-axis room on the side the axis stands
   // on (`padOnSide`, the one owner of that swap). With no side asked it IS `PAD`, so nothing moves.
-  const margin = padOnSide(PAD, props.axisSide);
+  const sided = padOnSide(PAD, props.axisSide);
+  const margin = noteMargin.room === 0 ? sided : { ...sided, t: sided.t + noteMargin.room };
   // kind has already ruled out band/numeric points: read the original cell, never a converted Date string.
   const dateNote = useMemo(() => kind === 'dates' ? dateOrderNote(props.dateOrder ?? lineDateOrder(undefined, scoped.map(p => 'cell' in p ? p.cell : (p as DatedLinePoint).date))) : undefined, [kind, props.dateOrder, scoped, dateField]);
   const dateWords = dateNote?.full ?? '';
@@ -873,7 +877,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
       : []),
     { channel: 'y', given: props.domain?.y, values: allMeans.map((p) => p.mean), ...(yKind === undefined ? {} : { kind: yKind }), ...(declaredOn(props.domain, 'y') ? {} : { undeclared: true as const }) },
   ];
-  const { outside, crowded, report } = useMarkWarnings(outsideAxes, crowdWords);
+  const { excluded: unheld, zero, outside, crowded, groups, report } = useMarkWarnings(outsideAxes, { excluded, zero: zeroNotes, crowded: crowdWords });
+  noteMargin.fit(groups);
 
   // The same colour is used by marks and their legend swatches.
   const seriesColor = (name: string | undefined): string => lineColor(name, colorOf, props.scaleHue);
@@ -895,7 +900,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         className={`vzf-chart vzf-line${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role={seriesField === undefined || !onEmit ? 'img' : 'group'}
-        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(excluded) + [...zeroNotes, ...outside].map((note) => ` — ${note}`).join('') + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words}
+        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside].map((note) => ` — ${note}`).join('') + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words}
         {...handlers}
       >
         {dateWords && <DateOrderNotes layout={dateLayout} left={pad.l} top={margin.t} />}
@@ -947,38 +952,12 @@ export function VizLine(props: VizLineProps): JSX.Element {
             the y label faces its edge: rotated to read upward on the left, downward on the right */}
         {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" onOpen={openPicker} />}
         {drawY && <AxisLabel x={props.axisSide === 'right' ? width - 14 : 14} y={height / 2} text={yLabel} channel="y" anchor="middle" rotate={props.axisSide === 'right' ? 90 : -90} hue={props.scaleHue} onOpen={openPicker} />}
-        {/* the words for what a transform could not place, IN THE PICTURE (`excludedNote` already
-            carries it into the accessible name for a screen reader). Bottom-right, clear of the
-            legend band the top carries for ≥2 series. */}
-        {excluded > 0 && (
-          <text className="vzf-excluded-note" x={width - pad.r} y={bottom - 6} textAnchor="end">
-            {excludedNote(excluded).replace(/^ — /, '')}
-          </text>
-        )}
-        {/* a zero guide this value axis has no place for, REFUSED IN WORDS — bottom-LEFT, opposite the
-            excluded note, and in the accessible name above; never a line clamped to an edge */}
-        {zeroNotes.map((note, i) => (
-          <text key={`zn${i}`} className="vzf-zero-note" x={pad.l} y={bottom - 6 - i * 11} textAnchor="start">
-            {note}
-          </text>
-        ))}
-        {/* …and a mean outside the extent the value axis was DECLARED on, in the same register and
-            continuing the same stack upwards: the point IS placed, at its true position, which at that
-            position is off the plot — so the count is the only thing that says it exists */}
-        {outside.map((note, i) => (
-          <text key={`on${i}`} className="vzf-outside-note" x={pad.l} y={bottom - 6 - (zeroNotes.length + i) * 11} textAnchor="start">
-            {note}
-          </text>
-        ))}
-        {/* …and the words for marks a pointer cannot separate, when no warning collection holds them (static
-            markup, or this chart used by itself): on top of the same stack, and above the excluded note's
-            line when that line has nothing else on it, so no two sentences share a baseline. The
-            accessible name above carries the same fact. */}
-        {crowded !== '' && (
-          <text className="vzf-crowded-note" x={pad.l} y={bottom - 6 - Math.max(zeroNotes.length + outside.length, excluded > 0 ? 1 : 0) * 11} textAnchor="start">
-            {crowded.replace(/^ — /, '')}
-          </text>
-        )}
+        {/* the notes no warning collection holds (static markup, or this chart used by itself), in ONE
+            stack from the top margin down, above the date-order band and the legend: what a logarithm could
+            not place, a zero guide refused in words (never a line clamped to an edge), a mean or position
+            outside the span its axis was given, marks a pointer cannot separate. Never inside the plot or
+            over an axis label; the accessible name above carries the same sentences. */}
+        <MarginNotes groups={groups} x={sided.l} y={sided.t - 6} />
         {target.mark}
         {report}
       </svg>

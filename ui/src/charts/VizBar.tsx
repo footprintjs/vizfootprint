@@ -28,11 +28,11 @@
  * the frame both ask).
  */
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
+import { MarginNotes, useNoteMargin } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useRef } from 'react';
 import { TICK_ANGLE, VALUE_CHAR_PX, fitTick, fitsBand } from './tickFit.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
-import { NoteLines } from '../primitives/NoteLines.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { bandOrder, bandWidth, bandStart, bandCentre, countSpan, type OutsideAsk, roundTicksThatFit, slotAt, pointerTargetWidth, crowdedMarksNote } from '../primitives/scales.js';
 import { clickEmission, matchEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
@@ -65,6 +65,9 @@ const COUNT_TICK_STEPS = 3;
 
 export function VizBar(props: VizBarProps): JSX.Element {
   const frameFormat = useFrameYFormat();
+  // the top margin grows only when this chart draws more than one note line itself (`useNoteMargin`)
+  const margin = useNoteMargin();
+  const top = PAD.t + margin.room;
   const {
     viewId = 'bar',
     data,
@@ -128,9 +131,9 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // CATEGORY ticks are the frame's too — so giving up 40px of plot for labels this chart is not drawing
   // would move its baseline off every other layer's.
   const slanted = drawX && bands.some((b) => fitTick(b.category, band, 0).rotate);
-  const padB = slanted ? Math.min(PAD.b + SLANT_PAD, Math.max(PAD.b, height - PAD.t - MIN_PLOT)) : PAD.b;
+  const padB = slanted ? Math.min(PAD.b + SLANT_PAD, Math.max(PAD.b, height - top - MIN_PLOT)) : PAD.b;
   const tickRoom = Math.max(0, padB - 12 - AXIS_LABEL_ROOM);
-  const plot = Math.max(0, height - PAD.t - padB);
+  const plot = Math.max(0, height - top - padB);
   const axisY = height - padB;
   /** Where a COUNT lands on the count axis — the BARS' own arithmetic (`h` below), so a tick and a bar can never be folded from two different numbers. */
   const countY = (value: number): number => axisY - (value / max) * plot;
@@ -147,7 +150,8 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // name) instead of promising a reach it does not have. Empty when the slots are wide enough, so a chart
   // whose marks already clear the floor is byte-identical to the one before this packet.
   const hitWidth = pointerTargetWidth(band);
-  const { outside, crowded, report } = useMarkWarnings(outsideAxes, crowdedMarksNote(band));
+  const { outside, crowded, groups, report } = useMarkWarnings(outsideAxes, { crowded: crowdedMarksNote(band) });
+  margin.fit(groups);
   // THE HIGHLIGHTED PART of each bar, by the one rule every chart reads it with (`./share`): what the
   // host sent for the bar's category (the first entry naming it), its total, and the band its label has
   const hl = highlightedParts(bands.map((b) => b.datum && { sent: highlight?.find((h) => h.category === b.category)?.count, total: b.datum.count, slot: band }), ['bar', 'bars']);
@@ -244,7 +248,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
             by the bars' own scale, so a tick and a bar can never be folded from two different numbers.
             Zero is always one of them while the ceiling is a number: a bar's length is read from it. */}
         {drawY && (
-          <Axis orient="left" ticks={placeTicks(roundTicksThatFit(0, max, COUNT_TICK_STEPS, countY, 'height'), countY)} at={PAD.l} range={[PAD.t, axisY]} labelBounds={[0, width]} hue={props.scaleHue} />
+          <Axis orient="left" ticks={placeTicks(roundTicksThatFit(0, max, COUNT_TICK_STEPS, countY, 'height'), countY)} at={PAD.l} range={[top, axisY]} labelBounds={[0, width]} hue={props.scaleHue} />
         )}
         {bands.map(({ category, datum: d }, i) => {
           const cx = bandStart(PAD.l, band, i);
@@ -276,7 +280,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
                 <rect
                   className="vzf-mark-hit"
                   x={tx - hitWidth / 2}
-                  y={PAD.t}
+                  y={top}
                   width={hitWidth}
                   height={plot}
                   aria-hidden="true"
@@ -330,11 +334,9 @@ export function VizBar(props: VizBarProps): JSX.Element {
             </g>
           );
         })}
-        <NoteLines className="vzf-outside-note" notes={outside} x={PAD.l} y={PAD.t - 6} />
-        {/* the words for marks a pointer cannot separate, when no warning collection holds them (static
-            markup, or this chart used by itself): in the top margin, continuing the stack above, never
-            over the bars or the axis labels. The accessible name above carries the same fact. */}
-        <NoteLines className="vzf-crowded-note" notes={crowded === '' ? [] : [crowded.replace(/^ — /, '')]} x={PAD.l} y={PAD.t - 6 + outside.length * 11} />
+        {/* the notes no warning collection holds (static markup, or this chart used by itself): one stack
+            in the top margin, never over the bars or the axis labels. The accessible name carries the same. */}
+        <MarginNotes groups={groups} x={PAD.l} y={PAD.t - 6} />
         {drawX && <AxisLabel x={width / 2} y={height - 8} text={label} channel="category" onOpen={openPicker} />}
         {target.mark}
         {report}

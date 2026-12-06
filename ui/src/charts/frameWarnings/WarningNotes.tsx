@@ -10,7 +10,13 @@ export interface WarningPlacementOption {
   readonly warningPlacement?: WarningPlacement;
 }
 
-/** The collection in the place the host chose. */
-export function WarningNotes({ notes, placement }: { readonly notes: readonly Note[]; readonly placement: WarningPlacement }) {
-  return placement === 'badge' ? <WarningBadge notes={notes} /> : <WarningItems notes={notes} />;
+/** The plot rectangle inside the chart's box, in pixels from its top-left corner. */
+export interface PlotBox { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number }
+
+/**
+ * The collection in the place the host chose. Only `'badge'` selects the badge: any other value is
+ * the default list, the rule a scatter's `brushAxis` follows (only `'y'` selects y).
+ */
+export function WarningNotes({ notes, placement, plot }: { readonly notes: readonly Note[]; readonly placement: WarningPlacement; readonly plot: PlotBox }) {
+  return placement === 'badge' ? <WarningBadge notes={notes} plot={plot} /> : <WarningItems notes={notes} />;
 }

@@ -56,6 +56,7 @@ import { frameKeys } from './lineLegend/FrameKeys.js';
 import { FrameLegendActions } from './lineSelection/controls.js';
 import type { FrameSeriesKey } from './lineLegend/frameKey.js';
 import { FrameWarnings, MarkWarningLayer } from './frameWarnings/WarningList.js';
+import { useMountedFrame } from './frameWarnings/markWarnings.js';
 import type { WarningPlacement } from './frameWarnings/WarningNotes.js';
 import { frameTarget, frameTargetFormat } from './frameTarget.js';
 import { dateOrderLayout, DateOrderNotes, DateOrderRefusal, type DateOrderNote } from '../dateOrder/index.js';
@@ -403,7 +404,8 @@ function frameZeroes(frame: VizFrameProps, plot: FramePlotBox): { readonly x?: Z
 function FrameGuide(props: { readonly frame: VizFrameProps; readonly plot: FramePlotBox; readonly width: number; readonly height: number; readonly floor: number; readonly zeroes: { readonly x?: ZeroGuide; readonly y?: ZeroGuide } }): JSX.Element {
   const { frame, plot, floor, zeroes } = props;
   const domain = frame.domain ?? {};
-  const zeroNotes = zeroGuideNotes(zeroes.x, zeroes.y);
+  // a mounted frame holds these in its warning collection (`FrameWarnings` · `own`); static markup draws them here
+  const zeroNotes = useMountedFrame() ? [] : zeroGuideNotes(zeroes.x, zeroes.y);
   const room = Math.max(0, floor - plot.bottom - TICK_SLANT_DROP - (frame.x?.label === undefined ? 0 : AXIS_LABEL_ROOM));
   // the drawing's two edges: a level x label stays between them, and a y label is squeezed into the room it has
   const bounds: LabelEdges = [0, props.width];
@@ -495,6 +497,8 @@ function layerPad(layer: VizFrameLayer, decided: LayerGuide): FramePad {
  * caption strip beneath when the frame has words.
  */
 export function VizFrame(props: VizFrameProps): JSX.Element {
+  // mounted, the frame's own zero-guide sentences are entries of its warning collection, not words in its name
+  const collected = useMountedFrame();
   const { layers, width = 520, height = 340, guide = 'merged', words } = props;
   const domainFor = frameTarget(props.domain, layers, guide);
   if (typeof domainFor === 'string') return <p className="vzf-chart-refusal" role="status">{domainFor}</p>;
@@ -520,8 +524,9 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
   if (dateLayout.height > 0 && plot.bottom - plot.top < 40) return <DateOrderRefusal words={dateWords.map(note => note.full)} />;
   return (
     <FrameWarnings layers={layers} width={width} height={height} className={props.className} placement={props.warningPlacement}
+      plot={plot} own={collected ? zeroGuideNotes(zeroes.x, zeroes.y) : []}
       afterPlot={frameKeys(layers, guides.map(g => 'scaleHue' in g ? g.scaleHue : undefined))}
-      label={(words === undefined ? name : `${name} — ${words}`) + zeroGuideNotes(zeroes.x, zeroes.y).map((note) => ` — ${note}`).join('') + dateWords.map(note => ` — ${note.full}`).join('')}>
+      label={(words === undefined ? name : `${name} — ${words}`) + (collected ? [] : zeroGuideNotes(zeroes.x, zeroes.y)).map((note) => ` — ${note}`).join('') + dateWords.map(note => ` — ${note.full}`).join('')}>
       {frameGuide ? <FrameGuide frame={props} plot={plot} width={width} height={height} floor={floor} zeroes={zeroes} /> : null}
       <FrameYFormat.Provider value={formatY}>{layers.map((layer, i) => {
         const decided = guides[i]!;
