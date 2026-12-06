@@ -20,6 +20,7 @@
  * `picture` it was handed (JavaScript that crossed a boundary), so the two say
  * the same sentence with their own path.
  */
+import { quote } from '../name/quote.js';
 import type { ResourceFormat } from '../source/types.js';
 
 /** The image types a picture may be. The renderer checks the bytes against the declared one. */
@@ -50,8 +51,17 @@ export interface PictureDecl {
 const PICTURE_KEYS: readonly string[] = ['viewId', 'resource', 'type', 'alt', 'source'];
 const PICTURE_SHAPE = '{ viewId, resource, type, alt, source }';
 
-/** A string holding something besides white space. */
+/** A string holding something besides white space — enough for a name another key must match. */
 const filled = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
+
+/**
+ * A character a reader can SEE: not white space or a separator (`\s`, `Z*`),
+ * not a control (`Cc`, NUL included), not a format character (`Cf`, such as a
+ * zero-width space or a direction mark), not half of a surrogate pair (`Cs`).
+ */
+const VISIBLE = /[^\s\p{Z}\p{Cc}\p{Cf}\p{Cs}]/u;
+/** Words for a reader: a string with at least one visible character. A text alternative of only invisible characters is no text alternative. */
+const visible = (v: unknown): v is string => typeof v === 'string' && VISIBLE.test(v);
 
 function isObject(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -66,12 +76,12 @@ function isObject(v: unknown): v is Record<string, unknown> {
 export function pictureProblems(raw: unknown, where: string): string[] {
   if (!isObject(raw)) return [`${where} must be an object ${PICTURE_SHAPE}`];
   const problems: string[] = [];
-  for (const key of Object.keys(raw)) if (!PICTURE_KEYS.includes(key)) problems.push(`${where}.${key} is not a picture key`);
+  for (const key of Object.keys(raw)) if (!PICTURE_KEYS.includes(key)) problems.push(`${where}: ${quote(key)} is not a picture key`);
   if (!filled(raw.viewId)) problems.push(`${where}.viewId must be a non-empty string`);
   if (!filled(raw.resource)) problems.push(`${where}.resource must name a declared resource`);
   if (!(PICTURE_TYPES as readonly unknown[]).includes(raw.type)) problems.push(`${where}.type must be one of ${PICTURE_TYPES.join('|')}`);
-  if (!filled(raw.alt)) problems.push(`${where}.alt is required: a text description of what the picture shows, read where it cannot be seen (the HTML alt text, WCAG 1.1.1)`);
-  if (!filled(raw.source)) problems.push(`${where}.source is required: who made the picture and where it comes from, printed under it`);
+  if (!visible(raw.alt)) problems.push(`${where}.alt is required: a text description of what the picture shows, read where it cannot be seen (the HTML alt text, WCAG 1.1.1)`);
+  if (!visible(raw.source)) problems.push(`${where}.source is required: who made the picture and where it comes from, printed under it`);
   return problems;
 }
 
@@ -83,7 +93,7 @@ export function pictureProblems(raw: unknown, where: string): string[] {
  */
 export function pictureFormatRefusal(type: PictureType, format: ResourceFormat, resource: string): string | undefined {
   if (type === 'svg' || format === 'bytes') return undefined;
-  return `a ${type} is a binary file and lands as bytes — resource "${resource}" lands as ${format}; declare its format as bytes`;
+  return `a ${type} is a binary file and lands as bytes — resource ${quote(resource)} lands as ${format}; declare its format as bytes`;
 }
 
 /**
@@ -110,14 +120,15 @@ export function validatePictures(def: Record<string, unknown>, problems: string[
     problems.push(...own);
     if (own.length > 0) return;
     const picture = entry as PictureDecl;
-    if (!Object.hasOwn(actors, picture.viewId)) problems.push(`${where}.viewId "${picture.viewId}" is not a declared view — declare it in actors`);
+    const view = quote(picture.viewId);
+    if (!Object.hasOwn(actors, picture.viewId)) problems.push(`${where}.viewId ${view} is not a declared view — declare it in actors`);
     const first = pictured.get(picture.viewId);
-    if (first !== undefined) problems.push(`${where}.viewId "${picture.viewId}" already draws pictures[${first}] — one picture per view`);
+    if (first !== undefined) problems.push(`${where}.viewId ${view} already draws pictures[${first}] — one picture per view`);
     else pictured.set(picture.viewId, i);
-    if (encoded.has(picture.viewId)) problems.push(`${where}.viewId "${picture.viewId}" also declares an encoding — a picture binds no channel; drop the encoding or draw the picture in a view of its own`);
+    if (encoded.has(picture.viewId)) problems.push(`${where}.viewId ${view} also declares an encoding — a picture binds no channel; drop the encoding or draw the picture in a view of its own`);
     const decl = Object.hasOwn(resources, picture.resource) ? resources[picture.resource] : undefined;
     if (decl === undefined) {
-      problems.push(`${where}.resource "${picture.resource}" is not a declared resource — declare it in resources`);
+      problems.push(`${where}.resource ${quote(picture.resource)} is not a declared resource — declare it in resources`);
       return;
     }
     // a malformed resource is already refused in its own words; only a well-formed format is asked about
@@ -126,4 +137,33 @@ export function validatePictures(def: Record<string, unknown>, problems: string[
     const refusal = pictureFormatRefusal(picture.type, format, picture.resource);
     if (refusal !== undefined) problems.push(`${where}: ${refusal}`);
   });
+  validatePictureVoices(def.capabilities, pictured, problems);
+}
+
+/**
+ * A PICTURE MAKES NO SELECTION, and the definition may not say otherwise: a
+ * capability entry for a picture view that declares `canProbe: true` or any
+ * `encodings` is refused. `canProbe: false` (with its own `silentBecause`)
+ * agrees with the picture and stands.
+ */
+function validatePictureVoices(capabilities: unknown, pictured: ReadonlyMap<string, number>, problems: string[]): void {
+  if (!Array.isArray(capabilities)) return;
+  capabilities.forEach((cap: unknown, i) => {
+    if (!isObject(cap) || typeof cap.viewId !== 'string') return;
+    const at = pictured.get(cap.viewId);
+    if (at === undefined) return;
+    const view = quote(cap.viewId);
+    if (cap.canProbe === true) problems.push(`capabilities[${i}].canProbe is true for view ${view}, which draws pictures[${at}] — a picture has no rows, so it makes no selection; declare canProbe: false or drop the entry`);
+    if (cap.encodings !== undefined) problems.push(`capabilities[${i}].encodings names selections for view ${view}, which draws pictures[${at}] — a picture makes no selection; drop encodings`);
+  });
+}
+
+/** The views a definition's well-formed pictures draw in — what the voice of a view asks (`../links/voice.ts` · `voiceOf`). */
+export function picturedViews(raw: unknown): ReadonlySet<string> {
+  return new Set(Array.isArray(raw) ? raw.filter((p) => pictureProblems(p, '').length === 0).map((p) => (p as PictureDecl).viewId) : []);
+}
+
+/** What the session says to a selection addressed to a picture view. */
+export function pictureSelectionRefusal(viewId: string): string {
+  return `view ${quote(viewId)} draws a picture — a picture has no rows, so no selection can be made on it`;
 }

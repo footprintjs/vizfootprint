@@ -145,6 +145,15 @@ export interface LinkView {
    * different (and false) sentence.
    */
   readonly frame?: readonly string[];
+  /**
+   * A PICTURE: present exactly when the view draws a declared picture
+   * (`../def/pictures.ts`). It reads no rows (so it never has a `table`) and
+   * emits nothing (its `voice` is empty), so the default rule mints no edge
+   * into or out of it (`./materialize.ts`), and a declared edge naming it is
+   * refused at the door in the picture's words (`./validate.ts`) — never as
+   * a view that declared `canProbe: false`, which it may not have.
+   */
+  readonly picture?: true;
   /** The channels the view's encoding surface declares — present exactly when it has one (so an encoding edge can be judged). */
   readonly channels?: readonly string[];
   /** The GRAIN: the group keys the view's marks stand for ([] = one mark per row); absent = unknown, never judged. */

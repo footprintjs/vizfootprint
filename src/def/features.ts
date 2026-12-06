@@ -41,6 +41,7 @@ import type { EmissionKind, LinkDefault, LinkKind, LinkOnClear, LinkResponse } f
 import type { SourceFormat, SourceVia } from '../source/index.js';
 import type { BuiltinAnalysisName } from './builtinAnalyses.js';
 import { isBuiltinRecord } from './builtinAnalyses.js';
+import { picturedViews } from './pictures.js';
 import type { Dashboard } from './buildDashboard.js';
 import { layerAddress } from './layerAddress.js';
 import { registerAnalysisSlot } from './register.js';
@@ -218,6 +219,7 @@ function tablesOf(dashboard: Dashboard): readonly TableFeature[] {
 
 function viewsOf(def: DashboardDef): readonly ViewFeature[] {
   const capabilityByView = new Map((def.capabilities ?? []).map((c) => [c.viewId, c] as const));
+  const pictured = picturedViews(def.pictures);
   const encodingByView = new Map((def.encodings ?? []).map((e) => [e.viewId, e] as const));
   // a grain is declared WHERE THE MARKS ARE, so `grains[]` is keyed by ADDRESS: a view's own id, or a layer's (./README.md, law 6c)
   const grainAt = new Map((def.grains ?? []).map((g) => [g.viewId, g.keys] as const));
@@ -233,7 +235,7 @@ function viewsOf(def: DashboardDef): readonly ViewFeature[] {
       // WHY `voiceOf` and not a rule of our own: it is the ONE answer to "what can
       // this view emit" — the probe guard, the overview and the link graph all read
       // it, so a card that judged differently would advertise a gesture the guard refuses
-      voice: voiceOf(capabilityByView.get(viewId), { hasEncodingSurface: encoding !== undefined }),
+      voice: voiceOf(capabilityByView.get(viewId), { hasEncodingSurface: encoding !== undefined, picture: pictured.has(viewId) }),
     };
   });
 }

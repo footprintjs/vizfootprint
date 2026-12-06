@@ -35,12 +35,15 @@ export function impliedKinds(encodings: readonly EmissionKind[]): readonly Emiss
 /**
  * The voice of a view given its capability envelope: the declared kinds (with
  * the implied one), the ASSUMED kinds when nothing is declared, and NOTHING
- * when the view declares it cannot probe at all.
+ * when the view declares it cannot probe at all — or draws a picture
+ * (`../def/pictures.ts`): a picture has no rows, so nothing is assumed for it
+ * and the def door refuses a capability that would give it a voice.
  */
 export function voiceOf(
   capability: { readonly canProbe: boolean; readonly encodings?: readonly EmissionKind[] } | undefined,
-  opts: { readonly hasEncodingSurface?: boolean } = {},
+  opts: { readonly hasEncodingSurface?: boolean; readonly picture?: boolean } = {},
 ): readonly LinkKind[] {
+  if (opts.picture === true) return [];
   const emitted = emittedKinds(capability);
   // a view with an encoding surface can drive another chart's binding even when nobody can brush it
   return opts.hasEncodingSurface ? [...emitted, ENCODING_KIND] : emitted;

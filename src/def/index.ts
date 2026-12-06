@@ -55,8 +55,10 @@ export { validateRelations, relationEdgeId, joinsTables, relationsFrom, judgeAna
 export { LAYER_MARKER, layerAddress, splitLayerAddress, holdsLayerMarker } from './layerAddress.js';
 export type { LayerAddressParts } from './layerAddress.js';
 // A view that draws a declared resource as an image: its declaration and the one owner of its laws (./pictures.ts).
-export { PICTURE_TYPES, pictureProblems, pictureFormatRefusal } from './pictures.js';
+export { PICTURE_TYPES, pictureProblems, pictureFormatRefusal, pictureSelectionRefusal } from './pictures.js';
 export type { PictureDecl, PictureType } from './pictures.js';
+// The one quote a sentence prints a caller's text with (../name/quote.ts) — so a renderer's refusal quotes a name as the def door does.
+export { quote } from '../name/quote.js';
 export { validateLayers, validateFrame, layerSurfaceOf, layerSurfacesOf, AXIS_KEYS } from './layers.js';
 export type { LayerSurface } from './layers.js';
 // The long-form series contract (F3): `{t, entity, metric, value}` in, rows +

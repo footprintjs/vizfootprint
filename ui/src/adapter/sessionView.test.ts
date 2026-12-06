@@ -74,6 +74,9 @@ describe('mapPollState — normalization + derivations', () => {
     expect(viewer({ reason: 'declared' }).silent).toEqual({ reason: 'declared' });
     expect(viewer({ reason: 'declared', words: '' }).silent).toEqual({ reason: 'declared' });
     expect(viewer({ reason: 'declared', words: 7 }).silent).toEqual({ reason: 'declared' });
+    // a picture view is silent by what it is (no rows to select), with the declaration's words when it wrote any
+    expect(viewer({ reason: 'picture' }).silent).toEqual({ reason: 'picture' });
+    expect(viewer({ reason: 'picture', words: 'a photograph of the sample' }).silent).toEqual({ reason: 'picture', words: 'a photograph of the sample' });
     // a half-read row is DROPPED, never repaired: this sentence goes on a screen beside a count
     for (const bad of [undefined, null, 'declared', { reason: 'guessed' }, {}]) expect(viewer(bad).silent).toBeUndefined();
     // and a view with a voice has no silence at all (the older wire, and every ordinary view)

@@ -884,6 +884,12 @@ export interface ViewDecl {
    * none is byte-identical to a view built before layers existed.
    */
   readonly layers?: readonly LayerDecl[];
+  /**
+   * The picture this view draws (`./pictures.ts`), present only when the def
+   * declared one. A picture view has no rows, so its voice is empty: the
+   * session refuses every selection on it, in words.
+   */
+  readonly picture?: PictureDecl;
 }
 
 /** The minimal online-FDR stepper contract a session drives (uniform over both procedures). */

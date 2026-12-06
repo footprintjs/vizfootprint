@@ -6,6 +6,9 @@
  * | a picture with resource, type, alt and source          | refused: unknown key      | accepted, frozen on `dashboard.def`, covered by the revision |
  * | `alt` missing, empty, blank or not a string            | refused: unknown key      | refused, the sentence names `pictures[i].alt`                |
  * | `source` missing, empty, blank or not a string         | refused: unknown key      | refused, the sentence names `pictures[i].source`             |
+ * | `alt` / `source` with no visible character (NBSP, ZWSP, BOM, NUL, controls) | accepted (review #187) | refused like an empty one                  |
+ * | a picture view's capability with `canProbe: true` / `encodings` | accepted (review #187) | refused: a picture makes no selection              |
+ * | a picture view's capability with `canProbe: false`     | accepted                  | accepted — it agrees with the picture                        |
  * | `pictures` not an array; an entry not an object        | refused: unknown key      | refused with the shape                                       |
  * | unknown key, empty viewId or resource, unknown type    | refused: unknown key      | refused, one sentence each                                   |
  * | a view no actor declares                               | refused: unknown key      | refused: declare it in actors                                |
@@ -63,6 +66,58 @@ describe('the def door — pictures', () => {
     expect(problemsOf([{ ...PICTURE, source }])).toEqual(['pictures[0].source is required: who made the picture and where it comes from, printed under it']);
   });
 
+  const INVISIBLE = [
+    ['a no-break space', '\u00a0'],
+    ['a zero-width space', '\u200b'],
+    ['a byte-order mark and a word joiner', '\ufeff\u2060'],
+    ['a NUL', '\u0000'],
+    ['controls', '\u0007\u001b\u007f'],
+    ['a direction mark between spaces', ' \u200e '],
+    ['a lone surrogate', '\ud800'],
+  ] as const;
+
+  it.each(INVISIBLE)('refuses an alt of only %s, like an empty one', (_case, alt) => {
+    expect(problemsOf([{ ...PICTURE, alt }])).toEqual([
+      'pictures[0].alt is required: a text description of what the picture shows, read where it cannot be seen (the HTML alt text, WCAG 1.1.1)',
+    ]);
+  });
+
+  it.each(INVISIBLE)('refuses a source of only %s, like an empty one', (_case, source) => {
+    expect(problemsOf([{ ...PICTURE, source }])).toEqual(['pictures[0].source is required: who made the picture and where it comes from, printed under it']);
+  });
+
+  it('a visible character among invisible ones is enough', () => {
+    expect(problemsOf([{ ...PICTURE, alt: '\u200bA cell\u200b', source: '\u00a0\u00a9 Lab' }])).toEqual([]);
+  });
+
+  it('a picture makes no selection: a capability for its view may not say it does', () => {
+    const base = makeDashboardDef();
+    const withCap = (cap: object): DashboardDef => ({ ...defWith([PICTURE]), capabilities: [...base.capabilities!, cap] }) as DashboardDef;
+    expect(validateDashboardDef(withCap({ viewId: 'cell', canProbe: true }))).toEqual([
+      'capabilities[1].canProbe is true for view "cell", which draws pictures[0] — a picture has no rows, so it makes no selection; declare canProbe: false or drop the entry',
+    ]);
+    expect(validateDashboardDef(withCap({ viewId: 'cell', canProbe: false, encodings: ['point'] }))).toEqual([
+      'capabilities[1].encodings names selections for view "cell", which draws pictures[0] — a picture makes no selection; drop encodings',
+    ]);
+    expect(() => buildDashboard(withCap({ viewId: 'cell', canProbe: true, encodings: ['point'] }))).toThrow(/canProbe is true for view "cell"[\s\S]*encodings names selections for view "cell"/);
+    // saying it makes none agrees with the picture, and stands
+    expect(validateDashboardDef(withCap({ viewId: 'cell', canProbe: false, silentBecause: 'a photograph' }))).toEqual([]);
+    // and no declared link may name it, at either end: it has no rows — said in the picture's words, not as a declared canProbe: false
+    const linked = validateDashboardDef({ ...defWith([PICTURE]), links: [{ source: 'cell', kind: 'point', target: 'bar', response: 'filter' }, { source: 'bar', kind: 'point', target: 'cell', response: 'filter' }] });
+    expect(linked).toEqual([
+      'links[0].source "cell" draws a picture — it has no rows, so no edge can carry a selection to or from it',
+      'links[1].target "cell" draws a picture — it has no rows, so no edge can carry a selection to or from it',
+    ]);
+    // a malformed capability entry is the capability door's to refuse, in its own words — the picture adds none
+    for (const bad of [null, { canProbe: true }, { viewId: 7, canProbe: true }]) {
+      const problems = validateDashboardDef({ ...defWith([PICTURE]), capabilities: [bad] } as unknown);
+      expect(problems.length).toBeGreaterThan(0);
+      expect(problems.filter((p) => p.includes('draws pictures'))).toEqual([]);
+    }
+    // a capability for another view is not the picture's to judge
+    expect(validateDashboardDef(withCap({ viewId: 'bar', canProbe: true, encodings: ['point'] }))).toEqual([]);
+  });
+
   it('the build door raises the same sentence as the def error', () => {
     const { alt: _alt, ...noAlt } = PICTURE;
     expect(() => buildDashboard(defWith([noAlt]))).toThrow(DashboardDefError);
@@ -72,7 +127,7 @@ describe('the def door — pictures', () => {
   it('refuses a malformed list or entry with one sentence per fault', () => {
     expect(problemsOf('cell')).toEqual(['pictures, if present, must be an array of { viewId, resource, type, alt, source }']);
     expect(problemsOf([null])).toEqual(['pictures[0] must be an object { viewId, resource, type, alt, source }']);
-    expect(problemsOf([{ ...PICTURE, width: 3 }])).toEqual(['pictures[0].width is not a picture key']);
+    expect(problemsOf([{ ...PICTURE, width: 3 }])).toEqual(['pictures[0]: "width" is not a picture key']);
     expect(problemsOf([{ ...PICTURE, viewId: '' }])).toEqual(['pictures[0].viewId must be a non-empty string']);
     expect(problemsOf([{ ...PICTURE, resource: '' }])).toEqual(['pictures[0].resource must name a declared resource']);
     expect(problemsOf([{ ...PICTURE, type: 'gif' }])).toEqual(['pictures[0].type must be one of png|jpeg|webp|svg']);

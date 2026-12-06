@@ -128,8 +128,8 @@ export interface LayerView {
  * way).
  */
 export interface ViewSilenceView {
-  /** What put it outside the grammar. One case today: the def (or the mounted adapter) declared `canProbe: false`. */
-  readonly reason: 'declared';
+  /** What put it outside the grammar: `'declared'` — the def (or the mounted adapter) declared `canProbe: false`; `'picture'` — the view draws a declared picture, which has no rows to select. */
+  readonly reason: 'declared' | 'picture';
   /** The declaration's own words (`CapabilityDecl.silentBecause`), echoed verbatim — absent when it wrote none. */
   readonly words?: string;
 }

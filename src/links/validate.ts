@@ -8,6 +8,7 @@
  */
 import { ENCODING_KIND, ENCODING_RESPONSES, LINK_DEFAULTS, LINK_KINDS, LINK_ON_CLEAR, LINK_RESPONSES, edgeId, type FieldMapping, type LinkKind, type LinkView } from './types.js';
 import { crossesGrain, grainWords } from './grain.js';
+import { quote } from '../name/quote.js';
 import { unmappedColumn, unmappedColumnWords, unreachableWords, viewsCanReach, type TableReach } from './reach.js';
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -46,6 +47,7 @@ export function validateLinks(links: unknown, linkDefault: unknown, views: reado
     if (!nonEmpty(address)) problems.push(`${where}.${end} must be a declared view id`);
     else if (!voices.has(address)) problems.push(`${where}.${end} "${address}" is not a declared view`);
     else if (viewById.get(address)!.frame !== undefined) problems.push(`${where}.${end} "${address}" is a frame that reads only through its layers — name one: ${viewById.get(address)!.frame!.join(', ')}`);
+    else if (viewById.get(address)!.picture === true) problems.push(`${where}.${end} ${quote(address)} draws a picture — it has no rows, so no edge can carry a selection to or from it`);
   };
   const seen = new Set<string>();
   links.forEach((link, i) => {
@@ -63,7 +65,8 @@ export function validateLinks(links: unknown, linkDefault: unknown, views: reado
     if (nonEmpty(link.source) && link.source === link.target) problems.push(`${where}: a view cannot link to itself (self-exclusion is the rule)`);
     if (!(LINK_KINDS as readonly unknown[]).includes(link.kind)) {
       problems.push(`${where}.kind must be one of ${LINK_KINDS.join('|')}`);
-    } else if (nonEmpty(link.source) && voices.has(link.source) && !voices.get(link.source)!.includes(link.kind as LinkKind)) {
+    } else if (nonEmpty(link.source) && voices.has(link.source) && viewById.get(link.source)!.picture !== true && !voices.get(link.source)!.includes(link.kind as LinkKind)) {
+      // (a picture source is refused above, in its own words — its empty voice is not a declared `canProbe: false`)
       const voice = voices.get(link.source)!;
       problems.push(
         isEncodingEdge
