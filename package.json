@@ -111,6 +111,7 @@
     "check:profile-package": "node --test scripts/routing-package/*.node-test.mjs && node scripts/check-profile-package.mjs",
     "typecheck:demo": "tsc -p demo/tsconfig.json --noEmit",
     "typecheck:demo-agent": "tsc -p demo-agent/tsconfig.json --noEmit",
+    "typecheck:examples": "tsc -p examples/figure-adapters/tsconfig.json",
     "demo": "node demo/server.mjs",
     "demo:data": "node demo/gen-data.mjs",
     "demo:agent": "node demo-agent/server.mjs",

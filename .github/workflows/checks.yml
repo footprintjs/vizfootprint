@@ -119,6 +119,8 @@ jobs:
       - run: npm run typecheck:vega-lite
       - run: npm run typecheck:demo
       - run: npm run typecheck:demo-agent
+      # the figure-adapter example is typed against the BUILT ui package's public types, as a consumer's code is
+      - run: npm run typecheck:examples
       - run: npm run check:profile-package
       - name: Run all tests with the existing 100% coverage thresholds
         run: npm run test:coverage
