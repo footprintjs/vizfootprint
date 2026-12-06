@@ -74,6 +74,14 @@ describe('the def door — pictures', () => {
     ['controls', '\u0007\u001b\u007f'],
     ['a direction mark between spaces', ' \u200e '],
     ['a lone surrogate', '\ud800'],
+    ['a combining mark', '\u0301'],
+    ['a combining grapheme joiner', '\u034f'],
+    ['a variation selector', '\ufe0f'],
+    ['a supplementary variation selector', '\u{e0100}'],
+    ['a Hangul filler', '\u3164'],
+    ['a Hangul choseong filler', '\u115f'],
+    ['a halfwidth Hangul filler', '\uffa0'],
+    ['a blank braille pattern', '\u2800'],
   ] as const;
 
   it.each(INVISIBLE)('refuses an alt of only %s, like an empty one', (_case, alt) => {
@@ -88,6 +96,15 @@ describe('the def door — pictures', () => {
 
   it('a visible character among invisible ones is enough', () => {
     expect(problemsOf([{ ...PICTURE, alt: '\u200bA cell\u200b', source: '\u00a0\u00a9 Lab' }])).toEqual([]);
+  });
+
+  it.each([
+    ['a letter with a combining accent', 'e\u0301'],
+    ['a Hangul syllable', '\ud55c'],
+    ['a braille letter', '\u2801'],
+    ['an emoji with its variation selector', '\u2764\ufe0f'],
+  ] as const)('accepts an alt of %s', (_case, alt) => {
+    expect(problemsOf([{ ...PICTURE, alt }])).toEqual([]);
   });
 
   it('a picture makes no selection: a capability for its view may not say it does', () => {

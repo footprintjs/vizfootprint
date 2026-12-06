@@ -57,9 +57,13 @@ const filled = (v: unknown): v is string => typeof v === 'string' && v.trim().le
 /**
  * A character a reader can SEE: not white space or a separator (`\s`, `Z*`),
  * not a control (`Cc`, NUL included), not a format character (`Cf`, such as a
- * zero-width space or a direction mark), not half of a surrogate pair (`Cs`).
+ * zero-width space or a direction mark), not half of a surrogate pair (`Cs`),
+ * not a mark (`M`, which only changes the character before it), not a
+ * character Unicode says a renderer may draw as nothing
+ * (`Default_Ignorable_Code_Point`: variation selectors, Hangul fillers), and
+ * not the blank braille pattern U+2800, which draws as an empty cell.
  */
-const VISIBLE = /[^\s\p{Z}\p{Cc}\p{Cf}\p{Cs}]/u;
+const VISIBLE = /[^\s\p{Z}\p{Cc}\p{Cf}\p{Cs}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u;
 /** Words for a reader: a string with at least one visible character. A text alternative of only invisible characters is no text alternative. */
 const visible = (v: unknown): v is string => typeof v === 'string' && VISIBLE.test(v);
 
