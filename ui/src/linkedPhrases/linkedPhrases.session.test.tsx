@@ -22,6 +22,7 @@
  * | a chart points at the East bar | phrases unmarked | `east` `all` ("all 3 rows of this phrase are pointed at"), `pair` `some` ("1 of 2 …"), `west` unmarked |
  * | two phrases citing overlapping selections (`pair` pointed) | — | `east` and `west` are each marked `some`: 1 of 3, 1 of 2 |
  * | a live filter on `hist` removes some of a phrase's rows | the phrase said nothing | said PER VIEW: `east` "lit on 1 of 7 views; on "scatter", … all 3 rows are filtered out" (`hist`, the filtered view, draws them all — its own clause is left off); `pair` "lit on 7 of 7 views; on … 1 of 2 rows …"; `west` nothing; its hover still lights every row it holds |
+ * | a hover holding r1 only IN PART (r2 wholly) | — | the sheet: r1 `some`, r2 `all`; `east` `some`, "2 of 3 … , 1 of them only in part"; the contract renderers (ids-only `RenderState.hover`) are handed r2 alone, so r1's dot stays dark — never drawn as wholly hovered |
  * | a hover of the SAME ids on another table (`loans`: r1 r2 r3) | bare ids: East lit on every chart, the sheet and the phrases | nothing lit, no row, no phrase marked — the ids name another table's rows |
  * | hover in and out, pointer and keyboard | — | the log, the commits, the gaps, the fold: unchanged to the byte |
  * | a note with no saved-selection mention | — | its markup with linking is the markup without it, to the byte |
@@ -227,6 +228,13 @@ describe.each([
     expect(['east', 'pair', 'west'].map((w) => d.phrase(w).getAttribute('data-hovered'))).toEqual([null, null, null]);
     act(() => d.hover.set(onD(['r1', 'r2', 'r3'])));
     expect(looks(d).sheet).toEqual(['all', 'all', 'all', '-', '-', '-']);
+  });
+
+  it('a hover holding a row only in part (r1): the sheet draws it `some`, a phrase counts it in part, an ids-only renderer gets the whole rows alone', async () => {
+    const d = await desk(typed);
+    act(() => d.hover.set({ table: 'd', ids: ['r1', 'r2'], partly: ['r1'] }));
+    expect(looks(d)).toEqual({ bars: ['some', '-', '-'], scatter: ['-', 'all', '-', '-', '-', '-'], line: ['some', '-'], sheet: ['some', 'all', '-', '-', '-', '-'] });
+    expect([d.phrase('east').getAttribute('data-hovered'), d.phrase('east').getAttribute('aria-description')]).toEqual(['some', '2 of 3 rows of this phrase are pointed at, 1 of them only in part']);
   });
 
   it('hover in and out, by pointer and keyboard, writes nothing: the log, the commits, the gaps and the fold are unchanged', async () => {

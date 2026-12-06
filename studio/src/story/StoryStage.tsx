@@ -274,27 +274,47 @@ interface StoryCiteProps {
  * is a saved picture: dashboard-wide logic, standing at no moment on the spine,
  * so there is nowhere honest to send anyone and a link would only pretend.
  * Linked (`linked`), it lights the rows the picture holds while pointed at or
- * focused, so it becomes a BUTTON: a control the keyboard reaches as the
- * pointer does, with the native button role and its words in
- * `aria-description` — the tooltip-trigger pattern of the WAI-ARIA practices.
- * It still sends nobody anywhere: a press is not a seek, because a picture
- * stands at no moment, and in the story lens it is not an act either.
+ * focused, and a PRESS PINS that lighting (`LinkedPhrase.pin`): a tap on touch,
+ * where hover cannot happen, or Enter / Space on the keyboard keeps the rows lit;
+ * pressing again, or Escape, lets go. So it is a TOGGLE BUTTON (WAI-ARIA button
+ * pattern, `aria-pressed`), named by its visible number and name, described by
+ * its visible tooltip's words followed by what the views draw. It still sends
+ * nobody anywhere: a press is not a seek, because a picture stands at no
+ * moment, and it is never recorded — in the story lens it is not an act. A
+ * linked citation whose rows the session refused lights nothing, so it stays
+ * the name, its tooltip adding the session's sentence.
  */
 function StoryCite({ n, cite, onGoToRef, linked }: StoryCiteProps): JSX.Element {
   const named = refName(cite);
   const at = cite.at;
   if (at === undefined) {
     const nowhere = 'cited, and it stands at no moment on this spine — a saved picture is logic, not a step';
-    if (linked !== undefined) {
+    const pin = linked?.pin;
+    if (linked !== undefined && pin !== undefined) {
+      // the tooltip says what a press does; the description reads it out first, so the title is never hidden by it
+      const title = `${nowhere}; press to keep its rows lit, press again or Escape to let go`;
+      const described = [title, linked['aria-description']].filter((w) => w !== undefined).join('; ');
       return (
-        <button type="button" className="vzf-story-cite vzf-story-cite-nowhere" title={nowhere} {...linked.handlers} data-hovered={linked['data-hovered']} aria-description={linked['aria-description']}>
+        <button
+          type="button"
+          className="vzf-story-cite vzf-story-cite-nowhere"
+          title={title}
+          {...linked.handlers}
+          onClick={pin.onClick}
+          onKeyDown={pin.onKeyDown}
+          aria-pressed={pin['aria-pressed']}
+          data-hovered={linked['data-hovered']}
+          aria-description={described}
+        >
           <span className="vzf-story-cite-n">{n}</span>
           {named}
         </button>
       );
     }
+    // a citation whose rows could not be read lights nothing, so a press would do nothing: no button — its tooltip says why
+    const refused = linked?.['aria-description'];
     return (
-      <span className="vzf-story-cite vzf-story-cite-nowhere" title={nowhere}>
+      <span className="vzf-story-cite vzf-story-cite-nowhere" title={refused === undefined ? nowhere : `${nowhere}; ${refused}`}>
         <span className="vzf-story-cite-n">{n}</span>
         {named}
       </span>

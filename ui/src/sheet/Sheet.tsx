@@ -72,7 +72,7 @@ import { createBlockCache, type BlockCache } from './blockCache.js';
 // the clipboard door and the one sentence for a browser that refuses it — a module of
 // its own, so the grid never reaches through the export FORM to put text on a clipboard
 import { clipboardRefusal, writeClipboard } from './clipboard.js';
-import { hoverAttrs, hoverOn, hoverPort, hoverWords, markHover, type HoverState } from '../charts/hover/index.js';
+import { hoverAttrs, hoverOn, hoverPort, hoverWords, markHover, partlyOn, type HoverState } from '../charts/hover/index.js';
 import type { SheetColumn, SheetData, SheetFindAnswer, SheetFindRequest, SheetWindow } from './types.js';
 
 /** One row's height in pixels — fixed, so a scroll position IS a row index. */
@@ -956,7 +956,7 @@ export function Sheet(props: SheetProps): JSX.Element {
   const room = Math.floor((canvasHeight - scrollTop) / rowHeight);
   const rows = win?.rows ?? [];
   const rowIds = win?.rowIds ?? [];
-  const hovered = hoverPort(hoverOn(hover, table));
+  const hovered = hoverPort(hoverOn(hover, table), undefined, partlyOn(hover, table));
   const start = win?.start ?? 0;
   const shown = Math.min(rows.length, room);
 

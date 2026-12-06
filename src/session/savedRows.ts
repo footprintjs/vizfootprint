@@ -43,7 +43,7 @@
  *    ids, and a list cut short would light fewer rows than the picture holds.
  */
 import { clauseFromWire } from '../data/clauseFromWire.js';
-import type { MatchClause, PredicateClause } from '../data/types.js';
+import type { MatchClause, PredicateClause, Row } from '../data/types.js';
 import type { RelationEdge, SavedSelection } from '../def/types.js';
 import { unjudgeableColumn } from './clausesReaching.js';
 import type { NotJudged, ViewQuery, ViewQueryResult } from './types.js';
@@ -61,17 +61,24 @@ export interface SavedRowsRelated {
   readonly rowIds: readonly string[];
   /** The relation that carried them: `near` on the picture's table, `far` on this one. */
   readonly via: { readonly near: string; readonly far: string };
+  /**
+   * The rows here that stand for MORE source rows than the picture holds — an aggregate's group of which it holds
+   * some: such a row is only partly in it, and is drawn `some`, never `all`. Absent when every row here stands only
+   * for rows the picture holds.
+   */
+  readonly partly?: readonly string[];
 }
 
 /**
  * What one view draws of the picture.
- * - `rows`: its table holds `held` of the picture's rows (its own, or carried by a relation), and its own window keeps `drawn`.
+ * - `rows`: its table holds `held` of the picture's rows (its own, or carried by a relation), and its own window keeps
+ *   `drawn` — of which `partly` (present when any) are rows that stand for more source rows than the picture holds.
  * - `unrelated`: its table is not the picture's and no relation the session holds joins them — it lights nothing.
  * - `ambiguous`: two or more relations join them — it lights nothing rather than choose.
  * - `not-here`: its table is not a table at this cursor (an act's table before the act).
  */
 export type SavedRowsInView =
-  | { readonly viewId: string; readonly label?: string; readonly table: string; readonly reach: 'rows'; readonly held: number; readonly drawn: number }
+  | { readonly viewId: string; readonly label?: string; readonly table: string; readonly reach: 'rows'; readonly held: number; readonly drawn: number; readonly partly?: number }
   | { readonly viewId: string; readonly label?: string; readonly table: string; readonly reach: 'unrelated' | 'ambiguous' | 'not-here' };
 
 export type SavedRowsResult =
@@ -120,7 +127,14 @@ export interface SavedRowsReads {
 }
 
 /** What a table holds of the picture: the clauses that pick its rows there, and how many it holds — or why it holds none. */
-type Reach = { readonly clauses: readonly PredicateClause[]; readonly held: number } | { readonly none: 'unrelated' | 'ambiguous' | 'not-here' };
+type Reach = { readonly clauses: readonly PredicateClause[]; readonly held: number; readonly partly: ReadonlySet<string> } | { readonly none: 'unrelated' | 'ambiguous' | 'not-here' };
+
+/** How many rows hold each value of `column`, by the value as the rows carry it. */
+function countBy(rows: readonly Row[], column: string): Map<unknown, number> {
+  const out = new Map<unknown, number>();
+  for (const row of rows) out.set(row[column], (out.get(row[column]) ?? 0) + 1);
+  return out;
+}
 
 type Refusal = Extract<SavedRowsResult, { ok: false }>;
 type Window = Extract<ViewQueryResult, { ok: true }>;
@@ -169,19 +183,32 @@ export async function readSavedRows(savedId: string, reads: SavedRowsReads): Pro
   const related: SavedRowsRelated[] = [];
   const here = new Set(reads.tablesHere());
   const reachOf = async (other: string): Promise<Reach | Refusal> => {
-    if (other === table) return { clauses, held: held.rowIds.length };
+    if (other === table) return { clauses, held: held.rowIds.length, partly: new Set() };
     if (!here.has(other)) return { none: 'not-here' };
     const joins = joining(other);
     if (joins.length === 0) return { none: 'unrelated' };
     if (joins.length > 1) return { none: 'ambiguous' };
     const r = joins[0]!;
     const via = r.from.table === table ? { near: r.from.column, far: r.to.column } : { near: r.to.column, far: r.from.column };
-    const match: MatchClause = { kind: 'match', field: via.far, values: [...new Set(held.rows.map((row) => row[via.near]))] };
-    const carried = await read({ table: other, viewId: null, columns: [], limit: SAVED_ROWS_LIMIT }, [match]);
+    const values = [...new Set(held.rows.map((row) => row[via.near]))];
+    const match: MatchClause = { kind: 'match', field: via.far, values };
+    const carried = await read({ table: other, viewId: null, columns: [via.far], limit: SAVED_ROWS_LIMIT }, [match]);
     if (!carried.ok) return carried;
     if (carried.count > SAVED_ROWS_LIMIT) return tooMany(carried.count, other);
-    related.push({ table: other, rowIds: carried.rowIds, via });
-    return { clauses: [match], held: carried.rowIds.length };
+    // COVERAGE: a row here stands for every source row sharing its value. It is wholly in the picture only when the
+    // picture holds every one of them — an aggregate's group of which it holds some is only partly in it.
+    const sharing = await read({ table, viewId: null, columns: [via.near], limit: SAVED_ROWS_LIMIT }, [{ kind: 'match', field: via.near, values }]);
+    if (!sharing.ok) return sharing;
+    if (sharing.count > SAVED_ROWS_LIMIT) {
+      return refuse('too-many', `"${saved.name}" shares its "${via.near}" values with ${String(sharing.count)} rows of "${table}", more than the ${String(SAVED_ROWS_LIMIT)} read to tell which rows of "${other}" it fills — apply it to see them`);
+    }
+    const heldBy = countBy(held.rows, via.near);
+    const standsFor = countBy(sharing.rows, via.near);
+    // a value whose counts cannot be matched up is never claimed whole
+    const whole = (v: unknown): boolean => heldBy.get(v) !== undefined && heldBy.get(v) === standsFor.get(v);
+    const partly = carried.rowIds.filter((_, i) => !whole(carried.rows[i]![via.far]));
+    related.push({ table: other, rowIds: carried.rowIds, via, ...(partly.length > 0 ? { partly } : {}) });
+    return { clauses: [match], held: carried.rowIds.length, partly: new Set(partly) };
   };
 
   const reaches = new Map<string, Reach>();
@@ -198,10 +225,12 @@ export async function readSavedRows(savedId: string, reads: SavedRowsReads): Pro
       views.push({ ...named, reach: reach.none });
       continue;
     }
-    // what THIS view draws: its own window — the clauses that reach it, its own left off — with the picture's ANDed on
-    const drawn = await read({ viewId: place.address, columns: [], limit: 0 }, reach.clauses);
+    // what THIS view draws: its own window — the clauses that reach it, its own left off — with the picture's ANDed on;
+    // its rows are listed only when some rows of its table are partly in it, to count those it draws
+    const drawn = await read({ viewId: place.address, columns: [], limit: reach.partly.size > 0 ? SAVED_ROWS_LIMIT : 0 }, reach.clauses);
     if (!drawn.ok) return drawn;
-    views.push({ ...named, reach: 'rows', held: reach.held, drawn: drawn.count });
+    const partly = drawn.rowIds.filter((id) => reach.partly.has(id)).length;
+    views.push({ ...named, reach: 'rows', held: reach.held, drawn: drawn.count, ...(partly > 0 ? { partly } : {}) });
   }
   return {
     ok: true,

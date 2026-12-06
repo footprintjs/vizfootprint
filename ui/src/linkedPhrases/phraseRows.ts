@@ -18,8 +18,11 @@
  * The words never claim more than the views draw. What is lit is said PER VIEW,
  * from each view's own window (`SavedRowsResult.views`): crossfilter leaves a
  * view's own clause off, so the view a selection was made on still draws rows
- * a global count would call "filtered out". A read the session refused is said
- * with its sentence, lighting nothing.
+ * a global count would call "filtered out". A view left dark says why — no
+ * relation, more than one, a table not here, no row joined. A row carried onto
+ * an aggregate's group the selection holds only some of is "only partly in
+ * it", drawn `some` (`TableHover.related[].partly`). A read the session refused
+ * is said with its sentence, lighting nothing.
  */
 import type { SavedRowsResult } from 'vizfootprint/session';
 import { hoverAttrs, type MarkHover, type TableHover } from '../charts/hover/index.js';
@@ -42,7 +45,7 @@ export function phraseRows(savedId: string | undefined, answer: SavedRowsResult 
   if (savedId === undefined) return { kind: 'seek' };
   if (answer === undefined) return { kind: 'reading' };
   if (!answer.ok) return { kind: 'refused', said: `pointing lights nothing: ${answer.rejected}` };
-  const related = answer.related.map((r) => ({ table: r.table, ids: r.rowIds }));
+  const related = answer.related.map((r) => ({ table: r.table, ids: r.rowIds, ...(r.partly === undefined ? {} : { partly: r.partly }) }));
   const rows: TableHover = { table: answer.table, ids: answer.rowIds, ...(related.length > 0 ? { related } : {}) };
   const said = drawnWords(answer);
   return { kind: 'rows', rows, ...(said === undefined ? {} : { said }) };
@@ -50,26 +53,54 @@ export function phraseRows(savedId: string | undefined, answer: SavedRowsResult 
 
 /**
  * What the views draw of a saved selection's rows, in words — or `undefined`
- * when every view draws every row it holds. Never fewer rows lit silently:
- * `lit on 2 of 3 views; on "loans by month" 3 of 5 rows are filtered out` —
- * views that say the same thing are named together.
+ * when every view draws every row it holds, wholly. Never fewer rows lit
+ * silently, and never a view left dark without its reason:
+ * `lit on 2 of 3 views; on "loans by month" 3 of 5 rows are filtered out;
+ * not lit on "loans": no relation to "books"` — views that say the same thing
+ * are named together. A row that stands for more rows than the selection holds
+ * (an aggregate's group it holds some of) is counted by the hover owner's own
+ * partial rule: `on "by shelf" 1 of 2 rows are only partly in it`.
  */
 export function drawnWords(answer: Extract<SavedRowsResult, { ok: true }>): string | undefined {
   const unjudged = (answer.notJudged ?? []).map((n) => `read over today's rows of "${n.table}": ${REASON_WORDS[dataReasonOf(n.reason)]}`);
   if (answer.rowIds.length === 0) return ['it holds no rows', ...unjudged].join('; ');
-  const drawing = answer.views.flatMap((v) => (v.reach === 'rows' ? [v] : []));
-  const lit = drawing.filter((v) => v.drawn > 0).length;
-  const partial = drawing.filter((v) => v.drawn < v.held);
+  const lit = answer.views.filter((v) => v.reach === 'rows' && v.drawn > 0).length;
   const all = answer.views.length;
-  if (lit === all && partial.length === 0 && unjudged.length === 0) return undefined;
   // views that say the same thing say it once: `on "scatter", "line" and "bars" all 3 rows are filtered out`
   const said = new Map<string, string[]>();
-  for (const v of partial) {
-    const words = filteredWords(v.held, v.drawn);
-    said.set(words, [...(said.get(words) ?? []), `"${v.label ?? v.viewId}"`]);
+  for (const v of answer.views) {
+    const words = viewWords(v, answer.table);
+    if (words !== undefined) said.set(words, [...(said.get(words) ?? []), `"${v.label ?? v.viewId}"`]);
   }
-  const filtered = [...said].map(([words, names]) => `on ${listed(names)} ${words}`);
-  return [`lit on ${String(lit)} of ${String(all)} view${all === 1 ? '' : 's'}`, ...filtered, ...unjudged].join('; ');
+  if (lit === all && said.size === 0 && unjudged.length === 0) return undefined;
+  const views = [...said].map(([words, names]) => (words.startsWith(DARK) ? `not lit on ${listed(names)}: ${words.slice(DARK.length)}` : `on ${listed(names)} ${words}`));
+  return [`lit on ${String(lit)} of ${String(all)} view${all === 1 ? '' : 's'}`, ...views, ...unjudged].join('; ');
+}
+
+/** Marks a view's words as the reason it is dark (`not lit on "x": …`), so dark views group apart from lit ones. */
+const DARK = '\u0000';
+
+/** Why a view that draws no row of the selection is dark: `table` is the selection's, `own` the view's. */
+const DARK_WORDS = {
+  unrelated: (table: string) => `no relation to "${table}"`,
+  ambiguous: (table: string) => `more than one relation to "${table}", so its rows are ambiguous`,
+  'not-here': (_table: string, own: string) => `its table "${own}" is not a table at this moment`,
+} as const;
+
+/** What one view says of the selection — its filtered and partial rows, or why it is dark — or `undefined` when it draws them all, wholly. */
+function viewWords(v: Extract<SavedRowsResult, { ok: true }>['views'][number], table: string): string | undefined {
+  if (v.reach !== 'rows') return DARK + DARK_WORDS[v.reach](table, v.table);
+  if (v.held === 0) return `${DARK}no row of "${v.table}" is joined to them`;
+  const words = [v.drawn < v.held ? filteredWords(v.held, v.drawn) : undefined, v.partly === undefined ? undefined : partlyWords(v.partly, v.drawn)];
+  const told = words.filter((w) => w !== undefined);
+  return told.length === 0 ? undefined : told.join(', and ');
+}
+
+/** The drawn rows of one view that stand for more rows than the selection holds, in words: `partly` of the `drawn`. */
+export function partlyWords(partly: number, drawn: number): string {
+  if (drawn === 1) return 'its one row is only partly in it';
+  if (partly === drawn) return `all ${String(drawn)} rows are only partly in it`;
+  return `${String(partly)} of ${String(drawn)} rows ${partly === 1 ? 'is' : 'are'} only partly in it`;
 }
 
 /** Names in a sentence: `"a"`, `"a" and "b"`, `"a", "b" and "c"`. */
@@ -88,7 +119,7 @@ export function filteredWords(held: number, drawn: number): string {
 export function pointedWords(h: MarkHover): string | undefined {
   const look = hoverAttrs(h)['data-hovered'];
   if (look === undefined) return undefined;
-  if (h.rows === 1) return 'its one row is pointed at';
+  if (h.rows === 1) return h.partly === undefined ? 'its one row is pointed at' : 'its one row is pointed at only in part';
   if (look === 'all') return `all ${String(h.rows)} rows of this phrase are pointed at`;
-  return `${String(h.hovered)} of ${String(h.rows)} rows of this phrase are pointed at`;
+  return `${String(h.hovered)} of ${String(h.rows)} rows of this phrase are pointed at${h.partly === undefined ? '' : `, ${String(h.partly)} of them only in part`}`;
 }

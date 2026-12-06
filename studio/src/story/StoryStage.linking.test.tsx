@@ -12,14 +12,16 @@
  *
  * | case | before | after |
  * |---|---|---|
- * | the `east` citation, linked | a name only, unfocusable | a BUTTON (`type="button"`, its words in `aria-description`); pointing lights the East bar; the scatter draws no East row, so none of its dots lights; leaving clears it |
+ * | the `east` citation, linked | a name only, unfocusable | a TOGGLE BUTTON (`type="button"`, `aria-pressed`), named by its visible number and name, described by its visible tooltip's words then the views' (`aria-description`); pointing lights the East bar; the scatter draws no East row, so none of its dots lights; leaving clears it |
+ * | a press (click, Enter / Space, a touch tap) | "1 east, button": pressing did nothing | PINS the lighting: `aria-pressed` true, East stays lit after the pointer leaves; pressing again or Escape lets go |
  * | its words | "3 of 3 rows are filtered out here" while the bars chart drew all three | "lit on 1 of 2 views; on "scatter" all 3 rows are filtered out" — per view, from each view's own window |
  * | keyboard focus, then blur | — | hovers like a pointer; blur clears |
  * | a touch tap | — | never hovers |
  * | the bars chart pointed at East | the scatter (static points) pointed at r1, a row its window does not draw | the citation `all`, "…; all 3 rows of this phrase are pointed at" |
  * | the scatter pointed at its one dot (North) | — | the citation unmarked |
  * | no `linking` | — | the citation is the name it was, to the byte |
- * | hover on the stage | — | no commit (the read-only stage records nothing) |
+ * | a citation whose rows the session refused | a button that did nothing | the name, no button; its tooltip adds the session's sentence |
+ * | hover, or a pin, on the stage | — | no commit (the read-only stage records nothing) |
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
@@ -77,9 +79,9 @@ async function story() {
   return { session, view, post: toStory(view.getState()), id: east.saved.id, regions, points };
 }
 
-function Stage({ s, hover, linked }: { readonly s: Awaited<ReturnType<typeof story>>; readonly hover: DashboardHover; readonly linked: boolean }): JSX.Element {
+function Stage({ s, hover, linked, source }: { readonly s: Awaited<ReturnType<typeof story>>; readonly hover: DashboardHover; readonly linked: boolean; readonly source?: SavedRowsSource }): JSX.Element {
   const state = useSessionView(s.view);
-  const linking = usePhraseLinking(hover, s.session as SavedRowsSource, [s.id], savedRowsWhen(state));
+  const linking = usePhraseLinking(hover, source ?? (s.session as SavedRowsSource), [s.id], savedRowsWhen(state));
   const keys = useDashboardHover(hover);
   return (
     <StoryStage post={s.post} session={s.view} dwellMs={0} {...(linked ? { linking } : {})}>
@@ -95,11 +97,13 @@ const dots = (): string[] => [...document.querySelectorAll('circle.vzf-dot')].ma
 const barLooks = (): string[] => [...document.querySelectorAll('.vzf-barrect')].map((b) => b.getAttribute('data-hovered') ?? '-');
 const EAST = { table: 'd', ids: ['r1', 'r2', 'r3'] };
 const WORDS = 'lit on 1 of 2 views; on "scatter" all 3 rows are filtered out';
+const TITLE = 'cited, and it stands at no moment on this spine — a saved picture is logic, not a step; press to keep its rows lit, press again or Escape to let go';
+const SAID = `${TITLE}; ${WORDS}`;
 
-async function staged(linked = true) {
+async function staged(linked = true, source?: SavedRowsSource) {
   const s = await story();
   const hover = createDashboardHover();
-  render(<Stage s={s} hover={hover} linked={linked} />);
+  render(<Stage s={s} hover={hover} linked={linked} {...(source === undefined ? {} : { source })} />);
   await settle();
   await settle();
   return { s, hover };
@@ -108,7 +112,7 @@ async function staged(linked = true) {
 describe('the story strip links a saved selection\'s citation to the stage\'s charts', () => {
   it('the citation is a button with its words; pointing lights the East bar — and no scatter dot, since the scatter draws no East row; leaving clears it', async () => {
     const { hover } = await staged();
-    expect([cite().tagName, cite().getAttribute('type'), cite().getAttribute('aria-description')]).toEqual(['BUTTON', 'button', WORDS]);
+    expect([cite().tagName, cite().getAttribute('type'), cite().getAttribute('aria-pressed'), cite().textContent, cite().getAttribute('title'), cite().getAttribute('aria-description')]).toEqual(['BUTTON', 'button', 'false', '1east', TITLE, SAID]);
     expect(dots()).toEqual(['-']);
     fireEvent.pointerEnter(cite());
     expect(hover.get()).toEqual(EAST);
@@ -132,10 +136,26 @@ describe('the story strip links a saved selection\'s citation to the stage\'s ch
   it('the bars chart pointed at East marks the citation, in the look and in words; the scatter’s one dot (North) marks nothing', async () => {
     await staged();
     fireEvent.pointerEnter(document.querySelector('.vzf-barrect')!);
-    expect([cite().getAttribute('data-hovered'), cite().getAttribute('aria-description')]).toEqual(['all', `${WORDS}; all 3 rows of this phrase are pointed at`]);
+    expect([cite().getAttribute('data-hovered'), cite().getAttribute('aria-description')]).toEqual(['all', `${SAID}; all 3 rows of this phrase are pointed at`]);
     fireEvent.pointerLeave(document.querySelector('.vzf-barrect')!);
     fireEvent.pointerEnter(document.querySelector('circle.vzf-dot')!);
-    expect([cite().getAttribute('data-hovered'), cite().getAttribute('aria-description')]).toEqual([null, WORDS]);
+    expect([cite().getAttribute('data-hovered'), cite().getAttribute('aria-description')]).toEqual([null, SAID]);
+  });
+
+  it('a press pins the lighting past the pointer leaving; pressing again lets go; a touch tap pins; Escape lets go', async () => {
+    const { hover } = await staged();
+    fireEvent.pointerEnter(cite());
+    fireEvent.click(cite());
+    fireEvent.pointerLeave(cite());
+    expect([hover.get(), barLooks(), cite().getAttribute('aria-pressed')]).toEqual([EAST, ['all', '-', '-'], 'true']);
+    fireEvent.click(cite());
+    expect([hover.get(), barLooks(), cite().getAttribute('aria-pressed')]).toEqual([null, ['-', '-', '-'], 'false']);
+    fireEvent.pointerDown(cite(), { pointerType: 'touch' });
+    fireEvent.focus(cite());
+    fireEvent.click(cite());
+    expect([hover.get(), cite().getAttribute('aria-pressed')]).toEqual([EAST, 'true']);
+    fireEvent.keyDown(cite(), { key: 'Escape' });
+    expect([hover.get(), cite().getAttribute('aria-pressed')]).toEqual([null, 'false']);
   });
 
   it('no linking: the citation is the name it was, unfocusable', async () => {
@@ -143,11 +163,19 @@ describe('the story strip links a saved selection\'s citation to the stage\'s ch
     expect(cite().outerHTML).toBe('<span class="vzf-story-cite vzf-story-cite-nowhere" title="cited, and it stands at no moment on this spine — a saved picture is logic, not a step"><span class="vzf-story-cite-n">1</span>east</span>');
   });
 
-  it('hovering on the stage lands no commit', async () => {
+  it('a citation whose rows the session refused is no button: the name, its tooltip adding why', async () => {
+    const refusing: SavedRowsSource = { savedRows: async (savedId) => ({ ok: false, savedId, reason: 'not-held', rejected: 'no saved selection "east" is held' }) };
+    await staged(true, refusing);
+    expect(cite().outerHTML).toBe('<span class="vzf-story-cite vzf-story-cite-nowhere" title="cited, and it stands at no moment on this spine — a saved picture is logic, not a step; pointing lights nothing: no saved selection &quot;east&quot; is held"><span class="vzf-story-cite-n">1</span>east</span>');
+  });
+
+  it('hovering, or pinning, on the stage lands no commit', async () => {
     const { s } = await staged();
     const before = s.session.commits('anywhere').length;
     fireEvent.pointerEnter(cite());
     fireEvent.pointerLeave(cite());
+    fireEvent.click(cite());
+    fireEvent.click(cite());
     await settle();
     expect(s.session.commits('anywhere').length).toBe(before);
   });

@@ -104,6 +104,17 @@ another table, and only the session can fill it, from a relation it holds
 (`InteractionSession · savedRows`); a chart's own hover names its own table
 alone and lights nothing on another.
 
+**A row hovered in part.** A carried row may stand for more rows than the hover
+holds — an aggregate's group of which a selection holds some. It is listed in
+`TableHover.partly` / `related[].partly`, and the port carries it
+(`hoverPort(keys, say, partly)`, `HoverPort.partly`). `markHover` counts it as
+hovered and as `partly`, so its mark is `some`, never `all`, and its words say
+`hovered only in part` or `2 of 3 rows hovered, 1 of them only in part` — the
+one partial rule, for charts, the sheet and phrases alike. `hoverOn` hands an
+ids-only consumer (`RenderState.hover`, the renderer contract) only the WHOLLY
+hovered ids, so a contract renderer never draws a partly row as wholly hovered;
+it draws it dark, until a protocol minor carries `partly`.
+
 The table and the words ask the same rule. The `Sheet` takes `hover` and reads
 it on its `table`: a row whose id is there wears the look and says `hovered` in
 its description (a row is one row, so it is all or nothing), and a grid with no

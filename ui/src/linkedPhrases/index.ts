@@ -14,4 +14,4 @@ export { phraseRows, drawnWords, filteredWords, pointedWords } from './phraseRow
 export type { PhraseRows } from './phraseRows.js';
 export { useLinkedPhrases, bothHandlers } from './useLinkedPhrases.js';
 export { viewTableOf } from './viewTable.js';
-export type { LinkedPhrase } from './useLinkedPhrases.js';
+export type { LinkedPhrase, PhrasePin } from './useLinkedPhrases.js';

@@ -13,6 +13,9 @@
  * | joined by two relations | — | `ambiguous`: nothing carried rather than a guess |
  * | an aggregate's table, after its act | — | carried by the relation the act MINTED (group column → the derived key) |
  * | the same layer before the act | — | `not-here` |
+ * | an aggregate's group the picture holds only some of (`paperbacks`: b1 b4 b5; the poetry group also holds hardback b2) | the poetry bar drawn `all`, "2/2" and no words | `partly: ['poetry']`; the letters group (b4 alone) is whole; the layer counts 1 partly |
+ * | one-to-many, the picture on the ONE side (books → their loans) | — | each loan stands for one book: nothing partly |
+ * | one-to-many, the picture on the MANY side (loans in jan → their books) | — | book 2 also has a loan in mar: partly; book 1 is whole |
  * | a picture the store does not hold | — | refused `not-held`, in words |
  * | the read itself | — | lands nothing on the log, moves no cursor |
  * | a condition on a view gone, on another table, a walk, an unreadable one, a column gone, no conditions | — | refused with its own code and sentence, never fewer rows |
@@ -53,7 +56,7 @@ async function saved(s: InteractionSession, name: string, conditions: SavedSelec
 }
 
 const drawnBy = (r: Awaited<ReturnType<InteractionSession['savedRows']>>): Record<string, unknown> =>
-  r.ok ? Object.fromEntries(r.views.map((v) => [v.viewId, v.reach === 'rows' ? `${String(v.drawn)}/${String(v.held)}` : v.reach])) : { refused: r.rejected };
+  r.ok ? Object.fromEntries(r.views.map((v) => [v.viewId, v.reach === 'rows' ? `${String(v.drawn)}/${String(v.held)}${v.partly === undefined ? '' : ` (${String(v.partly)} partly)`}` : v.reach])) : { refused: r.rejected };
 
 describe('savedRows — the rows a saved selection holds, read for a pointer', () => {
   it('a point condition on a keyed table: every row it holds, by its key, and every view draws all of them', async () => {
@@ -152,6 +155,7 @@ describe('savedRows — another table lights only through a relation the session
     const id = await saved(s, 'poetry', [...POETRY_SHELF]);
     const r = await s.savedRows(id);
     expect(r).toMatchObject({ ok: true, rowIds: ['2', '4'], related: [{ table: 'loans', rowIds: ['1', '3', '5'], via: { near: 'id', far: 'book' } }] });
+    expect(r.ok && r.related[0]!.partly).toBeUndefined(); // one-to-many from the ONE side: each loan stands for one book
     expect(drawnBy(r)[LEDGER]).toBe('3/3');
     // a month selected on the layer is ITS clause, left off its own window; it travels the relation and narrows the shelves view to book 2
     const jan = await s.dispatch({ verb: 'select', viewId: LEDGER, field: 'month', value: 'jan', cause });
@@ -168,6 +172,23 @@ describe('savedRows — another table lights only through a relation the session
     const r = await s.savedRows(await saved(s, 'poetry', [...POETRY_SHELF]));
     expect(r).toMatchObject({ ok: true, related: [] });
     expect(drawnBy(r)[LEDGER]).toBe('ambiguous');
+  });
+});
+
+describe('savedRows — one-to-many from the MANY side: a book stands for all its loans', () => {
+  const SHELF = layerAddress('shelfview', 'books');
+  it('loans in jan carry books 1 and 2; book 2 also has a loan in mar, so it is only partly in it', async () => {
+    const s = buildDashboard({
+      meta: { title: 'loans and books' },
+      data: { books: { rows: NUMBERED, key: 'id' }, loans: { rows: LOANS, key: 'id' } },
+      actors: { months: { actor: 'user' }, shelfview: { actor: 'user' } },
+      encodings: [{ viewId: 'shelfview', chartKind: 'bar', channels: ['x'], layers: [{ layerId: 'books', table: 'books', chartKind: 'bar', channels: ['x'], initial: { x: 'shelf' } }] }],
+      relations: [{ from: { table: 'loans', column: 'book' }, to: { table: 'books', column: 'id' } }],
+      defaultTable: 'loans',
+    } as unknown as DashboardDef).createSession();
+    const r = await s.savedRows(await saved(s, 'january', [{ viewId: 'months', kind: 'point', field: 'month', value: 'jan' }]));
+    expect(r).toMatchObject({ ok: true, table: 'loans', rowIds: ['1', '2'], related: [{ table: 'books', rowIds: ['1', '2'], via: { near: 'book', far: 'id' }, partly: ['2'] }] });
+    expect(drawnBy(r)[SHELF]).toBe('2/2 (1 partly)');
   });
 });
 
@@ -191,7 +212,18 @@ describe("savedRows — an aggregate's table lights through the relation its act
     expect(made.result).toMatchObject({ ok: true });
     const r = await s.savedRows(id);
     expect(r).toMatchObject({ ok: true, rowIds: ['b1', 'b2', 'b5'], related: [{ table: 'by_shelf', rowIds: ['poetry'], via: { near: 'shelf', far: 'shelf' } }] });
+    expect(r.ok && r.related[0]!.partly).toBeUndefined(); // every poetry book is held: the poetry group is wholly in it
     expect(drawnBy(r)[AGG]).toBe('1/1');
+  });
+
+  it('a group the picture holds only some of is PARTLY in it; a group it holds every row of is whole', async () => {
+    const s = aggregated();
+    await s.declareAnalysis('byShelf', { cause });
+    const id = await saved(s, 'paperbacks', [{ viewId: 'shelves', kind: 'point', field: 'binding', value: 'paperback' }]);
+    const r = await s.savedRows(id);
+    expect(r).toMatchObject({ ok: true, rowIds: ['b1', 'b4', 'b5'], related: [{ table: 'by_shelf', partly: ['poetry'] }] });
+    expect(r.ok && [...r.related[0]!.rowIds].sort()).toEqual(['letters', 'poetry']);
+    expect(drawnBy(r)[AGG]).toBe('2/2 (1 partly)');
   });
 });
 
@@ -224,6 +256,8 @@ function reads(saved: SavedSelection | undefined, over: Partial<SavedRowsReads> 
 
 const refusedBy = (answer: (q: ViewQuery) => ViewQueryResult | undefined) => (q: ViewQuery) => answer(q) as ViewQueryResult;
 const engineSays = { ok: false, reason: 'engine', rejected: 'the engine fell over' } as const;
+/** The held window and the sharing window ask the same table and column: the second ask is the sharing one. */
+let sharingAsked = 0;
 const moved = { ok: false, reason: 'version-moved', rejected: 'table "books" was refreshed while the window was read — ask again' } as const;
 
 describe('savedRows — what it refuses rather than answer with fewer rows', () => {
@@ -241,7 +275,10 @@ describe('savedRows — what it refuses rather than answer with fewer rows', () 
     ['engine', picture([point]), { answer: refusedBy((q) => (q.viewId === 'ledger~loans' ? engineSays : undefined)) }, 'the engine fell over'],
     ['too-many', picture([point]), { answer: refusedBy((q) => (q.table === 'books' ? win(['r0'], { count: SAVED_ROWS_LIMIT + 1 }) : undefined)) }, `"pic" holds ${String(SAVED_ROWS_LIMIT + 1)} rows, more than the ${String(SAVED_ROWS_LIMIT)} a pointer lights — apply it to see them`],
     ['too-many', picture([point]), { answer: refusedBy((q) => (q.table === 'loans' ? win(['l0'], { count: SAVED_ROWS_LIMIT + 1 }) : undefined)) }, `"pic" holds ${String(SAVED_ROWS_LIMIT + 1)} rows on table "loans", more than the ${String(SAVED_ROWS_LIMIT)} a pointer lights — apply it to see them`],
+    ['too-many', picture([point]), { answer: refusedBy((q) => (q.table === 'books' && q.columns?.[0] === 'id' && q.limit === SAVED_ROWS_LIMIT && sharingAsked++ > 0 ? win(['r0'], { count: SAVED_ROWS_LIMIT + 1 }) : undefined)) }, `"pic" shares its "id" values with ${String(SAVED_ROWS_LIMIT + 1)} rows of "books", more than the ${String(SAVED_ROWS_LIMIT)} read to tell which rows of "loans" it fills — apply it to see them`],
+    ['engine', picture([point]), { answer: refusedBy((q) => (q.table === 'books' && q.columns?.[0] === 'id' && sharingAsked++ > 0 ? engineSays : undefined)) }, 'the engine fell over'],
   ] as const)('%s: %s', async (reason, saved, over, rejected) => {
+    sharingAsked = 0;
     expect(await readSavedRows('p1', reads(saved, over as Parameters<typeof reads>[1]))).toEqual({ ok: false, savedId: 'p1', reason, rejected });
   });
 
@@ -261,7 +298,8 @@ describe('savedRows — what it refuses rather than answer with fewer rows', () 
       }),
     );
     expect(r).toMatchObject({ ok: true, related: [{ table: 'loans', rowIds: ['l0'], via: { near: 'id', far: 'book' } }] });
-    expect(asked.filter((q) => q.viewId === null).map((q) => q.table)).toEqual(['books', 'loans']);
+    // the held rows, the carried rows, and the source rows sharing their values (what each carried row stands for)
+    expect(asked.filter((q) => q.viewId === null).map((q) => q.table)).toEqual(['books', 'loans', 'books']);
     expect(asked[0]).toMatchObject({ columns: ['id'] });
   });
 

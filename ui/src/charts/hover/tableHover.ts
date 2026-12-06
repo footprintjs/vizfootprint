@@ -9,27 +9,49 @@
  * session holds (`InteractionSession · savedRows`, a saved selection's
  * `related`). Only the session can say that: a chart's own hover names its own
  * table alone, so it lights nothing on another table — never a guess by id.
+ *
+ * A carried row may stand for MORE rows than the hover holds (an aggregate's
+ * group of which the selection holds some): it is listed in `partly`, and the
+ * hover owner draws it `some`, never `all` (`HoverPort.partly`). An ids-only
+ * consumer (`RenderState.hover`) is handed only the WHOLLY hovered ids
+ * (`hoverOn`), so it can never draw such a row as wholly hovered.
  */
 import { hoverPort, type HoverPort } from './markHover.js';
 
 /** Row ids on one table, and the same rows on the tables a held relation carries them to. */
 export interface TableHover {
   readonly table: string;
+  /** Every row the hover touches on this table — `partly` among them. */
   readonly ids: readonly string[];
-  readonly related?: readonly { readonly table: string; readonly ids: readonly string[] }[];
+  /** The rows of `ids` hovered only in part. */
+  readonly partly?: readonly string[];
+  readonly related?: readonly { readonly table: string; readonly ids: readonly string[]; readonly partly?: readonly string[] }[];
 }
 
 /** The dashboard's hover: rows on a named table, or `null` when nothing is hovered. */
 export type HoverState = TableHover | null;
 
-/** The ids the hover lights on `table`: its own when it names that table, the carried ones when a relation reaches it, else `null`. */
-export function hoverOn(hover: HoverState, table: string | undefined): readonly string[] | null {
-  if (hover === null || table === undefined) return null;
-  if (hover.table === table) return hover.ids;
-  return hover.related?.find((r) => r.table === table)?.ids ?? null;
+/** What the hover touches on `table`: its own rows when it names that table, the carried ones when a relation reaches it, else nothing. */
+export function rowsOn(hover: HoverState, table: string | undefined): { readonly ids: readonly string[]; readonly partly?: readonly string[] } | undefined {
+  if (hover === null || table === undefined) return undefined;
+  if (hover.table === table) return hover;
+  return hover.related?.find((r) => r.table === table);
 }
 
-/** One view's port on the dashboard's hover: it reads the ids on its table, and says its marks' ids as rows of that table. */
+/** The ids the hover lights WHOLLY on `table`, or `null` — what an ids-only consumer (`RenderState.hover`) is handed. */
+export function hoverOn(hover: HoverState, table: string | undefined): readonly string[] | null {
+  const on = rowsOn(hover, table);
+  if (on === undefined) return null;
+  const inPart = new Set(on.partly);
+  return on.ids.filter((id) => !inPart.has(id));
+}
+
+/** The ids the hover lights only IN PART on `table`, or `null`. */
+export function partlyOn(hover: HoverState, table: string | undefined): readonly string[] | null {
+  return rowsOn(hover, table)?.partly ?? null;
+}
+
+/** One view's port on the dashboard's hover: it reads the ids on its table (wholly and in part), and says its marks' ids as rows of that table. */
 export function hoverPortOn(hover: HoverState, table: string, set?: (next: HoverState) => void): HoverPort {
-  return hoverPort(hoverOn(hover, table), set === undefined ? undefined : (ids) => set(ids === null ? null : { table, ids }));
+  return hoverPort(hoverOn(hover, table), set === undefined ? undefined : (ids) => set(ids === null ? null : { table, ids }), partlyOn(hover, table));
 }

@@ -14,9 +14,11 @@
  * | look                             | none / `all` (every row) / `some` (fewer, or a row with no id, or unlisted rows)        |
  * | words                            | none / `hovered` / `all N rows hovered` / `K of N rows hovered` / `at least K of N …`    |
  * | a name built elsewhere           | `… — <words>` when hovered and named; otherwise the props as they were                  |
+ * | a row hovered only IN PART (it stands for more rows than the hover holds) | counted hovered; the mark `some`, never `all`; words "hovered only in part" / "…, K of them only in part" |
+ * | which ids a table's hover lights | whole ids (`hoverOn`, what an ids-only renderer gets) apart from the ids lit in part (`partlyOn`); the port carries both |
  */
 import { describe, expect, it, vi } from 'vitest';
-import { distinctIds, hoverAttrs, hoverClass, hoverPort, hoverWords, markHover, namedWithHover, rowIdOf, rowIdsOf } from './index.js';
+import { distinctIds, hoverAttrs, hoverClass, hoverOn, hoverPort, hoverPortOn, hoverWords, markHover, namedWithHover, partlyOn, rowIdOf, rowIdsOf } from './index.js';
 
 describe('row ids', () => {
   it.each([
@@ -103,5 +105,46 @@ describe('is this mark hovered', () => {
     expect(namedWithHover(named, none)).toBe(named);
     expect(namedWithHover({ className: 'g' }, some)).toEqual({ className: 'g' });
     expect(namedWithHover({ 'aria-label': 3 }, some)).toEqual({ 'aria-label': 3 });
+  });
+});
+
+describe('a row hovered only in part — the one partial rule', () => {
+  it.each([
+    // [whole keys, partly keys, the mark's rows, hovered, partly, attribute, words]
+    [[], ['poetry'], ['poetry'], 1, 1, { 'data-hovered': 'some' }, 'hovered only in part'],
+    [['letters'], ['poetry'], ['poetry', 'letters'], 2, 1, { 'data-hovered': 'some' }, '2 of 2 rows hovered, 1 of them only in part'],
+    [['letters'], ['poetry'], ['letters'], 1, undefined, { 'data-hovered': 'all' }, 'hovered'],
+    [[], ['poetry', 'drama'], ['poetry', 'drama', 'letters'], 2, 2, { 'data-hovered': 'some' }, '2 of 3 rows hovered, 2 of them only in part'],
+    // an id in both lists is in part: never claimed whole
+    [['poetry'], ['poetry'], ['poetry'], 1, 1, { 'data-hovered': 'some' }, 'hovered only in part'],
+  ] as const)('whole %j, in part %j over rows %j', (keys, partly, rowIds, count, inPart, attrs, words) => {
+    const h = markHover(hoverPort(keys, undefined, partly), rowIds);
+    expect(h.hovered).toBe(count);
+    expect(h.partly).toBe(inPart);
+    expect(hoverAttrs(h)).toEqual(attrs);
+    expect(hoverWords(h)).toBe(words);
+  });
+
+  it.each([[undefined], [null], [[]]] as const)('in part %j is no part: the port is the one it always was', (partly) => {
+    expect(hoverPort(['r1'], undefined, partly)).toEqual({ hovered: new Set(['r1']) });
+  });
+
+  const hover = { table: 'books', ids: ['b1'], related: [{ table: 'by_shelf', ids: ['poetry', 'letters'], partly: ['poetry'] }, { table: 'loans', ids: ['1'] }] };
+  it.each([
+    ['books', ['b1'], null],
+    ['by_shelf', ['letters'], ['poetry']],
+    ['loans', ['1'], null],
+    ['authors', null, null],
+    [undefined, null, null],
+  ] as const)('on %s it lights %j wholly and %j in part', (table, whole, inPart) => {
+    expect(hoverOn(hover, table)).toEqual(whole);
+    expect(partlyOn(hover, table)).toEqual(inPart);
+  });
+
+  it('a view\'s port carries both, so its poetry bar is `some` and its letters bar `all`', () => {
+    const port = hoverPortOn(hover, 'by_shelf');
+    expect(hoverAttrs(markHover(port, ['poetry']))).toEqual({ 'data-hovered': 'some' });
+    expect(hoverAttrs(markHover(port, ['letters']))).toEqual({ 'data-hovered': 'all' });
+    expect(hoverOn(null, 'books')).toBeNull();
   });
 });

@@ -38,7 +38,7 @@ export { hoverPort } from './hover/index.js';
 export type { HoverPort, HoverRows } from './hover/index.js';
 // …and the dashboard's hover names its TABLE (a row id names a row only within its table): each view reads the ids on
 // its own table (`hoverOn`, `hoverPortOn`), and only a relation the session holds carries rows to another (`TableHover.related`).
-export { hoverOn, hoverPortOn } from './hover/index.js';
+export { hoverOn, hoverPortOn, partlyOn, rowsOn } from './hover/index.js';
 export type { HoverState, TableHover } from './hover/index.js';
 // …and the rest of that one rule, for a layer adapter drawing its own marks (law 5 of the layer port):
 // how many of a mark's rows are hovered, the attribute its look reads (all or some), and its words
