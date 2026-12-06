@@ -127,6 +127,11 @@ export const CHART_REQUIREMENTS: ChannelRequirements = Object.freeze({
     { channel: 'targetY', ...POSITION, optional: true },
   ],
   table: [],
+  // A PICTURE BINDS NO CHANNEL: it draws one declared resource, so there is no
+  // row for a channel to read (`../def/pictures.ts`). The row exists so the
+  // kind is listed with its renderer, as `table`'s does; a kind with no channel
+  // is never proposed (`proposableKinds`).
+  image: [],
 });
 
 /**

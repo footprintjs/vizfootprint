@@ -574,8 +574,8 @@ function mapViews(views: readonly unknown[] | undefined): ViewView[] {
 function mapSilence(raw: unknown): ViewSilenceView | undefined {
   if (typeof raw !== 'object' || raw === null) return undefined;
   const x = raw as { reason?: unknown; words?: unknown };
-  if (x.reason !== 'declared') return undefined;
-  return { reason: 'declared', ...(typeof x.words === 'string' && x.words.length > 0 ? { words: x.words } : {}) };
+  if (x.reason !== 'declared' && x.reason !== 'picture') return undefined;
+  return { reason: x.reason, ...(typeof x.words === 'string' && x.words.length > 0 ? { words: x.words } : {}) };
 }
 
 /** A view's layers as the wire serves them — a row is kept only with its four declared facts (id, table, kind, channels); anything malformed is dropped, never invented. */

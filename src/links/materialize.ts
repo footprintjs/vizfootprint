@@ -90,6 +90,7 @@ export function materializeLinks(views: readonly LinkView[], declared: readonly 
         for (const target of views) {
           if (sharesFrame(source.viewId, target.viewId)) continue; // self excluded — the one cycle-breaker; and a frame's layers, which are one place
           if (isFrame(source) || isFrame(target)) continue; // a frame reads no rows at its own address — nothing to carry in, nothing to carry out (`isFrame`)
+          if (target.picture === true) continue; // a picture reads no rows — a clause carried to it is a filter nothing applies (`LinkView.picture`; its own voice is empty, so nothing leaves it)
           // A DEFAULT EDGE IS A PROMISE THE ENGINE CAN KEEP: the rule may only
           // mint an edge whose clause could be judged where it lands. Two views
           // over tables no relation joins and no column shares cannot filter one

@@ -1625,6 +1625,7 @@ The reference and label leave pointer and keyboard controls available.
 | --- | --- |
 | [markDraw.ts](markDraw.ts), [barMark.tsx](barMark.tsx), [histogramMark.tsx](histogramMark.tsx), [rowValues.ts](rowValues.ts) | The mark drawing contract, its bar and histogram implementations, and the row values those marks read. |
 | [selection.ts](selection.ts), [yTarget.ts](yTarget.ts) | How selections reach a view, and when a declared y target can be drawn. |
+| [image/imageRenderer.ts](image/imageRenderer.ts) | The picture panel: one declared resource drawn as an image, with its required text alternative and credit line. See the [picture panel guide](image/README.md). |
 | [arrangement/guard.ts](arrangement/guard.ts), [arrangement/tableSort.ts](arrangement/tableSort.ts) | Checking renderer support for a recorded arrangement and communicating the table sort it can apply. See the [arrangement guide](arrangement/README.md). |
 
 Use `scatterRenderer({ labelField: 'name' })` or `layers: { samples: { kind: 'point', labelField: 'name' } }` in the layered renderer to draw names beside points. [Scatter point labels](../charts/scatterLabels/README.md) describes which values are shown and how labels fit.

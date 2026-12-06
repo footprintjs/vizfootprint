@@ -106,5 +106,9 @@ export type {
   LayeredLayerSpec,
 } from './renderers.js';
 
+// the picture panel: one declared resource drawn as an image, with its text alternative and its credit line (./image/README.md)
+export { imageRenderer } from './image/imageRenderer.js';
+export type { ImageRendererOptions } from './image/imageRenderer.js';
+
 export { runConformance } from './conformance.js';
 export type { ConformancePlan, ConformanceLayersPlan, ConformanceReport, ConformanceStep, ConformanceStepName } from './conformance.js';

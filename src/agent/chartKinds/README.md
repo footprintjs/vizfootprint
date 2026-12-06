@@ -7,7 +7,7 @@ const port = vizAsTools(session, { chartKinds: true });
 const { charts } = await port.call('viz.chart_kinds', { kind: 'table' });
 ```
 
-An empty argument object lists all built-in kinds. The table factory requires `columns` and optionally accepts `idField` and `labels`. Renderer option names describe what the host can supply to its UI factory. This read is independent of dashboard data.
+An empty argument object lists all built-in kinds. The table factory requires `columns` and optionally accepts `idField` and `labels`. The image factory requires `picture` and optionally accepts `heldVersion`; it binds no channel. Renderer option names describe what the host can supply to its UI factory. This read is independent of dashboard data.
 
 Start in `catalog.ts`. Its channel requirements come from the built-in encoding rules. A channel marked optional may be omitted by the chart proposer. Zero-guide axes apply to linear numeric scales. The `intervalBrushScales` list describes the x scales on which a stock renderer can land a horizontal interval in the session. For scatter and point, a date is a valid x binding, but the stock drag returns numeric endpoints that the session refuses for a date column. Both list only `quantitative`. A line over dates lands date-string endpoints and lists `temporal` too. A host can inspect its own definition and mounted renderer separately for dashboard-specific behavior.
 

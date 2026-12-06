@@ -2,6 +2,7 @@
  * Case | Today | After
  * Ordinary port | Nine tools | Same nine descriptors and same overview
  * Catalog enabled | Unknown tool | Built-in kinds and their encoding and renderer options
+ * The picture kind | Not listed | `image`, no channel, `picture` required and `heldVersion` optional
  * One kind | Unknown tool | Its supported settings only, independent of dashboard rows
  * Unknown kind or argument | Unknown tool | Refusal, no session change
  * Safe custom namespace with history | No catalog name | Same catalog through the mapped name
@@ -51,6 +52,8 @@ describe('agent discovery of built-in charts', () => {
     expect(table).toMatchObject({ channels: [], zeroGuideAxes: [], intervalBrushScales: [], rendererOptions: { columns: 'required', idField: 'optional', labels: 'optional' } });
     expect(table!.rendererOptions).not.toHaveProperty('colorOf');
     expect((await read('map'))[0]!.rendererOptions['geo']).toBe('required');
+    // a picture binds no channel and names its renderer's two options
+    expect((await read('image'))[0]).toEqual({ kind: 'image', channels: [], zeroGuideAxes: [], intervalBrushScales: [], rendererOptions: { picture: 'required', heldVersion: 'optional' } });
     expect((await read('point'))[0]).toEqual({ ...(await read('scatter'))[0], kind: 'point' });
   });
 

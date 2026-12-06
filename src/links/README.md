@@ -153,7 +153,7 @@ the edge's policy — one rule for a chart; an analysis input stays the live set
 | file | one job |
 |---|---|
 | `types.ts` | the vocabulary and the `LinkGraph` shape; `edgeId` |
-| `voice.ts` | `voiceOf(capability, { hasEncodingSurface })` / `impliedKinds` — the ONE owner of "what can this view emit" (selection kinds from the capability; the `encoding` voice from having a surface) |
+| `voice.ts` | `voiceOf(capability, { hasEncodingSurface, picture })` / `impliedKinds` — the ONE owner of "what can this view emit" (selection kinds from the capability; the `encoding` voice from having a surface; nothing at all for a picture view, which has no rows) |
 | `materialize.ts` | default rule → edges (none within a frame: a view and its layers — `sharesFrame`; none into or out of a FRAME that reads no rows — `isFrame`; `via` written on every edge a declared relation explains — `viaOf`); declared edges override in place; `edgesInto` / `edgesFrom` |
 | `validate.ts` | the refusals, as sentences, for `validateDashboardDef` |
 | `mermaid.ts` | `linksToMermaid(graph)` — declared === drawn |
