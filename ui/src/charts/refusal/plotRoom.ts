@@ -6,7 +6,8 @@
  * chart that drew anyway put its marks at no size, at a negative one, or mirrored outside the drawing.
  * Given a little more, the plot has a size and its axis labels are drawn on top of each other. So a
  * chart asks this before it draws, along both axes. An axis has room when its plot is at least
- * `MIN_PLOT_LENGTH` long and the labels the chart draws along it keep the gap the axes keep between
+ * `MIN_PLOT_LENGTH` long and the labels the chart fits along it (a number or date axis; a band's labels
+ * slant and shorten instead, and are not judged) keep the gap the axes keep between
  * labels (`labelsFit`, asked of the chart's own tick rule). Otherwise the chart is refused in words that
  * name what is missing (width, height or both) and the size that draws, through `ChartRefusal`.
  *
