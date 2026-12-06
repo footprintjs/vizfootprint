@@ -60,7 +60,7 @@ import { ShareMark, countWords, highlightedParts, shareCover } from './share/ind
 import { EncodingPicker } from './EncodingPicker.js';
 import { hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort } from './hover/index.js';
 import { GroupKey, groupKeyLayout } from './groups/GroupKey.js';
-import { GroupRefusal } from './refusal/GroupRefusal.js';
+import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { OverlaidBins, overlayNotes } from './groups/OverlaidBins.js';
 import { sharedBins } from './groups/steps.js';
 import { groupedName } from './groups/groups.js';
@@ -300,7 +300,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   const target = drawYTarget(props.domain?.yTarget, [0, max], y, PAD.l, width - PAD.r, 4, undefined, frameFormat);
   // groups a reader could not tell apart, or bins that do not share their edges: refused in words, never
   // truncated, merged or overlapped
-  if (overlay?.refused !== undefined) return <GroupRefusal sentence={overlay.refused} />;
+  if (overlay?.refused !== undefined) return <ChartRefusal sentence={overlay.refused} />;
 
   return (
     <>

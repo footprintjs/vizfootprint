@@ -48,7 +48,7 @@ import { BarButton, BarHit } from './barMarks.js';
 import { bandSlots } from './groups/bandSlots.js';
 import { GroupedBand } from './groups/GroupedBand.js';
 import { GroupKey, groupKeyLayout } from './groups/GroupKey.js';
-import { GroupRefusal } from './refusal/GroupRefusal.js';
+import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { groupInk, groupOf, groupedName } from './groups/groups.js';
 import { groupedBars } from './groups/plan.js';
 import type { VizBarProps } from './barProps.js';
@@ -268,7 +268,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
     );
   // groups a reader could not tell apart (more than the palette holds, or two values that print alike): the
   // chart is refused in words, never truncated and never merged
-  if (grouping?.refused !== undefined) return <GroupRefusal sentence={grouping.refused} />;
+  if (grouping?.refused !== undefined) return <ChartRefusal sentence={grouping.refused} />;
   const inkOf = (group: string): string => groupInk(groupRead!, group, colorOf);
 
   return (

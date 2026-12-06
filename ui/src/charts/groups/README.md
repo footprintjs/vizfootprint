@@ -40,4 +40,4 @@ histogramRenderer();  // with encodings { x: 'age', group: 'year' } and rows { x
 
 ## Files
 
-`groups.ts` the rules and sentences · `plan.ts` what a grouped chart draws (read by the chart and its adapter's words alike) and the shared-edges check · `bandSlots.ts` a band's sub-slots · `GroupedBand.tsx` one band of bars · `steps.ts` the shared bins and a group's step · `OverlaidBins.tsx` the overlaid histogram's columns and outlines · `GroupKey.tsx` the key in a chart's own box · `GroupRefusal.tsx` the refusal in place of the chart.
+`groups.ts` the rules and sentences · `plan.ts` what a grouped chart draws (read by the chart and its adapter's words alike) and the shared-edges check · `bandSlots.ts` a band's sub-slots · `GroupedBand.tsx` one band of bars · `steps.ts` the shared bins and a group's step · `OverlaidBins.tsx` the overlaid histogram's columns and outlines · `GroupKey.tsx` the key in a chart's own box · the refusal in place of the chart is [`../refusal/ChartRefusal.tsx`](../refusal/ChartRefusal.tsx), shared with every chart.
