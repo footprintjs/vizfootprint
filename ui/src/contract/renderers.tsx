@@ -185,11 +185,12 @@ function viewDraw(state: RenderState, handshake: HostHandshake, domain: ChartDom
  * shared box (a split line with its default legend), and a view alone has neither.
  */
 function plainView(state: RenderState, handshake: HostHandshake, kind: FrameChartKind, mark: (draw: MarkDraw) => JSX.Element, placement?: WarningPlacement): JSX.Element {
-  // the view's warnings go to the one collection, like a frame's: never drawn over its plot or axes
+  // the view's warnings go to the one collection, like a frame's: never drawn over its plot or axes. A list
+  // takes its room from the chart's height, so the view stays inside the size its host gave it
   const collected = (domain: ChartDomain): JSX.Element => (
     <ViewWarnings viewId={handshake.viewId} width={state.size.width} height={state.size.height} placement={placement}
       plot={framePlotBox(FRAME_PADS[kind], state.size.width, state.size.height)}>
-      {mark(viewDraw(state, handshake, domain))}
+      {(height) => mark(viewDraw(height === state.size.height ? state : { ...state, size: { ...state.size, height } }, handshake, domain))}
     </ViewWarnings>
   );
   const declared = AXES.some((axis) => state.encodings[AXIS_CHANNELS[kind][axis]] !== undefined && state.frame?.[AXIS_CHANNELS[kind][axis]] !== undefined);
