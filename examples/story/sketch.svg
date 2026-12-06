@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" role="img">
+  <title>Where the three branches sit, in an invented town</title>
+  <style>
+    .land { fill: #eef1f4; }
+    .water { fill: #cfe3f2; }
+    .road { fill: none; stroke: #b4bcc6; stroke-width: 3; stroke-linecap: round; }
+    .dot { fill: #2f6fed; stroke: #ffffff; stroke-width: 2; }
+    .here { fill: #c2410c; stroke: #ffffff; stroke-width: 2; }
+    text { font: 600 12px system-ui, sans-serif; fill: #1a1d24; }
+    .small { font-weight: 400; font-size: 10px; fill: #4b5563; }
+    @media (prefers-color-scheme: dark) {
+      .land { fill: #1b222c; }
+      .water { fill: #16324a; }
+      .road { stroke: #3a4452; }
+      .dot, .here { stroke: #0e1116; }
+      text { fill: #e6e9ef; }
+      .small { fill: #9aa4b2; }
+    }
+  </style>
+  <rect class="land" width="320" height="180" rx="10"/>
+  <path class="water" d="M0 128 C60 116 110 140 170 132 S270 112 320 122 V180 H0 Z"/>
+  <path class="road" d="M48 40 C110 52 150 70 170 112"/>
+  <path class="road" d="M262 46 C220 70 196 92 170 112"/>
+  <circle class="dot" cx="48" cy="40" r="8"/>
+  <text x="62" y="44">North</text>
+  <circle class="dot" cx="262" cy="46" r="8"/>
+  <text x="222" y="30">Hill</text>
+  <circle class="here" cx="170" cy="112" r="9"/>
+  <text x="184" y="108">Harbor</text>
+  <text class="small" x="184" y="122">by the water</text>
+  <text class="small" x="12" y="170">a sketch, not a map of a real place</text>
+</svg>
