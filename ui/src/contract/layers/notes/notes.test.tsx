@@ -7,6 +7,7 @@
  * | a text, an arrow, a region on a number axis                   | no way to draw a note               | drawn above the layers, at the pixel a mark of that value stands at   |
  * | the same on a logarithmic, a date and a band axis             | —                                   | the same: the axis's own scale, or the band's slot                    |
  * | a definition's notes: overview → store → RenderState.notes    | —                                   | the same notes drawn, with no hand wiring and no renderer option       |
+ * | a note that fails on two axes                                 | —                                   | not drawn; the warning names every reason, each once                   |
  * | a category not on the band                                    | —                                   | not drawn; a warning naming the note                                   |
  * | a value outside declared bounds                               | —                                   | not drawn; a warning; the axis stays on its bounds                    |
  * | zero or a negative number on a logarithmic axis               | —                                   | not drawn; a warning                                                   |
@@ -250,6 +251,8 @@ describe('a note the axis cannot place is not drawn, and is said as a warning na
     ['a date the axis cannot read', SETTINGS.date, undefined, { kind: 'arrow', from: { x: 'soon', y: 3 }, to: { x: '2026-02-01', y: 3 }, text: 'Later' }, 'the note "Later" (notes[0]) is not drawn: x "soon" is not a date the x axis can read.'],
     ['a number on a date axis', SETTINGS.date, undefined, { kind: 'text', at: { x: 5 }, text: 'Five' }, 'the note "Five" (notes[0]) is not drawn: x 5 is not a date the x axis can read.'],
     ['a string on a number axis', SETTINGS.linear, undefined, { kind: 'text', at: { y: 'high' }, text: 'High' }, 'the note "High" (notes[0]) is not drawn: y "high" is not a number, and the y axis is a number axis.'],
+    ['two reasons on two axes: both are named', SETTINGS.linear, { x: numbers([0, 10]), y: numbers([1, 10], { transform: 'log' }) }, { kind: 'arrow', from: { x: 500, y: 0 }, to: { x: 5, y: 3 }, text: 'Off' }, 'the note "Off" (notes[0]) is not drawn: x 500 is outside the span the x axis is drawn on [0, 10]; y 0 cannot be placed on the logarithmic y axis, which has no place for zero or a negative number.'],
+    ['one reason met at both ends of an arrow: said once', SETTINGS.linear, { x: numbers([0, 10]) }, { kind: 'arrow', from: { x: 2, y: 3 }, to: { x: 5, y: 4 }, text: 'Lost' }, 'the note "Lost" (notes[0]) is not drawn: the frame has no shared y axis to place it on.'],
     ['an axis the frame shares none of', SETTINGS.linear, { x: numbers([0, 10]) }, { kind: 'text', at: { x: 2, y: 3 }, text: 'Lost' }, 'the note "Lost" (notes[0]) is not drawn: the frame has no shared y axis to place it on.'],
   ] as const)('%s', (_case, setting, frame, note, sentence) => {
     const kept: NoteDecl = { kind: 'text', at: { x: setting.a.x }, text: 'Kept' };
@@ -366,9 +369,9 @@ describe('the notes in words, and no voice', () => {
 });
 
 describe('the words stay inside the plot, or are said to be cut', () => {
-  /** The words' box as drawn, estimated the way the layer keeps them inside (7px a character, 13px a line). */
+  /** The words' box as drawn where jsdom lays nothing out, estimated the way the layer keeps them inside (an em, 11px, a character; 16px a line). */
   function wordsBox(words: Element): readonly [number, number, number, number] {
-    const [x, y, w, h] = [Number(words.getAttribute('x')), Number(words.getAttribute('y')), [...(words.textContent ?? '')].length * 7, 13];
+    const [x, y, w, h] = [Number(words.getAttribute('x')), Number(words.getAttribute('y')), [...(words.textContent ?? '')].length * 11, 16];
     const left = { start: x, middle: x - w / 2, end: x - w }[words.getAttribute('text-anchor') as 'start'];
     const top = { hanging: y, middle: y - h / 2, auto: y - h }[words.getAttribute('dominant-baseline') as 'auto'];
     return [left, top, left + w, top + h];

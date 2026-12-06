@@ -68,9 +68,8 @@ export const notesLayer: LayerAdapter<NotesSpec> = {
   describe: (spec) => describeNotes(spec.notes),
   mount(g, draw, spec, context) {
     const paint = (next: MarkDraw): void => {
-      const { drawn, warnings } = drawNotes(g.ownerDocument, spec.notes, noteAxis(next, 'x'), noteAxis(next, 'y'), next);
-      g.replaceChildren(...drawn);
-      context.report(warnings);
+      // drawn into the <g> itself, so each note is in the document when its words are measured
+      context.report(drawNotes(g, spec.notes, noteAxis(next, 'x'), noteAxis(next, 'y'), next));
     };
     paint(draw);
     return { update: paint, unmount: () => g.replaceChildren() };
