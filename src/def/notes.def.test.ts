@@ -15,9 +15,10 @@
  * | notes on a view with no layers                              | accepted, never drawn               | refused: declare the mark as one layer (a later step to lift) |
  * | notes on a network view                                     | accepted, never drawn               | refused: a network draws no notes in this version             |
  * | `notes: []`                                                 | accepted                            | accepted                                                      |
+ * | more than MAX_NOTES (50) notes                              | accepted                            | refused in words with the count; never cut short              |
  */
 import { describe, expect, it } from 'vitest';
-import { buildDashboard, NOTE_KINDS, noteProblems, noteWords, validateDashboardDef } from './index.js';
+import { buildDashboard, MAX_NOTES, NOTE_KINDS, noteListProblems, noteProblems, noteWords, validateDashboardDef } from './index.js';
 import type { DashboardDef, NoteDecl } from './index.js';
 
 const TEXT: NoteDecl = { kind: 'text', at: { x: '2026-03-01', y: 420 }, text: 'Launch' };
@@ -65,7 +66,7 @@ describe('the def door — notes', () => {
   });
 
   it.each([
-    ['not an array', 'Launch', [`encodings[0].notes, if present, must be an array of { kind: "text", at, text }, { kind: "arrow", from, to, text } or { kind: "region", x or y, label }`]],
+    ['not an array', 'Launch', [`encodings[0].notes must be a list of notes: { kind: "text", at, text }, { kind: "arrow", from, to, text } or { kind: "region", x or y, label }`]],
     ['an entry that is not an object', ['Launch'], [`${at(0)} must be an object: { kind: "text", at, text }, { kind: "arrow", from, to, text } or { kind: "region", x or y, label }`]],
     ['an unknown kind', [{ kind: 'circle', text: 'x' }], [`${at(0)}.kind must be one of text|arrow|region`]],
     ['a key its kind does not have', [{ ...TEXT, label: 'x' }], [`${at(0)}: "label" is not a key of a text note`]],
@@ -147,6 +148,22 @@ describe('the def door — notes', () => {
       expect.stringContaining('encodings[0].notes: notes are drawn on a frame of layers, and view "sales" declares no layers'),
       `${at(0)}.text is required: the note's words, with at least one character a reader can see`,
     ]);
+  });
+});
+
+describe('MAX_NOTES — a longer list is data, refused in words with its count', () => {
+  const many = (n: number): NoteDecl[] => Array.from({ length: n }, (_, i) => ({ ...TEXT, text: `Note ${String(i)}` }));
+
+  it.each([
+    ['exactly the most', MAX_NOTES, []],
+    ['one more than the most', MAX_NOTES + 1, [`encodings[0].notes holds ${String(MAX_NOTES + 1)} notes, and a view takes at most ${String(MAX_NOTES)} — notes are a figure's words for a reader, and a longer list is data: draw it as a layer from a table`]],
+  ] as const)('%s', (_case, n, problems) => {
+    expect(MAX_NOTES).toBe(50);
+    expect(problemsOf(many(n))).toEqual(problems);
+  });
+
+  it('a list past the most is refused by its count alone, so its entries are not judged one by one', () => {
+    expect(noteListProblems([...many(MAX_NOTES), { kind: 'circle' }], 'notes')).toEqual([expect.stringMatching(/^notes holds 51 notes, and a view takes at most 50 — /)]);
   });
 });
 

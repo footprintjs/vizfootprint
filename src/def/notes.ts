@@ -125,12 +125,39 @@ export function noteProblems(raw: unknown, where: string): string[] {
   return problems;
 }
 
+/**
+ * THE MOST NOTES ONE VIEW TAKES. Notes are a figure's words for a reader — a
+ * label at the peak, an arrow to the outlier, a shaded range — and each is read
+ * aloud in the frame's description and drawn as its own group. Fifty is far
+ * past what a figure is annotated with (d3-annotation's and the newsrooms'
+ * practice is a handful); a longer list is data, and data is drawn as a layer
+ * from a table, where it is selectable, filtered and counted. A longer list is
+ * refused in words with its count, never cut short: a note dropped silently is
+ * a word the author wrote and the reader never sees.
+ */
+export const MAX_NOTES = 50;
+
+/**
+ * What a LIST of notes says about itself — the one owner of the list's shape,
+ * run by the def door on `encodings[i].notes` and by the frame's notes layer
+ * on what it was handed: a list, of at most {@link MAX_NOTES}, each entry
+ * judged by {@link noteProblems}. A list that is too long is refused by its
+ * count alone, so its entries are not judged one by one.
+ */
+export function noteListProblems(raw: unknown, where: string): string[] {
+  if (!Array.isArray(raw)) return [`${where} must be a list of notes: ${NOTE_SHAPE}`];
+  if (raw.length > MAX_NOTES) {
+    return [`${where} holds ${String(raw.length)} notes, and a view takes at most ${String(MAX_NOTES)} — notes are a figure's words for a reader, and a longer list is data: draw it as a layer from a table`];
+  }
+  return raw.flatMap((entry: unknown, j) => noteProblems(entry, `${where}[${String(j)}]`));
+}
+
 /** The view a note list is declared on, as this door reads it: an encoding entry, not yet trusted. */
 type NotedView = Readonly<Record<string, unknown>>;
 
 /**
- * THE DEF DOOR for one view's `notes`: each entry judged by
- * {@link noteProblems}, then against the view it is declared on. Notes are
+ * THE DEF DOOR for one view's `notes`: the list judged by
+ * {@link noteListProblems}, then against the view it is declared on. Notes are
  * drawn by the frame of layers (`layeredRenderer`), above its data layers, so
  * the view must declare layers. A view drawn alone (by a single-mark renderer)
  * takes no notes in this version, and neither does a network, which its own
@@ -139,15 +166,13 @@ type NotedView = Readonly<Record<string, unknown>>;
 export function validateNotes(view: NotedView, where: string, problems: string[]): void {
   const raw = view.notes;
   if (raw === undefined) return;
-  if (!Array.isArray(raw)) {
-    problems.push(`${where}.notes, if present, must be an array of ${NOTE_SHAPE}`);
-    return;
+  if (Array.isArray(raw)) {
+    const id = quote(String(view.viewId));
+    if (view.chartKind === 'network') {
+      problems.push(`${where}.notes: view ${id} is a network, and a network draws no notes in this version — drop notes from this view`);
+    } else if (!Array.isArray(view.layers) || view.layers.length === 0) {
+      problems.push(`${where}.notes: notes are drawn on a frame of layers, and view ${id} declares no layers — declare its mark as one layer (layers: [{ layerId, table, chartKind, channels, initial }]) and draw the view with the layered renderer; notes on a view drawn alone are a later step`);
+    }
   }
-  const id = quote(String(view.viewId));
-  if (view.chartKind === 'network') {
-    problems.push(`${where}.notes: view ${id} is a network, and a network draws no notes in this version — drop notes from this view`);
-  } else if (!Array.isArray(view.layers) || view.layers.length === 0) {
-    problems.push(`${where}.notes: notes are drawn on a frame of layers, and view ${id} declares no layers — declare its mark as one layer (layers: [{ layerId, table, chartKind, channels, initial }]) and draw the view with the layered renderer; notes on a view drawn alone are a later step`);
-  }
-  raw.forEach((entry: unknown, j) => problems.push(...noteProblems(entry, `${where}.notes[${j}]`)));
+  problems.push(...noteListProblems(raw, `${where}.notes`));
 }
