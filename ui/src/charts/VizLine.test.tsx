@@ -1235,7 +1235,9 @@ describe('VizLine — A SLOT IS A NAME FOR A VALUE: a band drawn over a column t
 
 describe('VizLine — its x labels are placed by the chart, not kept in by the axis part', () => {
   it('one date on a very small chart is centred on its tick, where it always was', () => {
-    const { container } = render(<VizLine data={[{ date: '2026-04-01', value: 1 }]} width={40} height={30} />);
+    // 63 px is the least height that leaves this chart a plot (`refusal/plotRoom.ts`); at the 30 px this test drew
+    // once, the plot was 32 px less than nothing, which is now refused in words. The width is what this test is about.
+    const { container } = render(<VizLine data={[{ date: '2026-04-01', value: 1 }]} width={40} height={63} />);
     const label = container.querySelector('[data-axis-orient="bottom"] text.vzf-tick')!;
     const mark = label.previousElementSibling!;
     expect(label.getAttribute('text-anchor')).toBe('middle');

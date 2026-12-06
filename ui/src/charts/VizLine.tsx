@@ -157,6 +157,8 @@ import { boundField } from './binding.js';
 import { EncodingPicker } from './EncodingPicker.js';
 import { hoverAttrs, hoverClass, hoverWords, markHover, namedWithHover, useHoverVoice, type HoverPort, type HoverRows } from './hover/index.js';
 import { lineCompat } from './lineCompat.js';
+import { ChartRefusal } from './refusal/ChartRefusal.js';
+import { plotRoomRefusal } from './refusal/plotRoom.js';
 export { lineCompat } from './lineCompat.js';
 import { lineDateOrder, dateOrderNote, dateOrderLayout, DateOrderNotes, DateOrderRefusal, type DateOrderReading } from '../dateOrder/index.js';
 
@@ -900,6 +902,10 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const legendDescription = Array.isArray(props.legend) && names.length ? `Series in legend: ${names.join(', ')}` : undefined;
   const endDescription = labels?.length ? `Named line series: ${labels.map(label => label.name).join(', ')}` : undefined;
   if (dateLayout.height > 0 && bottom - top < MIN_PLOT) return <DateOrderRefusal words={[dateWords]} />;
+  // a height that leaves the plot no room: refused in words naming the height needed (`./refusal/plotRoom.ts`, the one owner),
+  // never drawn at no height or a negative one. The chart's other warnings still go to the collection above it.
+  const cramped = plotRoomRefusal('line chart', height, top + padB);
+  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   const target = drawYTarget(props.domain?.yTarget, y.domain, y, pad.l, width - pad.r, 4, yKind, frameFormat);
 

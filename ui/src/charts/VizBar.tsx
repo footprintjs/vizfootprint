@@ -49,6 +49,7 @@ import { bandSlots } from './groups/bandSlots.js';
 import { GroupedBand } from './groups/GroupedBand.js';
 import { GroupKey, groupKeyLayout } from './groups/GroupKey.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
+import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { groupInk, groupOf, groupedName } from './groups/groups.js';
 import { groupedBars } from './groups/plan.js';
 import type { VizBarProps } from './barProps.js';
@@ -269,6 +270,10 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // groups a reader could not tell apart (more than the palette holds, or two values that print alike): the
   // chart is refused in words, never truncated and never merged
   if (grouping?.refused !== undefined) return <ChartRefusal sentence={grouping.refused} />;
+  // a height that leaves the plot no room: refused in words naming the height needed (`./refusal/plotRoom.ts`, the one owner),
+  // never drawn at no height or a negative one. The chart's other warnings still go to the collection above it.
+  const cramped = plotRoomRefusal('bar chart', height, top + padB);
+  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
   const inkOf = (group: string): string => groupInk(groupRead!, group, colorOf);
 
   return (

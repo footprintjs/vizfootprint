@@ -40,6 +40,8 @@ import { useBrightPredicate, dimClass } from '../primitives/useSelection.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { EncodingPicker } from './EncodingPicker.js';
+import { ChartRefusal } from './refusal/ChartRefusal.js';
+import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort, type HoverRows } from './hover/index.js';
 
 export interface ScatterDatum extends HoverRows {
@@ -288,6 +290,10 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
 
   const labels = props.labelField === undefined ? undefined : scatterLabels(drawable, props.labelField, x, y,
     { left: pad.l, right: width - pad.r, top: pad.t, bottom: height - pad.b }, keep);
+  // a height that leaves the plot no room: refused in words naming the height needed (`./refusal/plotRoom.ts`, the one owner),
+  // never drawn at no height or a negative one. The chart's other warnings still go to the collection above it.
+  const cramped = plotRoomRefusal('scatter plot', height, pad.t + pad.b);
+  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   return (
     <>

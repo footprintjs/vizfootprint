@@ -61,6 +61,7 @@ import { EncodingPicker } from './EncodingPicker.js';
 import { hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort } from './hover/index.js';
 import { GroupKey, groupKeyLayout } from './groups/GroupKey.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
+import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { OverlaidBins, overlayNotes } from './groups/OverlaidBins.js';
 import { sharedBins } from './groups/steps.js';
 import { groupedName } from './groups/groups.js';
@@ -301,6 +302,10 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // groups a reader could not tell apart, or bins that do not share their edges: refused in words, never
   // truncated, merged or overlapped
   if (overlay?.refused !== undefined) return <ChartRefusal sentence={overlay.refused} />;
+  // a height that leaves the plot no room: refused in words naming the height needed (`./refusal/plotRoom.ts`, the one owner),
+  // never drawn at no height or a negative one. The chart's other warnings still go to the collection above it.
+  const cramped = plotRoomRefusal('histogram', height, top + PAD.b);
+  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   return (
     <>

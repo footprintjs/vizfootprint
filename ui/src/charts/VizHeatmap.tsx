@@ -52,6 +52,8 @@ import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { defaultCompat, type Compatibility } from '../primitives/compat.js';
 import { EncodingPicker } from './EncodingPicker.js';
+import { ChartRefusal } from './refusal/ChartRefusal.js';
+import { plotRoomRefusal } from './refusal/plotRoom.js';
 
 /** One HOST-computed cell: x bucket edges (numeric or ISO-date), the category row, its count. */
 export interface HeatmapCellDatum {
@@ -304,6 +306,10 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
 
   const legendW = 18;
   const legendX = (i: number): number => padL + i * (legendW + 2);
+  // a height that leaves the plot no room: refused in words naming the height needed (`./refusal/plotRoom.ts`, the one owner),
+  // never drawn at no height or a negative one. The chart's other warnings still go to the collection above it.
+  const cramped = plotRoomRefusal('heatmap', height, top + PAD.b);
+  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   return (
     <>
