@@ -199,6 +199,7 @@ describe('overlaid histograms, through the real path', () => {
       encodings: [{ viewId: 'v', chartKind: 'histogram', channels: ['x', 'group'], initial: GROUPED }],
     }).createSession({ as: 'user' });
     const answer = await session.viewQuery({ viewId: 'v' });
+    if (!answer.ok) throw new Error('the session refused the view');
     const { el } = plain(answer.rows);
     expect(steps(el).map((path) => path.getAttribute('data-group'))).toEqual(['2023', '2024']);
     expect(columns(el)).toHaveLength(3);

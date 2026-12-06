@@ -240,6 +240,7 @@ describe('grouped bars, through the real path', () => {
     await store.refresh();
     const view = store.getState().views.find((v) => v.viewId === 'v')!;
     const answer = await session.viewQuery({ viewId: 'v' });
+    if (!answer.ok) throw new Error('the session refused the view');
     const { el } = plain(answer.rows, view.encoding as Record<string, string>);
     expect(names(el)).toEqual(['East, 2023: 5 — selects East', 'East, 2024: 12 — selects East', 'West, 2024: 7 — selects West', 'North, 2023: 3 — selects North', 'North, 2024: 4 — selects North']);
   });
