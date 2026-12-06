@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.10.0 — 2026-12-05
 
 - Behaviour change: a plain scatter, line, bar, histogram or box plot drawn through its renderer now shows a warning list above its plot when it has a warning. The list includes values outside an axis's given span, marks a pointer cannot separate, values a logarithmic axis cannot place, and a refused zero guide. These used to be drawn as text in the picture and named in the chart's accessible name. The list now carries them. It stands above the chart, at most a third of the view's height, and scrolls past that. The view stays inside the size its host gave it. The list box is one line per entry, at most a third of the view, and a longer entry scrolls inside it. The chart is drawn shorter by that box. The chart is never remounted when a warning comes or goes, and a view with no warning renders the same markup as 4.9.0.
 - A mounted frame now lists its layers' logarithm and zero-guide sentences, and its own zero-guide refusal, in its warning list. Before, these were drawn as text in the picture. The frame's own refusal comes first and names no layer, and it is no longer part of the frame's accessible name. A frame rendered to static HTML keeps the refusal in its margin and its name until it mounts.
