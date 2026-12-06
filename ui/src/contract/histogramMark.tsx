@@ -67,7 +67,7 @@ export function histogramMark(d: MarkDraw, options: HistogramRendererOptions, ow
       countLabel={options.countLabel}
       highlightColor={options.highlightColor}
       selection={d.selection}
-      hover={hoverPort(d.hover, d.callbacks.hover)}
+      hover={hoverPort(d.hover, d.callbacks.hover, d.hoverPartly)}
       width={d.width}
       height={d.height}
       domain={d.domain}

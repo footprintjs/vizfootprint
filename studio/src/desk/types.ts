@@ -27,10 +27,14 @@ import type {
   CockpitMenuItem,
   CockpitReport,
   ColumnView,
+  DashboardHover,
   FitView,
+  HoverPort,
+  HoverState,
   ProseStatusView,
   RenderSelection,
   SessionView,
+  SavedRowsSource,
   SessionViewState,
   SheetColumn,
   SheetData,
@@ -106,6 +110,21 @@ export interface DeskProjection {
   savePicture(name: string, what?: { readonly viewId: string }): void;
   /** The words a commit anchor shows on hover — the same sentence everywhere. */
   describeCommit(commitId: string): string | undefined;
+  /**
+   * THE DASHBOARD'S ONE HOVER — the rows every view is drawn under, on a named
+   * table (`TableHover`: a row id names a row only within its table). A chart,
+   * a note's linked phrase and the story strip all read and set the same
+   * hover. Ephemeral: it is never recorded and never an act.
+   */
+  readonly hover: HoverState;
+  /** Set the dashboard's hover — what a chart's or a phrase's voice says. */
+  setHover(next: HoverState): void;
+  /**
+   * The port to hand the chart at `address` (`hover={desk.hoverPortOf(viewId)}`): it reads the hover's ids on the
+   * table that address draws (`viewTableOf`) and says its marks' ids as rows of that table. An address the state does
+   * not hold lights nothing and says nothing.
+   */
+  hoverPortOf(address: string): HoverPort;
 }
 
 // ── what the host hands the desk ───────────────────────────────────────────
@@ -262,6 +281,19 @@ export interface DeskProps {
    */
   readonly view: SessionView | (() => SessionView);
   readonly charts: DeskCharts;
+  /**
+   * The dashboard's hover, when the host shares one beyond this desk (a story
+   * page hands the same one to its story lens). Omitted = the desk holds its own.
+   */
+  readonly hover?: DashboardHover;
+  /**
+   * Where a saved selection's rows are read — the host's session satisfies it
+   * as it is (`session.savedRows`). Given one, a note's phrase citing a saved
+   * selection lights its rows on the charts while pointed at or focused, and is
+   * marked when the charts point at any of them. Omitted = the words link by
+   * click only, as before.
+   */
+  readonly savedRows?: SavedRowsSource;
   /** The landing page. Given one, the desk shows it and mounts nothing else until the reader goes in. */
   readonly front?: (enter: () => void) => ReactNode;
   /**

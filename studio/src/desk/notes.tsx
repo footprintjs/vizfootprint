@@ -18,6 +18,7 @@ import {
   linkablesOf,
   mentionWorldOf,
   type CockpitChart,
+  type PhraseLinking,
   type SessionView,
   type SessionViewState,
 } from 'vizfootprint-ui';
@@ -44,8 +45,10 @@ export function useNoteCells(input: {
   /** Who is writing — stamped on the record. The desk always says; there is no anonymous note. */
   readonly by: string;
   readonly anchors: ProseAnchors;
+  /** The notes' phrases linked to the charts (`./linking.ts`), or absent: they link by click only. */
+  readonly linking?: PhraseLinking;
 }): DeskNotes {
-  const { state, view, readOnly, by, anchors } = input;
+  const { state, view, readOnly, by, anchors, linking } = input;
   // the world and the picker list are keyed on the slices they read, so an idle poll does not rebuild them
   const world = useMemo(() => mentionWorldOf(state), [state.commits, state.bookmarks, state.saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const linkables = useMemo(() => linkablesOf(state), [state.commits, state.bookmarks, state.saved, state.selections]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -56,7 +59,7 @@ export function useNoteCells(input: {
   const describeNote = (id: string, slot: 'title' | 'caption', record: Readonly<Record<string, unknown>> | null) =>
     view.describe(`note:${id}`, slot, record, record === null ? `clear the ${slot} of note ${id}` : `write note ${id}`);
 
-  const shared = { world, linkables, tables, readOnly, by, describeCommit: anchors.describeCommit, onSeek: anchors.onSeek, onBookmark: anchors.onBookmark, onSaved: anchors.onSaved };
+  const shared = { world, linkables, tables, readOnly, by, describeCommit: anchors.describeCommit, onSeek: anchors.onSeek, onBookmark: anchors.onBookmark, onSaved: anchors.onSaved, linking };
   const saved = new Set((state.notes ?? []).map((n) => n.id));
 
   const cells: CockpitChart[] = [

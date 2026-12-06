@@ -34,7 +34,7 @@ afterEach(() => {
 
 const said = (el: Element): string[] => [...el.querySelectorAll('.vzf-chart-refusal')].map((p) => p.textContent!);
 const alt = (el: Element): string | null => el.querySelector('.vzf-picture-alt')?.textContent ?? null;
-const caption = (el: Element): (string | null)[] => [...el.querySelectorAll('figcaption > span')].map((s) => s.textContent);
+const caption = (el: Element): (string | null)[] => [...el.querySelectorAll('figcaption > p')].map((s) => s.textContent);
 const PNG_BYTES = { format: 'bytes', body: PNG, version: 'v1', retrievedAt: 't1' } as const;
 
 describe('a picture that cannot be drawn says why', () => {
@@ -117,7 +117,7 @@ describe('a picture that cannot be drawn says why', () => {
     expect(said(el)).toEqual(['this environment cannot make an object URL (URL.createObjectURL), so the picture cannot be drawn here — show this view in a browser']);
     expect(alt(el)).toBe(`What it shows: ${PICTURE.alt}`);
     expect(caption(el)[0]).toBe(PICTURE.source);
-    expect(caption(el)[1]).toMatch(/^resource "micrograph" · version \S+ could not be drawn · read \S+ — the reason is said above$/);
+    expect(caption(el)[1]).toMatch(/^resource "micrograph" · version \S+ could not be drawn · read .+ — the reason is said above$/);
     bound.unmount(); // nothing was made, so nothing is revoked — and nothing throws
     expect(urls.revoked).toEqual([]);
   });

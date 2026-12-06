@@ -41,7 +41,7 @@ import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
 import { selfSelectedCell } from '../contract/selection.js';
-import { EMPTY_FILL, epochOf, dayOf, dateOfEpoch, rampStep, SEQ_RAMP_STEPS, domainOr, scaleFor, placeable, excludedNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
+import { TICK_GAP_PX, TICK_LINE_PX, EMPTY_FILL, epochOf, dayOf, dateOfEpoch, rampStep, SEQ_RAMP_STEPS, domainOr, scaleFor, placeable, excludedNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
@@ -52,6 +52,10 @@ import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { defaultCompat, type Compatibility } from '../primitives/compat.js';
 import { EncodingPicker } from './EncodingPicker.js';
+import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
+import { ChartRefusal } from './refusal/ChartRefusal.js';
+import { plotRoomRefusal } from './refusal/plotRoom.js';
+import { useViewRoom } from './refusal/viewRoom.js';
 
 /** One HOST-computed cell: x bucket edges (numeric or ISO-date), the category row, its count. */
 export interface HeatmapCellDatum {
@@ -176,6 +180,8 @@ function yCompat(channel: string, column: ColumnView): Compatibility {
 }
 
 export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
+  // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
+  const view = useViewRoom();
   const {
     viewId = 'heatmap',
     data,
@@ -242,7 +248,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   const x = scaleFor(xKind)(d0, d1, padL, width - PAD.r);
   // the input cells whose bucket the transform could not place: the marks not drawn
   const excluded = excludedCols.size === 0 ? 0 : data.filter((c) => excludedCols.has(`${c.x0}`)).length;
-  const { excluded: unheld, outside, groups, report } = useMarkWarnings(outsideAxes, { excluded });
+  const { excluded: unheld, outside, groups, report, linesAt } = useMarkWarnings(outsideAxes, { excluded });
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`), decided
   // before the plot is laid out, so the first render is already right
   const top = PAD.t + noteRoom(groups);
@@ -287,23 +293,28 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
 
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);
 
-  // x edge ticks, thinned by available pixels (the VizHistogram discipline);
-  // the last edge always shows, a colliding stepped label drops instead.
-  const edges: { pos: number; label: string }[] = [];
-  if (cols.length > 0) {
-    const labelW = typeof cols[0]!.x0 === 'string' ? 68 : 44;
-    const fit = Math.max(2, Math.floor((width - padL - PAD.r) / labelW));
-    const step = Math.max(1, Math.ceil((cols.length + 1) / fit));
-    const last = cols[cols.length - 1]!;
-    for (let i = 0; i < cols.length; i += step) {
-      if (Math.abs(x(cols[i]!.p0) - x(last.p1)) < labelW) continue;
-      edges.push({ pos: cols[i]!.p0, label: edgeLabel(cols[i]!.x0) });
-    }
-    edges.push({ pos: last.p1, label: edgeLabel(last.x1) });
-  }
+  // x edge ticks, thinned by available pixels (`./edgeTicks.ts`, shared with the histogram)
+  const edges = edgeTicks(cols, x, width - padL - PAD.r);
 
   const legendW = 18;
   const legendX = (i: number): number => padL + i * (legendW + 2);
+  // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
+  // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
+  const cramped = plotRoomRefusal('heatmap', { width, height }, {
+    // the margins at a size: the label gutter the width gives, the top grown by the notes' lines as above
+    layoutAt: (at) => { const lines = linesAt({ excluded }); return { plot: { width: at.width - labelGutter(at.width).padL - PAD.r, height: at.height - PAD.t - lines.room - PAD.b }, entries: lines.entries }; },
+    ...(axes
+      ? {
+          labelsFit: {
+            // the edge labels under the columns, chosen by the same rule on a plot that long
+            width: (length: number) => { const at = scaleFor(xKind)(d0, d1, 0, length); return edgeLabelsFit(cols, edgeTicks(cols, at, length), at); },
+            // one row label per row: each row at least a line of tick text and the gap the axes keep
+            height: (length: number) => length / Math.max(1, rows.length) >= TICK_LINE_PX + TICK_GAP_PX,
+          },
+        }
+      : {}),
+  }, view);
+  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   return (
     <>

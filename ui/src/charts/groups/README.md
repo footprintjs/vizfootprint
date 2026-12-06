@@ -22,6 +22,7 @@ Comparing groups inside a category, or the shapes of two distributions, is the c
 - **A value that is no category** (an object or an array) refuses the chart: `"year" holds {"y":2024}, which is not a category — a group value must be text, a number, a boolean or a date.`
 - **Words:** each bar's name says its category, group and count (`East, 2024: 12 — selects East`), each histogram column every group's count in it; the chart's name lists the groups; a key names them, inside the chart's box when it stands alone (`GroupKey.tsx`), beside the plot on a frame (the adapter's `seriesKey`).
 - **Selection is unchanged:** a press selects the category, a drag a run of categories, a histogram press or drag a bin interval. A point clause carries one field, so a press cannot select one group in one category; the bar's name says what it selects.
+- **A selected bin is marked without hiding a group.** It wears the ungrouped histogram's selection, an ink stroke with no fill, round the bar it would draw: as tall as the bin's tallest group, drawn under the outlines (`.vzf-hist-selected`). The bin's column keeps `aria-pressed` and its words, and paints nothing, so no group's outline is covered. The outline is never shorter than 4 px (`MIN_SELECTED_HEIGHT`, [`../selectedBin.tsx`](../selectedBin.tsx)), so a selected bin whose groups all count zero is still seen selected, as a short outline on the baseline.
 
 Rows arrive host-aggregated, as for any bar or histogram: one row per category and group with its count, or one per bin and group on shared edges.
 
@@ -40,4 +41,4 @@ histogramRenderer();  // with encodings { x: 'age', group: 'year' } and rows { x
 
 ## Files
 
-`groups.ts` the rules and sentences · `plan.ts` what a grouped chart draws (read by the chart and its adapter's words alike) and the shared-edges check · `bandSlots.ts` a band's sub-slots · `GroupedBand.tsx` one band of bars · `steps.ts` the shared bins and a group's step · `OverlaidBins.tsx` the overlaid histogram's columns and outlines · `GroupKey.tsx` the key in a chart's own box · `GroupRefusal.tsx` the refusal in place of the chart.
+`groups.ts` the rules and sentences · `plan.ts` what a grouped chart draws (read by the chart and its adapter's words alike) and the shared-edges check · `bandSlots.ts` a band's sub-slots · `GroupedBand.tsx` one band of bars · `steps.ts` the shared bins and a group's step · `OverlaidBins.tsx` the overlaid histogram's columns and outlines · `GroupKey.tsx` the key in a chart's own box · the refusal in place of the chart is [`../refusal/ChartRefusal.tsx`](../refusal/ChartRefusal.tsx), shared with every chart.

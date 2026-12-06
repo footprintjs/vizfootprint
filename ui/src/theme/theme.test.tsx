@@ -78,6 +78,10 @@ const COMPONENT_VARS = new Set([
   '--vzf-tick',
   '--vzf-scale-hue',
   '--vzf-aside-w',
+  // a flow band cell's place once the band wraps onto rows (VizCockpit · flowCellStyles)
+  '--vzf-flow-grow',
+  '--vzf-flow-basis',
+  '--vzf-flow-height',
   // the time-travel rail's own dials, declared on `.vzf-timeline`
   '--vzf-rail-w',
   '--vzf-tl-h',

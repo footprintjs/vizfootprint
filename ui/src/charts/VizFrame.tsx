@@ -56,6 +56,7 @@ import { frameKeys } from './lineLegend/FrameKeys.js';
 import { FrameLegendActions } from './lineSelection/controls.js';
 import type { FrameSeriesKey } from './lineLegend/frameKey.js';
 import { FrameWarnings, MarkWarningLayer } from './frameWarnings/WarningList.js';
+import { ViewRoomLayer } from './refusal/viewRoom.js';
 import { useMountedFrame } from './frameWarnings/markWarnings.js';
 import type { WarningPlacement } from './frameWarnings/WarningNotes.js';
 import { frameTarget, frameTargetFormat } from './frameTarget.js';
@@ -531,6 +532,24 @@ function layerPad(layer: VizFrameLayer, decided: LayerGuide): FramePad {
 }
 
 /**
+ * WHERE THE FRAME'S PLOT STANDS at a size: the margin union of its layers, the caption strip and the
+ * date-order notes, then the plot box inside them. One function, so the frame draws by it and a layer's
+ * room check finds the frame size that gives it room by it (`./refusal/viewRoom.tsx`).
+ */
+function frameLayout(props: VizFrameProps, guides: readonly LayerGuide[], width: number, height: number) {
+  const { layers, words } = props;
+  // THE MARGIN UNION, with a right pad only when a right axis is drawn and a caption strip only when
+  // there are words — so a frame with neither keeps the plot rectangle it always had
+  const union = unionPads(layers.map((layer, i) => layerPad(layer, guides[i]!)));
+  // the caption strip is BELOW the margin: the guide's floor is its top, so the x label and slant room stay above it
+  const floor = words === undefined ? height : height - CAPTION_ROOM;
+  const captionPad = words === undefined ? union : { ...union, b: union.b + CAPTION_ROOM };
+  const dateLayout = dateOrderLayout(props.dateOrderNotes ?? [], width - union.l - union.r, height - captionPad.t - captionPad.b - 40);
+  const pad = dateLayout.height === 0 ? captionPad : { ...captionPad, t: captionPad.t + dateLayout.height };
+  return { union, floor, dateLayout, plot: framePlotBox(pad, width, height) };
+}
+
+/**
  * The stack. One box, the guide (when it is the frame's — merged, or the x of
  * a two-axis frame), then every layer in declaration order — later layers
  * paint over earlier ones, which is the paint order the def declared — and the
@@ -546,16 +565,8 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
   const domainFor = frameTarget(props.domain, layers, guide);
   if (typeof domainFor === 'string') return <p className="vzf-chart-refusal" role="status">{domainFor}</p>;
   const guides = layerGuides(layers, guide, words);
-  // THE MARGIN UNION, with a right pad only when a right axis is drawn and a caption strip only when
-  // there are words — so a frame with neither keeps the plot rectangle it always had
-  const union = unionPads(layers.map((layer, i) => layerPad(layer, guides[i]!)));
-  // the caption strip is BELOW the margin: the guide's floor is its top, so the x label and slant room stay above it
-  const floor = words === undefined ? height : height - CAPTION_ROOM;
-  const captionPad = words === undefined ? union : { ...union, b: union.b + CAPTION_ROOM };
   const dateWords = props.dateOrderNotes ?? [];
-  const dateLayout = dateOrderLayout(dateWords, width - union.l - union.r, height - captionPad.t - captionPad.b - 40);
-  const pad = dateLayout.height === 0 ? captionPad : { ...captionPad, t: captionPad.t + dateLayout.height };
-  const plot = framePlotBox(pad, width, height);
+  const { union, floor, dateLayout, plot } = frameLayout(props, guides, width, height);
   // the frame's own guide is drawn whenever it has one to draw: merged, or a two-or-more-layer stack whose x it draws once
   const frameGuide = guide === 'merged' || layers.length > 1;
   // the zero guides of the axes THIS frame draws (law 12) — decided once, drawn in the guide and said in
@@ -586,7 +597,10 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
           >
             <MarkWarningLayer layer={layer.layerId}>
               <FrameLegendActions.Provider value={layer.seriesKey?.actions}>
-                {layer.render({ width: box.width, height: box.height, domain: domainFor(layer), ...decided })}
+                {/* the layer's box at any frame size, by the frame's own layout: so a layer refused for its size names the frame's */}
+                <ViewRoomLayer size={{ width, height }} chartAt={(view) => { const at = frameLayerBox(layerPad(layer, decided), frameLayout(props, guides, view.width, view.height).plot); return { width: at.width, height: at.height }; }}>
+                  {layer.render({ width: box.width, height: box.height, domain: domainFor(layer), ...decided })}
+                </ViewRoomLayer>
               </FrameLegendActions.Provider>
             </MarkWarningLayer>
           </div>

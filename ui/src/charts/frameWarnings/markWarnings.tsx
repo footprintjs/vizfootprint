@@ -1,6 +1,6 @@
 import { createContext, useContext, useId, useLayoutEffect, useSyncExternalStore } from 'react';
 import { excludedNote, outsideNotes, type OutsideAsk } from '../../primitives/scales.js';
-import type { NoteGroup } from './MarginNotes.js';
+import { noteLinesRoom, type NoteGroup } from './MarginNotes.js';
 import type { Publish, Warning } from './reports.js';
 
 interface Owner { layer: string; publish: Publish }
@@ -44,12 +44,29 @@ export interface MarkNotes {
 
 const strip = (words: string) => words.replace(/^ — /, '');
 
+/** A chart's notices at a size: the room their lines take in its top margin, and the entries they add to the collection above it. */
+export interface NoteLines {
+  readonly room: number;
+  readonly entries: number;
+}
+
 /**
  * A mark's notices go to the warning collection above it. With none (static markup, or a chart used
  * by itself) the chart draws them: `groups` is the one stack, in the order its accessible name reads.
  */
 export function useMarkWarnings(axes: readonly OutsideAsk[], notes: MarkNotes = {}) {
   const owner = useContext(WarningLayer);
+  /**
+   * The same notices as they would be at another size (a crowded-marks sentence comes and goes with the
+   * slots' width): the room their lines take in the chart's own top margin, and the entries they add to
+   * the collection above it. With a collection the lines are entries and take no margin; without one the
+   * chart draws them (`noteRoom`). Asked by the room check (`../refusal/plotRoom.ts`), so the size it
+   * names is laid out with the notices that size has.
+   */
+  const linesAt = (at: MarkNotes): NoteLines => {
+    const lines = ((at.excluded ?? 0) > 0 ? 1 : 0) + (at.zero ?? []).length + (owner ? axes.flatMap((axis) => outsideNotes([axis])) : outsideNotes(axes)).length + (at.crowded ? 1 : 0) + (at.groups ?? []).length;
+    return owner ? { room: 0, entries: lines } : { room: noteLinesRoom(lines), entries: 0 };
+  };
   const excluded = notes.excluded ?? 0;
   const zero = notes.zero ?? [];
   const crowded = notes.crowded ?? '';
@@ -63,7 +80,7 @@ export function useMarkWarnings(axes: readonly OutsideAsk[], notes: MarkNotes = 
       { className: 'vzf-crowded-note', notes: crowded ? [strip(crowded)] : [] },
       ...(grouped.length === 0 ? [] : [{ className: 'vzf-group-note', notes: grouped }]),
     ];
-    return { excluded, zero, outside, crowded, grouped, groups, report: null };
+    return { excluded, zero, outside, crowded, grouped, groups, report: null, linesAt };
   }
 
   const plain = (text: string): Warning => ({ text, key: text, span: '' });
@@ -74,5 +91,5 @@ export function useMarkWarnings(axes: readonly OutsideAsk[], notes: MarkNotes = 
   ];
   if (crowded) warnings.push({ text: strip(crowded), key: crowded, span: '' });
   warnings.push(...grouped.map(plain));
-  return { excluded: 0, zero: [], outside: [], crowded: '', grouped: [] as readonly string[], groups: [], report: warnings.length ? <MarkReport {...owner} warnings={warnings} /> : null };
+  return { excluded: 0, zero: [], outside: [], crowded: '', grouped: [] as readonly string[], groups: [], report: warnings.length ? <MarkReport {...owner} warnings={warnings} /> : null, linesAt };
 }

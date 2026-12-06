@@ -93,9 +93,41 @@ Through the renderer contract the renderers build the port themselves from
 line reads a row's id from `idField` (default `'id'`), and a bar or a bin reads
 its listed ids from `rowIdsField` (default `'rowIds'`).
 
+## Beyond the charts
+
+A hover shared across a dashboard NAMES ITS TABLE (`tableHover.ts`,
+`TableHover`): a row id names a row only within its table, so two tables keyed
+`1..N` would otherwise light loan 2 for book 2. Each view reads the ids on its
+own table (`hoverOn`; `hoverPortOn(hover, table, set)` is the port, which also
+says its marks' ids as rows of that table). `related` carries the same rows to
+another table, and only the session can fill it, from a relation it holds
+(`InteractionSession · savedRows`); a chart's own hover names its own table
+alone and lights nothing on another.
+
+**A row hovered in part.** A carried row may stand for more rows than the hover
+holds — an aggregate's group of which a selection holds some. It is listed in
+`TableHover.partly` / `related[].partly`, and the port carries it
+(`hoverPort(keys, say, partly)`, `HoverPort.partly`). `markHover` counts it as
+hovered and as `partly`, so its mark is `some`, never `all`, and its words say
+`hovered only in part` or `2 of 3 rows hovered, 1 of them only in part` — the
+one partial rule, for charts, the sheet and phrases alike. On the renderer
+contract (protocol 2.2) a host pushes the WHOLLY hovered ids on
+`RenderState.hover` and the ids hovered in part on `RenderState.hoverPartly`
+(`renderHoverOn(hover, table)` fills both); the first-party renderers hand both
+to `hoverPort` and draw the row `some`. A 2.1 renderer reads `hover` alone, so
+it draws such a row unhovered, never as wholly hovered.
+
+The table and the words ask the same rule. The `Sheet` takes `hover` and reads
+it on its `table`: a row whose id is there wears the look and says `hovered` in
+its description (a row is one row, so it is all or nothing), and a grid with no
+`table` lights nothing. A text whose phrases cite saved selections is one voice
+too (`../../linkedPhrases`): a phrase is a mark whose rows are the rows its
+selection holds, so a phrase sets the hover on pointer and focus, says nothing
+on touch, and is marked `all` or `some` by `markHover`, on the hover's table.
+
 ## Known limits
 
-- The box plot, heatmap, table, map and network do not use this folder yet. The
+- The box plot, heatmap, map and network do not use this folder yet. The
   network's own hover brightens a node's neighbourhood inside the chart and
   speaks nothing; it is a different rule (which nodes stay bright), not a copy
   of this one.

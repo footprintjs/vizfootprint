@@ -9,6 +9,11 @@
  *      `applySaved`, `saveSelection`), whose ANSWER, including its refusal, is
  *      printed in the session's own words and never rewritten.
  *
+ * The one exception is named: the dashboard's HOVER (`hover`, `setHover`,
+ * `hoverPortOf`). It is neither, because it is never recorded — the rows a
+ * pointer is over, on a named table, held once for every cell
+ * (`vizfootprint-ui` · `createDashboardHover`).
+ *
  * Nothing here re-derives a fact from the commit log. That is the adapter's law
  * one tier up (`ui/src/adapter/README.md`, law 1), and it is the same law: if
  * the library knows a fact, copy it; if it does not, the fact belongs in the
@@ -18,7 +23,12 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import {
   bookmarkRefTarget,
   boundField,
+  hoverPort,
+  hoverPortOn,
   selectionForView,
+  useDashboardHover,
+  viewTableOf,
+  type DashboardHover,
   type FitView,
   type ProseStatusView,
   type RenderSelection,
@@ -49,8 +59,11 @@ export function useDeskProjection(input: {
   readonly state: SessionViewState;
   readonly readOnly: boolean;
   readonly acts: DeskActs;
+  /** The dashboard's one hover. */
+  readonly hover: DashboardHover;
 }): DeskProjectionResult {
-  const { view, state, readOnly, acts } = input;
+  const { view, state, readOnly, acts, hover } = input;
+  const hovered = useDashboardHover(hover);
   const [notice, setNotice] = useState<string | null>(null);
 
   const labels = useMemo(() => Object.fromEntries(state.views.map((v) => [v.viewId, v.label ?? v.viewId])), [state.views]);
@@ -150,6 +163,12 @@ export function useDeskProjection(input: {
     applyPicture,
     savePicture,
     describeCommit,
+    hover: hovered,
+    setHover: hover.set,
+    hoverPortOf: (address) => {
+      const table = viewTableOf(state, address);
+      return table === undefined ? hoverPort(null) : hoverPortOn(hovered, table, hover.set);
+    },
   };
 
   return { desk, notice, anchors };

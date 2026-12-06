@@ -30,7 +30,7 @@ import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderRow, RenderSelection } from '../contract/types.js';
-import { roundTicksThatFit, ticksThatFit, pointerValue, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, type OutsideAsk, declaredOn, padOnSide, type ChartDomain, type AxisSide, type RoundTick } from '../primitives/scales.js';
+import { labelsFit, roundTicksThatFit, ticksThatFit, pointerValue, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, type OutsideAsk, declaredOn, padOnSide, type ChartDomain, type AxisSide, type LabelEdges, type RoundTick } from '../primitives/scales.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
@@ -40,6 +40,9 @@ import { useBrightPredicate, dimClass } from '../primitives/useSelection.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { EncodingPicker } from './EncodingPicker.js';
+import { ChartRefusal } from './refusal/ChartRefusal.js';
+import { plotRoomRefusal } from './refusal/plotRoom.js';
+import { useViewRoom } from './refusal/viewRoom.js';
 import { hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort, type HoverRows } from './hover/index.js';
 
 export interface ScatterDatum extends HoverRows {
@@ -153,6 +156,8 @@ export interface VizScatterProps {
 export const PAD = { l: 52, r: 18, t: 18, b: 44 };
 
 export function VizScatter(props: VizScatterProps): JSX.Element {
+  // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
+  const view = useViewRoom();
   const frameFormat = useFrameYFormat();
   const {
     viewId = 'scatter',
@@ -217,7 +222,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     { channel: 'x', given: props.domain?.x, values: drawable.map((d) => d.x), ...(xKind === undefined ? {} : { kind: xKind }), ...(declaredOn(props.domain, 'x') ? {} : { undeclared: true as const }) },
     { channel: 'y', given: props.domain?.y, values: drawable.map((d) => d.y), ...(yKind === undefined ? {} : { kind: yKind }), ...(declaredOn(props.domain, 'y') ? {} : { undeclared: true as const }) },
   ];
-  const { excluded: unheld, zero, outside, groups, report } = useMarkWarnings(outsideAxes, { excluded, zero: zeroNotes });
+  const notes = { excluded, zero: zeroNotes };
+  const { excluded: unheld, zero, outside, groups, report, linesAt } = useMarkWarnings(outsideAxes, notes);
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`)
   const room = noteRoom(groups);
   const pad = room === 0 ? sided : { ...sided, t: sided.t + room };
@@ -260,8 +266,11 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // stays inside the drawing's two edges (`Axis`).
   const edges = [0, width] as const;
   const logTicksOf = (lo: number, hi: number): RoundTick[] => logTicks(lo, hi, 5).map((value) => ({ value, label: logTickLabel(value) }));
-  const xTicks: readonly RoundTick[] = xKind === 'log' ? ticksThatFit(logTicksOf(x.domain[0], x.domain[1]), x, 'width', edges) : roundTicksThatFit(xlo, xhi, 5, x, 'width', edges);
-  const yTicks: readonly RoundTick[] = yKind === 'log' ? ticksThatFit(logTicksOf(y.domain[0], y.domain[1]), y, 'height') : roundTicksThatFit(ylo, yhi, 5, y, 'height');
+  // each axis's ticks on a given scale: the ones drawn here, and the room check's on a plot of another length
+  const xTicksOn = (sx: typeof x, at: LabelEdges): readonly RoundTick[] => (xKind === 'log' ? ticksThatFit(logTicksOf(sx.domain[0], sx.domain[1]), sx, 'width', at) : roundTicksThatFit(xlo, xhi, 5, sx, 'width', at));
+  const yTicksOn = (sy: typeof y): readonly RoundTick[] => (yKind === 'log' ? ticksThatFit(logTicksOf(sy.domain[0], sy.domain[1]), sy, 'height') : roundTicksThatFit(ylo, yhi, 5, sy, 'height'));
+  const xTicks = xTicksOn(x, edges);
+  const yTicks = yTicksOn(y);
 
   // ZERO IS A PLACE ON THE AXIS (law 12): one line inside the plot where a signed scale crosses zero,
   // drawn whenever the chart was TOLD to — a Ramachandran plot's φ and ψ both ask for one.
@@ -288,6 +297,17 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
 
   const labels = props.labelField === undefined ? undefined : scatterLabels(drawable, props.labelField, x, y,
     { left: pad.l, right: width - pad.r, top: pad.t, bottom: height - pad.b }, keep);
+  // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
+  // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
+  const cramped = plotRoomRefusal('scatter plot', { width, height }, {
+    // the margins at a size: the sided pad, its top grown by the notes' lines as above
+    layoutAt: (at) => { const lines = linesAt(notes); return { plot: { width: at.width - sided.l - sided.r, height: at.height - sided.t - lines.room - sided.b }, entries: lines.entries }; },
+    labelsFit: {
+      ...(drawX ? { width: (length: number) => { const sx = scaleFor(xKind)(xlo, xhi, pad.l, pad.l + length); const at = [0, pad.l + length + pad.r] as const; return labelsFit(xTicksOn(sx, at), sx, 'width', at); } } : {}),
+      ...(drawY ? { height: (length: number) => { const sy = scaleFor(yKind)(ylo, yhi, pad.t + length, pad.t); return labelsFit(yTicksOn(sy), sy, 'height'); } } : {}),
+    },
+  }, view);
+  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   return (
     <>

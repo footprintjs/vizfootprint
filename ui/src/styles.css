@@ -582,6 +582,20 @@
   box-shadow: var(--vzf-shadow-sm);
   padding: var(--vzf-space-3);
 }
+/* the flow band wrapped onto rows (VizCockpit · flowCellStyles): a chart that declares the least width it draws in
+   is never given less on a desktop screen; the rows share the band's height, so nothing scrolls. The mobile
+   carousel (≤700px) never reads these. */
+@media (min-width: 701px) {
+  :where(.vzf) .vzf-cockpit-charts[data-flow-rows] {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+  }
+  :where(.vzf) .vzf-cockpit-charts[data-flow-rows] > .vzf-cockpit-cell {
+    flex: var(--vzf-flow-grow) 0 var(--vzf-flow-basis);
+    height: var(--vzf-flow-height);
+  }
+}
 /* ── LY-1: drag-to-reorder — the grip shows on hover, drags with the pointer ── */
 :where(.vzf) .vzf-drag-handle {
   position: absolute;
@@ -684,6 +698,15 @@
   min-width: 0;
   position: relative;
   overflow: hidden;
+}
+/* the chart's own box inside its frame: the frame's whole box, or a thumbnail's drawn size scaled down (ChartFrame) */
+:where(.vzf) .vzf-chart-scale {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0; /* a thumbnail scales from its top left into its slot */
+}
+:where(.vzf) .vzf-chart-scale[inert] {
+  pointer-events: none;
 }
 :where(.vzf) .vzf-chart-frame .vzf-chart {
   height: 100%;
@@ -1100,18 +1123,19 @@
 }
 /* overlaid groups (`charts/groups`): each group an outline step, no fill, so every shape stays visible
    where they overlap; drawn over the bucket columns and never taking the pointer from them. A selected
-   bucket is tinted under the outlines, since it has no bar of its own to wear the selection stroke. */
+   bucket wears the ordinary histogram's selection stroke round the bar it would draw, as tall as its
+   tallest group and with no fill, under the outlines: it marks the bucket and hides no group. */
 :where(.vzf) .vzf-histstep {
   fill: none;
   stroke-width: 1.5;
   stroke-linejoin: round;
   pointer-events: none;
 }
-:where(.vzf) .vzf-hist-hit.vzf-selected {
-  fill: var(--vzf-ink);
-  fill-opacity: 0.08;
+:where(.vzf) .vzf-hist-selected {
+  fill: none;
   stroke: var(--vzf-ink);
   stroke-width: 2;
+  pointer-events: none;
 }
 
 /* ── VizLine (time series) ─────────────────────────────────── */
@@ -1283,6 +1307,23 @@
      full-height hit-area precedent */
   fill: transparent;
   cursor: pointer;
+}
+
+/* ── the picture panel (`contract/image`): its caption, one paragraph per line ── */
+:where(.vzf) .vzf-picture-caption {
+  padding-top: var(--vzf-space-1);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--vzf-ink-soft);
+}
+:where(.vzf) .vzf-picture-version,
+:where(.vzf) .vzf-picture-moved,
+:where(.vzf) .vzf-picture-full-version {
+  font-size: 11px;
+}
+/* a whole content hash is one long word: it breaks anywhere rather than run past the panel */
+:where(.vzf) .vzf-picture-full-hash {
+  overflow-wrap: anywhere;
 }
 
 /* ── VizTable (sortable rows) ──────────────────────────────── */
@@ -3014,6 +3055,7 @@
 :where(.vzf) .vzf-story-anchor:hover { background: var(--vzf-brand-tint); }
 :where(.vzf) .vzf-story-anchor:focus-visible { outline: none; box-shadow: var(--vzf-focus); }
 :where(.vzf) .vzf-story-cite-nowhere { border-style: dashed; }
+:where(.vzf) button.vzf-story-cite-nowhere:focus-visible { outline: none; box-shadow: var(--vzf-focus); }
 :where(.vzf) .vzf-story-dropped { font-size: 11px; color: var(--vzf-ink-faint); }
 :where(.vzf) .vzf-story-refusal { font-size: 11.5px; color: var(--vzf-clay); }
 
@@ -3120,3 +3162,20 @@
 :where(.vzf) .vzf-frame-keys ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; padding: 0; margin: 0; }
 :where(.vzf) .vzf-frame-keys :is(li, button) > span { display: inline-block; width: 0.65em; height: 0.65em; margin-right: 0.35em; }
 :where(.vzf) .vzf-frame-keys .vzf-key-stroke { margin-right: 0.35em; vertical-align: middle; }
+
+/* ── LINKED PHRASES and the sheet's rows (`linkedPhrases`, `charts/hover`): the same hover look as a mark ──
+   A phrase citing a saved selection (in a note, or in a story's citation strip), and a sheet row, wear the hover owner's outline when the dashboard's
+   hover holds their rows: solid when all of them, dashed when only some. A sheet row draws it inside
+   itself, so the rows above and below do not clip it. */
+:where(.vzf) .vzf-phrase[data-hovered],
+:where(.vzf) .vzf-story-cite[data-hovered] {
+  outline: 2px solid var(--vzf-ink);
+  outline-offset: 1px;
+}
+:where(.vzf) .vzf-phrase[data-hovered='some'],
+:where(.vzf) .vzf-story-cite[data-hovered='some'] {
+  outline-style: dashed;
+}
+:where(.vzf) .vzf-sheet-row.vzf-hovered {
+  outline-offset: -2px;
+}

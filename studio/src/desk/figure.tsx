@@ -10,8 +10,8 @@
  * drawn. Not silently dropped: a figure that quietly showed three charts where a
  * story asked for four is a figure that has lied about what it is.
  */
-import type { ReactNode } from 'react';
-import { ChartFrame, useSessionView, type SessionView } from 'vizfootprint-ui';
+import { useState, type ReactNode } from 'react';
+import { ChartFrame, createDashboardHover, useSessionView, type DashboardHover, type SessionView } from 'vizfootprint-ui';
 import { useDeskProjection } from './projection.js';
 import { deskTokenStyle, T, type DeskTokens } from './tokens.js';
 import type { DeskChart, DeskCharts } from './types.js';
@@ -95,6 +95,8 @@ export interface DeskFigureProps {
   readonly cellHeight?: number;
   readonly tokens?: DeskTokens;
   readonly className?: string;
+  /** The dashboard's hover, shared with the words beside the figure (a story strip). Omitted = the figure holds its own. */
+  readonly hover?: DashboardHover;
 }
 
 /** A pinned figure has no drawer and no editor, so a cell that asks for one gets nothing — quietly, because there is nothing here that could honour it. */
@@ -103,9 +105,10 @@ const nowhere = (): void => undefined;
 export function DeskFigure(props: DeskFigureProps): ReactNode {
   const { view, charts, show, columns, cellHeight, tokens, className } = props;
   const state = useSessionView(view);
+  const [hover] = useState(() => props.hover ?? createDashboardHover());
   // A figure is pinned: it draws what the session holds and authors nothing, so
   // the two chrome acts a cell could ask for have nowhere to go here.
-  const { desk } = useDeskProjection({ view, state, readOnly: true, acts: { openAside: nowhere, editChart: nowhere } });
+  const { desk } = useDeskProjection({ view, state, readOnly: true, acts: { openAside: nowhere, editChart: nowhere }, hover });
   const picked = pickFigureCells(charts(desk), show);
 
   return (

@@ -9,3 +9,5 @@ export type { HoverPort, HoverRows, MarkHover } from './markHover.js';
 export { rowIdOf, rowIdsOf, distinctIds } from './rowIds.js';
 export { useHoverVoice } from './voice.js';
 export type { HoverVoice, PointerHover, FocusHover } from './voice.js';
+export { hoverOn, hoverPortOn, partlyOn, renderHoverOn, rowsOn } from './tableHover.js';
+export type { HoverState, TableHover } from './tableHover.js';
