@@ -11,13 +11,18 @@
  * | the beats                              | —                  | six bookmarks on the author's lineage, in story order, each a section of the post                        |
  * | the citations                          | —                  | each typed mention is a ref; commit and bookmark refs land on a beat; saved refs name a held selection  |
  * | the claims                             | —                  | at every beat, each claim the words make holds at the commit it cites                                    |
- * | phrases about a set of rows            | —                  | cite a saved selection (the hover of a later release finds the rows from the ref)                        |
+ * | phrases about a set of rows            | —                  | cite a saved selection, and the page finds the rows from the ref alone                                   |
  * | the page, opened from its own bytes    | —                  | boots with no network: the front matter, six beats, the four panels drawn                                |
  * | each chart's box                       | —                  | does not flex (a sliver in a real browser); the story lens asks ≥ 240 px; every SVG sized, no mark < 0   |
  * | each beat, scrolled to                 | —                  | the charts show that beat's state: rows kept, bars per category or per category and branch               |
  * | the scatter's notes                    | —                  | the region's label and the arrow's words stand on different lines                                        |
  * | an anchored citation                   | —                  | clicking it seeks to the moment it names and moves the narrative to the beat that tells it              |
  * | explore from here                      | —                  | forks a path of the reader's own and opens the cockpit; the story keeps its six beats                    |
+ * | a beat's words                         | plain text         | each cited phrase a control: a saved selection a toggle button, a commit or bookmark a seek button       |
+ * | pointing at a saved phrase             | lit nothing        | lights its rows on the bars, the histogram and the points; the picture stays unlit                      |
+ * | pointing at a bar                      | marked nothing     | marks the phrases about its rows: `all` when the bar holds every row of one, `some` when part           |
+ * | rows the live filter removed           | —                  | said in the phrase's words, per view                                                                     |
+ * | pointing at a commit phrase            | —                  | lights nothing: a commit is a moment, not a set of rows                                                  |
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -226,6 +231,68 @@ describe('the page, opened from its own bytes with no network', () => {
     (anchor as HTMLElement).click();
     await until('the seek to the first look', () => (kept().startsWith(`${String(keptAt[1])} of`) ? true : undefined));
     expect(page.scrolledTo.map((el) => el.getAttribute('data-beat'))).toContain('1');
+  });
+
+  /** The beat words' phrase whose words are these, in the flow beside the charts. */
+  const phrase = (words: string): HTMLElement => [...page.document.querySelectorAll<HTMLElement>('.scrolly-flow .vzf-story-phrase')].find((p) => p.textContent === words)!;
+  /** Point at an element and leave it, the way a mouse does (React reads enter and leave from `pointerover` / `pointerout`). */
+  const point = (el: Element, type: 'pointerover' | 'pointerout'): void => void el.dispatchEvent(new page.window.MouseEvent(type, { bubbles: true }));
+  const hovered = (selector: string): string[] => [...charts().querySelectorAll(selector)].flatMap((el) => (el.hasAttribute('data-hovered') ? [el.getAttribute('data-hovered')!] : []));
+  const harborRows = async (): Promise<readonly string[]> => {
+    const rows = await session.savedRows(session.saved().find((s) => s.name === SAVED.harbor)!.id);
+    if (!rows.ok) throw new Error(rows.rejected);
+    return rows.rowIds;
+  };
+
+  it('a beat’s words draw each cited phrase as a control: a saved selection a toggle button, a commit or a bookmark a seek button', async () => {
+    await goBeat(2);
+    const phrases = [...page.document.querySelectorAll<HTMLElement>('.scrolly-flow .vzf-story-phrase')];
+    expect(phrases.map((p) => (p.hasAttribute('data-vzf-seek') ? 'seek' : p.hasAttribute('aria-pressed') ? 'saved' : 'words'))).toEqual(['saved', 'seek', 'seek', 'saved', 'saved', 'seek', 'seek', 'saved', 'seek', 'saved', 'seek']);
+    expect(phrases.length).toBe(REFS_PER_BEAT.reduce((a, b) => a + b, 0)); // every typed mention, and nothing else
+  });
+
+  it('pointing at “39 of them went out from Harbor” lights its rows on the bars, the histogram and the points — never the picture; leaving clears', async () => {
+    await goBeat(2);
+    const harbor = phrase('39 of them went out from Harbor');
+    const held = (await harborRows()).length;
+    point(harbor, 'pointerover');
+    await until('the rows to light', () => (hovered('circle.vzf-dot').length > 0 ? true : undefined));
+    // the bars count loans per branch here: the Harbor bar holds exactly the late Harbor loans, every one of them
+    expect([...charts().querySelectorAll('rect.vzf-barrect')].map((b) => b.getAttribute('aria-label'))).toEqual([`select Harbor (${String(held)}) — all ${String(held)} rows hovered`, 'select Hill (9)', 'select North (5)']);
+    expect([...charts().querySelectorAll('rect.vzf-barrect')].map((b) => b.getAttribute('data-hovered') ?? '-')).toEqual(['all', '-', '-']);
+    expect(hovered('circle.vzf-dot')).toHaveLength(held);
+    expect(hovered('.vzf-histbar').length).toBeGreaterThan(0);
+    expect(charts().querySelectorAll('[data-vzf="picture"][data-hovered], [data-vzf="picture"] [data-hovered]')).toHaveLength(0); // the picture holds no rows
+    expect(harbor.getAttribute('data-hovered')).toBe('all');
+    point(harbor, 'pointerout');
+    await until('the rows to go dark', () => (hovered('circle.vzf-dot').length === 0 ? true : undefined));
+    expect(hovered('rect.vzf-barrect')).toEqual([]);
+  });
+
+  it('pointing at the Harbor bar marks the phrases about its rows: `all` for the Harbor loans, `some` for all the late loans', async () => {
+    await goBeat(2);
+    const bar = [...charts().querySelectorAll('rect.vzf-barrect')].find((b) => b.getAttribute('aria-label')!.startsWith('select Harbor'))!;
+    point(bar, 'pointerover');
+    await until('the phrases to be marked', () => (phrase('39 of them went out from Harbor').hasAttribute('data-hovered') ? true : undefined));
+    expect(phrase('39 of them went out from Harbor').getAttribute('data-hovered')).toBe('all');
+    expect(phrase('some are kept past the 14-day limit').getAttribute('data-hovered')).toBe('some');
+    expect(phrase('some are kept past the 14-day limit').getAttribute('aria-description')).toMatch(/; 39 of 53 rows of this phrase are pointed at$/);
+    point(bar, 'pointerout');
+    await until('the marks to go', () => (phrase('39 of them went out from Harbor').hasAttribute('data-hovered') ? undefined : true));
+  });
+
+  it('a phrase says, per view, the rows the live filter removed; a commit phrase lights nothing', async () => {
+    await goBeat(5);
+    const harbor = phrase('the late loans at Harbor');
+    const held = (await harborRows()).length;
+    expect(harbor.getAttribute('aria-description')).toMatch(new RegExp(`lit on 3 of 3 views; on "Days each loan was kept" and "Every loan, by the day it went out" \\d+ of ${String(held)} rows are filtered out`));
+    expect(harbor.getAttribute('title')).toBe(harbor.getAttribute('aria-description')); // the tooltip says it to a sighted reader too
+    const seek = phrase('It is not volume');
+    expect(seek.hasAttribute('data-vzf-seek')).toBe(true);
+    point(seek, 'pointerover');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(hovered('circle.vzf-dot')).toEqual([]);
+    point(seek, 'pointerout');
   });
 
   it('explore from here forks a path of the reader’s own, and the story keeps its six beats', async () => {

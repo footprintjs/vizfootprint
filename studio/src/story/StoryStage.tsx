@@ -14,8 +14,10 @@
  * clock, its laws written there: `seek` is the only door, the session judges
  * and the figure carries the answer, only the latest move speaks. This file
  * adds what is React: the charts, drawn ONCE into the element the lens mounts
- * the figure into (a portal, so they keep the host's context), and the strip
- * under them.
+ * the figure into (a portal, so they keep the host's context), the strip
+ * under them, and — for a beat whose words cite anything — those words in the
+ * flow, each cited phrase a control (`./StoryWords.tsx`), drawn into an element
+ * its section's body carries, through a portal too.
  *
  * **The stage is read-only.** A reader's gesture on the figure must land no
  * commit. Every pointer and activation event is swallowed in the CAPTURE
@@ -27,14 +29,16 @@
  * library does not record transient state, so a crosshair costs the trace
  * nothing.
  */
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ScrollyView, assemblePost } from 'storydeck';
 import type { Section } from 'storydeck';
-import { useLinkedPhrases, type LinkedPhrase, type PhraseLinking } from 'vizfootprint-ui';
-import { firstBeatIndexes, refName, sectionIndexOf, storyDroppedNote } from 'vizfootprint-ui/story';
+import { useLinkedPhrases, type PhraseLinking } from 'vizfootprint-ui';
+import { firstBeatIndexes, sectionIndexOf, storyBody, storyDroppedNote } from 'vizfootprint-ui/story';
 import type { StoryBookmark, StoryPost, StoryRef, StoryRefAt, StorySection } from 'vizfootprint-ui/story';
+import { StoryCite } from './cite.js';
+import { StoryWords } from './StoryWords.js';
 import { sessionAsStoryFigure } from './sessionAsStoryFigure.js';
 import type { StoryStageSession } from './sessionAsStoryFigure.js';
 import type { StoryFigureBeat } from 'storydeck';
@@ -46,6 +50,9 @@ const ACTIVATION_KEYS = new Set([' ', 'Enter']);
 const DEFAULT_DWELL_MS = 420;
 
 export type { StoryStageSession };
+
+/** The element a drawn section's words go into, ahead of its steps, named by the section's key (escaped: a post is data). */
+const wordsSlot = (key: string): string => `<div class="vzf-story-words" data-vzf="story-words" data-section="${key.replace(/[&<>"']/g, (ch) => `&#${String(ch.charCodeAt(0))};`)}"></div>`;
 
 export interface StoryStageProps {
   /** The story to tell — `toStory(state)`'s answer, plain data. */
@@ -75,22 +82,28 @@ export interface StoryStageProps {
   /** What the stage says when a story has no bookmarks yet. */
   readonly emptyNote?: ReactNode;
   /**
-   * Link the strip's citations of SAVED SELECTIONS to the charts, both ways
-   * (`vizfootprint-ui` · `usePhraseLinking`, over the same dashboard hover the
-   * charts are drawn under): pointing at or focusing one lights its rows, and
-   * one is marked when the charts point at any of its rows. Hover is not a
-   * gesture the read-only guard swallows — it records nothing. Absent = they
-   * are names only, as before.
+   * Link the citations of SAVED SELECTIONS — in the beat's words and in the
+   * strip — to the charts, both ways (`vizfootprint-ui` · `usePhraseLinking`,
+   * over the same dashboard hover the charts are drawn under): pointing at or
+   * focusing one lights its rows, and one is marked when the charts point at
+   * any of its rows. Hover is not a gesture the read-only guard swallows — it
+   * records nothing. Absent = they are names and words only.
    */
   readonly linking?: PhraseLinking;
   readonly className?: string;
 }
 
 export function StoryStage({ post, session, children, dwellMs = DEFAULT_DWELL_MS, beatDoor, emptyNote, linking, className }: StoryStageProps): JSX.Element {
+  // The sections whose words cite anything: the stage draws those words itself, each cited phrase the
+  // control its ref is (`./StoryWords.tsx`), so they are left out of the Markdown the lens prints.
+  const drawn = useMemo(() => new Set(post.sections.filter((s) => s.refs !== undefined || s.dropped !== undefined).map((s) => s.key)), [post]);
   // The assembled post: StoryDeck turns the body Markdown into per-section prose and joins the
   // slides by key. Rebuilt only when the post itself changes — a 1 Hz poll re-renders the host,
   // and re-rendering Markdown every second would be a new story every second.
-  const assembled = useMemo(() => assemblePost({ meta: post.meta, sections: post.sections, bodyMd: post.bodyMd, deckSlides: post.deckSlides }), [post]);
+  const assembled = useMemo(
+    () => assemblePost({ meta: post.meta, sections: post.sections, bodyMd: drawn.size === 0 ? post.bodyMd : storyBody(post.bookmarks, drawn), deckSlides: post.deckSlides }),
+    [post, drawn],
+  );
   const firstBeats = useMemo(() => firstBeatIndexes(assembled.sections.map((s) => s.steps.length)), [assembled]);
   const root = useRef<HTMLDivElement | null>(null);
   /** The element the lens mounted the figure into — where the charts are drawn, once. */
@@ -134,8 +147,19 @@ export function StoryStage({ post, session, children, dwellMs = DEFAULT_DWELL_MS
     [figure, scrollToBeat],
   );
 
-  // every section carries the SAME figure, so the lens mounts it once for the whole scroll
-  const sections: Section[] = useMemo(() => assembled.sections.map((section) => ({ ...section, figure })), [assembled, figure]);
+  // every section carries the SAME figure, so the lens mounts it once for the whole scroll; a section whose
+  // words the stage draws carries, ahead of its steps, the element they are drawn into
+  const sections: Section[] = useMemo(
+    () => assembled.sections.map((section) => ({ ...section, figure, ...(drawn.has(section.key) ? { body: wordsSlot(section.key) + section.body } : {}) })),
+    [assembled, figure, drawn],
+  );
+  // where each drawn section's words go: found once the lens has put the sections on the page
+  const [wordHosts, setWordHosts] = useState<ReadonlyMap<string, HTMLElement>>(() => new Map());
+  useLayoutEffect(() => {
+    const found = new Map<string, HTMLElement>();
+    for (const el of root.current!.querySelectorAll<HTMLElement>('[data-vzf="story-words"]')) found.set(el.dataset['section']!, el); // both arms render the root
+    setWordHosts((was) => (was.size === found.size && [...found].every(([key, el]) => was.get(key) === el) ? was : found));
+  }, [sections]);
 
   if (sections.length === 0) {
     return (
@@ -151,6 +175,14 @@ export function StoryStage({ post, session, children, dwellMs = DEFAULT_DWELL_MS
   return (
     <div className={`vzf vzf-story-stage${className ? ' ' + className : ''}`} data-vzf="story-stage" ref={root}>
       <ScrollyView sections={sections} />
+      {[...wordHosts].map(([key, el]) => {
+        const at = sectionIndexOf(post, key);
+        const words = post.bookmarks[at];
+        const told = post.sections[at];
+        /* v8 ignore next -- a host exists only for a section this post tells, with the bookmark it was built from */
+        if (words === undefined || told === undefined) return null;
+        return createPortal(<StoryWords bookmark={words} section={told} onGoToRef={goToRef} linking={linking} />, el, key);
+      })}
       {host === null
         ? null
         : createPortal(
@@ -254,86 +286,5 @@ function StageBeat({ beat, section, door, said, onGoToRef, linking, children }: 
         </figcaption>
       ) : null}
     </figure>
-  );
-}
-
-interface StoryCiteProps {
-  readonly n: number;
-  readonly cite: StoryRef;
-  readonly onGoToRef: (ref: StoryRef, at: StoryRefAt) => void;
-  /** A saved selection's citation linked to the charts: its hover voice, look and words. Absent = a name only. */
-  readonly linked?: LinkedPhrase;
-}
-
-/**
- * One citation in the strip: its number, the words the library already names it
- * by (`refName` — the writer's own label, else the id), and, when the story
- * landed it, a click that moves the stage to where the claim stands.
- *
- * A citation the story landed NOWHERE keeps its name and gets no anchor. That
- * is a saved picture: dashboard-wide logic, standing at no moment on the spine,
- * so there is nowhere honest to send anyone and a link would only pretend.
- * Linked (`linked`), it lights the rows the picture holds while pointed at or
- * focused, and a PRESS PINS that lighting (`LinkedPhrase.pin`): a tap on touch,
- * where hover cannot happen, or Enter / Space on the keyboard keeps the rows lit;
- * pressing again, or Escape, lets go. So it is a TOGGLE BUTTON (WAI-ARIA button
- * pattern, `aria-pressed`), named by its visible number and name, described by
- * its visible tooltip's words followed by what the views draw. It still sends
- * nobody anywhere: a press is not a seek, because a picture stands at no
- * moment, and it is never recorded — in the story lens it is not an act. A
- * linked citation whose rows the session refused lights nothing, so it stays
- * the name, its tooltip adding the session's sentence.
- */
-function StoryCite({ n, cite, onGoToRef, linked }: StoryCiteProps): JSX.Element {
-  const named = refName(cite);
-  const at = cite.at;
-  if (at === undefined) {
-    const nowhere = 'cited, and it stands at no moment on this spine — a saved picture is logic, not a step';
-    const pin = linked?.pin;
-    if (linked !== undefined && pin !== undefined) {
-      // the tooltip says what a press does; the description reads it out first, so the title is never hidden by it
-      const title = `${nowhere}; press to keep its rows lit, press again or Escape to let go`;
-      const described = [title, linked['aria-description']].filter((w) => w !== undefined).join('; ');
-      return (
-        <button
-          type="button"
-          className="vzf-story-cite vzf-story-cite-nowhere"
-          title={title}
-          {...linked.handlers}
-          onClick={pin.onClick}
-          onKeyDown={pin.onKeyDown}
-          aria-pressed={pin['aria-pressed']}
-          data-hovered={linked['data-hovered']}
-          aria-description={described}
-        >
-          <span className="vzf-story-cite-n">{n}</span>
-          {named}
-        </button>
-      );
-    }
-    // a citation whose rows could not be read lights nothing, so a press would do nothing: no button — its tooltip says why
-    const refused = linked?.['aria-description'];
-    return (
-      <span className="vzf-story-cite vzf-story-cite-nowhere" title={refused === undefined ? nowhere : `${nowhere}; ${refused}`}>
-        <span className="vzf-story-cite-n">{n}</span>
-        {named}
-      </span>
-    );
-  }
-  const words = `go to where "${named}" stands in this story`;
-  return (
-    <button
-      type="button"
-      className="vzf-story-cite vzf-story-anchor"
-      data-vzf-seek=""
-      data-ref-commit={cite.commit}
-      data-ref-bookmark={cite.bookmark}
-      title={words}
-      aria-label={words}
-      onClick={() => onGoToRef(cite, at)}
-    >
-      <span className="vzf-story-cite-n">{n}</span>
-      {named}
-    </button>
   );
 }

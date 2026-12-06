@@ -8,10 +8,15 @@
  * the table at the cursor, so a filter dims points and never moves the axes)
  * and the view's notes exactly as the overview serves them. The frame draws the
  * notes above the points; this file never places one.
+ *
+ * The frame is drawn under the page's one dashboard hover, read on the layer's
+ * table (`renderHoverOn`: the wholly hovered ids, and those hovered only in
+ * part), and its `hover` verb sets that hover with the same table
+ * (`hoverPortOn`), so a point pointed at marks the phrases about its row.
  */
 import { useEffect, useRef, useState } from 'react';
-import { bindRenderer, frameFor, layerAddress, layeredRenderer, selectionForView } from 'vizfootprint-ui';
-import type { BoundRenderer, ChartEmission, FrameSessionLike, RenderLayer, RendererCallbacks, SessionView, SessionViewState } from 'vizfootprint-ui';
+import { bindRenderer, frameFor, hoverPortOn, layerAddress, layeredRenderer, renderHoverOn, selectionForView, useDashboardHover } from 'vizfootprint-ui';
+import type { BoundRenderer, ChartEmission, DashboardHover, FrameSessionLike, HoverState, RenderLayer, RenderState, RendererCallbacks, SessionView, SessionViewState } from 'vizfootprint-ui';
 import type { Row } from 'vizfootprint/data';
 import { TABLE } from './def.mjs';
 
@@ -28,9 +33,11 @@ export interface WhenFrameProps {
   readonly session: FrameSession;
   readonly rows: readonly Row[];
   readonly size: { readonly width: number; readonly height: number };
+  /** The page's one dashboard hover. */
+  readonly hover: DashboardHover;
 }
 
-export function WhenFrame({ view, state, session, rows, size }: WhenFrameProps): JSX.Element {
+export function WhenFrame({ view, state, session, rows, size, hover }: WhenFrameProps): JSX.Element {
   const host = useRef<HTMLDivElement | null>(null);
   const bound = useRef<BoundRenderer | null>(null);
   // a refused bind is said in its own words, never left as an empty box
@@ -39,9 +46,11 @@ export function WhenFrame({ view, state, session, rows, size }: WhenFrameProps):
   useEffect(() => {
     const el = host.current;
     if (el === null) return;
+    const { say } = hoverPortOn(null, TABLE, hover.set);
     const verbs = (address: string): RendererCallbacks => ({
       emit: (emission: ChartEmission) => void view.emit(address, emission, 'brush the loans by day and days kept'),
-      hover: () => {},
+      // a point says its row's id, and the page's hover names the layer's table with it
+      hover: (keys) => say?.(keys),
       reencodeRequest: () => {},
       navigate: () => {},
     });
@@ -59,9 +68,12 @@ export function WhenFrame({ view, state, session, rows, size }: WhenFrameProps):
       result.view.unmount();
       bound.current = null;
     };
-  }, [view, setFailure]);
+  }, [view, hover, setFailure]);
 
   const notes = state.views.find((v) => v.viewId === VIEW)?.notes;
+  // what was last drawn, but the hover: a hover pushes it again with other rows lit, never asking the session again
+  const drawn = useRef<Omit<RenderState, 'hover' | 'hoverPartly'> | null>(null);
+  const draw = (base: Omit<RenderState, 'hover' | 'hoverPartly'>, lit: HoverState): void => void bound.current?.update({ ...base, ...renderHoverOn(lit, TABLE) });
   useEffect(() => {
     let live = true;
     const layer: RenderLayer = {
@@ -73,22 +85,29 @@ export function WhenFrame({ view, state, session, rows, size }: WhenFrameProps):
     };
     void frameFor(session, { viewId: VIEW, columns: state.columns, layers: [{ layerId: LAYER, table: TABLE, chartKind: 'point', encodings: ENCODINGS }] }).then((frame) => {
       if (!live) return;
-      bound.current?.update({
+      drawn.current = {
         rows: [],
         encodings: {},
         selection: selectionForView(state.selections, VIEW),
-        hover: null,
         theme: {},
         size,
         layers: [layer],
         ...(Object.keys(frame).length > 0 ? { frame } : {}),
         ...(notes === undefined ? {} : { notes }),
-      });
+      };
+      draw(drawn.current, hover.get());
     });
     return () => {
       live = false;
     };
-  }, [state, session, rows, size, notes]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `draw` reads the bound renderer through its ref
+  }, [state, session, rows, size, notes, hover]);
+
+  const hovered = useDashboardHover(hover);
+  useEffect(() => {
+    if (drawn.current !== null) draw(drawn.current, hovered);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
+  }, [hovered]);
 
   return (
     <div className="story-frame">

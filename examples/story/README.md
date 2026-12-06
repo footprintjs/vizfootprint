@@ -29,9 +29,22 @@ The four panels are:
 
 Each beat's words are the dashboard's described caption. They are typed the way a person types a mention: `[words](#s3)` for a commit, `[words](@[a bookmark])` for a bookmark, and `[words](@[a saved selection])` for a saved selection. The library's own `parseLinks` reads them. The session's describe door refuses a citation that names nothing, so the build stops rather than ship a broken one. A count the words state at a commit carries a `rows` claim, which the library checks every time the story is read.
 
-Every phrase about a **set of rows** ("some are kept past the limit", "the late ladders", "the late loans at Harbor") cites a saved selection. A planned change will light the marks a phrase names when a reader hovers it. That change is not part of this example and is not built here. Because each phrase already carries its selection's ref, that hover can find the rows from the ref alone.
+Every phrase about a **set of rows** ("some are kept past the limit", "the late ladders", "the late loans at Harbor") cites a saved selection.
 
-A saved-selection citation shows in the beat's citation strip with no anchor. This is by the story lens's design: a saved selection is not a moment on the timeline, so there is nothing to seek to. Commit and bookmark citations do seek.
+## What links
+
+The words and the charts are linked both ways, through the page's one dashboard hover (`lens.hover`, which `StoryPage` holds and hands to both lenses). The rows a phrase stands for are found from its ref alone: the session reads the rows its saved selection holds (`savedRows`).
+
+- **A phrase citing a saved selection** is a toggle button in the beat's words, and again as a numbered citation in the strip under the charts. Pointing at it, or focusing it, lights its rows on every chart that draws them: the histogram's bins, the bars and the timeline's points. A bar or a bin holding every one of its rows is outlined solid; one holding only some of them is dashed. A press keeps the rows lit; pressing again, or Escape, lets go.
+- **Rows the live filter removed are said in words**, per view, in the phrase's tooltip and its `aria-description`: for example `on "Days each loan was kept" and "Every loan, by the day it went out" 15 of 39 rows are filtered out`. The phrase still lights every row it holds.
+- **Pointing at a mark** (a bar, a bin or a point) marks the phrases about its rows: solid when the mark holds every row of the phrase, dashed when it holds only some, and said as `1 of 39 rows of this phrase are pointed at`.
+- **A phrase citing a commit or a bookmark** is a click-to-seek link: it moves the charts to that moment and lights nothing, because a moment is not a set of rows.
+- **The picture panel** holds no rows. It is drawn under the same hover and stays unlit.
+- **Hover is never recorded.** No pointing or press lands a commit.
+
+Each bar and bin lists the ids of the rows it counts (`rowIds`), and each point is its row's id (`id`, the table's key), so the charts and the saved selections name rows the same way.
+
+A saved-selection citation in the strip has no anchor. This is by the story lens's design: a saved selection is not a moment on the timeline, so there is nothing to seek to.
 
 ## Build it
 
@@ -56,8 +69,9 @@ The build acts the six beats on a session in Node (`author.mjs`). It encodes the
   - the file: one document, no external URLs, at most 10 MB;
   - the synthetic-data sentence;
   - the beats, citations and claims;
-  - the page itself, opened from its own bytes in jsdom: the front matter, all four panels, each beat's chart state, a citation that seeks, and "explore from here".
+  - the page itself, opened from its own bytes in jsdom: the front matter, all four panels, each beat's chart state, a citation that seeks, and "explore from here";
+  - the linking: each cited phrase is the right control, a saved phrase lights its rows on the bars, the histogram and the points but not the picture, a bar marks the phrases about its rows (`all` or `some`), the filtered-out rows are said, and a commit phrase lights nothing.
 
 ## What it does not cover
 
-The page has not been run in a real browser by this example's test. jsdom lays nothing out, so the test gives every element a fixed box. It checks the layout only through the cascade: each chart's box does not flex, and the story lens asks for at least 240 px. The library's chart frame is `flex: 1`; in a panel with no height of its own, that left each chart a sliver. Real sizes, scrolling feel and the dark theme need a browser.
+The page has not been run in a real browser by this example's test (it was checked by hand in headless Chromium: hovering a phrase lit the marks, hovering a bar marked the phrases, and the console stayed clean). jsdom lays nothing out, so the test gives every element a fixed box. It checks the layout only through the cascade: each chart's box does not flex, and the story lens asks for at least 240 px. The library's chart frame is `flex: 1`; in a panel with no height of its own, that left each chart a sliver. Real sizes, scrolling feel and the dark theme need a browser.

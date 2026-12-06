@@ -21,6 +21,9 @@ import { LIMIT_DAYS, LONGEST, SEASON, dayOfYear } from './loans.mjs';
 
 export const TABLE = 'loans';
 
+/** The loans' key column: each row's id, the id a hover names it by. */
+export const KEY = 'id';
+
 /** The dashboard's DECLARED words — what `toStory` falls back to, and the title the page carries. */
 export const DECLARED = {
   title: 'Who keeps the tools so long?',
@@ -64,7 +67,7 @@ export function storyDef(csv, sketchSvg) {
     data: {
       [TABLE]: {
         csv,
-        key: 'id',
+        key: KEY,
         columns: { id: { role: 'identifier' }, out: { type: 'date' }, day: { type: 'number', label: 'day of 2025 it went out' }, days: { type: 'number', label: 'days kept' } },
       },
     },

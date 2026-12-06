@@ -13,13 +13,20 @@
  * The `when` view is a frame with one point layer and the definition's notes,
  * drawn through the contract (`bindRenderer(layeredRenderer)`, see
  * `whenFrame.tsx`); the `sketch` view is the picture panel (`imageRenderer`).
+ *
+ * Every chart is drawn under the page's ONE dashboard hover (`StoryLens.hover`),
+ * on the loans table: each bar and bin lists the ids of the rows it counts
+ * (`rowIds`), each point is its row's id, so a phrase citing a saved selection
+ * lights the marks holding its rows, and pointing at a mark marks the phrases
+ * about it. A mark holding only some of a phrase's rows is drawn `some`. The
+ * hover is never recorded; the picture holds no rows and stays unlit.
  */
 import { useMemo, type ReactNode } from 'react';
-import { ChartFrame, VizBar, VizHistogram, keepPredicate, selectionForView, useSessionView } from 'vizfootprint-ui';
-import type { BarDatum, HistogramBinDatum, SessionView, SessionViewState } from 'vizfootprint-ui';
+import { ChartFrame, VizBar, VizHistogram, hoverPortOn, keepPredicate, selectionForView, useDashboardHover, useSessionView } from 'vizfootprint-ui';
+import type { BarDatum, DashboardHover, HistogramBinDatum, SessionView, SessionViewState } from 'vizfootprint-ui';
 import { equalWidthBins, recountBins, type Row } from 'vizfootprint/data';
 import { groupList } from 'vizfootprint/def';
-import { TABLE } from './def.mjs';
+import { KEY, TABLE } from './def.mjs';
 import { SketchPanel, type Sketch } from './sketchPanel.js';
 import { WhenFrame, type FrameSession } from './whenFrame.js';
 
@@ -37,6 +44,8 @@ export interface LoanChartsProps {
   readonly desk: LoanDesk;
   /** `'story'` beside the words; `'explore'` in the cockpit, where gestures land. */
   readonly lens: 'story' | 'explore';
+  /** The page's one dashboard hover (`StoryLens.hover`): the words and every chart read and set it. */
+  readonly hover: DashboardHover;
 }
 
 /** The days histogram's edges: every five days from 0 to 65, so the 14-day limit falls on an edge (15). */
@@ -53,25 +62,47 @@ function keptBy(state: SessionViewState, self: string | null, rows: readonly Row
   return rows.filter((row) => keep(row));
 }
 
+/** The ids of these rows, one entry per row — what a mark counting them lists, so the hover can name them. */
+function idsOf(rows: readonly Row[]): string[] {
+  return rows.flatMap((r) => (typeof r[KEY] === 'string' ? [r[KEY]] : []));
+}
+
+/** Which of the fixed bins a row falls in, by the library's own counting rule (`recountBins`), or -1 when none. */
+function binOf(row: Row, field: string): number {
+  const value = row[field];
+  return typeof value === 'number' ? recountBins(DAY_EDGES, [value]).bins.findIndex((bin) => bin.count === 1) : -1;
+}
+
 /**
  * One count per bin, or per bin and group when the view binds `group` — the
  * same edges every time, so a filter moves the heights and never the bins.
+ * Each bin lists the rows it counts (`rowIds`), so a hover can light it.
  */
 function dayBins(rows: readonly Row[], field: string, group: string | undefined, groups: readonly string[]): readonly HistogramBinDatum[] {
-  const valuesOf = (subset: readonly Row[]): number[] => subset.map((r) => r[field]).filter((v): v is number => typeof v === 'number');
-  if (group === undefined) return recountBins(DAY_EDGES, valuesOf(rows)).bins;
-  return groups.flatMap((g) => recountBins(DAY_EDGES, valuesOf(rows.filter((r) => cellText(r[group]) === g))).bins.map((bin) => ({ ...bin, group: g })));
+  const binned = rows.map((row) => ({ row, bin: binOf(row, field) }));
+  const binsOf = (subset: typeof binned): HistogramBinDatum[] =>
+    DAY_EDGES.bins.map((bin, i) => {
+      const inside = subset.filter((b) => b.bin === i).map((b) => b.row);
+      return { x0: bin.x0, x1: bin.x1, count: inside.length, rowIds: idsOf(inside) };
+    });
+  if (group === undefined) return binsOf(binned);
+  return groups.flatMap((g) => binsOf(binned.filter((b) => cellText(b.row[group]) === g)).map((bin) => ({ ...bin, group: g })));
 }
 
-/** One count per category, or per category and group, in the table's own order of categories. */
+/** One count per category, or per category and group, in the table's own order of categories — each bar listing the rows it counts. */
 function barCounts(rows: readonly Row[], field: string, categories: readonly string[], group: string | undefined, groups: readonly string[]): readonly BarDatum[] {
-  const count = (category: string, g?: string): number => rows.filter((r) => cellText(r[field]) === category && (g === undefined || cellText(r[group!]) === g)).length;
-  if (group === undefined) return categories.map((category) => ({ category, count: count(category) }));
-  return categories.flatMap((category) => groups.map((g) => ({ category, group: g, count: count(category, g) })));
+  const counted = (category: string, g?: string): Pick<BarDatum, 'count' | 'rowIds'> => {
+    const inside = rows.filter((r) => cellText(r[field]) === category && (g === undefined || cellText(r[group!]) === g));
+    return { count: inside.length, rowIds: idsOf(inside) };
+  };
+  if (group === undefined) return categories.map((category) => ({ category, ...counted(category) }));
+  return categories.flatMap((category) => groups.map((g) => ({ category, group: g, ...counted(category, g) })));
 }
 
-export function LoanCharts({ view, desk, lens }: LoanChartsProps): JSX.Element {
+export function LoanCharts({ view, desk, lens, hover }: LoanChartsProps): JSX.Element {
   const state = useSessionView(view);
+  // each chart's port on the page's one hover, on the loans table: it lights the rows the hover holds there, and says its marks' rows
+  const port = hoverPortOn(useDashboardHover(hover), TABLE, hover.set);
   const columns = state.columns[TABLE] ?? [];
   const daysEnc = state.encodings['days'] ?? {};
   const toolsEnc = state.encodings['tools'] ?? {};
@@ -102,6 +133,7 @@ export function LoanCharts({ view, desk, lens }: LoanChartsProps): JSX.Element {
             columns={columns}
             selection={selectionForView(state.selections, 'days')}
             countLabel="loans"
+            hover={port}
             {...(daysEnc['group'] === undefined ? {} : { groupField: daysEnc['group'], domain: { groups: daysGroups } })}
             width={size.width}
             height={size.height}
@@ -119,6 +151,7 @@ export function LoanCharts({ view, desk, lens }: LoanChartsProps): JSX.Element {
             encoding={toolsEnc}
             columns={columns}
             selection={selectionForView(state.selections, 'tools')}
+            hover={port}
             {...(toolsEnc['group'] === undefined ? {} : { groupField: toolsEnc['group'], domain: { groups: toolsGroups } })}
             width={size.width}
             height={size.height}
@@ -128,10 +161,10 @@ export function LoanCharts({ view, desk, lens }: LoanChartsProps): JSX.Element {
         )}
       </Panel>
       <Panel title="Every loan, by the day it went out" note="the notes are the chart's own">
-        {(size) => <WhenFrame view={view} state={state} session={desk.session} rows={desk.rows} size={size} />}
+        {(size) => <WhenFrame view={view} state={state} session={desk.session} rows={desk.rows} size={size} hover={hover} />}
       </Panel>
       <Panel title="The three branches" note="a picture: it makes no selection">
-        {(size) => <SketchPanel sketch={desk.sketch} size={size} />}
+        {(size) => <SketchPanel sketch={desk.sketch} size={size} hover={hover} />}
       </Panel>
     </div>
   );

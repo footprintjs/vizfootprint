@@ -9,7 +9,7 @@ export type { ReadinessPanelProps } from './ReadinessPanel.js';
 export { formatCommitValue } from './format.js';
 export { SelectionChips, chipWords, keptClauses, narrowedWords, travelledWords } from './SelectionChips.js';
 export type { SelectionChipsProps } from './SelectionChips.js';
-export { ProseText, pieces, marks, runs } from './ProseText.js';
+export { ProseText, pieces, marks, marksBetween, runs } from './ProseText.js';
 export type { ProseTextProps, Mark, Run } from './ProseText.js';
 export { PhraseLink } from './PhraseLink.js';
 export type { PhraseLinkProps } from './PhraseLink.js';

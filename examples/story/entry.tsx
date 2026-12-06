@@ -6,7 +6,8 @@
  * selections first, then the log replayed verbatim, then the bookmarks, then
  * `toStory`. This file does only what the page cannot: build the dashboard from
  * the payload's data (the definition is this example's, so only it can), and
- * draw the charts in both lenses.
+ * draw the charts in both lenses — under the page's one dashboard hover
+ * (`lens.hover`), the hover the beat words' linked phrases set and read.
  */
 import { createRoot } from 'react-dom/client';
 import { buildDashboard } from 'vizfootprint/def';
@@ -47,7 +48,7 @@ function Explore({ lens }: { readonly lens: StoryLens }): JSX.Element {
   return (
     <div className="story-explore">
       <TimeTravelBar compact {...time} />
-      <LoanCharts view={lens.view} desk={desk!} lens="explore" />
+      <LoanCharts view={lens.view} desk={desk!} lens="explore" hover={lens.hover} />
     </div>
   );
 }
@@ -56,7 +57,7 @@ createRoot(document.getElementById('root')!).render(
   <StoryPage<StoryData>
     open={open}
     story={{ declared: DECLARED, author: 'the vizfootprint story example' }}
-    figure={(lens) => <LoanCharts view={lens.view} desk={desk!} lens="story" />}
+    figure={(lens) => <LoanCharts view={lens.view} desk={desk!} lens="story" hover={lens.hover} />}
     explore={(lens) => <Explore lens={lens} />}
   />,
 );

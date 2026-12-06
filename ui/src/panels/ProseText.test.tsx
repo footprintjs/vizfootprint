@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
-import { ProseText, pieces, marks, runs } from './ProseText.js';
+import { ProseText, pieces, marks, marksBetween, runs } from './ProseText.js';
 
 afterEach(cleanup);
 
@@ -79,6 +79,16 @@ describe('runs and marks', () => {
     ]);
     expect(marks('plain words')).toEqual([{ text: 'plain words', kind: 'plain' }]);
     expect(marks('')).toEqual([]);
+  });
+  it('marksBetween cuts one stretch against the whole text: a span inside the asterisks is still bold, the markers still gone', () => {
+    const text = 'the **late ladders** gather';
+    // the span of "late" counts the characters as written, markers and all
+    expect(marksBetween(text, 6, 10)).toEqual([{ text: 'late', kind: 'bold' }]);
+    expect(marksBetween(text, 0, 11)).toEqual([
+      { text: 'the ', kind: 'plain' },
+      { text: 'late ', kind: 'bold' },
+    ]);
+    expect(marksBetween(text, 19, text.length)).toEqual([{ text: ' gather', kind: 'plain' }]); // the closing marker is not a character the reader sees
   });
   it('an unmatched marker is a character, arithmetic is not bold, and a mark may close the run', () => {
     expect(marks('2 ** 3 and 4 ** 5')).toEqual([{ text: '2 ** 3 and 4 ** 5', kind: 'plain' }]); // ** must hug its words

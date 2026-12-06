@@ -117,7 +117,16 @@ function cut(text: string, map: readonly Run[], from: number, to: number): reado
 
 /** The whole text cut into its marks — what a reader sees when nothing else claims the words. */
 export function marks(text: string): readonly Mark[] {
-  return cut(text, runs(text), 0, text.length);
+  return marksBetween(text, 0, text.length);
+}
+
+/**
+ * The marks of one stretch `[from, to)` of the text, cut against the WHOLE text's map — so a ref's span inside a pair
+ * of asterisks still reads as bold, and the asterisks still leave the screen. For a host that draws its own pieces
+ * of a text (`pieces`) and keeps the same marks this renderer draws.
+ */
+export function marksBetween(text: string, from: number, to: number): readonly Mark[] {
+  return cut(text, runs(text), from, to);
 }
 
 /** The text cut into plain and referenced pieces, in order, with the offsets each covers; overlapping or out-of-range refs are skipped, never guessed. */
