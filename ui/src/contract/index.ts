@@ -119,3 +119,6 @@ export type { ImageRendererOptions } from './image/imageRenderer.js';
 
 export { runConformance } from './conformance.js';
 export type { ConformancePlan, ConformanceLayersPlan, ConformanceReport, ConformanceStep, ConformanceStepName } from './conformance.js';
+// the layer port's conformance check, beside the whole-chart one: any layer adapter runs it in its own suite (./layers/conformance/README.md)
+export { checkLayerAdapter } from './layers/conformance/index.js';
+export type { LayerConformanceCase, LayerConformanceReport, LayerConformanceStep, LayerConformanceStepName } from './layers/conformance/index.js';

@@ -38,9 +38,9 @@ On every adapter, the library's five included (`portLaws.test.tsx`):
 
 The frame never asks a kind's name for a decision: the y-target check reads `facts.countY`, the date-order note reads `facts.dateText`, so a consumer's adapter named `bar` or `line` gets none of their behaviour. (The definition door's own laws still name kinds: which kinds may own a y target, for one.)
 
-## Laws the conformance checker will add (not built)
+## The conformance check (`conformance/`)
 
-A public check any adapter can run outside a frame: `facts` asked with and without rows gives the same capabilities; every field of `facts` is present and well-typed (a missing `pad` is today refused by `VizFrame`, for the whole frame); `mount` → `update` → `unmount` leaves the `<g>` empty and writes nothing outside it; gestures emit only the declared `emissionKinds`; the accessible name says what is drawn; markup is deterministic for a given draw.
+`checkLayerAdapter(adapter, cases)`, exported beside `runConformance`, draws an adapter through this frame on the cases its author gives and reports, per law, whether every case held it, in a sentence. It never throws for the adapter. It also checks what the frame alone cannot see: no act while drawing or hovering, warnings never on the console or in the picture, the same facts and capabilities with and without rows, every field of `facts` present and typed, an update that draws what a mount draws, and nothing left behind after unmount. Which laws it checks mechanically and which only in part is in [conformance/README.md](conformance/README.md). The library's five kinds and the notes layer pass it.
 
 ## One bridge, both ways (`bridge.tsx`)
 
@@ -101,4 +101,4 @@ layeredRenderer({ layers: { sales: { kind: 'bar' } } });
 
 ## Not in this folder yet
 
-The picture panel's frame form and the public conformance check above are later steps of the figure design. A spec for a consumer's own adapter is typed as the library's spec bag today: build it as a value (`const samples = { kind: 'dot', radius: 4 }`) and read its own keys in `check`.
+The picture panel's frame form is a later step of the figure design. A spec for a consumer's own adapter is typed as the library's spec bag today: build it as a value (`const samples = { kind: 'dot', radius: 4 }`) and read its own keys in `check`.

@@ -6,7 +6,8 @@ through to join that loop.** A renderer says hello (the version it speaks, its
 honest capabilities, the transforms it declares), the host pushes it a
 `RenderState` per frame, and the renderer talks back through five
 callbacks. `bindRenderer` guards the door; `runConformance` proves a renderer
-actually walks it.
+actually walks it, and `checkLayerAdapter` does the same for one layer of a
+frame drawn through the layer port ([layers/conformance](layers/conformance/README.md)).
 
 Everything the surrounding library claims rests on one property: *what you see
 is derived from a recorded trace*. A contract that promises a behaviour it does
