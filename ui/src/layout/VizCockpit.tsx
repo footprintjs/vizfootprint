@@ -28,8 +28,9 @@
  *   - `grid`  — equal cells, two rows;
  *   - `focus` — one maximized chart over a compact thumbnail rail of the
  *               others (scaled-down LIVE cells — same React tree, same keys,
- *               so nothing remounts; an overlay button swaps focus and keeps
- *               tiny accidental brushes out).
+ *               so nothing remounts; each drawn at a size it draws in,
+ *               {@link THUMBNAIL_DRAW_HEIGHT} tall at least, and scaled to its
+ *               slot as an inert picture; an overlay button swaps focus).
  * Morphs animate transform-only via {@link useLayoutMorph} (FLIP; reduced
  * motion honoured). On narrow screens (≤700px) the charts stay the snap
  * carousel REGARDLESS of preset, and the arrangement controls hide.
@@ -179,6 +180,15 @@ export interface VizCockpitProps {
   readonly className?: string;
   readonly style?: CSSProperties;
 }
+
+/**
+ * The least height a focus-rail thumbnail's chart is drawn at before it is scaled down to its slot
+ * (`ChartFrame` · `thumbnail`), its width growing in the slot's shape and never under the chart's own
+ * `minWidth`. 160 px holds every plot chart's height floor with its notes, a key or a legend (the tallest
+ * named in `charts/refusal`, a grouped bar's, is 120 px), so a thumbnail is a picture of the chart, never
+ * a refusal cut to a few words.
+ */
+export const THUMBNAIL_DRAW_HEIGHT = 160;
 
 const PRESETS: readonly LayoutPreset[] = ['flow', 'grid', 'focus'];
 const PRESET_LABELS: Readonly<Record<LayoutPreset, string>> = { flow: 'Flow', grid: 'Grid', focus: 'Focus' };
@@ -730,7 +740,9 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
                     ✎
                   </button>
                 )}
-                <ChartFrame>{c.render}</ChartFrame>
+                <ChartFrame thumbnail={isThumb ? { ...(c.minWidth === undefined ? {} : { width: c.minWidth }), height: THUMBNAIL_DRAW_HEIGHT } : undefined}>
+                  {c.render}
+                </ChartFrame>
                 {c.onClear !== undefined && c.active === true && (
                   <button
                     type="button"

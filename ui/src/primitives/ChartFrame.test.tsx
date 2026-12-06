@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, act } from '@testing-library/react';
-import { ChartFrame } from './ChartFrame.js';
+import { useState } from 'react';
+import { ChartFrame, thumbnailSize } from './ChartFrame.js';
 
 afterEach(() => {
   cleanup();
@@ -120,5 +121,62 @@ describe('ChartFrame — container measurement', () => {
     act(() => fire!());
     expect(seen.at(-1)).toEqual({ width: 450, height: 977 }); // still the layout truth
     expect(gbcr).not.toHaveBeenCalled(); // the measurement path never consults the visual rect
+  });
+});
+
+/**
+ * A THUMBNAIL is a picture of the live chart: drawn at the least size it is given, in the frame's shape,
+ * and scaled down to the frame; inert, so no pointer gesture or tab stop reaches the scaled drawing.
+ * Before: the cockpit's focus rail drew each chart at its 103 × 74 slot, where a plot chart is refused,
+ * and the rail showed refusals cut to "this line chart is 103 px".
+ */
+describe('ChartFrame — a thumbnail', () => {
+  it('draws at the least size in the frame\'s shape, scaled to the frame, and inert', () => {
+    mockRect(103, 74);
+    const seen: { width: number; height: number }[] = [];
+    const { container } = render(
+      <ChartFrame thumbnail={{ width: 194, height: 160 }}>
+        {(size) => {
+          seen.push(size);
+          return <svg className="vzf-chart" />;
+        }}
+      </ChartFrame>,
+    );
+    // 160 / 74 grows the 103 × 74 slot more than 194 / 103 does: 223 × 160, scaled back by 103 / 223
+    expect(seen).toEqual([{ width: 223, height: 160 }]);
+    const scale = container.querySelector<HTMLElement>('.vzf-chart-scale')!;
+    expect(scale.style.width).toBe('223px');
+    expect(scale.style.height).toBe('160px');
+    expect(scale.style.transform).toBe(`scale(${String(103 / 223)})`);
+    expect(scale.hasAttribute('inert')).toBe(true);
+    expect(thumbnailSize({ width: 103, height: 74 }, { width: 194, height: 160 })).toEqual({ size: { width: 223, height: 160 }, scale: 103 / 223 });
+    // a wide least width grows it by width instead
+    expect(thumbnailSize({ width: 100, height: 100 }, { width: 300 }).size).toEqual({ width: 300, height: 300 });
+  });
+
+  it('a slot already as large as the least size draws at its own size, still a picture', () => {
+    mockRect(400, 300);
+    const { container } = render(<ChartFrame thumbnail={{ height: 160 }}>{(size) => <svg data-w={size.width} data-h={size.height} />}</ChartFrame>);
+    expect(container.querySelector('svg')!.getAttribute('data-w')).toBe('400');
+    expect(container.querySelector<HTMLElement>('.vzf-chart-scale')!.style.transform).toBe('scale(1)');
+  });
+
+  it('becoming a thumbnail and back keeps the same chart (no remount) and drops the scale and the inert mark', () => {
+    mockRect(103, 74);
+    let mounts = 0;
+    function Chart(props: { width: number }): JSX.Element {
+      useState(() => mounts++);
+      return <svg data-w={props.width} />;
+    }
+    const { container, rerender } = render(<ChartFrame>{(size) => <Chart width={size.width} />}</ChartFrame>);
+    rerender(<ChartFrame thumbnail={{ height: 160 }}>{(size) => <Chart width={size.width} />}</ChartFrame>);
+    expect(container.querySelector('svg')!.getAttribute('data-w')).toBe('223');
+    rerender(<ChartFrame>{(size) => <Chart width={size.width} />}</ChartFrame>);
+    const scale = container.querySelector<HTMLElement>('.vzf-chart-scale')!;
+    expect(container.querySelector('svg')!.getAttribute('data-w')).toBe('103');
+    expect(scale.style.transform).toBe('');
+    expect(scale.style.width).toBe('');
+    expect(scale.hasAttribute('inert')).toBe(false);
+    expect(mounts).toBe(1);
   });
 });

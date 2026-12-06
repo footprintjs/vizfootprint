@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
-import { VizCockpit, orderCharts, reorderIds, type CockpitChart } from './VizCockpit.js';
+import { VizCockpit, orderCharts, reorderIds, THUMBNAIL_DRAW_HEIGHT, type CockpitChart } from './VizCockpit.js';
 import type { LayoutView } from '../adapter/types.js';
 import { homeSaid } from './arrangement.js';
 
@@ -266,5 +266,28 @@ describe('drag-to-reorder (pointer-based; the drop lands ONE order change)', () 
     expect(container.querySelector('[data-chart="line"]')!.classList.contains('vzf-drop-target')).toBe(true);
     fireEvent.pointerUp(document.body, { pointerId: 1, clientX: 40, clientY: 40 });
     expect(onChange).toHaveBeenCalledWith({ order: ['line', 'scatter', 'bar', 'map'] });
+  });
+});
+
+describe('the focus rail draws each thumbnail at a size it draws in, scaled to its slot', () => {
+  it('a thumb\'s chart gets at least its minWidth and THUMBNAIL_DRAW_HEIGHT, inert; the hero draws at its own size', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(103);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(74);
+    const sizes: Record<string, { width: number; height: number }> = {};
+    const sized = (id: string, minWidth?: number): CockpitChart => ({
+      id,
+      ...(minWidth === undefined ? {} : { minWidth }),
+      render: (size) => {
+        sizes[id] = size;
+        return <svg className="vzf-chart" />;
+      },
+    });
+    const { container } = render(<VizCockpit charts={[sized('scatter'), sized('line', 300), sized('map')]} layout={flow({ preset: 'focus' })} onLayoutChange={() => {}} />);
+    expect(sizes['scatter']).toEqual({ width: 103, height: 74 });
+    // the line: 300 / 103 grows the slot more than 160 / 74
+    expect(sizes['line']).toEqual({ width: 300, height: Math.ceil((74 * 300) / 103) });
+    expect(sizes['map']).toEqual({ width: Math.ceil((103 * THUMBNAIL_DRAW_HEIGHT) / 74), height: THUMBNAIL_DRAW_HEIGHT });
+    expect(container.querySelector('[data-chart="line"] .vzf-chart-scale')!.hasAttribute('inert')).toBe(true);
+    expect(container.querySelector('[data-chart="scatter"] .vzf-chart-scale')!.hasAttribute('inert')).toBe(false);
   });
 });

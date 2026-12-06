@@ -699,6 +699,15 @@
   position: relative;
   overflow: hidden;
 }
+/* the chart's own box inside its frame: the frame's whole box, or a thumbnail's drawn size scaled down (ChartFrame) */
+:where(.vzf) .vzf-chart-scale {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0; /* a thumbnail scales from its top left into its slot */
+}
+:where(.vzf) .vzf-chart-scale[inert] {
+  pointer-events: none;
+}
 :where(.vzf) .vzf-chart-frame .vzf-chart {
   height: 100%;
 }

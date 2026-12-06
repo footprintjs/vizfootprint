@@ -1200,16 +1200,20 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
         heroH: hero.getBoundingClientRect().height,
         thumbHs: thumbs.map((t) => t.getBoundingClientRect().height),
         overlays: thumbs.filter((t) => t.querySelector('[data-vzf="focus-thumb"]')).length,
-        liveSvgs: thumbs.filter((t) => t.querySelector('svg, .vzf-chart-refusal')).length,
+        liveSvgs: thumbs.filter((t) => t.querySelector('svg')).length,
+        refusals: thumbs.filter((t) => t.querySelector('.vzf-chart-refusal')).length,
+        inert: thumbs.filter((t) => t.querySelector('.vzf-chart-scale[inert]')).length,
       };
     });
     expect(shape.heroId).toBe('scatter');
     expect(shape.thumbHs.length).toBeGreaterThanOrEqual(5);
     for (const h of shape.thumbHs) expect(shape.heroH).toBeGreaterThan(h * 3); // genuinely maximized
     expect(shape.overlays).toBe(shape.thumbHs.length); // every thumb swaps on click
-    // thumbs are scaled-down LIVE cells, not stills: each draws, or, a plot chart with no room at the rail's
-    // size, says so in words as any live chart without room does
+    // thumbs are scaled-down LIVE cells, not stills: every one draws its chart (at a size it draws in, scaled to
+    // the slot), and none is a refusal cut to a few words
     expect(shape.liveSvgs).toBe(shape.thumbHs.length);
+    expect(shape.refusals).toBe(0);
+    expect(shape.inert).toBe(shape.thumbHs.length); // a picture: no pointer gesture or tab stop inside it
     await expectNoPageOrShellScroll(page);
     await maybeScreenshot(page, { path: path.join(SHOTS, 'gallery-layout-focus.png'), fullPage: false });
     await page.emulateMedia({ colorScheme: 'dark' });
@@ -1345,6 +1349,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
             frameW: frame ? frame.getBoundingClientRect().width : 0,
             frameH: frame ? frame.getBoundingClientRect().height : 0,
             svgH: svg ? svg.getBoundingClientRect().height : 0,
+            svgW: svg ? svg.getBoundingClientRect().width : 0,
             firstParty: svg?.classList.contains('vzf-chart') ?? false,
             vbW: vb ? vb[2]! : null,
             vbH: vb ? vb[3]! : null,
@@ -1355,7 +1360,12 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
       for (const c of cells) {
         if (c.svgH === 0) continue; // the table cell hosts no svg
         expect(c.svgH, `${preset}/${c.id}: svg ≥ ${FILL * 100}% of its cell`).toBeGreaterThanOrEqual(c.cellH * FILL);
-        if (c.firstParty) {
+        if (c.firstParty && c.thumb) {
+          // a thumbnail is drawn at a size it draws in and scaled to its frame: the drawing fills the frame,
+          // and its viewBox has the frame's shape
+          expect(Math.abs(c.svgW - c.frameW), `${preset}/${c.id}: the thumbnail fills its frame's width`).toBeLessThanOrEqual(1.5);
+          expect(Math.abs(c.vbW! / c.vbH! - c.frameW / c.frameH), `${preset}/${c.id}: the thumbnail keeps its frame's shape`).toBeLessThanOrEqual(0.05);
+        } else if (c.firstParty) {
           // viewBox == CSS box 1:1 — the exact invariant the stale measure broke
           expect(Math.abs(c.vbW! - c.frameW), `${preset}/${c.id}: viewBox width rides the frame`).toBeLessThanOrEqual(1.5);
           expect(Math.abs(c.vbH! - c.frameH), `${preset}/${c.id}: viewBox height rides the frame`).toBeLessThanOrEqual(1.5);

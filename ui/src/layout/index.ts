@@ -1,4 +1,4 @@
-export { VizCockpit, orderCharts, reorderIds } from './VizCockpit.js';
+export { VizCockpit, orderCharts, reorderIds, THUMBNAIL_DRAW_HEIGHT } from './VizCockpit.js';
 export type { VizCockpitProps, CockpitChart, CockpitReport, CockpitAside, CockpitMenuItem, CockpitSlideshow } from './VizCockpit.js';
 // LY-1: the cockpit's arrangement — the slot law, its codec and its one identity
 export {

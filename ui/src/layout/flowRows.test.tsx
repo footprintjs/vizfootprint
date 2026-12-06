@@ -2,9 +2,10 @@
 /**
  * THE FLOW BAND WRAPS RATHER THAN GIVE A CHART LESS THAN IT DRAWS IN. A chart given too little width for
  * its plot is refused in words (`charts/refusal`), so a host declares each chart's least width
- * (`CockpitChart.minWidth`, as the chart's refusal names it) and the cockpit's flow band takes the fewest
- * rows in which every chart's weighted share is at least that. The rows share the band's height, so the
- * cockpit still never scrolls, and the mobile carousel never reads them.
+ * (`CockpitChart.minWidth`, as the chart's refusal names it) and the cockpit's flow band searches every split
+ * of its charts, in order, into contiguous rows: the fewest charts short, then the fewest rows, then the
+ * largest smallest slack (share less least width), then the split whose last row starts latest. The rows
+ * share the band's height, so the cockpit still never scrolls, and the mobile carousel never reads them.
  *
  * Before: the gallery's nine charts sat in one row at its 1180 × 640 smoke viewport, 83–104 px each, and
  * the line, histogram, heatmap and box plot were refused for their width (the line asked 194 px).
@@ -12,15 +13,20 @@
  * | case                                                                   | before            | after                                          |
  * |------------------------------------------------------------------------|-------------------|------------------------------------------------|
  * | every chart's share already at least its least width                   | one row           | one row, the band as it was (no wrap marks)    |
- * | the gallery at 1180 px: 9 charts, the line's least width 194            | one row, 4 refused| two rows (5 + 4), each share at least its width|
+ * | the gallery at 1180 px: 9 charts, the line's least width 194            | one row, 4 refused| two rows (4 + 5), each share at least its width|
+ * | a wide chart first, three narrow after (reviewer, round five)           | (even splits: 4 rows) | [1, 3]: two rows                           |
+ * | weights 10, 1, 1 at 400 px, each least width 100 (reviewer)             | (even splits: 3 rows) | [1, 2]: two rows                           |
+ * | two splits with the fewest rows                                         | —                 | the one whose tightest chart has most to spare |
+ * | 600 random bands of up to 8 charts against a brute force                | —                 | the brute force's split, row count and slack   |
  * | no number of rows gives every chart its width                           | —                 | the rows leaving the fewest short              |
+ * | more than MAX_FLOW_CELLS charts                                         | —                 | one row, not searched                          |
  * | a band not measured (no layout), or no chart declaring a width          | one row           | one row, nothing observed                      |
  * | a cell's place on a wrapped band                                        | —                 | its weighted share less 1 px, its row's height |
  * | another preset (grid, focus)                                            | as it was         | as it was                                      |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
-import { evenRows, flowRows, flowShare, type FlowCell, type FlowRoom } from './flowRows.js';
+import { betterSplit, flowRows, flowShare, MAX_FLOW_CELLS, scoreSplit, type FlowCell, type FlowRoom } from './flowRows.js';
 import { VizCockpit, type CockpitChart } from './VizCockpit.js';
 import type { LayoutView } from '../adapter/types.js';
 
@@ -49,13 +55,14 @@ describe('flowRows, the fewest rows that give every chart its width', () => {
     expect(flowRows([{ minWidth: 100 }, { minWidth: 100 }], { width: 400, gap: 0, chrome: 0 })).toEqual([2]);
   });
 
-  it('wraps the gallery at 1180 px onto two rows, five then four, and each share there is at least its width', () => {
-    expect(flowRows(GALLERY, GALLERY_ROOM)).toEqual([5, 4]);
-    // one row less would leave the line 104 px against its 194
+  it('wraps the gallery at 1180 px onto two rows, four then five, and each share there is at least its width', () => {
+    expect(flowRows(GALLERY, GALLERY_ROOM)).toEqual([4, 5]);
+    // one row would leave the line 104 px against its 194
     expect(flowShare(GALLERY, 1, GALLERY_ROOM)).toBeLessThan(194);
-    const first = GALLERY.slice(0, 5);
-    expect(flowShare(first, 1, GALLERY_ROOM)).toBeGreaterThanOrEqual(194);
-    first.forEach((c, i) => expect(flowShare(first, i, GALLERY_ROOM)).toBeGreaterThanOrEqual(c.minWidth ?? 0));
+    // both [5, 4] and [4, 5] fit; [4, 5] leaves the line 81 px to spare where [5, 4] leaves it 22
+    expect(scoreSplit(GALLERY, [5, 4], GALLERY_ROOM)).toMatchObject({ short: 0, rows: 2 });
+    expect(scoreSplit(GALLERY, [5, 4], GALLERY_ROOM).slack).toBeCloseTo(21.6, 1);
+    expect(scoreSplit(GALLERY, [4, 5], GALLERY_ROOM).slack).toBeCloseTo(80.8, 1);
   });
 
   it('takes the rows leaving the fewest charts short when no number of rows gives every chart its width', () => {
@@ -71,10 +78,64 @@ describe('flowRows, the fewest rows that give every chart its width', () => {
     expect(flowRows([], GALLERY_ROOM)).toEqual([]);
   });
 
-  it('splits the charts in order as evenly as they go, the first rows taking one more', () => {
-    expect(evenRows(9, 2)).toEqual([5, 4]);
-    expect(evenRows(7, 3)).toEqual([3, 2, 2]);
-    expect(evenRows(4, 4)).toEqual([1, 1, 1, 1]);
+  it('searches every contiguous split, not only even ones: the reviewer\'s two bands take two rows', () => {
+    const room = (width: number): FlowRoom => ({ width, gap: 0, chrome: 0 });
+    // even splits found no fit short of four rows; the wide chart alone, then the three narrow ones, fits in two
+    expect(flowRows([{ minWidth: 400 }, { minWidth: 100 }, { minWidth: 100 }, { minWidth: 100 }], room(500))).toEqual([1, 3]);
+    // a heavy chart first: even splits needed three rows; it alone, then the two light ones, fits in two
+    expect(flowRows([{ weight: 10, minWidth: 100 }, { weight: 1, minWidth: 100 }, { weight: 1, minWidth: 100 }], room(400))).toEqual([1, 2]);
+  });
+
+  it('between splits with the fewest rows, takes the one whose tightest chart has the most to spare, then the latest last row', () => {
+    const room: FlowRoom = { width: 300, gap: 0, chrome: 0 };
+    // [1, 2] gives the 140 px chart 150 (10 spare); [2, 1] gives it 150 too: the smallest slack is 10 either way,
+    // so the split whose last row starts later wins
+    const cells: FlowCell[] = [{ minWidth: 100 }, { minWidth: 140 }, { minWidth: 100 }];
+    expect(scoreSplit(cells, [1, 2], room).slack).toBe(10);
+    expect(scoreSplit(cells, [2, 1], room).slack).toBe(10);
+    expect(flowRows(cells, room)).toEqual([2, 1]);
+    // a wide chart first: only [1, 2] fits in two rows
+    const loose: FlowCell[] = [{ minWidth: 200 }, { minWidth: 120 }, { minWidth: 120 }];
+    // [1, 2]: 300 − 200 = 100, 150 − 120 = 30 → slack 30; [2, 1]: 150 − 200 < 0, short — so [1, 2]
+    expect(flowRows(loose, room)).toEqual([1, 2]);
+    expect(betterSplit({ short: 0, rows: 2, slack: 30 }, { short: 0, rows: 2, slack: 10 })).toBe(true);
+    expect(betterSplit({ short: 0, rows: 3, slack: 99 }, { short: 0, rows: 2, slack: 0 })).toBe(false);
+    expect(betterSplit({ short: 1, rows: 1, slack: 99 }, { short: 0, rows: 4, slack: 0 })).toBe(false);
+  });
+
+  it('is the brute force\'s answer over every contiguous split, for 600 random bands of up to 8 charts', () => {
+    // a seeded generator (mulberry32), so a failure names its case and reruns the same
+    let seed = 0x5eed;
+    const random = (): number => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    /** Every split of n charts into contiguous rows: the row lengths. */
+    const splits = (n: number): number[][] =>
+      n === 0 ? [[]] : Array.from({ length: n }, (_, i) => i + 1).flatMap((first) => splits(n - first).map((rest) => [first, ...rest]));
+    for (let trial = 0; trial < 600; trial++) {
+      const n = 1 + Math.floor(random() * 8);
+      const cells: FlowCell[] = Array.from({ length: n }, () => ({
+        weight: 1 + Math.floor(random() * 5),
+        ...(random() < 0.8 ? { minWidth: 40 + Math.floor(random() * 300) } : {}),
+      }));
+      const room: FlowRoom = { width: 200 + Math.floor(random() * 1000), gap: Math.floor(random() * 20), chrome: Math.floor(random() * 30) };
+      const best = splits(n).reduce((a, b) => (betterSplit(scoreSplit(cells, b, room), scoreSplit(cells, a, room)) ? b : a));
+      const got = flowRows(cells, room);
+      const want = scoreSplit(cells, best, room);
+      const have = scoreSplit(cells, got, room);
+      const named = `trial ${String(trial)}: ${JSON.stringify({ cells, room })}`;
+      expect(got.reduce((a, b) => a + b, 0), named).toBe(n);
+      expect({ short: have.short, rows: have.rows }, named).toEqual({ short: want.short, rows: want.rows });
+      expect(have.slack, named).toBeCloseTo(want.slack, 9);
+    }
+  });
+
+  it('does not search a band of more than MAX_FLOW_CELLS charts: one row', () => {
+    const many: FlowCell[] = Array.from({ length: MAX_FLOW_CELLS + 1 }, () => ({ minWidth: 500 }));
+    expect(flowRows(many, GALLERY_ROOM)).toEqual([MAX_FLOW_CELLS + 1]);
   });
 });
 
