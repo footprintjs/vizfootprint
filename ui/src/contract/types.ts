@@ -55,7 +55,7 @@ import type { ChartEmission } from 'vizfootprint/selection';
 // the host folds them with `frameDomains` and pushes exactly what it folded, so
 // there is one shape and it cannot drift (the `ChartEmission` precedent above).
 // Through `/def` — the door that re-exports the encoding plane (PACKAGING.md, Law 1).
-import type { ResolvedChannel } from 'vizfootprint/def';
+import type { NoteDecl, ResolvedChannel } from 'vizfootprint/def';
 
 /**
  * The protocol version this build of vizfootprint-ui speaks. 1.1 ADDED the
@@ -157,8 +157,16 @@ import type { ResolvedChannel } from 'vizfootprint/def';
  * { compared, conflicted }, counting original string occurrences in its basis.
  * It is not an unreadable/excluded-row count or a safety claim. Old hosts may
  * omit it; old renderers may ignore it. No recorded clause or event changes.
+ * 2.0 ADDED the outbound arrangement request (`onArrange`, `canArrange`) and
+ * required both sides to speak the new major. 2.1 ADDED `RenderState.notes` —
+ * the view's declared notes (`ViewEncodingDecl.notes`), which the overview
+ * projects (`ViewView.notes`) and a host passes on as they are, the way it
+ * passes the layers. Optional, and absent on a view that declares none, so a
+ * 2.0 renderer never reads it and a host that pushes none draws byte-identically;
+ * the minor stays compatible. A host can tell a renderer that draws notes by
+ * the minor it speaks.
  */
-export const RENDERER_PROTOCOL_VERSION = '2.0';
+export const RENDERER_PROTOCOL_VERSION = '2.1';
 
 export type { ChartEmission };
 export type { ResolvedChannel };
@@ -634,6 +642,20 @@ export interface RenderState {
    * axis it always drew, which is why 1.6 is a minor.
    */
   readonly frame?: Readonly<Record<string, ResolvedChannel>>;
+  /**
+   * Protocol 2.1: THE VIEW'S NOTES — words on the frame's own axes, declared
+   * on the definition (`ViewEncodingDecl.notes`) and projected by the overview
+   * verbatim (`ViewView.notes`). A host passes them AS THEY ARE, the way it
+   * passes `layers`: it neither judges nor places them. `layeredRenderer` draws
+   * them above every layer, through its notes layer, which judges them with the
+   * def door's own rule (`noteListProblems`) and says, in the frame's warnings,
+   * every note it refuses or cannot place.
+   *
+   * The same list (by reference) keeps the notes layer mounted; a new list
+   * mounts it afresh. Absent or empty = no notes layer: the frame draws
+   * byte-identically to a frame before notes existed.
+   */
+  readonly notes?: readonly NoteDecl[];
 }
 
 /** The mounted half a renderer returns: its hello plus the two lifecycle verbs. */

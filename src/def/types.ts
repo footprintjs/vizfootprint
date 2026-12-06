@@ -30,6 +30,7 @@ import type { EmissionKind, LinkDecl, LinkDefault, LinkGraph } from '../links/ty
 import type { ColumnDecl, EncodingPorts, EncodingRules } from '../encoding/types.js';
 import type { ProseDecl } from '../prose/types.js';
 import type { ResourceDecl, ResourceInfo, SourceDecl, SourceInfo } from '../source/types.js';
+import type { NoteDecl } from './notes.js';
 import type { PictureDecl } from './pictures.js';
 import type { ActorMeta } from '../selection/index.js';
 import type {
@@ -415,6 +416,15 @@ export interface ViewEncodingDecl {
    * is judged as its own one implicit layer (`./layers.ts`, `validateFrame`).
    */
   readonly frame?: Readonly<Record<string, ChannelResolution>>;
+  /**
+   * NOTES ON THE CHART: words placed on the frame's own axes, declared as data
+   * (`./notes.ts`, the one owner of their laws) — a label at a place, an arrow
+   * from a label to a place, a shaded region over a range of one axis. Drawn by
+   * the frame of layers, above its data layers, so only a view with `layers`
+   * takes them in this version. Covered by the revision like the rest of the
+   * definition; no act writes them.
+   */
+  readonly notes?: readonly NoteDecl[];
 }
 
 /**

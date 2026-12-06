@@ -16,6 +16,7 @@ import { validateRelations } from './relations.js';
 import { mintedTables } from './builtinAnalyses.js';
 import { validateActFilled } from './actFilled.js';
 import { picturedViews, validatePictures } from './pictures.js';
+import { validateNotes } from './notes.js';
 import { declaredLayerAddresses, layerLinkViewsOf, layerSurfacesOf, markerRefusal, ownRowsOf, validateDeclaredGestures, validateFrame, validateLayers } from './layers.js';
 import type { DeclaredVoice } from './layers.js';
 import { tableReachOf } from './tableReach.js';
@@ -977,6 +978,8 @@ function collectProblems(def: unknown, admitted?: HostDeclarations): string[] {
         // draw, judged against the scale kind the def itself settles for that mark's x (./layers.ts ·
         // `validateDeclaredGestures`, which says in its own words what this door cannot know)
         validateDeclaredGestures(encViewId, enc.layers, def.data, { chartKind: enc.chartKind, channels: enc.channels, initial: enc.initial, table: defaultTableName }, declaredVoiceAt.get(encViewId), problems, minted);
+        // notes on the chart — words on the frame's own axes, declared as data (./notes.ts, the one owner)
+        validateNotes(enc, `encodings[${i}]`, problems);
       });
     }
   }

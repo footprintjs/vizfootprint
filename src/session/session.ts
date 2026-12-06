@@ -6271,6 +6271,9 @@ class InteractionSessionImpl implements InteractionSession {
         // the FRAME, projected verbatim off the view's encoding: words, never numbers — a host folds
         // them into domains with `frameDomains` over rows it reads at the same cursor (src/def/README.md, "The frame")
         ...(view.encoding?.frame !== undefined ? { frame: view.encoding.frame } : {}),
+        // the NOTES, projected verbatim off the view's encoding, the way the frame is: the host hands them to
+        // the renderer on `RenderState.notes`, so a def's notes reach every host with no hand wiring (src/def/notes.ts)
+        ...(view.encoding?.notes !== undefined ? { notes: view.encoding.notes } : {}),
       };
     });
     // ONE ENTRY PER ADDRESS, in map order (`./layers.ts` · `addressesOf`): each

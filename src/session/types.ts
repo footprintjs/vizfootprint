@@ -25,6 +25,7 @@ import type { ProseRecord, ProseSlot, ProseStatus, ProposalStatus } from '../pro
 import type { DataReason } from './positionRows.js';
 import type { ChannelResolution, DispatchVerb, IntentClass, SeriesGrain, SavedClause, SavedSelection, Bookmark, RelationEdge } from '../def/types.js';
 import type { RefreshRecord } from '../def/buildDashboard.js';
+import type { NoteDecl } from '../def/notes.js';
 import type { DiffChange, DiffOnly, PlanRecipe, RefEvent } from '../branches/index.js';
 
 /** A carried test whose row, computed by the replaying session, is not the row the test recorded. */
@@ -1059,6 +1060,13 @@ export interface ViewInfo {
    * projected the same way.
    */
   readonly frame?: Readonly<Record<string, ChannelResolution>>;
+  /**
+   * THE NOTES: words on the frame's own axes (`ViewEncodingDecl.notes`),
+   * projected verbatim, the way {@link frame} is. A host hands them to the
+   * renderer as they are (`RenderState.notes`), and the frame draws them above
+   * its layers. Absent on a view that declares none.
+   */
+  readonly notes?: readonly NoteDecl[];
 }
 
 /** One layer of a view as the overview projects it: its address parts, its table, its encoding surface and the plane's verdicts for it. */

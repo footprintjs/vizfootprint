@@ -61,6 +61,28 @@ export interface LayerFacts {
    */
   readonly dateText: boolean;
   readonly refusals: LayerRefusals;
+  /**
+   * LAW 4, WHAT IT ADDS TO A SHARED SCALE besides its rows: one {@link ExtentMark}
+   * per thing it draws by data value (a note's coordinates — a number, a
+   * category, a date as the axis reads dates). The frame widens a shared number
+   * or date axis that declares no bounds to reach the marks it can DRAW, so the
+   * layer is never clipped silently (the Vega-Lite `datum` rule, Observable
+   * Plot's reference marks). A mark with any value its axis cannot place moves
+   * no axis at all; a category a band does not hold is not added (a band is the
+   * data's). Absent = its rows are all it places.
+   */
+  readonly extent?: readonly ExtentMark[];
+}
+
+/**
+ * ONE THING A LAYER DRAWS BY ITS DATA VALUES, as law 4 reads it: every value
+ * it places on each axis (a text's place, an arrow's two ends, a region's
+ * range). It is drawn whole or not at all, so it widens a scale only when every
+ * value it names can be placed (`./extent.ts` · `widenedFrame`).
+ */
+export interface ExtentMark {
+  readonly x?: readonly (number | string)[];
+  readonly y?: readonly (number | string)[];
 }
 
 /**

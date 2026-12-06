@@ -256,5 +256,6 @@ A refusal quotes caller text as JSON and escapes the remaining control and forma
 | `contentName.ts` | the three doors and the fold |
 | `binary.ts` | what is bytes, from any realm, by the engine's own getters |
 | `quote.ts` | caller text in a sentence, quoted, bounded, invisible characters escaped |
+| `visible.ts` | words a reader can see: at least one character that is not white space, a control, a format character, a mark alone or one a renderer may draw as nothing (asked of a picture's `alt` and `source`) |
 
 During an asynchronous dashboard build, the definition walk passes the bytes it named to the builder. The builder can then compare a resource that lands after another adapter has run with its original byte range.

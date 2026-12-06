@@ -1551,7 +1551,7 @@ structural no-commit check over `bind.ts`).
    `scale` or `domain`) — all optional or unseen by a reader that matches
    `scale` before it reads `domain`, so every one of them stayed a minor. A
    renderer that falls through to "the remaining kind" and then reads `domain`
-   must add that check for 1.12. Protocol 2.0 adds the outgoing arrangement request and requires the renderer and host to speak the new major.
+   must add that check for 1.12. Protocol 2.0 adds the outgoing arrangement request and requires the renderer and host to speak the new major. 2.1 adds `RenderState.notes`, the view's declared notes as the overview serves them (`ViewView.notes`), passed on as they are the way `layers` is; `layeredRenderer` draws them (`layers/notes/README.md`). Optional and absent on a view that declares none, so it stays a minor.
 
 ## One more habit: the derivation helpers ship in a set
 
@@ -1626,7 +1626,7 @@ The reference and label leave pointer and keyboard controls available.
 | Files | Responsibility |
 | --- | --- |
 | [markDraw.ts](markDraw.ts), [barMark.tsx](barMark.tsx), [histogramMark.tsx](histogramMark.tsx), [pointMark.tsx](pointMark.tsx), [lineMark.tsx](lineMark.tsx), [boxPlotMark.tsx](boxPlotMark.tsx), [rowValues.ts](rowValues.ts) | The mark drawing contract, its five implementations, and the row values those marks read. |
-| [layers/](layers/README.md) | The layer port: each mark kind of a frame as an adapter (`LayerAdapter`), the library's five on it (`defaultLayerAdapters`), the one React bridge, and the laws the frame enforces on every adapter. A frame draws with `layeredRenderer({ adapters })`. |
+| [layers/](layers/README.md) | The layer port: each mark kind of a frame as an adapter (`LayerAdapter`), the library's five on it (`defaultLayerAdapters`), the one React bridge, and the laws the frame enforces on every adapter. A frame draws with `layeredRenderer({ adapters })`, and draws a view's declared notes (`RenderState.notes`, protocol 2.1) above its layers ([layers/notes/](layers/notes/README.md)). |
 | [selection.ts](selection.ts), [yTarget.ts](yTarget.ts) | How selections reach a view, and when a declared y target can be drawn. |
 | [image/imageRenderer.ts](image/imageRenderer.ts) | The picture panel: one declared resource drawn as an image, with its required text alternative and credit line. See the [picture panel guide](image/README.md). |
 | [arrangement/guard.ts](arrangement/guard.ts), [arrangement/tableSort.ts](arrangement/tableSort.ts) | Checking renderer support for a recorded arrangement and communicating the table sort it can apply. See the [arrangement guide](arrangement/README.md). |

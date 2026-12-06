@@ -61,7 +61,7 @@ describe('src/name is a leaf', () => {
 
   it('there is something to check', () => {
     expect(files.map(({ file }) => file).sort()).toEqual(
-      ['binary.ts', 'canonical.ts', 'contentName.ts', 'index.ts', 'kinds.ts', 'quote.ts', 'sha256.ts', 'utf8.ts'].map((name) => `src/name/${name}`),
+      ['binary.ts', 'canonical.ts', 'contentName.ts', 'index.ts', 'kinds.ts', 'quote.ts', 'sha256.ts', 'utf8.ts', 'visible.ts'].map((name) => `src/name/${name}`),
     );
   });
 

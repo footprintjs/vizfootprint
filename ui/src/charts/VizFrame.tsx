@@ -194,6 +194,19 @@ export interface VizFrameLayer {
 }
 
 /**
+ * WHAT A FRAME DRAWS ABOVE EVERY LAYER: the frame's notes (`layeredRenderer`'s
+ * `notes`). It spans the plot box exactly, keeps no margin, and counts in no
+ * guide or margin decision, so a stack with an overlay draws its layers and
+ * axes as the stack without one does. Its draw's `domain` holds the spans the
+ * layers DRAW on (`drawnSpan`), so a value stands where a mark of that value
+ * stands.
+ */
+export interface VizFrameOverlay {
+  readonly layerId: string;
+  render(draw: FrameLayerDraw): JSX.Element;
+}
+
+/**
  * One axis of the merged guide: the SCALE KIND (which decides how a tick is
  * spelled) and the field name under it. The NUMBERS are not here — they ride
  * on `domain`, in the units the charts read, exactly as a layer gets them, so
@@ -231,6 +244,8 @@ export interface VizFrameProps {
   readonly ariaLabel?: string;
   /** Where the frame's one warning collection is shown: `'list'` above the plot (the default) or a `'badge'` overlaid in its corner. */
   readonly warningPlacement?: WarningPlacement;
+  /** Drawn above every layer, over the plot box: the frame's notes. Absent = nothing above the layers, the markup a frame always had. */
+  readonly overlay?: VizFrameOverlay;
 }
 
 /** How many steps a NUMBER axis of the merged guide asks for. A target: the round step nearest to it is taken (`roundTicksThatFit`), and fewer when the labels would touch. */
@@ -490,6 +505,16 @@ function layerGuides(layers: readonly VizFrameLayer[], guide: 'merged' | 'per-la
   });
 }
 
+/** The overlay's draw: the plot box, and the frame's domain with the spans the layers draw on (no target: a reference belongs to one layer's scale). */
+function overlayDraw(frame: VizFrameProps, layers: readonly VizFrameLayer[], plot: FramePlotBox): FrameLayerDraw {
+  const { yTarget: _target, ...domain } = frame.domain ?? {};
+  const drawn = (axis: 'x' | 'y'): Partial<ChartDomain> => {
+    const span = domain[axis];
+    return span === undefined ? {} : { [axis]: drawnSpan(layers, axis)(span, domain.transform?.[axis]) };
+  };
+  return { width: plot.right - plot.left, height: plot.bottom - plot.top, domain: { ...domain, ...drawn('x'), ...drawn('y') }, axes: false };
+}
+
 /** A layer's own margin: the one it gives, or its kind's — or none, for a kind the frame does not know that gave none. */
 function padOf(layer: VizFrameLayer): FramePad | undefined {
   return layer.pad ?? (isFrameChartKind(layer.kind) ? FRAME_PADS[layer.kind] : undefined);
@@ -541,7 +566,7 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
   const name = props.ariaLabel ?? `${String(layers.length)} layers on one frame`;
   if (dateLayout.height > 0 && plot.bottom - plot.top < 40) return <DateOrderRefusal words={dateWords.map(note => note.full)} />;
   return (
-    <FrameWarnings layers={layers} width={width} height={height} className={props.className} placement={props.warningPlacement}
+    <FrameWarnings layers={props.overlay === undefined ? layers : [...layers, props.overlay]} width={width} height={height} className={props.className} placement={props.warningPlacement}
       plot={plot} own={collected ? zeroGuideNotes(zeroes.x, zeroes.y) : []}
       afterPlot={frameKeys(layers, guides.map(g => 'scaleHue' in g ? g.scaleHue : undefined))}
       label={(words === undefined ? name : `${name} — ${words}`) + (collected ? [] : zeroGuideNotes(zeroes.x, zeroes.y)).map((note) => ` — ${note}`).join('') + dateWords.map(note => ` — ${note.full}`).join('')}>
@@ -567,6 +592,12 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
           </div>
         );
       })}</FrameYFormat.Provider>
+      {props.overlay === undefined ? null : (
+        // above every layer, over the plot box exactly; it takes the pointer nowhere (styles.css, and its own marks say so)
+        <div className="vzf-frame-layer vzf-frame-over" data-layer={props.overlay.layerId} style={{ position: 'absolute', left: plot.left, top: plot.top, width: plot.right - plot.left, height: plot.bottom - plot.top }}>
+          <MarkWarningLayer layer={props.overlay.layerId}>{props.overlay.render(overlayDraw(props, layers, plot))}</MarkWarningLayer>
+        </div>
+      )}
       {dateLayout.height > 0 && <svg aria-hidden="true" viewBox={`0 0 ${width} ${height}`} style={{ position: 'absolute', inset: 0, width, height, pointerEvents: 'none' }}><DateOrderNotes layout={dateLayout} left={plot.left} top={union.t} /></svg>}
       {words === undefined ? null : (
         // the caption strip: inside the frame's height, beneath the x axis label, spanning the plot — the
