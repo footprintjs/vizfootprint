@@ -1294,8 +1294,13 @@
   color: var(--vzf-ink-soft);
 }
 :where(.vzf) .vzf-picture-version,
-:where(.vzf) .vzf-picture-moved {
+:where(.vzf) .vzf-picture-moved,
+:where(.vzf) .vzf-picture-full-version {
   font-size: 11px;
+}
+/* a whole content hash is one long word: it breaks anywhere rather than run past the panel */
+:where(.vzf) .vzf-picture-full-hash {
+  overflow-wrap: anywhere;
 }
 
 /* ── VizTable (sortable rows) ──────────────────────────────── */

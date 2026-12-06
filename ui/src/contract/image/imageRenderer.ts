@@ -20,8 +20,10 @@
  *   takes `RenderState.hover` and the selection and draws neither.
  * - Its caption is one paragraph per line — the source, the version line, the
  *   moved line — so they never run together, on screen or in the figure's
- *   accessible name; the version line shows a hash short with the whole value in
- *   its `title`, and the read time in the reader's words in a `<time datetime>`.
+ *   accessible name; the version line shows a hash short, the read time in the
+ *   reader's words in a `<time datetime>`, and a shortened version's whole value
+ *   is in a `<details>` disclosure, "full version", beneath it: a keyboard and a
+ *   screen reader reach it, where a `title` is for a mouse alone.
  */
 import type { PictureDecl } from 'vizfootprint/def';
 import { RENDERER_PROTOCOL_VERSION, type RendererCapabilities, type Renderer, type RenderResource } from '../types.js';
@@ -132,8 +134,11 @@ export function imageRenderer(options: ImageRendererOptions): Renderer {
           caption.append(captionLine(doc, 'vzf-picture-source', picture.source));
           if (resource !== undefined) {
             const version = captionLine(doc, 'vzf-picture-version', '');
-            version.append(...provenanceWords(picture.resource, resource, address !== undefined).map((piece) => pieceNode(doc, piece)));
+            const pieces = provenanceWords(picture.resource, resource, address !== undefined);
+            version.append(...pieces.map((piece) => pieceNode(doc, piece)));
             caption.append(version);
+            const full = fullVersion(doc, pieces);
+            if (full !== undefined) caption.append(full);
             moved = captionLine(doc, 'vzf-picture-moved', '');
             moved.setAttribute('role', 'status');
             caption.append(moved);
@@ -192,4 +197,22 @@ function pieceNode(doc: Document, piece: ProvenancePiece): Node {
   node.dateTime = piece.datetime;
   node.textContent = piece.time;
   return node;
+}
+
+/**
+ * THE WHOLE VERSION, where the version line shows it short: a `<details>` disclosure whose summary says
+ * "full version" and whose body holds the value as given. A `title` (which the short version also keeps)
+ * is shown only to a mouse hovering it; a disclosure is a control a keyboard focuses and a screen reader
+ * announces, closed until asked, so the caption stays short and the value stays reachable to everyone.
+ * `undefined` when the version is shown whole, so a caption with nothing shortened has no disclosure.
+ */
+function fullVersion(doc: Document, pieces: readonly ProvenancePiece[]): HTMLDetailsElement | undefined {
+  const shortened = pieces.find((piece): piece is Extract<ProvenancePiece, { version: string }> => 'version' in piece && piece.version !== piece.full);
+  if (shortened === undefined) return undefined;
+  const details = doc.createElement('details');
+  details.className = 'vzf-picture-full-version';
+  const summary = doc.createElement('summary');
+  summary.textContent = 'full version';
+  details.append(summary, line(doc, 'span', 'vzf-picture-full-hash', shortened.full));
+  return details;
 }

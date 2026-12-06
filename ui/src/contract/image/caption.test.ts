@@ -3,7 +3,9 @@
  * THE PICTURE'S CAPTION, readable: the source sentence and the provenance line are separate
  * paragraphs, styled as a caption, and the provenance keeps everything it held while a reader reads
  * it in words. A content hash is shown by its first 8 hex digits (abbreviated as Git abbreviates a
- * commit) with the whole value in `title` and `data-version`; the read time is said in the reader's
+ * commit) with the whole value in `title` and `data-version`, and in a `<details>` disclosure, "full
+ * version", beneath the line: a keyboard focuses its summary and a screen reader announces it, where a
+ * `title` reaches a mouse alone. The read time is said in the reader's
  * locale, to the minute, with its zone (`Intl.DateTimeFormat`), inside HTML's `<time datetime>`,
  * which keeps the ISO text as given.
  *
@@ -11,13 +13,14 @@
  * |-------------------------------------------------------|--------------------------------------------------------------------|------------------------------------------------------------------------------------|
  * | the source and the provenance                         | two `<span>`s, no separator: `…a real place.resource "sketch" · …` | one `<p>` per line (source, version, moved), no margin; so the name reads them apart |
  * | a content-hash version (`resource-sha256:` + 64 hex)  | the 64 hex digits in full                                          | `resource-sha256:4faf1a2b…`, the whole value in `title` and `data-version`         |
- * | a version with no hash (`v1`, `etag:"a"`, a 3.x stamp) | as given                                                           | as given, in `data-version`; no `title`                                            |
+ * | the whole hash, for a keyboard or a screen reader     | the 64 hex digits in full                                          | `<details>` beneath the line: summary "full version", the whole value; closed     |
+ * | a version with no hash (`v1`, `etag:"a"`, a 3.x stamp) | as given                                                           | as given, in `data-version`; no `title`, no disclosure                             |
  * | an ISO instant with its zone (Z or ±hh:mm)            | the ISO text                                                       | `6 Dec 2026, 16:51 UTC` in the reader's locale, in `<time datetime="…ISO…">`       |
  * | a read time that is not an ISO instant (`t1`, `now`, `Dec 6 2026`, no zone) | as given                                     | as given, no `<time>` (a text naming no one instant is never guessed)              |
  * | an ISO shape naming no instant (30 February, 24:00, zone +25:00) | as given                                                | as given, no `<time>` (`Date.parse` would roll it to another day)                  |
  * | nothing drawn (refused, not decoded)                  | `… could not be drawn · read … — the reason is said above`         | the same words, the same pieces                                                    |
  * | the moved line                                        | a third run-on `<span role=status>`                                | its own `<p role=status>`                                                          |
- * | the stylesheet                                        | no caption rule                                                    | small, soft ink; the version and moved lines smaller                               |
+ * | the stylesheet                                        | no caption rule                                                    | small, soft ink; the version, moved and full-version lines smaller; a whole hash breaks anywhere |
  * | the img's alt                                         | the declared alt                                                   | unchanged                                                                          |
  */
 import { readFileSync } from 'node:fs';
@@ -48,9 +51,10 @@ describe('the caption, drawn', () => {
     expect(lines(el).map((line) => [line.tagName.toLowerCase(), line.className, (line as HTMLElement).style.margin])).toEqual([
       ['p', 'vzf-picture-source', '0px'],
       ['p', 'vzf-picture-version', '0px'],
+      ['details', 'vzf-picture-full-version', ''],
       ['p', 'vzf-picture-moved', '0px'],
     ]);
-    expect(lines(el)[2]!.getAttribute('role')).toBe('status');
+    expect(lines(el)[3]!.getAttribute('role')).toBe('status');
     expect(lines(el)[0]!.textContent).toBe(PICTURE.source);
     // the img's own name is untouched
     expect(el.querySelector('img')!.alt).toBe(PICTURE.alt);
@@ -66,6 +70,17 @@ describe('the caption, drawn', () => {
     expect(el.querySelector('.vzf-picture-version')!.textContent).toBe(`resource "micrograph" · version resource-sha256:4faf1a2b… · read ${readerDates().format(Date.parse(ISO))}`);
   });
 
+  it('holds the whole hash in a closed "full version" disclosure beneath the line, which a keyboard and a screen reader reach', () => {
+    const { el, bound } = mountPicture(PICTURE, { micrograph: { format: 'bytes', body: PNG, version: HASH, retrievedAt: ISO } });
+    bound.update(stateOf());
+    const details = el.querySelector('figcaption > details.vzf-picture-full-version') as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    // the summary is the disclosure's control: its first child, so the browser makes it focusable and announces it
+    expect(details.firstElementChild!.tagName.toLowerCase()).toBe('summary');
+    expect(details.firstElementChild!.textContent).toBe('full version');
+    expect(details.querySelector('.vzf-picture-full-hash')!.textContent).toBe(HASH);
+  });
+
   it('keeps a version with no hash and a read time naming no instant as given', () => {
     const { el, bound } = mountPicture(PICTURE, { micrograph: { format: 'bytes', body: PNG, version: 'v1', retrievedAt: 't1' } });
     bound.update(stateOf());
@@ -73,6 +88,8 @@ describe('the caption, drawn', () => {
     expect([hash.textContent, hash.hasAttribute('title'), hash.dataset.version]).toEqual(['v1', false, 'v1']);
     expect(el.querySelector('time')).toBeNull();
     expect(el.querySelector('.vzf-picture-version')!.textContent).toBe('resource "micrograph" · version v1 · read t1');
+    // shown whole, so there is nothing more to disclose
+    expect(el.querySelector('details')).toBeNull();
   });
 
   it('through the real path, a dashboard\'s own inline resource: its sha-256 version short and its read time in words', async () => {
@@ -154,5 +171,10 @@ describe('the stylesheet', () => {
   it('styles the caption as a caption: small, in soft ink', () => {
     const css = readFileSync(process.cwd().endsWith('/ui') ? 'src/styles.css' : 'ui/src/styles.css', 'utf8');
     expect(/\.vzf-picture-caption \{[^}]*font-size: 12px;[^}]*color: var\(--vzf-ink-soft\);/.test(css)).toBe(true);
+  });
+
+  it('breaks a whole hash anywhere, so the disclosure never runs past the panel', () => {
+    const css = readFileSync(process.cwd().endsWith('/ui') ? 'src/styles.css' : 'ui/src/styles.css', 'utf8');
+    expect(/\.vzf-picture-full-hash \{[^}]*overflow-wrap: anywhere;/.test(css)).toBe(true);
   });
 });
