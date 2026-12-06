@@ -75,16 +75,20 @@ import {
 } from './types.js';
 import { frameDomains, firstScaleTakenRefusal, mayTakeFirstScale, drawsIntervalBrush, drawsZeroGuide, intervalGestureRefusal, zeroGuideKindRefusal, logOnExtentRefusal, boundsFitACount, countBoundsRefusal as countBoundsSentence, histogramCountLogRefusal, countOffAxisRefusal as countOffAxisSentence, scaleKindOf, needsANumberRefusal, type ResolvedChannel } from 'vizfootprint/def';
 import { boundField } from '../charts/binding.js';
-import { hoverPort, rowIdOf } from '../charts/hover/index.js';
 import type { MarkDraw } from './markDraw.js';
 import { num, edge } from './rowValues.js';
 import { barMark, type BarRendererOptions } from './barMark.js';
+import { pointMark, type ScatterRendererOptions } from './pointMark.js';
+import { lineMark, type LineRendererOptions } from './lineMark.js';
+import { boxPlotMark, type BoxPlotRendererOptions } from './boxPlotMark.js';
+import { sharedOn, type SharedChannel } from './sharedChannel.js';
+import type { LayeredLayerSpec } from './layers/spec.js';
 import { histogramMark, type HistogramRendererOptions } from './histogramMark.js';
 import { namedField } from '../charts/share/index.js';
 import { lineData } from './lineData.js';
 import { framedLineKey, type FrameSeriesKey } from '../charts/lineLegend/frameKey.js';
 import { lineSeriesControls } from '../charts/lineSelection/controls.js';
-import { foldedDateOrder, frameDateOrderNotes } from '../dateOrder/index.js';
+import { frameDateOrderNotes } from '../dateOrder/index.js';
 import { stackSpan } from '../frameSpan/index.js';
 import { bandOrder, countSpan, epochOf, type ChartDomain, type AxisSide, type ScaleKind } from '../primitives/scales.js';
 import { withYTarget } from '../primitives/yTarget.js';
@@ -92,12 +96,9 @@ import { targetScaleRefusal } from './yTarget.js';
 import { ViewWarnings } from '../charts/frameWarnings/WarningList.js';
 import type { WarningPlacement, WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
 import { VizFrame, COUNT_KINDS, FRAME_PADS, framePlotBox, isFrameChartKind, type FrameAxis, type FrameChartKind } from '../charts/VizFrame.js';
-import { VizScatter, type VizScatterProps } from '../charts/VizScatter.js';
-import { VizLine, type VizLineProps } from '../charts/VizLine.js';
 import { VizMap, type GeoFeatureCollection } from '../charts/VizMap.js';
 import { VizTable, type TableRow } from '../charts/VizTable.js';
 import { VizHeatmap } from '../charts/VizHeatmap.js';
-import { VizBoxPlot } from '../charts/VizBoxPlot.js';
 import { VizNetwork, type NetworkEdge, type NetworkNode, type NetworkWalkQuestion, type VizNetworkProps } from '../charts/VizNetwork.js';
 
 /** The bridge spec: declared capabilities + a pure state→element function. */
@@ -212,13 +213,7 @@ function plainView(state: RenderState, handshake: HostHandshake, kind: FrameChar
 
 // ── scatter ────────────────────────────────────────────────────────────────────
 
-export interface ScatterRendererOptions extends Pick<VizScatterProps, 'brushAxis'>, WarningPlacementOption {
-  /** Source field containing the optional visible and accessible point name. */
-  readonly labelField?: string;
-  /** The row field carrying a stable point id. Default `'id'`. */
-  readonly idField?: string;
-  readonly colorOf?: (category: string | undefined) => string;
-}
+export type { ScatterRendererOptions } from './pointMark.js';
 
 /** Interval brush on the configured axis · dims under the non-self clauses · axis re-encode requests. */
 export function scatterRenderer(options: ScatterRendererOptions = {}): Renderer {
@@ -237,49 +232,9 @@ export function scatterRenderer(options: ScatterRendererOptions = {}): Renderer 
   });
 }
 
-/** One layer (or one view) of points. */
-function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Element {
-  const x = boundField(d.encodings, 'x', 'x');
-  const y = boundField(d.encodings, 'y', 'y');
-  const color = d.encodings['color'];
-  const idField = options.idField ?? 'id';
-  const data = d.rows.map((r, i) => ({
-    id: String(r[idField] ?? i),
-    x: num(r[x]),
-    y: num(r[y]),
-    category: color !== undefined ? String(r[color]) : undefined,
-    row: r,
-    // the row's own id, never the index fallback above: an index is no row id a host holds (`../charts/hover`)
-    rowIds: [rowIdOf(r[idField])],
-  }));
-  return (
-    <VizScatter
-      viewId={d.viewId}
-      data={data}
-      labelField={options.labelField} brushAxis={options.brushAxis}
-      xField={x}
-      yField={y}
-      selection={d.selection}
-      hover={hoverPort(d.hover, d.callbacks.hover)}
-      colorOf={options.colorOf}
-      width={d.width}
-      height={d.height}
-      domain={d.domain}
-      axes={d.axes}
-      {...(d.axisSide === undefined ? {} : { axisSide: d.axisSide })}
-      {...(d.scaleHue === undefined ? {} : { scaleHue: d.scaleHue })}
-      onEmit={d.callbacks.emit}
-      onReencodeRequest={d.callbacks.reencodeRequest}
-    />
-  );
-}
-
 // ── line ───────────────────────────────────────────────────────────────────────
 
-export interface LineRendererOptions extends Pick<VizLineProps, 'colorOf' | 'dots' | 'legend' | 'selectSeries' | 'endLabels'>, WarningPlacementOption {
-  /** The row field carrying a row's id, which a point and its series say on the `hover` verb and are drawn hovered by. Default `'id'`. */
-  readonly idField?: string;
-}
+export type { LineRendererOptions } from './lineMark.js';
 
 /**
  * Time brush on x · axis re-encode requests. The HOST passes rows already
@@ -314,71 +269,6 @@ export function lineRenderer(options: LineRendererOptions = {}): Renderer {
       return plainView(state, handshake, 'line', (draw) => lineMark(draw, options), options.warningPlacement);
     },
   });
-}
-
-/**
- * One layer (or one view) of a line. Its points carry a NUMBER when the x
- * column holds one, a CATEGORY when the x column was folded as one — `domain.categories` when a multi-layer FRAME
- * merged a band order for the stack (`layerDomain` gives it exactly when the
- * column this layer binds to x was folded as categorical), or `d.frame`'s own
- * resolution of the `x` channel for a PLAIN view with no stack to merge one
- * from (`sharedOn` — the SAME test the layered path asks through
- * `xBinding`/`bandX`, so a line never answers "is my x a band" two ways) —
- * and a DATE otherwise: band versus run is the x column's, read off the fold,
- * never off a prop of the mark.
- *
- * THE THIRD ARM, AND THE DEFECT IT CLOSES (162 marks before a drag and 162
- * after, the refusal ledger climbing once per drag): every non-band row used
- * to become `{ date: String(value) }`, so a NUMBER reached the chart as a
- * date-shaped string — `Date.parse('107')` answers the year 0107 and
- * `Date.parse('13')` answers nothing at all — and the interval the drag landed
- * carried date-shaped strings a numeric column can never answer. A number on x
- * is now passed AS A NUMBER (`VizLine`'s `NumericLinePoint`) and the chart's
- * own one owner of "what kind is this axis" (`xKindOf`) does the deciding.
- * TWO READINGS OF THE EVIDENCE, in this order: the FOLD's answer when the host
- * folded one for the channel (`sharedOn(d.frame, 'x')?.scale`, whose one owner
- * is `frameScaleOf` — so a numeric column arriving as text is still a numeric
- * axis), and the row's OWN value type when it did not. This renderer decides
- * nothing about the axis; it hands the chart each row's quantity faithfully.
- *
- * THE BUG THE SECOND ARM FIXED: `viewDraw` builds no band order of its own
- * to merge (there is no stack), so a layerless view's `domain.categories` was
- * ALWAYS undefined (since `plainView` it is the fold's own list where the frame
- * holds one for x) — a line over a category the door had just accepted built
- * DATED points regardless, `Date.parse` could not place "flu" or "TX", and
- * every point was silently skipped. The door and the renderer agreeing is
- * exactly what this packet's law requires — pinned in `renderers.test.tsx`,
- * describe('lineRenderer — a layerless line over a category (packet V, the
- * blocking finding)').
- */
-function lineMark(d: MarkDraw, options: LineRendererOptions, input?: ReturnType<typeof lineData>): JSX.Element {
-  const folded = sharedOn(d.frame, 'x');
-  const { dateField, valueField, data } = input ?? lineData(d, folded && kindOf(folded), options.idField);
-  return (
-    <VizLine
-      viewId={d.viewId}
-      data={data}
-      dots={options.dots}
-      legend={options.legend}
-      selectSeries={options.selectSeries}
-      encoding={options.selectSeries ? d.encodings : undefined}
-      endLabels={options.endLabels}
-      dateOrder={d.dateOrderOnFrame ? false : foldedDateOrder(d.frame, 'x')}
-      dateField={dateField}
-      valueField={valueField}
-      selection={d.selection}
-      hover={hoverPort(d.hover, d.callbacks.hover)}
-      colorOf={options.colorOf}
-      width={d.width}
-      height={d.height}
-      domain={d.domain}
-      axes={d.axes}
-      {...(d.axisSide === undefined ? {} : { axisSide: d.axisSide })}
-      {...(d.scaleHue === undefined ? {} : { scaleHue: d.scaleHue })}
-      onEmit={d.callbacks.emit}
-      onReencodeRequest={d.callbacks.reencodeRequest}
-    />
-  );
 }
 
 // ── bar ────────────────────────────────────────────────────────────────────────
@@ -574,22 +464,7 @@ export function heatmapRenderer(options: HeatmapRendererOptions = {}): Renderer 
 
 // ── box plot ───────────────────────────────────────────────────────────────────
 
-export interface BoxPlotRendererOptions extends WarningPlacementOption {
-  /** The row field carrying the category label. Default `'category'`. */
-  readonly categoryField?: string;
-  /** The unit word for tooltips. Default `'rows'`. */
-  readonly countLabel?: string;
-}
-
-/** A summary field from a host row — numbers and ISO strings pass through, anything else is 0. */
-function stat(v: unknown): number | string {
-  return typeof v === 'number' || typeof v === 'string' ? v : 0;
-}
-
-/** A row's outliers array, defensively typed (a malformed host row degrades to none, never a crash). */
-function outliersOf(v: unknown): readonly (number | string)[] {
-  return Array.isArray(v) ? v.filter((o): o is number | string => typeof o === 'number' || typeof o === 'string') : [];
-}
+export type { BoxPlotRendererOptions } from './boxPlotMark.js';
 
 /**
  * Point select on the category (click-again clears) · axis re-encode
@@ -612,45 +487,6 @@ export function boxPlotRenderer(options: BoxPlotRendererOptions = {}): Renderer 
       return plainView(state, handshake, 'boxplot', (draw) => boxPlotMark(draw, options), options.warningPlacement);
     },
   });
-}
-
-/** One layer (or one view) of host-summarized boxes. */
-function boxPlotMark(d: MarkDraw, options: BoxPlotRendererOptions): JSX.Element {
-  const xField = boundField(d.encodings, 'x', 'category');
-  const yField = boundField(d.encodings, 'y', 'value');
-  const categoryField = options.categoryField ?? 'category';
-  const countLabel = options.countLabel;
-  const data = d.rows.map((r) => ({
-    category: String(r[categoryField]),
-    // the clause carries the CELL, not the label (`BoxPlotDatum.cell` — the `BarDatum.cell` law on the
-    // band this mark stands on, through the same one owner)
-    cell: r[categoryField],
-    q1: stat(r['q1']),
-    median: stat(r['median']),
-    q3: stat(r['q3']),
-    whiskerLo: stat(r['whiskerLo']),
-    whiskerHi: stat(r['whiskerHi']),
-    outliers: outliersOf(r['outliers']),
-    count: typeof r['count'] === 'number' ? r['count'] : 0,
-  }));
-  return (
-    <VizBoxPlot
-      viewId={d.viewId}
-      data={data}
-      xField={xField}
-      yField={yField}
-      countLabel={countLabel}
-      selection={d.selection}
-      width={d.width}
-      height={d.height}
-      domain={d.domain}
-      // a histogram and a box plot take neither side of a two-scale frame (law 2, refused upstream by
-      // `stackRefusal`), so `'y'` never arrives here; `=== true` keeps the chart's boolean prop honest without a cast
-      axes={d.axes === true}
-      onEmit={d.callbacks.emit}
-      onReencodeRequest={d.callbacks.reencodeRequest}
-    />
-  );
 }
 
 // ── table ──────────────────────────────────────────────────────────────────────
@@ -1079,36 +915,7 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
 
 // ── the frame (R6 — the first GENERIC layered renderer) ───────────────────────
 
-/**
- * One layer's MARK, as the host names it. The contract carries rows, never
- * marks (`RenderLayer` has no `chartKind`), because a renderer is free to draw
- * rows however it likes — so a frame renderer, whose whole job is to draw the
- * def's stack, is told here which mark each layer is and which row fields that
- * mark reads. `kind` is the def's `LayerDecl.chartKind`; the field names are
- * the same defaults the single-mark renderers use, in one bag so a spec can be
- * handed straight to whichever mark the kind names.
- */
-export interface LayeredLayerSpec extends Pick<HistogramRendererOptions, 'highlightColor'>, Pick<ScatterRendererOptions, 'labelField' | 'brushAxis'>, Pick<LineRendererOptions, 'dots' | 'legend' | 'selectSeries' | 'endLabels'> {
-  /** The def's `chartKind`. A kind no frame can draw (map, network, heatmap, table) is REFUSED in words, never dropped. */
-  readonly kind: string;
-  /** point · line: the row field carrying a stable STRING id (the id a mark says on the `hover` verb; a number is no id). Default `'id'`. */
-  readonly idField?: string;
-  /** bar · histogram: the row field listing the rows each mark counts (string ids; any other entry is a row with no id), for the `hover` verb and `RenderState.hover`. Default `'rowIds'`. */
-  readonly rowIdsField?: string;
-  /** bar · histogram: the row field carrying the host-aggregated count. Default `'count'`. */
-  readonly countField?: string;
-  /** bar · histogram: the row field carrying the host-aggregated HIGHLIGHTED count (the part of each mark a highlight keeps). */
-  readonly highlightCountField?: string;
-  /** histogram: the row fields carrying the host-computed bucket edges. Default `'x0'`/`'x1'`. */
-  readonly x0Field?: string;
-  readonly x1Field?: string;
-  /** boxplot: the row field carrying the category label. Default `'category'`. */
-  readonly categoryField?: string;
-  /** histogram · boxplot: the unit word for tooltips. Default `'rows'`. */
-  readonly countLabel?: string;
-  /** The colour of one series/category. Takes `undefined` because a line's series and a point's category can both be absent. */
-  readonly colorOf?: (name: string | undefined) => string;
-}
+export type { LayeredLayerSpec } from './layers/spec.js';
 
 export interface LayeredRendererOptions extends WarningPlacementOption {
   /** Per layerId, its mark. A layer with no entry is REFUSED in words — a frame cannot guess what a table should be drawn as. */
@@ -1118,9 +925,6 @@ export interface LayeredRendererOptions extends WarningPlacementOption {
   /** The merged y axis's label. Same default. */
   readonly yLabel?: string;
 }
-
-/** A channel the host folded a domain for — the only arm of `ResolvedChannel` that carries numbers. */
-type SharedChannel = Extract<ResolvedChannel, { readonly mode: 'shared' }>;
 
 /** The three kinds a shared channel folds as. */
 type ScaleOfColumn = ReturnType<typeof scaleKindOf>;
@@ -1806,12 +1610,6 @@ function colouredLineRefusal(framed: readonly FramedLayer[]): string | null {
  */
 function axisChannels(framed: readonly FramedLayer[], axis: 'x' | 'y'): readonly string[] {
   return [...new Set(framed.map((f) => AXIS_CHANNELS[f.kind][axis]))];
-}
-
-/** The resolution the host folded for a channel, when it was shared. */
-function sharedOn(frame: Readonly<Record<string, ResolvedChannel>> | undefined, channel: string): SharedChannel | undefined {
-  const resolved = frame?.[channel];
-  return resolved !== undefined && resolved.mode === 'shared' ? resolved : undefined;
 }
 
 /**
