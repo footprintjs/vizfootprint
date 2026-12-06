@@ -15,6 +15,23 @@ export function noteRoom(groups: readonly NoteGroup[]): number {
   return Math.max(0, lines - 1) * NOTE_STEP;
 }
 
+/** One line of the warning list: its 12px type at line-height 1.35 (`.vzf-frame-warnings` in the stylesheet). */
+export const LIST_LINE = 12 * 1.35;
+/** The warning list's own padding above and below its lines (`.vzf-frame-warnings`, 4px each). */
+export const LIST_PADDING = 8;
+
+/**
+ * The height of a plain view's warning list box, decided by a RULE, never measured: one line per entry
+ * plus the list's padding, at most a third of the view (the bound a frame's list has had since 4.3.0).
+ * An entry that wraps scrolls inside the box, which is focusable, so nothing is out of reach. A rule
+ * gives the same answer in static HTML, in jsdom and in a browser, needs no second render, and cannot
+ * go stale when a font loads or the page is zoomed. The chart is drawn `height − listRoom(…)` tall.
+ */
+export function listRoom(entries: number, height: number): number {
+  if (entries === 0) return 0;
+  return Math.min(Math.floor(height / 3), Math.ceil(entries * LIST_LINE + LIST_PADDING));
+}
+
 /**
  * The stack: one sentence per line, from the first line of the top margin down, left-aligned, so no
  * two sentences share a baseline and none is drawn inside the plot or over an axis label.

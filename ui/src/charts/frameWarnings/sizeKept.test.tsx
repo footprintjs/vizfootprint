@@ -1,32 +1,31 @@
 // @vitest-environment jsdom
 /**
  * A renderer stays inside the size its host gave it: dashboards are grids, and a view that grew taller
- * when a warning came would shift the page. A plain view's list takes its room from the CHART (drawn
- * `height − the list's height` tall), never from the page; a frame's box has been the given size since
- * 4.3.0. jsdom lays nothing out, so the list's height is given here (48px) where a browser measures it.
+ * when a warning came would shift the page. A plain view's list takes its room from the CHART, by a rule
+ * (`listRoom`, never a measurement), so static HTML, jsdom and a browser give the same heights; a frame's
+ * box has been the given size since 4.3.0.
  *
- * | view                                       | outer box                       | chart                         |
- * |--------------------------------------------|---------------------------------|-------------------------------|
- * | scatter, line, bar, histogram, box plot: list | list 48 + chart = given height, given width | drawn 48px shorter |
- * | the same, badge                            | the chart alone, given size     | full size (a badge takes no room) |
- * | the same, no warning                       | the chart alone, given size     | full size                     |
- * | layered frame, list                        | the frame's box, given size     | (frames keep their own law)   |
+ * | case                                          | list box                          | chart                    |
+ * |-----------------------------------------------|-----------------------------------|--------------------------|
+ * | `listRoom`: 0 entries                         | 0 (no box)                        | the given height         |
+ * | 1 entry / 3 entries                           | one line each + the list padding  | given − box              |
+ * | many entries                                  | a third of the view (the cap)     | given − box              |
+ * | the rule's numbers                            | the stylesheet's type, line height and padding | —           |
+ * | scatter, line, bar, histogram, box plot: list | `listRoom(1, H)` tall, given width | box + chart = given height |
+ * | the same, badge / no warning                  | none takes room                   | the given size           |
+ * | layered frame, list                           | (frames keep their own law)        | the frame's box = given size |
  */
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { afterEach, expect, it, vi } from 'vitest';
 import { barRenderer, boxPlotRenderer, histogramRenderer, layeredRenderer, lineRenderer, scatterRenderer } from '../../contract/renderers.js';
 import { emptySelection } from '../../contract/selection.js';
 import { RENDERER_PROTOCOL_VERSION, type Renderer, type RenderRow, type ResolvedChannel } from '../../contract/types.js';
 import type { WarningPlacement } from './WarningNotes.js';
+import { LIST_LINE, LIST_PADDING, listRoom } from './MarginNotes.js';
 
-const W = 300, H = 240, LIST = 48;
+const W = 300, H = 240, LIST = listRoom(1, H);
 const dispose: (() => void)[] = [];
-beforeEach(() => {
-  const real = HTMLElement.prototype.getBoundingClientRect;
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    return this.classList.contains('vzf-view-warnings') ? ({ height: LIST, width: W } as DOMRect) : real.call(this);
-  });
-});
-afterEach(() => { for (const fn of dispose.splice(0)) fn(); vi.restoreAllMocks(); });
+afterEach(() => { for (const fn of dispose.splice(0)) fn(); });
 
 const y = { mode: 'shared', basis: 'table', guide: 'merged', scale: 'quantitative', domain: [0, 12], bounds: [0, 5] } as ResolvedChannel;
 const callbacks = () => ({ emit: vi.fn(), hover: vi.fn(), navigate: vi.fn(), reencodeRequest: vi.fn() });
@@ -55,11 +54,29 @@ const KINDS: { kind: string; make: (o?: { warningPlacement: WarningPlacement }) 
     quiet: [{ category: 'A', q1: 2, median: 3, q3: 4, whiskerLo: 1, whiskerHi: 4.5, outliers: [], count: 4 }], encodings: { x: 'category', y: 'y' } },
 ];
 
+it('the list box is one line per entry plus its padding, at most a third of the view, and none for no entry', () => {
+  expect(listRoom(0, H)).toBe(0);
+  expect(listRoom(1, H)).toBe(25);
+  expect(listRoom(3, H)).toBe(57);
+  expect(listRoom(20, H)).toBe(80);
+  expect(listRoom(4, 100)).toBe(33);
+});
+
+it('the rule reads the stylesheet\'s own numbers for the list', () => {
+  const css = readFileSync(process.cwd().endsWith('/ui') ? 'src/styles.css' : 'ui/src/styles.css', 'utf8');
+  const rule = /:where\(\.vzf\) \.vzf-frame-warnings \{([^}]*)\}/.exec(css)![1]!;
+  const size = Number(/font-size: (\d+)px/.exec(rule)![1]), lineHeight = Number(/line-height: ([\d.]+);/.exec(rule)![1]);
+  const [top, bottom] = /padding: (\d+)px \S+ (\d+)px/.exec(rule)!.slice(1, 3).map(Number);
+  expect(LIST_LINE).toBe(size * lineHeight);
+  expect(LIST_PADDING).toBe(top! + bottom!);
+});
+
 it.each(KINDS)('a $kind with a warning list keeps the given box: the chart is drawn shorter by the list', ({ make, rows, encodings }) => {
   const el = mount(make(), rows, encodings);
   const list = el.querySelector<HTMLElement>('.vzf-view-warnings')!;
   expect(list.querySelectorAll('li')).toHaveLength(1);
-  expect(list.style.width).toBe(`${String(W)}px`);
+  expect([list.style.width, list.style.height]).toEqual([`${String(W)}px`, `${String(LIST)}px`]);
+  expect(list.querySelector('ul')!.tabIndex).toBe(0);
   expect(drawn(el)).toEqual([W, H - LIST]);
   expect(LIST + drawn(el)[1]).toBe(H);
 });

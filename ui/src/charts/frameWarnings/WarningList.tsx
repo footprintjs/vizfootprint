@@ -1,7 +1,8 @@
-import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { useMountedFrame, WarningLayer } from './markWarnings.js';
 import { useWarningReports, warningsInOrder, type Publish } from './reports.js';
 import { WarningNotes, type PlotBox, type WarningPlacement } from './WarningNotes.js';
+import { listRoom } from './MarginNotes.js';
 
 const FramePublisher = createContext<Publish | null>(null);
 
@@ -64,32 +65,25 @@ export function FrameWarnings({ layers, label, className, own = [], afterPlot, .
  * is the markup it always was. The chart inside names itself, so the sibling has no role or name.
  *
  * A view stays inside the size its host gave it: a list takes its room from the CHART, which is drawn
- * `height − the list's height` tall (`children` is asked with that height), never from the page. The
- * list's height is measured after it renders and the chart is drawn again before the browser paints.
+ * `height − listRoom(entries, height)` tall (`children` is asked with that height), never from the page.
+ * The box's height is a rule (`listRoom`, the one owner), never a measurement; a badge takes no room.
  */
 export function ViewWarnings({ viewId, children, width, height, plot, placement = 'list' }: Omit<CollectionProps, 'layers' | 'children'> & {
   viewId: string; children: (height: number) => ReactNode;
 }) {
   const { publish, notes } = useCollection([{ layerId: viewId }], []);
-  const list = useRef<HTMLDivElement>(null);
-  const [taken, setTaken] = useState(0);
-  useLayoutEffect(() => {
-    // a badge is laid over the plot and takes no room; no list, no room
-    const room = placement === 'badge' || list.current === null ? 0 : Math.ceil(list.current.getBoundingClientRect().height);
-    if (room !== taken) setTaken(room);
-  });
+  const taken = placement === 'badge' ? 0 : listRoom(notes.length, height);
   return (
     <FramePublisher.Provider value={publish}>
       {notes.length > 0 && (
-        // a list takes its own room above the chart, at most a third of the view (the frame's bound, in the
-        // stylesheet, read off the view's height) and scrolling past it; a badge takes none: a zero-height
-        // anchor the chart's top-left corner shares
-        <div ref={list} className={placement === 'badge' ? 'vzf-view-warnings vzf-view-badge' : 'vzf-view-warnings'} data-vzf="view"
-          style={{ width, ['--vzf-view-height' as string]: `${String(height)}px` }}>
+        // a list takes the box `listRoom` gives it above the chart and scrolls inside it; a badge takes
+        // none: a zero-height anchor the chart's top-left corner shares
+        <div className={placement === 'badge' ? 'vzf-view-warnings vzf-view-badge' : 'vzf-view-warnings'} data-vzf="view"
+          style={{ width, height: taken }}>
           <WarningNotes notes={notes} placement={placement} plot={plot} />
         </div>
       )}
-      <MarkWarningLayer layer={viewId}>{children(Math.max(0, height - taken))}</MarkWarningLayer>
+      <MarkWarningLayer layer={viewId}>{children(height - taken)}</MarkWarningLayer>
     </FramePublisher.Provider>
   );
 }

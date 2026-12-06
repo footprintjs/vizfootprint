@@ -2978,9 +2978,12 @@
    chart so the plot keeps every pixel. The layer covers the PLOT RECTANGLE (its box comes inline), so
    the button stands in the plot's top-right corner, never over an axis label, and the open list is no
    taller than the plot. It takes the pointer only on its button and its open list. */
-:where(.vzf) .vzf-view-warnings { max-height: max(2.5em, calc(var(--vzf-view-height) / 3)); overflow: auto; }
+/* a plain view's list box: its height is `listRoom`'s rule (one line per entry, at most a third of the
+   view), and the list scrolls inside it, so a wrapped entry stays reachable */
+:where(.vzf) .vzf-view-warnings { overflow: hidden; }
+:where(.vzf) .vzf-view-warnings > .vzf-frame-warnings { height: 100%; max-height: none; }
 /* a plain view's badge: a zero-height anchor at the chart's top-left corner, so it takes no room */
-:where(.vzf) .vzf-view-warnings.vzf-view-badge { position: relative; height: 0; max-height: none; overflow: visible; }
+:where(.vzf) .vzf-view-warnings.vzf-view-badge { position: relative; overflow: visible; }
 :where(.vzf) .vzf-warning-badge {
   position: absolute;
   z-index: 2;

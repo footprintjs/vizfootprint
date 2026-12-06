@@ -78,8 +78,6 @@ const COMPONENT_VARS = new Set([
   '--vzf-tick',
   '--vzf-scale-hue',
   '--vzf-aside-w',
-  // a plain view's height, so its warning list keeps the frame's bound (a third of the view)
-  '--vzf-view-height',
   // the time-travel rail's own dials, declared on `.vzf-timeline`
   '--vzf-rail-w',
   '--vzf-tl-h',
