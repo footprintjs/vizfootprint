@@ -52,6 +52,7 @@ import { selfSelectedInterval } from '../contract/selection.js';
 import { pointerValue, dateOfEpoch, domainOr, countSpan, linearScale, scaleFor, excludedNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
 import { edgePos, edgeLabel, toGeoms, type BinGeom, type HistogramBinDatum } from './histogramBins.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
+import { edgeTicks } from './edgeTicks.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { keyActivates } from '../primitives/pointSelect.js';
 import { useReencodePicker } from '../primitives/reencode.js';
@@ -280,23 +281,8 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);
   const voice = useHoverVoice(props.hover);
 
-  // edge ticks, thinned by the pixels actually available (a narrow cockpit
-  // cell fits 2-3 labels, a wide one all of them). The LAST edge always shows;
-  // a stepped label that would crowd it is dropped instead (stepping already
-  // spaces the stepped labels ≥ labelW apart, so the final edge is the one
-  // remaining collision to guard).
-  const edges: { pos: number; label: string }[] = [];
-  if (spans.length > 0) {
-    const labelW = typeof spans[0]!.x0 === 'string' ? 68 : 44; // date labels are wider than numbers
-    const fit = Math.max(2, Math.floor((width - PAD.l - PAD.r) / labelW));
-    const step = Math.max(1, Math.ceil((spans.length + 1) / fit));
-    const last = spans[spans.length - 1]!;
-    for (let i = 0; i < spans.length; i += step) {
-      if (Math.abs(x(spans[i]!.p0) - x(last.p1)) < labelW) continue; // would collide with the final edge label
-      edges.push({ pos: spans[i]!.p0, label: edgeLabel(spans[i]!.x0) });
-    }
-    edges.push({ pos: last.p1, label: edgeLabel(last.x1) });
-  }
+  // edge ticks, thinned by the pixels actually available (`./edgeTicks.ts`, shared with the heatmap)
+  const edges = edgeTicks(spans, x, width - PAD.l - PAD.r);
 
   const target = drawYTarget(props.domain?.yTarget, [0, max], y, PAD.l, width - PAD.r, 4, undefined, frameFormat);
   // groups a reader could not tell apart, or bins that do not share their edges: refused in words, never

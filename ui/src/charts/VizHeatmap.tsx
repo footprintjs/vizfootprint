@@ -52,6 +52,7 @@ import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { defaultCompat, type Compatibility } from '../primitives/compat.js';
 import { EncodingPicker } from './EncodingPicker.js';
+import { edgeTicks } from './edgeTicks.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 
@@ -289,20 +290,8 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
 
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);
 
-  // x edge ticks, thinned by available pixels (the VizHistogram discipline);
-  // the last edge always shows, a colliding stepped label drops instead.
-  const edges: { pos: number; label: string }[] = [];
-  if (cols.length > 0) {
-    const labelW = typeof cols[0]!.x0 === 'string' ? 68 : 44;
-    const fit = Math.max(2, Math.floor((width - padL - PAD.r) / labelW));
-    const step = Math.max(1, Math.ceil((cols.length + 1) / fit));
-    const last = cols[cols.length - 1]!;
-    for (let i = 0; i < cols.length; i += step) {
-      if (Math.abs(x(cols[i]!.p0) - x(last.p1)) < labelW) continue;
-      edges.push({ pos: cols[i]!.p0, label: edgeLabel(cols[i]!.x0) });
-    }
-    edges.push({ pos: last.p1, label: edgeLabel(last.x1) });
-  }
+  // x edge ticks, thinned by available pixels (`./edgeTicks.ts`, shared with the histogram)
+  const edges = edgeTicks(cols, x, width - padL - PAD.r);
 
   const legendW = 18;
   const legendX = (i: number): number => padL + i * (legendW + 2);
