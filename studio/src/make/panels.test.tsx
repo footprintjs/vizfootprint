@@ -24,8 +24,8 @@ afterEach(cleanup);
 const dated: MakeReading = {
   rows: MEASURED_FINE_ROWS + 1,
   columns: [
-    { name: 'when', type: 'date', sample: [new Date('2026-01-01T00:00:00.000Z')], distinct: 1000, distinctCapped: true, extent: [new Date('2026-01-01T00:00:00.000Z'), new Date('2026-06-01T00:00:00.000Z')] },
-    { name: 'n', type: 'number', sample: [1], distinct: 1, distinctCapped: false },
+    { name: 'when', type: 'date', sample: [new Date('2026-01-01T00:00:00.000Z')], distinct: 1000, distinctCapped: true, nonMissing: MEASURED_FINE_ROWS + 1, extent: [new Date('2026-01-01T00:00:00.000Z'), new Date('2026-06-01T00:00:00.000Z')] },
+    { name: 'n', type: 'number', sample: [1], distinct: 1, distinctCapped: false, cardinality: 1, nonMissing: MEASURED_FINE_ROWS + 1 },
   ],
 };
 

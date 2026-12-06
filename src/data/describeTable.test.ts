@@ -9,11 +9,12 @@ describe('describeTable — what is in this table, before there is a dashboard',
     expect(describeTable(CSV)).toEqual({
       rows: 3,
       columns: [
-        { name: 'disease', type: 'string', sample: ['Lyme', 'Zika'], distinct: 2, distinctCapped: false },
-        { name: 'cases', type: 'number', sample: [12, 3, 7], distinct: 3, distinctCapped: false, extent: [3, 12] },
-        { name: 'jurisdiction', type: 'string', sample: ['Texas', 'Ohio'], distinct: 2, distinctCapped: false },
-        // every cell empty: the column is there, and nothing is claimed about it
-        { name: 'unreported', type: 'unknown', sample: [null], distinct: 1, distinctCapped: false },
+        { name: 'disease', type: 'string', sample: ['Lyme', 'Zika'], distinct: 2, distinctCapped: false, cardinality: 2, nonMissing: 3 },
+        { name: 'cases', type: 'number', sample: [12, 3, 7], distinct: 3, distinctCapped: false, cardinality: 3, nonMissing: 3, extent: [3, 12] },
+        { name: 'jurisdiction', type: 'string', sample: ['Texas', 'Ohio'], distinct: 2, distinctCapped: false, cardinality: 2, nonMissing: 3 },
+        // every cell empty: the column is there, and nothing is claimed about it — its one distinct
+        // "value" is the absence, so it holds no value at all
+        { name: 'unreported', type: 'unknown', sample: [null], distinct: 1, distinctCapped: false, cardinality: 0, nonMissing: 0 },
       ],
     });
   });
@@ -40,7 +41,7 @@ describe('describeTable — what is in this table, before there is a dashboard',
     const d = describeTable(rows);
     expect(d.rows).toBe(3);
     expect(d.columns.map((c) => c.name)).toEqual(['id', 'n', 'when']);
-    expect(d.columns[1]).toEqual({ name: 'n', type: 'number', sample: [4, 1, 9], distinct: 3, distinctCapped: false, extent: [1, 9] });
+    expect(d.columns[1]).toEqual({ name: 'n', type: 'number', sample: [4, 1, 9], distinct: 3, distinctCapped: false, cardinality: 3, nonMissing: 3, extent: [1, 9] });
     // a date column gets a date extent — `extent` reads numbers, so a description asks its own question
     expect(d.columns[2]!.type).toBe('date');
     expect(d.columns[2]!.extent).toEqual([new Date('2020-01-01'), new Date('2020-12-01')]);
@@ -52,16 +53,18 @@ describe('describeTable — what is in this table, before there is a dashboard',
     expect(describeTable('a,b\n')).toEqual({
       rows: 0,
       columns: [
-        { name: 'a', type: 'unknown', sample: [], distinct: 0, distinctCapped: false },
-        { name: 'b', type: 'unknown', sample: [], distinct: 0, distinctCapped: false },
+        { name: 'a', type: 'unknown', sample: [], distinct: 0, distinctCapped: false, cardinality: 0, nonMissing: 0 },
+        { name: 'b', type: 'unknown', sample: [], distinct: 0, distinctCapped: false, cardinality: 0, nonMissing: 0 },
       ],
     });
   });
 
   it('claims no extent when the type has one but the column carried none', () => {
-    // NaN is a number and an invalid date is a date — both are types with nothing to span
+    // NaN is a number and an invalid date is a date — both are types with nothing to span, and neither
+    // is a VALUE for `cardinality`/`nonMissing` (while `sample` and `distinct` still list the NaN)
     const d = describeTable([{ n: Number.NaN, when: new Date('nope') }]);
-    expect(d.columns[0]).toEqual({ name: 'n', type: 'number', sample: [Number.NaN], distinct: 1, distinctCapped: false });
+    expect(d.columns[0]).toEqual({ name: 'n', type: 'number', sample: [Number.NaN], distinct: 1, distinctCapped: false, cardinality: 0, nonMissing: 0 });
+    expect(d.columns[1]).toMatchObject({ cardinality: 0, nonMissing: 0 });
     expect(d.columns[1]!.type).toBe('date');
     expect(d.columns[1]!.extent).toBeUndefined();
   });
@@ -70,6 +73,48 @@ describe('describeTable — what is in this table, before there is a dashboard',
     const rows = Array.from({ length: 10 }, (_, i) => ({ id: `r${i}` }));
     expect(describeTable(rows, { distinctCap: 4 }).columns[0]).toMatchObject({ distinct: 4, distinctCapped: true });
     expect(describeTable(rows, { distinctCap: 10 }).columns[0]).toMatchObject({ distinct: 10, distinctCapped: false });
+  });
+
+  it('cardinality is `distinct` without the absence — a missing cell is not a value', () => {
+    // One value with gaps is still one value: the gaps draw nothing, so the rows that draw show no difference.
+    const gaps = describeTable('spread,dG\n0.0,-3.1\n,-2.4\n0.0,\n');
+    expect(gaps.columns.map((c) => [c.name, c.distinct, c.cardinality])).toEqual([
+      ['spread', 2, 1],
+      ['dG', 3, 2],
+    ]);
+    // Rows as well as text, and two equal dates are one date here too.
+    expect(describeTable([{ when: new Date('2020-01-01') }, { when: new Date('2020-01-01') }, { when: null }]).columns[0]).toMatchObject({ distinct: 2, cardinality: 1 });
+  });
+
+  it('NaN is not a value — an all-NaN column has none, and [NaN, 0, 0] holds ONE', () => {
+    const rows: Row[] = [{ nan: Number.NaN, mixed: Number.NaN }, { nan: Number.NaN, mixed: 0 }, { nan: Number.NaN, mixed: 0 }];
+    const [nan, mixed] = describeTable(rows).columns;
+    expect(nan).toMatchObject({ distinct: 1, cardinality: 0, nonMissing: 0 });
+    expect(mixed).toMatchObject({ distinct: 2, cardinality: 1, nonMissing: 2 });
+    // an invalid Date is a date that is not one, the same way
+    expect(describeTable([{ w: new Date('nope') }, { w: new Date('2020-01-01') }, { w: new Date('2020-01-01') }]).columns[0]).toMatchObject({ distinct: 2, cardinality: 1, nonMissing: 2 });
+  });
+
+  it('a text placeholder such as "NA" IS a value — what a cell holds is the typing rule\'s call, unchanged', () => {
+    // The sniffer reads "NA" as text, so the column is text, and "NA" is one of its two values.
+    const d = describeTable('v\n0\nNA\n0\n');
+    expect(d.columns[0]).toMatchObject({ type: 'string', cardinality: 2, nonMissing: 3 });
+  });
+
+  it('nonMissing counts every cell that holds a value, exactly, cap or no cap', () => {
+    const rows = Array.from({ length: 10 }, (_, i) => ({ id: i % 2 === 0 ? `r${i}` : null }));
+    expect(describeTable(rows, { distinctCap: 2 }).columns[0]).toMatchObject({ distinctCapped: true, nonMissing: 5 });
+    expect(describeTable(rows).columns[0]).toMatchObject({ distinctCapped: false, cardinality: 5, nonMissing: 5 });
+  });
+
+  it('claims no cardinality once the count stopped at the cap — a count that stopped is not the column\'s', () => {
+    // With a cap of 1 the walk keeps [null, 5] and stops: one non-missing value SEEN, while the column holds two.
+    // Reporting 1 would call a column that varies one that cannot.
+    const d = describeTable([{ n: null }, { n: 5 }, { n: 6 }], { distinctCap: 1 });
+    expect(d.columns[0]).toMatchObject({ distinct: 1, distinctCapped: true });
+    expect(d.columns[0]!.cardinality).toBeUndefined();
+    // Under the cap the same column is counted exactly.
+    expect(describeTable([{ n: null }, { n: 5 }, { n: 6 }], { distinctCap: 3 }).columns[0]).toMatchObject({ distinctCapped: false, cardinality: 2 });
   });
 
   it('two equal DATES are one date — a description asks what a column holds, not which objects it holds', () => {
@@ -102,7 +147,7 @@ describe('describeTable — what is in this table, before there is a dashboard',
 
   it('null and undefined are one absence, listed once (the fold\'s own rule)', () => {
     const d = describeTable([{ a: null }, { a: undefined }, { a: 'x' }]);
-    expect(d.columns[0]).toEqual({ name: 'a', type: 'string', sample: [null, 'x'], distinct: 2, distinctCapped: false });
+    expect(d.columns[0]).toEqual({ name: 'a', type: 'string', sample: [null, 'x'], distinct: 2, distinctCapped: false, cardinality: 1, nonMissing: 1 });
   });
 
   it('is ONE walk: the same recorders a fold would bring, brought once', () => {

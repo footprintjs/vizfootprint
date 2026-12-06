@@ -30,6 +30,15 @@ import type { Bindings, ColumnDecl, EncodingPorts, EncodingRules, EncodingSurfac
  */
 export interface FitColumn extends ColumnDecl {
   readonly name: string;
+  /**
+   * How many distinct non-missing values the column holds — what the data
+   * SAYS, not what a person declares, so it is the description's to fill
+   * (`describeTable`'s `cardinality`). Absent means nobody counted. Only the
+   * ranking reads it; no channel refuses a column for it.
+   */
+  readonly cardinality?: number;
+  /** How many cells hold a value (`describeTable`'s `nonMissing`). Absent means nobody counted. */
+  readonly nonMissing?: number;
 }
 
 export interface WhatFitsInput {
@@ -85,7 +94,12 @@ export function whatFits(input: WhatFitsInput): Readonly<Record<string, readonly
     ...(input.absence !== undefined ? { absence: input.absence } : {}),
   };
   const facets = resolveFacets(
-    input.columns.map((c) => ({ name: c.name, type: c.type ?? 'unknown' })),
+    input.columns.map((c) => ({
+      name: c.name,
+      type: c.type ?? 'unknown',
+      ...(c.cardinality !== undefined ? { cardinality: c.cardinality } : {}),
+      ...(c.nonMissing !== undefined ? { nonMissing: c.nonMissing } : {}),
+    })),
     source,
   );
   const view: EncodingSurface = {
