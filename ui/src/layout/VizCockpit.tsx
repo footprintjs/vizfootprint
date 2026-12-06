@@ -25,7 +25,8 @@
  * a recorded commit that time-travels with the story. Three presets, v1:
  *   - `flow`  — the weighted band (the original look), wrapped onto the fewest
  *               rows that give every chart its declared `minWidth` (`./flowRows.ts`);
- *   - `grid`  — equal cells, two rows;
+ *   - `grid`  — equal cells, two rows, a column never narrower than a
+ *               declared `minWidth` in it (`./gridColumns.ts`);
  *   - `focus` — one maximized chart over a compact thumbnail rail of the
  *               others (scaled-down LIVE cells — same React tree, same keys,
  *               so nothing remounts; each drawn at a size it draws in,
@@ -55,6 +56,7 @@ import { VizModal } from './VizModal.js';
 import { useLayoutMorph } from './layoutMorph.js';
 import { cockpitSlots, homeSaid } from './arrangement.js';
 import { flowRows, type FlowRoom } from './flowRows.js';
+import { gridColumns } from './gridColumns.js';
 import { useFlowRoom } from './useFlowRoom.js';
 
 /** One chart cell — rendered at its measured size so it fills its share of the middle band. */
@@ -69,6 +71,14 @@ export interface CockpitChart {
    * share the height, so nothing scrolls. Omitted: the chart takes its weighted share, whatever it is.
    */
   readonly minWidth?: number;
+  /**
+   * The least height, in px, this chart draws in, as its own refusal names it (at the width it is drawn at).
+   * A focus-rail thumbnail draws its chart at least `minWidth` × max(`minHeight`, {@link THUMBNAIL_DRAW_HEIGHT})
+   * before scaling it to the slot, so a chart taller than the default (a heatmap of many rows) is still drawn.
+   * The flow and grid bands do not read it: a chart's least height changes with its width, and the rows share
+   * the band's height, so a short window can still leave a chart too short, which it then says itself.
+   */
+  readonly minHeight?: number;
   /** A one-line caption under the chart. */
   readonly caption?: ReactNode;
   /** Render the chart; pass `size.width`/`size.height` straight to the chart's props. */
@@ -184,9 +194,10 @@ export interface VizCockpitProps {
 /**
  * The least height a focus-rail thumbnail's chart is drawn at before it is scaled down to its slot
  * (`ChartFrame` · `thumbnail`), its width growing in the slot's shape and never under the chart's own
- * `minWidth`. 160 px holds every plot chart's height floor with its notes, a key or a legend (the tallest
- * named in `charts/refusal`, a grouped bar's, is 120 px), so a thumbnail is a picture of the chart, never
- * a refusal cut to a few words.
+ * `minWidth`. 160 px holds the plot charts' height floors with a few notes, a key or a legend (the tallest
+ * named in `charts/refusal`, a grouped bar's, is 120 px). A chart that needs more (a heatmap of many rows)
+ * declares `minHeight` and is drawn that tall; a chart still refused on the rail is one whose host
+ * declared less than it needs, and it shows its refusal scaled.
  */
 export const THUMBNAIL_DRAW_HEIGHT = 160;
 
@@ -210,14 +221,17 @@ export function reorderIds(ids: readonly string[], dragId: string, targetId: str
 }
 
 /** The charts band's grid template for a preset (mobile CSS overrides to the carousel regardless). */
-function bandStyle(preset: LayoutPreset, charts: readonly CockpitChart[]): CSSProperties {
+function bandStyle(preset: LayoutPreset, charts: readonly CockpitChart[], room: FlowRoom | undefined): CSSProperties {
   const n = charts.length;
   if (preset === 'grid' && n > 1) {
-    // equal cells, two rows once there are 3+ charts (2×N); a pair sits side by side
-    const rows = n >= 3 ? 2 : 1;
-    const cols = Math.ceil(n / rows);
+    // equal cells, two rows once there are 3+ charts (2×N); a pair sits side by side — and a column never
+    // narrower than a declared chart in it needs, with fewer columns when those do not fit (`./gridColumns.ts`)
+    const { cols, least } = gridColumns(charts, room);
+    const rows = Math.ceil(n / cols);
     return {
-      gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+      gridTemplateColumns: least.every((w) => w === 0)
+        ? `repeat(${cols}, minmax(0, 1fr))`
+        : least.map((w) => (w === 0 ? 'minmax(0, 1fr)' : `minmax(${String(w + room!.chrome)}px, 1fr)`)).join(' '),
       gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
     };
   }
@@ -479,9 +493,11 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
   const activeReport = reports.find((r) => r.id === openId) ?? null;
 
   // the flow band wraps onto rows when a chart's declared least width does not fit its weighted share
-  const flowRoom = useFlowRoom(stripRef, preset === 'flow' && charts.some((c) => c.minWidth !== undefined));
-  const rows = flowRows(charts, flowRoom);
+  const flowRoom = useFlowRoom(stripRef, (preset === 'flow' || preset === 'grid') && charts.some((c) => c.minWidth !== undefined));
+  const rows = preset === 'flow' ? flowRows(charts, flowRoom) : [charts.length];
   const flowStyles = flowRoom !== undefined && rows.length > 1 ? flowCellStyles(charts, rows, flowRoom) : undefined;
+  /** The layout a cell's chart frame is in: a change makes the frame measure before it draws again (`ChartFrame` · `layout`). */
+  const frameLayout = `${preset}|${focusedId ?? ''}|${rows.join(',')}|${preset === 'grid' ? String(gridColumns(charts, flowRoom).cols) : ''}`;
 
   // morph on arrangement change ONLY (transform/opacity — chart internals never re-render per frame)
   useLayoutMorph(stripRef, `${preset}|${focusedId ?? ''}|${charts.map((c) => c.id).join(',')}`);
@@ -708,7 +724,7 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
           // never a key that only moves the keyboard around.
           onClickCapture={pauseClick}
           onKeyDownCapture={pauseKey}
-          style={bandStyle(preset, charts)}
+          style={bandStyle(preset, charts, flowRoom)}
         >
           {charts.map((c, i) => {
             const isFocused = focusedId === c.id;
@@ -740,7 +756,10 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
                     ✎
                   </button>
                 )}
-                <ChartFrame thumbnail={isThumb ? { ...(c.minWidth === undefined ? {} : { width: c.minWidth }), height: THUMBNAIL_DRAW_HEIGHT } : undefined}>
+                <ChartFrame
+                  layout={`${frameLayout}|${isThumb ? 'thumb' : 'cell'}`}
+                  thumbnail={isThumb ? { ...(c.minWidth === undefined ? {} : { width: c.minWidth }), height: Math.max(c.minHeight ?? 0, THUMBNAIL_DRAW_HEIGHT) } : undefined}
+                >
                   {c.render}
                 </ChartFrame>
                 {c.onClear !== undefined && c.active === true && (

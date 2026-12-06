@@ -180,3 +180,39 @@ describe('ChartFrame — a thumbnail', () => {
     expect(mounts).toBe(1);
   });
 });
+
+/**
+ * A CHANGE OF LAYOUT never draws at the size from the layout the frame left. Before: leaving the cockpit's
+ * Focus for Flow rendered the rail's charts at their stale 103 × 74 for a commit, and each plot chart
+ * mounted its refusal there before the new size arrived.
+ */
+describe('ChartFrame — a change of layout', () => {
+  it('measures its new box before it draws again: the chart is never handed the old layout\'s size', () => {
+    const rect = mockRect(103, 74);
+    const seen: string[] = [];
+    const draw = (size: { width: number; height: number }): JSX.Element => {
+      seen.push(`${String(size.width)}x${String(size.height)}`);
+      return <svg data-w={size.width} />;
+    };
+    const { container, rerender } = render(<ChartFrame layout="focus|thumb">{draw}</ChartFrame>);
+    expect(seen).toEqual(['103x74']);
+    // the cell leaves the rail: its box is 400 × 300 in the new layout
+    rect.set(400, 300);
+    rerender(<ChartFrame layout="flow|cell">{draw}</ChartFrame>);
+    expect(seen).toEqual(['103x74', '400x300']);
+    expect(container.querySelector('svg')!.getAttribute('data-w')).toBe('400');
+  });
+
+  it('a new layout with the same box draws again at once, and an unchanged layout redraws as it always did', () => {
+    mockRect(200, 100);
+    const seen: string[] = [];
+    const draw = (size: { width: number }): JSX.Element => {
+      seen.push(String(size.width));
+      return <svg />;
+    };
+    const { rerender } = render(<ChartFrame layout="a">{draw}</ChartFrame>);
+    rerender(<ChartFrame layout="b">{draw}</ChartFrame>);
+    rerender(<ChartFrame layout="b">{draw}</ChartFrame>);
+    expect(seen).toEqual(['200', '200', '200']);
+  });
+});

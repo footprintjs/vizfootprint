@@ -22,7 +22,7 @@
  * | more than MAX_FLOW_CELLS charts                                         | —                 | one row, not searched                          |
  * | a band not measured (no layout), or no chart declaring a width          | one row           | one row, nothing observed                      |
  * | a cell's place on a wrapped band                                        | —                 | its weighted share less 1 px, its row's height |
- * | another preset (grid, focus)                                            | as it was         | as it was                                      |
+ * | the focus preset                                                        | as it was         | as it was (its rail draws scaled thumbnails)   |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
@@ -191,11 +191,11 @@ describe('the cockpit\'s flow band, wrapped by the charts\' least widths', () =>
     expect(band(container).style.gridTemplateColumns).toBe('minmax(0, 3fr) minmax(0, 3fr) minmax(0, 2.5fr) minmax(0, 2.5fr)');
   });
 
-  it('observes nothing in another preset or with no chart declaring a width, and stops observing when it unmounts', () => {
+  it('observes nothing in Focus or with no chart declaring a width, and stops observing when it unmounts', () => {
     const seen = layOut(500, 26);
-    const grid = render(<VizCockpit charts={CHARTS} layout={flow('grid')} />);
-    expect(band(grid.container).hasAttribute('data-flow-rows')).toBe(false);
-    grid.unmount();
+    const focus = render(<VizCockpit charts={CHARTS} layout={flow('focus')} />);
+    expect(band(focus.container).hasAttribute('data-flow-rows')).toBe(false);
+    focus.unmount();
     const plain = render(<VizCockpit charts={CHARTS.map(({ minWidth: _m, ...c }) => c)} layout={flow()} />);
     expect(band(plain.container).hasAttribute('data-flow-rows')).toBe(false);
     plain.unmount();

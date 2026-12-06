@@ -1176,7 +1176,13 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
       Array.from(document.querySelectorAll('[data-vzf="cockpit-charts"] .vzf-cockpit-cell')).map((el) => el.getBoundingClientRect().width),
     );
     expect(widths.length).toBeGreaterThanOrEqual(6); // 4 first-party + vl + the agent chart
-    for (const w of widths) expect(Math.abs(w - widths[0]!)).toBeLessThanOrEqual(2); // equal cells
+    // equal cells, except a column widened to the least width a chart in it draws in (the line's 194 px here):
+    // every cell is the narrowest cell's width, or wider by no more than that column needed
+    const narrowest = Math.min(...widths);
+    const equal = widths.filter((w) => w - narrowest <= 2);
+    expect(equal.length).toBeGreaterThanOrEqual(widths.length - 2); // one widened column holds at most two cells
+    for (const w of widths) expect(w - narrowest).toBeLessThanOrEqual(8);
+    await expectNoRefusal(page);
     await expectNoPageOrShellScroll(page);
     await maybeScreenshot(page, { path: path.join(SHOTS, 'gallery-layout-grid.png'), fullPage: false });
   }, 30_000);
@@ -1214,6 +1220,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
     expect(shape.liveSvgs).toBe(shape.thumbHs.length);
     expect(shape.refusals).toBe(0);
     expect(shape.inert).toBe(shape.thumbHs.length); // a picture: no pointer gesture or tab stop inside it
+    await expectNoRefusal(page); // the hero and every thumbnail draw
     await expectNoPageOrShellScroll(page);
     await maybeScreenshot(page, { path: path.join(SHOTS, 'gallery-layout-focus.png'), fullPage: false });
     await page.emulateMedia({ colorScheme: 'dark' });
@@ -1406,6 +1413,31 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
     await expectNoRefusal(page);
     await expectNoPageOrShellScroll(page);
     await page.setViewportSize({ width: 1180, height: 640 });
+  }, 45_000);
+
+  it('no chart is refused in Flow, Grid or Focus at the constrained desktop viewport, nor for a moment between them', async () => {
+    await page.setViewportSize({ width: 1180, height: 640 });
+    await page.waitForTimeout(200);
+    // every refusal mounted in the band, however briefly: a chart drawn at a size from a layout it has left
+    // (a 103 × 74 thumbnail slot once Focus is left) mounts its refusal for a commit and the observer sees it
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      (window as unknown as { refusalsSeen: string[] }).refusalsSeen = seen;
+      new MutationObserver((records) => {
+        for (const r of records)
+          for (const n of r.addedNodes)
+            if (n instanceof Element && (n.matches('.vzf-chart-refusal') || n.querySelector('.vzf-chart-refusal') !== null))
+              seen.push((n.textContent ?? '').slice(0, 80)); // the sentence names the chart and the size it had
+      }).observe(document.querySelector('[data-vzf="cockpit-charts"]')!, { childList: true, subtree: true });
+    });
+    for (const preset of ['focus', 'flow', 'grid', 'focus', 'grid', 'flow'] as const) {
+      await page.locator(`[data-preset-option="${preset}"]`).click();
+      await page.waitForSelector(`[data-vzf="cockpit-charts"][data-preset="${preset}"]`);
+      await page.waitForTimeout(400);
+      await expectNoRefusal(page);
+      await expectNoPageOrShellScroll(page);
+    }
+    expect(await page.evaluate(() => (window as unknown as { refusalsSeen: string[] }).refusalsSeen), 'a refusal mounted between layouts').toEqual([]);
   }, 45_000);
 
   it('the gallery ran with zero console errors', () => {

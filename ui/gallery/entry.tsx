@@ -62,11 +62,17 @@ import { equalWidthBins, recountBins, boxSummary } from '../../src/data/index.js
 /**
  * The least width each chart on this page draws in, as its own refusal names it for this page's data
  * ("give it a width of at least N px", read with the page at 720 px wide). The cockpit gives each chart at
- * least that on the desktop flow band, wrapping onto rows rather than squeezing one (`CockpitChart.minWidth`).
+ * least that on the desktop flow band and in the grid, wrapping rather than squeezing one (`CockpitChart.minWidth`).
  * A chart is refused in words when its plot has no room; the smoke test refuses a page where any chart is
  * refused at its constrained desktop viewport, so a number gone stale is seen there.
  */
 const LEAST_WIDTH = { scatter: 96, line: 194, bar: 76, histogram: 104, heatmap: 100, boxplot: 88 } as const;
+/**
+ * The least height the two charts whose height this page's data sets draw in, as their refusals name it at
+ * the widths this page gives them: the heatmap's five category rows, the line's five-series legend. A focus
+ * thumbnail draws its chart at least this tall (and at least the cockpit's THUMBNAIL_DRAW_HEIGHT).
+ */
+const LEAST_HEIGHT = { line: 132, heatmap: 150 } as const;
 
 function App(props: { view: SessionView; rows: readonly GalleryRow[] }): JSX.Element {
   const { view, rows } = props;
@@ -307,6 +313,7 @@ function App(props: { view: SessionView; rows: readonly GalleryRow[] }): JSX.Ele
         {
           id: 'line',
           minWidth: LEAST_WIDTH.line,
+          minHeight: LEAST_HEIGHT.line,
           weight: 3,
           caption: `Line — drag to brush ${lineX}; mean ${lineY} per week by category`,
           render: ({ width, height }) => (
@@ -386,6 +393,7 @@ function App(props: { view: SessionView; rows: readonly GalleryRow[] }): JSX.Ele
         {
           id: 'heatmap',
           minWidth: LEAST_WIDTH.heatmap,
+          minHeight: LEAST_HEIGHT.heatmap,
           weight: 2.5,
           caption: `Heatmap — click a cell to select ${heatXField} AND ${heatYField} together; click again to clear`,
           render: ({ width, height }) => (
