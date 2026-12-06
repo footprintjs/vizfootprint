@@ -124,7 +124,7 @@ describe.each([
     const many = Array.from({ length: MAX_GROUPS + 1 }, (_, i) => ({ region: 'East', year: String(2000 + i), count: 1 }));
     const { el } = draw(many);
     expect(bars(el)).toHaveLength(0);
-    expect(el.querySelector('.vzf-chart-refusal')!.textContent).toBe('9 groups in "year" — a bar chart draws at most 8 groups, one colour each. Bind group to a column with at most 8 values, or narrow the rows to 8 of its values.');
+    expect(el.querySelector('.vzf-chart-refusal')!.textContent).toBe('9 groups in "year" — a bar chart draws at most 8 groups, one colour each. Bind group to a column with at most 8 values, or show at most 8 of its values: narrowing the rows does that only when the group channel is not folded or is folded over the rows (basis \'rows\'), since a fold over the table counts every value it holds.');
     // following the advice draws: eight groups are drawn, every one
     const { el: eight } = draw(many.slice(0, MAX_GROUPS));
     expect(bars(eight)).toHaveLength(MAX_GROUPS);
@@ -180,7 +180,7 @@ describe('grouped bars, the words', () => {
     ['ungrouped', ROWS.slice(0, 2), { category: 'region' }, '2 bars'],
     ['with a row naming no group', [...ROWS, { region: 'East', count: 1 }], GROUPED, '5 bars, grouped by year: 2023 and 2024; 1 bar has no value in "year" and is not drawn.'],
     ['with every row naming none', [{ region: 'East', count: 1 }], GROUPED, 'no bars, grouped by year: no group drawn; 1 bar has no value in "year" and is not drawn.'],
-    ['over the limit', Array.from({ length: 9 }, (_, i) => ({ region: 'East', year: i, count: 1 })), GROUPED, 'no bars drawn: 9 groups in "year" — a bar chart draws at most 8 groups, one colour each. Bind group to a column with at most 8 values, or narrow the rows to 8 of its values.'],
+    ['over the limit', Array.from({ length: 9 }, (_, i) => ({ region: 'East', year: i, count: 1 })), GROUPED, 'no bars drawn: 9 groups in "year" — a bar chart draws at most 8 groups, one colour each. Bind group to a column with at most 8 values, or show at most 8 of its values: narrowing the rows does that only when the group channel is not folded or is folded over the rows (basis \'rows\'), since a fold over the table counts every value it holds.'],
   ] as const)('describes the layer %s', (_case, rows, encodings, words) => {
     expect(barLayer.describe({ kind: 'bar' }, rows, encodings)).toBe(words);
   });

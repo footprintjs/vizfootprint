@@ -173,7 +173,7 @@ export function groupRefusal(read: GroupRead, chart: string): string | undefined
   const alike = alikeRefusal(read, chart);
   if (alike !== undefined) return alike;
   if (read.names.length <= MAX_GROUPS) return undefined;
-  return `${read.names.length} groups in "${read.field}" — a ${chart} draws at most ${MAX_GROUPS} groups, one colour each. Bind group to a column with at most ${MAX_GROUPS} values, or narrow the rows to ${MAX_GROUPS} of its values.`;
+  return `${read.names.length} groups in "${read.field}" — a ${chart} draws at most ${MAX_GROUPS} groups, one colour each. Bind group to a column with at most ${MAX_GROUPS} values, or show at most ${MAX_GROUPS} of its values: narrowing the rows does that only when the group channel is not folded or is folded over the rows (basis 'rows'), since a fold over the table counts every value it holds.`;
 }
 
 /**

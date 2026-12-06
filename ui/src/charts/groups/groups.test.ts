@@ -143,7 +143,7 @@ describe('the limit', () => {
   it('has one hue for every group it draws, and one more group is refused', () => {
     expect(GROUP_INKS).toHaveLength(MAX_GROUPS);
     expect(groupRefusal(many(MAX_GROUPS), 'bar chart')).toBeUndefined();
-    expect(groupRefusal(many(MAX_GROUPS + 1), 'bar chart')).toBe('9 groups in "year" — a bar chart draws at most 8 groups, one colour each. Bind group to a column with at most 8 values, or narrow the rows to 8 of its values.');
+    expect(groupRefusal(many(MAX_GROUPS + 1), 'bar chart')).toBe('9 groups in "year" — a bar chart draws at most 8 groups, one colour each. Bind group to a column with at most 8 values, or show at most 8 of its values: narrowing the rows does that only when the group channel is not folded or is folded over the rows (basis \'rows\'), since a fold over the table counts every value it holds.');
   });
 
   it('counts a given group with no rows: it keeps a hue', () => {

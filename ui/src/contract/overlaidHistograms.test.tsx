@@ -110,7 +110,7 @@ describe.each([
     const many = Array.from({ length: MAX_GROUPS + 1 }, (_, i) => ({ x0: 0, x1: 1, year: `g${String(i)}`, count: 1 }));
     const { el } = draw(many);
     expect(steps(el)).toHaveLength(0);
-    expect(el.querySelector('.vzf-chart-refusal')!.textContent).toBe('9 groups in "year" — a histogram draws at most 8 groups, one colour each. Bind group to a column with at most 8 values, or narrow the rows to 8 of its values.');
+    expect(el.querySelector('.vzf-chart-refusal')!.textContent).toBe('9 groups in "year" — a histogram draws at most 8 groups, one colour each. Bind group to a column with at most 8 values, or show at most 8 of its values: narrowing the rows does that only when the group channel is not folded or is folded over the rows (basis \'rows\'), since a fold over the table counts every value it holds.');
     expect(steps(draw(many.slice(0, MAX_GROUPS)).el)).toHaveLength(MAX_GROUPS);
   });
 
