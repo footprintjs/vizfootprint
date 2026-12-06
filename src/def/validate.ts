@@ -15,6 +15,7 @@ import { isBuiltinRecord, validateBuiltinAnalysis } from './builtinAnalyses.js';
 import { validateRelations } from './relations.js';
 import { mintedTables } from './builtinAnalyses.js';
 import { validateActFilled } from './actFilled.js';
+import { picturedViews, validatePictures } from './pictures.js';
 import { declaredLayerAddresses, layerLinkViewsOf, layerSurfacesOf, markerRefusal, ownRowsOf, validateDeclaredGestures, validateFrame, validateLayers } from './layers.js';
 import type { DeclaredVoice } from './layers.js';
 import { tableReachOf } from './tableReach.js';
@@ -77,6 +78,7 @@ const DEF_KEYS = new Set([
   'encodingRules',
   'prose',
   'resources',
+  'pictures',
 ]);
 
 /** The exhaustive set of keys a `SeriesGrain` may carry (R12: stated facts only, nothing executable). */
@@ -887,6 +889,8 @@ function collectProblems(def: unknown, admitted?: HostDeclarations): string[] {
       }
     }
     const actors = def.actors;
+    // a picture view has no voice (./pictures.ts) — so no default edge leaves it and no declared link may start there
+    const pictured = picturedViews(def.pictures);
     // a view's encoding surface gives it the `encoding` voice and tells an encoding edge which channels exist
     const surfaceByView = new Map(Array.isArray(def.encodings) ? wellFormedSurfaces(def.encodings).map((s) => [s.surface.viewId, s.surface] as const) : []);
     // the DECLARED layer list per view, as written — `ownRowsOf` reads it raw (a malformed layer is refused on its own line and is nobody's reader)
@@ -905,7 +909,7 @@ function collectProblems(def: unknown, admitted?: HostDeclarations): string[] {
       const surface = surfaceByView.get(viewId);
       // …and a FRAME carries none: it draws no marks, so the door above refused any grain declared at its address
       const grain = grainAt.get(viewId);
-      return { viewId, voice: voiceOf(capabilityByView.get(viewId), { hasEncodingSurface: surface !== undefined }), ...ownRowsAt(viewId), ...(surface !== undefined ? { channels: surface.channels } : {}), ...(grain !== undefined ? { grain } : {}) };
+      return { viewId, voice: voiceOf(capabilityByView.get(viewId), { hasEncodingSurface: surface !== undefined, picture: pictured.has(viewId) }), ...(pictured.has(viewId) ? { picture: true as const } : ownRowsAt(viewId)), ...(surface !== undefined ? { channels: surface.channels } : {}), ...(grain !== undefined ? { grain } : {}) };
     });
     // a layer is a node of the graph under its address, so a declared edge may name one — and the grain declared THERE rides it (src/def/layers.ts)
     const layerViews = layerLinkViewsOf(encodingsRaw, (viewId) => linkViews.find((v) => v.viewId === viewId)?.voice, (address) => grainAt.get(address));
@@ -976,6 +980,9 @@ function collectProblems(def: unknown, admitted?: HostDeclarations): string[] {
       });
     }
   }
+
+  // ── pictures (optional): a view that draws a declared resource as an image (./pictures.ts, the one owner) ──
+  validatePictures(def, problems);
 
   // ── prose (optional): the prose plane — every slot a record; the laws judged with what the def alone knows (declared analyses; columns are the provider's) ──
   if (def.prose !== undefined && isObject(def.actors)) {

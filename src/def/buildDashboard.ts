@@ -1576,6 +1576,8 @@ function assemble(def: DashboardDef, revision: string, options: BuildDashboardOp
   for (const enc of def.encodings ?? []) encodingByView.set(enc.viewId, enc);
   // a grain is declared WHERE THE MARKS ARE, so `grains[]` is keyed by ADDRESS: a view's own id, or a layer's (./README.md, law 6c)
   const grainAt = new Map((def.grains ?? []).map((g) => [g.viewId, g.keys] as const));
+  // a picture view draws a declared resource, not rows (./pictures.ts): it carries its picture and has no voice
+  const pictureByView = new Map((def.pictures ?? []).map((p) => [p.viewId, p] as const));
   const views = new Map<string, ViewDecl>();
   for (const [viewId, meta] of Object.entries(def.actors)) {
     views.set(viewId, {
@@ -1586,6 +1588,7 @@ function assemble(def: DashboardDef, revision: string, options: BuildDashboardOp
       ...(encodingByView.has(viewId) ? { encoding: encodingByView.get(viewId)! } : {}),
       // WHY: the def is deep-frozen at build, so the declared list IS the frozen resolved list; the key is absent on a view that declared none (byte-identical to a view built before layers existed)
       ...(encodingByView.get(viewId)?.layers !== undefined ? { layers: encodingByView.get(viewId)!.layers! } : {}),
+      ...(pictureByView.has(viewId) ? { picture: pictureByView.get(viewId)! } : {}),
     });
   }
 
@@ -1599,11 +1602,12 @@ function assemble(def: DashboardDef, revision: string, options: BuildDashboardOp
   // the views first, then every layer as its own node under its address (the default rule writes no edge within a frame — src/links/materialize.ts)
   const linkViews = [...views.values()].map((v) => ({
     viewId: v.viewId,
-    voice: voiceOf(v.capability, { hasEncodingSurface: v.encoding !== undefined }),
+    voice: voiceOf(v.capability, { hasEncodingSurface: v.encoding !== undefined, picture: v.picture !== undefined }),
     // the ROWS this address reads: the DEFAULT table (a layerless view, or a layered one that binds something of
     // its own) — the rows the reach law judges an edge into it against — or NONE, and then the frame is its layers
-    // (`./layers.ts` · `readsOwnTable`, the ONE owner; `frame` lists the readers, and no default edge touches it)
-    ...ownRowsOf(v.viewId, { layers: v.layers, initial: v.encoding?.initial }, defaultTable),
+    // (`./layers.ts` · `readsOwnTable`, the ONE owner; `frame` lists the readers, and no default edge touches it).
+    // A PICTURE reads none and says so (`LinkView.picture`): no edge goes into or out of it.
+    ...(v.picture !== undefined ? { picture: true as const } : ownRowsOf(v.viewId, { layers: v.layers, initial: v.encoding?.initial }, defaultTable)),
     ...(v.encoding !== undefined ? { channels: v.encoding.channels } : {}),
     // …and the GRAIN declared at this address, which a FRAME never has: it draws no marks, so the def door refused one there
     ...(v.grain !== undefined ? { grain: v.grain } : {}),

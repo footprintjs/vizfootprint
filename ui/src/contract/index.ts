@@ -113,6 +113,9 @@ export type { LayerAdapter, LayerFacts, LayerCheck, LayerContext, LayerMount, La
 // what a layer is drawn from (`mount`'s and `update`'s draw), and the key a layer's `seriesKey` returns
 export type { MarkDraw } from './markDraw.js';
 export type { FrameSeriesKey } from '../charts/lineLegend/frameKey.js';
+// the picture panel: one declared resource drawn as an image, with its text alternative and its credit line (./image/README.md)
+export { imageRenderer } from './image/imageRenderer.js';
+export type { ImageRendererOptions } from './image/imageRenderer.js';
 
 export { runConformance } from './conformance.js';
 export type { ConformancePlan, ConformanceLayersPlan, ConformanceReport, ConformanceStep, ConformanceStepName } from './conformance.js';

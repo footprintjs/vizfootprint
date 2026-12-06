@@ -962,12 +962,26 @@ Both builders accept an inline `Uint8Array` from another frame. For a subarray, 
 
 **What the resources then do**, all of it in [`../source/README.md`](../source/README.md) under "a resource is a declared source that is not a table": they fill `overview().resources` as FACTS (a size, never a payload), a commit stamps the versions it was true of under its own `resources` key, `dashboard.refresh()` may move one, and `HostHandshake.resources` offers the bytes to a renderer. An inline `bytes` payload is the one place a def carries a `Uint8Array`, and — like a table's `rows` and its inline `source.at` — it is bulk data the author still owns: `freezeDefinition` walks plain objects and arrays only, so it is left exactly as it stands.
 
+## Pictures — a resource drawn as an image
+
+A figure often puts a picture beside the data. A picture is declared as data, per view, and it names the resource whose bytes it is:
+
+```ts
+resources: { micrograph: { format: 'bytes', via: 'http', at: 'https://example.org/cell.png' } },
+pictures: [{ viewId: 'cell', resource: 'micrograph', type: 'png', alt: 'A dividing cell, stained blue', source: 'Example lab, 2026' }],
+```
+
+`alt` (what the picture shows, for a reader who cannot see it) and `source` (who made it and where it comes from) are required, because a figure without them cannot be read or credited. The door refuses a missing one, or one with no visible character (white space, a zero-width or other format character, a control such as NUL, a combining mark alone, a character Unicode lets a renderer draw as nothing such as a variation selector or a Hangul filler, or the blank braille pattern), with the path, for example *pictures[0].alt is required: a text description of what the picture shows, read where it cannot be seen (the HTML alt text, WCAG 1.1.1)*. It also refuses a view no actor declares, a second picture for one view, a picture view that declares an encoding (a picture binds no channel), a resource no declaration carries, and a png, jpeg or webp on a `text` resource (an svg may land either way). `./pictures.ts` owns these rules, and the image renderer runs the same `pictureProblems` on the picture it is handed (`../../ui/src/contract/image/README.md`). The words are covered by the revision like the rest of the definition.
+
+**A picture makes no selection.** It has no rows, so its view's voice is empty (`../links/voice.ts` · `voiceOf`, asked with `picture: true`; the view carries its picture as `ViewDecl.picture`). The session refuses every selection on it in words, `guard-failed`: *view "cell" draws a picture — a picture has no rows, so no selection can be made on it* (`pictureSelectionRefusal`). The overview row says `selectionKinds: []`, `canProbe: false` and `silent: { reason: 'picture' }` (with the declaration's `silentBecause` words when it wrote any). The link graph marks the node `picture: true` with no table, mints no default edge into or out of it, and refuses a declared edge naming it at either end. A capability for a picture view that declares `canProbe: true` or `encodings` is refused here; `canProbe: false` agrees with the picture and stands.
+
 ## Where the code lives
 
 | file | one job |
 |---|---|
 | `types.ts` | the schema — `DashboardDef`, `DataSourceDef`, `RelationDecl` / `RelationEdge`, `LayerDecl`, `DashboardRuntime` |
 | `validate.ts` | the firewall + the parse door; runs the build door once per layer against the layer's table |
+| `pictures.ts` | the picture declaration and its laws — `pictureProblems` (one entry, run by the def door and the image renderer), `pictureFormatRefusal`, `validatePictures` (with the capability rule), `picturedViews`, `pictureSelectionRefusal` |
 | `relations.ts` | the relation laws as refusals, `relationEdgeId`, the default kind, the read-across permission (`joinsTables`, `judgeAnalysisReads`), the join a `bringOver` follows (`relationsFrom`), and the edge a neighbourhood is walked over (`neighbourhoodEndpoints`) |
 | `layerAddress.ts` | THE one owner of the layer marker — `LAYER_MARKER`, `layerAddress`, `splitLayerAddress`, `holdsLayerMarker` |
 | `layers.ts` | the layer laws as refusals; `layerSurfaceOf` / `layerSurfacesOf`, the surfaces the build door and `lint()` judge |

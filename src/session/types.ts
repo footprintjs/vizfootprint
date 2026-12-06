@@ -905,12 +905,14 @@ export interface AdapterCapabilities {
  */
 export interface ViewSilence {
   /**
-   * WHAT PUT IT OUTSIDE THE GRAMMAR. One case today — the DEF (or the mounted
+   * WHAT PUT IT OUTSIDE THE GRAMMAR. `'declared'` — the DEF (or the mounted
    * adapter) declared `canProbe: false`, so this view emits no selection and
-   * can be probed by none. It is spelled as a discriminant rather than a
-   * boolean so a second cause can arrive without a second key.
+   * can be probed by none. `'picture'` — the view draws a declared picture
+   * (`../def/pictures.ts`): it has no rows, so no selection can be made on it,
+   * whatever it declares. A discriminant rather than a boolean, so a cause
+   * arrives without a second key.
    */
-  readonly reason: 'declared';
+  readonly reason: 'declared' | 'picture';
   /**
    * The declaration's OWN words, echoed verbatim — absent when it wrote none.
    * The library carries the author's sentence and never authors one for a

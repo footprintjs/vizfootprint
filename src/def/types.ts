@@ -30,6 +30,7 @@ import type { EmissionKind, LinkDecl, LinkDefault, LinkGraph } from '../links/ty
 import type { ColumnDecl, EncodingPorts, EncodingRules } from '../encoding/types.js';
 import type { ProseDecl } from '../prose/types.js';
 import type { ResourceDecl, ResourceInfo, SourceDecl, SourceInfo } from '../source/types.js';
+import type { PictureDecl } from './pictures.js';
 import type { ActorMeta } from '../selection/index.js';
 import type {
   AnalysisDef,
@@ -789,6 +790,12 @@ export interface DashboardDef {
    * ```
    */
   readonly resources?: Readonly<Record<string, ResourceDecl>>;
+  /**
+   * The PICTURES: views that draw a declared resource as an image, each with a
+   * required text description (`alt`) and a required credit line (`source`) —
+   * see `./pictures.ts`, the one owner of their laws.
+   */
+  readonly pictures?: readonly PictureDecl[];
 }
 
 // ── The resolved runtime bundle `buildDashboard` produces for a session. ───────
@@ -877,6 +884,12 @@ export interface ViewDecl {
    * none is byte-identical to a view built before layers existed.
    */
   readonly layers?: readonly LayerDecl[];
+  /**
+   * The picture this view draws (`./pictures.ts`), present only when the def
+   * declared one. A picture view has no rows, so its voice is empty: the
+   * session refuses every selection on it, in words.
+   */
+  readonly picture?: PictureDecl;
 }
 
 /** The minimal online-FDR stepper contract a session drives (uniform over both procedures). */

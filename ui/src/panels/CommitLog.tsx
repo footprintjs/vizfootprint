@@ -11,6 +11,7 @@
 import { useState } from 'react';
 import type { CommitView } from '../adapter/types.js';
 import { formatCommitValue, isSelfDescribing } from './format.js';
+import { notJudgedWords } from './reasonWords.js';
 
 export interface CommitLogProps {
   readonly commits: readonly CommitView[];
@@ -73,8 +74,8 @@ export function CommitLog(props: CommitLogProps): JSX.Element {
                 data moved
               </span>
             ) : null}
-            {c.dataNotJudged?.map(table => <span key={table} className="vzf-cause">Table {table}: named with the 3.x check, not comparable (not judged)</span>)}
-            {c.resourcesNotJudged?.map(resource => <span key={resource} className="vzf-cause">Resource {resource}: named with the 3.x check, not comparable (not judged)</span>)}
+            {c.dataNotJudged?.map(table => <span key={table} className="vzf-cause">{notJudgedWords('Table', table)}</span>)}
+            {c.resourcesNotJudged?.map(resource => <span key={resource} className="vzf-cause">{notJudgedWords('Resource', resource)}</span>)}
             <span className="vzf-mono vzf-soft" style={{ fontSize: '0.72em' }}>
               {c.kind}
             </span>

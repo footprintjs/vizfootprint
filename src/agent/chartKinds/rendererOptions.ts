@@ -12,4 +12,5 @@ export const rendererOptions = {
   map: { geo: 'required', nameProperty: 'optional', valueField: 'optional', valueLabel: 'optional' },
   network: { keyField: 'optional' },
   table: { columns: 'required', idField: 'optional', labels: 'optional' },
+  image: { picture: 'required', heldVersion: 'optional' },
 } as const;

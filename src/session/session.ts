@@ -83,6 +83,7 @@ import { tableFilledBy } from '../def/actFilled.js';
 import { notTheDeclaredTable } from '../def/declaredTable.js';
 import { registerAnalysisSlot } from '../def/register.js';
 import { tableReachOf } from '../def/tableReach.js';
+import { pictureSelectionRefusal } from '../def/pictures.js';
 import { copyValue, deepFreeze } from '../detach/index.js';
 // the resource stamp's one fold: name → version, owned where the resource shapes are (`../source/resource.ts`)
 import { resourceVersionsOf } from '../source/index.js';
@@ -3557,7 +3558,9 @@ class InteractionSessionImpl implements InteractionSession {
    * fact, and this is where it is named. The words are the declaration's,
    * echoed only when it wrote any.
    */
-  private silenceOf(cap: { canProbe: boolean; silentBecause?: string } | undefined): ViewSilence | undefined {
+  private silenceOf(cap: { canProbe: boolean; silentBecause?: string } | undefined, picture = false): ViewSilence | undefined {
+    // a PICTURE view draws a declared resource, not rows (`../def/pictures.ts`): silent by what it is, whatever it declared
+    if (picture) return { reason: 'picture', ...(cap?.silentBecause !== undefined ? { words: cap.silentBecause } : {}) };
     if (cap === undefined || cap.canProbe) return undefined;
     return { reason: 'declared', ...(cap.silentBecause !== undefined ? { words: cap.silentBecause } : {}) };
   }
@@ -3589,6 +3592,9 @@ class InteractionSessionImpl implements InteractionSession {
     const refuse = (detail: string): { readonly code: GapCode; readonly detail: string } => ({ code: 'guard-failed', detail });
     const frame = this.frameOf(viewId);
     if (frame !== undefined) return refuse(`view "${viewId}" reads only through its layers — a gesture lands under one of them: ${frame.join(', ')}`);
+    // A PICTURE has no rows, so no selection of any kind can be made on it — judged before any capability,
+    // because no declaration (nor a mounted adapter's) can give it rows (`../def/pictures.ts`, the one owner of the words)
+    if (this.placeOf(viewId)?.view?.picture !== undefined) return refuse(pictureSelectionRefusal(viewId));
     const cap = this.probeCapability(viewId);
     if (!cap) {
       // No capability declared → the ASSUMED voice, read from the one helper
@@ -6226,16 +6232,18 @@ class InteractionSessionImpl implements InteractionSession {
 
     const views = [...this.runtime.views.values()].map((view) => {
       const cap = this.probeCapability(view.viewId);
+      const picture = view.picture !== undefined; // a picture makes no selection (`../def/pictures.ts`): an empty voice, said in words
+      const silent = this.silenceOf(cap, picture);
       return {
         viewId: view.viewId,
         actor: view.meta.actor,
         ...(view.meta.label !== undefined ? { label: view.meta.label } : {}),
         ...(view.meta.does !== undefined ? { does: view.meta.does } : {}),
         // the same voice the act door and the offers use — never a second answer to "what can this view emit"
-        selectionKinds: voiceOf(cap).filter((k): k is EmissionKind => k !== ENCODING_KIND),
-        canProbe: cap?.canProbe ?? true,
+        selectionKinds: voiceOf(cap, { picture }).filter((k): k is EmissionKind => k !== ENCODING_KIND),
+        canProbe: !picture && (cap?.canProbe ?? true),
         // OMIT-NEVER-DENY: the library knows a view is outside the grammar, so it SAYS so
-        ...(this.silenceOf(cap) !== undefined ? { silent: this.silenceOf(cap)! } : {}),
+        ...(silent !== undefined ? { silent } : {}),
         mounted: this.adapters.has(view.viewId),
         ...(rowCounts.has(view.viewId) ? { rowCount: rowCounts.get(view.viewId)! } : {}), // rows this chart keeps under the filters that reach it
         // The `reencode` fold (SPEC Q6 8th verb), branch-scoped at the cursor —
