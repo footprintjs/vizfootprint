@@ -53,7 +53,7 @@ describe('an adapter that keeps every law', () => {
     expect(report.ok).toBe(true);
     expect(Object.fromEntries(report.steps.map((step) => [step.step, step.detail]))).toEqual({
       draws: '2 cases drew, and no hook threw (unmount and the timers, frames and microtasks it set included)',
-      callbacks: 'on 2 cases, nothing acted while it was drawn, hovered or unmounted, nor from a timer, frame or microtask it set then, nor from work the check could not tie to a phase, and a click on every element emitted 3 emissions, each of a kind its facts declare',
+      callbacks: 'on 2 cases, nothing acted while it was drawn, hovered or unmounted, nor from a timer, frame or microtask it set then, nor, until the check finished, from work it could not tie to a phase, and a click on every element emitted 3 emissions, each of a kind its facts declare',
       warnings: "on 2 cases, every report was a list of sentences, none went to the console or into its box, and the one case holding a value it cannot draw was said in the frame's list",
       words: 'on 2 cases, its description was words, the same each time, held every word the case asked for, and named its mount',
       facts: 'on 2 cases, its facts were whole and stable, named channels it binds, and claimed the same capabilities without rows',

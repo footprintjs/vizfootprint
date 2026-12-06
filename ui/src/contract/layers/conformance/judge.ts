@@ -151,7 +151,7 @@ const HELD: Readonly<Record<LayerConformanceStepName, (judged: readonly CaseRun[
   callbacks: (judged) => {
     const emitted = emissionsOf(judged);
     const clicks = emitted === 0 ? 'a click on every element emitted nothing' : `a click on every element emitted ${countWords(emitted, 'one emission', 'emissions')}, each of a kind its facts declare`;
-    return `on ${cases(judged.length)}, nothing acted while it was drawn, hovered or unmounted, nor from a timer, frame or microtask it set then, nor from work the check could not tie to a phase, and ${clicks}`;
+    return `on ${cases(judged.length)}, nothing acted while it was drawn, hovered or unmounted, nor from a timer, frame or microtask it set then, nor, until the check finished, from work it could not tie to a phase, and ${clicks}`;
   },
   warnings: (judged) => {
     const undrawable = judged.filter((run) => run.c.cannotDraw === true).length;

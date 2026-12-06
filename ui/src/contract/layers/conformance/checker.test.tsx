@@ -118,7 +118,7 @@ describe('the words count what was judged', () => {
   it('a case of one row, with no next rows, is updated to none, and a click on nothing emits nothing', async () => {
     const report = await checkLayerAdapter(dots(), [{ name: 'one', spec: { kind: 'dot' }, rows: [{ x: 1, y: 1 }], encodings: { x: 'x', y: 'y' } }]);
     expect(report.ok).toBe(true);
-    expect(detailOf(report, 'callbacks')).toBe('on one case, nothing acted while it was drawn, hovered or unmounted, nor from a timer, frame or microtask it set then, nor from work the check could not tie to a phase, and a click on every element emitted nothing');
+    expect(detailOf(report, 'callbacks')).toBe('on one case, nothing acted while it was drawn, hovered or unmounted, nor from a timer, frame or microtask it set then, nor, until the check finished, from work it could not tie to a phase, and a click on every element emitted nothing');
     expect(detailOf(report, 'words')).toBe('on one case, its description was words, the same each time, held every word the case asked for, and named its mount');
   });
 
