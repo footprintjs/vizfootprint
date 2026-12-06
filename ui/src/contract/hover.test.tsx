@@ -30,10 +30,10 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { fireEvent } from '@testing-library/react';
-import { barRenderer, histogramRenderer, layeredRenderer, lineRenderer, scatterRenderer } from './renderers.js';
+import { layeredRenderer } from './renderers.js';
 import { polyfillPointerEvent } from './pointerEvent.coverage.helpers.js';
-import { ENCODINGS, mount, openDashboard, spies, stackState, stateOf, viewRows } from './hover.coverage.helpers.js';
-import type { RenderRow, Renderer } from './types.js';
+import { ENCODINGS, drawn, mount, openDashboard, spies, stackState, stateOf, viewRows, type Kind } from './hover.coverage.helpers.js';
+import type { RenderRow } from './types.js';
 
 polyfillPointerEvent();
 
@@ -41,27 +41,9 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-type Kind = 'scatter' | 'line' | 'bars' | 'hist';
-const RENDERERS: Readonly<Record<Kind, () => Renderer>> = {
-  scatter: () => scatterRenderer(),
-  line: () => lineRenderer({ selectSeries: true, legend: false }),
-  bars: () => barRenderer(),
-  hist: () => histogramRenderer(),
-};
 /** The element that SHOWS each kind's hover, and the element whose name SAYS it. */
 const DRAWN: Readonly<Record<Kind, string>> = { scatter: 'circle.vzf-dot', line: 'circle.vzf-line-dot, path.vzf-line-path', bars: '.vzf-barrect', hist: '.vzf-histbar' };
 const NAMED: Readonly<Record<Kind, string>> = { scatter: 'circle.vzf-dot > title', line: 'circle.vzf-line-dot > title', bars: '.vzf-barrect', hist: '.vzf-hist-hit' };
-
-/** Draw one plain view under a hover, through its factory. */
-async function drawn(kind: Kind, typed: boolean, hover: readonly string[] | null, rowsOf?: (rows: readonly RenderRow[]) => readonly RenderRow[]) {
-  const { session } = await openDashboard(typed);
-  const rows = (await viewRows(session))[kind];
-  const callbacks = spies();
-  const view = mount(RENDERERS[kind](), kind, callbacks);
-  const paint = (keys: readonly string[] | null): void => view.mounted.update(stateOf(kind, rowsOf ? rowsOf(rows) : rows, ENCODINGS[kind], keys));
-  paint(hover);
-  return { ...view, callbacks, paint };
-}
 
 /** What each drawn mark shows: its `data-hovered` (or `-`), in document order. */
 const shown = (el: HTMLElement, kind: Kind): string[] => [...el.querySelectorAll(DRAWN[kind])].map((m) => `${m.tagName}:${m.getAttribute('data-hovered') ?? '-'}`);

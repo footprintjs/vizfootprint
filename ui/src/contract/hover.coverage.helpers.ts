@@ -24,6 +24,7 @@ import { buildDashboard } from 'vizfootprint/agent';
 import { equalWidthBins } from 'vizfootprint/data';
 import { createSessionView, frameFor, layerRowsFor, sessionSource } from '../adapter/index.js';
 import { layerAddress } from './index.js';
+import { barRenderer, histogramRenderer, lineRenderer, scatterRenderer } from './renderers.js';
 import { RENDERER_PROTOCOL_VERSION, type MountedRenderer, type RenderLayer, type RenderRow, type RenderState, type Renderer, type RendererCallbacks, type ResolvedChannel } from './types.js';
 import { emptySelection } from './selection.js';
 
@@ -126,3 +127,22 @@ export const ENCODINGS = {
   bars: { category: 'region' },
   hist: { x: 't' },
 } as const;
+
+export type Kind = 'scatter' | 'line' | 'bars' | 'hist';
+export const RENDERERS: Readonly<Record<Kind, () => Renderer>> = {
+  scatter: () => scatterRenderer(),
+  line: () => lineRenderer({ selectSeries: true, legend: false }),
+  bars: () => barRenderer(),
+  hist: () => histogramRenderer(),
+};
+
+/** Draw one plain view under a hover, through its factory. */
+export async function drawn(kind: Kind, typed: boolean, hover: readonly string[] | null, rowsOf?: (rows: readonly RenderRow[]) => readonly RenderRow[]) {
+  const { session } = await openDashboard(typed);
+  const rows = (await viewRows(session))[kind];
+  const callbacks = spies();
+  const view = mount(RENDERERS[kind](), kind, callbacks);
+  const paint = (keys: readonly string[] | null): void => view.mounted.update(stateOf(kind, rowsOf ? rowsOf(rows) : rows, ENCODINGS[kind], keys));
+  paint(hover);
+  return { ...view, callbacks, paint };
+}
