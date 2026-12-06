@@ -116,7 +116,7 @@ whatFits({ columns: nodes, chartKind: 'network', channels: ['x', 'y'] })['x'];
 
 ```ts
 const described = describeTable(csv);                     // vizfootprint/data
-const columns = described.columns.map((c) => ({ name: c.name, type: c.type, ...declaredBy(person, c.name) }));
+const columns = described.columns.map((c) => ({ name: c.name, type: c.type, cardinality: c.cardinality, ...declaredBy(person, c.name) }));
 
 whatFits({ columns, absence: { field: 'report_state', states: [...] }, chartKind: 'line', channels: ['x', 'y'] })['y'];
 // [ { field: 'cases', ok: true }, { field: 'ytd', ok: true },
@@ -153,17 +153,31 @@ Two things are shapes, not strategies: a facet is declared on the column (a per-
 
 | # | rule | speaks about | names | and says |
 |---|---|---|---|---|
-| 1 | `date-on-an-axis` | `x`, `y` | a `date` column | *"week" is a date and x is an ordered axis — time is the thing an axis reads best* |
-| 2 | `measure-on-a-magnitude` | any magnitude channel | role `measure` | *"cases" is a declared measure, and y carries a magnitude* |
-| 3 | `named-for-the-channel` | every channel | a name in the channel's own vocabulary (`CHANNEL_NAMES`) | *"jurisdiction" is named for the region channel — somebody called it that…* |
-| 4 | `an-order-on-an-axis` | `x`, `y` | a `continuous` column | *"sales" is continuous — it carries an order of its own, and x is an ordered axis; a category has no order to read along one* |
-| 5 | `dimension-on-a-category` | any category channel | role `dimension` | *"disease" is a declared dimension, and color carries a category* |
+| 2 | `date-on-an-axis` | `x`, `y` | a `date` column | *"week" is a date and x is an ordered axis — time is the thing an axis reads best* |
+| 3 | `measure-on-a-magnitude` | any magnitude channel | role `measure` | *"cases" is a declared measure, and y carries a magnitude* |
+| 4 | `named-for-the-channel` | every channel | a name in the channel's own vocabulary (`CHANNEL_NAMES`) | *"jurisdiction" is named for the region channel — somebody called it that…* |
+| 5 | `an-order-on-an-axis` | `x`, `y` | a `continuous` column | *"sales" is continuous — it carries an order of its own, and x is an ordered axis; a category has no order to read along one* |
+| 6 | `dimension-on-a-category` | any category channel | role `dimension` | *"disease" is a declared dimension, and color carries a category* |
 | — | *the default* | — | everything else | *no rule in this policy names "report_state" for color — it is offered among the columns no rule names, in the order the table lists them* |
-| 6 | `an-identifier-last` | every channel | role `identifier` | *"jurisdiction" is a declared identifier, and one mark per row is a list rather than a chart…* |
+| 1 | `one-value-last` | every channel | a column of ONE value (`cardinality` 1) | *every row of "spread" that holds a value holds the same one, so a chart of it shows no difference — it is offered after every column a rule prefers and every column no rule names* |
+| 7 | `an-identifier-last` | every channel | role `identifier` | *"jurisdiction" is a declared identifier, and one mark per row is a list rather than a chart…* |
 
-**First match wins, and a rule either PREFERS a column or DEMOTES it** — both stated against the same middle, the columns no rule named at all. That is why the default sits between rules 5 and 6 in the table above: a rule's POSITION says who speaks first, and `place` says which side of the unnamed columns it speaks from. `placeIn(facet, channel)` returns the band as a number (negative preferred, `0` the default, positive demoted) beside the rule's id and its sentence.
+**First match wins, and a rule either PREFERS a column or DEMOTES it** — both stated against the same middle, the columns no rule named at all. That is why the default sits between rules 6 and 1 in the table above: a rule's POSITION says who speaks first, and `place` says which side of the unnamed columns it speaks from. `placeIn(facet, channel)` returns the band as a number (negative preferred, `0` the default, positive demoted) beside the rule's id and its sentence.
 
-Three consequences worth knowing. **Rule 3 reads a name, and where it sits took an argument**: below what the data and the declarations say about a column's type and its measure role, above "a dimension on a category", because nearly every discrete column is a dimension and `jurisdiction` is the more specific evidence about a map's geography. Order it the other way and an NNDSS map is offered `disease` for its region. **Rule 4 exists because a line's x takes a category** (the door and the frame renderer agreed on the band line): membership widened, so the order had to say where a category sits on an axis — without it a bare `region + sales` table is offered a line over the region *first*, on the table's order alone. It is a preference for the ordered column and never a demotion of the category (a bar's x is made of categories, and "offered after" would be false there), which is why `proposeCharts` offers that table its bar first and the line over the category last. And **a preference always beats a demotion**, which is what lets `jurisdiction` be a map's region while still being offered last on a hue.
+**Rule 1 speaks first because a column that cannot vary must not be lifted by a rule about its type.** A spread that is 0.0 in every row is a continuous number, so rule 5 would name it and offer it among the first on any axis; a declared measure of one value would be named by rule 3. First match wins, so a demotion placed after those rules would never reach the column it is about. Speaking first, it holds the column behind every preferred column and every column no rule names, on every channel. A demotion's rank still follows its position, so on a channel where a declared identifier is demoted too (a colour, say) the identifier sits after it: both are demoted, and they say why in their own sentences.
+
+It reads a COUNT, `ColumnFacet.cardinality`: how many distinct values the column holds, **not counting a missing cell** (null, undefined, an empty CSV cell — pandas' `nunique()` rule). A spread of 0.0 with a few empty cells is still one value, because the empty cells draw nothing and the rows that draw show no difference. A column with no value at all (`cardinality` 0) is not demoted: "every row holds the same value" would be false of it. The count is a fact the DATA gives, never a declaration: `describeTable` reports it per column (`cardinality`, absent once its distinct count stopped at the cap), a `FitColumn` carries it, and `resolveFacets` copies it from the column's reading onto the facet. A column nobody counted has none, and the rule says nothing about it — no built-in provider counts values yet, so a dashboard's own facets are ranked as before.
+
+```ts
+const columns = describeTable('pair,dG,spread\nA,-3.2,0.0\nB,-1.15,0.0\nC,0.4,\n').columns
+  .map((c) => ({ name: c.name, type: c.type, cardinality: c.cardinality }));
+whatFits({ columns, chartKind: 'line', channels: ['x', 'y'], ports: { recommender: policyRecommender() } })['y'];
+// dG, then spread — with the sentence above; without the count, rule 5 would have named both
+```
+
+A host's OWN marks stay the host's rule. A column the host tags as a placeholder is not something this library can know, so it ships no such tag; the host passes it as its own policy data — `policyRecommender([{ id: 'a-placeholder-last', when: (f) => mine.has(f.field), place: 'last', because: '…' }, ...RANKING_POLICY])` — and the rule and its sentence are the host's (`oneValue.test.ts` shows one).
+
+Three consequences worth knowing. **Rule 4 reads a name, and where it sits took an argument**: below what the data and the declarations say about a column's type and its measure role, above "a dimension on a category", because nearly every discrete column is a dimension and `jurisdiction` is the more specific evidence about a map's geography. Order it the other way and an NNDSS map is offered `disease` for its region. **Rule 5 exists because a line's x takes a category** (the door and the frame renderer agreed on the band line): membership widened, so the order had to say where a category sits on an axis — without it a bare `region + sales` table is offered a line over the region *first*, on the table's order alone. It is a preference for the ordered column and never a demotion of the category (a bar's x is made of categories, and "offered after" would be false there), which is why `proposeCharts` offers that table its bar first and the line over the category last. And **a preference beats the identifier demotion** (it sits below every preference), which is what lets `jurisdiction` be a map's region while still being offered last on a hue; only a column of one value is demoted ahead of every preference, for the reason above.
 
 Over an NNDSS-shaped table — `jurisdiction` (identifier), `disease` (dimension), `week` (date), `cases` and `ytd` (measures), `report_state` (the absence column):
 

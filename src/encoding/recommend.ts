@@ -90,13 +90,31 @@ export const CHANNEL_NAMES: Readonly<Record<string, ReadonlySet<string>>> = Obje
 export const DEFAULT_RANKING_REASON = 'no rule in this policy names "{column}" for {channel} — it is offered among the columns no rule names, in the order the table lists them';
 
 /**
- * THE POLICY THIS LIBRARY SHIPS — six rules, in the order they speak.
+ * THE POLICY THIS LIBRARY SHIPS — seven rules, in the order they speak.
  *
- * Five are facts about facets and the third is a fact about spelling; where
- * that one sits is argued at {@link CHANNEL_NAMES}. Preferences first, then the
- * demotion: a rule that PREFERS a column always beats a rule that would have
- * demoted it, which is what makes "`jurisdiction` is what a map's region is"
- * survive "an identifier is a list rather than a chart".
+ * Six are facts about facets and the fourth is a fact about spelling; where
+ * that one sits is argued at {@link CHANNEL_NAMES}. One demotion first, then
+ * the preferences, then the other demotion: a rule that PREFERS a column beats
+ * the identifier rule that would have demoted it, which is what makes
+ * "`jurisdiction` is what a map's region is" survive "an identifier is a list
+ * rather than a chart".
+ *
+ * WHY the first rule speaks before every preference (`one-value-last`): a
+ * column whose every value is the same — a spread that is 0.0 in every row —
+ * is a number, and continuous, so `an-order-on-an-axis` (or a declared
+ * measure's rule) would name it first and offer it AHEAD of the columns that
+ * vary. First match wins, so a demotion placed after those preferences would
+ * never be reached for the very column it is about. Speaking first, it holds
+ * the column below every preferred column and every column no rule names, on
+ * every channel. A demotion's rank still follows its position, so on a channel
+ * that admits a declared identifier the identifier sits after it — both are
+ * demoted, and only the identifier's sentence says "after every column that
+ * names something shared". It reads a COUNT the data gave
+ * (`ColumnFacet.cardinality`, which never counts a missing cell); a facet
+ * nobody counted carries none, and the rule says nothing about it — the plane
+ * ranks on evidence, never on ignorance. Exactly one, not "at most one": a
+ * column with no value at all is not a column whose rows hold the same value,
+ * and the sentence would be false of it.
  *
  * WHY the fourth rule exists (`an-order-on-an-axis`): a line's x takes a
  * category since the door and the frame renderer agreed on the band line
@@ -118,6 +136,12 @@ export const DEFAULT_RANKING_REASON = 'no rule in this policy names "{column}" f
  * data, so all three are the same act.
  */
 export const RANKING_POLICY: readonly RankingRule[] = Object.freeze([
+  {
+    id: 'one-value-last',
+    when: (facet) => facet.cardinality === 1,
+    place: 'last',
+    because: 'every row of "{column}" that holds a value holds the same one, so a chart of it shows no difference — it is offered after every column a rule prefers and every column no rule names',
+  },
   {
     id: 'date-on-an-axis',
     channels: ['x', 'y'],

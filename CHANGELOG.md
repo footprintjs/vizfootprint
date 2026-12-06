@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The default ranking policy (`RANKING_POLICY`) offers a column whose every value is the same last on every channel, behind every preferred column and every column no rule names, with its own sentence. Missing cells do not count as a value. It reads a new fact, `cardinality` (distinct non-missing values): `describeTable` reports it, a `FitColumn` carries it, and the column facet copies it. A column nobody counted ranks as before. This changes the default ORDER only: which columns fit, and every refusal sentence, are unchanged, and no API was removed. `placeIn` now returns rank `7` rather than `6` for a declared identifier, because the identifier rule is one place further down the list; identifiers are still offered last.
+
 ## 4.9.0 — 2026-12-05
 
 - A host can set `brushAxis` to `y` on a scatter chart or point layer to select a numeric interval on its vertical axis. The default brush still selects on x.
