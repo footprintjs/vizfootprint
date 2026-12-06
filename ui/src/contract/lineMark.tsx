@@ -61,7 +61,7 @@ export function lineMark(d: MarkDraw, options: LineRendererOptions, input?: Retu
       dateField={dateField}
       valueField={valueField}
       selection={d.selection}
-      hover={hoverPort(d.hover, d.callbacks.hover)}
+      hover={hoverPort(d.hover, d.callbacks.hover, d.hoverPartly)}
       colorOf={options.colorOf}
       width={d.width}
       height={d.height}

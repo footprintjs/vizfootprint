@@ -29,6 +29,7 @@ import type { JSX } from 'react';
 import { readLinks, resolveLinks } from 'vizfootprint/prose';
 import type { MentionWorld, ProseRef, TypedText } from 'vizfootprint/prose';
 import type { NoteView, ProseRefView, ProseStatusView } from '../adapter/types.js';
+import type { PhraseLinking } from '../linkedPhrases/savedRows.js';
 import { ProseText } from '../panels/ProseText.js';
 import type { Linkable } from './linkables.js';
 import { followMarks, openDraft, refsToSave } from './linkMarks.js';
@@ -72,6 +73,12 @@ export interface NoteCellProps {
   readonly describeCommit?: (commitId: string) => string | undefined;
   /** The one ref the note's words point at, on each change (pointer, else focus, else `null` — `ProseText`'s rule). Never an act — the cursor does not move. */
   readonly onPoint?: (ref: ProseRefView | null) => void;
+  /**
+   * Link the note's phrases to the charts, both ways (`../linkedPhrases`): pointing at (or focusing) a phrase that cites
+   * a saved selection lights its rows on the dashboard's hover, and the hover marks every phrase holding any of them.
+   * Never an act. Absent = the words link by click only, as before.
+   */
+  readonly linking?: PhraseLinking;
   /** Present mode: the words stay, the doors close. */
   readonly readOnly?: boolean;
   readonly className?: string;
@@ -104,7 +111,7 @@ function lastReads(): (typed: string) => TypedText {
   };
 }
 
-export function NoteCell({ note, world, linkables, tables, by, onDescribe, fresh = false, onDiscard, onSeek, onBookmark, onSaved, describeCommit, onPoint, readOnly = false, className }: NoteCellProps): JSX.Element {
+export function NoteCell({ note, world, linkables, tables, by, onDescribe, fresh = false, onDiscard, onSeek, onBookmark, onSaved, describeCommit, onPoint, linking, readOnly = false, className }: NoteCellProps): JSX.Element {
   const title = note.prose.find((p) => p.slot === 'title');
   const caption = note.prose.find((p) => p.slot === 'caption');
   const [editing, setEditing] = useState(fresh);
@@ -241,7 +248,7 @@ export function NoteCell({ note, world, linkables, tables, by, onDescribe, fresh
           {caption !== undefined ? (
             <div className={`vzf-note-body${caption.status === 'stale' ? ' vzf-note-stale' : ''}`}>
               {/* the light marks a model writes (**bold**, `code`) are formatting here too — a reply added to the dashboard reads the way it read in the panel */}
-              <ProseText markdown text={caption.text} refs={caption.refs} describeCommit={describeCommit} onSeek={onSeek} onBookmark={onBookmark} onSaved={onSaved} onPoint={onPoint} />
+              <ProseText markdown text={caption.text} refs={caption.refs} describeCommit={describeCommit} onSeek={onSeek} onBookmark={onBookmark} onSaved={onSaved} onPoint={onPoint} linking={linking} />
             </div>
           ) : (
             <div className="vzf-note-body vzf-soft">(no words yet)</div>

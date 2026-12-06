@@ -23,6 +23,8 @@ export interface MarkDraw {
    * row ids (`../charts/hover`). Drawn as decoration only; it never changes what a mark emits.
    */
   readonly hover: readonly string[] | null;
+  /** The ids hovered only in part (`RenderState.hoverPartly`, protocol 2.2): drawn `some`. Absent = none. */
+  readonly hoverPartly?: readonly string[] | null;
   /** Whose voice a gesture on this mark is — the view's, or the layer's own bundle (the 1.2 law). */
   readonly callbacks: RendererCallbacks;
   /** The frame's scales, or `{}` for a mark on its own extents (which is byte-identical to the chart before frames existed). */

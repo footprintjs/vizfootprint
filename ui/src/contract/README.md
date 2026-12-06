@@ -1552,7 +1552,7 @@ structural no-commit check over `bind.ts`).
    `scale` or `domain`) — all optional or unseen by a reader that matches
    `scale` before it reads `domain`, so every one of them stayed a minor. A
    renderer that falls through to "the remaining kind" and then reads `domain`
-   must add that check for 1.12. Protocol 2.0 adds the outgoing arrangement request and requires the renderer and host to speak the new major. 2.1 adds `RenderState.notes`, the view's declared notes as the overview serves them (`ViewView.notes`), passed on as they are the way `layers` is; `layeredRenderer` draws them (`layers/notes/README.md`). Optional and absent on a view that declares none, so it stays a minor.
+   must add that check for 1.12. Protocol 2.0 adds the outgoing arrangement request and requires the renderer and host to speak the new major. 2.1 adds `RenderState.notes`, the view's declared notes as the overview serves them (`ViewView.notes`), passed on as they are the way `layers` is; `layeredRenderer` draws them (`layers/notes/README.md`). Optional and absent on a view that declares none, so it stays a minor. 2.2 adds `RenderState.hoverPartly`, the hovered row ids that are hovered only in part (a row standing for more rows than the hover holds, such as an aggregate's group a cited selection holds some of); `hover` lists only the whole ids, so a 2.1 renderer that ignores it draws those rows unhovered, never as wholly hovered. The first-party renderers read it through the hover owner (`hoverPort`) and draw the mark `some`. A host fills both with `renderHoverOn(hover, table)`. Optional, so it stays a minor.
 
 ## One more habit: the derivation helpers ship in a set
 

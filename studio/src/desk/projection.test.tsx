@@ -13,7 +13,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
 import { buildDashboard, layerAddress } from 'vizfootprint/def';
-import { createSessionView, sessionSource } from 'vizfootprint-ui';
+import { createDashboardHover, createSessionView, sessionSource } from 'vizfootprint-ui';
 import type { FitView } from 'vizfootprint-ui';
 import { useDeskProjection } from './projection.js';
 import type { DeskProjection } from './types.js';
@@ -57,7 +57,7 @@ async function projectionOf(): Promise<DeskProjection> {
   });
   let desk: DeskProjection | undefined;
   function Probe(): null {
-    desk = useDeskProjection({ view, state: view.getState(), readOnly: true, acts: { openAside: () => undefined, editChart: () => undefined } }).desk;
+    desk = useDeskProjection({ view, state: view.getState(), readOnly: true, acts: { openAside: () => undefined, editChart: () => undefined }, hover: createDashboardHover() }).desk;
     return null;
   }
   await act(async () => {
