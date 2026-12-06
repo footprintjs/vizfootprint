@@ -30,8 +30,8 @@ export function lineData(d: Pick<MarkDraw, 'rows' | 'encodings' | 'domain'>, sca
     return onNumber(v) ? { at: lineNumberOf(v) } : { date: String(v), cell: v };
   };
   const data = d.rows.map((r) => {
-    const id = rowIdOf(r[idField]);
-    const point = { ...xOf(r), value: num(r[valueField]), ...(id === undefined ? {} : { rowIds: [id] }) };
+    // one row, listed even when it has no id: a row with none still counts, so its point is never "all hovered"
+    const point = { ...xOf(r), value: num(r[valueField]), rowIds: [rowIdOf(r[idField])] };
     if (seriesField === undefined) return { ...point, series: undefined };
     const cell = r[seriesField];
     return { ...point, series: String(cell), seriesValue: cell };

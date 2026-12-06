@@ -9,7 +9,7 @@
  * | case                                                   | today (4.9.0)                       | after                                                                                   |
  * |--------------------------------------------------------|-------------------------------------|-----------------------------------------------------------------------------------------|
  * | scatter · inbound · a point's row hovered              | nothing drawn                       | that point wears `vzf-hovered`, `data-hovered="all"`; its title ends `· hovered`        |
- * | line · inbound · one of a dot's two rows               | nothing drawn                       | the dot: `some`, `· 1 of 2 rows hovered`; its series' path widened (`some`)             |
+ * | line · inbound · one of a dot's two rows               | nothing drawn                       | the dot: `some`, `· 1 of 2 rows hovered`; its path widened and long-dashed (`some`)      |
  * | line · inbound · every row of a series                 | nothing drawn                       | every dot of it and its path: `all`; the other series untouched                         |
  * | bar · inbound · one of a bar's three rows (partial)    | nothing drawn                       | `some` (dashed outline), name `… — 1 of 3 rows hovered`                                 |
  * | bar · inbound · all three rows                         | nothing drawn                       | `all`, name `… — all 3 rows hovered`; a one-row bar says `hovered`                      |
@@ -27,6 +27,11 @@
  * | box plot, heatmap, table, map, network                 | silent                              | unchanged (the second job)                                                              |
  *
  * Every case runs on untyped inline rows and on rows with declared column types.
+ * The review's cases have their own files: counting in ROWS (a row with no id,
+ * a shared id, a bin that lists fewer ids than it counts, a partly hovered path,
+ * 1 versus '1') in `hover.rows.test.tsx`; no hover left standing (a mark gone on
+ * update, unmount), a touch tap's focus, and a leave while another mark has
+ * focus in `hover.voice.test.tsx`.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { fireEvent } from '@testing-library/react';
@@ -98,7 +103,7 @@ describe.each([
   });
 
   it.each(['scatter', 'line', 'bars', 'hist'] as const)('%s: a hovered mark moves and resizes nothing', async (kind) => {
-    const geometry = (el: HTMLElement): string[] => [...el.querySelectorAll('svg *')].map((m) => ['x', 'y', 'width', 'height', 'cx', 'cy', 'r', 'd'].map((a) => m.getAttribute(a)).join(','));
+    const geometry = (el: HTMLElement): string[] => [...el.querySelectorAll('svg *:not(title)')].map((m) => ['x', 'y', 'width', 'height', 'cx', 'cy', 'r', 'd'].map((a) => m.getAttribute(a)).join(','));
     const { el, paint } = await drawn(kind, typed, null);
     const before = geometry(el);
     paint(['r1', 'r2', 'r3', 'r4', 'r5', 'r6']);

@@ -58,7 +58,7 @@ import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { ShareMark, countWords, highlightedParts, shareCover } from './share/index.js';
 import { EncodingPicker } from './EncodingPicker.js';
-import { hoverAttrs, hoverClass, hoverHandlers, hoverWords, markHover, type HoverPort } from './hover/index.js';
+import { hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort } from './hover/index.js';
 
 export type { HistogramBinDatum } from './histogramBins.js';
 
@@ -240,6 +240,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   });
 
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);
+  const voice = useHoverVoice(props.hover);
 
   // edge ticks, thinned by the pixels actually available (a narrow cockpit
   // cell fits 2-3 labels, a wide one all of them). The LAST edge always shows;
@@ -283,11 +284,11 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
           const range = `${edgeLabel(g.x0)}–${edgeLabel(g.x1)}`;
           const { share, label: shareLabel } = hl.parts[i]!;
           // the bin's rows under the host's hover (`./hover`, the one rule): the outline, the words, and its voice
-          const hovered = markHover(props.hover, g.rowIds);
+          const hovered = markHover(props.hover, g.rowIds, g.count);
           const hoverSaid = hoverWords(hovered);
           const said = countWords(share, g.count, countLabel);
           return (
-            <g key={`${g.x0}`} {...hoverHandlers(props.hover, hovered)}>
+            <g key={`${g.x0}`} {...voice.both(hovered)}>
               {/* the highlighted part, UNDER the bar: the bar then wears no fill and keeps its selection outline on top */}
               <ShareMark share={share} x={px0 + 1} y={barY} width={Math.max(1, px1 - px0 - 2)} height={h} colour="var(--vzf-brand)" partColour={props.highlightColor} />
               <rect

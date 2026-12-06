@@ -75,7 +75,7 @@ import {
 } from './types.js';
 import { frameDomains, firstScaleTakenRefusal, mayTakeFirstScale, drawsIntervalBrush, drawsZeroGuide, intervalGestureRefusal, zeroGuideKindRefusal, logOnExtentRefusal, boundsFitACount, countBoundsRefusal as countBoundsSentence, histogramCountLogRefusal, countOffAxisRefusal as countOffAxisSentence, scaleKindOf, needsANumberRefusal, type ResolvedChannel } from 'vizfootprint/def';
 import { boundField } from '../charts/binding.js';
-import { distinctIds, hoverPort, rowIdOf } from '../charts/hover/index.js';
+import { hoverPort, rowIdOf } from '../charts/hover/index.js';
 import type { MarkDraw } from './markDraw.js';
 import { num, edge } from './rowValues.js';
 import { barMark, type BarRendererOptions } from './barMark.js';
@@ -250,7 +250,7 @@ function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Element {
     category: color !== undefined ? String(r[color]) : undefined,
     row: r,
     // the row's own id, never the index fallback above: an index is no row id a host holds (`../charts/hover`)
-    rowIds: distinctIds([rowIdOf(r[idField])]),
+    rowIds: [rowIdOf(r[idField])],
   }));
   return (
     <VizScatter

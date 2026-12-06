@@ -155,7 +155,7 @@ import { announce } from '../primitives/announce.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { EncodingPicker } from './EncodingPicker.js';
-import { distinctIds, focusHover, hoverAttrs, hoverClass, hoverWords, markHover, pointerHover, type HoverPort, type HoverRows } from './hover/index.js';
+import { hoverAttrs, hoverClass, hoverWords, markHover, namedWithHover, useHoverVoice, type HoverPort, type HoverRows } from './hover/index.js';
 import { lineCompat } from './lineCompat.js';
 export { lineCompat } from './lineCompat.js';
 import { lineDateOrder, dateOrderNote, dateOrderLayout, DateOrderNotes, DateOrderRefusal, type DateOrderReading } from '../dateOrder/index.js';
@@ -439,8 +439,8 @@ interface XPosition {
 interface SeriesPoint extends XPosition {
   readonly mean: number;
   readonly n: number;
-  /** The row ids of the rows this mean is taken over (`./hover`). */
-  readonly ids: readonly string[];
+  /** The rows this mean is taken over, one entry per row that listed its id (`./hover`); `n` counts them all. */
+  readonly ids: readonly (string | undefined)[];
 }
 
 interface SeriesGeom {
@@ -462,8 +462,8 @@ function bandOf(given: readonly string[] | undefined, data: readonly LinePoint[]
 }
 
 /** Sum and count per (series, x key), series and keys both in first-seen order. */
-function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<string, { sum: number; n: number; ids: string[] }>> {
-  const bySeries = new Map<string | undefined, Map<string, { sum: number; n: number; ids: string[] }>>();
+function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<string, { sum: number; n: number; ids: (string | undefined)[] }>> {
+  const bySeries = new Map<string | undefined, Map<string, { sum: number; n: number; ids: (string | undefined)[] }>>();
   for (const p of data) {
     let buckets = bySeries.get(p.series);
     if (!buckets) {
@@ -732,6 +732,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // With no `selection` it is the empty keep-set, so `markClass` returns '' and a run is untouched.
   const seriesField = props.selectSeries ? encoding.color : undefined;
   const controls = useSeriesControls(seriesField, data, props.selection, onEmit);
+  const voice = useHoverVoice(props.hover);
   const frameLegend = useContext(FrameLegendActions);
   const inlineActions = props.selectSeries && names.length > 0 ? controls.legendActions(names) : undefined;
   const keyActions = frameLegend ?? inlineActions;
@@ -935,24 +936,25 @@ export function VizLine(props: VizLineProps): JSX.Element {
           const paths = runs.filter(run => run.length > 1);
           const markers = markerPoints(props.dots, s.points, runs);
           // the series' rows as it draws them, under the host's hover (`./hover`, the one rule)
-          const line = markHover(props.hover, distinctIds(s.points.flatMap((p) => p.ids)));
+          const line = markHover(props.hover, s.points.flatMap((p) => p.ids), s.points.reduce((n, p) => n + p.n, 0));
+          const lineSaid = hoverWords(line);
           return (
-            <g key={s.name ?? '__single__'} className="vzf-line-series" {...controls.group(s.name, paths.length > 0 || markers.length > 0, keyActions)} {...focusHover(props.hover, line)}>
+            <g key={s.name ?? '__single__'} className="vzf-line-series" {...namedWithHover(controls.group(s.name, paths.length > 0 || markers.length > 0, keyActions), line)} {...voice.focus(line)}>
               {paths.map((segment) => (
                   <path
                     key={`seg${segment[0]!.key}`}
                     className={`vzf-line-path${hoverClass(line)}`}
                     {...hoverAttrs(line)}
-                    {...pointerHover(props.hover, line)}
+                    {...voice.pointer(line)}
                     d={segment.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.at)},${y(p.mean)}`).join(' ')}
                     stroke={seriesColor(s.name)}
-                  />
+                  >{lineSaid === undefined ? null : <title>{`${s.name ?? yLabel} · ${lineSaid}`}</title>}</path>
                 ))}
               {markers.map((p) => {
-                const dot = markHover(props.hover, p.ids);
+                const dot = markHover(props.hover, p.ids, p.n);
                 const said = hoverWords(dot);
                 return (
-                  <circle key={p.key} className={`vzf-line-dot${outlineOf(p)}${hoverClass(dot)}`} {...hoverAttrs(dot)} {...pointerHover(props.hover, dot)} cx={xOf(p.at)} cy={y(p.mean)} r={3.5} fill={seriesColor(s.name)}>
+                  <circle key={p.key} className={`vzf-line-dot${outlineOf(p)}${hoverClass(dot)}`} {...hoverAttrs(dot)} {...voice.pointer(dot)} cx={xOf(p.at)} cy={y(p.mean)} r={3.5} fill={seriesColor(s.name)}>
                     <title>{`${nameOf(p.key)}${s.name ? ' · ' + s.name : ''} · mean ${yLabel} ${Math.round(p.mean * 100) / 100} (${p.n} row${p.n === 1 ? '' : 's'})${said === undefined ? '' : ' · ' + said}`}</title>
                   </circle>
                 );

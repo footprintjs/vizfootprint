@@ -40,7 +40,7 @@ import { useBrightPredicate, dimClass } from '../primitives/useSelection.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { EncodingPicker } from './EncodingPicker.js';
-import { hoverAttrs, hoverClass, hoverWords, markHover, pointerHover, type HoverPort, type HoverRows } from './hover/index.js';
+import { hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort, type HoverRows } from './hover/index.js';
 
 export interface ScatterDatum extends HoverRows {
   readonly id: string;
@@ -178,6 +178,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
 
   // the self-excluded crossfilter fold — recomputed only when the selection changes
   const keep = useBrightPredicate(selection);
+  const voice = useHoverVoice(props.hover);
 
   // which curve each axis is drawn on — `scaleFor` is the ONE owner of the answer (../primitives/scales.ts)
   const xKind = props.domain?.transform?.x;
@@ -335,7 +336,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
               key={d.id}
               className={`vzf-dot${dimClass(kept)}${hoverClass(hovered)}`}
               {...hoverAttrs(hovered)}
-              {...pointerHover(props.hover, hovered)}
+              {...voice.pointer(hovered)}
               role={name === undefined ? undefined : 'img'}
               aria-label={name}
               cx={x(d.x)}

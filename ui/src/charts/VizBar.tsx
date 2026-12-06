@@ -43,7 +43,7 @@ import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { ShareMark, countWords, highlightedParts, shareCover, shareTip } from './share/index.js';
 import { EncodingPicker } from './EncodingPicker.js';
-import { hoverAttrs, hoverClass, hoverHandlers, hoverWords, markHover } from './hover/index.js';
+import { hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice } from './hover/index.js';
 import type { VizBarProps } from './barProps.js';
 
 export type { BarDatum, VizBarProps } from './barProps.js';
@@ -93,6 +93,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // its x over the whole plot (a bar's own height is not the hit target; touch works through capture).
   const run = useRef<{ start: string; end: string } | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const voice = useHoverVoice(props.hover);
 
   // the frame's ceiling when a frame gave one (never below 1, so a band always has height), this chart's own
   // maximum otherwise. Through `countSpan` (zero up to the ceiling, never below one; `domainOr` inside it holds the guard): a ceiling that is
@@ -260,11 +261,11 @@ export function VizBar(props: VizBarProps): JSX.Element {
           const { share, label: shareLabel } = hl.parts[i]!;
           const colour = colorOf ? colorOf(category) : markInk;
           // the bar's rows under the host's hover (`./hover`, the one rule): the outline, the words, and its voice
-          const hovered = markHover(props.hover, d?.rowIds);
+          const hovered = markHover(props.hover, d?.rowIds, d?.count);
           const said = hoverWords(hovered);
           const tip = `click to select ${category}${shareTip(share)}${said === undefined ? '' : ` · ${said}`}`;
           return (
-            <g key={category} {...hoverHandlers(props.hover, hovered)}>
+            <g key={category} {...voice.both(hovered)}>
               {/* THE POINTER TARGET — transparent, over the mark's whole slot column, and UNDER the marks
                   so the drawn bar keeps its own hover and its own tooltip (and a browser driver's click on
                   the bar is never intercepted by a sibling it cannot see). It carries the same two gestures

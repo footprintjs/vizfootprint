@@ -1095,7 +1095,9 @@
    Solid when every row of the mark is hovered, dashed when only some are — a bar with two of its
    fourteen rows hovered must not look like one with all fourteen. No transition, so there is no
    motion for a reduced-motion reader to be spared. A line's PATH is widened instead: an outline
-   round a path is a box round the whole series. */
+   round a path is a box round the whole series. A path with only some of its rows hovered is widened
+   AND broken into long dashes — the same "dashed is some" rule, kept apart from an excluded series'
+   short 3 2 dashes by its width and its dash length. */
 :where(.vzf) .vzf-hovered {
   outline: 2px solid var(--vzf-ink);
   outline-offset: 2px;
@@ -1106,6 +1108,9 @@
 :where(.vzf) .vzf-line-path.vzf-hovered {
   outline: none;
   stroke-width: 3.5;
+}
+:where(.vzf) .vzf-line-path.vzf-hovered[data-hovered='some'] {
+  stroke-dasharray: 10 4;
 }
 
 /* ── VizMap (choropleth) ───────────────────────────────────── */

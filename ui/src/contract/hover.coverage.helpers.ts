@@ -136,13 +136,13 @@ export const RENDERERS: Readonly<Record<Kind, () => Renderer>> = {
   hist: () => histogramRenderer(),
 };
 
-/** Draw one plain view under a hover, through its factory. */
+/** Draw one plain view under a hover, through its factory, over the session's rows (`rowsOf` edits them first). */
 export async function drawn(kind: Kind, typed: boolean, hover: readonly string[] | null, rowsOf?: (rows: readonly RenderRow[]) => readonly RenderRow[]) {
   const { session } = await openDashboard(typed);
   const rows = (await viewRows(session))[kind];
   const callbacks = spies();
   const view = mount(RENDERERS[kind](), kind, callbacks);
-  const paint = (keys: readonly string[] | null): void => view.mounted.update(stateOf(kind, rowsOf ? rowsOf(rows) : rows, ENCODINGS[kind], keys));
+  const paint = (keys: readonly string[] | null, edit = rowsOf): void => view.mounted.update(stateOf(kind, edit ? edit(rows) : rows, ENCODINGS[kind], keys));
   paint(hover);
   return { ...view, callbacks, paint };
 }
