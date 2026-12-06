@@ -1286,6 +1286,18 @@
   cursor: pointer;
 }
 
+/* ── the picture panel (`contract/image`): its caption, one paragraph per line ── */
+:where(.vzf) .vzf-picture-caption {
+  padding-top: var(--vzf-space-1);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--vzf-ink-soft);
+}
+:where(.vzf) .vzf-picture-version,
+:where(.vzf) .vzf-picture-moved {
+  font-size: 11px;
+}
+
 /* ── VizTable (sortable rows) ──────────────────────────────── */
 :where(.vzf) .vzf-table-frame {
   display: flex;

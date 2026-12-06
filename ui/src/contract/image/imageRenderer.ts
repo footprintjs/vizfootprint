@@ -18,10 +18,14 @@
  *   whole picture, its proportions kept, never larger than the box.
  * - It speaks no act. Its capabilities are all false and it emits nothing; it
  *   takes `RenderState.hover` and the selection and draws neither.
+ * - Its caption is one paragraph per line — the source, the version line, the
+ *   moved line — so they never run together, on screen or in the figure's
+ *   accessible name; the version line shows a hash short with the whole value in
+ *   its `title`, and the read time in the reader's words in a `<time datetime>`.
  */
 import type { PictureDecl } from 'vizfootprint/def';
 import { RENDERER_PROTOCOL_VERSION, type RendererCapabilities, type Renderer, type RenderResource } from '../types.js';
-import { movedWords, provenanceWords } from './caption.js';
+import { movedWords, provenanceWords, type ProvenancePiece } from './caption.js';
 import { planPicture, undecodedWords } from './plan.js';
 import { pictureUrl, type PictureUrl } from './url.js';
 
@@ -125,10 +129,12 @@ export function imageRenderer(options: ImageRendererOptions): Renderer {
           const caption = doc.createElement('figcaption');
           caption.className = 'vzf-picture-caption';
           caption.style.flex = '0 0 auto';
-          caption.append(line(doc, 'span', 'vzf-picture-source', picture.source));
+          caption.append(captionLine(doc, 'vzf-picture-source', picture.source));
           if (resource !== undefined) {
-            caption.append(line(doc, 'span', 'vzf-picture-version', provenanceWords(picture.resource, resource, address !== undefined)));
-            moved = line(doc, 'span', 'vzf-picture-moved', '');
+            const version = captionLine(doc, 'vzf-picture-version', '');
+            version.append(...provenanceWords(picture.resource, resource, address !== undefined).map((piece) => pieceNode(doc, piece)));
+            caption.append(version);
+            moved = captionLine(doc, 'vzf-picture-moved', '');
             moved.setAttribute('role', 'status');
             caption.append(moved);
           }
@@ -163,5 +169,27 @@ function line<K extends 'p' | 'span'>(doc: Document, tag: K, className: string, 
   const node = doc.createElement(tag);
   node.className = className;
   node.textContent = text;
+  return node;
+}
+
+/** A line of the caption: its own paragraph, so no two lines run together, with no paragraph margin whether or not the stylesheet is loaded. */
+function captionLine(doc: Document, className: string, text: string): HTMLParagraphElement {
+  const node = line(doc, 'p', className, text);
+  node.style.margin = '0';
+  return node;
+}
+
+/** One piece of the version line as the page draws it: words as text; the version as a span holding its whole value (`title`, `data-version`); the read time as a `<time datetime>`. */
+function pieceNode(doc: Document, piece: ProvenancePiece): Node {
+  if ('text' in piece) return doc.createTextNode(piece.text);
+  if ('version' in piece) {
+    const node = line(doc, 'span', 'vzf-picture-hash', piece.version);
+    node.dataset.version = piece.full;
+    if (piece.version !== piece.full) node.title = piece.full;
+    return node;
+  }
+  const node = doc.createElement('time');
+  node.dateTime = piece.datetime;
+  node.textContent = piece.time;
   return node;
 }
