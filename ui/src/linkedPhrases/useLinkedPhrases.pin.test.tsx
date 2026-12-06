@@ -18,6 +18,8 @@
  * | another text pins while this one's rows are read | — | the other's pin stands; the new rows do not take it back |
  * | the pinned phrase stops being drawn | — | lets go |
  * | the host's moment moves on (`letGoWhen` changes) | — | lets go; unchanged, the pin stays |
+ * | a clicked phrase keeps focus as the moment moves on, then its rows arrive | the voice still held the focus and lit the rows on every later moment | nothing lit; only a fresh focus or pointer lights it |
+ * | keyboard focus on a phrase whose rows are read again within one moment | — | still lit when they arrive (the voice holds it) |
  * | the text unmounts while pinned | — | lets go |
  * | a phrase the session refused, or no linking | — | no pin |
  */
@@ -186,6 +188,45 @@ describe('a press pins the lighting', () => {
     fireEvent.click(cite(other.container, 'p2'));
     view.rerender(<Cites hover={hover} rows={ROWS} ids={['p1']} moment="c" />);
     expect(hover.get()).toEqual(on(['r4']));
+  });
+
+  it('a clicked phrase keeps focus as the moment moves on: its rows for the new moment light nothing; a fresh focus or pointer does', () => {
+    const hover = createDashboardHover();
+    const view = render(<Cites hover={hover} rows={ROWS} ids={['p1']} moment="a" />);
+    const p1 = cite(view.container, 'p1');
+    // a mouse click: the pointer enters, the press focuses and pins, the pointer moves away; focus stays on the button
+    fireEvent.pointerEnter(p1, { pointerType: 'mouse' });
+    fireEvent.pointerDown(p1, { pointerType: 'mouse' });
+    fireEvent.focus(p1);
+    fireEvent.click(p1);
+    fireEvent.pointerLeave(p1, { pointerType: 'mouse' });
+    expect(hover.get()).toEqual(on(['r1', 'r2']));
+    // the reader scrolls on: the moment moves and the rows are read again, then arrive
+    view.rerender(<Cites hover={hover} rows={{}} ids={['p1']} moment="b" />);
+    expect([hover.get(), p1.getAttribute('aria-pressed')]).toEqual([null, 'false']);
+    view.rerender(<Cites hover={hover} rows={{ p1: ok('p1', ['r7']) }} ids={['p1']} moment="b" />);
+    view.rerender(<Cites hover={hover} rows={{ p1: ok('p1', ['r8']) }} ids={['p1']} moment="c" />);
+    expect([hover.get(), p1.getAttribute('aria-pressed')]).toEqual([null, 'false']);
+    fireEvent.pointerEnter(p1, { pointerType: 'mouse' });
+    expect(hover.get()).toEqual(on(['r8']));
+    fireEvent.pointerLeave(p1, { pointerType: 'mouse' });
+    expect(hover.get()).toBeNull();
+    fireEvent.blur(p1);
+    fireEvent.keyDown(p1, { key: 'Tab' });
+    fireEvent.focus(p1);
+    expect(hover.get()).toEqual(on(['r8']));
+  });
+
+  it('keyboard focus on a phrase whose rows are read again within one moment is still lit when they arrive', () => {
+    const hover = createDashboardHover();
+    const view = render(<Cites hover={hover} rows={ROWS} ids={['p1']} moment="a" />);
+    const p1 = cite(view.container, 'p1');
+    fireEvent.keyDown(p1, { key: 'Tab' });
+    fireEvent.focus(p1);
+    view.rerender(<Cites hover={hover} rows={{}} ids={['p1']} moment="a" />);
+    expect(hover.get()).toBeNull();
+    view.rerender(<Cites hover={hover} rows={{ p1: ok('p1', ['r7']) }} ids={['p1']} moment="a" />);
+    expect(hover.get()).toEqual(on(['r7']));
   });
 
   it('the text unmounting while pinned lets go; unmounting unpinned leaves the hover alone', () => {

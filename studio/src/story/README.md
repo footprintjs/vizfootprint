@@ -114,6 +114,12 @@ guarantee is in the code, which is the only place it can be one.
 Hover is left alone on purpose: this library does not record transient state, so a crosshair costs
 the trace nothing (`../../contract/README.md`, law 2).
 
+So is a press on a control the library marks as a **disclosure** (`data-vzf-disclosure`): a chart's
+warning badge (`warningPlacement: 'badge'`) only shows or hides words the page already holds, so it
+records nothing. The guard lets its click, Enter and Space through, and the badge opens on the stage.
+What passes is what a control does, as the library marks it, never a class name; every other press
+is still swallowed (the integration test opens the badge and asserts the log did not grow).
+
 ## The beat's words
 
 The words of a beat are in the flow, beside the pinned charts, and they are where a reader meets a
@@ -144,7 +150,10 @@ the host's context.
 
 **A pin is released when its section stops being the active beat.** Until then it stays until it is
 pressed again or Escape; scrolling within the same section's beat keeps it, and scrolling to another
-section's beat lets it go — the strip's pins and the words' pins alike.
+section's beat lets it go — the strip's pins and the words' pins alike. The text also forgets the
+pointer and focus its phrases held (`HoverVoice · forget`): a mouse click leaves focus on the phrase,
+and that focus must not light its rows again on every later beat. Only a fresh pointer or focus
+lights it there.
 
 **Every cursor move reads a saved phrase's rows again.** While the session answers (a moment), the
 phrase stays the same button: `aria-disabled`, lighting nothing, its tooltip and `aria-description`

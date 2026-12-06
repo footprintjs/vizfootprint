@@ -35,7 +35,10 @@
  * true exactly while this phrase's rows are pinned — another text pinning
  * makes it false. Still never recorded. A host whose texts stand for a moment
  * (a story's beat) may say when a pin must go with `letGoWhen`: when that value
- * changes, the text lets its pin go.
+ * changes, the text lets its pin go, and its voice forgets the pointer and the
+ * focus it holds (`HoverVoice · forget`) — a phrase that keeps focus across
+ * the change (the click that pinned it left it there) is not lit again when
+ * its rows for the new moment arrive; only a fresh enter or focus lights it.
  *
  * WHILE ITS ROWS ARE READ AGAIN (the cursor moved, so the session is asked
  * again) a phrase is still drawn: it answers `reading`, with no press, and it
@@ -140,11 +143,14 @@ export function useLinkedPhrases(linking: PhraseLinking | undefined, options: Li
       was.setPin({ owner: owner.current, key: was.key, rows: now });
     }
   });
-  // the host's moment moved on (`letGoWhen`): let the pin go
+  // the host's moment moved on (`letGoWhen`): let the pin go, and forget the pointer and focus the voice
+  // holds — rows that arrive later are this moment's, so they light only on a fresh enter or focus
+  // (this runs before the voice re-reads what it drew, which is declared below)
   const moment = useRef(options.letGoWhen);
   useLayoutEffect(() => {
     if (Object.is(moment.current, options.letGoWhen)) return;
     moment.current = options.letGoWhen;
+    voice.forget();
     const was = mine.current;
     mine.current = null;
     if (was !== null && (latest.current === undefined || ours(latest.current.pinned))) was.setPin(null);

@@ -24,6 +24,7 @@
  * | "east" pinned, another section becoming the active beat | the pin went (by accident) | the pin is let go (the rule: a pin lasts while its section is the active beat) |
  * | a page whose session reads no saved rows (no source) | toggles stuck "being read", aria-disabled | "east" in the words and its strip citation are words, named in their tooltips; nothing waits |
  * | "east" focused (or pointed at) while the cursor moves | dark after its rows arrived | its rows are lit again once they arrive |
+ * | "east" clicked (focus stays on it), the mouse moved away, another section becoming the active beat | the held focus re-lit its rows on every later beat, even after the pin was let go | nothing lit when the new beat's rows arrive; a fresh pointer or focus lights it |
  * | hover, a pin, a seek's pointer | — | no commit |
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -327,6 +328,27 @@ describe('a beat’s words in the flow: their citations are controls, linked to 
     expect(hover.get()).toBeNull();
     await rows.release();
     expect([document.activeElement === el, hover.get(), barLooks()]).toEqual([true, EAST, ['all', '-', '-']]);
+  });
+
+  it('"east" clicked, the mouse moved away, another section becoming the active beat: its rows light nothing when they arrive; a fresh pointer does', async () => {
+    const rows = gate();
+    const { hover } = await staged({ source: rows.source });
+    const el = east();
+    // a mouse click: the pointer enters, the press focuses and pins, the pointer moves away — focus stays on the button
+    fireEvent.pointerEnter(el, { pointerType: 'mouse' });
+    fireEvent.pointerDown(el, { pointerType: 'mouse' });
+    el.focus();
+    fireEvent.click(el);
+    fireEvent.pointerLeave(el, { pointerType: 'mouse' });
+    expect([hover.get(), el.getAttribute('aria-pressed')]).toEqual([EAST, 'true']);
+    rows.hold();
+    await toSecondBeat();
+    await rows.release();
+    expect([document.activeElement === el, el.getAttribute('aria-pressed'), hover.get(), barLooks()]).toEqual([true, 'false', null, ['-', '-', '-']]);
+    fireEvent.pointerEnter(el, { pointerType: 'mouse' });
+    expect(hover.get()).toEqual(EAST);
+    fireEvent.pointerLeave(el, { pointerType: 'mouse' });
+    expect(hover.get()).toBeNull();
   });
 
   it('"east" pointed at while the cursor moves: lit again once its rows arrive', async () => {

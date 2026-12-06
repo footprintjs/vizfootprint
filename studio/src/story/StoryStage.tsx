@@ -27,7 +27,9 @@
  * which a pointer-driven brush can outrun — so this guard may not be
  * "simplified" away in favour of it. Hover is left alone on purpose: the
  * library does not record transient state, so a crosshair costs the trace
- * nothing.
+ * nothing. So is a press on a control the library marks as a disclosure
+ * (`data-vzf-disclosure`, a chart's warning badge): it shows or hides words
+ * the page already holds and records nothing.
  */
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
@@ -45,6 +47,15 @@ import type { StoryFigureBeat } from 'storydeck';
 
 /** Enter and Space are the only keys that ACT; Tab, the arrows and Escape must keep working or the stage is a keyboard trap. */
 const ACTIVATION_KEYS = new Set([' ', 'Enter']);
+
+/**
+ * A control the library marks as a DISCLOSURE (`data-vzf-disclosure`: a chart's warning badge) only
+ * shows or hides words the page already holds — it records nothing, like a hover — so the read-only
+ * guard lets a press on it through. What it passes is what a control DOES, as the library marks it,
+ * never a class name.
+ */
+const DISCLOSURE = '[data-vzf-disclosure]';
+const disclosure = (target: EventTarget): boolean => target instanceof Element && target.closest(DISCLOSURE) !== null;
 
 /** How long each intermediate commit is held while a forward step replays. */
 const DEFAULT_DWELL_MS = 420;
@@ -235,11 +246,13 @@ function StageBeat({ beat, section, door, said, onGoToRef, linking, children }: 
   // the strip is one text: one hover voice for its citations; a pin lasts while its section is the active beat
   const linked = useLinkedPhrases(linking, { letGoWhen: beat?.sectionKey });
   const pause = (e: ReactPointerEvent | ReactMouseEvent): void => {
+    if (disclosure(e.target)) return;
     e.preventDefault();
     e.stopPropagation();
   };
   const pauseKey = (e: ReactKeyboardEvent): void => {
     if (!ACTIVATION_KEYS.has(e.key)) return; // Tab / Shift+Tab / Escape / the arrows are never an act
+    if (disclosure(e.target)) return;
     e.preventDefault();
     e.stopPropagation();
   };

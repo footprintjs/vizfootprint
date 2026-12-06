@@ -25,11 +25,15 @@
  * | focus or the pointer lands on a pending mark       | nothing; when it is drawn with rows: its ids            |
  * | a pending mark left (blur, leave) before its rows  | nothing then, nothing when the rows come                |
  * | a pending mark with no voice                       | no handlers                                             |
+ * | pointer on A, focus on B, blur B                   | A's ids, B's ids, A's ids: a live mark speaks itself    |
+ * | focus on a lit B, the pointer enters a pending P   | nothing: B stays lit; P drawn with rows: its ids        |
+ * | forget, with a hover standing / with none          | `null` once / nothing; a later render re-lights nothing |
+ * | a fresh enter or focus after forget                | its ids                                                 |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { polyfillPointerEvent } from '../../contract/pointerEvent.coverage.helpers.js';
-import { hoverPort, markHover, useHoverVoice, type HoverPort } from './index.js';
+import { hoverPort, markHover, useHoverVoice, type HoverPort, type HoverVoice } from './index.js';
 
 polyfillPointerEvent();
 afterEach(cleanup);
@@ -37,8 +41,9 @@ afterEach(cleanup);
 type Mode = 'both' | 'pointer' | 'focus' | 'pending';
 interface Mark { readonly ids: readonly string[]; readonly mode?: Mode; readonly name?: string }
 
-function Marks({ port, marks }: { readonly port: HoverPort; readonly marks: readonly Mark[] }) {
+function Marks({ port, marks, onVoice }: { readonly port: HoverPort; readonly marks: readonly Mark[]; readonly onVoice?: (voice: HoverVoice) => void }) {
   const voice = useHoverVoice(port);
+  onVoice?.(voice);
   return (
     <svg>
       {marks.map((m, i) => {
@@ -256,5 +261,74 @@ describe('a pending mark: drawn, held, its rows not known yet', () => {
     const el = container.querySelector('[data-name="P"]')!;
     fireEvent.focus(el);
     expect(el.getAttribute('tabindex')).toBe('0');
+  });
+});
+
+describe('a live mark speaks itself; a pending one never takes a hover back', () => {
+  const P = (ids: readonly string[], pending = false): Mark => ({ ids, name: 'P', ...(pending ? { mode: 'pending' as const } : {}) });
+
+  it('pointer on A, focus on B, blur B: A, B, A', () => {
+    const { mark, say } = chart([A, B]);
+    fireEvent.pointerEnter(mark(A));
+    fireEvent.focus(mark(B));
+    fireEvent.blur(mark(B));
+    expect(say.mock.calls).toEqual([[['a1', 'a2']], [['b']], [['a1', 'a2']]]);
+  });
+
+  it('focus on a lit B, the pointer entering a pending P says nothing: B stays lit; P drawn with rows says them', () => {
+    const { container, mark, say, redraw } = chart([B, P([], true)]);
+    const p = container.querySelector('[data-name="P"]')!;
+    fireEvent.focus(mark(B));
+    fireEvent.pointerEnter(p);
+    expect(say.mock.calls).toEqual([[['b']]]);
+    redraw([B, P(['p1'])]);
+    expect(say.mock.calls).toEqual([[['b']], [['p1']]]);
+    // pending again under the pointer: its own hover gives way to what is still held, B's focus
+    redraw([B, P([], true)]);
+    expect(say.mock.calls).toEqual([[['b']], [['p1']], [['b']]]);
+  });
+
+  it('the pointer leaving a pending P while B has focus says B', () => {
+    const { container, mark, say } = chart([B, P([], true)]);
+    const p = container.querySelector('[data-name="P"]')!;
+    fireEvent.focus(mark(B));
+    fireEvent.pointerEnter(p);
+    fireEvent.pointerLeave(p);
+    expect(say.mock.calls).toEqual([[['b']], [['b']]]);
+  });
+});
+
+describe('forget: the host lets go of what the voice holds', () => {
+  const P = (ids: readonly string[], pending = false): Mark => ({ ids, name: 'P', ...(pending ? { mode: 'pending' as const } : {}) });
+
+  function held(marks: readonly Mark[]) {
+    let voice: HoverVoice | undefined;
+    const say = vi.fn();
+    const view = render(<Marks port={hoverPort(null, say)} marks={marks} onVoice={(v) => (voice = v)} />);
+    return { ...view, say, forget: () => voice!.forget(), redraw: (next: readonly Mark[]) => view.rerender(<Marks port={hoverPort(null, say)} marks={next} onVoice={(v) => (voice = v)} />) };
+  }
+
+  it('with a hover standing: null once; a later render re-lights nothing; the blur and leave after say nothing', () => {
+    const { container, say, forget, redraw } = held([P(['p1'])]);
+    const p = container.querySelector('[data-name="P"]')!;
+    fireEvent.focus(p);
+    fireEvent.pointerEnter(p);
+    forget();
+    redraw([P(['p2'])]);
+    fireEvent.blur(p);
+    fireEvent.pointerLeave(p);
+    expect(say.mock.calls).toEqual([[['p1']], [['p1']], [null]]);
+  });
+
+  it('a pending mark held when forgotten is not lit when its rows arrive; a fresh focus lights it', () => {
+    const { container, say, forget, redraw } = held([P([], true)]);
+    const p = container.querySelector('[data-name="P"]')!;
+    fireEvent.focus(p);
+    forget();
+    redraw([P(['p1'])]);
+    expect(say).not.toHaveBeenCalled();
+    fireEvent.blur(p);
+    fireEvent.focus(p);
+    expect(say.mock.calls).toEqual([[['p1']]]);
   });
 });

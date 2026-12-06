@@ -8,6 +8,10 @@ import type { PlotBox } from './WarningNotes.js';
  * It covers the plot rectangle only, so the button stands in the plot's top-right corner and never
  * over an axis label, and the open list is no taller than the plot. Closed, the list is hidden from
  * sight only, so a screen reader still reaches every entry.
+ *
+ * The button carries `data-vzf-disclosure`: pressing it only shows or hides words the page already
+ * holds, so it records nothing, like a hover. A host that pauses every act on a figure (a story's
+ * read-only stage) lets a press on a marked control through.
  */
 export function WarningBadge({ notes, plot }: { readonly notes: readonly Note[]; readonly plot: PlotBox }) {
   const [open, setOpen] = useState(false);
@@ -33,7 +37,7 @@ export function WarningBadge({ notes, plot }: { readonly notes: readonly Note[];
   return (
     <div ref={layer} className="vzf-warning-badge" onKeyDown={closeOnEscape} onBlur={closeOnLeave}
       style={{ left: plot.left, top: plot.top, width: plot.right - plot.left, height: plot.bottom - plot.top }}>
-      <button ref={button} type="button" className="vzf-warning-toggle"
+      <button ref={button} type="button" className="vzf-warning-toggle" data-vzf-disclosure=""
         aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
         {warningCount(notes.length)}
       </button>

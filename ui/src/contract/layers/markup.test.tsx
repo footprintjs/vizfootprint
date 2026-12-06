@@ -14,14 +14,14 @@
  * | each of the five kinds alone           | its single-mark renderer | drawn on its own extents     | the same bytes   |
  * | each kind alone, hover on              | its single-mark renderer | hovered marks outlined       | the same bytes   |
  * | each kind alone, a declared y          | its single-mark renderer | a stack of one (`plainView`) | the same bytes   |
- * | a scatter with a warning, list / badge | single-mark renderer     | the warning collection       | the same bytes   |
+ * | a scatter with a warning, list / badge | single-mark renderer     | the warning collection       | the same bytes (the badge's button since marked `data-vzf-disclosure=""`, 23 bytes, re-captured) |
  * | a plain view a layer law refuses       | single-mark renderer     | refused in words             | the same words   |
  * | each kind as one layer, no frame       | `layeredRenderer`        | drawn on its own extents     | the same bytes   |
  * | each kind as one layer, merged frame   | `layeredRenderer`        | drawn on the frame's scales  | the same bytes   |
  * | bar + line on one band; line + point on one run; two bars on one band | `layeredRenderer` | one frame | the same bytes |
  * | the two-axis figure (bar left, line right) | `layeredRenderer`    | two scales, the sentence     | the same bytes   |
  * | a stack, hover on                      | `layeredRenderer`        | hovered marks outlined       | the same bytes   |
- * | a stack with a warning, list / badge   | `layeredRenderer`        | the warning collection       | the same bytes   |
+ * | a stack with a warning, list / badge   | `layeredRenderer`        | the warning collection       | the same bytes (the badge's marker as above, re-captured) |
  * | a line with a series key and selection | `layeredRenderer`        | the key beside the plot      | the same bytes   |
  * | every stack refusal (17 sentences)     | `layeredRenderer`        | refused in words             | the same words   |
  * | the hello of a frame per mark and spec | `layeredRenderer`        | capabilities from the specs  | the same flags   |
