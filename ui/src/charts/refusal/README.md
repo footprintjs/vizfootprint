@@ -18,8 +18,8 @@ Every chart with a plot box (histogram, bar, scatter, line, box plot, heatmap) r
 An axis has room when its plot is at least `MIN_PLOT_LENGTH` long (24 px: two lines of tick text and the gap between them) and its labels fit. Otherwise the chart is refused in words naming what is missing, the width, the height or both, and the least whole size that draws:
 
 ```
-this scatter plot is 320 px wide and 63 px tall, too short to draw its plot readably — give it a height of at least 86 px.
-this histogram is 1 px wide and 1 px tall, too small to draw its plot readably — give it a width of at least 104 px and a height of at least 92 px.
+this scatter plot is 320 px wide and 63 px tall, too short to draw its plot readably — give it a height of at least 86 px at this width.
+this histogram is 1 px wide and 1 px tall, too small to draw its plot readably — give it a width of at least 104 px and at that width a height of at least 92 px.
 ```
 
 **Measured on the layout that will draw.** Every size is judged with the chart's own layout at it, inside the view's, and never with the refusal's own lines: they go away once the size is met. The least width is found first (the height held at the host's), then the least height at that width. Only a side that is short is named; a side the host already gave enough room is not. So the size named draws, one pixel less on a named side does not (the other side at its named value), and a side not named already had room (pinned over 18 shapes × 7 sizes in `plotRoomGrid.test.tsx`).

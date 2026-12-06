@@ -25,7 +25,7 @@ use the same linear count scale, with zero at the baseline.
 A scatter can name individual points from their source rows with `labelField`.
 See [scatter point labels](scatterLabels/README.md) for the React and renderer options and how crowded points are handled.
 
-A chart given too little width or height to draw its plot readably is refused in words naming only the side that is short and the least size that draws (`this scatter plot is 320 px wide and 63 px tall, too short to draw its plot readably — give it a height of at least 86 px.`), never drawn with marks at no size, a negative one or mirrored, or with its axis labels on each other. Every chart asks [one owner](refusal/README.md), along both axes, with its own tick rule.
+A chart given too little width or height to draw its plot readably is refused in words naming only the side that is short and the least size that draws (`this scatter plot is 320 px wide and 63 px tall, too short to draw its plot readably — give it a height of at least 86 px at this width.`), never drawn with marks at no size, a negative one or mirrored, or with its axis labels on each other. Every chart asks [one owner](refusal/README.md), along both axes, with its own tick rule.
 
 A mounted frame collects every chart notice (outside-axis, pointer-crowding, logarithm and zero-guide) in [one warning list](frameWarnings/README.md). For example, two point layers with the same warning share one entry that names both layers. Static HTML carries the original mark warnings until hydration. A plain view drawn by its renderer has the same list, and `warningPlacement: 'badge'` puts either one behind a button in the chart's corner.
 

@@ -16,7 +16,7 @@
  * | case                                                                 | before                                              | after                                                                                |
  * |----------------------------------------------------------------------|-----------------------------------------------------|--------------------------------------------------------------------------------------|
  * | each chart at its height floor (width 320)                           | drawn                                               | drawn, every tick label clear of the next                                            |
- * | each chart one pixel under its height floor                          | drawn, y labels on each other (or a 0 px plot)      | refused: `… too short … — give it a height of at least N px.`                        |
+ * | each chart one pixel under its height floor                          | drawn, y labels on each other (or a 0 px plot)      | refused: `… too short … — give it a height of at least N px at this width.`                        |
  * | each chart at its width floor (height 320)                           | drawn                                               | drawn, every tick label clear of the next                                            |
  * | each chart one pixel under its width floor                           | drawn: mirrored bins, 0 px bars, a reversed x       | refused: `… too narrow … — give it a width of at least N px.`                        |
  * | each chart at 1 × 1 px                                               | drawn with negative-height rects                    | refused naming both; the size it names draws                                         |
@@ -91,7 +91,7 @@ const DIRECT: readonly Direct[] = [
 
 const refusal = (root: ParentNode): string | undefined => root.querySelector('.vzf-chart-refusal')?.textContent ?? undefined;
 const sentence = (noun: string, width: number, height: number, ask: { width?: number; height?: number }): string => {
-  const asks = [...(ask.width === undefined ? [] : [`a width of at least ${String(ask.width)} px`]), ...(ask.height === undefined ? [] : [`a height of at least ${String(ask.height)} px`])];
+  const asks = [...(ask.width === undefined ? [] : [`a width of at least ${String(ask.width)} px`]), ...(ask.height === undefined ? [] : [`${ask.width === undefined ? '' : 'at that width '}a height of at least ${String(ask.height)} px${ask.width === undefined ? ' at this width' : ''}`])];
   const short = ask.width !== undefined && ask.height !== undefined ? 'small' : ask.width === undefined ? 'short' : 'narrow';
   return `this ${noun} is ${String(width)} px wide and ${String(height)} px tall, too ${short} to draw its plot readably — give it ${asks.join(' and ')}.`;
 };
@@ -165,7 +165,7 @@ describe('a chart used directly', () => {
     const first = render(draw(1, 1));
     const said = refusal(first.container)!;
     expect(said).toContain('too small');
-    const [, w, h] = /width of at least (\d+) px and a height of at least (\d+) px/.exec(said)!;
+    const [, w, h] = /width of at least (\d+) px and at that width a height of at least (\d+) px/.exec(said)!;
     first.unmount();
     const { container } = render(draw(Number(w), Number(h)));
     expect(container.querySelector('svg.vzf-chart')).not.toBeNull();
@@ -332,7 +332,7 @@ describe('plotRoomRefusal, the words', () => {
 
   it('names a size that is not a number as it was given, and searches from nothing', () => {
     expect(plotRoomRefusal('heatmap', { width: 300, height: Number.NaN }, bare({ height: 81 }))).toBe(
-      'this heatmap is 300 px wide and NaN px tall, too short to draw its plot readably — give it a height of at least 81 px.',
+      'this heatmap is 300 px wide and NaN px tall, too short to draw its plot readably — give it a height of at least 81 px at this width.',
     );
   });
 

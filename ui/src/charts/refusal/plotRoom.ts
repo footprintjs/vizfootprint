@@ -95,7 +95,9 @@ function plotAt(room: ChartRoom, host: ViewRoom, view: Size): Size {
  * `undefined` when it has room (the chart then draws). `chart` names the chart (`'histogram'`), `size` is
  * the size it was handed, and `view` the layout it is drawn inside (`useViewRoom`), absent for a chart
  * used directly. The sentence names the host's size and only the sides that are short: the least width
- * at the host's height first, then the least height at that width.
+ * at the host's height first, then the least height at that width. A height is said at its width ("at
+ * this width", "at that width"), because a wider chart can need less: its notes, key or labels wrap
+ * onto fewer lines.
  */
 export function plotRoomRefusal(chart: string, size: Size, room: ChartRoom, view?: ViewRoom): string | undefined {
   const host: ViewRoom = view ?? { size, chartAt: (at) => at };
@@ -105,7 +107,7 @@ export function plotRoomRefusal(chart: string, size: Size, room: ChartRoom, view
   const width = narrow ? leastSize((w) => fits(room, 'width', plotAt(room, host, { width: w, height: host.size.height }).width), host.size.width) : host.size.width;
   const short = !fits(room, 'height', plotAt(room, host, { width, height: host.size.height }).height);
   const height = short ? leastSize((h) => fits(room, 'height', plotAt(room, host, { width, height: h }).height), host.size.height) : host.size.height;
-  const asks = [...(narrow ? [`a width of at least ${String(width)} px`] : []), ...(short ? [`a height of at least ${String(height)} px`] : [])];
+  const asks = [...(narrow ? [`a width of at least ${String(width)} px`] : []), ...(short ? [`${narrow ? 'at that width ' : ''}a height of at least ${String(height)} px${narrow ? '' : ' at this width'}`] : [])];
   const missing = narrow && short ? 'small' : narrow ? 'narrow' : 'short';
   return `this ${chart} is ${pixels(host.size.width)} px wide and ${pixels(host.size.height)} px tall, too ${missing} to draw its plot readably — give it ${asks.join(' and ')}.`;
 }

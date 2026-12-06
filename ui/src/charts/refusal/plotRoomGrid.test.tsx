@@ -230,8 +230,8 @@ describe('the sizes the reviewer found, as said now', () => {
   });
 
   it('a bar chart at 60 × 60 asks for the height at its least width: 76 × 92 draws, 76 × 91 does not', () => {
-    expect(said('bar chart', { width: 60, height: 60 })).toBe('this bar chart is 60 px wide and 60 px tall, too small to draw its plot readably — give it a width of at least 76 px and a height of at least 92 px.');
+    expect(said('bar chart', { width: 60, height: 60 })).toBe('this bar chart is 60 px wide and 60 px tall, too small to draw its plot readably — give it a width of at least 76 px and at that width a height of at least 92 px.');
     expect(said('bar chart', { width: 76, height: 92 })).toBeUndefined();
-    expect(said('bar chart', { width: 76, height: 91 })).toBe('this bar chart is 76 px wide and 91 px tall, too short to draw its plot readably — give it a height of at least 92 px.');
+    expect(said('bar chart', { width: 76, height: 91 })).toBe('this bar chart is 76 px wide and 91 px tall, too short to draw its plot readably — give it a height of at least 92 px at this width.');
   });
 });
