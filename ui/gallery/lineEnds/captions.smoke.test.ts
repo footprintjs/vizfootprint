@@ -123,7 +123,15 @@ describe.skipIf(chrome !== undefined && !existsSync(chrome))('line-end captions 
       await page.setContent('<main class="vzf"></main>');
       await page.addStyleTag({ content: css });
       await page.addScriptTag({ content: script });
-      for (const width of [89, 180]) {
+      // the tightest slot is the line at the least width it draws at, which its own refusal names: below
+      // that the chart is refused in words and draws no label at all (it used to draw at 89 px, a plot
+      // too narrow to read)
+      await page.evaluate(() => chart.drawSingle(1, '🟡'));
+      const said = (await page.locator('.vzf-chart-refusal').textContent()) ?? '';
+      const least = Number(/a width of at least (\d+) px/.exec(said)?.[1]);
+      expect(least).toBeGreaterThan(1);
+      expect(least).toBeLessThan(180);
+      for (const width of [least, 180]) {
         await page.evaluate(w => chart.drawSingle(w, '🟡'), width);
         const label = page.locator('text.vzf-line-end-label');
         const box = await label.evaluate(el => {

@@ -25,11 +25,15 @@ use the same linear count scale, with zero at the baseline.
 A scatter can name individual points from their source rows with `labelField`.
 See [scatter point labels](scatterLabels/README.md) for the React and renderer options and how crowded points are handled.
 
+A chart given too little width or height to draw its plot readably is refused in words naming only the side that is short and the least size that draws (`this scatter plot is 320 px wide and 63 px tall, too short to draw its plot readably — give it a height of at least 86 px at this width.`), never drawn with marks at no size, a negative one or mirrored, or with its axis labels on each other. Every chart asks [one owner](refusal/README.md), along both axes, with its own tick rule.
+
 A mounted frame collects every chart notice (outside-axis, pointer-crowding, logarithm and zero-guide) in [one warning list](frameWarnings/README.md). For example, two point layers with the same warning share one entry that names both layers. Static HTML carries the original mark warnings until hydration. A plain view drawn by its renderer has the same list, and `warningPlacement: 'badge'` puts either one behind a button in the chart's corner.
 
 Use `dots="ends"` on a line to mark the ends of each continuous run. See [line markers](lineDots/README.md) for gaps, singletons and the stock renderer options.
 
 A [line legend](lineLegend/README.md) can show selected series names or be hidden while every series stays drawn.
+
+A selected histogram bin wears an ink outline. A bin that counts nothing draws a bar of no height, which a browser does not draw, stroke and all, so its selection is a 4 px outline on the baseline ([`selectedBin.tsx`](selectedBin.tsx)); its words and axis still say zero.
 
 Give a bar `groupField` and a datum per category and group, and it draws the groups side by side in each band; give a histogram `groupField` and a bin per edge pair and group, and it overlays each group as an outline step. The renderers do the same when the view binds `group`. See [groups](groups/README.md) for the order, the limit and what each one says.
 

@@ -7,9 +7,10 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
-import { VizCockpit, orderCharts, reorderIds, type CockpitChart } from './VizCockpit.js';
+import { VizCockpit, orderCharts, reorderIds, THUMBNAIL_DRAW_HEIGHT, type CockpitChart } from './VizCockpit.js';
 import type { LayoutView } from '../adapter/types.js';
 import { homeSaid } from './arrangement.js';
+import { VizHeatmap } from '../charts/VizHeatmap.js';
 
 // jsdom ships no PointerEvent — polyfill it as a MouseEvent subclass so the
 // drag handle's pointer listeners fire (mirrors charts.test.tsx's polyfill).
@@ -266,5 +267,55 @@ describe('drag-to-reorder (pointer-based; the drop lands ONE order change)', () 
     expect(container.querySelector('[data-chart="line"]')!.classList.contains('vzf-drop-target')).toBe(true);
     fireEvent.pointerUp(document.body, { pointerId: 1, clientX: 40, clientY: 40 });
     expect(onChange).toHaveBeenCalledWith({ order: ['line', 'scatter', 'bar', 'map'] });
+  });
+});
+
+describe('the focus rail draws each thumbnail at a size it draws in, scaled to its slot', () => {
+  it('a thumb\'s chart gets at least its minWidth and THUMBNAIL_DRAW_HEIGHT, inert; the hero draws at its own size', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(103);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(74);
+    const sizes: Record<string, { width: number; height: number }> = {};
+    const sized = (id: string, minWidth?: number): CockpitChart => ({
+      id,
+      ...(minWidth === undefined ? {} : { minWidth }),
+      render: (size) => {
+        sizes[id] = size;
+        return <svg className="vzf-chart" />;
+      },
+    });
+    const { container } = render(<VizCockpit charts={[sized('scatter'), sized('line', 300), sized('map')]} layout={flow({ preset: 'focus' })} onLayoutChange={() => {}} />);
+    expect(sizes['scatter']).toEqual({ width: 103, height: 74 });
+    // the line: 300 / 103 grows the slot more than 160 / 74
+    expect(sizes['line']).toEqual({ width: 300, height: Math.ceil((74 * 300) / 103) });
+    expect(sizes['map']).toEqual({ width: Math.ceil((103 * THUMBNAIL_DRAW_HEIGHT) / 74), height: THUMBNAIL_DRAW_HEIGHT });
+    expect(container.querySelector('[data-chart="line"] .vzf-chart-scale')!.hasAttribute('inert')).toBe(true);
+    expect(container.querySelector('[data-chart="scatter"] .vzf-chart-scale')!.hasAttribute('inert')).toBe(false);
+  });
+});
+
+describe('a thumbnail of a chart taller than the default is drawn at its declared minHeight', () => {
+  // a heatmap of twelve category rows: at the rail's default 223 × 160 it is refused ("a height of at least 248 px")
+  const ROWS = Array.from({ length: 12 }, (_, i) => `row ${String(i + 1)}`);
+  const CELLS = ROWS.flatMap((y, i) => [{ x0: 0, x1: 10, y, count: i + 1 }, { x0: 10, x1: 20, y, count: 12 - i }]);
+  const heat = (minHeight?: number): CockpitChart => ({
+    id: 'heat',
+    ...(minHeight === undefined ? {} : { minHeight }),
+    render: (size) => <VizHeatmap data={CELLS} width={size.width} height={size.height} />,
+  });
+  const hero: CockpitChart = { id: 'hero', render: () => <svg className="vzf-chart" /> };
+  const mounted = (minHeight?: number): HTMLElement => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(103);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(74);
+    return render(<VizCockpit charts={[hero, heat(minHeight)]} layout={flow({ preset: 'focus' })} onLayoutChange={() => {}} />).container;
+  };
+
+  it('under-declared, the rail shows its refusal scaled; declared from that refusal, the rail draws it', () => {
+    const said = mounted().querySelector('[data-chart="heat"] .vzf-chart-refusal')?.textContent ?? '';
+    const least = Number(/a height of at least (\d+) px/.exec(said)?.[1]);
+    expect(least).toBeGreaterThan(THUMBNAIL_DRAW_HEIGHT);
+    cleanup();
+    const drawn = mounted(least);
+    expect(drawn.querySelector('[data-chart="heat"] .vzf-chart-refusal')).toBeNull();
+    expect(drawn.querySelector('[data-chart="heat"] svg.vzf-heatmap')).not.toBeNull();
   });
 });

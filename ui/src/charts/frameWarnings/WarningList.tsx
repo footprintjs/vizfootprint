@@ -3,6 +3,7 @@ import { useMountedFrame, WarningLayer } from './markWarnings.js';
 import { useWarningReports, warningsInOrder, type Publish } from './reports.js';
 import { WarningNotes, type PlotBox, type WarningPlacement } from './WarningNotes.js';
 import { listRoom } from './MarginNotes.js';
+import { ViewRoomLayer } from '../refusal/viewRoom.js';
 
 const FramePublisher = createContext<Publish | null>(null);
 
@@ -83,7 +84,13 @@ export function ViewWarnings({ viewId, children, width, height, plot, placement 
           <WarningNotes notes={notes} placement={placement} plot={plot} />
         </div>
       )}
-      <MarkWarningLayer layer={viewId}>{children(height - taken)}</MarkWarningLayer>
+      <MarkWarningLayer layer={viewId}>
+        {/* the chart's size at any view size, by the rule above, for the entries the chart keeps in the list there:
+            what a refusal for size is judged on and names (`../refusal/viewRoom.tsx`) */}
+        <ViewRoomLayer size={{ width, height }} chartAt={(view, entries) => ({ width: view.width, height: placement === 'badge' ? view.height : view.height - listRoom(entries, view.height) })}>
+          {children(height - taken)}
+        </ViewRoomLayer>
+      </MarkWarningLayer>
     </FramePublisher.Provider>
   );
 }

@@ -52,15 +52,19 @@ import { selfSelectedInterval } from '../contract/selection.js';
 import { pointerValue, dateOfEpoch, domainOr, countSpan, linearScale, scaleFor, excludedNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
 import { edgePos, edgeLabel, toGeoms, type BinGeom, type HistogramBinDatum } from './histogramBins.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
+import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { keyActivates } from '../primitives/pointSelect.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { ShareMark, countWords, highlightedParts, shareCover } from './share/index.js';
+import { MIN_SELECTED_HEIGHT, SelectedBinOutline } from './selectedBin.js';
 import { EncodingPicker } from './EncodingPicker.js';
 import { hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort } from './hover/index.js';
 import { GroupKey, groupKeyLayout } from './groups/GroupKey.js';
-import { GroupRefusal } from './groups/GroupRefusal.js';
+import { ChartRefusal } from './refusal/ChartRefusal.js';
+import { plotRoomRefusal } from './refusal/plotRoom.js';
+import { useViewRoom } from './refusal/viewRoom.js';
 import { OverlaidBins, overlayNotes } from './groups/OverlaidBins.js';
 import { sharedBins } from './groups/steps.js';
 import { groupedName } from './groups/groups.js';
@@ -140,6 +144,8 @@ export interface VizHistogramProps {
 export const PAD = { l: 30, r: 30, t: 20, b: 48 };
 
 export function VizHistogram(props: VizHistogramProps): JSX.Element {
+  // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
+  const view = useViewRoom();
   const frameFormat = useFrameYFormat();
   const {
     viewId = 'histogram',
@@ -204,13 +210,17 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     { channel: 'y', given: props.domain?.y, values: geoms.map((g) => g.count), count: true, noun: ['bin', 'bins'], undeclared: true },
   ];
   const groupNotes = overlay === undefined ? [] : overlayNotes(overlay, given);
-  const { excluded: unheld, outside, grouped, groups, report } = useMarkWarnings(outsideAxes, { excluded, ...(groupNotes.length === 0 ? {} : { groups: groupNotes }) });
+  const notes = { excluded, ...(groupNotes.length === 0 ? {} : { groups: groupNotes }) };
+  const { excluded: unheld, outside, grouped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notes);
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`), decided
   // before the plot is laid out, so the first render is already right; a grouped chart standing alone
   // draws its key below its notes (a frame draws it beside the plot)
-  const key = groupRead !== undefined && props.groupKey !== false ? groupKeyLayout(groupRead, width - PAD.l - PAD.r, 'outline') : undefined;
+  const keyAt = (w: number) => (groupRead !== undefined && props.groupKey !== false ? groupKeyLayout(groupRead, w - PAD.l - PAD.r, 'outline') : undefined);
+  /** The plot's top at a width: the notes' room, then the key's rows (a function, so the room check reads the same layout). */
+  const topAt = (w: number, room: number): number => { const k = keyAt(w); return k === undefined ? PAD.t + room : PAD.t + room + k.height; };
+  const key = keyAt(width);
   const keyTop = PAD.t + noteRoom(groups);
-  const top = key === undefined ? PAD.t + noteRoom(groups) : keyTop + key.height;
+  const top = topAt(width, noteRoom(groups));
   const plot = height - top - PAD.b;
   const plotBottom = height - PAD.b;
   const countHeight = linearScale(0, max, 0, plot);
@@ -279,28 +289,21 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);
   const voice = useHoverVoice(props.hover);
 
-  // edge ticks, thinned by the pixels actually available (a narrow cockpit
-  // cell fits 2-3 labels, a wide one all of them). The LAST edge always shows;
-  // a stepped label that would crowd it is dropped instead (stepping already
-  // spaces the stepped labels ≥ labelW apart, so the final edge is the one
-  // remaining collision to guard).
-  const edges: { pos: number; label: string }[] = [];
-  if (spans.length > 0) {
-    const labelW = typeof spans[0]!.x0 === 'string' ? 68 : 44; // date labels are wider than numbers
-    const fit = Math.max(2, Math.floor((width - PAD.l - PAD.r) / labelW));
-    const step = Math.max(1, Math.ceil((spans.length + 1) / fit));
-    const last = spans[spans.length - 1]!;
-    for (let i = 0; i < spans.length; i += step) {
-      if (Math.abs(x(spans[i]!.p0) - x(last.p1)) < labelW) continue; // would collide with the final edge label
-      edges.push({ pos: spans[i]!.p0, label: edgeLabel(spans[i]!.x0) });
-    }
-    edges.push({ pos: last.p1, label: edgeLabel(last.x1) });
-  }
+  // edge ticks, thinned by the pixels actually available (`./edgeTicks.ts`, shared with the heatmap)
+  const edges = edgeTicks(spans, x, width - PAD.l - PAD.r);
 
   const target = drawYTarget(props.domain?.yTarget, [0, max], y, PAD.l, width - PAD.r, 4, undefined, frameFormat);
   // groups a reader could not tell apart, or bins that do not share their edges: refused in words, never
   // truncated, merged or overlapped
-  if (overlay?.refused !== undefined) return <GroupRefusal sentence={overlay.refused} />;
+  if (overlay?.refused !== undefined) return <ChartRefusal sentence={overlay.refused} />;
+  // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
+  // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
+  const cramped = plotRoomRefusal('histogram', { width, height }, {
+    layoutAt: (at) => { const lines = linesAt(notes); return { plot: { width: at.width - PAD.l - PAD.r, height: at.height - topAt(at.width, lines.room) - PAD.b }, entries: lines.entries }; },
+    // the edge labels as this chart thins them, on a plot that long (none while the frame draws the guide)
+    ...(axes ? { labelsFit: { width: (length: number) => { const at = scaleFor(xKind)(d0, d1, 0, length); return edgeLabelsFit(spans, edgeTicks(spans, at, length), at); } } } : {}),
+  }, view);
+  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   return (
     <>
@@ -345,6 +348,8 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
                 {...shareCover(share)}
                 aria-hidden="true"
               />
+              {/* a selected bar too short to carry its stroke (a bin counting nothing draws none) wears the least-height outline */}
+              {sel && h < MIN_SELECTED_HEIGHT && <SelectedBinOutline x0={px0} x1={px1} top={barY} baseline={plotBottom} />}
               {g.count > 0 && (
                 <text className="vzf-barval" x={(px0 + px1) / 2} y={barY - 5} textAnchor="middle" aria-hidden="true">
                   {shareLabel ?? g.count}

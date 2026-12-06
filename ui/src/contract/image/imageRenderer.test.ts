@@ -9,7 +9,7 @@
  * | png, jpeg, webp bytes                                 | no picture kind            | `<figure>`: `<img alt draggable=false src="blob:…">`, the media type; revoked at unmount |
  * | an svg (bytes or text) carrying a script              | no picture kind            | `src` is a `data:image/svg+xml;base64,` URL, never `blob:`; no `<svg>`/`<script>` in the page |
  * | an svg where no object URL can be made; a large svg   | no picture kind            | still drawn; encoded whole                                               |
- * | the caption                                           | no picture kind            | the source line, then `resource "…" · version … · read …`               |
+ * | the caption                                           | no picture kind            | one paragraph each: the source line, then `resource "…" · version … · read …` (`caption.test.ts`) |
  * | the box                                               | no picture kind            | exactly the host's size; the image `object-fit: contain` in what is left |
  * | the resource moved since (a real refresh)             | no picture kind            | "the resource has moved since: … was v1, now v2 — remount …"            |
  * | remounted after the move                              | no picture kind            | draws v2, says nothing about movement                                   |
@@ -25,6 +25,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RENDERER_PROTOCOL_VERSION } from '../types.js';
 import { imageRenderer } from './imageRenderer.js';
+import { readerDates, shortVersion } from './caption.js';
 import { JPEG, PICTURE, PNG, SVG, WEBP, installObjectUrls, mountPicture, movingDashboard, openBuilt, openPicture, pictureDef, stateOf } from './image.coverage.helpers.js';
 
 let urls: ReturnType<typeof installObjectUrls>;
@@ -62,9 +63,9 @@ describe('the picture panel draws a declared resource', () => {
     // the blob holds exactly the bytes the dashboard handed out
     expect([...(await bytesOf(urls.made[0]!))]).toEqual([...(dashboard.resource('micrograph')!.body as Uint8Array)]);
     const version = dashboard.resources.micrograph!;
-    expect([...el.querySelectorAll('figcaption > span')].map((s) => s.textContent)).toEqual([
+    expect([...el.querySelectorAll('figcaption > p')].map((s) => s.textContent)).toEqual([
       PICTURE.source,
-      `resource "micrograph" · version ${version.version} · read ${version.retrievedAt}`,
+      `resource "micrograph" · version ${shortVersion(version.version)} · read ${readerDates().format(Date.parse(version.retrievedAt))}`,
       '',
     ]);
     expect(el.querySelector('.vzf-chart-refusal')).toBeNull();
@@ -203,7 +204,7 @@ describe('the picture panel draws a declared resource', () => {
     const { el, bound } = mount();
     bound.update(stateOf());
     const drawn = el.querySelector('figcaption .vzf-picture-version')!.textContent!;
-    expect(drawn).toMatch(/^resource "micrograph" · version \S+ · read \S+$/);
+    expect(drawn).toMatch(/^resource "micrograph" · version \S+ · read .+$/);
     img(el).dispatchEvent(new Event('error'));
     expect(urls.revoked).toEqual(['blob:test/1']);
     expect(img(el)).toBeNull();

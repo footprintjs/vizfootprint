@@ -155,6 +155,28 @@ async function expectNoPageOrShellScroll(page: Page): Promise<void> {
   expect(m.shellScrollW, 'the cockpit shell must not scroll horizontally').toBeLessThanOrEqual(m.shellClientW);
 }
 
+/**
+ * The flow band's rows as laid out: the band's height, the gap between rows, and each cell's height with
+ * the share of the band's height its row has. Since the band wraps rather than give a chart less than the
+ * least width it draws in (`CockpitChart.minWidth`), a cell is as tall as its row's share, not the band.
+ */
+async function bandRows(page: Page): Promise<{ rows: number; cells: { id: string | null; cellH: number; share: number }[] }> {
+  return page.evaluate(() => {
+    const band = document.querySelector('[data-vzf="cockpit-charts"]') as HTMLElement;
+    const cells = Array.from(band.querySelectorAll(':scope > .vzf-cockpit-cell')) as HTMLElement[];
+    const tops = [...new Set(cells.map((c) => Math.round(c.getBoundingClientRect().top)))];
+    const gap = Number.parseFloat(getComputedStyle(band).rowGap) || 0;
+    const share = (band.clientHeight - gap * (tops.length - 1)) / tops.length;
+    return { rows: tops.length, cells: cells.map((c) => ({ id: c.getAttribute('data-chart'), cellH: c.getBoundingClientRect().height, share })) };
+  });
+}
+
+/** No chart on the page is refused for its size: each has the room it draws in. */
+async function expectNoRefusal(page: Page): Promise<void> {
+  const refused = await page.evaluate(() => Array.from(document.querySelectorAll('[data-vzf="cockpit-charts"] .vzf-chart-refusal')).map((el) => el.textContent ?? ''));
+  expect(refused, 'every chart has the room it draws in').toEqual([]);
+}
+
 describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui gallery smoke (real headless Chromium)', () => {
   let handle: Awaited<ReturnType<typeof startGallery>>;
   let browser: Browser;
@@ -225,7 +247,13 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
       const sr = svg.getBoundingClientRect();
       return { frameW: fr.width, frameH: fr.height, svgW: sr.width, svgH: sr.height, viewBox: svg.getAttribute('viewBox') };
     });
-    expect(chart.frameH, 'the chart band must be tall (fills remaining height), not the old fixed 340px').toBeGreaterThan(340);
+    // the band fills the remaining height (not the old fixed 340px); its flow rows share it, and a cell takes its row's whole share
+    const laid = await bandRows(page);
+    expect(laid.cells[0]!.share * laid.rows, 'the chart band must be tall (fills remaining height), not the old fixed 340px').toBeGreaterThan(340);
+    for (const c of laid.cells) expect(c.cellH, `${String(c.id)} takes its row's share of the band's height`).toBeGreaterThanOrEqual(c.share - 1);
+    // at this constrained desktop viewport the band wraps onto two rows, so that every chart has the width it draws in
+    expect(laid.rows).toBe(2);
+    await expectNoRefusal(page);
     expect(Math.abs(chart.svgH - chart.frameH)).toBeLessThanOrEqual(2);
     expect(Math.abs(chart.svgW - chart.frameW)).toBeLessThanOrEqual(2);
     // viewBox == CSS box 1:1 — within a pixel: ChartFrame measures offsetWidth
@@ -1148,7 +1176,13 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
       Array.from(document.querySelectorAll('[data-vzf="cockpit-charts"] .vzf-cockpit-cell')).map((el) => el.getBoundingClientRect().width),
     );
     expect(widths.length).toBeGreaterThanOrEqual(6); // 4 first-party + vl + the agent chart
-    for (const w of widths) expect(Math.abs(w - widths[0]!)).toBeLessThanOrEqual(2); // equal cells
+    // equal cells, except a column widened to the least width a chart in it draws in (the line's 194 px here):
+    // every cell is the narrowest cell's width, or wider by no more than that column needed
+    const narrowest = Math.min(...widths);
+    const equal = widths.filter((w) => w - narrowest <= 2);
+    expect(equal.length).toBeGreaterThanOrEqual(widths.length - 2); // one widened column holds at most two cells
+    for (const w of widths) expect(w - narrowest).toBeLessThanOrEqual(8);
+    await expectNoRefusal(page);
     await expectNoPageOrShellScroll(page);
     await maybeScreenshot(page, { path: path.join(SHOTS, 'gallery-layout-grid.png'), fullPage: false });
   }, 30_000);
@@ -1173,13 +1207,20 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
         thumbHs: thumbs.map((t) => t.getBoundingClientRect().height),
         overlays: thumbs.filter((t) => t.querySelector('[data-vzf="focus-thumb"]')).length,
         liveSvgs: thumbs.filter((t) => t.querySelector('svg')).length,
+        refusals: thumbs.filter((t) => t.querySelector('.vzf-chart-refusal')).length,
+        inert: thumbs.filter((t) => t.querySelector('.vzf-chart-scale[inert]')).length,
       };
     });
     expect(shape.heroId).toBe('scatter');
     expect(shape.thumbHs.length).toBeGreaterThanOrEqual(5);
     for (const h of shape.thumbHs) expect(shape.heroH).toBeGreaterThan(h * 3); // genuinely maximized
     expect(shape.overlays).toBe(shape.thumbHs.length); // every thumb swaps on click
-    expect(shape.liveSvgs).toBe(shape.thumbHs.length); // thumbs are scaled-down LIVE cells, not stills
+    // thumbs are scaled-down LIVE cells, not stills: every one draws its chart (at a size it draws in, scaled to
+    // the slot), and none is a refusal cut to a few words
+    expect(shape.liveSvgs).toBe(shape.thumbHs.length);
+    expect(shape.refusals).toBe(0);
+    expect(shape.inert).toBe(shape.thumbHs.length); // a picture: no pointer gesture or tab stop inside it
+    await expectNoRefusal(page); // the hero and every thumbnail draw
     await expectNoPageOrShellScroll(page);
     await maybeScreenshot(page, { path: path.join(SHOTS, 'gallery-layout-focus.png'), fullPage: false });
     await page.emulateMedia({ colorScheme: 'dark' });
@@ -1315,6 +1356,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
             frameW: frame ? frame.getBoundingClientRect().width : 0,
             frameH: frame ? frame.getBoundingClientRect().height : 0,
             svgH: svg ? svg.getBoundingClientRect().height : 0,
+            svgW: svg ? svg.getBoundingClientRect().width : 0,
             firstParty: svg?.classList.contains('vzf-chart') ?? false,
             vbW: vb ? vb[2]! : null,
             vbH: vb ? vb[3]! : null,
@@ -1325,7 +1367,12 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
       for (const c of cells) {
         if (c.svgH === 0) continue; // the table cell hosts no svg
         expect(c.svgH, `${preset}/${c.id}: svg ≥ ${FILL * 100}% of its cell`).toBeGreaterThanOrEqual(c.cellH * FILL);
-        if (c.firstParty) {
+        if (c.firstParty && c.thumb) {
+          // a thumbnail is drawn at a size it draws in and scaled to its frame: the drawing fills the frame,
+          // and its viewBox has the frame's shape
+          expect(Math.abs(c.svgW - c.frameW), `${preset}/${c.id}: the thumbnail fills its frame's width`).toBeLessThanOrEqual(1.5);
+          expect(Math.abs(c.vbW! / c.vbH! - c.frameW / c.frameH), `${preset}/${c.id}: the thumbnail keeps its frame's shape`).toBeLessThanOrEqual(0.05);
+        } else if (c.firstParty) {
           // viewBox == CSS box 1:1 — the exact invariant the stale measure broke
           expect(Math.abs(c.vbW! - c.frameW), `${preset}/${c.id}: viewBox width rides the frame`).toBeLessThanOrEqual(1.5);
           expect(Math.abs(c.vbH! - c.frameH), `${preset}/${c.id}: viewBox height rides the frame`).toBeLessThanOrEqual(1.5);
@@ -1357,11 +1404,40 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
     await page.waitForTimeout(400);
     const flow = await measureCells();
     expectFilled(flow, 'flow');
-    for (const c of flow.filter((x) => x.firstParty)) {
-      expect(c.cellH, `flow/${c.id}: the tall cell really is tall`).toBeGreaterThan(900);
+    // the tall cells: each takes its flow row's whole share of the 1100 px band (the band wraps rather than give
+    // a chart less than the width it draws in, so a cell is a row's height, not the band's)
+    for (const c of (await bandRows(page)).cells) {
+      expect(c.cellH, `flow/${String(c.id)}: the tall cell takes its row's share`).toBeGreaterThanOrEqual(c.share - 1);
+      expect(c.cellH, `flow/${String(c.id)}: the tall cell really is tall`).toBeGreaterThan(400);
     }
+    await expectNoRefusal(page);
     await expectNoPageOrShellScroll(page);
     await page.setViewportSize({ width: 1180, height: 640 });
+  }, 45_000);
+
+  it('no chart is refused in Flow, Grid or Focus at the constrained desktop viewport, nor for a moment between them', async () => {
+    await page.setViewportSize({ width: 1180, height: 640 });
+    await page.waitForTimeout(200);
+    // every refusal mounted in the band, however briefly: a chart drawn at a size from a layout it has left
+    // (a 103 × 74 thumbnail slot once Focus is left) mounts its refusal for a commit and the observer sees it
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      (window as unknown as { refusalsSeen: string[] }).refusalsSeen = seen;
+      new MutationObserver((records) => {
+        for (const r of records)
+          for (const n of r.addedNodes)
+            if (n instanceof Element && (n.matches('.vzf-chart-refusal') || n.querySelector('.vzf-chart-refusal') !== null))
+              seen.push((n.textContent ?? '').slice(0, 80)); // the sentence names the chart and the size it had
+      }).observe(document.querySelector('[data-vzf="cockpit-charts"]')!, { childList: true, subtree: true });
+    });
+    for (const preset of ['focus', 'flow', 'grid', 'focus', 'grid', 'flow'] as const) {
+      await page.locator(`[data-preset-option="${preset}"]`).click();
+      await page.waitForSelector(`[data-vzf="cockpit-charts"][data-preset="${preset}"]`);
+      await page.waitForTimeout(400);
+      await expectNoRefusal(page);
+      await expectNoPageOrShellScroll(page);
+    }
+    expect(await page.evaluate(() => (window as unknown as { refusalsSeen: string[] }).refusalsSeen), 'a refusal mounted between layouts').toEqual([]);
   }, 45_000);
 
   it('the gallery ran with zero console errors', () => {

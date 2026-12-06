@@ -59,6 +59,21 @@ import { equalWidthBins, recountBins, boxSummary } from '../../src/data/index.js
 // the adapter state's per-view fold, and `keepPredicate` folds it — one
 // evaluator, parity-pinned against src/data, never a page reimplementation.
 
+/**
+ * The least width each chart on this page draws in, as its own refusal names it for this page's data
+ * ("give it a width of at least N px", read with the page at 720 px wide). The cockpit gives each chart at
+ * least that on the desktop flow band and in the grid, wrapping rather than squeezing one (`CockpitChart.minWidth`).
+ * A chart is refused in words when its plot has no room; the smoke test refuses a page where any chart is
+ * refused at its constrained desktop viewport, so a number gone stale is seen there.
+ */
+const LEAST_WIDTH = { scatter: 96, line: 194, bar: 76, histogram: 104, heatmap: 100, boxplot: 88 } as const;
+/**
+ * The least height the two charts whose height this page's data sets draw in, as their refusals name it at
+ * the widths this page gives them: the heatmap's five category rows, the line's five-series legend. A focus
+ * thumbnail draws its chart at least this tall (and at least the cockpit's THUMBNAIL_DRAW_HEIGHT).
+ */
+const LEAST_HEIGHT = { line: 132, heatmap: 150 } as const;
+
 function App(props: { view: SessionView; rows: readonly GalleryRow[] }): JSX.Element {
   const { view, rows } = props;
   const state: SessionViewState = useSessionView(view);
@@ -275,6 +290,7 @@ function App(props: { view: SessionView; rows: readonly GalleryRow[] }): JSX.Ele
       charts={[
         {
           id: 'scatter',
+          minWidth: LEAST_WIDTH.scatter,
           weight: 3,
           caption: `Scatter — drag to brush ${xField}; click an axis label to re-encode`,
           render: ({ width, height }) => (
@@ -296,6 +312,8 @@ function App(props: { view: SessionView; rows: readonly GalleryRow[] }): JSX.Ele
         },
         {
           id: 'line',
+          minWidth: LEAST_WIDTH.line,
+          minHeight: LEAST_HEIGHT.line,
           weight: 3,
           caption: `Line — drag to brush ${lineX}; mean ${lineY} per week by category`,
           render: ({ width, height }) => (
@@ -316,6 +334,7 @@ function App(props: { view: SessionView; rows: readonly GalleryRow[] }): JSX.Ele
         },
         {
           id: 'bar',
+          minWidth: LEAST_WIDTH.bar,
           weight: 2.5,
           caption: 'Bar — click a category to select',
           render: ({ width, height }) => (
@@ -353,6 +372,7 @@ function App(props: { view: SessionView; rows: readonly GalleryRow[] }): JSX.Ele
         },
         {
           id: 'histogram',
+          minWidth: LEAST_WIDTH.histogram,
           weight: 2.5,
           caption: `Histogram — drag across ${histField} buckets; click a bar for one bucket, again to clear`,
           render: ({ width, height }) => (
@@ -372,6 +392,8 @@ function App(props: { view: SessionView; rows: readonly GalleryRow[] }): JSX.Ele
         },
         {
           id: 'heatmap',
+          minWidth: LEAST_WIDTH.heatmap,
+          minHeight: LEAST_HEIGHT.heatmap,
           weight: 2.5,
           caption: `Heatmap — click a cell to select ${heatXField} AND ${heatYField} together; click again to clear`,
           render: ({ width, height }) => (
@@ -392,6 +414,7 @@ function App(props: { view: SessionView; rows: readonly GalleryRow[] }): JSX.Ele
         },
         {
           id: 'boxplot',
+          minWidth: LEAST_WIDTH.boxplot,
           weight: 2.5,
           caption: `Box plot — click a box to select ${boxXField}; ${boxYField} quartiles, whiskers, and outliers`,
           render: ({ width, height }) => (
