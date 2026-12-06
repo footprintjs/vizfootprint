@@ -13,6 +13,7 @@
  * | the claims                             | —                  | at every beat, each claim the words make holds at the commit it cites                                    |
  * | phrases about a set of rows            | —                  | cite a saved selection (the hover of a later release finds the rows from the ref)                        |
  * | the page, opened from its own bytes    | —                  | boots with no network: the front matter, six beats, the four panels drawn                                |
+ * | each chart's box                       | —                  | does not flex (a sliver in a real browser); the story lens asks ≥ 240 px; every SVG sized, no mark < 0   |
  * | each beat, scrolled to                 | —                  | the charts show that beat's state: rows kept, bars per category or per category and branch               |
  * | an anchored citation                   | —                  | clicking it seeks to the moment it names and moves the narrative to the beat that tells it              |
  * | explore from here                      | —                  | forks a path of the reader's own and opens the cockpit; the story keeps its six beats                    |
@@ -182,11 +183,30 @@ describe('the page, opened from its own bytes with no network', () => {
     expect(box.querySelector('figure figcaption')!.textContent).toContain(storyDef(CSV, '').pictures![0]!.source);
   });
 
+  it('gives each chart a box of its own height: the boxes do not flex, and the story lens asks at least 240 px', async () => {
+    await goBeat(0);
+    const boxes = [...charts().querySelectorAll('.story-panel-box')];
+    expect(boxes).toHaveLength(4);
+    // the library's chart frame is `flex: 1` (a share of a parent's height); a panel has no height to share, so a box that flexes collapses
+    for (const b of boxes) expect([page.window.getComputedStyle(b).flexGrow, page.window.getComputedStyle(b).flexBasis]).toEqual(['0', 'auto']);
+    // jsdom lays nothing out and cannot evaluate clamp(), so the asked minimum is read from the page's own stylesheet
+    const asked = /\.story-panel \.story-panel-box\{[^}]*height:\s*clamp\((\d+)px/.exec(page.document.querySelector('style')!.textContent ?? '');
+    expect(Number(asked?.[1])).toBeGreaterThanOrEqual(240);
+  });
+
   it.each(BEATS.map((name, i) => [i, name] as const))('beat %i (%s), scrolled to, shows its state on the charts', async (i) => {
     await goBeat(i);
     expect(kept()).toBe(`${String(keptAt[i])} of 801 loans kept by every filter`);
     expect(charts().querySelectorAll('rect.vzf-barrect').length).toBe(BARS_PER_BEAT[i]);
     expect(page.document.querySelector('.vzf-story-refusal')).toBeNull();
+    // each chart's SVG has a positive size (its viewBox) and no mark a negative one (at the fixture's box: jsdom measures nothing itself)
+    const svgs = [...charts().querySelectorAll('.story-panel-box')].map((b) => b.querySelector('svg')).filter((svg) => svg !== null);
+    expect(svgs).toHaveLength(3);
+    for (const svg of svgs) {
+      const [, , w, h] = (svg.getAttribute('viewBox') ?? '').split(' ').map(Number); // a chart's viewBox is its CSS box, 1:1
+      expect([w! > 0, h! > 0]).toEqual([true, true]);
+    }
+    expect([...charts().querySelectorAll('rect')].filter((r) => Number(r.getAttribute('height')) < 0)).toEqual([]);
   });
 
   it('a cited bookmark seeks: from the finding, “It is not volume” goes back to the first look and its narrative', async () => {

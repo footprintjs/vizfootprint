@@ -104,7 +104,7 @@ export function readTyped(session, typed) {
  */
 async function beat(session, label, typed) {
   const record = { ...readTyped(session, typed), author: { kind: /** @type {const} */ ('human') } };
-  landed(`the words of "${label}"`, await session.dispatch({ verb: 'describe', viewId: 'dashboard', slot: 'caption', record, cause: cause(`write the words of "${label}"`) }));
+  landed(`the words of "${label}"`, await session.dispatch({ verb: 'describe', viewId: 'dashboard', slot: 'caption', record, cause: cause('write the caption for this beat') }));
   landed(`the bookmark "${label}"`, session.bookmark(label));
 }
 

@@ -60,4 +60,4 @@ The build acts the six beats on a session in Node (`author.mjs`). It encodes the
 
 ## What it does not cover
 
-The page has not been run in a real browser by this example's test. jsdom lays nothing out, so the test gives every element a fixed box. Layout, scrolling feel and the dark theme are checked only by reading the stylesheet.
+The page has not been run in a real browser by this example's test. jsdom lays nothing out, so the test gives every element a fixed box. It checks the layout only through the cascade: each chart's box does not flex, and the story lens asks for at least 240 px. The library's chart frame is `flex: 1`; in a panel with no height of its own, that left each chart a sliver. Real sizes, scrolling feel and the dark theme need a browser.
