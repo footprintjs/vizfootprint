@@ -10,7 +10,7 @@
  * | which rows an aggregate lists    | one entry per listed row, in the order sent; a non-string entry is a row with no id     |
  * | the host sent `null` or `[]`     | nothing is hovered                                                                     |
  * | a mark's hovered count           | its ROWS whose id the host hovers — two rows sharing an id are two                      |
- * | a mark's row count               | the larger of the rows listed and the count it was drawn from                           |
+ * | a mark's row count               | the larger of the rows listed and the count it was drawn from — a count only when it is a whole number ≥ 0 (not NaN, Infinity, 2.5, -3) |
  * | look                             | none / `all` (every row) / `some` (fewer, or a row with no id, or unlisted rows)        |
  * | words                            | none / `hovered` / `all N rows hovered` / `K of N rows hovered` / `at least K of N …`    |
  * | a name built elsewhere           | `… — <words>` when hovered and named; otherwise the props as they were                  |
@@ -74,6 +74,12 @@ describe('is this mark hovered', () => {
     [['a', 'b'], ['a', 'b', undefined], 0, 2, ' vzf-hovered', { 'data-hovered': 'some' }, '2 of 3 rows hovered'],
     // a bin of 14 rows that lists 2: it says only what its list shows
     [['r1', 'r2'], ['r1', 'r2'], 14, 2, ' vzf-hovered', { 'data-hovered': 'some' }, 'at least 2 of 14 rows hovered'],
+    // a count that is not a count (not a whole number from zero up) is no count: the list alone speaks
+    [['r1', 'r2'], ['r1', 'r2', 'r3'], Number.NaN, 2, ' vzf-hovered', { 'data-hovered': 'some' }, '2 of 3 rows hovered'],
+    [['r1', 'r2'], ['r1', 'r2', 'r3'], Number.POSITIVE_INFINITY, 2, ' vzf-hovered', { 'data-hovered': 'some' }, '2 of 3 rows hovered'],
+    [['r1', 'r2'], ['r1', 'r2', 'r3'], 2.5, 2, ' vzf-hovered', { 'data-hovered': 'some' }, '2 of 3 rows hovered'],
+    [['r1', 'r2'], ['r1', 'r2'], 14.5, 2, ' vzf-hovered', { 'data-hovered': 'all' }, 'all 2 rows hovered'],
+    [['r1', 'r2'], ['r1', 'r2'], -3, 2, ' vzf-hovered', { 'data-hovered': 'all' }, 'all 2 rows hovered'],
     // a count below the list is no smaller than the list
     [['r1', 'r2'], ['r1', 'r2'], 1, 2, ' vzf-hovered', { 'data-hovered': 'all' }, 'all 2 rows hovered'],
   ] as const)('hover %j over a mark of rows %j counting %i', (keys, rowIds, rows, count, cls, attrs, words) => {

@@ -265,7 +265,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
           const said = hoverWords(hovered);
           const tip = `click to select ${category}${shareTip(share)}${said === undefined ? '' : ` · ${said}`}`;
           return (
-            <g key={category} {...voice.both(hovered)}>
+            <g key={category} {...voice.both(hovered, category)}>
               {/* THE POINTER TARGET — transparent, over the mark's whole slot column, and UNDER the marks
                   so the drawn bar keeps its own hover and its own tooltip (and a browser driver's click on
                   the bar is never intercepted by a sibling it cannot see). It carries the same two gestures

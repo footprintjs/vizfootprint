@@ -336,7 +336,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
               key={d.id}
               className={`vzf-dot${dimClass(kept)}${hoverClass(hovered)}`}
               {...hoverAttrs(hovered)}
-              {...voice.pointer(hovered)}
+              {...voice.pointer(hovered, d.id)}
               role={name === undefined ? undefined : 'img'}
               aria-label={name}
               cx={x(d.x)}

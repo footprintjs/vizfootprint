@@ -939,13 +939,13 @@ export function VizLine(props: VizLineProps): JSX.Element {
           const line = markHover(props.hover, s.points.flatMap((p) => p.ids), s.points.reduce((n, p) => n + p.n, 0));
           const lineSaid = hoverWords(line);
           return (
-            <g key={s.name ?? '__single__'} className="vzf-line-series" {...namedWithHover(controls.group(s.name, paths.length > 0 || markers.length > 0, keyActions), line)} {...voice.focus(line)}>
+            <g key={s.name ?? '__single__'} className="vzf-line-series" {...namedWithHover(controls.group(s.name, paths.length > 0 || markers.length > 0, keyActions), line)} {...voice.focus(line, JSON.stringify(['series', s.name ?? null]))}>
               {paths.map((segment) => (
                   <path
                     key={`seg${segment[0]!.key}`}
                     className={`vzf-line-path${hoverClass(line)}`}
                     {...hoverAttrs(line)}
-                    {...voice.pointer(line)}
+                    {...voice.pointer(line, JSON.stringify(['series', s.name ?? null]))}
                     d={segment.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.at)},${y(p.mean)}`).join(' ')}
                     stroke={seriesColor(s.name)}
                   >{lineSaid === undefined ? null : <title>{`${s.name ?? yLabel} · ${lineSaid}`}</title>}</path>
@@ -954,7 +954,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
                 const dot = markHover(props.hover, p.ids, p.n);
                 const said = hoverWords(dot);
                 return (
-                  <circle key={p.key} className={`vzf-line-dot${outlineOf(p)}${hoverClass(dot)}`} {...hoverAttrs(dot)} {...voice.pointer(dot)} cx={xOf(p.at)} cy={y(p.mean)} r={3.5} fill={seriesColor(s.name)}>
+                  <circle key={p.key} className={`vzf-line-dot${outlineOf(p)}${hoverClass(dot)}`} {...hoverAttrs(dot)} {...voice.pointer(dot, JSON.stringify(['dot', s.name ?? null, p.key]))} cx={xOf(p.at)} cy={y(p.mean)} r={3.5} fill={seriesColor(s.name)}>
                     <title>{`${nameOf(p.key)}${s.name ? ' · ' + s.name : ''} · mean ${yLabel} ${Math.round(p.mean * 100) / 100} (${p.n} row${p.n === 1 ? '' : 's'})${said === undefined ? '' : ' · ' + said}`}</title>
                   </circle>
                 );

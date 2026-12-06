@@ -15,6 +15,9 @@
  * | leave A while B has focus                         | B's ids, not `null`                                     |
  * | blur B while the pointer is on A                  | A's ids                                                 |
  * | the pointed (or focused) mark is no longer drawn  | what is left, else `null` once                          |
+ * | the pointed mark's rows change in an update       | its new ids; nothing while the hover is the same        |
+ * | the focused mark's rows change under a pointed one | nothing; the leave then says the focused mark's new ids |
+ * | a key pressed after a tap on a focused mark       | the next focus speaks                                   |
  * | a re-render that keeps the mark                   | nothing                                                 |
  * | unmount with a hover standing / with none         | `null` once / nothing                                   |
  * | the voice is taken away with a hover standing     | nothing, and no throw                                   |
@@ -28,7 +31,7 @@ polyfillPointerEvent();
 afterEach(cleanup);
 
 type Mode = 'both' | 'pointer' | 'focus';
-interface Mark { readonly ids: readonly string[]; readonly mode?: Mode }
+interface Mark { readonly ids: readonly string[]; readonly mode?: Mode; readonly name?: string }
 
 function Marks({ port, marks }: { readonly port: HoverPort; readonly marks: readonly Mark[] }) {
   const voice = useHoverVoice(port);
@@ -36,7 +39,7 @@ function Marks({ port, marks }: { readonly port: HoverPort; readonly marks: read
     <svg>
       {marks.map((m, i) => {
         const h = markHover(port, m.ids);
-        return <rect key={`${String(i)}:${m.ids.join()}`} data-ids={m.ids.join()} tabIndex={0} {...voice[m.mode ?? 'both'](h)} />;
+        return <rect key={`${String(i)}:${m.ids.join()}`} data-ids={m.ids.join()} tabIndex={0} {...voice[m.mode ?? 'both'](h, m.name ?? m.ids.join())} />;
       })}
     </svg>
   );
@@ -104,6 +107,17 @@ describe('what a chart says', () => {
     expect(say.mock.calls).toEqual([[['b']]]);
   });
 
+  it('a tap on a mark that already has focus lands no focus; a key pressed after it lets the next focus speak', () => {
+    const { mark, say } = chart([A, B]);
+    fireEvent.focus(mark(A));
+    fireEvent.pointerDown(mark(A), { pointerType: 'touch' });
+    // Tab: its keydown lands on the focused mark, then focus moves
+    fireEvent.keyDown(mark(A), { key: 'Tab' });
+    fireEvent.blur(mark(A));
+    fireEvent.focus(mark(B));
+    expect(say.mock.calls).toEqual([[['a1', 'a2']], [null], [['b']]]);
+  });
+
   it('leaving A while B has focus says B; blurring B under the pointer on A says A', () => {
     const { mark, say } = chart([A, B]);
     fireEvent.focus(mark(B));
@@ -140,6 +154,26 @@ describe('no hover is left standing', () => {
     fireEvent.pointerEnter(mark(B));
     redraw([A]);
     expect(say.mock.calls).toEqual([[['a1', 'a2']], [['b']], [['a1', 'a2']]]);
+  });
+
+  it('the pointed mark whose rows change says its new ids; null only once it is gone', () => {
+    const named = (ids: readonly string[]): Mark => ({ ids, name: 'bar' });
+    const { mark, say, redraw } = chart([named(['a1'])]);
+    fireEvent.pointerEnter(mark(named(['a1'])));
+    redraw([named(['a1', 'a3'])]);
+    redraw([named(['a1', 'a3'])]);
+    redraw([]);
+    expect(say.mock.calls).toEqual([[['a1']], [['a1', 'a3']], [null]]);
+  });
+
+  it('the focused mark whose rows change under a pointed one says nothing until the pointer leaves', () => {
+    const focusedB = (ids: readonly string[]): Mark => ({ ids, name: 'B' });
+    const { mark, say, redraw } = chart([A, focusedB(['b'])]);
+    fireEvent.focus(mark(focusedB(['b'])));
+    fireEvent.pointerEnter(mark(A));
+    redraw([A, focusedB(['b', 'c'])]);
+    fireEvent.pointerLeave(mark(A));
+    expect(say.mock.calls).toEqual([[['b']], [['a1', 'a2']], [['b', 'c']]]);
   });
 
   it('a re-render that keeps the mark says nothing', () => {

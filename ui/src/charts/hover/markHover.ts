@@ -50,11 +50,15 @@ export interface MarkHover {
 /**
  * Ask the one question for one mark: `rowIds` one entry per row, and `rows`
  * the row count the mark was drawn from when it knows one (a bar's or a bin's
- * count). With no port, or nothing hovered, `hovered` is zero.
+ * count). A count that is not a whole number from zero up (`NaN`, `Infinity`,
+ * `2.5`, `-1`) is no count, and the mark says only what its list shows. With
+ * no port, or nothing hovered, `hovered` is zero.
  */
 export function markHover(port: HoverPort | undefined, rowIds: readonly (string | undefined)[] = [], rows = 0): MarkHover {
   const ids = distinctIds(rowIds);
-  const total = Math.max(rows, rowIds.length);
+  // a count is used only when it is a count: a whole number, finite, not below zero; otherwise the list alone
+  const counted = Number.isInteger(rows) && rows >= 0 ? rows : 0;
+  const total = Math.max(counted, rowIds.length);
   const set = port?.hovered;
   let hovered = 0;
   if (set !== null && set !== undefined) for (const id of rowIds) if (id !== undefined && set.has(id)) hovered += 1;

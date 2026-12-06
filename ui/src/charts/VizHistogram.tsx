@@ -288,7 +288,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
           const hoverSaid = hoverWords(hovered);
           const said = countWords(share, g.count, countLabel);
           return (
-            <g key={`${g.x0}`} {...voice.both(hovered)}>
+            <g key={`${g.x0}`} {...voice.both(hovered, `${g.x0}`)}>
               {/* the highlighted part, UNDER the bar: the bar then wears no fill and keeps its selection outline on top */}
               <ShareMark share={share} x={px0 + 1} y={barY} width={Math.max(1, px1 - px0 - 2)} height={h} colour="var(--vzf-brand)" partColour={props.highlightColor} />
               <rect

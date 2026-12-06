@@ -9,10 +9,12 @@
  * chart holds what the pointer is over and what has focus, and says the first
  * of the two that is there — so the pointer leaving one mark while another
  * still has focus says the focused mark's ids, not `null`, and a blur under the
- * pointer says the pointed mark's. It remembers whether its last word was a
+ * pointer says the pointed mark's. A mark is known across renders by the
+ * chart's own name for it, so an update that changes the rows of the mark
+ * under the pointer says its new ids. It remembers whether its last word was a
  * hover, so it never leaves one stuck: when the mark it named is no longer
- * drawn (a data update) or the chart unmounts (`MountedRenderer.unmount`), it says what is
- * left, or `null` once.
+ * drawn (a data update) or the chart unmounts (`MountedRenderer.unmount`), it
+ * says what is left, or `null` once.
  *
  * A TOUCH pointer says nothing, on enter, on leave or on the focus its tap
  * lands: on a touch screen the tap that enters a mark is the press that selects
@@ -37,63 +39,89 @@ export interface PointerHover {
 export interface FocusHover {
   /** Notes the pointer's type on a press inside the focusable element, so the focus a tap lands is known to be a tap's. */
   readonly onPointerDown?: (e: PointerLike) => void;
+  /** A key pressed inside it (Tab included) is the keyboard's: the next focus speaks, whatever pointer came before. */
+  readonly onKeyDownCapture?: () => void;
   readonly onFocus?: () => void;
   readonly onBlur?: () => void;
 }
 
-/** The handlers one chart hands its marks — each call also notes that the mark is drawn this render. */
+/**
+ * The handlers one chart hands its marks — each call also notes that the mark
+ * is drawn this render, under `mark`: the chart's own stable name for it (a
+ * bar's category, a point's id), which outlives a change of the mark's rows.
+ */
 export interface HoverVoice {
   /** For the element that takes the pointer. */
-  readonly pointer: (h: MarkHover) => PointerHover;
+  readonly pointer: (h: MarkHover, mark: string) => PointerHover;
   /** For the element that takes focus, or one that holds it. */
-  readonly focus: (h: MarkHover) => FocusHover;
+  readonly focus: (h: MarkHover, mark: string) => FocusHover;
   /** Both, for a mark whose one element takes the pointer and the focus. */
-  readonly both: (h: MarkHover) => PointerHover & FocusHover;
+  readonly both: (h: MarkHover, mark: string) => PointerHover & FocusHover;
 }
 
 type Ids = readonly string[];
 
+/** A mark held by the pointer or the focus: its name, and the ids it says. */
+interface Held {
+  readonly mark: string;
+  readonly ids: Ids;
+}
+
 interface VoiceState {
   say: ((keys: Ids | null) => void) | undefined;
-  /** The ids of the mark under the pointer, and of the mark with focus. */
-  pointed: Ids | null;
-  focused: Ids | null;
+  /** The mark under the pointer, and the mark with focus. */
+  pointed: Held | null;
+  focused: Held | null;
   /** Whether the last word said was a hover (not `null`): the one thing that must be taken back. */
   spoken: boolean;
   /** The type of the last pointer pressed inside a focusable mark — the focus a touch tap lands is guarded by it. */
   lastPointer: string | null;
-  /** The marks drawn this render, by their ids. */
-  drawn: Set<string>;
+  /** The marks drawn this render: each one's name → the ids it says now. */
+  drawn: Map<string, Ids>;
 }
 
-const keyOf = (ids: Ids): string => JSON.stringify(ids);
+const sameIds = (a: Ids | undefined, b: Ids | undefined): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 function speak(s: VoiceState, keys: Ids | null): void {
   s.say?.(keys);
   s.spoken = keys !== null;
 }
 
+/** What the chart's hover is: the pointed mark's ids, else the focused one's, else nothing. */
+const voiceOf = (s: VoiceState): Ids | undefined => (s.pointed ?? s.focused)?.ids;
+
 /** Say what is still there — the pointed mark, else the focused one — or take the last hover back. */
 function settle(s: VoiceState): void {
-  const voice = s.pointed ?? s.focused;
-  if (voice !== null) speak(s, voice);
+  const voice = voiceOf(s);
+  if (voice !== undefined) speak(s, voice);
   else if (s.spoken) speak(s, null);
 }
 
-/** Forget a mark that is no longer drawn, and settle if one was forgotten. */
-function forgetUndrawn(s: VoiceState): void {
-  const gone = (ids: Ids | null): boolean => ids !== null && !s.drawn.has(keyOf(ids));
-  const pointedGone = gone(s.pointed), focusedGone = gone(s.focused);
-  if (pointedGone) s.pointed = null;
-  if (focusedGone) s.focused = null;
-  if (pointedGone || focusedGone) settle(s);
+/** A held mark as this render drew it: gone (`null`), or with the ids it says now. */
+function reread(s: VoiceState, held: Held | null): Held | null {
+  if (held === null) return null;
+  const ids = s.drawn.get(held.mark);
+  if (ids === undefined) return null;
+  return sameIds(ids, held.ids) ? held : { mark: held.mark, ids };
 }
 
-function pointerOf(s: VoiceState, h: MarkHover): PointerHover {
+/**
+ * After a render: a held mark that was not drawn is gone, and one whose rows
+ * changed says its new ids. The chart speaks only when its hover changed —
+ * the new ids, or `null` once when nothing is held any more.
+ */
+function rereadDrawn(s: VoiceState): void {
+  const before = voiceOf(s);
+  s.pointed = reread(s, s.pointed);
+  s.focused = reread(s, s.focused);
+  if (!sameIds(voiceOf(s), before)) settle(s);
+}
+
+function pointerOf(s: VoiceState, h: MarkHover, mark: string): PointerHover {
   return {
     onPointerEnter: (e) => {
       if (e.pointerType === 'touch') return;
-      s.pointed = h.ids;
+      s.pointed = { mark, ids: h.ids };
       speak(s, h.ids);
     },
     onPointerLeave: (e) => {
@@ -104,10 +132,13 @@ function pointerOf(s: VoiceState, h: MarkHover): PointerHover {
   };
 }
 
-function focusOf(s: VoiceState, h: MarkHover): FocusHover {
+function focusOf(s: VoiceState, h: MarkHover, mark: string): FocusHover {
   return {
     onPointerDown: (e) => {
       s.lastPointer = e.pointerType;
+    },
+    onKeyDownCapture: () => {
+      s.lastPointer = null;
     },
     onFocus: () => {
       // a touch tap's focus arrives after its pointer has left (the compatibility mousedown comes last),
@@ -116,7 +147,7 @@ function focusOf(s: VoiceState, h: MarkHover): FocusHover {
         s.lastPointer = null;
         return;
       }
-      s.focused = h.ids;
+      s.focused = { mark, ids: h.ids };
       speak(s, h.ids);
     },
     onBlur: () => {
@@ -130,12 +161,12 @@ function focusOf(s: VoiceState, h: MarkHover): FocusHover {
 /** The chart's one voice, from its port: call it once per render, before the marks are drawn. */
 export function useHoverVoice(port: HoverPort | undefined): HoverVoice {
   const ref = useRef<VoiceState | null>(null);
-  ref.current ??= { say: undefined, pointed: null, focused: null, spoken: false, lastPointer: null, drawn: new Set() };
+  ref.current ??= { say: undefined, pointed: null, focused: null, spoken: false, lastPointer: null, drawn: new Map() };
   const s = ref.current;
   s.say = port?.say;
-  s.drawn = new Set();
-  // after every render: a pointed or focused mark that was not drawn is gone, and so is its hover
-  useLayoutEffect(() => forgetUndrawn(s));
+  s.drawn = new Map();
+  // after every render: a pointed or focused mark that was not drawn is gone, and one whose rows changed says so
+  useLayoutEffect(() => rereadDrawn(s));
   // unmount (`MountedRenderer.unmount`): take back a hover still standing
   useEffect(
     () => () => {
@@ -143,14 +174,14 @@ export function useHoverVoice(port: HoverPort | undefined): HoverVoice {
     },
     [s],
   );
-  const live = (h: MarkHover): boolean => {
+  const live = (h: MarkHover, mark: string): boolean => {
     if (s.say === undefined || h.ids.length === 0) return false;
-    s.drawn.add(keyOf(h.ids));
+    s.drawn.set(mark, h.ids);
     return true;
   };
   return {
-    pointer: (h) => (live(h) ? pointerOf(s, h) : {}),
-    focus: (h) => (live(h) ? focusOf(s, h) : {}),
-    both: (h) => (live(h) ? { ...pointerOf(s, h), ...focusOf(s, h) } : {}),
+    pointer: (h, mark) => (live(h, mark) ? pointerOf(s, h, mark) : {}),
+    focus: (h, mark) => (live(h, mark) ? focusOf(s, h, mark) : {}),
+    both: (h, mark) => (live(h, mark) ? { ...pointerOf(s, h, mark), ...focusOf(s, h, mark) } : {}),
   };
 }

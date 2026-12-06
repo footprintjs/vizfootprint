@@ -24,11 +24,14 @@ export interface HistogramRendererOptions extends Pick<VizHistogramProps, 'highl
   /** The unit word for tooltips. Default `'rows'`. */
   readonly countLabel?: string;
   /**
-   * The row field LISTING the row ids each bucket counts (an array of strings
-   * or numbers), so the bucket can take part in the contract's `hover`: it is
-   * drawn hovered when any of them is in `RenderState.hover`, and says them on
-   * the `hover` verb. Host-computed like the count. Default `'rowIds'`; a row
-   * without a list names no rows, and its bucket neither shows nor says a hover.
+   * The row field LISTING the rows each bucket counts, one entry per row, so the
+   * bucket can take part in the contract's `hover`: it is drawn hovered when any
+   * of them is in `RenderState.hover`, and says them on the `hover` verb.
+   * Host-computed like the count. Only a STRING entry is a row id (`../charts/hover`
+   * · `rowIdOf`): any other entry — a number such as `1` included — is a row
+   * with no id, counted but never hovered, so `[1, 2]` names no row. Default
+   * `'rowIds'`; a row without a list names no rows, and its bucket neither shows
+   * nor says a hover.
    */
   readonly rowIdsField?: string;
 }

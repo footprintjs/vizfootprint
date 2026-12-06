@@ -1091,9 +1091,9 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
 export interface LayeredLayerSpec extends Pick<HistogramRendererOptions, 'highlightColor'>, Pick<ScatterRendererOptions, 'labelField' | 'brushAxis'>, Pick<LineRendererOptions, 'dots' | 'legend' | 'selectSeries' | 'endLabels'> {
   /** The def's `chartKind`. A kind no frame can draw (map, network, heatmap, table) is REFUSED in words, never dropped. */
   readonly kind: string;
-  /** point · line: the row field carrying a stable id (the id a mark says on the `hover` verb). Default `'id'`. */
+  /** point · line: the row field carrying a stable STRING id (the id a mark says on the `hover` verb; a number is no id). Default `'id'`. */
   readonly idField?: string;
-  /** bar · histogram: the row field listing the row ids each mark counts, for the `hover` verb and `RenderState.hover`. Default `'rowIds'`. */
+  /** bar · histogram: the row field listing the rows each mark counts (string ids; any other entry is a row with no id), for the `hover` verb and `RenderState.hover`. Default `'rowIds'`. */
   readonly rowIdsField?: string;
   /** bar · histogram: the row field carrying the host-aggregated count. Default `'count'`. */
   readonly countField?: string;

@@ -37,7 +37,9 @@ drift. So each chart asks this folder, and only draws what it is told.
 - **The count is of rows, never of distinct ids.** Two rows that share an id
   are two rows. A row with no id can never be hovered, so its mark is never
   "all". A bar or bin that counts more rows than it lists cannot know about the
-  rows it did not list, so it says `at least 2 of 14 rows hovered`.
+  rows it did not list, so it says `at least 2 of 14 rows hovered`. A count
+  that is not a whole number from zero up (`NaN`, `Infinity`, `2.5`) is no
+  count, and the mark says only what its list shows.
 - **The words never claim more rows than are hovered.** A mark of one row says
   `hovered`, an aggregate `all 3 rows hovered` or `2 of 3 rows hovered`, in its
   accessible name and tooltip only (a line's path in its title, and its series
@@ -56,11 +58,15 @@ drift. So each chart asks this folder, and only draws what it is told.
   that focus reveals what the pointer does. The chart has one voice, because a
   hover is the chart's state and not a mark's: leaving or blurring says what
   still has the pointer or focus, else `null`, so the pointer leaving one mark
-  while another has focus says the focused mark's ids. The voice remembers
+  while another has focus says the focused mark's ids. A mark is known across
+  renders by the chart's own name for it (a bar's category, a point's id), so
+  an update that changes the rows of the mark under the pointer says its new
+  ids. The voice remembers
   whether its last word was a hover; when the mark it named is no longer drawn
   (a data update) or the chart unmounts, it says `null` once, so a hover is
   never left standing. A touch pointer says nothing, and nor does the focus its
-  tap lands (known by the press before it): its tap is the press that selects.
+  tap lands (known by the press before it; any key pressed afterwards clears
+  that, so keyboard focus always speaks): its tap is the press that selects.
   A mark with no row ids says nothing either, because an id no host holds is
   not a hover. Nothing is throttled. Where a mark is entered is the chart's own pointer target: a
   bar's whole band (its pointer column, the bar, its value and its tick label),
@@ -84,11 +90,6 @@ its listed ids from `rowIdsField` (default `'rowIds'`).
 
 ## Known limits
 
-- A mark is known across renders by its ids. A mark whose ids change while the
-  pointer is on it counts as gone, so the chart says what is left (or `null`)
-  and the pointer must re-enter it to say its new ids.
-- A touch tap on a mark that already has focus lands no new focus, so its
-  guard waits for the next focus, which is then silent once.
 - The box plot, heatmap, table, map and network do not use this folder yet. The
   network's own hover brightens a node's neighbourhood inside the chart and
   speaks nothing; it is a different rule (which nodes stay bright), not a copy

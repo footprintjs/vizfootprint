@@ -23,11 +23,14 @@ export interface BarRendererOptions extends WarningPlacementOption {
   readonly highlightCountField?: string;
   readonly colorOf?: (category: string) => string;
   /**
-   * The row field LISTING the row ids each bar counts (an array of strings or
-   * numbers), so the bar can take part in the contract's `hover`: it is drawn
-   * hovered when any of them is in `RenderState.hover`, and says them on the
-   * `hover` verb. Host-aggregated like the count. Default `'rowIds'`; a row
-   * without a list names no rows, and its bar neither shows nor says a hover.
+   * The row field LISTING the rows each bar counts, one entry per row, so the
+   * bar can take part in the contract's `hover`: it is drawn hovered when any
+   * of them is in `RenderState.hover`, and says them on the `hover` verb.
+   * Host-aggregated like the count. Only a STRING entry is a row id (`../charts/hover`
+   * · `rowIdOf`): any other entry — a number such as `1` included — is a row
+   * with no id, counted but never hovered, so `[1, 2]` names no row. Default
+   * `'rowIds'`; a row without a list names no rows, and its bar neither shows
+   * nor says a hover.
    */
   readonly rowIdsField?: string;
 }

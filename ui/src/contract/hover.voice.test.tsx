@@ -10,6 +10,8 @@
  * | hover a mark, update the rows so it is gone, unmount          | only `hover(ids)` was sent   | `hover(ids)`, then `hover(null)` once            |
  * | hover a mark, unmount                                         | only `hover(ids)` was sent   | `hover(ids)`, then `hover(null)`                 |
  * | hover a mark, update the rows so it stays                     | `hover(ids)`                 | `hover(ids)` and nothing more                    |
+ * | hover a mark, update its rows while the pointer stays         | `hover(null)` (b3e7776)      | `hover(its new ids)`                             |
+ * | a tap on a focused bar, then Tab to the next bar              | nothing (b3e7776)            | the next bar's ids                               |
  * | a touch tap that focuses a mark                               | `hover(ids)` from the focus  | nothing                                          |
  * | the pointer leaves A while B has keyboard focus               | `hover(null)`                | `hover(B's ids)`                                 |
  *
@@ -35,7 +37,7 @@ describe.each([
 ] as const)('no hover is left standing — %s', (_name, typed) => {
   it.each([
     ['scatter', 'circle.vzf-dot', 3, ['r4'], without('id', 'r4')],
-    ['line', 'circle.vzf-line-dot', 0, ['r1', 'r2'], without('id', 'r1')],
+    ['line', 'circle.vzf-line-dot', 0, ['r1', 'r2'], (rows: readonly RenderRow[]) => rows.filter((r) => r['id'] !== 'r1' && r['id'] !== 'r2')],
     ['line', 'path.vzf-line-path', 1, ['r4', 'r6', 'r5'], without('s', 'b')],
     ['bars', '.vzf-barrect', 1, ['r4', 'r5'], without('region', 'West')],
     ['hist', '.vzf-hist-hit', 2, ['r5', 'r6'], (rows: readonly RenderRow[]) => rows.slice(0, 2)],
@@ -47,6 +49,18 @@ describe.each([
     expect(callbacks.hover.mock.calls).toEqual([[ids], [null]]);
     mounted.unmount();
     expect(callbacks.hover.mock.calls).toEqual([[ids], [null]]);
+  });
+
+  it.each([
+    ['line', 'circle.vzf-line-dot', 0, ['r1', 'r2'], without('id', 'r1'), ['r2']],
+    ['line', 'path.vzf-line-path', 0, ['r1', 'r2', 'r3'], without('id', 'r3'), ['r1', 'r2']],
+    ['bars', '.vzf-mark-hit', 0, ['r1', 'r2', 'r3'], (rows: readonly RenderRow[]) => rows.map((r, i) => (i === 0 ? { ...r, count: 2, rowIds: ['r2', 'r3'] } : r)), ['r2', 'r3']],
+    ['hist', '.vzf-hist-hit', 2, ['r5', 'r6'], (rows: readonly RenderRow[]) => rows.map((r, i) => (i === 2 ? { ...r, rowIds: ['r6'] } : r)), ['r6']],
+  ] as const)('%s: hover %s #%i, update its rows while the pointer stays: its new ids, not null', async (kind, selector, index, ids, edit, after) => {
+    const { el, callbacks, paint } = await drawn(kind, typed, null);
+    fireEvent.pointerEnter(el.querySelectorAll(selector)[index]!);
+    paint(null, edit);
+    expect(callbacks.hover.mock.calls).toEqual([[ids], [after]]);
   });
 
   it.each([
@@ -77,6 +91,17 @@ describe.each([
     fireEvent.focus(target);
     mounted.unmount();
     expect(callbacks.hover).not.toHaveBeenCalled();
+  });
+
+  it('bars: a tap on a bar that already has focus, then Tab to the next: the next bar speaks', async () => {
+    const { el, callbacks } = await drawn('bars', typed, null);
+    const bars = el.querySelectorAll('.vzf-barrect');
+    fireEvent.focus(bars[0]!);
+    fireEvent.pointerDown(bars[0]!, { pointerType: 'touch' });
+    fireEvent.keyDown(bars[0]!, { key: 'Tab' });
+    fireEvent.blur(bars[0]!);
+    fireEvent.focus(bars[1]!);
+    expect(callbacks.hover.mock.calls).toEqual([[['r1', 'r2', 'r3']], [null], [['r4', 'r5']]]);
   });
 
   it.each([
