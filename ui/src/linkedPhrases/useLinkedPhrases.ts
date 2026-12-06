@@ -33,7 +33,27 @@
  * no longer drawn (a seek), or the text unmounting; one whose rows change keeps
  * the new rows lit. `aria-pressed` is read from the dashboard's pin, so it is
  * true exactly while this phrase's rows are pinned — another text pinning
- * makes it false. Still never recorded.
+ * makes it false. Still never recorded. A host whose texts stand for a moment
+ * (a story's section while it is the active beat) says whether the text's
+ * moment is the current one with `active`: when it goes from true to false,
+ * the text lets its pin go and its voice forgets the pointer and the focus it
+ * holds (`HoverVoice · forget`) — a phrase that keeps focus after its moment
+ * ended (the click that pinned it left it there) is not lit again when later
+ * rows arrive; only a fresh enter or focus lights it. Becoming active does
+ * nothing, so a focus a Tab just put on the next moment's phrase, or a pointer
+ * resting there, stays lit. The take-back is the text's own: a hover a chart
+ * put on the dashboard since this text spoke is left alone.
+ *
+ * WHILE ITS ROWS ARE READ AGAIN (the cursor moved, so the session is asked
+ * again) a phrase is still drawn: it answers `reading`, with no press, and it
+ * lights nothing — the rows of the moment left are not the rows of this one,
+ * so they are never shown as current. A host keeps the same element on screen
+ * (focus stays where it was). Its handlers keep the pointer and focus it holds
+ * (`HoverVoice · pending`), so when the rows arrive while the reader is still
+ * on it, they are lit. A page that reads no rows at all (`rowsOf` absent)
+ * draws a saved phrase as the words it always was: nothing is ever read. A pin on it is taken off the charts for the read
+ * but stays this phrase's (`aria-pressed` stays true): when the new rows
+ * arrive they are pinned in its place. Another text pinning meanwhile wins.
  */
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { hoverAttrs, hoverPort, markHover, rowsOn, useHoverVoice } from '../charts/hover/index.js';
@@ -48,7 +68,22 @@ export interface LinkedPhrase {
   readonly 'aria-description'?: string;
   /** The press that pins its rows lit, for a button whose press does nothing else (absent when it lights nothing). */
   readonly pin?: PhrasePin;
+  /** Its rows are being read again: it lights nothing and a press does nothing until they arrive (`pin.aria-pressed` still tells the truth). */
+  readonly reading?: true;
 }
+
+/** What a host may say about one text's moment. */
+export interface LinkedPhrasesOptions {
+  /**
+   * Whether the text's moment is the current one — a story's section while it is the active beat.
+   * When it goes from `true` to `false` the text lets its pin go and its voice forgets the pointer and
+   * focus it holds. Becoming active, or staying so, does nothing. Absent: always active.
+   */
+  readonly active?: boolean;
+}
+
+/** A press that does nothing: the rows it would pin are being read. */
+const NOTHING = (): void => {};
 
 /** A toggle button's half of the pin (WAI-ARIA button pattern, `aria-pressed`): press toggles, Escape lets go. */
 export interface PhrasePin {
@@ -62,15 +97,19 @@ interface Mine {
   readonly key: string;
   rows: TableHover;
   readonly setPin: PhraseLinking['setPin'];
+  /** Its rows are being read again: the pin is off the charts until they arrive. */
+  waiting?: true;
 }
 
 /**
  * The text's voice: call once per render, before its phrases are drawn. Each
  * phrase is then asked by its key and the saved-selection id it cites; a
- * commit or bookmark phrase, one whose rows are not read yet, or a text with
- * no linking, answers `undefined` — its markup is the one it always had.
+ * commit or bookmark phrase, a text with no linking, or a saved phrase on a
+ * page that reads no rows (`rowsOf` absent), answers `undefined` —
+ * its markup is the one it always had; one whose rows are being read answers
+ * `reading`.
  */
-export function useLinkedPhrases(linking: PhraseLinking | undefined): (key: string, savedId: string | undefined) => LinkedPhrase | undefined {
+export function useLinkedPhrases(linking: PhraseLinking | undefined, options: LinkedPhrasesOptions = {}): (key: string, savedId: string | undefined) => LinkedPhrase | undefined {
   // the rows each phrase drawn THIS render stands for, by the ids its mark speaks: the voice says one held
   // mark's ids, and every mark it can hold was drawn this render, so the lookup always answers
   const spoken = useRef(new Map<string, TableHover>());
@@ -78,28 +117,58 @@ export function useLinkedPhrases(linking: PhraseLinking | undefined): (key: stri
   // the phrases drawn this render, by key → their rows: a pinned phrase is re-read against it after the render
   const drawn = useRef(new Map<string, TableHover>());
   drawn.current = new Map();
+  // the phrases drawn this render whose rows are being read again: still on the page, so a pin on one stands
+  const waiting = useRef(new Set<string>());
+  waiting.current = new Set();
   // this text's own identity on the dashboard's pin, and what it pinned (the pin itself lives on the dashboard)
   const owner = useRef({});
   const mine = useRef<Mine | null>(null);
   const latest = useRef(linking);
   latest.current = linking;
+  // the hover this text's voice last set on the dashboard (`null`: none, or taken back)
+  const said = useRef<TableHover | null>(null);
   const ours = (pinned: PhraseLinking['pinned'] | undefined): boolean => pinned?.owner === owner.current;
   useLayoutEffect(() => {
     const was = mine.current;
     if (was === null) return;
-    // another text pinned since, or the pin was let go: nothing of ours stands
-    if (latest.current !== undefined && !ours(latest.current.pinned)) {
+    // another text pinned since, or the pin was let go: nothing of ours stands (while ours waits, the pin is off by our own hand)
+    const pinned = latest.current?.pinned;
+    if (latest.current !== undefined && !ours(pinned) && !(was.waiting === true && pinned === null)) {
       mine.current = null;
       return;
     }
     const now = drawn.current.get(was.key);
     if (now === undefined) {
-      mine.current = null;
-      was.setPin(null);
-    } else if (JSON.stringify(now) !== JSON.stringify(was.rows)) {
+      if (!waiting.current.has(was.key)) {
+        mine.current = null;
+        was.setPin(null);
+      } else if (was.waiting === undefined) {
+        // drawn, its rows being read: off the charts until they arrive, still this phrase's
+        was.waiting = true;
+        was.setPin(null);
+      }
+    } else if (was.waiting === true || JSON.stringify(now) !== JSON.stringify(was.rows)) {
+      delete was.waiting;
       was.rows = now;
       was.setPin({ owner: owner.current, key: was.key, rows: now });
     }
+  });
+  // the text's moment ENDED (`active` went from true to false): let the pin go, and forget the pointer and
+  // focus the voice holds — rows that arrive later light only on a fresh enter or focus. Becoming active
+  // does nothing: a focus a Tab just put here, or a pointer resting here, is the reader's now. A hover
+  // this text set is taken back only while it still stands (the dashboard's hover is what it said); one a
+  // chart put there since is not this text's to clear. (This runs before the voice re-reads what it drew,
+  // which is declared below.)
+  const wasActive = useRef(options.active ?? true);
+  useLayoutEffect(() => {
+    const active = options.active ?? true;
+    const ended = wasActive.current && !active;
+    wasActive.current = active;
+    if (!ended) return;
+    voice.forget(JSON.stringify(latest.current?.hover ?? null) === JSON.stringify(said.current));
+    const was = mine.current;
+    mine.current = null;
+    if (was !== null && (latest.current === undefined || ours(latest.current.pinned))) was.setPin(null);
   });
   useEffect(
     () => () => {
@@ -110,20 +179,35 @@ export function useLinkedPhrases(linking: PhraseLinking | undefined): (key: stri
     [],
   );
   const hover = linking?.hover ?? null;
-  const say = linking === undefined ? undefined : (ids: readonly string[] | null) => linking.setHover(ids === null ? null : spoken.current.get(keyOf(ids))!);
+  const say =
+    linking === undefined
+      ? undefined
+      : (ids: readonly string[] | null) => {
+          said.current = ids === null ? null : spoken.current.get(keyOf(ids))!;
+          linking.setHover(said.current);
+        };
   const voice = useHoverVoice(say === undefined ? undefined : hoverPort(null, say));
   // the look reads the hover on ITS table: a phrase's rows there, its own or carried
   const look = hoverPort(hover?.ids ?? null, undefined, hover?.partly);
   return (key, savedId) => {
     if (linking === undefined) return undefined;
-    const rows = phraseRows(savedId, savedId === undefined ? undefined : linking.rowsOf(savedId));
-    if (rows.kind === 'seek' || rows.kind === 'reading') return undefined;
+    // a page that reads no rows (`rowsOf` absent): a saved phrase lights nothing, so it is the words it always was
+    const read = linking.rowsOf;
+    if (savedId !== undefined && read === undefined) return undefined;
+    const rows = phraseRows(savedId, savedId === undefined ? undefined : read!(savedId));
+    if (rows.kind === 'seek') return undefined;
+    if (rows.kind === 'reading') {
+      waiting.current.add(key);
+      // its handlers keep the pointer and focus it holds, saying nothing: when the rows arrive the voice says them
+      return { handlers: voice.pending(key), reading: true, pin: { 'aria-pressed': mine.current?.key === key, onClick: NOTHING, onKeyDown: NOTHING } };
+    }
     if (rows.kind === 'refused') return { handlers: {}, 'aria-description': rows.said };
     spoken.current.set(keyOf(rows.rows.ids), rows.rows);
     drawn.current.set(key, rows.rows);
     const h = markHover(look, rowsOn(rows.rows, hover?.table)?.ids ?? []);
     const said = [rows.said, pointedWords(h)].filter((w) => w !== undefined).join('; ');
-    const pressed = ours(linking.pinned) && linking.pinned!.key === key;
+    // pinned on the dashboard by this phrase, or this phrase's pin waiting for these rows (pinned again just after this render)
+    const pressed = (ours(linking.pinned) && linking.pinned!.key === key) || (mine.current?.waiting === true && mine.current.key === key);
     const letGo = (): void => {
       mine.current = null;
       linking.setPin(null);

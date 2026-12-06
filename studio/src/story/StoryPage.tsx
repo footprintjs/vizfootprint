@@ -60,8 +60,9 @@ export interface StoryLens extends PageLens {
   /** Which named path the reader is standing on — `null` before any act, and the author's until they open a door. */
   readonly path: string | null;
   /**
-   * The page's ONE dashboard hover. Hand it to the charts (`hoverPort(useDashboardHover(lens.hover), lens.hover.set)`,
-   * or a desk's `hover` prop): the story strip's citations of saved selections light and read the same hover.
+   * The page's ONE dashboard hover. Hand it to the charts, each on its table (`hoverPortOn(useDashboardHover(lens.hover),
+   * table, lens.hover.set)`, `renderHoverOn` into a renderer's state, or a desk's `hover` prop): the citations of saved
+   * selections, in the beat's words and in the strip, light and read the same hover.
    */
   readonly hover: DashboardHover;
   /** Where a saved selection's rows are read (the page's session, when it reads them) — a desk's `savedRows` prop. */
@@ -144,7 +145,7 @@ function StoryPageDesk({ boot, figure, explore, dwellMs }: StoryPageDeskProps): 
   const state = useSessionView(view);
   const [lens, setLens] = useState<StoryLensName>('story');
   const [refusal, setRefusal] = useState<string | null>(null);
-  // the page's ONE hover, for both lenses and the strip; the rows a cited saved selection holds, read from the session
+  // the page's ONE hover, for both lenses, the beat words and the strip; the rows a cited saved selection holds, read from the session
   // (a session that cannot read them leaves every citation unread: it lights nothing and links by click only)
   const [hover] = useState(createDashboardHover);
   const savedRows = useMemo<SavedRowsSource | undefined>(() => (session.savedRows === undefined ? undefined : { savedRows: (id) => session.savedRows!(id) }), [session]);

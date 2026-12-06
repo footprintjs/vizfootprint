@@ -1,0 +1,96 @@
+/*
+ * The page's own chrome: the tokens storydeck's scroll lens reads (it ships
+ * structure only and no colours), the width of the page, and the grid the four
+ * charts sit in. The charts and the story stage wear vizfootprint-ui's own
+ * stylesheet and tokens, which follow the same light and dark rule.
+ */
+:root {
+  color-scheme: light dark;
+  --bg: #f7f8fa;
+  --bg-elev: #ffffff;
+  --fg: #1a1d24;
+  --fg-muted: #4b5563;
+  --fg-faint: #6b7280;
+  --line: #e4e7ec;
+  --line2: #d0d5dd;
+  --yellow: #f2c94c;
+  --accent-ink: #8a5a00;
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --content: 1180px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0e1116;
+    --bg-elev: #161b22;
+    --fg: #e6e9ef;
+    --fg-muted: #b4bcc8;
+    --fg-faint: #9aa4b2;
+    --line: #2a313c;
+    --line2: #3a4452;
+    --yellow: #e6b84d;
+    --accent-ink: #f2c94c;
+  }
+}
+:root[data-theme='dark'] {
+  --bg: #0e1116;
+  --bg-elev: #161b22;
+  --fg: #e6e9ef;
+  --fg-muted: #b4bcc8;
+  --fg-faint: #9aa4b2;
+  --line: #2a313c;
+  --line2: #3a4452;
+  --yellow: #e6b84d;
+  --accent-ink: #f2c94c;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 var(--sans); }
+#root { max-width: var(--content); margin: 0 auto; padding: 0 16px 48px; }
+
+/*
+ * The scroll lens: the pinned figure is the main thing on screen. It takes the
+ * wider column, fills the viewport's height beside the words, and the words
+ * scroll past it. storydeck puts the stage first, so the charts stand left.
+ * Only past phone width: below it storydeck's own one-column rule stands (a
+ * rule here without the query would win over it and keep two columns on a
+ * phone, too narrow for a chart).
+ */
+@media (min-width: 821px) {
+  .scrolly { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 2rem; }
+}
+.scrolly-stage { top: 0; min-height: 100vh; justify-content: center; padding: 12px 0; }
+.scrolly-beat p { font-size: 1.02rem; line-height: 1.6; color: var(--fg); }
+
+/* the four charts, two by two */
+.story-charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 8px; }
+.story-charts-count { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.story-panel { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.story-panel-title { margin: 0; font-size: 12.5px; font-weight: 600; line-height: 1.3; }
+.story-panel-note { font-weight: 400; color: var(--fg-faint); }
+/*
+ * The measured box each chart fills. The library's chart frame is `flex: 1`
+ * with `min-height: 0`, made to fill a flex parent of a known height. A panel
+ * here has no such height, so a flex basis of 0 would shrink the box to its
+ * content and the chart would be drawn in a sliver. `flex: none` makes the
+ * height below the box's real size.
+ */
+.story-panel .story-panel-box { flex: none; min-width: 0; height: clamp(240px, calc(50vh - 130px), 440px); }
+.story-charts-explore .story-panel .story-panel-box { height: 320px; }
+.story-frame { width: 100%; height: 100%; }
+.story-refusal { margin: 0; font-size: 12px; color: #b42318; }
+.story-explore { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
+
+/*
+ * Phone width. The layout stacks: storydeck keeps the live stage pinned above
+ * the words, so the charts stay two by two in smaller boxes and leave room to
+ * read; the explore lens stacks its charts in one column at full size.
+ */
+@media (max-width: 820px) {
+  .scrolly-stage { min-height: 0; padding: 0; background: var(--bg); z-index: 1; }
+  .story-charts-story .story-panel .story-panel-box { height: clamp(150px, 22vh, 200px); }
+  .story-charts-story .story-panel-note { display: none; }
+  .story-charts { gap: 4px; padding: 4px; }
+  .story-charts-explore { grid-template-columns: minmax(0, 1fr); }
+  .story-charts-explore .story-panel .story-panel-box { height: 280px; }
+}

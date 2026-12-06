@@ -16,6 +16,20 @@
  * drawn (a data update) or the chart unmounts (`MountedRenderer.unmount`), it
  * says what is left, or `null` once.
  *
+ * A mark can be PENDING (`pending`): drawn, holding the pointer or the focus
+ * it has, but with no rows known yet — a phrase whose rows are being read.
+ * It says nothing: entering or focusing it never takes back the hover another
+ * mark holds (the voice skips it and says the other held mark), and a hover
+ * the mark itself said before it went pending is taken back. When a later
+ * render draws it with rows while it still holds the pointer or the focus,
+ * the voice says them: the reader who never moved is not left in the dark.
+ *
+ * A host whose moment ends (a story's section stops being the active beat)
+ * may make the voice FORGET (`forget`) the pointer and focus it holds: a hover
+ * still standing is taken back (unless the host says it is no longer the
+ * voice's own), and a later render never re-lights those marks — only a fresh
+ * enter or focus does.
+ *
  * A TOUCH pointer says nothing, on enter, on leave or on the focus its tap
  * lands: on a touch screen the tap that enters a mark is the press that selects
  * it, so a hover there would only echo the selection. A mark that names no row
@@ -57,14 +71,23 @@ export interface HoverVoice {
   readonly focus: (h: MarkHover, mark: string) => FocusHover;
   /** Both, for a mark whose one element takes the pointer and the focus. */
   readonly both: (h: MarkHover, mark: string) => PointerHover & FocusHover;
+  /** Both, for a mark drawn with no rows known yet: it keeps the pointer and focus it holds and says nothing, until it is drawn with rows. */
+  readonly pending: (mark: string) => PointerHover & FocusHover;
+  /**
+   * Lets go of the pointer and focus the voice holds: a later render does not re-light them, only a
+   * fresh enter or focus does. A hover it still has standing is taken back (`null`, once) — unless the
+   * host says the hover is no longer its own (`takeBack: false`: someone else's hover replaced it
+   * without the voice's knowing), when it says nothing.
+   */
+  readonly forget: (takeBack?: boolean) => void;
 }
 
 type Ids = readonly string[];
 
-/** A mark held by the pointer or the focus: its name, and the ids it says. */
+/** A mark held by the pointer or the focus: its name, and the ids it says (`null`: pending, it says nothing yet). */
 interface Held {
   readonly mark: string;
-  readonly ids: Ids;
+  readonly ids: Ids | null;
 }
 
 interface VoiceState {
@@ -76,19 +99,19 @@ interface VoiceState {
   spoken: boolean;
   /** The type of the last pointer pressed inside a focusable mark — the focus a touch tap lands is guarded by it. */
   lastPointer: string | null;
-  /** The marks drawn this render: each one's name → the ids it says now. */
-  drawn: Map<string, Ids>;
+  /** The marks drawn this render: each one's name → the ids it says now (`null`: pending). */
+  drawn: Map<string, Ids | null>;
 }
 
-const sameIds = (a: Ids | undefined, b: Ids | undefined): boolean => JSON.stringify(a) === JSON.stringify(b);
+const sameIds = (a: Ids | null | undefined, b: Ids | null | undefined): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 function speak(s: VoiceState, keys: Ids | null): void {
   s.say?.(keys);
   s.spoken = keys !== null;
 }
 
-/** What the chart's hover is: the pointed mark's ids, else the focused one's, else nothing. */
-const voiceOf = (s: VoiceState): Ids | undefined => (s.pointed ?? s.focused)?.ids;
+/** What the chart's hover is: the pointed mark's ids, else the focused one's, else nothing — a pending mark is skipped, it says nothing yet. */
+const voiceOf = (s: VoiceState): Ids | undefined => s.pointed?.ids ?? s.focused?.ids ?? undefined;
 
 /** Say what is still there — the pointed mark, else the focused one — or take the last hover back. */
 function settle(s: VoiceState): void {
@@ -99,9 +122,8 @@ function settle(s: VoiceState): void {
 
 /** A held mark as this render drew it: gone (`null`), or with the ids it says now. */
 function reread(s: VoiceState, held: Held | null): Held | null {
-  if (held === null) return null;
-  const ids = s.drawn.get(held.mark);
-  if (ids === undefined) return null;
+  if (held === null || !s.drawn.has(held.mark)) return null;
+  const ids = s.drawn.get(held.mark)!;
   return sameIds(ids, held.ids) ? held : { mark: held.mark, ids };
 }
 
@@ -117,12 +139,13 @@ function rereadDrawn(s: VoiceState): void {
   if (!sameIds(voiceOf(s), before)) settle(s);
 }
 
-function pointerOf(s: VoiceState, h: MarkHover, mark: string): PointerHover {
+function pointerOf(s: VoiceState, ids: Ids | null, mark: string): PointerHover {
   return {
     onPointerEnter: (e) => {
       if (e.pointerType === 'touch') return;
-      s.pointed = { mark, ids: h.ids };
-      speak(s, h.ids);
+      s.pointed = { mark, ids };
+      // a live mark says its ids; a pending one is only held — it never takes back another mark's hover
+      if (ids !== null) speak(s, ids);
     },
     onPointerLeave: (e) => {
       if (e.pointerType === 'touch') return;
@@ -132,7 +155,7 @@ function pointerOf(s: VoiceState, h: MarkHover, mark: string): PointerHover {
   };
 }
 
-function focusOf(s: VoiceState, h: MarkHover, mark: string): FocusHover {
+function focusOf(s: VoiceState, ids: Ids | null, mark: string): FocusHover {
   return {
     onPointerDown: (e) => {
       s.lastPointer = e.pointerType;
@@ -147,8 +170,8 @@ function focusOf(s: VoiceState, h: MarkHover, mark: string): FocusHover {
         s.lastPointer = null;
         return;
       }
-      s.focused = { mark, ids: h.ids };
-      speak(s, h.ids);
+      s.focused = { mark, ids };
+      if (ids !== null) speak(s, ids);
     },
     onBlur: () => {
       if (s.focused === null) return;
@@ -179,9 +202,21 @@ export function useHoverVoice(port: HoverPort | undefined): HoverVoice {
     s.drawn.set(mark, h.ids);
     return true;
   };
+  const waiting = (mark: string): boolean => {
+    if (s.say === undefined) return false;
+    s.drawn.set(mark, null);
+    return true;
+  };
   return {
-    pointer: (h, mark) => (live(h, mark) ? pointerOf(s, h, mark) : {}),
-    focus: (h, mark) => (live(h, mark) ? focusOf(s, h, mark) : {}),
-    both: (h, mark) => (live(h, mark) ? { ...pointerOf(s, h, mark), ...focusOf(s, h, mark) } : {}),
+    pointer: (h, mark) => (live(h, mark) ? pointerOf(s, h.ids, mark) : {}),
+    focus: (h, mark) => (live(h, mark) ? focusOf(s, h.ids, mark) : {}),
+    both: (h, mark) => (live(h, mark) ? { ...pointerOf(s, h.ids, mark), ...focusOf(s, h.ids, mark) } : {}),
+    pending: (mark) => (waiting(mark) ? { ...pointerOf(s, null, mark), ...focusOf(s, null, mark) } : {}),
+    forget: (takeBack = true) => {
+      s.pointed = null;
+      s.focused = null;
+      if (takeBack) settle(s);
+      else s.spoken = false;
+    },
   };
 }

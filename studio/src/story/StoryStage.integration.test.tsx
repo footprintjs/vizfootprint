@@ -11,12 +11,14 @@
  *     a claim about the trace, so the assertion is about the trace: the log did
  *     not grow, and the same gesture on the same chart outside the stage does
  *     grow it (otherwise the test would pass on a chart that never worked).
+ *   • a chart's warning badge still OPENS on the stage (click, Enter, Space) —
+ *     a disclosure records nothing, like a hover — and the log does not grow.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, fireEvent, cleanup, act } from '@testing-library/react';
 import { buildDashboard } from 'vizfootprint/def';
 import { makeDashboardDef, SAMPLE_ROWS } from '../../../src/session/dashboard.fixture.js';
-import { createSessionView, sessionSource, VizScatter } from 'vizfootprint-ui';
+import { createSessionView, sessionSource, VizFrame, VizScatter } from 'vizfootprint-ui';
 import { toStory } from 'vizfootprint-ui/story';
 import { StoryStage } from './StoryStage.js';
 
@@ -111,6 +113,37 @@ describe('the stage over a real session', () => {
     brush(loose.container.querySelector('svg')!);
     await act(async () => undefined);
     expect(session.commits('anywhere').length).toBe(before + 1);
+    view.dispose();
+  });
+
+  it('a chart\'s warning badge opens on the stage — click, Enter and Space reach it — and lands NO COMMIT', async () => {
+    const { session, view, post } = await deskWithAStory();
+    const before = session.commits('anywhere').length;
+    // one point above the y span the layer was given: the frame's one warning, shown as a badge over the plot
+    const layers = [{ layerId: 'dots', kind: 'point' as const, render: () => <VizScatter data={[{ id: 'one', x: 1, y: 12 }]} domain={{ y: [0, 5] }} /> }];
+    const staged = render(
+      <StoryStage post={post} session={view} dwellMs={0}>
+        <VizFrame layers={layers} width={260} height={200} warningPlacement="badge" />
+      </StoryStage>,
+    );
+    await act(async () => undefined);
+    const button = staged.container.querySelector<HTMLButtonElement>('.vzf-story-charts button.vzf-warning-toggle')!;
+    const list = staged.container.querySelector('.vzf-story-charts ul.vzf-frame-warnings')!;
+    const open = (): boolean => button.getAttribute('aria-expanded') === 'true';
+    expect([open(), list.classList.contains('vzf-warning-closed')]).toEqual([false, true]);
+    // a mouse press: pointerdown and mousedown are not taken (focus lands), and the click opens it
+    expect(fireEvent.pointerDown(button)).toBe(true);
+    expect(fireEvent.mouseDown(button)).toBe(true);
+    fireEvent.click(button);
+    expect([open(), list.classList.contains('vzf-warning-closed')]).toEqual([true, false]);
+    // Enter and Space are not taken by the guard (the native button turns them into its click)
+    expect([fireEvent.keyDown(button, { key: 'Enter' }), fireEvent.keyDown(button, { key: ' ' })]).toEqual([true, true]);
+    fireEvent.click(button);
+    expect(open()).toBe(false);
+    // a press on the chart beside it is still the guard's: taken, and nothing reaches the chart
+    expect(fireEvent.click(staged.container.querySelector('.vzf-story-charts svg')!)).toBe(false);
+    await act(async () => undefined);
+    expect(session.commits('anywhere').length).toBe(before);
     view.dispose();
   });
 });

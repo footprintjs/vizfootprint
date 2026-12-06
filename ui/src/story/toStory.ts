@@ -46,9 +46,10 @@ export type StoryWords = Readonly<Partial<Record<ProseSlot, string>>>;
  * THE SLOTS A SECTION SHOWS, in the order it shows them — the one owner of that
  * fact: {@link sectionMd} prints these words, and the refs a section carries are
  * exactly theirs. A slot the story never prints has no span in anything a reader
- * sees, so its refs are not the story's to carry.
+ * sees, so its refs are not the story's to carry. Exported for a page that draws
+ * a section's words itself (`storyBody`'s `drawn`): it draws these, in this order.
  */
-const SHOWN_SLOTS: readonly ProseSlot[] = ['caption', 'howToRead'];
+export const STORY_SLOTS: readonly ProseSlot[] = ['caption', 'howToRead'];
 
 /** One commit between two bookmarks, as a sentence: the person's intent when the cause carried one, else the ledger's label. */
 export interface StoryStep {
@@ -294,7 +295,7 @@ export function toStory(state: SessionViewState, options: StoryOptions = {}): St
     },
     // storydeck prints `label` as an eyebrow above `heading` — the bookmark's name heads the section, its number is the eyebrow
     sections: storyBookmarks.map((b) => ({ key: b.key, label: `Bookmark ${b.index + 1}`, heading: b.label, slides: [b.key], ...sectionRefs(shown[b.index]!, spine) })),
-    bodyMd: storyBookmarks.map(sectionMd).join('\n'),
+    bodyMd: storyBody(storyBookmarks),
     deckSlides: storyBookmarks.map((b) => ({ label: b.key, html: slideHtml(b, pathName, options.figure) })),
     bookmarks: storyBookmarks,
   };
@@ -369,7 +370,7 @@ function land(ref: ProseRefView, spine: Spine): Landing {
 function sectionRefs(carried: SlotRefs, spine: Spine): { readonly refs?: readonly StoryRef[]; readonly dropped?: readonly StoryDroppedRef[] } {
   const refs: StoryRef[] = [];
   const dropped: StoryDroppedRef[] = [];
-  for (const slot of SHOWN_SLOTS) {
+  for (const slot of STORY_SLOTS) {
     for (const ref of carried[slot] ?? []) {
       const landing = land(ref, spine);
       if ('reason' in landing) dropped.push({ slot, ...ref, reason: landing.reason });
@@ -396,10 +397,29 @@ function slideHtml(bookmark: StoryBookmark, path: string | null, figure: StoryOp
   return `<section class="vzf-slide" ${attrs.join(' ')}>\n<figure class="vzf-figure">${figure?.(bookmark) ?? ''}<figcaption class="vzf-caption">${escapeHtml(caption)}</figcaption></figure>\n</section>`;
 }
 
-/** One section's Markdown: the words it shows, then the steps since the previous bookmark — under storydeck's `<!--section:key-->` marker, which no words may forge. */
-function sectionMd(bookmark: StoryBookmark): string {
+/**
+ * THE POST'S BODY — every section's Markdown, in spine order: `toStory`'s
+ * `bodyMd` is `storyBody(post.bookmarks)`, and this is the one place its shape
+ * is written.
+ *
+ * `drawn` names the sections (by key) whose WORDS a page draws itself — a scroll
+ * lens that draws a section's cited phrases as controls, from
+ * `bookmarks[i].words` and the section's refs, rather than as Markdown text. Their
+ * words are left out here, so they are never printed twice; their steps stay.
+ *
+ * ```ts
+ * storyBody(post.bookmarks) === post.bodyMd;                          // true
+ * storyBody(post.bookmarks, new Set([post.sections[0].key]));         // the first section's steps alone
+ * ```
+ */
+export function storyBody(bookmarks: readonly StoryBookmark[], drawn: ReadonlySet<string> = new Set()): string {
+  return bookmarks.map((b) => sectionMd(b, !drawn.has(b.key))).join('\n');
+}
+
+/** One section's Markdown: the words it shows (unless a page draws them), then the steps since the previous bookmark — under storydeck's `<!--section:key-->` marker, which no words may forge. */
+function sectionMd(bookmark: StoryBookmark, withWords: boolean): string {
   const lines = [`<!--section:${bookmark.key}-->`];
-  for (const slot of SHOWN_SLOTS) {
+  for (const slot of withWords ? STORY_SLOTS : []) {
     const words = bookmark.words[slot];
     if (words !== undefined) lines.push(noMarkers(words), '');
   }

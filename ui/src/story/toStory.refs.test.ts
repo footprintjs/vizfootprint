@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { mapPollState } from '../adapter/sessionView.js';
 import type { RawPollState } from '../adapter/sessionView.js';
-import { toStory } from './index.js';
+import { STORY_SLOTS, storyBody, toStory } from './index.js';
 
 const rec = (id: string, parent: string | null, viewId: string, field: string, value: unknown, intent?: string, extra: Record<string, unknown> = {}): RawPollState['records'][number] =>
   ({ id, parent, viewId, kind: 'point', field, value, cause: { requestedBy: 'user', ...(intent !== undefined ? { intent } : {}) }, ...extra }) as RawPollState['records'][number];
@@ -188,5 +188,17 @@ describe('toStory — the refs travel with the story', () => {
     ]);
     expect(post.sections[1]!.refs).toEqual([{ slot: 'caption', span: [0, 1], commit: '4', at: { section: 'bookmark-2-formal', step: 0 } }]);
     expect(withRefs('not a list' as unknown as readonly unknown[]).sections[1]!.refs).toBeUndefined();
+  });
+
+  it('storyBody is the body’s one shape: the post’s own body, or with the words of the sections a page draws itself left out and their steps kept', () => {
+    const post = toStory(mapPollState(RAW));
+    expect(STORY_SLOTS).toEqual(['caption', 'howToRead']);
+    expect(storyBody(post.bookmarks)).toBe(post.bodyMd);
+    const drawn = storyBody(post.bookmarks, new Set([post.sections[1]!.key]));
+    expect(post.bodyMd).toContain('Formal leads, as it did in the spike week.');
+    expect(drawn).not.toContain('Formal leads'); // printed once, by the page that draws it
+    expect(drawn).toContain('<!--section:bookmark-2-formal-->');
+    expect(drawn).toContain('- pick formal'); // the steps stay Markdown
+    expect(drawn.replace(/\n+/g, '\n')).toBe(post.bodyMd.replace('Formal leads, as it did in the spike week.', '').replace(/\n+/g, '\n'));
   });
 });

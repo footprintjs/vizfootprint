@@ -1,0 +1,134 @@
+/**
+ * A BEAT'S WORDS, WITH THEIR CITATIONS AS CONTROLS — what the reader reads in
+ * the scroll lens's flow, beside the pinned charts.
+ *
+ * The post prints a section's words as Markdown (`bodyMd`), and Markdown text
+ * cannot carry a hover. So for a section whose words cite anything, the stage
+ * leaves those words out of the Markdown it hands the lens (`storyBody`'s
+ * `drawn`) and draws them here instead, from the words the section shows
+ * (`bookmarks[i].words`, in `STORY_SLOTS` order) and the refs it carries, whose
+ * spans count in exactly those words. Each cited phrase is the control its ref
+ * is (`./cite.tsx`), the same as in the strip under the charts:
+ *  - a phrase citing a SAVED SELECTION, linked, lights the rows it holds on
+ *    every chart while pointed at or focused, pins them when pressed, and is
+ *    marked `all` or `some` when the charts point at its rows; its tooltip and
+ *    its `aria-description` say what each view draws of them, rows the live
+ *    filter removed included;
+ *  - a phrase citing a COMMIT or a BOOKMARK the story landed is a click-to-seek
+ *    button (`data-vzf-seek`) that moves the stage there and lights nothing;
+ *  - a phrase whose ref the story DROPPED, or a saved selection whose rows were
+ *    refused, stays words, with a tooltip saying why, and lights nothing.
+ *
+ * Every cursor move asks the session for a saved phrase's rows again. While it
+ * answers, the phrase stays the SAME button — `aria-disabled`, lighting
+ * nothing and saying so (`./cite.tsx` · `READING`) — so focus never drops and a
+ * Tab walk keeps its place. A PIN lasts while its section is the active beat
+ * (`active`): staying on it keeps the pin (re-pinned to the new rows when they
+ * arrive); scrolling to another section's beat ends this text's moment, which
+ * lets the pin go and forgets the pointer and focus its phrases held, so the
+ * focus a click left here does not light later beats. Becoming the active beat
+ * does nothing: a focus a Tab just put on one of these phrases, or a pointer
+ * resting on one, stays lit.
+ *
+ * The words are one TEXT, so one hover voice (`useLinkedPhrases`), separate
+ * from the strip's. Marks are cut the way `ProseText` cuts them (`marksBetween`:
+ * `**bold**` and `` `code` `` against the whole text's map), so a span inside a
+ * pair of asterisks still reads bold. Nothing here records anything: a hover,
+ * a pin and a seek are not acts.
+ */
+import type { ReactNode } from 'react';
+import { marksBetween, pieces, useLinkedPhrases, type LinkedPhrase, type PhraseLinking } from 'vizfootprint-ui';
+import { STORY_SLOTS, refName, storyDroppedNote } from 'vizfootprint-ui/story';
+import type { StoryBookmark, StoryDroppedRef, StoryRef, StoryRefAt, StorySection } from 'vizfootprint-ui/story';
+import { PIN_HINT, goToWords, pressable, savedToggle } from './cite.js';
+
+export interface StoryWordsProps {
+  /** The bookmark the section was built from — its `words`, by slot. */
+  readonly bookmark: StoryBookmark;
+  /** The section — the refs its words carry, landed, and the ones the story dropped. */
+  readonly section: StorySection;
+  readonly onGoToRef: (ref: StoryRef, at: StoryRefAt) => void;
+  /** The page's linking of saved selections to the charts. Absent = a saved phrase is words only. */
+  readonly linking: PhraseLinking | undefined;
+  /** Whether this section is the active beat: when it stops being so, a pin on a phrase is let go and held focus is forgotten. */
+  readonly active: boolean;
+}
+
+/** One ref of a slot's words: landed on the spine, or dropped with its reason. */
+type Cited = { readonly landed: StoryRef } | { readonly dropped: StoryDroppedRef };
+
+export function StoryWords({ bookmark, section, onGoToRef, linking, active }: StoryWordsProps): JSX.Element {
+  // the beat's words are one text: one hover voice for its phrases; its moment is its section being the active beat
+  const linked = useLinkedPhrases(linking, { active });
+  return (
+    <div className="vzf-story-words-drawn" data-vzf="story-words-drawn">
+      {STORY_SLOTS.map((slot) => {
+        const words = bookmark.words[slot];
+        if (words === undefined) return null;
+        const cited: Cited[] = [...(section.refs ?? []).filter((r) => r.slot === slot).map((landed) => ({ landed })), ...(section.dropped ?? []).filter((r) => r.slot === slot).map((dropped) => ({ dropped }))];
+        const marked = (from: number, to: number): ReactNode =>
+          marksBetween(words, from, to).map((mark, i) => (mark.kind === 'bold' ? <strong key={i}>{mark.text}</strong> : mark.kind === 'code' ? <code key={i}>{mark.text}</code> : <span key={i}>{mark.text}</span>));
+        return (
+          <p key={slot} className="vzf-story-words-slot" data-slot={slot}>
+            {pieces(words, cited.map((c) => ('landed' in c ? c.landed : c.dropped))).map((piece, i) => {
+              const one = cited[piece.index]; // a plain piece's index is -1, so it cites nothing
+              if (one === undefined) return <span key={i}>{marked(piece.from, piece.to)}</span>;
+              return (
+                <Phrase key={i} cited={one} onGoToRef={onGoToRef} linked={'landed' in one && one.landed.saved !== undefined ? linked(`${slot}:${String(piece.index)}`, one.landed.saved) : undefined}>
+                  {marked(piece.from, piece.to)}
+                </Phrase>
+              );
+            })}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+interface PhraseProps {
+  readonly cited: Cited;
+  readonly onGoToRef: (ref: StoryRef, at: StoryRefAt) => void;
+  readonly linked: LinkedPhrase | undefined;
+  readonly children: ReactNode;
+}
+
+/** One cited phrase in the words: the control its ref is, around the author's own words. */
+function Phrase({ cited, onGoToRef, linked, children }: PhraseProps): JSX.Element {
+  if ('dropped' in cited) {
+    // the story declined to vouch for it: words, and the one sentence that says why — never a link
+    const ref = cited.dropped;
+    return (
+      <span className="vzf-phrase vzf-phrase-plain vzf-story-phrase" data-ref-commit={ref.commit} data-ref-bookmark={ref.bookmark} data-ref-saved={ref.saved} title={storyDroppedNote([ref])}>
+        {children}
+      </span>
+    );
+  }
+  const ref = cited.landed;
+  const at = ref.at;
+  if (at !== undefined) {
+    const words = goToWords(ref);
+    return (
+      <button type="button" className="vzf-phrase vzf-story-phrase" data-vzf-seek="" data-ref-commit={ref.commit} data-ref-bookmark={ref.bookmark} title={words} aria-description={words} onClick={() => onGoToRef(ref, at)}>
+        {children}
+      </button>
+    );
+  }
+  const about = `the saved selection "${refName(ref)}"`;
+  if (pressable(linked)) {
+    // the tooltip says what the views draw of its rows too, so a sighted reader is told the rows a filter removed
+    const title = [`${about}: pointing lights its rows on the charts; ${PIN_HINT}`, linked['aria-description']].filter((w) => w !== undefined).join('; ');
+    return (
+      <button {...savedToggle({ className: 'vzf-phrase vzf-story-phrase', title, described: title, linked, saved: ref.saved })}>
+        {children}
+      </button>
+    );
+  }
+  // not linked, or its rows were refused: it lights nothing, so it is words, its tooltip saying why
+  const refused = linked?.['aria-description'];
+  return (
+    <span className="vzf-phrase vzf-phrase-plain vzf-story-phrase" data-ref-saved={ref.saved} title={refused === undefined ? about : `${about}; ${refused}`}>
+      {children}
+    </span>
+  );
+}
