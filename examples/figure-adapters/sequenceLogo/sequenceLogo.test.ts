@@ -9,6 +9,7 @@
  * |--------------------------------------------------|------------------------------------------|-----------------------------------------------------------|
  * | four positions of DNA                            | refused: a sequence-logo owns its frame  | one stack per position, letters by information content    |
  * | a position all one letter / even over four       | —                                        | 2 bits / 0 bits tall                                      |
+ * | a position summing to 1.009 (within tolerance)   | —                                        | divided by its sum first: 2 bits, never above the axis    |
  * | a position summing to 0.8                        | —                                        | not drawn; said in the frame's list                       |
  * | a position holding a letter outside the alphabet | —                                        | not drawn; said, naming the letter                        |
  * | a position with no row, or no frequencies        | —                                        | a gap: drawn empty, said                                  |
@@ -62,14 +63,18 @@ describe('information content, the WebLogo way', () => {
     { name: 'even over four', frequencies: { A: 0.25, C: 0.25, G: 0.25, T: 0.25 }, bits: 0, top: 'T' },
     { name: 'two letters, even', frequencies: { C: 0.5, T: 0.5 }, bits: 1, top: 'T' },
     { name: 'one letter at 0.7', frequencies: { A: 0.1, C: 0.1, G: 0.7, T: 0.1 }, bits: 2 - (0.7 * -Math.log2(0.7) + 3 * 0.1 * -Math.log2(0.1)), top: 'G' },
+    // within the tolerance of 1, a row is divided by its sum first: never above log2(N)
+    { name: 'one letter at 1.009', frequencies: { A: 1.009 }, bits: 2, top: 'A' },
+    { name: 'two letters summing to 0.992', frequencies: { C: 0.496, T: 0.496 }, bits: 1, top: 'T' },
   ])('$name: $bits bits, $top on top', ({ frequencies, bits, top }) => {
     const [column] = logoPlan([at(1, frequencies)], BIND, specOf(DNA)).columns;
     expect(column && 'letters' in column).toBe(true);
     const drawn = column as Extract<typeof column, { letters: unknown }>;
     expect(drawn.bits).toBeCloseTo(bits, 10);
     expect(drawn.letters[drawn.letters.length - 1]!.letter).toBe(top);
-    // each letter's share of the height is its frequency
+    // each letter's share of the height is its frequency, and the shares sum to 1
     for (const one of drawn.letters) expect(one.bits).toBeCloseTo(one.frequency * bits, 10);
+    expect(drawn.letters.reduce((sum, one) => sum + one.frequency, 0)).toBeCloseTo(1, 10);
   });
 });
 

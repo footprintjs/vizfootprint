@@ -13,6 +13,7 @@ const renderer = layeredRenderer({ layers: { motif }, adapters: [...defaultLayer
 ```
 
 - A position's height is log2(N) − H bits, N the alphabet's size and H the entropy of its frequencies; each letter's share is its frequency, the most frequent on top (`plan.ts`).
+- Frequencies may sum to 1 within ±0.01 (rounding). Such a row is first divided by its sum, so it is drawn as the distribution it rounds and no stack rises above log2(N): `{ A: 1.009 }` is drawn at 2 bits, not 2.013.
 - Each letter is drawn as the letter itself in its colour (WebLogo's nucleotide colours, or the spec's `colors`), so colour is never the only cue.
 - The layer's description, its accessible name, goes position by position: `position 3 G on top, 0.64 bits; position 4 C and T tied, 1.00 bits`.
 - A position whose frequencies do not sum to 1, or that holds a letter outside the alphabet, is not drawn and is said in the frame's warning list, naming the position. A gap (a missing position, or one with no frequencies) is drawn empty and said.

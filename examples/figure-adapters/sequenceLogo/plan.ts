@@ -9,7 +9,9 @@
  * alphabet and H = -sum(p log2 p) is the entropy of its letter frequencies;
  * each letter's share of that height is its frequency; the letters are stacked
  * with the most frequent on top. No small-sample correction is made: the rows
- * carry frequencies, not counts.
+ * carry frequencies, not counts. Frequencies that sum to 1 within
+ * {@link SUM_TOLERANCE} are first divided by their sum, so a rounded row is
+ * drawn as the distribution it rounds and no stack rises above log2(N).
  */
 
 /** A spec the adapter's `check` accepted: the letters, the row fields it reads, and each letter's colour. */
@@ -59,10 +61,12 @@ function columnOf(position: number, row: Readonly<Record<string, unknown>>, spec
   if (!values.every((value) => typeof value === 'number' && Number.isFinite(value) && value >= 0)) return { position, refused: `position ${String(position)} is not drawn: a frequency is not a number from 0 up.` };
   const sum = (values as number[]).reduce((total, value) => total + value, 0);
   if (Math.abs(sum - 1) > SUM_TOLERANCE) return { position, refused: `position ${String(position)} is not drawn: its frequencies sum to ${String(Math.round(sum * 1000) / 1000)}, not 1.` };
-  const entropy = (values as number[]).reduce((h, p) => (p > 0 ? h - p * Math.log2(p) : h), 0);
+  // a row within the tolerance is the distribution it rounds: its shares sum to 1, so its entropy is at least 0 and no stack passes log2(N)
+  const shares = (values as number[]).map((value) => value / sum);
+  const entropy = shares.reduce((h, p) => (p > 0 ? h - p * Math.log2(p) : h), 0);
   const bits = Math.max(0, Math.log2(spec.alphabet.length) - entropy);
   const letters = spec.alphabet
-    .map((letter, i) => ({ letter, frequency: values[i] as number, bits: (values[i] as number) * bits }))
+    .map((letter, i) => ({ letter, frequency: shares[i]!, bits: shares[i]! * bits }))
     .filter((one) => one.frequency > 0)
     // the most frequent on top: smallest first, from the bottom; a tie keeps the alphabet's order
     .sort((a, b) => a.frequency - b.frequency);
