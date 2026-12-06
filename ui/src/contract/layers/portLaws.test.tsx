@@ -248,9 +248,9 @@ describe('law 3: a layer in words', () => {
 
   it('the library’s five describe their rows', () => {
     const rows = [{ x: 1 }, { x: 2 }];
-    expect(defaultLayerAdapters.map((a) => a.describe({ kind: a.kind } as never, rows))).toEqual(['a line over 2 rows', '2 bars', '2 points', '2 bins', '2 boxes']);
-    expect(defaultLayerAdapters.map((a) => a.describe({ kind: a.kind } as never, rows.slice(1)))).toEqual(['a line over one row', 'one bar', 'one point', 'one bin', 'one box']);
-    expect(defaultLayerAdapters[2]!.describe({ kind: 'point' } as never, [])).toBe('no points');
+    expect(defaultLayerAdapters.map((a) => a.describe({ kind: a.kind } as never, rows, {}))).toEqual(['a line over 2 rows', '2 bars', '2 points', '2 bins', '2 boxes']);
+    expect(defaultLayerAdapters.map((a) => a.describe({ kind: a.kind } as never, rows.slice(1), {}))).toEqual(['a line over one row', 'one bar', 'one point', 'one bin', 'one box']);
+    expect(defaultLayerAdapters[2]!.describe({ kind: 'point' } as never, [], {})).toBe('no points');
   });
 });
 

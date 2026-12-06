@@ -159,6 +159,10 @@ export {
   // consumer that reads the declaration is the one that has to fold it (a host
   // filling `RenderState.frame` reads both from this one door)
   frameDomains,
+  // what a group value is, and the list the fold makes of a `group` channel: the charts that draw groups read the same owner
+  GROUP_CHANNEL,
+  groupList,
+  groupValueOf,
   frameLint,
   frameScaleOf,
   resolutionFor,
@@ -238,6 +242,7 @@ export type {
   EffectiveResolution,
   FrameLayer,
   ResolvedChannel,
+  GroupValue,
   ResolvedDomain,
   UnfoldedDomain,
 } from '../encoding/index.js';

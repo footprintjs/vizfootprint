@@ -1028,6 +1028,15 @@ from a second host-computed number on the row: `highlightCountField: 'brightCase
 on `barRenderer` or `histogramRenderer` draws each total muted with the part solid
 over it, says `3 of 9`, and declares `canHighlight: true`; without it, neither.
 Send the field only while a highlight is live (`src/charts/share/README.md`).
+A bar or histogram bound on `group` draws one mark per group: bars side by side
+in each category's band, or each group's bins as an outline step over shared
+edges, with rows host-aggregated one per category (or bin) and group
+(`src/charts/groups/README.md`). A group is its value with its type. Groups are drawn in one order: the
+`group` channel's fold over the table, a list whatever the column's type, which `frameFor` and `viewFrameFor`
+supply and the renderers hand every grouped layer as `ChartDomain.groups`. So a group keeps its place and
+colour across filters and layers; only rows passed by hand with no domain fall back to sorted order. Values
+that print alike (within a layer or across layers), a value that is no category, and groups whose bin edges
+differ are refused in words.
 
 **Conformance kit v0.** `runConformance(plan)` mounts ANY renderer against a
 real scripted session and walks the full loop in order — version-guard,

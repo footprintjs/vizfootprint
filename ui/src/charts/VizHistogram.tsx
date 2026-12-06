@@ -59,6 +59,12 @@ import { boundField } from './binding.js';
 import { ShareMark, countWords, highlightedParts, shareCover } from './share/index.js';
 import { EncodingPicker } from './EncodingPicker.js';
 import { hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort } from './hover/index.js';
+import { GroupKey, groupKeyLayout } from './groups/GroupKey.js';
+import { GroupRefusal } from './groups/GroupRefusal.js';
+import { OverlaidBins, overlayNotes } from './groups/OverlaidBins.js';
+import { sharedBins } from './groups/steps.js';
+import { groupedName } from './groups/groups.js';
+import { overlaidBins, type GroupPlan } from './groups/plan.js';
 
 export type { HistogramBinDatum } from './histogramBins.js';
 
@@ -109,6 +115,20 @@ export interface VizHistogramProps {
   readonly domain?: ChartDomain;
   /** Draw this chart's own axis line, bucket-edge ticks and axis label. Default `true`; `false` while the FRAME draws one merged guide for the stack. */
   readonly axes?: boolean;
+  /**
+   * THE FIELD THE GROUPS COME FROM, which overlays one histogram per group on
+   * the same bins: each group's bins drawn as an outline step (no fill), in its
+   * own colour AND its own dash, so overlaps stay readable and colour is never
+   * the only cue (Observable Plot's `rectY` + `binX` with `stroke`, ggplot2's
+   * `geom_step`). Rows are one per bin and group, counted by the host on shared
+   * edges. A press or a drag selects bins, as without groups. More than
+   * `MAX_GROUPS` groups are refused in words. Absent = an ordinary histogram,
+   * byte-identical. `colorOf(group)` names a group's colour where given.
+   */
+  readonly groupField?: string;
+  readonly colorOf?: (group: string) => string;
+  /** Draw the groups' key inside this chart's own box. Default `true`; `false` on a frame, which draws every layer's key beside the plot. */
+  readonly groupKey?: boolean;
 }
 
 /**
@@ -123,7 +143,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   const frameFormat = useFrameYFormat();
   const {
     viewId = 'histogram',
-    data,
+    data: given,
     countLabel = 'rows',
     selection,
     columns = [],
@@ -145,7 +165,19 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // def door's law 11c, `zeroAnchorsChannel`) — so `transform.y` is ignored. Log-spaced bins on x
   // are exactly the legitimate case that law leaves open.
   const xKind = props.domain?.transform?.x;
-  const { geoms, excluded } = useMemo(() => toGeoms(data, xKind), [data, xKind]);
+  // GROUPED (`groupField`): the groups in the order the frame gave (`domain.groups`), else sorted, and the bins
+  // drawn — one per group and pair of edges — with the rest said, or the chart refused when the groups'
+  // edges differ (`./groups/plan.ts`, the one owner the adapter's words read too). Ungrouped, the bins as given.
+  const placed = useMemo((): { readonly geoms: readonly BinGeom[]; readonly excluded: number; readonly overlay?: GroupPlan<BinGeom> } => {
+    if (props.groupField === undefined) return toGeoms(given, xKind);
+    const { plan, excluded } = overlaidBins(props.groupField, given, props.domain?.groups, xKind);
+    return { geoms: plan.marks, excluded, overlay: plan };
+  }, [given, xKind, props.groupField, props.domain?.groups]);
+  const { geoms, excluded, overlay } = placed;
+  const groupRead = overlay?.read;
+  // THE BUCKETS a reader presses and the axis spans: one per pair of edges. Ungrouped they are the bins as
+  // given; grouped, the distinct edges of every group's bins (`./groups/steps.ts`)
+  const spans = groupRead === undefined ? geoms : sharedBins(geoms);
   // the frame's domain when a frame gave one, the buckets' own span otherwise (../primitives/scales.ts).
   // No bins at all under a LOGARITHMIC axis falls back to [0, 0] rather than the ordinary [0, 1]: every
   // surviving `geom`'s edges are already positive (`toGeoms` filtered them), so [0, 1] here could only
@@ -153,7 +185,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // a genuine positive high bound instead of "nothing was placeable at all" (see `extentFor`'s doc).
   const [d0, d1] = domainOr(
     props.domain?.x,
-    geoms.length > 0 ? [geoms[0]!.p0, geoms[geoms.length - 1]!.p1] : xKind === 'log' ? [0, 0] : [0, 1],
+    spans.length > 0 ? [spans[0]!.p0, spans[spans.length - 1]!.p1] : xKind === 'log' ? [0, 0] : [0, 1],
     xKind,
   );
   const x = scaleFor(xKind)(d0, d1, PAD.l, width - PAD.r);
@@ -171,19 +203,24 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     { channel: 'x', given: props.domain?.x, values: geoms.map((g) => [g.p0, g.p1] as const), noun: ['bin', 'bins'], undeclared: true, ...(xKind === undefined ? {} : { kind: xKind }), ...(dated ? { format: dateOfEpoch } : {}) },
     { channel: 'y', given: props.domain?.y, values: geoms.map((g) => g.count), count: true, noun: ['bin', 'bins'], undeclared: true },
   ];
-  const { excluded: unheld, outside, groups, report } = useMarkWarnings(outsideAxes, { excluded });
+  const groupNotes = overlay === undefined ? [] : overlayNotes(overlay, given);
+  const { excluded: unheld, outside, grouped, groups, report } = useMarkWarnings(outsideAxes, { excluded, ...(groupNotes.length === 0 ? {} : { groups: groupNotes }) });
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`), decided
-  // before the plot is laid out, so the first render is already right
-  const top = PAD.t + noteRoom(groups);
+  // before the plot is laid out, so the first render is already right; a grouped chart standing alone
+  // draws its key below its notes (a frame draws it beside the plot)
+  const key = groupRead !== undefined && props.groupKey !== false ? groupKeyLayout(groupRead, width - PAD.l - PAD.r, 'outline') : undefined;
+  const keyTop = PAD.t + noteRoom(groups);
+  const top = key === undefined ? PAD.t + noteRoom(groups) : keyTop + key.height;
   const plot = height - top - PAD.b;
   const plotBottom = height - PAD.b;
   const countHeight = linearScale(0, max, 0, plot);
   const y = (count: number) => plotBottom - countHeight(count);
   // THE HIGHLIGHTED PART of each bin, by the one rule every chart reads it with (`./share`): what the
   // host sent on the bin, its total, and the pixels between its edges, which is the room its label has
-  const hl = highlightedParts(geoms.map((g) => ({ sent: g.highlightCount, total: g.count, slot: x(g.p1) - x(g.p0) })), ['bin', 'bins']);
+  // (overlaid outlines draw no highlighted part: `overlayNotes` says so when a host sent one)
+  const hl = highlightedParts(groupRead === undefined ? geoms.map((g) => ({ sent: g.highlightCount, total: g.count, slot: x(g.p1) - x(g.p0) })) : [], ['bin', 'bins']);
   // said in the chart's name, not drawn: the note line is the tallest bin's label line (`./share` · `unknownInName`)
-  const named = [...outside, ...hl.inName];
+  const named = [...outside, ...hl.inName, ...grouped];
 
   // the view's OWN live interval, from the addressable fold — the outline and
   // the click-again-clear comparison both ride it (never local state)
@@ -215,7 +252,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     snap: (loPx, hiPx) => {
       const lo = x.invert(loPx);
       const hi = x.invert(hiPx);
-      const covered = geoms.filter((g) => g.p1 > lo && g.p0 < hi);
+      const covered = spans.filter((g) => g.p1 > lo && g.p0 < hi);
       // a drag over no bucket has nothing to snap to — never fabricate
       if (covered.length === 0) return null;
       const first = covered[0]!;
@@ -228,7 +265,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
       // (`pointerValue`): the edge pixel's inverse can fall past the last bucket's end in its last digit,
       // and a tap in the right margin then cleared the selection where it should pick the last bucket
       const v = pointerValue(x, px);
-      const hit = geoms.find((g, i) => v >= g.p0 && (v < g.p1 || (i === geoms.length - 1 && v <= g.p1)));
+      const hit = spans.find((g, i) => v >= g.p0 && (v < g.p1 || (i === spans.length - 1 && v <= g.p1)));
       if (!hit) {
         // a click beside every bucket — clear, the scatter/line tap discipline
         onEmit?.(clearedEmission());
@@ -248,19 +285,22 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // spaces the stepped labels ≥ labelW apart, so the final edge is the one
   // remaining collision to guard).
   const edges: { pos: number; label: string }[] = [];
-  if (geoms.length > 0) {
-    const labelW = typeof geoms[0]!.x0 === 'string' ? 68 : 44; // date labels are wider than numbers
+  if (spans.length > 0) {
+    const labelW = typeof spans[0]!.x0 === 'string' ? 68 : 44; // date labels are wider than numbers
     const fit = Math.max(2, Math.floor((width - PAD.l - PAD.r) / labelW));
-    const step = Math.max(1, Math.ceil((geoms.length + 1) / fit));
-    const last = geoms[geoms.length - 1]!;
-    for (let i = 0; i < geoms.length; i += step) {
-      if (Math.abs(x(geoms[i]!.p0) - x(last.p1)) < labelW) continue; // would collide with the final edge label
-      edges.push({ pos: geoms[i]!.p0, label: edgeLabel(geoms[i]!.x0) });
+    const step = Math.max(1, Math.ceil((spans.length + 1) / fit));
+    const last = spans[spans.length - 1]!;
+    for (let i = 0; i < spans.length; i += step) {
+      if (Math.abs(x(spans[i]!.p0) - x(last.p1)) < labelW) continue; // would collide with the final edge label
+      edges.push({ pos: spans[i]!.p0, label: edgeLabel(spans[i]!.x0) });
     }
     edges.push({ pos: last.p1, label: edgeLabel(last.x1) });
   }
 
   const target = drawYTarget(props.domain?.yTarget, [0, max], y, PAD.l, width - PAD.r, 4, undefined, frameFormat);
+  // groups a reader could not tell apart, or bins that do not share their edges: refused in words, never
+  // truncated, merged or overlapped
+  if (overlay?.refused !== undefined) return <GroupRefusal sentence={overlay.refused} />;
 
   return (
     <>
@@ -269,13 +309,16 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         className={`vzf-chart vzf-histogram${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + excludedNote(unheld) + named.map((note) => ` — ${note}`).join('') + target.words}
+        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + (groupRead === undefined ? '' : groupedName(groupRead)) + excludedNote(unheld) + named.map((note) => ` — ${note}`).join('') + target.words}
         {...handlers}
       >
         {/* baseline */}
         {axes && <line className="vzf-axis" x1={PAD.l} y1={plotBottom} x2={width - PAD.r} y2={plotBottom} />}
         {/* buckets: a full-height HIT area (keyboard + tooltip) + the count bar */}
-        {geoms.map((g, i) => {
+        {groupRead !== undefined ? (
+          <OverlaidBins read={groupRead} bins={spans} geoms={geoms} x={x} y={y} top={top} plot={plot} plotBottom={plotBottom} label={label} countLabel={countLabel}
+            isSelected={isSelected} hover={props.hover} voice={voice} colorOf={props.colorOf} onPress={emitBin} />
+        ) : geoms.map((g, i) => {
           const px0 = x(g.p0);
           const px1 = x(g.p1);
           const barY = y(g.count);
@@ -344,6 +387,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         {/* the notes no warning collection holds (static markup, or this chart used by itself): one stack
             in the top margin, never inside the plot or over an axis label. The accessible name carries the same. */}
         <MarginNotes groups={groups} x={PAD.l} y={PAD.t - 6} />
+        {key === undefined ? null : <GroupKey read={groupRead!} layout={key} left={PAD.l} top={keyTop} swatch="outline" colorOf={props.colorOf} />}
         {target.mark}
         {report}
       </svg>

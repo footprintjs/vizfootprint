@@ -362,6 +362,14 @@ extent, with its own margin, and an entry on the frame would take that away.
 The rows are read the same way (`basis: 'rows'` at the view's own address,
 `'table'` with nobody's clause), and silences are dropped by the same code.
 
+The one exception is the `group` channel. Whenever a view binds it, this door
+folds it whether or not anything was declared, and `frameDomains` folds it as
+the LIST of its groups whatever the column's type (`{ scale: 'categorical',
+domain: ['2023', '2024'] }` for a number column too). A list draws no axis
+and takes no margin. Without it, a grouped bar or histogram orders its groups
+from the rows it draws, so a filter would move a group to another sub-slot
+and colour. `frameFor` hands every grouped layer the same list.
+
 `chartKind` is required, in the definition's word (`'scatter'`, `'line'`,
 `'bar'`, `'histogram'`, `'boxplot'`): the mark decides the zero default, so a
 bar's and a box plot's magnitude axis folds to reach zero. The store's view

@@ -185,6 +185,17 @@ export interface ChartDomain {
   /** The frame's BAND ORDER for a shared categorical channel — see {@link bandOrder}. A chart with no band ignores it. */
   readonly categories?: readonly string[];
   /**
+   * THE GROUPS' ORDER for a mark bound on `group` (`../charts/groups` ·
+   * `groupOrder`): group n takes sub-slot n and hue n. The frame hands every
+   * grouped layer the same list — its fold of the channel over the table (a
+   * list whatever the column's type: `frameDomains`), then the groups its
+   * layers hold that the fold does not name, sorted — so a group keeps its
+   * place and colour across filters, updates and layers. Absent (rows passed
+   * by hand with no domain), a grouped chart sorts its own groups; a chart
+   * with no `group` ignores it.
+   */
+  readonly groups?: readonly string[];
+  /**
    * WHICH CURVE EACH AXIS IS DRAWN ON (protocol 1.6) — the renderer's half of
    * the library's `ChannelResolution.transform`, read through {@link scaleFor}.
    * Absent (or `'linear'`) is the axis every chart drew before this key, so a

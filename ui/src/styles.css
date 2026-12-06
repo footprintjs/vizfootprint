@@ -85,6 +85,23 @@
   --vzf-seq-4: #3d8b8a;
   --vzf-seq-5: #1d5f63;
 
+  /* ── the group palette (grouped bars, overlaid histograms) ─
+     ONE HUE PER GROUP, in this fixed order, never cycled: a ninth group is
+     refused (`MAX_GROUPS`, charts/groups). The dataviz reference categorical
+     order, validator-checked (six checks, adjacent pairs) on #ffffff and
+     #f5f7fa: worst adjacent ΔE 11.8 under simulated CVD, 20.5 under normal
+     vision. Four light hues sit under 3:1 on the light ground, so a group is
+     never colour alone: the key and every mark's accessible name say it, a
+     bar's value label stands over it, and an outline adds its own dash. */
+  --vzf-group-blue: #257de0;
+  --vzf-group-orange: #f47230;
+  --vzf-group-aqua: #00b894;
+  --vzf-group-yellow: #f2a600;
+  --vzf-group-magenta: #ee7fac;
+  --vzf-group-green: #008a17;
+  --vzf-group-violet: #6a4ce2;
+  --vzf-group-red: #ec4647;
+
   /* ── the two y scales of a two-scale frame ─────────────────
      THE INK MATCHES THE SCALE. On a frame that draws TWO y scales the frame
      hands each own-y layer one of these two hues (`VizFrame` · `SIDE_HUES`,
@@ -185,6 +202,15 @@
     --vzf-seq-3: #2d7d81;
     --vzf-seq-4: #4fa8a6;
     --vzf-seq-5: #8ed5cd;
+    /* the group palette stepped for the dark ground (all eight clear 3:1 on it) */
+    --vzf-group-blue: #338ced;
+    --vzf-group-orange: #e76624;
+    --vzf-group-aqua: #00a888;
+    --vzf-group-yellow: #d28e05;
+    --vzf-group-magenta: #e24d8b;
+    --vzf-group-green: #0aac23;
+    --vzf-group-violet: #9887ef;
+    --vzf-group-red: #eb6263;
     --vzf-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --vzf-shadow-md: 0 4px 14px rgba(0, 0, 0, 0.5);
     --vzf-shadow-lg: 0 18px 46px rgba(0, 0, 0, 0.6);
@@ -222,6 +248,15 @@
   --vzf-seq-3: #2d7d81;
   --vzf-seq-4: #4fa8a6;
   --vzf-seq-5: #8ed5cd;
+  /* the group palette stepped for the dark ground (all eight clear 3:1 on it) */
+  --vzf-group-blue: #338ced;
+  --vzf-group-orange: #e76624;
+  --vzf-group-aqua: #00a888;
+  --vzf-group-yellow: #d28e05;
+  --vzf-group-magenta: #e24d8b;
+  --vzf-group-green: #0aac23;
+  --vzf-group-violet: #9887ef;
+  --vzf-group-red: #eb6263;
   --vzf-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --vzf-shadow-md: 0 4px 14px rgba(0, 0, 0, 0.5);
   --vzf-shadow-lg: 0 18px 46px rgba(0, 0, 0, 0.6);
@@ -258,6 +293,14 @@
   --vzf-seq-3: #6bb2ae;
   --vzf-seq-4: #3d8b8a;
   --vzf-seq-5: #1d5f63;
+  --vzf-group-blue: #257de0;
+  --vzf-group-orange: #f47230;
+  --vzf-group-aqua: #00b894;
+  --vzf-group-yellow: #f2a600;
+  --vzf-group-magenta: #ee7fac;
+  --vzf-group-green: #008a17;
+  --vzf-group-violet: #6a4ce2;
+  --vzf-group-red: #ec4647;
   --vzf-shadow-sm: 0 1px 2px rgba(16, 24, 38, 0.06), 0 1px 3px rgba(16, 24, 38, 0.05);
   --vzf-shadow-md: 0 4px 14px rgba(16, 24, 38, 0.1), 0 1px 3px rgba(16, 24, 38, 0.07);
   --vzf-shadow-lg: 0 18px 46px rgba(16, 24, 38, 0.18), 0 4px 12px rgba(16, 24, 38, 0.1);
@@ -1054,6 +1097,21 @@
      tooltip while the paint under it shows through; gestures bubble to the svg */
   fill: transparent;
   cursor: pointer;
+}
+/* overlaid groups (`charts/groups`): each group an outline step, no fill, so every shape stays visible
+   where they overlap; drawn over the bucket columns and never taking the pointer from them. A selected
+   bucket is tinted under the outlines, since it has no bar of its own to wear the selection stroke. */
+:where(.vzf) .vzf-histstep {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+:where(.vzf) .vzf-hist-hit.vzf-selected {
+  fill: var(--vzf-ink);
+  fill-opacity: 0.08;
+  stroke: var(--vzf-ink);
+  stroke-width: 2;
 }
 
 /* ── VizLine (time series) ─────────────────────────────────── */
@@ -3061,3 +3119,4 @@
 :where(.vzf) .vzf-frame-keys button[aria-pressed="true"] { border-color: currentColor; }
 :where(.vzf) .vzf-frame-keys ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; padding: 0; margin: 0; }
 :where(.vzf) .vzf-frame-keys :is(li, button) > span { display: inline-block; width: 0.65em; height: 0.65em; margin-right: 0.35em; }
+:where(.vzf) .vzf-frame-keys .vzf-key-stroke { margin-right: 0.35em; vertical-align: middle; }

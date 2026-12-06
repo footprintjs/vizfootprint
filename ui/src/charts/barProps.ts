@@ -22,6 +22,13 @@ export interface BarDatum extends HoverRows {
    * that band byte-identical.
    */
   readonly cell?: unknown;
+  /**
+   * THE GROUP CELL of this bar, read only when the chart is given a
+   * `groupField`: one row per category and group, each drawn in its group's
+   * sub-slot of the category's band. A cell that names no group (null, an
+   * empty string) is not drawn, and the chart says how many (`./groups`).
+   */
+  readonly group?: unknown;
 }
 
 export interface VizBarProps {
@@ -118,4 +125,17 @@ export interface VizBarProps {
    * before the prop existed.
    */
   readonly scaleHue?: string;
+  /**
+   * THE FIELD THE GROUPS COME FROM, which makes this a grouped bar chart: each
+   * category's band holds one bar per group side by side (Vega-Lite's
+   * `xOffset`, ggplot2's `position_dodge`), in the order the groups first
+   * appear in `data`, the same place in every band. A category with no row for
+   * a group leaves that place empty. Each group wears its own colour (the
+   * group palette, or `colorOf(group)` where given), and its name in the key
+   * and in every bar's accessible name. More than `MAX_GROUPS` groups are
+   * refused in words. Absent = an ordinary bar chart, byte-identical.
+   */
+  readonly groupField?: string;
+  /** Draw the groups' key inside this chart's own box. Default `true`; `false` on a frame, which draws every layer's key beside the plot. */
+  readonly groupKey?: boolean;
 }

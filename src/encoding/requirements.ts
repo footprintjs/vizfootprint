@@ -78,10 +78,20 @@ export const CHART_REQUIREMENTS: ChannelRequirements = Object.freeze({
     { channel: 'x', ...POSITION },
     { channel: 'y', ...POSITION },
   ],
-  histogram: [{ channel: 'x', ...POSITION }],
+  // A GROUP IS OPTIONAL AND DISCRETE on a bar and a histogram: bound, the bar
+  // draws each category's bars side by side, one sub-slot per group, and the
+  // histogram overlays each group's bins as an outline step on shared edges
+  // (`ui/src/charts/groups`). Discrete because each group takes one colour
+  // from a palette of eight (`MAX_GROUPS`); optional because neither kind
+  // needs one, so it is never proposed (`channelsOf` leaves it out).
+  histogram: [
+    { channel: 'x', ...POSITION },
+    { channel: 'group', scale: 'discrete', optional: true },
+  ],
   bar: [
     { channel: 'x', scale: 'discrete' },
     { channel: 'y', ...QUANTITY },
+    { channel: 'group', scale: 'discrete', optional: true },
   ],
   heatmap: [
     { channel: 'x', scale: 'discrete' },

@@ -3,14 +3,17 @@ export const LEGEND_ROW = 14;
 const LEGEND_CHAR = 6.4;
 const LEGEND_GAP = 14;
 
-/** Lay the legend's names out in rows that fit `maxWidth`, left to right; one name alone on a row may exceed it (never dropped). */
-export function layoutLegend(names: readonly string[], maxWidth: number): { readonly items: readonly { readonly x: number; readonly row: number; readonly width: number }[]; readonly height: number } {
+/**
+ * Lay the legend's names out in rows that fit `maxWidth`, left to right; one name alone on a row may exceed it (never dropped).
+ * `swatch` is the room before each name: a square's 12 by default, more for a key that draws a dashed line.
+ */
+export function layoutLegend(names: readonly string[], maxWidth: number, swatch = 12): { readonly items: readonly { readonly x: number; readonly row: number; readonly width: number }[]; readonly height: number } {
   if (names.length === 0) return { items: [], height: 0 };
   const items: { x: number; row: number; width: number }[] = [];
   let x = 0;
   let row = 0;
   for (const name of names) {
-    const w = 12 + name.length * LEGEND_CHAR;
+    const w = swatch + name.length * LEGEND_CHAR;
     if (x > 0 && x + w > maxWidth) {
       x = 0;
       row++;

@@ -40,6 +40,7 @@ import type { ChannelResolution } from '../def/types.js';
 // the ONE owner of which channels carry a magnitude — the same set the def door's law 9 reads
 import { MAGNITUDE_CHANNELS } from './types.js';
 import { temporal } from './temporal.js';
+import { GROUP_CHANNEL, groupList } from './groupValues.js';
 import type { ResolvedDomain } from './domains.js';
 export type { ResolvedDomain } from './domains.js';
 
@@ -791,6 +792,11 @@ export function frameLint(layers: readonly { readonly layerId: string }[]): read
  * - TEMPORAL: `[earliest, latest]` over the dates in the cells, compared as
  *   INSTANTS (what `Date.parse` makes of each, the reading the charts place a
  *   date by) and answered in the cells' own spelling (`temporal`).
+ * - THE `group` CHANNEL: always a LIST of its groups, whatever the column's
+ *   type — a group is a value a mark gives a sub-slot and a colour, never a
+ *   position — each distinct value once, sorted (`./groupValues.ts`, the one
+ *   owner of what a group value is). Over the table by default, so a filter
+ *   moves no group to another place or colour.
  * - CATEGORICAL: the union of the categories in FIRST-SEEN order, walking the
  *   layers in DECLARATION order — the same order they are painted in, so a
  *   legend reads in the order the eye met the marks.
@@ -821,6 +827,15 @@ export function frameDomains(layers: readonly FrameLayer[], frame?: Readonly<Rec
       continue;
     }
     const binding = layers.filter((layer) => layer.channels[channel] !== undefined);
+    // THE GROUP CHANNEL FOLDS AS A LIST, whatever its column's type: a group is a value a mark gives a
+    // sub-slot and a colour to, never a position, so a number or a date column folds its distinct values
+    // (sorted, `groupList`, the one owner of a group value) and not a span. Over the table by default, so
+    // the list does not move with a filter and every grouped layer keeps one group in one colour.
+    if (channel === GROUP_CHANNEL) {
+      const groups = groupList(binding.flatMap((layer) => layer.channels[channel]!.values));
+      if (groups.length > 0) out[channel] = { mode: 'shared', basis: resolution.basis, guide: resolution.guide, scale: 'categorical', domain: groups };
+      continue;
+    }
     const scale = firstScaleOf(binding, channel);
     const bounds = resolution.bounds !== undefined ? { bounds: resolution.bounds } : {};
     if (scale === undefined) {

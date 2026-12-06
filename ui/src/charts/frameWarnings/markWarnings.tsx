@@ -38,6 +38,8 @@ export interface MarkNotes {
   readonly zero?: readonly string[];
   /** The crowded-marks sentence, with its leading separator (`crowdedMarksNote`). */
   readonly crowded?: string;
+  /** What a grouped chart says about its groups: rows that name none, groups past the last dash (`../groups`). */
+  readonly groups?: readonly string[];
 }
 
 const strip = (words: string) => words.replace(/^ — /, '');
@@ -51,6 +53,7 @@ export function useMarkWarnings(axes: readonly OutsideAsk[], notes: MarkNotes = 
   const excluded = notes.excluded ?? 0;
   const zero = notes.zero ?? [];
   const crowded = notes.crowded ?? '';
+  const grouped = notes.groups ?? [];
   if (!owner) {
     const outside = outsideNotes(axes);
     const groups: NoteGroup[] = [
@@ -58,8 +61,9 @@ export function useMarkWarnings(axes: readonly OutsideAsk[], notes: MarkNotes = 
       { className: 'vzf-zero-note', notes: zero },
       { className: 'vzf-outside-note', notes: outside },
       { className: 'vzf-crowded-note', notes: crowded ? [strip(crowded)] : [] },
+      ...(grouped.length === 0 ? [] : [{ className: 'vzf-group-note', notes: grouped }]),
     ];
-    return { excluded, zero, outside, crowded, groups, report: null };
+    return { excluded, zero, outside, crowded, grouped, groups, report: null };
   }
 
   const plain = (text: string): Warning => ({ text, key: text, span: '' });
@@ -69,5 +73,6 @@ export function useMarkWarnings(axes: readonly OutsideAsk[], notes: MarkNotes = 
     ...axes.flatMap(axis => outsideNotes([axis]).map(text => ({ text, key: JSON.stringify([text, axis.given]), span: axis.given!.join(', ') }))),
   ];
   if (crowded) warnings.push({ text: strip(crowded), key: crowded, span: '' });
-  return { excluded: 0, zero: [], outside: [], crowded: '', groups: [], report: warnings.length ? <MarkReport {...owner} warnings={warnings} /> : null };
+  warnings.push(...grouped.map(plain));
+  return { excluded: 0, zero: [], outside: [], crowded: '', grouped: [] as readonly string[], groups: [], report: warnings.length ? <MarkReport {...owner} warnings={warnings} /> : null };
 }

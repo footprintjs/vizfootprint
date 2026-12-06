@@ -1,12 +1,17 @@
 import { boundField } from '../charts/binding.js';
 import { VizHistogram, type VizHistogramProps } from '../charts/VizHistogram.js';
 import type { MarkDraw } from './markDraw.js';
+import type { HistogramBinDatum } from '../charts/histogramBins.js';
+import type { RenderRow } from './types.js';
 import { edge, num } from './rowValues.js';
 import { namedField, sentCount } from '../charts/share/index.js';
 import { hoverPort, rowIdsOf } from '../charts/hover/index.js';
+import { groupFieldOf } from '../charts/groups/groups.js';
 import type { WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
 
 export interface HistogramRendererOptions extends Pick<VizHistogramProps, 'highlightColor'>, WarningPlacementOption {
+  /** The colour of one group, where the layer binds `group` (`VizHistogramProps.groupField`). Absent = the group palette. */
+  readonly colorOf?: (group: string) => string;
   /** The row field carrying the HOST-computed lower bucket edge. Default `'x0'`. */
   readonly x0Field?: string;
   /** The row field carrying the HOST-computed upper bucket edge. Default `'x1'`. */
@@ -36,16 +41,24 @@ export interface HistogramRendererOptions extends Pick<VizHistogramProps, 'highl
   readonly rowIdsField?: string;
 }
 
-/** One layer (or one view) of host-binned buckets. */
-export function histogramMark(d: MarkDraw, options: HistogramRendererOptions): JSX.Element {
-  const field = boundField(d.encodings, 'x', 'value');
+/** A layer's rows as the bins the histogram draws, one owner: the mark reads it, and so do its adapter's words (`./layers/histogram.ts`). */
+export function histogramData(rows: readonly RenderRow[], encodings: Readonly<Record<string, string>>, options: HistogramRendererOptions): HistogramBinDatum[] {
   const x0Field = options.x0Field ?? 'x0';
   const x1Field = options.x1Field ?? 'x1';
   const countField = options.countField ?? 'count';
   const highlightField = namedField(options.highlightCountField);
   // what the host sent on the row, as sent (`sentCount`): the chart's one rule reads it (`../charts/share`)
   const rowIdsField = options.rowIdsField ?? 'rowIds';
-  const data = d.rows.map((r) => ({ x0: edge(r[x0Field]), x1: edge(r[x1Field]), count: num(r[countField]), rowIds: rowIdsOf(r[rowIdsField]), ...(highlightField === undefined ? {} : { highlightCount: sentCount(r[highlightField]) }) }));
+  // OVERLAID where the layer binds `group` (`groupFieldOf`): each bin's group cell rides beside its edges
+  const groupField = groupFieldOf(encodings);
+  return rows.map((r) => ({ x0: edge(r[x0Field]), x1: edge(r[x1Field]), count: num(r[countField]), rowIds: rowIdsOf(r[rowIdsField]), ...(highlightField === undefined ? {} : { highlightCount: sentCount(r[highlightField]) }), ...(groupField === undefined ? {} : { group: r[groupField] }) }));
+}
+
+/** One layer (or one view) of host-binned buckets. `ownKey` false: a frame draws a grouped layer's key beside the plot, so the histogram draws none in its box. */
+export function histogramMark(d: MarkDraw, options: HistogramRendererOptions, ownKey = true): JSX.Element {
+  const field = boundField(d.encodings, 'x', 'value');
+  const groupField = groupFieldOf(d.encodings);
+  const data = histogramData(d.rows, d.encodings, options);
   return (
     <VizHistogram
       viewId={d.viewId}
@@ -63,6 +76,7 @@ export function histogramMark(d: MarkDraw, options: HistogramRendererOptions): J
       axes={d.axes === true}
       onEmit={d.callbacks.emit}
       onReencodeRequest={d.callbacks.reencodeRequest}
+      {...(groupField === undefined ? {} : { groupField, groupKey: ownKey, ...(options.colorOf === undefined ? {} : { colorOf: options.colorOf }) })}
     />
   );
 }

@@ -16,9 +16,12 @@ export const DOORS: Readonly<Record<string, readonly string[]>> = {
   'select': [
     'store.emit', 'callback.emit', 'emission.point', 'act.select', 'viz.dispatch.verb.select', 'viz.dispatch.kind.point', 'session.dispatch', 'tool.viz.dispatch',
     ...charts('onEmit'), 'prop.VizMapProps.onEmit', 'prop.VizTableProps.onEmit', 'prop.SheetProps.onSelect', 'prop.SheetRowProps.onPick', 'prop.HorizontalBrushOptions.onTap', 'prop.HorizontalBrushOptions.onMarkTap',
+    // a bar's press (plain or grouped, `ui/src/charts/barMarks.tsx`) and an overlaid histogram column's key press
+    'prop.BarHitProps.onPress', 'prop.BarButtonProps.onPress', 'prop.GroupedBandProps.onPress', 'prop.OverlaidBinsProps.onPress',
   ],
   'table-sort': ['callback.onArrange', 'prop.VizTableProps.onSortChange'],
-  'select-many': ['emission.match', 'viz.dispatch.kind.match'],
+  // a press on a bar starts the drag-run a release over another bar lands as a match
+  'select-many': ['emission.match', 'viz.dispatch.kind.match', 'prop.BarHitProps.onPointerDown', 'prop.BarButtonProps.onPointerDown', 'prop.GroupedBandProps.onPointerDown'],
   'exclude': ['store.setPolarity', 'prop.SelectionChipsProps.onSetPolarity'],
   'brush': [
     'emission.interval', 'act.filter', 'viz.dispatch.verb.filter', 'viz.dispatch.kind.interval', 'prop.HorizontalBrushOptions.onEmit',

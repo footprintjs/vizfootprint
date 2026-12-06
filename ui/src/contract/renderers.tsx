@@ -81,6 +81,7 @@ import { pointMark, type ScatterRendererOptions } from './pointMark.js';
 import { lineMark, type LineRendererOptions } from './lineMark.js';
 import { boxPlotMark, type BoxPlotRendererOptions } from './boxPlotMark.js';
 import { sharedOn, type SharedChannel } from './sharedChannel.js';
+import { GROUP_CHANNEL, alikeRefusal, groupFieldOf, groupOrder, groupWords, readGroups } from '../charts/groups/groups.js';
 import type { LayeredLayerSpec } from './layers/spec.js';
 import type { LayerAdapter, LayerFacts } from './layers/types.js';
 import { FailedLayer, layerElement } from './layers/bridge.js';
@@ -203,7 +204,7 @@ function plainView(state: RenderState, handshake: HostHandshake, adapter: LayerA
   // the view as the one layer it is, asked the stack's questions through its kind's adapter. Its table is
   // not known at this door and no question asked here reads it.
   const spec = { kind: adapter.kind };
-  const self: FramedLayer = { layer: { layerId: handshake.viewId, table: '', rows: state.rows, encodings: state.encodings }, kind: adapter.kind, spec, adapter, facts: adapter.facts(spec, state.rows, state.encodings), description: adapter.describe(spec, state.rows) };
+  const self: FramedLayer = { layer: { layerId: handshake.viewId, table: '', rows: state.rows, encodings: state.encodings }, kind: adapter.kind, spec, adapter, facts: adapter.facts(spec, state.rows, state.encodings), description: adapter.describe(spec, state.rows, state.encodings) };
   // the view's warnings go to the one collection, like a frame's: never drawn over its plot or axes. A list
   // takes its room from the chart's height, so the view stays inside the size its host gave it
   const collected = (domain: ChartDomain): JSX.Element => (
@@ -213,7 +214,8 @@ function plainView(state: RenderState, handshake: HostHandshake, adapter: LayerA
     </ViewWarnings>
   );
   const declared = AXES.some((axis) => state.encodings[self.facts.channels[axis]] !== undefined && state.frame?.[self.facts.channels[axis]] !== undefined);
-  if (!declared) return collected({});
+  // a view bound on `group` with the group channel folded takes the frame's order of its groups, axes declared or not
+  if (!declared) return collected(groupFieldOf(state.encodings) !== undefined && state.frame?.[GROUP_CHANNEL] !== undefined ? { groups: groupDomain([self], state.frame) } : {});
   const named = (): string => `view "${handshake.viewId}"`;
   const boundY = state.encodings.y === undefined ? undefined : state.frame?.y;
   const refused = layerRefusal([self], state.frame, boundY, named, '');
@@ -1027,6 +1029,8 @@ function stackRefusal(framed: readonly FramedLayer[], frame: Readonly<Record<str
   // alone is judged by too)
   const alone = layerRefusal(framed, frame, frame?.y, layerNamed, ', or give it a frame of its own');
   if (alone !== null) return alone;
+  const groups = groupsAcrossRefusal(framed);
+  if (groups !== null) return groups;
   if (bands.length > 1) {
     // TWO BANDS LINE UP ONLY OFF ONE CATEGORY LIST. Without it each lays its slots
     // out from its own rows, and two tables with different values put "Formal"
@@ -1711,6 +1715,8 @@ function layerDomain(f: FramedLayer, framed: readonly FramedLayer[], frame: Read
   // the span every reader of this y draws on: the count's, where a count reads it (`sharedYSpan`)
   const y = sharedYSpan(framed, frame, spanOf(bound(channels.y)));
   const boundCategories = bound(channels.x) === undefined ? undefined : categories;
+  // the groups' one order, for a layer bound on `group` only (`groupDomain`)
+  const groups = groupFieldOf(f.layer.encodings) === undefined ? undefined : groupDomain(framed, frame);
   // WHICH PAIR IS A DECLARATION (`ChartDomain.declared`): the one read off `bounds`. Only this door knows;
   // a chart told nothing says only that a mark stands outside the span it was given, and blames nobody
   const declares = (span: readonly [number, number] | undefined, channel: SharedChannel | undefined): boolean => span !== undefined && channel?.bounds !== undefined;
@@ -1731,7 +1737,44 @@ function layerDomain(f: FramedLayer, framed: readonly FramedLayer[], frame: Read
   // the frame draws. So the chart now draws the guide it was asked for whatever `axes` says, and the ask
   // stops here for an axis that is not this layer's to draw.
   const zero = zeroGuideAsk(frame, (axis) => (frameDraws[axis] ? [] : onBound(axis)));
-  return { ...(x === undefined ? {} : { x }), ...(y === undefined ? {} : { y }), ...declared, ...(boundCategories === undefined ? {} : { categories: boundCategories }), ...transformAsk(frame, onBound), ...zero };
+  return { ...(x === undefined ? {} : { x }), ...(y === undefined ? {} : { y }), ...declared, ...(boundCategories === undefined ? {} : { categories: boundCategories }), ...(groups === undefined ? {} : { groups }), ...transformAsk(frame, onBound), ...zero };
+}
+
+/**
+ * GROUPS ARE FRAME-WIDE: every grouped layer draws its groups in the frame's
+ * one order and one set of colours, so the layers must agree on what a group
+ * is. Two grouped layers bound to different columns would put two meanings in
+ * one colour; values that print alike across layers (`1` in one, `"1"` in
+ * another) would draw as one group, one hue, with no word. Both refuse the
+ * frame in words, naming the layers.
+ */
+function groupsAcrossRefusal(framed: readonly FramedLayer[]): string | null {
+  const grouped = framed.filter((f) => groupFieldOf(f.layer.encodings) !== undefined);
+  if (grouped.length < 2) return null; // one grouped layer judges its own groups (`groupRefusal`)
+  const layers = `layers ${groupWords(grouped.map((f) => `"${f.layer.layerId}"`))}`;
+  const fields = [...new Set(grouped.map((f) => groupFieldOf(f.layer.encodings)!))];
+  if (fields.length > 1) return `${layers} group by different columns (${groupWords(fields.map((field) => `"${field}"`))}) — one frame draws one set of groups, one colour each. Bind group to one column on every layer, or give each a frame of its own.`;
+  const field = fields[0]!;
+  const alike = alikeRefusal(readGroups(field, grouped.flatMap((f) => f.layer.rows.map((r) => r[field]))), 'frame');
+  return alike === undefined ? null : `across ${layers}: ${alike}`;
+}
+
+/**
+ * THE GROUPS' ONE ORDER ON THIS FRAME (`ChartDomain.groups`): the frame's fold of
+ * the `group` channel — a list whatever the column's type, over the table its
+ * basis names (unfiltered by default) — then every group the grouped layers hold
+ * that it does not name, sorted (`groupOrder`, the one owner). One list for
+ * every grouped layer, so one group is one sub-slot and one hue on every layer
+ * and under every filter. With no fold (a host that passed no frame) the
+ * layers' own groups, sorted: they agree across layers and row orders, but a
+ * group filtered away gives up its place.
+ */
+function groupDomain(framed: readonly FramedLayer[], frame: Readonly<Record<string, ResolvedChannel>> | undefined): readonly string[] {
+  const cells = framed.flatMap((f) => {
+    const field = groupFieldOf(f.layer.encodings);
+    return field === undefined ? [] : f.layer.rows.map((r) => r[field]);
+  });
+  return groupOrder(bandsOf(sharedOn(frame, GROUP_CHANNEL)), cells);
 }
 
 /**
