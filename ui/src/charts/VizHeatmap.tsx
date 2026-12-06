@@ -43,7 +43,7 @@ import type { RenderSelection } from '../contract/types.js';
 import { selfSelectedCell } from '../contract/selection.js';
 import { EMPTY_FILL, epochOf, dayOf, dateOfEpoch, rampStep, SEQ_RAMP_STEPS, domainOr, scaleFor, placeable, excludedNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
-import { MarginNotes, useNoteMargin } from './frameWarnings/MarginNotes.js';
+import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { keyActivates } from '../primitives/pointSelect.js';
 import { slotPress } from '../primitives/slotValues.js';
@@ -176,9 +176,6 @@ function yCompat(channel: string, column: ColumnView): Compatibility {
 }
 
 export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
-  // the top margin grows only when this chart draws more than one note line itself (`useNoteMargin`)
-  const margin = useNoteMargin();
-  const top = PAD.t + margin.room;
   const {
     viewId = 'heatmap',
     data,
@@ -243,15 +240,16 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   const axes = props.axes ?? true;
   const { padL, maxChars } = labelGutter(width);
   const x = scaleFor(xKind)(d0, d1, padL, width - PAD.r);
+  // the input cells whose bucket the transform could not place: the marks not drawn
+  const excluded = excludedCols.size === 0 ? 0 : data.filter((c) => excludedCols.has(`${c.x0}`)).length;
+  const { excluded: unheld, outside, groups, report } = useMarkWarnings(outsideAxes, { excluded });
+  // the top margin grows only when this chart draws more than one note line itself (`noteRoom`), decided
+  // before the plot is laid out, so the first render is already right
+  const top = PAD.t + noteRoom(groups);
   const plotBottom = height - PAD.b;
   const plotH = plotBottom - top;
   const rowH = rows.length > 0 ? plotH / rows.length : plotH;
   const rowY = (label: string): number => top + rows.indexOf(label) * rowH;
-
-  // the input cells whose bucket the transform could not place: the marks not drawn
-  const excluded = excludedCols.size === 0 ? 0 : data.filter((c) => excludedCols.has(`${c.x0}`)).length;
-  const { excluded: unheld, outside, groups, report } = useMarkWarnings(outsideAxes, { excluded });
-  margin.fit(groups);
 
   const counts = new Map(data.map((c) => [`${c.x0}|${c.y}`, c.count]));
   const max = Math.max(0, ...data.map((c) => c.count));

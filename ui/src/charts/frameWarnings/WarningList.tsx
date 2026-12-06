@@ -57,16 +57,26 @@ export function FrameWarnings({ layers, label, className, own = [], afterPlot, .
 }
 
 /**
- * A view drawn by itself: one mark, so one layer named by the view's ID. The box exists only while
- * there is something to show, so a view with nothing to say is the markup it always was. The chart
- * inside names itself, so the box has no role or name.
+ * A view drawn by itself: one mark, so one layer named by the view's ID. The chart keeps ONE place in
+ * the tree in every state: it is always the second child here, and what the warnings add is a sibling
+ * BEFORE it, never a parent around it. So a view gaining or losing its first warning re-renders its
+ * chart and never remounts it (focus, a brush, an open picker survive), and a view with nothing to say
+ * is the markup it always was. The chart inside names itself, so the sibling has no role or name.
  */
-export function ViewWarnings({ viewId, children, ...props }: Omit<CollectionProps, 'layers'> & { viewId: string }) {
+export function ViewWarnings({ viewId, children, width, height, plot, placement = 'list' }: Omit<CollectionProps, 'layers'> & { viewId: string }) {
   const { publish, notes } = useCollection([{ layerId: viewId }], []);
-  const mark = <MarkWarningLayer layer={viewId}>{children}</MarkWarningLayer>;
   return (
     <FramePublisher.Provider value={publish}>
-      {notes.length === 0 ? mark : <CollectionBox {...props} notes={notes} box={{ className: 'vzf-view', 'data-vzf': 'view' }}>{mark}</CollectionBox>}
+      {notes.length > 0 && (
+        // a list takes its own room above the chart, at most a third of the view (the frame's bound, in the
+        // stylesheet, read off the view's height) and scrolling past it; a badge takes none: a zero-height
+        // anchor the chart's top-left corner shares
+        <div className={placement === 'badge' ? 'vzf-view-warnings vzf-view-badge' : 'vzf-view-warnings'} data-vzf="view"
+          style={{ width, ['--vzf-view-height' as string]: `${String(height)}px` }}>
+          <WarningNotes notes={notes} placement={placement} plot={plot} />
+        </div>
+      )}
+      <MarkWarningLayer layer={viewId}>{children}</MarkWarningLayer>
     </FramePublisher.Provider>
   );
 }

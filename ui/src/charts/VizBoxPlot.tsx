@@ -43,7 +43,7 @@
  * `aria-label`/`title`.
  */
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
-import { MarginNotes, useNoteMargin } from './frameWarnings/MarginNotes.js';
+import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
@@ -237,9 +237,6 @@ function toGeoms(data: readonly BoxPlotDatum[]): BoxGeom[] {
 }
 
 export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
-  // the top margin grows only when this chart draws more than one note line itself (`useNoteMargin`)
-  const margin = useNoteMargin();
-  const top = PAD.t + margin.room;
   const frameFormat = useFrameYFormat();
   const {
     viewId = 'boxplot',
@@ -281,6 +278,26 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   const [rawLo, rawHi] = domainOr(props.domain?.y, withYTarget(extent(allYs, (v) => v, 0), props.domain?.yTarget));
   // the outer pad is breathing room around THIS chart's own extent; a frame's axis is taken as it comes
   const outerPad = props.domain?.y === undefined ? (rawHi - rawLo) * 0.08 : 0;
+  // date-domain ticks read back through the FULL ISO day (display only — the
+  // emitted category never rides this label, so no edge-precision rule applies)
+  const isDate = geoms.length > 0 && typeof geoms[0]!.q1 === 'string';
+  // …and the words for a box outside the span it was GIVEN (`outsideNotes`, the one owner): one whose
+  // whisker or outlier reaches past either end. It is drawn at its true place, which is past the plot's
+  // edge, so the count is what says it is there.
+  const outsideAxes: OutsideAsk[] = [
+    {
+      channel: 'y',
+      given: props.domain?.y,
+      values: geoms.map((g) => { const ends = [g.loP, g.hiP, g.q1p, g.q3p, ...g.outlierGeoms.map((o) => o.p)]; return [Math.min(...ends), Math.max(...ends)] as const; }),
+      noun: ['box', 'boxes'],
+      undeclared: true,
+      ...(isDate ? { format: dateOfEpoch } : {}),
+    },
+  ];
+  const { outside, groups, report } = useMarkWarnings(outsideAxes);
+  // the top margin grows only when this chart draws more than one note line itself (`noteRoom`), decided
+  // before the plot is laid out, so the first render is already right
+  const top = PAD.t + noteRoom(groups);
   const y = linearScale(rawLo - outerPad, rawHi + outerPad, height - PAD.b, top);
   const axes = props.axes ?? true;
 
@@ -313,24 +330,6 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
 
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);
 
-  // date-domain ticks read back through the FULL ISO day (display only — the
-  // emitted category never rides this label, so no edge-precision rule applies)
-  const isDate = geoms.length > 0 && typeof geoms[0]!.q1 === 'string';
-  // …and the words for a box outside the span it was GIVEN (`outsideNotes`, the one owner): one whose
-  // whisker or outlier reaches past either end. It is drawn at its true place, which is past the plot's
-  // edge, so the count is what says it is there.
-  const outsideAxes: OutsideAsk[] = [
-    {
-      channel: 'y',
-      given: props.domain?.y,
-      values: geoms.map((g) => { const ends = [g.loP, g.hiP, g.q1p, g.q3p, ...g.outlierGeoms.map((o) => o.p)]; return [Math.min(...ends), Math.max(...ends)] as const; }),
-      noun: ['box', 'boxes'],
-      undeclared: true,
-      ...(isDate ? { format: dateOfEpoch } : {}),
-    },
-  ];
-  const { outside, groups, report } = useMarkWarnings(outsideAxes);
-  margin.fit(groups);
   // THE VALUE AXIS'S TICKS, worked out only when this chart draws its axis (a frame layer draws none,
   // and a tick it never draws must not be able to fail the chart):
   //  - NUMBERS, chosen the way the scatter and the line choose theirs: round values inside the span

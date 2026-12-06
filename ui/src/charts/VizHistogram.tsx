@@ -42,7 +42,7 @@
  * and emitted through the one documented numeric-tuple cast.
  */
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
-import { MarginNotes, useNoteMargin } from './frameWarnings/MarginNotes.js';
+import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
@@ -117,9 +117,6 @@ export interface VizHistogramProps {
 export const PAD = { l: 30, r: 30, t: 20, b: 48 };
 
 export function VizHistogram(props: VizHistogramProps): JSX.Element {
-  // the top margin grows only when this chart draws more than one note line itself (`useNoteMargin`)
-  const margin = useNoteMargin();
-  const top = PAD.t + margin.room;
   const frameFormat = useFrameYFormat();
   const {
     viewId = 'histogram',
@@ -172,7 +169,9 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     { channel: 'y', given: props.domain?.y, values: geoms.map((g) => g.count), count: true, noun: ['bin', 'bins'], undeclared: true },
   ];
   const { excluded: unheld, outside, groups, report } = useMarkWarnings(outsideAxes, { excluded });
-  margin.fit(groups);
+  // the top margin grows only when this chart draws more than one note line itself (`noteRoom`), decided
+  // before the plot is laid out, so the first render is already right
+  const top = PAD.t + noteRoom(groups);
   const plot = height - top - PAD.b;
   const plotBottom = height - PAD.b;
   const countHeight = linearScale(0, max, 0, plot);

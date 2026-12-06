@@ -28,7 +28,7 @@
  * the frame both ask).
  */
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
-import { MarginNotes, useNoteMargin } from './frameWarnings/MarginNotes.js';
+import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useRef } from 'react';
 import { TICK_ANGLE, VALUE_CHAR_PX, fitTick, fitsBand } from './tickFit.js';
@@ -65,9 +65,6 @@ const COUNT_TICK_STEPS = 3;
 
 export function VizBar(props: VizBarProps): JSX.Element {
   const frameFormat = useFrameYFormat();
-  // the top margin grows only when this chart draws more than one note line itself (`useNoteMargin`)
-  const margin = useNoteMargin();
-  const top = PAD.t + margin.room;
   const {
     viewId = 'bar',
     data,
@@ -125,6 +122,10 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // the slot geometry is `bandWidth`/`bandStart`/`bandCentre` (../primitives/scales.ts), the ONE owner shared with
   // the line's band points and the frame's merged ticks — so one category is one x on every mark that stands on it
   const band = bandWidth(PAD.l, width - PAD.r, bands.length);
+  // the notes this chart draws itself are decided before its plot is laid out: the top margin grows only
+  // when it draws more than one line (`noteRoom`, the one owner), so the first render is already right
+  const { outside, crowded, groups, report } = useMarkWarnings(outsideAxes, { crowded: crowdedMarksNote(band) });
+  const top = PAD.t + noteRoom(groups);
   // ticks: flat when they fit their band; slanted (and the plot shorter) when any does not
   // (a short chart cannot give the slant its full room — the plot keeps MIN_PLOT and the ticks clip harder).
   // No ticks, no tick room: with `axes={false}` the guide is the FRAME's — and with `axes="y"` the
@@ -150,8 +151,6 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // name) instead of promising a reach it does not have. Empty when the slots are wide enough, so a chart
   // whose marks already clear the floor is byte-identical to the one before this packet.
   const hitWidth = pointerTargetWidth(band);
-  const { outside, crowded, groups, report } = useMarkWarnings(outsideAxes, { crowded: crowdedMarksNote(band) });
-  margin.fit(groups);
   // THE HIGHLIGHTED PART of each bar, by the one rule every chart reads it with (`./share`): what the
   // host sent for the bar's category (the first entry naming it), its total, and the band its label has
   const hl = highlightedParts(bands.map((b) => b.datum && { sent: highlight?.find((h) => h.category === b.category)?.count, total: b.datum.count, slot: band }), ['bar', 'bars']);

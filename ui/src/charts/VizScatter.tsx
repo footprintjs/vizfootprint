@@ -24,7 +24,7 @@
  * `AxisLabel`/`useReencodePicker` (the re-encode seam).
  */
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
-import { MarginNotes, useNoteMargin } from './frameWarnings/MarginNotes.js';
+import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { DOT_RADIUS, scatterLabels } from './scatterLabels/index.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import type { ChartEmission } from 'vizfootprint/selection';
@@ -33,7 +33,7 @@ import type { RenderRow, RenderSelection } from '../contract/types.js';
 import { roundTicksThatFit, ticksThatFit, pointerValue, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, type OutsideAsk, declaredOn, padOnSide, type ChartDomain, type AxisSide, type RoundTick } from '../primitives/scales.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
-import { zeroGuideFor, zeroGuideNotes } from '../primitives/zeroGuide.js';
+import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
 import { BrushBand } from '../primitives/brushAxis.js';
 import { useAxisBrush } from '../primitives/brush.js';
 import { useBrightPredicate, dimClass } from '../primitives/useSelection.js';
@@ -150,8 +150,6 @@ export interface VizScatterProps {
 export const PAD = { l: 52, r: 18, t: 18, b: 44 };
 
 export function VizScatter(props: VizScatterProps): JSX.Element {
-  // the top margin grows only when this chart draws more than one note line itself (`useNoteMargin`)
-  const margin = useNoteMargin();
   const frameFormat = useFrameYFormat();
   const {
     viewId = 'scatter',
@@ -197,10 +195,29 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // THE MARGIN THIS INSTANCE DRAWS INSIDE: `PAD` with its y-axis room on the side the axis stands
   // on (`padOnSide`, the one owner of that swap). With no side asked it IS `PAD`, so nothing moves.
   const sided = padOnSide(PAD, props.axisSide);
-  const pad = margin.room === 0 ? sided : { ...sided, t: sided.t + margin.room };
   const [xlo, xhi] = domainOr(props.domain?.x, roomyExtent(drawable, (d) => d.x, xKind), xKind);
-  const x = scaleFor(xKind)(xlo, xhi, pad.l, width - pad.r);
   const [ylo, yhi] = domainOr(props.domain?.y, withYTarget(roomyExtent(drawable, (d) => d.y, yKind), props.domain?.yTarget, yKind), yKind);
+  // THE NOTES THIS CHART MAY DRAW ITSELF, decided before its plot is laid out — by the data and the spans
+  // it was given, never by a pixel — so the top margin can make room for them on the first render.
+  // A zero guide asked for and refused (`zeroGuideRefusals`, the one owner of its words; the guide itself
+  // is placed below, once the scale exists — see "ZERO IS A PLACE ON THE AXIS")
+  const zeroAsks = {
+    x: { channel: 'x', asked: props.domain?.zeroGuide?.x, domain: [xlo, xhi] as const, ...(xKind === undefined ? {} : { transform: xKind }) },
+    y: { channel: 'y', asked: props.domain?.zeroGuide?.y, domain: [ylo, yhi] as const, ...(yKind === undefined ? {} : { transform: yKind }) },
+  };
+  const zeroNotes = zeroGuideRefusals(zeroAsks.x, zeroAsks.y);
+  // …and the words for a value outside the span its axis was given: the sentence about declared bounds where the
+  // chart was told they are declared (`declaredOn`), the one that blames nobody otherwise (`outsideNotes`, the one owner)
+  // — counted off the marks this chart DREW, so a cell a logarithm already excluded is not said twice
+  const outsideAxes: OutsideAsk[] = [
+    { channel: 'x', given: props.domain?.x, values: drawable.map((d) => d.x), ...(xKind === undefined ? {} : { kind: xKind }), ...(declaredOn(props.domain, 'x') ? {} : { undeclared: true as const }) },
+    { channel: 'y', given: props.domain?.y, values: drawable.map((d) => d.y), ...(yKind === undefined ? {} : { kind: yKind }), ...(declaredOn(props.domain, 'y') ? {} : { undeclared: true as const }) },
+  ];
+  const { excluded: unheld, zero, outside, groups, report } = useMarkWarnings(outsideAxes, { excluded, zero: zeroNotes });
+  // the top margin grows only when this chart draws more than one note line itself (`noteRoom`)
+  const room = noteRoom(groups);
+  const pad = room === 0 ? sided : { ...sided, t: sided.t + room };
+  const x = scaleFor(xKind)(xlo, xhi, pad.l, width - pad.r);
   const y = scaleFor(yKind)(ylo, yhi, height - pad.b, pad.t);
   const axes = props.axes ?? true;
   // WHICH AXES THIS CHART DRAWS: both (`true`), neither (`false` — the frame's merged guide), or its y
@@ -260,18 +277,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // stack still gets exactly one line. `zeroGuideFor` is the one owner of the verdict AND of the words
   // for an axis with no zero on it (`../primitives/zeroGuide.ts`) — this changes WHEN a guide is drawn,
   // never WHETHER it is honest.
-  const zeroX = zeroGuideFor({ channel: 'x', asked: props.domain?.zeroGuide?.x, domain: [xlo, xhi], ...(xKind === undefined ? {} : { transform: xKind }), place: x });
-  const zeroY = zeroGuideFor({ channel: 'y', asked: props.domain?.zeroGuide?.y, domain: [ylo, yhi], ...(yKind === undefined ? {} : { transform: yKind }), place: y });
-  const zeroNotes = zeroGuideNotes(zeroX, zeroY);
-  // …and the words for a value outside the span its axis was given: the sentence about declared bounds where the
-  // chart was told they are declared (`declaredOn`), the one that blames nobody otherwise (`outsideNotes`, the one owner)
-  // — counted off the marks this chart DREW, so a cell a logarithm already excluded is not said twice
-  const outsideAxes: OutsideAsk[] = [
-    { channel: 'x', given: props.domain?.x, values: drawable.map((d) => d.x), ...(xKind === undefined ? {} : { kind: xKind }), ...(declaredOn(props.domain, 'x') ? {} : { undeclared: true as const }) },
-    { channel: 'y', given: props.domain?.y, values: drawable.map((d) => d.y), ...(yKind === undefined ? {} : { kind: yKind }), ...(declaredOn(props.domain, 'y') ? {} : { undeclared: true as const }) },
-  ];
-  const { excluded: unheld, zero, outside, groups, report } = useMarkWarnings(outsideAxes, { excluded, zero: zeroNotes });
-  margin.fit(groups);
+  const zeroX = zeroGuideFor({ ...zeroAsks.x, place: x });
+  const zeroY = zeroGuideFor({ ...zeroAsks.y, place: y });
 
   const target = drawYTarget(props.domain?.yTarget, y.domain, y, pad.l, width - pad.r, 5, yKind, frameFormat);
 

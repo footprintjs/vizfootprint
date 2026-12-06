@@ -135,7 +135,7 @@ import { markerPoints, type LineDotOptions } from './lineDots/markers.js';
 import { layoutLegend } from './lineLegend/layout.js';
 import { legendNames, lineColor, type LineLegend } from './lineLegend/series.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
-import { MarginNotes, useNoteMargin } from './frameWarnings/MarginNotes.js';
+import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useContext, useMemo } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
@@ -145,7 +145,7 @@ import { extentFor, pointerValue, roundTicksThatFit, ticksThatFit, TICK_SLANT_DR
 import { fitTick } from './tickFit.js';
 import { Axis, placeTicks, type AxisTick } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
-import { zeroGuideFor, zeroGuideNotes } from '../primitives/zeroGuide.js';
+import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { matchEmission, clickEmission } from '../primitives/pointSelect.js';
 import { slotValues, slotPress, noSlotValuesNote, type SlotRow } from '../primitives/slotValues.js';
@@ -543,8 +543,6 @@ const AXIS_LABEL_ROOM = 24;
 /** The plot height a slant may never take the chart below. */
 const MIN_PLOT = 40;
 export function VizLine(props: VizLineProps): JSX.Element {
-  // the top margin grows only when this chart draws more than one note line itself (`useNoteMargin`)
-  const noteMargin = useNoteMargin();
   const frameFormat = useFrameYFormat();
   const {
     viewId = 'line',
@@ -612,23 +610,10 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // THE MARGIN THIS INSTANCE DRAWS INSIDE: `PAD` with its y-axis room on the side the axis stands
   // on (`padOnSide`, the one owner of that swap). With no side asked it IS `PAD`, so nothing moves.
   const sided = padOnSide(PAD, props.axisSide);
-  const margin = noteMargin.room === 0 ? sided : { ...sided, t: sided.t + noteMargin.room };
-  // kind has already ruled out band/numeric points: read the original cell, never a converted Date string.
-  const dateNote = useMemo(() => kind === 'dates' ? dateOrderNote(props.dateOrder ?? lineDateOrder(undefined, scoped.map(p => 'cell' in p ? p.cell : (p as DatedLinePoint).date))) : undefined, [kind, props.dateOrder, scoped, dateField]);
-  const dateWords = dateNote?.full ?? '';
-  const names = legendNames(series.map(s => s.name), props.legend);
-  const legend = layoutLegend(names.map(name => name ?? 'all'), width - margin.l - margin.r);
-  const dateLayout = dateOrderLayout(dateNote ? [dateNote] : [], width - margin.l - margin.r, height - margin.t - margin.b - legend.height - MIN_PLOT);
-  const pad = dateLayout.height === 0 ? margin : { ...margin, t: margin.t + dateLayout.height };
-  // the frame's domain when a frame gave one, this chart's own extent otherwise (../primitives/scales.ts)
-  const [elo, ehi] = domainOr(props.domain?.x, extentFor(positions, (d) => d.at, 0, xKind), xKind);
-  // a run of numbers is placed on the curve the frame declared (`scaleFor`, the one owner of the
-  // logarithmic clamp); dates and an undeclared x are linear, as they always were
-  const x = scaleFor(xKind)(elo, ehi, pad.l, width - pad.r);
   // ON A BAND, x is the slot geometry every mark on a band shares (`bandWidth`/`bandCentre`, ../primitives/scales.ts):
   // a bar's slot and this line's point for one category are ONE x by construction. `at` is the slot index there.
-  const slot = band === undefined ? 0 : bandWidth(pad.l, width - pad.r, band.length);
-  const xOf = (at: number): number => (band === undefined ? x(at) : bandCentre(pad.l, slot, at));
+  // Only the side margins bound it, so it is known before the top margin is.
+  const slot = band === undefined ? 0 : bandWidth(sided.l, width - sided.r, band.length);
   // MARKS CLOSER TOGETHER THAN A POINTER CAN SEPARATE, said out loud. A tap reaches every slot however
   // narrow it is (`tapSlot` below), but WHICH slot a press lands in is the slot's own width: at 185
   // residues in a 940px pane that is under 5px, and a press a few pixels off lands on a NEIGHBOUR. So the
@@ -651,6 +636,37 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // the chart's own room at each end is a share of the data's span (`roomyExtent`), which a LOGARITHMIC
   // axis takes none of; that helper is also log-aware about a chart with nothing placeable
   const [vlo, vhi] = domainOr(props.domain?.y, withYTarget(roomyExtent(allMeans, (p) => p.mean, yKind), props.domain?.yTarget, yKind), yKind);
+  // THE NOTES THIS CHART MAY DRAW ITSELF, decided before its plot is laid out — by the data and the spans
+  // it was given, never by a pixel — so the top margin can make room for them on the first render. A zero
+  // guide asked for and refused (`zeroGuideRefusals`; the guide itself is placed below, once the scale exists)
+  const zeroAsk = { channel: 'y', asked: props.domain?.zeroGuide?.y, domain: [vlo, vhi] as const, ...(yKind === undefined ? {} : { transform: yKind }) };
+  const zeroNotes = zeroGuideRefusals(zeroAsk);
+  // …and the words for a mean outside the extent the value axis was DECLARED on (`outsideNotes`, the one
+  // owner) — counted off the means this chart PLACED, so one a logarithm already excluded is not said twice
+  // …and for a position outside the span the x axis was given (a run of numbers or dates; a band has no span)
+  const outsideAxes: OutsideAsk[] = [
+    ...(band === undefined
+      ? [{ channel: 'x', given: props.domain?.x, values: positions.map((p) => p.at), noun: ['position', 'positions'] as const, ...(declaredOn(props.domain, 'x') ? {} : { undeclared: true as const }), ...(xKind === undefined ? {} : { kind: xKind }), ...(kind === 'numbers' ? {} : { format: dateOfEpoch }) }]
+      : []),
+    { channel: 'y', given: props.domain?.y, values: allMeans.map((p) => p.mean), ...(yKind === undefined ? {} : { kind: yKind }), ...(declaredOn(props.domain, 'y') ? {} : { undeclared: true as const }) },
+  ];
+  const { excluded: unheld, zero, outside, crowded, groups, report } = useMarkWarnings(outsideAxes, { excluded, zero: zeroNotes, crowded: crowdWords });
+  // the top margin grows only when this chart draws more than one note line itself (`noteRoom`)
+  const room = noteRoom(groups);
+  const margin = room === 0 ? sided : { ...sided, t: sided.t + room };
+  // kind has already ruled out band/numeric points: read the original cell, never a converted Date string.
+  const dateNote = useMemo(() => kind === 'dates' ? dateOrderNote(props.dateOrder ?? lineDateOrder(undefined, scoped.map(p => 'cell' in p ? p.cell : (p as DatedLinePoint).date))) : undefined, [kind, props.dateOrder, scoped, dateField]);
+  const dateWords = dateNote?.full ?? '';
+  const names = legendNames(series.map(s => s.name), props.legend);
+  const legend = layoutLegend(names.map(name => name ?? 'all'), width - margin.l - margin.r);
+  const dateLayout = dateOrderLayout(dateNote ? [dateNote] : [], width - margin.l - margin.r, height - margin.t - margin.b - legend.height - MIN_PLOT);
+  const pad = dateLayout.height === 0 ? margin : { ...margin, t: margin.t + dateLayout.height };
+  // the frame's domain when a frame gave one, this chart's own extent otherwise (../primitives/scales.ts)
+  const [elo, ehi] = domainOr(props.domain?.x, extentFor(positions, (d) => d.at, 0, xKind), xKind);
+  // a run of numbers is placed on the curve the frame declared (`scaleFor`, the one owner of the
+  // logarithmic clamp); dates and an undeclared x are linear, as they always were
+  const x = scaleFor(xKind)(elo, ehi, pad.l, width - pad.r);
+  const xOf = (at: number): number => (band === undefined ? x(at) : bandCentre(pad.l, slot, at));
   const axes = props.axes ?? true;
   // WHICH AXES THIS CHART DRAWS: both (`true`), neither (`false` — the frame's merged guide), or its y
   // alone (`'y'` — its own scale on a frame whose x is drawn once by the frame). Two flags, so the
@@ -866,19 +882,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // "this chart has no axis", and a tick label needs room to be legible where a line at zero needs one
   // pixel. Who ELSE might draw it is decided where that is known — a frame drawing the merged guide does
   // not ASK its layers (`layerDomain`, `../contract/renderers.tsx`).
-  const zeroY = zeroGuideFor({ channel: 'y', asked: props.domain?.zeroGuide?.y, domain: [vlo, vhi], ...(yKind === undefined ? {} : { transform: yKind }), place: y });
-  const zeroNotes = zeroGuideNotes(zeroY);
-  // …and the words for a mean outside the extent the value axis was DECLARED on (`outsideNotes`, the one
-  // owner) — counted off the means this chart PLACED, so one a logarithm already excluded is not said twice
-  // …and for a position outside the span the x axis was given (a run of numbers or dates; a band has no span)
-  const outsideAxes: OutsideAsk[] = [
-    ...(band === undefined
-      ? [{ channel: 'x', given: props.domain?.x, values: positions.map((p) => p.at), noun: ['position', 'positions'] as const, ...(declaredOn(props.domain, 'x') ? {} : { undeclared: true as const }), ...(xKind === undefined ? {} : { kind: xKind }), ...(kind === 'numbers' ? {} : { format: dateOfEpoch }) }]
-      : []),
-    { channel: 'y', given: props.domain?.y, values: allMeans.map((p) => p.mean), ...(yKind === undefined ? {} : { kind: yKind }), ...(declaredOn(props.domain, 'y') ? {} : { undeclared: true as const }) },
-  ];
-  const { excluded: unheld, zero, outside, crowded, groups, report } = useMarkWarnings(outsideAxes, { excluded, zero: zeroNotes, crowded: crowdWords });
-  noteMargin.fit(groups);
+  const zeroY = zeroGuideFor({ ...zeroAsk, place: y });
 
   // The same colour is used by marks and their legend swatches.
   const seriesColor = (name: string | undefined): string => lineColor(name, colorOf, props.scaleHue);

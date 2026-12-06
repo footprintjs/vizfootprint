@@ -173,7 +173,7 @@ describe('a plain view', () => {
     expect(el.querySelector('[data-vzf="view"], ul, button.vzf-warning-toggle')).toBeNull();
   });
 
-  it('adds its box while there are entries and takes it away when there are none', () => {
+  it('adds its warnings beside the chart while there are entries and takes them away when there are none', () => {
     const channel = { mode: 'shared', basis: 'table', guide: 'merged', scale: 'quantitative', domain: [0, 12], bounds: [0, 5] } as ResolvedChannel;
     const el = document.createElement('div');
     document.body.appendChild(el);

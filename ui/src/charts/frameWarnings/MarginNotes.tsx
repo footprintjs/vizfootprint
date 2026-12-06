@@ -1,5 +1,3 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-
 /** One kind of sentence in a chart's margin stack, worn under its own class. */
 export interface NoteGroup { readonly className: string; readonly notes: readonly string[] }
 
@@ -9,20 +7,12 @@ export const NOTE_STEP = 11;
 /**
  * The room a chart adds to its top margin so every line of its stack stays ABOVE the plot. The first
  * line fits the margin every chart already has, so a chart with one line (or none) does not move.
- * Asked after render, because a chart learns its sentences late: the next render makes the room.
+ * A chart asks it BEFORE it lays out its plot: its sentences are decided by its data and the spans it
+ * was given, never by the plot's pixels, so the first render (static markup included) is already right.
  */
-export function useNoteMargin() {
-  const [room, setRoom] = useState(0);
-  const lines = useRef(0);
-  useLayoutEffect(() => {
-    const need = Math.max(0, lines.current - 1) * NOTE_STEP;
-    if (need !== room) setRoom(need);
-  });
-  return {
-    room,
-    /** Tell the margin how many lines this render draws. */
-    fit(groups: readonly NoteGroup[]) { lines.current = groups.reduce((n, group) => n + group.notes.length, 0); },
-  };
+export function noteRoom(groups: readonly NoteGroup[]): number {
+  const lines = groups.reduce((n, group) => n + group.notes.length, 0);
+  return Math.max(0, lines - 1) * NOTE_STEP;
 }
 
 /**
