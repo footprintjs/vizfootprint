@@ -235,7 +235,7 @@ Gaps by card: L2 0, L3 24, L4 0, new 33.
 - recorded: not applicable: the renderer contract keeps pointing out of the record on purpose (`RendererCallbacks.hover`: it "never reaches the trace"). Measured: nothing in the log, the stores or the path events; opt-in journal: nothing
 - reaches the agent: not applicable: the renderer contract keeps pointing out of the record on purpose (`RendererCallbacks.hover`: it "never reaches the trace"). Measured: acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: hover
 - the agent can do it: not applicable: the renderer contract keeps pointing out of the record on purpose (`RendererCallbacks.hover`: it "never reaches the trace"). Measured: no sequence of the port's tools reaches it: pointing is not an act a tool can make
-- shows on screen: not applicable: the renderer contract keeps pointing out of the record on purpose (`RendererCallbacks.hover`: it "never reaches the trace"). Measured: no tool call to show; a pointer over a mark: the chart calls hover 0 times and it emits nothing
+- shows on screen: not applicable: the renderer contract keeps pointing out of the record on purpose (`RendererCallbacks.hover`: it "never reaches the trace"). Measured: no tool call to show; a pointer over a mark: the chart calls hover once and it emits nothing
 
 **`export-rows`** Export the selected rows as files
 

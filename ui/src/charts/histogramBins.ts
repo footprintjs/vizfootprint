@@ -4,9 +4,10 @@
  * `VizHistogram`, which draws them and never bins or counts.
  */
 import { epochOf, dayOf, placeable, type ScaleKind } from '../primitives/scales.js';
+import type { HoverRows } from './hover/index.js';
 
 /** One HOST-computed bucket: edges (numeric, or ISO-date strings) + its count. */
-export interface HistogramBinDatum {
+export interface HistogramBinDatum extends HoverRows {
   /** Inclusive lower edge. */
   readonly x0: number | string;
   /** Upper edge (the host's counting is right-open except the last bucket). */

@@ -4,8 +4,10 @@ import { boundField } from '../charts/binding.js';
 import type { MarkDraw } from './markDraw.js';
 import { lineCellIsNumber, lineNumberOf } from '../primitives/lineCell.js';
 import { num } from './rowValues.js';
+import { rowIdOf } from '../charts/hover/index.js';
 
-export function lineData(d: Pick<MarkDraw, 'rows' | 'encodings' | 'domain'>, scale: ReturnType<typeof scaleKindOf> | undefined) {
+/** `idField`: the row field carrying a row's id, so a point can take part in the contract's `hover` (`../charts/hover`); a row without one names no row. */
+export function lineData(d: Pick<MarkDraw, 'rows' | 'encodings' | 'domain'>, scale: ReturnType<typeof scaleKindOf> | undefined, idField = 'id') {
   const dateField = boundField(d.encodings, 'x', 'date');
   const valueField = boundField(d.encodings, 'y', 'value');
   const seriesField = d.encodings['color'];
@@ -28,7 +30,8 @@ export function lineData(d: Pick<MarkDraw, 'rows' | 'encodings' | 'domain'>, sca
     return onNumber(v) ? { at: lineNumberOf(v) } : { date: String(v), cell: v };
   };
   const data = d.rows.map((r) => {
-    const point = { ...xOf(r), value: num(r[valueField]) };
+    const id = rowIdOf(r[idField]);
+    const point = { ...xOf(r), value: num(r[valueField]), ...(id === undefined ? {} : { rowIds: [id] }) };
     if (seriesField === undefined) return { ...point, series: undefined };
     const cell = r[seriesField];
     return { ...point, series: String(cell), seriesValue: cell };

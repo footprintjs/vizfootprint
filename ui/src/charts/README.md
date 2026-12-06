@@ -32,3 +32,5 @@ Use `dots="ends"` on a line to mark the ends of each continuous run. See [line m
 A [line legend](lineLegend/README.md) can show selected series names or be hidden while every series stays drawn.
 
 Use `scatterRenderer({ brushAxis: 'y' })` when a drag should select a range on the vertical axis. The same setting works on `<VizScatter>` and on a point layer in `layeredRenderer`. Both drag directions emit one interval on the currently bound numeric field, with the lower data value first. A movement shorter than four SVG units along that axis clears the selection. An omitted axis or an explicit `'x'` uses the horizontal brush.
+
+The scatter, line, bar and histogram take part in the contract's coordinated hover through [one owner](hover/README.md). Give each datum the row ids it stands for in `rowIds` and pass `hover={hoverPort(keys, onHover)}`: a mark whose rows the host is hovering wears an outline (dashed when only some of them are), and the pointer or keyboard focus on a mark calls `onHover` with its ids.

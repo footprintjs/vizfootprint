@@ -1001,7 +1001,7 @@ value here always means "cleared".
 | verb | meaning |
 |---|---|
 | `emit(emission)` | a selection gesture — the unchanged R3 `{ rawValue, encoding }` shape in DATA space (point, interval, cell, or the SET-1 match); the renderer never builds a clause |
-| `hover(keys \| null)` | ephemeral hover keys; never committed — the one verb that records nothing, which is why it carries no `canHover` capability (nothing is lost when a renderer stays silent) and why no first-party renderer speaks it |
+| `hover(keys \| null)` | ephemeral hover keys; never committed — the one verb that records nothing, which is why it carries no `canHover` capability (nothing is lost when a renderer stays silent). The scatter, line, bar and histogram renderers speak it on pointer enter and keyboard focus (`null` on leave and blur) and draw `RenderState.hover` as an outline; the others are silent |
 | `reencodeRequest(channel)` | ask the host to re-encode a channel — the HOST owns the picker and the `reencode` verb |
 | `onArrange({ property, value })` | a renderer with `canArrange` requests a change to the recorded layout, such as a table sort |
 | `navigate(viewState)` | record a pan/zoom view state — lands as the `navigate` dispatch verb, deliberately NON-filtering (a viewport is not a data claim) |

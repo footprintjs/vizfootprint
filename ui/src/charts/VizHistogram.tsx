@@ -58,6 +58,7 @@ import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { ShareMark, countWords, highlightedParts, shareCover } from './share/index.js';
 import { EncodingPicker } from './EncodingPicker.js';
+import { hoverAttrs, hoverClass, hoverHandlers, hoverWords, markHover, type HoverPort } from './hover/index.js';
 
 export type { HistogramBinDatum } from './histogramBins.js';
 
@@ -77,6 +78,8 @@ export interface VizHistogramProps {
   readonly highlightColor?: string;
   /** The clause-addressable crossfilter selection (RP-1) — the own-interval outline + click-again-clear derive from it. */
   readonly selection?: RenderSelection;
+  /** The host's hover and the `hover` verb (`./hover`): a bin any of whose rows is hovered wears the outline (dashed when only some are) and says how many in its name; the pointer over a bin, or focus on it, says the bin's row ids. */
+  readonly hover?: HoverPort;
   /** Columns offered by the encoding picker (from adapter state). */
   readonly columns?: readonly ColumnView[];
   /** The encoding plane's verdicts per channel (`views[].fits` on the wire) — the built-in picker greys with the session's own sentences. */
@@ -279,13 +282,17 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
           const sel = isSelected(g);
           const range = `${edgeLabel(g.x0)}–${edgeLabel(g.x1)}`;
           const { share, label: shareLabel } = hl.parts[i]!;
+          // the bin's rows under the host's hover (`./hover`, the one rule): the outline, the words, and its voice
+          const hovered = markHover(props.hover, g.rowIds);
+          const hoverSaid = hoverWords(hovered);
           const said = countWords(share, g.count, countLabel);
           return (
-            <g key={`${g.x0}`}>
+            <g key={`${g.x0}`} {...hoverHandlers(props.hover, hovered)}>
               {/* the highlighted part, UNDER the bar: the bar then wears no fill and keeps its selection outline on top */}
               <ShareMark share={share} x={px0 + 1} y={barY} width={Math.max(1, px1 - px0 - 2)} height={h} colour="var(--vzf-brand)" partColour={props.highlightColor} />
               <rect
-                className={`vzf-histbar${sel ? ' vzf-selected' : ''}`}
+                className={`vzf-histbar${sel ? ' vzf-selected' : ''}${hoverClass(hovered)}`}
+                {...hoverAttrs(hovered)}
                 x={px0 + 1}
                 y={barY}
                 width={Math.max(1, px1 - px0 - 2)}
@@ -311,11 +318,11 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
                 role="button"
                 tabIndex={0}
                 aria-pressed={sel}
-                aria-label={`${label} ${range} (${said})`}
+                aria-label={`${label} ${range} (${said})${hoverSaid === undefined ? '' : ` — ${hoverSaid}`}`}
                 data-bucket={`${g.x0}`}
                 onKeyDown={keyActivates(() => emitBin(g))}
               >
-                <title>{`${range} · ${said} · click to ${sel ? 'clear' : 'select'}`}</title>
+                <title>{`${range} · ${said}${hoverSaid === undefined ? '' : ` · ${hoverSaid}`} · click to ${sel ? 'clear' : 'select'}`}</title>
               </rect>
             </g>
           );

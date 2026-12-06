@@ -1089,6 +1089,25 @@
   stroke-dasharray: 2 2;
 }
 
+/* ── HOVER (the contract's `hover`, `charts/hover`): the host's hovered rows ──────────────────────
+   An OUTLINE outside the mark, never a colour of its own and never a stroke, so it sits beside the
+   selection's stroke instead of being mistaken for it, and it moves nothing: an outline takes no room.
+   Solid when every row of the mark is hovered, dashed when only some are — a bar with two of its
+   fourteen rows hovered must not look like one with all fourteen. No transition, so there is no
+   motion for a reduced-motion reader to be spared. A line's PATH is widened instead: an outline
+   round a path is a box round the whole series. */
+:where(.vzf) .vzf-hovered {
+  outline: 2px solid var(--vzf-ink);
+  outline-offset: 2px;
+}
+:where(.vzf) .vzf-hovered[data-hovered='some'] {
+  outline-style: dashed;
+}
+:where(.vzf) .vzf-line-path.vzf-hovered {
+  outline: none;
+  stroke-width: 3.5;
+}
+
 /* ── VizMap (choropleth) ───────────────────────────────────── */
 :where(.vzf) .vzf-region {
   /* a 1px surface-coloured border = the mark-spec "surface gap" between fills */

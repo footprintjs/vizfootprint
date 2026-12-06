@@ -313,11 +313,12 @@ export interface RendererCallbacks {
    * for a host to branch on — a host pushes `RenderState.hover` to everyone
    * and a renderer without a hover concept ignores it.
    *
-   * No first-party renderer speaks it today (all eight are silent here).
-   * The channel stays because it is the protocol's only home for a renderer
-   * that HAS a hover concept — a crosshair a host wants to coordinate — and
-   * the conformance kit collects whatever a renderer says on it, proving
-   * the hover reaches the host and never reaches the trace.
+   * The scatter, line, bar and histogram renderers speak it: a mark's row
+   * ids when the pointer enters it or keyboard focus lands on it, `null` on
+   * leave and blur, nothing for a touch pointer (whose tap is the selection) —
+   * `ui/src/charts/hover`, the one owner. The other first-party renderers are
+   * silent. The conformance kit collects whatever a renderer says on it,
+   * proving the hover reaches the host and never reaches the trace.
    */
   hover(keys: readonly string[] | null): void;
   /** Ask the host to re-encode a visual channel — the HOST owns the picker + the verb. */
@@ -580,8 +581,11 @@ export interface RenderState {
    * The host's coordinated hover (row ids), or null. Transient by nature: it
    * comes from a pointer, never from the trace, and it never lands a commit —
    * so a renderer must draw it as decoration and never let it change what it
-   * emits. No first-party renderer reads it today; see `RendererCallbacks.hover`
-   * for why it carries no capability flag.
+   * emits. The scatter, line, bar and histogram renderers draw it: a mark any
+   * of whose rows is listed wears an outline, dashed when only some of its
+   * rows are, and an aggregate mark says how many in its accessible name. The
+   * others ignore it. See `RendererCallbacks.hover` for why it carries no
+   * capability flag.
    */
   readonly hover: readonly string[] | null;
   readonly theme: Readonly<Record<string, string>>;

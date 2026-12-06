@@ -6,8 +6,9 @@ import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
 import type { ChartDomain } from '../primitives/scales.js';
+import type { HoverPort, HoverRows } from './hover/index.js';
 
-export interface BarDatum {
+export interface BarDatum extends HoverRows {
   readonly category: string;
   readonly count: number;
   /**
@@ -45,6 +46,8 @@ export interface VizBarProps {
   readonly selected?: string | null;
   /** The clause-addressable crossfilter selection (RP-1) — feeds the `selected` derivation. */
   readonly selection?: RenderSelection;
+  /** The host's hover and the `hover` verb (`./hover`): a bar any of whose rows is hovered wears the outline (dashed when only some are) and says how many in its name; the pointer over a bar, or focus on it, says the bar's row ids. */
+  readonly hover?: HoverPort;
   readonly columns?: readonly ColumnView[];
   /** The encoding plane's verdicts per channel (`views[].fits` on the wire) — the built-in picker greys with the session's own sentences. */
   readonly fits?: Readonly<Record<string, readonly FitView[]>>;

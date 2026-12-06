@@ -3,6 +3,7 @@ import { VizBar } from '../charts/VizBar.js';
 import type { MarkDraw } from './markDraw.js';
 import { num } from './rowValues.js';
 import { namedField, sentCount } from '../charts/share/index.js';
+import { hoverPort, rowIdsOf } from '../charts/hover/index.js';
 import type { WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
 
 export interface BarRendererOptions extends WarningPlacementOption {
@@ -21,6 +22,14 @@ export interface BarRendererOptions extends WarningPlacementOption {
    */
   readonly highlightCountField?: string;
   readonly colorOf?: (category: string) => string;
+  /**
+   * The row field LISTING the row ids each bar counts (an array of strings or
+   * numbers), so the bar can take part in the contract's `hover`: it is drawn
+   * hovered when any of them is in `RenderState.hover`, and says them on the
+   * `hover` verb. Host-aggregated like the count. Default `'rowIds'`; a row
+   * without a list names no rows, and its bar neither shows nor says a hover.
+   */
+  readonly rowIdsField?: string;
 }
 
 /** One layer (or one view) of bars. */
@@ -30,7 +39,8 @@ export function barMark(d: MarkDraw, options: BarRendererOptions): JSX.Element {
   const countField = options.countField ?? 'count';
   // the row's own category CELL rides beside the label it is drawn under — the clause carries the
   // value, not the spelling (`BarDatum.cell` → `../primitives/slotValues.ts`, the one owner)
-  const data = d.rows.map((r) => ({ category: String(r[field]), cell: r[field], count: num(r[countField]) }));
+  const rowIdsField = options.rowIdsField ?? 'rowIds';
+  const data = d.rows.map((r) => ({ category: String(r[field]), cell: r[field], count: num(r[countField]), rowIds: rowIdsOf(r[rowIdsField]) }));
   // WHAT THE HOST SENT, AS SENT: a row that carries nothing on the field names no bar, and a cell
   // that is not a number reaches the chart as one it cannot read (`sentCount`), never as zero. Whether
   // a highlight is live, and what each bar then shows, is the chart's one rule (`../charts/share`).
@@ -45,6 +55,7 @@ export function barMark(d: MarkDraw, options: BarRendererOptions): JSX.Element {
       highlight={highlight}
       field={field}
       selection={d.selection}
+      hover={hoverPort(d.hover, d.callbacks.hover)}
       colorOf={options.colorOf}
       width={d.width}
       height={d.height}

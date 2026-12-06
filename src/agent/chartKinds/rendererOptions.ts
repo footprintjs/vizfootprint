@@ -2,11 +2,11 @@
 const scatter = { brushAxis: 'optional', idField: 'optional', labelField: 'optional', colorOf: 'optional', warningPlacement: 'optional' } as const;
 
 export const rendererOptions = {
-  line: { colorOf: 'optional', dots: 'optional', legend: 'optional', selectSeries: 'optional', endLabels: 'optional', warningPlacement: 'optional' },
+  line: { colorOf: 'optional', dots: 'optional', legend: 'optional', selectSeries: 'optional', endLabels: 'optional', idField: 'optional', warningPlacement: 'optional' },
   scatter,
   point: scatter,
-  bar: { countField: 'optional', highlightCountField: 'optional', colorOf: 'optional', warningPlacement: 'optional' },
-  histogram: { x0Field: 'optional', x1Field: 'optional', countField: 'optional', highlightCountField: 'optional', highlightColor: 'optional', countLabel: 'optional', warningPlacement: 'optional' },
+  bar: { countField: 'optional', highlightCountField: 'optional', colorOf: 'optional', rowIdsField: 'optional', warningPlacement: 'optional' },
+  histogram: { x0Field: 'optional', x1Field: 'optional', countField: 'optional', highlightCountField: 'optional', highlightColor: 'optional', countLabel: 'optional', rowIdsField: 'optional', warningPlacement: 'optional' },
   heatmap: { x0Field: 'optional', x1Field: 'optional', yRowField: 'optional', countField: 'optional', countLabel: 'optional' },
   boxplot: { categoryField: 'optional', countLabel: 'optional', warningPlacement: 'optional' },
   map: { geo: 'required', nameProperty: 'optional', valueField: 'optional', valueLabel: 'optional' },
