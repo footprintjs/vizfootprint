@@ -1,6 +1,7 @@
-import { createContext, Fragment, useContext, type ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { useMountedFrame, WarningLayer } from './markWarnings.js';
 import { useWarningReports, warningsInOrder, type Publish } from './reports.js';
+import { WarningItems } from './WarningItems.js';
 
 const FramePublisher = createContext<Publish | null>(null);
 
@@ -29,18 +30,7 @@ export function FrameWarnings({ layers, width, height, label, className, childre
       <div className={`vzf-frame${className === undefined ? '' : ' ' + className}`}
         role="group" aria-label={label} data-vzf="frame"
         style={{ position: 'relative', width, height, ...(notes.length || afterPlot ? { overflow: 'auto' } : {}) }}>
-        {notes.length > 0 && (
-          <ul className="vzf-frame-warnings" aria-label="Chart warnings" tabIndex={0}>
-            {notes.map(({ key, text, layers: ids }) => (
-              <li key={key}>
-                <strong>{[...ids].map((id, index) => (
-                  <Fragment key={id}>{index > 0 && ', '}<span data-warning-layer={id}>{id}</span></Fragment>
-                ))}</strong>
-                {' — '}{text}
-              </li>
-            ))}
-          </ul>
-        )}
+        {notes.length > 0 && <WarningItems notes={notes} />}
         <div className="vzf-frame-plot" style={{ position: 'relative', width, height }}>{children}</div>
         {afterPlot}
       </div>
