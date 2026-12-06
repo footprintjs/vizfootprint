@@ -48,7 +48,7 @@ import { BarButton, BarHit } from './barMarks.js';
 import { bandSlots } from './groups/bandSlots.js';
 import { GroupedBand } from './groups/GroupedBand.js';
 import { GroupKey, groupKeyLayout } from './groups/GroupKey.js';
-import { GroupRefusal } from './groups/GroupRefusal.js';
+import { GroupRefusal } from './refusal/GroupRefusal.js';
 import { groupInk, groupOf, groupedName } from './groups/groups.js';
 import { groupedBars } from './groups/plan.js';
 import type { VizBarProps } from './barProps.js';

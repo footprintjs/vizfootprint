@@ -60,7 +60,7 @@ import { ShareMark, countWords, highlightedParts, shareCover } from './share/ind
 import { EncodingPicker } from './EncodingPicker.js';
 import { hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort } from './hover/index.js';
 import { GroupKey, groupKeyLayout } from './groups/GroupKey.js';
-import { GroupRefusal } from './groups/GroupRefusal.js';
+import { GroupRefusal } from './refusal/GroupRefusal.js';
 import { OverlaidBins, overlayNotes } from './groups/OverlaidBins.js';
 import { sharedBins } from './groups/steps.js';
 import { groupedName } from './groups/groups.js';
