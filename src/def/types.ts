@@ -30,6 +30,7 @@ import type { EmissionKind, LinkDecl, LinkDefault, LinkGraph } from '../links/ty
 import type { ColumnDecl, EncodingPorts, EncodingRules } from '../encoding/types.js';
 import type { ProseDecl } from '../prose/types.js';
 import type { ResourceDecl, ResourceInfo, SourceDecl, SourceInfo } from '../source/types.js';
+import type { PictureDecl } from './pictures.js';
 import type { ActorMeta } from '../selection/index.js';
 import type {
   AnalysisDef,
@@ -789,6 +790,12 @@ export interface DashboardDef {
    * ```
    */
   readonly resources?: Readonly<Record<string, ResourceDecl>>;
+  /**
+   * The PICTURES: views that draw a declared resource as an image, each with a
+   * required text description (`alt`) and a required credit line (`source`) —
+   * see `./pictures.ts`, the one owner of their laws.
+   */
+  readonly pictures?: readonly PictureDecl[];
 }
 
 // ── The resolved runtime bundle `buildDashboard` produces for a session. ───────

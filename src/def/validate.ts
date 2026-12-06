@@ -15,6 +15,7 @@ import { isBuiltinRecord, validateBuiltinAnalysis } from './builtinAnalyses.js';
 import { validateRelations } from './relations.js';
 import { mintedTables } from './builtinAnalyses.js';
 import { validateActFilled } from './actFilled.js';
+import { validatePictures } from './pictures.js';
 import { declaredLayerAddresses, layerLinkViewsOf, layerSurfacesOf, markerRefusal, ownRowsOf, validateDeclaredGestures, validateFrame, validateLayers } from './layers.js';
 import type { DeclaredVoice } from './layers.js';
 import { tableReachOf } from './tableReach.js';
@@ -77,6 +78,7 @@ const DEF_KEYS = new Set([
   'encodingRules',
   'prose',
   'resources',
+  'pictures',
 ]);
 
 /** The exhaustive set of keys a `SeriesGrain` may carry (R12: stated facts only, nothing executable). */
@@ -976,6 +978,9 @@ function collectProblems(def: unknown, admitted?: HostDeclarations): string[] {
       });
     }
   }
+
+  // ── pictures (optional): a view that draws a declared resource as an image (./pictures.ts, the one owner) ──
+  validatePictures(def, problems);
 
   // ── prose (optional): the prose plane — every slot a record; the laws judged with what the def alone knows (declared analyses; columns are the provider's) ──
   if (def.prose !== undefined && isObject(def.actors)) {
