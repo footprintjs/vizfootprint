@@ -169,7 +169,7 @@ describe('overlaid histograms, the words and keys', () => {
     expect(el.querySelectorAll('.vzf-share-part, rect.vzf-histbar')).toHaveLength(0);
   });
 
-  it('wears the selection on a selected bin\'s column, and a hover on the bin a hovered row is in', () => {
+  it('outlines a selected bin (its column keeps aria-pressed alone), and a hover on the bin a hovered row is in', () => {
     const el = document.createElement('div');
     document.body.append(el);
     const m = histogramRenderer().mount(el, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'v', callbacks: callbacks() });
@@ -177,7 +177,8 @@ describe('overlaid histograms, the words and keys', () => {
     const selection: RenderState['selection'] = { ...emptySelection('v'), clauses: new Map([['v', { kind: 'interval' as const, field: 'value', value: [0, 10] as [number, number], predicate: () => true }]]) };
     m.update({ rows: BINS.map((bin, i) => ({ ...bin, rowIds: [`r${String(i)}`] })), encodings: GROUPED, selection, hover: ['r4'], theme: {}, size: { width: 420, height: 320 } });
     expect(columns(el).map((c) => c.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
-    expect(columns(el)[0]!.getAttribute('class')).toBe('vzf-hist-hit vzf-selected');
+    expect(columns(el)[0]!.getAttribute('class')).toBe('vzf-hist-hit');
+    expect(el.querySelectorAll('rect.vzf-hist-selected')).toHaveLength(1);
     expect(columns(el).map((c) => c.getAttribute('data-hovered'))).toEqual([null, null, 'some']);
   });
 

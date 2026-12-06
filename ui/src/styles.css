@@ -1100,18 +1100,19 @@
 }
 /* overlaid groups (`charts/groups`): each group an outline step, no fill, so every shape stays visible
    where they overlap; drawn over the bucket columns and never taking the pointer from them. A selected
-   bucket is tinted under the outlines, since it has no bar of its own to wear the selection stroke. */
+   bucket wears the ordinary histogram's selection stroke round the bar it would draw, as tall as its
+   tallest group and with no fill, under the outlines: it marks the bucket and hides no group. */
 :where(.vzf) .vzf-histstep {
   fill: none;
   stroke-width: 1.5;
   stroke-linejoin: round;
   pointer-events: none;
 }
-:where(.vzf) .vzf-hist-hit.vzf-selected {
-  fill: var(--vzf-ink);
-  fill-opacity: 0.08;
+:where(.vzf) .vzf-hist-selected {
+  fill: none;
   stroke: var(--vzf-ink);
   stroke-width: 2;
+  pointer-events: none;
 }
 
 /* ── VizLine (time series) ─────────────────────────────────── */

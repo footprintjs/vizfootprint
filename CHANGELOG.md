@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Behaviour change: a histogram, bar, scatter, line, box plot or heatmap given too little height for its plot is refused in words naming the height that draws, for example `this histogram is 68 px tall, which leaves its plot no room inside its margins — give it a height of at least 69 px.` It used to draw anyway, with its plot-high columns, brush and plot at no height, and below that with every one at a negative height (a browser logs `<rect> attribute height: A negative value is not valid`). The edges with no notes are 69 px for a histogram or bar, 63 px for a scatter or line, 65 px for a box plot and 81 px for a heatmap; notes the chart draws itself, a group key or a legend add their room. The sentence is drawn in the chart's place and listed in its warning list, beside the chart's other warnings. One owner decides for every chart (`ui/src/charts/refusal/plotRoom.ts`). A chart given room draws the same markup as before.
+- A selected bin of an overlaid (grouped) histogram is now outlined round its tallest group, with an ink stroke and no fill, under the group outlines: the ungrouped histogram's selection. It used to be a column the plot's full height, filled with 8% ink and stroked 2 px, over every group in it. The bin's column keeps `aria-pressed` and loses the `vzf-selected` class and its stylesheet rule (`.vzf-hist-hit.vzf-selected`); the outline is `rect.vzf-hist-selected`. A selected bin whose groups all count zero draws no outline. A grouped histogram with no selection draws the same markup as before.
 
 ## 4.11.0 — 2026-12-06
 
