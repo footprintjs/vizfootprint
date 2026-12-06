@@ -13,11 +13,15 @@
  * | declared png, the bytes are a jpeg (built through the def) | names both types; declaring the type the bytes are draws                    |
  * | declared png, the bytes are no known picture             | says they do not start like a png                                             |
  * | declared svg, the bytes are a png / a text that is no svg | "an svg" — names what the bytes are, or that they are no svg                 |
- * | no object URLs in this environment                       | says so; the alt text and the caption still shown                             |
+ * | no object URLs in this environment                       | says so; the alt text, and a caption saying the version could not be drawn    |
+ * | an svg past SVG_MAX_BYTES (counted in UTF-8 bytes)       | refused naming its size, before any address is built; one byte less draws     |
+ * | the largest svg the panel draws                          | its data: address fits Chromium's 2 MiB URL limit; three bytes more would not |
+ * | a caller's name with invisible characters                | printed with the shared quote: escaped, never raw                             |
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RenderResource } from '../types.js';
 import { JPEG, PICTURE, PNG, installObjectUrls, mountPicture, openPicture, pictureDef, stateOf } from './image.coverage.helpers.js';
+import { SVG_MAX_BYTES, pictureUrl } from './url.js';
 
 let urls: ReturnType<typeof installObjectUrls>;
 beforeEach(() => {
@@ -79,7 +83,7 @@ describe('a picture that cannot be drawn says why', () => {
     const { el, bound } = mountPicture(PICTURE, { micrograph: { format: 'text', body: 'x', version: 'v9', retrievedAt: 't9' } });
     bound.update(stateOf());
     expect(said(el)).toEqual(['a png is a binary file and lands as bytes — resource "micrograph" lands as text; declare its format as bytes']);
-    expect(caption(el)).toEqual([PICTURE.source, 'resource "micrograph" · version v9 · read t9', '']);
+    expect(caption(el)).toEqual([PICTURE.source, 'resource "micrograph" · version v9 could not be drawn · read t9 — the reason is said above', '']);
   });
 
   it.each([
@@ -113,7 +117,47 @@ describe('a picture that cannot be drawn says why', () => {
     expect(said(el)).toEqual(['this environment cannot make an object URL (URL.createObjectURL), so the picture cannot be drawn here — show this view in a browser']);
     expect(alt(el)).toBe(`What it shows: ${PICTURE.alt}`);
     expect(caption(el)[0]).toBe(PICTURE.source);
+    expect(caption(el)[1]).toMatch(/^resource "micrograph" · version \S+ could not be drawn · read \S+ — the reason is said above$/);
     bound.unmount(); // nothing was made, so nothing is revoked — and nothing throws
     expect(urls.revoked).toEqual([]);
+  });
+
+  it('an svg past the limit is refused naming its size, counted in UTF-8 bytes, before any address is built; one byte less draws', () => {
+    const svgOf = (bytes: number, filler = 'x'): string => {
+      const shell = '<svg xmlns="http://www.w3.org/2000/svg"><desc></desc></svg>';
+      return shell.replace('<desc>', `<desc>${filler.repeat((bytes - shell.length) / new TextEncoder().encode(filler).length)}`);
+    };
+    const encode = vi.spyOn(globalThis, 'btoa');
+    // fewer CHARACTERS than the limit, more BYTES: 'é' is two bytes in UTF-8, and the address is built from bytes
+    const wide = svgOf(SVG_MAX_BYTES + 2, 'é'); // the shell is 59 one-byte characters, so the filler is a whole number of 'é'
+    expect(wide.length).toBeLessThan(SVG_MAX_BYTES);
+    for (const [body, size] of [[wide, new TextEncoder().encode(wide).length], [new TextEncoder().encode(svgOf(SVG_MAX_BYTES + 1)), SVG_MAX_BYTES + 1]] as const) {
+      const { el, bound } = mountPicture({ ...PICTURE, type: 'svg' }, { micrograph: typeof body === 'string' ? { format: 'text', body, version: 'v3', retrievedAt: 't3' } : { format: 'bytes', body, version: 'v3', retrievedAt: 't3' } });
+      bound.update(stateOf());
+      expect(said(el)).toEqual([`resource "micrograph" is an svg of ${size.toLocaleString('en-US')} bytes at version v3, past the 1,572,843 bytes an svg can be drawn from (a data: URL, held to 2 MiB) — make the svg smaller, or export it as a png`]);
+      expect([el.querySelector('img'), alt(el)]).toEqual([null, `What it shows: ${PICTURE.alt}`]);
+    }
+    expect(encode).not.toHaveBeenCalled();
+    const { el, bound } = mountPicture({ ...PICTURE, type: 'svg' }, { micrograph: { format: 'text', body: svgOf(SVG_MAX_BYTES), version: 'v3', retrievedAt: 't3' } });
+    bound.update(stateOf());
+    expect([said(el), el.querySelector('img')?.alt]).toEqual([[], PICTURE.alt]);
+    encode.mockRestore();
+  });
+
+  it('the largest svg the panel draws makes an address within Chromium\'s 2 MiB URL limit, and three bytes more would not', () => {
+    const LIMIT = 2 * 1024 * 1024;
+    expect(SVG_MAX_BYTES).toBe(1_572_843);
+    expect(pictureUrl('svg', new Uint8Array(SVG_MAX_BYTES), 'image/svg+xml')!.src.length).toBeLessThanOrEqual(LIMIT);
+    expect(pictureUrl('svg', new Uint8Array(SVG_MAX_BYTES + 3), 'image/svg+xml')!.src.length).toBeGreaterThan(LIMIT);
+  });
+
+  it('a caller\'s name is printed with the shared quote: an invisible character is escaped, never shown raw', () => {
+    const hidden = { ...PICTURE, viewId: 'cell', resource: 'micro\u200bgraph' };
+    const { el, bound } = mountPicture(hidden, { micrograph: PNG_BYTES });
+    bound.update(stateOf());
+    expect(said(el)).toEqual(['resource "micro\\u200bgraph" was not handed to view "cell" at mount — pass dashboard.resource("micro\\u200bgraph") in bindRenderer\'s resources']);
+    const other = mountPicture({ ...PICTURE, viewId: 'ce\u0000ll' }, { micrograph: PNG_BYTES });
+    other.bound.update(stateOf());
+    expect(said(other.el)).toEqual(['picture is declared for view "ce\\u0000ll", and this view is "cell" — hand each view its own picture']);
   });
 });

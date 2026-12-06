@@ -18,7 +18,7 @@
  * | a host asks it to navigate                            | no picture kind            | the typed `navigate-unsupported` gap (all capabilities false)           |
  * | theme tokens                                          | no picture kind            | set as CSS variables on the panel, dropped when the host drops them      |
  * | many updates, then unmount                            | no picture kind            | one object URL per mount, revoked at unmount; a later update is ignored  |
- * | the browser cannot decode the bytes                   | no picture kind            | the URL revoked; the sentence, the alt text and the caption instead      |
+ * | the browser cannot decode the bytes                   | no picture kind            | the URL revoked; a sentence blaming nothing, the alt text, "could not be drawn" |
  * | refusals (bad declaration, missing bytes, wrong type) | no picture kind            | `imageRefusals.test.ts`                                                 |
  * | which bytes are which type                            | no picture kind            | `signature.test.ts`                                                     |
  */
@@ -134,7 +134,7 @@ describe('the picture panel draws a declared resource', () => {
     expect((await dashboard.refresh(['micrograph'])).resources!.micrograph).toMatchObject({ changed: true, from: 'v1', to: 'v2' });
     await store.refresh();
     first.bound.update(stateOf());
-    expect(moved(first.el)).toBe('the resource has moved since: micrograph was v1, now v2 — remount this view to draw it');
+    expect(moved(first.el)).toBe('the resource has moved since: "micrograph" was v1, now v2 — remount this view to draw it');
     // still the bytes it drew, under the version it drew
     expect(first.el.querySelector('.vzf-picture-version')!.textContent).toBe('resource "micrograph" · version v1 · read t1');
 
@@ -202,14 +202,19 @@ describe('the picture panel draws a declared resource', () => {
     const { mount } = await openPicture(pictureDef({ format: 'bytes', via: 'inline', at: PNG.slice(0, 8) }));
     const { el, bound } = mount();
     bound.update(stateOf());
+    const drawn = el.querySelector('figcaption .vzf-picture-version')!.textContent!;
+    expect(drawn).toMatch(/^resource "micrograph" · version \S+ · read \S+$/);
     img(el).dispatchEvent(new Event('error'));
     expect(urls.revoked).toEqual(['blob:test/1']);
     expect(img(el)).toBeNull();
+    // the browser gives no reason, so none is invented: the file is not blamed
     expect(el.querySelector('.vzf-chart-refusal')!.textContent).toBe(
-      'the browser could not decode resource "micrograph" as a png — its bytes start like one; point the resource at a png file that opens',
+      'the browser did not draw resource "micrograph" as a png and gave no reason; its bytes start like a png file — check that the file opens in an image viewer',
     );
     expect(el.querySelector('.vzf-picture-alt')!.textContent).toBe(`What it shows: ${PICTURE.alt}`);
     expect(el.querySelector('figcaption .vzf-picture-source')!.textContent).toBe(PICTURE.source);
+    // before the failure the caption credited a drawn picture; after it, it says which version could not be drawn
+    expect(el.querySelector('figcaption .vzf-picture-version')!.textContent).toBe(`${drawn.replace(' · read', ' could not be drawn · read')} — the reason is said above`);
     bound.unmount();
     expect(urls.revoked).toEqual(['blob:test/1']); // revoked once, never twice
   });

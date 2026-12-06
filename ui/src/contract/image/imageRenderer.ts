@@ -127,7 +127,7 @@ export function imageRenderer(options: ImageRendererOptions): Renderer {
           caption.style.flex = '0 0 auto';
           caption.append(line(doc, 'span', 'vzf-picture-source', picture.source));
           if (resource !== undefined) {
-            caption.append(line(doc, 'span', 'vzf-picture-version', provenanceWords(picture.resource, resource)));
+            caption.append(line(doc, 'span', 'vzf-picture-version', provenanceWords(picture.resource, resource, address !== undefined)));
             moved = line(doc, 'span', 'vzf-picture-moved', '');
             moved.setAttribute('role', 'status');
             caption.append(moved);
