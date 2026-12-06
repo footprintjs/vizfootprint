@@ -1,19 +1,34 @@
 /**
  * THE ROWS A SAVED SELECTION HOLDS — a READ, for a pointer: which rows of the
- * dashboard's default table pass every condition of one saved picture, by the
- * row ids a window names them by, and how many of those the live selections
- * keep here.
+ * dashboard's default table pass every condition of one saved picture, where
+ * else a relation the session holds carries them, and how many of them each
+ * view on the dashboard actually draws.
  *
  * WHY it exists: a phrase that cites a saved selection lights the marks it is
- * about while it is pointed at (`ui/src/linking`). A hover carries row ids
- * (`RenderState.hover`), so the picture's LOGIC has to become rows somewhere,
- * and only the session can ask an engine. Nothing lands on the log.
+ * about while it is pointed at (`ui/src/linkedPhrases`). A hover carries row
+ * ids, so the picture's LOGIC has to become rows somewhere, and only the
+ * session can ask an engine. Nothing lands on the log.
  *
- * WHAT "holds" means: the rows applying the picture would leave in the
- * whole-dashboard truth — every condition ANDed, the way `applySaved` lands one
- * clause per condition and the overview counts every live clause. It is asked
- * over today's rows at the cursor, through the same door every window reads
- * through (the logical/physical translation, the extent of a growing source).
+ * ONE READ PATH. Every question here is a window, asked through the session's
+ * one window read (`viewQuery`'s path, `InteractionSessionImpl · windowOf`)
+ * with the picture's conditions ANDed on — so the version read beside the rows
+ * and checked after them, the ids a window names rows by and what a window
+ * cannot judge (`notJudged`) are the window's, never a second door's.
+ *
+ * WHAT IT ANSWERS:
+ *  - `rowIds`: the rows the picture HOLDS — the table as it stands
+ *    (`viewId: null`, nobody's clause) under every condition ANDed, the way
+ *    `applySaved` lands one clause per condition.
+ *  - `related`: the same rows on another table, ONLY through a relation the
+ *    session holds between the two (a declared one, or the one an aggregate
+ *    MINTED back to its parent — `relationsAt`): the other table's rows whose
+ *    far column holds a near value of a held row. A row id is never carried
+ *    across tables bare: two tables keyed `1..N` share every id and none of
+ *    the rows. A table no relation joins gets nothing; one joined by two or
+ *    more gets nothing either, because choosing would be a guess.
+ *  - `views`: per address that draws rows, how many of the rows on ITS table
+ *    its OWN window keeps — crossfilter leaves a view's own clause off, so one
+ *    global count would call rows "filtered out" that the view is drawing.
  *
  * WHAT IT REFUSES, in words, rather than answering with fewer rows:
  *  - a picture the store does not hold (`not-held`);
@@ -22,35 +37,67 @@
  *  - a WALK (`neighbourhood`): applying the picture asks the walk again over
  *    today's rows, and a pointer does not walk, so the ids it recorded would be
  *    yesterday's answer;
- *  - a column the table no longer has, or an engine that cannot answer;
- *  - more rows than {@link SAVED_ROWS_LIMIT}: a hover is a list of ids, and a
- *    list cut short would light fewer rows than the picture holds.
+ *  - a column the table no longer has, an engine that cannot answer, a table
+ *    refreshed while it was read (`version-moved`);
+ *  - more rows than {@link SAVED_ROWS_LIMIT} on any table: a hover is a list of
+ *    ids, and a list cut short would light fewer rows than the picture holds.
  */
 import { clauseFromWire } from '../data/clauseFromWire.js';
-import type { DataProviderRejection, EvaluateOptions, EvaluateResult, PredicateClause, Row } from '../data/types.js';
-import { isRejection } from '../data/types.js';
-import type { SavedSelection } from '../def/types.js';
+import type { MatchClause, PredicateClause } from '../data/types.js';
+import type { RelationEdge, SavedSelection } from '../def/types.js';
 import { unjudgeableColumn } from './clausesReaching.js';
+import type { NotJudged, ViewQuery, ViewQueryResult } from './types.js';
 
-/** The most rows one saved selection may light: past it the read is refused, never cut short. */
+/** The most rows one saved selection may light on one table: past it the read is refused, never cut short. */
 export const SAVED_ROWS_LIMIT = 10_000;
 
 /** Why a saved selection's rows could not be read — a code beside the sentence. */
-export type SavedRowsRefusal = 'not-held' | 'empty' | 'view' | 'other-table' | 'walk' | 'unreadable' | 'column' | 'too-many' | 'engine';
+export type SavedRowsRefusal = 'not-held' | 'empty' | 'view' | 'other-table' | 'walk' | 'unreadable' | 'column' | 'too-many' | 'engine' | 'version-moved';
+
+/** The picture's rows on another table, carried there by the one relation that joins the two. */
+export interface SavedRowsRelated {
+  readonly table: string;
+  /** That table's rows, ONE ENTRY PER ROW, by the ids its windows name them by. */
+  readonly rowIds: readonly string[];
+  /** The relation that carried them: `near` on the picture's table, `far` on this one. */
+  readonly via: { readonly near: string; readonly far: string };
+}
+
+/**
+ * What one view draws of the picture.
+ * - `rows`: its table holds `held` of the picture's rows (its own, or carried by a relation), and its own window keeps `drawn`.
+ * - `unrelated`: its table is not the picture's and no relation the session holds joins them — it lights nothing.
+ * - `ambiguous`: two or more relations join them — it lights nothing rather than choose.
+ * - `not-here`: its table is not a table at this cursor (an act's table before the act).
+ */
+export type SavedRowsInView =
+  | { readonly viewId: string; readonly label?: string; readonly table: string; readonly reach: 'rows'; readonly held: number; readonly drawn: number }
+  | { readonly viewId: string; readonly label?: string; readonly table: string; readonly reach: 'unrelated' | 'ambiguous' | 'not-here' };
 
 export type SavedRowsResult =
   | {
       readonly ok: true;
       readonly savedId: string;
       readonly name: string;
-      /** The table the rows are read from: the dashboard's default table. */
+      /** The table the picture is read on: the dashboard's default table. */
       readonly table: string;
-      /** The rows the picture holds, ONE ENTRY PER ROW, by the id a window names each row by (`ViewQueryResult.rowIds`). */
+      /** The rows the picture holds there, ONE ENTRY PER ROW, by the id a window names each row by (`ViewQueryResult.rowIds`). */
       readonly rowIds: readonly string[];
-      /** How many of those rows the live selections keep here; `rowIds.length - shown` are filtered out. */
-      readonly shown: number;
+      /** The same rows on each other table a relation the session holds carries them to. */
+      readonly related: readonly SavedRowsRelated[];
+      /** Per address that draws rows, in map order: what its own window draws of them. */
+      readonly views: readonly SavedRowsInView[];
+      /** What a window read here could not judge (behind the head over replaced data): said, never hidden. */
+      readonly notJudged?: readonly NotJudged[];
     }
   | { readonly ok: false; readonly savedId: string; readonly reason: SavedRowsRefusal; readonly rejected: string };
+
+/** An address that draws rows: its table, and the name a person knows it by. */
+export interface SavedRowsPlace {
+  readonly address: string;
+  readonly table: string;
+  readonly label?: string;
+}
 
 /** What the read asks of the session — every answer one the session already gives its other reads. */
 export interface SavedRowsReads {
@@ -62,19 +109,24 @@ export interface SavedRowsReads {
   readonly tableFor: (viewId: string) => string;
   /** The table's columns at the cursor, or the engine's refusal. */
   readonly columns: () => Promise<readonly { readonly name: string }[] | { readonly rejected: string }>;
-  /** The live clauses a count over the table applies (the whole-dashboard truth). */
-  readonly live: () => Promise<readonly PredicateClause[]>;
-  /** One read over the table, through the session's own door. */
-  readonly evaluate: (clauses: readonly PredicateClause[], options: EvaluateOptions) => Promise<EvaluateResult | DataProviderRejection>;
-  /** The id a window names a row by. */
-  readonly rowId: (row: Row, index: number | undefined) => string;
+  /** The tables at the cursor. */
+  readonly tablesHere: () => readonly string[];
+  /** The relations the session holds at the cursor: declared, then minted. */
+  readonly relations: () => readonly RelationEdge[];
+  /** Every address that draws rows. */
+  readonly places: () => readonly SavedRowsPlace[];
+  /** The session's one window read, with these clauses ANDed on. */
+  readonly window: (query: ViewQuery, also: readonly PredicateClause[]) => Promise<ViewQueryResult>;
 }
 
-/** The engine's refusal, narrowed to its own shape (`isRejection` answers only whether it is one). */
-const refused = (r: EvaluateResult | DataProviderRejection): r is DataProviderRejection => isRejection(r);
+/** What a table holds of the picture: the clauses that pick its rows there, and how many it holds — or why it holds none. */
+type Reach = { readonly clauses: readonly PredicateClause[]; readonly held: number } | { readonly none: 'unrelated' | 'ambiguous' | 'not-here' };
+
+type Refusal = Extract<SavedRowsResult, { ok: false }>;
+type Window = Extract<ViewQueryResult, { ok: true }>;
 
 export async function readSavedRows(savedId: string, reads: SavedRowsReads): Promise<SavedRowsResult> {
-  const refuse = (reason: SavedRowsRefusal, rejected: string): SavedRowsResult => ({ ok: false, savedId, reason, rejected });
+  const refuse = (reason: SavedRowsRefusal, rejected: string): Refusal => ({ ok: false, savedId, reason, rejected });
   const saved = reads.saved(savedId);
   if (saved === undefined) return refuse('not-held', `no saved selection "${savedId}" is held`);
   if (saved.conditions.length === 0) return refuse('empty', `"${saved.name}" names no condition`);
@@ -95,13 +147,70 @@ export async function readSavedRows(savedId: string, reads: SavedRowsReads): Pro
     const missing = unjudgeableColumn(clause, has);
     if (missing !== undefined) return refuse('column', `table "${table}" no longer has the column "${missing}"`);
   }
-  const held = await reads.evaluate(clauses, { mode: 'rows', indices: true, limit: SAVED_ROWS_LIMIT });
-  if (refused(held)) return refuse('engine', held.detail ?? held.reason);
-  if (held.count > SAVED_ROWS_LIMIT) return refuse('too-many', `"${saved.name}" holds ${String(held.count)} rows, more than the ${String(SAVED_ROWS_LIMIT)} a pointer lights — apply it to see them`);
-  const rows = held.rows ?? [];
-  const indices = held.indices ?? [];
-  const rowIds = rows.map((row, i) => reads.rowId(row, indices[i]));
-  const kept = await reads.evaluate([...clauses, ...(await reads.live())], { mode: 'count' });
-  if (refused(kept)) return refuse('engine', kept.detail ?? kept.reason);
-  return { ok: true, savedId, name: saved.name, table, rowIds, shown: kept.count };
+  const unjudged = new Map<string, NotJudged>();
+  /** One window, its refusal in the read's words, and what it could not judge kept. */
+  const read = async (query: ViewQuery, also: readonly PredicateClause[]): Promise<Window | Refusal> => {
+    const w = await reads.window(query, also);
+    if (!w.ok) return refuse(w.reason === 'version-moved' ? 'version-moved' : 'engine', w.rejected);
+    for (const n of w.notJudged ?? []) unjudged.set(`${n.table}\u001f${n.reason}`, n);
+    return w;
+  };
+  const tooMany = (count: number, on: string): Refusal =>
+    refuse('too-many', `"${saved.name}" holds ${String(count)} rows${on === table ? '' : ` on table "${on}"`}, more than the ${String(SAVED_ROWS_LIMIT)} a pointer lights — apply it to see them`);
+
+  const relations = reads.relations();
+  const joining = (other: string): readonly RelationEdge[] => relations.filter((r) => (r.from.table === table && r.to.table === other) || (r.to.table === table && r.from.table === other));
+  // the held rows carry the near column of every relation they may travel, read in the same window
+  const near = [...new Set(relations.flatMap((r) => (r.from.table === table ? [r.from.column] : r.to.table === table ? [r.to.column] : [])))];
+  const held = await read({ table, viewId: null, columns: near, limit: SAVED_ROWS_LIMIT }, clauses);
+  if (!held.ok) return held;
+  if (held.count > SAVED_ROWS_LIMIT) return tooMany(held.count, table);
+
+  const related: SavedRowsRelated[] = [];
+  const here = new Set(reads.tablesHere());
+  const reachOf = async (other: string): Promise<Reach | Refusal> => {
+    if (other === table) return { clauses, held: held.rowIds.length };
+    if (!here.has(other)) return { none: 'not-here' };
+    const joins = joining(other);
+    if (joins.length === 0) return { none: 'unrelated' };
+    if (joins.length > 1) return { none: 'ambiguous' };
+    const r = joins[0]!;
+    const via = r.from.table === table ? { near: r.from.column, far: r.to.column } : { near: r.to.column, far: r.from.column };
+    const match: MatchClause = { kind: 'match', field: via.far, values: [...new Set(held.rows.map((row) => row[via.near]))] };
+    const carried = await read({ table: other, viewId: null, columns: [], limit: SAVED_ROWS_LIMIT }, [match]);
+    if (!carried.ok) return carried;
+    if (carried.count > SAVED_ROWS_LIMIT) return tooMany(carried.count, other);
+    related.push({ table: other, rowIds: carried.rowIds, via });
+    return { clauses: [match], held: carried.rowIds.length };
+  };
+
+  const reaches = new Map<string, Reach>();
+  const views: SavedRowsInView[] = [];
+  for (const place of reads.places()) {
+    let reach = reaches.get(place.table);
+    if (reach === undefined) {
+      const found = await reachOf(place.table);
+      if ('ok' in found) return found;
+      reaches.set(place.table, (reach = found));
+    }
+    const named = { viewId: place.address, ...(place.label !== undefined ? { label: place.label } : {}), table: place.table };
+    if ('none' in reach) {
+      views.push({ ...named, reach: reach.none });
+      continue;
+    }
+    // what THIS view draws: its own window — the clauses that reach it, its own left off — with the picture's ANDed on
+    const drawn = await read({ viewId: place.address, columns: [], limit: 0 }, reach.clauses);
+    if (!drawn.ok) return drawn;
+    views.push({ ...named, reach: 'rows', held: reach.held, drawn: drawn.count });
+  }
+  return {
+    ok: true,
+    savedId,
+    name: saved.name,
+    table,
+    rowIds: held.rowIds,
+    related,
+    views,
+    ...(unjudged.size > 0 ? { notJudged: [...unjudged.values()] } : {}),
+  };
 }

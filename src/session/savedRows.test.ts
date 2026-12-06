@@ -3,23 +3,29 @@
  *
  * | case | before | after |
  * |---|---|---|
- * | a picture of one point condition, keyed table | no door: a picture is logic, it named no rows | its rows by the key's value, one per row, `shown` = all of them |
+ * | a picture of one point condition, keyed table | no door: a picture is logic, it named no rows | its rows by the key's value, one per row; every view draws all of them |
  * | two conditions on two views | — | ANDed: only rows that pass both |
- * | a live filter elsewhere removes some of its rows | — | `rowIds` still lists every row it holds; `shown` counts the kept ones |
+ * | a selection on the picture's OWN view (`select shelves = atlases`) | one global `shown: 0`: "2 of 2 filtered out" while the shelves chart drew both | per view: shelves draws all (its own clause is left off), the others none |
+ * | a filter elsewhere removes some of its rows | — | `rowIds` still lists every row it holds; each view says what its own window keeps |
  * | a table that declares no key | — | the ids a window names rows by (`<version>#<index>`) |
+ * | a second table keyed `1..N` like the first, no relation | ids carried bare: pointing lit loan 2 for book 2 | the loans layer is `unrelated`; nothing carried |
+ * | the same two tables joined by one relation | — | the loans whose `book` is a held book, by the loans' own ids; the layer counts them, a month selected on it left off its own count |
+ * | joined by two relations | — | `ambiguous`: nothing carried rather than a guess |
+ * | an aggregate's table, after its act | — | carried by the relation the act MINTED (group column → the derived key) |
+ * | the same layer before the act | — | `not-here` |
  * | a picture the store does not hold | — | refused `not-held`, in words |
  * | the read itself | — | lands nothing on the log, moves no cursor |
  * | a condition on a view gone, on another table, a walk, an unreadable one, a column gone, no conditions | — | refused with its own code and sentence, never fewer rows |
- * | more rows than the limit | — | refused `too-many`, never cut short |
- * | an engine refusal, on the rows or on the count under the live selections | — | refused `engine` with the engine's words |
- * | an engine that answers rows without their indices | — | each row is named with no index (a keyed table's ids need none) |
+ * | more rows than the limit, on its table or a carried one | — | refused `too-many`, never cut short |
+ * | a window refused, or a table refreshed while read | — | refused `engine` / `version-moved` with the window's words |
+ * | windows that could not judge (behind the head over replaced data) | — | `notJudged`, each table and reason once |
  */
 import { describe, expect, it } from 'vitest';
 import type { Cause } from '../cause/index.js';
-import { buildDashboard } from '../def/index.js';
-import type { DataProviderRejection, EvaluateResult } from '../data/types.js';
-import type { SavedSelection } from '../def/types.js';
+import { buildDashboard, layerAddress, type DashboardDef } from '../def/index.js';
+import type { RelationEdge, SavedSelection } from '../def/types.js';
 import { SAVED_ROWS_LIMIT, readSavedRows, type SavedRowsReads } from './savedRows.js';
+import type { InteractionSession, ViewQuery, ViewQueryResult } from './index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user' };
 const BOOKS = [
@@ -29,8 +35,9 @@ const BOOKS = [
   { id: 'b4', shelf: 'letters', binding: 'paperback', year: 1988 },
   { id: 'b5', shelf: 'poetry', binding: 'paperback', year: 1990 },
 ];
+const POETRY = [{ viewId: 'shelves', kind: 'point', field: 'shelf', value: 'poetry' }] as const;
 
-function library(keyed = true) {
+function library(keyed = true): InteractionSession {
   return buildDashboard({
     meta: { title: 'the library' },
     data: { books: { source: { format: 'rows', via: 'inline', at: BOOKS }, ...(keyed ? { key: 'id' } : {}) } },
@@ -39,41 +46,53 @@ function library(keyed = true) {
   }).createSession();
 }
 
+async function saved(s: InteractionSession, name: string, conditions: SavedSelection['conditions']): Promise<string> {
+  const made = s.saveSelection(name, { conditions });
+  if (!made.ok) throw new Error(made.rejected);
+  return made.saved.id;
+}
+
+const drawnBy = (r: Awaited<ReturnType<InteractionSession['savedRows']>>): Record<string, unknown> =>
+  r.ok ? Object.fromEntries(r.views.map((v) => [v.viewId, v.reach === 'rows' ? `${String(v.drawn)}/${String(v.held)}` : v.reach])) : { refused: r.rejected };
+
 describe('savedRows — the rows a saved selection holds, read for a pointer', () => {
-  it('a point condition on a keyed table: every row it holds, by its key, and all of them shown', async () => {
+  it('a point condition on a keyed table: every row it holds, by its key, and every view draws all of them', async () => {
     const s = library();
-    const saved = s.saveSelection('poetry', { conditions: [{ viewId: 'shelves', kind: 'point', field: 'shelf', value: 'poetry' }] });
-    if (!saved.ok) throw new Error(saved.rejected);
-    expect(await s.savedRows(saved.saved.id)).toEqual({ ok: true, savedId: saved.saved.id, name: 'poetry', table: 'books', rowIds: ['b1', 'b2', 'b5'], shown: 3 });
+    const id = await saved(s, 'poetry', [...POETRY]);
+    const r = await s.savedRows(id);
+    expect(r).toMatchObject({ ok: true, savedId: id, name: 'poetry', table: 'books', rowIds: ['b1', 'b2', 'b5'], related: [] });
+    expect(drawnBy(r)).toEqual({ shelves: '3/3', years: '3/3', bindings: '3/3' });
+    expect(r.ok ? r.notJudged : 'refused').toBeUndefined();
   });
 
   it('two conditions are ANDed, the way applying the picture would leave them', async () => {
     const s = library();
-    const saved = s.saveSelection('poetry in paperback', {
-      conditions: [
-        { viewId: 'shelves', kind: 'point', field: 'shelf', value: 'poetry' },
-        { viewId: 'bindings', kind: 'match', field: 'binding', value: { values: ['paperback'] } },
-      ],
-    });
-    if (!saved.ok) throw new Error(saved.rejected);
-    expect(await s.savedRows(saved.saved.id)).toMatchObject({ ok: true, rowIds: ['b1', 'b5'], shown: 2 });
+    const id = await saved(s, 'poetry in paperback', [...POETRY, { viewId: 'bindings', kind: 'match', field: 'binding', value: { values: ['paperback'] } }]);
+    expect(await s.savedRows(id)).toMatchObject({ ok: true, rowIds: ['b1', 'b5'] });
   });
 
-  it('a live filter that removes some of its rows: every held row is still listed, and `shown` counts what the filter keeps', async () => {
+  it("a selection on the picture's own view: that view still draws every row (its own clause is left off), the others none", async () => {
     const s = library();
-    const saved = s.saveSelection('poetry', { conditions: [{ viewId: 'shelves', kind: 'point', field: 'shelf', value: 'poetry' }] });
-    if (!saved.ok) throw new Error(saved.rejected);
+    const id = await saved(s, 'poetry', [...POETRY]);
+    await s.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'atlases', cause });
+    expect(drawnBy(await s.savedRows(id))).toEqual({ shelves: '3/3', years: '0/3', bindings: '0/3' });
+  });
+
+  it('a filter elsewhere: every held row is still listed, and each view counts what its own window keeps', async () => {
+    const s = library();
+    const id = await saved(s, 'poetry', [...POETRY]);
     await s.dispatch({ verb: 'filter', viewId: 'years', field: 'year', range: [1960, 2000], cause });
-    expect(await s.savedRows(saved.saved.id)).toMatchObject({ ok: true, rowIds: ['b1', 'b2', 'b5'], shown: 2 });
+    const r = await s.savedRows(id);
+    expect(r).toMatchObject({ ok: true, rowIds: ['b1', 'b2', 'b5'] });
+    expect(drawnBy(r)).toEqual({ shelves: '2/3', years: '3/3', bindings: '2/3' });
   });
 
   it('a table with no declared key: the ids a window names its rows by', async () => {
     const s = library(false);
-    const saved = s.saveSelection('atlases', { conditions: [{ viewId: 'shelves', kind: 'point', field: 'shelf', value: 'atlases' }] });
-    if (!saved.ok) throw new Error(saved.rejected);
+    const id = await saved(s, 'atlases', [{ viewId: 'shelves', kind: 'point', field: 'shelf', value: 'atlases' }]);
     const window = await s.viewQuery({ columns: ['shelf'] });
     if (!window.ok) throw new Error(window.rejected);
-    expect(await s.savedRows(saved.saved.id)).toMatchObject({ ok: true, rowIds: [window.rowIds[2]], shown: 1 });
+    expect(await s.savedRows(id)).toMatchObject({ ok: true, rowIds: [window.rowIds[2]] });
   });
 
   it('a picture the store does not hold is refused in words', async () => {
@@ -82,34 +101,130 @@ describe('savedRows — the rows a saved selection holds, read for a pointer', (
 
   it('the read lands nothing on the log and moves no cursor', async () => {
     const s = library();
-    const saved = s.saveSelection('poetry', { conditions: [{ viewId: 'shelves', kind: 'point', field: 'shelf', value: 'poetry' }] });
-    if (!saved.ok) throw new Error(saved.rejected);
+    const id = await saved(s, 'poetry', [...POETRY]);
     await s.dispatch({ verb: 'filter', viewId: 'years', field: 'year', range: [1960, 2000], cause });
     const before = { records: s.log.records.length, cursor: s.cursor() };
-    await s.savedRows(saved.saved.id);
+    await s.savedRows(id);
     expect({ records: s.log.records.length, cursor: s.cursor() }).toEqual(before);
   });
 });
 
-/** A hand port over one picture, for the refusals the real dashboard above cannot reach. */
-function reads(saved: SavedSelection | undefined, over: Partial<SavedRowsReads> = {}): SavedRowsReads {
-  const answer = (count: number): EvaluateResult => ({ sql: '', count, rows: Array.from({ length: Math.min(count, 2) }, (_, i) => ({ id: `r${String(i)}` })), indices: [0, 1] }) as unknown as EvaluateResult;
+// ── two tables whose ids collide: a row id is never carried across tables bare ──
+
+const NUMBERED = [
+  { id: 1, shelf: 'atlases' },
+  { id: 2, shelf: 'poetry' },
+  { id: 3, shelf: 'letters' },
+  { id: 4, shelf: 'poetry' },
+];
+const LOANS = [
+  { id: 1, book: 2, month: 'jan' },
+  { id: 2, book: 1, month: 'jan' },
+  { id: 3, book: 4, month: 'feb' },
+  { id: 4, book: 3, month: 'mar' },
+  { id: 5, book: 2, month: 'mar' },
+];
+const LEDGER = layerAddress('ledger', 'loans');
+
+function twoTables(relations: readonly { from: { table: string; column: string }; to: { table: string; column: string } }[]): InteractionSession {
+  return buildDashboard({
+    meta: { title: 'books and loans' },
+    data: { books: { rows: NUMBERED, key: 'id' }, loans: { rows: LOANS, key: 'id' } },
+    actors: { shelves: { actor: 'user' }, ledger: { actor: 'user', label: 'loans by month' } },
+    encodings: [{ viewId: 'ledger', chartKind: 'bar', channels: ['x'], layers: [{ layerId: 'loans', table: 'loans', chartKind: 'bar', channels: ['x'], initial: { x: 'month' }, label: 'loans by month' }] }],
+    ...(relations.length > 0 ? { relations } : {}),
+    defaultTable: 'books',
+  } as unknown as DashboardDef).createSession();
+}
+
+describe('savedRows — another table lights only through a relation the session holds', () => {
+  const POETRY_SHELF = [{ viewId: 'shelves', kind: 'point', field: 'shelf', value: 'poetry' }] as const;
+
+  it('books and loans both keyed 1..N, no relation: book 2 is never loan 2 — the loans layer is unrelated and nothing is carried', async () => {
+    const s = twoTables([]);
+    const r = await s.savedRows(await saved(s, 'poetry', [...POETRY_SHELF]));
+    expect(r).toMatchObject({ ok: true, table: 'books', rowIds: ['2', '4'], related: [] });
+    expect(drawnBy(r)[LEDGER]).toBe('unrelated');
+  });
+
+  it('one relation (loans.book → books.id): the loans of the held books, by the loans’ own ids, and the layer counts them', async () => {
+    const s = twoTables([{ from: { table: 'loans', column: 'book' }, to: { table: 'books', column: 'id' } }]);
+    const id = await saved(s, 'poetry', [...POETRY_SHELF]);
+    const r = await s.savedRows(id);
+    expect(r).toMatchObject({ ok: true, rowIds: ['2', '4'], related: [{ table: 'loans', rowIds: ['1', '3', '5'], via: { near: 'id', far: 'book' } }] });
+    expect(drawnBy(r)[LEDGER]).toBe('3/3');
+    // a month selected on the layer is ITS clause, left off its own window; it travels the relation and narrows the shelves view to book 2
+    const jan = await s.dispatch({ verb: 'select', viewId: LEDGER, field: 'month', value: 'jan', cause });
+    expect(jan.ok).toBe(true);
+    const after = drawnBy(await s.savedRows(id));
+    expect({ ledger: after[LEDGER], shelves: after['shelves'] }).toEqual({ ledger: '3/3', shelves: '1/2' });
+  });
+
+  it('two relations join the tables: ambiguous — nothing carried rather than a guess', async () => {
+    const s = twoTables([
+      { from: { table: 'loans', column: 'book' }, to: { table: 'books', column: 'id' } },
+      { from: { table: 'loans', column: 'id' }, to: { table: 'books', column: 'id' } },
+    ]);
+    const r = await s.savedRows(await saved(s, 'poetry', [...POETRY_SHELF]));
+    expect(r).toMatchObject({ ok: true, related: [] });
+    expect(drawnBy(r)[LEDGER]).toBe('ambiguous');
+  });
+});
+
+describe("savedRows — an aggregate's table lights through the relation its act minted", () => {
+  const AGG = layerAddress('bars', 'agg');
+  function aggregated(): InteractionSession {
+    return buildDashboard({
+      data: { books: { rows: BOOKS, key: 'id' } },
+      actors: { shelves: { actor: 'user' }, bars: { actor: 'user' } },
+      analyses: { byShelf: { builtin: 'aggregate', table: 'books', name: 'by_shelf', ops: 1, groupBy: ['shelf'], measures: [{ as: 'n', expr: { op: 'sum', args: [{ col: 'year' }] } }] } },
+      encodings: [{ viewId: 'bars', chartKind: 'bar', channels: ['x', 'y'], layers: [{ layerId: 'agg', table: 'by_shelf', chartKind: 'bar', channels: ['x', 'y'], initial: { x: 'shelf', y: 'n' } }] }],
+      defaultTable: 'books',
+    } as unknown as DashboardDef).createSession();
+  }
+
+  it('before the act the layer’s table is not here; after it the poetry group is carried by the minted shelf → shelf edge', async () => {
+    const s = aggregated();
+    const id = await saved(s, 'poetry', [...POETRY]);
+    expect(drawnBy(await s.savedRows(id))[AGG]).toBe('not-here');
+    const made = await s.declareAnalysis('byShelf', { cause });
+    expect(made.result).toMatchObject({ ok: true });
+    const r = await s.savedRows(id);
+    expect(r).toMatchObject({ ok: true, rowIds: ['b1', 'b2', 'b5'], related: [{ table: 'by_shelf', rowIds: ['poetry'], via: { near: 'shelf', far: 'shelf' } }] });
+    expect(drawnBy(r)[AGG]).toBe('1/1');
+  });
+});
+
+// ── what it refuses rather than answer with fewer rows, through a hand port ──
+
+const picture = (conditions: SavedSelection['conditions']): SavedSelection => ({ id: 'p1', name: 'pic', conditions, by: 'user', at: '2026-01-01T00:00:00Z' });
+const point = { viewId: 'shelves', kind: 'point', field: 'shelf', value: 'poetry' } as const;
+const RELATED: RelationEdge = { from: { table: 'loans', column: 'book' }, to: { table: 'books', column: 'id' }, kind: 'many-to-one' } as RelationEdge;
+
+type Win = Extract<ViewQueryResult, { ok: true }>;
+const win = (rowIds: readonly string[], over: Partial<Win> = {}): ViewQueryResult =>
+  ({ ok: true, columns: [], rows: rowIds.map((id) => ({ id })), rowIds, positional: false, count: rowIds.length, start: 0, version: null, cursor: null, clauses: [], ...over }) as ViewQueryResult;
+
+/** A hand port: the held window answers `held`, a carried one `carried`, a view's window `drawn`. */
+function reads(saved: SavedSelection | undefined, over: Partial<SavedRowsReads> & { readonly answer?: (q: ViewQuery) => ViewQueryResult } = {}): SavedRowsReads {
+  const { answer, ...rest } = over;
   return {
     table: 'books',
     saved: () => saved,
     holdsView: () => true,
     tableFor: () => 'books',
     columns: async () => [{ name: 'shelf' }, { name: 'year' }],
-    live: async () => [],
-    evaluate: async () => answer(2),
-    rowId: (row) => String(row['id']),
-    ...over,
+    tablesHere: () => ['books', 'loans'],
+    relations: () => [RELATED],
+    places: () => [{ address: 'shelves', table: 'books' }, { address: 'ledger~loans', table: 'loans', label: 'loans by month' }],
+    window: async (q) => answer?.(q) ?? (q.viewId === null ? (q.table === 'books' ? win(['r0', 'r1']) : win(['l0'])) : win([], { count: 1 })),
+    ...rest,
   };
 }
 
-const picture = (conditions: SavedSelection['conditions']): SavedSelection => ({ id: 'p1', name: 'pic', conditions, by: 'user', at: '2026-01-01T00:00:00Z' });
-const point = { viewId: 'shelves', kind: 'point', field: 'shelf', value: 'poetry' } as const;
-const engineSays: DataProviderRejection = { ok: false, engine: 'memory', operation: 'evaluate', reason: 'no-backend-connection', detail: 'the engine fell over' };
+const refusedBy = (answer: (q: ViewQuery) => ViewQueryResult | undefined) => (q: ViewQuery) => answer(q) as ViewQueryResult;
+const engineSays = { ok: false, reason: 'engine', rejected: 'the engine fell over' } as const;
+const moved = { ok: false, reason: 'version-moved', rejected: 'table "books" was refreshed while the window was read — ask again' } as const;
 
 describe('savedRows — what it refuses rather than answer with fewer rows', () => {
   it.each([
@@ -120,27 +235,46 @@ describe('savedRows — what it refuses rather than answer with fewer rows', () 
     ['unreadable', picture([{ viewId: 'scatter', kind: 'cell', field: 'p × q', value: [[1, 2], [3, 4]] }]), {}, 'its condition on "scatter" cannot be read by this build'],
     ['column', picture([{ viewId: 'shelves', kind: 'point', field: 'genre', value: 'x' }]), {}, 'table "books" no longer has the column "genre"'],
     ['engine', picture([point]), { columns: async () => ({ rejected: 'the table cannot be described' }) }, 'the table cannot be described'],
-    ['engine', picture([point]), { evaluate: async () => engineSays }, 'the engine fell over'],
-    ['engine', picture([point]), { evaluate: async () => ({ ok: false, engine: 'memory', operation: 'evaluate', reason: 'no-backend-connection' }) as DataProviderRejection }, 'no-backend-connection'],
-    ['engine', picture([point]), { evaluate: async (_c: unknown, o: { mode: string }) => (o.mode === 'count' ? engineSays : ({ sql: '', count: 1, rows: [{ id: 'r0' }], indices: [0] } as unknown as EvaluateResult)) }, 'the engine fell over'],
-    ['engine', picture([point]), { evaluate: async (_c: unknown, o: { mode: string }) => (o.mode === 'count' ? ({ ok: false, engine: 'memory', operation: 'evaluate', reason: 'no-backend-connection' } as DataProviderRejection) : ({ sql: '', count: 1, rows: [{ id: 'r0' }], indices: [0] } as unknown as EvaluateResult)) }, 'no-backend-connection'],
-    ['too-many', picture([point]), { evaluate: async () => ({ sql: '', count: SAVED_ROWS_LIMIT + 1 }) as unknown as EvaluateResult }, `"pic" holds ${String(SAVED_ROWS_LIMIT + 1)} rows, more than the ${String(SAVED_ROWS_LIMIT)} a pointer lights — apply it to see them`],
+    ['engine', picture([point]), { answer: refusedBy((q) => (q.table === 'books' ? engineSays : undefined)) }, 'the engine fell over'],
+    ['version-moved', picture([point]), { answer: refusedBy((q) => (q.table === 'books' ? moved : undefined)) }, moved.rejected],
+    ['engine', picture([point]), { answer: refusedBy((q) => (q.table === 'loans' ? engineSays : undefined)) }, 'the engine fell over'],
+    ['engine', picture([point]), { answer: refusedBy((q) => (q.viewId === 'ledger~loans' ? engineSays : undefined)) }, 'the engine fell over'],
+    ['too-many', picture([point]), { answer: refusedBy((q) => (q.table === 'books' ? win(['r0'], { count: SAVED_ROWS_LIMIT + 1 }) : undefined)) }, `"pic" holds ${String(SAVED_ROWS_LIMIT + 1)} rows, more than the ${String(SAVED_ROWS_LIMIT)} a pointer lights — apply it to see them`],
+    ['too-many', picture([point]), { answer: refusedBy((q) => (q.table === 'loans' ? win(['l0'], { count: SAVED_ROWS_LIMIT + 1 }) : undefined)) }, `"pic" holds ${String(SAVED_ROWS_LIMIT + 1)} rows on table "loans", more than the ${String(SAVED_ROWS_LIMIT)} a pointer lights — apply it to see them`],
   ] as const)('%s: %s', async (reason, saved, over, rejected) => {
-    expect(await readSavedRows('p1', reads(saved, over as Partial<SavedRowsReads>))).toEqual({ ok: false, savedId: 'p1', reason, rejected });
-  });
-
-  it('rows answered without indices are named with no index', async () => {
-    const seen: (number | undefined)[] = [];
-    const r = await readSavedRows('p1', reads(picture([point]), { evaluate: async () => ({ sql: '', count: 1, rows: [{ id: 'r0' }] }) as unknown as EvaluateResult, rowId: (row, index) => (seen.push(index), String(row['id'])) }));
-    expect({ r, seen }).toMatchObject({ r: { ok: true, rowIds: ['r0'] }, seen: [undefined] });
-  });
-
-  it('an engine that answers no rows at all names none', async () => {
-    expect(await readSavedRows('p1', reads(picture([point]), { evaluate: async () => ({ sql: '', count: 0 }) as unknown as EvaluateResult }))).toMatchObject({ ok: true, rowIds: [], shown: 0 });
+    expect(await readSavedRows('p1', reads(saved, over as Parameters<typeof reads>[1]))).toEqual({ ok: false, savedId: 'p1', reason, rejected });
   });
 
   it('exactly the limit is still answered', async () => {
-    const r = await readSavedRows('p1', reads(picture([point]), { evaluate: async (_c, o) => ({ sql: '', count: o.mode === 'count' ? 1 : SAVED_ROWS_LIMIT, rows: [{ id: 'r0' }], indices: [0] }) as unknown as EvaluateResult }));
-    expect(r).toMatchObject({ ok: true, rowIds: ['r0'], shown: 1 });
+    const r = await readSavedRows('p1', reads(picture([point]), { answer: refusedBy((q) => (q.table === 'books' ? win(['r0'], { count: SAVED_ROWS_LIMIT }) : undefined)) }));
+    expect(r).toMatchObject({ ok: true, rowIds: ['r0'] });
+  });
+
+  it('a relation declared the other way round carries the same way, and each table is asked once however many views draw it', async () => {
+    const asked: ViewQuery[] = [];
+    const r = await readSavedRows(
+      'p1',
+      reads(picture([point]), {
+        relations: () => [{ from: { table: 'books', column: 'id' }, to: { table: 'loans', column: 'book' }, kind: 'many-to-one' } as RelationEdge],
+        places: () => [{ address: 'shelves', table: 'books' }, { address: 'a~loans', table: 'loans' }, { address: 'b~loans', table: 'loans' }],
+        answer: (q) => (asked.push(q), q.viewId === null ? win(q.table === 'books' ? ['r0'] : ['l0']) : win([], { count: 1 })),
+      }),
+    );
+    expect(r).toMatchObject({ ok: true, related: [{ table: 'loans', rowIds: ['l0'], via: { near: 'id', far: 'book' } }] });
+    expect(asked.filter((q) => q.viewId === null).map((q) => q.table)).toEqual(['books', 'loans']);
+    expect(asked[0]).toMatchObject({ columns: ['id'] });
+  });
+
+  it('a relation between two other tables carries nothing here, and is never projected on the held rows', async () => {
+    const asked: ViewQuery[] = [];
+    const r = await readSavedRows('p1', reads(picture([point]), { relations: () => [{ from: { table: 'a', column: 'x' }, to: { table: 'b', column: 'y' }, kind: 'many-to-one' } as RelationEdge], answer: (q) => (asked.push(q), q.viewId === null ? win(['r0']) : win([], { count: 1 })) }));
+    expect(r).toMatchObject({ ok: true, related: [] });
+    expect(asked[0]).toMatchObject({ columns: [] });
+  });
+
+  it('what windows could not judge is kept, each table and reason once', async () => {
+    const notJudged = [{ table: 'books', reason: 'data-replaced' }] as const;
+    const r = await readSavedRows('p1', reads(picture([point]), { answer: (q) => (q.viewId === null ? win(['r0'], { notJudged }) : win([], { count: 1, notJudged })) }));
+    expect(r).toMatchObject({ ok: true, notJudged: [{ table: 'books', reason: 'data-replaced' }] });
   });
 });

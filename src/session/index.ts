@@ -117,7 +117,7 @@ export type {
 export type { FdrStep, LedgerRowDifference } from '../fdr/index.js';
 export { VIEW_QUERY_DEFAULT_LIMIT } from './session.js';
 export { SAVED_ROWS_LIMIT } from './savedRows.js';
-export type { SavedRowsResult, SavedRowsRefusal } from './savedRows.js';
+export type { SavedRowsInView, SavedRowsRelated, SavedRowsResult, SavedRowsRefusal } from './savedRows.js';
 
 // Export is a READ that carries its address (see `./export.ts`, and README.md's
 // "Export is a read that carries its address"). A pure formatter + a walk over
