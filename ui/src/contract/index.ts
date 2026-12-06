@@ -106,5 +106,13 @@ export type {
   LayeredLayerSpec,
 } from './renderers.js';
 
+// the LAYER PORT: a frame layer as an adapter (`./layers/README.md`). The library's own five kinds are
+// adapters on it (`defaultLayerAdapters`), and `layeredRenderer({ adapters })` draws with any list.
+export { defaultLayerAdapters } from './layers/index.js';
+export type { LayerAdapter, LayerFacts, LayerCheck, LayerMount, LayerRefusals, LayerKeyDraw, ColumnScale } from './layers/index.js';
+// what a layer is drawn from (`mount`'s and `update`'s draw), and the key a layer's `seriesKey` returns
+export type { MarkDraw } from './markDraw.js';
+export type { FrameSeriesKey } from '../charts/lineLegend/frameKey.js';
+
 export { runConformance } from './conformance.js';
 export type { ConformancePlan, ConformanceLayersPlan, ConformanceReport, ConformanceStep, ConformanceStepName } from './conformance.js';

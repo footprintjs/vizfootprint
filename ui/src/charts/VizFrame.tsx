@@ -173,7 +173,12 @@ export interface VizFrameLayer {
   /** False for a layer that does not bind the declared y channel. */
   readonly bindsY?: boolean;
   readonly layerId: string;
-  readonly kind: FrameChartKind;
+  /** Which mark it is. One of the frame's own kinds ({@link FrameChartKind}) brings its margin and its y reading; any other mark names both (`pad`, `countY`). */
+  readonly kind: string;
+  /** Its margin box. Absent = its kind's ({@link FRAME_PADS}); a kind the frame does not know must give one, or the frame refuses it in words. */
+  readonly pad?: FramePad;
+  /** Its y is a count read from zero, so a guide over it takes the count's span. Absent = its kind's ({@link COUNT_KINDS}). */
+  readonly countY?: boolean;
   /**
    * This layer's y is its OWN scale — bound by the layer and not the frame's
    * merged one. Read only under `guide: 'per-layer'` with two or more layers:
@@ -286,7 +291,7 @@ export const COUNT_KINDS: ReadonlySet<FrameChartKind> = new Set(['bar', 'histogr
  * component's layers by hand must not hand it one.
  */
 function drawnSpan(layers: readonly VizFrameLayer[], channel: 'x' | 'y'): DrawnSpan {
-  const counts = channel === 'y' && layers.some((layer) => COUNT_KINDS.has(layer.kind));
+  const counts = channel === 'y' && layers.some(countsY);
   // the curve goes with the span: a flat span on a logarithmic axis is widened by a decade, by the scale
   return (span, kind) => (counts ? countSpan(span, span) : domainOr(span, span, kind));
 }
@@ -485,9 +490,19 @@ function layerGuides(layers: readonly VizFrameLayer[], guide: 'merged' | 'per-la
   });
 }
 
-/** A layer's margin as it will draw it: its kind's pad, mirrored when its own y stands on the right (`padOnSide` — the chart reads the same). */
+/** A layer's own margin: the one it gives, or its kind's — or none, for a kind the frame does not know that gave none. */
+function padOf(layer: VizFrameLayer): FramePad | undefined {
+  return layer.pad ?? (isFrameChartKind(layer.kind) ? FRAME_PADS[layer.kind] : undefined);
+}
+
+/** Is this layer's y a count read from zero: as it says, or as its kind is? */
+function countsY(layer: VizFrameLayer): boolean {
+  return layer.countY ?? (isFrameChartKind(layer.kind) && COUNT_KINDS.has(layer.kind));
+}
+
+/** A layer's margin as it will draw it: its pad, mirrored when its own y stands on the right (`padOnSide` — the chart reads the same). Every layer has one by now (`VizFrame` refuses one without). */
 function layerPad(layer: VizFrameLayer, decided: LayerGuide): FramePad {
-  return padOnSide(FRAME_PADS[layer.kind], decided.axes === 'y' ? decided.axisSide : undefined);
+  return padOnSide(padOf(layer)!, decided.axes === 'y' ? decided.axisSide : undefined);
 }
 
 /**
@@ -500,6 +515,9 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
   // mounted, the frame's own zero-guide sentences are entries of its warning collection, not words in its name
   const collected = useMountedFrame();
   const { layers, width = 520, height = 340, guide = 'merged', words } = props;
+  // a mark this frame knows no margin for cannot be placed on the frame's plot box: said, never guessed
+  const unplaced = layers.find((layer) => padOf(layer) === undefined);
+  if (unplaced !== undefined) return <p className="vzf-chart-refusal" role="status">{`layer "${unplaced.layerId}" is a ${unplaced.kind}, a mark this frame keeps no margin for — give the layer its pad.`}</p>;
   const domainFor = frameTarget(props.domain, layers, guide);
   if (typeof domainFor === 'string') return <p className="vzf-chart-refusal" role="status">{domainFor}</p>;
   const guides = layerGuides(layers, guide, words);

@@ -34,13 +34,16 @@ export interface MarkDraw {
   /** The hue this mark draws its own y axis (and its unsplit marks) in — set exactly when the frame draws TWO y scales and this mark is one of them (law 4, `VizFrame` its one owner). */
   readonly scaleHue?: string;
   /**
-   * PROTOCOL 1.5's fold, PASSED THROUGH RAW — `RenderState.frame`, unread by
-   * every mark but `lineMark`, which asks it whether its x is a band (the
-   * stack asks `xBinding`/`bandX`; a plain view's scales now come the stack's
-   * way too, `plainView`, and this stays the line's own question). A host can fold ONE
+   * PROTOCOL 1.5's fold — for a plain view `RenderState.frame` PASSED THROUGH
+   * RAW, and for a layer of a frame the fold of the channels THAT layer binds
+   * and no other (`renderers.tsx` · `boundFold`). Unread by every first-party
+   * mark but `lineMark`, which asks it whether its x is a band (the stack asks
+   * `xBinding`/`bandX`; a plain view's scales now come the stack's way too,
+   * `plainView`, and this stays the line's own question). A host can fold ONE
    * channel's scale for a plain view through the adapter's door for a view
    * with no layers (`viewFrameFor`, `ui/src/adapter/frame.ts`), and when it does, this is where that answer rides to the mark
-   * that needs it, unread by the ones that don't.
+   * that needs it, unread by the ones that don't. A layer adapter
+   * (`./layers`) reads it the same way.
    */
   readonly frame?: Readonly<Record<string, ResolvedChannel>>;
   /** The frame has reserved space for every date-order note, including independent layers. */
