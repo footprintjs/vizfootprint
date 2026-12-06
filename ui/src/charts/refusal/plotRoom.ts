@@ -9,8 +9,12 @@
  * `MIN_PLOT_LENGTH` long and the labels the chart draws along it keep the gap the axes keep between
  * labels (`labelsFit`, asked of the chart's own tick rule). Otherwise the chart is refused in words that
  * name what is missing (width, height or both) and the size that draws, through `ChartRefusal`.
+ *
+ * The sizes it names are the host's: inside a view (a plain view's warning list, a frame's layer box)
+ * the view's size, and the least view size whose layout gives the chart room (`viewRoom.tsx`).
  */
 import { TICK_GAP_PX, TICK_LINE_PX } from '../../primitives/scales.js';
+import type { Size, ViewRoom } from './viewRoom.js';
 
 /** The least length a plot may have along either axis: two lines of tick label and the gap the axes keep between them. */
 export const MIN_PLOT_LENGTH = 2 * TICK_LINE_PX + TICK_GAP_PX;
@@ -26,28 +30,28 @@ export interface AxisRoom {
   readonly labelsFit?: (length: number) => boolean;
 }
 
-/** Does this axis have room at this size? */
+/** Does this axis have room when the chart is this size along it? */
 function roomAt(axis: AxisRoom, size: number): boolean {
   const length = axis.plotAt(size);
   return length >= MIN_PLOT_LENGTH && (axis.labelsFit?.(length) ?? true);
 }
 
 /**
- * The least whole size at which the axis has room, searched from `from` upward (the room only grows with
+ * The least whole size at which `room` holds, searched from `from` upward (the room only grows with
  * the size: a longer plot, and labels further apart). Doubling finds a size with room, then halving
  * finds the least.
  */
-function leastSize(axis: AxisRoom, from: number): number {
+function leastSize(room: (size: number) => boolean, from: number): number {
   let lo = Number.isFinite(from) ? Math.max(0, Math.floor(from)) : 0;
   let hi = Math.max(1, lo * 2);
-  while (!roomAt(axis, hi)) {
+  while (!room(hi)) {
     if (hi >= LARGEST) return LARGEST;
     lo = hi;
     hi *= 2;
   }
   while (hi - lo > 1) {
     const mid = Math.floor((lo + hi) / 2);
-    if (roomAt(axis, mid)) hi = mid;
+    if (room(mid)) hi = mid;
     else lo = mid;
   }
   return hi;
@@ -60,17 +64,22 @@ function pixels(n: number): string {
 
 /**
  * The sentence a chart of `size` is refused with when either axis lacks room; `undefined` when both have
- * it. `chart` names the chart in the sentence (`'histogram'`). Each size it names is the least whole size
- * at which that axis has room, so a chart given it draws.
+ * it. `chart` names the chart in the sentence (`'histogram'`). `view` is the layout the chart is drawn
+ * inside (`useViewRoom`), absent for a chart used directly. The sentence names the host's size, and each
+ * size it asks for is the least whole size of the host's at which that axis has room (the other side
+ * held), found through the same layout, so a view given it draws.
  */
-export function plotRoomRefusal(chart: string, size: { readonly width: number; readonly height: number }, axes: { readonly width: AxisRoom; readonly height: AxisRoom }): string | undefined {
+export function plotRoomRefusal(chart: string, size: Size, axes: { readonly width: AxisRoom; readonly height: AxisRoom }, view?: ViewRoom): string | undefined {
   const wide = roomAt(axes.width, size.width);
   const tall = roomAt(axes.height, size.height);
   if (wide && tall) return undefined;
+  const host = view ?? { size, chartAt: (at: Size): Size => at };
+  const widthDraws = (width: number): boolean => roomAt(axes.width, host.chartAt({ width, height: host.size.height }).width);
+  const heightDraws = (height: number): boolean => roomAt(axes.height, host.chartAt({ width: host.size.width, height }).height);
   const asks = [
-    ...(wide ? [] : [`a width of at least ${String(leastSize(axes.width, size.width))} px`]),
-    ...(tall ? [] : [`a height of at least ${String(leastSize(axes.height, size.height))} px`]),
+    ...(wide ? [] : [`a width of at least ${String(leastSize(widthDraws, host.size.width))} px`]),
+    ...(tall ? [] : [`a height of at least ${String(leastSize(heightDraws, host.size.height))} px`]),
   ];
   const short = !wide && !tall ? 'small' : wide ? 'short' : 'narrow';
-  return `this ${chart} is ${pixels(size.width)} px wide and ${pixels(size.height)} px tall, too ${short} to draw its plot readably — give it ${asks.join(' and ')}.`;
+  return `this ${chart} is ${pixels(host.size.width)} px wide and ${pixels(host.size.height)} px tall, too ${short} to draw its plot readably — give it ${asks.join(' and ')}.`;
 }

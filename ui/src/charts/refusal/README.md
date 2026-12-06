@@ -22,6 +22,8 @@ this scatter plot is 320 px wide and 63 px tall, too short to draw its plot read
 this histogram is 1 px wide and 1 px tall, too small to draw its plot readably — give it a width of at least 104 px and a height of at least 92 px.
 ```
 
+**The size named is the host's.** Inside a view, the chart is not drawn at the view's size: a plain view's warning list takes its room from the chart (`ViewWarnings`), and a frame hands each layer a box of its own around the frame's plot (`VizFrame`). So whatever lays a chart out says so once, through `viewRoom.tsx` · `ViewRoomLayer`: the size the host gave the view, and `chartAt(view)`, the chart's size at any view size, computed by the same layout that draws (the list's rule `listRoom`, counting the entries the view keeps when the chart draws, so the refusal itself is left out; the frame's `frameLayout` and `frameLayerBox`). The sentence names the view's size, and the least view size whose layout gives the chart room, so drawing at it draws. A chart used directly has no layout: its own size is the host's.
+
 A fractional size is said rounded down. The chart's other warnings still go to the collection beside the refusal, so a plain view whose list takes room settles at once. The floors, with no notes and the other side 320 px: histogram 104 × 92, bar 76 × 92, scatter 94 × 86, line over two dates 194 × 86 (its two date labels), box plot 88 × 88, heatmap over two rows 100 × 108 (a row is at least a line of text and its gap); a chart drawing more than one note line itself, or a key or legend, needs that much more height. A chart given room draws exactly as before.
 
 Named, not fixed: a line's first and last x labels are judged as the run spanning the plot; a declared x axis much wider than the run places them by the data, close together at any size. The heatmap's label gutter narrows below 300 px, so its plot is a little wider at 299 px than at 300; the floor search assumes the room only grows, which holds for every floor these charts reach.
@@ -30,3 +32,4 @@ Named, not fixed: a line's first and last x labels are judged as the run spannin
 | --- | --- |
 | `ChartRefusal.tsx` | the sentence in the chart's place and in the warning collection |
 | `plotRoom.ts` | whether a chart's size leaves its plot room to draw readably along both axes, and the words when it does not |
+| `viewRoom.tsx` | the size a host set and the chart's size within it, provided by whatever lays a chart out inside a view |

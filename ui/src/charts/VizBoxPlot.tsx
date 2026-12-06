@@ -62,6 +62,7 @@ import { defaultCompat, type Compatibility } from '../primitives/compat.js';
 import { EncodingPicker } from './EncodingPicker.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
+import { useViewRoom } from './refusal/viewRoom.js';
 
 /** One HOST-computed box-plot summary for a category (`src/data`'s `boxSummary` is the canonical source). */
 export interface BoxPlotDatum {
@@ -239,6 +240,8 @@ function toGeoms(data: readonly BoxPlotDatum[]): BoxGeom[] {
 }
 
 export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
+  // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
+  const view = useViewRoom();
   const frameFormat = useFrameYFormat();
   const {
     viewId = 'boxplot',
@@ -355,8 +358,8 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
       plotAt: (h) => h - top - PAD.b,
       ...(axes ? { labelsFit: (length: number) => { const sy = linearScale(rawLo - outerPad, rawHi + outerPad, top + length, top); return labelsFit(yTicksOn(sy), sy, 'height'); } } : {}),
     },
-  });
-  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
+  }, view);
+  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} forSize /></>;
 
   return (
     <>

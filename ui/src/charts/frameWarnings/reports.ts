@@ -1,9 +1,14 @@
 import { useCallback, useState } from 'react';
 
-export interface Warning { readonly text: string; readonly key: string; readonly span: string }
+/**
+ * A sentence a mark hands the collection. `forSize` marks a refusal that goes once the view is given the
+ * size it names (`../refusal/plotRoom.ts`): the layout counts the entries the view keeps when the chart
+ * draws, so the size it names is the size that draws (`../refusal/viewRoom.tsx`).
+ */
+export interface Warning { readonly text: string; readonly key: string; readonly span: string; readonly forSize?: true }
 
 /** One entry of the collection: a sentence and the layers that reported it. */
-export interface Note { readonly key: string; readonly text: string; readonly layers: ReadonlySet<string> }
+export interface Note { readonly key: string; readonly text: string; readonly layers: ReadonlySet<string>; readonly forSize?: true }
 
 interface Report {
   readonly layer: string;
@@ -57,7 +62,7 @@ export function warningsInOrder(layers: readonly { layerId: string }[], reports:
   }
   const frame: Note[] = own.map(text => ({ key: `frame:${text}`, text, layers: new Set<string>() }));
   return [...frame, ...Array.from(groups.values(), ({ warning, layers }) => ({
-    key: warning.key, layers,
+    key: warning.key, layers, ...(warning.forSize ? { forSize: true as const } : {}),
     text: ambiguous.has(warning.text) ? `${warning.text} (given [${warning.span}])` : warning.text,
   }))];
 }

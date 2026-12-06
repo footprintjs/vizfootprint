@@ -50,6 +50,7 @@ import { GroupedBand } from './groups/GroupedBand.js';
 import { GroupKey, groupKeyLayout } from './groups/GroupKey.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
+import { useViewRoom } from './refusal/viewRoom.js';
 import { groupInk, groupOf, groupedName } from './groups/groups.js';
 import { groupedBars } from './groups/plan.js';
 import type { VizBarProps } from './barProps.js';
@@ -75,6 +76,8 @@ const COUNT_TICK_STEPS = 3;
 const KEY_GAP = 10;
 
 export function VizBar(props: VizBarProps): JSX.Element {
+  // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
+  const view = useViewRoom();
   const frameFormat = useFrameYFormat();
   const {
     viewId = 'bar',
@@ -283,8 +286,8 @@ export function VizBar(props: VizBarProps): JSX.Element {
       // the count axis this chart draws with `axes="y"`, ticked by the same rule, on a plot that long
       ...(drawY ? { labelsFit: (length: number) => { const at = (value: number): number => length - (value / max) * length; return labelsFit(roundTicksThatFit(0, max, COUNT_TICK_STEPS, at, 'height'), at, 'height'); } } : {}),
     },
-  });
-  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
+  }, view);
+  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} forSize /></>;
   const inkOf = (group: string): string => groupInk(groupRead!, group, colorOf);
 
   return (

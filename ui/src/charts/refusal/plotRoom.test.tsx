@@ -22,6 +22,9 @@
  * | each chart at 1 × 1 px                                               | drawn with negative-height rects                    | refused naming both; the size it names draws                                         |
  * | a chart drawing two note lines itself (top margin grows by 11)       | drawn                                               | the height floor grows with the notes                                                |
  * | a plain view through its renderer, too short / too narrow            | negative or mirrored marks under its warning list   | the sentence in its place and in its warning list                                    |
+ * | a plain view with a warning list, 94 × 86 (the chart's own floor)    | (first push: names 86 px, refused again at 86)      | names 111 px, the view height left 86 once the list has its line; draws at 111       |
+ * | the same with its warnings behind a badge                            | (no list room)                                      | names 86 px and draws at it                                                          |
+ * | a frame's point layer in a 60 × 60 frame                             | (first push: "70 px wide and 62 px tall", its box)  | names the frame's 60 × 60 and the frame size 94 × 86, which draws                    |
  * | a plain view with a warning, too short once the list takes its room  | negative marks under the list                       | refused, the warning kept beside the refusal, settled in one render                  |
  * | a frame layer whose frame is too short                               | negative marks in the layer                         | that layer refused in its place and in the frame's warning list                      |
  * | a fractional or not-a-number size; an axis that never has room       | drawn                                               | said rounded down / as given; the size named is whole; past 2^20 px the cap is named |
@@ -257,8 +260,44 @@ describe('a plain view through its renderer', () => {
   });
 });
 
-/** The size a 420 × 60 frame hands its histogram layer, and the height that draws it. */
-const FRAME_LAYER = { width: 420, height: 68, floor: 92 };
+describe('the size a view names is the size its host sets, found through the layout that draws it', () => {
+  // a zero on a logarithmic y: one warning, so the view's list takes its room from the chart
+  const zeroOnLog = (size: { width: number; height: number }, options: { warningPlacement?: 'badge' } = {}): HTMLElement =>
+    mount(scatterRenderer(options), {
+      rows: [...POINTS, { id: 'p3', x: 3, y: 0 }],
+      encodings: { x: 'x', y: 'y' },
+      frame: { y: { mode: 'shared', basis: 'table', guide: 'merged', scale: 'quantitative', domain: [1, 10], transform: 'log' } as never },
+      size,
+    });
+  const draws = (el: Element): boolean => refusal(el) === undefined && el.querySelector('svg.vzf-chart') !== null;
+
+  it('a plain view with a warning list names the view height that draws once the list has taken its room, and draws at it', () => {
+    // 86 px is the chart's own floor; the list's line comes out of the view's height on top of it
+    expect(refusal(zeroOnLog({ width: 94, height: 86 }))).toBe(sentence('scatter plot', 94, 86, { height: 111 }));
+    const drawn = zeroOnLog({ width: 94, height: 111 });
+    expect(draws(drawn)).toBe(true);
+    expect(listed(drawn)).toEqual([expect.stringContaining('no place for zero')]);
+    expect(refusal(zeroOnLog({ width: 94, height: 110 }))).toBe(sentence('scatter plot', 94, 110, { height: 111 }));
+  });
+
+  it('with its warnings behind a badge the list takes no room, so the chart\'s own floor is the view\'s', () => {
+    expect(refusal(zeroOnLog({ width: 94, height: 85 }, { warningPlacement: 'badge' }))).toBe(sentence('scatter plot', 94, 85, { height: 86 }));
+    expect(draws(zeroOnLog({ width: 94, height: 86 }, { warningPlacement: 'badge' }))).toBe(true);
+  });
+
+  it('a frame\'s layer names the frame\'s size, never its own box, and the frame size it names draws', () => {
+    const framed = (width: number, height: number): HTMLElement =>
+      mount(layeredRenderer({ layers: { p: { kind: 'point' } } }), { layers: [{ layerId: 'p', table: 't', rows: POINTS, encodings: { x: 'x', y: 'y' } }], size: { width, height } }, ['p']);
+    // the layer's own box in a 60 × 60 frame is 70 × 62 px: the frame's plot, clamped at nothing, and the layer's margins
+    expect(refusal(framed(60, 60))).toBe(sentence('scatter plot', 60, 60, { width: 94, height: 86 }));
+    expect(draws(framed(94, 86))).toBe(true);
+    expect(refusal(framed(93, 86))).toBe(sentence('scatter plot', 93, 86, { width: 94 }));
+    expect(refusal(framed(94, 85))).toBe(sentence('scatter plot', 94, 85, { height: 86 }));
+  });
+});
+
+/** A 420 × 60 frame, named as the host sized it (its layer's own box is 68 px tall), and the frame height that draws its histogram layer. */
+const FRAME_LAYER = { width: 420, height: 60, floor: 92 };
 
 /** An axis that has room once its size is at least `floor` (the plot is the size itself, labels always fit past it). */
 const axisFrom = (floor: number): AxisRoom => ({ plotAt: (size) => size, labelsFit: (length) => length >= floor });

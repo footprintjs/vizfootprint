@@ -42,6 +42,7 @@ import { boundField } from './binding.js';
 import { EncodingPicker } from './EncodingPicker.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
+import { useViewRoom } from './refusal/viewRoom.js';
 import { hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort, type HoverRows } from './hover/index.js';
 
 export interface ScatterDatum extends HoverRows {
@@ -155,6 +156,8 @@ export interface VizScatterProps {
 export const PAD = { l: 52, r: 18, t: 18, b: 44 };
 
 export function VizScatter(props: VizScatterProps): JSX.Element {
+  // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
+  const view = useViewRoom();
   const frameFormat = useFrameYFormat();
   const {
     viewId = 'scatter',
@@ -304,8 +307,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
       plotAt: (h) => h - pad.t - pad.b,
       ...(drawY ? { labelsFit: (length: number) => { const sy = scaleFor(yKind)(ylo, yhi, pad.t + length, pad.t); return labelsFit(yTicksOn(sy), sy, 'height'); } } : {}),
     },
-  });
-  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
+  }, view);
+  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} forSize /></>;
 
   return (
     <>

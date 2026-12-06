@@ -55,6 +55,7 @@ import { EncodingPicker } from './EncodingPicker.js';
 import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
+import { useViewRoom } from './refusal/viewRoom.js';
 
 /** One HOST-computed cell: x bucket edges (numeric or ISO-date), the category row, its count. */
 export interface HeatmapCellDatum {
@@ -179,6 +180,8 @@ function yCompat(channel: string, column: ColumnView): Compatibility {
 }
 
 export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
+  // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
+  const view = useViewRoom();
   const {
     viewId = 'heatmap',
     data,
@@ -308,8 +311,8 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
       // one row label per row: each row at least a line of tick text and the gap the axes keep
       ...(axes ? { labelsFit: (length: number) => length / Math.max(1, rows.length) >= TICK_LINE_PX + TICK_GAP_PX } : {}),
     },
-  });
-  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
+  }, view);
+  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} forSize /></>;
 
   return (
     <>

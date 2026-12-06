@@ -64,6 +64,7 @@ import { hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type Hove
 import { GroupKey, groupKeyLayout } from './groups/GroupKey.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
+import { useViewRoom } from './refusal/viewRoom.js';
 import { OverlaidBins, overlayNotes } from './groups/OverlaidBins.js';
 import { sharedBins } from './groups/steps.js';
 import { groupedName } from './groups/groups.js';
@@ -143,6 +144,8 @@ export interface VizHistogramProps {
 export const PAD = { l: 30, r: 30, t: 20, b: 48 };
 
 export function VizHistogram(props: VizHistogramProps): JSX.Element {
+  // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
+  const view = useViewRoom();
   const frameFormat = useFrameYFormat();
   const {
     viewId = 'histogram',
@@ -298,8 +301,8 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
       ...(axes ? { labelsFit: (length: number) => { const at = scaleFor(xKind)(d0, d1, 0, length); return edgeLabelsFit(spans, edgeTicks(spans, at, length), at); } } : {}),
     },
     height: { plotAt: (h) => h - top - PAD.b },
-  });
-  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
+  }, view);
+  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} forSize /></>;
 
   return (
     <>

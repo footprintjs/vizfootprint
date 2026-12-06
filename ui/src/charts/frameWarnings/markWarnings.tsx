@@ -24,10 +24,10 @@ function MarkReport({ layer, publish, warnings }: Owner & { warnings: readonly W
  * through its own `mount` reported, or the sentence a failed layer stands
  * replaced by. With no collection (static markup) it adds nothing.
  */
-export function LayerWarnings({ texts }: { readonly texts: readonly string[] }) {
+export function LayerWarnings({ texts, forSize }: { readonly texts: readonly string[]; readonly forSize?: boolean }) {
   const owner = useContext(WarningLayer);
   if (!owner || texts.length === 0) return null;
-  return <MarkReport {...owner} warnings={texts.map((text) => ({ text, key: text, span: '' }))} />;
+  return <MarkReport {...owner} warnings={texts.map((text) => ({ text, key: text, span: '', ...(forSize ? { forSize: true as const } : {}) }))} />;
 }
 
 /** Every notice a mark can give besides its outside-bounds sentences. */
