@@ -84,7 +84,8 @@ import { sharedOn, type SharedChannel } from './sharedChannel.js';
 import type { LayeredLayerSpec } from './layers/spec.js';
 import type { LayerAdapter, LayerFacts } from './layers/types.js';
 import { layerElement } from './layers/bridge.js';
-import { frameCapabilities, layerNamer, type NamedLayer } from './layers/named.js';
+import { framedLayers, type FramedLayer } from './layers/framed.js';
+import { frameCapabilities, layerNamer } from './layers/named.js';
 import { defaultLayerAdapters } from './layers/defaults.js';
 import { barLayer } from './layers/bar.js';
 import { boxPlotLayer } from './layers/boxplot.js';
@@ -954,22 +955,6 @@ type ScaleOfColumn = ReturnType<typeof scaleKindOf>;
 const kindOf = scaleKindOf;
 
 /**
- * One layer with the adapter its spec names, the spec as that adapter's
- * `check` gave it back, and the adapter's answers to every per-kind question
- * the frame asks (`LayerFacts`): which channels its axes are bound on, whether
- * its x is a band, whether its y is a count, and the rest. The frame asks the
- * facts, never the kind's name, so a layer the library did not write is asked
- * exactly what its own five are asked.
- */
-interface FramedLayer {
-  readonly layer: RenderLayer;
-  readonly kind: string;
-  readonly spec: unknown;
-  readonly adapter: LayerAdapter;
-  readonly facts: LayerFacts;
-}
-
-/**
  * What this layer binds to x — the column, and the scale the frame folded it as
  * (`undefined` where it folded none: independent, or not shared) — or nothing
  * where the layer binds no x at all. The `layerDomain` law, read the other way
@@ -1014,21 +999,6 @@ function runXWords(f: FramedLayer, frame: Readonly<Record<string, ResolvedChanne
   const x = xBinding(f, frame);
   if (x === undefined) return 'it binds no column to x';
   return x.scale === undefined ? `column "${x.column}" was not folded on this frame` : `column "${x.column}" is ${SCALE_TYPE_WORDS[x.scale]}`;
-}
-
-/** Every layer with the adapter its spec names, or the SENTENCE the first layer that cannot be framed gets. */
-function framedLayers(layers: readonly RenderLayer[], options: LayeredRendererOptions, name: (spec: LayeredLayerSpec) => NamedLayer | string): readonly FramedLayer[] | string {
-  const framed: FramedLayer[] = [];
-  for (const layer of layers) {
-    const spec = options.layers?.[layer.layerId];
-    if (spec === undefined) {
-      return `layer "${layer.layerId}": no mark was named for it — a frame draws what the def declared, so pass its chartKind in this renderer's \`layers\` option.`;
-    }
-    const named = name(spec);
-    if (typeof named === 'string') return `layer "${layer.layerId}": ${named}`;
-    framed.push({ layer, kind: named.adapter.kind, spec: named.spec, adapter: named.adapter, facts: named.adapter.facts(named.spec, layer.rows) });
-  }
-  return framed;
 }
 
 /**
@@ -1867,7 +1837,7 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
       // a frame IS its layers: with none there is no stack, and drawing `state.rows`
       // as some default mark would be this renderer inventing a picture
       if (layers.length === 0) return frameRefusal('this frame carried no layers — a frame is its layers, so there is nothing to draw. Push at least one layer, or bind a single-mark renderer for a plain view.');
-      const framed = framedLayers(layers, options, name);
+      const framed = framedLayers(layers, options.layers, name);
       if (typeof framed === 'string') return frameRefusal(framed);
       // Resolve only the axes each layer actually binds, using the existing mark/channel owner.
       const assessed = stackSpan(state.frame, framed.map(f => ({ layerId: f.layer.layerId, encodings: f.layer.encodings, channels: [f.facts.channels.x, f.facts.channels.y] })));
