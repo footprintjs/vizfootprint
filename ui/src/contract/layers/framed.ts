@@ -38,19 +38,24 @@ export interface Framing {
 const AXIS_OWN: Readonly<Record<'x' | 'y', readonly string[]>> = Object.freeze({ x: Object.freeze(['x', 'category']), y: Object.freeze(['y']) });
 
 /**
- * LAW 4, SCALE CONTRIBUTIONS: a layer's facts name the channels its axes are
- * bound on, and a stack's axes are where those channels meet. A channel the
- * layer binds is its contribution; the axis's own channel left unbound is
- * none. Any other name the layer does not bind would make an axis of nothing
- * and take the axis away from every other layer, so that layer is refused
- * alone.
+ * LAW 4, SCALE CONTRIBUTIONS: a layer's facts name the channel each axis is
+ * bound on, and a stack's axes are where those channels meet — so the channel
+ * named must be the one the layer actually binds for that axis. Where it binds
+ * none of the axis's own channels, the axis's own channel left unbound is no
+ * contribution (a line drawn with no x, a count whose y is its own). Anything
+ * else — a channel it does not bind while it binds another for that axis, or a
+ * name of its own — would make an axis of nothing and take the axis away from
+ * every other layer, so that layer is refused alone.
  */
 function unboundChannel(facts: LayerFacts, layer: RenderLayer): string | undefined {
   if (typeof facts.channels !== 'object' || facts.channels === null) return 'facts name no channels for its axes — name the channels its x and y are bound on.';
   for (const axis of ['x', 'y'] as const) {
     const channel = facts.channels[axis];
-    if (layer.encodings[channel] !== undefined || AXIS_OWN[axis].includes(channel)) continue;
-    return `facts put its ${axis} on channel "${String(channel)}", and the layer binds no "${String(channel)}" — name a channel the layer binds, or ${axis === 'x' ? '"x"' : '"y"'} to leave it without one.`;
+    if (layer.encodings[channel] !== undefined) continue;
+    const bound = AXIS_OWN[axis].find((own) => layer.encodings[own] !== undefined);
+    if (bound !== undefined) return `facts put its ${axis} on channel "${String(channel)}", and the layer binds its ${axis} on "${bound}" — name "${bound}".`;
+    if (AXIS_OWN[axis].includes(channel)) continue;
+    return `facts put its ${axis} on channel "${String(channel)}", and the layer binds no "${String(channel)}" — name a channel the layer binds, or "${axis}" to leave it without one.`;
   }
   return undefined;
 }
@@ -59,7 +64,7 @@ function unboundChannel(facts: LayerFacts, layer: RenderLayer): string | undefin
 function frameOne(layer: RenderLayer, { adapter, spec }: NamedLayer): FramedLayer | FailedLayer {
   const { kind } = adapter;
   const id = layer.layerId;
-  const facts = attempt(id, kind, 'facts', () => adapter.facts(spec, layer.rows));
+  const facts = attempt(id, kind, 'facts', () => adapter.facts(spec, layer.rows, layer.encodings));
   if ('failed' in facts) return { layer, kind, failed: facts.failed };
   const described = attempt(id, kind, 'describe', () => adapter.describe(spec, layer.rows));
   if ('failed' in described) return { layer, kind, failed: described.failed };

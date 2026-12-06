@@ -36,7 +36,7 @@ const factsOf = (kind: FrameChartKind, spec: Partial<LayeredLayerSpec> = {}): La
   const adapter = defaultLayerAdapters.find((one) => one.kind === kind)!;
   const checked = adapter.check({ kind, ...spec });
   if (!('spec' in checked)) throw new Error(checked.refused);
-  return adapter.facts(checked.spec, []);
+  return adapter.facts(checked.spec, [], {});
 };
 
 const TABLE = [

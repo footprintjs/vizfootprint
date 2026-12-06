@@ -21,6 +21,7 @@
  * | a custom adapter named `bar` on an independent y target        | skipped the check by its name            | checked, because its facts say its y is no count                   |
  * | a custom adapter named `line` over unfolded date strings       | the own-cell date note, by its name      | no note, because its facts say it does not read dates as text      |
  */
+import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptySelection } from '../selection.js';
 import {
@@ -255,25 +256,71 @@ describe('law 3: a layer in words', () => {
 
 describe('law 4: a layer contributes only the channels it binds', () => {
   const guideOf = (el: Element): string => el.querySelector('.vzf-frame-guide')?.outerHTML ?? '';
-
-  it('refuses a layer whose facts put an axis on a channel it does not bind, and the frame’s axis stays the line’s', () => {
+  const baseline = (): string => {
     const alone = frameOf({ layers: { l: { kind: 'line' }, r: { kind: 'ring' } }, adapters: [...defaultLayerAdapters, ring('ring')] }, [LINE, RINGS]);
-    const before = guideOf(alone.el);
+    const guide = guideOf(alone.el);
     alone.mounted.unmount();
-    const { el, mounted } = frameOf(withLine(ring('ring', { facts: () => ({ ...FACTS, channels: { x: 'foo', y: 'y' } }) }) as LayerAdapter<never>), [LINE, RINGS]);
-    cleanups.push(() => mounted.unmount());
-    expect(inPlace(el, 'r')).toBe('layer "r" is not drawn: the ring adapter\'s facts put its x on channel "foo", and the layer binds no "foo" — name a channel the layer binds, or "x" to leave it without one.');
+    return guide;
+  };
+  const refusedWith = (channels: LayerFacts['channels'], layer: RenderLayer = RINGS) => {
+    const drawn = frameOf(withLine(ring('ring', { facts: () => ({ ...FACTS, channels }) }) as LayerAdapter<never>), [LINE, layer]);
+    cleanups.push(() => drawn.mounted.unmount());
+    return drawn;
+  };
+
+  it.each([
+    // the reviewer's repro: it binds x, and names the bar's channel for it
+    { name: 'category', said: 'layer "r" is not drawn: the ring adapter\'s facts put its x on channel "category", and the layer binds its x on "x" — name "x".' },
+    { name: 'foo', said: 'layer "r" is not drawn: the ring adapter\'s facts put its x on channel "foo", and the layer binds its x on "x" — name "x".' },
+  ])('refuses a layer that binds x but names "$name" for it, alone, and the frame keeps the line’s axes', ({ name, said }) => {
+    const before = baseline();
+    const { el } = refusedWith({ x: name, y: 'y' });
+    expect(inPlace(el, 'r')).toBe(said);
+    expect(listed(el)).toEqual([`r — ${said}`]);
     expect(guideOf(el)).toBe(before);
     expect(before).toContain('<text');
   });
 
-  it('names "y" in the way out for a y it does not bind, and refuses facts with no channels', () => {
-    const y = frameOf(withLine(ring('ring', { facts: () => ({ ...FACTS, channels: { x: 'x', y: 'bar' } }) }) as LayerAdapter<never>), [LINE, RINGS]);
-    cleanups.push(() => y.mounted.unmount());
-    expect(inPlace(y.el, 'r')).toContain('or "y" to leave it without one.');
-    const none = frameOf(withLine(ring('ring', { facts: () => ({ ...FACTS, channels: null as never }) }) as LayerAdapter<never>), [LINE, RINGS]);
-    cleanups.push(() => none.mounted.unmount());
-    expect(inPlace(none.el, 'r')).toBe('layer "r" is not drawn: the ring adapter\'s facts name no channels for its axes — name the channels its x and y are bound on.');
+  it('refuses a name of its own where the layer binds none of that axis’s channels, and a y it binds elsewhere', () => {
+    const none = refusedWith({ x: 'foo', y: 'y' }, { ...RINGS, encodings: { y: 'y' } });
+    expect(inPlace(none.el, 'r')).toBe('layer "r" is not drawn: the ring adapter\'s facts put its x on channel "foo", and the layer binds no "foo" — name a channel the layer binds, or "x" to leave it without one.');
+    const y = refusedWith({ x: 'x', y: 'bar' });
+    expect(inPlace(y.el, 'r')).toBe('layer "r" is not drawn: the ring adapter\'s facts put its y on channel "bar", and the layer binds its y on "y" — name "y".');
+  });
+
+  it('refuses facts with no channels', () => {
+    const { el } = refusedWith(null as never);
+    expect(inPlace(el, 'r')).toBe('layer "r" is not drawn: the ring adapter\'s facts name no channels for its axes — name the channels its x and y are bound on.');
+  });
+
+  describe('the library’s bar names the channel it binds', () => {
+    const band = (domain: readonly string[]): ResolvedChannel => ({ mode: 'shared', basis: 'table', guide: 'merged', scale: 'categorical', domain }) as ResolvedChannel;
+    const LINE_ON_BANDS: RenderLayer = { layerId: 'l', table: 't', rows: [{ x: 'A', y: 1 }, { x: 'B', y: 3 }], encodings: { x: 'x', y: 'y' } };
+    const bars = (encodings: Readonly<Record<string, string>>): RenderLayer => ({ layerId: 'b', table: 't', rows: [{ k: 'A', count: 2 }, { k: 'B', count: 4 }], encodings });
+    const sha = (html: string): string => `${createHash('sha256').update(html).digest('hex').slice(0, 16)}:${String(html.length)}`;
+
+    it('bound on category beside a line: drawn byte for byte as on main', () => {
+      const { el, mounted } = frameOf({ layers: { b: { kind: 'bar' }, l: { kind: 'line' } } }, [bars({ category: 'k', y: 'count' }), LINE_ON_BANDS], { x: band(['A', 'B']), category: band(['A', 'B']), y: shared([0, 5]) });
+      cleanups.push(() => mounted.unmount());
+      // captured on main (cb8fdd5) with this exact input
+      expect(sha(el.innerHTML)).toBe('60f67422d3f1b113:3768');
+    });
+
+    it('bound on x beside a line: its facts name x, so it draws on the line’s band with the axes the category bar has', () => {
+      const onCategory = frameOf({ layers: { b: { kind: 'bar' }, l: { kind: 'line' } } }, [bars({ category: 'k', y: 'count' }), LINE_ON_BANDS], { x: band(['A', 'B']), category: band(['A', 'B']), y: shared([0, 5]) });
+      const guide = guideOf(onCategory.el);
+      const barsDrawn = onCategory.el.querySelector('[data-layer="b"]')!.innerHTML;
+      onCategory.mounted.unmount();
+      const { el, mounted } = frameOf({ layers: { b: { kind: 'bar' }, l: { kind: 'line' } } }, [bars({ x: 'k', y: 'count' }), LINE_ON_BANDS], { x: band(['A', 'B']), y: shared([0, 5]) });
+      cleanups.push(() => mounted.unmount());
+      expect(el.querySelector('.vzf-chart-refusal')).toBeNull();
+      expect(guideOf(el)).toBe(guide);
+      // the same bars, from the column bound on x (`k`), not a column named "category"
+      expect(el.querySelector('[data-layer="b"]')!.innerHTML).toBe(barsDrawn);
+      expect(el.querySelector('[data-layer="l"] .vzf-line')).not.toBeNull();
+      expect(defaultLayerAdapters[1]!.facts({ kind: 'bar' }, [], { x: 'k' }).channels).toEqual({ x: 'x', y: 'y' });
+      expect(defaultLayerAdapters[1]!.facts({ kind: 'bar' }, [], { x: 'k', category: 'c' }).channels).toEqual({ x: 'category', y: 'y' });
+    });
   });
 });
 

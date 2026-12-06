@@ -200,7 +200,7 @@ function plainView(state: RenderState, handshake: HostHandshake, adapter: LayerA
   // the view as the one layer it is, asked the stack's questions through its kind's adapter. Its table is
   // not known at this door and no question asked here reads it.
   const spec = { kind: adapter.kind };
-  const self: FramedLayer = { layer: { layerId: handshake.viewId, table: '', rows: state.rows, encodings: state.encodings }, kind: adapter.kind, spec, adapter, facts: adapter.facts(spec, state.rows), description: adapter.describe(spec, state.rows) };
+  const self: FramedLayer = { layer: { layerId: handshake.viewId, table: '', rows: state.rows, encodings: state.encodings }, kind: adapter.kind, spec, adapter, facts: adapter.facts(spec, state.rows, state.encodings), description: adapter.describe(spec, state.rows) };
   // the view's warnings go to the one collection, like a frame's: never drawn over its plot or axes. A list
   // takes its room from the chart's height, so the view stays inside the size its host gave it
   const collected = (domain: ChartDomain): JSX.Element => (

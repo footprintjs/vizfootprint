@@ -30,7 +30,7 @@ export interface LayerRefusals {
  * layer the library did not write is a full citizen of the frame.
  */
 export interface LayerFacts {
-  /** The channels its x and y are bound on (a bar's x is its `category`). */
+  /** The channels its x and y are bound on (a bar's x is its `category`, or `x` where the layer binds that): the ones the layer binds, or that axis's own channel left unbound. */
   readonly channels: { readonly x: string; readonly y: string };
   /** Where its x sits: on a band whatever its column (`'band'`), on what the fold made of the column it binds (`'column'`), or on a run whatever its column, with the reason said in a refusal (`{ run }`). */
   readonly x: 'band' | 'column' | { readonly run: string };
@@ -103,7 +103,8 @@ export interface LayerAdapter<Spec = unknown> {
   /** The definition's `chartKind` this adapter draws. */
   readonly kind: string;
   check(spec: LayeredLayerSpec): LayerCheck<Spec>;
-  facts(spec: Spec, rows: readonly RenderRow[]): LayerFacts;
+  /** Asked with the layer's rows and bindings (none when the frame states its capabilities at mount). */
+  facts(spec: Spec, rows: readonly RenderRow[], encodings: Readonly<Record<string, string>>): LayerFacts;
   /** The layer in words, for a reader who cannot see it (law 3): the accessible name of its mount. An empty one is refused. */
   describe(spec: Spec, rows: readonly RenderRow[]): string;
   mount(g: SVGGElement, draw: MarkDraw, spec: Spec, context: LayerContext): LayerMount;

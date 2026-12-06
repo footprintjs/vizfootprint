@@ -35,10 +35,21 @@ export interface BarRendererOptions extends WarningPlacementOption {
   readonly rowIdsField?: string;
 }
 
+/**
+ * THE CHANNEL A BAR'S SLOTS ARE BOUND ON, one owner: `category`, as a bar is
+ * declared, or `x` where the definition bound its x instead (a layer declared
+ * `channels: ['x', 'y']`). The bar reads its slots from it, and its adapter's
+ * facts name it as the bar's x, so the axis the frame draws is the column the
+ * bars stand on.
+ */
+export function barSlotChannel(encodings: Readonly<Record<string, string>>): 'category' | 'x' {
+  return encodings['category'] === undefined && encodings['x'] !== undefined ? 'x' : 'category';
+}
+
 /** One layer (or one view) of bars. */
 export function barMark(d: MarkDraw, options: BarRendererOptions): JSX.Element {
   const highlightField = namedField(options.highlightCountField);
-  const field = boundField(d.encodings, 'category', 'category');
+  const field = boundField(d.encodings, barSlotChannel(d.encodings), 'category');
   const countField = options.countField ?? 'count';
   // the row's own category CELL rides beside the label it is drawn under — the clause carries the
   // value, not the spelling (`BarDatum.cell` → `../primitives/slotValues.ts`, the one owner)

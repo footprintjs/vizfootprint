@@ -80,7 +80,7 @@ export function frameCapabilities(specs: readonly LayeredLayerSpec[], name: (spe
   const facts = specs.map(name).flatMap((named) => {
     if (typeof named === 'string' || 'checkThrew' in named) return [];
     try {
-      return [named.adapter.facts(named.spec, [])];
+      return [named.adapter.facts(named.spec, [], {})];
     } catch {
       return [];
     }

@@ -141,7 +141,7 @@ describe('a layer the library did not write, drawn through the port', () => {
     // the dot's box is the frame's plot box offset back by the pad its facts gave
     const box = layer as HTMLElement;
     const line = el.querySelector('[data-layer="l"]') as HTMLElement;
-    expect(Number.parseFloat(box.style.left) + PAD.l).toBe(Number.parseFloat(line.style.left) + defaultLayerAdapters[0]!.facts({ kind: 'line' }, []).pad.l);
+    expect(Number.parseFloat(box.style.left) + PAD.l).toBe(Number.parseFloat(line.style.left) + defaultLayerAdapters[0]!.facts({ kind: 'line' }, [], {}).pad.l);
     mounted.unmount();
   });
 
