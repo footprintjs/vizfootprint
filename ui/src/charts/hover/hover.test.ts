@@ -15,10 +15,10 @@
  * | words                            | none / `hovered` / `all N rows hovered` / `K of N rows hovered` / `at least K of N …`    |
  * | a name built elsewhere           | `… — <words>` when hovered and named; otherwise the props as they were                  |
  * | a row hovered only IN PART (it stands for more rows than the hover holds) | counted hovered; the mark `some`, never `all`; words "hovered only in part" / "…, K of them only in part" |
- * | which ids a table's hover lights | whole ids (`hoverOn`, what an ids-only renderer gets) apart from the ids lit in part (`partlyOn`); the port carries both |
+ * | which ids a table's hover lights | whole ids (`hoverOn`) apart from the ids lit in part (`partlyOn`); the port carries both; a host's `RenderState` gets `hover` + `hoverPartly` (`renderHoverOn`) |
  */
 import { describe, expect, it, vi } from 'vitest';
-import { distinctIds, hoverAttrs, hoverClass, hoverOn, hoverPort, hoverPortOn, hoverWords, markHover, namedWithHover, partlyOn, rowIdOf, rowIdsOf } from './index.js';
+import { distinctIds, hoverAttrs, hoverClass, hoverOn, hoverPort, hoverPortOn, hoverWords, markHover, namedWithHover, partlyOn, renderHoverOn, rowIdOf, rowIdsOf } from './index.js';
 
 describe('row ids', () => {
   it.each([
@@ -139,6 +139,8 @@ describe('a row hovered only in part — the one partial rule', () => {
   ] as const)('on %s it lights %j wholly and %j in part', (table, whole, inPart) => {
     expect(hoverOn(hover, table)).toEqual(whole);
     expect(partlyOn(hover, table)).toEqual(inPart);
+    // what a host pushes on RenderState: `hover` whole, `hoverPartly` only when any (protocol 2.2)
+    expect(renderHoverOn(hover, table)).toEqual({ hover: whole, ...(inPart === null ? {} : { hoverPartly: inPart }) });
   });
 
   it('a view\'s port carries both, so its poetry bar is `some` and its letters bar `all`', () => {

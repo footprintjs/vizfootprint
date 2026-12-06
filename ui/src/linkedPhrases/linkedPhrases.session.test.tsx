@@ -22,7 +22,7 @@
  * | a chart points at the East bar | phrases unmarked | `east` `all` ("all 3 rows of this phrase are pointed at"), `pair` `some` ("1 of 2 …"), `west` unmarked |
  * | two phrases citing overlapping selections (`pair` pointed) | — | `east` and `west` are each marked `some`: 1 of 3, 1 of 2 |
  * | a live filter on `hist` removes some of a phrase's rows | the phrase said nothing | said PER VIEW: `east` "lit on 1 of 7 views; on "scatter", … all 3 rows are filtered out" (`hist`, the filtered view, draws them all — its own clause is left off); `pair` "lit on 7 of 7 views; on … 1 of 2 rows …"; `west` nothing; its hover still lights every row it holds |
- * | a hover holding r1 only IN PART (r2 wholly) | — | the sheet: r1 `some`, r2 `all`; `east` `some`, "2 of 3 … , 1 of them only in part"; the contract renderers (ids-only `RenderState.hover`) are handed r2 alone, so r1's dot stays dark — never drawn as wholly hovered |
+ * | a hover holding r1 only IN PART (r2 wholly) | — | the sheet: r1 `some`, r2 `all`; `east` `some`, "2 of 3 … , 1 of them only in part"; the contract renderers get r2 on `hover` and r1 on `hoverPartly` (protocol 2.2): r1's dot `some`, r2's `all` |
  * | a hover of the SAME ids on another table (`loans`: r1 r2 r3) | bare ids: East lit on every chart, the sheet and the phrases | nothing lit, no row, no phrase marked — the ids name another table's rows |
  * | hover in and out, pointer and keyboard | — | the log, the commits, the gaps, the fold: unchanged to the byte |
  * | a note with no saved-selection mention | — | its markup with linking is the markup without it, to the byte |
@@ -38,7 +38,7 @@ import { Sheet } from '../sheet/Sheet.js';
 import { sessionSheetData } from '../sheet/sessionSheetData.js';
 import { NoteCell, linkablesOf, mentionWorldOf } from '../notes/index.js';
 import type { NoteView } from '../adapter/types.js';
-import { hoverOn } from '../charts/hover/index.js';
+import { renderHoverOn } from '../charts/hover/index.js';
 import { createDashboardHover, useDashboardHover, usePhraseLinking, type DashboardHover, type SavedRowsSource } from './index.js';
 
 const onD = (ids: string[]) => ({ table: 'd', ids });
@@ -84,7 +84,12 @@ async function desk(typed: boolean) {
   const hover = createDashboardHover();
   // every view here draws table `d`: each reads the hover's ids on `d` and says its marks as rows of `d`
   const views = KINDS.map((kind) => ({ kind, ...mount(RENDERERS[kind](), kind, { ...spies(), hover: (ids) => hover.set(ids === null ? null : { table: 'd', ids }) }) }));
-  const paint = (): void => views.forEach((v) => v.mounted.update(stateOf(v.kind, rows[v.kind], ENCODINGS[v.kind], hoverOn(hover.get(), 'd'))));
+  // the host's state for a view on `d`: the whole ids on `hover`, the ids hovered in part on `hoverPartly` (protocol 2.2)
+  const paint = (): void =>
+    views.forEach((v) => {
+      const { hover: whole, ...partly } = renderHoverOn(hover.get(), 'd');
+      v.mounted.update(stateOf(v.kind, rows[v.kind], ENCODINGS[v.kind], whole, partly));
+    });
   hover.subscribe(paint);
   paint();
   const onSaved = vi.fn();
@@ -230,10 +235,10 @@ describe.each([
     expect(looks(d).sheet).toEqual(['all', 'all', 'all', '-', '-', '-']);
   });
 
-  it('a hover holding a row only in part (r1): the sheet draws it `some`, a phrase counts it in part, an ids-only renderer gets the whole rows alone', async () => {
+  it('a hover holding a row only in part (r1): the charts and the sheet draw it `some`, a phrase counts it in part', async () => {
     const d = await desk(typed);
     act(() => d.hover.set({ table: 'd', ids: ['r1', 'r2'], partly: ['r1'] }));
-    expect(looks(d)).toEqual({ bars: ['some', '-', '-'], scatter: ['-', 'all', '-', '-', '-', '-'], line: ['some', '-'], sheet: ['some', 'all', '-', '-', '-', '-'] });
+    expect(looks(d)).toEqual({ bars: ['some', '-', '-'], scatter: ['some', 'all', '-', '-', '-', '-'], line: ['some', '-'], sheet: ['some', 'all', '-', '-', '-', '-'] });
     expect([d.phrase('east').getAttribute('data-hovered'), d.phrase('east').getAttribute('aria-description')]).toEqual(['some', '2 of 3 rows of this phrase are pointed at, 1 of them only in part']);
   });
 

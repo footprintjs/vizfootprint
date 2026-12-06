@@ -26,13 +26,16 @@
  * a story's cited selection; a note's phrase presses to apply and takes no pin):
  * hover cannot happen on touch, and a keyboard user may want the lighting to
  * stay while they look. Pressing (a tap, a click, Enter or Space on the button)
- * sets the hover to the phrase's rows and keeps it there — the voice is muted
- * while pinned, so a pointer passing over other phrases moves nothing. Pressing
- * it again, or Escape on it, lets go (the hover is `null`). A pinned phrase that
- * stops being drawn, or a text that unmounts, lets go too; one whose rows change
- * keeps the new rows lit. `aria-pressed` says it. Still never recorded.
+ * PINS the phrase's rows on the dashboard's hover (`DashboardHover · pin`, the
+ * one owner of the pin and the transient hover): a chart's or a phrase's hover
+ * shows over the pin while it lasts, and when it ends the pinned rows return.
+ * Only this text lets its pin go: pressing it again, Escape on it, the phrase
+ * no longer drawn (a seek), or the text unmounting; one whose rows change keeps
+ * the new rows lit. `aria-pressed` is read from the dashboard's pin, so it is
+ * true exactly while this phrase's rows are pinned — another text pinning
+ * makes it false. Still never recorded.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { hoverAttrs, hoverPort, markHover, rowsOn, useHoverVoice } from '../charts/hover/index.js';
 import type { FocusHover, PointerHover, TableHover } from '../charts/hover/index.js';
 import { phraseRows, pointedWords } from './phraseRows.js';
@@ -54,11 +57,11 @@ export interface PhrasePin {
   readonly onKeyDown: (e: { readonly key: string }) => void;
 }
 
-/** The phrase pinned: its key, the rows it holds lit, and the dashboard's setter it lit them with. */
-interface Pinned {
+/** What this text pinned: its phrase's key, the rows, and the dashboard's door it pinned them through. */
+interface Mine {
   readonly key: string;
   rows: TableHover;
-  readonly setHover: PhraseLinking['setHover'];
+  readonly setPin: PhraseLinking['setPin'];
 }
 
 /**
@@ -75,36 +78,39 @@ export function useLinkedPhrases(linking: PhraseLinking | undefined): (key: stri
   // the phrases drawn this render, by key → their rows: a pinned phrase is re-read against it after the render
   const drawn = useRef(new Map<string, TableHover>());
   drawn.current = new Map();
-  const pin = useRef<Pinned | null>(null);
-  const [pinned, setPinned] = useState<string | null>(null);
-  const letGo = (was: Pinned): void => {
-    pin.current = null;
-    setPinned(null);
-    was.setHover(null);
-  };
+  // this text's own identity on the dashboard's pin, and what it pinned (the pin itself lives on the dashboard)
+  const owner = useRef({});
+  const mine = useRef<Mine | null>(null);
+  const latest = useRef(linking);
+  latest.current = linking;
+  const ours = (pinned: PhraseLinking['pinned'] | undefined): boolean => pinned?.owner === owner.current;
   useLayoutEffect(() => {
-    const was = pin.current;
+    const was = mine.current;
     if (was === null) return;
+    // another text pinned since, or the pin was let go: nothing of ours stands
+    if (latest.current !== undefined && !ours(latest.current.pinned)) {
+      mine.current = null;
+      return;
+    }
     const now = drawn.current.get(was.key);
-    if (now === undefined) letGo(was);
-    else if (JSON.stringify(now) !== JSON.stringify(was.rows)) {
+    if (now === undefined) {
+      mine.current = null;
+      was.setPin(null);
+    } else if (JSON.stringify(now) !== JSON.stringify(was.rows)) {
       was.rows = now;
-      was.setHover(now);
+      was.setPin({ owner: owner.current, key: was.key, rows: now });
     }
   });
   useEffect(
     () => () => {
-      const was = pin.current;
-      pin.current = null;
-      was?.setHover(null);
+      const was = mine.current;
+      mine.current = null;
+      if (was !== null && (latest.current === undefined || ours(latest.current.pinned))) was.setPin(null);
     },
     [],
   );
   const hover = linking?.hover ?? null;
-  // while a phrase is pinned the voice is muted: a pointer passing over the text moves nothing
-  const say = linking === undefined ? undefined : (ids: readonly string[] | null) => {
-    if (pin.current === null) linking.setHover(ids === null ? null : spoken.current.get(keyOf(ids))!);
-  };
+  const say = linking === undefined ? undefined : (ids: readonly string[] | null) => linking.setHover(ids === null ? null : spoken.current.get(keyOf(ids))!);
   const voice = useHoverVoice(say === undefined ? undefined : hoverPort(null, say));
   // the look reads the hover on ITS table: a phrase's rows there, its own or carried
   const look = hoverPort(hover?.ids ?? null, undefined, hover?.partly);
@@ -117,20 +123,24 @@ export function useLinkedPhrases(linking: PhraseLinking | undefined): (key: stri
     drawn.current.set(key, rows.rows);
     const h = markHover(look, rowsOn(rows.rows, hover?.table)?.ids ?? []);
     const said = [rows.said, pointedWords(h)].filter((w) => w !== undefined).join('; ');
+    const pressed = ours(linking.pinned) && linking.pinned!.key === key;
+    const letGo = (): void => {
+      mine.current = null;
+      linking.setPin(null);
+    };
     const press = (): void => {
-      if (pin.current?.key === key) return letGo(pin.current);
-      pin.current = { key, rows: rows.rows, setHover: linking.setHover };
-      setPinned(key);
-      linking.setHover(rows.rows);
+      if (pressed) return letGo();
+      mine.current = { key, rows: rows.rows, setPin: linking.setPin };
+      linking.setPin({ owner: owner.current, key, rows: rows.rows });
     };
     const onKeyDown = (e: { readonly key: string }): void => {
-      if (e.key === 'Escape' && pin.current?.key === key) letGo(pin.current);
+      if (e.key === 'Escape' && pressed) letGo();
     };
     return {
       handlers: voice.both(markHover(undefined, rows.rows.ids), key),
       ...hoverAttrs(h),
       ...(said === '' ? {} : { 'aria-description': said }),
-      pin: { 'aria-pressed': pinned === key, onClick: press, onKeyDown },
+      pin: { 'aria-pressed': pressed, onClick: press, onKeyDown },
     };
   };
 }

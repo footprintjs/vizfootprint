@@ -16,8 +16,8 @@ import { useEffect, useState } from 'react';
 import type { SavedRowsResult } from 'vizfootprint/session';
 import type { SessionViewState } from '../adapter/types.js';
 import type { HoverState } from '../charts/hover/index.js';
-import type { DashboardHover } from './dashboardHover.js';
-import { useDashboardHover } from './dashboardHover.js';
+import type { DashboardHover, HoverPin } from './dashboardHover.js';
+import { useDashboardHover, useDashboardPin } from './dashboardHover.js';
 
 /** Where a saved selection's rows are read: an in-process session satisfies it as it is. */
 export interface SavedRowsSource {
@@ -28,6 +28,9 @@ export interface SavedRowsSource {
 export interface PhraseLinking {
   readonly hover: HoverState;
   readonly setHover: (next: HoverState) => void;
+  /** The dashboard's pin (`DashboardHover · pinned`), and its door: a press pins, a second press or Escape lets go. */
+  readonly pinned: HoverPin | null;
+  readonly setPin: (next: HoverPin | null) => void;
   /** The session's answer for one saved selection, or `undefined` while it is being read. */
   readonly rowsOf: (savedId: string) => SavedRowsResult | undefined;
 }
@@ -73,6 +76,7 @@ export function useSavedRows(source: SavedRowsSource | undefined, savedIds: read
  */
 export function usePhraseLinking(hover: DashboardHover, source: SavedRowsSource | undefined, savedIds: readonly string[], when: unknown): PhraseLinking {
   const keys = useDashboardHover(hover);
+  const pinned = useDashboardPin(hover);
   const rowsOf = useSavedRows(source, savedIds, when);
-  return { hover: keys, setHover: hover.set, rowsOf };
+  return { hover: keys, setHover: hover.set, pinned, setPin: hover.pin, rowsOf };
 }

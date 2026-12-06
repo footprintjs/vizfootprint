@@ -51,6 +51,16 @@ export function partlyOn(hover: HoverState, table: string | undefined): readonly
   return rowsOn(hover, table)?.partly ?? null;
 }
 
+/**
+ * What a host pushes on `RenderState` for a view on `table`: `hover`, the WHOLLY hovered ids, and (protocol 2.2) the
+ * ids hovered only in part on `hoverPartly`, present only when there are any — so a 2.1 renderer, reading `hover`
+ * alone, never draws a row hovered in part as wholly hovered, and a 2.2 renderer draws it `some`.
+ */
+export function renderHoverOn(hover: HoverState, table: string | undefined): { readonly hover: readonly string[] | null; readonly hoverPartly?: readonly string[] } {
+  const partly = partlyOn(hover, table);
+  return { hover: hoverOn(hover, table), ...(partly === null ? {} : { hoverPartly: partly }) };
+}
+
 /** One view's port on the dashboard's hover: it reads the ids on its table (wholly and in part), and says its marks' ids as rows of that table. */
 export function hoverPortOn(hover: HoverState, table: string, set?: (next: HoverState) => void): HoverPort {
   return hoverPort(hoverOn(hover, table), set === undefined ? undefined : (ids) => set(ids === null ? null : { table, ids }), partlyOn(hover, table));

@@ -36,7 +36,7 @@ export function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Ele
       xField={x}
       yField={y}
       selection={d.selection}
-      hover={hoverPort(d.hover, d.callbacks.hover)}
+      hover={hoverPort(d.hover, d.callbacks.hover, d.hoverPartly)}
       colorOf={options.colorOf}
       width={d.width}
       height={d.height}

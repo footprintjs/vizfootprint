@@ -23,7 +23,7 @@ import type { SavedRowsResult } from 'vizfootprint/session';
 import { polyfillPointerEvent } from '../contract/pointerEvent.coverage.helpers.js';
 import { ProseText } from '../panels/ProseText.js';
 import type { ProseRefView } from '../adapter/types.js';
-import { bothHandlers, createDashboardHover, useDashboardHover, type DashboardHover, type PhraseLinking } from './index.js';
+import { bothHandlers, createDashboardHover, useDashboardHover, useDashboardPin, type DashboardHover, type PhraseLinking } from './index.js';
 
 polyfillPointerEvent();
 afterEach(cleanup);
@@ -37,7 +37,7 @@ const REFS: readonly ProseRefView[] = [
 
 function Words({ hover, rows }: { readonly hover: DashboardHover; readonly rows: Readonly<Record<string, SavedRowsResult>> }): JSX.Element {
   const keys = useDashboardHover(hover);
-  const linking: PhraseLinking = { hover: keys, setHover: hover.set, rowsOf: (id) => rows[id] };
+  const linking: PhraseLinking = { hover: keys, setHover: hover.set, pinned: useDashboardPin(hover), setPin: hover.pin, rowsOf: (id) => rows[id] };
   return <ProseText text={TEXT} refs={REFS} linking={linking} />;
 }
 

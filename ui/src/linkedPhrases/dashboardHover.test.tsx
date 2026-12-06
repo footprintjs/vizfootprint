@@ -10,6 +10,10 @@
  * | the same ids on ANOTHER table, or other carried rows | one list of ids: no change | a change |
  * | no ids | — | `null` (an empty hover is no hover), told once |
  * | unsubscribe | — | that listener is told nothing more |
+ * | a pin, then a transient hover over it | one hover: a chart's hover overwrote the pin, and its leaving cleared it | `get` = the transient while it lasts, then the pinned rows again; `pinned` unchanged |
+ * | the same pin again (same owner, key, rows) / a pin with no ids | — | no change / no pin |
+ * | another owner, key or rows | — | a change, told once |
+ * | `useDashboardPin` | — | re-renders with each pin change |
  * | `useDashboardHover` | — | re-renders with each change |
  * | `hoverOn` | a view read every id, whatever its table | its own ids on its table, the carried ids on a related one, `null` elsewhere or with no table |
  * | `hoverPortOn` | — | reads the ids on its table; says its marks' ids as rows OF that table; no door = says nothing |
@@ -20,10 +24,55 @@ import { act, render } from '@testing-library/react';
 import type { JSX } from 'react';
 import { hoverOn, hoverPortOn, type HoverState } from '../charts/hover/index.js';
 import type { SessionViewState } from '../adapter/types.js';
-import { createDashboardHover, useDashboardHover, type DashboardHover } from './dashboardHover.js';
+import { createDashboardHover, useDashboardHover, useDashboardPin, type DashboardHover } from './dashboardHover.js';
 import { viewTableOf } from './viewTable.js';
 
 const books = (ids: string[]): HoverState => ({ table: 'books', ids });
+
+describe('the pin under the transient hover — one owner', () => {
+  const me = {};
+  const pin = (ids: string[], owner: object = me, key = 'k') => ({ owner, key, rows: { table: 'books', ids } });
+
+  it('a transient hover shows over the pin while it lasts; when it ends the pinned rows return', () => {
+    const hover = createDashboardHover();
+    hover.pin(pin(['r1']));
+    expect(hover.get()).toEqual(books(['r1']));
+    hover.set(books(['r9']));
+    expect([hover.get(), hover.pinned()]).toEqual([books(['r9']), pin(['r1'])]);
+    hover.set(null);
+    expect(hover.get()).toEqual(books(['r1']));
+    hover.pin(null);
+    expect([hover.get(), hover.pinned()]).toEqual([null, null]);
+  });
+
+  it.each([
+    ['the same pin again', pin(['r1']), 0],
+    ['a pin with no ids', pin([]), 1],
+    ['another owner', pin(['r1'], {}), 1],
+    ['another key', pin(['r1'], me, 'j'), 1],
+    ['other rows', pin(['r2']), 1],
+  ] as const)('%s', (_name, next, told) => {
+    const hover = createDashboardHover();
+    hover.pin(pin(['r1']));
+    const heard = vi.fn();
+    hover.subscribe(heard);
+    hover.pin(next);
+    expect(heard).toHaveBeenCalledTimes(told);
+    if (next.rows.ids.length === 0) expect(hover.pinned()).toBeNull();
+  });
+
+  it('useDashboardPin re-renders with each pin change', () => {
+    const hover = createDashboardHover();
+    function Probe(): JSX.Element {
+      return <span>{useDashboardPin(hover)?.key ?? '-'}</span>;
+    }
+    const { container } = render(<Probe />);
+    act(() => hover.pin(pin(['r1'])));
+    expect(container.textContent).toBe('k');
+    act(() => hover.pin(null));
+    expect(container.textContent).toBe('-');
+  });
+});
 
 describe('createDashboardHover', () => {
   it('starts at nothing, reads back what was set, and tells each listener once per change', () => {

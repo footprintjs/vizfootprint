@@ -110,10 +110,12 @@ holds — an aggregate's group of which a selection holds some. It is listed in
 (`hoverPort(keys, say, partly)`, `HoverPort.partly`). `markHover` counts it as
 hovered and as `partly`, so its mark is `some`, never `all`, and its words say
 `hovered only in part` or `2 of 3 rows hovered, 1 of them only in part` — the
-one partial rule, for charts, the sheet and phrases alike. `hoverOn` hands an
-ids-only consumer (`RenderState.hover`, the renderer contract) only the WHOLLY
-hovered ids, so a contract renderer never draws a partly row as wholly hovered;
-it draws it dark, until a protocol minor carries `partly`.
+one partial rule, for charts, the sheet and phrases alike. On the renderer
+contract (protocol 2.2) a host pushes the WHOLLY hovered ids on
+`RenderState.hover` and the ids hovered in part on `RenderState.hoverPartly`
+(`renderHoverOn(hover, table)` fills both); the first-party renderers hand both
+to `hoverPort` and draw the row `some`. A 2.1 renderer reads `hover` alone, so
+it draws such a row unhovered, never as wholly hovered.
 
 The table and the words ask the same rule. The `Sheet` takes `hover` and reads
 it on its `table`: a row whose id is there wears the look and says `hovered` in

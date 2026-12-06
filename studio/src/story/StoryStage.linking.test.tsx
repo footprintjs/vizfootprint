@@ -20,6 +20,7 @@
  * | the bars chart pointed at East | the scatter (static points) pointed at r1, a row its window does not draw | the citation `all`, "…; all 3 rows of this phrase are pointed at" |
  * | the scatter pointed at its one dot (North) | — | the citation unmarked |
  * | no `linking` | — | the citation is the name it was, to the byte |
+ * | a chart mark entered and left while the citation is pinned | the hover went to `null`, `aria-pressed` stayed true with nothing lit | the mark's rows show while it lasts, then East returns; still pressed |
  * | a citation whose rows the session refused | a button that did nothing | the name, no button; its tooltip adds the session's sentence |
  * | hover, or a pin, on the stage | — | no commit (the read-only stage records nothing) |
  */
@@ -161,6 +162,16 @@ describe('the story strip links a saved selection\'s citation to the stage\'s ch
   it('no linking: the citation is the name it was, unfocusable', async () => {
     await staged(false);
     expect(cite().outerHTML).toBe('<span class="vzf-story-cite vzf-story-cite-nowhere" title="cited, and it stands at no moment on this spine — a saved picture is logic, not a step"><span class="vzf-story-cite-n">1</span>east</span>');
+  });
+
+  it('a chart mark entered and left over the pin shows its own rows, then East returns, still pressed', async () => {
+    const { hover } = await staged();
+    fireEvent.click(cite());
+    const west = document.querySelectorAll('.vzf-barrect')[1]!;
+    fireEvent.pointerEnter(west);
+    expect([hover.get(), barLooks()]).toEqual([{ table: 'd', ids: ['r4', 'r5'] }, ['-', 'all', '-']]);
+    fireEvent.pointerLeave(west);
+    expect([hover.get(), barLooks(), cite().getAttribute('aria-pressed')]).toEqual([EAST, ['all', '-', '-'], 'true']);
   });
 
   it('a citation whose rows the session refused is no button: the name, its tooltip adding why', async () => {

@@ -6,11 +6,11 @@
  * and the table each view draws (`viewTable.ts`).
  * See README.md.
  */
-export { createDashboardHover, useDashboardHover } from './dashboardHover.js';
-export type { DashboardHover } from './dashboardHover.js';
+export { createDashboardHover, useDashboardHover, useDashboardPin } from './dashboardHover.js';
+export type { DashboardHover, HoverPin } from './dashboardHover.js';
 export { useSavedRows, usePhraseLinking, savedRowsWhen } from './savedRows.js';
 export type { PhraseLinking, SavedRowsSource } from './savedRows.js';
-export { phraseRows, drawnWords, filteredWords, pointedWords } from './phraseRows.js';
+export { phraseRows, drawnWords, filteredWords, partlyWords, pointedWords } from './phraseRows.js';
 export type { PhraseRows } from './phraseRows.js';
 export { useLinkedPhrases, bothHandlers } from './useLinkedPhrases.js';
 export { viewTableOf } from './viewTable.js';
