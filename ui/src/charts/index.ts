@@ -36,6 +36,10 @@ export { boundField } from './binding.js';
 // contract renderers build (`hover={hoverPort(keys, onHover)}`).
 export { hoverPort } from './hover/index.js';
 export type { HoverPort, HoverRows } from './hover/index.js';
+// …and the rest of that one rule, for a layer adapter drawing its own marks (law 5 of the layer port):
+// how many of a mark's rows are hovered, the attribute its look reads (all or some), and its words
+export { markHover, hoverAttrs, hoverWords } from './hover/index.js';
+export type { MarkHover } from './hover/index.js';
 // THE GROUP LIMIT — how many groups a grouped bar or an overlaid histogram draws (one palette hue each); more are refused in words.
 export { MAX_GROUPS } from './groups/groups.js';
 // ChartFrame / AxisLabel / scales / defaultCompat moved to the public

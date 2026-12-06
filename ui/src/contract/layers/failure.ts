@@ -2,7 +2,7 @@
 export type LayerHook = 'check' | 'facts' | 'describe' | 'seriesKey' | 'mount' | 'update';
 
 /** What a thrown value says, read without trusting it: a message, a value as text, or the fact that it cannot be read. */
-function thrownWords(thrown: unknown): string {
+export function thrownWords(thrown: unknown): string {
   try {
     const text = thrown instanceof Error ? thrown.message : String(thrown);
     return text === '' ? 'with no message' : `"${text}"`;

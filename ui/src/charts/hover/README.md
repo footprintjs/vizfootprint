@@ -83,6 +83,11 @@ import { VizBar, hoverPort } from 'vizfootprint-ui';
 // the East bar wears a dashed outline; its name ends "— 1 of 3 rows hovered"
 ```
 
+A layer adapter that draws its own marks (the layer port's law 5) asks the same
+rule through the package's exports: `markHover(hoverPort(draw.hover), rowIds)`
+for one mark, `hoverAttrs` for its `data-hovered` look and `hoverWords` for its
+name. The layer port's conformance check counts that attribute.
+
 Through the renderer contract the renderers build the port themselves from
 `RenderState.hover` and the view's (or the layer's) callbacks: a point or a
 line reads a row's id from `idField` (default `'id'`), and a bar or a bin reads

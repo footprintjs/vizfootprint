@@ -45,9 +45,10 @@ const AXIS_OWN: Readonly<Record<'x' | 'y', readonly string[]>> = Object.freeze({
  * contribution (a line drawn with no x, a count whose y is its own). Anything
  * else — a channel it does not bind while it binds another for that axis, or a
  * name of its own — would make an axis of nothing and take the axis away from
- * every other layer, so that layer is refused alone.
+ * every other layer, so that layer is refused alone. The conformance check
+ * (`./conformance`) asks the same rule.
  */
-function unboundChannel(facts: LayerFacts, layer: RenderLayer): string | undefined {
+export function unboundChannel(facts: LayerFacts, layer: RenderLayer): string | undefined {
   if (typeof facts.channels !== 'object' || facts.channels === null) return 'facts name no channels for its axes — name the channels its x and y are bound on.';
   for (const axis of ['x', 'y'] as const) {
     const channel = facts.channels[axis];
