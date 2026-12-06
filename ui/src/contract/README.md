@@ -254,17 +254,27 @@ reaches the trace.
 
 **The renderers that speak it.** The scatter, line, bar and histogram renderers
 speak `hover` both ways, through one owner (`../charts/hover`). Inbound, a mark
-any of whose rows is in `state.hover` wears an outline — solid when all of its
-rows are hovered, dashed when only some are — and an aggregate mark says how
-many in its accessible name (`select East (3) — 1 of 3 rows hovered`). A line's
-path is widened instead of outlined. Outbound, the pointer entering a mark, or
-keyboard focus landing on a focusable one, says the mark's row ids; leaving or
-blurring says `null`; a touch pointer says nothing, because its tap is already
-the selection. That is Vega-Lite's point selection on `pointerover` /
-`pointerout`, with WAI-ARIA's rule that focus reveals what the pointer does. A
-point or a line reads a row's id from `idField` (default `'id'`); a bar or a
-bin is host-aggregated, so the host lists its rows on `rowIdsField` (default
-`'rowIds'`), the same way it sends the count:
+any of whose rows is in `state.hover` wears an outline — solid only when every
+one of its rows is hovered, dashed when only some are — and an aggregate mark
+says how many in its accessible name (`select East (3) — 1 of 3 rows hovered`).
+The count is of ROWS: a row with no id is never hovered, so its mark stays
+partly hovered, and a bar or bin that counts more rows than it lists says only
+what its list shows (`at least 2 of 14 rows hovered`). A line's path is widened
+instead of outlined, and long-dashed too when only some of its rows are hovered;
+its title and its series button say how many. Outbound, the pointer entering a
+mark, or keyboard focus landing on a focusable one, says the mark's row ids.
+Leaving or blurring says what still has the pointer or focus, else `null`, and
+a chart whose hovered mark disappears in an update, or that is unmounted, says
+`null` once, so no hover is left standing. A touch pointer says nothing, and
+neither does the focus its tap lands, because the tap is already the selection.
+That is Vega-Lite's point selection on `pointerover` / `pointerout`, with
+WAI-ARIA's rule that focus reveals what the pointer does. A point or a line
+reads a row's id from `idField` (default `'id'`); a bar or a bin is
+host-aggregated, so the host lists its rows on `rowIdsField` (default
+`'rowIds'`), the same way it sends the count. An id is a string, compared as a
+selection compares a row's key (the cell itself, SameValueZero), so `1` and
+`'1'` are two rows; a host whose key column holds numbers sends string ids,
+such as the session's `rowIds`:
 
 ```ts
 const rows = groups.map((g) => ({ region: g.region, count: g.rows.length, rowIds: g.rows.map((r) => r.id) }));

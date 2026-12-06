@@ -3,16 +3,17 @@
 One job: answer **"is this mark hovered?"** and say so the same way in every
 chart. The host hovers rows, not pixels: `RenderState.hover` is a list of row
 ids, and the `hover` verb (`RendererCallbacks.hover`) sends one back. A mark
-stands for its own rows (`rowIds` on its datum), and it is hovered when any of
-them is in the host's list. That is Set membership over row ids and nothing
-else, so a scatter, a line, a bar and a histogram cannot disagree about it.
+stands for its own rows (`rowIds` on its datum, one entry per row), and it is
+hovered when any of them is in the host's list. That is Set membership over row
+ids and nothing else, so a scatter, a line, a bar and a histogram cannot
+disagree about it.
 Hover is ephemeral: nothing here reaches the record.
 
 | file | owns |
 |---|---|
-| `markHover.ts` | the question (`markHover`), the look (`hoverClass`, `hoverAttrs`) and the words (`hoverWords`) |
-| `rowIds.ts` | which cell is a row id (`rowIdOf`), and the ids an aggregate row lists (`rowIdsOf`) |
-| `handlers.ts` | what a mark says on pointer enter and leave, and on focus and blur |
+| `markHover.ts` | the question (`markHover`), the look (`hoverClass`, `hoverAttrs`) and the words (`hoverWords`, `namedWithHover`) |
+| `rowIds.ts` | which cell is a row id (`rowIdOf`), and the rows an aggregate row lists (`rowIdsOf`) |
+| `voice.ts` | what a chart says on pointer enter and leave, on focus and blur, when a hovered mark disappears and on unmount (`useHoverVoice`) |
 | `index.ts` | the one door the charts and the renderers import |
 
 ## Why it is built this way
@@ -27,22 +28,41 @@ drift. So each chart asks this folder, and only draws what it is told.
   already wears an ink stroke and an excluded one a dashed stroke; a hover drawn
   the same way would be read as a selection. An outline sits outside the mark
   and takes no room, so nothing moves when a hover comes and goes. It is solid
-  when every row of the mark is hovered and dashed when only some are, so a bar
-  with two of its fourteen rows hovered never looks like one with all fourteen.
-  A line's path is widened instead (an outline round a path is a box round the
-  whole series); its points say how many, where they are drawn. There is no
-  transition, so there is no motion for a reduced-motion reader to be spared.
+  only when every row of the mark is hovered and dashed when only some are, so
+  a bar with two of its fourteen rows hovered never looks like one with all
+  fourteen. A line's path is widened instead (an outline round a path is a box
+  round the whole series), and long-dashed as well when only some of its rows
+  are hovered. There is no transition, so there is no motion for a
+  reduced-motion reader to be spared.
+- **The count is of rows, never of distinct ids.** Two rows that share an id
+  are two rows. A row with no id can never be hovered, so its mark is never
+  "all". A bar or bin that counts more rows than it lists cannot know about the
+  rows it did not list, so it says `at least 2 of 14 rows hovered`.
 - **The words never claim more rows than are hovered.** A mark of one row says
-  `hovered`, an aggregate `all 3 rows hovered` or `2 of 14 rows hovered`, in its
-  accessible name and tooltip only. A mark that is not hovered keeps the markup
-  it always had, to the byte.
-- **What a mark says.** The pointer entering a mark, or keyboard focus landing
-  on a focusable one, says the mark's row ids; leaving or blurring says `null`.
-  This is Vega-Lite's point selection on `pointerover` cleared on `pointerout`,
-  with the WAI-ARIA rule that focus reveals what the pointer does. A touch
-  pointer says nothing: its tap is the press that selects. A mark with no row
-  ids says nothing either, because an id no host holds is not a hover. Nothing
-  is throttled. Where a mark is entered is the chart's own pointer target: a
+  `hovered`, an aggregate `all 3 rows hovered` or `2 of 3 rows hovered`, in its
+  accessible name and tooltip only (a line's path in its title, and its series
+  button in its name). A mark that is not hovered keeps the markup it always
+  had, to the byte.
+- **An id is a string, and `1` is not `'1'`.** A hover key is a string by
+  contract. A row is compared the way a selection compares a row's key: the
+  cell as the row holds it, by SameValueZero (`vizfootprint/data` ·
+  `membershipOf`, where `"1"` is a member of no list holding `1`). So a string
+  cell is its own id and a number names no row here; spelling `1` as `'1'`
+  would make two rows one. A host whose key column holds numbers sends string
+  ids, such as the session's `rowIds`.
+- **What a chart says.** The pointer entering a mark, or keyboard focus landing
+  on a focusable one, says the mark's row ids. This is Vega-Lite's point
+  selection on `pointerover` cleared on `pointerout`, with the WAI-ARIA rule
+  that focus reveals what the pointer does. The chart has one voice, because a
+  hover is the chart's state and not a mark's: leaving or blurring says what
+  still has the pointer or focus, else `null`, so the pointer leaving one mark
+  while another has focus says the focused mark's ids. The voice remembers
+  whether its last word was a hover; when the mark it named is no longer drawn
+  (a data update) or the chart unmounts, it says `null` once, so a hover is
+  never left standing. A touch pointer says nothing, and nor does the focus its
+  tap lands (known by the press before it): its tap is the press that selects.
+  A mark with no row ids says nothing either, because an id no host holds is
+  not a hover. Nothing is throttled. Where a mark is entered is the chart's own pointer target: a
   bar's whole band (its pointer column, the bar, its value and its tick label),
   a bin's full-height column, a point's dot, a line's dot or path.
 
@@ -64,8 +84,11 @@ its listed ids from `rowIdsField` (default `'rowIds'`).
 
 ## Known limits
 
-- A mark removed while the pointer is over it fires no leave, so the host keeps
-  that hover until the pointer enters or leaves another mark.
+- A mark is known across renders by its ids. A mark whose ids change while the
+  pointer is on it counts as gone, so the chart says what is left (or `null`)
+  and the pointer must re-enter it to say its new ids.
+- A touch tap on a mark that already has focus lands no new focus, so its
+  guard waits for the next focus, which is then silent once.
 - The box plot, heatmap, table, map and network do not use this folder yet. The
   network's own hover brightens a node's neighbourhood inside the chart and
   speaks nothing; it is a different rule (which nodes stay bright), not a copy
