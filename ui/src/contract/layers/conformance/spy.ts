@@ -17,6 +17,8 @@ export interface SpyRecord {
   readonly listeners: Listener[];
   /** What threw where the frame says nothing: its `unmount`, a timer or frame it set (the frame says a throw from any other hook). */
   readonly threw: string[];
+  /** Deferred work it asked for that the check does not run, in words: a timer with a string handler. */
+  readonly refused: string[];
   /** The timers, intervals and animation frames it set while watched and that have not run yet (`runDue` runs them). */
   readonly pending: Deferred[];
   /** The intervals it set and has not cleared: each runs once at `runDue`, then stands until cleared. */
@@ -32,10 +34,10 @@ export interface Listener {
   readonly capture: boolean;
 }
 
-/** One timer, interval or animation frame it set while watched: never armed on the page, run by `runDue` instead. */
+/** One timer, interval, animation frame or microtask it set while watched: never armed on the page, run by `runDue` instead. */
 export interface Deferred {
   readonly id: number;
-  readonly what: 'a timer' | 'an interval' | 'an animation frame';
+  readonly what: 'a timer' | 'an interval' | 'an animation frame' | 'a microtask';
   readonly run: () => void;
 }
 
@@ -89,25 +91,29 @@ function watchListeners(record: SpyRecord, holder: ListenerDoor, self?: EventTar
 }
 
 /** The page's timer doors, replaced while watched. */
-const TIMER_DOORS = ['setTimeout', 'setInterval', 'requestAnimationFrame', 'clearTimeout', 'clearInterval', 'cancelAnimationFrame'] as const;
+const TIMER_DOORS = ['setTimeout', 'setInterval', 'requestAnimationFrame', 'queueMicrotask', 'clearTimeout', 'clearInterval', 'cancelAnimationFrame'] as const;
 
 /** Ids no page timer hands out, so a clear knows a timer of its own from the page's. */
 let nextTimerId = 2 ** 30;
 
 /**
- * Timers, intervals and animation frames set while watched are recorded, not
- * armed, until the returned function puts the six doors back. `runDue` runs
- * them at once, whatever their delay, so a deferred act is seen in the phase
- * that set it up. A clear of one of them takes it off; any other clear is the
- * page's.
+ * Timers, intervals, animation frames and microtasks set while watched are
+ * recorded, not armed, until the returned function puts the seven doors back.
+ * `runDue` runs them at the end of the phase, whatever their delay, so a
+ * deferred act is seen in the phase that set it up. A clear of one of them
+ * takes it off; any other clear is the page's. A handler that is not a
+ * function (a string of code) is never run, and said (`refused`).
  */
 function watchTimers(record: SpyRecord): () => void {
   const page = globalThis as unknown as Record<string, unknown>;
   const kept = TIMER_DOORS.map((door) => [door, Object.getOwnPropertyDescriptor(page, door)] as const);
   const real = Object.fromEntries(kept.map(([door, held]) => [door, held?.value])) as Partial<Record<(typeof TIMER_DOORS)[number], (id: unknown) => void>>;
   const set = (what: Deferred['what']) => (fn: unknown, ...rest: unknown[]) => {
-    if (typeof fn !== 'function') throw new TypeError(`${what} set while checked must run a function`);
     const id = (nextTimerId += 1);
+    if (typeof fn !== 'function') {
+      record.refused.push(`it set ${what} with a handler that is not a function (${printed(fn)}) — the check runs only a function, so it was not run`);
+      return id;
+    }
     const args = what === 'an animation frame' ? [performance.now()] : rest.slice(1);
     record.pending.push({ id, what, run: () => void (fn as (...a: unknown[]) => unknown)(...args) });
     if (what === 'an interval') record.intervals.add(id);
@@ -124,6 +130,7 @@ function watchTimers(record: SpyRecord): () => void {
     setTimeout: set('a timer'),
     setInterval: set('an interval'),
     requestAnimationFrame: set('an animation frame'),
+    queueMicrotask: set('a microtask'),
     clearTimeout: clear('clearTimeout'),
     clearInterval: clear('clearInterval'),
     cancelAnimationFrame: clear('cancelAnimationFrame'),
@@ -145,6 +152,8 @@ export interface Spy {
   readonly watch: <T>(call: () => T) => T;
   /** Runs, watched, every timer and frame it set that has not run yet; an interval once. Gives back how many ran. */
   readonly runDue: () => number;
+  /** Whether a watched call is running now: an act made now was seen in its phase. */
+  readonly watching: () => boolean;
   /** Stops watching the document. */
   readonly stop: () => void;
 }
@@ -159,12 +168,12 @@ export interface Spy {
  *
  * WATCHED means: while the call runs, a write outside the `<g>` (seen by a
  * `MutationObserver` on the document), a line to the console, a listener
- * added or removed anywhere, and a timer, interval or animation frame set are
+ * added or removed anywhere, and a timer, interval, animation frame or microtask set are
  * recorded; everything is put back before it returns, whether the call
  * returned or threw. Calls nest: only the outermost watches.
  */
 export function spyOn(adapter: LayerAdapter): Spy {
-  const record: SpyRecord = { g: null, reports: [], console: [], outside: [], listeners: [], threw: [], pending: [], intervals: new Set(), running: null };
+  const record: SpyRecord = { g: null, reports: [], console: [], outside: [], listeners: [], threw: [], refused: [], pending: [], intervals: new Set(), running: null };
   let observer: MutationObserver | null = null;
   let depth = 0;
   const watch = <T>(call: () => T): T => {
@@ -239,5 +248,5 @@ export function spyOn(adapter: LayerAdapter): Spy {
       };
     },
   };
-  return { adapter: spied, record, watch, runDue, stop: () => observer?.disconnect() };
+  return { adapter: spied, record, watch, runDue, watching: () => depth > 0, stop: () => observer?.disconnect() };
 }

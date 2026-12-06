@@ -1060,7 +1060,9 @@ frame's scales) and reports, per law of the layer port, whether every case held
 it, in a sentence, never a throw (its own inputs are read once, guarded): it draws
 (a throw from any hook is a sentence, unmount and the timers it sets included), acts
 only through its callbacks and never while drawing, hovering or unmounting (acts a
-timer or animation frame defers are run and caught),
+timer, frame or microtask defers are run and caught; one from a promise is named as
+untied to any phase; it never waits on the page's timers, so it finishes under fake
+timers),
 warns through the frame's list and says a value it cannot draw, describes itself
 in the words that name its mount, gives whole facts naming channels it binds, wears
 the shared hover owner's look under a host hover, and leaves nothing behind after

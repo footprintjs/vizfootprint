@@ -38,7 +38,7 @@ function draws(run: CaseRun): Verdict {
     return { failed };
   }
   if (seen.updated !== undefined && pre.updateRefusedFor === undefined) add(seen.updated);
-  for (const sentence of seen.record.threw) add(sentence);
+  for (const sentence of [...seen.record.threw, ...seen.record.refused]) add(sentence);
   return { failed };
 }
 
@@ -51,7 +51,8 @@ function callbacks(run: CaseRun): Verdict {
   return onScreen(run, (seen) => {
     const failed: string[] = [];
     for (const act of seen.acts) {
-      if (act.phase !== 'click') failed.push(`it called ${act.verb} ${act.from === undefined ? '' : `from ${act.from} it set `}${PHASE_WORDS[act.phase]} — an act is a reader's gesture, and a hover is never recorded`);
+      if (act.untied === true) failed.push(`it called ${act.verb} from deferred work the check could not tie to a phase (a promise, or a timer set outside its watch) — act in a reader's gesture, or from a timer, frame or microtask set in one`);
+      else if (act.phase !== 'click') failed.push(`it called ${act.verb} ${act.from === undefined ? '' : `from ${act.from} it set `}${PHASE_WORDS[act.phase]} — an act is a reader's gesture, and a hover is never recorded`);
       else if (act.emission !== undefined) {
         if ('not' in act.emission) {
           failed.push(`it emitted ${act.emission.not}, which is not an emission`);
@@ -142,15 +143,15 @@ const cases = (n: number): string => countWords(n, 'one case', 'cases');
 const emissionsOf = (judged: readonly CaseRun[]): number => judged.reduce((sum, run) => sum + (run.seen as Drawn).acts.filter((act) => act.emission !== undefined).length, 0);
 
 /** What each phase drove, for a sentence that claims only what was watched. */
-const WATCHED = 'its hooks, a reader\'s hover (pointer and mouse over, enter, move, out and leave; focus and blur) and click (down, up, click) on every element, and the timers and animation frames it set in them';
+const WATCHED = 'its hooks, a reader\'s hover (pointer and mouse over, enter, move, out and leave; focus and blur) and click (down, up, click) on every element, and the timers, animation frames and microtasks it set in them';
 
 /** What a step says when every case it judged held: true of every case it can appear for, counts included. */
 const HELD: Readonly<Record<LayerConformanceStepName, (judged: readonly CaseRun[]) => string>> = {
-  draws: (judged) => `${cases(judged.length)} drew, and no hook threw (unmount and the timers and frames it set included)`,
+  draws: (judged) => `${cases(judged.length)} drew, and no hook threw (unmount and the timers, frames and microtasks it set included)`,
   callbacks: (judged) => {
     const emitted = emissionsOf(judged);
     const clicks = emitted === 0 ? 'a click on every element emitted nothing' : `a click on every element emitted ${countWords(emitted, 'one emission', 'emissions')}, each of a kind its facts declare`;
-    return `on ${cases(judged.length)}, nothing acted while it was drawn, hovered or unmounted, nor from a timer or frame it set then, and ${clicks}`;
+    return `on ${cases(judged.length)}, nothing acted while it was drawn, hovered or unmounted, nor from a timer, frame or microtask it set then, nor from work the check could not tie to a phase, and ${clicks}`;
   },
   warnings: (judged) => {
     const undrawable = judged.filter((run) => run.c.cannotDraw === true).length;

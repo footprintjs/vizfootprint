@@ -26,7 +26,9 @@
  * | writes an attribute, a node or a text outside its `<g>` / leaves nodes or a listener / update ignores the rows | leaks, stale pictures | `lifecycle` fails |
  * | unmount throws / a timer it set throws         | swallowed by the frame; "no hook threw" | `draws` fails, naming it           |
  * | emits on pointermove, mousemove, pointerenter, mouseleave or focus | not driven: passed | `callbacks` fails: on a pointer hover |
- * | emits on a hover from a timer (0 ms, 30 ms, nested) or a frame; from a timer or promise as it drew; from a timer set at unmount | misnamed, or passed | `callbacks` fails, saying what deferred it and when |
+ * | emits on a hover from a timer (0 ms, 30 ms, nested) or a frame; from a timer or microtask as it drew; from a timer set at unmount | misnamed, or passed | `callbacks` fails, saying what deferred it and when |
+ * | emits from a promise (one turn, or several after a hover)             | "while it was drawn" / "on a pointer hover": guessed | `callbacks` fails: deferred work the check could not tie to a phase |
+ * | writes outside its `<g>` from a microtask / sets a timer with a string handler | passed / "mount threw" | `lifecycle` fails / `draws` names the string handler |
  * | an interval left running / an animation loop never stopped | unseen          | `lifecycle` fails                                 |
  * | no words, or an unbound channel, or a missing fact, only on the update | `draws` failed, `words` "did not draw" | `words` / `facts` fails, naming the update |
  * | facts throws only on the update                | —                          | `draws` fails with the frame's sentence           |
@@ -50,13 +52,13 @@ describe('an adapter that keeps every law', () => {
     expect(failing(report)).toEqual([]);
     expect(report.ok).toBe(true);
     expect(Object.fromEntries(report.steps.map((step) => [step.step, step.detail]))).toEqual({
-      draws: '2 cases drew, and no hook threw (unmount and the timers and frames it set included)',
-      callbacks: 'on 2 cases, nothing acted while it was drawn, hovered or unmounted, nor from a timer or frame it set then, and a click on every element emitted 3 emissions, each of a kind its facts declare',
+      draws: '2 cases drew, and no hook threw (unmount and the timers, frames and microtasks it set included)',
+      callbacks: 'on 2 cases, nothing acted while it was drawn, hovered or unmounted, nor from a timer, frame or microtask it set then, nor from work the check could not tie to a phase, and a click on every element emitted 3 emissions, each of a kind its facts declare',
       warnings: "on 2 cases, every report was a list of sentences, none went to the console or into its box, and the one case holding a value it cannot draw was said in the frame's list",
       words: 'on 2 cases, its description was words, the same each time, held every word the case asked for, and named its mount',
       facts: 'on 2 cases, its facts were whole and stable, named channels it binds, and claimed the same capabilities without rows',
       hover: 'on one case, the host\'s hover reached the elements the case names through data-hovered, and cleared (not judged: "gap" names no hover)',
-      lifecycle: "on 2 cases, through its hooks, a reader's hover (pointer and mouse over, enter, move, out and leave; focus and blur) and click (down, up, click) on every element, and the timers and animation frames it set in them, it wrote only inside its <g>; an update drew what a fresh mount draws; and unmount left no node in its <g>, no listener on the page and no timer running",
+      lifecycle: "on 2 cases, through its hooks, a reader's hover (pointer and mouse over, enter, move, out and leave; focus and blur) and click (down, up, click) on every element, and the timers, animation frames and microtasks it set in them, it wrote only inside its <g>; an update drew what a fresh mount draws; and unmount left no node in its <g>, no listener on the page and no timer running",
     });
   });
 });
@@ -119,7 +121,12 @@ const BROKEN: readonly { readonly name: string; readonly step: LayerConformanceS
     name: `emits on a hover from ${name}`, step: 'callbacks' as const, adapter: dots({ paint: (g, d) => g.firstElementChild?.addEventListener('pointerover', () => defer(() => d.callbacks.emit({ rawValue: 1, encoding: { kind: 'point', field: 'x' } }))) }), says: `case "run": it called emit from ${from} it set on a pointer hover`,
   })),
   { name: 'emits from a timer set as it drew', step: 'callbacks', adapter: dots({ paint: (_g, d) => void setTimeout(() => d.callbacks.emit({ rawValue: 1, encoding: { kind: 'point', field: 'x' } }), 100) }), says: 'it called emit from a timer it set while it was drawn' },
-  { name: 'emits from a promise as it drew', step: 'callbacks', adapter: dots({ paint: (_g, d) => void Promise.resolve().then(() => d.callbacks.emit({ rawValue: 1, encoding: { kind: 'point', field: 'x' } })) }), says: 'it called emit while it was drawn' },
+  // finding 3 again: a microtask is watched like a timer; work the check did not see begin is never tied to a phase
+  { name: 'emits from a microtask as it drew', step: 'callbacks', adapter: dots({ paint: (_g, d) => queueMicrotask(() => d.callbacks.emit({ rawValue: 1, encoding: { kind: 'point', field: 'x' } })) }), says: 'case "run": it called emit from a microtask it set while it was drawn' },
+  { name: 'a write outside its <g> from a microtask', step: 'lifecycle', adapter: dots({ mount: () => queueMicrotask(() => document.body.setAttribute('data-later', 'yes')) }), says: 'case "run": it wrote the attribute "data-later" of <body>, outside its <g>.' },
+  { name: 'emits from a promise as it drew', step: 'callbacks', adapter: dots({ paint: (_g, d) => void Promise.resolve().then(() => d.callbacks.emit({ rawValue: 1, encoding: { kind: 'point', field: 'x' } })) }), says: 'case "run": it called emit from deferred work the check could not tie to a phase (a promise, or a timer set outside its watch) — act in a reader\'s gesture, or from a timer, frame or microtask set in one.' },
+  { name: 'emits from a promise several turns after a hover', step: 'callbacks', adapter: dots({ paint: (g, d) => g.firstElementChild?.addEventListener('pointerover', () => void (async () => { for (let i = 0; i < 5; i += 1) await null; d.callbacks.emit({ rawValue: 1, encoding: { kind: 'point', field: 'x' } }); })()) }), says: 'case "run": it called emit from deferred work the check could not tie to a phase' },
+  { name: 'a timer with a string handler', step: 'draws', adapter: dots({ mount: () => void setTimeout('1' as never, 0) }), says: 'case "run": it set a timer with a handler that is not a function ("1") — the check runs only a function, so it was not run.' },
   { name: 'emits from a timer set as it unmounted', step: 'callbacks', adapter: dots({ unmount: (g) => { g.replaceChildren(); setTimeout(() => g.dispatchEvent(new Event('gone')), 0); } , paint: (g, d) => g.addEventListener('gone', () => d.callbacks.emit({ rawValue: 1, encoding: { kind: 'point', field: 'x' } })) }), says: 'it called emit from a timer it set as it was unmounted' },
   { name: 'an interval left running', step: 'lifecycle', adapter: dots({ mount: () => void setInterval(() => {}, 1000) }), says: 'case "run": unmount left an interval it set running — clear it at unmount.' },
   { name: 'an animation loop never stopped', step: 'lifecycle', adapter: dots({ mount: () => { const loop = (): void => void requestAnimationFrame(loop); loop(); } }), says: 'case "run": after unmount, work it set (an animation frame) kept setting more — stop it at unmount.' },

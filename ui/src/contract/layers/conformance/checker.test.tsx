@@ -15,10 +15,12 @@
  * | a case with one row and no next rows                     | —      | updated to no rows                                            |
  * | a hostile adapter, list of cases or case (null, a Proxy, a throwing getter, wrong types) | threw | `draws` fails in words; the check returns a report |
  * | a click's debounced emit, an interval or frame loop stopped at unmount, a timer set and cleared | — | every step holds          |
- * | a clear of the page's own timer; a timer with a string body | — | the page clears it; the string body is refused at the hook  |
+ * | a clear of the page's own timer                          | —      | the page clears it                                            |
+ * | a timer set before the check fires during it             | "on a pointer hover": guessed | an act the check could not tie to a phase       |
+ * | the caller's test fakes the timers (`vi.useFakeTimers()`) | the check never finished | it finishes, judging as with real timers; no fake timer is left |
  * | a class adapter whose hooks read `this`                  | —      | every step holds                                              |
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MarkDraw } from '../../markDraw.js';
 import type { LayerAdapter } from '../types.js';
 import { CASES, dots, FACTS } from './conformance.coverage.helpers.js';
@@ -116,7 +118,7 @@ describe('the words count what was judged', () => {
   it('a case of one row, with no next rows, is updated to none, and a click on nothing emits nothing', async () => {
     const report = await checkLayerAdapter(dots(), [{ name: 'one', spec: { kind: 'dot' }, rows: [{ x: 1, y: 1 }], encodings: { x: 'x', y: 'y' } }]);
     expect(report.ok).toBe(true);
-    expect(detailOf(report, 'callbacks')).toBe('on one case, nothing acted while it was drawn, hovered or unmounted, nor from a timer or frame it set then, and a click on every element emitted nothing');
+    expect(detailOf(report, 'callbacks')).toBe('on one case, nothing acted while it was drawn, hovered or unmounted, nor from a timer, frame or microtask it set then, nor from work the check could not tie to a phase, and a click on every element emitted nothing');
     expect(detailOf(report, 'words')).toBe('on one case, its description was words, the same each time, held every word the case asked for, and named its mount');
   });
 
@@ -259,9 +261,12 @@ describe('deferred work a good adapter does', () => {
     expect(fired).toBe(false);
   });
 
-  it('a timer with a string body is refused at the hook that set it', async () => {
-    const report = await checkLayerAdapter(dots({ mount: () => void setTimeout('void 0' as never, 0) }), CASES.slice(0, 1));
-    expect(detailOf(report, 'draws')).toBe('case "run": layer "run" is not drawn: the dot adapter\'s mount threw "a timer set while checked must run a function".');
+  it('a timer set before the check is never tied to a phase', async () => {
+    let emit: MarkDraw['callbacks']['emit'] | undefined;
+    const early = setTimeout(() => emit?.({ rawValue: 1, encoding: { kind: 'point', field: 'x' } }), 0);
+    const report = await checkLayerAdapter(dots({ paint: (_g, d) => void (emit ??= d.callbacks.emit) }), CASES.slice(0, 1));
+    clearTimeout(early);
+    expect(detailOf(report, 'callbacks')).toBe("case \"run\": it called emit from deferred work the check could not tie to a phase (a promise, or a timer set outside its watch) — act in a reader's gesture, or from a timer, frame or microtask set in one.");
   });
 });
 
@@ -277,5 +282,22 @@ describe('an adapter written as a class', () => {
     }
     const report = await checkLayerAdapter(new Dots() as unknown as LayerAdapter, CASES);
     expect(report.steps.filter((one) => !one.ok)).toEqual([]);
+  });
+});
+
+describe('under a caller\'s fake timers', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    { name: 'a plain adapter', adapter: dots(), steps: [] },
+    { name: "a click's debounced emit", adapter: dots({ click: (d, r) => void setTimeout(() => d.callbacks.emit({ rawValue: r['x'], encoding: { kind: 'point', field: 'x' } }), 200) }), steps: [] },
+    { name: 'an emit from a hover timer', adapter: dots({ paint: (g, d) => g.firstElementChild?.addEventListener('pointerover', () => void setTimeout(() => d.callbacks.navigate({ x: [0, 1] }), 10)) }), steps: ['callbacks'] },
+  ])('$name: the check finishes without advancing them, and judges as with real timers', async ({ adapter, steps }) => {
+    vi.useFakeTimers();
+    const report = await checkLayerAdapter(adapter, CASES);
+    expect(report.steps.filter((one) => !one.ok).map((one) => one.step)).toEqual(steps);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

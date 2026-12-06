@@ -16,6 +16,8 @@ export interface Act {
   readonly emission?: EmissionRead;
   /** The timer, interval or animation frame it set in that phase which made the act, if one did. */
   readonly from?: Deferred['what'];
+  /** Made outside every watched call (a promise settling, a timer set outside the check's watch): no phase can be tied to it. */
+  readonly untied?: true;
 }
 
 /** How many elements of the layer wear the shared hover owner's attribute. */
@@ -51,10 +53,27 @@ export function nextRowsOf(c: LayerConformanceCase): readonly RenderRow[] {
 
 const VIEW = 'conformance';
 
-/** Let a framework's scheduled work land (two timer turns, the `runConformance` settle). */
+/**
+ * One turn of the event loop that no faked timer can hold: a message through
+ * a channel. A caller's test may fake `setTimeout` (`vi.useFakeTimers()`), so
+ * the check never waits on the page's timers.
+ */
+function turn(): Promise<void> {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      port2.close();
+      resolve();
+    };
+    port2.postMessage(null);
+  });
+}
+
+/** Let promises and a framework's scheduled work land (two turns, the `runConformance` settle), whatever the page did to its timers. */
 async function settle(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await turn();
+  await turn();
 }
 
 /** How many rounds of deferred work one phase runs before it moves on: work that keeps setting more is left pending, and said at unmount. */
@@ -179,7 +198,8 @@ export async function observe(adapter: LayerAdapter, c: LayerConformanceCase): P
   const { record } = spy;
   let phase: Phase = 'draw';
   const acts: Act[] = [];
-  const frame = frameOf(spy.adapter, c, (one) => acts.push({ ...one, phase, ...(record.running === null ? {} : { from: record.running }) }));
+  // an act is tied to a phase only when a watched call made it; anything else came from work the check did not see begin
+  const frame = frameOf(spy.adapter, c, (one) => acts.push({ ...one, phase, ...(!spy.watching() ? { untied: true as const } : record.running === null ? {} : { from: record.running }) }));
   const { el } = frame;
   let closed = false;
   try {
