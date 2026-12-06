@@ -1,7 +1,7 @@
 import { FRAME_PADS } from '../../charts/VizFrame.js';
 import { pointMark } from '../pointMark.js';
 import { reactLayer } from './bridge.js';
-import { acceptAsGiven, brushScalesOf, zeroGuideChannelsOf } from './laws.js';
+import { acceptAsGiven, brushScalesOf, countWords, zeroGuideChannelsOf } from './laws.js';
 import type { LayeredLayerSpec } from './spec.js';
 
 const CHANNELS = Object.freeze({ x: 'x', y: 'y' });
@@ -28,9 +28,11 @@ export const pointLayer = reactLayer<LayeredLayerSpec>({
     brushScales: brushScalesOf('point'),
     zeroGuideChannels: zeroGuideChannelsOf('point', CHANNELS),
     legendInBox: false,
+    dateText: false,
     refusals: {
       onBand: (subject, column, apart) => `${subject} is a point on a band — column "${column}" is a category — and a point chart draws no band in this version. Draw it as a line${apart}.`,
     },
   }),
+  describe: (_spec, rows) => countWords(rows.length, 'one point', 'points'),
   mark: (draw, spec) => pointMark(draw, spec),
 });

@@ -3,7 +3,7 @@ import { FRAME_PADS } from '../../charts/VizFrame.js';
 import { namedField } from '../../charts/share/index.js';
 import { histogramMark } from '../histogramMark.js';
 import { reactLayer } from './bridge.js';
-import { acceptAsGiven, brushScalesOf, lengthSideOf, zeroGuideChannelsOf } from './laws.js';
+import { acceptAsGiven, brushScalesOf, countWords, lengthSideOf, zeroGuideChannelsOf } from './laws.js';
 import type { LayeredLayerSpec } from './spec.js';
 
 const CHANNELS = Object.freeze({ x: 'x', y: 'y' });
@@ -30,7 +30,9 @@ export const histogramLayer = reactLayer<LayeredLayerSpec>({
     brushScales: brushScalesOf('histogram'),
     zeroGuideChannels: zeroGuideChannelsOf('histogram', CHANNELS),
     legendInBox: false,
+    dateText: false,
     refusals: { logY: histogramCountLogRefusal },
   }),
+  describe: (_spec, rows) => countWords(rows.length, 'one bin', 'bins'),
   mark: (draw, spec) => histogramMark(draw, spec),
 });

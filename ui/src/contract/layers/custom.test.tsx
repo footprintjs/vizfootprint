@@ -52,7 +52,7 @@ interface DotSpec { readonly radius: number }
 const DOT_FACTS: LayerFacts = {
   channels: { x: 'x', y: 'y' }, x: 'column', countY: false, pad: PAD,
   brush: false, point: true, highlight: false, emissionKinds: ['point'],
-  ySide: 'either', brushScales: [], zeroGuideChannels: [], legendInBox: false, refusals: {},
+  ySide: 'either', brushScales: [], zeroGuideChannels: [], legendInBox: false, dateText: false, refusals: {},
 };
 
 /** A span the frame folded for this layer's axis, or the rows' own. */
@@ -72,6 +72,7 @@ function dotAdapter(kind = 'dot'): LayerAdapter<DotSpec> & { readonly calls: { m
       calls.factsRows.push(rows.length);
       return DOT_FACTS;
     },
+    describe: (spec, rows) => `${String(rows.length)} dots of radius ${String(spec.radius)}`,
     mount(g, draw, spec) {
       calls.mount += 1;
       const paint = (d: MarkDraw): void => {

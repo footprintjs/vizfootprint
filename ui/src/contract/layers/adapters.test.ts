@@ -18,6 +18,8 @@
  * | orders its own slots (the box-plot arm)                    | no            | no            | no              | no            | yes          |
  * | default legend in its own box (`colouredLineRefusal`)      | yes           | no            | no              | no            | no           |
  * | margin (`FRAME_PADS`)                                      | its kind's    | its kind's    | its kind's      | its kind's    | its kind's   |
+ * | reads its dates as text (`kind === 'line'`, dateOrder)     | yes           | no            | no              | no            | no           |
+ * | y never checked against its column (`kind === 'bar'`, yTarget) | no        | no            | yes (count)     | yes (count)   | no           |
  *
  * And the three laws the definition door owns (`drawsIntervalBrush`,
  * `drawsZeroGuide`, `mayTakeFirstScale`) are read from the door for every
@@ -38,11 +40,11 @@ const factsOf = (kind: FrameChartKind, spec: Partial<LayeredLayerSpec> = {}): La
 };
 
 const TABLE = [
-  { kind: 'line', channels: { x: 'x', y: 'y' }, x: 'column', countY: false, brush: true, point: true, kinds: ['interval', 'match', 'point'], ySide: 'either', lengthY: false, onBand: false, sharedBand: false },
-  { kind: 'point', channels: { x: 'x', y: 'y' }, x: 'column', countY: false, brush: true, point: false, kinds: ['interval'], ySide: 'either', lengthY: false, onBand: true, sharedBand: false },
-  { kind: 'bar', channels: { x: 'category', y: 'y' }, x: 'band', countY: true, brush: false, point: true, kinds: ['point', 'match'], ySide: 'first', lengthY: true, onBand: false, sharedBand: false },
-  { kind: 'histogram', channels: { x: 'x', y: 'y' }, x: { run: 'its bins sit on a number' }, countY: true, brush: true, point: false, kinds: ['interval'], ySide: 'none', lengthY: true, onBand: false, sharedBand: false },
-  { kind: 'boxplot', channels: { x: 'x', y: 'y' }, x: 'band', countY: false, brush: false, point: true, kinds: ['point'], ySide: 'none', lengthY: true, onBand: false, sharedBand: true },
+  { kind: 'line', dateText: true, channels: { x: 'x', y: 'y' }, x: 'column', countY: false, brush: true, point: true, kinds: ['interval', 'match', 'point'], ySide: 'either', lengthY: false, onBand: false, sharedBand: false },
+  { kind: 'point', dateText: false, channels: { x: 'x', y: 'y' }, x: 'column', countY: false, brush: true, point: false, kinds: ['interval'], ySide: 'either', lengthY: false, onBand: true, sharedBand: false },
+  { kind: 'bar', dateText: false, channels: { x: 'category', y: 'y' }, x: 'band', countY: true, brush: false, point: true, kinds: ['point', 'match'], ySide: 'first', lengthY: true, onBand: false, sharedBand: false },
+  { kind: 'histogram', dateText: false, channels: { x: 'x', y: 'y' }, x: { run: 'its bins sit on a number' }, countY: true, brush: true, point: false, kinds: ['interval'], ySide: 'none', lengthY: true, onBand: false, sharedBand: false },
+  { kind: 'boxplot', dateText: false, channels: { x: 'x', y: 'y' }, x: 'band', countY: false, brush: false, point: true, kinds: ['point'], ySide: 'none', lengthY: true, onBand: false, sharedBand: true },
 ] as const;
 
 describe('each first-party adapter gives back the answer its kind had in the frame’s tables', () => {
@@ -62,6 +64,7 @@ describe('each first-party adapter gives back the answer its kind had in the fra
     expect(facts.refusals.onBand !== undefined).toBe(row.onBand);
     expect(facts.refusals.sharedBand !== undefined).toBe(row.sharedBand);
     expect(facts.pad).toBe(FRAME_PADS[row.kind]);
+    expect(facts.dateText).toBe(row.dateText);
   });
 
   it.each(TABLE)('$kind reads the definition door’s laws for every scale and channel', ({ kind }) => {

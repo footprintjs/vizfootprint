@@ -23,7 +23,7 @@ it.each(['merged', 'per-layer'] as const)('judges the shared y independently of 
 });
 it('uses the definition refusal for a shared resolution pushed to a renderer', () => {
   const folded = { mode: 'shared', scale: 'quantitative', domain: [0, 4], guide: 'merged', basis: 'table' } as const;
-  const cells = [{ kind: 'point', layer: { layerId: 'one', table: 't', encodings: { y: 'v' }, rows: [{ v: 2 }] } }];
+  const cells = [{ kind: 'point', countY: false, layer: { layerId: 'one', table: 't', encodings: { y: 'v' }, rows: [{ v: 2 }] } }];
   expect(targetScaleRefusal({ ...folded, target: { ...limit, layerId: 'one' } }, cells)).toContain('omit layerId for a shared y scale');
   expect(targetScaleRefusal({ ...folded, target: limit }, cells)).toBeNull();
 });

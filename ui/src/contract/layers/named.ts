@@ -9,6 +9,15 @@ export interface NamedLayer {
   readonly spec: unknown;
 }
 
+/** A spec whose adapter's `check` threw: the layer alone fails, in the sentence `failure.ts` gives it once its name is known. */
+export interface CheckThrew {
+  readonly adapter: LayerAdapter;
+  readonly checkThrew: unknown;
+}
+
+/** What naming a spec gave: the adapter and its spec, the words that refuse the frame, or a `check` that threw. */
+export type Named = NamedLayer | string | CheckThrew;
+
 /** Kinds as a sentence lists them, in the order of the list: `line, bar and point`. */
 function kindWords(adapters: readonly LayerAdapter[]): string {
   const kinds = adapters.map((adapter) => adapter.kind);
@@ -30,9 +39,14 @@ function undrawnKind(kind: string, adapters: readonly LayerAdapter[]): string {
   return `a ${kind} owns its own frame — a frame draws ${kindWords(adapters)} marks. Draw it on a frame of its own.`;
 }
 
-/** What an adapter's `check` made of a spec: the spec it draws from, or its own words of refusal. */
-function checked(adapter: LayerAdapter, spec: LayeredLayerSpec): NamedLayer | string {
-  const answer = adapter.check(spec);
+/** What an adapter's `check` made of a spec: the spec it draws from, its own words of refusal, or the value it threw. */
+function checked(adapter: LayerAdapter, spec: LayeredLayerSpec): Named {
+  let answer: ReturnType<LayerAdapter['check']>;
+  try {
+    answer = adapter.check(spec);
+  } catch (thrown) {
+    return { adapter, checkThrew: thrown };
+  }
   return 'refused' in answer ? answer.refused : { adapter, spec: answer.spec };
 }
 
@@ -42,8 +56,8 @@ function checked(adapter: LayerAdapter, spec: LayeredLayerSpec): NamedLayer | st
  * the words that refuse it. Asked once, so a spec `check` gives back is the
  * same object on every draw, and a layer mounted from it stays mounted.
  */
-export function layerNamer(adapters: readonly LayerAdapter[]): (spec: LayeredLayerSpec) => NamedLayer | string {
-  const named = new WeakMap<LayeredLayerSpec, NamedLayer | string>();
+export function layerNamer(adapters: readonly LayerAdapter[]): (spec: LayeredLayerSpec) => Named {
+  const named = new WeakMap<LayeredLayerSpec, Named>();
   return (spec) => {
     const known = named.get(spec);
     if (known !== undefined) return known;
@@ -59,10 +73,18 @@ export function layerNamer(adapters: readonly LayerAdapter[]): (spec: LayeredLay
  * really do, each answered by its adapter's `facts` (the same claims its own
  * single-mark renderer makes), computed at MOUNT off the specs, never
  * asserted. A frame of bars does not brush; a frame with a line in it does. A
- * spec no adapter draws claims nothing.
+ * spec no adapter draws claims nothing, nor does one whose `check` or `facts`
+ * threw (the frame says so in words when it draws).
  */
-export function frameCapabilities(specs: readonly LayeredLayerSpec[], name: (spec: LayeredLayerSpec) => NamedLayer | string): RendererCapabilities {
-  const facts = specs.map(name).flatMap((named) => (typeof named === 'string' ? [] : [named.adapter.facts(named.spec, [])]));
+export function frameCapabilities(specs: readonly LayeredLayerSpec[], name: (spec: LayeredLayerSpec) => Named): RendererCapabilities {
+  const facts = specs.map(name).flatMap((named) => {
+    if (typeof named === 'string' || 'checkThrew' in named) return [];
+    try {
+      return [named.adapter.facts(named.spec, [])];
+    } catch {
+      return [];
+    }
+  });
   return {
     canBrush: facts.some((f) => f.brush),
     canPointSelect: facts.some((f) => f.point),

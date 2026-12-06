@@ -30,3 +30,9 @@ export function lengthSideOf(kind: string, channels: LayerFacts['channels']): La
 export function acceptAsGiven(spec: LayeredLayerSpec): LayerCheck<LayeredLayerSpec> {
   return { spec };
 }
+
+/** A count in words, for a layer's `describe`: `no bars`, `one bar`, `3 bars`. */
+export function countWords(count: number, one: string, many: string): string {
+  if (count === 1) return one;
+  return `${count === 0 ? 'no' : String(count)} ${many}`;
+}

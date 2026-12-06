@@ -54,7 +54,23 @@ export interface LayerFacts {
   readonly zeroGuideChannels: readonly string[];
   /** With this spec, a split into series lays its legend inside its own box (a line's default legend). */
   readonly legendInBox: boolean;
+  /**
+   * It reads its x column's date strings as text: with no folded scale it places the column's own
+   * cells (its own extent), and a date range it selects is matched by text. So the frame's date-order
+   * note names its cells, and says what a selected range does with them (a line).
+   */
+  readonly dateText: boolean;
   readonly refusals: LayerRefusals;
+}
+
+/**
+ * WHAT THE FRAME HANDS A MOUNTED LAYER beside its draw: the one way its words
+ * reach the frame's warning collection (law 2). An adapter never draws a
+ * warning inside its own box.
+ */
+export interface LayerContext {
+  /** This layer's warnings, as sentences. Each call replaces the last; `[]` clears them. The frame lists them under this layer. */
+  report(warnings: readonly string[]): void;
 }
 
 /** A mounted layer: redrawn with each new draw, removed on unmount. */
@@ -77,13 +93,20 @@ export type LayerKeyDraw = Pick<MarkDraw, 'rows' | 'encodings' | 'domain' | 'sel
  * `facts` is asked with the layer's rows on every draw, and with no rows when
  * the frame states its capabilities at mount: an answer about what the mark
  * can do must not depend on the rows.
+ *
+ * The laws the frame enforces (`README.md`): a throw in any hook replaces that
+ * layer alone with a sentence; warnings go through `context.report`; `describe`
+ * is a sentence, the accessible name of its mount; `facts.channels` names only
+ * channels the layer binds.
  */
 export interface LayerAdapter<Spec = unknown> {
   /** The definition's `chartKind` this adapter draws. */
   readonly kind: string;
   check(spec: LayeredLayerSpec): LayerCheck<Spec>;
   facts(spec: Spec, rows: readonly RenderRow[]): LayerFacts;
-  mount(g: SVGGElement, draw: MarkDraw, spec: Spec): LayerMount;
+  /** The layer in words, for a reader who cannot see it (law 3): the accessible name of its mount. An empty one is refused. */
+  describe(spec: Spec, rows: readonly RenderRow[]): string;
+  mount(g: SVGGElement, draw: MarkDraw, spec: Spec, context: LayerContext): LayerMount;
   /** The names and swatches the frame shows beside the plot for this layer, or none. Absent = this kind has no key. */
   seriesKey?(spec: Spec, draw: LayerKeyDraw): FrameSeriesKey | undefined;
 }

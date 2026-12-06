@@ -2,7 +2,7 @@ import { logOnExtentRefusal } from 'vizfootprint/def';
 import { FRAME_PADS } from '../../charts/VizFrame.js';
 import { boxPlotMark } from '../boxPlotMark.js';
 import { reactLayer } from './bridge.js';
-import { acceptAsGiven, brushScalesOf, lengthSideOf, zeroGuideChannelsOf } from './laws.js';
+import { acceptAsGiven, brushScalesOf, countWords, lengthSideOf, zeroGuideChannelsOf } from './laws.js';
 import type { LayeredLayerSpec } from './spec.js';
 
 const CHANNELS = Object.freeze({ x: 'x', y: 'y' });
@@ -29,10 +29,12 @@ export const boxPlotLayer = reactLayer<LayeredLayerSpec>({
     brushScales: brushScalesOf('boxplot'),
     zeroGuideChannels: zeroGuideChannelsOf('boxplot', CHANNELS),
     legendInBox: false,
+    dateText: false,
     refusals: {
       logY: (subject) => logOnExtentRefusal(subject, 'boxplot', 'y'),
       sharedBand: (subject, other) => `${subject} is a box plot on a shared band: a box plot orders its slots by its own rows in this version, so it cannot line up with ${other}. Give it a frame of its own.`,
     },
   }),
+  describe: (_spec, rows) => countWords(rows.length, 'one box', 'boxes'),
   mark: (draw, spec) => boxPlotMark(draw, spec),
 });

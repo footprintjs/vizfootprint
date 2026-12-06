@@ -83,8 +83,9 @@ import { boxPlotMark, type BoxPlotRendererOptions } from './boxPlotMark.js';
 import { sharedOn, type SharedChannel } from './sharedChannel.js';
 import type { LayeredLayerSpec } from './layers/spec.js';
 import type { LayerAdapter, LayerFacts } from './layers/types.js';
-import { layerElement } from './layers/bridge.js';
-import { framedLayers, type FramedLayer } from './layers/framed.js';
+import { FailedLayer, layerElement } from './layers/bridge.js';
+import { attempt } from './layers/failure.js';
+import { frameLayers, type FailedLayer as UnframedLayer, type FramedLayer } from './layers/framed.js';
 import { frameCapabilities, layerNamer } from './layers/named.js';
 import { defaultLayerAdapters } from './layers/defaults.js';
 import { barLayer } from './layers/bar.js';
@@ -101,7 +102,7 @@ import { withYTarget } from '../primitives/yTarget.js';
 import { targetScaleRefusal } from './yTarget.js';
 import { ViewWarnings } from '../charts/frameWarnings/WarningList.js';
 import type { WarningPlacement, WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
-import { VizFrame, framePlotBox, type FrameAxis } from '../charts/VizFrame.js';
+import { VizFrame, framePlotBox, type FrameAxis, type VizFrameLayer } from '../charts/VizFrame.js';
 import { VizMap, type GeoFeatureCollection } from '../charts/VizMap.js';
 import { VizTable, type TableRow } from '../charts/VizTable.js';
 import { VizHeatmap } from '../charts/VizHeatmap.js';
@@ -199,7 +200,7 @@ function plainView(state: RenderState, handshake: HostHandshake, adapter: LayerA
   // the view as the one layer it is, asked the stack's questions through its kind's adapter. Its table is
   // not known at this door and no question asked here reads it.
   const spec = { kind: adapter.kind };
-  const self: FramedLayer = { layer: { layerId: handshake.viewId, table: '', rows: state.rows, encodings: state.encodings }, kind: adapter.kind, spec, adapter, facts: adapter.facts(spec, state.rows) };
+  const self: FramedLayer = { layer: { layerId: handshake.viewId, table: '', rows: state.rows, encodings: state.encodings }, kind: adapter.kind, spec, adapter, facts: adapter.facts(spec, state.rows), description: adapter.describe(spec, state.rows) };
   // the view's warnings go to the one collection, like a frame's: never drawn over its plot or axes. A list
   // takes its room from the chart's height, so the view stays inside the size its host gave it
   const collected = (domain: ChartDomain): JSX.Element => (
@@ -1110,7 +1111,7 @@ function layerRefusal(framed: readonly FramedLayer[], frame: Readonly<Record<str
     const x = f.facts.x === 'column' ? xBinding(f, frame) : undefined;
     if (onBand !== undefined && x?.scale === 'categorical') return onBand(named(f), x.column, apart);
   }
-  return targetScaleRefusal(targetY, framed) ?? logExtentRefusal(framed, frame, named) ?? countBoundsRefusal(framed, frame, named) ?? numberSettingRefusal(framed, frame, named) ?? zeroGuideRefusal(framed, frame, named) ?? intervalBrushRefusal(framed, frame, named);
+  return targetScaleRefusal(targetY, framed.map((f) => ({ layer: f.layer, kind: f.kind, countY: f.facts.countY }))) ?? logExtentRefusal(framed, frame, named) ?? countBoundsRefusal(framed, frame, named) ?? numberSettingRefusal(framed, frame, named) ?? zeroGuideRefusal(framed, frame, named) ?? intervalBrushRefusal(framed, frame, named);
 }
 
 /**
@@ -1772,6 +1773,16 @@ function boundFold(f: FramedLayer, frame: Readonly<Record<string, ResolvedChanne
   return frame === undefined ? {} : { frame: Object.fromEntries(Object.entries(frame).filter(([channel]) => f.layer.encodings[channel] !== undefined)) };
 }
 
+/**
+ * A LAYER THAT FAILED, as the frame places it: its sentence in its own box and
+ * in the warning collection. It binds nothing and keeps no margin, so the
+ * scales and the margin are the drawing layers' alone.
+ */
+function failedSlot(f: UnframedLayer): VizFrameLayer {
+  return { layerId: f.layer.layerId, kind: f.kind, pad: NO_PAD, countY: false, ownY: false, bindsY: false, render: () => <FailedLayer sentence={f.failed} /> };
+}
+const NO_PAD = Object.freeze({ l: 0, r: 0, t: 0, b: 0 });
+
 /** A stack this renderer will not draw, said in words in the space the frame would have filled (the `layersRefusal` grammar). */
 function frameRefusal(sentence: string): JSX.Element {
   return (
@@ -1837,8 +1848,10 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
       // a frame IS its layers: with none there is no stack, and drawing `state.rows`
       // as some default mark would be this renderer inventing a picture
       if (layers.length === 0) return frameRefusal('this frame carried no layers — a frame is its layers, so there is nothing to draw. Push at least one layer, or bind a single-mark renderer for a plain view.');
-      const framed = framedLayers(layers, options.layers, name);
-      if (typeof framed === 'string') return frameRefusal(framed);
+      const framing = frameLayers(layers, options.layers, name);
+      if (typeof framing === 'string') return frameRefusal(framing);
+      // only the layers that draw take part in the scales and the refusals; a failed one keeps its place
+      const { entries, framed } = framing;
       // Resolve only the axes each layer actually binds, using the existing mark/channel owner.
       const assessed = stackSpan(state.frame, framed.map(f => ({ layerId: f.layer.layerId, encodings: f.layer.encodings, channels: [f.facts.channels.x, f.facts.channels.y] })));
       if ('refused' in assessed) return frameRefusal(assessed.refused);
@@ -1860,15 +1873,18 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
       const words = frameWords(framed, frame);
       return (
         <VizFrame
-          layers={framed.map((f) => {
+          layers={entries.map((f) => {
+            if ('failed' in f) return failedSlot(f);
             const domain = layerDomain(f, framed, frame, categories, frameDraws);
             const selection = f.layer.selection ?? state.selection;
             const callbacks = handshake.layers?.[f.layer.layerId] ?? handshake.callbacks;
             // the fold of what THIS layer binds: the key and the marks read the same one
             const fold = boundFold(f, frame);
+            // the names and swatches beside the plot, where the layer's kind has a key (a line's legend)
+            const key = attempt(f.layer.layerId, f.kind, 'seriesKey', () => f.adapter.seriesKey?.(f.spec, { rows: f.layer.rows, encodings: f.layer.encodings, domain, selection, callbacks, ...fold }));
+            if ('failed' in key) return failedSlot({ ...f, failed: key.failed });
             return {
-              // the names and swatches beside the plot, where the layer's kind has a key (a line's legend)
-              seriesKey: f.adapter.seriesKey?.(f.spec, { rows: f.layer.rows, encodings: f.layer.encodings, domain, selection, callbacks, ...fold }),
+              seriesKey: key.value,
               layerId: f.layer.layerId,
               kind: f.kind,
               // its margin and whether its y is a count, as its adapter says: the frame's margin and y guide read them
@@ -1900,10 +1916,10 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
                   ...(draw.axisSide === undefined ? {} : { axisSide: draw.axisSide }),
                   // the ink of this layer's scale, when the frame decided there are two of them (law 4)
                   ...(draw.scaleHue === undefined ? {} : { scaleHue: draw.scaleHue }),
-                }),
+                }, { layerId: f.layer.layerId, kind: f.kind, description: f.description }),
             };
           })}
-          dateOrderNotes={frameDateOrderNotes(framed, frame)}
+          dateOrderNotes={frameDateOrderNotes(framed.map((f) => ({ layer: f.layer, dateText: f.facts.dateText })), frame)}
           domain={frameChartDomain(framed, frame, categories)}
           guide={guide}
           {...(x === undefined ? {} : { x })}
@@ -1911,7 +1927,7 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
           {...(words === undefined ? {} : { words })}
           width={state.size.width}
           height={state.size.height}
-          ariaLabel={`${String(framed.length)} layers on one frame`}
+          ariaLabel={`${String(entries.length)} layers on one frame`}
           warningPlacement={options.warningPlacement}
         />
       );

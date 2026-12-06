@@ -3,7 +3,7 @@ import { FRAME_PADS } from '../../charts/VizFrame.js';
 import { namedField } from '../../charts/share/index.js';
 import { barMark } from '../barMark.js';
 import { reactLayer } from './bridge.js';
-import { acceptAsGiven, brushScalesOf, lengthSideOf, zeroGuideChannelsOf } from './laws.js';
+import { acceptAsGiven, brushScalesOf, countWords, lengthSideOf, zeroGuideChannelsOf } from './laws.js';
 import type { LayeredLayerSpec } from './spec.js';
 
 // a bar is declared with `channels: ['category']`, so its x is its category channel
@@ -31,7 +31,9 @@ export const barLayer = reactLayer<LayeredLayerSpec>({
     brushScales: brushScalesOf('bar'),
     zeroGuideChannels: zeroGuideChannelsOf('bar', CHANNELS),
     legendInBox: false,
+    dateText: false,
     refusals: { logY: (subject) => logOnExtentRefusal(subject, 'bar', 'y') },
   }),
+  describe: (_spec, rows) => countWords(rows.length, 'one bar', 'bars'),
   mark: (draw, spec) => barMark(draw, spec),
 });

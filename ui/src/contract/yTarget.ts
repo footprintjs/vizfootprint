@@ -1,7 +1,8 @@
 import { yTargetOwner, type ResolvedChannel } from 'vizfootprint/def';
 import type { RenderLayer } from './types.js';
 
-type Layer = { readonly layer: RenderLayer; readonly kind: string };
+/** A layer as the target check reads it: its rows, its kind (the definition's owner law names kinds), and whether its y is a count (its adapter's `facts.countY`). */
+type Layer = { readonly layer: RenderLayer; readonly kind: string; readonly countY: boolean };
 
 /** A plain chart can otherwise fall back to a placeholder extent; an independent fold carries no column type. */
 export function targetScaleRefusal(y: ResolvedChannel | undefined, layers: readonly Layer[]): string | null {
@@ -14,7 +15,7 @@ export function targetScaleRefusal(y: ResolvedChannel | undefined, layers: reado
     return y.scale === undefined && y.bounds === undefined ? 'The y target needs a numeric domain. Bind y to placeable numeric values.' : null;
   }
   const owner = layers[index]!;
-  if (owner.kind === 'bar') return null; // Its rendered y values are counts in the summarized rows.
+  if (owner.countY) return null; // Its rendered y values are its counts, never the cells of the column it binds.
   const field = owner.layer.encodings.y!;
   let hasNumber = false;
   for (const row of owner.layer.rows) {

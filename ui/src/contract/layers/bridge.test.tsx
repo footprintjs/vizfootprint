@@ -42,7 +42,7 @@ describe('a first-party adapter mounted framework-free', () => {
     const { rows, encodings, more } = ROWS[kind]!;
     const checked = adapter.check({ kind });
     if (!('spec' in checked)) throw new Error(checked.refused);
-    const mounted = adapter.mount(g, drawOf(rows, encodings), checked.spec);
+    const mounted = adapter.mount(g, drawOf(rows, encodings), checked.spec, { report: vi.fn() });
     const chart = g.querySelector('svg.vzf-chart');
     expect(chart).not.toBeNull();
     // drawn in the SVG namespace, so the browser draws it as SVG and not as unknown HTML
