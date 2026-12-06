@@ -22,9 +22,11 @@ export function edgeLabelWidth(spans: readonly EdgeSpan[]): number {
 /**
  * THE EDGE TICKS of a histogram's or a heatmap's bucket axis, thinned by the pixels actually available
  * (a narrow cockpit cell fits 2-3 labels, a wide one all of them). The LAST edge always shows; a stepped
- * label that would crowd it is dropped instead (stepping already spaces the stepped labels ≥ the label
- * width apart, so the final edge is the one remaining collision to guard). `x` places an edge, and
- * `plotWidth` is the pixels the axis spans.
+ * label that would crowd it, or crowd the stepped label before it, is dropped instead. Stepping spaces
+ * the stepped labels a label width apart only when the buckets are equally wide on the axis; buckets of
+ * unequal width (a logarithmic axis over buckets of equal steps, or buckets given by hand) can put two
+ * stepped edges closer, and without the second guard their labels were drawn over each other. `x` places
+ * an edge, and `plotWidth` is the pixels the axis spans.
  */
 export function edgeTicks(spans: readonly EdgeSpan[], x: (at: number) => number, plotWidth: number): EdgeTick[] {
   const edges: EdgeTick[] = [];
@@ -35,6 +37,8 @@ export function edgeTicks(spans: readonly EdgeSpan[], x: (at: number) => number,
     const last = spans[spans.length - 1]!;
     for (let i = 0; i < spans.length; i += step) {
       if (Math.abs(x(spans[i]!.p0) - x(last.p1)) < labelW) continue; // would collide with the final edge label
+      const before = edges[edges.length - 1];
+      if (before !== undefined && Math.abs(x(spans[i]!.p0) - x(before.pos)) < labelW) continue; // would collide with the label before it
       edges.push({ pos: spans[i]!.p0, label: edgeLabel(spans[i]!.x0) });
     }
     edges.push({ pos: last.p1, label: edgeLabel(last.x1) });
