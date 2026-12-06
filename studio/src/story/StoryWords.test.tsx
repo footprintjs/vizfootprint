@@ -26,6 +26,7 @@
  * | "east" focused (or pointed at) while the cursor moves | dark after its rows arrived | its rows are lit again once they arrive |
  * | a Tab from beat 1's "east" onto beat 2's, which becomes the active beat | (5865432: every text forgot on every beat change, so it went dark) | beat 2's "east" lit once its rows arrive |
  * | a pointer resting on beat 2's "east" as beat 2 becomes the active beat | (5865432: dark) | lit once its rows arrive |
+ * | a strip citation focused as the beat changes and its place changes kind (seek → saved, saved → seek) | (e4c25af: the saved toggle was a component, the seek a bare button: React remounted it and focus dropped to the page) | the same button, still focused |
  * | the strip's "east" clicked, then another section (citing it too) becoming the active beat | — | the same button, still focused; its pin let go and nothing lit (a strip citation is a phrase of its section); a fresh pointer lights it |
  * | "east" clicked (focus stays on it), the mouse moved away, another section becoming the active beat | the held focus re-lit its rows on every later beat, even after the pin was let go | nothing lit when the new beat's rows arrive; a fresh pointer or focus lights it |
  * | hover, a pin, a seek's pointer | — | no commit |
@@ -74,10 +75,15 @@ const ROWS = [
 const cause = { requestedBy: 'user', computedBy: 'user' } as const;
 const WORDS = 'the **east** leads; North was picked `first`.';
 const LATER = 'later, **east** again.';
+const SWAPPED = 'North was picked, then **east** again.';
 const span = (words: string): [number, number] => [WORDS.indexOf(words), WORDS.indexOf(words) + words.length];
 
-/** `bothCite`: beat 2's caption cites the saved selection too (`LATER`), so a Tab can walk from one beat's phrase to the next's. */
-async function story(bothCite = false) {
+/**
+ * `later`: what beat 2's caption cites — nothing (absent); the saved selection too (`'east'`, `LATER`), so a
+ * Tab can walk from one beat's phrase to the next's; or the commit, then the saved selection (`'swapped'`,
+ * `SWAPPED`), so each place in the strip changes kind between the beats.
+ */
+async function story(later?: 'east' | 'swapped') {
   const session = buildDashboard({
     meta: { title: 'regions' },
     data: { d: { rows: ROWS, key: 'id' } },
@@ -99,7 +105,16 @@ async function story(bothCite = false) {
   });
   if (!said.ok) throw new Error(said.sentence);
   session.bookmark('Start');
-  const plain = await view.describe('dashboard', 'caption', bothCite ? { text: LATER, author: { kind: 'human' }, refs: [{ span: [LATER.indexOf('east'), LATER.indexOf('east') + 4], saved: east.saved.id, label: 'east' }] } : { text: 'nothing cited here', author: { kind: 'human' } });
+  const at = (text: string, words: string): [number, number] => [text.indexOf(words), text.indexOf(words) + words.length];
+  const plain = await view.describe(
+    'dashboard',
+    'caption',
+    later === 'east'
+      ? { text: LATER, author: { kind: 'human' }, refs: [{ span: at(LATER, 'east'), saved: east.saved.id, label: 'east' }] }
+      : later === 'swapped'
+        ? { text: SWAPPED, author: { kind: 'human' }, refs: [{ span: at(SWAPPED, 'North was picked'), commit: picked.commit.id }, { span: at(SWAPPED, 'east'), saved: east.saved.id, label: 'east' }] }
+        : { text: 'nothing cited here', author: { kind: 'human' } },
+  );
   if (!plain.ok) throw new Error(plain.sentence);
   session.bookmark('Later');
   await view.refresh();
@@ -150,8 +165,8 @@ const EAST = { table: 'd', ids: ['r1', 'r2', 'r3'] };
 const ABOUT = 'the saved selection "east": pointing lights its rows on the charts; press to keep its rows lit, press again or Escape to let go';
 const DRAWN = 'lit on 1 of 2 views; on "scatter" all 3 rows are filtered out';
 
-async function staged(options: { readonly linked?: boolean; readonly source?: SavedRowsSource | null | ((s: Story) => SavedRowsSource); readonly post?: (s: Story) => StoryPost; readonly bothCite?: boolean } = {}) {
-  const s = await story(options.bothCite);
+async function staged(options: { readonly linked?: boolean; readonly source?: SavedRowsSource | null | ((s: Story) => SavedRowsSource); readonly post?: (s: Story) => StoryPost; readonly later?: 'east' | 'swapped' } = {}) {
+  const s = await story(options.later);
   const hover = createDashboardHover();
   const seeks: string[] = [];
   const source = typeof options.source === 'function' ? options.source(s) : options.source;
@@ -185,11 +200,12 @@ function gate() {
 }
 
 /** Make the second beat (the second section) the active one, as scrolling there does. */
-const toSecondBeat = async (): Promise<void> => {
+const toBeat = async (i: number): Promise<void> => {
   const io = FakeIO.all[FakeIO.all.length - 1]!;
-  await act(async () => io.cb([{ isIntersecting: true, target: io.els[1]! }]));
+  await act(async () => io.cb([{ isIntersecting: true, target: io.els[i]! }]));
   await settle();
 };
+const toSecondBeat = (): Promise<void> => toBeat(1);
 
 describe('a beat’s words in the flow: their citations are controls, linked to the stage’s charts', () => {
   it('the words that cite are drawn by the stage, once, with the bold kept; the steps stay Markdown; a beat that cites nothing stays Markdown', async () => {
@@ -357,7 +373,7 @@ describe('a beat’s words in the flow: their citations are controls, linked to 
   });
 
   it('a Tab from beat 1’s "east" onto beat 2’s, which becomes the active beat: beat 2’s rows are lit once they arrive', async () => {
-    const { hover } = await staged({ bothCite: true });
+    const { hover } = await staged({ later: 'east' });
     const [first, second] = [...flow().querySelectorAll<HTMLElement>('button[data-ref-saved]')];
     fireEvent.keyDown(first!, { key: 'Tab' });
     first!.focus();
@@ -373,7 +389,7 @@ describe('a beat’s words in the flow: their citations are controls, linked to 
   });
 
   it('the strip: its "east" clicked in beat 1, the mouse moved away, beat 2 (citing "east" too) becoming active — the same button stays focused, its pin let go, nothing lit; a fresh pointer lights it', async () => {
-    const { hover } = await staged({ bothCite: true });
+    const { hover } = await staged({ later: 'east' });
     const strip = (): HTMLElement => document.querySelector<HTMLElement>('.vzf-story-cites button.vzf-story-cite-nowhere')!;
     const el = strip();
     fireEvent.pointerEnter(el, { pointerType: 'mouse' });
@@ -389,8 +405,21 @@ describe('a beat’s words in the flow: their citations are controls, linked to 
     expect(hover.get()).toEqual(EAST);
   });
 
+  it('the strip: a citation whose kind changes at the next beat stays the same focused button — a seek becoming a saved selection, and back', async () => {
+    await staged({ later: 'swapped' });
+    const second = (): HTMLButtonElement => document.querySelectorAll<HTMLButtonElement>('.vzf-story-cites button')[1]!;
+    const el = second();
+    expect(el.hasAttribute('data-vzf-seek')).toBe(true); // beat 1: east, then the commit
+    el.focus();
+    await toSecondBeat();
+    // beat 2: the commit, then east — the same element, now the saved selection's toggle, still focused
+    expect([second() === el, document.activeElement === el, el.hasAttribute('data-vzf-seek'), el.className]).toEqual([true, true, false, 'vzf-story-cite vzf-story-cite-nowhere']);
+    await toBeat(0);
+    expect([second() === el, document.activeElement === el, el.hasAttribute('data-vzf-seek'), el.className]).toEqual([true, true, true, 'vzf-story-cite vzf-story-anchor']);
+  });
+
   it('a pointer resting on beat 2’s "east" as beat 2 becomes the active beat: lit once its rows arrive', async () => {
-    const { hover } = await staged({ bothCite: true });
+    const { hover } = await staged({ later: 'east' });
     const second = [...flow().querySelectorAll<HTMLElement>('button[data-ref-saved]')][1]!;
     fireEvent.pointerEnter(second, { pointerType: 'mouse' });
     await toSecondBeat();

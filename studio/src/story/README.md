@@ -36,7 +36,7 @@ interface StoryFigure {
 | `sessionAsStoryFigure.ts` | a session as a `StoryFigure` — the stage's clock (replay, jump, citation moves). No React, no StoryDeck |
 | `StoryStage.tsx` | the join: StoryDeck's lens + that figure + the charts and the strip, drawn once into the figure's element (a portal, so they keep the host's context) |
 | `StoryWords.tsx` | a beat's words in the flow, drawn by the stage when they cite anything: each cited phrase the control its ref is |
-| `cite.tsx` | a citation's controls — the strip's numbered citation (`StoryCite`), the saved selection's toggle (`SavedToggle`) and the words they say |
+| `cite.tsx` | a citation's controls — the strip's numbered citation (`StoryCite`), the saved selection's toggle (`savedToggle`, the props of the same `<button>` a seek is, so a kind change at one place keeps the element and its focus) and the words they say |
 | `StoryPage.tsx` | the one-file page: the stage and the cockpit over one session, with a door between |
 
 ```ts

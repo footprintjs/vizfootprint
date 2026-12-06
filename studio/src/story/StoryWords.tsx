@@ -40,7 +40,7 @@ import type { ReactNode } from 'react';
 import { marksBetween, pieces, useLinkedPhrases, type LinkedPhrase, type PhraseLinking } from 'vizfootprint-ui';
 import { STORY_SLOTS, refName, storyDroppedNote } from 'vizfootprint-ui/story';
 import type { StoryBookmark, StoryDroppedRef, StoryRef, StoryRefAt, StorySection } from 'vizfootprint-ui/story';
-import { PIN_HINT, SavedToggle, goToWords, pressable } from './cite.js';
+import { PIN_HINT, goToWords, pressable, savedToggle } from './cite.js';
 
 export interface StoryWordsProps {
   /** The bookmark the section was built from — its `words`, by slot. */
@@ -119,9 +119,9 @@ function Phrase({ cited, onGoToRef, linked, children }: PhraseProps): JSX.Elemen
     // the tooltip says what the views draw of its rows too, so a sighted reader is told the rows a filter removed
     const title = [`${about}: pointing lights its rows on the charts; ${PIN_HINT}`, linked['aria-description']].filter((w) => w !== undefined).join('; ');
     return (
-      <SavedToggle className="vzf-phrase vzf-story-phrase" title={title} described={title} linked={linked} saved={ref.saved}>
+      <button {...savedToggle({ className: 'vzf-phrase vzf-story-phrase', title, described: title, linked, saved: ref.saved })}>
         {children}
-      </SavedToggle>
+      </button>
     );
   }
   // not linked, or its rows were refused: it lights nothing, so it is words, its tooltip saying why
