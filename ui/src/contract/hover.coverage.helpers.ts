@@ -19,7 +19,7 @@
  * Test-only (`*.coverage.helpers.*` is outside the coverage gate, like the
  * other helpers in this folder).
  */
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
 import { buildDashboard } from 'vizfootprint/agent';
 import { equalWidthBins } from 'vizfootprint/data';
 import { createSessionView, frameFor, layerRowsFor, sessionSource } from '../adapter/index.js';
@@ -79,7 +79,7 @@ export async function viewRows(session: Session): Promise<Readonly<Record<'scatt
   const bars = await idRows(session, 'bars');
   const hist = await idRows(session, 'hist');
   // the edges are the host's, over every row; a row sits in the bin it opens, the last bin closed
-  const edges = equalWidthBins(hist.map((r) => r.row['t'] as number), { buckets: 3 }).bins;
+  const edges = equalWidthBins(hist.map((r) => r.row['t'] as number), { buckets: 3 }).bins.map((bin) => ({ x0: Number(bin.x0), x1: Number(bin.x1) }));
   const inBin = (t: number, i: number): boolean => t >= edges[i]!.x0 && (t < edges[i]!.x1 || (i === edges.length - 1 && t <= edges[i]!.x1));
   return {
     scatter: scatter.map((r) => r.row),
@@ -105,8 +105,8 @@ export async function stackState(session: Session, store: Awaited<ReturnType<typ
 }
 
 /** A callback bundle whose every verb is a spy, with the given `emit`. */
-export function spies(emit: RendererCallbacks['emit'] = vi.fn()): RendererCallbacks & { readonly hover: ReturnType<typeof vi.fn> } {
-  return { emit, hover: vi.fn(), reencodeRequest: vi.fn(), navigate: vi.fn() };
+export function spies(emit: RendererCallbacks['emit'] = vi.fn()): RendererCallbacks & { readonly hover: Mock<RendererCallbacks['hover']>; readonly emit: RendererCallbacks['emit'] } {
+  return { emit, hover: vi.fn<RendererCallbacks['hover']>(), reencodeRequest: vi.fn(), navigate: vi.fn() };
 }
 
 /** Mount a renderer into a fresh element in the document. */
