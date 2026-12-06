@@ -52,8 +52,13 @@ html, body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55
  * The scroll lens: the pinned figure is the main thing on screen. It takes the
  * wider column, fills the viewport's height beside the words, and the words
  * scroll past it. storydeck puts the stage first, so the charts stand left.
+ * Only past phone width: below it storydeck's own one-column rule stands (a
+ * rule here without the query would win over it and keep two columns on a
+ * phone, too narrow for a chart).
  */
-.scrolly { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 2rem; }
+@media (min-width: 821px) {
+  .scrolly { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 2rem; }
+}
 .scrolly-stage { top: 0; min-height: 100vh; justify-content: center; padding: 12px 0; }
 .scrolly-beat p { font-size: 1.02rem; line-height: 1.6; color: var(--fg); }
 

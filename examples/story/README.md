@@ -16,13 +16,13 @@ It lives in `examples/`, beside the other consumer-side examples. It uses only t
 | A first look | bar chart regrouped by branch | volume is even across branches |
 | Only the late loans | filter: days kept 15–61 | 53 of 801 loans kept; 39 went out from Harbor |
 | Tool by tool, branch by branch | bars by tool, grouped by branch; the histogram overlaid by branch | grouped bars and overlaid outlines |
-| The ladders, and one long loan | select the ladders | the timeline's shaded season, an arrow to the 61-day ladder, a text note on the limit |
+| The ladders, and one long loan | select the ladders | the timeline's shaded season, an arrow to the 61-day ladder, a shaded band over the limit |
 | What the record shows | nothing new; the finding | the words cite the select commit, a saved selection and the second bookmark |
 
 The four panels are:
 - a histogram of days kept;
 - a bar chart of loans by tool or branch;
-- every loan by the day it went out, with three chart notes (a shaded region, an arrow with text, and a text note);
+- every loan by the day it went out, with three chart notes: a band over every loan kept past the limit, the shaded season, and an arrow to the longest loan. Each note's words and the arrow stand in empty space, never over a loan; the arrow stops short of its dot. The band reaches past the longest loan, so the plot does too (a note's value joins the axis), and the band labels hang in a row above every loan;
 - a picture panel: a sketch map of the invented town (`sketch.svg`), with its alt text and source.
 
 ## How the words cite
@@ -71,7 +71,8 @@ The build acts the six beats on a session in Node (`author.mjs`). It encodes the
   - the beats, citations and claims;
   - the page itself, opened from its own bytes in jsdom: the front matter, all four panels, each beat's chart state, a citation that seeks, and "explore from here";
   - the linking: each cited phrase is the right control, a saved phrase lights its rows on the bars, the histogram and the points but not the picture, a bar marks the phrases about its rows (`all` or `some`), the filtered-out rows are said, and a commit phrase lights nothing.
+- `story.smoke.test.ts` opens the same page in headless Chromium at 390, 800, 1024 and 1280 px and checks what only a layout shows: no sideways scroll, one column at phone width and two past it, no chart refused, and no note's words, arrowhead or line over a loan's dot. At 390 the timeline's plot is about 100 px wide, so its two band labels meet each other there and the season's label is cut at the plot's edge, with the chart's own warning saying so; they still cover no loan.
 
 ## What it does not cover
 
-The page has not been run in a real browser by this example's test (it was checked by hand in headless Chromium: hovering a phrase lit the marks, hovering a bar marked the phrases, and the console stayed clean). jsdom lays nothing out, so the test gives every element a fixed box. It checks the layout only through the cascade: each chart's box does not flex, and the story lens asks for at least 240 px. The library's chart frame is `flex: 1`; in a panel with no height of its own, that left each chart a sliver. Real sizes, scrolling feel and the dark theme need a browser.
+The linking has not been run in a real browser by this example's tests (it was checked by hand in headless Chromium: hovering a phrase lit the marks, hovering a bar marked the phrases, and the console stayed clean). jsdom lays nothing out, so `story.test.ts` gives every element a fixed box and checks the layout only through the cascade: each chart's box does not flex, and the story lens asks for at least 240 px. The library's chart frame is `flex: 1`; in a panel with no height of its own, that left each chart a sliver. The browser check measures the widths and the notes, not scrolling feel or the dark theme.

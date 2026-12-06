@@ -15,7 +15,7 @@
  * | the page, opened from its own bytes    | —                  | boots with no network: the front matter, six beats, the four panels drawn                                |
  * | each chart's box                       | —                  | does not flex (a sliver in a real browser); the story lens asks ≥ 240 px; every SVG sized, no mark < 0   |
  * | each beat, scrolled to                 | —                  | the charts show that beat's state: rows kept, bars per category or per category and branch               |
- * | the scatter's notes                    | —                  | the region's label and the arrow's words stand on different lines                                        |
+ * | the scatter's notes                    | —                  | the season's label and the arrow's words stand on different lines; that no note covers a loan, and that the page fits a phone, is measured in a real browser (`story.smoke.test.ts`) |
  * | an anchored citation                   | —                  | clicking it seeks to the moment it names and moves the narrative to the beat that tells it              |
  * | explore from here                      | —                  | forks a path of the reader's own and opens the cockpit; the story keeps its six beats                    |
  * | a beat's words                         | plain text         | each cited phrase a control: a saved selection a toggle button, a commit or bookmark a seek button       |
@@ -35,7 +35,7 @@ import { bootStory, type StoryBoot, type StoryPageSession } from 'vizfootprint-u
 import { decodeStoryPayload, readStoryPayloadText, type StoryPayload } from 'vizfootprint-ui/story/payload';
 import { BEATS, SAVED } from './author.mjs';
 import { buildStoryPage, PAGE_CEILING_BYTES } from './build.mjs';
-import { DECLARED, SYNTHETIC_SENTENCE, WHEN_NOTES, storyDef } from './def.mjs';
+import { ARROW_GAP, DECLARED, LONGEST_POINT, SYNTHETIC_SENTENCE, WHEN_NOTES, shortOf, storyDef } from './def.mjs';
 import { LONGEST, dayOfYear, generatedCsv } from './loans.mjs';
 import { openPage, until, type OpenedPage } from './openPage.fixture.js';
 import type { StoryData } from './entry.js';
@@ -77,9 +77,16 @@ describe('the data is example data, generated', () => {
     expect(CSV).toBe(generatedCsv());
   });
 
-  it('the loan the arrow points at is in the data, where the note says', () => {
+  it('the loan the arrow points at is in the data, where the note says; the arrow stops short of it, on the line to it', () => {
     const arrow = WHEN_NOTES.find((n) => n.kind === 'arrow');
-    expect(arrow?.kind === 'arrow' ? arrow.to : null).toEqual({ x: LONGEST.day, y: LONGEST.days });
+    if (arrow?.kind !== 'arrow') throw new Error('no arrow');
+    expect(LONGEST_POINT).toEqual({ x: LONGEST.day, y: LONGEST.days });
+    const [fx, fy, tx, ty] = [arrow.from.x, arrow.from.y, arrow.to.x, arrow.to.y].map(Number) as [number, number, number, number];
+    expect({ x: tx, y: ty }).toEqual(shortOf({ x: fx, y: fy }, LONGEST_POINT, ARROW_GAP));
+    // the tail, the head and the loan stand on one line, the head between the two
+    const [ux, uy, vx, vy] = [tx - fx, ty - fy, LONGEST_POINT.x - fx, LONGEST_POINT.y - fy];
+    expect(Math.abs(ux * vy - uy * vx)).toBeLessThan(1e-9);
+    expect(Math.hypot(ux, uy) / Math.hypot(vx, vy)).toBeCloseTo(1 - ARROW_GAP, 9);
     expect(dayOfYear(LONGEST.out)).toBe(LONGEST.day);
     expect(CSV).toContain(`${LONGEST.id},${LONGEST.tool},${LONGEST.branch},${LONGEST.out},${String(LONGEST.day)},${String(LONGEST.days)}\n`);
   });
@@ -203,7 +210,7 @@ describe('the page, opened from its own bytes with no network', () => {
   it('sets the region\'s label and the arrow\'s words apart: the arrow\'s words start well below the label (at the fixture\'s box)', async () => {
     await goBeat(0);
     const top = (words: string): number => Number([...charts().querySelectorAll('[data-layer="notes"] text')].find((t) => t.textContent === words)?.getAttribute('y'));
-    const label = WHEN_NOTES.find((n) => n.kind === 'region')!;
+    const label = WHEN_NOTES.find((n) => n.kind === 'region' && n.x !== undefined)!; // the season's band
     const arrow = WHEN_NOTES.find((n) => n.kind === 'arrow')!;
     // both hang from their y; more than one line and a half apart, they cannot share a line whatever their width
     expect(top('text' in arrow ? arrow.text : '') - top('label' in label ? label.label : '')).toBeGreaterThan(24);

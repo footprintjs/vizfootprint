@@ -19,6 +19,9 @@
  * | a ref the story dropped | words | words with the sentence why; no control, lights nothing |
  * | no `linking` / rows refused | — | "east" is words, its tooltip naming it (and the session's sentence) |
  * | beat 2, which cites nothing | Markdown | Markdown, unchanged |
+ * | the cursor moves with "east" focused (its rows read again) | the button became a span and back: focus dropped to the page, a Tab walk lost its place | the same button stays focused; while its rows are read it is `aria-disabled` and says so; then it is live again |
+ * | "east" pinned, the cursor moving within its beat | the pin went with the swapped element | it stays pressed, off the charts while the rows are read, pinned again with the new rows |
+ * | "east" pinned, another section becoming the active beat | the pin went (by accident) | the pin is let go (the rule: a pin lasts while its section is the active beat) |
  * | hover, a pin, a seek's pointer | — | no commit |
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -28,16 +31,30 @@ import { buildDashboard } from 'vizfootprint/def';
 import { VizBar, VizScatter, createDashboardHover, createSessionView, hoverPortOn, savedRowsWhen, sessionSource, useDashboardHover, usePhraseLinking, useSessionView, type DashboardHover, type SavedRowsSource } from 'vizfootprint-ui';
 import { toStory, type StoryPost } from 'vizfootprint-ui/story';
 import { polyfillPointerEvent } from '../../../ui/src/contract/pointerEvent.coverage.helpers.js';
+import { READING } from './cite.js';
 import { StoryStage } from './StoryStage.js';
 
 polyfillPointerEvent();
 
-(globalThis as Record<string, unknown>)['IntersectionObserver'] = class {
+/** The scroll lens's observer, held so a test can make a beat the active one. */
+class FakeIO {
+  static all: FakeIO[] = [];
+  els: Element[] = [];
+  constructor(readonly cb: (entries: { isIntersecting: boolean; target: Element }[]) => void) {
+    FakeIO.all.push(this);
+  }
+  observe(el: Element): void {
+    this.els.push(el);
+  }
+  unobserve(): void {}
+  disconnect(): void {}
+}
+(globalThis as Record<string, unknown>)['IntersectionObserver'] = FakeIO;
+(globalThis as Record<string, unknown>)['ResizeObserver'] = class {
   observe(): void {}
   unobserve(): void {}
   disconnect(): void {}
 };
-(globalThis as Record<string, unknown>)['ResizeObserver'] = (globalThis as Record<string, unknown>)['IntersectionObserver'];
 afterEach(cleanup);
 
 const ROWS = [
@@ -124,15 +141,46 @@ const EAST = { table: 'd', ids: ['r1', 'r2', 'r3'] };
 const ABOUT = 'the saved selection "east": pointing lights its rows on the charts; press to keep its rows lit, press again or Escape to let go';
 const DRAWN = 'lit on 1 of 2 views; on "scatter" all 3 rows are filtered out';
 
-async function staged(options: { readonly linked?: boolean; readonly source?: SavedRowsSource; readonly post?: (s: Story) => StoryPost } = {}) {
+async function staged(options: { readonly linked?: boolean; readonly source?: SavedRowsSource | ((s: Story) => SavedRowsSource); readonly post?: (s: Story) => StoryPost } = {}) {
   const s = await story();
   const hover = createDashboardHover();
   const seeks: string[] = [];
-  render(<Stage s={s} hover={hover} linked={options.linked ?? true} seeks={seeks} {...(options.source === undefined ? {} : { source: options.source })} {...(options.post === undefined ? {} : { post: options.post(s) })} />);
+  const source = typeof options.source === 'function' ? options.source(s) : options.source;
+  render(<Stage s={s} hover={hover} linked={options.linked ?? true} seeks={seeks} {...(source === undefined ? {} : { source })} {...(options.post === undefined ? {} : { post: options.post(s) })} />);
   await settle();
   await settle();
   return { s, hover, seeks };
 }
+
+/** The session's own rows, held back while `hold()` is on, so the moment they are read again can be looked at. */
+function gate() {
+  let held: (() => void)[] | null = null;
+  return {
+    source: (s: Story): SavedRowsSource => ({
+      savedRows: async (id) => {
+        if (held !== null) await new Promise<void>((r) => held!.push(r));
+        return (s.session as SavedRowsSource).savedRows(id);
+      },
+    }),
+    hold: (): void => {
+      held = [];
+    },
+    release: async (): Promise<void> => {
+      const waiting = held!;
+      held = null;
+      for (const r of waiting) r();
+      await settle();
+      await settle();
+    },
+  };
+}
+
+/** Make the second beat (the second section) the active one, as scrolling there does. */
+const toSecondBeat = async (): Promise<void> => {
+  const io = FakeIO.all[FakeIO.all.length - 1]!;
+  await act(async () => io.cb([{ isIntersecting: true, target: io.els[1]! }]));
+  await settle();
+};
 
 describe('a beat’s words in the flow: their citations are controls, linked to the stage’s charts', () => {
   it('the words that cite are drawn by the stage, once, with the bold kept; the steps stay Markdown; a beat that cites nothing stays Markdown', async () => {
@@ -219,6 +267,35 @@ describe('a beat’s words in the flow: their citations are controls, linked to 
     const refusing: SavedRowsSource = { savedRows: async (savedId) => ({ ok: false, savedId, reason: 'not-held', rejected: 'no saved selection "east" is held' }) };
     await staged({ source: refusing });
     expect([east().tagName, east().getAttribute('title')]).toEqual(['SPAN', 'the saved selection "east"; pointing lights nothing: no saved selection "east" is held']);
+  });
+
+  it('the cursor moving with "east" focused keeps the same button focused; while its rows are read it is aria-disabled and says so', async () => {
+    const rows = gate();
+    await staged({ source: rows.source });
+    const el = east();
+    el.focus();
+    rows.hold();
+    await toSecondBeat();
+    expect([east() === el, el.isConnected, document.activeElement === el, el.tagName, el.getAttribute('aria-disabled'), el.getAttribute('title'), el.getAttribute('aria-description')]).toEqual([true, true, true, 'BUTTON', 'true', `${ABOUT}; ${READING}`, `${ABOUT}; ${READING}`]);
+    fireEvent.pointerEnter(el);
+    expect(barLooks()).toEqual(['-', '-', '-']); // nothing lit while the rows are read: the old ones are not this moment's
+    fireEvent.pointerLeave(el);
+    await rows.release();
+    expect([east() === el, document.activeElement === el, el.getAttribute('aria-disabled')]).toEqual([true, true, null]);
+  });
+
+  it('a pin stays while the cursor moves within its beat — off the charts while the rows are read — and is let go when another section becomes the active beat', async () => {
+    const rows = gate();
+    const { s, hover } = await staged({ source: rows.source });
+    const el = east();
+    fireEvent.click(el);
+    rows.hold();
+    await act(async () => void (await s.view.seek(s.picked))); // the cursor moves; the active beat stays
+    expect([east() === el, el.getAttribute('aria-pressed'), el.getAttribute('aria-disabled'), hover.get()]).toEqual([true, 'true', 'true', null]);
+    await rows.release();
+    expect([east() === el, el.getAttribute('aria-pressed'), hover.get()]).toEqual([true, 'true', EAST]);
+    await toSecondBeat();
+    expect([east() === el, el.getAttribute('aria-pressed'), hover.get()]).toEqual([true, 'false', null]);
   });
 
   it('hovering, pinning and pointing at a seek on the stage land no commit', async () => {

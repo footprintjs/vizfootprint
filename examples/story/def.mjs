@@ -36,22 +36,53 @@ export const SYNTHETIC_SENTENCE = 'Example data, generated: every loan on this p
 /** The picture's words — required by the def door, and printed under the panel. */
 export const SKETCH = {
   alt: 'A sketch map of an invented town: the North and Hill branches inland, joined by two roads to the Harbor branch by the water.',
-  source: 'Drawn by hand for this example (examples/story/sketch.svg); an invented town, not a map of a real place.',
+  source: 'Made for this example as hand-written SVG; an invented town, not a map of a real place.',
 };
+
+/** The point the ladder's arrow points at: the longest loan. */
+export const LONGEST_POINT = { x: LONGEST.day, y: LONGEST.days };
+/** The share of the ladder's arrow left out at its head, so the head stops short of the loan's dot instead of landing on it. */
+export const ARROW_GAP = 0.2;
+
+/**
+ * A point `share` of the way back from `to` towards `from`: where an arrow from
+ * `from` that points at `to` stops.
+ *
+ * @param {{ x: number, y: number }} from
+ * @param {{ x: number, y: number }} to
+ * @param {number} share
+ */
+export const shortOf = (from, to, share) => ({ x: to.x + (from.x - to.x) * share, y: to.y + (from.y - to.y) * share });
+
+const LADDER_TAIL = { x: 320, y: 54 };
+/** The top of the late band: above the longest loan, so the plot reaches it and leaves a row for the labels above every loan. */
+export const LATE_TOP = 75;
 
 /**
  * The notes on the `when` chart, in the chart's own data values: the day of
- * 2025 a loan went out on x (1 January = 1), the days it was kept on y. Declared, so no act writes them and every beat
- * shows them; the words of the beats say when to look. The arrow's tail stands
- * well below the top, so its words (which hang below a tail when the arrow
- * points up) never share a line with the region's label at the band's top.
+ * 2025 a loan went out on x (1 January = 1), the days it was kept on y.
+ * Declared, so no act writes them and every beat shows them; the words of the
+ * beats say when to look.
+ *
+ * Every word and arrowhead stands in EMPTY space, never over a loan (the
+ * real-browser check, `story.smoke.test.ts`, measures it at the page's
+ * widths). The loans leave room: none above 25 days went out before day 160
+ * or after day 260, and only the ladder was kept past 41. So:
+ *  - the LATE band shades every loan kept past the limit, from the limit to
+ *    {@link LATE_TOP}; a note's value joins the axis (the Vega-Lite `datum`
+ *    rule), so the plot reaches past the ladder and the band labels hang in a
+ *    row of their own above every loan — this one at the top left, where no
+ *    loan stands;
+ *  - the SEASON band's label hangs at the top of its band, in that same row;
+ *  - the LADDER's arrow starts in the empty right, below that row, its words
+ *    under its tail, and stops short of the ladder's dot ({@link ARROW_GAP}).
  *
  * @type {readonly NoteDecl[]}
  */
 export const WHEN_NOTES = [
+  { kind: 'region', y: [LIMIT_DAYS, LATE_TOP], label: `over ${String(LIMIT_DAYS)} days` },
   { kind: 'region', x: [dayOfYear(SEASON.from), dayOfYear(SEASON.to)], label: 'mid-June to August' },
-  { kind: 'arrow', from: { x: 300, y: 36 }, to: { x: LONGEST.day, y: LONGEST.days }, text: `one ladder, ${String(LONGEST.days)} days` },
-  { kind: 'text', at: { x: 4, y: LIMIT_DAYS }, text: `the ${String(LIMIT_DAYS)}-day limit` },
+  { kind: 'arrow', from: LADDER_TAIL, to: shortOf(LADDER_TAIL, LONGEST_POINT, ARROW_GAP), text: `one ladder, ${String(LONGEST.days)} days` },
 ];
 
 /**

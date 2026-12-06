@@ -14,7 +14,10 @@
  * | pressing another phrase while one is pinned | — | the pin moves to it |
  * | another text pins (a second strip on the same dashboard) | — | this phrase's `aria-pressed` turns false; its later undraw or unmount leaves the other's pin alone |
  * | the pinned phrase's rows change | — | the new rows stay lit |
- * | the pinned phrase stops being drawn (its rows not read) | — | lets go |
+ * | the pinned phrase's rows are read again (the cursor moved) | the phrase was not drawn and the pin went | the same button stays, `aria-pressed` true, no press; the pin is off the charts (nothing stale lit) and comes back with the new rows |
+ * | another text pins while this one's rows are read | — | the other's pin stands; the new rows do not take it back |
+ * | the pinned phrase stops being drawn | — | lets go |
+ * | the host's moment moves on (`letGoWhen` changes) | — | lets go; unchanged, the pin stays |
  * | the text unmounts while pinned | — | lets go |
  * | a phrase the session refused, or no linking | — | no pin |
  */
@@ -32,17 +35,17 @@ const ok = (savedId: string, rowIds: string[]): SavedRowsResult => ({ ok: true, 
 const on = (ids: string[]) => ({ table: 'd', ids });
 
 /** Buttons for each cited id, wearing the voice's handlers and the pin, as the story strip's citations do. */
-function Cites({ hover, rows, ids, linked = true }: { readonly hover: DashboardHover; readonly rows: Readonly<Record<string, SavedRowsResult>>; readonly ids: readonly string[]; readonly linked?: boolean }): JSX.Element {
+function Cites({ hover, rows, ids, linked = true, moment }: { readonly hover: DashboardHover; readonly rows: Readonly<Record<string, SavedRowsResult>>; readonly ids: readonly string[]; readonly linked?: boolean; readonly moment?: string }): JSX.Element {
   const keys = useDashboardHover(hover);
   const pinned = useDashboardPin(hover);
   const linking: PhraseLinking | undefined = linked ? { hover: keys, setHover: hover.set, pinned, setPin: hover.pin, rowsOf: (id) => rows[id] } : undefined;
-  const phrase = useLinkedPhrases(linking);
+  const phrase = useLinkedPhrases(linking, { letGoWhen: moment });
   return (
     <>
       {ids.map((id, i) => {
         const p = phrase(String(i), id);
         return (
-          <button key={id} type="button" data-id={id} data-pin={p?.pin === undefined ? 'none' : 'pin'} {...p?.handlers} onClick={p?.pin?.onClick} onKeyDown={p?.pin?.onKeyDown} aria-pressed={p?.pin?.['aria-pressed']}>
+          <button key={id} type="button" data-id={id} data-pin={p?.pin === undefined ? 'none' : 'pin'} data-reading={p?.reading} {...p?.handlers} onClick={p?.pin?.onClick} onKeyDown={p?.pin?.onKeyDown} aria-pressed={p?.pin?.['aria-pressed']}>
             {id}
           </button>
         );
@@ -132,9 +135,57 @@ describe('a press pins the lighting', () => {
     expect(hover.get()).toEqual(on(['r3']));
     view.rerender(<Cites hover={hover} rows={{ p1: ok('p1', ['r3']) }} ids={['p1']} />);
     expect(hover.get()).toEqual(on(['r3']));
-    view.rerender(<Cites hover={hover} rows={{}} ids={['p1']} />);
+    view.rerender(<Cites hover={hover} rows={{ p1: ok('p1', ['r3']) }} ids={[]} />);
     expect(hover.get()).toBeNull();
-    expect(cite(view.container, 'p1').hasAttribute('aria-pressed')).toBe(false);
+  });
+
+  it('the pinned phrase’s rows read again: the same button stays pressed with no press, nothing stale is lit, the new rows are pinned when they arrive', () => {
+    const hover = createDashboardHover();
+    const view = render(<Cites hover={hover} rows={ROWS} ids={['p1', 'p2']} />);
+    const p1 = cite(view.container, 'p1');
+    fireEvent.click(p1);
+    view.rerender(<Cites hover={hover} rows={{}} ids={['p1', 'p2']} />);
+    expect([cite(view.container, 'p1') === p1, p1.dataset.reading, p1.getAttribute('aria-pressed'), cite(view.container, 'p2').getAttribute('aria-pressed'), hover.get()]).toEqual([true, 'true', 'true', 'false', null]);
+    fireEvent.click(p1);
+    fireEvent.keyDown(p1, { key: 'Escape' });
+    expect([p1.getAttribute('aria-pressed'), hover.get()]).toEqual(['true', null]);
+    view.rerender(<Cites hover={hover} rows={{ p1: ok('p1', ['r5']) }} ids={['p1', 'p2']} />);
+    expect([p1.dataset.reading, p1.getAttribute('aria-pressed'), hover.get()]).toEqual([undefined, 'true', on(['r5'])]);
+  });
+
+  it('another text pinning while this one’s rows are read keeps the other’s pin', () => {
+    const hover = createDashboardHover();
+    const a = render(<Cites hover={hover} rows={ROWS} ids={['p1']} />);
+    const b = render(<Cites hover={hover} rows={ROWS} ids={['p2']} />);
+    fireEvent.click(cite(a.container, 'p1'));
+    a.rerender(<Cites hover={hover} rows={{}} ids={['p1']} />);
+    fireEvent.click(cite(b.container, 'p2'));
+    a.rerender(<Cites hover={hover} rows={ROWS} ids={['p1']} />);
+    expect([hover.get(), cite(a.container, 'p1').getAttribute('aria-pressed')]).toEqual([on(['r4']), 'false']);
+  });
+
+  it('a press on another phrase of the same text while one’s rows are read moves the pin there', () => {
+    const hover = createDashboardHover();
+    const view = render(<Cites hover={hover} rows={ROWS} ids={['p1', 'p2']} />);
+    fireEvent.click(cite(view.container, 'p1'));
+    view.rerender(<Cites hover={hover} rows={{ p2: ROWS.p2 }} ids={['p1', 'p2']} />);
+    fireEvent.click(cite(view.container, 'p2'));
+    view.rerender(<Cites hover={hover} rows={ROWS} ids={['p1', 'p2']} />);
+    expect([hover.get(), cite(view.container, 'p1').getAttribute('aria-pressed'), cite(view.container, 'p2').getAttribute('aria-pressed')]).toEqual([on(['r4']), 'false', 'true']);
+  });
+
+  it('the host’s moment moving on lets the pin go; staying keeps it; a moment change with nothing pinned, or another text’s pin, changes nothing', () => {
+    const hover = createDashboardHover();
+    const view = render(<Cites hover={hover} rows={ROWS} ids={['p1']} moment="a" />);
+    fireEvent.click(cite(view.container, 'p1'));
+    view.rerender(<Cites hover={hover} rows={ROWS} ids={['p1']} moment="a" />);
+    expect(hover.get()).toEqual(on(['r1', 'r2']));
+    view.rerender(<Cites hover={hover} rows={ROWS} ids={['p1']} moment="b" />);
+    expect([hover.get(), cite(view.container, 'p1').getAttribute('aria-pressed')]).toEqual([null, 'false']);
+    const other = render(<Cites hover={hover} rows={ROWS} ids={['p2']} />);
+    fireEvent.click(cite(other.container, 'p2'));
+    view.rerender(<Cites hover={hover} rows={ROWS} ids={['p1']} moment="c" />);
+    expect(hover.get()).toEqual(on(['r4']));
   });
 
   it('the text unmounting while pinned lets go; unmounting unpinned leaves the hover alone', () => {

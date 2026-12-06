@@ -50,21 +50,31 @@ interface SavedToggleProps {
   readonly children: ReactNode;
 }
 
-/** A linked saved selection: the toggle button that lights its rows while pointed at or focused, and pins them when pressed. */
+/** What a citation whose rows are being read again says: it stays the same button, disabled, lighting nothing. */
+export const READING = 'its rows are being read for this moment: it lights nothing and a press does nothing until they are';
+
+/**
+ * A linked saved selection: the toggle button that lights its rows while
+ * pointed at or focused, and pins them when pressed. While its rows are read
+ * again (the cursor moved) it is the SAME button, `aria-disabled` and saying
+ * so — focus stays on it, and a pin on it stays its own (`aria-pressed`).
+ */
 export function SavedToggle({ className, title, described, linked, saved, children }: SavedToggleProps): JSX.Element {
   const { pin } = linked;
+  const reading = linked.reading === true;
   return (
     <button
       type="button"
       className={className}
       data-ref-saved={saved}
-      title={title}
+      title={reading ? `${title}; ${READING}` : title}
       {...linked.handlers}
       onClick={pin.onClick}
       onKeyDown={pin.onKeyDown}
       aria-pressed={pin['aria-pressed']}
+      aria-disabled={reading ? true : undefined}
       data-hovered={linked['data-hovered']}
-      aria-description={described}
+      aria-description={reading ? `${described}; ${READING}` : described}
     >
       {children}
     </button>

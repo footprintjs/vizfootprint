@@ -140,8 +140,17 @@ Each cited phrase is the control its ref is, the same as in the strip (`cite.tsx
 The words are one text, so one hover voice, apart from the strip's. `**bold**` and `` `code` `` keep
 their marks, cut as `ProseText` cuts them (`marksBetween`). The words are drawn into an element the
 section's body carries ahead of its steps (`data-vzf="story-words"`), through a portal, so they keep
-the host's context. A pin on a phrase stays until it is pressed again or Escape, as long as its words
-are on the page — in the flow they always are.
+the host's context.
+
+**A pin is released when its section stops being the active beat.** Until then it stays until it is
+pressed again or Escape; scrolling within the same section's beat keeps it, and scrolling to another
+section's beat lets it go — the strip's pins and the words' pins alike.
+
+**Every cursor move reads a saved phrase's rows again.** While the session answers (a moment), the
+phrase stays the same button: `aria-disabled`, lighting nothing, its tooltip and `aria-description`
+saying its rows are being read. So focus never drops to the page and a Tab walk keeps its place. A pin
+on it is taken off the charts for that moment rather than showing the rows of the moment the reader
+left as current, and `aria-pressed` stays true; the new rows are pinned when they arrive.
 
 ## The citation strip
 
@@ -159,7 +168,7 @@ And what the story could not honour at all joins the same strip as one quiet lin
 (`storyDroppedNote`, on `vizfootprint-ui/story`), naming what was cited and stopping: no link, no
 repair, because this post declined to vouch for that citation and a link would hand it back.
 
-**A citation of a saved selection is linked to the charts, when the page links it** (`linking`, `vizfootprint-ui` · `usePhraseLinking`). It still sends nobody anywhere — a press is not a seek, because a picture stands at no moment — but once linked it is a TOGGLE BUTTON (WAI-ARIA button pattern, `aria-pressed`): pointing at it or focusing it lights the rows the picture holds on the stage's charts, through the same dashboard hover the charts are drawn under; and the charts pointing at any of those rows mark it, solid for all and dashed for some, with the words in its `aria-description`, which reads its visible tooltip first, so the title is never hidden. A PRESS PINS the lighting (`LinkedPhrase.pin`): a tap on touch, where hover cannot happen, or Enter / Space on the keyboard keeps the rows lit, beneath any hover: a chart mark entered over a pin shows its own rows while it lasts, and when it ends the pinned rows return. Pressing again, Escape, a seek (the citation no longer drawn) or the page unmounting lets go, and `aria-pressed` is read from the dashboard's pin, so it never says pressed with nothing lit. A touch tap never hovers. A citation whose rows the session refused lights nothing, so it stays the name, no button, its tooltip adding the session's sentence. Hover and a pin are not gestures the read-only guard swallows: they record nothing. `StoryPage` holds the page's one hover, hands it to both lenses on `StoryLens.hover` (with `savedRows`, when its session reads them) and links the strip and the beat's words.
+**A citation of a saved selection is linked to the charts, when the page links it** (`linking`, `vizfootprint-ui` · `usePhraseLinking`). It still sends nobody anywhere — a press is not a seek, because a picture stands at no moment — but once linked it is a TOGGLE BUTTON (WAI-ARIA button pattern, `aria-pressed`): pointing at it or focusing it lights the rows the picture holds on the stage's charts, through the same dashboard hover the charts are drawn under; and the charts pointing at any of those rows mark it, solid for all and dashed for some, with the words in its `aria-description`, which reads its visible tooltip first, so the title is never hidden. A PRESS PINS the lighting (`LinkedPhrase.pin`): a tap on touch, where hover cannot happen, or Enter / Space on the keyboard keeps the rows lit, beneath any hover: a chart mark entered over a pin shows its own rows while it lasts, and when it ends the pinned rows return. Pressing again, Escape, another section becoming the active beat, a seek (the citation no longer drawn) or the page unmounting lets go, and `aria-pressed` is read from the dashboard's pin, so it never says pressed with nothing lit. A touch tap never hovers. A citation whose rows the session refused lights nothing, so it stays the name, no button, its tooltip adding the session's sentence. Hover and a pin are not gestures the read-only guard swallows: they record nothing. `StoryPage` holds the page's one hover, hands it to both lenses on `StoryLens.hover` (with `savedRows`, when its session reads them) and links the strip and the beat's words.
 
 A beat that cites nothing shows nothing under the figure. The strip is the honesty made visible —
 what these words rest on, and what they could not — and where there is none to show, it is empty.

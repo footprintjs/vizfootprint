@@ -33,7 +33,17 @@
  * no longer drawn (a seek), or the text unmounting; one whose rows change keeps
  * the new rows lit. `aria-pressed` is read from the dashboard's pin, so it is
  * true exactly while this phrase's rows are pinned — another text pinning
- * makes it false. Still never recorded.
+ * makes it false. Still never recorded. A host whose texts stand for a moment
+ * (a story's beat) may say when a pin must go with `letGoWhen`: when that value
+ * changes, the text lets its pin go.
+ *
+ * WHILE ITS ROWS ARE READ AGAIN (the cursor moved, so the session is asked
+ * again) a phrase is still drawn: it answers `reading`, with no press, and it
+ * lights nothing — the rows of the moment left are not the rows of this one,
+ * so they are never shown as current. A host keeps the same element on screen
+ * (focus stays where it was). A pin on it is taken off the charts for the read
+ * but stays this phrase's (`aria-pressed` stays true): when the new rows
+ * arrive they are pinned in its place. Another text pinning meanwhile wins.
  */
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { hoverAttrs, hoverPort, markHover, rowsOn, useHoverVoice } from '../charts/hover/index.js';
@@ -48,7 +58,18 @@ export interface LinkedPhrase {
   readonly 'aria-description'?: string;
   /** The press that pins its rows lit, for a button whose press does nothing else (absent when it lights nothing). */
   readonly pin?: PhrasePin;
+  /** Its rows are being read again: it lights nothing and a press does nothing until they arrive (`pin.aria-pressed` still tells the truth). */
+  readonly reading?: true;
 }
+
+/** What a host may say about one text's pin. */
+export interface LinkedPhrasesOptions {
+  /** When this value changes, the text lets its pin go — a story's active beat: a pin lasts while the reader stays on the beat. */
+  readonly letGoWhen?: unknown;
+}
+
+/** A press that does nothing: the rows it would pin are being read. */
+const NOTHING = (): void => {};
 
 /** A toggle button's half of the pin (WAI-ARIA button pattern, `aria-pressed`): press toggles, Escape lets go. */
 export interface PhrasePin {
@@ -62,15 +83,18 @@ interface Mine {
   readonly key: string;
   rows: TableHover;
   readonly setPin: PhraseLinking['setPin'];
+  /** Its rows are being read again: the pin is off the charts until they arrive. */
+  waiting?: true;
 }
 
 /**
  * The text's voice: call once per render, before its phrases are drawn. Each
  * phrase is then asked by its key and the saved-selection id it cites; a
- * commit or bookmark phrase, one whose rows are not read yet, or a text with
- * no linking, answers `undefined` — its markup is the one it always had.
+ * commit or bookmark phrase, or a text with no linking, answers `undefined` —
+ * its markup is the one it always had; one whose rows are being read answers
+ * `reading`.
  */
-export function useLinkedPhrases(linking: PhraseLinking | undefined): (key: string, savedId: string | undefined) => LinkedPhrase | undefined {
+export function useLinkedPhrases(linking: PhraseLinking | undefined, options: LinkedPhrasesOptions = {}): (key: string, savedId: string | undefined) => LinkedPhrase | undefined {
   // the rows each phrase drawn THIS render stands for, by the ids its mark speaks: the voice says one held
   // mark's ids, and every mark it can hold was drawn this render, so the lookup always answers
   const spoken = useRef(new Map<string, TableHover>());
@@ -78,6 +102,9 @@ export function useLinkedPhrases(linking: PhraseLinking | undefined): (key: stri
   // the phrases drawn this render, by key → their rows: a pinned phrase is re-read against it after the render
   const drawn = useRef(new Map<string, TableHover>());
   drawn.current = new Map();
+  // the phrases drawn this render whose rows are being read again: still on the page, so a pin on one stands
+  const waiting = useRef(new Set<string>());
+  waiting.current = new Set();
   // this text's own identity on the dashboard's pin, and what it pinned (the pin itself lives on the dashboard)
   const owner = useRef({});
   const mine = useRef<Mine | null>(null);
@@ -87,19 +114,36 @@ export function useLinkedPhrases(linking: PhraseLinking | undefined): (key: stri
   useLayoutEffect(() => {
     const was = mine.current;
     if (was === null) return;
-    // another text pinned since, or the pin was let go: nothing of ours stands
-    if (latest.current !== undefined && !ours(latest.current.pinned)) {
+    // another text pinned since, or the pin was let go: nothing of ours stands (while ours waits, the pin is off by our own hand)
+    const pinned = latest.current?.pinned;
+    if (latest.current !== undefined && !ours(pinned) && !(was.waiting === true && pinned === null)) {
       mine.current = null;
       return;
     }
     const now = drawn.current.get(was.key);
     if (now === undefined) {
-      mine.current = null;
-      was.setPin(null);
-    } else if (JSON.stringify(now) !== JSON.stringify(was.rows)) {
+      if (!waiting.current.has(was.key)) {
+        mine.current = null;
+        was.setPin(null);
+      } else if (was.waiting === undefined) {
+        // drawn, its rows being read: off the charts until they arrive, still this phrase's
+        was.waiting = true;
+        was.setPin(null);
+      }
+    } else if (was.waiting === true || JSON.stringify(now) !== JSON.stringify(was.rows)) {
+      delete was.waiting;
       was.rows = now;
       was.setPin({ owner: owner.current, key: was.key, rows: now });
     }
+  });
+  // the host's moment moved on (`letGoWhen`): let the pin go
+  const moment = useRef(options.letGoWhen);
+  useLayoutEffect(() => {
+    if (Object.is(moment.current, options.letGoWhen)) return;
+    moment.current = options.letGoWhen;
+    const was = mine.current;
+    mine.current = null;
+    if (was !== null && (latest.current === undefined || ours(latest.current.pinned))) was.setPin(null);
   });
   useEffect(
     () => () => {
@@ -117,13 +161,18 @@ export function useLinkedPhrases(linking: PhraseLinking | undefined): (key: stri
   return (key, savedId) => {
     if (linking === undefined) return undefined;
     const rows = phraseRows(savedId, savedId === undefined ? undefined : linking.rowsOf(savedId));
-    if (rows.kind === 'seek' || rows.kind === 'reading') return undefined;
+    if (rows.kind === 'seek') return undefined;
+    if (rows.kind === 'reading') {
+      waiting.current.add(key);
+      return { handlers: {}, reading: true, pin: { 'aria-pressed': mine.current?.key === key, onClick: NOTHING, onKeyDown: NOTHING } };
+    }
     if (rows.kind === 'refused') return { handlers: {}, 'aria-description': rows.said };
     spoken.current.set(keyOf(rows.rows.ids), rows.rows);
     drawn.current.set(key, rows.rows);
     const h = markHover(look, rowsOn(rows.rows, hover?.table)?.ids ?? []);
     const said = [rows.said, pointedWords(h)].filter((w) => w !== undefined).join('; ');
-    const pressed = ours(linking.pinned) && linking.pinned!.key === key;
+    // pinned on the dashboard by this phrase, or this phrase's pin waiting for these rows (pinned again just after this render)
+    const pressed = (ours(linking.pinned) && linking.pinned!.key === key) || (mine.current?.waiting === true && mine.current.key === key);
     const letGo = (): void => {
       mine.current = null;
       linking.setPin(null);

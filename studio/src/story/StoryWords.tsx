@@ -19,6 +19,13 @@
  *  - a phrase whose ref the story DROPPED, or a saved selection whose rows were
  *    refused, stays words, with a tooltip saying why, and lights nothing.
  *
+ * Every cursor move asks the session for a saved phrase's rows again. While it
+ * answers, the phrase stays the SAME button — `aria-disabled`, lighting
+ * nothing and saying so (`./cite.tsx` · `READING`) — so focus never drops and a
+ * Tab walk keeps its place. A PIN lasts while its section is the active beat
+ * (`activeSection`): staying on it keeps the pin (re-pinned to the new rows
+ * when they arrive); scrolling to another section's beat lets it go.
+ *
  * The words are one TEXT, so one hover voice (`useLinkedPhrases`), separate
  * from the strip's. Marks are cut the way `ProseText` cuts them (`marksBetween`:
  * `**bold**` and `` `code` `` against the whole text's map), so a span inside a
@@ -39,13 +46,16 @@ export interface StoryWordsProps {
   readonly onGoToRef: (ref: StoryRef, at: StoryRefAt) => void;
   /** The page's linking of saved selections to the charts. Absent = a saved phrase is words only. */
   readonly linking: PhraseLinking | undefined;
+  /** The key of the section that is the active beat: a pin on a phrase is let go when it changes. */
+  readonly activeSection: string | undefined;
 }
 
 /** One ref of a slot's words: landed on the spine, or dropped with its reason. */
 type Cited = { readonly landed: StoryRef } | { readonly dropped: StoryDroppedRef };
 
-export function StoryWords({ bookmark, section, onGoToRef, linking }: StoryWordsProps): JSX.Element {
-  const linked = useLinkedPhrases(linking); // the beat's words are one text: one hover voice for its phrases
+export function StoryWords({ bookmark, section, onGoToRef, linking, activeSection }: StoryWordsProps): JSX.Element {
+  // the beat's words are one text: one hover voice for its phrases; a pin lasts while the active beat's section stays the same
+  const linked = useLinkedPhrases(linking, { letGoWhen: activeSection });
   return (
     <div className="vzf-story-words-drawn" data-vzf="story-words-drawn">
       {STORY_SLOTS.map((slot) => {

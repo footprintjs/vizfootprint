@@ -181,7 +181,7 @@ export function StoryStage({ post, session, children, dwellMs = DEFAULT_DWELL_MS
         const told = post.sections[at];
         /* v8 ignore next -- a host exists only for a section this post tells, with the bookmark it was built from */
         if (words === undefined || told === undefined) return null;
-        return createPortal(<StoryWords bookmark={words} section={told} onGoToRef={goToRef} linking={linking} />, el, key);
+        return createPortal(<StoryWords bookmark={words} section={told} onGoToRef={goToRef} linking={linking} activeSection={now.beat?.sectionKey} />, el, key);
       })}
       {host === null
         ? null
@@ -232,7 +232,8 @@ interface StageBeatProps {
  * all of this: the figure hands it back as the seek's answer.)
  */
 function StageBeat({ beat, section, door, said, onGoToRef, linking, children }: StageBeatProps): JSX.Element {
-  const linked = useLinkedPhrases(linking); // the strip is one text: one hover voice for its citations
+  // the strip is one text: one hover voice for its citations; a pin lasts while its section is the active beat
+  const linked = useLinkedPhrases(linking, { letGoWhen: beat?.sectionKey });
   const pause = (e: ReactPointerEvent | ReactMouseEvent): void => {
     e.preventDefault();
     e.stopPropagation();
