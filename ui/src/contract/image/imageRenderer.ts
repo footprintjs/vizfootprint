@@ -1,0 +1,165 @@
+/**
+ * THE PICTURE PANEL — a whole-chart renderer on the existing contract
+ * (`Renderer.mount(el, handshake)` → `{ hello, update, unmount }`) that draws
+ * one declared resource as an image. Framework-free: plain DOM, no React.
+ *
+ * - The bytes come from the handshake (`HostHandshake.resources`, protocol
+ *   1.10), the declaration from the factory option. What it may draw is decided
+ *   once at mount (`./plan.ts`); every way it cannot is said in words in the
+ *   panel, never left blank.
+ * - The image is an `<img>` whose `src` is an object URL (`blob:`) made from the
+ *   bytes with the declared media type — an SVG too. An SVG drawn by `<img>`
+ *   runs no script and loads nothing, and it is never put into the page as
+ *   markup. The URL is made once per mount and revoked when the browser fails
+ *   to decode it and at unmount, so no URL outlives its panel.
+ * - It fits the box the host gives: the figure is exactly `RenderState.size`,
+ *   and the image takes what the caption leaves, with `object-fit: contain` — the
+ *   whole picture, its proportions kept, never larger than the box.
+ * - It speaks no act. Its capabilities are all false and it emits nothing; it
+ *   takes `RenderState.hover` and the selection and draws neither.
+ */
+import type { PictureDecl } from 'vizfootprint/def';
+import { RENDERER_PROTOCOL_VERSION, type RendererCapabilities, type Renderer, type RenderResource } from '../types.js';
+import { movedWords, provenanceWords } from './caption.js';
+import { planPicture, undecodedWords } from './plan.js';
+
+export interface ImageRendererOptions {
+  /** The view's picture as the definition declares it, for example `dashboard.def.pictures?.find((p) => p.viewId === 'cell')`. */
+  readonly picture: PictureDecl;
+  /**
+   * The version of the resource the dashboard holds NOW, for example
+   * `() => dashboard.resources.micrograph?.version`. Asked at every update: when
+   * it differs from the version this mount drew, the panel says the resource
+   * has moved since. Absent, or answering `undefined`, the panel says nothing
+   * about movement, because nothing was reported.
+   */
+  readonly heldVersion?: () => string | undefined;
+}
+
+/** A picture selects nothing, brushes nothing and moves no camera — every flag false, no emission kind. */
+const CAPABILITIES: RendererCapabilities = {
+  canBrush: false,
+  canPointSelect: false,
+  canHighlight: false,
+  canReencode: false,
+  canPanZoom: false,
+  emissionKinds: [],
+};
+
+const NO_OBJECT_URL = 'this environment cannot make an object URL (URL.createObjectURL), so the picture cannot be drawn here — show this view in a browser';
+
+export function imageRenderer(options: ImageRendererOptions): Renderer {
+  return {
+    mount(el, handshake) {
+      const plan = planPicture(options.picture, handshake);
+      const picture = plan.picture;
+      const resource: RenderResource | undefined = plan.resource;
+      const doc = el.ownerDocument;
+      const root = doc.createElement('div');
+      root.className = 'vzf vzf-picture';
+      root.dataset.vzf = 'picture';
+      Object.assign(root.style, { boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden' });
+      el.replaceChildren(root);
+
+      let refusals: readonly string[] = plan.drawable ? [] : plan.sentences;
+      let url: string | undefined;
+      if (plan.drawable) {
+        if (typeof URL.createObjectURL !== 'function') refusals = [NO_OBJECT_URL];
+        else url = URL.createObjectURL(new Blob([plan.resource.body as BlobPart], { type: plan.mediaType }));
+      }
+      const release = (): void => {
+        if (url === undefined) return;
+        URL.revokeObjectURL(url);
+        url = undefined;
+      };
+
+      let moved: HTMLElement | undefined;
+      let themed: readonly string[] = [];
+      let live = true;
+      /** Ask the host which version it holds now, and say whether this panel's bytes are still that version. */
+      const sayMoved = (): void => {
+        if (moved !== undefined) moved.textContent = movedWords(picture!.resource, resource!.version, options.heldVersion?.()) ?? '';
+      };
+
+      /** The panel's content — the picture, or what stops it — under its caption. Built once, and again only when the browser fails to decode. */
+      const paint = (): void => {
+        const figure = doc.createElement('figure');
+        figure.className = 'vzf-picture-figure';
+        Object.assign(figure.style, { margin: '0', width: '100%', height: '100%', minHeight: '0', display: 'flex', flexDirection: 'column' });
+        const box = doc.createElement('div');
+        box.className = 'vzf-picture-box';
+        Object.assign(box.style, { flex: '1 1 auto', minHeight: '0', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' });
+        figure.append(box);
+        if (url !== undefined && picture !== undefined) {
+          const img = doc.createElement('img');
+          img.alt = picture.alt;
+          img.decoding = 'async';
+          Object.assign(img.style, { display: 'block', width: '100%', height: '100%', objectFit: 'contain' });
+          img.addEventListener('error', () => {
+            if (!live) return; // a load that ends after unmount draws nothing
+            release();
+            refusals = [undecodedWords(picture)];
+            paint();
+            sayMoved();
+          }, { once: true });
+          img.src = url;
+          box.append(img);
+        } else {
+          const words = doc.createElement('div');
+          words.className = 'vzf-picture-refused';
+          for (const sentence of refusals) {
+            const p = doc.createElement('p');
+            p.className = 'vzf-chart-refusal';
+            p.setAttribute('role', 'status');
+            p.textContent = sentence;
+            words.append(p);
+          }
+          // the text alternative is exactly for a picture that cannot be seen
+          if (picture !== undefined) words.append(line(doc, 'p', 'vzf-picture-alt', `What it shows: ${picture.alt}`));
+          box.append(words);
+        }
+        moved = undefined;
+        if (picture !== undefined) {
+          const caption = doc.createElement('figcaption');
+          caption.className = 'vzf-picture-caption';
+          caption.style.flex = '0 0 auto';
+          caption.append(line(doc, 'span', 'vzf-picture-source', picture.source));
+          if (resource !== undefined) {
+            caption.append(line(doc, 'span', 'vzf-picture-version', provenanceWords(picture.resource, resource)));
+            moved = line(doc, 'span', 'vzf-picture-moved', '');
+            moved.setAttribute('role', 'status');
+            caption.append(moved);
+          }
+          figure.append(caption);
+        }
+        root.replaceChildren(figure);
+      };
+
+      return {
+        hello: { protocolVersion: RENDERER_PROTOCOL_VERSION, capabilities: CAPABILITIES, transforms: [] },
+        update(state) {
+          if (!live) return;
+          root.style.width = `${state.size.width}px`;
+          root.style.height = `${state.size.height}px`;
+          for (const key of themed) if (!(key in state.theme)) root.style.removeProperty(key);
+          for (const [key, value] of Object.entries(state.theme)) root.style.setProperty(key, value);
+          themed = Object.keys(state.theme);
+          if (root.firstChild === null) paint();
+          sayMoved();
+        },
+        unmount() {
+          live = false;
+          release();
+          root.remove();
+        },
+      };
+    },
+  };
+}
+
+function line<K extends 'p' | 'span'>(doc: Document, tag: K, className: string, text: string): HTMLElementTagNameMap[K] {
+  const node = doc.createElement(tag);
+  node.className = className;
+  node.textContent = text;
+  return node;
+}
