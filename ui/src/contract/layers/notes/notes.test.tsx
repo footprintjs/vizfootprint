@@ -23,6 +23,8 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent } from '@testing-library/dom';
+import { render } from '@testing-library/react';
+import { VizFrame, type FrameLayerDraw } from '../../../charts/VizFrame.js';
 import { buildDashboard, type DashboardDef, type NoteDecl } from 'vizfootprint/def';
 import { createSessionView, sessionSource } from '../../../adapter/sessionView.js';
 import { frameFor, type FrameRequest } from '../../../adapter/frame.js';
@@ -63,11 +65,11 @@ const SETTINGS: Readonly<Record<'linear' | 'log' | 'date' | 'band', Setting>> = 
   },
   date: {
     layer: { layerId: 'l', table: 't', rows: [{ id: 'a', day: '2026-02-01', units: 3 }, { id: 'b', day: '2026-10-01', units: 9 }], encodings: { x: 'day', y: 'units' } },
-    spec: { kind: 'line', dots: true }, frame: { x: dates(['2026-01-01', '2026-12-01']), y: numbers([0, 10]) }, mark: 'circle.vzf-line-dot', a: { x: '2026-02-01', y: 3 }, b: { x: '2026-10-01', y: 9 },
+    spec: { kind: 'line', dots: 'all' }, frame: { x: dates(['2026-01-01', '2026-12-01']), y: numbers([0, 10]) }, mark: 'circle.vzf-line-dot', a: { x: '2026-02-01', y: 3 }, b: { x: '2026-10-01', y: 9 },
   },
   band: {
     layer: { layerId: 'l', table: 't', rows: [{ id: 'a', region: 'North', units: 3 }, { id: 'b', region: 'South', units: 9 }, { id: 'c', region: 'West', units: 5 }], encodings: { x: 'region', y: 'units' } },
-    spec: { kind: 'line', dots: true }, frame: { x: bands(['North', 'South', 'West']), y: numbers([0, 10]) }, mark: 'circle.vzf-line-dot', a: { x: 'North', y: 3 }, b: { x: 'South', y: 9 },
+    spec: { kind: 'line', dots: 'all' }, frame: { x: bands(['North', 'South', 'West']), y: numbers([0, 10]) }, mark: 'circle.vzf-line-dot', a: { x: 'North', y: 3 }, b: { x: 'South', y: 9 },
   },
 };
 
@@ -203,7 +205,7 @@ describe('a definition’s notes, through the real path', () => {
     const layer = { layerId: 'l', table: 'sales', chartKind: 'line', rows, encodings: { x: 'day', y: 'units' } };
     const folded = await frameFor(session, { viewId: 'v', columns: store.getState().columns as FrameRequest['columns'], layers: [layer] });
     // the host reads the notes from the definition it built the view from, as it reads the chartKind
-    const { el } = mount({ layers: { l: { kind: 'line', dots: true } }, notes: dashboard.def.encodings![0]!.notes! }, [layer], folded);
+    const { el } = mount({ layers: { l: { kind: 'line', dots: 'all' } }, notes: dashboard.def.encodings![0]!.notes! }, [layer], folded);
     expect(warnings(el)).toEqual([]);
     near(at(el.querySelector('g.vzf-note-text > text')!, 'x', 'y'), at(el.querySelectorAll('circle.vzf-line-dot')[1]!, 'cx', 'cy'));
     expect(el.querySelector('g.vzf-note-region > text')!.textContent).toBe('Year');
@@ -343,5 +345,19 @@ describe('a new state', () => {
     near(at(el.querySelector('g.vzf-note-text > text')!, 'x', 'y'), at(marks(el, setting)[1]!, 'cx', 'cy'));
     push([setting.layer], { x: numbers([0, 5], { bounds: [0, 5] }), y: numbers([0, 10]) });
     expect(warnings(el)).toEqual(['notes — the note "Peak" (notes[0]) is not drawn: x 8 is outside the x axis\'s declared bounds [0, 5].']);
+  });
+});
+
+describe('VizFrame’s overlay, used directly', () => {
+  it('is drawn above the layers over the plot box, handed the frame’s domain, or none when the frame has none', () => {
+    const seen: FrameLayerDraw[] = [];
+    const layer = { layerId: 'a', kind: 'line', render: () => <svg className="drawn" /> };
+    const overlay = { layerId: 'over', render: (draw: FrameLayerDraw) => { seen.push(draw); return <svg className="above" />; } };
+    const { container } = render(<VizFrame layers={[layer]} overlay={overlay} />);
+    const boxes = [...container.querySelectorAll('.vzf-frame-layer')].map((box) => box.getAttribute('data-layer'));
+    expect(boxes).toEqual(['a', 'over']);
+    expect(container.querySelector('[data-layer="over"] svg.above')).not.toBeNull();
+    expect(seen.at(-1)!.domain).toEqual({});
+    expect(seen.at(-1)!.axes).toBe(false);
   });
 });
