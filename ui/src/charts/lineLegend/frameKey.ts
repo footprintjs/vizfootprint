@@ -6,6 +6,8 @@ export interface FrameSeriesKey {
   readonly names: readonly string[];
   readonly colorOf?: SeriesColor;
   readonly actions?: ReadonlyMap<string, SeriesAction>;
+  /** An outline's dash for each name (`''` = solid): given, each entry shows a short stroke in its colour and dash instead of a square, as an overlaid histogram's groups are drawn. */
+  readonly dashOf?: (name: string) => string;
 }
 
 /** The stock renderer has already normalized each x to a band slot or a native run point. */

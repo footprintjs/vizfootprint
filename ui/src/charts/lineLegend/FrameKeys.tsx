@@ -15,7 +15,11 @@ export function frameKeys(layers: readonly LayerKey[], hues: readonly (string | 
           <ul aria-label={`Series for ${key.layerId}`}>
             {key.names.map(name => {
               const pick = key.actions?.get(name);
-              const entry = <><span aria-hidden="true" style={{ backgroundColor: lineColor(name, key.colorOf, key.hue) }} />{name}</>;
+              const ink = lineColor(name, key.colorOf, key.hue);
+              const swatch = key.dashOf === undefined
+                ? <span aria-hidden="true" style={{ backgroundColor: ink }} />
+                : <svg className="vzf-key-stroke" aria-hidden="true" width={18} height={8}><line x1={0} y1={4} x2={18} y2={4} stroke={ink} strokeWidth={1.5} strokeDasharray={key.dashOf(name) || undefined} /></svg>;
+              const entry = <>{swatch}{name}</>;
               return <li key={name}>{pick
                 ? <button type="button" aria-label={pick.label} aria-pressed={pick.pressed} onClick={pick.activate}>{entry}</button>
                 : entry}</li>;

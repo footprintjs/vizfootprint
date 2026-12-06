@@ -1,0 +1,83 @@
+import { BarButton, BarHit, type BarPress } from '../barMarks.js';
+import type { BarDatum } from '../barProps.js';
+import { hoverWords, markHover, type HoverPort, type HoverVoice } from '../hover/index.js';
+import { ShareMark, countWords, type MarkPart } from '../share/index.js';
+import type { BandSlot } from './bandSlots.js';
+
+interface GroupedBandProps {
+  readonly category: string;
+  /** The band's sub-slots, one per group (`bandSlots`), and the highlighted part of each, in the same order. */
+  readonly slots: readonly BandSlot<BarDatum>[];
+  readonly parts: readonly MarkPart[];
+  /** The pointer target over the band's column, or none for a band with no bar. */
+  readonly hit: { readonly x: number; readonly y: number; readonly width: number; readonly height: number } | null;
+  readonly axisY: number;
+  readonly plot: number;
+  readonly max: number;
+  readonly selectedClass: string;
+  /** The category is in the view's own keep-set (drawn pressed) or its exclude-set (said excluded). */
+  readonly pressed: boolean;
+  readonly excluded: boolean;
+  readonly showValues: boolean;
+  readonly hover?: HoverPort;
+  /** The chart's hover voice: each bar says its own rows on pointer and focus. */
+  readonly voice: HoverVoice;
+  readonly inkOf: (group: string) => string;
+  readonly onPress: BarPress;
+  readonly onPointerDown: () => void;
+}
+
+/**
+ * ONE CATEGORY'S BAND OF A GROUPED BAR CHART: a bar per group in its sub-slot,
+ * each drawn and pressed with the plain bar's own parts (`../barMarks.tsx`).
+ *
+ * A PRESS SELECTS THE CATEGORY, as a plain bar's does: a point emission carries
+ * one field and one value (`clickEmission`), so a press on "East, 2024" lands
+ * `region = East`, and every bar of East wears the outline. Each bar's name
+ * says so — `East, 2024: 12 — selects East` — so no reader is promised a
+ * selection of one group the emission cannot carry.
+ */
+export function GroupedBand(props: GroupedBandProps): JSX.Element {
+  const { category, hit } = props;
+  return (
+    <>
+      {hit === null ? null : <BarHit {...hit} tip={`click to select ${category}`} onPress={props.onPress} onPointerDown={props.onPointerDown} />}
+      {props.slots.map((slot, k) => {
+        const d = slot.datum;
+        if (d === undefined) return null;
+        const { share, label } = props.parts[k]!;
+        const h = (d.count / props.max) * props.plot;
+        const barY = props.axisY - h;
+        const colour = props.inkOf(slot.group);
+        const hovered = markHover(props.hover, d.rowIds, d.count);
+        const said = hoverWords(hovered);
+        const count = countWords(share, d.count);
+        return (
+          <g key={slot.group} {...props.voice.both(hovered, `${category} · ${slot.group}`)}>
+            <ShareMark share={share} x={slot.x} y={barY} width={slot.width} height={h} rx={3} colour={colour} />
+            <BarButton
+              selectedClass={props.selectedClass}
+              hovered={hovered}
+              share={share}
+              x={slot.x}
+              y={barY}
+              width={slot.width}
+              height={h}
+              fill={colour}
+              pressed={props.pressed}
+              ariaLabel={`${category}, ${slot.group}: ${count} — selects ${category}${props.excluded ? ' — excluded' : ''}${said === undefined ? '' : ` — ${said}`}`}
+              tip={`click to select ${category} · ${slot.group}: ${count}${said === undefined ? '' : ` · ${said}`}`}
+              onPress={props.onPress}
+              onPointerDown={props.onPointerDown}
+            />
+            {props.showValues ? (
+              <text className="vzf-barval" x={slot.x + slot.width / 2} y={barY - 5} textAnchor="middle">
+                {label ?? d.count}
+              </text>
+            ) : null}
+          </g>
+        );
+      })}
+    </>
+  );
+}

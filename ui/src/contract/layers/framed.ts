@@ -66,7 +66,7 @@ export function frameOne(layer: RenderLayer, { adapter, spec }: NamedLayer): Fra
   const id = layer.layerId;
   const facts = attempt(id, kind, 'facts', () => adapter.facts(spec, layer.rows, layer.encodings));
   if ('failed' in facts) return { layer, kind, failed: facts.failed };
-  const described = attempt(id, kind, 'describe', () => adapter.describe(spec, layer.rows));
+  const described = attempt(id, kind, 'describe', () => adapter.describe(spec, layer.rows, layer.encodings));
   if ('failed' in described) return { layer, kind, failed: described.failed };
   // law 3: a reader who cannot see the layer is told what it is, in its adapter's words
   if (typeof described.value !== 'string' || described.value.trim() === '') {

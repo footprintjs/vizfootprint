@@ -20,6 +20,8 @@ export interface HistogramBinDatum extends HoverRows {
    * 0 to `count` (and a bin without one) is drawn as not known (`./share/README.md`).
    */
   readonly highlightCount?: number | null;
+  /** THE GROUP CELL of this bin, read only when the chart is given a `groupField` (`../groups`): one row per bin and group, on shared edges. */
+  readonly group?: unknown;
 }
 
 /** A bucket edge's position on the linear axis — numbers as-is, ISO dates by epoch. */

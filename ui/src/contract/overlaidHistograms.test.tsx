@@ -1,0 +1,206 @@
+// @vitest-environment jsdom
+/**
+ * OVERLAID HISTOGRAMS: a histogram bound on `group` draws each group's bins
+ * over the same shared edges as an outline step, stroke and no fill
+ * (Observable Plot `rectY` + `binX` with `stroke`, ggplot2 `geom_step`,
+ * matplotlib `histtype='step'`).
+ *
+ * | case                                          | before                                                   | after                                                                      |
+ * |-----------------------------------------------|----------------------------------------------------------|----------------------------------------------------------------------------|
+ * | a histogram with no `group`                   | filled bars                                              | byte-identical (the 71 fingerprints in layers/markup.test.tsx)             |
+ * | `group` bound, plain renderer and frame layer | `group` ignored: every row a filled bar, groups painted over each other | one outline step per group, no fill, over one column per shared bin |
+ * | a group with no row for a bin                 | (no groups)                                              | its step breaks there: drawn missing, never as zero                        |
+ * | colour and dash                               | the brand                                                | one palette hue AND one dash per group; past four dashes, solid, and said   |
+ * | the count axis                                | the tallest bar                                          | the tallest bin of any group                                               |
+ * | words                                         | `value 0–10 (4 rows)`                                    | `value 0–10 (2023: 4 rows, 2024: 6 rows)`; the chart's name lists the groups |
+ * | key                                           | none                                                     | stroke + dash per group: in its own box alone, beside the plot on a frame  |
+ * | more than MAX_GROUPS groups                   | (no groups)                                              | refused in words with the count, nothing drawn                             |
+ * | rows with no group value                      | (no groups)                                              | not drawn, counted and said                                                |
+ * | a highlighted count sent                      | the highlighted part, solid                              | not drawn on outlines, and said                                            |
+ * | a press or a drag                             | the bin's interval                                       | the same interval on the binned column                                     |
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent } from '@testing-library/dom';
+import { buildDashboard } from 'vizfootprint/def';
+import { GROUP_DASHES, GROUP_INKS, MAX_GROUPS } from '../charts/groups/groups.js';
+import { histogramLayer } from './layers/histogram.js';
+import { emptySelection, histogramRenderer, layeredRenderer, RENDERER_PROTOCOL_VERSION, type RenderLayer, type RenderRow, type RenderState, type RendererCallbacks } from './index.js';
+
+const BINS: readonly RenderRow[] = [
+  { x0: 0, x1: 10, year: '2023', count: 4 },
+  { x0: 10, x1: 20, year: '2023', count: 9 },
+  { x0: 20, x1: 30, year: '2023', count: 2 },
+  { x0: 0, x1: 10, year: '2024', count: 6 },
+  { x0: 20, x1: 30, year: '2024', count: 11 },
+];
+const GROUPED = { x: 'value', group: 'year' };
+
+const callbacks = (): RendererCallbacks => ({ emit: vi.fn(), hover: vi.fn(), reencodeRequest: vi.fn(), navigate: vi.fn() });
+const cleanups: (() => void)[] = [];
+afterEach(() => {
+  cleanups.splice(0).forEach((f) => f());
+  document.body.innerHTML = '';
+});
+
+function plain(rows: readonly RenderRow[], options: Parameters<typeof histogramRenderer>[0] = {}) {
+  const el = document.createElement('div');
+  document.body.append(el);
+  const voice = callbacks();
+  const mounted = histogramRenderer(options).mount(el, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'v', callbacks: voice });
+  mounted.update({ rows, encodings: GROUPED, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 420, height: 320 } } satisfies RenderState);
+  cleanups.push(() => mounted.unmount());
+  return { el, voice };
+}
+
+function framed(rows: readonly RenderRow[]) {
+  const el = document.createElement('div');
+  document.body.append(el);
+  const bundle = callbacks();
+  const mounted = layeredRenderer({ layers: { h: { kind: 'histogram' } } }).mount(el, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'v', callbacks: callbacks(), layers: { h: bundle } });
+  const layer: RenderLayer = { layerId: 'h', table: 't', rows, encodings: GROUPED };
+  mounted.update({ rows: [], encodings: {}, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 420, height: 320 }, layers: [layer] } satisfies RenderState);
+  cleanups.push(() => mounted.unmount());
+  return { el, voice: bundle };
+}
+
+const steps = (el: Element) => [...el.querySelectorAll('path.vzf-histstep')];
+const columns = (el: Element) => [...el.querySelectorAll('rect.vzf-hist-hit')];
+const listed = (el: Element) => [...el.querySelectorAll('ul.vzf-frame-warnings li')].map((li) => li.textContent ?? '');
+const says = (el: Element, sentence: string) => listed(el).some((text) => text.endsWith(` — ${sentence}`));
+
+describe.each([
+  ['the plain renderer', plain],
+  ['a frame layer', framed],
+] as const)('overlaid histograms, through %s', (_door, draw) => {
+  it('draws each group as an outline step, no filled bar, over one column per shared bin', () => {
+    const { el } = draw(BINS);
+    expect(el.querySelectorAll('rect.vzf-histbar')).toHaveLength(0);
+    expect(steps(el).map((path) => path.getAttribute('data-group'))).toEqual(['2023', '2024']);
+    expect(columns(el).map((column) => column.getAttribute('aria-label'))).toEqual([
+      'value 0–10 (2023: 4 rows, 2024: 6 rows)',
+      'value 10–20 (2023: 9 rows)',
+      'value 20–30 (2023: 2 rows, 2024: 11 rows)',
+    ]);
+  });
+
+  it('breaks a group\'s step at a bin it has no row for, and joins the bins it has', () => {
+    const { el } = draw(BINS);
+    const [full, broken] = steps(el).map((path) => path.getAttribute('d')!);
+    expect(full!.match(/M/g)).toHaveLength(1);
+    expect(broken!.match(/M/g)).toHaveLength(2);
+  });
+
+  it('gives each group its own colour and its own dash', () => {
+    const { el } = draw(BINS);
+    expect(steps(el).map((path) => [path.getAttribute('stroke'), path.getAttribute('stroke-dasharray')])).toEqual([[GROUP_INKS[0], null], [GROUP_INKS[1], GROUP_DASHES[1]]]);
+  });
+
+  it('reaches the tallest bin of any group with the count axis', () => {
+    const { el } = draw(BINS);
+    const top = Number(columns(el)[0]!.getAttribute('y'));
+    // 2024's 11 is the tallest: its step rises to the top of the plot, and 2023's tallest (9) stops below it
+    expect(steps(el)[1]!.getAttribute('d')).toContain(`V${String(top)}H`);
+    expect(steps(el)[0]!.getAttribute('d')).not.toContain(`V${String(top)}H`);
+  });
+
+  it('refuses more groups than it can colour, in words with the count, drawing none', () => {
+    const many = Array.from({ length: MAX_GROUPS + 1 }, (_, i) => ({ x0: 0, x1: 1, year: `g${String(i)}`, count: 1 }));
+    const { el } = draw(many);
+    expect(steps(el)).toHaveLength(0);
+    expect(el.querySelector('.vzf-chart-refusal')!.textContent).toBe('9 groups in "year" — a histogram draws at most 8 groups, one colour each. Bind group to a column with at most 8 values, or narrow the rows to 8 of its values.');
+    expect(steps(draw(many.slice(0, MAX_GROUPS)).el)).toHaveLength(MAX_GROUPS);
+  });
+
+  it('says the groups past the last dash, which are drawn solid', () => {
+    const five = Array.from({ length: GROUP_DASHES.length + 1 }, (_, i) => ({ x0: 0, x1: 1, year: `g${String(i)}`, count: 1 }));
+    const { el } = draw(five);
+    expect(steps(el)[GROUP_DASHES.length]!.getAttribute('stroke-dasharray')).toBeNull();
+    expect(says(el, 'g4 is drawn with a solid outline like g0 — only 4 dashes stay distinct; colour and the key tell them apart.')).toBe(true);
+  });
+
+  it.each([
+    ['null', null],
+    ['an empty string', ''],
+    ['no cell', undefined],
+  ])('says the bins whose group is %s, and draws none of them', (_what, cell) => {
+    const { el } = draw([...BINS, { x0: 0, x1: 10, year: cell, count: 50 }]);
+    expect(says(el, '1 bin has no value in "year" and is not drawn.')).toBe(true);
+    // the bin it would have drawn at 50 moves no axis: 11 is still the tallest
+    const top = Number(columns(el)[0]!.getAttribute('y'));
+    expect(steps(el)[1]!.getAttribute('d')).toContain(`V${String(top)}H`);
+  });
+
+  it('a press on a column, by key or pointer, selects the bin\'s interval', () => {
+    const { el, voice } = draw(BINS);
+    fireEvent.keyDown(columns(el)[1]!, { key: 'Enter' });
+    expect(voice.emit).toHaveBeenLastCalledWith({ rawValue: [10, 20], encoding: { kind: 'interval', field: 'value' } });
+  });
+});
+
+describe('overlaid histograms, the words and keys', () => {
+  it('names its groups in its accessible name and draws a stroke key, standing alone', () => {
+    const { el } = plain(BINS);
+    expect(el.querySelector('svg.vzf-histogram')!.getAttribute('aria-label')).toBe('histogram of value, grouped by year: 2023 and 2024');
+    const key = el.querySelector('.vzf-group-key')!;
+    expect([...key.querySelectorAll('text')].map((t) => t.textContent)).toEqual(['2023', '2024']);
+    expect([...key.querySelectorAll('line')].map((l) => l.getAttribute('stroke-dasharray'))).toEqual([null, GROUP_DASHES[1]]);
+  });
+
+  it('on a frame, the frame draws the key with each dash, and the histogram none in its box', () => {
+    const { el } = framed(BINS);
+    expect(el.querySelector('.vzf-group-key')).toBeNull();
+    const entries = [...el.querySelectorAll('.vzf-frame-keys li')];
+    expect(entries.map((li) => li.textContent)).toEqual(['2023', '2024']);
+    expect(entries.map((li) => li.querySelector('svg.vzf-key-stroke line')!.getAttribute('stroke-dasharray'))).toEqual([null, GROUP_DASHES[1]]);
+  });
+
+  it('takes the host\'s colorOf for a group where given', () => {
+    const { el } = plain(BINS, { colorOf: (name) => (name === '2023' ? 'red' : 'blue') });
+    expect(steps(el).map((path) => path.getAttribute('stroke'))).toEqual(['red', 'blue']);
+  });
+
+  it('says a highlighted count it was sent and does not draw on outlines', () => {
+    const { el } = plain(BINS.map((bin) => ({ ...bin, part: 1 })), { highlightCountField: 'part' });
+    expect(says(el, 'the highlighted part of each bin is not drawn on overlaid outlines — unbind group to see it.')).toBe(true);
+    expect(el.querySelectorAll('.vzf-share-part, rect.vzf-histbar')).toHaveLength(0);
+  });
+
+  it('wears the selection on a selected bin\'s column, and a hover on the bin a hovered row is in', () => {
+    const el = document.createElement('div');
+    document.body.append(el);
+    const m = histogramRenderer().mount(el, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'v', callbacks: callbacks() });
+    cleanups.push(() => m.unmount());
+    const selection: RenderState['selection'] = { ...emptySelection('v'), clauses: new Map([['v', { kind: 'interval' as const, field: 'value', value: [0, 10] as [number, number], predicate: () => true }]]) };
+    m.update({ rows: BINS.map((bin, i) => ({ ...bin, rowIds: [`r${String(i)}`] })), encodings: GROUPED, selection, hover: ['r4'], theme: {}, size: { width: 420, height: 320 } });
+    expect(columns(el).map((c) => c.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
+    expect(columns(el)[0]!.getAttribute('class')).toBe('vzf-hist-hit vzf-selected');
+    expect(columns(el).map((c) => c.getAttribute('data-hovered'))).toEqual([null, null, 'some']);
+  });
+
+  it.each([
+    ['grouped', BINS, GROUPED, '5 bins, grouped by year: 2023 and 2024'],
+    ['ungrouped', BINS, { x: 'value' }, '5 bins'],
+  ] as const)('describes the layer %s', (_case, rows, encodings, words) => {
+    expect(histogramLayer.describe({ kind: 'histogram' }, rows, encodings)).toBe(words);
+  });
+
+  it('describes its rows when handed no bindings at all', () => {
+    expect(histogramLayer.describe({ kind: 'histogram' }, BINS)).toBe('5 bins');
+  });
+});
+
+describe('overlaid histograms, through the real path', () => {
+  it.each([true, false])('a definition binding group on a histogram view draws one outline per group (typed columns: %s)', async (typed) => {
+    const rows = BINS.map((bin) => ({ ...bin, value: bin['x0'] }));
+    const session = buildDashboard({
+      meta: { title: 'Ages' }, defaultTable: 'bins',
+      data: { bins: { rows, ...(typed ? { columns: { x0: { type: 'number' as const }, x1: { type: 'number' as const }, value: { type: 'number' as const }, year: { type: 'string' as const }, count: { type: 'number' as const } } } : {}) } },
+      actors: { v: { actor: 'user', label: 'Ages' } },
+      encodings: [{ viewId: 'v', chartKind: 'histogram', channels: ['x', 'group'], initial: GROUPED }],
+    }).createSession({ as: 'user' });
+    const answer = await session.viewQuery({ viewId: 'v' });
+    const { el } = plain(answer.rows);
+    expect(steps(el).map((path) => path.getAttribute('data-group'))).toEqual(['2023', '2024']);
+    expect(columns(el)).toHaveLength(3);
+  });
+});

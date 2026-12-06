@@ -6,7 +6,7 @@ export const rendererOptions = {
   scatter,
   point: scatter,
   bar: { countField: 'optional', highlightCountField: 'optional', colorOf: 'optional', rowIdsField: 'optional', warningPlacement: 'optional' },
-  histogram: { x0Field: 'optional', x1Field: 'optional', countField: 'optional', highlightCountField: 'optional', highlightColor: 'optional', countLabel: 'optional', rowIdsField: 'optional', warningPlacement: 'optional' },
+  histogram: { x0Field: 'optional', x1Field: 'optional', countField: 'optional', highlightCountField: 'optional', highlightColor: 'optional', countLabel: 'optional', rowIdsField: 'optional', colorOf: 'optional', warningPlacement: 'optional' },
   heatmap: { x0Field: 'optional', x1Field: 'optional', yRowField: 'optional', countField: 'optional', countLabel: 'optional' },
   boxplot: { categoryField: 'optional', countLabel: 'optional', warningPlacement: 'optional' },
   map: { geo: 'required', nameProperty: 'optional', valueField: 'optional', valueLabel: 'optional' },

@@ -3,7 +3,8 @@ import { FRAME_PADS } from '../../charts/VizFrame.js';
 import { namedField } from '../../charts/share/index.js';
 import { barMark, barSlotChannel } from '../barMark.js';
 import { reactLayer } from './bridge.js';
-import { acceptAsGiven, brushScalesOf, countWords, lengthSideOf, zeroGuideChannelsOf } from './laws.js';
+import { groupSeriesKey, markWords } from './grouped.js';
+import { acceptAsGiven, brushScalesOf, lengthSideOf, zeroGuideChannelsOf } from './laws.js';
 import type { LayeredLayerSpec } from './spec.js';
 import type { LayerFacts } from './types.js';
 
@@ -37,6 +38,8 @@ export const barLayer = reactLayer<LayeredLayerSpec>({
       refusals: { logY: (subject) => logOnExtentRefusal(subject, 'bar', 'y') },
     };
   },
-  describe: (_spec, rows) => countWords(rows.length, 'one bar', 'bars'),
-  mark: (draw, spec) => barMark(draw, spec),
+  describe: (_spec, rows, encodings) => markWords(rows, encodings ?? {}, ['bar', 'bars'], 'bar chart'),
+  mark: (draw, spec) => barMark(draw, spec, false),
+  // a grouped layer's groups, named beside the plot; the bar draws its own key only standing alone
+  seriesKey: (spec, draw) => groupSeriesKey(draw.rows, draw.encodings, spec.colorOf, false),
 });

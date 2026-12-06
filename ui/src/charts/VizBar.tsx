@@ -45,6 +45,11 @@ import { ShareMark, countWords, highlightedParts, shareTip } from './share/index
 import { EncodingPicker } from './EncodingPicker.js';
 import { hoverWords, markHover, useHoverVoice } from './hover/index.js';
 import { BarButton, BarHit } from './barMarks.js';
+import { bandSlots } from './groups/bandSlots.js';
+import { GroupedBand } from './groups/GroupedBand.js';
+import { GroupKey, groupKeyLayout } from './groups/GroupKey.js';
+import { GroupRefusal } from './groups/GroupRefusal.js';
+import { groupInk, groupName, groupedName, missingGroupNote, readGroups, tooManyGroups } from './groups/groups.js';
 import type { VizBarProps } from './barProps.js';
 
 export type { BarDatum, VizBarProps } from './barProps.js';
@@ -64,12 +69,14 @@ const AXIS_LABEL_ROOM = 24;
 const MIN_PLOT = 40;
 /** How many steps this chart's own COUNT axis ASKS for when it draws one (`axes="y"`). A target, not a count: the round step nearest to it is taken, so the axis shows two to five labels. */
 const COUNT_TICK_STEPS = 3;
+/** The room between a grouped chart's key and its plot: a value label above the tallest bar stands in it. */
+const KEY_GAP = 10;
 
 export function VizBar(props: VizBarProps): JSX.Element {
   const frameFormat = useFrameYFormat();
   const {
     viewId = 'bar',
-    data,
+    data: given,
     highlight,
     colorOf,
     selection,
@@ -86,6 +93,10 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // this chart's own `field` otherwise; everything below names only this.
   const field = boundField(encoding, 'category', props.field ?? 'category');
   const label = props.label ?? field;
+  // GROUPED (`groupField`): the groups in first-appearance order, and the rows that name none — counted and
+  // said, never drawn (`./groups`, the one owner). Ungrouped, `data` is what was given, untouched.
+  const groupRead = props.groupField === undefined ? undefined : readGroups(props.groupField, given.map((d) => d.group));
+  const data = groupRead === undefined ? given : given.filter((d) => groupName(d.group) !== undefined);
   // explicit `selected` wins; otherwise the outline derives from the fold's own point OR match clause (SET-1)
   const set = selectedSet(props.selected, selection);
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);
@@ -116,7 +127,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // (`bandOrder`, ../primitives/scales.ts). One slot per category, holding this layer's datum for it or
   // NOTHING — so two bar layers on one frame put "Casual" over the same slot, and a category this layer
   // has no row for stays an EMPTY band instead of a bar claiming zero.
-  const bands = bandOrder(props.domain?.categories, data.map((d) => d.category)).map((category) => ({ category, datum: data.find((d) => d.category === category) }));
+  const bands = bandOrder(props.domain?.categories, groupRead === undefined ? data.map((d) => d.category) : [...new Set(data.map((d) => d.category))]).map((category) => ({ category, datum: data.find((d) => d.category === category) }));
   // WHAT THIS CHART'S SLOTS STAND FOR — its own rows as the one owner of that question reads them
   // (`../primitives/slotValues.ts`): the label a slot is drawn with, and the CELL the row holds there.
   // This chart's rows are already one per slot, so there is nothing to fold — the `cell` is simply
@@ -127,8 +138,12 @@ export function VizBar(props: VizBarProps): JSX.Element {
   const band = bandWidth(PAD.l, width - PAD.r, bands.length);
   // the notes this chart draws itself are decided before its plot is laid out: the top margin grows only
   // when it draws more than one line (`noteRoom`, the one owner), so the first render is already right
-  const { outside, crowded, groups, report } = useMarkWarnings(outsideAxes, { crowded: crowdedMarksNote(band) });
-  const top = PAD.t + noteRoom(groups);
+  const groupNotes = groupRead === undefined ? [] : [missingGroupNote(groupRead, ['bar', 'bars'])].filter((note): note is string => note !== undefined);
+  const { outside, crowded, grouped, groups, report } = useMarkWarnings(outsideAxes, { crowded: crowdedMarksNote(band), ...(groupNotes.length === 0 ? {} : { groups: groupNotes }) });
+  // a grouped chart standing alone draws its key at the top of its own box, below its notes (a frame draws it beside the plot)
+  const key = groupRead !== undefined && props.groupKey !== false ? groupKeyLayout(groupRead, width - PAD.l - PAD.r, 'fill') : undefined;
+  const keyTop = PAD.t + noteRoom(groups);
+  const top = key === undefined ? PAD.t + noteRoom(groups) : keyTop + key.height + KEY_GAP;
   // ticks: flat when they fit their band; slanted (and the plot shorter) when any does not
   // (a short chart cannot give the slant its full room — the plot keeps MIN_PLOT and the ticks clip harder).
   // No ticks, no tick room: with `axes={false}` the guide is the FRAME's — and with `axes="y"` the
@@ -142,7 +157,8 @@ export function VizBar(props: VizBarProps): JSX.Element {
   /** Where a COUNT lands on the count axis — the BARS' own arithmetic (`h` below), so a tick and a bar can never be folded from two different numbers. */
   const countY = (value: number): number => axisY - (value / max) * plot;
   // value labels are all-or-nothing: omitting only the wide ones would keep the small numbers and drop the large
-  const showValues = data.every((d) => fitsBand(String(d.count), band, VALUE_CHAR_PX));
+  const valueRoom = groupRead === undefined ? band : (band * 0.76) / Math.max(1, groupRead.names.length);
+  const showValues = data.every((d) => fitsBand(String(d.count), valueRoom, VALUE_CHAR_PX));
   // A MARK A READER IS MEANT TO PRESS MUST BE REACHABLE. A bar IS pressable, and the drawn rect is a
   // terrible target: 185 categories in a 940px pane make it ~5px wide, and a bar of 2 in a chart of 200
   // is ~3px tall. So each bar gets a TRANSPARENT POINTER TARGET over its whole slot column — full plot
@@ -156,9 +172,17 @@ export function VizBar(props: VizBarProps): JSX.Element {
   const hitWidth = pointerTargetWidth(band);
   // THE HIGHLIGHTED PART of each bar, by the one rule every chart reads it with (`./share`): what the
   // host sent for the bar's category (the first entry naming it), its total, and the band its label has
-  const hl = highlightedParts(bands.map((b) => b.datum && { sent: highlight?.find((h) => h.category === b.category)?.count, total: b.datum.count, slot: band }), ['bar', 'bars']);
+  // GROUPED: one sub-slot per group in every band (`./groups/bandSlots.ts`), the bar for that category and group or nothing,
+  // and each bar's highlighted part matched by its category AND its group
+  const slots = groupRead === undefined ? undefined : bands.map((b, i) => bandSlots(bandStart(PAD.l, band, i), band, groupRead.names, (g) => data.find((d) => d.category === b.category && groupName(d.group) === g)));
+  const hl = highlightedParts(
+    slots === undefined
+      ? bands.map((b) => b.datum && { sent: highlight?.find((h) => h.category === b.category)?.count, total: b.datum.count, slot: band })
+      : slots.flat().map((slot) => slot.datum && { sent: highlight?.find((h) => h.category === slot.datum!.category && groupName(h.group) === slot.group)?.count, total: slot.datum.count, slot: slot.room }),
+    ['bar', 'bars'],
+  );
   // said in the chart's name, not drawn: the note line is the tallest bar's label line (`./share` · `unknownInName`)
-  const named = [...outside, ...hl.inName];
+  const named = [...outside, ...hl.inName, ...grouped];
 
   // plain click: read against the view's own set (a member of an exclude-set leaves it; the single
   // kept value clears; anything else selects a point); shift/⌘/ctrl-click: toggle in the SET — SET-1.
@@ -227,6 +251,22 @@ export function VizBar(props: VizBarProps): JSX.Element {
   };
 
   const target = drawYTarget(props.domain?.yTarget, [0, max], countY, PAD.l, width - PAD.r, COUNT_TICK_STEPS, undefined, frameFormat);
+  /** A band's category tick, flat or slanted, or none while the frame draws the guide. */
+  const tickOf = (category: string, tx: number, tick: ReturnType<typeof fitTick>): JSX.Element | null =>
+    !drawX ? null : tick.rotate ? (
+      <text className="vzf-tick" x={tx} y={axisY + 12} textAnchor="end" transform={`rotate(-${String(TICK_ANGLE)} ${String(tx)} ${String(axisY + 12)})`}>
+        {tick.clipped ? <title>{category}</title> : null}
+        {tick.text}
+      </text>
+    ) : (
+      <text className="vzf-tick" x={tx} y={axisY + 16} textAnchor="middle">
+        {category}
+      </text>
+    );
+  // more groups than the palette can tell apart: the chart is refused in words with the count, never truncated
+  const refused = groupRead === undefined ? undefined : tooManyGroups(groupRead, 'bar chart');
+  if (refused !== undefined) return <GroupRefusal sentence={refused} />;
+  const inkOf = (group: string): string => groupInk(groupRead!, group, colorOf);
 
   return (
     <>
@@ -235,7 +275,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         ref={svgRef}
         role="group"
-        aria-label={(props.ariaLabel ?? `count by ${label}`) + crowded + named.map((note) => ` — ${note}`).join('') + target.words}
+        aria-label={(props.ariaLabel ?? `count by ${label}`) + (groupRead === undefined ? '' : groupedName(groupRead)) + crowded + named.map((note) => ` — ${note}`).join('') + target.words}
         onPointerMove={moveRun}
         onPointerUp={endRun}
         onPointerCancel={cancelRun}
@@ -259,6 +299,32 @@ export function VizBar(props: VizBarProps): JSX.Element {
           const isSel = inSet(category, set);
           const tx = bandCentre(PAD.l, band, i);
           const tick = fitTick(category, band, tickRoom, tx);
+          if (slots !== undefined) {
+            const n = groupRead!.names.length;
+            return (
+              <g key={category}>
+                <GroupedBand
+                  category={category}
+                  slots={slots[i]!}
+                  parts={hl.parts.slice(i * n, (i + 1) * n)}
+                  hit={slots[i]!.some((slot) => slot.datum !== undefined) ? { x: tx - hitWidth / 2, y: top, width: hitWidth, height: plot } : null}
+                  axisY={axisY}
+                  plot={plot}
+                  max={max}
+                  selectedClass={markClass(category, set)}
+                  pressed={isSel && !set.exclude}
+                  excluded={isSel && set.exclude}
+                  showValues={showValues}
+                  hover={props.hover}
+                  voice={voice}
+                  inkOf={inkOf}
+                  onPress={(additive) => emit(category, additive)}
+                  onPointerDown={() => beginRun(category)}
+                />
+                {tickOf(category, tx, tick)}
+              </g>
+            );
+          }
           const { share, label: shareLabel } = hl.parts[i]!;
           const colour = colorOf ? colorOf(category) : markInk;
           // the bar's rows under the host's hover (`./hover`, the one rule): the outline, the words, and its voice
@@ -293,22 +359,14 @@ export function VizBar(props: VizBarProps): JSX.Element {
                   {shareLabel ?? d.count}
                 </text>
               ) : null}
-              {!drawX ? null : tick.rotate ? (
-                <text className="vzf-tick" x={tx} y={axisY + 12} textAnchor="end" transform={`rotate(-${String(TICK_ANGLE)} ${String(tx)} ${String(axisY + 12)})`}>
-                  {tick.clipped ? <title>{category}</title> : null}
-                  {tick.text}
-                </text>
-              ) : (
-                <text className="vzf-tick" x={tx} y={axisY + 16} textAnchor="middle">
-                  {category}
-                </text>
-              )}
+              {tickOf(category, tx, tick)}
             </g>
           );
         })}
         {/* the notes no warning collection holds (static markup, or this chart used by itself): one stack
             in the top margin, never over the bars or the axis labels. The accessible name carries the same. */}
         <MarginNotes groups={groups} x={PAD.l} y={PAD.t - 6} />
+        {key === undefined ? null : <GroupKey read={groupRead!} layout={key} left={PAD.l} top={keyTop} swatch="fill" colorOf={colorOf} />}
         {drawX && <AxisLabel x={width / 2} y={height - 8} text={label} channel="category" onOpen={openPicker} />}
         {target.mark}
         {report}

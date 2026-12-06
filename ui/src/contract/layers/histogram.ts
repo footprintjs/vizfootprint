@@ -3,7 +3,8 @@ import { FRAME_PADS } from '../../charts/VizFrame.js';
 import { namedField } from '../../charts/share/index.js';
 import { histogramMark } from '../histogramMark.js';
 import { reactLayer } from './bridge.js';
-import { acceptAsGiven, brushScalesOf, countWords, lengthSideOf, zeroGuideChannelsOf } from './laws.js';
+import { groupSeriesKey, markWords } from './grouped.js';
+import { acceptAsGiven, brushScalesOf, lengthSideOf, zeroGuideChannelsOf } from './laws.js';
 import type { LayeredLayerSpec } from './spec.js';
 
 const CHANNELS = Object.freeze({ x: 'x', y: 'y' });
@@ -33,6 +34,8 @@ export const histogramLayer = reactLayer<LayeredLayerSpec>({
     dateText: false,
     refusals: { logY: histogramCountLogRefusal },
   }),
-  describe: (_spec, rows) => countWords(rows.length, 'one bin', 'bins'),
-  mark: (draw, spec) => histogramMark(draw, spec),
+  describe: (_spec, rows, encodings) => markWords(rows, encodings ?? {}, ['bin', 'bins'], 'histogram'),
+  mark: (draw, spec) => histogramMark(draw, spec, false),
+  // overlaid groups, named beside the plot with each outline's dash; the histogram draws its own key only standing alone
+  seriesKey: (spec, draw) => groupSeriesKey(draw.rows, draw.encodings, spec.colorOf, true),
 });

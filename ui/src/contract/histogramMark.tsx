@@ -4,9 +4,12 @@ import type { MarkDraw } from './markDraw.js';
 import { edge, num } from './rowValues.js';
 import { namedField, sentCount } from '../charts/share/index.js';
 import { hoverPort, rowIdsOf } from '../charts/hover/index.js';
+import { groupFieldOf } from '../charts/groups/groups.js';
 import type { WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
 
 export interface HistogramRendererOptions extends Pick<VizHistogramProps, 'highlightColor'>, WarningPlacementOption {
+  /** The colour of one group, where the layer binds `group` (`VizHistogramProps.groupField`). Absent = the group palette. */
+  readonly colorOf?: (group: string) => string;
   /** The row field carrying the HOST-computed lower bucket edge. Default `'x0'`. */
   readonly x0Field?: string;
   /** The row field carrying the HOST-computed upper bucket edge. Default `'x1'`. */
@@ -36,8 +39,8 @@ export interface HistogramRendererOptions extends Pick<VizHistogramProps, 'highl
   readonly rowIdsField?: string;
 }
 
-/** One layer (or one view) of host-binned buckets. */
-export function histogramMark(d: MarkDraw, options: HistogramRendererOptions): JSX.Element {
+/** One layer (or one view) of host-binned buckets. `ownKey` false: a frame draws a grouped layer's key beside the plot, so the histogram draws none in its box. */
+export function histogramMark(d: MarkDraw, options: HistogramRendererOptions, ownKey = true): JSX.Element {
   const field = boundField(d.encodings, 'x', 'value');
   const x0Field = options.x0Field ?? 'x0';
   const x1Field = options.x1Field ?? 'x1';
@@ -45,7 +48,9 @@ export function histogramMark(d: MarkDraw, options: HistogramRendererOptions): J
   const highlightField = namedField(options.highlightCountField);
   // what the host sent on the row, as sent (`sentCount`): the chart's one rule reads it (`../charts/share`)
   const rowIdsField = options.rowIdsField ?? 'rowIds';
-  const data = d.rows.map((r) => ({ x0: edge(r[x0Field]), x1: edge(r[x1Field]), count: num(r[countField]), rowIds: rowIdsOf(r[rowIdsField]), ...(highlightField === undefined ? {} : { highlightCount: sentCount(r[highlightField]) }) }));
+  // OVERLAID where the layer binds `group` (`groupFieldOf`): each bin's group cell rides beside its edges
+  const groupField = groupFieldOf(d.encodings);
+  const data = d.rows.map((r) => ({ x0: edge(r[x0Field]), x1: edge(r[x1Field]), count: num(r[countField]), rowIds: rowIdsOf(r[rowIdsField]), ...(highlightField === undefined ? {} : { highlightCount: sentCount(r[highlightField]) }), ...(groupField === undefined ? {} : { group: r[groupField] }) }));
   return (
     <VizHistogram
       viewId={d.viewId}
@@ -63,6 +68,7 @@ export function histogramMark(d: MarkDraw, options: HistogramRendererOptions): J
       axes={d.axes === true}
       onEmit={d.callbacks.emit}
       onReencodeRequest={d.callbacks.reencodeRequest}
+      {...(groupField === undefined ? {} : { groupField, groupKey: ownKey, ...(options.colorOf === undefined ? {} : { colorOf: options.colorOf }) })}
     />
   );
 }

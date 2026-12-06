@@ -127,8 +127,8 @@ export interface LayerAdapter<Spec = unknown> {
   check(spec: LayeredLayerSpec): LayerCheck<Spec>;
   /** Asked with the layer's rows and bindings (none when the frame states its capabilities at mount). */
   facts(spec: Spec, rows: readonly RenderRow[], encodings: Readonly<Record<string, string>>): LayerFacts;
-  /** The layer in words, for a reader who cannot see it (law 3): the accessible name of its mount. An empty one is refused. */
-  describe(spec: Spec, rows: readonly RenderRow[]): string;
+  /** The layer in words, for a reader who cannot see it (law 3): the accessible name of its mount. An empty one is refused. Handed the layer's bindings, so it can name what it draws by (a bar's groups). */
+  describe(spec: Spec, rows: readonly RenderRow[], encodings?: Readonly<Record<string, string>>): string;
   mount(g: SVGGElement, draw: MarkDraw, spec: Spec, context: LayerContext): LayerMount;
   /** The names and swatches the frame shows beside the plot for this layer, or none. Absent = this kind has no key. */
   seriesKey?(spec: Spec, draw: LayerKeyDraw): FrameSeriesKey | undefined;

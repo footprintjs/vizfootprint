@@ -6,10 +6,11 @@
  * One kind | Unknown tool | Its supported settings only, independent of dashboard rows
  * Unknown kind or argument | Unknown tool | Refusal, no session change
  * Safe custom namespace with history | No catalog name | Same catalog through the mapped name
+ * Bar and histogram group | Not listed | `group`, optional and discrete, so an agent or proposer can see it
  */
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, vizAsTools, vizToolDescriptors, vizToolNames } from '../index.js';
-import { chartKindsOf, CHART_REQUIREMENTS } from '../../encoding/requirements.js';
+import { channelsOf, chartKindsOf, CHART_REQUIREMENTS } from '../../encoding/requirements.js';
 import { makeDashboardDef } from '../../session/dashboard.fixture.js';
 
 const session = () => buildDashboard(makeDashboardDef()).createSession();
@@ -55,6 +56,13 @@ describe('agent discovery of built-in charts', () => {
     // a picture binds no channel and names its renderer's two options
     expect((await read('image'))[0]).toEqual({ kind: 'image', channels: [], zeroGuideAxes: [], intervalBrushScales: [], rendererOptions: { picture: 'required', heldVersion: 'optional' } });
     expect((await read('point'))[0]).toEqual({ ...(await read('scatter'))[0], kind: 'point' });
+  });
+
+  it.each(['bar', 'histogram'])('lists group as an optional discrete channel of a %s, never proposed', async (kind) => {
+    const port = vizAsTools(session(), { chartKinds: true });
+    const [chart] = (await port.call(tool, { kind }))['charts'] as { channels: { channel: string }[] }[];
+    expect(chart!.channels).toContainEqual({ channel: 'group', scale: 'discrete', optional: true });
+    expect(channelsOf(kind)).not.toContain('group');
   });
 
   it('refuses an unknown kind, an invalid type and an unlisted argument', async () => {
