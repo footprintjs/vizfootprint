@@ -322,13 +322,15 @@ The only way to learn what a column IS — its type, what it holds, how many dif
 ```ts
 describeTable('disease,cases\nLyme,12\nZika,3\n');
 // { rows: 2, columns: [
-//   { name: 'disease', type: 'string', sample: ['Lyme', 'Zika'], distinct: 2, distinctCapped: false },
-//   { name: 'cases',   type: 'number', sample: [12, 3], distinct: 2, distinctCapped: false, extent: [3, 12] } ] }
+//   { name: 'disease', type: 'string', sample: ['Lyme', 'Zika'], distinct: 2, distinctCapped: false, cardinality: 2 },
+//   { name: 'cases',   type: 'number', sample: [12, 3], distinct: 2, distinctCapped: false, cardinality: 2, extent: [3, 12] } ] }
 ```
 
 It takes CSV text or rows and **composes what is already here**: `parseCSVTyped` turns text into typed rows, and `columnTypes` and `extent` answer every column's question in one `foldOnce` — two recorders local to this door span a date column (since `extent` reads numbers) and count a column's distinct values as a DESCRIPTION needs them (by value rather than by object identity, retained only to the cap). The type is the `TypeTally` rule, which is **the same rule the memory engine runs** (`inferType`): a column described as a number is a column the built dashboard will also call a number. There is no second sniffer.
 
 Four things it says plainly rather than guessing at: the column set is the CSV's header **once each** (the parser collapses a repeated header cell into one row key, so a name kept twice would describe a key that is not there), or the first row's keys (the engine's own homogeneous-rows rule); `sample` is the first few DISTINCT values, so a column of one repeated value does not look like five; `distinct` counts null and undefined together as one absence, the fold's rule, and counts two equal DATES as one date — a description asks what a column holds, not which objects it holds; and the count is **capped** (`distinctCap`, default 1000) with `distinctCapped` saying so, because "1000" that might mean 90,000 is a number nobody should read as the truth. The cap bounds the WORK too: retention stops one past it, so a near-unique id column of a 500k-row file does not hold 500k values to report a capped 1000. `extent` is present for a `number` or `date` column that carried one — a column of nothing but `NaN` is still a number column, and honestly has no span.
+
+`cardinality` is `distinct` **without the absence**: how many different values the column holds, not counting a missing cell (pandas' `nunique()` rule). It is read off the same retained values, so it is not a second walk. It exists for the encoding plane's default ranking, which offers a column of one value last (`../encoding/README.md`, *Preferences, as data*): a spread of `0.0` with a few empty cells has `distinct: 2` and `cardinality: 1`, and the empty cells draw nothing. It is absent when the count stopped at the cap, because a count that stopped is not the column's: with `distinctCap: 1`, a column `[null, 5, 6]` stops after seeing one value and holds two.
 
 What a person does with the answer is DECLARE on top of it — `{ type, role, scale, label }`, which is the def's own `ColumnDecl`. Nothing here guesses a role: a description is what the data says, a declaration is what the person says, and this library never lets the first stand in for the second. `whatFits` (src/encoding) takes both together.
 

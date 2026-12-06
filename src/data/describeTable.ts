@@ -87,6 +87,15 @@ export interface ColumnDescription {
   readonly distinct: number;
   /** True when the column held MORE distinct values than `distinct` reports — the count is the cap, not the truth. */
   readonly distinctCapped: boolean;
+  /**
+   * How many distinct values, NOT counting a missing cell (null, undefined, an
+   * empty CSV cell) — `distinct` without the absence, the way pandas'
+   * `nunique()` counts. It is the column fact the encoding plane's default
+   * ranking reads (`ColumnFacet.cardinality`): a column whose every value is
+   * the same is offered last. Absent when the count stopped at the cap
+   * (`distinctCapped`), because a count that stopped is not the column's.
+   */
+  readonly cardinality?: number;
   /** The least and greatest value — numbers for a `number` column, dates for a `date` one. Absent otherwise, and absent when the column carried none. */
   readonly extent?: readonly [number, number] | readonly [Date, Date];
 }
@@ -244,12 +253,16 @@ export function describeTable(input: string | readonly Row[], options: DescribeT
     // for is answered — even one every row left empty (`unknown`).
     const type = types[name]!;
     const span = type === 'date' ? (folded[`t:${name}`] as readonly [Date, Date] | null) : type === 'number' ? (folded[`n:${name}`] as readonly [number, number] | null) : null;
+    const capped = seen.count > cap;
     return {
       name,
       type,
       sample: seen.values.slice(0, sampleSize),
       distinct: Math.min(seen.count, cap),
-      distinctCapped: seen.count > cap,
+      distinctCapped: capped,
+      // Read off the SAME retained values — the absence is at most one of them (null and undefined are
+      // listed once) — so this is not a second walk and cannot disagree with `distinct`.
+      ...(capped ? {} : { cardinality: seen.values.filter((value) => value !== null && value !== undefined).length }),
       ...(span !== null ? { extent: span } : {}),
     };
   });
