@@ -1626,7 +1626,7 @@ The reference and label leave pointer and keyboard controls available.
 | Files | Responsibility |
 | --- | --- |
 | [markDraw.ts](markDraw.ts), [barMark.tsx](barMark.tsx), [histogramMark.tsx](histogramMark.tsx), [pointMark.tsx](pointMark.tsx), [lineMark.tsx](lineMark.tsx), [boxPlotMark.tsx](boxPlotMark.tsx), [rowValues.ts](rowValues.ts) | The mark drawing contract, its five implementations, and the row values those marks read. |
-| [layers/](layers/README.md) | The layer port: each mark kind of a frame as an adapter (`LayerAdapter`), the library's five on it (`defaultLayerAdapters`), the one React bridge, and the laws the frame enforces on every adapter. A frame draws with `layeredRenderer({ adapters })`. |
+| [layers/](layers/README.md) | The layer port: each mark kind of a frame as an adapter (`LayerAdapter`), the library's five on it (`defaultLayerAdapters`), the one React bridge, and the laws the frame enforces on every adapter. A frame draws with `layeredRenderer({ adapters })`, and draws a view's declared notes above its layers with `layeredRenderer({ notes })` ([layers/notes/](layers/notes/README.md)). |
 | [selection.ts](selection.ts), [yTarget.ts](yTarget.ts) | How selections reach a view, and when a declared y target can be drawn. |
 | [image/imageRenderer.ts](image/imageRenderer.ts) | The picture panel: one declared resource drawn as an image, with its required text alternative and credit line. See the [picture panel guide](image/README.md). |
 | [arrangement/guard.ts](arrangement/guard.ts), [arrangement/tableSort.ts](arrangement/tableSort.ts) | Checking renderer support for a recorded arrangement and communicating the table sort it can apply. See the [arrangement guide](arrangement/README.md). |

@@ -975,12 +975,29 @@ pictures: [{ viewId: 'cell', resource: 'micrograph', type: 'png', alt: 'A dividi
 
 **A picture makes no selection.** It has no rows, so its view's voice is empty (`../links/voice.ts` · `voiceOf`, asked with `picture: true`; the view carries its picture as `ViewDecl.picture`). The session refuses every selection on it in words, `guard-failed`: *view "cell" draws a picture — a picture has no rows, so no selection can be made on it* (`pictureSelectionRefusal`). The overview row says `selectionKinds: []`, `canProbe: false` and `silent: { reason: 'picture' }` (with the declaration's `silentBecause` words when it wrote any). The link graph marks the node `picture: true` with no table, mints no default edge into or out of it, and refuses a declared edge naming it at either end. A capability for a picture view that declares `canProbe: true` or `encodings` is refused here; `canProbe: false` agrees with the picture and stands.
 
+## Notes — words on a chart's own axes
+
+A figure tells its story with notes on the chart: a label at a place, an arrow from a label to a place, a shaded range. A view with layers may declare them, as data, beside its `frame`:
+
+```ts
+encodings: [{ viewId: 'sales', chartKind: 'line', channels: ['x', 'y'], layers: [{ layerId: 'sold', table: 'sales', chartKind: 'line', channels: ['x', 'y'], initial: { x: 'day', y: 'units' } }], notes: [
+  { kind: 'text', at: { x: '2026-03-01', y: 420 }, text: 'Launch' },
+  { kind: 'arrow', from: { x: '2026-05-01', y: 300 }, to: { x: '2026-04-12', y: 180 }, text: 'Outage' },
+  { kind: 'region', x: ['2026-06-01', '2026-08-31'], label: 'Summer' },
+] }],
+```
+
+A coordinate is a DATA value on the frame's own axis: a number on a number axis, a category on a band, a date written as the axis reads dates (an ISO string). This is the Vega-Lite `datum` rule (a `text`, `rule` or `rect` mark at a data value) and Observable Plot's `text`, `arrow` and `rect`; d3-annotation places a note the same way, by a subject in data and a label beside it. A text names x, y or both (with one, it stands along the plot's top or left edge); an arrow names both ends, and its words sit at `from`; a region names exactly one of `x` or `y`, as a pair of two numbers or two strings, and spans the whole plot across the other axis.
+
+The door judges the SHAPE and refuses with the path, for example *encodings[0].notes[1].text is required: the note's words, with at least one character a reader can see* (the visible-character rule a picture's `alt` keeps, `../name/visible.ts`). Whether an axis can PLACE a value is data (a category may not be on the band yet), so the frame says that, as a warning naming the note (`../../ui/src/contract/layers/notes/README.md`). Notes are drawn by the frame of layers, so this version refuses notes on a view with no layers, with the way to draw them (declare the mark as one layer), and on a network, whose renderer draws none. Notes are part of the definition: the revision covers them, and no act writes them. The host reads them from the definition it built the view from (`dashboard.def.encodings[i].notes`), as it reads the view's `chartKind`, and hands them to `layeredRenderer({ notes })`. Later steps: notes on a view drawn alone, a note added by a host at run time (an act), and a note that cites a point in the record the way a cited phrase does (`../prose/link.ts`).
+
 ## Where the code lives
 
 | file | one job |
 |---|---|
 | `types.ts` | the schema — `DashboardDef`, `DataSourceDef`, `RelationDecl` / `RelationEdge`, `LayerDecl`, `DashboardRuntime` |
 | `validate.ts` | the firewall + the parse door; runs the build door once per layer against the layer's table |
+| `notes.ts` | the notes on a chart and their laws — `noteProblems` (one note, run by the def door and the frame's notes layer), `noteWords`, `validateNotes` (a view with layers, never a network) |
 | `pictures.ts` | the picture declaration and its laws — `pictureProblems` (one entry, run by the def door and the image renderer), `pictureFormatRefusal`, `validatePictures` (with the capability rule), `picturedViews`, `pictureSelectionRefusal` |
 | `relations.ts` | the relation laws as refusals, `relationEdgeId`, the default kind, the read-across permission (`joinsTables`, `judgeAnalysisReads`), the join a `bringOver` follows (`relationsFrom`), and the edge a neighbourhood is walked over (`neighbourhoodEndpoints`) |
 | `layerAddress.ts` | THE one owner of the layer marker — `LAYER_MARKER`, `layerAddress`, `splitLayerAddress`, `holdsLayerMarker` |
