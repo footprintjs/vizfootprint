@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.12.0 — 2026-12-06
 
 - A story example (`examples/story`) builds a scrolling data story as one self-contained HTML file. It uses the story page door (`StoryPage` and the payload codec) and generated example data: a seeded tool-library loan table, which the page says is generated in its first lines. Six bookmarked beats move four live charts:
   - a filter;
