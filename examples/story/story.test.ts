@@ -168,10 +168,18 @@ describe('the page, opened from its own bytes with no network', () => {
 
   const charts = (): Element => page.document.querySelector('[data-vzf="story-charts"]')!;
   const kept = (): string => charts().querySelector('.story-charts-count')?.textContent ?? '';
+  /** A cited saved selection whose rows are still being read for the moment the cursor moved to (`aria-disabled` while it is). */
+  const reading = (): Element | null => page.document.querySelector('.vzf-story-phrase[aria-disabled], .vzf-story-cite[aria-disabled]');
+  /**
+   * Scroll to beat `i` and wait until it has landed: the charts show its state AND every cited selection's rows are read for it.
+   * The rows are asked of the session only AFTER the render that moves the charts (`useSavedRows`), so for a few tasks after
+   * the count changes every saved phrase still says it is being read — a look in that window reads the wrong words.
+   */
   const goBeat = async (i: number): Promise<void> => {
     const observer = await until('the beats to be observed', () => (page.observer().els.length >= BEATS.length ? page.observer() : undefined));
     observer.cb([{ isIntersecting: true, target: observer.els[i]! }]);
     await until(`beat ${String(i)} to land`, () => (page.document.querySelector('[data-vzf="story-figure"]')?.getAttribute('data-beat') === String(i) && kept().startsWith(`${String(keptAt[i])} of`) ? true : undefined));
+    await until(`the cited rows of beat ${String(i)} to be read`, () => (reading() === null ? true : undefined));
   };
 
   it('boots: the title, the measured front matter with the synthetic note, and six beats', () => {
