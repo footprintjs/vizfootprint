@@ -121,6 +121,18 @@ await esbuild.build({
   external: [...REACT, ...LIBRARY],
 });
 
+// The FRAME SCHEDULER (long jobs in time-budgeted slices) as its own entry point:
+// framework-free, and lazy by design — a chart with a big draw loads it with a
+// dynamic import(), so an app whose charts are small never bundles it. Nothing
+// in the root barrel imports it, for the same reason.
+await esbuild.build({
+  ...base,
+  entryPoints: ['src/scheduler/index.ts'],
+  format: 'esm',
+  outfile: 'dist/scheduler.js',
+  external: [...REACT, ...LIBRARY],
+});
+
 // The UMD build is the ONE that still inlines the library, and deliberately: a
 // <script> tag has no module resolver, so a self-contained file is the whole
 // point of this artifact. It takes React from window and everything else from

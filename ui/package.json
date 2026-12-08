@@ -43,6 +43,11 @@
       "types": "./types/story/page/payload.d.ts",
       "import": "./dist/story-payload.js",
       "default": "./dist/story-payload.js"
+    },
+    "./scheduler": {
+      "types": "./types/scheduler/index.d.ts",
+      "import": "./dist/scheduler.js",
+      "default": "./dist/scheduler.js"
     }
   },
   "files": [

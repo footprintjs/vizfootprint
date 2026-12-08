@@ -2,7 +2,7 @@
  * Case                         | 4.0.1                          | Source package
  * Production implementation    | Included                       | Included with styles and source guides
  * Tests, fixtures and helpers  | Included, some reaching outside | Excluded from sources and declarations
- * Public entry points          | Root plus eight subpaths        | The same exports and built entry points
+ * Public entry points          | Root plus nine subpaths         | The same exports and built entry points
  */
 import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
