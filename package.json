@@ -132,7 +132,8 @@
     "bench:row-count": "node bench/row-count/run.mjs",
     "bench:replay": "node bench/replay/run.mjs",
     "bench:name": "node bench/name/run.mjs",
-    "bench:layers": "vitest run --config bench/layers/vitest.config.ts"
+    "bench:layers": "vitest run --config bench/layers/vitest.config.ts",
+    "bench:draw": "node bench/draw/run.mjs"
   },
   "devDependencies": {
     "contextfootprint": "0.1.1",
