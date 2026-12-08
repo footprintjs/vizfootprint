@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A speed test for drawing (`npm run bench:draw`, `bench/draw/`): it mounts `VizScatter`, `VizLine` and `VizHistogram` in headless Chromium at 10,000, 100,000 and 1,000,000 seeded rows, one fresh page per run, and times the first draw (to the marks in the DOM and to the next painted frame), the longest main-thread task during it, and one hover and one selection change on the drawn chart. Each phase checks the DOM afterwards (every mark drawn, a hovered mark, the expected number of dimmed or outlined marks), and a refusal, a page error, a wrong mark count, a crash or a timeout is reported in words, never as a number; a deliberate 80 ms block checks the long-task detector first. It writes `bench/draw/results/<date>.json` and `.md` with the machine, Chromium and Node beside the median and range of the runs. It is not part of the test run; its data generator, arithmetic and table are tested in `bench/draw/draw.test.ts`. The checked-in results are one machine's run on today's charts, before any frame scheduler: on it every chart drew at every size, the scatter's first draw at a million rows took about 4.4 s to paint and the line's about 7.6 s, each in one main-thread task of about 2.6 s and 6.1 s, while the 40-bar histogram stayed near 0.1 s.
+
 ## 4.12.0 — 2026-12-06
 
 - A story example (`examples/story`) builds a scrolling data story as one self-contained HTML file. It uses the story page door (`StoryPage` and the payload codec) and generated example data: a seeded tool-library loan table, which the page says is generated in its first lines. Six bookmarked beats move four live charts:
