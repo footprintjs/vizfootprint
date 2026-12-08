@@ -3,6 +3,7 @@ import { boundField } from '../charts/binding.js';
 import { hoverPort, rowIdOf } from '../charts/hover/index.js';
 import type { WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
 import type { MarkDraw } from './markDraw.js';
+import { perRows } from './rowData.js';
 import { num } from './rowValues.js';
 
 export interface ScatterRendererOptions extends Pick<VizScatterProps, 'brushAxis'>, WarningPlacementOption {
@@ -19,7 +20,9 @@ export function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Ele
   const y = boundField(d.encodings, 'y', 'y');
   const color = d.encodings['color'];
   const idField = options.idField ?? 'id';
-  const data = d.rows.map((r, i) => ({
+  // one datum a row, read once per rows array and binding (`perRows`): an update that brings the same rows
+  // (a hover, a selection) hands the chart the same data, so it keeps the points it drew
+  const data = perRows(d.rows, JSON.stringify(['point', x, y, color ?? null, idField]), () => d.rows.map((r, i) => ({
     id: String(r[idField] ?? i),
     x: num(r[x]),
     y: num(r[y]),
@@ -27,7 +30,7 @@ export function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Ele
     row: r,
     // the row's own id, never the index fallback above: an index is no row id a host holds (`../charts/hover`)
     rowIds: [rowIdOf(r[idField])],
-  }));
+  })));
   return (
     <VizScatter
       viewId={d.viewId}

@@ -6,6 +6,7 @@
  *
  * | question                         | answer                                                                                 |
  * |----------------------------------|----------------------------------------------------------------------------------------|
+ * | a mark whose rows are other marks' rows (a series) | the sum of its hovered parts' answers is the one rule's answer over all its rows |
  * | which cell is a row id           | a string, as it is; nothing else — `1` is never `'1'` (a selection's SameValueZero)     |
  * | which rows an aggregate lists    | one entry per listed row, in the order sent; a non-string entry is a row with no id     |
  * | the host sent `null` or `[]`     | nothing is hovered                                                                     |
@@ -18,7 +19,7 @@
  * | which ids a table's hover lights | whole ids (`hoverOn`) apart from the ids lit in part (`partlyOn`); the port carries both; a host's `RenderState` gets `hover` + `hoverPartly` (`renderHoverOn`) |
  */
 import { describe, expect, it, vi } from 'vitest';
-import { distinctIds, hoverAttrs, hoverClass, hoverOn, hoverPort, hoverPortOn, hoverWords, markHover, namedWithHover, partlyOn, renderHoverOn, rowIdOf, rowIdsOf } from './index.js';
+import { distinctIds, hoverAttrs, hoverClass, hoverOn, hoverPort, hoverPortOn, hoverWords, joinedHover, markHover, namedWithHover, partlyOn, renderHoverOn, rowIdOf, rowIdsOf } from './index.js';
 
 describe('row ids', () => {
   it.each([
@@ -148,5 +149,31 @@ describe('a row hovered only in part — the one partial rule', () => {
     expect(hoverAttrs(markHover(port, ['poetry']))).toEqual({ 'data-hovered': 'some' });
     expect(hoverAttrs(markHover(port, ['letters']))).toEqual({ 'data-hovered': 'all' });
     expect(hoverOn(null, 'books')).toBeNull();
+  });
+});
+
+describe("a mark whose rows are other marks' rows — `joinedHover`", () => {
+  // a series of three points: two rows, one row, and a point that counts three rows and lists one
+  const points: { ids: readonly (string | undefined)[]; n: number }[] = [{ ids: ['a', 'b'], n: 2 }, { ids: ['c'], n: 1 }, { ids: ['d'], n: 3 }];
+  const all = points.flatMap((p) => p.ids);
+  const rows = points.reduce((n, p) => n + p.n, 0);
+
+  it.each([
+    ['nothing hovered', hoverPort(null)],
+    ['one row of one point', hoverPort(['b'])],
+    ['rows of two points', hoverPort(['a', 'c'])],
+    ['every listed row', hoverPort(['a', 'b', 'c', 'd'])],
+    ['a row in part', hoverPort(['a'], undefined, ['c'])],
+    ['rows in part only', hoverPort(null, undefined, ['a', 'd'])],
+  ])('is the one rule over all its rows: %s', (_what, port) => {
+    const whole = markHover(undefined, all, rows);
+    // only the hovered parts are handed in, as a chart finds them through its index
+    const parts = points.map((p) => markHover(port, p.ids, p.n)).filter((part) => part.hovered > 0);
+    expect(joinedHover(whole, parts)).toEqual(markHover(port, all, rows));
+  });
+
+  it('keeps the whole mark\'s ids, rows and listing, and is not hovered with no part', () => {
+    const whole = markHover(undefined, all, rows);
+    expect(joinedHover(whole, [])).toEqual({ ids: ['a', 'b', 'c', 'd'], hovered: 0, rows: 6, listed: false });
   });
 });

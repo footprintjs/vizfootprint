@@ -10,6 +10,7 @@
 import esbuild from 'esbuild';
 import { mkdirSync, copyFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { lazyScheduler } from './lazyScheduler.mjs';
 
 mkdirSync('dist', { recursive: true });
 copyFileSync('src/styles.css', 'dist/vizfootprint-ui.css');
@@ -67,6 +68,7 @@ await esbuild.build({
   format: 'esm',
   outfile: 'dist/vizfootprint-ui.js',
   external: [...REACT, ...LIBRARY],
+  plugins: [lazyScheduler],
 });
 
 // the link matrix as its own entry point — an app that never edits links never bundles it
@@ -76,6 +78,7 @@ await esbuild.build({
   format: 'esm',
   outfile: 'dist/links.js',
   external: [...REACT, ...LIBRARY],
+  plugins: [lazyScheduler],
 });
 
 // the editor (a side drawer + one chart's editable fields) as its own entry point — an app that never edits a dashboard never bundles it
@@ -85,6 +88,7 @@ await esbuild.build({
   format: 'esm',
   outfile: 'dist/editor.js',
   external: [...REACT, ...LIBRARY],
+  plugins: [lazyScheduler],
 });
 
 // the story bridge (a session's bookmarks as a storydeck post) as its own entry point — pure data, no React; an app that never tells a story never bundles it
@@ -94,6 +98,7 @@ await esbuild.build({
   format: 'esm',
   outfile: 'dist/story.js',
   external: [...REACT, ...LIBRARY],
+  plugins: [lazyScheduler],
 });
 
 // The PAGE — the whole dashboard and its data as one HTML file — is its own entry
@@ -107,6 +112,7 @@ await esbuild.build({
   format: 'esm',
   outfile: 'dist/story-page.js',
   external: [...REACT, ...LIBRARY],
+  plugins: [lazyScheduler],
 });
 
 // The PAYLOAD CODEC on its own — the door a BUILD walks through. It is split off
@@ -119,18 +125,22 @@ await esbuild.build({
   format: 'esm',
   outfile: 'dist/story-payload.js',
   external: [...REACT, ...LIBRARY],
+  plugins: [lazyScheduler],
 });
 
 // The FRAME SCHEDULER (long jobs in time-budgeted slices) as its own entry point:
 // framework-free, and lazy by design — a chart with a big draw loads it with a
 // dynamic import(), so an app whose charts are small never bundles it. Nothing
-// in the root barrel imports it, for the same reason.
+// in the root barrel imports it, for the same reason. Every ESM entry above
+// keeps that import() as `import("./scheduler.js")`, this very file
+// (`lazyScheduler.mjs`); bundled to one file it would be inlined instead.
 await esbuild.build({
   ...base,
   entryPoints: ['src/scheduler/index.ts'],
   format: 'esm',
   outfile: 'dist/scheduler.js',
   external: [...REACT, ...LIBRARY],
+  plugins: [lazyScheduler],
 });
 
 // The UMD build is the ONE that still inlines the library, and deliberately: a

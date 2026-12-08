@@ -30,7 +30,11 @@
  * | forget, with a hover standing / with none          | `null` once / nothing; a later render re-lights nothing |
  * | forget(false): the host says the hover is not its own | nothing, then or on the blur after                    |
  * | a fresh enter or focus after forget                | its ids                                                 |
+ * | a held mark the render did not note, with a lookup | the lookup's answer: its ids now, pending, or not drawn |
+ * | a lookup that answers the very list the mark held  | nothing is said, however long the list                  |
+ * | a held mark the render did note                    | the lookup is not asked for it                          |
  */
+import { useRef, type JSX } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { polyfillPointerEvent } from '../../contract/pointerEvent.coverage.helpers.js';
@@ -340,5 +344,58 @@ describe('forget: the host lets go of what the voice holds', () => {
     fireEvent.blur(p);
     fireEvent.focus(p);
     expect(say.mock.calls).toEqual([[['p1']]]);
+  });
+});
+
+describe('useHoverVoice — a chart that does not note every mark on every render (`DrawnMarks`)', () => {
+  /** A chart that draws its mark once and keeps the element: later renders note nothing, and the voice asks `drawn`. */
+  function Kept({ port, drawn, noted }: { port: HoverPort; drawn: (mark: string) => readonly string[] | null | undefined; noted?: readonly string[] }) {
+    const voice = useHoverVoice(port, drawn);
+    const kept = useRef<JSX.Element | null>(null);
+    kept.current ??= <button data-testid="kept" {...voice.both(markHover(port, ['r1']), 'kept')}>kept</button>;
+    return <div>{kept.current}{noted === undefined ? null : <span {...voice.pointer(markHover(port, noted), 'kept')} />}</div>;
+  }
+
+  it("says the lookup's answer for the held mark: new ids, nothing while pending, and null once it is not drawn", () => {
+    const say = vi.fn();
+    const port = hoverPort(null, say);
+    const ids = ['r1'];
+    const view = render(<Kept port={port} drawn={() => ids} />);
+    fireEvent.pointerEnter(view.getByTestId('kept'), { pointerType: 'mouse' });
+    expect(say.mock.calls).toEqual([[['r1']]]);
+    // the same ids, in another list of the same length: nothing is said
+    view.rerender(<Kept port={port} drawn={() => ['r1']} />);
+    expect(say).toHaveBeenCalledTimes(1);
+    // a longer and a different list are new ids
+    view.rerender(<Kept port={port} drawn={() => ['r1', 'r2']} />);
+    view.rerender(<Kept port={port} drawn={() => ['r1', 'r9']} />);
+    expect(say.mock.calls.slice(1)).toEqual([[['r1', 'r2']], [['r1', 'r9']]]);
+    // pending: the hover it said is taken back; then its rows come
+    view.rerender(<Kept port={port} drawn={() => null} />);
+    expect(say.mock.calls.at(-1)).toEqual([null]);
+    view.rerender(<Kept port={port} drawn={() => ['r3']} />);
+    expect(say.mock.calls.at(-1)).toEqual([['r3']]);
+    // not drawn any more
+    view.rerender(<Kept port={port} drawn={() => undefined} />);
+    expect(say.mock.calls.at(-1)).toEqual([null]);
+    expect(say).toHaveBeenCalledTimes(6);
+  });
+
+  it('asks the lookup only for a held mark, and not for one the render noted', () => {
+    const say = vi.fn();
+    const port = hoverPort(null, say);
+    const drawn = vi.fn(() => ['r1']);
+    const view = render(<Kept port={port} drawn={drawn} />);
+    // nothing is held: nothing is asked
+    view.rerender(<Kept port={port} drawn={drawn} />);
+    expect(drawn).not.toHaveBeenCalled();
+    fireEvent.pointerEnter(view.getByTestId('kept'), { pointerType: 'mouse' });
+    view.rerender(<Kept port={port} drawn={drawn} />);
+    expect(drawn.mock.calls).toEqual([['kept']]);
+    // the render notes the mark itself, with other rows: its word, and the lookup is left alone
+    drawn.mockClear();
+    view.rerender(<Kept port={port} drawn={drawn} noted={['r7']} />);
+    expect(drawn).not.toHaveBeenCalled();
+    expect(say.mock.calls.at(-1)).toEqual([['r7']]);
   });
 });

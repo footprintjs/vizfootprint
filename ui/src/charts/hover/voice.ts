@@ -30,6 +30,13 @@
  * voice's own), and a later render never re-lights those marks — only a fresh
  * enter or focus does.
  *
+ * A CHART WHOSE MARKS ARE NOT ALL DRAWN BY EVERY RENDER (its marks are
+ * memoised, or drawn slice by slice: `../markLayers`) cannot note each mark on
+ * each render. It hands the voice a lookup instead (`DrawnMarks`): asked for a
+ * held mark by name, it answers the ids the mark says now, or that the mark is
+ * not drawn. The voice asks it only for the mark under the pointer and the
+ * mark with focus, so it costs nothing per mark.
+ *
  * A TOUCH pointer says nothing, on enter, on leave or on the focus its tap
  * lands: on a touch screen the tap that enters a mark is the press that selects
  * it, so a hover there would only echo the selection. A mark that names no row
@@ -84,6 +91,13 @@ export interface HoverVoice {
 
 type Ids = readonly string[];
 
+/**
+ * A chart's own answer for a mark it did not note this render: the ids the
+ * mark says now, `null` while it is pending, `undefined` when it is not drawn
+ * (gone from the data, or not yet in the picture).
+ */
+export type DrawnMarks = (mark: string) => Ids | null | undefined;
+
 /** A mark held by the pointer or the focus: its name, and the ids it says (`null`: pending, it says nothing yet). */
 interface Held {
   readonly mark: string;
@@ -99,11 +113,18 @@ interface VoiceState {
   spoken: boolean;
   /** The type of the last pointer pressed inside a focusable mark — the focus a touch tap lands is guarded by it. */
   lastPointer: string | null;
-  /** The marks drawn this render: each one's name → the ids it says now (`null`: pending). */
+  /** The marks noted this render: each one's name → the ids it says now (`null`: pending). */
   drawn: Map<string, Ids | null>;
+  /** The chart's answer for a mark it did not note this render (`DrawnMarks`). */
+  lookup: DrawnMarks | undefined;
 }
 
-const sameIds = (a: Ids | null | undefined, b: Ids | null | undefined): boolean => JSON.stringify(a) === JSON.stringify(b);
+/** The same ids in the same order: by identity first, so a mark that kept its list is one comparison however long the list. */
+function sameIds(a: Ids | null | undefined, b: Ids | null | undefined): boolean {
+  if (a === b) return true;
+  if (a == null || b == null || a.length !== b.length) return false;
+  return a.every((id, at) => id === b[at]);
+}
 
 function speak(s: VoiceState, keys: Ids | null): void {
   s.say?.(keys);
@@ -122,8 +143,10 @@ function settle(s: VoiceState): void {
 
 /** A held mark as this render drew it: gone (`null`), or with the ids it says now. */
 function reread(s: VoiceState, held: Held | null): Held | null {
-  if (held === null || !s.drawn.has(held.mark)) return null;
-  const ids = s.drawn.get(held.mark)!;
+  if (held === null) return null;
+  // noted this render, else the chart's own answer for it
+  const ids = s.drawn.has(held.mark) ? s.drawn.get(held.mark)! : s.lookup?.(held.mark);
+  if (ids === undefined) return null;
   return sameIds(ids, held.ids) ? held : { mark: held.mark, ids };
 }
 
@@ -181,13 +204,19 @@ function focusOf(s: VoiceState, ids: Ids | null, mark: string): FocusHover {
   };
 }
 
-/** The chart's one voice, from its port: call it once per render, before the marks are drawn. */
-export function useHoverVoice(port: HoverPort | undefined): HoverVoice {
+/**
+ * The chart's one voice, from its port: call it once per render, before the marks are drawn.
+ * `drawn` is for a chart whose marks are not all drawn by every render (`DrawnMarks`): the
+ * voice asks it for a held mark this render did not note. A handler the voice gave out stays
+ * good across renders, so such a chart may keep the handlers with its marks.
+ */
+export function useHoverVoice(port: HoverPort | undefined, drawn?: DrawnMarks): HoverVoice {
   const ref = useRef<VoiceState | null>(null);
-  ref.current ??= { say: undefined, pointed: null, focused: null, spoken: false, lastPointer: null, drawn: new Map() };
+  ref.current ??= { say: undefined, pointed: null, focused: null, spoken: false, lastPointer: null, drawn: new Map(), lookup: undefined };
   const s = ref.current;
   s.say = port?.say;
   s.drawn = new Map();
+  s.lookup = drawn;
   // after every render: a pointed or focused mark that was not drawn is gone, and one whose rows changed says so
   useLayoutEffect(() => rereadDrawn(s));
   // unmount (`MountedRenderer.unmount`): take back a hover still standing

@@ -3,6 +3,7 @@ import type { scaleKindOf } from 'vizfootprint/def';
 import { boundField } from '../charts/binding.js';
 import type { MarkDraw } from './markDraw.js';
 import { lineCellIsNumber, lineNumberOf } from '../primitives/lineCell.js';
+import { perRows } from './rowData.js';
 import { num } from './rowValues.js';
 import { rowIdOf } from '../charts/hover/index.js';
 
@@ -29,12 +30,14 @@ export function lineData(d: Pick<MarkDraw, 'rows' | 'encodings' | 'domain'>, sca
     if (onBand) return { category: String(v), cell: v };
     return onNumber(v) ? { at: lineNumberOf(v) } : { date: String(v), cell: v };
   };
-  const data = d.rows.map((r) => {
+  // one point a row, read once per rows array and binding (`perRows`): an update that brings the same rows
+  // (a hover, a selection) hands the chart the same data, so it keeps the marks it drew
+  const data = perRows(d.rows, JSON.stringify(['line', dateField, valueField, seriesField ?? null, onBand, scale ?? null, idField]), () => d.rows.map((r) => {
     // one row, listed even when it has no id: a row with none still counts, so its point is never "all hovered"
     const point = { ...xOf(r), value: num(r[valueField]), rowIds: [rowIdOf(r[idField])] };
     if (seriesField === undefined) return { ...point, series: undefined };
     const cell = r[seriesField];
     return { ...point, series: String(cell), seriesValue: cell };
-  });
+  }));
   return { dateField, valueField, data };
 }

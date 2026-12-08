@@ -147,7 +147,7 @@ export async function main(): Promise<void> {
           }
           const result = await oneRun(owned, script, css, { chart, rows: step.rows, seed, ...CHART, buckets: settings.buckets }, timeoutMs);
           runs.push({ chart, rows: step.rows, rep, ...result });
-          say(`${chart} ${String(step.rows)} rep ${String(rep)}: ${result.outcome}${result.outcome === 'drawn' ? ` — first draw ${result.firstDraw.domMs.toFixed(0)} ms to DOM, ${result.firstDraw.paintMs.toFixed(0)} ms painted; hover ${result.hover.paintMs.toFixed(0)} ms; selection ${result.selection.paintMs.toFixed(0)} ms` : ''}`);
+          say(`${chart} ${String(step.rows)} rep ${String(rep)}: ${result.outcome}${result.outcome === 'drawn' ? ` — first draw ${result.firstDraw.paintMs.toFixed(0)} ms to its first frame, ${result.firstDraw.settledMs.toFixed(0)} ms to all marks (${String(result.firstDraw.frames)} frames); hover ${result.hover.settledMs.toFixed(0)} ms; hover move ${result.hoverMove.settledMs.toFixed(0)} ms; selection ${result.selection.settledMs.toFixed(0)} ms` : ''}`);
           if (result.outcome === 'timed-out' || result.outcome === 'crashed') {
             // the browser may be wedged: end it and start a clean one for the next run
             await owned.server.kill();

@@ -1,8 +1,8 @@
 # bench/draw — how long today's charts take to draw in a real browser
 
-Step 1 of the frame-scheduler plan: measure the charts as they are now, before a
-scheduler, layers or a canvas exist, so each later step can be compared with
-numbers instead of guesses. It draws three first-party charts in headless
+Step 1 of the frame-scheduler plan: measure the charts as they are, so each later
+step (a scheduler, layers, a canvas) can be compared with numbers instead of
+guesses. It draws three first-party charts in headless
 Chromium at 10,000, 100,000 and 1,000,000 rows:
 
 | chart | why it is here | marks it draws |
@@ -14,8 +14,19 @@ Chromium at 10,000, 100,000 and 1,000,000 rows:
     npm run build && npm run build:ui   # the charts import the library's built doors (vizfootprint/…)
     npm run bench:draw                  # writes results/<date>.json and results/<date>.md
 
-The checked-in run is `results/2026-12-08.md` (with its JSON): one machine's
-run, quoted from there and nowhere else.
+The checked-in runs are in `results/` (each with its JSON): one machine's runs,
+quoted from there and nowhere else. All are of 8 December 2026, on the same
+machine:
+
+| file | the charts it timed |
+|---|---|
+| `2026-12-08.md` | step 1: every render builds every mark, in one pass; the bench before it timed a hover move and the last slice |
+| `2026-12-08-one-pass.md` | the same one-pass charts under the bench as it is now: the "before" of the layers |
+| `2026-12-08-layers.md` | the marks in three layers (`ui/src/charts/markLayers`), drawn in at most 32 slices past 10,000 points: the "after" |
+| `2026-12-08-layers-slices-of-1000.md` | the layers with every slice 1,000 marks and no limit on their number: the run that set the limit (a million points took 76 s and 140 s to finish) |
+
+A run writes `results/<date>.md` and `.json`, so a second run on one day takes the
+first one's place: name a run you want to keep.
 
 It is **not** part of `npm test`: it takes minutes, and its numbers belong to the
 machine that ran it. Its pure parts (the seeded data, the arithmetic, the table)
@@ -37,22 +48,29 @@ Each run is one chart at one size on a **fresh page** (a new browser context):
    starts. Its time is kept as `prepareMs` in the JSON and is never part of a
    phase.
 2. **First draw.** The chart is mounted with React's `flushSync`, so React's
-   whole render and commit finish inside one task. Two readings:
-   - **marks in DOM**: from the mount call to the commit returning, with every
-     mark in the document;
-   - **painted**: from the mount call to the first task after the next
+   first render and commit finish inside one task. Two readings:
+   - **first frame**: from the mount call to the first task after the next
      animation frame, which runs once that frame's style, layout and paint are
-     done.
-3. **Hover.** The host's hover is set to one row (`hoverPort([id])`), timed the
-   same two ways (the table shows "painted").
-4. **Selection.** One selection clause is handed to the chart, timed the same
-   way. The scatter gets another view's interval on x, so it dims the rows
-   outside it (the crossfilter look); the line and the histogram get their own
-   interval, so the points or bars inside it are outlined.
-5. **Longest task.** A `PerformanceObserver` for `longtask` runs through the
-   whole run; each phase keeps the long tasks that overlap its window. The table
-   shows the longest one in the first draw. The browser reports only tasks of
-   50 ms or more, so "none ≥ 50" means exactly that, not zero.
+     done. A chart that draws in slices has its first slice here and says it is
+     drawing;
+   - **all marks**: from the mount call to the first task after the frame in
+     which the chart no longer says it is drawing (`aria-busy` on its `svg`).
+     For a chart that draws in one pass the two are the same reading.
+3. **Hover.** The host's hover is set to one row (`hoverPort([id])`), timed to
+   the same settled frame.
+4. **Hover move.** The hover moves to another row: one mark loses the look and
+   one gains it. This is the frame a pointer crossing the chart pays again and
+   again.
+5. **Selection.** One selection clause is handed to the chart, the hover still
+   standing, timed the same way. The scatter gets another view's interval on x,
+   so it dims the rows outside it (the crossfilter look); the line and the
+   histogram get their own interval, so the points or bars inside it are
+   outlined.
+6. **Longest task.** A `PerformanceObserver` for `longtask` runs through the
+   whole run; each phase keeps the long tasks that overlap its window, from the
+   change until it settled. The table shows the longest one of the first draw,
+   of the hover and of the selection. The browser reports only tasks of 50 ms or
+   more, so "none ≥ 50" means exactly that, not zero.
 
 Each phase checks the DOM afterwards, outside the clock: the first draw must show
 every mark (one per row, or 40 bars), the hover must outline a mark, and the
@@ -89,7 +107,7 @@ The table lists every run that did not draw, in words, under the numbers.
   has not warmed up on this code. A page that redraws the same chart many times
   can be faster from the second time on.
 - **It is a headless browser.** The headless shell composites without a screen;
-  "painted" is when the main thread is done with the frame, not when pixels
+  a frame is "painted" when the main thread is done with it, not when pixels
   reached a display.
 - **It is not a frame rate.** One hover and one selection change are timed, each
   on a settled chart. A drag sends many changes in a row; the bench does not
@@ -120,4 +138,4 @@ The table lists every run that did not draw, in words, under the numbers.
 | `run.mjs` | the CLI: bundles `runner.ts` for Node and runs it |
 | `draw.test.ts` | the pure parts' tests |
 | `tsconfig.json` | type-checks this folder against the ui's compiler settings |
-| `results/` | the checked-in results, one dated pair per run |
+| `results/` | the checked-in results, one pair (markdown and JSON) per run |

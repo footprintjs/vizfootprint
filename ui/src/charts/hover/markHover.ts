@@ -85,6 +85,23 @@ export function markHover(port: HoverPort | undefined, rowIds: readonly (string 
   return { ids, hovered: hovered + partly, rows: total, listed: rowIds.length >= total, ...(partly > 0 ? { partly } : {}) };
 }
 
+/**
+ * The hover of a mark whose rows are OTHER marks' rows (a line's series: its
+ * rows are its points' rows): the sum of theirs, so the one rule above is
+ * asked only of the parts a hovered id names. `whole` is what is known of the
+ * mark once per data (its ids, its row count, whether every row was listed);
+ * `parts` are its hovered parts' answers.
+ */
+export function joinedHover(whole: Pick<MarkHover, 'ids' | 'rows' | 'listed'>, parts: Iterable<MarkHover>): MarkHover {
+  let hovered = 0;
+  let partly = 0;
+  for (const part of parts) {
+    hovered += part.hovered;
+    partly += part.partly ?? 0;
+  }
+  return { ids: whole.ids, hovered, rows: whole.rows, listed: whole.listed, ...(partly > 0 ? { partly } : {}) };
+}
+
 /** Whether every row of the mark is WHOLLY hovered — the one test the look and the words share. */
 function allHovered(h: MarkHover): boolean {
   return h.hovered === h.rows && h.partly === undefined;

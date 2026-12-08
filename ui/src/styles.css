@@ -956,6 +956,18 @@
   font-size: 9px;
   pointer-events: none;
 }
+/* A DRAW IN SLICES SAYS WHERE IT IS (`charts/markLayers`). `.vzf-drawing-note` is the progress line a
+   chart shows for as long as it draws ("drawing: 40,000 of 120,000 points"), right-aligned on the first
+   line of its top margin; `.vzf-draw-note` is the sentence of a draw that stopped short, in the note
+   stack with the chart's other notes. The same faint mono as every other note: they are words about the
+   picture, not part of it. Neither takes a press, and neither moves or fades: a slice appears in place,
+   so there is no motion for `prefers-reduced-motion` to remove. */
+:where(.vzf) .vzf-drawing-note, :where(.vzf) .vzf-draw-note {
+  fill: var(--vzf-ink-faint);
+  font-family: var(--vzf-font-mono);
+  font-size: 9px;
+  pointer-events: none;
+}
 :where(.vzf) .vzf-dot {
   transition: opacity 0.15s ease;
 }

@@ -11,9 +11,9 @@ Hover is ephemeral: nothing here reaches the record.
 
 | file | owns |
 |---|---|
-| `markHover.ts` | the question (`markHover`), the look (`hoverClass`, `hoverAttrs`) and the words (`hoverWords`, `namedWithHover`) |
+| `markHover.ts` | the question (`markHover`), the same answer for a mark made of other marks (`joinedHover`: a line's series is the sum of its points), the look (`hoverClass`, `hoverAttrs`) and the words (`hoverWords`, `namedWithHover`) |
 | `rowIds.ts` | which cell is a row id (`rowIdOf`), and the rows an aggregate row lists (`rowIdsOf`) |
-| `voice.ts` | what a chart says on pointer enter and leave, on focus and blur, when a hovered mark disappears and on unmount (`useHoverVoice`) |
+| `voice.ts` | what a chart says on pointer enter and leave, on focus and blur, when a hovered mark disappears and on unmount (`useHoverVoice`); a chart that keeps its marks between renders answers for a held mark through a lookup (`DrawnMarks`) |
 | `index.ts` | the one door the charts and the renderers import |
 
 ## Why it is built this way
