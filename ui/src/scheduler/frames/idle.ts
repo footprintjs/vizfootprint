@@ -33,12 +33,20 @@ export function idle(options: IdleOptions = {}): FrameSource {
   return Object.freeze({
     name: 'idle',
     now,
-    request(run: (deadline: number) => void) {
+    request(run: (deadline: number) => void, fail?: (reason: unknown) => void) {
       let handle = 0;
       const turn = once(() => cancel(handle));
       handle = request((deadline) => {
         if (!turn.ran()) return;
-        const left = deadline.timeRemaining();
+        let left: number;
+        try {
+          left = deadline.timeRemaining();
+        } catch (thrown) {
+          // a host idle deadline that cannot say what is left loses the slice: the scheduler is told; with no one to tell, it is left loud
+          if (fail === undefined) throw thrown;
+          fail(thrown);
+          return;
+        }
         run(Number.isFinite(left) && left > 0 ? now() + left : Infinity);
       }, { timeout });
       return turn.cancel;

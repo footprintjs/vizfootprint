@@ -4,7 +4,7 @@
  * free, and its own entry point so a chart loads it with a dynamic `import()`
  * only when it has a big draw. See README.md.
  */
-export { createScheduler, PRIORITIES } from './scheduler.js';
+export { createScheduler, PRIORITIES, WAITING_LINE_SLICES } from './scheduler.js';
 export type { Scheduler, SchedulerOptions, Job, JobStep, JobOptions, JobPriority, JobOutcome, JobEnd, FrameSource, BudgetRule, SliceTiming, SchedulerLog, SchedulerLogEntry } from './types.js';
 export { LOG_LIMIT } from './log.js';
 // When a slice runs: the frame source adapters

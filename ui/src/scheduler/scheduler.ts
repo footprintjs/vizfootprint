@@ -9,21 +9,38 @@ import { jobName, ms, notProgress, overrunWords, percent, thrownWords } from './
 /** The priorities, first to last. A slice steps jobs in this order. */
 export const PRIORITIES: readonly JobPriority[] = Object.freeze(['hover', 'selection', 'draw']);
 
+/**
+ * How many slices a waiting job is passed over before the log says so: 60,
+ * about one second of animation frames at 60 Hz. Priority is strict, so a
+ * stream of hover jobs can starve a draw for as long as it lasts; a reader
+ * should see that within a second, and one line a second (not one a frame)
+ * keeps a long starvation from filling the log.
+ */
+export const WAITING_LINE_SLICES = 60;
+
 /** One job, as the scheduler holds it. */
 interface JobRecord {
   readonly id: number;
   readonly priority: JobPriority;
   readonly rank: number;
   readonly key: string | undefined;
-  readonly step: JobStep;
   readonly owner: AbortSignal;
   readonly onAbort: () => void;
-  readonly settle: (end: JobEnd) => void;
+  /** Its step, and the settle of `ended`: let go at the end, so a held handle keeps none of the step's data alive. */
+  step: JobStep | undefined;
+  settle: ((end: JobEnd) => void) | undefined;
   progress: number;
   overruns: number;
   /** The slice it was last stepped in: a job is stepped at most once a slice. */
   slice: number;
+  /** The slice count when it was last stepped, or when it started: how long it has waited. */
+  since: number;
   end: JobEnd | undefined;
+}
+
+/** The frame source's clock broke its law (it threw, or read no finite time): no deadline can be kept. */
+class ClockFault {
+  constructor(readonly words: string) {}
 }
 
 const isAbortSignal = (owner: unknown): owner is AbortSignal =>
@@ -69,17 +86,24 @@ function readBudget(budget: BudgetRule | undefined): BudgetRule {
  *   slice's start, or the frame source's own deadline if that is sooner. The
  *   first step of a slice always runs, so work moves on however small the
  *   budget. A step that returns early hands the rest of the slice on.
+ * - Priority is STRICT, with no ageing: a lower job runs only in the time the
+ *   higher ones leave. A stream of hover jobs, or one hover job that overruns
+ *   every slice, starves a draw for as long as it lasts. That is said, never
+ *   silent: a job passed over for `WAITING_LINE_SLICES` slices writes a
+ *   `waiting` line, and another every `WAITING_LINE_SLICES` slices after.
  * - A newer job with the same `key` replaces an older one, which ends
- *   `cancelled`. An owner that aborts ends its job `cancelled`, at once, even
- *   during its step.
+ *   `cancelled`; a newer job whose owner already aborted replaces nothing. An
+ *   owner that aborts ends its job `cancelled`, at once, even during its step.
  * - Every job ends exactly once, as `done`, `cancelled` or `failed`, and the
  *   end is said: on `job.ended`, `job.end()` and the log. There is no frame
  *   cap and nothing is dropped.
  * - A step that returns past its deadline is an overrun: logged, and counted
  *   on the job's end. A step that throws, or returns anything but a number
  *   from 0 to 1, fails its own job only.
- * - A port that breaks its laws is said in the log (`port`); a frame source
- *   that cannot give a slice fails the jobs waiting on it, each in words.
+ * - A port that breaks its laws is said in the log (`port`). A frame source
+ *   that cannot give a slice (its request throws, runs inside itself, or it
+ *   reports a failure) and a clock that throws or reads no finite time fail
+ *   the jobs waiting, each in words; the scheduler is never left stuck.
  */
 export function createScheduler(options: SchedulerOptions = {}): Scheduler {
   const frames = readFrames(options.frames);
@@ -93,21 +117,60 @@ export function createScheduler(options: SchedulerOptions = {}): Scheduler {
   let armed: object | undefined;
   let cancelArmed: (() => void) | undefined;
   let lastStart: number | undefined;
+  /** The clock's last good reading: what a log line is stamped with when the clock cannot be read. */
+  let lastReading = 0;
 
-  const port = (words: string) => book.write({ kind: 'port', at: frames.now(), words });
+  /** The clock, checked: a reading that is not a finite time is a `ClockFault`. */
+  function now(): number {
+    let reading: unknown;
+    try {
+      reading = frames.now();
+    } catch (thrown) {
+      throw new ClockFault(`the frame source "${frames.name}" clock threw ${thrownWords(thrown)}`);
+    }
+    if (typeof reading !== 'number' || !Number.isFinite(reading)) throw new ClockFault(`the frame source "${frames.name}" clock read ${String(reading)}, not a finite time`);
+    lastReading = reading;
+    return reading;
+  }
+
+  /** A time for a log line, never a throw: the clock, or its last good reading. */
+  function stamp(): number {
+    try {
+      return now();
+    } catch {
+      return lastReading;
+    }
+  }
+
+  const port = (words: string) => book.write({ kind: 'port', at: stamp(), words });
+
+  /** A broken clock: said once as a port fault, then every waiting job fails in its words. */
+  function clockBroke(fault: ClockFault): void {
+    port(`${fault.words}; the jobs waiting cannot keep a deadline, so they fail.`);
+    failAll(fault.words);
+  }
 
   function finish(job: JobRecord, outcome: JobOutcome, why: string, thrown?: { value: unknown }): void {
-    /* v8 ignore next -- the once-law's own guard: every caller asks first (a step's return, the queue, a removed listener), so a second end never reaches here */
+    // a job can be ended twice over: a step that aborts its own owner (ending the job) and then throws
     if (job.end !== undefined) return;
     const name = jobName(job.id, job.key);
     const said = outcome === 'done' ? `${name} is done.` : outcome === 'cancelled' ? `${name} was cancelled: ${why}.` : `${name} failed: ${why}.`;
     const end: JobEnd = Object.freeze({ outcome, words: said + overrunWords(job.overruns), overruns: job.overruns, ...(thrown === undefined ? {} : { thrown: thrown.value }) });
+    const settle = job.settle as (end: JobEnd) => void;
     job.end = end;
-    job.owner.removeEventListener('abort', job.onAbort);
-    queue.splice(queue.indexOf(job), 1);
-    book.write({ kind: 'end', at: frames.now(), job: job.id, outcome, words: end.words });
-    job.settle(end);
+    job.step = undefined;
+    job.settle = undefined;
+    const at = queue.indexOf(job);
+    if (at >= 0) queue.splice(at, 1);
+    book.write({ kind: 'end', at: stamp(), job: job.id, outcome, words: end.words });
+    settle(end);
     if (!inSlice && queue.length === 0) disarm();
+    // the end is settled before the owner's signal is touched, so a signal that throws here cannot undo it
+    try {
+      job.owner.removeEventListener('abort', job.onAbort);
+    } catch (thrown) {
+      port(`${name}'s owner threw ${thrownWords(thrown)} when the scheduler stopped listening to it; the job had already ended.`);
+    }
   }
 
   function failAll(why: string): void {
@@ -128,6 +191,17 @@ export function createScheduler(options: SchedulerOptions = {}): Scheduler {
     }
   }
 
+  /** The source reports it cannot give a slice it was asked for. */
+  function failed(token: object, reason: unknown): void {
+    if (token !== armed) {
+      port(`the frame source "${frames.name}" reported ${thrownWords(reason)} for a slice that was cancelled or had already run.`);
+      return;
+    }
+    armed = undefined;
+    cancelArmed = undefined;
+    failAll(`the frame source "${frames.name}" could not give a slice: ${thrownWords(reason)}`);
+  }
+
   function arm(): void {
     if (inSlice || armed !== undefined || queue.length === 0) return;
     const token = {};
@@ -135,7 +209,10 @@ export function createScheduler(options: SchedulerOptions = {}): Scheduler {
     requesting = true;
     let cancel: unknown;
     try {
-      cancel = frames.request((deadline) => slice(token, deadline));
+      cancel = frames.request(
+        (deadline) => slice(token, deadline),
+        (reason) => failed(token, reason),
+      );
     } catch (thrown) {
       requesting = false;
       armed = undefined;
@@ -149,19 +226,22 @@ export function createScheduler(options: SchedulerOptions = {}): Scheduler {
   }
 
   function budgetFor(): number {
+    const fallback = FRAME_BUDGET_MS;
     try {
       const answer = budget.next();
       if (isBudget(answer)) return answer;
-      port(`the budget "${budget.name}" answered ${String(answer)}, not a finite number of milliseconds above 0; this slice took the default ${ms(FRAME_BUDGET_MS)}.`);
+      port(`the budget "${budget.name}" answered ${String(answer)}, not a finite number of milliseconds above 0; this slice took the default ${ms(fallback)}.`);
     } catch (thrown) {
-      port(`the budget "${budget.name}" threw ${thrownWords(thrown)}; this slice took the default ${ms(FRAME_BUDGET_MS)}.`);
+      port(`the budget "${budget.name}" threw ${thrownWords(thrown)}; this slice took the default ${ms(fallback)}.`);
     }
-    return FRAME_BUDGET_MS;
+    return fallback;
   }
 
-  function deadlineOf(given: unknown): number {
-    if (typeof given === 'number' && !Number.isNaN(given)) return given;
-    port(`the frame source "${frames.name}" gave the deadline ${String(given)}, not a time; the budget alone set this slice's.`);
+  /** The source's own deadline, when it is a time no earlier than the slice's start; otherwise none, and said. */
+  function deadlineOf(given: unknown, start: number): number {
+    if (typeof given === 'number' && !Number.isNaN(given) && given >= start) return given;
+    const why = typeof given === 'number' && given < start ? `before the slice began at ${start}` : 'not a time';
+    port(`the frame source "${frames.name}" gave the deadline ${String(given)}, ${why}; the budget alone set this slice's.`);
     return Infinity;
   }
 
@@ -174,15 +254,16 @@ export function createScheduler(options: SchedulerOptions = {}): Scheduler {
 
   function runStep(job: JobRecord, deadline: number): void {
     job.slice = slices;
+    job.since = slices;
     let result: unknown;
     try {
-      result = job.step(deadline);
+      result = (job.step as JobStep)(deadline);
     } catch (thrown) {
       finish(job, 'failed', `its step threw ${thrownWords(thrown)}`, { value: thrown });
       return;
     }
     if (job.end !== undefined) return;
-    const at = frames.now();
+    const at = now();
     if (at > deadline) {
       job.overruns += 1;
       book.write({ kind: 'overrun', at, job: job.id, deadline, by: at - deadline, words: `${jobName(job.id, job.key)} ran ${ms(at - deadline)} past its deadline.` });
@@ -194,6 +275,31 @@ export function createScheduler(options: SchedulerOptions = {}): Scheduler {
     job.progress = result;
     book.write({ kind: 'progress', at, job: job.id, progress: result, words: `${jobName(job.id, job.key)} is at ${percent(result)}.` });
     if (result === 1) finish(job, 'done', '');
+  }
+
+  /** After a slice: a job passed over for another `WAITING_LINE_SLICES` slices says so. */
+  function sayWaiting(): void {
+    for (const job of queue) {
+      const waited = slices - job.since;
+      if (waited > 0 && waited % WAITING_LINE_SLICES === 0) {
+        book.write({ kind: 'waiting', at: stamp(), job: job.id, slices: waited, words: `${jobName(job.id, job.key)} has waited ${waited} slices without a step: older or higher-priority jobs took each one.` });
+      }
+    }
+  }
+
+  /** The steps of one slice, up to its deadline. Answers when it began. */
+  function stepAll(given: unknown): { readonly start: number; readonly granted: number } {
+    const start = now();
+    const sourceDeadline = deadlineOf(given, start);
+    const granted = budgetFor();
+    const deadline = Math.min(sourceDeadline, start + granted);
+    let stepped = 0;
+    for (let job = next(); job !== undefined; job = next()) {
+      if (stepped > 0 && now() >= deadline) break;
+      stepped += 1;
+      runStep(job, deadline);
+    }
+    return { start, granted };
   }
 
   function slice(token: object, given: unknown): void {
@@ -209,28 +315,31 @@ export function createScheduler(options: SchedulerOptions = {}): Scheduler {
     }
     inSlice = true;
     slices += 1;
-    const start = frames.now();
-    const sourceDeadline = deadlineOf(given);
-    const granted = budgetFor();
-    const deadline = Math.min(sourceDeadline, start + granted);
-    let stepped = 0;
-    for (let job = next(); job !== undefined; job = next()) {
-      if (stepped > 0 && frames.now() >= deadline) break;
-      stepped += 1;
-      runStep(job, deadline);
+    let ran: { readonly start: number; readonly granted: number };
+    let used: number;
+    try {
+      ran = stepAll(given);
+      used = now() - ran.start;
+    } catch (fault) {
+      // only the clock throws here: a step's throw, the budget's and the source's are each caught where they happen
+      inSlice = false;
+      lastStart = undefined;
+      clockBroke(fault as ClockFault);
+      return;
     }
-    const timing: SliceTiming = { budget: granted, used: frames.now() - start, ...(lastStart === undefined ? {} : { interval: start - lastStart }) };
+    const timing: SliceTiming = { budget: ran.granted, used, ...(lastStart === undefined ? {} : { interval: ran.start - lastStart }) };
     try {
       budget.observe(timing);
     } catch (thrown) {
       port(`the budget "${budget.name}" threw ${thrownWords(thrown)} when told how a slice went; it keeps what it had.`);
     }
+    sayWaiting();
     inSlice = false;
     if (queue.length === 0) {
       lastStart = undefined;
       return;
     }
-    lastStart = start;
+    lastStart = ran.start;
     arm();
   }
 
@@ -253,24 +362,39 @@ export function createScheduler(options: SchedulerOptions = {}): Scheduler {
       priority: priority as JobPriority,
       rank,
       key,
-      step,
       owner,
       onAbort: () => finish(job, 'cancelled', 'its owner was cancelled'),
+      step,
       settle,
       progress: 0,
       overruns: 0,
       slice: 0,
+      since: slices,
       end: undefined,
     };
-    queue.push(job);
-    book.write({ kind: 'start', at: frames.now(), job: id, priority: job.priority, key, words: `${jobName(id, key)} started at ${job.priority} priority.` });
-    if (key !== undefined) for (const older of queue.slice()) if (older !== job && older.key === key) finish(older, 'cancelled', `replaced by job ${id}`);
-    if (owner.aborted) finish(job, 'cancelled', 'its owner was cancelled');
-    else {
-      owner.addEventListener('abort', job.onAbort);
-      arm();
+    const handle: Job = Object.freeze({ id, priority: job.priority, key, progress: () => job.progress, end: () => job.end, ended });
+    let fault: ClockFault | undefined;
+    try {
+      now();
+    } catch (thrown) {
+      fault = thrown as ClockFault;
     }
-    return Object.freeze({ id, priority: job.priority, key, progress: () => job.progress, end: () => job.end, ended });
+    book.write({ kind: 'start', at: stamp(), job: id, priority: job.priority, key, words: `${jobName(id, key)} started at ${job.priority} priority.` });
+    // checked before the job is queued: a job that cannot run is never left waiting
+    if (fault !== undefined) {
+      port(`${fault.words}; ${jobName(id, key)} cannot keep a deadline, so it fails.`);
+      finish(job, 'failed', fault.words);
+      return handle;
+    }
+    if (owner.aborted) {
+      finish(job, 'cancelled', 'its owner was cancelled before it started');
+      return handle;
+    }
+    queue.push(job);
+    if (key !== undefined) for (const older of queue.slice()) if (older !== job && older.key === key) finish(older, 'cancelled', `replaced by job ${id}`);
+    owner.addEventListener('abort', job.onAbort);
+    arm();
+    return handle;
   }
 
   return Object.freeze({ startJob, pending: () => queue.length, log: () => book.read() });

@@ -7,7 +7,9 @@
  * | `animationFrame` | requestAnimationFrame / cancelAnimationFrame     | `Infinity` (the budget decides)              | cancelAnimationFrame, once   |
  * | `timer`          | setTimeout / clearTimeout, a delay from 0        | `Infinity`                                   | clearTimeout, once           |
  * | `idle`           | requestIdleCallback / cancelIdleCallback, timeout | clock + the idle time left; `Infinity` if none | cancelIdleCallback, once     |
+ * |                  | a `timeRemaining()` that throws                  | the slice is lost: `fail(thrown)`, so the scheduler fails the waiting jobs in words; with no `fail`, it is thrown |
  * | `postTask`       | scheduler.postTask + AbortController, else yield | `Infinity`                                   | the task's signal; a yield runs nothing |
+ * |                  | a rejection the abort did not cause              | the slice is lost: `fail(reason)`, the waiting jobs fail in words; with no `fail`, an unhandled rejection |
  * | `manual`         | nothing: the test turns it and moves its clock   | what the test passes (default `Infinity`)    | takes it off the queue       |
  *
  * Each refuses, in a sentence at creation, a host that lacks what it needs
@@ -15,7 +17,7 @@
  * (a stub that ignores it) runs nothing.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { animationFrame, idle, manual, postTask, timer } from '../index.js';
+import { animationFrame, createScheduler, idle, manual, postTask, timer } from '../index.js';
 import { defaultClock } from './host.js';
 
 afterEach(() => {
@@ -168,6 +170,22 @@ describe('idle', () => {
     expect(host.cancel).toHaveBeenCalledTimes(1);
   });
 
+  it('loses the slice when timeRemaining throws: the scheduler fails the waiting jobs in words', () => {
+    const host = idleHost();
+    const scheduler = createScheduler({ frames: idle() });
+    const job = scheduler.startJob(new AbortController().signal, () => 1, { priority: 'draw' });
+    host.flush({ timeRemaining: () => { throw new Error('no idea'); } });
+    expect(job.end()?.words).toBe('job 1 failed: the frame source "idle" could not give a slice: "no idea".');
+  });
+
+  it('throws from its callback when timeRemaining throws and no one is told', () => {
+    const host = idleHost();
+    const run = vi.fn();
+    idle().request(run);
+    expect(() => host.flush({ timeRemaining: () => { throw new Error('no idea'); } })).toThrow('no idea');
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it('refuses a host with no idle callbacks, and a timeout out of range', () => {
     expect(() => idle()).toThrow('idle needs requestIdleCallback and cancelIdleCallback, which this host does not have; use animationFrame() or timer() here.');
     idleHost();
@@ -217,7 +235,14 @@ describe('postTask', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it('lets a rejection that is not its own cancel be seen', async () => {
+  it('loses the slice on a rejection that is not its own cancel: the scheduler fails the waiting jobs in words', async () => {
+    vi.stubGlobal('scheduler', { postTask: () => Promise.reject(new Error('task failed')) });
+    const scheduler = createScheduler({ frames: postTask() });
+    const job = scheduler.startJob(new AbortController().signal, () => 1, { priority: 'draw' });
+    expect((await job.ended).words).toBe('job 1 failed: the frame source "postTask" could not give a slice: "task failed".');
+  });
+
+  it('lets a rejection that is not its own cancel be seen when no one is told', async () => {
     const failure = new Error('task failed');
     vi.stubGlobal('scheduler', { postTask: () => Promise.reject(failure) });
     const seen = new Promise((resolve) => {

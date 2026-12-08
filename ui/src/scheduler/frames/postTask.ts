@@ -32,14 +32,17 @@ export function postTask(options: PostTaskOptions = {}): FrameSource {
     return Object.freeze({
       name: 'postTask',
       now,
-      request(run: (deadline: number) => void) {
+      request(run: (deadline: number) => void, fail?: (reason: unknown) => void) {
         const controller = new (Controller as typeof AbortController)();
         const turn = once(() => controller.abort());
         (post as PostTask).call(scheduler, () => {
           if (turn.ran()) run(Infinity);
         }, { priority, signal: controller.signal }).then(undefined, (reason: unknown) => {
           // the browser rejects a task its signal aborted: that is the cancel, and is not news
-          if (!controller.signal.aborted) throw reason;
+          if (controller.signal.aborted) return;
+          // any other rejection is the slice lost: the scheduler is told; with no one to tell, it is left loud
+          if (fail === undefined) throw reason;
+          fail(reason);
         });
         return turn.cancel;
       },

@@ -6,6 +6,7 @@
  * | a dynamic `import()` of the door                 | resolves, with exactly the public names below                                 |
  * | what the folder imports                          | its own files and the one shared sentence helper; no React, no `window`        |
  * | who imports the folder statically                | nobody outside it: a chart reaches it only by `import()`, so small charts pay nothing |
+ * | what counts as a static import                   | `import … from`, `export … from`, a side-effect `import '…'`, either quote; never `import(…)` |
  * | the package door                                 | `vizfootprint-ui/scheduler`, built from `src/scheduler/index.ts` into `dist/scheduler.js` |
  */
 import { describe, expect, it } from 'vitest';
@@ -25,15 +26,20 @@ function sources(dir: string): string[] {
   });
 }
 
-/** Every static import or re-export specifier of a file (a dynamic `import()` is not one). */
-const staticImports = (file: string): string[] => [...readFileSync(file, 'utf8').matchAll(/^\s*(?:import|export)\b[^'"]*?from\s+'([^']+)'/gm)].map((match) => match[1] as string);
+/**
+ * Every static import or re-export specifier in a text, single- or double-quoted, a side-effect import
+ * (`import './x.js'`) included. A dynamic `import()` is not one: it is how a chart is meant to load the folder.
+ */
+const specifiers = (text: string): string[] =>
+  [...text.matchAll(/^\s*(?:import|export)\b(?:[^'"()]*?\bfrom)?\s*(['"])([^'"]+)\1/gm)].map((match) => match[2] as string);
+const staticImports = (file: string): string[] => specifiers(readFileSync(file, 'utf8'));
 
 describe('the door', () => {
   it('loads through a dynamic import, with exactly its public names', async () => {
     const door = await import('./index.js');
     expect(Object.keys(door).sort()).toEqual([
       'ADAPTIVE_CEILING_MS', 'ADAPTIVE_FLOOR_MS', 'ADAPTIVE_GROW_MS', 'FRAME_BUDGET_MS', 'FRAME_MS', 'IDLE_TIMEOUT_MS', 'LOG_LIMIT', 'LONG_FRAME_FACTOR',
-      'PRIORITIES', 'QUIET_TURNS', 'SCHEDULER_ADAPTER_STEPS', 'TURN_MS', 'WAIT_TURNS',
+      'PRIORITIES', 'QUIET_TURNS', 'SCHEDULER_ADAPTER_STEPS', 'TURN_MS', 'WAITING_LINE_SLICES', 'WAIT_TURNS',
       'adaptive', 'animationFrame', 'checkSchedulerAdapter', 'createScheduler', 'fixed', 'idle', 'manual', 'postTask', 'timer',
     ]);
   });
@@ -47,6 +53,26 @@ describe('the door', () => {
     );
     expect(outside).toEqual(['words.ts → ../contract/layers/failure.js']);
     for (const file of sources(HERE)) expect(readFileSync(file, 'utf8'), file).not.toMatch(/\bwindow\s*[.[]|typeof window|from 'react/);
+  });
+
+  it('reads every kind of static import, and no dynamic one', () => {
+    const text = [
+      "import { a } from '../scheduler/index.js';",
+      'import type { B } from "../scheduler/types.js";',
+      "import '../scheduler/index.js';",
+      'import "../scheduler/frames/host.js";',
+      "export * from '../scheduler/log.js';",
+      'export { c } from "../scheduler/budget.js";',
+      'import {',
+      '  d,',
+      "} from '../scheduler/words.js';",
+      "  import('../scheduler/index.js');",
+      "const lazy = await import('../scheduler/index.js');",
+    ].join('\n');
+    expect(specifiers(text)).toEqual([
+      '../scheduler/index.js', '../scheduler/types.js', '../scheduler/index.js', '../scheduler/frames/host.js',
+      '../scheduler/log.js', '../scheduler/budget.js', '../scheduler/words.js',
+    ]);
   });
 
   it('is imported statically by nothing outside the folder', () => {

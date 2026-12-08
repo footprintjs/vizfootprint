@@ -59,14 +59,18 @@ export interface Job {
  * clock when it runs, or `Infinity` when the source sets none of its own (the
  * budget then decides); a cancelled request never runs, and cancelling twice
  * or after the run does nothing.
+ *
+ * A source that can lose a slice it was asked for (a browser task that
+ * rejects, an idle deadline that throws) calls `fail` with why, in place of
+ * `run`; the scheduler then fails the jobs waiting on that slice, in words.
  */
 export interface FrameSource {
   /** A plain name, used in the scheduler's sentences. */
   readonly name: string;
   /** The clock every deadline is read against, in milliseconds. */
   now(): number;
-  /** Asks for the next slice. Returns the cancel for that request. */
-  request(run: (deadline: number) => void): () => void;
+  /** Asks for the next slice. Returns the cancel for that request. `fail` says the slice cannot be given. */
+  request(run: (deadline: number) => void, fail?: (reason: unknown) => void): () => void;
 }
 
 /** What a slice was given and what it took, handed to the budget after every slice. */
@@ -105,6 +109,8 @@ export type SchedulerLogEntry =
   | { readonly kind: 'progress'; readonly at: number; readonly job: number; readonly progress: number; readonly words: string }
   | { readonly kind: 'overrun'; readonly at: number; readonly job: number; readonly deadline: number; readonly by: number; readonly words: string }
   | { readonly kind: 'end'; readonly at: number; readonly job: number; readonly outcome: JobOutcome; readonly words: string }
+  /** A job passed over for another `WAITING_LINE_SLICES` slices: strict priority starving it, said. */
+  | { readonly kind: 'waiting'; readonly at: number; readonly job: number; readonly slices: number; readonly words: string }
   /** A port (the frame source or the budget) answered outside its laws; what the scheduler did instead. */
   | { readonly kind: 'port'; readonly at: number; readonly words: string };
 

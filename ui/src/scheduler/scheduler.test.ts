@@ -14,21 +14,28 @@
  * | the source's deadline is sooner              | the step is handed the sooner one                                                                  |
  * | a step returns early                         | the rest of the slice goes to the next job; a job is stepped at most once a slice                  |
  * | a hover job started inside a draw's step     | it runs in that same slice, before the lower jobs still waiting                                    |
- * | a newer job with the same key                | the older ends `cancelled` ("replaced by job n"); other keys stay; an ended job's key is free       |
- * | the owner aborted before the start           | the job ends `cancelled` at once, is never stepped, and no slice is asked for                      |
+ * | strict priority: a stream of hover jobs, or  | a draw gets no step for as long as it lasts (no ageing), and says so: a `waiting` line after       |
+ * | one hover job overrunning every slice        | `WAITING_LINE_SLICES` slices passed over, and one more every `WAITING_LINE_SLICES` after             |
+ * | a newer job with the same key                | the older ends `cancelled` ("replaced by job n"); other keys stay; an ended job's key is free;      |
+ * |                                              | a newer job whose owner already aborted replaces nothing                                           |
+ * | the owner aborted before the start           | the job ends `cancelled` at once, is never queued or stepped, and no slice is asked for            |
  * | the owner aborts between slices              | `cancelled`; the slice asked for is called off when nothing else waits                             |
- * | the owner aborts during its step             | `cancelled` at once; what the step returns is ignored                                              |
+ * | the owner aborts during its step             | `cancelled` at once; what the step returns, or throws, is ignored; no other job is touched          |
+ * | the owner's removeEventListener throws       | the end is already settled (unqueued, `ended` resolved); a `port` line; the others run             |
  * | a step returns past its deadline             | an `overrun` line with how far; the end counts it; the job goes on                                 |
  * | a step throws                                | its job alone ends `failed`, with the thrown value; the others run                                 |
  * | a step returns no progress                   | NaN, below 0, above 1, a string, a promise, nothing: `failed`, said in words                       |
  * | every job                                    | ends exactly once: `ended` settles once, `end()` never changes, a late abort does nothing          |
- * | a port breaks its laws                       | request throws or runs inside itself: the waiting jobs fail in words; a stale run, no cancel, a    |
- * |                                              | throwing cancel, a bad or throwing budget, a bad deadline: a `port` line, and the jobs go on        |
+ * | a port breaks its laws                       | request throws, runs inside itself or reports a lost slice (`fail`): the waiting jobs fail in      |
+ * |                                              | words; a stale run or failure, no cancel, a throwing cancel, a bad or throwing budget, a deadline  |
+ * |                                              | that is not a time or lies before the slice: a `port` line, and the jobs go on                      |
+ * | the clock throws or reads no finite time     | at a start: that job fails in words, never queued; in a slice: a `port` line, every waiting job    |
+ * |                                              | fails in words, and the scheduler is not left stuck (a later job runs once the clock reads again)  |
  * | bad arguments                                | a sentence thrown at the call: owner, step, priority, key, frames, budget                          |
  * | no frame source given                        | animation frames where the host has them, else a timer                                             |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createScheduler, fixed, manual, PRIORITIES, type BudgetRule, type FrameSource, type JobPriority, type Scheduler } from './index.js';
+import { createScheduler, fixed, manual, PRIORITIES, WAITING_LINE_SLICES, type BudgetRule, type FrameSource, type JobPriority, type Scheduler } from './index.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -149,7 +156,7 @@ describe('cancellation by the owner', () => {
     const controller = owner();
     controller.abort();
     const job = scheduler.startJob(controller.signal, work('never', 1), { priority: 'draw' });
-    expect(job.end()).toMatchObject({ outcome: 'cancelled', words: 'job 1 was cancelled: its owner was cancelled.' });
+    expect(job.end()).toMatchObject({ outcome: 'cancelled', words: 'job 1 was cancelled: its owner was cancelled before it started.' });
     expect((await job.ended).outcome).toBe('cancelled');
     expect(frames.armed()).toBe(0);
     expect(taken).toEqual([]);
@@ -191,6 +198,33 @@ describe('cancellation by the owner', () => {
     expect(kinds(scheduler)).toEqual(['start', 'end']);
   });
 
+  it('settles the end before touching an owner whose removeEventListener throws, and says so', async () => {
+    const { frames, scheduler, work } = setup();
+    const controller = owner();
+    controller.signal.removeEventListener = () => {
+      throw new Error('sticky');
+    };
+    const job = scheduler.startJob(controller.signal, () => 1, { priority: 'hover' });
+    const other = scheduler.startJob(owner().signal, work('other', 1), { priority: 'draw' });
+    frames.runSlice();
+    expect((await job.ended).outcome).toBe('done');
+    expect(other.end()?.outcome).toBe('done');
+    expect(scheduler.pending()).toBe(0);
+    expect(ports(scheduler)).toEqual(['job 1\'s owner threw "sticky" when the scheduler stopped listening to it; the job had already ended.']);
+  });
+
+  it('lets a job whose owner already aborted replace nothing', () => {
+    const { frames, scheduler } = setup();
+    const live = scheduler.startJob(owner().signal, () => 0.5, { priority: 'draw', key: 'points' });
+    const controller = owner();
+    controller.abort();
+    const dead = scheduler.startJob(controller.signal, () => 1, { priority: 'draw', key: 'points' });
+    expect(dead.end()?.words).toBe('job 2 ("points") was cancelled: its owner was cancelled before it started.');
+    expect(live.end()).toBeUndefined();
+    frames.runSlice();
+    expect(live.progress()).toBe(0.5);
+  });
+
   it('stops listening to the owner once the job has ended', () => {
     const { frames, scheduler } = setup();
     const controller = owner();
@@ -198,6 +232,76 @@ describe('cancellation by the owner', () => {
     scheduler.startJob(controller.signal, () => 1, { priority: 'draw' });
     frames.runSlice();
     expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
+  });
+});
+
+describe('a job ended twice over in its own step', () => {
+  it.each([
+    ['throws', () => { throw new Error('after abort'); }],
+    ['returns 1', () => 1],
+  ])('ends cancelled once when its step aborts its owner and then %s, and touches no other job', (_how, then) => {
+    const { frames, scheduler, taken, work } = setup();
+    const controller = owner();
+    const innocent = scheduler.startJob(owner().signal, work('innocent', 1, 3), { priority: 'draw' });
+    const job = scheduler.startJob(controller.signal, () => {
+      controller.abort();
+      return then();
+    }, { priority: 'hover' });
+    frames.runSlice();
+    expect(job.end()).toMatchObject({ outcome: 'cancelled', words: 'job 2 was cancelled: its owner was cancelled.' });
+    expect(job.end()).not.toHaveProperty('thrown');
+    expect(scheduler.log().entries.filter((entry) => entry.kind === 'end')).toHaveLength(1);
+    expect(innocent.end()).toBeUndefined();
+    expect(scheduler.pending()).toBe(1);
+    expect(taken).toEqual(['innocent']);
+    frames.runSlice();
+    expect(taken).toEqual(['innocent', 'innocent']);
+  });
+});
+
+describe('strict priority starves, and says so', () => {
+  const waiting = (scheduler: Scheduler) => scheduler.log().entries.filter((entry) => entry.kind === 'waiting');
+
+  it('gives a draw no step while hover jobs keep coming, and writes a waiting line every WAITING_LINE_SLICES slices', () => {
+    const { frames, scheduler, taken, work } = setup(fixed(8));
+    const draw = scheduler.startJob(owner().signal, work('draw', 1), { priority: 'draw' });
+    const said: string[] = [];
+    for (let slice = 1; slice <= 130; slice += 1) {
+      // each hover spends the whole budget, so the slice's deadline passes before the draw's turn
+      scheduler.startJob(owner().signal, work('hover', 8), { priority: 'hover' });
+      frames.runSlice();
+      // read as it is written: 130 hovers write more lines than the log keeps
+      const last = scheduler.log().entries.at(-1);
+      if (last?.kind === 'waiting') said.push(`${slice}: ${last.words}`);
+    }
+    expect(taken.filter((name) => name === 'draw')).toHaveLength(0);
+    expect(draw.end()).toBeUndefined();
+    expect(WAITING_LINE_SLICES).toBe(60);
+    expect(said).toEqual([
+      '60: job 1 has waited 60 slices without a step: older or higher-priority jobs took each one.',
+      '120: job 1 has waited 120 slices without a step: older or higher-priority jobs took each one.',
+    ]);
+  });
+
+  it('gives a draw no step behind one hover job that overruns every slice, and says so', () => {
+    const { frames, scheduler, taken, work } = setup(fixed(8));
+    scheduler.startJob(owner().signal, work('draw', 1), { priority: 'draw', key: 'points' });
+    scheduler.startJob(owner().signal, () => { frames.advance(20); return 0.5; }, { priority: 'hover' });
+    for (let slice = 0; slice < 100; slice += 1) frames.runSlice();
+    expect(taken).toEqual([]);
+    expect(waiting(scheduler).map((entry) => entry.words)).toEqual(['job 1 ("points") has waited 60 slices without a step: older or higher-priority jobs took each one.']);
+    expect(waiting(scheduler)[0]).toMatchObject({ kind: 'waiting', job: 1, slices: 60 });
+  });
+
+  it('starts counting again from the job\'s last step', () => {
+    const { frames, scheduler, work } = setup(fixed(8));
+    scheduler.startJob(owner().signal, work('draw', 1, 2), { priority: 'draw' });
+    frames.runSlice();
+    scheduler.startJob(owner().signal, () => { frames.advance(20); return 0.5; }, { priority: 'hover' });
+    for (let slice = 0; slice < 59; slice += 1) frames.runSlice();
+    expect(waiting(scheduler)).toEqual([]);
+    frames.runSlice();
+    expect(waiting(scheduler)).toHaveLength(1);
   });
 });
 
@@ -330,6 +434,43 @@ describe('ports that break their laws', () => {
     expect(ports(scheduler)).toEqual(['the frame source "stubborn" threw "stuck" when a slice was cancelled; nothing was waiting on it.']);
   });
 
+  it.each([
+    [97, 'the frame source "manual" gave the deadline 97, before the slice began at 100; the budget alone set this slice\'s.'],
+    [-Infinity, 'the frame source "manual" gave the deadline -Infinity, before the slice began at 100; the budget alone set this slice\'s.'],
+  ])('takes a source deadline before the slice began (%s) as none, and says so', (given, words) => {
+    const frames = manual({ start: 100 });
+    const scheduler = createScheduler({ frames, budget: fixed(5) });
+    const seen: number[] = [];
+    scheduler.startJob(owner().signal, (deadline) => { seen.push(deadline); return 1; }, { priority: 'draw' });
+    frames.runSlice(given);
+    expect(seen).toEqual([105]);
+    expect(ports(scheduler)).toEqual([words]);
+  });
+
+  it('accepts a source deadline equal to the slice start', () => {
+    const frames = manual({ start: 100 });
+    const scheduler = createScheduler({ frames, budget: fixed(5) });
+    const seen: number[] = [];
+    scheduler.startJob(owner().signal, (deadline) => { seen.push(deadline); return 1; }, { priority: 'draw' });
+    frames.runSlice(100);
+    expect(seen).toEqual([100]);
+    expect(ports(scheduler)).toEqual([]);
+  });
+
+  it('fails the waiting jobs, in words, when the source reports it lost the slice', () => {
+    let fail: ((reason: unknown) => void) | undefined;
+    const frames: FrameSource = { name: 'lossy', now: () => 0, request: (_run, given) => { fail = given; return () => undefined; } };
+    const scheduler = createScheduler({ frames });
+    const a = scheduler.startJob(owner().signal, () => 1, { priority: 'draw' });
+    const b = scheduler.startJob(owner().signal, () => 1, { priority: 'hover' });
+    const lost = fail;
+    lost?.(new Error('task dropped'));
+    expect(a.end()?.words).toBe('job 1 failed: the frame source "lossy" could not give a slice: "task dropped".');
+    expect(b.end()?.outcome).toBe('failed');
+    lost?.(new Error('again'));
+    expect(ports(scheduler)).toEqual(['the frame source "lossy" reported "again" for a slice that was cancelled or had already run.']);
+  });
+
   it('takes the source deadline as no deadline when it is not a time, and says so', () => {
     const frames = manual();
     const scheduler = createScheduler({ frames, budget: fixed(5) });
@@ -376,6 +517,70 @@ describe('ports that break their laws', () => {
     scheduler.startJob(owner().signal, () => 1, { priority: 'draw' });
     frames.runSlice();
     expect(observed).toEqual([{ budget: 8, used: 3 }, { budget: 8, used: 3, interval: 13 }, { budget: 8, used: 0 }]);
+  });
+});
+
+describe('a clock that breaks its law never leaves the scheduler stuck', () => {
+  /** A hand-turned source whose clock reads from a list, then throws, then reads again. */
+  function brokenClock(readings: readonly unknown[]) {
+    const frames = manual();
+    let at = 0;
+    let broken = true;
+    const source: FrameSource = {
+      name: 'shaky',
+      now: () => {
+        if (!broken) return frames.now();
+        const reading = readings[at];
+        at += 1;
+        if (reading instanceof Error) throw reading;
+        return reading as number;
+      },
+      request: (run) => frames.request(run),
+    };
+    return { frames, source, mend: () => { broken = false; } };
+  }
+
+  it('fails a job started while the clock throws, never queues it, and says so', async () => {
+    const { frames, source } = brokenClock([new Error('no time'), new Error('no time'), new Error('no time'), new Error('no time'), new Error('no time')]);
+    const scheduler = createScheduler({ frames: source });
+    const job = scheduler.startJob(owner().signal, () => 1, { priority: 'draw' });
+    expect((await job.ended).words).toBe('job 1 failed: the frame source "shaky" clock threw "no time".');
+    expect(scheduler.pending()).toBe(0);
+    expect(frames.armed()).toBe(0);
+    expect(ports(scheduler)).toEqual(['the frame source "shaky" clock threw "no time"; job 1 cannot keep a deadline, so it fails.']);
+    expect(scheduler.log().entries.map((entry) => entry.at)).toEqual([0, 0, 0]);
+  });
+
+  it.each([
+    [new Error('stopped'), 'the frame source "shaky" clock threw "stopped"'],
+    [Number.NaN, 'the frame source "shaky" clock read NaN, not a finite time'],
+    [Infinity, 'the frame source "shaky" clock read Infinity, not a finite time'],
+    ['soon', 'the frame source "shaky" clock read soon, not a finite time'],
+  ])('fails every waiting job when the clock breaks in a slice (%s), and runs a later job once it reads again', (bad, words) => {
+    // the start reads the clock twice (the check and the log line); the slice's first reading breaks
+    const { frames, source, mend } = brokenClock([5, 5, 5, 5, bad, bad, bad, bad, bad]);
+    const scheduler = createScheduler({ frames: source });
+    const a = scheduler.startJob(owner().signal, () => 1, { priority: 'draw' });
+    const b = scheduler.startJob(owner().signal, () => 1, { priority: 'hover' });
+    frames.runSlice();
+    expect(a.end()?.words).toBe(`job 1 failed: ${words}.`);
+    expect(b.end()?.words).toBe(`job 2 failed: ${words}.`);
+    expect(ports(scheduler)).toEqual([`${words}; the jobs waiting cannot keep a deadline, so they fail.`]);
+    expect(scheduler.pending()).toBe(0);
+    mend();
+    const later = scheduler.startJob(owner().signal, () => 1, { priority: 'draw' });
+    frames.runSlice();
+    expect(later.end()?.outcome).toBe('done');
+  });
+
+  it('fails the job whose step just ran when the clock breaks after it', () => {
+    const { frames, source } = brokenClock([0, 0, 0, new Error('gone'), new Error('gone'), new Error('gone'), new Error('gone')]);
+    const scheduler = createScheduler({ frames: source });
+    let steps = 0;
+    const job = scheduler.startJob(owner().signal, () => { steps += 1; return 0.5; }, { priority: 'draw' });
+    frames.runSlice();
+    expect(steps).toBe(1);
+    expect(job.end()?.words).toBe('job 1 failed: the frame source "shaky" clock threw "gone".');
   });
 });
 
