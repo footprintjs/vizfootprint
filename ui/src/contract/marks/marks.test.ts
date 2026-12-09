@@ -203,6 +203,35 @@ describe('a date is an ISO date that exists', () => {
     expect(line.marks.map((m) => ('date' in m ? m.date : null))).toEqual(['2026-01-05', '2026-01-07T12:00Z']);
     expect(line.undrawn).toEqual({ ...NONE, notANumber: 3 });
   });
+
+  it('a column of Date objects is a date column: both doors place each at its ISO instant', () => {
+    const rows = [
+      { id: 'a', t: new Date('2026-01-02T00:00:00.000Z'), v: 1 },
+      { id: 'b', t: new Date('2026-01-04T00:00:00.000Z'), v: 2 },
+    ];
+    const hist = histogramMarks({ rows, encodings: { x: 't' }, buckets: 1 });
+    expect(hist.marks.map((m) => [m.x0, m.x1, m.rowIds])).toEqual([['2026-01-02', '2026-01-04', ['a', 'b']]]);
+    expect(hist.undrawn).toEqual(NONE);
+    const line = lineMarks({ rows, encodings: { x: 't', y: 'v' } });
+    expect(line.marks.map((m) => ('date' in m ? m.date : null))).toEqual(['2026-01-02T00:00:00.000Z', '2026-01-04T00:00:00.000Z']);
+  });
+
+  it('a Date among ISO days is placed; an invalid Date is not, and the words say only that it is no date', () => {
+    const rows = [
+      { id: 'a', t: '2026-01-01', v: 1 },
+      { id: 'b', t: new Date('2026-01-02T00:00:00.000Z'), v: 1 },
+      { id: 'c', t: '2026-01-03', v: 1 },
+      { id: 'd', t: new Date('not a day'), v: 1 },
+    ];
+    const hist = histogramMarks({ rows, encodings: { x: 't' }, buckets: 2 });
+    // Jan 2 is the inside edge: counted in the bin it opens, the d3-array rule
+    expect(hist.marks.map((m) => m.rowIds)).toEqual([['a'], ['b', 'c']]);
+    expect(hist.undrawn).toEqual({ ...NONE, notANumber: 1 });
+    expect(undrawnWords(hist.undrawn, { takes: 'date' })).toBe('1 row draws nothing: 1 holds a value that cannot be placed as a date');
+    const line = lineMarks({ rows, encodings: { x: 't', y: 'v' } });
+    expect(line.marks.map((m) => m.rowIds)).toEqual([['a'], ['b'], ['c']]);
+    expect(line.undrawn).toEqual({ ...NONE, notANumber: 1 });
+  });
 });
 
 describe('tableMarks — the kept rows', () => {

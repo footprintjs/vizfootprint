@@ -62,8 +62,8 @@ undrawnWords(undrawn, { without: ['filtered'], takes: 'number' }); // → "3 row
    rows equal its count. The edges are read off ALL the rows, kept or not,
    unless the caller fixes them (`edges`): a filter repaints the bins and
    leaves the axis. The domain is numbers when the column holds a finite
-   number anywhere, else dates when it holds an ISO date that exists, else
-   numbers.
+   number anywhere, else dates when it holds a date (a valid `Date`, or an ISO
+   date that exists), else numbers.
    **Known limit: what a pressed or brushed bin selects is not that rule.** The
    chart lands a bin as `[x0, x1]` and the session keeps both ends, so a row on
    the bin's upper inside edge is selected by a press on that bin though the
@@ -74,7 +74,9 @@ undrawnWords(undrawn, { without: ['filtered'], takes: 'number' }); // → "3 row
    **A date is an ISO date that exists**, by the library's one reader of what a
    date is (`epochDayOf`), placed at the instant the charts place it by
    (`epochOf`): the locate port's own rule (`../../charts/locate/dateValue.ts`).
-   `'5'`, `'2026-02-30'` and `'hello 5'` are not dates. A date-time with no
+   `'5'`, `'2026-02-30'` and `'hello 5'` are not dates. A valid `Date` cell is
+   a date too, placed at its ISO instant (`toISOString`); an invalid `Date` is
+   not placed. Both doors ask one rule for this (`walk.ts` · `dateTextOf`). A date-time with no
    offset is read in the zone of the process that folds, so a histogram's
    edges over such cells depend on the machine's time zone (as
    `src/encoding/temporal.ts` says of the fold).
@@ -87,7 +89,7 @@ undrawnWords(undrawn, { without: ['filtered'], takes: 'number' }); // → "3 row
    `categories` to fix the bars (all drawn, empty ones
    included, in that order; an unlisted category is `outside`).
 6. **A line keeps its quantity.** On a run, a number stays a number (`at`) and an
-   ISO date that exists is its text (`date`, the rule in 4); on a band (`x: 'band'`) a point sits in its
+   date is its text (`date`, the rule in 4); on a band (`x: 'band'`) a point sits in its
    cell's slot. Summed, numbers are in numeric order (10 after 9), dates in the
    order of their text, bands in the order the rows bring them.
 7. **Cells are read by the cell law** (`vizfootprint/data` · `cellReader`): a

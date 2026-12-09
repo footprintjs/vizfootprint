@@ -33,6 +33,16 @@ export const isFiniteNumber = (cell: unknown): cell is number => typeof cell ===
  */
 export const isDateCell = (cell: unknown): cell is string => typeof cell === 'string' && dateValue(cell) !== null;
 
+/**
+ * A cell as the text a date position places, the one rule the histogram and the line doors share: a
+ * valid `Date` is its ISO instant (`toISOString`), an ISO date that exists (`isDateCell`) is itself,
+ * and anything else, an invalid `Date` included, is `null`.
+ */
+export function dateTextOf(cell: unknown): string | null {
+  if (cell instanceof Date) return Number.isNaN(cell.getTime()) ? null : cell.toISOString();
+  return isDateCell(cell) ? cell : null;
+}
+
 /** The running count of one door's rows. */
 export interface Tally {
   /** Count one row under a reason it draws nothing for. */

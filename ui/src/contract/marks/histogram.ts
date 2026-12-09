@@ -15,16 +15,18 @@
  * the crossfilter recompute `recountBins` was written for.
  *
  * THE DOMAIN. Numbers, when the column holds a finite number anywhere; else
- * dates, when it holds an ISO date that exists (`isDateCell`, the locate
- * port's rule); else numbers. A cell of the other kind is not placed
- * (`notANumber`), never coerced: `'5'` on a number axis is not 5.
+ * dates, when it holds a date: a valid `Date` (placed at its ISO instant) or
+ * an ISO date that exists (`dateTextOf`, the rule the line door shares; the
+ * locate port's rule for text); else numbers. A cell of the other kind, or an
+ * invalid `Date`, is not placed (`notANumber`), never coerced: `'5'` on a
+ * number axis is not 5.
  */
 import { binLocator, equalWidthBins, type Bins } from 'vizfootprint/data';
 import type { HistogramBinDatum } from '../../charts/histogramBins.js';
 import { boundField } from '../../charts/binding.js';
 import type { RenderRow } from '../types.js';
 import type { MarksInput, PreparedMarks } from './types.js';
-import { isDateCell, isFiniteNumber, isNoValue, readerOf, tally, walkOf, type Read } from './walk.js';
+import { dateTextOf, isFiniteNumber, isNoValue, readerOf, tally, walkOf, type Read } from './walk.js';
 
 export interface HistogramMarksInput extends MarksInput {
   /** How many equal-width bins (`equalWidthBins`' own default, 10, when absent). Ignored when `edges` is given. */
@@ -39,7 +41,7 @@ function domainOf(rows: MarksInput['rows'], read: Read): Bins['domain'] {
   for (const row of rows) {
     const cell = read(row);
     if (isFiniteNumber(cell)) return 'number';
-    if (!sawDate && isDateCell(cell)) sawDate = true;
+    if (!sawDate && dateTextOf(cell) !== null) sawDate = true;
   }
   return sawDate ? 'date' : 'number';
 }
@@ -48,10 +50,11 @@ function domainOf(rows: MarksInput['rows'], read: Read): Bins['domain'] {
 export function histogramMarks(input: HistogramMarksInput): PreparedMarks<HistogramBinDatum> {
   const read = readerOf(boundField(input.encodings, 'x', 'value'));
   const domain = input.edges?.domain ?? domainOf(input.rows, read);
-  const placeable = domain === 'number' ? isFiniteNumber : isDateCell;
+  // where a cell stands on the domain, or null when it cannot be placed there
+  const place = (cell: unknown): number | string | null => (domain === 'number' ? (isFiniteNumber(cell) ? cell : null) : dateTextOf(cell));
   const bins = input.edges ?? equalWidthBins(input.rows.flatMap((row) => {
-    const cell = read(row);
-    return placeable(cell) ? [cell] : [];
+    const at = place(read(row));
+    return at === null ? [] : [at];
   }), input.buckets === undefined ? {} : { buckets: input.buckets });
   const binOf = binLocator(bins);
   const members = bins.bins.map((): (string | undefined)[] => []);
@@ -63,10 +66,11 @@ export function histogramMarks(input: HistogramMarksInput): PreparedMarks<Histog
       continue;
     }
     const cell = read(row);
+    const placed = place(cell);
     if (isNoValue(cell)) count.skip('noValue');
-    else if (!placeable(cell)) count.skip('notANumber');
+    else if (placed === null) count.skip('notANumber');
     else {
-      const at = binOf(cell);
+      const at = binOf(placed);
       if (at === null) count.skip('outside');
       else {
         members[at]!.push(idOf(row));
