@@ -386,6 +386,17 @@ describe('the whole range again', () => {
     expect(s.onWindow).toHaveBeenCalledTimes(1);
   });
 
+  it('a double-click on a control is two presses of that control, never a reset by the plot', () => {
+    const coloured = DATA.map((d, i) => ({ ...d, category: i === 1 ? 'West' : 'East', row: { id: d.id, group: i === 1 ? 'West' : 'East' }, rowIds: [d.id] }));
+    const s = scatter({ viewId: 'dots', window: { x: [20, 60] }, data: coloured, colorField: 'group', selectGroups: true });
+    const entry = s.container.querySelector('.vzf-scatter-legend [role="button"]')!;
+    fireEvent.doubleClick(entry);
+    fireEvent.doubleClick(s.container.querySelector('.vzf-window-reset')!);
+    fireEvent.doubleClick(s.container.querySelector('.vzf-axis-group')!);
+    expect(s.onWindow).not.toHaveBeenCalled();
+    expectSpan(drawn(s.svg()).x, [20, 60]);
+  });
+
   it('the 0 key is the same reset; a reset while a gesture runs on a whole chart drops the gesture and records nothing', () => {
     const s = scatter({ window: { y: [2, 6] } });
     expect(key(s.container, '0')).toBe(true);
@@ -398,6 +409,18 @@ describe('the whole range again', () => {
     settle();
     expect(s.onWindow).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('a reset while the chart\'s own act is still on its way is sent after it: the window that act lands does not outlive the reset', async () => {
+    const onWindow: Recorded = vi.fn((window: ChartWindow) => ('x' in window ? new Promise<void>(() => {}) : undefined));
+    const s = scatter({}, onWindow);
+    key(s.container, '+');
+    settle();
+    expect(onWindow).toHaveBeenCalledTimes(1);
+    expectSpan(drawn(s.svg()).x, [25, 75]); // held: the record has not answered
+    fireEvent.doubleClick(s.svg());
+    expect(onWindow.mock.calls.map(([window]) => window)).toEqual([{ x: [25, 75], y: [2.5, 7.5] }, {}]);
+    expectSpan(drawn(s.svg()).x, [0, 100]);
   });
 
   it('a window the chart cannot draw is still one to reset, and a gesture from it records what is drawn', () => {

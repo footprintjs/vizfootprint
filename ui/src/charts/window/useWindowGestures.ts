@@ -103,7 +103,7 @@ export interface WindowGestures {
   over(brush: BrushHandlers, dropBrush: () => void): GestureHandlers;
   /** The keys of the plot's keyboard control (`./WindowKeys.tsx`). */
   onKeyDown(ev: ReactKeyboardEvent<SVGElement>): void;
-  /** Show the whole range again: one act when the record holds a window, nothing when it holds none. */
+  /** Show the whole range again: one act when the record holds a window or an act of this chart's is still on its way, nothing otherwise. */
   reset(): void;
 }
 
@@ -228,8 +228,10 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     g.timer = setTimeout(() => api.current.end(), WINDOW_SETTLE_MS);
   };
   const reset = (): void => {
+    // an act still on its way may land a window after this: the reset is then sent too, and lands nothing if it did not
+    const pending = g.awaiting !== 0;
     drop();
-    if (windowed) onWindow!({});
+    if (windowed || pending) onWindow!({});
   };
 
   const pointOf = (ev: OnSvg): Point => {
@@ -327,7 +329,8 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
       brush.onPointerCancel(ev);
     },
     onDoubleClick(ev) {
-      if (!onAxisControl(ev.target)) reset();
+      // on a control (an axis label, the reset, a legend entry, a mark that is a button) it is two presses of that control
+      if ((ev.target as Element).closest('.vzf-axis-group, [role="button"]') === null) reset();
     },
   });
 
