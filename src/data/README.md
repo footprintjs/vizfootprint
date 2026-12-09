@@ -295,7 +295,7 @@ mosaicDescriptorSQL('interval', 'v', [{ exclusive: 25 }, null]);                
 `rangeEnd.ts` also owns a range's two ends, and it answers two questions with two functions that cannot be mixed up. **May a NEW act land this range?** `newRangeIssue` (and `judgeNewRange`, copy then rule), asked by the session's filter and cell doors and the agent's admission. **How is a STORED range read?** `readStoredRange`, asked by both engines (`clauseMatcher`, `resolvePredicateSQL`) and the selection ports' judge, so by `replay`, `replayLog` and a checkpoint's restore. The rule for a new act:
 
 - An end is a finite NUMBER or a MOMENT, and both ends are the same kind. A moment is a real `Date`, or a string in one of the documented ISO 8601 spellings (`../derive/dates.ts` · `ISO_INSTANT_PATTERN`, RFC 3339's profile): `YYYY-MM-DD`, then optionally `T` or a space and `HH:MM`, `:SS` and 1 to 6 fraction digits, then `Z`, `±HH:MM` or nothing. A string only `Date.parse`'s leniency reads (`"1"`, `"Jan 5 2020"`, `"2020-1-5"`) is refused with a sentence that shows a correct form.
-- Moments compare as INSTANTS, never as text, in memory and in SQL alike. A date alone is the start of that day in UTC, and a time with no zone is that clock time in UTC — the reading SQL's `TIMESTAMP`, D3's `isoParse` of a date and Plotly give, and the same on every machine. The SQL reads each cell as text, applies its zone and compares whole microseconds (`instantSQL`; DuckDB's own cast drops an offset). A cell that is not a moment is kept by no range of moments.
+- Moments compare as INSTANTS, never as text, in memory and in SQL alike. A date alone is the start of that day in UTC, and a time with no zone is that clock time in UTC — the reading SQL's `TIMESTAMP`, D3's `isoParse` of a date and Plotly give, and the same on every machine. The SQL reads a text cell as text, applies its zone and compares whole microseconds (`instantSQL`; DuckDB's own cast drops an offset); a native column is compared at its own precision (below). A cell that is not a moment is kept by no range of moments.
 - The low end is not above the high end. Equal ends keep their meaning: one value, or nothing when an end leaves it out.
 - A caller's range is read ONCE (`copyRange`, through the meaning door's `readList`): no getter runs, a trap that throws is a sentence, and the plain copy is what is judged and recorded.
 - A range the rule refuses is refused in words at the act door, never with a thrown error; the sentence says what an end is instead (`— got a bigint`, `endFault`). A cell's two sides are read once too (`copyCellValues`).
@@ -312,7 +312,26 @@ A RECORD IS READ AS IT WAS WRITTEN (`readStoredRange`). An earlier door admitted
 | a boolean end, a number beside a string or a date, a number that is not finite | `nothing` | no row (`(FALSE)`) |
 | not a pair, a marker with another key, an end that is no plain value | `malformed` | no row; the ports' judge refuses it in words (`storedRangeIssue`), so `replay` refuses and restore fails with the sentence |
 
-THE SQL FOR A MOMENT reads the column by its own type (`instantSQL`): a native `DATE`, `TIMESTAMP`, `TIMESTAMP_S`, `TIMESTAMP_MS`, `TIMESTAMP_NS` or `TIMESTAMPTZ` is its own moment, never its text, at microsecond resolution (a `TIMESTAMP_NS` loses the digits below a microsecond, toward 1970); a VARCHAR goes through the documented pattern; any other column holds no moment.
+| stored range | its words (`vizfootprint/session` · `rangeWords`) |
+|---|---|
+| `['Jan 5 2020', null]` | `at least Jan 5 2020 (compared as text)` |
+| `['apple', 'banana']` | `apple – banana (compared as text)` |
+| `['banana', 'apple']` | `banana – apple (compared as text; keeps no row: the low end is above the high end)` |
+| `[3, 1]` | `3 – 1 (keeps no row: the low end is above the high end)` |
+| `[1, '2020-01-05']` | `1 – 2020-01-05 (keeps no row: the ends are of two kinds)` |
+| `[null, null]` | `any value (no bound on either side)` |
+| `[true, false]` | none: the words cannot say a boolean end, and claim nothing |
+
+THE WORDS SAY THE READING. A stored range that is not read as its two ends say states how it is read, after its ends; `lowAboveHigh` is the one check of "the low end is above the high end", by the comparison the range reads as. A range an act door admits says no reading.
+
+A DATE WITH NO TIME IS ONE MOMENT, AND TWO ENDS SAY SO (`endSaidAt`). `2026-05-31` is compared as `2026-05-31T00:00:00Z`. On a kept high end the bare day reads as the whole of the 31st, and the range keeps only its first moment; on a low end that leaves its value out the bare day reads as "from the 1st of the next day", and the range keeps every later time of that same day. Those two ends are said with the moment: `up to 2026-05-31 00:00 UTC`, `after 2026-01-01 00:00 UTC`. `at least 2026-01-01`, `from 2026-01-01` and `before 2026-05-31` keep what a reader of the day expects and say the day. The short words on the two ends would be true on a column that holds no time of day, and nothing the words are made from says what a column holds, so the moment is said on every column. What a date-only end KEEPS is unchanged.
+
+THE SQL FOR A MOMENT reads the column by its own type, and compares it at its own precision (`momentRangeSQL`):
+
+- A `TIMESTAMP_NS` column is compared in NANOSECONDS: `epoch_ns` of the cell against the end's nanoseconds (`../derive/dates.ts` · `nanosecondsOf`, the end's microseconds times 1,000, exactly). Counted in microseconds the cell lost its last three digits, toward 1970, so a cell 1 ns before an end was read as standing on it, and a cell 1 ns after a pre-1970 end as standing before it.
+- Every other column is compared in MICROSECONDS (`instantSQL`): a native `DATE`, `TIMESTAMP`, `TIMESTAMP_S`, `TIMESTAMP_MS` or `TIMESTAMPTZ` is its own moment, never its text; a VARCHAR goes through the documented pattern; any other column holds no moment.
+
+The statement is one `CASE typeof(column)` with the two comparisons as its arms, so one column type never pays for another's cast. A `TIMESTAMP_NS` holds the years 1677 to 2262; an end outside them is still a whole number of nanoseconds and compares exactly (every cell is on one side of it). The memory engine holds no nanosecond cell: its moments are a documented string (six fraction digits at most) or a `Date`. `nanosecondRange.test.ts` checks a real DuckDB 1 ns each side of every form of end, before, at and after 1970, against integer arithmetic, and checks that both engines keep the same rows on every cell both can hold (whole microseconds). `instantSQL.pins.test.ts` pins the whole statement and each type's arm.
 
 ### A value is one plain value, or it is refused
 

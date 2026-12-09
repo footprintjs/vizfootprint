@@ -271,7 +271,8 @@ describe('every sentence function is total over JSON', () => {
 
   it('and the others the generator met on the old line, each said in words', () => {
     expect(actWords({ kind: 'refused', code: 'no-such-target' })).toBe('was refused: none (no-such-target)');
-    expect(actWords({ kind: 'filter', field: 'day', value: [null, null] })).toBe('day (a value these words cannot say)');
+    // CHANGED ON PURPOSE (a stored range says its reading): this said "day (a value these words cannot say)"
+    expect(actWords({ kind: 'filter', field: 'day', value: [null, null] })).toBe('day = any value (no bound on either side)');
     expect(actWords({ kind: 'annotate', field: 'c3', value: null })).toBe('c3 = ∅'); // only a selection act clears
     expect(commitWords({ viewId: 'bar', kind: 'point', field: 'category', value: '' })).toBe('category = ""');
     expect(commitWords({ viewId: 'bar', field: 'category', value: null } as never)).toBe('category = ∅'); // no clause kind: not the clear shape

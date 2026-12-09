@@ -226,6 +226,26 @@ export function readStoredRange(bounds: unknown): StoredRange {
   return { reads: 'nothing' };
 }
 
+/**
+ * IS THE LOW END ABOVE THE HIGH END, by the comparison the range reads as —
+ * numbers, moments or text? Such a range keeps no row in either engine. Only
+ * a stored range can be one: the rule for a new act refuses it
+ * ({@link newRangeIssue}). `false` for every other reading and for a range
+ * with an end absent.
+ */
+export function lowAboveHigh(read: StoredRange): boolean {
+  switch (read.reads) {
+    case 'number':
+      return read.lo !== null && read.hi !== null && read.lo.at > read.hi.at;
+    case 'instant':
+      return read.lo !== null && read.hi !== null && compareInstants(read.lo.at, read.hi.at) > 0;
+    case 'text':
+      return read.lo !== null && read.hi !== null && textOrder(read.lo.at, read.hi.at) > 0;
+    default:
+      return false;
+  }
+}
+
 /** The sentence a port refuses a stored range with: only a MALFORMED one ({@link readStoredRange}); `null` for every range a door could have written. */
 export function storedRangeIssue(bounds: unknown): string | null {
   const read = readStoredRange(bounds);
@@ -392,16 +412,44 @@ export function copyCellValues(values: unknown, names: EndNames = PLAIN_NAMES): 
 /** A documented moment that names a time of day, not a date alone. */
 const holdsTime = (value: unknown): boolean => typeof value === 'string' && value.length > 10 && isoInstantOf(value) !== null;
 
+/** A documented date alone: its ten characters, no time of day. */
+const isDateAlone = (value: unknown): value is string => typeof value === 'string' && value.length === 10 && isoInstantOf(value) !== null;
+
 /**
  * AN END AS ITS WORDS SAY IT. A date alone is the START of its day (the rule
  * above), so where the range speaks of times of day — its other end names one
  * — a date-only end is said with the time it stands for, `2020-01-05 00:00`:
  * "up to 2020-01-05" beside "from 2020-01-04 18:00" would read as the whole
- * of the 5th. Every other value is said as it is. Asked wherever a range end
- * is put into words (`../session/orderedHistory/sentence/commitWords.ts` ·
- * `rangeWords`).
+ * of the 5th. Every other value is said as it is. Asked for the two ends a
+ * bare day does not mislead on; {@link endSaidAt} is what the words ask.
  */
 export function endAsSaid<T>(value: T, range: readonly unknown[]): T | string {
-  if (typeof value !== 'string' || value.length !== 10 || isoInstantOf(value) === null) return value;
+  if (!isDateAlone(value)) return value;
   return range.some((end) => holdsTime(readEnd(end)?.value)) ? `${value} 00:00` : value;
+}
+
+/**
+ * THE END OF A RANGE OF MOMENTS AT ONE POSITION, AS ITS WORDS SAY IT. A date
+ * alone is compared as ONE MOMENT, 00:00 UTC of its day. On two ends its bare
+ * day reads as the whole day and is not:
+ *
+ * - a KEPT HIGH end — "up to 2026-05-31" keeps the first moment of the 31st
+ *   and nothing after it, so a cell at 10:00 that day is left out;
+ * - a LOW end that LEAVES ITS VALUE OUT — "after 2026-01-01" keeps every
+ *   moment of the 1st but its first, so a cell at 10:00 that day is kept.
+ *
+ * There the end is said as the moment it is: `2026-05-31 00:00 UTC`. The
+ * other two ends already mean what they say — "from" or "at least" a day
+ * starts with it, "before" a day ends before it — and are said by
+ * {@link endAsSaid}, as they were.
+ *
+ * The short form on those two ends would be true only for a column that holds
+ * no time of day, and the words are made from the range alone: nothing they
+ * are handed says what the column holds. So the moment is always said.
+ * `moments` is whether the range reads as moments ({@link readStoredRange}):
+ * a date-looking end of a range compared as text is said as written.
+ */
+export function endSaidAt<T>(end: { readonly value: T; readonly exclusive: boolean }, at: 0 | 1, range: readonly unknown[], moments: boolean): T | string {
+  const readsAsItsDay = at === 0 ? end.exclusive : !end.exclusive;
+  return moments && readsAsItsDay && isDateAlone(end.value) ? `${end.value} 00:00 UTC` : endAsSaid(end.value, range);
 }

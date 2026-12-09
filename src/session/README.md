@@ -174,6 +174,20 @@ end of the range (2) — …`); the log and the revision do not move. A STORED r
 `replay` and a checkpoint's restore read it as it was written (`readStoredRange`), so a session saved by an
 earlier version reopens; only a malformed clause is refused, and restore's error carries its sentence.
 
+**A range's words say what is compared.** One owner says a range everywhere (`orderedHistory/sentence/commitWords.ts`
+· `rangeWords`: the chip, the log, the history reader's sentence, what an agent reads, a chart's range in force).
+Two rules keep the sentence from claiming a comparison no engine makes. A stored range no act door admits says how
+it is read, after its ends: `apple – banana (compared as text)`, `3 – 1 (keeps no row: the low end is above the
+high end)`, `1 – 2020-01-05 (keeps no row: the ends are of two kinds)`, `any value (no bound on either side)`. And
+a date with no time, which is compared as 00:00 UTC of its day, says that moment on the two ends where the bare day
+would read as the whole day: `up to 2026-05-31 00:00 UTC`, `after 2026-01-01 00:00 UTC`. The moment is said on
+every column: the words are made from the range and are not told whether the column holds times of day. A range
+an act door admits has no other change to its words. The tables are in `orderedHistory/sentence/README.md` and
+`../data/README.md` ("One rule for a range's two ends"); `rangeWords.stored.test.ts` reads each stored range
+through a reopened 4.15.0 checkpoint, a replayed log and an agent's `viz.whats_here`, and
+`rangeWords.dateOnly.test.ts` checks the four forms of a date-only end on a column with times of day and on a
+column of days, in memory and on DuckDB.
+
 ### 2. THE APPLY PHASE MAY NOT FAIL PARTWAY
 
 Judging first is only half of it. Once judging is done, the steps that actually

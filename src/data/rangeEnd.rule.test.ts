@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { compareInstants, isoInstantOf, microsecondsOf, nanosecondsOf } from '../derive/dates.js';
-import { copyCellValues, copyRange, endAsSaid, instantOfValue, judgeNewRange, newRangeIssue, readStoredRange, storedRangeIssue, type EndNames } from './rangeEnd.js';
+import { copyCellValues, copyRange, endAsSaid, endSaidAt, instantOfValue, judgeNewRange, lowAboveHigh, newRangeIssue, readEnd, readStoredRange, storedRangeIssue, type EndNames } from './rangeEnd.js';
 import { clauseMatcher, resolvePredicateSQL } from './predicate.js';
 import type { IntervalClause, Row } from './types.js';
 import { SourceRegistry, builtinSelection, isRejection } from '../selection/index.js';
@@ -242,10 +242,36 @@ describe('the words for a date-only end', () => {
     expect(endAsSaid('Jan 5 2020', ['2020-01-04T18:00:00Z', 'x'])).toBe('Jan 5 2020');
   });
 
+  // ONE END AT ITS POSITION: a kept high end and a low end left out say the moment, in a range read as moments
+  it.each([
+    { name: 'a kept high day', range: [null, '2026-05-31'], at: 1, said: '2026-05-31 00:00 UTC' },
+    { name: 'a low day left out', range: [{ exclusive: '2026-01-01' }, null], at: 0, said: '2026-01-01 00:00 UTC' },
+    { name: 'a kept low day', range: ['2026-01-01', null], at: 0, said: '2026-01-01' },
+    { name: 'a high day left out', range: [null, { exclusive: '2026-05-31' }], at: 1, said: '2026-05-31' },
+    { name: 'a kept low day beside a time of day', range: ['2026-01-01', '2026-01-02T10:00:00Z'], at: 0, said: '2026-01-01 00:00' },
+    { name: 'a kept high end that names its time', range: [null, '2026-05-31T10:00:00Z'], at: 1, said: '2026-05-31T10:00:00Z' },
+    { name: 'a low end left out that names its time', range: [{ exclusive: '2026-05-31 10:00' }, null], at: 0, said: '2026-05-31 10:00' },
+    { name: 'a kept high number', range: [null, 30], at: 1, said: 30 },
+    { name: 'a low number left out', range: [{ exclusive: 20 }, null], at: 0, said: 20 },
+  ] as const)('$name is said $said', ({ range, at, said }) => {
+    const read = readStoredRange(range);
+    expect(endSaidAt(readEnd(range[at])!, at, range, read.reads === 'instant')).toBe(said);
+  });
+
+  it('a day in a range compared as text, or beside a number, is said as written: no moment is compared there', () => {
+    const text = [null, '2026-05-31'] as const;
+    expect(endSaidAt(readEnd(text[1])!, 1, text, false)).toBe('2026-05-31');
+    expect(rangeWords(['2026-13-45', '2026-05-31'], String)).toBe('2026-13-45 – 2026-05-31 (compared as text; keeps no row: the low end is above the high end)');
+    expect(rangeWords(['2026-05-31', 'x'], String)).toBe('2026-05-31 – x (compared as text)');
+    expect(rangeWords([{ exclusive: '2026-05-31' }, 7], String)).toBe('after 2026-05-31, up to 7 (keeps no row: the ends are of two kinds)');
+  });
+
+  // CHANGED ON PURPOSE (a date-only end says its moment): the kept high end said "2020-01-05 00:00" beside a time of
+  // day and "2020-01-05" beside a day; it says "2020-01-05 00:00 UTC" in both, for it keeps that one moment of the 5th
   it('a range\'s words say it, so "up to the 5th" cannot be read as the whole of the 5th', () => {
-    expect(rangeWords(['2020-01-04T18:00:00Z', '2020-01-05'], String)).toBe('2020-01-04T18:00:00Z – 2020-01-05 00:00');
+    expect(rangeWords(['2020-01-04T18:00:00Z', '2020-01-05'], String)).toBe('2020-01-04T18:00:00Z – 2020-01-05 00:00 UTC');
     expect(rangeWords(['2020-01-04 18:00', { exclusive: '2020-01-06' }], String)).toBe('from 2020-01-04 18:00, before 2020-01-06 00:00');
-    expect(rangeWords(['2020-01-01', '2020-01-05'], String)).toBe('2020-01-01 – 2020-01-05');
+    expect(rangeWords(['2020-01-01', '2020-01-05'], String)).toBe('2020-01-01 – 2020-01-05 00:00 UTC');
   });
 });
 
@@ -289,5 +315,38 @@ describe('the cell door reads its two sides once, as data', () => {
     const copy = copyCellValues(values, names);
     expect(copy.ok).toBe(false);
     if (!copy.ok) expect(copy.issue).toContain(says);
+  });
+});
+
+describe('is the low end above the high end, by the comparison the range reads as', () => {
+  it.each([
+    { name: 'numbers', range: [3, 1], reads: 'number', above: true },
+    { name: 'numbers in order', range: [1, 3], reads: 'number', above: false },
+    { name: 'equal numbers, one left out (a door admits it; it keeps nothing and is not out of order)', range: [5, { exclusive: 5 }], reads: 'number', above: false },
+    { name: 'a number with no high end', range: [3, null], reads: 'number', above: false },
+    { name: 'a number with no low end', range: [null, 3], reads: 'number', above: false },
+    { name: 'moments', range: ['2020-12-31', '2020-01-05'], reads: 'instant', above: true },
+    { name: 'moments a microsecond apart', range: ['2020-01-05T00:00:00.000001Z', '2020-01-05'], reads: 'instant', above: true },
+    { name: 'one moment spelled two ways', range: ['2020-01-05T01:00:00+01:00', '2020-01-05'], reads: 'instant', above: false },
+    { name: 'moments in order', range: ['2020-01-05', '2020-12-31'], reads: 'instant', above: false },
+    { name: 'a moment with no high end', range: ['2020-01-05', null], reads: 'instant', above: false },
+    { name: 'a moment with no low end', range: [null, { exclusive: '2020-01-05' }], reads: 'instant', above: false },
+    { name: 'text', range: ['banana', 'apple'], reads: 'text', above: true },
+    { name: 'text in order', range: ['apple', 'banana'], reads: 'text', above: false },
+    { name: 'text with no high end', range: ['Jan 5 2020', null], reads: 'text', above: false },
+    { name: 'text with no low end', range: [null, 'Jan 5 2020'], reads: 'text', above: false },
+    { name: 'a number beside text', range: [9, 'a'], reads: 'nothing', above: false },
+    { name: 'no bound', range: [null, null], reads: 'every', above: false },
+    { name: 'boolean ends', range: [true, false], reads: 'nothing', above: false },
+    { name: 'a marker that holds nothing', range: [{ exclusive: null }, 3], reads: 'malformed', above: false },
+  ] as const)('$name $range: reads as $reads, above = $above', ({ range, reads, above }) => {
+    const read = readStoredRange(range);
+    expect(read.reads).toBe(reads);
+    expect(lowAboveHigh(read)).toBe(above);
+    // the row test agrees: a range with its low end above its high end keeps no cell, its own ends included
+    if (above) {
+      const test = clauseMatcher({ kind: 'interval', field: 'v', value: range as unknown as IntervalClause['value'] });
+      expect(range.map((end) => test({ v: end } as Row))).toEqual([false, false]);
+    }
   });
 });

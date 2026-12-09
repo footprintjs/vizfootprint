@@ -16,7 +16,7 @@
  * both doors, because they are text the chip never said before.
  */
 import { isPairKind, neighbourhoodValueFromWire, readEnd, type NeighbourhoodValueBody, type ReadEnd } from '../../../data/index.js';
-import { endAsSaid } from '../../../data/rangeEnd.js';
+import { endSaidAt, lowAboveHigh, readStoredRange, type StoredRange } from '../../../data/rangeEnd.js';
 import { verbOf } from '../../../branches/features.js';
 import { ANALYSIS_VIEW_PREFIX, LINK_VIEW_PREFIX } from '../../../branches/fold.js';
 import type { CommitRecord } from '../../../log/index.js';
@@ -85,6 +85,27 @@ function boundWords(v: number | string, text: Text): string {
   return typeof v === 'number' ? String(round2(v)) : textWords(v, text);
 }
 
+/** The words of `[null, null]`, which only a record written before the rule for two ends holds: every row. */
+const NO_BOUND = 'any value (no bound on either side)';
+const AS_TEXT = 'compared as text';
+const LOW_ABOVE_HIGH = 'keeps no row: the low end is above the high end';
+const TWO_KINDS = 'keeps no row: the ends are of two kinds';
+
+/**
+ * WHAT A STORED RANGE'S WORDS ADD WHEN IT IS NOT READ AS ITS TWO ENDS SAY
+ * (`../../../data/rangeEnd.ts` · `readStoredRange`, the reading both engines
+ * ask): text ends are compared as text, never as dates; a low end above the
+ * high end, or a number beside text, keeps no row. `undefined` for the
+ * documented reading, which is every range an act door admits. Asked only of
+ * ends the words can say (a string or a finite number), so a range that reads
+ * as `nothing` here is a number beside a string.
+ */
+function readingWords(stored: StoredRange): string | undefined {
+  const reversed = lowAboveHigh(stored) ? LOW_ABOVE_HIGH : undefined;
+  if (stored.reads === 'text') return reversed === undefined ? AS_TEXT : `${AS_TEXT}; ${reversed}`;
+  return stored.reads === 'nothing' ? TWO_KINDS : reversed;
+}
+
 /**
  * THE WORDS OF A RANGE — the one owner, for a commit's chip and sentence and
  * for a chart's range in force (`vizfootprint-ui/primitives/rangeInForce.ts`).
@@ -95,31 +116,59 @@ function boundWords(v: number | string, text: Text): string {
  *
  * | bounds | numbers | dates |
  * |---|---|---|
- * | `[a, b]` | `20 – 30` | `2026-01-01 – 2026-02-01` |
+ * | `[a, b]` | `20 – 30` | `2026-01-01 – 2026-02-01 00:00 UTC` |
  * | `[a, {exclusive: b}]` | `at least 20, less than 30` | `from 2026-01-01, before 2026-02-01` |
- * | `[{exclusive: a}, b]` | `more than 20, up to 30` | `after 2026-01-01, up to 2026-02-01` |
- * | both left out | `more than 20, less than 30` | `after 2026-01-01, before 2026-02-01` |
+ * | `[{exclusive: a}, b]` | `more than 20, up to 30` | `after 2026-01-01 00:00 UTC, up to 2026-02-01 00:00 UTC` |
+ * | both left out | `more than 20, less than 30` | `after 2026-01-01 00:00 UTC, before 2026-02-01` |
  * | `[a, null]` | `at least 150` | `at least 2026-01-01` |
- * | `[{exclusive: a}, null]` | `more than 150` | `after 2026-01-01` |
- * | `[null, b]` | `up to 150` | `up to 2026-05-31` |
+ * | `[{exclusive: a}, null]` | `more than 150` | `after 2026-01-01 00:00 UTC` |
+ * | `[null, b]` | `up to 150` | `up to 2026-05-31 00:00 UTC` |
  * | `[null, {exclusive: b}]` | `less than 150` | `before 2026-05-31` |
  *
+ * THE WORDS SAY WHAT THE ENGINE COMPARES. A date with no time is compared as
+ * one moment, 00:00 UTC of its day. On a kept high end and on a low end that
+ * leaves its value out, a bare day would read as the whole day, so there the
+ * moment is said (`../../../data/rangeEnd.ts` · `endSaidAt`); "from", "at
+ * least" and "before" a day already mean what they say. The words are made
+ * from the range alone and are not told what the column holds, so the moment
+ * is said on every column.
+ *
+ * A RANGE STORED UNDER AN OLDER READING SAYS ITS READING, after its ends
+ * (`readingWords`). No act door admits one of these today; a record written
+ * before the rule for two ends may hold one, and it is read as it was written:
+ *
+ * | stored range | words |
+ * |---|---|
+ * | `['Jan 5 2020', null]` | `at least Jan 5 2020 (compared as text)` |
+ * | `['apple', 'banana']` | `apple – banana (compared as text)` |
+ * | `[{exclusive: 'apple'}, null]` | `after apple (compared as text)` |
+ * | `['banana', 'apple']` | `banana – apple (compared as text; keeps no row: the low end is above the high end)` |
+ * | `[3, 1]` | `3 – 1 (keeps no row: the low end is above the high end)` |
+ * | `['2026-02-01', '2026-01-01']` | `2026-02-01 – 2026-01-01 00:00 UTC (keeps no row: the low end is above the high end)` |
+ * | `[1, '2020-01-05']` | `1 – 2020-01-05 (keeps no row: the ends are of two kinds)` |
+ * | `[null, null]` | `any value (no bound on either side)` |
+ *
  * A pair is dated when an end's value is a string. `undefined` for anything
- * that is not a pair of such ends with at least one present — the caller says
- * that in its own words.
+ * that is not a pair of such ends — the caller says that in its own words.
  */
 export function rangeWords(bounds: unknown, say: (value: number | string) => string): string | undefined {
   if (!Array.isArray(bounds) || bounds.length !== 2) return undefined;
   const lo = readEnd(bounds[0]);
   const hi = readEnd(bounds[1]);
-  if ((lo === null && hi === null) || [lo, hi].some((end) => end !== null && !isSayable(end.value))) return undefined;
+  if (lo === null && hi === null) return NO_BOUND;
+  if ([lo, hi].some((end) => end !== null && !isSayable(end.value))) return undefined;
+  const stored = readStoredRange(bounds);
   const dated = typeof lo?.value === 'string' || typeof hi?.value === 'string';
-  // a date alone beside a time of day is said with its time (`endAsSaid`): the start of that day, never all of it
-  const said = (end: ReadEnd): string => say(endAsSaid(end.value as number | string, bounds));
-  if (lo !== null && hi !== null && !lo.exclusive && !hi.exclusive) return `${said(lo)} – ${said(hi)}`;
-  const low = lo === null ? [] : [`${lo.exclusive ? (dated ? 'after' : 'more than') : dated && hi !== null ? 'from' : 'at least'} ${said(lo)}`];
-  const high = hi === null ? [] : [`${hi.exclusive ? (dated ? 'before' : 'less than') : 'up to'} ${said(hi)}`];
-  return [...low, ...high].join(', ');
+  // an end as its words say it (`endSaidAt`): a date alone is said with its time where a bare day would claim more than is compared
+  const said = (end: ReadEnd, at: 0 | 1): string => say(endSaidAt(end as { value: number | string; exclusive: boolean }, at, bounds, stored.reads === 'instant'));
+  const ends = (): string => {
+    if (lo !== null && hi !== null && !lo.exclusive && !hi.exclusive) return `${said(lo, 0)} – ${said(hi, 1)}`;
+    const low = lo === null ? [] : [`${lo.exclusive ? (dated ? 'after' : 'more than') : dated && hi !== null ? 'from' : 'at least'} ${said(lo, 0)}`];
+    const high = hi === null ? [] : [`${hi.exclusive ? (dated ? 'before' : 'less than') : 'up to'} ${said(hi, 1)}`];
+    return [...low, ...high].join(', ');
+  };
+  const reading = readingWords(stored);
+  return reading === undefined ? ends() : `${ends()} (${reading})`;
 }
 
 /** An interval's plain words — {@link rangeWords} with each value said as a bound; `undefined` for anything else. */
@@ -214,7 +263,7 @@ function valueWords(c: Readonly<Record<string, unknown>>, words: Words, options:
 
 /**
  * A compact, safe rendering of a commit's VALUE (never a raw dump). An interval
- * bound may itself be `null` (half-open: "at least 150" / "up to 2026-05-31"),
+ * bound may itself be `null` (half-open: "at least 150" / "up to 150"),
  * never a made-up opposite bound, or leave its value out ("less than 30") —
  * {@link rangeWords}. A CELL reads as its two sides joined with
  * "and" — "price 100 – 150 and category = Formal". A value missing or malformed
