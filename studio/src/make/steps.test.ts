@@ -333,6 +333,12 @@ describe('the assembler — what comes out is a DEFINITION, and it is data', () 
     expect(fitColumns(salesDraft())[2]).toMatchObject({ name: 'sales', nonMissing: 4, rows: 6 });
   });
 
+  it('a column past the distinct cap hands no distinct count: a count that stopped is not a count', () => {
+    const csv = `id\n${Array.from({ length: 1200 }, (_, i) => String(i)).join('\n')}\n`;
+    const draft = salesDraft({ csv, columns: [{ name: 'id', type: 'number' }] });
+    expect(fitColumns(draft)).toEqual([{ name: 'id', type: 'number', nonMissing: 1200, rows: 1200 }]);
+  });
+
   it('a declared column the CSV does not hold is handed over as declared, with no count', () => {
     const draft = salesDraft({ columns: [{ name: 'elsewhere', type: 'string' }] });
     expect(fitColumns(draft)).toEqual([{ name: 'elsewhere', type: 'string' }]);
