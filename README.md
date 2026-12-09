@@ -369,9 +369,9 @@ scorer completed merely because it was cancelled.
 ## Importing it
 
 The library is `private`, but it is importable by name.
-`npm run build` emits `dist/`, and seventeen doors are declared in `package.json`'s
+`npm run build` emits `dist/`, and eighteen doors are declared in `package.json`'s
 `exports` map — `vizfootprint` (the L5 entry) plus `/agent`, `/def`, `/session`,
-`/analysis`, `/source`, `/source/file`, `/data`, `/cause`, `/selection`, `/mosaic`,
+`/analysis`, `/source`, `/source/file`, `/data`, `/cause`, `/meaning`, `/selection`, `/mosaic`,
 `/prose`, `/log`, `/branches`, `/renderer`, `/mcp` and `/browser`.
 
 ```ts

@@ -26,7 +26,7 @@ towards publishing.
 
 ## Law 1 — the doors are a list, and the list is the whole surface
 
-Seventeen subpaths, and nothing else:
+Eighteen subpaths, and nothing else:
 
 | door | what it is |
 |---|---|
@@ -39,6 +39,7 @@ Seventeen subpaths, and nothing else:
 | `vizfootprint/source/file` | **the one non-barrel door** — see Law 3 |
 | `vizfootprint/data` | the query port, the clause predicate, the one-pass recorders, CSV, and `describeTable` (what is in a table, before there is a dashboard) |
 | `vizfootprint/cause` | `Cause`, `Actor`, and the cause gate |
+| `vizfootprint/meaning` | the meaning table: what each kind of act on each view means for the data, in the app's words — `readMeanings`, `meaningWords` and the bounds; free of the session (it takes `ViewActs`, which `ViewInfo` satisfies) |
 | `vizfootprint/selection` | the selection PORT, dependency-free: `SelectionPort`, `CauseClause`, `RegisteredSource` + the source registry, `builtinSelection()`, and the chart emission contract (`ChartEmission`, `ActorMeta`) |
 | `vizfootprint/mosaic` | the Mosaic ADAPTER: `mosaicSelection()` answers the selection port with a live Mosaic `Selection` — the ONLY importer of the optional `@uwdata/mosaic-core` / `@uwdata/mosaic-sql` peers. The adapter alone; the port's own names come from `/selection` |
 | `vizfootprint/prose` | mentions, refs, prose slots |
@@ -302,7 +303,7 @@ Three consequences to know:
 **Why tsc and not esbuild**, given the ui package bundles with esbuild: because
 the two packages ship different things. `vizfootprint-ui` is a component library
 whose consumers want a bundle and a UMD file for a `<script>` tag; this is a
-plain ESM module graph with seventeen entry points, and bundling it would either
+plain ESM module graph with eighteen entry points, and bundling it would either
 duplicate shared code across every entry or force a chunking scheme to avoid it.
 Transpiling the graph in place keeps `source/file` from pulling `node:fs` into
 anything that did not ask for it, which is Law 3's whole point. And tsc emits
@@ -359,7 +360,7 @@ happily mask a resolution bug that a real install would catch. What is enforced
 today: `packaging.test.mjs` keeps the `exports` map and the `DOORS` list
 identical and every entry under `dist/`, and the demo's own typecheck, tests and
 `web:build` resolve the doors it imports through the exports map. No check yet
-resolves ALL seventeen from the demo and reads the path back — the checklist's
+resolves ALL eighteen from the demo and reads the path back — the checklist's
 step 6 is done by hand when a door is added.
 
 ---
