@@ -6,30 +6,30 @@
  *
  *   vizAsTools(session, { attention: attentionOf(hover) })
  *
- * It reads what every view is drawn under now (`DashboardHover · get`): the
- * mark or phrase under the person's pointer or keyboard focus, else the rows a
- * press pinned. It answers the rows on the hover's own table, and of those only
- * the ones hovered wholly (`hoverOn`, the rule for every reader that takes ids
- * alone); the rows a relation carries to other tables are not answered.
+ * It reads the PERSON'S OWN hover (`DashboardHover · of('user')`): the mark
+ * or phrase under their pointer or keyboard focus, else the rows a press
+ * pinned. Rows an agent's look lit through the same store
+ * (`OnScreenOptions.hover`, which sets them in the agent's voice) are never
+ * answered, also while they are what the views are drawn under: the agent is
+ * told where the person points, not where it pointed itself.
+ *
+ * It answers the hover's own table: `ids` is every row the hover touches
+ * there, and `partly` those of them hovered only in part (a row that stands
+ * for more than the mark covers), so a mark whose rows are all hovered in part
+ * still reads as rows under the pointer. The rows a relation carries to other
+ * tables are not answered.
  *
  * It only reads. Nothing is set, kept or recorded here, and the port asks
  * again at its next answer.
- *
- * THE OTHER DIRECTION IS NOT THIS. `viz.hover` and `OnScreenOptions.hover`
- * are the agent pointing and the host lighting what it points at. The store
- * does not say who lit its rows: a host that lights the agent's looks through
- * this same store hands the agent its own pointing back as the person's.
  */
 import type { VizAttentionReader } from 'vizfootprint/agent';
-import { hoverOn } from '../charts/hover/index.js';
 import type { DashboardHover } from './dashboardHover.js';
 
-/** The reader of `VizToolsOptions.attention` over one dashboard's hover. */
+/** The reader of `VizToolsOptions.attention` over one dashboard's hover: the person's own, never an agent's lit rows. */
 export function attentionOf(hover: DashboardHover): VizAttentionReader {
   return () => {
-    const now = hover.get();
-    if (now === null) return {};
-    // on the hover's own table `hoverOn` always answers a list
-    return { hover: { table: now.table, ids: hoverOn(now, now.table) as readonly string[] } };
+    const now = hover.of('user');
+    if (now === null) return { hover: null };
+    return { hover: now.partly === undefined ? { table: now.table, ids: now.ids } : { table: now.table, ids: now.ids, partly: now.partly } };
   };
 }
