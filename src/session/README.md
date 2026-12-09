@@ -1232,6 +1232,14 @@ of `sources` the moment `sources` became a getter. `assemble` now takes the
 refresh door as a parameter, so there is one dashboard object literal and no
 place for that to happen again.
 
+**A ledger row's p is printed one way.** `formatPValue(p)` (owned by `src/fdr`, beside `isPValue`, re-exported here because observing FDR is this barrel's half) gives `p = 0.0312` at four decimals and `p < 0.0001` below that, so a row never reads `p = 0` or `0.0000`; anything `isPValue` refuses reads `no p`. The ledger panel, the compare view and the demos all print through it.
+
+```ts
+import { formatPValue } from 'vizfootprint/session';
+formatPValue(0.0312); // 'p = 0.0312'
+formatPValue(0);      // 'p < 0.0001'
+```
+
 ## Law 3 — the conformance law: folding as you WALK equals folding a REPLAY
 
 The fold a session builds incrementally while a person walks (each door writing

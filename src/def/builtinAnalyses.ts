@@ -63,8 +63,10 @@ export interface GroupByDecl {
  * Pearson correlation as a scalar, with its p-value (`correlationAnalysis`).
  *
  * The factory's `pValue` judge is a FUNCTION and so has no spelling here: a
- * declared correlation takes the built-in normal-approximation judge. A
- * caller who wants their own judge is writing code, and passes the module.
+ * declared correlation takes the built-in judge, the exact t test on n − 2
+ * degrees of freedom (`correlationPValue`, valid from 3 rows; below that the
+ * pair is not tested). A caller who wants their own judge is writing code,
+ * and passes the module.
  */
 export interface CorrelationDecl {
   readonly builtin: 'correlation';

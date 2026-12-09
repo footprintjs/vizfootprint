@@ -115,6 +115,9 @@ export type {
 // this barrel's half; DECLARING it (`FdrDecl`, `FdrStepper`, and the builtin
 // stepper `createLordPlusPlus`) is `../def`'s. See PACKAGING.md, Law 1.
 export type { FdrStep, LedgerRowDifference } from '../fdr/index.js';
+// …and the one way a row's p is put into words (a bound below 0.0001, never
+// "p = 0"), so every reader that prints a ledger row prints it the same way.
+export { formatPValue } from '../fdr/index.js';
 export { VIEW_QUERY_DEFAULT_LIMIT } from './session.js';
 export { SAVED_ROWS_LIMIT } from './savedRows.js';
 export type { SavedRowsInView, SavedRowsRelated, SavedRowsResult, SavedRowsRefusal } from './savedRows.js';

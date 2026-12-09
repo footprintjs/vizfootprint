@@ -383,7 +383,8 @@ function defineAnalysis<I,O>(def): AnalysisModule<I,O>;             // defineAna
 
 // Four built-ins, one per channel (builtins.ts) — promoted from the spike:
 clusteringAnalysis({ column, k })        // :58  → 'columns' (transform): materializes cluster_id
-correlationAnalysis({ x, y, pValue? })   // :109 → 'scalar'  (test):     Pearson r + caller p-value → HypothesisRecord
+correlationAnalysis({ x, y, pValue? })   // :112 → 'scalar'  (test):     Pearson r + p (default: exact t test, n − 2 df) → HypothesisRecord
+correlationPValue(r, n)                  // tdist.ts — exact two-sided t p; undefined (no p) when n < 3, r not finite, |r| > 1
 regressionAnalysis({ x, y, minPoints? }) // :179 → 'geometry'(transform): OLS line; precheck flags degeneracy (R14)
 groupByAnalysis({ by, measure })         // :261 → 'table'   (transform): groupby summary
 ```
@@ -432,8 +433,17 @@ groupByAnalysis({ by, measure })         // :261 → 'table'   (transform): grou
 - **Never emits a row-id list** as an output (R11 forbids it — outputs are schema/value shapes that
   filter through predicates).
 - Not a stats library — `test.pValue` is **caller-supplied** (the package ships declaration/FDR/
-  provenance machinery, not the judge). `normalApproxPValue` (`stats.ts`) is only a deterministic
-  *default* judge for the built-ins.
+  provenance machinery, not the judge). The built-in correlation's DEFAULT judge is the exact
+  two-sided t test on n − 2 degrees of freedom (`correlationPValue`, `tdist.ts`: ln Γ, the
+  regularised incomplete beta by continued fraction, the tail; deterministic, no dependency), valid
+  from 3 rows. Where no p exists (n < 3, a non-finite r, |r| > 1) it answers `undefined`, and the
+  correlation is **not tested**: the run returns `degenerate-fit` with its n, no `HypothesisRecord`
+  is emitted, and the FDR stepper neither counts nor rejects it (`src/session/correlationNoP.test.ts`).
+  A caller's judge may answer `undefined` the same way; a minimum-rows policy is the host's, written
+  as its own judge. `pearson` bounds r to [−1, 1] (rounding put about one exact line in four at
+  1.0000000000000002). `normalApproxPValue` (`stats.ts`) is a large-sample approximation that **no
+  default uses**; it stays exported for callers who pass it, and where no p exists it returns 1,
+  never 0.
 - **API-shape refinements from the freeze (flag):** SPEC's proposed `AnalysisDef.output:
   AnalysisOutput` was a *static* field, but an output is **value-bearing and produced at run time** —
   the freeze split it into a declarative `produces: O['as']` discriminant + a `readOutput(snapshot)`
@@ -473,6 +483,10 @@ function lordPlusPlus(stream, o: LordPlusPlusOptions): FdrRun;                  
 function createAlphaInvesting(o: AlphaInvestingOptions): { state; step(h): FdrStep };  // alphaInvesting.ts:69
 function alphaInvesting(stream, o: AlphaInvestingOptions): FdrRun;                      // alphaInvesting.ts:135
 // AlphaInvestingOptions { alpha; w0?/*=alpha*/; omega?/*=alpha*/ }
+
+// The one way a p is put into words (re-exported by `vizfootprint/session`): "p = 0.0312" at four
+// decimals, "p < 0.0001" below that — never "p = 0" — and "no p" for anything isPValue refuses.
+function formatPValue(p: unknown): string;                                              // formatPValue.ts
 
 // Q10 (RESOLVED this packet): TWO published γ leading constants over the SAME shape g(j).
 const LORD_GAMMA_CONSTANT = 0.0722;               // gamma.ts:68 — Ramdas Sec. 3.1 published constant; SHIPPED DEFAULT

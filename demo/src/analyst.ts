@@ -66,7 +66,7 @@ import type { Cause } from 'vizfootprint/cause';
 import { matchesClause, type PredicateClause } from 'vizfootprint/data';
 import { correlationAnalysis, clusteringAnalysis, regressionAnalysis, groupByAnalysis, REGRESSION_MIN_POINTS } from 'vizfootprint/analysis';
 import { analysisOutcomeText as saidOf } from './analysisOutcome.js';
-import type { FdrStep } from 'vizfootprint/session';
+import { formatPValue, type FdrStep } from 'vizfootprint/session';
 import type { CommitRecord } from 'vizfootprint/log';
 import { buildDashboard, vizAsTools, type AnalysisCommit, type DashboardDef, type FdrSummary, type GapRow, type VizToolResult } from 'vizfootprint/agent';
 
@@ -206,7 +206,7 @@ export async function mountAnalyst(root: HTMLElement): Promise<void> {
       el('tr', { class: s.reject ? 'discovery' : '' }, [
         el('td', { text: String(s.step) }),
         el('td', { text: s.hypothesisId }),
-        el('td', { text: s.pValue.toFixed(4) }),
+        el('td', { text: formatPValue(s.pValue) }),
         el('td', { text: s.alphaThreshold.toFixed(5) }),
         el('td', { class: 'verdict', text: s.reject ? 'DISCOVERY' : 'no' }),
       ]),
@@ -217,11 +217,11 @@ export async function mountAnalyst(root: HTMLElement): Promise<void> {
     if (last) {
       let msg: string;
       if (last.reject) {
-        msg = `Test #${last.step}: p=${last.pValue.toFixed(4)} — DISCOVERY (p ≤ threshold ${last.alphaThreshold.toFixed(5)}).`;
+        msg = `Test #${last.step}: ${formatPValue(last.pValue)} — DISCOVERY (p ≤ threshold ${last.alphaThreshold.toFixed(5)}).`;
       } else if (last.pValue <= fdr.alpha) {
-        msg = `Test #${last.step}: p=${last.pValue.toFixed(4)} — significant alone, NOT a discovery at your current test count (threshold ${last.alphaThreshold.toFixed(5)}).`;
+        msg = `Test #${last.step}: ${formatPValue(last.pValue)} — significant alone, NOT a discovery at your current test count (threshold ${last.alphaThreshold.toFixed(5)}).`;
       } else {
-        msg = `Test #${last.step}: p=${last.pValue.toFixed(4)} — not significant (threshold ${last.alphaThreshold.toFixed(5)}).`;
+        msg = `Test #${last.step}: ${formatPValue(last.pValue)} — not significant (threshold ${last.alphaThreshold.toFixed(5)}).`;
       }
       replaceChildren(headline, el('span', { text: msg }));
     }
@@ -546,7 +546,7 @@ export async function mountAnalyst(root: HTMLElement): Promise<void> {
       if (analysis) {
         bits.push(`analysis=${analysis.analysisId} kind=${analysis.kind}`);
         if (analysis.materialized?.length) bits.push(`materialized=[${analysis.materialized.join(',')}]`);
-        if (analysis.fdrStep) bits.push(`p=${analysis.fdrStep.pValue?.toFixed(4)} discovery=${String(analysis.fdrStep.reject)}`);
+        if (analysis.fdrStep) bits.push(`${formatPValue(analysis.fdrStep.pValue)} discovery=${String(analysis.fdrStep.reject)}`);
       }
       return bits.join(' ');
     }

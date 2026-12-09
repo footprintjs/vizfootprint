@@ -19,7 +19,8 @@ import { flowChart } from 'footprintjs';
 import type { FlowChart } from 'footprintjs';
 import { defineAnalysis } from './defineAnalysis.js';
 import { readRecordedScalar } from './scalarProvenance/index.js';
-import { mean, normalApproxPValue, ols, pearson, quantileBins } from './stats.js';
+import { mean, ols, pearson, quantileBins } from './stats.js';
+import { correlationPValue } from './tdist.js';
 import type {
   AnalysisModule,
   ColumnsOutput,
@@ -112,11 +113,22 @@ export function correlationAnalysis(opts: {
   x: string;
   y: string;
   id?: string;
-  /** Caller-supplied p-value judge (SPEC §5 non-goal). Defaults to the normal-approx demo judge. */
-  pValue?: (r: number, n: number) => number;
+  /**
+   * The p-value judge (SPEC §5: the caller may supply it). Default: the exact
+   * two-sided t test on n − 2 degrees of freedom (`correlationPValue`), valid
+   * from 3 rows. A judge answers `undefined` when no p exists; the pair is then
+   * NOT TESTED — the run returns the degenerate result with its n, and no
+   * hypothesis is emitted, so the false-discovery procedure neither counts it
+   * nor rejects it. A judge must be pure: it is asked once per run.
+   */
+  pValue?: (r: number, n: number) => number | undefined;
   branchId?: string;
 }): AnalysisModule<readonly DataRow[], ScalarOutput> {
-  const pv = opts.pValue ?? normalApproxPValue;
+  const judge = opts.pValue ?? correlationPValue;
+  // The judge is asked ONCE, where the answer can still refuse the run
+  // (`readOutput`: no p ⇒ not tested), and its p is handed to `test.pValue`
+  // for the same snapshot — so a "no p" can never reach the record as a number.
+  const judged = new WeakMap<object, number>();
   return defineAnalysis<readonly DataRow[], ScalarOutput>({
     id: opts.id ?? `corr:${opts.x}:${opts.y}`,
     kind: 'test',
@@ -131,16 +143,20 @@ export function correlationAnalysis(opts: {
       return { xs: f.x.values, ys: f.y.values };
     },
     readOutput: ({ snapshot }) => {
+      const n = snapshot.sharedState.n as number;
       const output = readRecordedScalar(snapshot, 'r', `corr_${opts.x}_${opts.y}`);
-      if (output === undefined || !Number.isFinite(output.value)) {
-        return { ok: false, reason: 'degenerate-fit', n: snapshot.sharedState.n as number, fitDegenerate: true };
+      const p = output === undefined || !Number.isFinite(output.value) ? undefined : judge(snapshot.sharedState.r as number, n);
+      if (output === undefined || p === undefined) {
+        return { ok: false, reason: 'degenerate-fit', n, fitDegenerate: true };
       }
+      judged.set(snapshot, p);
       return { ok: true, output };
     },
     test: {
       statistic: 'pearson-r',
-      pValue: ({ snapshot }) =>
-        pv(snapshot.sharedState.r as number, snapshot.sharedState.n as number),
+      // A snapshot this module's own `readOutput` never accepted has no p:
+      // NaN is not a p-value, and `defineAnalysis` refuses it by name.
+      pValue: ({ snapshot }) => judged.get(snapshot) ?? Number.NaN,
       ...(opts.branchId !== undefined ? { branchId: opts.branchId } : {}),
     },
   });
@@ -294,5 +310,7 @@ export function groupByAnalysis(opts: {
   });
 }
 
-// Re-export a deterministic default p-value judge for callers who want one.
+// The default p-value judge (exact t test), and the large-sample approximation
+// no default uses (kept exported; its removal is a break for the next major).
+export { correlationPValue } from './tdist.js';
 export { normalApproxPValue } from './stats.js';

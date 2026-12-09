@@ -5,9 +5,10 @@
  * Math.random / Date / global state — so an analysis flowchart produces
  * byte-identical committed state on every run.
  *
- * NOT a stats library. `normalApproxPValue` is a closed-form approximation
- * offered only as a DEFAULT the caller may pass as its p-value judge; L3 never
- * computes a p-value itself (SPEC §5 non-goal — the judge is caller-supplied).
+ * NOT a stats library. The default p-value judge of a correlation is the exact
+ * t test (`./tdist.ts · correlationPValue`); `normalApproxPValue` below is a
+ * large-sample approximation that no default uses, kept for callers who pass
+ * it as their own judge.
  */
 
 /** Population mean of a non-empty numeric array. */
@@ -53,7 +54,10 @@ export function pearson(xs: readonly number[], ys: readonly number[]): { r: numb
   }
   const denom = Math.sqrt(sxx * syy);
   if (denom === 0) return { r: NaN, n };
-  return { r: sxy / denom, n };
+  // A correlation is in [−1, 1] (Cauchy–Schwarz). Rounding can put a perfect
+  // line a hair outside it (1.0000000000000002 for about one exact line in
+  // four); that excess is not information, and an r above 1 is not a correlation.
+  return { r: Math.min(1, Math.max(-1, sxy / denom)), n };
 }
 
 /** Ordinary least-squares line over paired numeric arrays. */
@@ -98,12 +102,20 @@ function phi(z: number): number {
 }
 
 /**
- * A deterministic two-sided p-value for a Pearson correlation via the
- * large-sample normal approximation of the t-statistic. Closed-form, no deps —
- * a DEFAULT judge, not a claim to statistical rigor.
+ * A two-sided p-value for a Pearson correlation from a LARGE-SAMPLE normal
+ * approximation of the t statistic. No default uses it: the library's default
+ * judge is the exact t test, `correlationPValue`. At small n it is wrong by
+ * orders of magnitude (r = 0.9796 over 3 rows: about 0.000001 here, about
+ * 0.129 from t with one degree of freedom). Kept only for a caller who passes
+ * it as their own judge.
+ *
+ * Its answer is always a number, so where no p exists — fewer than three
+ * pairs, an r that is not finite, |r| above 1 — it returns 1, the answer that
+ * claims nothing, never 0. A perfect line over three or more pairs gives 0.
  */
 export function normalApproxPValue(r: number, n: number): number {
-  if (!Number.isFinite(r) || n < 3 || Math.abs(r) >= 1) return Number.isFinite(r) ? 0 : 1;
+  if (!Number.isFinite(r) || n < 3 || Math.abs(r) > 1) return 1;
+  if (Math.abs(r) === 1) return 0;
   const t = r * Math.sqrt((n - 2) / (1 - r * r));
   return 2 * (1 - phi(Math.abs(t)));
 }

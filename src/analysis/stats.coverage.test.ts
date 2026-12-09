@@ -3,7 +3,7 @@
  * closing the edge-case gaps the integration tests (builtins.test.ts,
  * defineAnalysis.test.ts) never exercise: the `quantileBins` guard, `pearson`
  * with too few points, a tie-broken quantile sort, a zero-variance `ols` fit,
- * and `normalApproxPValue`'s early-return branches.
+ * `pearson`'s bound at ±1, and `normalApproxPValue`'s early-return branches.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -56,6 +56,13 @@ describe('pearson', () => {
     expect(pearson([1], [2])).toEqual({ r: Number.NaN, n: 1 });
   });
 
+  it('a perfect line never comes back outside [−1, 1]: rounding that would give 1.0000000000000002 is not information', () => {
+    const xs = [1, 2, 3, 4, 5].map((x) => x * 0.1);
+    // unbounded, these two lines give +1.0000000000000002 and −1.0000000000000002
+    expect(pearson(xs, xs.map((x) => x * 5.1 + 1)).r).toBe(1);
+    expect(pearson(xs, xs.map((x) => -x * 1.5 + 1)).r).toBe(-1);
+  });
+
   it('n uses the SHORTER of the two arrays', () => {
     expect(pearson([1], [2, 3]).n).toBe(1);
   });
@@ -94,7 +101,7 @@ describe('ols', () => {
 });
 
 describe('normalApproxPValue', () => {
-  it('a non-finite r (NaN) returns 1 (the ELSE arm of the inner ternary)', () => {
+  it('a non-finite r (NaN) returns 1, the answer that claims nothing', () => {
     expect(normalApproxPValue(Number.NaN, 100)).toBe(1);
   });
 
@@ -102,13 +109,20 @@ describe('normalApproxPValue', () => {
     expect(normalApproxPValue(Number.POSITIVE_INFINITY, 100)).toBe(1);
   });
 
-  it('a finite r with n < 3 (too few points) returns 0 (the THEN arm of the inner ternary)', () => {
-    expect(normalApproxPValue(0.5, 2)).toBe(0);
+  it('a finite r with n < 3 (no p exists) returns 1, never 0 — two points are not "certain"', () => {
+    expect(normalApproxPValue(0.5, 2)).toBe(1);
+    expect(normalApproxPValue(1, 2)).toBe(1);
+    expect(normalApproxPValue(-1, 1)).toBe(1);
   });
 
-  it('a finite r with |r| >= 1 (n large enough) returns 0, not a division by zero', () => {
+  it('an r above 1 in size is not a correlation: 1, never 0', () => {
+    expect(normalApproxPValue(1.5, 100)).toBe(1);
+    expect(normalApproxPValue(-1.0000001, 100)).toBe(1);
+  });
+
+  it('a perfect line (|r| = 1) over three or more points returns 0, not a division by zero', () => {
     expect(normalApproxPValue(1, 100)).toBe(0);
-    expect(normalApproxPValue(-1, 100)).toBe(0);
+    expect(normalApproxPValue(-1, 3)).toBe(0);
   });
 
   it('an ordinary finite r with n >= 3 and |r| < 1 computes a real two-sided p-value in (0, 1]', () => {
