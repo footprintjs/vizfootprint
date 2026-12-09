@@ -2056,11 +2056,16 @@ finds it.
 
 **Who declared it is read from the record too.** `analysisDeclaredBy(id)`
 answers for the declaration now in force under an id: `{ by: 'definition' }`
-when only the dashboard's definition declares it, `{ by: 'host' }` when it was
-registered with no act's commit behind it (the host's `registerAnalysis`, or a
-declaration an act brought whose commit never landed), and
-`{ by: 'act', commitId, actor }` when an act's commit brought it — the actor is
-that commit's `cause.requestedBy`, looked up in the log when asked.
+when only the dashboard's definition declares it, `{ by: 'host' }` when the
+host's `registerAnalysis` put it there, `{ by: 'act', commitId, actor }` when
+an act's commit brought it — the actor is that commit's `cause.requestedBy`,
+looked up in the log when asked — and `{ by: 'unlanded', actor, ended }` when
+an act no agent made brought it and that act's commit has not landed: the act
+is still running (`ended: false`), or it ended without landing (`ended: true`).
+Such a declaration is in force from the moment its act begins and stays in
+force however the act ends, as it always has; no commit stands behind it, so a
+replay of the log does not bring it back, and the name rule's sentences name
+that act, never the host.
 
 **A declaration is copied where it is admitted.** `registerAnalysisSlot`
 judges a builtin record, copies it with `structuredClone` and freezes the copy
