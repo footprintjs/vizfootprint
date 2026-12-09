@@ -233,6 +233,17 @@ export interface InteractionSession {
    * carries it as `basis.session`: two sessions fold the same log at two
    * cursors and hold two of their own ledgers, so a part cached from one is
    * not a part of the other's answer.
+   *
+   * UNIQUE WITHIN ONE BUILT DASHBOARD, AND NOWHERE ELSE. The counter is made by
+   * each `buildDashboard` / `buildDashboardAsync` call (a refresh keeps it), it
+   * is not written to the log and a replay does not raise it, so two dashboards
+   * — even two builds of one definition — each open their first session as
+   * `sess1`. The library keeps no store by it — a grant, a history reader and
+   * an overview reader all hold the session OBJECT and compare it by identity —
+   * and it hands it out in one reference: a compact analysis result's
+   * `retrieval.sessionId` (`AnalysisRetrievalReference`). A host that keeps
+   * parts, references or answers across more than one dashboard keys them by
+   * its own name for the dashboard as well as this.
    */
   readonly id: string;
   /**
@@ -253,8 +264,16 @@ export interface InteractionSession {
    * path root→commitId. The active head is UNCHANGED — seek is navigation, not
    * mutation, and refunds no alpha. The NEXT act parents from the cursor, so a
    * dispatch/declareAnalysis from a past cursor branches (see the file header).
+   *
+   * `opts.agentCall` is the caller's own identity for the move (`toolCallId`,
+   * optional `runId`), checked the way a dispatch checks it. An ordered history
+   * keeps it BESIDE the move's row, keyed by the row's id, in one optional
+   * checkpoint part (`moveCalls`); the row itself is unchanged, and a history
+   * whose moves name no caller writes no part. `history.at()` and the readers
+   * never give it. One that is not an identity is refused before the cursor moves. Which commit back and forward
+   * lead to is `stepBackTarget` / `stepForwardTarget` (`./stepTargets.ts`).
    */
-  seek(commitId: string, actor?: Actor): SeekResult;
+  seek(commitId: string, actor?: Actor, opts?: { readonly agentCall?: AgentCallIdentity }): SeekResult;
 
   /** The current read-only cursor position (the parent the next act commits from). */
   cursor(): string | null;
@@ -948,8 +967,10 @@ class InteractionSessionImpl implements InteractionSession {
     this.rebuildFold(commitId);
   }
 
-  seek(commitId: string, actor?: Actor): SeekResult {
-    const result = seekMove(this, this.refs, this._cursor, commitId, actor, id => this.seekTo(id));
+  seek(commitId: string, actor?: Actor, opts: { readonly agentCall?: AgentCallIdentity } = {}): SeekResult {
+    const identity = parseAgentCall(opts.agentCall, { optional: true });
+    if (!identity.ok) return this.lifecycleGap('seek', identity.detail, commitId, actor);
+    const result = seekMove(this, this.refs, this._cursor, commitId, actor, id => this.seekTo(id), identity.identity);
     return result.ok ? result : this.lifecycleGap('seek', `no commit "${commitId}" to seek to`, commitId, actor);
   }
 

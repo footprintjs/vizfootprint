@@ -1,19 +1,15 @@
 /**
  * THE DEFINITION BECOMES A DESK — the one door out of the wizard.
  *
- * `parseDashboardDef` then `buildDashboard` then `createSession`, in that order
- * and with no step of its own in between. The order is the point: the parse
- * narrows an `unknown` to a typed definition and hands back SENTENCES, the
- * build judges what only the real columns can prove and throws its own, and
- * only then is there a session. A wizard that built first and asked afterwards
- * would be showing a desk it had not been allowed to show.
- *
- * It is here rather than in `Make.tsx` for the reason `steps.ts` is: a host
- * driving this headlessly — a test, a script, an agent — needs the same door,
- * and a second spelling of "parse, build, open" is a second answer to what a
- * definition has to survive.
+ * Parse, build, open is the library's door, `openSession` in `vizfootprint/def`:
+ * the parse narrows an `unknown` to a typed definition and hands back
+ * SENTENCES, the build judges what only the real columns can prove, and only
+ * then is there a session. This file adds only what a screen needs on top of
+ * that session — the store the cockpit reads and the cells' plan — so a host
+ * driving the engine headlessly (a test, a script, an agent) opens the same
+ * session through the same door, and its refusals are this desk's refusals.
  */
-import { buildDashboard, parseDashboardDef, DashboardDefError, type Dashboard, type DashboardDef } from 'vizfootprint/def';
+import { openSession, buildRefusals, parseDashboardDef, type Dashboard, type DashboardDef } from 'vizfootprint/def';
 import type { InteractionSession } from 'vizfootprint/session';
 import { createSessionView, sessionSource, type SessionView } from 'vizfootprint-ui';
 import { planFromDef, type MadePlan } from './cells.js';
@@ -32,30 +28,20 @@ export interface MadeDesk {
 export type OpenedDesk = { readonly ok: true; readonly desk: MadeDesk } | { readonly ok: false; readonly refusals: readonly string[] };
 
 /**
- * What a build door said, as sentences — the one translation from a thrown
- * refusal to something a person reads, exported so a host catching its own
- * `buildDashboard` prints the same thing this door does.
- *
- * `DashboardDefError` carries the list it was raised with, and that is what a
- * person should read: the `Error`'s own message is those same sentences with a
- * prefix and semicolons between them. Anything else that reaches here is said
- * in its own words rather than swallowed.
+ * What a build door said, as sentences — the library's one translation from a
+ * thrown refusal to something a person reads, passed on here so a host that
+ * already imports the wizard's doors finds it beside `openDesk`.
  */
-export function buildRefusals(error: unknown): readonly string[] {
-  if (error instanceof DashboardDefError) return error.problems;
-  return [error instanceof Error ? error.message : String(error)];
-}
+export { buildRefusals };
 
-/** Parse it, build it, open a session on it. */
+/** Parse it, build it, open a session on it — the library's door — then give the screen its store and its plan. */
 export function openDesk(def: unknown): OpenedDesk {
-  const parsed = parseDashboardDef(def);
-  if (!parsed.ok) return { ok: false, refusals: parsed.problems };
-  let dash: Dashboard;
-  try {
-    dash = buildDashboard(parsed.def);
-  } catch (error) {
-    return { ok: false, refusals: buildRefusals(error) };
-  }
-  const session = dash.createSession();
-  return { ok: true, desk: { dash, session, view: createSessionView(sessionSource(session), { as: 'user' }), plan: planFromDef(parsed.def), def: parsed.def } };
+  // A desk opens from DATA. The library's door also reads JSON text; a desk
+  // never did, so text keeps the refusal the parse has always given it.
+  // (a string is never a plain object, so the parse always refuses it)
+  if (typeof def === 'string') return { ok: false, refusals: (parseDashboardDef(def) as { readonly problems: readonly string[] }).problems };
+  const opened = openSession(def);
+  if (!opened.ok) return opened;
+  const { dashboard: dash, session, def: built } = opened;
+  return { ok: true, desk: { dash, session, view: createSessionView(sessionSource(session), { as: 'user' }), plan: planFromDef(built), def: built } };
 }

@@ -225,6 +225,40 @@ buildDashboard(parsed.def);                       // a DashboardDef, narrowed
 
 It **calls** the validator; it never restates it, so the two cannot disagree. `buildDashboard(JSON.parse(text))` is still the direct path — this is for a caller that wants to hold a typed definition before building one.
 
+## Parse, build, open — or say why not (`openSession`)
+
+A host that wants a SESSION from a definition — a Node test, a worker, a
+server, an agent harness — asks one door, with no screen code:
+
+```ts
+const opened = openSession(textOrData, { build: options, session: { as: 'user' } });
+if (!opened.ok) return refuse(opened.refusals);   // sentences, never a throw
+opened.session.dispatch(...);                     // opened.dashboard, opened.def beside it
+```
+
+- **Data or text.** A string is read as JSON first; text that is not JSON is one
+  sentence naming the definition as a whole (`the definition is not JSON text: …`).
+  JSON that is not an object goes on to the parse, which says so itself.
+- **The parse's sentences, then the build's.** What the parse refuses is
+  `parseDashboardDef`'s `problems`, word for word; what only the real columns can
+  prove is what `buildDashboard` threw, as sentences (`buildRefusals`: a
+  `DashboardDefError`'s own list, anything else in its own words). Each names
+  the path it is about. The door adds no sentence of its own beyond the JSON one
+  and the one below.
+- **It never throws.** A definition whose reading throws (a getter, a Proxy
+  whose traps throw) is refused in one sentence, `the definition could not be
+  read: reading it threw "…"`, quoting what was thrown, escaped and cut; a
+  thrown value with no readable message is said as such. The host's own options
+  are passed to `buildDashboard` and `createSession` as given, and what either
+  throws is said through `buildRefusals`.
+- **No screen.** Nothing it imports, at any depth, names React, a component file,
+  `window` or `document` (`openSession.test.ts` reads the import graph with the
+  TypeScript parser and runs the door with both globals undefined).
+
+A screen adds its own parts on top of this door rather than copying its steps:
+the studio's `openDesk` (`studio/src/make/open.ts`) opens through it and adds
+only the view store and the cells' plan.
+
 ## The engine a table runs on — and the one this version does not run
 
 `data[t].engine` routes a table to a D24 engine: `memory` (in-JS predicates, always on), `wasm` (a real SQL engine — DuckDB-WASM behind the `SqlConnection` port, with this table's bytes landed in it), `server` (a typed stub — the port's shape with nothing behind it), or `auto`. **`auto` follows `chooseEngine`**, whose row threshold is MEASURED (`bench/step0-wasm`: 300,000 rows is the largest size at which the memory engine answered every read inside an interaction budget; at 1,000,000 its sorted window is 97.5 ms and its first sorted ask 517 ms against DuckDB's 14.8 ms). It used to resolve to memory whatever the stats said, because those thresholds were an unmeasured placeholder and a round number must not spawn a database for a table this process can answer in JS. It still NAMES what it picked and the count it picked on — `engine "auto" resolved to wasm (300,001 rows, against the measured row threshold in chooseEngine — declare an engine to choose otherwise)` — because a table that opens a database should never do it silently, and `availableEngines` still bounds the answer — and when that bound is what decided it, the note says THAT too (`; the measured threshold said wasm, which this build was not told is available — pass availableEngines: ["memory","wasm"] to allow it`), because `availableEngines` defaults to `['memory']` and the sentence would otherwise read as if the measurement had chosen memory. Declaring the engine is how a table overrides it.

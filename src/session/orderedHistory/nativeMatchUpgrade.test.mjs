@@ -59,6 +59,8 @@ function storage() {
   const route = {current:receiver};
   const applications = new Map();
   const apply = body => applications.set(JSON.parse(body).delivery,body);
+  // An inbox that keeps the first body per delivery ID and drops later bytes for it as a duplicate.
+  const applyFirst = body => { const id = JSON.parse(body).delivery; if (!applications.has(id)) applications.set(id,body); };
   const capable = {receiver, currentReceiver:()=>route.current,
     hasApplied:(id,body)=>applications.get(id)===body, format:'native-match',version:1,openPartition(legacyKey,matchKey) {
     expect(matchKey).not.toBe(legacyKey);
@@ -76,7 +78,7 @@ function storage() {
     return true;
   }
   const retiredRows=()=>[...retired].filter(key=>slots.has(key));
-  return {db,storeFor,capable,apply,route,hooks,sendLegacy,retiredRows,position:()=>[...slots.values()][0].state.position};
+  return {db,storeFor,capable,apply,applyFirst,route,hooks,sendLegacy,retiredRows,position:()=>[...slots.values()][0].state.position};
 }
 const grant = h => {
   const g = {session:h.session,reader:'consumer',revision:'policy-v1',allows:()=>true};
@@ -109,7 +111,10 @@ describe('host-negotiated match reader upgrade', () => {
     expect(oldReader.accept(scalarID)).toBe('accepted');
     const s2 = await dispatch(h,select({values:['A','B']}),'agent');
     const pending = issue(oldReader);
-    expect(JSON.parse(oldReader.page(pending))).toEqual({status:'unavailable',reason:'unsupported-value'});
+    // A previous producer refused the match and stored no body. This release's ordinary reader names the value as
+    // omitted and stores that page as waiting; the upgraded receiver makes it again for its format (below).
+    expect(JSON.parse(oldReader.page(pending))).toEqual(legacy !== current ? {status:'unavailable',reason:'unsupported-value'}
+      : expect.objectContaining({acts:[expect.objectContaining({id:s2,omitted:{value:'unsupported-value'}})]}));
     expect(position()).toBe(1);
     const s3 = await dispatch(h,{verb:'filter',viewId:'scatter',field:'price',range:[60,100]});
     const fresh = await restore(h);
@@ -150,7 +155,8 @@ describe('host-negotiated match reader upgrade', () => {
     const s1 = await dispatch(h,select({values:['Formal','Work'],exclude:true}));
     const previous = legacy.openHistoryReader(h,db,grant(h));
     const id = issue(previous);
-    expect(JSON.parse(previous.page(id))).toEqual({status:'unavailable',reason:'unsupported-value'});
+    expect(JSON.parse(previous.page(id))).toEqual(legacy !== current ? {status:'unavailable',reason:'unsupported-value'}
+      : expect.objectContaining({acts:[expect.objectContaining({id:s1,omitted:{value:'unsupported-value'}})]}));
     const checkpoint = await h.checkpoint();
     const fresh = await current.restoreOrderedHistory(()=>create(buildDashboard),scope,checkpoint.body,checkpoint.sha256);
     const upgraded = current.openHistoryReader(fresh,db,grant(fresh),undefined,capable);
@@ -188,6 +194,100 @@ describe('host-negotiated match reader upgrade', () => {
     expect(reopened.accept(id)).toBe('accepted');
     expect(position()).toBe(1);
     expect(() => current.openHistoryReader(fresh,db,grant(fresh),undefined,{format:'unknown',openPartition:()=>true})).toThrow("This door does not write the receiver's format. It writes: native-match version 1, native-undo version 1, native-link version 1.");
+  });
+});
+
+/**
+ * PIN: what a match receiver gets when the ordinary reader of this release has already met the match.
+ *
+ * | the ordinary reader's page holding the match | the upgraded receiver                        | a fresh match receiver |
+ * |----------------------------------------------|----------------------------------------------|------------------------|
+ * | accepted (the reader paged past it)          | starts after it: the value never reaches it  | the match with values  |
+ * | waiting, not in the inbox                    | the page made again for version 1, same ID   | the match with values  |
+ * | waiting, already in the inbox                | not served again; `accept` finishes it       | the match with values  |
+ */
+describe('a receiver upgraded after the ordinary reader met a match', () => {
+  async function paged() {
+    const h = current.openOrderedHistory(create(buildDashboard),scope);
+    const store = storage();
+    const ordinary = current.openHistoryReader(h,store.db,grant(h));
+    const s1 = await dispatch(h,select({value:'A'}));
+    const s2 = await dispatch(h,select({values:['A','B'],exclude:true}),'agent');
+    const id = issue(ordinary);
+    const waiting = ordinary.page(id);
+    expect(JSON.parse(waiting).acts).toEqual([
+      {id:s1,at:s1,kind:'select',viewId:'bar',field:'category',value:'A',by:'user',computedBy:'user'},
+      {id:s2,at:s2,kind:'select',viewId:'bar',field:'category',by:'agent',computedBy:'agent',omitted:{value:'unsupported-value'}}]);
+    return {h,store,ordinary,s1,s2,id,waiting};
+  }
+  const upgrade = (h,store) => current.openHistoryReader(h,store.db,grant(h),undefined,store.capable);
+  const MATCH = {values:['A','B'],exclude:true};
+
+  async function freshReceiverActs(h) {
+    const store = storage();
+    const reader = upgrade(h,store);
+    const id = issue(reader);
+    return JSON.parse(reader.page(id)).acts;
+  }
+
+  it('an accepted page: the upgraded receiver starts after the match; a fresh receiver gets it with its values', async () => {
+    const {h,store,ordinary,s2,id} = await paged();
+    expect(ordinary.accept(id)).toBe('accepted');
+    const s3 = await dispatch(h,{verb:'filter',viewId:'scatter',field:'price',range:[60,100]});
+    const upgraded = upgrade(h,store);
+    const next = issue(upgraded);
+    expect(JSON.parse(upgraded.page(next)).acts.map(a=>a.id)).toEqual([s3]);
+    expect((await freshReceiverActs(h)).map(a=>a.value ?? null)).toEqual(['A',MATCH,[60,100]]);
+    // The host reads the value of a match the ordinary reader named as omitted from the history itself.
+    expect(h.at(1)).toMatchObject({id:s2,value:MATCH});
+  });
+
+  it('a waiting page not in the inbox: made again for version 1 under the same ID, from the same position', async () => {
+    const {h,store,s2,id,waiting} = await paged();
+    const upgraded = upgrade(h,store);
+    expect(issue(upgraded)).toBe(id);
+    const body = upgraded.page(id);
+    expect(body).not.toBe(waiting);
+    expect(JSON.parse(body)).toMatchObject({delivery:id,boundary:'done',acts:[{value:'A'},{id:s2,value:MATCH}]});
+    expect(body).not.toContain('omitted');
+    expect(upgraded.page(id)).toBe(body);
+    store.apply(body);
+    expect(upgraded.accept(id)).toBe('accepted');
+    expect(store.position()).toBe(2);
+    expect(JSON.parse(body).acts).toEqual(await freshReceiverActs(h));
+  });
+
+  it('a waiting page already in the inbox: never served to the receiver again, and acceptance finishes it', async () => {
+    const {h,store,id,waiting} = await paged();
+    store.apply(waiting);
+    const upgraded = upgrade(h,store);
+    expect(issue(upgraded)).toBe(id);
+    expect(JSON.parse(upgraded.page(id))).toEqual({status:'unavailable'});
+    expect(upgraded.accept(id)).toBe('accepted');
+    expect(store.position()).toBe(2);
+  });
+
+  it('a host that broke the cutover rule: ordinary bytes landing after the page was made again leave the reader waiting until the host replaces them', async () => {
+    const {h,store,s1,s2,id,waiting} = await paged();
+    const upgraded = upgrade(h,store);
+    expect(issue(upgraded)).toBe(id);
+    const remade = upgraded.page(id);
+    // One delivery ID, two bodies: the bytes for this ID are not the bytes the ordinary route carried.
+    expect(remade).not.toBe(waiting);
+    expect(JSON.parse(remade).acts.map(a=>a.id)).toEqual(JSON.parse(waiting).acts.map(a=>a.id));
+    expect(JSON.parse(remade).acts.map(a=>a.id)).toEqual([s1,s2]);
+    // The ordinary copy was still in flight and lands first; the made-again page is then dropped as a duplicate.
+    store.applyFirst(waiting);
+    store.applyFirst(remade);
+    expect(upgraded.accept(id)).toBe('unavailable');
+    // The reader serves the same made-again bytes and waits; nothing it can do finishes this ID.
+    expect(upgraded.page(id)).toBe(remade);
+    expect(upgraded.accept(id)).toBe('unavailable');
+    expect(store.position()).toBe(0);
+    // The way out is the host's: its inbox holds the bytes the reader serves for that ID (the same acts again).
+    store.apply(remade);
+    expect(upgraded.accept(id)).toBe('accepted');
+    expect(store.position()).toBe(2);
   });
 });
 

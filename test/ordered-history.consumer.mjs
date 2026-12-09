@@ -227,8 +227,10 @@ async function reopenPhase() {
   assert.equal(Buffer.byteLength(atLimit.body),8192);
   assert.equal(JSON.parse(atLimit.body).acts[0].target,exact);
   assert.equal(atLimit.r.accept(atLimit.id),'accepted');
-  assert.deepEqual(JSON.parse(overLimit.body),{status:'unavailable',reason:'entry-too-large'});
-  assert.equal(overLimit.r.accept(overLimit.id),'unavailable');
+  // One byte over: the refusal is delivered with its target left out and named, and the reader moves past it.
+  const over=JSON.parse(overLimit.body).acts[0];
+  assert.deepEqual([over.kind,over.target,over.omitted],['refused',undefined,{target:'too-large'}]);
+  assert.equal(overLimit.r.accept(overLimit.id),'accepted');
 
   const older=await restoreOrderedHistory(create,identity,cut.body,cut.sha256);
   while(older.length<20) assert.equal((await filter(older.session,[80,110])).ok,true);

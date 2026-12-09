@@ -61,6 +61,17 @@ describe('dispatchUser — per-verb rejection arms (core.ts:145-167)', () => {
     expect(res.commit.cause.requestedBy).toBe('user');
   });
 
+  it('a correlationId given as text rides the commit as given; anything else is left off', async () => {
+    const analyst = createAnalyst({ csv: CSV, mock: true });
+    const first: any = await analyst.dispatchUser({ verb: 'select', viewId: 'bar', field: 'category', value: null, correlationId: 'gesture:clear-all-1' });
+    const second: any = await analyst.dispatchUser({ verb: 'filter', viewId: 'scatter', field: 'price', range: null, correlationId: 'gesture:clear-all-1' });
+    const odd: any = await analyst.dispatchUser({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', correlationId: 7 } as any);
+    const none: any = await analyst.dispatchUser({ verb: 'select', viewId: 'bar', field: 'category', value: 'Work' });
+    expect([first.commit.correlationId, second.commit.correlationId]).toEqual(['gesture:clear-all-1', 'gesture:clear-all-1']);
+    expect(odd.commit).not.toHaveProperty('correlationId');
+    expect(none.commit).not.toHaveProperty('correlationId');
+  });
+
   it('select without viewId/field is rejected with a named error', async () => {
     const analyst = createAnalyst({ csv: CSV, mock: true });
     const res = await analyst.dispatchUser({ verb: 'select' } as any);

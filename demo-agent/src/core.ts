@@ -64,6 +64,12 @@ export interface UserDispatchBody {
   /** The visual channel a `reencode` rebinds (e.g. 'x', 'y', 'category'). */
   readonly channel?: string;
   readonly intent?: string;
+  /**
+   * The record's label for a larger request this act is one step of (the
+   * cockpit's "clear all" sends one id on each of its clears). Passed to the
+   * session as given when it is text; anything else is left off.
+   */
+  readonly correlationId?: string;
 }
 
 /** One branch tip in the branch map (a leaf of the append-only commit DAG). */
@@ -247,6 +253,8 @@ export function createAnalyst(options: CreateAnalystOptions): Analyst {
       } else {
         return { ok: false, error: `unsupported human verb "${String((body as { verb?: unknown }).verb)}"` };
       }
+      // A step of a larger request keeps the id the screen gave it, so a reader says the steps together.
+      if (typeof body.correlationId === 'string') action = { ...action, correlationId: body.correlationId };
       // The human path forces the acting principal to 'user' (agent path is 'agent').
       return session.dispatch(action, { as: 'user' });
     },
