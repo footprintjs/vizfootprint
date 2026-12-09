@@ -774,8 +774,10 @@ with no encoding), so the session holds it as that address's selection: the
 chips show it and clear it, the commit log and the history reader say it, and
 it steps back and forward like any act. Each column is offered only what its
 declared type allows, named by its declared label, and a value it cannot hold
-is refused in a sentence before anything lands. "More than" and "less than"
-are not offered; they wait for an exact strict bound.
+is refused in a sentence before anything lands. A date bound is exactly a
+`YYYY-MM-DD` day that exists, compared as text: on a column holding times,
+"at most 2026-01-05" leaves out `2026-01-05T10:00Z`. "More than" and "less
+than" are not offered; they wait for an exact strict bound.
 
 Chart-side helpers for a consumer-built chart: `selectedSet` (the view's own
 set from the fold), `markClass` (`.vzf-selected` / `.vzf-excluded` / none),

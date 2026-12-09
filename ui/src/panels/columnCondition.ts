@@ -27,19 +27,24 @@
  * some other number would record a condition nobody asked for. The two wait
  * for an exact strict bound.
  *
- * TYPED TEXT is read once, by the column's type: a number column reads a
- * number literal (the rule the CSV reader types a column by); anything else
- * stays the text it is, and is judged by the library's own door rule for a
- * selection's value (`unaddressableClause`, the session's own step), so a word
- * typed for a number is refused in the library's sentence before anything
- * lands. A date bound must be written `YYYY-MM-DD` (a time may follow), the one
- * spelling whose text order is its date order.
+ * TYPED TEXT is read once, by the column's type, and what cannot be read is
+ * refused in a sentence before anything lands: a number column reads a number
+ * literal (the rule the CSV reader types a column by); a true/false column
+ * reads exactly `true` or `false`; a date bound is exactly `YYYY-MM-DD`, a day
+ * that exists (`epochDayOf`, the library's calendar rule), with no time and no
+ * offset; text stays the text it is. The value is then judged by the library's
+ * own door rule for a selection's value (`unaddressableClause`, the session's
+ * own step). A sentence that repeats what was typed quotes it through the
+ * library's owner for caller text (`quote`: quoted, escaped, cut).
+ *
+ * A DATE BOUND COMPARES AS TEXT. The session holds a date bound as ISO text and
+ * compares it with the cell's text, so on a column holding times "at most
+ * 2026-01-05" leaves out `2026-01-05T10:00Z` (its text sorts after the day's).
  */
 import type { ColumnType } from 'vizfootprint/data';
-import { columnTitle, frameScaleOf, unaddressableClause, unaddressableValueRefusal } from 'vizfootprint/def';
+import { columnTitle, epochDayOf, frameScaleOf, quote, unaddressableClause, unaddressableValueRefusal } from 'vizfootprint/def';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView } from '../adapter/types.js';
-import { epochOf } from '../primitives/scales.js';
 
 /** The comparisons a person may set. */
 export type ConditionOperator = 'at-least' | 'at-most' | 'between' | 'equal' | 'not-equal' | 'one-of';
@@ -95,20 +100,29 @@ function numberOf(text: string): number | null {
   return text.trim() !== '' && Number.isFinite(Number(text)) ? Number(text) : null;
 }
 
-/** ISO-8601 calendar date at the start: the spelling whose text order is its date order. */
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}(?:$|T)/;
+/** Exactly an ISO-8601 calendar date, `YYYY-MM-DD`, with no time and no offset: the spelling whose text order is its date order. */
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** One typed value as the column's own kind, or the sentence refusing it. */
 function valueOf(text: string, column: ColumnView): { readonly value: unknown } | { readonly sentence: string } {
   const typed = text.trim();
   const name = conditionColumnName(column);
   if (typed === '') return { sentence: `type a value for ${name}` };
-  if (column.type === 'number') return { value: numberOf(typed) ?? typed };
-  if (column.type === 'boolean') return { value: typed === 'true' };
-  if (column.type === 'date' && !(ISO_DAY.test(typed) && epochOf(typed) !== null)) {
-    return { sentence: `“${typed}” is not a date written as YYYY-MM-DD, so it cannot bound ${name}` };
+  switch (column.type) {
+    case 'number': {
+      const n = numberOf(typed);
+      return n === null ? { sentence: `${quote(typed)} is not a number, so it cannot bound ${name}` } : { value: n };
+    }
+    case 'boolean':
+      if (typed === 'true') return { value: true };
+      if (typed === 'false') return { value: false };
+      return { sentence: `${quote(typed)} is neither true nor false, the two values ${name} holds` };
+    case 'date':
+      if (DAY_ONLY.test(typed) && epochDayOf(typed) !== null) return { value: typed };
+      return { sentence: `${quote(typed)} is not a day written YYYY-MM-DD that exists, so it cannot bound ${name}` };
+    default:
+      return { value: typed };
   }
-  return { value: typed };
 }
 
 /** The values of `one of`: the typed text split at its commas, each one a value. */
@@ -141,8 +155,8 @@ function emissionOf(asked: AskedCondition): ConditionAnswer {
     const high = valueOf(asked.to ?? '', column);
     if ('sentence' in high) return refuse(high.sentence);
     const h = high.value;
-    // both ends are one kind here, or the door rule below refuses the pair; numbers and ISO dates order alike
-    if (typeof v === typeof h && (v as number | string) > (h as number | string)) {
+    // both ends are the column's one kind: two numbers, or two ISO days, whose text order is their date order
+    if ((v as number | string) > (h as number | string)) {
       return refuse(`the low end ${String(v)} is above the high end ${String(h)}: between keeps both ends, low first`);
     }
     range = [v, h];
@@ -158,9 +172,10 @@ function emissionOf(asked: AskedCondition): ConditionAnswer {
 /**
  * The condition a person asked for, as the emission a chart would land for it,
  * or the sentence refusing it before anything lands: a comparison the column's
- * type is not offered, a value missing or of the wrong kind (in the library's
- * own words, `unaddressableValueRefusal`), a date not written `YYYY-MM-DD`, or
- * a between whose low end is above its high end.
+ * type is not offered, a value missing or one the column's type cannot read
+ * (a number, exactly true or false, a `YYYY-MM-DD` day that exists), a
+ * between whose low end is above its high end, or a value the library's door
+ * rule refuses (in its own words, `unaddressableValueRefusal`).
  */
 export function conditionEmission(asked: AskedCondition): ConditionAnswer {
   const name = conditionColumnName(asked.column);
@@ -173,6 +188,9 @@ export function conditionEmission(asked: AskedCondition): ConditionAnswer {
   const kind = emission.encoding.kind as 'point' | 'interval' | 'match';
   const scale = frameScaleOf(asked.column.type as ColumnType);
   const wrong = unaddressableClause(kind, emission.rawValue, scale);
+  // No typed value reaches a refusal here today: each declared type's text is read above into the
+  // kind its scale takes. The session asks the same rule at its door, so this keeps the control from
+  // landing what the session would refuse if a type or a comparison is added without its reading.
   // `scale` is defined whenever the door rule refuses: it answers null for a type nothing folds from
   return wrong === null ? answer : refuse(unaddressableValueRefusal(`the condition on ${name}`, asked.column.field, kind, scale!, wrong.delivered));
 }

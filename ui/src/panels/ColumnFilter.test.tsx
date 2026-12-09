@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView } from '../adapter/types.js';
 import { ColumnFilter } from './ColumnFilter.js';
+import { conditionEmission, conditionsFor, type ConditionOperator } from './columnCondition.js';
 
 afterEach(cleanup);
 
@@ -149,5 +150,109 @@ describe('one act per press', () => {
     cleanup();
     render(<ColumnFilter columns={COLUMNS} />);
     expect((screen.getByRole('button') as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('what is shown is what lands', () => {
+  it('5 typed for a number, then a true/false column chosen: it shows true and lands true', async () => {
+    const onEmit = vi.fn();
+    render(<ColumnFilter columns={COLUMNS} onEmit={onEmit} />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'value for Price (USD)' }), { target: { value: '5' } });
+    pick('column', 'sold');
+    expect((screen.getByRole('combobox', { name: 'value for sold' }) as HTMLSelectElement).value).toBe('true');
+    await press();
+    expect(onEmit).toHaveBeenLastCalledWith({ rawValue: true, encoding: { kind: 'point', field: 'sold' } });
+  });
+
+  it('false chosen lands false; another column and back starts again from true', async () => {
+    const onEmit = vi.fn();
+    render(<ColumnFilter columns={COLUMNS} onEmit={onEmit} />);
+    pick('column', 'sold');
+    pick('value for sold', 'false');
+    await press();
+    pick('column', 'kind');
+    pick('column', 'sold');
+    expect((screen.getByRole('combobox', { name: 'value for sold' }) as HTMLSelectElement).value).toBe('true');
+    await press();
+    expect(onEmit.mock.calls.map(([e]) => (e as ChartEmission).rawValue)).toEqual([false, true]);
+  });
+
+  it('a column the host drops takes its typed text with it', async () => {
+    const onEmit = vi.fn();
+    const sold: ColumnView = { field: 'sold', type: 'boolean' };
+    const price: ColumnView = { field: 'price', type: 'number' };
+    const mounted = render(<ColumnFilter columns={[sold, price]} onEmit={onEmit} />);
+    pick('column', 'price');
+    fireEvent.change(screen.getByRole('textbox', { name: 'value for price' }), { target: { value: '5' } });
+    mounted.rerender(<ColumnFilter columns={[sold]} onEmit={onEmit} />);
+    expect((screen.getByRole('combobox', { name: 'value for sold' }) as HTMLSelectElement).value).toBe('true');
+    await press();
+    expect(onEmit).toHaveBeenLastCalledWith({ rawValue: true, encoding: { kind: 'point', field: 'sold' } });
+  });
+
+  it('a refusal about one column is not left standing beside another', async () => {
+    render(<ColumnFilter columns={COLUMNS} onEmit={vi.fn()} />);
+    await press();
+    expect(screen.getByRole('status').textContent).toBe('type a value for Price (USD)');
+    pick('column', 'kind');
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('a refusal quotes what was typed through the library: quoted, escaped, cut', async () => {
+    const typed = `<b>x</b>\u202Eevil\u200Bend${'z'.repeat(300 - 17)}`;
+    render(<ColumnFilter columns={COLUMNS} onEmit={vi.fn()} />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'value for Price (USD)' }), { target: { value: typed } });
+    await press();
+    const said = screen.getByRole('status').textContent!;
+    expect(said).toBe(`"<b>x</b>\\u202eevil\\u200bend${'z'.repeat(23)}"… (300 characters) is not a number, so it cannot bound Price (USD)`);
+    expect(screen.getByRole('status').querySelector('b')).toBeNull();
+  });
+
+  // EVERY PAIR OF COLUMN KINDS: a value set on the first (each comparison it is offered, the
+  // true/false one set to its non-default `false`), then the second reached — chosen, or left when
+  // the host drops the first. What the control then shows is what one press lands, or it refuses
+  // in a sentence; and what it shows is the second column's own default, never the first's text.
+  const KINDS: Readonly<Record<string, { readonly column: ColumnView; readonly good: string }>> = {
+    number: { column: { field: 'price', type: 'number' }, good: '5' },
+    date: { column: { field: 'day', type: 'date' }, good: '2026-01-05' },
+    string: { column: { field: 'kind', type: 'string' }, good: 'Formal' },
+    boolean: { column: { field: 'sold', type: 'boolean' }, good: 'false' },
+  };
+  const PAIRS = Object.keys(KINDS).flatMap((from) =>
+    conditionsFor(from).flatMap((is) =>
+      Object.keys(KINDS)
+        .filter((to) => to !== from)
+        .flatMap((to) => (['chosen', 'dropped'] as const).map((how) => ({ from, is, to, how }))),
+    ),
+  );
+  it.each(PAIRS)('$from $is, then $to $how: the act is what is shown', async ({ from, is, to, how }) => {
+    const a = KINDS[from]!;
+    const b = KINDS[to]!;
+    const onEmit = vi.fn();
+    const mounted = render(<ColumnFilter columns={[a.column, b.column]} onEmit={onEmit} />);
+    pick(/^comparison for /, is);
+    const box = screen.queryByRole('textbox', { name: /^(value|values|low end) for / }) ?? screen.getByRole('combobox', { name: /^value for / });
+    fireEvent.change(box, { target: { value: a.good } });
+    const high = screen.queryByRole('textbox', { name: /^high end for / });
+    if (high !== null) fireEvent.change(high, { target: { value: a.good } });
+    if (how === 'chosen') pick('column', b.column.field);
+    else mounted.rerender(<ColumnFilter columns={[b.column]} onEmit={onEmit} />);
+    // what the control shows now
+    const shownIs = (screen.getByRole('combobox', { name: /^comparison for / }) as HTMLSelectElement).value as ConditionOperator;
+    const shownBox = screen.queryByRole('textbox', { name: /^(value|values|low end) for / }) ?? screen.getByRole('combobox', { name: /^value for / });
+    const shownText = (shownBox as HTMLInputElement | HTMLSelectElement).value;
+    const shownHigh = screen.queryByRole('textbox', { name: /^high end for / }) as HTMLInputElement | null;
+    // the second column's own default, never the first column's text
+    expect(shownText).toBe(b.column.type === 'boolean' ? 'true' : '');
+    if (shownHigh !== null) expect(shownHigh.value).toBe('');
+    await press();
+    const expected = conditionEmission({ column: b.column, is: shownIs, text: shownText, ...(shownHigh === null ? {} : { to: shownHigh.value }) });
+    if (expected.ok) {
+      expect(onEmit).toHaveBeenCalledTimes(1);
+      expect(onEmit).toHaveBeenLastCalledWith(expected.emission);
+    } else {
+      expect(onEmit).not.toHaveBeenCalled();
+      expect(screen.getByRole('status').textContent).toBe(expected.sentence);
+    }
   });
 });

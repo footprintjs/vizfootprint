@@ -4,6 +4,7 @@
  * anything lands.
  */
 import { describe, expect, it } from 'vitest';
+import { quote } from 'vizfootprint/def';
 import type { ColumnView } from '../adapter/types.js';
 import { CONDITION_WORDS, conditionColumnName, conditionEmission, conditionsFor, type ConditionOperator } from './columnCondition.js';
 
@@ -41,7 +42,8 @@ describe('the emission each comparison is', () => {
     [PRICE, 'at-most', ' 1e2 ', undefined, { rawValue: [null, 100], encoding: { kind: 'interval', field: 'price' } }],
     [PRICE, 'between', '-5', '5', { rawValue: [-5, 5], encoding: { kind: 'interval', field: 'price' } }],
     [PRICE, 'between', '5', '5', { rawValue: [5, 5], encoding: { kind: 'interval', field: 'price' } }],
-    [DAY, 'between', '2026-01-01', '2026-02-01T12:00', { rawValue: ['2026-01-01', '2026-02-01T12:00'], encoding: { kind: 'interval', field: 'day' } }],
+    [DAY, 'between', '2026-01-01', '2026-02-28', { rawValue: ['2026-01-01', '2026-02-28'], encoding: { kind: 'interval', field: 'day' } }],
+    [DAY, 'at-least', ' 2024-02-29 ', undefined, { rawValue: ['2024-02-29', null], encoding: { kind: 'interval', field: 'day' } }],
     [KIND, 'equal', ' Formal ', undefined, { rawValue: 'Formal', encoding: { kind: 'point', field: 'kind' } }],
     [KIND, 'not-equal', '7', undefined, { rawValue: { values: ['7'], exclude: true }, encoding: { kind: 'match', field: 'kind' } }],
     [KIND, 'one-of', 'a, b ,c', undefined, { rawValue: { values: ['a', 'b', 'c'] }, encoding: { kind: 'match', field: 'kind' } }],
@@ -61,24 +63,44 @@ describe('refused before anything lands, in a sentence', () => {
     [PRICE, 'between', '1', undefined, 'type a value for Price (USD)'],
     [PRICE, 'between', '9', '1', 'the low end 9 is above the high end 1: between keeps both ends, low first'],
     [DAY, 'between', '2026-02-01', '2026-01-01', 'the low end 2026-02-01 is above the high end 2026-01-01: between keeps both ends, low first'],
-    [DAY, 'at-least', '01/10/2026', undefined, '“01/10/2026” is not a date written as YYYY-MM-DD, so it cannot bound day'],
-    [DAY, 'at-most', '2026-13-45', undefined, '“2026-13-45” is not a date written as YYYY-MM-DD, so it cannot bound day'],
+    [DAY, 'at-least', '01/10/2026', undefined, '"01/10/2026" is not a day written YYYY-MM-DD that exists, so it cannot bound day'],
+    [DAY, 'at-most', '2026-13-45', undefined, '"2026-13-45" is not a day written YYYY-MM-DD that exists, so it cannot bound day'],
+    // a day the calendar does not have, though every part is in range
+    [DAY, 'at-most', '2026-02-30', undefined, '"2026-02-30" is not a day written YYYY-MM-DD that exists, so it cannot bound day'],
+    [DAY, 'at-least', '2025-02-29', undefined, '"2025-02-29" is not a day written YYYY-MM-DD that exists, so it cannot bound day'],
+    // a time or an offset after the day: the bound is a day, nothing else
+    [DAY, 'at-most', '2026-01-05T10:00Z', undefined, '"2026-01-05T10:00Z" is not a day written YYYY-MM-DD that exists, so it cannot bound day'],
+    [DAY, 'between', '2026-01-01', '2026-02-01T12:00', '"2026-02-01T12:00" is not a day written YYYY-MM-DD that exists, so it cannot bound day'],
+    [DAY, 'at-least', '2026-1-5', undefined, '"2026-1-5" is not a day written YYYY-MM-DD that exists, so it cannot bound day'],
+    // exactly true or false: anything else is refused, never read as false (or as true)
+    [SOLD, 'equal', 'yes', undefined, '"yes" is neither true nor false, the two values sold holds'],
+    [SOLD, 'not-equal', 'TRUE', undefined, '"TRUE" is neither true nor false, the two values sold holds'],
     [KIND, 'one-of', 'a,,b', undefined, 'type a value for Kind (one of takes values separated by commas)'],
-    [
-      PRICE,
-      'at-least',
-      'cheap',
-      undefined,
-      'the condition on Price (USD) delivered the interval ["cheap",null] on "price", whose scale is quantitative — numeric bounds address that axis, so no row can answer the clause; an interval addresses the axis it was drawn on',
-    ],
-    [
-      PRICE,
-      'between',
-      '1',
-      'lots',
-      'the condition on Price (USD) delivered the interval [1,"lots"] on "price", whose scale is quantitative — numeric bounds address that axis, so no row can answer the clause; an interval addresses the axis it was drawn on',
-    ],
+    [PRICE, 'at-least', 'cheap', undefined, '"cheap" is not a number, so it cannot bound Price (USD)'],
+    [PRICE, 'between', '1', 'lots', '"lots" is not a number, so it cannot bound Price (USD)'],
+    [PRICE, 'at-most', '1e400', undefined, '"1e400" is not a number, so it cannot bound Price (USD)'],
   ] as const)('%o %s %s', (column, is, text, to, sentence) => {
     expect(conditionEmission({ column, is, text, ...(to === undefined ? {} : { to }) })).toEqual({ ok: false, sentence });
+  });
+});
+
+describe('typed text a refusal repeats is quoted, escaped and cut by the library', () => {
+  // 300 characters: markup, a right-to-left override and a zero-width space inside the first 40
+  const typed = `<b>x</b>\u202Eevil\u200Bend${'z'.repeat(300 - 17)}`;
+  it.each([
+    [PRICE, 'at-least', 'is not a number, so it cannot bound Price (USD)'],
+    [DAY, 'at-most', 'is not a day written YYYY-MM-DD that exists, so it cannot bound day'],
+    [SOLD, 'equal', 'is neither true nor false, the two values sold holds'],
+  ] as const)('a %o column: the sentence quotes it through quote()', (column, is, rest) => {
+    expect(typed).toHaveLength(300);
+    const answer = conditionEmission({ column, is, text: typed });
+    expect(answer).toEqual({ ok: false, sentence: `${quote(typed)} ${rest}` });
+    const sentence = (answer as { sentence: string }).sentence;
+    // quoted and cut: the first 40 units, then how long it was
+    expect(sentence.startsWith('"<b>x</b>\\u202eevil\\u200bend')).toBe(true);
+    expect(sentence).toContain('… (300 characters)');
+    // escaped: neither invisible character is in the sentence raw
+    expect(sentence).not.toMatch(/[\u202E\u200B]/u);
+    expect(sentence.length).toBeLessThan(150);
   });
 });

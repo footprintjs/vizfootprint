@@ -16,6 +16,7 @@ import { createSessionView, sessionSource, type SessionView } from '../adapter/s
 import { ColumnFilter } from './ColumnFilter.js';
 import { SelectionChips, chipWords } from './SelectionChips.js';
 import { CommitLog } from './CommitLog.js';
+import { keepPredicate, selectionForView } from '../contract/selection.js';
 
 afterEach(cleanup);
 
@@ -166,13 +167,19 @@ describe('the session holds it as any selection', () => {
 });
 
 describe('refusals', () => {
-  it('a word typed for a number is refused in the library’s sentence, and nothing lands', async () => {
+  it('a word typed for a number is refused in a sentence quoting it, and nothing lands', async () => {
     const { session, view } = await opened();
     const before = session.log.records.length;
     await setCondition(view, 'price', 'at-least', 'cheap');
-    expect(screen.getByRole('status').textContent).toBe(
-      'the condition on Price (USD) delivered the interval ["cheap",null] on "price", whose scale is quantitative — numeric bounds address that axis, so no row can answer the clause; an interval addresses the axis it was drawn on',
-    );
+    expect(screen.getByRole('status').textContent).toBe('"cheap" is not a number, so it cannot bound Price (USD)');
+    expect(session.log.records).toHaveLength(before);
+  });
+
+  it('a day that does not exist is refused, and nothing lands', async () => {
+    const { session, view } = await opened();
+    const before = session.log.records.length;
+    await setCondition(view, 'day', 'at-most', '2026-02-30');
+    expect(screen.getByRole('status').textContent).toBe('"2026-02-30" is not a day written YYYY-MM-DD that exists, so it cannot bound Day');
     expect(session.log.records).toHaveLength(before);
   });
 
@@ -187,5 +194,36 @@ describe('refusals', () => {
     await view.refresh();
     await setCondition(view, 'price', 'at-least', '5');
     expect(screen.getByRole('status').textContent).toBe('view "conditions" declares no-probe capability');
+  });
+});
+
+describe('known limit: a date bound compares as text', () => {
+  // THIS FLIPS when the session compares a date bound as a time: "at most 2026-01-05" should then
+  // keep a time on that day, and this test and the control's README change together.
+  it('on a column holding times, "at most 2026-01-05" leaves out 2026-01-05T10:00Z', async () => {
+    const rows = [
+      { id: 'a', at: '2026-01-04T23:00Z' },
+      { id: 'b', at: '2026-01-05' },
+      { id: 'c', at: '2026-01-05T10:00Z' },
+    ];
+    const session = buildDashboard({
+      data: {
+        d: {
+          rows,
+          key: 'id',
+          columns: { id: { type: 'string', role: 'identifier' }, at: { type: 'date', label: 'At' } },
+        },
+      },
+      defaultTable: 'd',
+      actors: { bar: { actor: 'user' }, conditions: { actor: 'user' } },
+      encodings: [{ viewId: 'bar', chartKind: 'bar', channels: ['x'], initial: { x: 'id' } }],
+    }).createSession();
+    const view = createSessionView(sessionSource(session), { as: 'user' });
+    await view.refresh();
+    await setCondition(view, 'at', 'at-most', '2026-01-05');
+    const state = view.getState();
+    expect(state.selections.map((s) => [s.viewId, s.field, s.value])).toEqual([['conditions', 'at', [null, '2026-01-05']]]);
+    const keep = keepPredicate(selectionForView(state.selections, 'bar'));
+    expect(rows.filter(keep).map((row) => row.id)).toEqual(['a', 'b']);
   });
 });

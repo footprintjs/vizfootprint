@@ -14,7 +14,11 @@
  *
  * Only what the column's type allows is offered, and a value the column cannot
  * hold is refused in a sentence before anything lands. One press of the button
- * is one act; typing lands nothing. Every part is labelled, and the sentence
+ * is one act; typing lands nothing. WHAT IS SHOWN IS WHAT LANDS: the typed
+ * text belongs to the column it was typed for, so another column (chosen, or
+ * the one left when the host drops the chosen column) starts from its own
+ * default, an empty box or `true`, and a true/false column lands the option
+ * its list shows. Every part is labelled, and the sentence
  * (a refusal here, or the session's own) is read out in a status line.
  */
 import { useId, useState } from 'react';
@@ -43,8 +47,8 @@ export function ColumnFilter({ columns, onEmit, label = 'filter by a condition',
   const offered = columns.filter((c) => conditionsFor(c.type).length > 0);
   const [field, setField] = useState<string | undefined>(undefined);
   const [chosen, setChosen] = useState<ConditionOperator | undefined>(undefined);
-  const [text, setText] = useState('');
-  const [to, setTo] = useState('');
+  // the typed text and the column it was typed for: another column reads none of it
+  const [entry, setEntry] = useState<{ readonly field?: string; readonly text: string; readonly to: string }>({ text: '', to: '' });
   const [said, setSaid] = useState('');
   const id = useId();
   const column = offered.find((c) => c.field === field) ?? offered[0];
@@ -59,10 +63,22 @@ export function ColumnFilter({ columns, onEmit, label = 'filter by a condition',
   const ops = conditionsFor(column.type);
   const is = chosen !== undefined && ops.includes(chosen) ? chosen : ops[0]!;
   const truth = column.type === 'boolean';
+  const own = entry.field === column.field;
+  const text = own ? entry.text : '';
+  const to = own ? entry.to : '';
+  // a true/false column shows `true` until `false` is chosen, and lands what it shows
+  const shown = truth ? (text === 'false' ? 'false' : 'true') : text;
+  const setText = (next: string): void => setEntry({ field: column.field, text: next, to });
+  const setTo = (next: string): void => setEntry({ field: column.field, text, to: next });
+  const chooseColumn = (next: string): void => {
+    setField(next);
+    setEntry({ text: '', to: '' });
+    setSaid('');
+  };
 
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    const answer = conditionEmission({ column, is, text: truth && text === '' ? 'true' : text, to });
+    const answer = conditionEmission({ column, is, text: shown, to });
     if (!answer.ok) {
       setSaid(answer.sentence);
       return;
@@ -75,7 +91,7 @@ export function ColumnFilter({ columns, onEmit, label = 'filter by a condition',
 
   return (
     <form className={`vzf vzf-colfilter${className ? ' ' + className : ''}`} aria-label={label} data-vzf="column-filter" onSubmit={submit}>
-      <select value={column.field} disabled={readOnly} onChange={(e) => setField(e.target.value)} aria-label="column">
+      <select value={column.field} disabled={readOnly} onChange={(e) => chooseColumn(e.target.value)} aria-label="column">
         {offered.map((c) => (
           <option key={c.field} value={c.field}>
             {conditionColumnName(c)}
@@ -90,7 +106,7 @@ export function ColumnFilter({ columns, onEmit, label = 'filter by a condition',
         ))}
       </select>{' '}
       {truth ? (
-        <select value={text === '' ? 'true' : text} disabled={readOnly} onChange={(e) => setText(e.target.value)} aria-label={`value for ${name}`}>
+        <select value={shown} disabled={readOnly} onChange={(e) => setText(e.target.value)} aria-label={`value for ${name}`}>
           <option value="true">true</option>
           <option value="false">false</option>
         </select>
