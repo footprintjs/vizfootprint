@@ -109,9 +109,10 @@ inclusive of its upper edge), which this repository's `bins.ts` already stated.
 d3-array's `bin` also returns each bin as the array of the input elements that
 fall in it, with `x0` and `x1` on that array, so a bin's members and its count
 are one thing. A mark here keeps that: it lists its members, as row ids
-because a hover names rows by id, and its count is their number. Vega-Lite
-reads a binned field's range as right-exclusive too, with the last bin
-closed, and so does the selection a pressed bin lands (4).
+because a hover names rows by id, and its count is their number. A pressed
+bin selects by the same rule (4). Vega-Lite selects a binned field
+right-exclusive on every bin, so its last bin leaves the maximum out; the
+selection here keeps it, as d3-array's `bin` counts it.
 
 ## Not in this folder yet
 

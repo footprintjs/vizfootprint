@@ -53,5 +53,8 @@ describe('selectionForView + cleared', () => {
     expect(cell.clauses.get('bar')?.fields).toEqual(['category', 'cost']);
     const nav = selectionForView([], 'scatter', 'intersect', { ...graph('leave', 'navigate'), edges: [{ ...graph('leave', 'navigate').edges[0]!, kind: 'interval' }] }, [{ viewId: 'bar', field: 'price', kind: 'interval', value: [50, 200], clearedBy: 'c9' }]);
     expect(navigateDomain(nav)).toEqual({ field: 'price', range: [50, 200] });
+    // a pressed bar's range reaches the host as recorded: an end that leaves its value out stays { exclusive: v }
+    const pressed = selectionForView([], 'scatter', 'intersect', { ...graph('leave', 'navigate'), edges: [{ ...graph('leave', 'navigate').edges[0]!, kind: 'interval' }] }, [{ viewId: 'bar', field: 'price', kind: 'interval', value: [50, { exclusive: 200 }], clearedBy: 'c9' }]);
+    expect(navigateDomain(pressed)).toEqual({ field: 'price', range: [50, { exclusive: 200 }] });
   });
 });

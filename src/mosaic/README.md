@@ -29,6 +29,8 @@ if (!isRejection(clause)) {
 }
 ```
 
+The native clause's `value` carries the range as recorded, an end that leaves its value out included: `[20, { exclusive: 30 }]` for a pressed histogram bar, whose `meta` is `{ type: 'interval' }` with no `scales` or `bin`. A Mosaic client that reads `clause.value` as two numbers (an interval interactor redrawing its brush, say) must read the clause's `predicate` instead, or read each end with `readEnd` (`vizfootprint/data`).
+
 ## 3. One client per source, ever — the host's own, or the port's wrapper
 
 Mosaic types a clause's `clients` as `Set<MosaicClient>` and compares them by identity (`skip` is `cross && clause.clients.has(client)`). The client Mosaic must see is the REAL one the coordinator queries for: a host whose views are `MosaicClient`s names them through `clientFor`, consulted once per source and memoized, so `Selection.predicate(plot, true)` self-excludes the plot's own brush. For a source the host does not view itself the port mints ONE `MosaicRegisteredSource extends MosaicClient` wrapper, kept in a per-port `WeakMap`. `port.client(source)` is the only way to get either; a second wrapper minted by hand is a second identity, and `Selection.skip` would silently answer false for it. The native clause's `source` stays the registry object itself, so a host that pushes its own clauses with that source replaces ours by identity.
