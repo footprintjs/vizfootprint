@@ -14,7 +14,7 @@ export type { PageRoot } from './where.js';
 export { SPEEDS, TIMES, animate, easeCubicInOut } from './motion.js';
 export type { Motion } from './motion.js';
 export { placementOf, cssString, NO_PLACEMENT_REASONS } from './placementOf.js';
-export type { NoPlacementReason, PlacementAnswer, RecordedAct, StepAct, ViewLookup, ViewOnScreen } from './placementOf.js';
+export type { NoPlacementReason, PlacementAnswer, RecordedAct, StepAct, ViewLookup, ViewOnScreen, ZoomAxis } from './placementOf.js';
 export { onScreen } from './onScreen.js';
 export type { OnScreenOptions, ShownOnScreen } from './onScreen.js';
 export type {

@@ -7,13 +7,16 @@
  * |------------------|------------------------------------------------------------|------------------------------------------------|
  * | `windowSpan`     | numbers on a number axis, dates on a date axis             | the span, dates as epochs                      |
  * | `windowSpan`     | absent, the other kind, high end first, log low end <= 0   | `undefined`: the whole range is drawn          |
+ * | `windowRefusal`  | the same cases                                             | nothing exactly where `windowSpan` answers a span, else the reason in words |
+ * | `windowWordsNow` | not waiting / waiting with a window / waiting on the whole range | the core's words / … "; not recorded yet" / "the whole range is shown; not recorded yet" |
  * | `isWindowed`     | a window on a channel the chart draws, or not              | true / false                                   |
- * | `WindowNote`     | nothing to say / words without a reset / with a reset / a note only | nothing / the core's words only / words and a button / the note, no reset |
+ * | `WindowNote`     | nothing to say / words without a reset / with a reset / a note only / waiting | nothing / the core's words only / words and a button / the note, no reset / the words end "not recorded yet" |
+ * | `WindowKeys`     | waiting or not                                             | the plot's box carries `data-vzf="window-waiting"` only while it waits |
  * | `WindowClip`     | off / on                                                   | the children as they are / a nested svg box    |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { WindowClip, WindowNote, isWindowed, windowSpan } from './index.js';
+import { WINDOW_WAITING_WORDS, WindowClip, WindowKeys, WindowNote, isWindowed, windowRefusal, windowSpan, windowWordsNow } from './index.js';
 
 afterEach(cleanup);
 
@@ -31,6 +34,40 @@ describe('windowSpan', () => {
     ['a log axis whose low end is not positive', [0, 10], 'numbers', 'log', undefined],
   ] as const)('%s', (_name, bounds, kind, transform, want) => {
     expect(windowSpan(bounds as never, kind, transform)).toEqual(want);
+  });
+});
+
+describe('windowRefusal: why an axis draws no window, by the reading windowSpan makes', () => {
+  it.each([
+    ['numbers on a number axis', [60, 80], 'numbers', undefined, undefined],
+    ['dates on a date axis', ['2026-05-01', '2026-05-03'], 'dates', undefined, undefined],
+    ['a positive span on a log axis', [1, 10], 'numbers', 'log', undefined],
+    ['a span from zero on a straight axis', [0, 10], 'numbers', 'linear', undefined],
+    ['dates on a number axis', ['2026-05-01', '2026-05-03'], 'numbers', undefined, 'its axis places numbers, and the two bounds are not both numbers'],
+    ['one number that is not finite', [1, Number.POSITIVE_INFINITY], 'numbers', undefined, 'its axis places numbers, and the two bounds are not both numbers'],
+    ['numbers on a date axis', [1, 2], 'dates', undefined, 'its axis places dates, and the two bounds are not both dates'],
+    ['text no date can be read from', ['2026-05-01', 'later'], 'dates', undefined, 'its axis places dates, and the two bounds are not both dates'],
+    ['the high end first', [80, 60], 'numbers', undefined, 'the two bounds do not run low to high'],
+    ['an empty span', [5, 5], 'numbers', undefined, 'the two bounds do not run low to high'],
+    ['dates late to early', ['2026-05-03', '2026-05-01'], 'dates', undefined, 'the two bounds do not run low to high'],
+    ['a log axis whose low end is zero', [0, 10], 'numbers', 'log', 'a logarithmic axis has no place for a low end at or below zero'],
+    ['a log axis whose low end is negative', [-1, 10], 'numbers', 'log', 'a logarithmic axis has no place for a low end at or below zero'],
+    ['a log axis whose bounds also run high to low: said first', [10, -1], 'numbers', 'log', 'the two bounds do not run low to high'],
+  ] as const)('%s', (_name, bounds, kind, transform, why) => {
+    expect(windowRefusal(bounds as never, kind, transform)).toBe(why);
+    // one reading: a span exactly where there is no refusal
+    expect(windowSpan(bounds as never, kind, transform) === undefined).toBe(why !== undefined);
+  });
+});
+
+describe('windowWordsNow', () => {
+  it('is the core\'s words, and says a window that waits for its record is not recorded yet', () => {
+    const shown = { shown: [{ channel: 'x', lo: 1, hi: 2 }] } as const;
+    expect(windowWordsNow(shown, false)).toBe('showing x 1 – 2; nothing is filtered');
+    expect(windowWordsNow(shown, true)).toBe('showing x 1 – 2; nothing is filtered; not recorded yet');
+    expect(windowWordsNow({ shown: [] }, false)).toBe('');
+    expect(windowWordsNow({ shown: [] }, true)).toBe('the whole range is shown; not recorded yet');
+    expect(windowWordsNow({ ...shown, note: 'a note' }, true)).toBe(`showing x 1 – 2; nothing is filtered; a note; ${WINDOW_WAITING_WORDS}`);
   });
 });
 
@@ -71,6 +108,34 @@ describe('WindowNote', () => {
     fireEvent.keyDown(reset, { key: 'Enter' });
     fireEvent.keyDown(reset, { key: ' ' });
     expect(onReset).toHaveBeenCalledTimes(3);
+  });
+
+  it('says a window that waits for its record is not recorded yet, with the reset still there; the whole range waiting is said too', () => {
+    const c = inSvg(<WindowNote shown={[{ channel: 'x', lo: 1, hi: 2 }]} right={300} top={10} onReset={() => {}} waiting />);
+    expect(c.querySelector('.vzf-window-words')!.textContent).toBe('showing x 1 – 2; nothing is filtered; not recorded yet');
+    expect(c.querySelector('[role="button"]')).not.toBeNull();
+    cleanup();
+    const whole = inSvg(<WindowNote shown={[]} right={300} top={10} onReset={() => {}} waiting />);
+    expect(whole.querySelector('.vzf-window-words')!.textContent).toBe('the whole range is shown; not recorded yet');
+    expect(whole.querySelector('[role="button"]')).toBeNull();
+    cleanup();
+    expect(inSvg(<WindowNote shown={[]} right={300} top={10} waiting={false} />).querySelector('.vzf-window-note')).toBeNull();
+  });
+});
+
+describe('WindowKeys', () => {
+  const control = (waiting?: boolean): Element => render(
+    <svg><WindowKeys channels={[{ channel: 'x', label: 'Price' }]} words="" left={10} top={5} right={110} bottom={65} onKeyDown={() => {}} {...(waiting === undefined ? {} : { waiting })} /></svg>,
+  ).container.querySelector('.vzf-window-keys')!;
+
+  it('the plot\'s box carries the waiting marker only while a window waits for its record', () => {
+    expect(control().hasAttribute('data-vzf')).toBe(false);
+    cleanup();
+    expect(control(false).hasAttribute('data-vzf')).toBe(false);
+    cleanup();
+    const waiting = control(true);
+    expect(waiting.getAttribute('data-vzf')).toBe('window-waiting');
+    expect(['x', 'y', 'width', 'height'].map((k) => Number(waiting.getAttribute(k)))).toEqual([10, 5, 100, 60]);
   });
 });
 

@@ -5,7 +5,10 @@ import type { Continues } from './rangeInForce.js';
 export type BrushAxis = 'x' | 'y';
 export interface BrushRange { start: number; span: number }
 
-export function brushPosition(axis: BrushAxis, event: PointerEvent<SVGSVGElement>, extent: number): number {
+/** What a position is read from: the svg the event is on, and where on the page it is (a pointer event, or a wheel's). */
+export type OnSvg = Pick<PointerEvent<SVGSVGElement>, 'currentTarget' | 'clientX' | 'clientY'>;
+
+export function brushPosition(axis: BrushAxis, event: OnSvg, extent: number): number {
   const svg = event.currentTarget;
   if (axis === 'x') {
     const rect = svg.getBoundingClientRect();

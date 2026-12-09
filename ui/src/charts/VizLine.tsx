@@ -161,7 +161,7 @@ import { axisTitleOf } from './axisTitle.js';
 import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { BrushBand } from '../primitives/brushAxis.js';
-import { WindowClip, WindowNote, windowShownWords, windowSpan, type ChartWindow, type WindowShown } from './window/index.js';
+import { WindowClip, WindowKeys, WindowNote, useWindowGestures, windowSpan, windowWordsNow, zoomable, type ChartWindow, type WindowShown } from './window/index.js';
 import { inForceOn, finiteBound, positionTest, type InForce } from '../primitives/rangeInForce.js';
 import { valueOnScale, type BrushKeyOptions } from '../primitives/brushKeys.js';
 import { matchEmission, clickEmission } from '../primitives/pointSelect.js';
@@ -397,8 +397,14 @@ export interface VizLineProps extends LineDotOptions {
   readonly window?: ChartWindow;
   /** Why a recorded window is not applied (`ViewInfo.windowNote`): said on screen beside the window's words. */
   readonly windowNote?: string;
-  /** Record a window: the whole window the chart should show next (`{}` = the whole range). The host lands it (`navigate`). */
-  readonly onWindow?: (window: ChartWindow) => void;
+  /**
+   * Record a window: the whole window the chart should show next (`{}` = the whole range). The host lands it
+   * (`navigate`). Given, a run of NUMBERS takes a person's zoom on x (`./window`, "Gestures": Ctrl or ⌘ with the
+   * wheel, a pinch, a drag with Shift held, keys) and calls this ONCE per gesture, when it ends; a
+   * run of dates and a band take none. A promise it returns is awaited: the gesture's picture stays until it
+   * settles, and the chart says meanwhile that the window is not recorded yet; then the record is drawn.
+   */
+  readonly onWindow?: (window: ChartWindow) => unknown;
 }
 
 /** The slices a chart is drawn in when it is told nothing else. */
@@ -762,8 +768,15 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // the frame's domain when a frame gave one, this chart's own extent otherwise (../primitives/scales.ts)
   const ownX = useMemo(() => extentFor(positions, (d) => d.at, 0, xKind), [positions, xKind]);
   // THE WINDOW, when one is given and this run can draw it (`./window`): it replaces the span x is drawn on
-  const windowX = band === undefined ? windowSpan(props.window?.x, kind === 'numbers' ? 'numbers' : 'dates', xKind) : undefined;
-  const [elo, ehi] = windowX ?? domainOr(props.domain?.x, ownX, xKind);
+  const recordedX = band === undefined ? windowSpan(props.window?.x, kind === 'numbers' ? 'numbers' : 'dates', xKind) : undefined;
+  // the whole range x draws with no window: what a person's zoom is kept inside
+  const wholeX = domainOr(props.domain?.x, ownX, xKind);
+  // A PERSON'S ZOOM (`./window`, "Gestures"), on a run of numbers: drawn while the gesture runs, recorded once when it
+  // ends. A band has no window, and a run of dates takes no gesture yet (its bounds would have to be written as dates)
+  const zoomed = band === undefined && kind === 'numbers' ? zoomable('x', xKind, wholeX, recordedX) : [];
+  const gestures = useWindowGestures({ channels: zoomed, windowed: props.window?.x !== undefined || props.window?.y !== undefined, onWindow: props.onWindow });
+  const windowX = gestures.span('x', recordedX);
+  const [elo, ehi] = windowX ?? wholeX;
   // a run of numbers is placed on the curve the frame declared (`scaleFor`, the one owner of the
   // logarithmic clamp); dates and an undeclared x are linear, as they always were
   const x = scaleFor(xKind)(elo, ehi, pad.l, width - pad.r);
@@ -922,7 +935,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
     : kind === 'numbers'
       ? { ...across, valueAt: valueOnScale(x, xKind), say: (b) => ({ now: b as number, text: String(b) }) }
       : { ...across, stops: positions.map((p) => x(p.at)), valueAt: (px) => { const near = snapToDate(x.invert(px)); return near === null ? { now: x.invert(px), text: '' } : { now: near.at, text: formatDate(near.key) }; }, say: (b) => ({ now: epochOf(b as string)!, text: formatDate(b as string) }) };
-  const { svgRef, brush, handlers, edges: brushEdges } = useHorizontalBrush({
+  const { svgRef, brush, handlers, edges: brushEdges, drop: dropBrush } = useHorizontalBrush({
     held: inForce.held?.x ?? null,
     ...(onEmit === undefined ? {} : { keys: keyAxis }),
     onMarkTap: seriesField === undefined ? undefined : controls.tap,
@@ -947,6 +960,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
     ...(band === undefined ? {} : { select: (loPx: number, hiPx: number) => selectSlots(band, loPx, hiPx), onTap: (px: number): void => tapSlot(band, px) }),
     onEmit,
   });
+
+  gestures.place(svgRef, { left: pad.l, right: width - pad.r, top, bottom, width, height });
 
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);
 
@@ -1232,12 +1247,13 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // written, time and all), or that it could not be drawn — a line draws no y window (its value axis keeps its
   // span), so one recorded on y is said, never hidden — whether any point falls inside, and the view's note
   const windowAt: WindowShown = {
-    shown: windowX === undefined || props.window?.x === undefined ? [] : [{ channel: 'x', lo: props.window.x[0], hi: props.window.x[1] }],
-    undrawn: (['x', 'y'] as const).filter((c) => props.window?.[c] !== undefined && (c === 'y' || windowX === undefined)),
+    // a run of numbers says the span it draws (a person's zoom while it runs, else the record's); a date is said as it was written
+    shown: windowX === undefined ? [] : [{ channel: 'x', lo: kind === 'numbers' ? windowX[0] : props.window!.x![0], hi: kind === 'numbers' ? windowX[1] : props.window!.x![1] }],
+    undrawn: (['x', 'y'] as const).filter((c) => props.window?.[c] !== undefined && (c === 'y' || recordedX === undefined)),
     empty: windowX !== undefined && tickPositions.length === 0,
     ...(props.windowNote === undefined ? {} : { note: props.windowNote }),
   };
-  const windowWords = windowShownWords(windowAt);
+  const windowWords = windowWordsNow(windowAt, gestures.waiting);
   const onWindow = props.onWindow;
 
   return (
@@ -1248,10 +1264,10 @@ export function VizLine(props: VizLineProps): JSX.Element {
         className={`vzf-chart vzf-line${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         // a root that holds controls (the series buttons, the brush's keys) is a group: an image's children are presentational
-        role={brushEdges !== null || (seriesField !== undefined && onEmit) ? 'group' : 'img'}
+        role={brushEdges !== null || (seriesField !== undefined && onEmit) || gestures.on ? 'group' : 'img'}
         aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
         aria-busy={draw.status === 'drawing' ? true : undefined}
-        {...handlers}
+        {...gestures.over(handlers, dropBrush)}
       >
         {dateWords && <DateOrderNotes layout={dateLayout} left={pad.l} top={margin.t} />}
         {/* axes frame — absent while the FRAME draws one merged guide for the stack; the x half absent
@@ -1306,7 +1322,9 @@ export function VizLine(props: VizLineProps): JSX.Element {
         {/* how far the draw has come, for as long as it draws: on the notes' first line, at the plot's other edge */}
         <DrawingNote draw={draw} x={width - sided.r} y={sided.t - 6} />
         {target.mark}
-        <WindowNote {...windowAt} right={width - pad.r} top={top} {...(onWindow === undefined ? {} : { onReset: () => onWindow({}) })} />
+        {/* the window's keys, one tab stop over the plot, only where a person's zoom can be recorded */}
+        {gestures.on && <WindowKeys channels={[{ channel: 'x', label: xLabel }]} words={windowWords} left={pad.l} top={top} right={width - pad.r} bottom={bottom} waiting={gestures.waiting} onKeyDown={gestures.onKeyDown} />}
+        <WindowNote {...windowAt} right={width - pad.r} top={top} waiting={gestures.waiting} {...(onWindow === undefined ? {} : { onReset: gestures.reset })} />
         {report}
       </svg>
       <EncodingPicker

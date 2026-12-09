@@ -31,12 +31,16 @@
  * markup is fingerprinted with them removed (`withoutBrushEdges`), so these pins still prove the rest; and
  * a root that holds those controls is a `group`, not an `img` (an image's children are presentational), so the scatter's and the line's fingerprints were taken again; with that one attribute put back to `img` they are the earlier ones.
  * The brush's own markup is pinned in `../../primitives/brushKeys.test.tsx`.
+ * A scatter and a line on a run of numbers draw the window's keyboard control since a person's zoom
+ * (`.vzf-window-keys-group`); the markup is fingerprinted with it removed too (`withoutWindowKeys`), and
+ * its own markup is pinned in `../../charts/window/windowGestures.test.tsx`.
  * An id is fingerprinted as a name (`idNames`): the warning badge names its list with React's `useId`, whose
  * value is a count of every `useId` mounted before it, so the two badge pins were taken again with the
  * name written `id-1`; with the name they held put back (`:ri:` and `:r1d:`) they are the earlier pins.
  */
 import { createHash } from 'node:crypto';
 import { withoutBrushEdges } from '../../primitives/brushEdges.coverage.helpers.js';
+import { withoutWindowKeys } from '../../charts/window/windowKeys.coverage.helpers.js';
 import { idNames } from '../../primitives/idNames.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildDashboard } from 'vizfootprint/def';
@@ -113,7 +117,7 @@ function draw(renderer: Renderer, state: Partial<RenderState>, layerIds: readonl
   });
   cleanups.push(() => mounted.unmount());
   mounted.update({ rows: [], encodings: {}, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 420, height: 300 }, ...state });
-  return { html: withoutBrushEdges(el), hello: JSON.stringify(mounted.hello) };
+  return { html: withoutBrushEdges(withoutWindowKeys(el)), hello: JSON.stringify(mounted.hello) };
 }
 
 type Spec = Readonly<Record<string, unknown>> & { readonly kind: string };
