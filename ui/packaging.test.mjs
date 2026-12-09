@@ -2,8 +2,9 @@
  * Case                         | 4.0.1                          | Source package
  * Production implementation    | Included                       | Included with styles and source guides
  * Tests, fixtures and helpers  | Included, some reaching outside | Excluded from sources and declarations
- * Public entry points          | Root plus nine subpaths         | The same exports and built entry points
+ * Public entry points          | Root plus ten subpaths          | The same exports and built entry points
  * The frame scheduler          | Its own entry, used by nothing | Loaded by a big chart with import(): kept out of every ESM bundle, inlined in none
+ * The pointer                  | Its own entry, used by nothing | Loaded by a host with import(): its built file holds it, the main entry's does not
  */
 import { execFileSync } from 'node:child_process';
 import esbuild from 'esbuild';
@@ -44,4 +45,23 @@ it('keeps the frame scheduler a lazy import of its own built file in an ESM bund
   const script = readFileSync(join(cwd, 'build.mjs'), 'utf8');
   expect(script.match(/plugins: \[lazyScheduler\]/g)).toHaveLength(script.match(/format: 'esm'/g).length);
   expect(script).toMatch(/format: 'iife',[^}]*plugins: \[reactGlobals\]/);
+});
+
+it('builds the pointer into its own file, and the main entry\'s built file carries none of it', async () => {
+  const cwd = fileURLToPath(new URL('.', import.meta.url));
+  // the options build.mjs builds each ESM entry with
+  const build = async (entry) => {
+    const built = await esbuild.build({
+      entryPoints: [join(cwd, entry)], bundle: true, format: 'esm', jsx: 'automatic', minify: true, write: false, logLevel: 'silent', plugins: [lazyScheduler],
+      external: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'vizfootprint', 'vizfootprint/*'],
+    });
+    return built.outputFiles[0].text;
+  };
+  // two strings minifying keeps: the layer's class, and one of the pointer's sentences
+  const MARKS = ['vzf vzf-pointer', 'took the pointer over'];
+  const pointer = await build('src/pointer/index.ts');
+  for (const mark of MARKS) expect(pointer).toContain(mark);
+  const main = await build('src/index.ts');
+  for (const mark of MARKS) expect(main).not.toContain(mark);
+  expect(main).not.toContain('pointer.js');
 });

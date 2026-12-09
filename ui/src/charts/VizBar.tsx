@@ -310,7 +310,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
     };
     return {
       plot: { left: PAD.l, right: width - PAD.r, top, bottom: axisY },
-      x: { type: 'band', categories: bands.map((b) => b.category), from: PAD.l, to: width - PAD.r },
+      x: { type: 'band', categories: bands.map((b) => b.category), from: PAD.l, to: width - PAD.r, field },
       y: { type: 'number', scale: linearScale(0, max, axisY, top) },
       mark: (name) => {
         if (name.by === 'bin') return { missing: 'not-answered' };
