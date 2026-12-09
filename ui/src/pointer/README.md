@@ -47,12 +47,49 @@ pointer.dispose();                            // when the view goes: the layer i
 7. The press (a `point` is highlighted instead, `shown`), and `land` at that moment.
 
 **A stop is seen between any two steps.** After every await, and after every
-call into the host that could end the play (its stage, its `Where`, its
-`announce`, its speed and motion questions), the play asks whether it is still
-live before it asks, draws or lands anything more. Its end cancels its motion
-at once, and a cancelled motion's frame draws nothing, even on a frame source
-that runs it anyway. The listener on the signal is removed on every way out,
-and before `land` is awaited: a stop cannot un-land an act.
+call into the host (each stage method, the `Where`, `announce`, the speed and
+reduced-motion questions, the frame source's `now()` and `request()`), the play
+asks whether it is still live before it asks, draws or lands anything more: a
+stop raised inside the host's clock is seen as the clock returns. Its end
+cancels its motion at once, and a cancelled motion's frame draws nothing, even
+on a frame source that runs it anyway. The listener on the signal is removed on
+every way out, and before `land` is awaited: a stop cannot un-land an act.
+
+**A host call that throws ends the act.** One rule for every port (the stage,
+the `Where` and so the locate question and the scroll into view, the frame
+source and the cancel it hands back, `announce`, the speed and reduced-motion
+questions, `land`): nothing more is drawn or landed (a `land` that threw is not
+called again), the stage is cleared if it can be (a throw from that clear is
+swallowed: the first error wins), the signal's listener and any frame asked for
+are let go, and `play` and `wait` reject, `point` throws, with the port's own
+error. A stop of the signal, a `clear()` or a `dispose()` after that end is
+harmless.
+
+**What is announced.** `announce` hands the host's live region the words a
+live act draws: a play with `words` announces them as the arrow sets off; a
+`shown` play announces its words, or else its sentence, as the highlight is
+drawn; `no-place`, `not-seen` and `moved` announce their sentence; a `wait`
+and a `point` announce their words. A `pressed` play announces nothing more at
+the press. An act that ended `stopped` or `overtaken` announces nothing more:
+liveness is asked before each announcement, so words whose own drawing ended
+the act are not announced.
+
+**What the tests prove of this.** An interrupt sweep (`property.test.ts`) runs
+fourteen scenarios of play, wait and point (pressing, dragging, pointing, moved,
+with no glide, with no place, on a frame source that ignores a cancel) and
+fires an interrupt inside every call the pointer makes into a port: every
+function of the options it is handed (`stage.arrow`, `label`, `band`, `press`,
+`highlight`, `clear`; `where`; `frames.now`, `frames.request` and the cancel a
+request hands back; `speed`; `reducedMotion`; `announce`) and the act's `land`.
+The interrupt kinds are a stop of the play's signal, `clear()`, `dispose()`, a
+new `play`, `wait` or `point`, each inside the call or 1 to 5 microtasks after
+it, and the call throwing. The ports are wrapped by one generic wrapper (every
+function at any depth, and every function a call hands back), and a census
+asks that each of those calls was reached, so a port call the pointer starts to
+make is swept or fails that census. The default layer is swept on a page as
+well: after an interrupt of each kind inside each host call (the clock and the
+cancel included), `dispose()` leaves no layer, and a second `dispose()` leaves
+none either.
 
 | result | when | sentence (`says`) | lands by default |
 |---|---|---|---|
@@ -70,8 +107,9 @@ every end but `stopped` and `overtaken`, which never land whatever it says).
 an act also lands where nothing was pressed (with the sentence saying why), so
 a host that only records is told every end, and a host that changes something
 irreversibly is not made to change it on a play that pressed nothing.
-`land` is awaited: if it throws, `play` rejects with that error; if it never
-settles, neither does `play` (the pointer holds no listener meanwhile).
+`land` is awaited: if it throws, `play` rejects with that error and the stage
+is cleared; if it never settles, neither does `play` (the pointer holds no
+listener meanwhile).
 
 - **A waiting act**: `wait(placement, words)` goes to where the gesture would
   begin and says the words; it never presses. A wait stopped (`clear()`,
@@ -83,8 +121,9 @@ settles, neither does `play` (the pointer holds no listener meanwhile).
   show the step a sentence cites.
 - `clear()` takes everything away; a play or wait still running ends `stopped`.
 - `dispose()` ends what is playing (`stopped`) and takes the layer the pointer
-  made off the page; a stage the host handed in is the host's, and is only
-  cleared. Afterwards every call answers `stopped` and draws nothing. The
+  made off the page, whatever ended the act before it, and a second
+  `dispose()` does nothing; a stage the host handed in is the host's, and is
+  only cleared. Afterwards every call answers `stopped` and draws nothing. The
   default layer is made at first use, so a pointer can be made where there is
   no page (a server render); with no document, every placement answers
   `no-place` in a sentence.
@@ -102,7 +141,7 @@ made it.
 |---|---|
 | `filter` with a closed range | a `drag` along the channel that shows its field now, asked with that `field` |
 | `select` of one value on the view's row field | a `press` on the row (`{ by: 'row' }`) |
-| `select` of one value on a channel drawn as a band (`bands`, a bar's `x`) | a `press` on the category the band draws it under, by the band's own rule (`slotName`: a bar of a number field draws `2` under `"2"`), with its `field` |
+| `select` of one value of any kind on a channel drawn as a band (`bands`, a bar's `x`) | a `press` on the category the band draws it under, by the band's own rule (`slotName`, the cell as text: `true` under `"true"`, `false` under `"false"`, the number `2` and the text `"2"` both under `"2"`), with its `field`. A `value: null` is the act's word for a clear, so it is the chip's press below; a match of `[null]` is the null cell, drawn under `"null"` |
 | `select` of one text value on a shown field | a `press` on the category's mark, with its `field` |
 | `select` of one number on a shown field | a `press` at the value on that channel, with its `field` |
 | a clear (`range`, `value`, `values`, a cell's `values` or a walk's `seed` set to `null`) | a `press` on the remove button of the view's selection chip |
@@ -112,7 +151,7 @@ made it.
 No placement, with a reason and a sentence: `unknown-view` (not on screen),
 `field-not-shown` (the view shows the field on no channel now), `open-range`
 (no second edge to drag to), `many-values` (several values, or all but some),
-`not-a-value` (not a number or a text), `no-place-known` (a cell selection, a
+`not-a-value` (not a number or a text, on a channel that is not a band), `no-place-known` (a cell selection, a
 walk, and every verb not made at a place on screen).
 
 **A recorded place is true only on the view it was made on.** Every placement
