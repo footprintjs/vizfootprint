@@ -96,6 +96,32 @@ describe('the cells, drawn', () => {
     expect(desk.session.commits('anywhere')[0]?.cause.intent).toBe('pick Sales by region');
   });
 
+  it("a bar over a NUMBER category lands the column's own number, not its text", async () => {
+    // Behaviour change in the marks doors: the bar carries the cell it stands for, so the press
+    // lands 7, the value the rows hold, where the private fold landed the category's text, '7'.
+    const csv = 'region,size,sales\nNorth,7,10\nSouth,8,20\nEast,7,30\n';
+    const def = assembleDef(
+      salesDraft({
+        csv,
+        columns: [
+          { name: 'region', type: 'string', role: 'dimension' },
+          { name: 'size', type: 'number', role: 'dimension' },
+          { name: 'sales', type: 'number', role: 'measure' },
+        ],
+        absence: null,
+        views: [{ id: 'sizes', label: 'Sizes', chartKind: 'bar', bindings: { category: 'size' } }],
+      }),
+    );
+    const desk = mount(def);
+    await desk.view.refresh();
+    fireEvent.click(document.querySelectorAll('rect.vzf-barrect')[0]!);
+    await waitFor(() => {
+      expect(desk.session.commits('anywhere')).toHaveLength(1);
+    });
+    const landed = desk.session.commits('anywhere')[0]!;
+    expect([landed.viewId, landed.value]).toEqual(['sizes', 7]);
+  });
+
   it('a clause on ANOTHER view narrows what a cell counts — through the link graph, like everything else', async () => {
     const desk = mount(assembleDef(salesDraft()));
     await desk.view.refresh();
@@ -278,16 +304,22 @@ describe('the cells, drawn', () => {
 describe('the made cells draw what their own fold drew', () => {
   type Row = Readonly<Record<string, unknown>>;
   const bucketKey = (value: unknown): string => (value instanceof Date ? value.toISOString() : String(value));
-  function barBefore(rows: readonly Row[], field: string, keep: (row: Row) => boolean): { category: string; count: number }[] {
-    const counts = new Map<string, number>();
+  /**
+   * The old fold's bars, with the cell each one now lands: the value its rows hold. The old
+   * fold landed the category's TEXT ('7' for 7) — the behaviour change this column pins.
+   */
+  function barBefore(rows: readonly Row[], field: string, keep: (row: Row) => boolean): { category: string; cell: unknown; count: number }[] {
+    const counts = new Map<string, { cell: unknown; count: number }>();
     for (const row of rows) {
       const value = row[field];
       if (value === null || value === undefined) continue;
       if (!keep(row)) continue;
       const key = bucketKey(value);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
+      const held = counts.get(key);
+      if (held === undefined) counts.set(key, { cell: value, count: 1 });
+      else held.count += 1;
     }
-    return [...counts.entries()].map(([category, count]) => ({ category, count }));
+    return [...counts.entries()].map(([category, { cell, count }]) => ({ category, cell, count }));
   }
   function lineBefore(rows: readonly Row[], x: string, y: string, keep: (row: Row) => boolean): ({ at: number; value: number } | { date: string; value: number })[] {
     const sums = new Map<string, { readonly bucket: unknown; value: number }>();
@@ -332,7 +364,7 @@ describe('the made cells draw what their own fold drew', () => {
       const filtering = rand() < 0.5;
       const selection = selectionForView(filtering ? [{ viewId: 'other', field: 'keep', kind: 'point', value: true }] : [], 'me');
       const keep = (row: Row): boolean => !filtering || row['keep'] === true;
-      expect(barMarks({ rows, encodings: { category: 'region' }, selection }).marks.map(({ category, count }) => ({ category, count })), `seed ${String(seed)}`).toEqual(barBefore(rows, 'region', keep));
+      expect(barMarks({ rows, encodings: { category: 'region' }, selection }).marks.map(({ category, cell, count }) => ({ category, cell, count })), `seed ${String(seed)}`).toEqual(barBefore(rows, 'region', keep));
       const drawn = lineMarks({ rows, encodings: { x: 'at', y: 'sales' }, selection, combine: 'sum' }).marks.map((p) => ('at' in p ? { at: p.at, value: p.value } : { date: 'date' in p ? p.date : '', value: p.value }));
       expect(drawn, `seed ${String(seed)}`).toEqual(lineBefore(rows, 'at', 'sales', keep));
     }
