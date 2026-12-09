@@ -154,7 +154,7 @@ const DATA_SEAM_SQL: Readonly<Record<string, string>> = {
   c6: '("amount" >= 20)',
   // a range of moments compares each cell's instant (its zone applied) with each end's — never the text — at the precision the
   // column holds: nanoseconds for a TIMESTAMP_NS column, whole microseconds for every other
-  c7: `(CASE typeof("date") WHEN 'TIMESTAMP_NS' THEN (epoch_ns(TRY_CAST("date" AS TIMESTAMP_NS)) BETWEEN 1775001600000000000 AND 1777507200000000000) ELSE (${DATE_AS_INSTANT} BETWEEN 1775001600000000 AND 1777507200000000) END)`,
+  c7: `(CASE typeof("date") WHEN 'TIMESTAMP_NS' THEN ((CASE WHEN isfinite(TRY_CAST("date" AS TIMESTAMP_NS)) THEN epoch_ns(TRY_CAST("date" AS TIMESTAMP_NS)) END) BETWEEN 1775001600000000000 AND 1777507200000000000) ELSE (${DATE_AS_INSTANT} BETWEEN 1775001600000000 AND 1777507200000000) END)`,
 };
 const seamSQLOf = (record: CommitRecord): string => DATA_SEAM_SQL[record.id] ?? record.predicateSQL;
 

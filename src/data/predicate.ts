@@ -284,9 +284,18 @@ function resolveIntervalSQL(clause: IntervalClause, write: LiteralWriter): strin
  * `TIMESTAMP_NS` throws when it runs, and inside the arm not taken it does
  * not run). An end past what 64 bits of nanoseconds hold (before 1677, after
  * 2262) is a wider integer literal, which the engine compares exactly.
+ *
+ * AN INFINITE CELL IS NO MOMENT, on this arm as on every other. DuckDB holds
+ * `infinity` and `-infinity` in a `TIMESTAMP_NS` as the two ends of its 64
+ * bits, and `epoch_ns` hands those numbers back (measured: 9223372036854775807
+ * and -9223372036854775807), where `epoch_us` of an infinite `TIMESTAMP` is
+ * NULL. Compared as numbers they stood inside every range open on their side.
+ * So the cell is asked `isfinite` first and reads NULL when it is not: no
+ * range keeps it, whatever the column's type.
  */
 function momentRangeSQL(field: string, range: { readonly lo: ComparedEnd<Instant> | null; readonly hi: ComparedEnd<Instant> | null }): string {
-  const nanoseconds = comparedSQL(`epoch_ns(TRY_CAST(${field} AS TIMESTAMP_NS))`, range, nanosecondsOf);
+  const cell = `TRY_CAST(${field} AS TIMESTAMP_NS)`;
+  const nanoseconds = comparedSQL(`(CASE WHEN isfinite(${cell}) THEN epoch_ns(${cell}) END)`, range, nanosecondsOf);
   return `(CASE typeof(${field}) WHEN 'TIMESTAMP_NS' THEN ${nanoseconds} ELSE ${comparedSQL(instantSQL(field), range, microsecondsOf)} END)`;
 }
 
@@ -301,8 +310,10 @@ function momentRangeSQL(field: string, range: { readonly lo: ComparedEnd<Instant
  *   (the start of its day), `TIMESTAMP` at the precisions a microsecond holds
  *   whole (`_S`, `_MS`, µs) as that clock time in UTC, `TIMESTAMP WITH TIME
  *   ZONE` as the instant it holds, whatever the connection's zone. `infinity`
- *   reads NULL. A `TIMESTAMP_NS` column is not read here: a microsecond does
- *   not hold it, so {@link momentRangeSQL} compares it in nanoseconds.
+ *   and `-infinity` read NULL: `epoch_us` answers NULL for them (measured on
+ *   each of these types). A `TIMESTAMP_NS` column is not read here: a
+ *   microsecond does not hold it, so {@link momentRangeSQL} compares it in
+ *   nanoseconds, and guards its infinite cells itself (`epoch_ns` does not).
  * - text is read by the documented spellings (`ISO_INSTANT_PATTERN`, the SAME
  *   pattern string, which DuckDB's RE2 and JavaScript read alike). The zone is
  *   applied here and not by the cast: DuckDB's TIMESTAMP cast drops an offset

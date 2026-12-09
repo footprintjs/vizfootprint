@@ -60,6 +60,13 @@ const CELLS: readonly Cell[] = PIVOTS.flatMap((pivot, p) => [
 
 type End = { readonly nanos: bigint; readonly exclusive: boolean } | null;
 
+/** 0001-01-01T00:00:00Z in nanoseconds. `Date.UTC(1, …)` reads the year 1 as 1901, so the year is set by itself. */
+function yearOne(): bigint {
+  const date = new Date(0);
+  date.setUTCFullYear(1, 0, 1);
+  return BigInt(date.getTime()) * 1_000_000n;
+}
+
 /** The oracle: integer comparison of nanoseconds, one per present end. */
 function inside(cell: bigint, lo: End, hi: End): boolean {
   const above = lo === null || (lo.exclusive ? cell > lo.nanos : cell >= lo.nanos);
@@ -171,5 +178,75 @@ describe('a TIMESTAMP_NS column against a range of moments, on a real DuckDB', (
     expect(got.map((r) => String(r['id'])).sort()).toEqual(['y2020', 'y9999']);
     // the cast the nanosecond arm holds does fail on such a cell when it runs, which is why the column's type picks the arm
     await expect(connection.query('SELECT TRY_CAST("when" AS TIMESTAMP_NS) FROM far')).rejects.toThrow(/Timestamp\(NS\)/);
+  });
+
+  // AN INFINITE CELL IS NO MOMENT. DuckDB holds `infinity` and `-infinity` in a TIMESTAMP_NS as the two ends of
+  // its 64 bits, and `epoch_ns` hands those numbers back, so compared as numbers they stood inside every range
+  // open on their side. A TIMESTAMP column never kept them (`epoch_us` answers NULL). One rule for both types.
+  describe('an infinite cell is kept by no range, in a TIMESTAMP_NS column as in a TIMESTAMP column', () => {
+    /** The largest moment each type holds that is not infinity, and the cells around it; `nanos` is the oracle's, `null` for an infinite cell. */
+    const LARGEST_NS = 9223372036854775806n;
+    const COLUMNS = [
+      { type: 'TIMESTAMP_NS', largest: { text: '2262-04-11 23:47:16.854775806', nanos: LARGEST_NS } },
+      // the same instant as a microsecond holds it: its last three digits are not there to hold
+      { type: 'TIMESTAMP', largest: { text: '2262-04-11 23:47:16.854775', nanos: (LARGEST_NS / 1000n) * 1000n } },
+    ] as const;
+    const cellsOf = (column: (typeof COLUMNS)[number]): readonly { readonly id: string; readonly text: string; readonly nanos: bigint | null }[] => [
+      { id: 'minus-infinity', text: '-infinity', nanos: null },
+      { id: 'low', text: '1677-09-22 00:00:00', nanos: BigInt(Date.UTC(1677, 8, 22)) * 1_000_000n },
+      { id: 'middle', text: '2000-01-01 00:00:00', nanos: BigInt(Date.UTC(2000, 0, 1)) * 1_000_000n },
+      { id: 'largest', text: column.largest.text, nanos: column.largest.nanos },
+      { id: 'infinity', text: 'infinity', nanos: null },
+    ];
+    /** The ranges the infinite cells stood inside, one that ends below every cell, and one whose low end the largest cell is 806 ns above. */
+    const RANGES_OPEN: readonly { readonly range: readonly [unknown, unknown]; readonly lo: End; readonly hi: End }[] = [
+      { range: ['0001-01-01', null], lo: { nanos: yearOne(), exclusive: false }, hi: null },
+      { range: [null, '9999-12-31'], lo: null, hi: { nanos: BigInt(Date.UTC(9999, 11, 31)) * 1_000_000n, exclusive: false } },
+      { range: [null, '1677-09-22'], lo: null, hi: { nanos: BigInt(Date.UTC(1677, 8, 22)) * 1_000_000n, exclusive: false } },
+      { range: ['2262-04-12', null], lo: { nanos: BigInt(Date.UTC(2262, 3, 12)) * 1_000_000n, exclusive: false }, hi: null },
+      { range: [{ exclusive: '2262-04-11T23:47:16.854775Z' }, null], lo: { nanos: (LARGEST_NS / 1000n) * 1000n, exclusive: true }, hi: null },
+    ];
+    const CASES = COLUMNS.flatMap((column) => RANGES_OPEN.map((r) => ({ ...r, column, name: `${column.type} ${JSON.stringify(r.range)}` })));
+
+    it.each(COLUMNS)('a $type column holds the five cells, the two infinite ones as infinity', async (column) => {
+      const cells = cellsOf(column);
+      const values = cells.map((c) => `('${c.id}', CAST('${c.text}' AS ${column.type}))`).join(', ');
+      const got = await connection.query(`SELECT id, isinf("when") AS inf, typeof("when") AS type FROM (VALUES ${values}) t(id, "when")`);
+      expect(got.map((r) => [r['id'], r['inf'], r['type']])).toEqual(cells.map((c) => [c.id, c.nanos === null, column.type]));
+    });
+
+    it('epoch_ns of an infinite TIMESTAMP_NS cell is a number, which is why the cell is asked isfinite first', async () => {
+      const got = await connection.query(`SELECT CAST(epoch_ns(CAST('infinity' AS TIMESTAMP_NS)) AS VARCHAR) AS hi, CAST(epoch_ns(CAST('-infinity' AS TIMESTAMP_NS)) AS VARCHAR) AS lo, epoch_us(CAST('infinity' AS TIMESTAMP)) IS NULL AS micro`);
+      expect(got.map((r) => [r['hi'], r['lo'], r['micro']])).toEqual([['9223372036854775807', '-9223372036854775807', true]]);
+    });
+
+    it.each(CASES)('$name keeps the cells whose moment lies inside, and neither infinite cell', async ({ column, range, lo, hi }) => {
+      const cells = cellsOf(column);
+      const values = cells.map((c) => `('${c.id}', CAST('${c.text}' AS ${column.type}))`).join(', ');
+      const clause = { kind: 'interval', field: 'when', value: range } as IntervalClause;
+      const got = (await connection.query(`SELECT id FROM (VALUES ${values}) t(id, "when") WHERE ${executablePredicateSQL(clause)}`)).map((r) => String(r['id'])).sort();
+      const expected = cells.filter((c) => c.nanos !== null && inside(c.nanos, lo, hi)).map((c) => c.id).sort();
+      expect(got).toEqual(expected);
+      expect(got).not.toContain('infinity');
+      expect(got).not.toContain('minus-infinity');
+    });
+
+    it('the two column types keep the same cells on every range where their cells are the same moments', () => {
+      // only the last range tells the largest cells apart: 806 ns above its low end in nanoseconds, on it in microseconds
+      const kept = (column: (typeof COLUMNS)[number], r: (typeof RANGES_OPEN)[number]) => cellsOf(column).filter((c) => c.nanos !== null && inside(c.nanos, r.lo, r.hi)).map((c) => c.id);
+      expect(RANGES_OPEN.slice(0, 4).map((r) => kept(COLUMNS[0], r))).toEqual(RANGES_OPEN.slice(0, 4).map((r) => kept(COLUMNS[1], r)));
+      expect(RANGES_OPEN.slice(0, 4).map((r) => kept(COLUMNS[0], r))).toEqual([['low', 'middle', 'largest'], ['low', 'middle', 'largest'], ['low'], []]);
+      expect(kept(COLUMNS[0], RANGES_OPEN[4]!)).toEqual(['largest']);
+      expect(kept(COLUMNS[1], RANGES_OPEN[4]!)).toEqual([]);
+    });
+
+    it.each(['DATE', 'TIMESTAMP_S', 'TIMESTAMP_MS', 'TIMESTAMP WITH TIME ZONE'])('a %s column keeps neither infinite cell either', async (type) => {
+      const values = `('minus-infinity', CAST('-infinity' AS ${type})), ('middle', CAST('2000-01-01' AS ${type})), ('infinity', CAST('infinity' AS ${type}))`;
+      for (const range of [['0001-01-01', null], [null, '9999-12-31']]) {
+        const clause: IntervalClause = { kind: 'interval', field: 'when', value: range as unknown as IntervalClause['value'] };
+        const got = await connection.query(`SELECT id FROM (VALUES ${values}) t(id, "when") WHERE ${executablePredicateSQL(clause)}`);
+        expect(got.map((r) => String(r['id']))).toEqual(['middle']);
+      }
+    });
   });
 });
