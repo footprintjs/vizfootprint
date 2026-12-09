@@ -238,10 +238,12 @@ export interface InteractionSession {
    * each `buildDashboard` / `buildDashboardAsync` call (a refresh keeps it), it
    * is not written to the log and a replay does not raise it, so two dashboards
    * — even two builds of one definition — each open their first session as
-   * `sess1`. The library never keys anything by it: a grant, a history reader
-   * and an overview reader all hold the session OBJECT and compare it by
-   * identity. A host that keeps parts, references or answers across more than
-   * one dashboard keys them by its own name for the dashboard as well as this.
+   * `sess1`. The library keeps no store by it — a grant, a history reader and
+   * an overview reader all hold the session OBJECT and compare it by identity —
+   * and it hands it out in one reference: a compact analysis result's
+   * `retrieval.sessionId` (`AnalysisRetrievalReference`). A host that keeps
+   * parts, references or answers across more than one dashboard keys them by
+   * its own name for the dashboard as well as this.
    */
   readonly id: string;
   /**

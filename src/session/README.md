@@ -1327,13 +1327,16 @@ log, and a replay does not raise it. So:
 | one dashboard                              | `sess1`, `sess2`     |
 | two dashboards, even of one definition     | `sess1`, `sess1`     |
 
-Nothing in the library keys a store by the id. Every grant, the ordered-history
-reader, the selection-changes reader and the overview reader hold the session
-OBJECT and compare it by identity, so the history reader of one dashboard's
-session refuses the other's history even when both are `sess1`
-(`./sessionId.test.mjs`). The id is served as `basis.session` and as an
-analysis reference's `sessionId`: within one dashboard it tells two sessions
-apart. A host that keeps parts, references or answers across more than one
+The library keeps no store by the id, and it hands it out in one reference: a
+compact analysis result's `retrieval: { kind: 'host-required', sessionId,
+analysisId }` (`AnalysisRetrievalReference`, `../agent/compactAnalysis.ts`),
+which asks the host to keep the full result. An `analysisId` is the
+definition's own name, so two dashboards of one definition hand out the same
+reference. Every grant, the ordered-history reader, the selection-changes
+reader and the overview reader hold the session OBJECT and compare it by
+identity, so the history reader of one dashboard's session refuses the other's
+history even when both are `sess1` (`./sessionId.test.mjs`). The id is also
+served as `basis.session`: within one dashboard it tells two sessions apart. A host that keeps parts, references or answers across more than one
 dashboard keys them by its own name for the dashboard as well as the id. The
 library takes no such name: none of its own stores outlives one dashboard.
 
