@@ -1,7 +1,7 @@
 /**
- * `admit`: the walker on its own. No schema the agent port serves today states
- * a closed object below its top level, so the nested cases here use schemas
- * written for the test. `places.test.mjs` fails the day a served schema states
+ * `admit`: the walker on its own. The default menu states no closed object
+ * below its top level (the optional `rows` tool's `sort` is one), so the
+ * nested cases here use schemas written for the test. `places.test.mjs` fails the day a served schema states
  * one where this walker does not reach.
  */
 import { runInNewContext } from 'node:vm';
@@ -163,8 +163,18 @@ describe('every depth the schema states it', () => {
     expect(admit(NESTED, { bogus: 1, walk: { to: 'x' } })).toMatchObject({ refused: { at: [], names: ['bogus'] } });
   });
 
+  it('below the top, `null` is no place for a closed object, unless its type lists null', () => {
+    expect(admit(NESTED, { walk: null })).toEqual({ refused: { why: 'not-plain', at: ['walk'], received: 'null' } });
+    expect(admit(NESTED, { outer: { inner: null } })).toEqual({ refused: { why: 'not-plain', at: ['outer', 'inner'], received: 'null' } });
+    // an open node between is no closed object: null there is the tool's own type check
+    expect(admit(NESTED, { outer: null })).toEqual({ args: { outer: null } });
+    const nullable = closed({ walk: { ...closed({ hops: {} }), type: ['object', 'null'] } });
+    expect(admit(nullable, { walk: null })).toEqual({ args: { walk: null } });
+    expect(admit(closed({ walk: { ...closed({ hops: {} }), type: 'null' } }), { walk: null })).toEqual({ args: { walk: null } });
+  });
+
   it('below the top, a value that is not an object is left to the tool\'s own type check', () => {
-    for (const value of [null, undefined, 'ego', 3, true, ['ego']]) {
+    for (const value of [undefined, 'ego', 3, true, ['ego']]) {
       const admitted = admit(NESTED, { walk: value });
       expect(admitted).toEqual({ args: { walk: value } });
       expect((admitted as { args: Record<string, unknown> }).args['walk']).toBe(value);
@@ -199,6 +209,6 @@ describe('where "listed" is not one plain answer, the walker does not guess', ()
   });
 
   it('`properties` that is not an object lists nothing', () => {
-    expect(walked({ additionalProperties: false, properties: ['a'] })).toEqual({ properties: {}, closed: true });
+    expect(walked({ additionalProperties: false, properties: ['a'] })).toEqual({ properties: {}, closed: true, nullable: false });
   });
 });

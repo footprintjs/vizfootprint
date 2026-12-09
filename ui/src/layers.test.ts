@@ -250,17 +250,19 @@ const LOCATE_MAY_READ = /^(charts\/locate\/|contract\/locate\.ts$|primitives\/sc
  * place must obey: `quote` (outside text in a sentence) and `epochDayOf` (what a date is). Named imports only.
  */
 const LOCATE_MAY_TAKE_FROM_DEF: ReadonlySet<string> = new Set(['quote', 'epochDayOf']);
+/** The pointer takes those two and one more: `DASHBOARD_LAYOUT`, the one address of the arrangement notes it places. */
+const POINTER_MAY_TAKE_FROM_DEF: ReadonlySet<string> = new Set([...LOCATE_MAY_TAKE_FROM_DEF, 'DASHBOARD_LAYOUT']);
 const DEF = 'vizfootprint/def';
 
-/** What a file takes from the definition door that the locate port may not: any other name, or any form that is not a list of named imports. */
-function defOverreach(file: Source): string[] {
+/** What a file takes from the definition door that it may not (by default, what the locate port may not): any other name, or any form that is not a list of named imports. */
+function defOverreach(file: Source, may: ReadonlySet<string> = LOCATE_MAY_TAKE_FROM_DEF): string[] {
   const found: string[] = [];
   walk(file.tree, (node) => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === DEF) {
       const clause = node.importClause;
       const named = clause?.namedBindings !== undefined && ts.isNamedImports(clause.namedBindings) ? clause.namedBindings.elements : undefined;
       if (clause === undefined || clause.name !== undefined || named === undefined) found.push(`${file.name} → ${DEF} (not a list of named imports)`);
-      for (const n of named ?? []) if (!LOCATE_MAY_TAKE_FROM_DEF.has((n.propertyName ?? n.name).text)) found.push(`${file.name} → ${DEF} · ${(n.propertyName ?? n.name).text}`);
+      for (const n of named ?? []) if (!may.has((n.propertyName ?? n.name).text)) found.push(`${file.name} → ${DEF} · ${(n.propertyName ?? n.name).text}`);
     } else if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === DEF) {
       found.push(`${file.name} → ${DEF} (re-exported)`);
     } else if (ts.isCallExpression(node) && node.arguments[0] !== undefined && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text === DEF) {
@@ -287,7 +289,7 @@ describe('rule 4 — the charts answer "where", the page answers "seen"', () => 
     const locate = FILES.filter((f) => f.name.startsWith('charts/locate/') || f.name === 'contract/locate.ts');
     expect(locate.length).toBeGreaterThan(1);
     expect(locate.flatMap((f) => targetsOf(f, FILES).filter((t) => !LOCATE_MAY_READ.test(t) && t !== DEF).map((t) => `${f.name} → ${t}`))).toEqual([]);
-    expect(locate.flatMap(defOverreach)).toEqual([]);
+    expect(locate.flatMap((f) => defOverreach(f))).toEqual([]);
     // both names are in use, so neither stands on the list for nothing
     const taken = locate.flatMap((f) => importsOf(f).filter((i) => i.from === DEF).map(() => f.name));
     expect(taken.length).toBeGreaterThanOrEqual(2);
@@ -327,7 +329,7 @@ describe('rule 4 — the charts answer "where", the page answers "seen"', () => 
  * The pointer shows an act; it holds no session and draws no chart. It reads its own files, the locate port, the
  * on-screen check, the one rule that names a band's slots (`primitives/slotValues.ts` · `slotName`, so a pick on a
  * band is asked by the band's own spelling), the two named rules of the definition door the locate port may take
- * (`quote`, `epochDayOf`), and two library doors as TYPES only: the session's act vocabulary and the agent's tool port
+ * (`quote`, `epochDayOf`) and the arrangement's one address (`DASHBOARD_LAYOUT`), and two library doors as TYPES only: the session's act vocabulary and the agent's tool port
  * (`onScreen` wraps a port it is handed; it never makes one).
  */
 const POINTER_MAY_READ = /^(pointer\/|contract\/locate\.ts$|onScreen\/|primitives\/slotValues\.ts$)/;
@@ -351,11 +353,11 @@ describe('rule 5 — the pointer is its own entry, loaded only when a host asks 
     expect(outside.flatMap((f) => targetsOf(f, FILES).filter((t) => t.startsWith('pointer/')).map((t) => `${f.name} → ${t}`))).toEqual([]);
   });
 
-  it('the pointer reaches only its own files, the locate port, the on-screen check, the band\'s slot-name rule, two named rules of the definition door, and the session\'s and the agent port\'s types', () => {
+  it('the pointer reaches only its own files, the locate port, the on-screen check, the band\'s slot-name rule, two named rules and the arrangement\'s address from the definition door, and the session\'s and the agent port\'s types', () => {
     const pointer = FILES.filter((f) => f.name.startsWith('pointer/'));
     expect(pointer.length).toBeGreaterThan(1);
     expect(pointer.flatMap((f) => pointerOverreach(f, FILES))).toEqual([]);
-    expect(pointer.flatMap(defOverreach)).toEqual([]);
+    expect(pointer.flatMap((f) => defOverreach(f, POINTER_MAY_TAKE_FROM_DEF))).toEqual([]);
   });
 
   it('the checks see a pointer import by every form, and a value from the session', () => {

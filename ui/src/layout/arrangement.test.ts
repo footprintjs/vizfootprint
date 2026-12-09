@@ -31,6 +31,9 @@ describe('the identity is the library’s own, and cannot drift from it', () => 
     expect(layoutViewId(COCKPIT_LAYOUT_SCOPE)).toBe(`${LAYOUT_VIEW_PREFIX}dashboard`);
     const { LAYOUT_DASHBOARD_VIEW_ID } = await import('../adapter/sessionView.js');
     expect(layoutViewId(COCKPIT_LAYOUT_SCOPE)).toBe(LAYOUT_DASHBOARD_VIEW_ID);
+    // the dashboard identity has one owner in the library, which the pointer and the agent's `viz.open` import
+    const { DASHBOARD_LAYOUT } = await import('vizfootprint/def');
+    expect(LAYOUT_DASHBOARD_VIEW_ID).toBe(DASHBOARD_LAYOUT);
     expect(COCKPIT_ORDER_PROP).toBe('order');
   });
 });

@@ -7,6 +7,7 @@ import type { GapRow } from '../session/index.js';
 import type { AgentEventFrame } from '../why/index.js';
 import type { CompactAnalysisOptions } from './compactAnalysis.js';
 import type { SelectionHistoryTool } from './selectionChanges.js';
+import type { VizGestureTool } from './gestures/menu.js';
 import type { Meanings } from '../meaning/index.js';
 
 /** One tool descriptor (shape-compatible with footprintjs `MCPToolDescription` / the MCP SDK `Tool`). */
@@ -46,6 +47,25 @@ export interface VizToolCallContext extends AgentCallIdentity {
 }
 
 /**
+ * One thing a tool that is not one dispatch will do or point at, for a host that
+ * shows it (`VizPrepared.shows`):
+ * - `act`: an act the land hands the session, as it receives it;
+ * - `step`: the cursor moves to the commit `to`, as a step `back`, `forward`, or `to` a named commit;
+ * - `look`: a pointer at the mark of `value` on `field` of a view, which selects nothing. `rows` is there only
+ *   when the call itself named row ids: the value is a row id of `table`.
+ */
+export type VizShowing =
+  | { readonly kind: 'act'; readonly act: DispatchAction }
+  | { readonly kind: 'step'; readonly to: string; readonly direction: 'back' | 'forward' | 'to' }
+  | {
+      readonly kind: 'look';
+      readonly viewId: string;
+      readonly field: string;
+      readonly value: unknown;
+      readonly rows?: { readonly table: string; readonly ids: readonly string[] };
+    };
+
+/**
  * What a call would do, before anything lands. More statuses may be added in a
  * minor release: treat one you do not know as "not landed".
  *
@@ -60,6 +80,12 @@ export type VizPrepared =
       readonly tool: string;
       /** The one act landing hands the session, equal to what it receives, as a deeply frozen copy; absent for a read and for a tool that lands no single act. */
       readonly act?: DispatchAction;
+      /**
+       * What a tool that is not one dispatch will do or point at, in order, for a host that shows it: a deeply
+       * frozen copy, read from what prepare held, equal to what the land does. Never set together with `act`;
+       * absent for a tool that shows nothing.
+       */
+      readonly shows?: readonly VizShowing[];
       /** Land the call and answer its result. A second call answers the first one's promise: the call never lands twice. */
       land(): Promise<VizToolResult>;
     };
@@ -104,6 +130,12 @@ export interface OverviewReadGrant {
 export interface VizToolsOptions {
   /** Offer a read-only listing of the library’s built-in charts and their settings. */
   chartKinds?: boolean;
+  /**
+   * Offer the tools for what a person does with one gesture, each named as it is on the menu: `step` (back,
+   * forward, or to a commit), `clear_all`, `rows`, `open` (bring a view to the front) and `hover` (point at a mark,
+   * a read). The menu lists them after every other tool, in that order, whatever the order here.
+   */
+  gestures?: readonly VizGestureTool[];
   /** Cap compact UTF-8 overview replies. Requires a current scoped readPosition grant. */
   overviewMaxBytes?: number;
   /** Enable native path-event paging on a live, budgeted tool port. */

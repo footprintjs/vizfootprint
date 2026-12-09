@@ -41,7 +41,7 @@ import type {
   ApplySavedOptions,
   ApplySavedResult,
 } from 'vizfootprint/session';
-import { analysisLaneWords, stepBackTarget, stepForwardTarget } from 'vizfootprint/session';
+import { analysisLaneWords, clearAllActions, stepBackTarget, stepForwardTarget } from 'vizfootprint/session';
 import type { ChannelResolution, NoteDecl, OpName, SavedSelection } from 'vizfootprint/def';
 // the op-vocabulary version a declaration is written against — read from the
 // library and never restated, so a build that moved on refuses this act by name;
@@ -1450,6 +1450,15 @@ function newGestureId(): string {
 }
 
 /**
+ * A clear act as the wire's dispatch door reads it: the act's own fields in its order, its words as `intent`
+ * (the door builds the cause), and its group id last.
+ */
+function clearBody(act: DispatchAction, label: string): Record<string, unknown> {
+  const { cause: _cause, correlationId, ...rest } = act as DispatchAction & { readonly correlationId?: string };
+  return { ...rest, intent: label, ...(correlationId !== undefined ? { correlationId } : {}) };
+}
+
+/**
  * What applying a saved picture did. `ok: true` may STILL carry refusals — an
  * apply is honest per condition, and a picture that half-lands says which half
  * did not and why. A surface that shows only the failure arm hides that.
@@ -1863,35 +1872,18 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
   }
 
   /**
-   * Clear one view's live selection kind-faithfully — `view.clear`, and each
-   * step of `clearAll`, which hands every step the same `gesture` id.
+   * Land the clears the session's one rule makes (`clearAllActions`, `vizfootprint/session`: which clears, in
+   * which order, one group when more than one) — for `view.clear`, one view's, and for `clearAll`, every one.
+   * Every one is still landed whatever any of them answers; the answer is the FIRST refusal. Nothing in force is
+   * the documented no-op: nothing was asked of the session, so nothing was refused — see NOTHING_REFUSED.
    */
-  async function clearOne(viewId: string, intent: string | undefined, gesture?: string): Promise<DescribeOutcome> {
-    const own = state.selections.find((s) => s.viewId === viewId);
-    // no live clause on that view: the documented no-op. Nothing was asked of
-    // the session, so nothing was refused — see NOTHING_REFUSED.
-    if (own === undefined) return NOTHING_REFUSED;
-    const label = intent ?? `clear ${viewId}`;
-    // the step's gesture id rides the act and its wire body only when there is one
-    const step = gesture !== undefined ? { correlationId: gesture } : {};
-    if (own.kind === 'cell') {
-      const fields = own.fields as readonly [string, string];
-      return dispatch({ verb: 'select', viewId, fields, values: null, cause: cause(label), ...step }, { verb: 'select', viewId, fields, values: null, intent: label, ...step });
-    } else if (own.kind === 'neighbourhood') {
-      // the library's own rule (src/session/wire.ts, `clearAction`): a walk clears by naming
-      // its FIRST endpoint with a null seed — either end re-resolves the same pair, and a
-      // clear reads no rows, so there is nothing to walk
-      const fields = own.fields as readonly [string, string];
-      return dispatch({ verb: 'select', viewId, field: fields[0], seed: null, cause: cause(label), ...step }, { verb: 'select', viewId, field: fields[0], seed: null, intent: label, ...step });
-    } else if (own.kind === 'interval') {
-      return dispatch({ verb: 'filter', viewId, field: own.field, range: null, cause: cause(label), ...step }, { verb: 'filter', viewId, field: own.field, range: null, intent: label, ...step });
-    } else if (own.kind === 'match') {
-      return dispatch({ verb: 'select', viewId, field: own.field, values: null, cause: cause(label), ...step }, { verb: 'select', viewId, field: own.field, values: null, intent: label, ...step });
-    } else {
-      // a point clears with `null`, exactly like every other kind — one spelling, and the only one
-      // that survives the wire this same call serializes over (src/session/README.md, beside law 6)
-      return dispatch({ verb: 'select', viewId, field: own.field, value: null, cause: cause(label), ...step }, { verb: 'select', viewId, field: own.field, value: null, intent: label, ...step });
+  async function landClears(selections: readonly SelectionView[], label: string): Promise<DescribeOutcome> {
+    let answer: DescribeOutcome = NOTHING_REFUSED;
+    for (const act of clearAllActions(selections, cause(label), newGestureId)) {
+      const one = await dispatch(act, clearBody(act, label));
+      if (!one.ok && answer.ok) answer = one;
     }
+    return answer;
   }
 
   const view: SessionView = {
@@ -1962,25 +1954,14 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
     },
 
     clear(viewId, intent) {
-      return clearOne(viewId, intent);
+      return landClears(state.selections.filter((s) => s.viewId === viewId).slice(0, 1), intent ?? `clear ${viewId}`);
     },
 
     async clearAll(intent) {
-      // EVERY selection is still cleared, whatever any one of them answers —
-      // this is a return type and not a new rule. The answer is the FIRST
-      // refusal; a shape saying WHICH of them would be a second way to read one.
-      // The clears are ONE gesture: each step carries the same id as the
-      // record's `correlationId`, so a reader says them together
-      // ("cleared 3 selections", `groupedSentences`). One selection is one step,
-      // and is stored exactly as a single clear is.
-      const live = [...state.selections];
-      const gesture = live.length > 1 ? newGestureId() : undefined;
-      let answer: DescribeOutcome = NOTHING_REFUSED;
-      for (const s of live) {
-        const one = await clearOne(s.viewId, intent ?? 'clear all', gesture);
-        if (!one.ok && answer.ok) answer = one;
-      }
-      return answer;
+      // the clears are ONE gesture: each step carries the same id as the record's `correlationId`, so a reader
+      // says them together ("cleared 3 selections", `groupedSentences`). One selection is one step, and is stored
+      // exactly as a single clear is. The rule is the session's (`clearAllActions`); this lands it.
+      return landClears([...state.selections], intent ?? 'clear all');
     },
 
     async link(edge, intent) {

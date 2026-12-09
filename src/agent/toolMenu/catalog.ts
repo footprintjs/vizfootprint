@@ -5,6 +5,7 @@ import { selectionHistoryDescriptor } from '../selectionChanges.js';
 import { WHATS_HERE_DESCRIPTION, DISPATCH_DESCRIPTION, DECLARE_ANALYSIS_DESCRIPTION, WHY_DESCRIPTION, FORK_DESCRIPTION, BOOKMARK_DESCRIPTION, PATHS_DESCRIPTION, COMPARE_DESCRIPTION, PROPOSE_CHART_DESCRIPTION } from './descriptions.js';
 import { DECLARE_ANALYSIS_SCHEMA, WHY_SCHEMA, FORK_SCHEMA, BOOKMARK_SCHEMA, PATHS_SCHEMA, COMPARE_SCHEMA, PROPOSE_CHART_SCHEMA, WHATS_HERE_SCHEMA } from './schemas.js';
 import { DISPATCH_SCHEMA } from './dispatchSchema.js';
+import { gestureDescriptors, type VizGestureTool } from '../gestures/menu.js';
 import { withMeaningsDescriptions } from '../declaredActs/descriptions.js';
 
 const baseDescriptors: readonly VizTool[] = [
@@ -27,14 +28,20 @@ export interface VizDescriptorOptions {
   selectionHistory?: boolean;
   /** Include the read-only catalog of built-in charts. */
   chartKinds?: boolean;
+  /** Include the gesture tools named, listed after every other tool in the menu's own order. */
+  gestures?: readonly VizGestureTool[];
   /** Describe the part `meanings` and the `declared` a port given `meanings` serves. */
   meanings?: boolean;
 }
 
-function descriptorSet(options: Pick<VizDescriptorOptions, 'selectionHistory' | 'chartKinds' | 'meanings'>): readonly VizTool[] {
+function descriptorSet(options: Pick<VizDescriptorOptions, 'selectionHistory' | 'chartKinds' | 'gestures' | 'meanings'>): readonly VizTool[] {
   const tools = options.selectionHistory ? historyDescriptors : baseDescriptors;
-  const menu = options.chartKinds ? [...tools, chartKindsDescriptor] : tools;
-  return options.meanings ? withMeaningsDescriptions(menu) : menu;
+  const withKinds = options.chartKinds ? [...tools, chartKindsDescriptor] : tools;
+  // the meanings add words to the base tools' descriptions only; the gesture tools come after, untouched
+  const menu = options.meanings ? withMeaningsDescriptions(withKinds) : withKinds;
+  const gestures = gestureDescriptors(options.gestures);
+  // no gesture asked for: the very array, so a menu without them keeps its bytes
+  return gestures.length === 0 ? menu : [...menu, ...gestures];
 }
 
 export function catalog(options: VizDescriptorOptions) {

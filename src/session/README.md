@@ -1092,6 +1092,58 @@ await session.findInView({ text: 'form', from: 0, direction: 'forward' });   // 
 
 **An engine that cannot answer it is refused in words.** Only an engine can say where the next match is without walking the table, so the session never scans rows on a provider's behalf: a provider without `find`/`canFind` (the stub engines) is `{ ok: false, reason: 'unsupported-find', rejected: 'the server engine cannot find — filter instead' }`. Everything else is the window's own vocabulary, plus the engine's `bad-find` for a malformed ask (`src/data/README.md`, "A find is a READ, and it is a TEXT question"). The version is read beside the provider and re-checked after the answer, exactly as a window's is: a refresh in between is `version-moved`.
 
+## Counting the rows under one mark (`countMark`)
+
+`countMark({ viewId, field, value })` answers how many rows of the view's table
+have `field` equal to `value`, under the selections that reach the view, and of
+how many: `{ ok: true, viewId, table, rows, of }`. It is a read, like
+`findInView`: no commit, no cursor move, no gap. It uses the same private
+`viewClauses` helper, so it counts what the view sees. It asks the engine twice
+(with the mark's `match` clause and without it), and checks the version as a
+window does: a refresh in between is `version-moved`. An engine that refuses a
+count answers `notJudged: 'count-refused'`; a view not judged at the cursor
+answers its `notJudged` list. The agent's `hover` tool is built on it.
+
+It refuses, and never throws. The query is read as plain own data, each field
+once, and no getter is run (`markQuery.ts`): anything else is `bad-query`. The
+value must be a text, a finite number or true/false (`null`, `NaN`, a record
+or a list is `not-a-value`). An unknown view or field is refused with the
+closest names under `nearest`, and a value of the wrong type for the column is
+`unaddressable-value`, in the words `dispatch` files for the same value.
+
+```ts
+await session.countMark({ viewId: 'bar', field: 'category', value: 'B' });
+// → { ok: true, viewId: 'bar', table: 'data', rows: 4, of: 12 }
+```
+
+## An act that names `asOf` lands only at that position
+
+`asOf` (the stamp `whats_here` serves) is judged at the act door, and judged
+again just before the commit is written. Each probe door (point, match,
+interval, cell, neighbourhood) reads the engine between the two, so another act
+can land meanwhile; the second judgement, with nothing awaited before the
+commit, refuses it as `stale-offer`, in the same words. So two acts naming one
+stamp can never both land (`offerAtCommit.test.ts`). A `navigate` may name
+`asOf` too, and is judged the same way: a layout note's door is synchronous,
+and a navigate with a `window` reads the engine first, so it is judged again
+before its commit. A session that requires an offer never requires one of a
+navigate. An act that names no
+`asOf` is not judged by position, as before. The agent's `clear_all` and
+`open` send each step with the position it expects, so the session is the one
+that refuses a step the record moved under.
+
+## Clearing every selection (`clearAllActions`)
+
+`clearAllActions(selections, cause, group?)` builds one clear act per
+selection, by the same per-kind rule a single clear uses (`clearAction` in
+`wire.ts`): a range clears with `range: null`, a point with `value: null`, a
+cell with `values: null`, a walk with `seed: null`. It lands nothing; the
+caller dispatches the list. `group` is a function asked once, only when there
+is more than one selection: every act carries the id it answers, so the clears
+read as one group in the log, and the id is made when the caller lands, not
+before. The agent's `clear_all` tool and the ui adapter's `clear`/`clearAll`
+are built on it.
+
 ## Export is a read that carries its address (`exportFromSession`, `exportWindows`)
 
 Two laws, and neither of them is about files.

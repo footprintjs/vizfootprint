@@ -16,19 +16,29 @@
  * UI. It reads the session's act type only as a type.
  */
 import type { DispatchAction } from 'vizfootprint/session';
-import { quote } from 'vizfootprint/def';
+import { DASHBOARD_LAYOUT, quote } from 'vizfootprint/def';
 import type { LocateChannel, LocatePort, LocateQuestion, LocateValue } from '../contract/locate.js';
 import { slotName } from '../primitives/slotValues.js';
 import type { Placement } from './types.js';
-import { withArticle } from './words.js';
+import { lookWords, withArticle } from './words.js';
 
 /** A step through the record, made with the time-travel bar's buttons. */
 export interface StepAct {
   readonly step: 'back' | 'forward';
 }
 
-/** What a host may hand in: an act as the session records it, or a step. */
-export type RecordedAct = DispatchAction | StepAct;
+/** A move of the cursor to one named commit, made with that commit's chip on the commit rail. */
+export interface SeekAct {
+  readonly seek: string;
+}
+
+/** A pointer at one mark, which selects nothing (an agent's hover): placed where a press for a select on it would be, and pointed at. */
+export interface LookAct {
+  readonly look: { readonly viewId: string; readonly field: string; readonly value: unknown };
+}
+
+/** What a host may hand in: an act as the session records it, a step, a move to a commit, or a look at a mark. */
+export type RecordedAct = DispatchAction | StepAct | SeekAct | LookAct;
 
 /** A view as it is on screen now. */
 export interface ViewOnScreen {
@@ -179,9 +189,25 @@ function endValue(end: RangeEnd): number | string {
 /** A recorded range end that holds a value: kept as it is, or left out (`{ exclusive: v }`). */
 type RangeEnd = number | string | { readonly exclusive: number | string };
 
+/** The cockpit's arrangement (`layout:dashboard`): a preset is made with its option, the focused view with its thumbnail. */
+function layoutNote(field: string | undefined, value: unknown): PlacementAnswer {
+  // a note's value is read as the record holds it: only a text names an option or a view
+  if (field === 'preset' && typeof value === 'string') return press(`[data-preset-option=${cssString(value)}]`);
+  if (field === 'focus' && typeof value === 'string') return press(`[data-chart=${cssString(value)}] [data-vzf="focus-thumb"]`);
+  return noPlaceKnown(`${withArticle(field ?? 'layout')} note of the arrangement`);
+}
+
+/** A look is pointed at, never pressed: where a press for a select on the mark would be, with its words. */
+function lookAt(look: LookAct['look'], views: ViewLookup): PlacementAnswer {
+  const at = pick(look.viewId, look.field, look.value, views);
+  return at.placed ? placed({ ...at.placement, gesture: 'point', words: lookWords(look.field, look.value) }) : at;
+}
+
 /** Where a recorded act is shown, or why it cannot be. */
 export function placementOf(act: RecordedAct, views: ViewLookup): PlacementAnswer {
   if ('step' in act) return press(`[data-step="${act.step}"]`);
+  if ('seek' in act) return press(`[data-commit=${cssString(act.seek)}]`);
+  if ('look' in act) return lookAt(act.look, views);
   switch (act.verb) {
     case 'filter': {
       if (act.range === null) return clearOf(act.viewId);
@@ -198,6 +224,8 @@ export function placementOf(act: RecordedAct, views: ViewLookup): PlacementAnswe
       return select(act, views);
     case 'bookmark':
       return press('[data-vzf="bookmark-open"]');
+    case 'navigate':
+      return act.viewId === DASHBOARD_LAYOUT ? layoutNote(act.field, act.value) : noPlaceKnown(`${withArticle(act.verb)} act`);
     default:
       return noPlaceKnown(`${withArticle(act.verb)} act`);
   }

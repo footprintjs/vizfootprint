@@ -20,4 +20,6 @@ const { names, served } = catalog({ namespace: 'viz' });
 
 Passing `chartKinds: true` adds the read-only chart catalog to the selected menu and its reversible name map. Its descriptor and answer live in [chartKinds](../chartKinds/README.md).
 
-Passing `meanings: true` appends one sentence to the `whats_here` and `dispatch` descriptions, the menu a port given `meanings` serves. The sentences live in [declaredActs](../declaredActs/README.md); every other descriptor keeps its bytes.
+Passing `gestures` (a list of names) adds those [gesture tools](../gestures/README.md) after it, in their fixed order. With neither option the menu keeps its bytes.
+
+Passing `meanings: true` appends one sentence to the `whats_here` and `dispatch` descriptions, the menu a port given `meanings` serves. The sentences live in [declaredActs](../declaredActs/README.md); every other descriptor keeps its bytes, the gesture tools' included: they come after, untouched.

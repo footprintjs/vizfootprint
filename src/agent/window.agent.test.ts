@@ -51,8 +51,11 @@ describe('an agent zooms a view', () => {
     const res = (await vizAsTools(session).call('viz.dispatch', { verb: 'navigate', viewId: 'bar', window: { y: [60, 80] } })) as Answer;
     expect(res['ok']).toBe(false);
     expect((res['gap'] as { detail: string }).detail).toContain('a bar is read from zero');
-    const malformed = (await vizAsTools(session).call('viz.dispatch', { verb: 'navigate', viewId: 'scatter', window: null })) as Answer;
+    const malformed = (await vizAsTools(session).call('viz.dispatch', { verb: 'navigate', viewId: 'scatter', window: [60, 80] })) as Answer;
     expect((malformed['gap'] as { detail: string }).detail).toContain('a window names x and/or y');
+    // `null` for the whole window is refused where every closed argument refuses it: at the door's reading of the arguments
+    const none = (await vizAsTools(session).call('viz.dispatch', { verb: 'navigate', viewId: 'scatter', window: null })) as Answer;
+    expect(none).toEqual({ ok: false, reason: 'PAYLOAD_INVALID', detail: 'viz.dispatch takes window as a plain object and received null. The call was refused and nothing was changed.' });
     expect(session.log.records).toHaveLength(0);
   });
 

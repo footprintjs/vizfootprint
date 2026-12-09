@@ -45,6 +45,9 @@ export type {
   // nothing lands on the log (see `FindQuery`).
   FindQuery,
   FindInViewResult,
+  MarkQuery,
+  MarkCountResult,
+  MarkCountRefusal,
   SaveSelectionSource,
   SaveSelectionResult,
   ApplySavedOptions,
@@ -151,6 +154,8 @@ export { openHistoryReader, openValueOmissionReader } from './orderedHistory/rea
 export { actSentence, actWords, whoWords, groupedSentences, OMISSION_REASONS } from './orderedHistory/sentence/actSentence.js';
 // which step back and forward lead to — the one rule, handed to `seek`; the screen's adapter calls it
 export { stepBackTarget, stepForwardTarget } from './stepTargets.js';
+export { clearAllActions } from './clearAll.js';
+export type { ClearableSelection } from './clearAll.js';
 // the root→position chain over parent pointers (cycle-guarded): the one walk the rule and the screen's branch map use
 export { branchPathOf } from './branchPath.js';
 export type { StepNode } from './stepTargets.js';

@@ -1172,7 +1172,8 @@ session reached with that Proxy would throw.
 
 `call` is `prepare`, then `land` (or the refusal), with no wait between them,
 so an act reaches the session within `call`, and `call` answers every input as
-it did before. Nothing happens at `prepare`: the log, cursor, bookmarks, paths,
+it did before. The optional gesture tools are the exception, said below: their
+prepare may wait on a read of the session. Nothing happens at `prepare`: the log, cursor, bookmarks, paths,
 ledger and gap ledger stay as they were, and the selection history, the acts
 reader and the read-position grant are not asked. A refusal that records
 something is `ready`, with no `act`: a malformed execution identity files its
@@ -1190,6 +1191,19 @@ The approval port (`openPointApproval`) prepares the same way: its `dispatch`
 makes the ask at the land and hands no `act`, because what lands is a request
 to a person. `vizfootprint-ui/pointer`'s `onScreen(port, …)` is built on
 `prepare`: it shows each act where a person would make it, then lands it.
+
+A tool that is not one dispatch (the optional [gesture tools](./gestures/README.md))
+hands `shows` instead of `act`: a frozen list of acts, steps and looks, in the
+order they are shown. A prepared call never carries both. Their `call` is
+prepare then land too, with no wait between the two, but `clear_all`, `open`,
+`rows` and `hover` read the session asynchronously at prepare (`overview()` or
+a count; the session has no synchronous read of what they need), so their
+`call` waits for that read before it lands, and the session may move during
+that wait. That is why the land of `clear_all` and `open` sends each step with
+the position it expects and the session refuses a stale one at the commit; a
+relative `step` checks its position and target right before its synchronous
+`seek`. A moved position answers `POSITION_MOVED`, with only what the call's
+own steps landed.
 
 ## Reading committed scalar selections
 
@@ -1307,3 +1321,5 @@ each read by name (`toolCall/ownVerb.ts`).
 what each file owns.
 
 A host can enable [chart discovery](./chartKinds/README.md) with `vizAsTools(session, { chartKinds: true })`. Call `viz.chart_kinds` with `{}` for the built-in list or with `{ kind: 'table' }` for one kind’s settings.
+
+A host can enable the [gesture tools](./gestures/README.md) with `vizAsTools(session, { gestures: ['step', 'clear_all', 'rows', 'open', 'hover'] })`, any of the five.
