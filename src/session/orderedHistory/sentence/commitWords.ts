@@ -19,6 +19,7 @@ import { isPairKind, neighbourhoodValueFromWire, readEnd, type NeighbourhoodValu
 import { verbOf } from '../../../branches/features.js';
 import { ANALYSIS_VIEW_PREFIX, LINK_VIEW_PREFIX } from '../../../branches/fold.js';
 import type { CommitRecord } from '../../../log/index.js';
+import { windowSentence } from './windowWords.js';
 import { listed } from '../../../prose/listed.js';
 import { addedColumnWords } from './addedColumn.js';
 import { readOptions, type ReadOptions, type WordsOptions } from './options.js';
@@ -289,6 +290,12 @@ export function commitBody(commit: Readonly<Record<string, unknown>>, viewId: st
   const say = words.say;
   const lane = typeof commit.field === 'string' ? laneWords(commit.field, viewId, say) : undefined;
   if (lane !== undefined) return (commit.field === ANALYSIS_FIELD ? addedColumnWords(commit.value, words.bounded, options.listed) : undefined) ?? lane;
+  // a view's window: what the view was asked to show, and that nothing is filtered (`./windowWords.ts`); a labelled view is named as a chart is
+  const shown = windowSentence(commit, say, (view) => {
+    const label = options.chartLabelOf(view);
+    return label === undefined ? say(view) : words.name(label);
+  });
+  if (shown !== undefined) return shown;
   const field = columnWords(commit.field, say);
   const value = valueWords(commit, words, options);
   if (value === undefined) return `${field} (${VALUE_NOT_SAID})`;

@@ -120,6 +120,8 @@ import { computeEffectiveEncodings, fitsWithFollows, followSentence } from './ef
 import { isEarlierOfferStamp, offerStampOf, offersOf } from './offers.js';
 import { branchPathOf, commitsElsewhereThan, stepsSinceAncestor } from './branchPath.js';
 import { clauseOfLive, clearAction, copyClause, kindOfAct, probeClause, recordClause, selectionAction, selectionInfoOf, walkAsked } from './wire.js';
+import { WINDOW_FIELD, encodeWindow, mergeWindow, parseWindow, windowLayoutId, windowScope } from './viewWindow.js';
+import { askOfRecorded, judgeWindowAsk, windowOfView, type WindowContext } from './windowAsk.js';
 import { ANALYSIS_FIELD, ANNOTATION_FIELD, CHART_FIELD, DASHBOARD_ACTOR_META, LAYOUT_SOURCE_META, LAYOUT_VALUE_MAX, NOTE_ACTOR_META, RESERVED_PROBE_FIELDS, analysisActOf, chartViewId, encodingViewId, linkViewId, type AnalysisAct } from './namespaces.js';
 import { why } from '../why/index.js';
 import { bindPointAppend, registerPointSession } from './pointApproval/native.js';
@@ -1942,7 +1944,7 @@ class InteractionSessionImpl implements InteractionSession {
       ...bookmark,
       ...(plan.conflicts.length > 0 ? { conflicts: plan.conflicts } : {}),
     };
-    const action = this.#actionForRecipe(plan.recipe, cause, op);
+    const action = await this.#actionForRecipe(plan.recipe, cause, op);
     if ('gap' in action) return { ok: false, gap: action.gap };
     // a replay (undo, bring-over, adopt) answers the current offer for its node when the session requires one —
     // the person chose the step; the offer is the position's stamp, not a second choice. A step whose view has
@@ -1973,7 +1975,7 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /** Map a plan recipe onto the ordinary dispatch action that lands it. */
-  #actionForRecipe(recipe: PlanRecipe, cause: Cause, op: 'bringOver' | 'undo' | 'adoptPath'): DispatchAction | { gap: GapRow } {
+  async #actionForRecipe(recipe: PlanRecipe, cause: Cause, op: 'bringOver' | 'undo' | 'adoptPath'): Promise<DispatchAction | { gap: GapRow }> {
     switch (recipe.apply) {
       case 'selection':
       case 'clear-selection':
@@ -2027,9 +2029,20 @@ class InteractionSessionImpl implements InteractionSession {
         const link = recipe.link as LinkDecl;
         return { verb: 'link', source: link.source, kind: link.kind, target: link.target, response: null, cause };
       }
-      case 'layout':
+      case 'layout': {
         // LY-1: re-land the arrangement prop here through the navigate verb.
-        return { verb: 'navigate', viewId: `${LAYOUT_VIEW_PREFIX}${recipe.scope}`, field: recipe.prop, value: recipe.value, cause };
+        if (!recipe.scope.startsWith(windowScope(''))) {
+          return { verb: 'navigate', viewId: `${LAYOUT_VIEW_PREFIX}${recipe.scope}`, field: recipe.prop, value: recipe.value, cause };
+        }
+        // a window re-lands through its own door and judge (`./windowAsk.ts`), never the plain layout door, which refuses its scope
+        const viewId = recipe.scope.slice(windowScope('').length);
+        const cols = await this.effectiveColumnsOf(this.defaultTable);
+        if ('rejected' in cols) return { gap: this.gapLedger.file('needs-backend-data', op, cols.rejected, viewId) };
+        const bindings = this.windowBindings(viewId, this.runtime.encoding.facetsOf(this.defaultTable, cols));
+        const asked = askOfRecorded(recipe.value, this.activeLayouts.get(recipe.scope)?.[WINDOW_FIELD], bindings);
+        if ('refusal' in asked) return { gap: this.gapLedger.file('guard-failed', op, asked.refusal, asked.target) };
+        return asked.ask === undefined ? { verb: 'navigate', viewId, cause } : { verb: 'navigate', viewId, window: asked.ask, cause };
+      }
     }
   }
 
@@ -3944,6 +3957,7 @@ class InteractionSessionImpl implements InteractionSession {
         if (action.proposal === true) return this.doPropose(action.viewId, action.slot, action.record, action.cause, as, intent, action.correlationId, agentCall);
         return this.doDescribe(action.viewId, action.slot, action.record, action.cause, as, intent, action.correlationId, agentCall);
       case 'navigate':
+        if (action.window !== undefined) return this.doWindow(action.viewId, action.window, action.cause, as, intent, action.correlationId, agentCall);
         return this.doNavigate(action.viewId, action.field, action.value, action.cause, as, intent, action.correlationId, agentCall);
       case 'analyze':
         return this.doAnalyze(action, as, intent, agentCall);
@@ -5026,6 +5040,62 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /**
+   * A view's WINDOW (`./viewWindow.ts`): judge the ask (`./windowAsk.ts`) against
+   * what the view shows now, lay it over the stored window, and land the result
+   * as the view's layout note through {@link landLayoutNote} — the layout's own
+   * landing, so the record, the fold and the branch rule are the layout's. It
+   * filters nothing (the layout key is inert in the fold).
+   */
+  private async doWindow(
+    viewId: string,
+    ask: unknown,
+    cause: Cause,
+    as: Actor | undefined,
+    intent: DispatchResult['intent'],
+    correlationId: string | undefined,
+    agentCall?: AgentCallIdentity,
+  ): Promise<DispatchResult> {
+    const refuse = (detail: string, target: string): DispatchResult => this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', detail, target), as);
+    if (viewId.startsWith(LAYOUT_VIEW_PREFIX)) return refuse(`a window belongs to a declared view; "${viewId}" is a layout scope`, viewId);
+    if (!this.holdsView(viewId)) return this.reject('navigate', intent, this.missingView('navigate', viewId), as);
+    if (this.runtime.views.get(viewId) === undefined) return refuse(`a window belongs to a view, not to the layer "${viewId}"`, viewId);
+    const cols = await this.effectiveColumnsOf(this.defaultTable);
+    if ('rejected' in cols) return this.reject('navigate', intent, this.gapLedger.file('needs-backend-data', 'navigate', cols.rejected, viewId), as);
+    const judged = judgeWindowAsk(ask, this.windowContextOf(viewId, this.runtime.encoding.facetsOf(this.defaultTable, cols)));
+    if ('refusal' in judged) return refuse(judged.refusal, judged.target);
+    // read the stored window only now, after the last await, so the merge is over the fold the commit lands on
+    const stored = this.activeLayouts.get(windowScope(viewId))?.[WINDOW_FIELD];
+    const before = encodeWindow((stored === undefined ? undefined : parseWindow(stored)) ?? {});
+    const encoded = encodeWindow(mergeWindow((stored === undefined ? undefined : parseWindow(stored)) ?? {}, judged.set));
+    // a reset of channels that hold no window changes nothing, so it lands nothing — the answer of a navigate without a window
+    if (encoded === before && Object.values(judged.set).every((entry) => entry === null)) {
+      this._currentView = viewId;
+      return { ok: true, verb: 'navigate', intent, navigatedTo: viewId };
+    }
+    if (encoded.length > LAYOUT_VALUE_MAX) return refuse(`this window is too long to record (more than ${LAYOUT_VALUE_MAX} characters with its column names)`, viewId);
+    const landed = this.withPublication('navigate', (publication) => this.landLayoutNote(publication, windowLayoutId(viewId), windowScope(viewId), WINDOW_FIELD, encoded, cause, as, intent, correlationId, agentCall));
+    this._currentView = viewId;
+    return { ...landed, navigatedTo: viewId };
+  }
+
+  /** What the window judge is told about a view (`./windowAsk.ts`): its kind, whether it is layered, what it shows, and its columns' types. */
+  private windowContextOf(viewId: string, facets: readonly ColumnFacet[]): WindowContext {
+    const view = this.runtime.views.get(viewId);
+    return {
+      viewId,
+      ...(view?.encoding !== undefined ? { chartKind: view.encoding.chartKind } : {}),
+      ...(view?.layers !== undefined ? { layered: true } : {}),
+      bindings: this.windowBindings(viewId, facets),
+      typeOf: (field) => facets.find((f) => f.field === field)?.type,
+    };
+  }
+
+  /** What a view shows on each channel now — the bindings a window is judged and served against. */
+  private windowBindings(viewId: string, facets: readonly ColumnFacet[]): Readonly<Record<string, string>> {
+    return this.runtime.views.get(viewId)?.encoding !== undefined ? this.effectiveEncodings(facets).get(viewId)!.bindings : this.viewEncodings(viewId);
+  }
+
+  /**
    * LY-1 — land ONE cause-tagged layout commit under `layout:${scope}`.
    * `field` = the arrangement prop (`preset`/`order`/`focus`), `value` = its
    * plain-string value; both are INERT display state (R12 — recorded, folded,
@@ -5050,6 +5120,11 @@ class InteractionSessionImpl implements InteractionSession {
       if (scope.length === 0) {
         return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', 'a layout navigate needs a scope — use "layout:dashboard", not bare "layout:"', viewId), as);
       }
+      // the window scope is reserved: a window has ONE door and ONE judge (`doWindow`, `./windowAsk.ts`)
+      if (scope.startsWith(windowScope(''))) {
+        const named = scope.slice(windowScope('').length);
+        return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `the "${windowScope('')}" layout scope is reserved for a view's window: set it with navigate on the view ("${named}") with window: { x?, y? }`, viewId), as);
+      }
       if (typeof field !== 'string' || field.trim().length === 0) {
         return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `a layout navigate on "${viewId}" needs a field naming the arrangement prop (e.g. preset / order / focus)`, viewId), as);
       }
@@ -5059,26 +5134,42 @@ class InteractionSessionImpl implements InteractionSession {
       if (value.length > LAYOUT_VALUE_MAX) {
         return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `layout value too long (max ${LAYOUT_VALUE_MAX} chars)`, field), as);
       }
-      const stamped = stampCause(cause, 'navigate', as);
-      const { record } = publication.commit({
-        ...(agentCall !== undefined ? { agentCall } : {}),
-        id: this.nextId(),
-        parent: this._cursor, // R8 branch-on-act: a layout set from a past cursor branches too
-        ...(correlationId !== undefined ? { correlationId } : {}),
-        viewId,
-        actorMeta: LAYOUT_SOURCE_META, // constant per source — WHO acted lives in the cause
-        kind: 'point',
-        field,
-        value,
-        cause: stamped,
-      });
-      this.landed(record);
-      const current = this.activeLayouts.get(scope) ?? {};
-      this.activeLayouts.set(scope, Object.freeze({ ...current, [field]: value }));
-      this.noteFoldCommits(this.activeLayoutCommits, scope, [field], record.id); // R4
-
-      return { ok: true, verb: 'navigate', intent, navigatedTo: viewId, commit: record };
+      return this.landLayoutNote(publication, viewId, scope, field, value, cause, as, intent, correlationId, agentCall);
     });
+  }
+
+  /** Land one judged layout note and fold it live — the half of {@link doLayoutNote} after its guards, shared with {@link doWindow}. */
+  private landLayoutNote(
+    publication: PublicationScope,
+    viewId: string,
+    scope: string,
+    field: string,
+    value: string,
+    cause: Cause,
+    as: Actor | undefined,
+    intent: DispatchResult['intent'],
+    correlationId: string | undefined,
+    agentCall?: AgentCallIdentity,
+  ): Extract<DispatchResult, { ok: true }> {
+    const stamped = stampCause(cause, 'navigate', as);
+    const { record } = publication.commit({
+      ...(agentCall !== undefined ? { agentCall } : {}),
+      id: this.nextId(),
+      parent: this._cursor, // R8 branch-on-act: a layout set from a past cursor branches too
+      ...(correlationId !== undefined ? { correlationId } : {}),
+      viewId,
+      actorMeta: LAYOUT_SOURCE_META, // constant per source — WHO acted lives in the cause
+      kind: 'point',
+      field,
+      value,
+      cause: stamped,
+    });
+    this.landed(record);
+    const current = this.activeLayouts.get(scope) ?? {};
+    this.activeLayouts.set(scope, Object.freeze({ ...current, [field]: value }));
+    this.noteFoldCommits(this.activeLayoutCommits, scope, [field], record.id); // R4
+
+    return { ok: true, verb: 'navigate', intent, navigatedTo: viewId, commit: record };
   }
 
   private async doAnalyze(
@@ -6783,6 +6874,8 @@ class InteractionSessionImpl implements InteractionSession {
         // the NOTES, projected verbatim off the view's encoding, the way the frame is: the host hands them to
         // the renderer on `RenderState.notes`, so a def's notes reach every host with no hand wiring (src/def/notes.ts)
         ...(view.encoding?.notes !== undefined ? { notes: view.encoding.notes } : {}),
+        // the WINDOW: the one layout fold, projected against the columns the view holds now (`./viewWindow.ts`); absent when none is set
+        ...windowOfView(this.activeLayouts.get(windowScope(view.viewId))?.[WINDOW_FIELD], this.windowContextOf(view.viewId, defaultFacets)),
       };
     });
     // ONE ENTRY PER ADDRESS, in map order (`./layers.ts` · `addressesOf`): each
@@ -6955,7 +7048,8 @@ class InteractionSessionImpl implements InteractionSession {
       effectiveEncodings,
       // LY-1: the layout fold (scope → prop → value), branch-scoped at the
       // cursor like `encodings` — cloned so a caller can never mutate the fold.
-      layouts: Object.fromEntries([...this.activeLayouts.entries()].map(([scope, props]) => [scope, { ...props }])),
+      // a view's window is served typed, on the view (`views[].window`), never also as its raw layout string
+      layouts: Object.fromEntries([...this.activeLayouts.entries()].filter(([scope]) => !scope.startsWith(windowScope(''))).map(([scope, props]) => [scope, { ...props }])),
       gaps: this.gapLedger.size,
       currentView: this._currentView,
       engines: this.runtime.engines,

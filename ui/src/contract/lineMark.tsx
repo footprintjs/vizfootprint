@@ -5,6 +5,7 @@ import { foldedDateOrder } from '../dateOrder/index.js';
 import type { MarkDraw } from './markDraw.js';
 import { lineData } from './lineData.js';
 import { sharedScaleOf } from './sharedChannel.js';
+import { windowProps } from './windowProps.js';
 
 export interface LineRendererOptions extends Pick<VizLineProps, 'colorOf' | 'dots' | 'legend' | 'selectSeries' | 'endLabels'>, WarningPlacementOption {
   /** The row field carrying a row's id, which a point and its series say on the `hover` verb and are drawn hovered by. Default `'id'`. */
@@ -73,6 +74,7 @@ export function lineMark(d: MarkDraw, options: LineRendererOptions, input?: Retu
       {...(d.scaleHue === undefined ? {} : { scaleHue: d.scaleHue })}
       onEmit={d.callbacks.emit}
       onReencodeRequest={d.callbacks.reencodeRequest}
+      {...windowProps(d)}
     />
   );
 }

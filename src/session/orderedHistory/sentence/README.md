@@ -5,6 +5,7 @@ One owner of the words for every act the ordered history records, below the Reac
 | File | Its one job |
 |---|---|
 | `commitWords.ts` | the words of one commit, as its chip in the commit log reads them (`commitWords`, `commitValueWords`, `analysisLaneWords`, `isSelfDescribingKind`) |
+| `windowWords.ts` | THE ONE OWNER of a window's words: an act says what it ASKED the view to show and that nothing is filtered (`windowWords`, with the views' labels when the caller holds them; `commitWords` says it for every window commit); a chart says what it draws (`windowShownWords`: never "zoomed in", says when no mark falls inside, what it could not draw and the view's `windowNote`); two bounds are never one number (`windowBoundWords`: d3-format's `precisionRound`, never fewer digits than the whole part or than a bound as written up to d3-format's default precision of 6, so `[3, 4.5]` is `3 – 4.5` and `[60.00012, 60.00019]` is not one number; a bound whose words do not read back to exactly its value carries `about`, so `[1.2345678, 100]` is `about 1.23457 – 100`), a date is said as written |
 | `actSentence.ts` | one act in one line, `who: what` (`actSentence`, `actWords`, `whoWords`), the steps of one request together (`groupedSentences`), and the reasons an act's part can be named as omitted (`OMISSION_REASONS`) |
 | `options.ts` | what a host may add to the words, one shape for every function here (`WordsOptions`: `labels`, `listed`, `meanings`), read as JSON |
 | `declared.ts` | the app's meaning of a selection act, said right after the act's words (`declaredAfterWords`), which selections keep what they name (`keepsPlainly`), and the lookup read from options as JSON (`readMeaningLookup`) |
@@ -49,6 +50,7 @@ One owner of the words for every act the ordered history records, below the Reac
 | path acts | `switched to path "main" at step s4`, `made path "try" at step s2`, `renamed path "try" to "kept"`, `archived path "old"`, `restored path "old"`, `moved path "main" back to step s2 and kept the rest as archived path "main-rest"` |
 | bookmark | `bookmarked "Big week"`, `renamed bookmark b1 to "Big week"`, `described bookmark "Big week"`, `forgot bookmark "Big week"` |
 | refusal | `was refused: seek (no-such-target) on s9` |
+| a view's window | `asked scatter to show x (price) from 60 to 80; nothing is filtered`, `asked scatter to show its whole range again; nothing is filtered`; with `labels: { scatter: 'Price × rating' }`, `asked "Price × rating" to show …`; a chart: `showing x 60 – 80; nothing is filtered; no mark falls inside this window` |
 
 ## Known limits
 

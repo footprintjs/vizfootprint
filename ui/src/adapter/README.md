@@ -528,6 +528,7 @@ A replay keeps each recorded source version. A table or resource with a 3.x `has
 | [commitVersions.ts](commitVersions.ts), [compareView.ts](compareView.ts), [stepNav.ts](stepNav.ts) | Which sources or resources moved, how two positions differ (a test's p in the library's one formatter, `formatPValue`), and the branch map's lanes. Which commit a step back or forward reaches is the library's rule (`vizfootprint/session` · `stepBackTarget` / `stepForwardTarget`), passed on here. |
 | [frame.ts](frame.ts), [layerRows.ts](layerRows.ts) | The requested frame and the rows a session serves for its layers. |
 | [linkedView.ts](linkedView.ts), [notJudged.ts](notJudged.ts), [proseRefs.ts](proseRefs.ts) | Where a selection reaches, which counts the record could not judge, and what the record says about a cited phrase. |
+| [viewWindow.ts](viewWindow.ts) | A view's window (`views[].window`, `views[].windowNote`), kept only as the session serves it, in the one view mapper both sources share; and a renderer's `navigate(viewState)` sent back as the whole window (`window` with `null` on each position channel the state leaves out). A malformed window is dropped, never repaired. |
 
 ## Shared x scales across separate line views
 

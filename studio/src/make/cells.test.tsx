@@ -205,6 +205,60 @@ describe('the cells, drawn', () => {
     expect([...cx].sort((a, b) => a - b)).toEqual(cx);
   });
 
+  it('a made line draws the window the session serves (an agent’s, say), and its reset records the whole range', async () => {
+    const csv = 'region,resnum,sales\nNorth,10,10\nNorth,9,20\nNorth,107,30\n';
+    const def = assembleDef(
+      salesDraft({
+        csv,
+        columns: [
+          { name: 'region', type: 'string', role: 'dimension' },
+          { name: 'resnum', type: 'number', role: 'dimension' },
+          { name: 'sales', type: 'number', role: 'measure' },
+        ],
+        absence: null,
+        views: [{ id: 'residues', label: 'Residues', chartKind: 'line', bindings: { x: 'resnum', y: 'sales' } }],
+      }),
+    );
+    const desk = mount(def);
+    expect((await desk.view.navigate('residues', { x: [8, 12] })).ok).toBe(true);
+    await waitFor(() => {
+      expect(document.querySelector('.vzf-window-words')!.textContent).toBe('showing x 8 – 12; nothing is filtered');
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Reset the window: show the whole range' }));
+    await waitFor(() => {
+      expect(document.querySelector('.vzf-window-words')).toBeNull();
+    });
+    expect(desk.view.getState().views.find((v) => v.viewId === 'residues')!.window).toBeUndefined();
+  });
+
+  it('in Present mode a made line still draws its window, and offers no reset: nothing may be authored', async () => {
+    const csv = 'region,resnum,sales\nNorth,10,10\nNorth,9,20\nNorth,107,30\n';
+    const def = assembleDef(
+      salesDraft({
+        csv,
+        columns: [
+          { name: 'region', type: 'string', role: 'dimension' },
+          { name: 'resnum', type: 'number', role: 'dimension' },
+          { name: 'sales', type: 'number', role: 'measure' },
+        ],
+        absence: null,
+        views: [{ id: 'residues', label: 'Residues', chartKind: 'line', bindings: { x: 'resnum', y: 'sales' } }],
+      }),
+    );
+    const desk = mount(def);
+    expect((await desk.view.navigate('residues', { x: [8, 12] })).ok).toBe(true);
+    await desk.view.bookmark('zoomed');
+    await waitFor(() => {
+      expect(document.querySelector('.vzf-window-words')).not.toBeNull();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Dashboard menu' }));
+    fireEvent.click(document.querySelector('[data-menu-item="present"]')!);
+    await waitFor(() => {
+      expect(document.querySelector('.vzf-window-words')!.textContent).toBe('showing x 8 – 12; nothing is filtered');
+      expect(screen.queryByRole('button', { name: 'Reset the window: show the whole range' })).toBeNull();
+    });
+  });
+
   it('the verbs a gesture is recorded under cover every emission kind there is', () => {
     expect(Object.keys(GESTURE_WORDS).sort()).toEqual(['cell', 'interval', 'match', 'neighbourhood', 'point']);
     expect(intentFor('the bar', { viewId: 'b', encoding: { kind: 'interval', field: 'x' }, rawValue: null } as never)).toBe('brush the bar');

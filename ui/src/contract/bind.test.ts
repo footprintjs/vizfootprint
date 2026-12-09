@@ -176,6 +176,32 @@ describe('bindRenderer', () => {
     expect(cbs.navigate).toHaveBeenCalledWith({ x: [0, 100] });
   });
 
+  it('a renderer declaring some channels records a window on them, and refuses one on a channel it does not name', () => {
+    const { renderer } = fakeRenderer({ capabilities: { ...CAPS, canPanZoom: { x: true } } });
+    const cbs = callbacks();
+    const gaps: ContractGap[] = [];
+    const res = bindRenderer(renderer, document.createElement('div'), { viewId: 'line', callbacks: cbs, onGap: (g) => gaps.push(g) });
+    if (!res.ok) throw new Error('bind failed');
+    expect(res.view.navigate({ x: [0, 1] }).ok).toBe(true);
+    expect(res.view.navigate({}).ok).toBe(true); // the whole range again names no channel
+    const refused = res.view.navigate({ x: [0, 1], y: [2, 3] });
+    expect(!refused.ok && refused.gap).toEqual(expect.objectContaining({
+      code: 'navigate-unsupported',
+      detail: 'view "line" can draw a window on x only — a window on y was not recorded',
+      target: 'line',
+    }));
+    expect(cbs.navigate).toHaveBeenCalledTimes(2);
+    expect(cbs.navigate).toHaveBeenNthCalledWith(1, { x: [0, 1] });
+    expect(cbs.navigate).toHaveBeenLastCalledWith({});
+    expect(gaps).toHaveLength(1);
+    // a renderer naming no channel true is a renderer that cannot pan or zoom
+    const none = fakeRenderer({ capabilities: { ...CAPS, canPanZoom: { x: false } } });
+    const bound = bindRenderer(none.renderer, document.createElement('div'), { viewId: 'v', callbacks: callbacks() });
+    if (!bound.ok) throw new Error('bind failed');
+    const out = bound.view.navigate({ x: [0, 1] });
+    expect(!out.ok && out.gap.detail).toBe('view "v" declares canPanZoom: false — the navigate request was not recorded');
+  });
+
   it('host-driven navigate on a NON-capable view files navigate-unsupported and records nothing', () => {
     const { renderer } = fakeRenderer(); // canPanZoom: false
     const cbs = callbacks();
