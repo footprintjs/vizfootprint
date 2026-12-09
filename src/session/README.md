@@ -162,12 +162,15 @@ Not covered — these say a view or a column does not exist and carry no
   sort), and definition and analysis errors (`buildDashboard`, a bring-over,
   a formula, a table's absence law).
 
-**A filter's range is read once and judged by the one rule for two ends.** The door copies the caller's
-`range` into plain data first (`../data/rangeEnd.ts` · `copyRange`: no getter runs, a trap that throws is a
-refusal), and every later step, the record included, reads the copy. After the column's own checks it asks the
-rule (`rangeIssue`): finite numbers or documented ISO moments, one kind, the low end not above the high end. A
+**A filter's range and a cell's two sides are read once and judged by the rule for a new act.** The door
+copies the caller's `range` (`../data/rangeEnd.ts` · `copyRange`) or cell `values` (`copyCellValues`) into
+plain data first: no getter runs, a trap that throws or a revoked Proxy is a refusal, and every later step, the
+record included, reads the copy. After the column's own checks it asks the rule for a NEW act
+(`newRangeIssue`): finite numbers or documented ISO moments, one kind, the low end not above the high end. A
 refusal is `guard-failed` with the sentence (`filter on "when": the low end of the range (5) is above the high
-end of the range (2) — …`); the log and the revision do not move.
+end of the range (2) — …`); the log and the revision do not move. A STORED range is never asked that rule:
+`replay` and a checkpoint's restore read it as it was written (`readStoredRange`), so a session saved by an
+earlier version reopens; only a malformed clause is refused, and restore's error carries its sentence.
 
 ### 2. THE APPLY PHASE MAY NOT FAIL PARTWAY
 
