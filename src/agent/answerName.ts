@@ -47,8 +47,11 @@ export { earlierAnswerName, isEarlierAnswerName } from '../earlier/index.js';
 /** The prefix a name carries, so a reader can tell it from a position (`o-…`, `r-…`). */
 export const ANSWER_NAME_PREFIX = 'a-';
 
-/** Top-level keys that describe one delivery of an answer: its narrowing, and the coverage a budgeted port stamps. */
-export const DELIVERY_KEYS: ReadonlySet<string> = new Set(['since', 'omitted', 'overviewCoverage']);
+/**
+ * Top-level keys that describe one delivery of an answer: its narrowing, the coverage a budgeted port stamps, and
+ * where the person's pointer was when it was made (`./attention/README.md`), which a port never keeps in a base.
+ */
+export const DELIVERY_KEYS: ReadonlySet<string> = new Set(['since', 'omitted', 'overviewCoverage', 'attention']);
 
 /** Keys of `basis` that describe one delivery: the position a port with a read grant issues, which the base it keeps does not carry. */
 export const BASIS_DELIVERY_KEYS: ReadonlySet<string> = new Set(['readPosition']);

@@ -8,6 +8,7 @@
  */
 export { createDashboardHover, useDashboardHover, useDashboardPin } from './dashboardHover.js';
 export type { DashboardHover, HoverPin } from './dashboardHover.js';
+export { attentionOf } from './attention.js';
 export { useSavedRows, usePhraseLinking, savedRowsWhen } from './savedRows.js';
 export type { PhraseLinking, SavedRowsSource } from './savedRows.js';
 export { phraseRows, drawnWords, filteredWords, partlyWords, pointedWords } from './phraseRows.js';
