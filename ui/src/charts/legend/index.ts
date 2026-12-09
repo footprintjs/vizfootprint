@@ -1,4 +1,4 @@
-// the one door the charts import for the library's one legend (see README.md)
+// the one door the charts import for the legend drawn inside a chart's SVG (see README.md)
 export { LegendBand } from './LegendBand.js';
 export type { LegendAction, LegendItem } from './LegendBand.js';
 export { LEGEND_ROW, entryBox, layoutLegend } from './layout.js';

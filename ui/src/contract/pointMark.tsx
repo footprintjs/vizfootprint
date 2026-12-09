@@ -6,6 +6,7 @@ import type { MarkDraw } from './markDraw.js';
 import type { EmissionKind } from './types.js';
 import { perRows } from './rowData.js';
 import { cellOf, num } from './rowValues.js';
+import { slotName } from '../primitives/slotValues.js';
 
 export interface ScatterRendererOptions extends Pick<VizScatterProps, 'brushAxis' | 'legend' | 'legendLimit' | 'selectGroups'>, WarningPlacementOption {
   /** Source field containing the optional visible and accessible point name. */
@@ -39,7 +40,8 @@ export function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Ele
     id: String(cellOf(r, idField) ?? i),
     x: num(cellOf(r, x)),
     y: num(cellOf(r, y)),
-    category: color !== undefined ? String(cellOf(r, color)) : undefined,
+    // a group is named as a bar names its slot (`slotName`): a missing cell is the group "null" or "undefined"
+    category: color !== undefined ? slotName(cellOf(r, color)) : undefined,
     // the colour cell as the row holds it: what a legend press lands (`VizScatter` · `categoryValue`)
     ...(color === undefined ? {} : { categoryValue: cellOf(r, color) }),
     row: r,

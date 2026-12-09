@@ -245,7 +245,16 @@ function plainView(state: RenderState, handshake: HostHandshake, adapter: LayerA
 
 export type { ScatterRendererOptions } from './pointMark.js';
 
-/** Interval brush on the configured axis · dims under the non-self clauses · axis re-encode requests · a legend that counts each colour group, pressed to select one where `selectGroups` asks. */
+/**
+ * Interval brush on the configured axis · dims under the non-self clauses · axis re-encode requests · a legend
+ * that counts each colour group, pressed to select one where `selectGroups` asks.
+ *
+ * `point` IS DECLARED FOR THE MOUNT, NOT FOR A STATE (law 13, the line's precedent below): the hello is fixed
+ * at mount, before any state, and the handshake carries no encodings, so the mount cannot know whether a
+ * colour field will be bound. With `selectGroups` it declares the `point` a state with a bound `color`
+ * delivers (a re-encode may bind one later); a state with none draws no legend and lands no `point`, and
+ * `runConformance`'s `stateKinds` is where a plan says so.
+ */
 export function scatterRenderer(options: ScatterRendererOptions = {}): Renderer {
   return reactRenderer({
     capabilities: {

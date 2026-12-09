@@ -23,8 +23,8 @@
  * discipline) + `useBrightPredicate`/`dimClass` (self-excluded dim-not-hide) +
  * `AxisLabel`/`useReencodePicker` (the re-encode seam).
  *
- * COLOURED BY A GROUP, IT DRAWS THE LIBRARY'S ONE LEGEND (`./legend`) above its
- * plot: each group, its count of the points drawn, and `n of m` under a
+ * COLOURED BY A GROUP, IT DRAWS THE LEGEND BAND (`./legend`) above its
+ * plot: each group, its count of the points painted, and `n of m` under a
  * selection made elsewhere; with `selectGroups` an entry's press lands the act a
  * press on that category's bar lands, and the locate port finds the entry.
  *
@@ -68,7 +68,7 @@ import { circleBox, circleHolds, findMark, namesRow, topmostAt, usePlotLocator }
 import { LEGEND_ROW, LegendBand, countGroups, entryBox, entryName, entryRoom, entryText, layoutLegend, legendLimit, moreName, moreWords, sharedColours, type LegendItem } from './legend/index.js';
 import { forField } from './lineSelection/selection.js';
 import { clickEmission } from '../primitives/pointSelect.js';
-import { slotPress } from '../primitives/slotValues.js';
+import { slotName, slotPress } from '../primitives/slotValues.js';
 import { announce } from '../primitives/announce.js';
 import type { LocatePort } from '../contract/locate.js';
 
@@ -226,6 +226,8 @@ export interface VizScatterProps {
 
 /** The slices a chart is drawn in when it is told nothing else. */
 const DEFAULT_SLICES = evenSlices();
+/** What a scatter's legend counts its groups in: one point, two points (`../share` · `countWords`). */
+const POINTS = { one: 'point', many: 'points' } as const;
 
 /**
  * THE MARGIN BOX this chart draws inside — and its ONE owner. EXPORTED so a
@@ -288,7 +290,11 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   const curved = xKind === 'log' || yKind === 'log';
   // EVERYTHING BELOW THAT WALKS THE DATA IS KEPT PER DATA (`useMemo`): a hover or a selection change
   // re-renders this chart, and a walk of a million points on each would be the redraw the layers exist to avoid.
-  const drawable = useMemo(() => (curved ? data.filter((d) => placeable(xKind, d.x) && placeable(yKind, d.y)) : data), [data, curved, xKind, yKind]);
+  // WHAT THIS CHART PAINTS: a point each of whose coordinates its axis can place (`placeable`, the one rule).
+  // Under a logarithm the rest leave `drawable`; on a linear axis a non-finite coordinate stays in it and paints
+  // nothing, so whatever counts what is drawn (the legend) asks this same rule rather than a second check.
+  const paints = useCallback((d: ScatterDatum): boolean => placeable(xKind, d.x) && placeable(yKind, d.y), [xKind, yKind]);
+  const drawable = useMemo(() => (curved ? data.filter(paints) : data), [data, curved, paints]);
   const excluded = data.length - drawable.length;
   // the frame's domain when a frame gave one, this chart's own extent otherwise (../primitives/scales.ts)
   // the chart's own room at each end is a SHARE of the data's span (`roomyExtent`), which a LOGARITHMIC
@@ -328,22 +334,28 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   const { excluded: unheld, zero, outside, draw: stopped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notes);
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`)
   const room = noteRoom(groups);
-  // THE LEGEND (`./legend`, the library's one legend): each colour group, its points, and under a selection made
-  // elsewhere the part of them it keeps. Counted off the points this chart DRAWS (`drawable`), once per data and
+  // THE LEGEND (`./legend`, the band the line's key is drawn with too): each colour group, its points, and under a selection made
+  // elsewhere the part of them it keeps. Counted off the points this chart PAINTS (`paints`), once per data and
   // selection: a point with no source row cannot be judged, so its group's part is not known (`? of m`).
   const colorField = encoding['color'] ?? props.colorField;
   const limit = legendLimit(props.legendLimit);
   // a part is said only while a selection made ELSEWHERE reaches this chart: its own clause dims nothing
   const live = useMemo(() => selectedElsewhere(selection), [selection]);
-  // each point's group, read ONCE per data: the colours, the counts and the press all read this list
-  const groupOf = useMemo(() => drawable.map((d) => d.category), [drawable]);
+  // each point's group, read ONCE per data: the colours, the counts and the press all read this list. Where any
+  // point has a group, a point with none is in a group of its own, named as a bar names a missing cell
+  // (`slotName`: "undefined", "null"), coloured, counted and pressed as one
+  const groupOf = useMemo((): readonly (string | undefined)[] => {
+    const read = drawable.map((d) => d.category);
+    return read.every((group) => group === undefined) ? read : read.map((group, at) => group ?? slotName(drawable[at]!.categoryValue));
+  }, [drawable]);
   const counts = useMemo(() => countGroups(
     groupOf.flatMap((group, at) => {
-      if (group === undefined) return [];
-      const row = drawable[at]!.row;
+      const d = drawable[at]!;
+      if (group === undefined || !paints(d)) return [];
+      const row = d.row;
       return [{ group, kept: !live || keep === null || row === undefined ? undefined : keep(row) }];
     }),
-    live, limit), [groupOf, drawable, keep, live, limit]);
+    live, limit), [groupOf, drawable, paints, keep, live, limit]);
   const legendOn = counts.groups.length > 0 && (props.legend ?? ((props.axes ?? true) === true && counts.groups.length >= 2));
   // a group's swatch is the fill its points wear (`fillOf` below asks the same `colorOf`), the scale's ink when unsplit
   const inkOf = (group: string): string => (colorOf ? colorOf(group) : props.scaleHue ?? 'var(--vzf-brand)');
@@ -510,7 +522,9 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     const d = drawable[mark]!;
     const hovered = look.hover ?? markHover(undefined, d.rowIds);
     const said = hoverWords(hovered);
-    const title = `${d.id}${d.category ? ' · ' + d.category : ''} · ${xLabel} ${d.x} · ${yLabel} ${d.y}${said === undefined ? '' : ' · ' + said}`;
+    // its own group, or the name a missing one is given (`groupOf`): the fill and the words its legend entry has
+    const group = d.category ?? groupOf[mark];
+    const title = `${d.id}${group ? ' · ' + group : ''} · ${xLabel} ${d.x} · ${yLabel} ${d.y}${said === undefined ? '' : ' · ' + said}`;
     const text = names?.[mark];
     const name = text === undefined ? undefined : text + ' · ' + title;
     return (
@@ -524,13 +538,13 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         cx={sx(d.x)}
         cy={sy(d.y)}
         r={DOT_RADIUS}
-        fill={fillOf ? fillOf.get(d.category) : markInk}
+        fill={fillOf ? fillOf.get(group) : markInk}
       >
         <title>{name ?? title}</title>
       </circle>
     );
     };
-  }, [drawable, names, fillOf, markInk, xLabel, yLabel, xKind, yKind, xlo, xhi, ylo, yhi, left, right, top, bottom, voiced]);
+  }, [drawable, groupOf, names, fillOf, markInk, xLabel, yLabel, xKind, yKind, xlo, xhi, ylo, yhi, left, right, top, bottom, voiced]);
   // the captions of the named points, placed where they fit: bright points first, so the selection decides them
   const labels = useMemo(() => {
     if (labelField === undefined) return undefined;
@@ -569,10 +583,10 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
       const member = inSet(g.group, ownSet);
       const said = { key: `group ${g.group}`, text: entryText(g.group, g.share, g.total), ink: inkOf(g.group) };
       return press
-        ? { ...said, action: { label: entryName(g, 'points', true, member && ownSet.exclude), pressed: member && !ownSet.exclude, activate: () => pickGroup(g.group) } }
-        : { ...said, name: entryName(g, 'points', false) };
+        ? { ...said, action: { label: entryName(g, POINTS, true, member && ownSet.exclude), pressed: member && !ownSet.exclude, activate: () => pickGroup(g.group) } }
+        : { ...said, name: entryName(g, POINTS, false) };
     }),
-    ...(counts.more === undefined ? [] : [{ key: 'more', text: entryText(moreName(counts.more), counts.more.share, counts.more.total), name: moreWords(counts.more, 'points') }]),
+    ...(counts.more === undefined ? [] : [{ key: 'more', text: entryText(moreName(counts.more), counts.more.share, counts.more.total), name: moreWords(counts.more, POINTS) }]),
   ];
   const legendTitle = colorField === undefined ? 'groups' : `groups by ${axisTitleOf(colorField, columns, undefined, props.fieldLabels).text}`;
   const entryAt = new Map(counts.shown.map((g, i) => [g.group, i]));
@@ -590,14 +604,14 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
       return namesRow(drawn[topmostAt(drawn, at, (d, p) => circleHolds(x(d.x), y(d.y), DOT_RADIUS, p))]?.rowIds, (name as { readonly id: string }).id);
     },
     // a group is where a press on its legend entry acts: an entry that takes a press, and only that (a group cut
-    // into "and N more" has none; a group whose points are all left out of the picture is not counted, so not drawn)
+    // into "and N more" has none; a group none of whose points is painted is not counted, so not drawn)
     ...(legendOn && press ? { legend: {
       field: colorField!,
       drawing: { left: 0, top: 0, right: width, bottom: height },
       entry: (category: string) => {
         const at = entryAt.get(category);
         if (at !== undefined) return entryBox(legendLayout.items[at]!, pad.l, legendTop);
-        return counts.groups.some((g) => g.group === category) || data.some((d) => d.category === category) ? { missing: 'not-drawn' as const } : { missing: 'no-mark' as const };
+        return groupOf.includes(category) || data.some((d) => d.category === category) ? { missing: 'not-drawn' as const } : { missing: 'no-mark' as const };
       },
     } } : {}),
   }));

@@ -8,7 +8,7 @@ import { shareLabels, unknownInName } from './words.js';
 
 export { countText, namedField, sentCount, shareOf, sharesOf } from './rule.js';
 export type { MarkInput, Share, Shares } from './rule.js';
-export { countWords, shareLabel, shareLabels, shareTip, totalText, unknownInName } from './words.js';
+export { countWords, shareLabel, shareLabels, shareTip, totalText, unknownInName, type CountNoun } from './words.js';
 export { ShareMark, shareCover, partHeight, CONTEXT_OPACITY, SHARE_INK } from './ShareMark.js';
 export { hatchPath, HATCH_GAP } from './hatch.js';
 export type { ShareMarkProps } from './ShareMark.js';

@@ -1,7 +1,8 @@
 /**
- * THE LIBRARY'S ONE LEGEND, drawn inside a chart's own SVG: a row of entries,
- * each a swatch and its words, laid out by `./layout.ts`. The line draws its
- * series with it and the scatter its colour groups.
+ * THE LEGEND BAND drawn inside a chart's own SVG: a row of entries, each a
+ * swatch and its words, laid out by `./layout.ts`. The line draws its series
+ * with it and the scatter its colour groups (the grouped bar's key shares only
+ * the layout; a frame's keys are their own HTML list — see README.md).
  *
  * An entry that carries an action is a toggle button (`aria-pressed`) for the
  * act a press on that group's mark makes. The pressable entries are ONE stop
@@ -10,6 +11,9 @@
  * and End go to the ends, Enter and Space press. A legend with no action and
  * no accessible names is hidden from assistive technology (the line's key: its
  * marks already say their series); one whose entries carry names is a list.
+ * In a toolbar an entry with a name and no action (the scatter's "and N more")
+ * is a named image, not a button: it is said with its words and counts, and it
+ * takes no stop in the tab order.
  */
 import type { KeyboardEvent } from 'react';
 import { keyActivates } from '../../primitives/pointSelect.js';
@@ -31,7 +35,7 @@ export interface LegendItem {
   readonly text: string;
   /** The swatch's fill; absent = no swatch (the last entry that stands for the groups past the bound). */
   readonly ink?: string;
-  /** The accessible name of an entry with no action; absent = the entry says nothing beyond its words. */
+  /** The accessible name of an entry with no action (a list item, or a named image inside a toolbar); absent = the entry says nothing beyond its words. */
   readonly name?: string;
   readonly action?: LegendAction;
 }
@@ -74,7 +78,8 @@ export function LegendBand({ items, layout, left, top, className, label, notes =
               'aria-label': pick.label, 'aria-pressed': pick.pressed, onClick: pick.activate,
               onKeyDown: (event: KeyboardEvent<SVGGElement>) => (roving.onKeyDown(event) ? undefined : keys(event)),
             } : {})}
-            {...(pick === undefined && listed ? { role: 'listitem', 'aria-label': item.name ?? item.text } : {})}>
+            {...(pick === undefined && listed ? { role: 'listitem', 'aria-label': item.name ?? item.text } : {})}
+            {...(pick === undefined && role === 'toolbar' && item.name !== undefined ? { role: 'img', 'aria-label': item.name } : {})}>
             {pick && <rect className="vzf-key-hit" x={-2} y={-2} width={hit.right - hit.left} height={hit.bottom - hit.top} rx={2} fill="transparent" />}
             {item.ink !== undefined && <rect width={8} height={8} rx={2} fill={item.ink} />}
             <text className="vzf-tick" x={12} y={7.5}>{item.text}</text>
@@ -82,7 +87,8 @@ export function LegendBand({ items, layout, left, top, className, label, notes =
         );
       })}
       {notes.map((note, i) => (
-        <text key={note} className="vzf-tick vzf-legend-note" x={left} y={top + (rows + i) * LEGEND_ROW + 7.5}>{note}</text>
+        // two notes may read alike; their place is their identity
+        <text key={`note ${String(i)}`} className="vzf-tick vzf-legend-note" x={left} y={top + (rows + i) * LEGEND_ROW + 7.5}>{note}</text>
       ))}
     </g>
   );

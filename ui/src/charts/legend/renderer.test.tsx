@@ -9,9 +9,11 @@
  * | `legend: false`              | —                                       | none                           | —                |
  * | `legendLimit: 2`             | —                                       | one entry and "and N more"     | —                |
  * | a point layer of a frame     | its brush kind                          | none: it would move the plot   | —                |
+ * | a row whose colour cell is null | —                                    | its own entry, "null"          | the name, as the bar's |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, within } from '@testing-library/react';
+import { VizBar } from '../VizBar.js';
 import { emptySelection } from '../../contract/selection.js';
 import { layeredRenderer, scatterRenderer } from '../../contract/renderers.js';
 import { RENDERER_PROTOCOL_VERSION, type RenderRow, type RendererCallbacks, type ScatterRendererOptions } from '../../contract/index.js';
@@ -56,6 +58,23 @@ describe('scatterRenderer', () => {
     expect(emit.mock.calls).toEqual([[{ rawValue: 7, encoding: { kind: 'point', field: 'team' } }]]);
     // two colours of their own: nothing is said about a shared one
     expect(legend()!.querySelector('.vzf-legend-note')).toBeNull();
+  });
+
+  it('a row with no colour is a group of its own, named, counted and pressed as the bar names and presses a missing cell', () => {
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    const emit = vi.fn();
+    const mounted = scatterRenderer({ selectGroups: true }).mount(root, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'v', callbacks: callbacks(emit) });
+    mounted.update({ ...state({ x: 'price', y: 'weight', color: 'team' }), rows: [...ROWS, { id: 'd', price: 4, weight: 4, team: null }, { id: 'e', price: 5, weight: 2, team: null }] });
+    const legend = root.querySelector('.vzf-scatter-legend') as HTMLElement;
+    expect([...legend.querySelectorAll(':scope > g text')].map((t) => t.textContent)).toEqual(['7 · 2', '8 · 1', 'null · 2']);
+    fireEvent.click(within(legend).getByRole('button', { name: 'select null (2 points)' }));
+    // the bar drawn for the same cell lands the same value
+    const barEmit = vi.fn();
+    const bar = render(<VizBar viewId="b" field="team" data={[{ category: 'null', cell: null, count: 2 }, { category: '7', cell: 7, count: 2 }]} onEmit={barEmit} />);
+    fireEvent.click(within(bar.container).getByRole('button', { name: /^select null / }));
+    expect(emit.mock.calls).toEqual(barEmit.mock.calls);
+    expect(emit.mock.calls).toEqual([[{ rawValue: 'null', encoding: { kind: 'point', field: 'team' } }]]);
   });
 
   it('legend: false draws none; legendLimit cuts the groups', () => {

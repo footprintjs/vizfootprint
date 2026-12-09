@@ -21,14 +21,24 @@ export function shareLabel(share: Exclude<Share, { state: 'none' }>): string {
   return `${share.state === 'known' ? partText(share) : '?'} of ${totalText(share.total)}`;
 }
 
+/** A unit word that agrees with its count: the singular for a total of exactly one, the plural otherwise. */
+export interface CountNoun {
+  readonly one: string;
+  readonly many: string;
+}
+
 /**
  * A mark's count for its accessible name and its tooltip. With no share it is
  * the total as the chart has always written it (`3`, `2 rows`); with one,
  * `1 of 3 highlighted` or `3, highlighted part not known`. `noun` is the
- * chart's own unit word, when it has one (`1 of 2 rows highlighted`).
+ * chart's own unit word, when it has one (`1 of 2 rows highlighted`): a word
+ * is said as given, a {@link CountNoun} agrees with the total (`1 point`,
+ * `0 of 1 point highlighted`, `2 points`).
  */
-export function countWords(share: Share, total: unknown, noun?: string): string {
-  const unit = noun === undefined ? '' : ` ${noun}`;
+export function countWords(share: Share, total: unknown, noun?: string | CountNoun): string {
+  const whole = share.state === 'none' ? total : share.total;
+  const word = noun === undefined || typeof noun === 'string' ? noun : whole === 1 ? noun.one : noun.many;
+  const unit = word === undefined ? '' : ` ${word}`;
   if (share.state === 'none') return `${totalText(total)}${unit}`;
   if (share.state === 'known') return `${shareLabel(share)}${unit} highlighted`;
   return `${totalText(share.total)}${unit}, highlighted part not known`;

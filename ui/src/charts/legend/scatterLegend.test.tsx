@@ -11,6 +11,9 @@
  * | groups sharing a colour                      | a sentence under the entries and in the name | —                          |
  * | `selectGroups` + `onEmit` + a colour field   | a toolbar, one tab stop, arrows inside    | the bar's point; again clears |
  * | a typed colour cell / one name for 7 and "7" | —                                         | the cell / nothing, said      |
+ * | a point no axis can place (NaN, ±Infinity)   | not counted: it is not painted            | —                             |
+ * | a point with no group, beside grouped ones   | its own entry, "undefined" (`slotName`)   | lands the name, as a bar does |
+ * | two colours each standing for cut groups only| two different sentences, no key warning   | —                             |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
@@ -58,7 +61,7 @@ describe('the legend counts each group of the points it draws', () => {
     const legend = chart.legend()!;
     expect(legend.getAttribute('role')).toBe('list');
     expect(legend.getAttribute('aria-label')).toBe('groups by team');
-    expect([...legend.querySelectorAll('[role="listitem"]')].map((e) => e.getAttribute('aria-label'))).toEqual(['East (3 points)', 'West (2 points)', 'North (1 points)']);
+    expect([...legend.querySelectorAll('[role="listitem"]')].map((e) => e.getAttribute('aria-label'))).toEqual(['East (3 points)', 'West (2 points)', 'North (1 point)']);
     // each swatch is the fill the group's points wear
     const fills = [...legend.querySelectorAll(':scope > g > rect')].map((r) => r.getAttribute('fill'));
     expect(fills).toEqual(['#a11', '#1a1', '#11a']);
@@ -95,6 +98,25 @@ describe('the legend counts each group of the points it draws', () => {
     expect(show({ data, domain: { transform: { x: 'log' } } }).texts()).toEqual(['West · 2', 'East · 2', 'North · 1']);
   });
 
+  it('counts only the points it paints: a coordinate a linear axis cannot place (NaN, ±Infinity) is not counted', () => {
+    const data = points(TEAMS).map((d, i) => ({ ...d, x: [NaN, d.x, Infinity, d.x, d.x, d.x][i]!, y: [d.y, -Infinity, d.y, d.y, d.y, d.y][i]! }));
+    const chart = show({ data });
+    expect(chart.texts()).toEqual(['North · 1', 'East · 1', 'West · 1']);
+    expect(chart.view.container.querySelectorAll('circle.vzf-dot')).toHaveLength(6);
+  });
+
+  it('a point with no group, beside grouped ones, is a group of its own, named as a bar names a missing cell', () => {
+    const colorOf = (t: string | undefined): string => (t === 'East' ? '#a11' : t === 'undefined' ? '#777' : '#1a1');
+    const data = points(TEAMS).map((d, i) => (i === 1 || i === 4 ? (({ category: _c, ...rest }) => rest)(d) : d));
+    const chart = show({ data, colorOf });
+    expect(chart.texts()).toEqual(['East · 2', 'undefined · 2', 'North · 1', 'West · 1']);
+    // its swatch is the fill its points wear
+    const legend = chart.legend()!;
+    expect([...legend.querySelectorAll(':scope > g > rect')].map((r) => r.getAttribute('fill'))).toEqual(['#a11', '#777', '#1a1', '#1a1']);
+    expect(chart.view.container.querySelectorAll('circle.vzf-dot')[1]!.getAttribute('fill')).toBe('#777');
+    expect(chart.view.container.querySelectorAll('circle.vzf-dot title')[1]!.textContent).toContain('p1 · undefined ·');
+  });
+
   it('names its band with the column\'s declared label', () => {
     const chart = show({ data: points(TEAMS), fieldLabels: [{ field: 'team', label: 'Team', unit: 'name' }] });
     expect(chart.legend()!.getAttribute('aria-label')).toBe('groups by Team (name)');
@@ -118,15 +140,18 @@ describe('under a selection made elsewhere: n of m, as the bar\'s highlighted pa
     const names = ['a', 'b', 'c', 'd'];
     for (let seed = 1; seed <= 60; seed++) {
       const next = generator(seed);
-      const rows = Array.from({ length: 1 + Math.floor(next() * 20) }, (_, i) => ({ team: names[Math.floor(next() * names.length)]!, x: Math.floor(next() * 10), i }));
+      // one point in five has a coordinate no axis can place: NaN or an infinity, on x or on y
+      const odd = [NaN, Infinity, -Infinity];
+      const rows = Array.from({ length: 1 + Math.floor(next() * 20) }, (_, i) => ({ team: names[Math.floor(next() * names.length)]!, x: Math.floor(next() * 10), i, bad: next() < 0.2 ? (next() < 0.5 ? 'x' : 'y') : undefined, odd: odd[Math.floor(next() * odd.length)]! }));
       const lo = Math.floor(next() * 10);
       const hi = lo + Math.floor(next() * 5);
-      const data: ScatterDatum[] = rows.map((r) => ({ id: `r${String(r.i)}`, x: r.x, y: r.i, category: r.team, row: r }));
+      const data: ScatterDatum[] = rows.map((r) => ({ id: `r${String(r.i)}`, x: r.bad === 'x' ? r.odd : r.x, y: r.bad === 'y' ? r.odd : r.i, category: r.team, row: r }));
       const chart = show({ data, selection: others(lo, hi), legend: true });
-      // by hand: the groups in first-seen order; a row is kept when its x lies in [lo, hi]
-      const order = [...new Set(rows.map((r) => r.team))];
+      // by hand: the painted rows' groups in first-seen order; a row is kept when its x lies in [lo, hi]
+      const painted = rows.filter((r) => r.bad === undefined);
+      const order = [...new Set(painted.map((r) => r.team))];
       const expected = order.map((team) => {
-        const of = rows.filter((r) => r.team === team);
+        const of = painted.filter((r) => r.team === team);
         return `${team} · ${String(of.filter((r) => r.x >= lo && r.x <= hi).length)} of ${String(of.length)}`;
       });
       expect(chart.texts(), `seed ${String(seed)}, [${String(lo)}, ${String(hi)}]`).toEqual(expected);
@@ -176,6 +201,15 @@ describe('many groups are cut at the bound, Vega\'s way', () => {
 });
 
 describe('a colour two groups share is said', () => {
+  it('two colours, each standing for groups cut into the last entry, are two sentences with two keys', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const colorOf = (t: string | undefined): string => ({ a: '#1', b: '#2', c: '#2', d: '#3', e: '#3' })[t!]!;
+    const chart = show({ data: points(['a', 'b', 'c', 'd', 'e']), legendLimit: 2, colorOf });
+    expect([...chart.legend()!.querySelectorAll('.vzf-legend-note')].map((n) => n.textContent)).toEqual(['b and 1 more share one colour', 'd and 1 more share one colour']);
+    expect(errors.mock.calls.filter((call) => String(call[0]).includes('same key'))).toEqual([]);
+    errors.mockRestore();
+  });
+
   it('with no colours given every group wears the scale\'s ink, and the legend says so, under its entries and in the chart\'s name', () => {
     const chart = show({ data: points(TEAMS) });
     const note = chart.legend()!.querySelector('.vzf-legend-note')!;
@@ -263,6 +297,8 @@ describe('the keyboard: one tab stop for the legend, arrows inside (the toolbar\
     expect(buttons.map((b) => b.getAttribute('aria-label')!.split(' (')[0])).toEqual(['select East', 'select West', 'select North']);
     expect(buttons.map((b) => b.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
     expect(chart.legend()!.querySelectorAll(':scope > g')[3]!.hasAttribute('tabindex')).toBe(false);
+    // …and it is said, with its words and counts, though it is no button
+    expect(within(chart.legend() as HTMLElement).getByRole('img').getAttribute('aria-label')).toBe('and 2 more groups (2 points)');
     buttons[0]!.focus();
     fireEvent.keyDown(buttons[0]!, { key: 'ArrowRight' });
     expect(document.activeElement).toBe(buttons[1]);

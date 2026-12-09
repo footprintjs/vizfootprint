@@ -70,6 +70,17 @@ describe('the words of one mark', () => {
     for (const share of [known(1, 3), unknown(3)]) expect(countWords(share, 3, 'rows')).not.toContain('selected');
   });
 
+  it('a unit word given as a pair agrees with the total: one point, two points; a single word is said as given', () => {
+    const points = { one: 'point', many: 'points' } as const;
+    expect(countWords(none, 1, points)).toBe('1 point');
+    expect(countWords(none, 0, points)).toBe('0 points');
+    expect(countWords(none, 2, points)).toBe('2 points');
+    expect(countWords(known(0, 1), 1, points)).toBe('0 of 1 point highlighted');
+    expect(countWords(known(1, 2), 2, points)).toBe('1 of 2 points highlighted');
+    expect(countWords(unknown(1), 1, points)).toBe('1 point, highlighted part not known');
+    expect(countWords(none, 1, 'rows')).toBe('1 rows');
+  });
+
   it('with no share the total is written exactly as the chart held it, float tail and all — the ordinary chart is not this folder’s to reword', () => {
     expect(countWords(none, 0.1 + 0.2)).toBe('0.30000000000000004');
   });

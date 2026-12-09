@@ -6,7 +6,7 @@ A split line can share a frame when its layer supplies `legend: false` or an exp
 
 A key can also show an outline's dash (`seriesKey: { names, colorOf, dashOf }`): each entry is then a short stroke in its colour and dash instead of a square, as an overlaid histogram's groups are drawn (`../groups`).
 
-`series.ts` selects entries and resolves the mark colour. The standalone SVG key is the library's one legend ([`../legend`](../legend/README.md)): `layout.ts` there lays it out and `LegendBand.tsx` draws it. `frameKey.ts` picks names from the layer’s normalized line data and `FrameKeys.tsx` renders the layer lists.
+`series.ts` selects entries and resolves the mark colour. The standalone SVG key is the legend band the scatter draws too ([`../legend`](../legend/README.md)): `layout.ts` there lays it out and `LegendBand.tsx` draws it. `FrameKeys` does not use that band: it is an HTML list of its own. `frameKey.ts` picks names from the layer’s normalized line data and `FrameKeys.tsx` renders the layer lists.
 
 With `selectSeries` enabled, a displayed legend entry with one typed value is a
 button for the same series action as its plotted mark. The legend owns the

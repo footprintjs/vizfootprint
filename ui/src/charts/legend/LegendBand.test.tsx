@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * THE ONE LEGEND, by itself and under the line: hidden when it says nothing its
+ * THE LEGEND BAND, by itself and under the line: hidden when it says nothing its
  * marks do not, a list when its entries carry names, a toolbar of toggle buttons
  * (one tab stop) when they carry a press; sentences on their own rows under it.
  */
@@ -40,6 +40,28 @@ describe('the band', () => {
       ['one', 20 + rows * LEGEND_ROW + 7.5], ['two', 20 + (rows + 1) * LEGEND_ROW + 7.5],
     ]);
     expect(band([], ['alone']).g.querySelector('.vzf-legend-note')!.getAttribute('y')).toBe(String(20 + 7.5));
+  });
+
+  it('two sentences that read alike are two rows, each with a key of its own', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { g } = band([{ key: 'a', text: 'a', ink: 'red', name: 'a' }], ['same', 'same']);
+    expect([...g.querySelectorAll('.vzf-legend-note')].map((t) => t.textContent)).toEqual(['same', 'same']);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
+  it('in a toolbar an entry with a name and no press is a named image, no button and no tab stop', () => {
+    const { g } = band([
+      { key: 'a', text: 'a · 1', ink: 'red', action: { label: 'select a (1 point)', pressed: false, activate: vi.fn() } },
+      { key: 'more', text: 'and 2 more · 5', name: 'and 2 more groups (5 points)' },
+      { key: 'plain', text: 'all' },
+    ]);
+    expect(g.getAttribute('role')).toBe('toolbar');
+    expect(within(g as unknown as HTMLElement).getAllByRole('button')).toHaveLength(1);
+    const more = within(g as unknown as HTMLElement).getByRole('img', { name: 'and 2 more groups (5 points)' });
+    expect(more.hasAttribute('tabindex')).toBe(false);
+    // an entry with neither says its words and nothing more
+    expect(g.querySelectorAll('[role="img"]')).toHaveLength(1);
   });
 });
 

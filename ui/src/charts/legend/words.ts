@@ -4,7 +4,7 @@
  * a bar say "3 of 12" and "3 of 12 … highlighted" the same way, and an entry's
  * accessible name follows the bar's pattern (`select East (3 of 12 points highlighted)`).
  */
-import { countWords, shareLabel, totalText, type Share } from '../share/index.js';
+import { countWords, shareLabel, totalText, type CountNoun, type Share } from '../share/index.js';
 import type { GroupCount, GroupsLeft } from './counts.js';
 
 /** The count an entry shows: the total alone with no live selection, `n of m` (or `? of m`) under one. */
@@ -31,27 +31,29 @@ export function moreName(more: GroupsLeft): string {
 }
 
 /** An entry's accessible name: the bar's pattern when a press selects it, its name and count otherwise. `excluded` = the group is a member of the view's own exclude-set. */
-export function entryName(count: GroupCount, noun: string, press: boolean, excluded = false): string {
+export function entryName(count: GroupCount, noun: CountNoun, press: boolean, excluded = false): string {
   const said = `${count.group} (${countWords(count.share, count.total, noun)})`;
   return press ? `select ${said}${excluded ? ' — excluded' : ''}` : said;
 }
 
 /** The last entry's accessible name: how many groups it stands for, and their rows. */
-export function moreWords(more: GroupsLeft, noun: string): string {
+export function moreWords(more: GroupsLeft, noun: CountNoun): string {
   return `${moreName(more)} ${more.names.length === 1 ? 'group' : 'groups'} (${countWords(more.share, more.total, noun)})`;
 }
 
-/** A list in words: `a`, `a and b`, `a, b and c`. */
+/** A list of two or more in words: `a and b`, `a, b and c`. */
 function listed(names: readonly string[]): string {
-  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)!}`;
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)!}`;
 }
 
 /**
  * A COLOUR TWO GROUPS SHARE IS SAID, NOT HIDDEN: one sentence per colour that
  * stands for more than one group (a chart with more groups than colours, or a
  * chart given no colours at all), naming the groups in their order. A group
- * cut into the last entry is counted, not named. No sentence when every group
- * has a colour of its own.
+ * cut into the last entry is counted, not named, unless every group of its
+ * colour was cut: then the first of them is named, so two colours never read
+ * as one sentence ("b and 1 more", "d and 1 more"). No sentence when every
+ * group has a colour of its own.
  */
 export function sharedColours(groups: readonly string[], inkOf: (group: string) => string, shown: number): readonly string[] {
   const byInk = new Map<string, string[]>();
@@ -64,7 +66,8 @@ export function sharedColours(groups: readonly string[], inkOf: (group: string) 
   const named = new Set(groups.slice(0, shown));
   return [...byInk.values()].filter((same) => same.length > 1).map((same) => {
     if (same.length === groups.length) return `all ${String(groups.length)} groups share one colour`;
-    const names = same.filter((group) => named.has(group));
+    const entered = same.filter((group) => named.has(group));
+    const names = entered.length > 0 ? entered : same.slice(0, 1);
     const cut = same.length - names.length;
     return `${listed(cut === 0 ? names : [...names, `${String(cut)} more`])} share one colour`;
   });
