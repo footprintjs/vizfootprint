@@ -279,6 +279,17 @@ mosaicDescriptorSQL('point', 'pValue', { id: 'a1', table: 'data' });            
 
 Values are clause-tier (a point's `undefined` clears, its `null` is IS NULL — apply `pointValueFromWire` first); a cleared clause renders the same `"null"` `isClearedSQL` recognises.
 
+### A range end can leave its value out
+
+An interval's end is one plain value (kept), `{ exclusive: value }` (left out) or `null` (no bound on that side) — `RangeEnd`, read by one owner, `rangeEnd.ts` (`readEnd`, `endIssue`, `sameRange`). The marker is a plain object whose only own key is `exclusive`; anything else is refused in a sentence at the door and read as cleared off the wire. A pair with no marker keeps every byte it had: its value, `predicateSQL` and its words. A pair WITH one renders the same SQL in both jobs, the form Mosaic's own `and(gte/gt, lte/lt)` writes:
+
+```ts
+resolvePredicateSQL({ kind: 'interval', field: 'v', value: [20, { exclusive: 30 }] });  // '(("v" >= 20) AND ("v" < 30))'
+mosaicDescriptorSQL('interval', 'v', [{ exclusive: 25 }, null]);                        // '("v" > 25)'
+```
+
+`clauseMatcher` is the one row test for it (a kept end `!(v < low)`, a left-out end `v > low`, mirrored at the top), and the memory engine and DuckDB keep the same rows (`engineInvariant.test.ts`). `[5, { exclusive: 5 }]` is a valid range that keeps nothing. A pressed histogram bar lands one through `binRange` (below). A version-1 receiver cannot carry the marker and refuses such an act (`unsupported-value`); it is never handed the range with the marker dropped.
+
 ### A value is one plain value, or it is refused
 
 Mosaic's last rendering rule is string coercion, and for most values that is the value's own text written into the SQL with no quoting. Measured on the installed engine (`predicate.test.ts` pins each line):
@@ -338,7 +349,7 @@ What a person does with the answer is DECLARE on top of it — `{ type, role, sc
 
 `tableNotes(input, options?)` sits beside `describeTable`. It reads a table once and returns notes: measured facts with counts, each with one plain sentence that states them. A note is never a verdict, and nothing is reshaped. The kinds are a closed list: a column with no values, a column with one value, columns with identical cells (and, when the comparison budget runs out, the columns not looked for), whole numbers and few of them, long text that is nearly all different, JSON array or object cells, several values joined by a separator, one decimal value written two ways, and families of column names. The rules (one pass, bounded memory, a bounded comparison, a cap per kind, a deterministic order) and the cost are in [`tableNotes/README.md`](tableNotes/README.md).
 
-Not a recorder: bins — `bins.ts` recounts NEW values into fixed edges, one walk of its own (which bin a value is COUNTED in has one owner, `binLocator`: d3-array's `bin` rule, `[x0, x1)` and the last bin `[x0, x1]`; `equalWidthBins` and `recountBins` count through it, and a host listing each bin's rows asks it too, so a bin's listed rows equal its count. Known limit: a pressed or brushed bin lands the interval `[x0, x1]` and the session keeps both ends, so it also selects the rows on its upper inside edge, which the next bin counts — rows `0, 5, 10` in two bins: the first counts 1 row, hovering it lights 1 row, pressing it selects 2. The heatmap cell and the brush snap have the same gap; closing it needs an interval with an open end in the session. Two finite values further apart than any number still give finite edges) — and the group-by chart's count-and-sum, likewise one walk.
+Not a recorder: bins — `bins.ts` recounts NEW values into fixed edges, one walk of its own (which bin a value is COUNTED in has one owner, `binLocator`: d3-array's `bin` rule, `[x0, x1)` and the last bin `[x0, x1]`; `equalWidthBins` and `recountBins` count through it, and a host listing each bin's rows asks it too, so a bin's listed rows equal its count. What a pressed or brushed bin SELECTS has one owner too, `binRange`: `[x0, { exclusive: x1 }]`, the last bin `[x0, x1]`, so `clauseMatcher(binRange(bins, i))` keeps exactly the values `binLocator` counts in bin i — a seeded property pins it for numbers, days and UTC instants. Known limit, dates: a range selects date TEXT by text order, so the property holds for date text that orders as its instants (one ISO form, one offset); a UTC instant written without milliseconds, or a last edge cut to a bare day, can sort past an edge it equals as an instant (`bins.test.ts` pins both as known limits). The heatmap cell still lands a closed range. Two finite values further apart than any number still give finite edges) — and the group-by chart's count-and-sum, likewise one walk.
 
 ## The sheet's window (`sort`, `offset`, `indices`)
 

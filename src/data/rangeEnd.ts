@@ -67,7 +67,7 @@ export function endIssue(end: unknown): string | null {
   if (end !== null && typeof end === 'object' && !Array.isArray(end) && Object.hasOwn(end, 'exclusive')) {
     return 'an end that leaves its value out is { exclusive: value } with no other key';
   }
-  return 'each end of a range is one plain value, null for no bound, or { exclusive: value } to leave that value out';
+  return 'each bound of a range is one plain value, null for no bound, or { exclusive: value } to leave that value out';
 }
 
 /**

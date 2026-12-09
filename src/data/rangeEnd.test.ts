@@ -50,8 +50,8 @@ describe('the marker and its reader', () => {
     expect(endIssue({ exclusive: null })).toContain('never null');
     expect(endIssue({ exclusive: {} })).toContain('holds one plain value');
     expect(endIssue({ exclusive: 1, x: 2 })).toContain('with no other key');
-    expect(endIssue({ inclusive: 1 })).toContain('each end of a range is one plain value');
-    expect(endIssue([1])).toContain('each end of a range is one plain value');
+    expect(endIssue({ inclusive: 1 })).toContain('each bound of a range is one plain value');
+    expect(endIssue([1])).toContain('each bound of a range is one plain value');
     expect(notOnePlainValue('interval', [1, { exclusive: 1, x: 1 }])).toMatch(/^the high end of the range: .* — got a record$/);
     expect(notOnePlainValue('interval', [[1], 2])).toMatch(/^the low end of the range: /);
     expect(notOnePlainValue('interval', [1, 2, [3]])).toMatch(/^end 3 of the range: /);

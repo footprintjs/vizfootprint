@@ -562,6 +562,16 @@ describe('intervalAddresses — an interval addresses the axis it was drawn on',
     expect(intervalAddresses('quantitative', [null, '241'])).toBe(false);
   });
 
+  it('an end that leaves its value out is judged by the value it holds', () => {
+    expect(intervalAddresses('quantitative', [107, { exclusive: 241 }])).toBe(true);
+    expect(intervalAddresses('quantitative', [{ exclusive: 107 }, null])).toBe(true);
+    expect(intervalAddresses('quantitative', [107, { exclusive: '241' }])).toBe(false);
+    expect(intervalAddresses('temporal', ['2026-01-01', { exclusive: '2026-02-01' }])).toBe(true);
+    expect(unaddressableIntervalRefusal('view "surface"', 'resnum', 'quantitative', [{ exclusive: '107' }, '241'])).toBe(
+      'view "surface" delivered the interval [{"exclusive":"107"},"241"] on "resnum", whose scale is quantitative — numeric bounds address that axis, so no row can answer the clause; an interval addresses the axis it was drawn on',
+    );
+  });
+
   it('REFUSED ON EVIDENCE, NEVER ON IGNORANCE: a scale nothing could be folded from judges nothing', () => {
     // `frameScaleOf('unknown')` is the one producer of this input — a provider that typed nothing
     expect(frameScaleOf('unknown')).toBeUndefined();

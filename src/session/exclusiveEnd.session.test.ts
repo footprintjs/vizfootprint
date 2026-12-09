@@ -54,7 +54,7 @@ describe('the door takes an end that leaves its value out, and the record keeps 
   it.each([
     { range: [AT, { exclusive: HI, x: 2 }], says: 'the high end of the range: an end that leaves its value out is { exclusive: value } with no other key' },
     { range: [{ exclusive: null }, HI], says: 'the low end of the range: an end that leaves its value out holds one value, never null' },
-    { range: [{ inclusive: AT }, HI], says: 'the low end of the range: each end of a range is one plain value, null for no bound, or { exclusive: value } to leave that value out' },
+    { range: [{ inclusive: AT }, HI], says: 'the low end of the range: each bound of a range is one plain value, null for no bound, or { exclusive: value } to leave that value out' },
     { range: [AT, { exclusive: {} }], says: 'the high end of the range: an end that leaves its value out holds one plain value (a string, number, boolean or date)' },
   ])('refuses a malformed end by name: $says', async ({ range, says }) => {
     const s = fresh();

@@ -95,3 +95,17 @@ describe('the arguments each dispatch verb reads', () => {
     }
   });
 });
+
+describe('an end that leaves its value out is not in the agent\'s filter range', () => {
+  // The session takes { exclusive: v } as a range end; the agent tool schema does not offer it yet,
+  // so an object in `range` is refused in the sentence it always was.
+  const said =
+    'filter.range must be [lo, hi] — both numbers, both ISO date strings ("YYYY-MM-DD"), or one bound ' +
+    'null for an open-ended range (e.g. [150, null] means "150 or more") — or null to clear';
+  it.each([[[20, { exclusive: 30 }]], [[{ exclusive: 20 }, null]], [[null, { exclusive: '2026-02-01' }]]])('%j is refused as before', (range) => {
+    expect(buildAction({ verb: 'filter', viewId: 'bar', field: 'price', range })).toEqual({ error: said });
+  });
+  it('and a cell side holding one is refused too', () => {
+    expect(buildAction({ verb: 'select', viewId: 'bar', fields: ['price', 'category'], values: [[20, { exclusive: 30 }], 'Formal'] })).toHaveProperty('error');
+  });
+});

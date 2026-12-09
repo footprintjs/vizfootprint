@@ -511,7 +511,7 @@ export function intervalGestureRefusal(subject: string, chartKind: string, scale
  *
  * It is not a taste: it is the interval evaluator's own no-cross-type-coercion
  * law read backwards (`../data/predicate.ts` · `resolveIntervalSQL`'s memory
- * twin, and `vizfootprint-ui/contract/selection.ts` · `intervalPredicate`,
+ * twin, which `vizfootprint-ui/contract/selection.ts` compiles too,
  * which returns FALSE for every row whose value is not the same kind as the
  * bounds). A QUANTITATIVE axis holds numbers, so only numeric bounds can ever
  * keep a row; a CATEGORICAL axis holds strings; a TEMPORAL one is addressed by

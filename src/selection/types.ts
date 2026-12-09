@@ -17,7 +17,7 @@
 
 import type { Actor, Cause } from '../cause/index.js';
 import { isRejection } from '../data/index.js';
-import type { CellSide, MatchValue, NeighbourhoodValue } from '../data/index.js';
+import type { CellSide, IntervalBounds, MatchValue, NeighbourhoodValue } from '../data/index.js';
 
 // ── the engines ─────────────────────────────────────────────────────────────
 
@@ -205,14 +205,15 @@ export type CauseClauseSpec =
       field: string;
       /**
        * `[lo, hi]`, a half-open pair with one bound `null` ("no bound on this
-       * side" — `[150, null]` is "150 or more"; `src/data`'s `IntervalBounds`
-       * is the seam that EVALUATES this shape), or `null` to clear. ISO-8601
+       * side" — `[150, null]` is "150 or more"), an end that leaves its value
+       * out as `{ exclusive: v }`, or `null` to clear — `src/data`'s
+       * `IntervalBounds`, the seam that EVALUATES this shape. ISO-8601
        * date-string bounds ride this rail too. The descriptor an engine
        * renders for a half-open or string pair is the engine's own rendering,
        * not executable SQL — `src/data`'s `resolvePredicateSQL` is the one
        * honest SQL this package relies on.
        */
-      value: [number, number] | [number, null] | [null, number] | [string, string] | [string, null] | [null, string] | null;
+      value: IntervalBounds<number> | IntervalBounds<string> | null;
       cause: Cause;
       clients?: RegisteredSource[];
     }
