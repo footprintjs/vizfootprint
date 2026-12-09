@@ -68,7 +68,7 @@ export type OutputColumnType = 'int' | 'float' | 'string' | 'boolean' | 'date' |
  * claimed nothing and is read exactly as it was, because a default would be
  * the library guessing, which is the thing the declaration exists to stop.
  *
- * NOT A SECOND VOCABULARY: the four words are {@link ColumnMeaning}'s, which
+ * NOT A SECOND VOCABULARY: the words are {@link ColumnMeaning}'s, which
  * is also what a def states (`ColumnDecl`, `../encoding/types.ts`). The `type`
  * field is the only place the two differ, and it differs because it must — a
  * def states a data-layer `ColumnType` and may omit it; an act states its own
@@ -76,7 +76,7 @@ export type OutputColumnType = 'int' | 'float' | 'string' | 'boolean' | 'date' |
  *
  * `type` IS NOT A FACET. The value of `type` here never becomes the column's
  * charted type: the values landed, the store read them, and that reading is
- * what the encoding plane sees. Only the four {@link ColumnMeaning} words
+ * what the encoding plane sees. Only the {@link ColumnMeaning} words
  * travel.
  */
 export interface OutputColumn extends ColumnMeaning {
@@ -127,11 +127,24 @@ export type OutputChannel = (typeof OUTPUT_CHANNELS)[number];
 
 // ── Honesty (R14): a typed degenerate flag, never a fabricated fit. ───────────
 
+/**
+ * The rows were read and nothing honest can be said of them as a fit or a
+ * test: no fit came of them (a line through one point, fewer than two nodes to
+ * lay out), or a fit came but no p-value exists for it, so it is NOT TESTED (a
+ * correlation over fewer than three rows, or a host's own judge answering
+ * `undefined`, such as a minimum-rows policy). `missing` says which.
+ */
 export interface DegenerateResult {
   readonly ok: false;
   readonly reason: 'degenerate-fit';
   readonly n: number;
   readonly fitDegenerate: true;
+  /**
+   * What is missing: `'fit'`, no honest fit came of the rows; `'p-value'`, the
+   * fit was computed (a correlation's r) but no p-value exists for it, so the
+   * pair is not tested. Absent where a result does not say, which means the fit.
+   */
+  readonly missing?: 'fit' | 'p-value';
 }
 
 /**

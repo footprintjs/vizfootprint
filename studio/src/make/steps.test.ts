@@ -327,8 +327,21 @@ describe('the assembler — what comes out is a DEFINITION, and it is data', () 
     expect(session.commits('anywhere')).toHaveLength(1);
   });
 
-  it('the columns the encoding plane holds are the person\'s declarations, name and all', () => {
-    expect(fitColumns(salesDraft())[0]).toEqual({ name: 'region', type: 'string', role: 'dimension', label: 'the region' });
+  it('the columns the encoding plane holds are the person\'s declarations, name and all, with what the table counted', () => {
+    expect(fitColumns(salesDraft())[0]).toEqual({ name: 'region', type: 'string', role: 'dimension', label: 'the region', nonMissing: 6, rows: 6, cardinality: 3 });
+    // a column with gaps hands its count of the cells that hold a value
+    expect(fitColumns(salesDraft())[2]).toMatchObject({ name: 'sales', nonMissing: 4, rows: 6 });
+  });
+
+  it('a column past the distinct cap hands no distinct count: a count that stopped is not a count', () => {
+    const csv = `id\n${Array.from({ length: 1200 }, (_, i) => String(i)).join('\n')}\n`;
+    const draft = salesDraft({ csv, columns: [{ name: 'id', type: 'number' }] });
+    expect(fitColumns(draft)).toEqual([{ name: 'id', type: 'number', nonMissing: 1200, rows: 1200 }]);
+  });
+
+  it('a declared column the CSV does not hold is handed over as declared, with no count', () => {
+    const draft = salesDraft({ columns: [{ name: 'elsewhere', type: 'string' }] });
+    expect(fitColumns(draft)).toEqual([{ name: 'elsewhere', type: 'string' }]);
   });
 });
 
@@ -390,5 +403,22 @@ describe('the offer — step three proposes before it asks', () => {
     expect(judgeStep('views', draft, null)).toEqual({ ok: true });
     // and every binding an offer carries is one the picker beside it also accepts
     for (const view of views) for (const channel of MAKE_CHART_KINDS[view.chartKind].channels) expect(misfit(draft, view, channel, view.bindings[channel]!)).toBeNull();
+  });
+});
+
+describe('a column named like an inherited member keeps its declaration', () => {
+  it('a column named __proto__: its type, role and label reach the def as an ordinary key, and no other column inherits them', () => {
+    const def = assembleDef({
+      ...emptyDraft(),
+      csv: '__proto__,type\n1,2\n',
+      columns: [{ name: '__proto__', type: 'number', role: 'measure', label: 'Weight' }, { name: 'type' }],
+    });
+    const table = def.data[emptyDraft().table] as { columns?: Record<string, Record<string, string>> };
+    const columns = table.columns!;
+    expect(Object.keys(columns)).toEqual(['__proto__']);
+    expect(Object.getOwnPropertyDescriptor(columns, '__proto__')?.value).toEqual({ type: 'number', role: 'measure', label: 'Weight' });
+    expect(Object.hasOwn(columns, 'type')).toBe(false);
+    expect((columns as Record<string, unknown>)['type']).toBeUndefined();
+    expect(JSON.parse(JSON.stringify(def)).data[emptyDraft().table].columns).toEqual(JSON.parse('{"__proto__":{"type":"number","role":"measure","label":"Weight"}}'));
   });
 });

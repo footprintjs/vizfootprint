@@ -1232,6 +1232,14 @@ of `sources` the moment `sources` became a getter. `assemble` now takes the
 refresh door as a parameter, so there is one dashboard object literal and no
 place for that to happen again.
 
+**A ledger row's p is printed one way.** `formatPValue(p)` (owned by `src/fdr`, beside `isPValue`, re-exported here because observing FDR is this barrel's half) gives `p = 0.0312` at four decimals and `p < 0.0001` below that, so a row never reads `p = 0` or `0.0000`; anything `isPValue` refuses reads `no p`. The ledger panel, the compare view and the demos all print through it.
+
+```ts
+import { formatPValue } from 'vizfootprint/session';
+formatPValue(0.0312); // 'p = 0.0312'
+formatPValue(0);      // 'p < 0.0001'
+```
+
 ## Law 3 — the conformance law: folding as you WALK equals folding a REPLAY
 
 The fold a session builds incrementally while a person walks (each door writing
@@ -2285,3 +2293,7 @@ first consumer: law 3 is now stated through law 6's door rather than around it.
 See [Continue a drained dashboard reader across a declared join](columnHistory/PUBLIC-JOIN.md) for the opt-in host contract.
 
 Historical row counts and claims that depend on a 3.x HTTP version report `version-incomparable`, even if both stamp strings match or the record carries a growing extent. A multi-page export that needs that comparison refuses with `not-judged`.
+
+## A column name is any text
+
+The rows the session hands out (`viewQuery`, `selectedRows`, an analysis's related rows) are plain copies that keep every own cell, `__proto__` included, and every cell the session reads (a row id, a near fold, a saved selection, an export field) is read by the reading law: a name `Object.prototype` also carries is a cell only when the row owns it (`../data/rowRecord.ts`).

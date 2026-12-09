@@ -74,7 +74,7 @@ export interface CommitView {
   readonly isHead: boolean;
 }
 
-/** One column facet — name, type, and the role the def declared. VALUES never ride here (schema only). */
+/** One column facet — name, type, and what the def declared (role, label, unit). VALUES never ride here (schema only). */
 export interface ColumnView {
   readonly field: string;
   readonly type: string;
@@ -82,6 +82,10 @@ export interface ColumnView {
   readonly role?: string;
   /** The declared absence vocabulary, when the def named this column as one of the table's state columns — words, never values. */
   readonly absence?: readonly string[];
+  /** The display label a person declared for the column, echoed verbatim. A built-in chart titles its axis with it (`columnTitle`). Absent when none was declared. */
+  readonly label?: string;
+  /** The unit a person declared for the column's values ('kg', 'per 100,000'), echoed verbatim. A built-in chart prints it in brackets after the title. Absent when none was declared. */
+  readonly unit?: string;
 }
 
 /**

@@ -34,6 +34,7 @@ import { useRef } from 'react';
 import { TICK_ANGLE, VALUE_CHAR_PX, fitTick, fitsBand } from './tickFit.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
+import { axisTitleOf } from './axisTitle.js';
 import { bandOrder, bandWidth, bandStart, bandCentre, countSpan, linearScale, type OutsideAsk, labelsFit, roundTicksThatFit, slotAt, pointerTargetWidth, crowdedMarksNote } from '../primitives/scales.js';
 import { clickEmission, matchEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { slotValues, slotPress } from '../primitives/slotValues.js';
@@ -98,7 +99,9 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // ONE binding for the category channel — the session's when it named one,
   // this chart's own `field` otherwise; everything below names only this.
   const field = boundField(encoding, 'category', props.field ?? 'category');
-  const label = props.label ?? field;
+  // a declared label and unit title the axis ("Mass (kg)"); with none, the field as always
+  const title = axisTitleOf(field, columns, props.label);
+  const label = title.text;
   // GROUPED (`groupField`): the groups in the order the frame gave (`domain.groups`), else sorted, and the bars
   // drawn — one per category and group, each naming a group — with the rest said (`./groups/plan.ts`, the
   // one owner the adapter's words read too). Ungrouped, `data` is what was given, untouched.
@@ -437,7 +440,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
             in the top margin, never over the bars or the axis labels. The accessible name carries the same. */}
         <MarginNotes groups={groups} x={PAD.l} y={PAD.t - 6} />
         {key === undefined ? null : <GroupKey read={groupRead!} layout={key} left={PAD.l} top={keyTop} swatch="fill" colorOf={colorOf} />}
-        {drawX && <AxisLabel x={width / 2} y={height - 8} text={label} channel="category" onOpen={openPicker} />}
+        {drawX && <AxisLabel x={width / 2} y={height - 8} text={label} channel="category" onOpen={openPicker} {...(title.declared ? { room: width - PAD.l - PAD.r } : {})} />}
         {target.mark}
         {report}
       </svg>

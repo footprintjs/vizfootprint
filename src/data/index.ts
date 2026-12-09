@@ -19,9 +19,11 @@ export { compareSortValues } from './compareSortValues.js';
 export type {
   CellClause,
   CellSide,
+  ColumnBetter,
   ColumnFacet,
   ColumnInfo,
   ColumnMeaning,
+  ColumnOrigin,
   ColumnRole,
   ResolvedColumn,
   ColumnScale,
@@ -55,7 +57,7 @@ export type {
 } from './types.js';
 export { PAIR_CLAUSE_KINDS, badFindReason, cellFieldLabel, clauseFields, clauseList, isPairClause, isPairKind, isRejection, neighbourhoodFieldLabel, reject } from './types.js';
 
-export { literalToSQL, isPlainValue, isPlainDate, notOnePlainValue, matchesClause, resolvePredicateSQL, executablePredicateSQL, exactLiteralSQL, isClearedSQL, mosaicDescriptorSQL } from './predicate.js';
+export { literalToSQL, isPlainValue, isPlainDate, notOnePlainValue, matchesClause, clauseMatcher, resolvePredicateSQL, executablePredicateSQL, exactLiteralSQL, isClearedSQL, mosaicDescriptorSQL } from './predicate.js';
 // An IN-list's membership has ONE owner: the set `membershipOf` builds once per
 // borrowed array, and the NULL verdict `isSQLNull` gives to a list's entries
 // and a row's value alike — the memory engine's match and neighbourhood arms
@@ -68,6 +70,11 @@ export type { Membership } from './predicate.js';
 // matches a person's typing against it. `vizfootprint/session` re-exports it
 // under the same name (it lived there first).
 export { cellString } from './cellText.js';
+// A ROW IS KEYED BY ANY TEXT: a cell is a property of the row, and a name
+// `Object.prototype` also carries is a cell only when the row owns it, so a
+// column named `__proto__` or `constructor` is a column like any other
+// (./rowRecord.ts).
+export { cellOf, cellReader, cellWriter, copyRow, hasCell, isInheritedName, nameRecord, rowFromEntries, setCell } from './rowRecord.js';
 
 // Complete field identities compiled to native column names; metadata only.
 export { createFieldNamespace, FieldNamespaceError, FIELD_NAMESPACE_PREFIX } from './fieldNamespace.js';
@@ -118,6 +125,26 @@ export type { ParsedCSV, SniffedCSV } from './csv.js';
 // What is in this table — one walk, no dashboard, no session.
 export { describeTable, DESCRIBE_DISTINCT_CAP, DESCRIBE_SAMPLE } from './describeTable.js';
 export type { ColumnDescription, DescribeTableOptions, TableDescription } from './describeTable.js';
+
+// Which columns will mislead a picture — measured facts with counts, one walk, never a verdict.
+export { tableNotes } from './tableNotes/tableNotes.js';
+export { columnFamilies } from './tableNotes/families.js';
+export type { ColumnFamily } from './tableNotes/families.js';
+export {
+  COMPARE_BUDGET,
+  DIFFERENT_AT_LEAST,
+  FAMILY_AT_LEAST,
+  FAMILY_LAST_PART_AT_MOST,
+  FEW_WHOLE_AT_MOST,
+  JOINED_AT_LEAST,
+  JOINED_SEPARATORS,
+  LONG_TEXT,
+  NEARLY_ALL_DIFFERENT,
+  NOTES_DISTINCT_CAP,
+  NOTES_PER_KIND,
+  TABLE_NOTE_KINDS,
+} from './tableNotes/types.js';
+export type { OmittedNotes, TableNote, TableNoteKind, TableNotes, TableNotesOptions } from './tableNotes/types.js';
 
 // SILENCE BELONGS TO A COLUMN: the port every reader of absence asks, its two adapters and its two
 // tests. One reading per table, answered per column — the declaration stays the def's shape.

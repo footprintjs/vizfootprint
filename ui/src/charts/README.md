@@ -17,6 +17,8 @@ The [line series selection guide](lineSelection/README.md) covers picking a plot
 
 Read the [renderer contract](../contract/README.md) to mount a chart on a session and route its emissions. Read the [primitives guide](../primitives/README.md) to reuse an axis or gesture in a new chart.
 
+An axis prints the label and unit a person declared for its column. Hand the chart the column projection (`columns`, the session's `ColumnView` list) and a column declared `{ label: 'Mass', unit: 'kg' }` is titled `Mass (kg)` on its axis and in the chart's name, the way Vega-Lite writes an axis `title`. With nothing declared the markup is what it always was. A declared title longer than its axis is cut the way a slanted tick is (its head and an ellipsis), and the whole title stays in a `<title>` and in the axis button's name. A caller's own `xLabel`, `yLabel` or `label` still wins. The words come from one owner, [axisTitle.ts](axisTitle.ts) over the library's `columnTitle`.
+
 A frame with a shared y span draws a target on its last bound layer. For example,
 a per-layer guide can still show one shared y span; its target omits `layerId`.
 For separate local scales name the bound layer. Histogram bins and targets
@@ -44,3 +46,7 @@ The scatter and the line keep their marks in [three layers](markLayers/README.md
 The scatter, line, bar and histogram take part in the contract's coordinated hover through [one owner](hover/README.md). Give each datum its rows' ids in `rowIds`, one entry per row, and pass `hover={hoverPort(keys, onHover)}`: a mark whose rows the host is hovering wears an outline (dashed unless every one of its rows is hovered), and the pointer or keyboard focus on a mark calls `onHover` with its ids, then `null` when nothing is pointed at or focused.
 
 The scatter, line, histogram, bar and table answer a host that asks where something is on screen through [one port](locate/README.md). Pass `locate={port}` (`locatePort()`), then ask `port.locate({ kind: 'value', channel: 'x', value: 12 })`, a range, a box, or a mark by its row id, category or bin: the chart applies its own scales at that moment and answers in viewport CSS pixels, or says in words why there is no place (a value outside the domain, a mark not drawn yet). A chart given no port does no work for it and draws the same markup.
+
+## A column name is any text
+
+The table reads a row's key and cells by the library's reading law (`../contract/rowValues.ts` · `cellOf`).

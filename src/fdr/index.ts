@@ -54,6 +54,8 @@ export {
   type UnreadableTestReason,
 } from './fromLog.js';
 
+export { formatPValue } from './formatPValue.js';
+
 export {
   lordPlusPlus,
   createLordPlusPlus,

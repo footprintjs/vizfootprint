@@ -2,6 +2,7 @@ import { flowChart } from 'footprintjs';
 import { defineAnalysis } from './defineAnalysis.js';
 import type { AnalysisModule, TableOutput } from './types.js';
 import type { Row } from '../data/types.js';
+import { rowFromEntries } from '../data/rowRecord.js';
 import { rankData, normalizeRankPlan } from '../data/rank/run.js';
 import type { RankPlan, RankResult } from '../data/rank/types.js';
 import type { ProfileSchema } from '../data/profile/types.js';
@@ -56,12 +57,12 @@ export function rankAnalysis(input: RankAnalysisOptions): AnalysisModule<readonl
     toRunInput: rows => ({ rows }),
     readOutput: ({ snapshot }) => {
       const ranking = snapshot.sharedState.ranking as RankResult;
-      const schema: TableOutput['schema'] = Object.fromEntries([...opts.plan.keys, opts.plan.metric].map(name => {
+      const schema: TableOutput['schema'] = rowFromEntries([...opts.plan.keys, opts.plan.metric].map(name => {
         const type = opts.schema.columns.find(column => column.name === name)!.type;
-        return [name, type === 'number' ? 'float' : type];
+        return [name, type === 'number' ? 'float' : type] as const;
       }));
       return { ok: true, output: { as: 'table', name: opts.name ?? `ranked_${opts.schema.table}`, schema,
-        rows: ranking.rows.map(row => Object.fromEntries([...Object.entries(row.sourceRef.keys), [opts.plan.metric, row.value]])), ranking } };
+        rows: ranking.rows.map(row => rowFromEntries([...Object.entries(row.sourceRef.keys), [opts.plan.metric, row.value]])), ranking } };
     },
   });
 }

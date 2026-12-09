@@ -24,12 +24,12 @@ analyses: {
 }
 ```
 
-The record's keys **are** the factory's own options, so there is one vocabulary and no second one to keep in step. One option has no spelling: `correlationAnalysis`'s `pValue` judge is a function, so a declared correlation takes the built-in normal-approximation judge — a caller who wants their own is writing code, and passes the module.
+The record's keys **are** the factory's own options, so there is one vocabulary and no second one to keep in step. One option has no spelling: `correlationAnalysis`'s `pValue` judge is a function, so a declared correlation takes the built-in judge, the exact t test on n − 2 degrees of freedom (`correlationPValue`, valid from 3 rows; below that the correlation is not tested and lands nothing) — a caller who wants their own is writing code, and passes the module.
 
 | the builtin | what it is | what it must be given |
 |---|---|---|
 | `groupBy` | a summary as a new queryable table | `by`, `measure` |
-| `correlation` | Pearson's r as a scalar, with its p-value | `x`, `y` |
+| `correlation` | Pearson's r as a scalar, with its p-value (t test, n − 2 degrees of freedom) | `x`, `y` |
 | `regression` | an OLS line as a geometry layer | `x`, `y` |
 | `clustering` | quantile bins as a new int column | `column`, `k` |
 | `formula` | **an arithmetic expression over this table's number columns, as a new column** | `expression`, `name` |
@@ -47,9 +47,9 @@ The record's keys **are** the factory's own options, so there is one vocabulary 
 
 `data[<table>].columns` is what the caller STATES about the table's own columns, one entry per field: a **role** (`identifier | dimension | measure`), a **scale** (`discrete | continuous`), a **label**, a **unit**, and a **type** where the provider's reading is not the truth (`ColumnDecl`, `../encoding/types.ts`). Declared or absent, never guessed — a rule that needs a role simply does not match a column that never declared one. The one exception is the SCALE, which falls back to the type (`number`/`date` → continuous, `string`/`boolean` → discrete) when nothing said otherwise, and the table's declared state columns, whose role `absence` is derived from `absence` rather than stated.
 
-The four words minus the type are `ColumnMeaning` (`../data/types.ts`), and they are one vocabulary with **two speakers**. The other is an ACT: an analysis on the `columns` channel says what it lands in the same four words (`OutputColumn`, [`../analysis/README.md`](../analysis/README.md), "The `columns` channel: an act declares what it LANDS"), which is how a landed RANK says it is a place rather than a magnitude without the definition having to say it on the act's behalf.
+The words minus the type are `ColumnMeaning` (`../data/types.ts`), and they are one vocabulary with **two speakers**. The other is an ACT: an analysis on the `columns` channel says what it lands in the same words (`OutputColumn`, [`../analysis/README.md`](../analysis/README.md), "The `columns` channel: an act declares what it LANDS"), which is how a landed RANK says it is a place rather than a magnitude without the definition having to say it on the act's behalf.
 
-**One column, one owner, and the act owns the one it lands.** When an act declares any of the four words, its declaration is the whole declaration for that column and this map is not read for it. When the act says nothing — every act written before an act could speak — this map applies exactly as it always did. A def entry for a column a speaking act lands is not merged and not silently overridden: it is refused by name where the act lands, and the repair is to delete one of the two. The sentence is in the analysis README beside the rule.
+**One column, one owner, and the act owns the one it lands.** When an act declares any of the vocabulary words, its declaration is the whole declaration for that column and this map is not read for it. When the act says nothing — every act written before an act could speak — this map applies exactly as it always did. A def entry for a column a speaking act lands is not merged and not silently overridden: it is refused by name where the act lands, and the repair is to delete one of the two. The sentence is in the analysis README beside the rule.
 
 What a MINTED table's columns can declare is still nothing but a type (law 5a below, and `mintedTables`): an aggregate computes the names and types of the table it will mint, and carries no role, no scale, no label and no unit. That is unchanged here — the vocabulary now exists in a place a minted column could one day borrow it from, and no second path was built to do so.
 
@@ -1064,3 +1064,7 @@ automatic y axis and keeps declared bounds fixed. See the UI contract's “A ref
 The definition and frame renderers use `yTargetOwner` to check a y target and
 choose the layer that paints it. For example, a shared target omits `layerId`;
 on independent y scales a target names the layer whose scale it uses.
+
+## A column name is any text
+
+The def's maps keyed by column names are read by the reading law (a name `Object.prototype` also carries counts only when the map owns it): the types an aggregate's group columns keep (`builtinAnalyses.ts`, a map with no prototype), a landed column's def entry, a growing source's key cell (`growing.ts`). See `../data/README.md`, "A column name is any text".

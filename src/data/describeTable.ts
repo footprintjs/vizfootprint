@@ -39,6 +39,7 @@ import { absenceContradictionOf } from './absenceContradiction.js';
 import { silenceOfDecl, type TableSilence } from './silence.js';
 import { parseCSVTyped } from './csv.js';
 import { columnTypes, extent, foldOnce, type RowRecorder } from './fold.js';
+import { cellOf } from './rowRecord.js';
 import type { ColumnType, Row } from './types.js';
 import type { AbsenceDecl } from '../def/types.js';
 
@@ -126,7 +127,7 @@ function dateExtent(field: string): RowRecorder<readonly [Date, Date] | null> {
   let seen = false;
   return {
     step: (row) => {
-      const v = row[field];
+      const v = cellOf(row, field);
       if (!(v instanceof Date) || Number.isNaN(v.getTime())) return; // an invalid date is a date that is not one
       const t = v.getTime();
       seen = true;
@@ -159,7 +160,7 @@ function distinctValues(field: string, cap: number): RowRecorder<{ readonly valu
   let nonMissing = 0;
   return {
     step: (row) => {
-      const value = row[field];
+      const value = cellOf(row, field);
       if (holdsValue(value)) nonMissing += 1;
       if (values.length > cap) return;
       if (value instanceof Date) {
@@ -188,7 +189,7 @@ function distinctValues(field: string, cap: number): RowRecorder<{ readonly valu
  * `sample` and `distinct` keep their own rule (a `NaN` is listed and counted),
  * unchanged.
  */
-function holdsValue(value: unknown): boolean {
+export function holdsValue(value: unknown): boolean {
   if (value === null || value === undefined) return false;
   if (typeof value === 'number') return !Number.isNaN(value);
   if (value instanceof Date) return !Number.isNaN(value.getTime());
@@ -201,7 +202,7 @@ function holdsValue(value: unknown): boolean {
  * the memory engine's own homogeneous-rows rule, so the description names the
  * columns the built table would have.
  */
-function readInput(input: string | readonly Row[], options: DescribeTableOptions): { rows: readonly Row[]; names: readonly string[] } {
+export function readInput(input: string | readonly Row[], options: Pick<DescribeTableOptions, 'delimiter'>): { rows: readonly Row[]; names: readonly string[] } {
   if (typeof input !== 'string') {
     return { rows: input, names: input.length > 0 ? Object.keys(input[0]!) : [] };
   }

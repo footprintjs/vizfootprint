@@ -973,6 +973,37 @@ export function squeezedLength(label: string, room: number): number | undefined 
   return room > 0 && natural > room ? room : undefined;
 }
 
+/** Pixels one axis-title character occupies (`.vzf-axis-label`, the advance `AxisLabel` sizes its box by). */
+export const AXIS_LABEL_CHAR_PX = 7;
+
+/**
+ * The characters a reader sees in `text`: its grapheme clusters where the
+ * platform can segment text (`Intl.Segmenter` — an emoji with its modifiers,
+ * a letter with its combining marks, one character each), its code points
+ * otherwise. Never a lone half of a surrogate pair.
+ */
+export function charactersOf(text: string): readonly string[] {
+  if (typeof Intl.Segmenter === 'function') return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), (part) => part.segment);
+  return Array.from(text);
+}
+
+/**
+ * Cut `text` to what `width` pixels hold at `charPx` a character: whole when it
+ * fits, otherwise its head and an ellipsis, never fewer than one character. The
+ * one cut every label of a chart takes — a slanted tick's (`../charts/tickFit.ts` · `fitTick`) and an
+ * axis title's (`AxisLabel`'s `room`) — with the whole text kept by the caller
+ * in a `<title>`. It counts and cuts {@link charactersOf} the text, so a cut
+ * never falls inside a character.
+ */
+export function clipToWidth(text: string, width: number, charPx: number): { readonly text: string; readonly clipped: boolean } {
+  const max = Math.max(1, Math.floor(width / charPx));
+  // a text no longer in UTF-16 units than the room has no more characters than that either
+  if (text.length <= max) return { text, clipped: false };
+  const characters = charactersOf(text);
+  if (characters.length <= max) return { text, clipped: false };
+  return { text: `${characters.slice(0, Math.max(1, max - 1)).join('')}…`, clipped: true };
+}
+
 /** The share of its own span a chart leaves empty at each end of an axis it sizes itself. */
 export const EXTENT_ROOM = 0.05;
 

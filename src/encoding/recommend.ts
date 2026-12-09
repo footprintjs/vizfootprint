@@ -36,11 +36,28 @@
  * this decides only the order they are offered in — one rule for fit, and the
  * recommender is not it. `recommend.test.ts` pins that: the same columns
  * come back, in a different order, with the refusals untouched.
+ *
+ * ## Coverage comes first, and every reason says what it was
+ *
+ * Before any rule speaks, {@link policyRecommender} reads how many rows hold a
+ * value ({@link coverageOf}): a column with a value in fewer than
+ * {@link SPARSE_SHARE} of the rows, or in none, is offered after every column
+ * that covers the rows, whatever a rule says about it. Every reason it gives
+ * ends with the count it read ("10 of 315 rows have a value"), or says the
+ * count was not given — then nothing is assumed and coverage decides nothing.
+ *
+ * ## What the default reads, exactly
+ *
+ * The facet's `type`, `scale`, `role` and `field` (the name rule), and the
+ * three counts `cardinality`, `nonMissing` and `rows`. It never reads
+ * `better`, `origin`, `group`, `label` or `unit`: those are declared for a
+ * host's own ranking (`policyRecommender(myRules)`, or a `Recommender` of its
+ * own), and a fact the default did not read is never named in its reasons.
  */
 import type { ColumnFacet } from '../data/types.js';
 import { fill } from './sentences.js';
 import { CHANNEL_CLASSES } from './types.js';
-import type { ChannelClass, Fit, Recommender } from './types.js';
+import type { ChannelClass, Fit, RankContext, Recommender } from './types.js';
 
 /**
  * One preference, as data.
@@ -49,7 +66,8 @@ import type { ChannelClass, Fit, Recommender } from './types.js';
  * plane's own channel classes — and a rule that names neither speaks about
  * every channel. `when` says WHICH column it names, over the facet the plane
  * resolved (and the channel, for a rule that is about the two of them
- * together). `because` is the sentence, with the same `{slot}` markers the
+ * together, and the chart kind's requirement for that channel when the
+ * ranking was handed one — {@link RankContext}). `because` is the sentence, with the same `{slot}` markers the
  * refusal sentences use: `{column}` `{channel}` `{type}` `{role}` `{scale}`.
  */
 export interface RankingRule {
@@ -59,10 +77,16 @@ export interface RankingRule {
   /** …or by class (`magnitude`, `category`). Read only when `channels` is absent. */
   readonly class?: ChannelClass;
   /** True when this rule names the column. */
-  readonly when: (facet: ColumnFacet, channel: string) => boolean;
-  /** `first` — offered ahead of the columns no rule named; `last` — after them. */
-  readonly place: 'first' | 'last';
-  /** Why it sits where it sits. Slots: {column} {channel} {type} {role} {scale}. */
+  readonly when: (facet: ColumnFacet, channel: string, context?: RankContext) => boolean;
+  /**
+   * `first` — offered ahead of the columns no rule named; `last` — after them;
+   * `end` — after every column a `last` rule placed too. `end` exists because a
+   * rule's POSITION says who speaks first, and a column that shows nothing as a
+   * chart (one value, all-different text) must be named before any preference
+   * can claim it and still be offered after a demoted identifier.
+   */
+  readonly place: 'first' | 'last' | 'end';
+  /** Why it sits where it sits. Slots: {column} {channel} {type} {role} {scale} {cardinality} {nonMissing} {rows} {better} {origin} {group}. */
   readonly because: string;
 }
 
@@ -86,15 +110,25 @@ export const CHANNEL_NAMES: Readonly<Record<string, ReadonlySet<string>>> = Obje
   region: new Set(['region', 'state', 'country', 'jurisdiction', 'area']),
 });
 
+/** A column with a value in fewer than this share of the rows is SPARSE, and is offered after every column that covers the rows. */
+export const SPARSE_SHARE = 0.5;
+
+/** A text column whose distinct values are at least this share of the cells holding one is NEARLY ALL DIFFERENT… */
+export const DISTINCT_SHARE = 0.9;
+
+/** …once at least this many cells hold a value: a few cells prove nothing about whether values repeat. */
+export const DISTINCT_AT_LEAST = 10;
+
 /** The sentence for a column no rule named — the default branch, and it says so out loud. */
 export const DEFAULT_RANKING_REASON = 'no rule in this policy names "{column}" for {channel} — it is offered among the columns no rule names, in the order the table lists them';
 
 /**
- * THE POLICY THIS LIBRARY SHIPS — seven rules, in the order they speak.
+ * THE POLICY THIS LIBRARY SHIPS — nine rules, in the order they speak.
  *
- * Six are facts about facets and the fourth is a fact about spelling; where
- * that one sits is argued at {@link CHANNEL_NAMES}. One demotion first, then
- * the preferences, then the other demotion: a rule that PREFERS a column beats
+ * Eight are facts about facets and `named-for-the-channel` is a fact about
+ * spelling; where that one sits is argued at {@link CHANNEL_NAMES}. Three
+ * `end` demotions first (one value, nearly all different text, a declared
+ * note), then the preferences, then the identifier's demotion: a rule that PREFERS a column beats
  * the identifier rule that would have demoted it, which is what makes
  * "`jurisdiction` is what a map's region is" survive "an identifier is a list
  * rather than a chart".
@@ -104,12 +138,10 @@ export const DEFAULT_RANKING_REASON = 'no rule in this policy names "{column}" f
  * is a number, and continuous, so `an-order-on-an-axis` (or a declared
  * measure's rule) would name it first and offer it AHEAD of the columns that
  * vary. First match wins, so a demotion placed after those preferences would
- * never be reached for the very column it is about. Speaking first, it holds
- * the column below every preferred column and every column no rule names, on
- * every channel. A demotion's rank still follows its position, so on a channel
- * that admits a declared identifier the identifier sits after it — both are
- * demoted, and only the identifier's sentence says "after every column that
- * names something shared". It reads two COUNTS the data gave
+ * never be reached for the very column it is about. Speaking first, and placed
+ * at the `end`, it holds the column below every preferred column, every column
+ * no rule names and a demoted identifier too, on every channel: a column that
+ * shows no difference is the last thing a chart should be made of. It reads two COUNTS the data gave
  * (`ColumnFacet.cardinality` and `.nonMissing`, neither counting a missing
  * cell — null, undefined, `NaN`, an invalid Date); a facet nobody counted
  * carries none, and the rule says nothing about it — the plane ranks on
@@ -134,6 +166,27 @@ export const DEFAULT_RANKING_REASON = 'no rule in this policy names "{column}" f
  * takes categories only, and demoting every one of them would hang a false
  * "offered after" on the column a bar is made of.
  *
+ * WHY the second rule exists (`nearly-all-different-last`): a category is a
+ * value that REPEATS — a bar per group, a colour per series. Text whose values
+ * are nearly all different (a comment, a description, a name per row) gives a
+ * bar of height one per row and labels nobody can read, so it is named before
+ * any preference (a declared dimension of free text included) and offered at
+ * the end. It reads `cardinality` and `nonMissing` and needs both, and at least
+ * {@link DISTINCT_AT_LEAST} cells: ten names in ten rows may be the chart. It
+ * speaks ONLY on a category channel: one whose requirement in this chart kind
+ * is `scale: 'discrete'` (a bar's x and group, a heatmap's x and y, a box
+ * plot's x, a line's colour, a panel). A map's region, a line's x and a
+ * network's key need no discrete column, and one row per region, per point or
+ * per node is exactly what those charts draw — so a unique `state` keeps its
+ * place on a map. With no requirement handed in, the rule does not speak.
+ *
+ * WHY `an-order-on-an-axis` skips a declared dimension: a number a person
+ * declared a dimension is a label written as a number (a cluster id, a tier, a
+ * 0/1 flag), and "it carries an order of its own" would be false of it. The
+ * fit side of the same declaration lives in the validator (`./validate.ts` ·
+ * `requirementFailure`): a declared dimension takes a channel that needs a
+ * discrete column.
+ *
  * A host may inspect this, replace it (`policyRecommender(myRules)`) or extend
  * it (`policyRecommender([...RANKING_POLICY.slice(0, 1), mine, ...])`) — it is
  * data, so all three are the same act.
@@ -142,8 +195,27 @@ export const RANKING_POLICY: readonly RankingRule[] = Object.freeze([
   {
     id: 'one-value-last',
     when: (facet) => facet.cardinality === 1 && (facet.nonMissing ?? 0) >= 2,
-    place: 'last',
-    because: 'every row of "{column}" that holds a value holds the same one, so a chart of it shows no difference — it is offered after every column a rule prefers and every column no rule names',
+    place: 'end',
+    because: 'every row of "{column}" that holds a value holds the same one, so a chart of it shows no difference — it is offered at the end, after the columns a rule prefers, the columns no rule names and the columns a rule offers last',
+  },
+  {
+    id: 'nearly-all-different-last',
+    when: (facet, _channel, context) =>
+      context?.requirement?.scale === 'discrete' &&
+      facet.type === 'string' &&
+      facet.scale === 'discrete' &&
+      facet.cardinality !== undefined &&
+      facet.nonMissing !== undefined &&
+      facet.nonMissing >= DISTINCT_AT_LEAST &&
+      facet.cardinality >= DISTINCT_SHARE * facet.nonMissing,
+    place: 'end',
+    because: '"{column}" holds {cardinality} different values in {nonMissing} cells, so nearly every value is different — as a category it is a label or a note rather than a group, and it is offered at the end, after the columns a rule prefers, the columns no rule names and the columns a rule offers last',
+  },
+  {
+    id: 'a-note-last',
+    when: (facet) => facet.role === 'note',
+    place: 'end',
+    because: '"{column}" is a declared note — free text a chart does not read; it is offered at the end, after the columns a rule prefers, the columns no rule names and the columns a rule offers last',
   },
   {
     id: 'date-on-an-axis',
@@ -168,7 +240,8 @@ export const RANKING_POLICY: readonly RankingRule[] = Object.freeze([
   {
     id: 'an-order-on-an-axis',
     channels: ['x', 'y'],
-    when: (facet) => facet.scale === 'continuous',
+    // a declared dimension is a label written as a number (a cluster id, a tier): the person said it has no order to read
+    when: (facet) => facet.scale === 'continuous' && facet.role !== 'dimension',
     place: 'first',
     because: '"{column}" is continuous — it carries an order of its own, and {channel} is an ordered axis; a category has no order to read along one',
   },
@@ -213,12 +286,70 @@ function speaksAbout(rule: RankingRule, channel: string): boolean {
  * earlier rules rank lower), the default ranks 0, and a demotion ranks `i + 1`
  * (positive, and earlier rules still rank lower).
  */
-export function placeIn(facet: ColumnFacet, channel: string, rules: readonly RankingRule[] = RANKING_POLICY): Placement {
-  const slots = { column: facet.field, channel, type: facet.type, role: facet.role, scale: facet.scale };
-  const at = rules.findIndex((rule) => speaksAbout(rule, channel) && rule.when(facet, channel));
+export function placeIn(facet: ColumnFacet, channel: string, rules: readonly RankingRule[] = RANKING_POLICY, context?: RankContext): Placement {
+  const slots = {
+    column: facet.field,
+    channel,
+    type: facet.type,
+    role: facet.role,
+    scale: facet.scale,
+    cardinality: countText(facet.cardinality),
+    nonMissing: countText(facet.nonMissing),
+    rows: countText(facet.rows),
+    better: facet.better,
+    origin: facet.origin,
+    group: facet.group,
+  };
+  const at = rules.findIndex((rule) => speaksAbout(rule, channel) && rule.when(facet, channel, context));
   if (at === -1) return { rule: null, rank: 0, reason: fill(DEFAULT_RANKING_REASON, slots) };
   const rule = rules[at]!;
-  return { rule: rule.id, rank: rule.place === 'first' ? at - rules.length : at + 1, reason: fill(rule.because, slots) };
+  return { rule: rule.id, rank: rankOf(rule.place, at, rules.length), reason: fill(rule.because, slots) };
+}
+
+/** A count as a slot — absent stays absent, so `fill` leaves the marker visible rather than printing "undefined". */
+function countText(count: number | undefined): string | undefined {
+  return count === undefined ? undefined : String(count);
+}
+
+/** The bands' arithmetic: a preference is negative, a `last` demotion is 1…n, an `end` demotion is past n. Earlier rules rank lower in every band. */
+function rankOf(place: RankingRule['place'], at: number, n: number): number {
+  if (place === 'first') return at - n;
+  if (place === 'last') return at + 1;
+  return n + 1 + at;
+}
+
+/**
+ * The words coverage is told in. `{column}` `{nonMissing}` `{rows}`.
+ *
+ * A reason names the fact that DECIDED a column's place, and nothing else. So
+ * coverage speaks only where it moved a column — behind every column that
+ * covers the rows. A count nobody gave decided nothing, and a column that
+ * covers the rows was placed by its rule, so neither adds a word.
+ */
+export const COVERAGE_SENTENCES = Object.freeze({
+  sparse: 'only {nonMissing} of {rows} rows have a value, fewer than half, so "{column}" is offered after every column that covers the rows',
+  empty: 'no row of "{column}" has a value, so it is offered after every column that has one',
+});
+
+/** How much of the table a column covers, as the policy reads it: `after` is true when coverage sends it behind every covering column, and then `clause` says why. */
+export interface Coverage {
+  readonly after: boolean;
+  /** The clause that says what was read — present exactly when `after` is. */
+  readonly clause?: string;
+}
+
+/**
+ * Read a facet's coverage: `nonMissing` against `rows`. Nothing is assumed —
+ * a count nobody gave decides nothing. A column with no value at all is behind
+ * every column even without a row count: no row holds a value, whatever the
+ * total.
+ */
+export function coverageOf(facet: ColumnFacet): Coverage {
+  const say = (template: string): string => fill(template, { column: facet.field, nonMissing: countText(facet.nonMissing), rows: countText(facet.rows) });
+  if (facet.nonMissing === 0) return { after: true, clause: say(COVERAGE_SENTENCES.empty) };
+  if (facet.nonMissing === undefined || facet.rows === undefined) return { after: false };
+  if (facet.nonMissing < SPARSE_SHARE * facet.rows) return { after: true, clause: say(COVERAGE_SENTENCES.sparse) };
+  return { after: false };
 }
 
 /**
@@ -232,20 +363,26 @@ export function placeIn(facet: ColumnFacet, channel: string, rules: readonly Ran
  * //   { field: 'cases', ok: true, reason: '"cases" is a declared measure, and x carries a magnitude' }, … ]
  * ```
  *
- * Columns the policy places equally keep the order they arrived in — the
+ * The order is coverage first ({@link coverageOf}: a column that covers the
+ * rows, or whose count was not given, ahead of a sparse or empty one), then the
+ * rule's rank. The reason is the rule's sentence, and — for a column coverage
+ * sent behind — the coverage clause, joined by "; ". Columns placed equally keep the order they arrived in — the
  * table's own — because a sort that reshuffles what it has nothing to say about
  * is a preference nobody declared.
  */
 export function policyRecommender(rules: readonly RankingRule[] = RANKING_POLICY): Recommender {
   return {
-    rank(channel: string, fits: readonly Fit[], facets: readonly ColumnFacet[]): readonly Fit[] {
+    rank(channel: string, fits: readonly Fit[], facets: readonly ColumnFacet[], context?: RankContext): readonly Fit[] {
       const byField = new Map(facets.map((facet) => [facet.field, facet] as const));
       return fits
-        // A fit whose column the caller never described is a column no rule can
-        // name: it is placed as an untyped facet, which is the default band.
-        .map((fit) => ({ fit, placed: placeIn(byField.get(fit.field) ?? { field: fit.field, type: 'unknown' }, channel, rules) }))
-        .sort((a, b) => a.placed.rank - b.placed.rank)
-        .map(({ fit, placed }) => ({ ...fit, reason: placed.reason }));
+        .map((fit) => {
+          // A fit whose column the caller never described is a column no rule can
+          // name: it is placed as an untyped facet, which is the default band.
+          const facet = byField.get(fit.field) ?? { field: fit.field, type: 'unknown' as const };
+          return { fit, placed: placeIn(facet, channel, rules, context), coverage: coverageOf(facet) };
+        })
+        .sort((a, b) => Number(a.coverage.after) - Number(b.coverage.after) || a.placed.rank - b.placed.rank)
+        .map(({ fit, placed, coverage }) => ({ ...fit, reason: coverage.clause === undefined ? placed.reason : `${placed.reason}; ${coverage.clause}` }));
     },
   };
 }

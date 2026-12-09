@@ -67,8 +67,12 @@ Four things about that offer, and none of them are this package's ideas:
 
 - **`proposeCharts` makes it**, composing `whatFits` with the encoding plane's
   ranking policy. Every reason a person reads is the plane's own sentence, the
-  same way every refusal under the picker is. This package contributes the two
-  facts only the wizard knows: which kinds it can DRAW (`MAKE_PROPOSAL_KINDS` —
+  same way every refusal under the picker is. The columns it is handed carry
+  what the table counted (`fitColumns`: `nonMissing`, `cardinality` and `rows`,
+  read once per pasted text by `describeTable`) beside the person's
+  declarations, so an empty, sparse or one-value column is ranked and refused
+  for what it holds. This package contributes the two facts only the wizard
+  knows: which kinds it can DRAW (`MAKE_PROPOSAL_KINDS` —
   a made bar binds `category` and counts rows, where the library's binds `x` and
   `y`, so a proposal it cannot draw is never asked for) and how many offers are
   worth reading (`MAKE_PROPOSALS`) — plus one requirement of its own where a
@@ -216,3 +220,7 @@ ascend numerically, and 10 comes after 9 rather than before it); a made table pr
 stopped drawing (`the 40 tallest of 312`, `the first 200 of 90,300`) rather than
 truncating quietly, and a missing value is a silence in all three — never a bar
 called "null", never a point at zero.
+
+## A column name is any text
+
+The made charts read a row's cells by the library's reading law (`cellOf` from `vizfootprint/data`), so a column named `__proto__` or `toString` counts and sums like any other. The column declarations a def carries are a map with no prototype (`steps.ts` · `columnDecls`, `nameRecord`), so a column named `__proto__` keeps its type, role and label.

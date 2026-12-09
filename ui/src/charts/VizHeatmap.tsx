@@ -45,6 +45,7 @@ import { TICK_GAP_PX, TICK_LINE_PX, EMPTY_FILL, epochOf, dayOf, dateOfEpoch, ram
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
+import { axisTitleOf } from './axisTitle.js';
 import { keyActivates } from '../primitives/pointSelect.js';
 import { slotPress } from '../primitives/slotValues.js';
 import { announce } from '../primitives/announce.js';
@@ -201,6 +202,11 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   // emission's field pair all use these.
   const xField = boundField(encoding, 'x', props.xField ?? 'value');
   const yField = boundField(encoding, 'y', props.yField ?? 'category');
+  // a declared label and unit title the axes and the words ("Mass (kg)"); with none, the field as always
+  const xTitle = axisTitleOf(xField, columns);
+  const yTitle = axisTitleOf(yField, columns);
+  const xName = xTitle.text;
+  const yName = yTitle.text;
 
   // WHICH CURVE THE BUCKET AXIS IS DRAWN ON. Only x: this chart's magnitude is a COLOUR RAMP, not a
   // length, so there is no logarithm to take of it — the law ChartDomain keeps for a channel with no
@@ -322,7 +328,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
         className={`vzf-chart vzf-heatmap${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={(props.ariaLabel ?? `${countLabel} by ${xField} and ${yField}`) + excludedNote(unheld) + outside.map((note) => ` — ${note}`).join('')}
+        aria-label={(props.ariaLabel ?? `${countLabel} by ${xName} and ${yName}`) + excludedNote(unheld) + outside.map((note) => ` — ${note}`).join('')}
       >
         {/* cells: color = count on the shared ramp; 0 = the honest neutral */}
         {rows.map((yLabel) =>
@@ -348,8 +354,8 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
                 aria-pressed={sel}
                 aria-label={
                   hasData
-                    ? `${xField} ${range} and ${yField} ${yLabel} · ${count} ${countLabel}`
-                    : `${xField} ${range} and ${yField} ${yLabel} · no ${countLabel}`
+                    ? `${xName} ${range} and ${yName} ${yLabel} · ${count} ${countLabel}`
+                    : `${xName} ${range} and ${yName} ${yLabel} · no ${countLabel}`
                 }
                 data-cell={`${c.x0}|${yLabel}`}
                 onClick={() => emitCell(c, yLabel)}
@@ -396,13 +402,13 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
           )}
         </g>
         {/* the two interactive axis labels — both re-encode affordances */}
-        {axes && <AxisLabel x={(padL + width - PAD.r) / 2} y={height - 8} text={xField} channel="x" onOpen={openPicker} />}
-        {axes && <AxisLabel x={14} y={(top + plotBottom) / 2} text={yField} channel="y" rotate={-90} onOpen={openPicker} />}
+        {axes && <AxisLabel x={(padL + width - PAD.r) / 2} y={height - 8} text={xName} channel="x" onOpen={openPicker} {...(xTitle.declared ? { room: width - padL - PAD.r } : {})} />}
+        {axes && <AxisLabel x={14} y={(top + plotBottom) / 2} text={yName} channel="y" rotate={-90} onOpen={openPicker} {...(yTitle.declared ? { room: plotBottom - top } : {})} />}
         {/* what a transform could not place and a column outside its span: one stack in the top margin
             (`MarginNotes`), never inside the plot or over an axis label; the accessible name carries the same */}
         <MarginNotes groups={groups} x={padL} y={PAD.t - 4} />
         {report}
-        <desc>{`view ${viewId}: click a cell to select ${xField} and ${yField} together; click it again to clear`}</desc>
+        <desc>{`view ${viewId}: click a cell to select ${xName} and ${yName} together; click it again to clear`}</desc>
       </svg>
       <EncodingPicker
         open={pickerChannel !== null}

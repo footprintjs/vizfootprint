@@ -7,16 +7,16 @@
  * | the same column with empty cells among the 0.0s | preferred (the empty cell made `distinct` 2) | demoted — a missing cell is not a value (`cardinality` does not count it) |
  * | a declared measure of one value, on y | preferred by `measure-on-a-magnitude` | demoted — the count the data gave speaks before the declaration |
  * | a date column of one day, on x | preferred by `date-on-an-axis` | demoted |
- * | a string column of one value, on a category channel (colour) | the default band, in table order | demoted; a declared identifier (also demoted, later in the policy) still follows it |
+ * | a string column of one value, on a category channel (colour) | the default band, in table order | demoted to the end: after a declared identifier too (since the chooser read every count, a column that shows no difference is the last thing offered) |
  * | a column with two values or more | as today | as today |
  * | a column with no value at all (every cell empty, `cardinality` 0) | as today | as today — "every row holds the same value" would be false of it |
  * | a column nobody counted (no `cardinality`: a `FitColumn` without it, a provider's column) | as today | as today — no evidence, no demotion |
- * | a column of `NaN` only, or `NaN` beside one value ([NaN, 0, 0]) | all-NaN: cardinality 1, demoted with a false sentence; [NaN, 0, 0]: cardinality 2, not demoted | `NaN` is missing, like an empty cell: all-NaN has no value (not demoted), [NaN, 0, 0] holds one value in two rows (demoted) |
+ * | a column of `NaN` only, or `NaN` beside one value ([NaN, 0, 0]) | all-NaN: cardinality 1, demoted with a false sentence; [NaN, 0, 0]: cardinality 2, not demoted | `NaN` is missing, like an empty cell: all-NaN has no value (not demoted by this rule — coverage sends it behind every column that has one), [NaN, 0, 0] holds one value in two rows (demoted) |
  * | a one-row table (every column has one value in one row) | every column demoted; a date lost `date-on-an-axis` | nothing demoted — one row proves nothing; the rule needs one distinct value in at least TWO cells (`nonMissing` ≥ 2) |
  * | a text placeholder such as "NA" among the 0s | — | a value (the sniffer reads the column as text): two values, not demoted |
  * | `cardinality` 1 but nobody counted the cells (no `nonMissing`) | — | not demoted — no evidence that more than one row holds it |
  * | which columns FIT, and the sentences refusing the rest, on every channel of every kind | — | identical with and without the count (the recommender's law) |
- * | `proposeCharts` over a table with a constant column | proposals bind the constant column at cost 1 | the varying columns take those slots; the constant one only where nothing else fits |
+ * | `proposeCharts` over a table with a constant column | proposals bind the constant column at cost 1 | the varying columns take those slots; the constant one only beside a column that varies — a chart of nothing but constant columns is not proposed (`propose.ts`, not this rule) |
  * | a host's own rule about its own tag (a column it marks as a placeholder) | — | the host's data, slotted into the list it passes (`policyRecommender(mine)`); the library ships no such tag |
  *
  * Every row goes through the real door a wizard walks: `describeTable` on untyped rows or CSV text,
@@ -29,7 +29,7 @@ import { RANKING_POLICY, acceptsOf, channelsOf, chartKindsOf, placeIn, policyRec
 import type { Fit, FitColumn, RankingRule } from './index.js';
 
 const ONE_VALUE_REASON = (column: string): string =>
-  `every row of "${column}" that holds a value holds the same one, so a chart of it shows no difference — it is offered after every column a rule prefers and every column no rule names`;
+  `every row of "${column}" that holds a value holds the same one, so a chart of it shows no difference — it is offered at the end, after the columns a rule prefers, the columns no rule names and the columns a rule offers last`;
 
 /** A table shaped like the reported one: a pair id, a free-energy score, a spread that is 0.0 everywhere (one cell empty), a small integer code, a group. */
 const CSV = ['pair,dG,spread,code,group', 'A,-3.2,0.0,1,x', 'B,-1.15,0.0,2,y', 'C,0.4,0.0,1,x', 'D,2.75,,3,y'].join('\n');
@@ -78,9 +78,11 @@ describe('a column of one value is offered last, through the wizard\'s door', ()
     expect(before.filter((p) => Object.values(p.channels).includes('spread'))).toHaveLength(4);
   });
 
-  it('a constant column is still proposed where nothing else fits — order, never membership', () => {
+  it('a chart made of nothing but a constant column is not proposed, and the offer says why — the ranking still only orders', () => {
     const only = described([{ spread: 0 }, { spread: 0 }]);
-    expect(proposeCharts({ columns: only }).proposals.map((p) => [p.chartKind, p.channels])).toEqual([['histogram', { x: 'spread' }]]);
+    const { proposals, notEnumerated } = proposeCharts({ columns: only });
+    expect(proposals).toEqual([]);
+    expect(notEnumerated).toContain('no histogram was proposed of only "spread": every column it would bind holds one value in every row that has one, so the picture would show no difference');
   });
 });
 
@@ -99,13 +101,13 @@ describe('the cases beside it', () => {
     expect(order(ranked(columns, 'line', 'x'))).toEqual(['at', 'n', 'when']);
   });
 
-  it('a string column of one value is demoted on a category channel, and a declared identifier still follows it', () => {
+  it('a string column of one value is demoted to the end on a category channel — after a declared identifier too', () => {
     const columns: FitColumn[] = [
       { name: 'site', type: 'string', role: 'identifier', cardinality: 4, nonMissing: 4 },
       { name: 'batch', type: 'string', cardinality: 1, nonMissing: 4 },
       { name: 'group', type: 'string', cardinality: 2, nonMissing: 4 },
     ];
-    expect(order(ranked(columns, 'line', 'color'))).toEqual(['group', 'batch', 'site']);
+    expect(order(ranked(columns, 'line', 'color'))).toEqual(['group', 'site', 'batch']);
   });
 
   it('two values, no value at all, one cell, and nobody counting: nothing moves', () => {
@@ -117,7 +119,7 @@ describe('the cases beside it', () => {
     // one value in ONE cell proves nothing, and a count of distinct values without a count of cells is not evidence of repetition
     expect(placeIn(facet(1, 1), 'y').rule).toBe('an-order-on-an-axis');
     expect(placeIn(facet(1, undefined), 'y').rule).toBe('an-order-on-an-axis');
-    expect(placeIn(facet(1, 2), 'y')).toEqual({ rule: 'one-value-last', rank: 1, reason: ONE_VALUE_REASON('v') });
+    expect(placeIn(facet(1, 2), 'y')).toEqual({ rule: 'one-value-last', rank: RANKING_POLICY.length + 1, reason: ONE_VALUE_REASON('v') });
   });
 
   it('a one-row table demotes nothing — a date keeps its place on an axis', () => {
@@ -129,9 +131,10 @@ describe('the cases beside it', () => {
     expect(x.map((f) => f.reason)).not.toContain(ONE_VALUE_REASON('when'));
   });
 
-  it('NaN is not a value: an all-NaN column is not demoted, and [NaN, 0, 0] is', () => {
+  it('NaN is not a value: an all-NaN column is not demoted by this rule, and [NaN, 0, 0] is', () => {
     const columns = described([{ nan: Number.NaN, mixed: Number.NaN, dG: 1 }, { nan: Number.NaN, mixed: 0, dG: 2 }, { nan: Number.NaN, mixed: 0, dG: 3 }]);
-    expect(order(ranked(columns, 'line', 'y'))).toEqual(['nan', 'dG', 'mixed']);
+    // the all-NaN column holds no value at all, so COVERAGE sends it behind every column that has one
+    expect(order(ranked(columns, 'line', 'y'))).toEqual(['dG', 'mixed', 'nan']);
     expect(ranked(columns, 'line', 'y').find((f) => f.field === 'nan')!.reason).not.toBe(ONE_VALUE_REASON('nan'));
   });
 

@@ -1,6 +1,6 @@
 # analysis — declared analyses, and the one a person writes
 
-An analysis is DECLARED and executed as a footprintjs flowchart, and its output re-enters the data space through one of four existing rails (`columns`, `geometry`, `scalar`, `table`) — never a row-id list, never a new dispatch verb. `defineAnalysis` is the door; `builtins.ts` holds the four a developer gets for free, `formula.ts` the one a person writes, and `layout.ts` and `bringOver.ts` the two that read a second table; `stats.ts` holds the arithmetic they share.
+An analysis is DECLARED and executed as a footprintjs flowchart, and its output re-enters the data space through one of four existing rails (`columns`, `geometry`, `scalar`, `table`) — never a row-id list, never a new dispatch verb. `defineAnalysis` is the door; `builtins.ts` holds the four a developer gets for free, `formula.ts` the one a person writes, and `layout.ts` and `bringOver.ts` the two that read a second table; `stats.ts` holds the arithmetic they share, and `tdist.ts` the exact p of a correlation.
 
 Six of the seven are code a DEVELOPER wrote. The seventh is a sentence a PERSON typed, and that difference is what the next section is about.
 
@@ -9,7 +9,7 @@ Six of the seven are code a DEVELOPER wrote. The seventh is a sentence a PERSON 
 Every analysis finishes in one of three ways, and `AnalysisResult` (`types.ts`) says which without a reader guessing it from a field that happens to be missing:
 
 - **It landed** — `{ ok: true, output }`. An EMPTY output is this: a table of zero rows, a column of nothing but absences. Zero rows is an honest answer, never a failed one.
-- **It read the rows and found no honest fit** — `{ ok: false, reason: 'degenerate-fit', fitDegenerate: true, n }` (R14). The act ran, the rows were read, and the arithmetic would have had to fabricate a number: fewer than two nodes to lay out, a line through one point.
+- **It read the rows and has nothing honest to report as a fit or a test** — `{ ok: false, reason: 'degenerate-fit', fitDegenerate: true, n, missing? }` (R14). The act ran and the rows were read. `missing` says what is absent: `'fit'`, the arithmetic would have had to fabricate a number (fewer than two nodes to lay out, a line through one point, a column that never varies); `'p-value'`, the fit was computed (a correlation's r) but no p-value exists for it, so the pair is **not tested**. A result that does not say means the fit. (A reason of its own for "not tested" changes a public union and waits for the next major.)
 - **It could not read the rows at all** — `{ ok: false, reason: 'unavailable', rejection }`. The table's engine refused the read (a stub engine, a source that is not there), so nothing was computed and nothing lands. It carries the engine's own `DataProviderRejection` verbatim; the session files it as `derive-source-refused`.
 
 The third arm exists because the second was once made to stand in for it: a refused read reported as a degenerate fit with `n: 0` told a person their data had no fit when it had never been read. Code that branches on `ok` alone still holds; code that reads `n` or `fitDegenerate` narrows on `reason` first.
@@ -21,6 +21,21 @@ const result: AnalysisResult = {
   rejection: { ok: false, engine: 'wasm', operation: 'evaluate', reason: 'not-implemented', detail: 'the wasm engine is a stub in this build' },
 };
 ```
+
+## A correlation's p: the exact t test, and "no p" when there is none
+
+`correlationAnalysis` judges its r by default with `correlationPValue(r, n)` (`tdist.ts`): the exact two-sided p from Student's t on n − 2 degrees of freedom — ln Γ, the regularised incomplete beta by continued fraction, the tail. It is deterministic and has no dependency. It is valid from 3 rows; r = 0.9796 over 3 rows is p ≈ 0.129.
+
+Where no p exists it answers `undefined`, never a number standing in for one: fewer than three rows (two points always lie on a line), an r that is not finite, |r| above 1. The correlation is then **not tested**: the run returns `degenerate-fit` with its n and `missing: 'p-value'` (a sentence for a person says "not tested: no p-value exists for this pair", never "no r computed"), no `HypothesisRecord` is emitted, and the false-discovery procedure neither counts it nor rejects it. A caller's own judge may answer `undefined` the same way, which is how a host writes a minimum-rows policy:
+
+```ts
+const atLeast = (minRows: number) => (r: number, n: number) => (n < minRows ? undefined : correlationPValue(r, n));
+correlationAnalysis({ x: 'price', y: 'rating', pValue: atLeast(10) });
+```
+
+A perfect line over three or more rows is p = 0 exactly; a reader prints it with `formatPValue` (`vizfootprint/session`) as "p < 0.0001", never "p = 0". `pearson` keeps r inside [−1, 1], because rounding put about one exact line in four at 1.0000000000000002.
+
+`normalApproxPValue` stays exported, but no default uses it: it is a large-sample approximation, wrong by orders of magnitude at small n (about 0.000001 for that 3-row r). Where no p exists it returns 1, the answer that claims nothing.
 
 ## The `table` channel: where an act's rows LAND
 
@@ -67,7 +82,7 @@ readOutput: () => ({
 });
 ```
 
-`type` stays required and is unchanged — the shape vocabulary (`OutputColumnType`) is not this question, and it is deliberately **not a facet**: the values have landed and the store has read them, so what a chart sees is the store's type. The four words that DO travel are `ColumnMeaning` (`../data/types.ts`), which is the same vocabulary a def states, by construction rather than by agreement — `ColumnDecl` and `OutputColumn` are both that interface plus a `type` field, and `type` is the one place they differ, because a def states a `ColumnType` and may omit it while an act states its own finer one and must.
+`type` stays required and is unchanged — the shape vocabulary (`OutputColumnType`) is not this question, and it is deliberately **not a facet**: the values have landed and the store has read them, so what a chart sees is the store's type. The words that DO travel are `ColumnMeaning` (`../data/types.ts`), which is the same vocabulary a def states, by construction rather than by agreement — `ColumnDecl` and `OutputColumn` are both that interface plus a `type` field, and `type` is the one place they differ, because a def states a `ColumnType` and may omit it while an act states its own finer one and must.
 
 **Everything but `type` is optional and ABSENT rather than defaulted.** An act that says nothing has claimed nothing, and is read exactly as it was before this existed — no registry row changes, no facet changes. A default here would be the library guessing, which is the thing the declaration exists to stop. And nothing new is inferred in either direction: a role is never derived from a type.
 
@@ -75,7 +90,7 @@ readOutput: () => ({
 
 A def can declare a column an act also lands — that is precisely what the three consumers did. One of them must own it, and the answer is a rule rather than a merge:
 
-**The act owns a column it lands.** When an act declares any of the four words, that declaration is the WHOLE declaration for that column: the def's `columns` entry for that name is not read for a role, a scale, a label, a unit or a type. You cannot take the role from the act and the label from the def. When the act says nothing, there is nothing to own and the def's entry applies exactly as it always did.
+**The act owns a column it lands.** When an act declares any of the vocabulary words, that declaration is the WHOLE declaration for that column: the def's `columns` entry for that name is not read for a role, a scale, a label, a unit or a type. You cannot take the role from the act and the label from the def. When the act says nothing, there is nothing to own and the def's entry applies exactly as it always did.
 
 Why the act. A def's `columns` map is what the caller states about the table's OWN columns — the map. A landed column is the TRACE: it exists only because an act made it, at a commit, on a branch ([`../data/README.md`](../data/README.md)). The landing door already rules the mirror half of this — *a computed column may not take a declared column's name*, because the map is not the trace's to edit — and this is the same law facing the other way. It is also the only rule that can be right per landing: two acts on two branches land one logical name with two meanings, and a def has one entry for that name, so a def that won would govern a branch it never saw.
 
@@ -343,3 +358,7 @@ A row whose endpoint names nothing in the related table gets `null` — and is C
 A silent null is a lie about how many rows the answer really covers. An EMPTY related table is not a refusal but honest emptiness: every row skipped, nothing invented.
 
 **A key that names two rows names neither.** This is the door a derived column reaches a second table through — `../derive/` has no `lookup` op, and law 12 of [`../derive/README.md`](../derive/README.md) says why — so it owes the lookup's honesty. A repeated key is REFUSED at the door, before the commit, quoting the value that repeats: whichever row an engine returned first would be a number that is right by accident. (The pure fold `bringOverColumns` still breaks a tie first-row-wins, so a caller who assembled the work by hand gets a total function; the declared act cannot get there.) A related row whose key is ABSENT is not a repeat and is not refused — it names no identity, so it is honestly unreachable rather than ambiguous.
+
+## A column name is any text
+
+Every built-in reads a cell by the reading law (a name `Object.prototype` also carries is a cell only when the row owns it) and writes the rows it lands with own cells (`../data/rowRecord.ts`), so `formula`, `groupBy`, `bringOver`, `layout` and `rank` read and write a column named `__proto__` or `constructor` like any other. A formula's function table is a `Map`: `constructor * 2` reads the column `constructor`, and `toString(v)` is refused as no function of the formula language.

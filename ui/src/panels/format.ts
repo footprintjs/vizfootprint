@@ -4,7 +4,7 @@
  * so the commit log, the selection chips and the history reader's sentence can
  * never say one commit two ways.
  */
-import { commitValueWords, commitWords as libraryCommitWords, isSelfDescribingKind } from 'vizfootprint/session';
+import { commitValueWords, commitWords as libraryCommitWords, formatPValue, isSelfDescribingKind } from 'vizfootprint/session';
 import type { CommitView } from '../adapter/types.js';
 
 /**
@@ -14,6 +14,14 @@ import type { CommitView } from '../adapter/types.js';
  */
 export function isSelfDescribing(kind: CommitView['kind']): boolean {
   return isSelfDescribingKind(kind);
+}
+
+/**
+ * A ledger row's p in words — the library's one formatter, so a p below 0.0001
+ * reads as the bound "p < 0.0001" and never as "0.0000".
+ */
+export function pValueWords(p: number): string {
+  return formatPValue(p);
 }
 
 /**

@@ -65,7 +65,7 @@ import type { MatchClause, Row, SortSpec } from 'vizfootprint/data';
 import { relationEdgeId } from 'vizfootprint/def';
 // what LEAVES is formatted by the library, one cell or a whole window (see `copyFocusedCell`) —
 // and it is the DATA layer's function, the same text a FIND matches against
-import { cellString } from 'vizfootprint/data';
+import { cellOf, cellString } from 'vizfootprint/data';
 import { arrangeColumns, arrangeItems, arrangementSaid, frozenCount, sortArrow, sortedByWords } from './arrangement.js';
 import type { SheetArrangeItem, SheetArrangementProp, SheetArrangementValues } from './arrangement.js';
 import { createBlockCache, type BlockCache } from './blockCache.js';
@@ -675,7 +675,7 @@ export function Sheet(props: SheetProps): JSX.Element {
   const focusedCell = (): { readonly column: string; readonly value: unknown } | null => {
     const column = ordered[focus.col];
     const row = rows[focus.row - start];
-    return column === undefined || row === undefined ? null : { column, value: row[column] };
+    return column === undefined || row === undefined ? null : { column, value: cellOf(row, column) };
   };
 
   /**
@@ -927,7 +927,7 @@ export function Sheet(props: SheetProps): JSX.Element {
       }
       setNote(null);
       /* v8 ignore next -- a row is only clickable when `onSelect` was given (see `canSelect`), so the empty arm is unreachable */
-      onSelect?.(keyField, row[keyField]);
+      onSelect?.(keyField, cellOf(row, keyField));
     },
     [keyField, onSelect, positional],
   );
@@ -1220,7 +1220,7 @@ const SheetRow = memo(function SheetRow({ row, index, columns, numeric, frozenAt
           style={ci < frozenAt ? { left: ci * SHEET_COLUMN_WIDTH } : undefined}
           onDoubleClick={() => onRefuseEdit(name)}
         >
-          {cellText(row[name])}
+          {cellText(cellOf(row, name))}
         </div>
       ))}
     </div>

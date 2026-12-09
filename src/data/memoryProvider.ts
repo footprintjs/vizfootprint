@@ -23,7 +23,8 @@ import { cellString } from './cellText.js';
 import { compareSortValues } from './compareSortValues.js';
 import { parseCSVTyped } from './csv.js';
 import { deltaByKey } from './delta.js';
-import { matchesClause, resolvePredicateSQL } from './predicate.js';
+import { cellOf, cellWriter, copyRow, nameRecord, rowFromEntries, setCell } from './rowRecord.js';
+import { clauseMatcher, resolvePredicateSQL } from './predicate.js';
 import { TypeTally, columnTypes, columnar, foldOnce } from './fold.js';
 import {
   badFindReason,
@@ -104,17 +105,18 @@ export function columnNamesOf(rows: readonly Row[]): string[] {
 }
 
 function toRowStore(input: RowsInput, csvDelimiter?: string): RowStore {
-  // Clone each row (`{...r}`), not just the array — `materializeColumn`
-  // mutates row objects in place for this layout, and the caller's own
-  // input array must never be a hidden alias for our internal storage.
+  // Clone each row, not just the array — `materializeColumn` mutates row
+  // objects in place for this layout, and the caller's own input array must
+  // never be a hidden alias for our internal storage. The copy keeps every
+  // OWN cell, `__proto__` included (./rowRecord.ts · copyRow).
   const rows: Row[] =
     typeof input === 'string'
       ? [...parseCSVTyped(input, { delimiter: csvDelimiter }).rows]
-      : input.map((r) => ({ ...r }));
+      : input.map(copyRow);
   const names = columnNamesOf(rows);
   // one walk answers every column's type (one pass, not one per column)
   const { types } = foldOnce(rows, { types: columnTypes(names) });
-  return { layout: 'row', rows, columnTypes: { ...types } };
+  return { layout: 'row', rows, columnTypes: Object.assign(nameRecord<ColumnType>(), types) };
 }
 
 function toColumnStore(input: RowsInput, csvDelimiter?: string): ColumnStore {
@@ -123,7 +125,7 @@ function toColumnStore(input: RowsInput, csvDelimiter?: string): ColumnStore {
   // one walk builds every column AND answers every column's type
   const folded = foldOnce(rows, { columns: columnar(order), types: columnTypes(order) });
   // the recorder promises its callers read-only columns; the store owns these arrays and grows them on materializeColumn
-  return { layout: 'column', columns: { ...(folded.columns as Record<string, unknown[]>) }, order, rowCount: rows.length, columnTypes: { ...folded.types } };
+  return { layout: 'column', columns: Object.assign(nameRecord<unknown[]>(), folded.columns as Record<string, unknown[]>), order, rowCount: rows.length, columnTypes: Object.assign(nameRecord<ColumnType>(), folded.types) };
 }
 
 function storeColumnNames(store: TableStore): string[] {
@@ -154,7 +156,7 @@ function allRowsOf(store: TableStore): readonly Row[] {
 
 /** A row restricted to `keep` — what an old row looks like once the columns the new rows do not carry are stripped from it. */
 function onlyColumns(row: Row, keep: ReadonlySet<string>): Row {
-  return Object.fromEntries(Object.entries(row).filter(([column]) => keep.has(column)));
+  return rowFromEntries(Object.entries(row).filter(([column]) => keep.has(column)));
 }
 
 /** Materialize a row object for index `i`, honoring an optional column projection. */
@@ -163,18 +165,46 @@ function rowAt(store: TableStore, i: number, projection?: readonly string[]): Ro
     const r = store.rows[i]!;
     if (!projection) return r;
     const out: Row = {};
-    for (const c of projection) out[c] = r[c];
+    for (const c of projection) setCell(out, c, cellOf(r, c));
     return out;
   }
   const cols = projection ?? store.order;
   const out: Row = {};
-  for (const c of cols) out[c] = store.columns[c]?.[i];
+  for (const c of cols) setCell(out, c, store.columns[c]?.[i]);
   return out;
 }
 
-/** The one field-value reader both layouts funnel through for predicate evaluation. */
+/** The one field-value reader both layouts funnel through, by the reading law (./rowRecord.ts). */
 function fieldAt(store: TableStore, field: string, i: number): unknown {
-  return store.layout === 'row' ? store.rows[i]?.[field] : store.columns[field]?.[i];
+  return store.layout === 'row' ? cellOf(store.rows[i]!, field) : store.columns[field]?.[i];
+}
+
+/**
+ * Does row `i` pass every clause? Decided once per walk: each clause's test
+ * (`clauseMatcher`, its readers chosen up front), and how a row is shown to
+ * it. The row layout shows its own stored row (every cell its own,
+ * `copyRow`); the column layout shows a probe holding the clauses' columns,
+ * each written as an own cell (`cellWriter`), so both layouts are judged by
+ * the one clause law.
+ */
+function rowJudge(store: TableStore, clauses: readonly PredicateClause[]): (i: number) => boolean {
+  const tests = clauses.map(clauseMatcher);
+  const passes = (row: Row): boolean => {
+    for (let t = 0; t < tests.length; t++) if (!tests[t]!(row)) return false;
+    return true;
+  };
+  if (store.layout === 'row') {
+    const { rows } = store;
+    return (i) => passes(rows[i]!);
+  }
+  const fields = [...new Set(clauses.flatMap((c) => clauseFields(c)))];
+  const columns = fields.map((f) => store.columns[f]);
+  const writers = fields.map((f) => cellWriter(f));
+  return (i) => {
+    const probe: Row = {};
+    for (let f = 0; f < fields.length; f++) writers[f]!(probe, columns[f]?.[i]);
+    return passes(probe);
+  };
 }
 
 /**
@@ -218,13 +248,11 @@ function collectMatches(store: TableStore, clauses: readonly PredicateClause[], 
   const n = storeRowCount(store);
   const indices: number[] = [];
   let count = 0;
-  const fields = [...new Set(clauses.flatMap((c) => clauseFields(c)))];
+  const judge = rowJudge(store, clauses);
   for (let k = 0; k < n; k++) {
     const i = order === undefined ? k : order[k]!;
     if (extent !== undefined && i >= extent) continue;
-    const probe: Row = {};
-    for (const f of fields) probe[f] = fieldAt(store, f, i);
-    if (!clauses.every((c) => matchesClause(probe, c))) continue;
+    if (!judge(i)) continue;
     count++;
     if (need === undefined || indices.length < need) indices.push(i);
   }
@@ -251,7 +279,7 @@ function findInOrder(
   options: FindOptions,
 ): { readonly matches: number; readonly hit: { readonly position: number; readonly ordinal: number; readonly index: number } | null } {
   const n = storeRowCount(store);
-  const fields = [...new Set(clauses.flatMap((c) => clauseFields(c)))];
+  const judge = rowJudge(store, clauses);
   // the needle is NOT trimmed: a space is a character a person may be looking for.
   // Only a search that is ENTIRELY whitespace is not a search, and `badFindReason`
   // has already refused that one.
@@ -261,9 +289,7 @@ function findInOrder(
   let hit: { readonly position: number; readonly ordinal: number; readonly index: number } | null = null;
   for (let k = 0; k < n; k++) {
     const i = order === undefined ? k : order[k]!;
-    const probe: Row = {};
-    for (const f of fields) probe[f] = fieldAt(store, f, i);
-    if (!clauses.every((c) => matchesClause(probe, c))) continue;
+    if (!judge(i)) continue;
     position += 1; // the view position: counted over the rows the filter KEPT, never over the table
     if (!options.columns.some((c) => cellString(fieldAt(store, c, i)).toLowerCase().includes(needle))) continue;
     matches += 1;
@@ -490,7 +516,7 @@ export function memoryProvider(
       }
       if (store.layout === 'row') {
         store.rows.forEach((r, i) => {
-          r[name] = values[i];
+          setCell(r, name, values[i]);
         });
       } else {
         store.columns[name] = [...values];

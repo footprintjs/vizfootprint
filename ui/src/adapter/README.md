@@ -41,6 +41,12 @@ and the UI could not read back. `state.layouts` now carries every scope
 verbatim beside it. Same shape as law 3 below: a door that discards its own
 answer forces its consumer to re-derive or to invent.
 
+`state.columns` is the same law for a column: each `ColumnView` carries what the
+library's facet carries — the field, its type, its declared role, the absence
+vocabulary, and the declared `label` and `unit`, verbatim. A built-in chart
+handed that list titles its axis "label (unit)" itself (`../charts/README.md`),
+so a host never reaches back into the definition to draw the words.
+
 ```ts
 state.layout;                              // { preset: 'focus', … }  — the cockpit, parsed
 sheetSortOf(state.layouts, 'sheet');       // [{ field: 'cases', dir: 'desc' }] — the sheet's own
@@ -519,7 +525,7 @@ A replay keeps each recorded source version. A table or resource with a 3.x `has
 
 | Files | What they read |
 | --- | --- |
-| [commitVersions.ts](commitVersions.ts), [compareView.ts](compareView.ts), [stepNav.ts](stepNav.ts) | Which sources or resources moved, how two positions differ, and the branch map's lanes. Which commit a step back or forward reaches is the library's rule (`vizfootprint/session` · `stepBackTarget` / `stepForwardTarget`), passed on here. |
+| [commitVersions.ts](commitVersions.ts), [compareView.ts](compareView.ts), [stepNav.ts](stepNav.ts) | Which sources or resources moved, how two positions differ (a test's p in the library's one formatter, `formatPValue`), and the branch map's lanes. Which commit a step back or forward reaches is the library's rule (`vizfootprint/session` · `stepBackTarget` / `stepForwardTarget`), passed on here. |
 | [frame.ts](frame.ts), [layerRows.ts](layerRows.ts) | The requested frame and the rows a session serves for its layers. |
 | [linkedView.ts](linkedView.ts), [notJudged.ts](notJudged.ts), [proseRefs.ts](proseRefs.ts) | Where a selection reaches, which counts the record could not judge, and what the record says about a cited phrase. |
 
@@ -569,3 +575,7 @@ so it can be declined while the local override remains effective. Incompatible
 views, scale settings, and differing declared units also refuse the group.
 The helper never rereads session data. It checks the aggregate row limit
 before inspecting any cells.
+
+## A column name is any text
+
+A frame's domain cells are read by the library's reading law (`frame.ts` · `cellsFor`): a column named like an inherited member folds the row's own cells, and a class row's getter column is read.
