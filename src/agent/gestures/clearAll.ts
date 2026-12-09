@@ -15,7 +15,7 @@ import type { Actor, Cause } from '../../cause/index.js';
 import type { AgentCallIdentity, Approval } from '../../log/index.js';
 import { clearAllActions, type InteractionSession, type SelectionInfo } from '../../session/index.js';
 import type { VizPrepared, VizToolResult } from '../port.js';
-import { readyCall } from '../prepared.js';
+import { askedActs, readyCall } from '../prepared.js';
 import { statedIntent } from '../toolCall/action.js';
 import { positionAfter, positionMoved, positionOf } from './position.js';
 
@@ -33,7 +33,7 @@ export async function prepareClearAll(session: InteractionSession, source: Actor
   // what is shown is what lands, but for the group id and the position, which only the land can know
   const shown = clearAllActions(live, cause);
   // a host may land the clears with an approval, on every one of them, or decline the call
-  const held = { session, at: plan.at, asked: { by: source, ...(agentCall !== undefined ? { agentCall } : {}), acts: shown } };
+  const held = { session, at: plan.at, ...askedActs(source, agentCall, shown, 'clear_all') };
   return readyCall('clear_all', (approval) => landAll(plan, approval), held, undefined, shown.map((act) => ({ kind: 'act', act })));
 }
 

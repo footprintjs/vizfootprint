@@ -1,11 +1,12 @@
 import type { Actor } from '../cause/index.js';
-import type { AgentCallIdentity } from '../log/index.js';
+import type { AgentCallIdentity, StatedApproval } from '../log/index.js';
 import type { InteractionSession } from '../session/index.js';
 import type { VizToolResult } from './port.js';
 
 export const HIDDEN_NOT_ERASED = 'Hidden, not erased — the statistics remember.';
 
-export async function callPaths(session: InteractionSession, source: Actor, args: Record<string, unknown>, agentCall?: AgentCallIdentity, correlationId?: string): Promise<VizToolResult> {
+/** `approved` is the host's own statement at the land (an approval of an adopt), never read from the arguments. */
+export async function callPaths(session: InteractionSession, source: Actor, args: Record<string, unknown>, agentCall?: AgentCallIdentity, correlationId?: string, approved: { readonly approval?: StatedApproval } = {}): Promise<VizToolResult> {
   switch (args['action']) {
     case 'list': {
       const list = session.paths({ includeArchived: args['includeArchived'] === true });
@@ -64,7 +65,7 @@ export async function callPaths(session: InteractionSession, source: Actor, args
       if (typeof args['name'] !== 'string') {
         return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'paths adopt requires a string name' };
       }
-      return { ...(await session.adoptPath(args['name'], { as: source, ...(agentCall !== undefined ? { agentCall } : {}), ...(correlationId !== undefined ? { correlationId } : {}) })) };
+      return { ...(await session.adoptPath(args['name'], { as: source, ...(agentCall !== undefined ? { agentCall } : {}), ...(correlationId !== undefined ? { correlationId } : {}), ...approved })) };
     }
     default:
       return {

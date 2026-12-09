@@ -17,7 +17,7 @@ import type { AgentCallIdentity, Approval } from '../../log/index.js';
 import type { DispatchAction, InteractionSession } from '../../session/index.js';
 import type { VizPrepared, VizToolResult } from '../port.js';
 import { DASHBOARD_LAYOUT } from '../../def/index.js';
-import { readyCall, refusedCall } from '../prepared.js';
+import { askedActs, readyCall, refusedCall } from '../prepared.js';
 import { statedIntent } from '../toolCall/action.js';
 import { gestureRefusal, named, nearestViews } from './names.js';
 import { positionAfter, positionMoved, positionOf } from './position.js';
@@ -39,7 +39,7 @@ export async function prepareOpen(session: InteractionSession, source: Actor, ar
   const at = overview.asOf;
   // what is shown is what lands, but for the group id, which only the land can know
   // a host may land the notes with an approval, on every one of them, or decline the call
-  const held = { session, at, asked: { by: source, ...(agentCall !== undefined ? { agentCall } : {}), acts: notes } };
+  const held = { session, at, ...askedActs(source, agentCall, notes, 'open') };
   return readyCall('open', (approval) => landNotes(session, source, viewId, notes, at, agentCall, correlationId, approval), held, undefined, notes.map((act) => ({ kind: 'act', act })));
 }
 
