@@ -119,8 +119,8 @@ export type { Bin, Bins, EqualWidthBinsOptions } from './bins.js';
 export { boxSummary } from './boxSummary.js';
 export type { BoxSummary, BoxSummaryOptions } from './boxSummary.js';
 
-export { parseCSV, parseCSVTyped } from './csv.js';
-export type { ParsedCSV, SniffedCSV } from './csv.js';
+export { parseCSV, parseCSVTyped, readCSVRecords } from './csv.js';
+export type { CSVOpenQuote, CSVRecord, CSVRecords, ParsedCSV, SniffedCSV } from './csv.js';
 
 // What is in this table — one walk, no dashboard, no session.
 export { describeTable, DESCRIBE_DISTINCT_CAP, DESCRIBE_SAMPLE } from './describeTable.js';

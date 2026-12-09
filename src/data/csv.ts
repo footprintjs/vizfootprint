@@ -26,22 +26,66 @@ export interface ParsedCSV {
   readonly rows: ReadonlyArray<Record<string, string>>;
 }
 
-const BOM = '﻿';
+/**
+ * One record of delimited text, BY POSITION: what the file says, before any
+ * keying by a header name.
+ */
+export interface CSVRecord {
+  /** The cells as written, in order. `cells.length` is how many cells the record carried: a short row is short here, a long row long. */
+  readonly cells: readonly string[];
+  /** The line of the text the record starts on, counted from 1. A line break inside quotes moves the next record's line on. */
+  readonly line: number;
+}
+
+/** A quote that opened and never closed: everything from it to the end of the text was read into one cell. */
+export interface CSVOpenQuote {
+  /** The line the quote opened on, counted from 1. */
+  readonly line: number;
+  /** How many lines after that one were read into the open cell: every line to the end of the text. */
+  readonly swallowed: number;
+}
+
+/** Every record of a delimited text, in order, and the quote still open at its end, if one is. */
+export interface CSVRecords {
+  readonly records: readonly CSVRecord[];
+  /** Present only when the text ends inside quotes. */
+  readonly openQuote?: CSVOpenQuote;
+}
+
+const BOM = '\uFEFF';
 
 /**
- * Tokenize one CSV document into a header row + string-cell data rows.
+ * Read delimited text into records BY POSITION — the one tokenizer here.
+ * `parseCSV` keys these by its header; a reader that must keep a repeated
+ * header cell, count a row's cells, or name the line a record starts on reads
+ * these instead.
+ *
  * State machine over characters — no regex backtracking risk on adversarial
  * input, and every quote/delimiter/newline rule is one `if` away from its
- * citation above.
+ * citation above. It counts and never judges: a record with more or fewer
+ * cells than another is handed back as it is, with its line, and what that
+ * means is the caller's question.
+ *
+ * Two laws decide where a record ends. A line end outside quotes (`\n`,
+ * `\r\n`, or a lone `\r`) ends one; a line end inside quotes is part of the
+ * cell. And the text's LAST line is a record only when it holds a cell's text
+ * or a delimiter: a file that ends with a line end has no empty record after
+ * it, and neither does a last line holding only `""` (quotes are how a cell is
+ * written, not what it holds). An empty line anywhere else is a record of one
+ * empty cell: for a one-column table that IS an empty cell, and dropping it
+ * would drop data.
  */
-export function parseCSV(text: string, options: { delimiter?: string } = {}): ParsedCSV {
+export function readCSVRecords(text: string, options: { delimiter?: string } = {}): CSVRecords {
   const delimiter = options.delimiter ?? ',';
   const src = text.startsWith(BOM) ? text.slice(1) : text;
 
-  const rows: string[][] = [];
+  const records: CSVRecord[] = [];
   let field = '';
   let row: string[] = [];
   let inQuotes = false;
+  let line = 1;
+  let start = 1;
+  let openedAt = 0;
   let i = 0;
   const n = src.length;
 
@@ -51,7 +95,7 @@ export function parseCSV(text: string, options: { delimiter?: string } = {}): Pa
   };
   const endRow = () => {
     endField();
-    rows.push(row);
+    records.push({ cells: row, line: start });
     row = [];
   };
 
@@ -68,12 +112,15 @@ export function parseCSV(text: string, options: { delimiter?: string } = {}): Pa
         i += 1;
         continue;
       }
+      // A line break inside quotes stays in the cell, and still moves the line on: `\r\n` once, a lone `\r` or `\n` once.
+      if (c === '\r' || (c === '\n' && src[i - 1] !== '\r')) line += 1;
       field += c;
       i += 1;
       continue;
     }
     if (c === '"' && field.length === 0) {
       inQuotes = true;
+      openedAt = line;
       i += 1;
       continue;
     }
@@ -82,40 +129,55 @@ export function parseCSV(text: string, options: { delimiter?: string } = {}): Pa
       i += 1;
       continue;
     }
-    if (c === '\r') {
-      // Consume a lone \r or a \r\n pair as one row terminator.
+    if (c === '\r' || c === '\n') {
+      // Consume a lone \r, a lone \n or a \r\n pair as one row terminator.
       endRow();
-      i += src[i + 1] === '\n' ? 2 : 1;
-      continue;
-    }
-    if (c === '\n') {
-      endRow();
-      i += 1;
+      i += c === '\r' && src[i + 1] === '\n' ? 2 : 1;
+      line += 1;
+      start = line;
       continue;
     }
     field += c;
     i += 1;
   }
-  // Trailing field/row (no terminating newline), but skip a wholly-empty
-  // trailing line (the common "file ends with a newline" case).
+  // Trailing field/row (no terminating newline), but skip a last line that
+  // holds no cell text and no delimiter (the common "file ends with a newline" case).
   if (field.length > 0 || row.length > 0) {
     endRow();
   }
+  if (!inQuotes) return { records };
+  // The open cell runs to the end of the text: every line after the one it
+  // opened on is inside it. A text that ends with a line end has no line after
+  // that line end, so it is not counted.
+  const lastLine = /[\r\n]$/.test(src) ? line - 1 : line;
+  return { records, openQuote: { line: openedAt, swallowed: lastLine - openedAt } };
+}
 
-  const [header, ...dataRows] = rows;
-  if (!header) return { header: [], rows: [] };
+/**
+ * Tokenize one CSV document into a header row + string-cell data rows: the
+ * records of {@link readCSVRecords}, the first as the header and every other
+ * keyed by it.
+ *
+ * Keying by name is where a repeated header cell collapses into one key and a
+ * cell past the header's width has no name to go under: what the file said by
+ * position is in {@link readCSVRecords}, and this answers by name only.
+ */
+export function parseCSV(text: string, options: { delimiter?: string } = {}): ParsedCSV {
+  const [first, ...dataRows] = readCSVRecords(text, options).records;
+  if (!first) return { header: [], rows: [] };
+  const header = first.cells;
 
   // Deliberately does NOT special-case blank lines: for a single-column
   // table a blank line and an explicit empty cell are indistinguishable, so
   // guessing would silently drop real data. A stray blank line elsewhere in
   // a file produces one short row (missing trailing cells read as `''` via
-  // `r[idx] ?? ''` below) rather than a fabricated correction.
+  // `cells[idx] ?? ''` below) rather than a fabricated correction.
   // Each cell is written as the row's own (./rowRecord.ts · setCell), so a
   // header named `__proto__` or `constructor` is a column like any other.
-  const parsedRows: Record<string, string>[] = dataRows.map((r) => {
+  const parsedRows: Record<string, string>[] = dataRows.map(({ cells }) => {
     const obj: Record<string, string> = {};
     header.forEach((h, idx) => {
-      setCell(obj, h, r[idx] ?? '');
+      setCell(obj, h, cells[idx] ?? '');
     });
     return obj;
   });
