@@ -24,6 +24,8 @@
  * | facts unstable / capabilities depend on rows / extent unreadable / a stray kind | a wrong hello or axis | `facts` fails |
  * | its own hover attribute / "all" for a partial hover / a hover left standing | a host hover unseen, overstated or stale | `hover` fails |
  * | writes an attribute, a node or a text outside its `<g>` / leaves nodes or a listener / update ignores the rows | leaks, stale pictures | `lifecycle` fails |
+ * | names a node per instance and refers to it where the check does not rename (`data-for`), in an update or in a fresh mount / renames the node on update but not its quoted `url("#…")` | a reference that names nothing, unseen | `lifecycle` refuses in words / fails |
+ * | names a node per instance and renames every reference to it, `url("#…")` included | — | every step passes |
  * | unmount throws / a timer it set throws         | swallowed by the frame; "no hook threw" | `draws` fails, naming it           |
  * | emits on pointermove, mousemove, pointerenter, mouseleave or focus | not driven: passed | `callbacks` fails: on a pointer hover |
  * | emits on a hover from a timer (0 ms, 30 ms, nested) or a frame; from a timer or microtask as it drew; from a timer set at unmount | misnamed, or passed | `callbacks` fails, saying what deferred it and when |
@@ -42,11 +44,41 @@ import { checkLayerAdapter } from './index.js';
 import type { LayerConformanceStepName } from './types.js';
 
 const failing = (report: Awaited<ReturnType<typeof checkLayerAdapter>>) => report.steps.filter((step) => !step.ok);
+
+/**
+ * A layer that names a node of its own per draw, as React's `useId` names one per instance (`:r1:`, `:r2:`, …),
+ * and writes a reference to it with `refer`: `own` is the name this mount first drew, `now` the name of this draw.
+ */
+function named(refer: (rect: SVGRectElement, names: { readonly own: string; readonly now: string }) => void): LayerAdapter {
+  let count = 0;
+  let own: string | undefined;
+  return dots({
+    mount: () => { own = undefined; },
+    paint: (g) => {
+      const now = `:r${String(count += 1)}:`;
+      own ??= now;
+      const text = document.createElementNS(SVG, 'text');
+      text.setAttribute('id', now);
+      const rect = document.createElementNS(SVG, 'rect');
+      refer(rect, { own, now });
+      g.append(text, rect);
+    },
+  });
+}
 const boom = (): never => {
   throw new Error('boom');
 };
 
 describe('an adapter that keeps every law', () => {
+  it('names its nodes per instance and refers to them in every form the check renames: every step passes', async () => {
+    const report = await checkLayerAdapter(named((rect, { now }) => {
+      rect.setAttribute('aria-describedby', now);
+      rect.setAttribute('style', `clip-path: url("#${now}")`);
+      rect.setAttribute('mask', `url(#${now})`);
+    }), CASES);
+    expect(failing(report)).toEqual([]);
+  });
+
   it('passes every step, in words that count what was judged', async () => {
     const report = await checkLayerAdapter(dots(), CASES);
     expect(failing(report)).toEqual([]);
@@ -104,6 +136,10 @@ const BROKEN: readonly { readonly name: string; readonly step: LayerConformanceS
   { name: 'nodes left', step: 'lifecycle', adapter: dots({ unmount: () => {} }), says: 'case "run": unmount left 2 nodes in its <g>' },
   { name: 'a listener left', step: 'lifecycle', adapter: dots({ mount: () => document.addEventListener('keydown', () => {}) }), says: 'unmount left a "keydown" listener on the document' },
   { name: 'an update that ignores the rows', step: 'lifecycle', adapter: dots({ stale: true }), says: 'an update to the next rows drew other markup than a fresh mount of them' },
+  // an id is compared as a name only where the check can tell it is one; anywhere else it refuses, in words
+  { name: 'a per-instance id written in an attribute the check does not rename', step: 'lifecycle', adapter: named((rect, { now }) => rect.setAttribute('data-for', now)), says: 'case "run": its markup could not be compared with a fresh mount\'s up to the names of its ids: the id ":r4:" is also written in the data-for attribute of a <rect>, which this comparison does not rename.' },
+  { name: 'a fresh mount alone writing a per-instance id where the check does not rename', step: 'lifecycle', adapter: named((rect, { own, now }) => { if (now === own) rect.setAttribute('data-for', now); }), says: 'case "run": its markup could not be compared with a fresh mount\'s up to the names of its ids: the id ":r5:" is also written in the data-for attribute of a <rect>, which this comparison does not rename.' },
+  { name: 'an update that renames its node and not the quoted url() reference to it', step: 'lifecycle', adapter: named((rect, { own }) => rect.setAttribute('style', `clip-path: url("#${own}")`)), says: 'an update to the next rows drew other markup than a fresh mount of them' },
   // finding 1: a throw the frame swallows is still the check's
   { name: 'unmount throws', step: 'draws', adapter: dots({ unmount: (g) => { g.replaceChildren(); boom(); } }), says: 'case "run": the dot adapter\'s unmount threw "boom".' },
   { name: 'a timer it set throws', step: 'draws', adapter: dots({ mount: () => void setTimeout(boom, 0) }), says: 'case "run": a timer it set threw "boom".' },
