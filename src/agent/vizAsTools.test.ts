@@ -360,7 +360,9 @@ describe('packet 5 — the agent can walk a NEIGHBOURHOOD by naming a seed (one 
     const here = await port.call('viz.whats_here');
     const selections = get(here, 'activeSelections') as { kind: string; fields?: unknown; value?: unknown }[];
     // the live selection carries the WIRE BODY the commit carries — one triple, one reader (`clauseFromWire`)
-    expect(selections).toEqual([{ viewId: EDGES_ADDRESS, field: 'source \u2194 target', kind: 'neighbourhood', value: { seed: 'flu', derivation: 'ego', hops: 1, ids: ['flu', 'cold'] }, fields: ['source', 'target'], commitId: session.log.records[0]!.id }]);
+    expect(selections).toEqual([{ viewId: EDGES_ADDRESS, field: 'source \u2194 target', kind: 'neighbourhood', value: { seed: 'flu', derivation: 'ego', hops: 1, ids: ['flu', 'cold'] }, fields: ['source', 'target'], commitId: session.log.records[0]!.id,
+      // of the two edges, the one between flu and cold is inside the walk
+      keeps: { table: 'edges', rows: 1, of: 2 } }]);
     const cleared = await port.call('viz.dispatch', { verb: 'select', viewId: EDGES_ADDRESS, field: 'target', seed: null });
     expect(get(cleared, 'ok')).toBe(true);
     expect(get(await port.call('viz.whats_here'), 'activeSelections')).toEqual([]);

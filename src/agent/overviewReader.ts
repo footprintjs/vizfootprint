@@ -8,6 +8,7 @@ import { basisOf, type AnswerBasis } from './basis.js';
 import { asServed, type ServedAnswer } from './servedAnswer.js';
 import { SURFACE_PARTS } from './surfaceParts.js';
 import { narrowParts, type OverviewPositionDisclosure } from './narrow.js';
+import { countsWanted, withoutCounts } from './overviewCounts.js';
 import type { OverviewReadGrant } from './port.js';
 import { planOverview, type PendingOverview } from './overviewBudget/plan.js';
 import { newPosition } from './overviewBudget/position.js';
@@ -31,10 +32,15 @@ function leanLayer(layer: LayerInfo): Record<string, unknown> {
   return { ...declared, ...(fits === undefined ? {} : { accepts: acceptsOf(fits) }) };
 }
 
-/** The WHOLE answer, before any narrowing: what the session decided, plus the answer's own stamp. */
-async function fullAnswer(session: InteractionSession, actors: boolean): Promise<FullOverview> {
-  // the agent is the reader `views[].rowCount` is for, so this door always asks for it (`../session/rowCount.ts`)
-  return shapeOverview(session, await session.overview(actors ? { selectionActors: true, rowCounts: true } : { rowCounts: true }));
+/**
+ * The WHOLE answer, before any narrowing: what the session decided, plus the answer's own stamp.
+ * The agent is the reader `views[].rowCount` and `activeSelections[].keeps` are for, so this door
+ * asks for both — the selection counts only when the reply can carry them (`./overviewCounts.ts`).
+ */
+async function fullAnswer(session: InteractionSession, actors: boolean, of: ReadonlySet<string> | undefined): Promise<FullOverview> {
+  return shapeOverview(session, await session.overview({
+    ...(actors ? { selectionActors: true } : {}), rowCounts: true, ...(countsWanted(of) ? { selectionCounts: true } : {}),
+  }));
 }
 
 export function shapeOverview(session: InteractionSession, o: OverviewProjection): FullOverview {
@@ -66,17 +72,24 @@ class OverviewMemo {
   // Default readers key by offer stamp. A null value means that stamp described two answers.
   // Opt-in readers key only by the opaque positions issued to this registration.
   private readonly entries = new Map<string, string | null>();
+  // Ordinary readers: the positions whose held answer was built without the selection counts (`./overviewCounts.ts`).
+  private readonly uncounted = new Set<string>();
 
   constructor(readonly exact: boolean, readonly selectionActors: boolean) {}
 
   fork(): OverviewMemo {
     const next = new OverviewMemo(this.exact, this.selectionActors);
+    // only an exact reader forks, and only an ordinary one keeps answers without the counts: `uncounted` is empty here
     for (const [key, bytes] of this.entries) next.entries.set(key, bytes);
     return next;
   }
 
   private insert(key: string, bytes: string): void {
-    if (this.entries.size === LENS_MEMO_DEPTH) this.entries.delete(this.entries.keys().next().value!);
+    if (this.entries.size === LENS_MEMO_DEPTH) {
+      const oldest = this.entries.keys().next().value!;
+      this.entries.delete(oldest);
+      this.uncounted.delete(oldest);
+    }
     this.entries.set(key, bytes);
   }
 
@@ -105,7 +118,7 @@ class OverviewMemo {
     if (position && !this.entries.has(position.key)) this.insert(position.key, position.snapshot);
   }
 
-  private remember({ full, bytes }: ServedAnswer<FullOverview>, complete: boolean): AnswerBasis {
+  private remember({ full, bytes }: ServedAnswer<FullOverview>, complete: boolean, counted: boolean): AnswerBasis {
     if (this.exact && !complete) return full.basis;
     if (this.exact) {
       const existing = this.existingPosition(bytes);
@@ -114,9 +127,22 @@ class OverviewMemo {
       this.insert(position, bytes);
       return { ...full.basis, readPosition: position };
     }
-    const prior = this.entries.get(full.asOf);
-    if (prior === undefined) this.insert(full.asOf, bytes);
-    else if (prior !== bytes) this.entries.set(full.asOf, null);
+    const key = full.asOf;
+    const prior = this.entries.get(key);
+    if (prior === undefined) {
+      this.insert(key, bytes);
+      if (!counted) this.uncounted.add(key);
+    } else if (prior !== null && prior !== bytes) {
+      // two answers at one position that differ only in the selection counts are one answer: the counted one is kept
+      const priorCounted = !this.uncounted.has(key);
+      if (priorCounted === counted || withoutCounts(prior) !== withoutCounts(bytes)) {
+        this.entries.set(key, null);
+        this.uncounted.delete(key);
+      } else if (counted) {
+        this.entries.set(key, bytes);
+        this.uncounted.delete(key);
+      }
+    }
     return full.basis;
   }
 
@@ -144,7 +170,7 @@ class OverviewMemo {
         since = { requested, served: 'full', reason: 'not-held', detail };
       }
     }
-    const basis = this.remember(served, asked.of === undefined);
+    const basis = this.remember(served, asked.of === undefined, countsWanted(asked.of));
     const { parts, omitted } = narrowParts(full, { wanted: asked.of, previous });
     return { ok: true, ...parts, basis, ...(since && { since }), ...(omitted.length > 0 && { omitted }) };
   }
@@ -202,7 +228,7 @@ export function overviewReader(session: InteractionSession, allowActors: boolean
       const asked = ask();
       if ('refused' in asked) return why(asked.refused);
       try {
-        const raw = await fullAnswer(session, initial.memo.selectionActors);
+        const raw = await fullAnswer(session, initial.memo.selectionActors, asked.of);
         if (!stillAuthorized()) return overviewRefusal();
         const full = origins ? withOrigins(raw, initial.origins) : raw;
         const pending = initial.memo.prepareBudgeted(full, asked, maxBytes);
@@ -217,7 +243,7 @@ export function overviewReader(session: InteractionSession, allowActors: boolean
   }
   if (!current) {
     const ordinary = new OverviewMemo(false, allowActors);
-    return async (asked: OverviewRequest) => ordinary.serve(asServed(await fullAnswer(session, allowActors)), asked);
+    return async (asked: OverviewRequest) => ordinary.serve(asServed(await fullAnswer(session, allowActors, asked.of)), asked);
   }
   const authorized = scopedMemo(session, current, allowActors, origins);
   return async (asked: OverviewRequest) => {
@@ -225,7 +251,7 @@ export function overviewReader(session: InteractionSession, allowActors: boolean
     if (!initial) return unavailable();
     if (origins) {
       if (!canReadOrigins(session, initial.origins)) return unavailable();
-      const full = await fullAnswer(session, initial.memo.selectionActors);
+      const full = await fullAnswer(session, initial.memo.selectionActors, asked.of);
       if (authorized() !== initial || !canReadOrigins(session, initial.origins)) return unavailable();
       const proposed = initial.memo.fork();
       const reply = proposed.serve(asServed(withOrigins(full, initial.origins)), asked);
@@ -234,11 +260,11 @@ export function overviewReader(session: InteractionSession, allowActors: boolean
       return reply;
     }
     // Each registration captures the reader ID by value, even when the host reuses a grant object.
-    let full = await fullAnswer(session, initial.memo.selectionActors);
+    let full = await fullAnswer(session, initial.memo.selectionActors, asked.of);
     const latest = authorized();
     if (!latest || latest.reader !== initial.reader) return unavailable();
     if (latest !== initial) {
-      full = await fullAnswer(session, latest.memo.selectionActors);
+      full = await fullAnswer(session, latest.memo.selectionActors, asked.of);
       if (authorized() !== latest) return unavailable();
     }
     return latest.memo.serve(asServed(full), asked);

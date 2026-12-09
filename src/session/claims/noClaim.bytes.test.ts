@@ -26,7 +26,8 @@
  * LATER STILL, MAIN GAINED `rowCount` on a `views` row (the rows a chart
  * keeps under the filters that reach it, `../rowCount.ts`). This scenario's
  * pick filters three charts, so both comparisons take that one key off the
- * `views` rows first, and nothing else.
+ * `views` rows first, and nothing else. The keys the overview gained after
+ * that are taken off the same way (`../overviewAdditions.coverage.helpers.ts`).
  *
  * Historical comparisons put back the 3.x revision for the same definition
  * and the 3.x offer stamp for the same cursor. The original fixture is retained.
@@ -38,6 +39,7 @@ import { buildDashboard } from '../../def/index.js';
 import { vizAsTools } from '../../agent/vizAsTools.js';
 import { makeDashboardDef } from '../dashboard.fixture.js';
 import { withNames3x } from '../../def/revision.coverage.helpers.js';
+import { withoutOverviewAdditions } from '../overviewAdditions.coverage.helpers.js';
 import type { Cause } from '../../cause/index.js';
 
 const FIXTURE = new URL('./noClaim.bytes.test.json', import.meta.url);
@@ -58,7 +60,7 @@ const withoutKeys = (value: unknown, list: string, keys: ReadonlySet<string>): u
       ? v.map((row: unknown) => (row !== null && typeof row === 'object' ? Object.fromEntries(Object.entries(row).filter(([k]) => !keys.has(k))) : row))
       : v));
 /** Main's later key on a `views` row (`../rowCount.ts`): what main `fa7bd8e` did not serve. */
-const withoutRowCount = (value: unknown): unknown => withoutKeys(value, 'views', new Set(['rowCount']));
+const withoutRowCount = (value: unknown): unknown => withoutOverviewAdditions(withoutKeys(value, 'views', new Set(['rowCount'])));
 /** Only the keys main added since 3.1.0, and only on `activeSelections` and `views` rows; everything else as served. */
 const without310Additions = (value: unknown): unknown => withoutKeys(withoutRowCount(value), 'activeSelections', ADDED_SINCE_3_1_0);
 

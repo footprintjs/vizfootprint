@@ -429,6 +429,40 @@ sentence structure, different tier.
 `dropped` is absent when nothing was dropped, which keeps the disclosure free in
 the common case — clause 4 applies to clause 3 too.
 
+### A refusal for a name that does not exist lists the closest real ones
+
+A `viz.dispatch` refusal for a view or a column nothing answers to carries
+`gap.nearest`: the closest real names, closest first, at most 5 —
+`{ viewId, label? }` for a view (layer addresses included), `{ field, label? }`
+for a column of the table the act was gated on. The sentence in `gap.detail`
+is unchanged, and the key is absent when nothing is close. A `viz.why` miss
+for a chart, a selection or prose on a view no address answers to carries the
+same list as `nearest`. The rule is the "did you mean" rule of the Rust
+compiler (`find_best_match_for_name`) and the TypeScript checker
+(`getSpellingSuggestion`), bounded (a one-character name matches only a name
+it is or starts; no edit distance past 128 characters), in
+`../session/nearestNames.ts`; the session's README has it in full (Law 1).
+`nearest` is on the answer only: the gap the session files, the gaps
+`viz.whats_here` lists and a saved history never hold it. The port adds
+nothing: the MCP server returns the same JSON (pinned in
+`nearest.agent.test.ts`).
+
+```ts
+await viz.call('viz.dispatch', { verb: 'select', viewId: 'scater', field: 'price', value: 60 });
+// { ok: false, verb: 'select', gap: { code: 'needs-view', detail: 'no declared view "scater"',
+//   target: 'scater', nearest: [{ viewId: 'scatter', label: 'Price × rating' }], … } }
+```
+
+Doors that carry it: every dispatch verb that names a view or a column
+(`select` in all its kinds, `filter`, `reencode`, `navigate`, `describe`), the
+mount of a view, and `viz.why`. Not covered: the row window and find at an
+unknown view, saving a selection that names an unknown view (both sentences
+already list every view), a saved picture whose view or column is gone, a
+link's own refusal, the missing columns of a proposed chart, a stale offer
+refused before the view is looked up, a `why` column target, a column an
+engine refuses, and definition and analysis errors. The session's README
+lists each with its source.
+
 ---
 
 ## Clause 4 — the answer owes the reader no repetition it can avoid
@@ -558,6 +592,19 @@ add its requester as `clearedByActor`. If the corresponding commit is
 unavailable, its actor fields are absent. Hosts reading the session directly can
 use `session.overview({ selectionActors: true })`.
 
+### Which kind each chart is
+
+Each `views` row says `chartKind`: the kind the definition declares for that
+view (`encodings[].chartKind`), as written there. A view that declares no
+encoding has no `chartKind` key; the kind is never guessed from the channels.
+A frame over layers says its own declared kind, and each layer keeps its own
+on `layers[].chartKind`. So three histograms on one screen each say
+`histogram`, and `viewId` and `label` tell them apart. The key rides the
+`views` part as the session states it: `of`, the `since` delta (a view that
+changed comes back whole, kind included), `applySurfaceDelta` in both forms,
+and a byte budget, which drops it only with `views` and names that part on
+`omitted` (`chartKind.agent.test.ts`).
+
 ### Which charts a selection reaches
 
 Each `activeSelections` row lists `reaches`: the charts its links reach, with
@@ -612,6 +659,40 @@ session states it: in the full answer, `of`, the `since` delta (where `views`
 comes back by id, so a view whose count alone moved is in `changed`) and
 `applySurfaceDelta`; a byte budget counts its bytes and drops it only with
 `views`; a reader with no grant learns nothing new (`rowCount.agent.test.ts`).
+
+### How many rows each selection keeps
+
+Each `activeSelections` row says `keeps: { table, rows, of }`: over the table
+its view draws (a layer's own, the default table for a view), the rows this
+one clause keeps with every other selection ignored, of that table's rows. So
+a status line such as "12 of 90 selected · 2 in force" can also say what each
+one keeps alone; `selectedRowCount` stays the together count. Every kind is
+counted by the engine that reads every other clause (a pick, a match and its
+`exclude`, an interval with open or left-out ends, dates, a cell, a
+neighbourhood), so a missing value is kept by no pick, match, range or
+`exclude`. Where the count cannot be read the row has no `keeps` and says why
+on `keepsNotJudged`, in the words `analyses[].guardNotJudged` uses:
+`data-replaced`, `version-unknown` or `version-incomparable` behind the head
+over other rows, `count-refused` when the engine could not count, and
+`changed-while-counted` when the selection was made, changed or replaced while
+the counts were out. A cleared selection has neither key.
+
+**When it counts.** `viz.whats_here` asks for the counts
+(`overview({ selectionCounts: true })`) whenever the reply can carry them, at a
+cost of one engine count per live selection and one per table they draw, on
+every read. A request whose `of` leaves `activeSelections` out is answered
+without them, on every port (plain, with a read position, with a byte budget;
+`./overviewCounts.ts`). Where whether the part is sent is known only after the
+answer is built, they are still counted: a `since` delta that leaves the part
+out as unchanged, and a byte budget that leaves it out as over-budget. The
+ordinary port keeps answers by position as `since` bases; an answer made
+without the counts and one made with them at the same position are one answer
+there (the counted one is kept), and a base held without them sends the part
+whole in the delta.
+
+The keys ride the `activeSelections` part: `of`, `since`, `applySurfaceDelta`
+in both forms, and a byte budget, which drops them only with the part and names
+it on `omitted` (`keeps.agent.test.ts`).
 
 ### `of` — the parts this reader wants
 
@@ -931,13 +1012,13 @@ const late = await two.call('viz.whats_here');                   // late.asOf ==
 // … a filter lands …
 const delta = await two.call('viz.whats_here', { since: late.asOf });
 delta.since; // { requested: 'o-s1', served: 'delta',
-             //   madeFrom: 'a-sha256:3a3add6029c33eaa1cdd3e3bf053483aef68532e221e47261aa4bd33daba0ebb' }
+             //   madeFrom: 'a-sha256:e584a79552eebf1c444d9c782a7b83cae0be7672bff8368cb4333ece99346c8f' }
 
 applySurfaceDelta(late, delta);  // { ok: true, answer: … }
 applySurfaceDelta(early, delta);
 // { ok: false, detail:
 //   'The reply holds what moved since position "o-s1" and names the answer it was made from,
-//    "a-sha256:3a3add6029c33eaa1cdd3e3bf053483aef68532e221e47261aa4bd33daba0ebb". The answer you hold names that position too, but its content gives another
+//    "a-sha256:e584a79552eebf1c444d9c782a7b83cae0be7672bff8368cb4333ece99346c8f". The answer you hold names that position too, but its content gives another
 //    name, so it is not that answer. Nothing was applied. Apply the reply to the answer it was made
 //    from, or ask the port that made the reply again with no arguments and keep that whole answer.' }
 ```

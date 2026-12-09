@@ -4,9 +4,10 @@
  * the SHA-256 below is of its JSON there (clock readings masked: ISO times and
  * commit `ts`, never a shape). The test runs it now and hashes it again:
  *
- *   - `overview()` is read WITHOUT the option, so it must be main's bytes as
- *     they are, with no key taken off (an overview that does not ask is the
- *     overview it was);
+ *   - `overview()` is read WITHOUT the option, so it must be main's bytes
+ *     with only the keys the overview gained since taken off
+ *     (`./overviewAdditions.coverage.helpers.ts`: a definition's fact, never a
+ *     count) — an overview that does not ask is the overview it was;
  *   - the whole `viz.whats_here` answer, which always asks, is compared with
  *     `rowCount` taken off every `views` row, and nothing else.
  *
@@ -26,6 +27,7 @@ import { buildDashboard } from '../def/index.js';
 import { vizAsTools } from '../agent/vizAsTools.js';
 import { linkedDef, person } from './rowCount.fixture.js';
 import { withNames3x } from '../def/revision.coverage.helpers.js';
+import { withoutOverviewAdditions } from './overviewAdditions.coverage.helpers.js';
 import type { InteractionSession } from './index.js';
 
 /** Main `9b3280b`'s bytes for this scenario (hashed there, before the count existed). */
@@ -80,7 +82,7 @@ describe('a count read changes no other part of the overview, and moves nothing'
   it('the overview not asked carries no count; with `rowCount` taken off the agent\'s `views` rows, every reading hashes to what main served; the cursor and the log are the same before and after each read', async () => {
     const served = await scenario();
     for (const r of Object.values(served) as { overview: unknown }[]) expect(JSON.stringify(r.overview)).not.toContain('"rowCount"');
-    expect(createHash('sha256').update(masked(withoutRowCount(withNames3x(served, linkedDef())))).digest('hex')).toBe(MAIN_SHA256);
+    expect(createHash('sha256').update(masked(withoutOverviewAdditions(withoutRowCount(withNames3x(served, linkedDef()))))).digest('hex')).toBe(MAIN_SHA256);
     expect(masked(served)).not.toBe(masked(withoutRowCount(served))); // the agent's answers ARE counted, so the comparison is not idle
     for (const r of Object.values(served) as { before: unknown; after: unknown }[]) expect(r.after).toEqual(r.before);
   });

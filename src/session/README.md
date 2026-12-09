@@ -34,6 +34,7 @@ each file's own header carries the reasoning:
 | `selectionHistoryReader.ts` | the bounded read of committed point selections behind `viz.selection_changes`, under a live host grant. The grant's policy `revision` is a non-empty string of at most `MAX_POLICY_REVISION_LENGTH` = 128 UTF-16 units, held and compared on every read and never stored or served; 128 admits the library's own `session.revision` (73 units), which hosts and this repository's tests pass as a policy revision (it was 64 before 4.0.0) |
 | `positionJudgement.ts` | determines which tables a read depends on, including the source of a filter that travelled across a relation. Behind the head, it checks each sourced table against the cursor commit using `positionRows.ts`. It also identifies the tables the dashboard reads for the Sources overview. |
 | `rowCount.ts` | builds the overview's count port from the session's live window, column, version and position reads. `rowCountsHere` counts only views reached by a filter. Columns are shared for one pass and version; counts are kept for one position when a table's changes can be tracked ("How many rows a linked chart keeps", below). |
+| `selectionKeeps.ts` | each live selection's own count, of its table's rows (`activeSelections[i].keeps`), through the session's one count; the reason when there is none ("How many rows each selection keeps", below) |
 | `effectiveEncodings.ts` | what a view SHOWS once the encoding edges are read through, and the ONE-HOP law that keeps two views pointing at each other from becoming a solver |
 | `offers.ts` | the offers list and the position stamp — and the line between them, which is why `offers` stopped churning on every act |
 | `layers.ts` | a layer address (`viewId~layerId`) resolved against the map — which view, which layer, which TABLE an act is gated on, whose meta it lands with. Every guard that read `this.defaultTable` reads `tableFor(address)`; every reader of a view's SURFACE reads `surfaceOf(place)` (the prose plane's construction line and staleness); a plain viewId resolves to what it always did ([`../def/README.md`](../def/README.md), "Layers") |
@@ -43,6 +44,7 @@ each file's own header carries the reasoning:
 | `names/` | who holds a name — an analysis id, a column, a derived or filled table: held and reserved names, the one deciding function (`decideTaking`), supersession, names that read alike, an agent declaration's bounds and what a replay checks (its own [README](names/README.md); see *Who holds a name*) |
 | `tablesInfo.ts` | the Sources rows — one of the two parts of `overview()` that project the MAP and not the trace; the other is `overview().relations` (`runtime.relations` echoed by reference, resolved once at build — [`../def/README.md`](../def/README.md), "Relations") |
 | `gapLedger.ts` | the R14 ledger, and `messageOf`, which turns whatever third-party code threw into a sentence a gap can carry |
+| `nearestNames.ts` | the closest real names to a view or column that does not exist (`RefusalGap.nearest`, on the answer only), one pure bounded function (Law 1, "A refusal for a name that does not exist names the closest real ones") |
 | `claims/` | the reader of a ref's claim: the `check` every read derives on each ref of a record that carries one, read at the cited position through a port that can count and cannot move or land anything, at most 16 claims a read, the rest named (its own [README](claims/README.md)) |
 | `publicationScope.ts` | one invocation's exact landed records and queued effects; its shared synchronous/asynchronous finalizer attempts cleanup and publishes those records once on every exit, preserving the original completion error. It owns no cursor, fold, refs or session state |
 
@@ -100,6 +102,64 @@ for, a saved picture that could land nothing: all refused with a typed gap
 judges every condition first, because a `replace` clears the live filters to
 make room — and clearing to make room for something that then cannot land would
 be a change to the dashboard nobody asked for.
+
+#### A refusal for a name that does not exist names the closest real ones
+
+A `needs-view` or `needs-column` refusal for a name nothing answers to is
+answered with `nearest` (`RefusalGap`): the closest real view addresses
+(`{ viewId, label? }`, layer addresses included) or the closest columns of the
+table the act was gated on (`{ field, label? }`), closest first, at most 5. The
+sentence (`detail`) does not change, and the key is absent when nothing is
+close.
+
+`nearest` is part of the ANSWER only. The gap ledger files the row it always
+filed (`gapLedger.ts` is unchanged), and `nearestNames.ts` · `withNearest`
+hands the caller a frozen copy of that row with `nearest` on it. So
+`gaps()`, an ordered-history checkpoint and the log hold the bytes they held
+before, and a checkpoint restored and written again is the same body.
+
+The rule is one pure function, `nearestNames.ts` · `closestNames`, the "did
+you mean" rule of the Rust compiler (`find_best_match_for_name`) and the
+TypeScript checker (`getSpellingSuggestion`): case ignored; close when the edit
+distance is at most a third of the asked name's length (at least 1), or when a
+name starts with an asked name of 3 characters or more; a name is also found by
+its label and by each word of either.
+
+Its bounds. An empty asked name matches nothing. An asked name of one
+character matches only a name (never a label or a word) that is that character
+or starts with it. An edit distance is worked out only when both texts are at
+most 128 characters (`FUZZY_MAX_CHARACTERS`); a longer asked or known text can
+match only by prefix. One comparison therefore costs at most 128 × 128 steps,
+once per text a name can be found by (`closenessOf` reports the steps it took).
+
+Every door that takes a view or a column refuses through the same helpers
+(`missingView`, `missingColumn`), so `select` (a point, a match, an interval, a
+cell, a neighbourhood), `filter`, `reencode`, `navigate`, `describe` and
+`mountView` all carry it. `why()` misses for a chart, a selection or prose on a
+view no address answers to carry the same `nearest` (`WhyTargetMiss`).
+
+```ts
+const r = await s.dispatch({ verb: 'filter', viewId: 'scatter', field: 'prise', range: [60, 80], cause });
+r.rejection; // { code: 'needs-column', op: 'filter', detail: 'no column "prise" in table "data"', target: 'prise', ts: 0, nearest: [{ field: 'price' }] }
+s.gaps()[0]; // the same row without `nearest`
+```
+
+Not covered — these say a view or a column does not exist and carry no
+`nearest`:
+
+- the row window and find at an unknown view (`viewClauses`,
+  `reason: 'unknown-view'`) and `saveSelection` naming an unknown view
+  (`gatherConditions`); both sentences already list every view;
+- a saved picture whose view or column is no longer here (`applySaved`,
+  `savedRows.ts`): a stored record, not a typo;
+- a link's own refusal (`../links/reach.ts`, and a link's column map when a
+  window reads through it);
+- the missing columns of a proposed chart;
+- a `stale-offer` refusal, judged before the view is looked up;
+- a `why()` column target;
+- a column an engine refuses (`unknown-column` from a find, a window or a
+  sort), and definition and analysis errors (`buildDashboard`, a bring-over,
+  a formula, a table's absence law).
 
 ### 2. THE APPLY PHASE MAY NOT FAIL PARTWAY
 
@@ -834,6 +894,21 @@ await s.dispatch({ verb: 'filter', viewId: 'A', field: 'units', range: null, cau
 (await s.overview()).clearedSelections[0].released; // ['B', 'C'] — both links are in force and `showAll`, the default
 ```
 
+### Which kind each chart is
+
+`overview().views[i].chartKind` is the kind the definition declares for the
+view (`encodings[].chartKind`), echoed as written, the same string
+`defFeatures(dashboard).views[i].chartKind` reads. A view that declares no
+encoding has no key: the kind is never guessed from the channels. A frame says
+its own declared kind; each layer's is on `views[i].layers[j].chartKind`. It
+is the definition's, so no act, seek or refresh moves it
+(`viewChartKind.test.ts`).
+
+```ts
+(await s.overview()).views.map((v) => [v.viewId, v.chartKind]);
+// [['scatter', 'point'], ['bar', 'bar'], ['cluster', undefined], ['display', undefined]]
+```
+
 ### How many rows a linked chart keeps
 
 `reaches` says a brush on A filters B; it does not say what B now shows. The
@@ -943,6 +1018,49 @@ a relation's end. A replay ends
 on the last lineage it landed (the exported log does not carry the path), so a
 replayed session can stand on another head than the live one; on the same head
 the two serve the same.
+
+### How many rows each selection keeps
+
+`overview({ selectionCounts: true }).activeSelections[i].keeps` is
+`{ table, rows, of }`: over the table the selection's view draws (`tableFor`:
+a layer's own, the default table for a view), the rows that match this one
+clause with every other selection ignored, of that table's rows. Both numbers
+come from the one count `selectedRowCount` is (`selectedCount`, at the rows
+this position saw), once with the clause and once with none
+(`selectionKeeps.ts`). No kind is left out by kind: a point, a match (with or
+without `exclude`), an interval (closed, open at one end, an end left out,
+dates), a cell and a neighbourhood are each one clause the engine counts. A
+**missing value** is counted as the engine's clause reader counts it
+(`../data/predicate.ts` · `matchesClause`): a pick, a match and a range keep
+no row whose value is missing, and an `exclude` keeps none either (SQL's
+`NOT IN`).
+
+Absent, never guessed: behind the head over rows that are not the commit's,
+`keepsNotJudged` is `data-replaced`, `version-unknown` or
+`version-incomparable` and the engine is not asked; where the engine could not
+count (no engine here, or it refused the read, as it does for a clause on a
+column the table no longer has) it is `count-refused`; a selection made,
+changed or replaced while the counts were out is `changed-while-counted` (no
+count is for the clause now in force; the next read counts it). So a row of an
+overview that asked carries exactly one of the two keys. A
+cleared selection is not in `activeSelections` and carries neither key on
+`clearedSelections`.
+
+**Who pays.** Only an overview that asks (`selectionCounts: true`; the agent's
+`viz.whats_here` asks unless its `of` leaves `activeSelections` out — see
+`../agent/README.md`, "How many rows each selection keeps" — and the screen's
+adapter does not): one engine count
+per live selection and one of the whole table per table they draw, on every
+read, nothing kept between reads. Measured with the memory engine, three live
+selections on one table, mean of five reads: the overview took 1.4 ms at
+10,000 rows (0.7 ms without the counts) and 185 ms at 1,000,000 rows (69 ms
+without).
+
+```ts
+await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause });
+(await s.overview({ selectionCounts: true })).activeSelections[0].keeps;
+// { table: 'data', rows: 8, of: 40 }
+```
 
 ## Find is a read too, and it moves where you STAND (`findInView`)
 
@@ -1079,6 +1197,7 @@ Five laws.
 3. **The answer is recorded WITH its question.** `value` is `{ seed, derivation, hops, to?, ids }` — the materialized set, the seed included. A read at a cursor answers about THAT cursor and the rows may move, so a record carrying only the seed would re-walk today's rows and answer a question nobody asked; the question rides beside the answer so the act stays legible and could be walked again. The clause tier keeps only the answer (`ids`), the way a match's clause keeps only its `values`.
 4. **A walk is DECLARED, never assumed.** Every other kind is assumed of a view that declares no capability; this one is not — nothing about an undeclared view says it has an edge to walk, and an assumed walk would put an offer on every chart in the cockpit that no gesture could answer (`../links/voice.ts`). A view that can be walked from says so: `capabilities: [{ viewId: 'net', canProbe: true, encodings: ['point', 'neighbourhood'] }]`. The act door reads the same helper the offers do, so the two can never differ: `view "net~edges" declares no capability, and a neighbourhood selection is never assumed — declare encodings: ["neighbourhood"] on it`.
 5. **Everything else is the vocabulary it already had.** It rides the `select` verb (the vocabulary stays at 8 verbs), the same fold key (`selection:${viewId}`, last-wins per view), the same clearing rule (`seed: null`, the one spelling of cleared) and the same branch-on-act parent, so branching, `compare`, `seek` and replay are untouched by construction. A saved picture carries the whole question and RE-ASKS the walk over today's rows when it is applied (saved logic, not a saved answer — which is why `clauseOfLive` is handed the landed commit's value: the clause alone cannot say what it walked from); a `bringOver` or `undo` of one re-asks it the same way, and a clear of one is kind-faithful — a cleared neighbourhood, pair and all.
+
 
 ### Which walk — three derivations, one value shape
 
