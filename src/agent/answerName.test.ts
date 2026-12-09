@@ -61,10 +61,12 @@ describe('the name of an answer', () => {
   it('leaves out the delivery keys, and nothing else', () => {
     const answer = { ok: true, asOf: 'o-1', views: [{ viewId: 'a' }], basis: { asOf: 'o-1', session: 'sess1', revision: 'r-1', data: {} } };
     const name = answerName(answer);
-    expect([...DELIVERY_KEYS, ...BASIS_DELIVERY_KEYS]).toEqual(['since', 'omitted', 'overviewCoverage', 'readPosition']);
+    expect([...DELIVERY_KEYS, ...BASIS_DELIVERY_KEYS]).toEqual(['since', 'omitted', 'overviewCoverage', 'attention', 'readPosition']);
     // how one reply was delivered: its narrowing, a budgeted port's coverage, the position a read grant issues
     expect(answerName({ ...answer, since: { requested: 'o-0', served: 'full' }, omitted: [], overviewCoverage: 'complete' })).toBe(name);
     expect(answerName({ ...answer, basis: { ...answer.basis, readPosition: 'r-1' } })).toBe(name);
+    // and where the person's pointer was when it was made, which a port adds to a reply and keeps in no base
+    expect(answerName({ ...answer, attention: { hover: { table: 'data', rows: 1, ids: ['d1'], more: 0 } } })).toBe(name);
     // every other key is content, the envelope's `ok` and each field of `basis` among them
     for (const other of [
       { ...answer, ok: false }, { ...answer, asOf: 'o-2' }, { ...answer, views: [] }, { ...answer, sample: 1 },
@@ -72,6 +74,7 @@ describe('the name of an answer', () => {
       { ...answer, basis: { ...answer.basis, revision: 'r-2' } }, { ...answer, basis: { ...answer.basis, data: { data: 'v1' } } },
       // the same key names one level down are content: only the top level and `basis` carry delivery keys
       { ...answer, views: [{ viewId: 'a', since: 1 }] }, { ...answer, views: [{ viewId: 'a', readPosition: 'r-1' }] },
+      { ...answer, views: [{ viewId: 'a', attention: 1 }] }, { ...answer, basis: { ...answer.basis, attention: 1 } },
     ]) expect(answerName(other)).not.toBe(name);
     // a `basis` that is not an object is named as it stands, and so is an answer with none
     expect(answerName({ ok: true, basis: 'text' })).not.toBe(answerName({ ok: true, basis: 'other text' }));

@@ -138,6 +138,46 @@ describe('what stands in place of the arguments', () => {
   });
 });
 
+describe('a host\'s own answer: every own string key is read (`names: \'own\'`)', () => {
+  const hidden = (): Record<string, unknown> => Object.defineProperty({ label: 'x', [Symbol('verb')]: 'select' }, 'intent', { value: 'why', enumerable: false });
+
+  it('a property that is not enumerable is read as the data it is, and handed on as plain data', () => {
+    const admitted = admit(TOP, hidden(), 'own');
+    expect(admitted).toEqual({ args: { label: 'x', intent: 'why' } });
+    expect(Object.keys((admitted as { args: object }).args)).toEqual(['label', 'intent']);
+    // the same value as a call's arguments: the hidden name is passed by
+    expect(admit(TOP, hidden())).toEqual({ args: { label: 'x' } });
+    expect(admit(TOP, hidden(), 'enumerable')).toEqual({ args: { label: 'x' } });
+  });
+
+  it('a hidden name the schema does not list is refused, and a hidden getter is refused without being run', () => {
+    expect(admit(TOP, Object.defineProperty({ label: 'x' }, 'verb', { value: 'select', enumerable: false }), 'own')).toEqual({
+      refused: { why: 'unlisted', at: [], names: ['verb'], takes: ['label', 'intent', 'spec'] },
+    });
+    expect(admit(TOP, Object.defineProperty({}, 'intent', { get: throws, enumerable: false }), 'own')).toEqual({ refused: { why: 'unreadable', at: [], name: 'intent' } });
+  });
+
+  it('reads every depth the same way, and still passes by an inherited name and a symbol key', () => {
+    const walk = Object.defineProperty({ derivation: 'ego' }, 'hops', { value: 2, enumerable: false });
+    expect(admit(NESTED, { walk }, 'own')).toEqual({ args: { walk: { derivation: 'ego', hops: 2 } } });
+    expect(admit(NESTED, { walk })).toEqual({ args: { walk: { derivation: 'ego' } } });
+    const inherited = Object.assign(Object.create(Object.assign(Object.create(null), { intent: 'why' })), { label: 'x' }) as unknown;
+    expect(admit(TOP, inherited, 'own')).toEqual({ args: { label: 'x' } });
+  });
+
+  it('a Proxy is asked for its keys once and for each descriptor once', () => {
+    const asked: string[] = [];
+    const value = new Proxy({ label: 'x', intent: 'why' }, {
+      getPrototypeOf: (held) => { asked.push('getPrototypeOf'); return Reflect.getPrototypeOf(held); },
+      ownKeys: (held) => { asked.push('ownKeys'); return Reflect.ownKeys(held); },
+      getOwnPropertyDescriptor: (held, name) => { asked.push(`descriptor:${String(name)}`); return Reflect.getOwnPropertyDescriptor(held, name); },
+      get: throws, has: throws,
+    });
+    expect(admit(TOP, value, 'own')).toEqual({ args: { label: 'x', intent: 'why' } });
+    expect(asked).toEqual(['getPrototypeOf', 'ownKeys', 'descriptor:label', 'descriptor:intent']);
+  });
+});
+
 describe('every depth the schema states it', () => {
   it('holds a closed object under a listed name to its own names, and rebuilds it', () => {
     const walk = { derivation: 'ego', hops: 1 };

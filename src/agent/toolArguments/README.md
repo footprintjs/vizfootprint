@@ -23,9 +23,10 @@ dropped in silence: the caller is told its argument had no effect.
 
 | File | Owns |
 |---|---|
-| `admit.ts` | `admit(schema, raw)`: the walker. It holds a value to the names a schema lists and hands back a new plain object, or says why not. |
+| `admit.ts` | `admit(schema, raw, names?)`: the walker. It holds a value to the names a schema lists and hands back a new plain object, or says why not. |
 | `refusal.ts` | `refusalSentence(tool, refused)`: the words, and their two bounds. |
 | `admission.ts` | `argumentAdmission(served)`: one port's admission, built from the tool list that port's menu is cloned from. |
+| `strings.ts` | `admitStrings(value, most)`: a list of texts read as data, at most `most` of them. |
 
 ## The rule
 
@@ -46,6 +47,13 @@ dropped in silence: the caller is told its argument had no effect.
   `Object.create({})`) are refused in words. An inherited name, a
   non-enumerable property and a symbol key are not arguments: they are not
   read and not handed on.
+- **A host's own answer is read whole.** One caller reads a value that never
+  crossed a wire: what a host's `attention` function answered
+  (`../attention/README.md`). It asks `admit(schema, value, 'own')`, and then
+  every own string key is read, enumerable or not: a property the host hid
+  from `Object.keys` is still data it handed over, and to pass it by would be
+  to read the answer as a shape it does not have. An inherited name and a
+  symbol key are still not read. A call's arguments are never read this way.
 - **Names only.** The walker does not check a type, `required`, an enum or
   which verb an argument belongs to. Each tool keeps those checks.
 - **Every depth the schema states it, through `properties`.** A closed object
@@ -74,6 +82,14 @@ dropped in silence: the caller is told its argument had no effect.
   `knownLimit.test.mjs` pins two such calls for the task that fixes them.
 - **Never throws.** A Proxy whose traps throw and a revoked Proxy are refused
   in words.
+- **A list of texts is read the same way, by `admitStrings`.** `admit` hands
+  a list under a listed name on as it received it. A reader that needs the
+  texts asks `admitStrings(value, most)`: the length and each index are read
+  once, from their own data descriptors, so no getter and no `get` trap runs;
+  a hole, a getter or an entry that is not a string refuses the list whole;
+  nothing past `most` is read, and `whole: false` says the list was longer.
+  The first reader of it is not a tool: the answer of a host's `attention`
+  function (`../attention/README.md`), read by `admit` and then this.
 
 ## The words
 
