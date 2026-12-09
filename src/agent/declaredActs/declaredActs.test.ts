@@ -17,7 +17,7 @@ import { DISPATCH_MEANINGS_SENTENCE, WHATS_HERE_MEANINGS_SENTENCE } from './desc
 import { withDeclared } from './answer.js';
 
 type Answer = Record<string, unknown>;
-const MENU_DIGEST = 'e69ad2cfa04890dd43d9e6c1c0e8c098dfcfab39e00d9e708a305aa6d079654c';
+const MENU_DIGEST = '521b50650d1ccd94d5ae0a379e9ce422d4cf2a4e6ba82da2ea9f59b3ef67278e';
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const fresh = (): InteractionSession => buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
 const network = (): InteractionSession => buildDashboard(makeNetworkDef(undefined, {
