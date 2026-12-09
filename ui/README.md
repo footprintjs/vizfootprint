@@ -780,7 +780,9 @@ it steps back and forward like any act. Each column is offered only what its
 declared type allows, named by its declared label, and a value it cannot hold
 is refused in a sentence before anything lands. A date bound is exactly a
 `YYYY-MM-DD` day that exists, compared as text: on a column holding times,
-"at most 2026-01-05" leaves out `2026-01-05T10:00Z`. "More than 5" lands
+"at most 2026-01-05" leaves out `2026-01-05T10:00Z`, and "after 2026-01-05"
+keeps it: "after a day" keeps the later times of that same day, and "before
+a day" leaves out all of them. "More than 5" lands
 `[{ exclusive: 5 }, null]`, the act an agent's `filter` lands; on a date
 column it reads "after", as the chip and the sentence say it.
 
