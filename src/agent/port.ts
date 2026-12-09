@@ -129,15 +129,18 @@ export type VizPrepared =
       /**
        * True when the session stands elsewhere than where it stood when this call was prepared, or when a relative
        * step would now lead elsewhere. A read: ask it any number of times, before or after `land`.
+       *
+       * Every port the library builds hands this door and `decline`. Both are optional in the type because a host
+       * may build a prepared call of its own (a port it hands to a wrapper), and such a call may have neither.
        */
-      stale(): boolean;
+      stale?(): boolean;
       /**
        * Record that someone declined the call: no commit lands. The session files one gap under `declined` and,
        * where an ordered history is open, its `refused` act. Answers {@link VizHeldRefusal} `DECLINED`, a value a
        * host can hand the model as the tool result. Once only: a second `decline` answers the first one's answer,
        * `land` then answers it too, and a call already landed cannot be declined. It does not depend on the position.
        */
-      decline(options: VizDeclineOptions): VizToolResult;
+      decline?(options: VizDeclineOptions): VizToolResult;
     };
 
 export interface VizToolsPort {

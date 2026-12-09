@@ -23,13 +23,15 @@ import { declineAct } from '../session/approvedAct.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
 import type { VizGestureTool } from './gestures/menu.js';
 
-type Ready = Extract<VizPrepared, { status: 'ready' }>;
+/** A ready call as the library's own port hands it: both of the host's doors are there. */
+type Ready = Extract<VizPrepared, { status: 'ready' }> & Required<Pick<Extract<VizPrepared, { status: 'ready' }>, 'stale' | 'decline'>>;
 const fresh = (options?: Parameters<ReturnType<typeof buildDashboard>['createSession']>[0]): InteractionSession => buildDashboard(makeDashboardDef()).createSession(options);
 const GESTURES: VizGestureTool[] = ['step', 'clear_all', 'rows', 'open', 'hover'];
 const portOf = (session: InteractionSession) => vizAsTools(session, { gestures: GESTURES, chartKinds: true });
 const ready = (p: VizPrepared): Ready => {
   if (p.status !== 'ready') throw new Error(`expected a ready call, got ${JSON.stringify(p)}`);
-  return p;
+  if (typeof p.stale !== 'function' || typeof p.decline !== 'function') throw new Error(`a ready call of the library's port lacks a door: ${p.tool}`);
+  return p as Ready;
 };
 const yes = { by: 'user', approver: 'reviewer-7' } as const;
 const FORMAL = { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' };
@@ -497,6 +499,21 @@ describe('no argument of any tool, and nothing in the host context, can state an
       expect(JSON.stringify(s.log.records), name).not.toContain('reviewer-7');
       expect(s.gaps().filter((gap) => gap.code === 'declined'), name).toEqual([]);
     }
+  });
+
+  it('every ready call of the port hands both of the host\'s doors, frozen with the call', async () => {
+    let seen = 0;
+    for (const [name, args] of Object.entries(BASE)) {
+      const s = fresh();
+      await person(s);
+      await person(s, 'Party');
+      const prepared = await portOf(s).prepare(name, args, CALL);
+      if (prepared.status !== 'ready') continue;
+      seen += 1;
+      expect([name, typeof prepared.stale, typeof prepared.decline]).toEqual([name, 'function', 'function']);
+      expect(Object.isFrozen(prepared), name).toBe(true);
+    }
+    expect(seen).toBeGreaterThan(10);
   });
 
   it('a dispatch that names an approval among its arguments is refused or lands without it', async () => {

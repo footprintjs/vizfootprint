@@ -1130,7 +1130,7 @@ that builds its own port object, or hands one to `registerVizFrontendTools`
 
 `port.prepare(name, args, context)` reads a call and has no effect at all. It
 answers `{ status: 'refused', result }`, the refusal `call` would return, or
-`{ status: 'ready', tool, act?, shows?, land(options?), stale(), decline(options) }`. `tool` is the bare tool name
+`{ status: 'ready', tool, act?, shows?, land(options?), stale?(), decline?(options) }`. `tool` is the bare tool name
 (`dispatch`), whatever the namespace or name style. `act` is present when
 landing hands the session one `DispatchAction` (`dispatch`, `declare_analysis`,
 `fork`, `bookmark`), and it equals what the session receives. A read, a `paths`
@@ -1220,11 +1220,17 @@ tries every tool on the menu).
 const prepared = await port.prepare('viz.dispatch', args, context);
 if (prepared.status === 'ready') {
   const answer = await askThePerson(prepared.act);
-  if (prepared.stale()) { /* the session moved: prepare again and ask again */ }
+  if (prepared.stale?.()) { /* the session moved: prepare again and ask again */ }
   else if (answer.yes) await prepared.land({ approval: { by: 'user', approver: answer.who } });
-  else prepared.decline({ by: 'user', approver: answer.who, reason: answer.why });
+  else if (prepared.decline) prepared.decline({ by: 'user', approver: answer.who, reason: answer.why });
 }
 ```
+
+Every port the library builds (`vizAsTools`, the approval port) hands `stale`
+and `decline` on every ready call. They are optional in the type because a
+host may build a prepared call of its own, for a wrapper such as `onScreen`,
+and such a call may have neither. A host that finds no `decline` has no door
+to record the no through, and must not report it as recorded.
 
 - **`land({ approval })`** lands the call with `approval: { by, approver? }`
   on every commit it writes (`VizLandOptions`). The call then lands only

@@ -12,15 +12,17 @@ import type { World } from './world.js';
 
 const NO_TOOL = 'no tool takes an approval or a decline, and one named in a tool\'s arguments never reaches the record';
 
+type Ready = Extract<VizPrepared, { status: 'ready' }> & Required<Pick<Extract<VizPrepared, { status: 'ready' }>, 'decline'>>;
+
 /** The agent's call, held by the host and not landed: a pick of the South on the bar chart. */
-async function held(world: World): Promise<Extract<VizPrepared, { status: 'ready' }>> {
+async function held(world: World): Promise<Ready> {
   const prepared = await (world.agent as World['agent'] & VizPrepare).prepare(
     'viz.dispatch',
     { verb: 'select', viewId: 'regions', field: 'region', value: 'South', intent: 'the South' },
     { toolCallId: 'held-call' },
   );
-  if (prepared.status !== 'ready') throw new Error('the call was refused before it could be held');
-  return prepared;
+  if (prepared.status !== 'ready' || prepared.decline === undefined) throw new Error('the call was refused before it could be held');
+  return prepared as Ready;
 }
 
 export const APPROVAL_ACTS: Readonly<Record<string, Performance>> = {
