@@ -3,15 +3,20 @@
  *
  *  - Off: the menu keeps its digest, and no answer carries the key. On: the menu's digest is pinned, alone and
  *    beside `meanings` and the gesture tools; an answer is the answer without the option plus the one key.
- *  - The part: nothing hovered, three ids, twenty-five, the read bound, the same id twice, an id too long to list
- *    (a table, and a generated list against an oracle written here).
+ *  - The part: nothing hovered (also `hover: null`), three ids, twenty-five, the read bound, the same id twice, an id
+ *    too long to list (a table, and a generated list against an oracle written here); rows hovered only in part,
+ *    counted under `partly` and in words past the bound; a name the answer holds but hides is read.
  *  - Left out, in words: a reader that throws, an answer that is not the shape, a table the session does not hold.
  *    The call never fails.
- *  - Read as data: a getter and a Proxy's `get` trap run zero times.
+ *  - Read as data: a getter never runs; every hook of a Proxy is counted (`get`, `has` and `apply` zero times, its
+ *    prototype, keys and descriptors a pinned number of times), and each of those three throwing at each level
+ *    leaves the part out.
  *  - Read at each call, never kept: once per answer, again at the next, not for a refusal or an acts page; nothing
  *    in the record, the gaps, the ledger, the paths, the journal or the ordered journal after ten calls.
- *  - `since`: the delta carries the fresh part, names its base as before, and the door rebuilds from it.
- *  - A byte budget: carried when it fits, the short note when only that fits, nothing when neither does.
+ *  - `since`: the delta carries the fresh part, names its base as before, and the door rebuilds from it. A rebuilt
+ *    answer never carries the held pointer: both doors, the same held pointer and the same three deltas.
+ *  - A byte budget: carried when it fits, the short note when only that fits, nothing when neither does; a real
+ *    budgeted delta whose pointer did not fit rebuilds an answer with no pointer.
  *
  * Made-up content only.
  */
