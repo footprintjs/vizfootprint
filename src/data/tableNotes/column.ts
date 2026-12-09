@@ -12,6 +12,7 @@
 import type { RowRecorder } from '../fold.js';
 import type { Row } from '../types.js';
 import { holdsValue } from '../describeTable.js';
+import { cellReader } from '../rowRecord.js';
 import { decimalValue } from './decimal.js';
 import { JOINED_SEPARATORS, NOTES_DISTINCT_CAP } from './types.js';
 
@@ -168,9 +169,11 @@ export function columnTally(name: string): RowRecorder<ColumnTally> {
   let first = '';
   let last: unknown;
 
+  // a cell is a property of the row: a column named like an inherited member is read only where the row owns it
+  const read = cellReader(name);
   return {
     step(row: Row, index: number): void {
-      const value = row[name];
+      const value = read(row);
       if (index === 0) first = cellKey(value);
       last = value;
       if (!holdsValue(value)) {

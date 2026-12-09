@@ -18,6 +18,7 @@
  *
  * A column no row holds a value in is left out: that is its own note.
  */
+import { cellReader } from '../rowRecord.js';
 import type { Row } from '../types.js';
 import { sameCell, type ColumnTally } from './column.js';
 
@@ -50,7 +51,7 @@ export function sameCellGroups(rows: readonly Row[], tallies: readonly ColumnTal
         break;
       }
       const head = pool[0]!;
-      const headCells = rows.map((row) => row[head]); // read once: each comparison then reads one cell a row
+      const headCells = rows.map(cellReader(head)); // read once: each comparison then reads one cell a row
       const same = [head];
       const rest: string[] = [];
       for (const name of pool.slice(1)) {
@@ -77,9 +78,10 @@ export function sameCellGroups(rows: readonly Row[], tallies: readonly ColumnTal
 /** Compare a column with the group's first, cell by cell, spending at most `budget` comparisons: same, different, or undefined when the budget ended first. */
 function compare(rows: readonly Row[], headCells: readonly unknown[], name: string, budget: number): { readonly same: boolean | undefined; readonly spent: number } {
   const reach = Math.min(rows.length, budget);
+  const read = cellReader(name);
   for (let i = 0; i < reach; i++) {
     const a = headCells[i];
-    const b = rows[i]![name];
+    const b = read(rows[i]!);
     // the common case first: the same primitive (NaN never equals itself, and falls to the full rule)
     if (a === b && typeof a !== 'object') continue;
     if (!sameCell(a, b)) return { same: false, spent: i + 1 };

@@ -31,6 +31,15 @@ describe('each kind, on a table made by hand', () => {
     });
   });
 
+  it('a column named like an inherited member is read only where a row owns it', () => {
+    // a row without the column has no cell there: not the function every object inherits under that name
+    expect(sentences([{ a: 1, toString: null }, { a: 2 }, { a: 3 }], 'no-values')).toEqual(['"toString" holds a value in 0 of 3 rows']);
+    // two such columns missing from the same row hold the same (missing) cell, not two different inherited functions
+    expect(sentences([{ constructor: 1, valueOf: 1, a: 'p' }, { a: 'q' }, { constructor: 3, valueOf: 3, a: 'r' }], 'same-cells')).toEqual([
+      '2 columns hold identical cells in all 3 rows: "constructor", "valueOf"',
+    ]);
+  });
+
   it('a column with one distinct value, counting only the cells that hold one', () => {
     expect(tableNotes([{ u: 'kg' }, { u: null }, { u: 'kg' }]).notes).toEqual([
       { kind: 'one-value', columns: ['u'], count: 2, of: 3, distinct: 1, sentence: '"u" holds the same value in all 2 of its cells that hold a value, of 3 rows' },
