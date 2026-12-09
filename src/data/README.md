@@ -334,6 +334,10 @@ Four things it says plainly rather than guessing at: the column set is the CSV's
 
 What a person does with the answer is DECLARE on top of it — `{ type, role, scale, label }`, which is the def's own `ColumnDecl`. Nothing here guesses a role: a description is what the data says, a declaration is what the person says, and this library never lets the first stand in for the second. `whatFits` (src/encoding) takes both together.
 
+## Table notes: which columns will mislead a picture
+
+`tableNotes(input, options?)` sits beside `describeTable`. It reads a table once and returns notes: measured facts with counts, each with one plain sentence that states them. A note is never a verdict, and nothing is reshaped. The kinds are a closed list: a column with no values, a column with one value, columns with identical cells, whole numbers and few of them, long text that is nearly all different, JSON array or object cells, separator-joined lists, one number written two ways, and families of column names. The rules (one pass, bounded memory, a cap per kind, a deterministic order) and the cost are in [`tableNotes/README.md`](tableNotes/README.md).
+
 Not a recorder: bins — `bins.ts` recounts NEW values into fixed edges, one walk of its own — and the group-by chart's count-and-sum, likewise one walk.
 
 ## The sheet's window (`sort`, `offset`, `indices`)
@@ -702,6 +706,7 @@ The def door holds the list to **one column, one owner**: an entry must name wha
 | `landedColumns.ts` | what the engine LANDED for each table — learned once at build and again at each re-land, kept beside the table's version, read by every judge that must answer synchronously (`why()`, the overview's `narrowedFor`); not a cache: written only by the acts that land rows, never consulted by a read that must see the engine live |
 | `absenceContradiction.ts` | the one sentence for a table whose state columns and value columns disagree — judged per governed column, against the port |
 | `describeTable.ts` | what is in a table before there is a dashboard — and, given a vocabulary, whether it keeps its word |
+| `tableNotes/` | which columns will mislead a picture: counted facts with one sentence each, one walk |
 | `fold.ts` | one pass, many recorders |
 | `cellText.ts` | the TEXT FORM of a cell (`cellString`) — one owner, below every door that reads it: the export writes it into a field, a copy puts it on a clipboard, a FIND matches against it |
 | `predicate.ts` / `clauseFromWire.ts` | the clause shape this folder evaluates, and the one translation from a commit's wire triple |

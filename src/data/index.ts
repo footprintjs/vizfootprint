@@ -121,6 +121,24 @@ export type { ParsedCSV, SniffedCSV } from './csv.js';
 export { describeTable, DESCRIBE_DISTINCT_CAP, DESCRIBE_SAMPLE } from './describeTable.js';
 export type { ColumnDescription, DescribeTableOptions, TableDescription } from './describeTable.js';
 
+// Which columns will mislead a picture — measured facts with counts, one walk, never a verdict.
+export { tableNotes } from './tableNotes/tableNotes.js';
+export { columnFamilies } from './tableNotes/families.js';
+export type { ColumnFamily } from './tableNotes/families.js';
+export {
+  DIFFERENT_AT_LEAST,
+  FAMILY_AT_LEAST,
+  FAMILY_LAST_PART_AT_MOST,
+  FEW_WHOLE_AT_MOST,
+  JOINED_SEPARATORS,
+  LONG_TEXT,
+  NEARLY_ALL_DIFFERENT,
+  NOTES_DISTINCT_CAP,
+  NOTES_PER_KIND,
+  TABLE_NOTE_KINDS,
+} from './tableNotes/types.js';
+export type { OmittedNotes, TableNote, TableNoteKind, TableNotes, TableNotesOptions } from './tableNotes/types.js';
+
 // SILENCE BELONGS TO A COLUMN: the port every reader of absence asks, its two adapters and its two
 // tests. One reading per table, answered per column — the declaration stays the def's shape.
 export { readsValueTestOf, SILENCE_ARITHMETICS, silenceOfDecl, silenceOfNothing, silenceTestOf } from './silence.js';
