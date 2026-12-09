@@ -439,9 +439,13 @@ is unchanged, and the key is absent when nothing is close. A `viz.why` miss
 for a chart, a selection or prose on a view no address answers to carries the
 same list as `nearest`. The rule is the "did you mean" rule of the Rust
 compiler (`find_best_match_for_name`) and the TypeScript checker
-(`getSpellingSuggestion`), in `../session/nearestNames.ts`; the session's
-README has it in full (Law 1). The port adds nothing: the MCP server returns
-the same JSON (pinned in `nearest.agent.test.ts`).
+(`getSpellingSuggestion`), bounded (a one-character name matches only a name
+it is or starts; no edit distance past 128 characters), in
+`../session/nearestNames.ts`; the session's README has it in full (Law 1).
+`nearest` is on the answer only: the gap the session files, the gaps
+`viz.whats_here` lists and a saved history never hold it. The port adds
+nothing: the MCP server returns the same JSON (pinned in
+`nearest.agent.test.ts`).
 
 ```ts
 await viz.call('viz.dispatch', { verb: 'select', viewId: 'scater', field: 'price', value: 60 });
@@ -451,9 +455,13 @@ await viz.call('viz.dispatch', { verb: 'select', viewId: 'scater', field: 'price
 
 Doors that carry it: every dispatch verb that names a view or a column
 (`select` in all its kinds, `filter`, `reencode`, `navigate`, `describe`), the
-mount of a view, and `viz.why`. Not covered: a link's own refusal, the missing
-columns of a proposed chart, a stale offer refused before the view is looked
-up, and a `why` column target.
+mount of a view, and `viz.why`. Not covered: the row window and find at an
+unknown view, saving a selection that names an unknown view (both sentences
+already list every view), a saved picture whose view or column is gone, a
+link's own refusal, the missing columns of a proposed chart, a stale offer
+refused before the view is looked up, a `why` column target, a column an
+engine refuses, and definition and analysis errors. The session's README
+lists each with its source.
 
 ---
 
@@ -657,7 +665,7 @@ comes back by id, so a view whose count alone moved is in `changed`) and
 Each `activeSelections` row says `keeps: { table, rows, of }`: over the table
 its view draws (a layer's own, the default table for a view), the rows this
 one clause keeps with every other selection ignored, of that table's rows. So
-a status line such as "40 of 200 selected · 2 in force" can also say what each
+a status line such as "12 of 90 selected · 2 in force" can also say what each
 one keeps alone; `selectedRowCount` stays the together count. Every kind is
 counted by the engine that reads every other clause (a pick, a match and its
 `exclude`, an interval with open or left-out ends, dates, a cell, a
@@ -665,13 +673,26 @@ neighbourhood), so a missing value is kept by no pick, match, range or
 `exclude`. Where the count cannot be read the row has no `keeps` and says why
 on `keepsNotJudged`, in the words `analyses[].guardNotJudged` uses:
 `data-replaced`, `version-unknown` or `version-incomparable` behind the head
-over other rows, `count-refused` when the engine could not count. A cleared
-selection has neither key. `viz.whats_here` always asks
-(`overview({ selectionCounts: true })`); the cost is one engine count per live
-selection and one per table they draw, on every read. The keys ride the
-`activeSelections` part: `of`, `since`, `applySurfaceDelta` in both forms, and
-a byte budget, which drops them only with the part and names it on `omitted`
-(`keeps.agent.test.ts`).
+over other rows, `count-refused` when the engine could not count, and
+`changed-while-counted` when the selection was made, changed or replaced while
+the counts were out. A cleared selection has neither key.
+
+**When it counts.** `viz.whats_here` asks for the counts
+(`overview({ selectionCounts: true })`) whenever the reply can carry them, at a
+cost of one engine count per live selection and one per table they draw, on
+every read. A request whose `of` leaves `activeSelections` out is answered
+without them, on every port (plain, with a read position, with a byte budget;
+`./overviewCounts.ts`). Where whether the part is sent is known only after the
+answer is built, they are still counted: a `since` delta that leaves the part
+out as unchanged, and a byte budget that leaves it out as over-budget. The
+ordinary port keeps answers by position as `since` bases; an answer made
+without the counts and one made with them at the same position are one answer
+there (the counted one is kept), and a base held without them sends the part
+whole in the delta.
+
+The keys ride the `activeSelections` part: `of`, `since`, `applySurfaceDelta`
+in both forms, and a byte budget, which drops them only with the part and names
+it on `omitted` (`keeps.agent.test.ts`).
 
 ### `of` — the parts this reader wants
 
