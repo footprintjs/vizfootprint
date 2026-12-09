@@ -147,14 +147,20 @@ export function instantOfValue(value: unknown): Instant | null {
   return isPlainDate(value) && Number.isFinite(value.getTime()) ? isoInstantOf(value.toISOString()) : null;
 }
 
+/** The one-sided range the words already have, kept by the other end alone: `[1, null] reads "at least 1"`, `[null, { exclusive: 3 }] reads "less than 3"`. */
+function oneSided(end: ReadEnd, at: 0 | 1): string {
+  const v = String(end.value);
+  const written = end.exclusive ? `{ exclusive: ${v} }` : v;
+  const words = at === 0 ? (end.exclusive ? 'more than' : 'at least') : end.exclusive ? 'less than' : 'up to';
+  return `${at === 0 ? `[${written}, null]` : `[null, ${written}]`} reads "${words} ${v}"`;
+}
+
 /** What is wrong with one end's VALUE, which the marker rule already passed; `null` when it compares. */
 function valueIssue(value: unknown, name: string, other: ReadEnd | null, at: 0 | 1): string | null {
   if (typeof value === 'number') {
     if (Number.isNaN(value)) return `${name} is not a number (NaN) — an end is a finite number, or null for no bound on that side`;
     if (Number.isFinite(value)) return null;
-    const example = other !== null && typeof other.value === 'number' && Number.isFinite(other.value)
-      ? `: ${at === 0 ? `[null, ${String(other.value)}] reads "up to ${String(other.value)}"` : `[${String(other.value)}, null] reads "at least ${String(other.value)}"`}`
-      : '';
+    const example = other !== null && typeof other.value === 'number' && Number.isFinite(other.value) ? `: ${oneSided(other, at === 0 ? 1 : 0)}` : '';
     return `${name} is ${value > 0 ? 'infinity' : 'minus infinity'} — send null for no bound on that side${example}`;
   }
   if (instantOfValue(value) !== null) return null;
