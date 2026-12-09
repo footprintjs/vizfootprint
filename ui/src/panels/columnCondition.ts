@@ -64,7 +64,7 @@ export type ConditionOperator = 'at-least' | 'at-most' | 'more-than' | 'less-tha
 /**
  * The word of a strict bound, read off the library's one owner of range words (`rangeWords`), so the form
  * and the sentence say one thing: a number's "more than" / "less than", a date's "after" / "before". The
- * sample end is of the kind asked about (a number, a documented date): the words follow the kind the range
+ * sample end is of the kind asked about (a number, a documented moment): the words follow the kind the range
  * is compared as, and the end itself is left unsaid.
  */
 function strictWord(is: 'more-than' | 'less-than', end: number | string): string {
@@ -72,8 +72,11 @@ function strictWord(is: 'more-than' | 'less-than', end: number | string): string
   return rangeWords(range, () => '')!.trim();
 }
 
-/** A date for {@link strictWord} to ask about: any documented date says a date's words. */
-const A_DATE = '2000-01-01';
+/**
+ * A moment for {@link strictWord} to ask about: any documented moment says a date's words. It names its own time,
+ * so the range words add nothing after it (a day alone gains "00:00 UTC" on a strict low bound).
+ */
+const A_DATE = '2000-01-01T00:00:00Z';
 
 /** The words each comparison is offered under (a number column's; a date column's strict bounds: {@link conditionWords}). */
 export const CONDITION_WORDS: Readonly<Record<ConditionOperator, string>> = {

@@ -248,14 +248,42 @@ describe('an end that leaves its value out, in force', () => {
     expect([19, 20, 29.9, 30].map(inside)).toEqual([false, true, true, false]);
     expect([0, 1e9].map(positionTest([{ exclusive: 0 }, null]))).toEqual([false, true]);
     expect([endValue({ exclusive: 30 }), endValue(30), endValue(null)]).toEqual([30, 30, null]);
-    expect(endSaid(null, 0)).toBeNull();
-    expect(endSaid(30, 1)!.words('30')).toBe('30');
-    expect(endSaid({ exclusive: 30 }, 1)).toMatchObject({ value: 30 });
-    expect(endSaid({ exclusive: 30 }, 1)!.words('30.0')).toBe('less than 30.0');
-    expect(endSaid({ exclusive: 20 }, 0)!.words('20')).toBe('more than 20');
-    expect(endSaid({ exclusive: '2026-01-01' }, 0)!.words('1 Jan')).toBe('after 1 Jan');
+    expect(endSaid([null, 30], 0)).toBeNull();
+    expect(endSaid([null, 30], 1)!.words('30')).toBe('30');
+    expect(endSaid([20, 30], 0)!.words('20')).toBe('20');
+    expect(endSaid([null, { exclusive: 30 }], 1)).toMatchObject({ value: 30 });
+    expect(endSaid([null, { exclusive: 30 }], 1)!.words('30.0')).toBe('less than 30.0');
+    expect(endSaid([{ exclusive: 20 }, null], 0)!.words('20')).toBe('more than 20');
+    expect(endSaid([{ exclusive: '2026-01-01T06:00:00Z' }, null], 0)!.words('1 Jan, 06:00')).toBe('after 1 Jan, 06:00');
     // an end of no kind a range holds has no range words: the chart's own words stand
-    expect(endSaid({ exclusive: true }, 1)!.words('yes')).toBe('yes');
+    expect(endSaid([null, { exclusive: true }], 1)!.words('yes')).toBe('yes');
+  });
+
+  // CHANGED ON PURPOSE (the owner adds the moment outside the chart's words): a thumb on a date-only end said the
+  // chart's day alone, "after 1 Jan", and the sentence beside it "after 2026-01-01 00:00 UTC". One rule for both.
+  it('a thumb on a date-only end says the chart\'s day, then the moment, exactly where the range\'s sentence does', () => {
+    const day = (text: string) => `D(${text})`;
+    const thumb = (bounds: readonly [unknown, unknown], k: 0 | 1): string => {
+      const end = endSaid(bounds, k)!;
+      return end.words(day(String(end.value)));
+    };
+    // a low end left out, and a kept high end: the moment
+    expect(thumb([{ exclusive: '2026-01-01' }, null], 0)).toBe('after D(2026-01-01) 00:00 UTC');
+    expect(thumb([null, '2026-05-31'], 1)).toBe('D(2026-05-31) 00:00 UTC');
+    expect(thumb(['2026-05-01', '2026-05-31'], 1)).toBe('D(2026-05-31) 00:00 UTC');
+    // a kept low end and a high end left out: the day means what it says
+    expect(thumb(['2026-05-01', '2026-05-31'], 0)).toBe('D(2026-05-01)');
+    expect(thumb([null, { exclusive: '2026-05-31' }], 1)).toBe('before D(2026-05-31)');
+    // beside an end that names a time, every date-only end says its moment
+    expect(thumb(['2026-05-01', '2026-05-31T18:00:00Z'], 0)).toBe('D(2026-05-01) 00:00 UTC');
+    expect(thumb(['2026-05-01T18:00:00Z', { exclusive: '2026-05-31' }], 1)).toBe('before D(2026-05-31) 00:00 UTC');
+    // one day, both ends kept: one moment, on both thumbs
+    expect(thumb(['2026-05-31', '2026-05-31'], 0)).toBe('D(2026-05-31) 00:00 UTC');
+    expect(thumb(['2026-05-31', '2026-05-31'], 1)).toBe('D(2026-05-31) 00:00 UTC');
+    // the chart's words reach the owner whole: its formatter was handed the value, never the sentence's words
+    for (const bounds of [[{ exclusive: '2026-01-01' }, null], [null, '2026-05-31'], ['2026-05-31', '2026-05-31']] as const) {
+      for (const k of [0, 1] as const) expect(endSaid(bounds, k)?.value ?? '2026-01-01').toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
   });
 
   it('the band draws a hollow end on each edge that leaves its value out, on either axis and in a box', () => {

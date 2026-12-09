@@ -253,7 +253,10 @@ export interface VizLineProps extends LineDotOptions {
    * Display a dated x tick and point tooltip in the host's chosen time format.
    * Default: the ISO date only. Use compact labels that fit the chart width.
    * Formatting never changes positions, date identities or brush emissions;
-   * category/band labels keep their literal names.
+   * category/band labels keep their literal names. It is handed a date as the
+   * data or the record holds it, and nothing else: where the range in force
+   * says the moment a date with no time is compared as, that moment follows
+   * the formatter's words (`31 May 00:00 UTC`), added by the library.
    */
   readonly formatDate?: (iso: string) => string;
   readonly colorOf?: (series: string | undefined) => string;
@@ -903,7 +906,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const inForce: InForce = band !== undefined ? { notes: [] } : inForceOn(xSelection, { x: {
     scale: x, kind: xKind, field: dateField, label: xLabel,
     read: (b) => (kind === 'numbers' ? finiteBound(b) : typeof b === 'string' ? epochOf(b) : null),
-    // a date the axis cannot read is said as it was recorded: a caller's date formatter is never handed a non-date
+    // a date the axis cannot read is said as it was recorded: a caller's date formatter is never handed a non-date,
+    // and never the words the range adds to an end (the owner of range words adds those after the formatter's)
     format: (b) => (kind === 'dates' && typeof b === 'string' && epochOf(b) !== null ? formatDate(b) : String(b)),
   } }, (field) => axisTitleOf(field, columns, undefined, props.fieldLabels).text);
   // THE KEYBOARD PATH to the same act (`../primitives/brushKeys.tsx`), stepping as the drag lands: a hundredth

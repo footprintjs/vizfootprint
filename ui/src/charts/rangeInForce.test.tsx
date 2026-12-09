@@ -198,7 +198,48 @@ it('a line over dates draws its own date range, placed by the date and said as i
   cleanup();
   const far = selectionForView([{ viewId: 'line', field: 'date', kind: 'interval', value: ['2027-01-01', '2027-02-01'] }], 'line');
   const after = render(<VizLine viewId="line" data={dated} selection={far} width={WIDTH} height={HEIGHT} onEmit={vi.fn()} />);
-  expect(after.container.querySelector('svg')!.getAttribute('aria-label')).toContain('the selected range of date, 2027-01-01 – 2027-02-01, lies outside the drawn axis');
+  // CHANGED ON PURPOSE (a date axis says the moment the sentence says): the kept high day was said bare, because the
+  // chart's formatter was handed the sentence's words and `Date.parse` happened to read them as that day
+  expect(after.container.querySelector('svg')!.getAttribute('aria-label')).toContain('the selected range of date, 2027-01-01 – 2027-02-01 00:00 UTC, lies outside the drawn axis');
+});
+
+// THE CHART'S DATE FORMATTER IS HANDED THE END'S VALUE, AS RECORDED, and nothing else. What the range's words add
+// to an end (the moment a date with no time is compared as) is added after the formatter's words, by the one owner
+// of range words. The formatter here marks its input, so anything it was handed is seen.
+describe('a line over dates with its own date formatter: the formatted day, then the moment', () => {
+  const dated = [{ date: '2026-04-01', value: 1 }, { date: '2026-04-08', value: 2 }, { date: '2026-04-15', value: 3 }];
+  const mount = (value: readonly [unknown, unknown]) => {
+    const handed: string[] = [];
+    const formatDate = (iso: string): string => { handed.push(iso); return `D(${iso})`; };
+    const own = selectionForView([{ viewId: 'line', field: 'date', kind: 'interval', value } as never], 'line');
+    const { container } = render(<VizLine viewId="line" data={dated} selection={own} formatDate={formatDate} width={WIDTH} height={HEIGHT} onEmit={vi.fn()} />);
+    const thumbs = [...container.querySelectorAll('[role="slider"]')].map((thumb) => thumb.getAttribute('aria-valuetext')!);
+    return { name: container.querySelector('svg')!.getAttribute('aria-label')!, thumbs, handed };
+  };
+  const OUTSIDE = '; the selected range lies outside the drawn axis';
+
+  it.each([
+    { form: 'a kept high end', value: [null, '2023-02-01'], note: 'the selected range of date, up to D(2023-02-01) 00:00 UTC, lies outside the drawn axis', thumbs: [`no lower limit${OUTSIDE}`, `D(2023-02-01) 00:00 UTC${OUTSIDE}`] },
+    { form: 'two kept ends', value: ['2027-01-01', '2027-02-01'], note: 'the selected range of date, D(2027-01-01) – D(2027-02-01) 00:00 UTC, lies outside the drawn axis', thumbs: [`D(2027-01-01)${OUTSIDE}`, `D(2027-02-01) 00:00 UTC${OUTSIDE}`] },
+    { form: 'a low end left out', value: [{ exclusive: '2027-01-01' }, null], note: 'the selected range of date, after D(2027-01-01) 00:00 UTC, lies outside the drawn axis', thumbs: [`after D(2027-01-01) 00:00 UTC${OUTSIDE}`, `no upper limit${OUTSIDE}`] },
+  ] as const)('$form: $value', ({ value, note, thumbs }) => {
+    const got = mount(value);
+    expect(got.name).toContain(note);
+    expect(got.thumbs).toEqual(thumbs);
+    // every string the formatter met is a date as a column or the record holds it: ten characters, a day
+    expect(got.handed.length).toBeGreaterThan(0);
+    for (const iso of got.handed) expect(iso).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('a drawn range says the same on its thumbs, and the default formatter says the day and the moment', () => {
+    const drawn = mount(['2026-04-01', '2026-04-08']);
+    expect(drawn.thumbs).toEqual(['D(2026-04-01)', 'D(2026-04-08) 00:00 UTC']);
+    for (const iso of drawn.handed) expect(iso).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    cleanup();
+    const own = selectionForView([{ viewId: 'line', field: 'date', kind: 'interval', value: ['2026-04-01', '2026-04-08'] } as never], 'line');
+    const plain = render(<VizLine viewId="line" data={dated} selection={own} width={WIDTH} height={HEIGHT} onEmit={vi.fn()} />);
+    expect([...plain.container.querySelectorAll('[role="slider"]')].map((thumb) => thumb.getAttribute('aria-valuetext'))).toEqual(['2026-04-01', '2026-04-08 00:00 UTC']);
+  });
 });
 
 it('a line over a band holds a match, not a range: its outlined slots are its reading and no band is kept after a drag', () => {

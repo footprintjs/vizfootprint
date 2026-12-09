@@ -16,7 +16,7 @@
  * both doors, because they are text the chip never said before.
  */
 import { isPairKind, neighbourhoodValueFromWire, readEnd, type NeighbourhoodValueBody, type ReadEnd } from '../../../data/index.js';
-import { endSaidAt, lowAboveHigh, readStoredRange, type StoredRange } from '../../../data/rangeEnd.js';
+import { DAY_START, lowAboveHigh, readStoredRange, saysItsMoment, type StoredRange } from '../../../data/rangeEnd.js';
 import { verbOf } from '../../../branches/features.js';
 import { ANALYSIS_VIEW_PREFIX, LINK_VIEW_PREFIX } from '../../../branches/fold.js';
 import type { CommitRecord } from '../../../log/index.js';
@@ -128,10 +128,18 @@ function readingWords(stored: StoredRange): string | undefined {
  * THE WORDS SAY WHAT THE ENGINE COMPARES. A date with no time is compared as
  * one moment, 00:00 UTC of its day. On a kept high end and on a low end that
  * leaves its value out, a bare day would read as the whole day, so there the
- * moment is said (`../../../data/rangeEnd.ts` · `endSaidAt`); "from", "at
- * least" and "before" a day already mean what they say. The words are made
+ * moment is said, and beside an end that names a time of day too
+ * (`../../../data/rangeEnd.ts` · `saysItsMoment`, always spelled `00:00 UTC`);
+ * "from", "at least" and "before" a day already mean what they say. Two kept
+ * ends that are one day are one moment and are said as one,
+ * `2026-05-31 00:00 UTC`, never as a range of itself. The words are made
  * from the range alone and are not told what the column holds, so the moment
  * is said on every column.
+ *
+ * `say` IS HANDED THE END'S VALUE, AS WRITTEN, and nothing else: a chart's
+ * date formatter, a host's escaping. Whatever these words add to an end (the
+ * moment) or to the range (its reading) is added here, outside `say`, so a
+ * caller's formatter never meets a string no column holds.
  *
  * A RANGE STORED UNDER AN OLDER READING SAYS ITS READING, after its ends
  * (`readingWords`). No act door admits one of these today; a record written
@@ -148,27 +156,84 @@ function readingWords(stored: StoredRange): string | undefined {
  * | `[1, '2020-01-05']` | `1 – 2020-01-05 (keeps no row: the ends are of two kinds)` |
  * | `[null, null]` | `any value (no bound on either side)` |
  *
+ * The words follow the reading: a pair the engines read as malformed (an
+ * `undefined` end, in-process only) keeps no row and has no words here.
+ *
  * A pair is dated when an end's value is a string. `undefined` for anything
  * that is not a pair of such ends — the caller says that in its own words.
  */
 export function rangeWords(bounds: unknown, say: (value: number | string) => string): string | undefined {
-  if (!Array.isArray(bounds) || bounds.length !== 2) return undefined;
-  const lo = readEnd(bounds[0]);
-  const hi = readEnd(bounds[1]);
-  if (lo === null && hi === null) return NO_BOUND;
-  if ([lo, hi].some((end) => end !== null && !isSayable(end.value))) return undefined;
-  const stored = readStoredRange(bounds);
-  const dated = typeof lo?.value === 'string' || typeof hi?.value === 'string';
-  // an end as its words say it (`endSaidAt`): a date alone is said with its time where a bare day would claim more than is compared
-  const said = (end: ReadEnd, at: 0 | 1): string => say(endSaidAt(end as { value: number | string; exclusive: boolean }, at, bounds, stored.reads === 'instant'));
+  const range = sayableRange(bounds);
+  if (range === undefined) return undefined;
+  if (range.stored.reads === 'every') return NO_BOUND;
+  const { lo, hi, stored } = range;
   const ends = (): string => {
-    if (lo !== null && hi !== null && !lo.exclusive && !hi.exclusive) return `${said(lo, 0)} – ${said(hi, 1)}`;
-    const low = lo === null ? [] : [`${lo.exclusive ? (dated ? 'after' : 'more than') : dated && hi !== null ? 'from' : 'at least'} ${said(lo, 0)}`];
-    const high = hi === null ? [] : [`${hi.exclusive ? (dated ? 'before' : 'less than') : 'up to'} ${said(hi, 1)}`];
+    if (lo !== null && hi !== null && !lo.exclusive && !hi.exclusive) {
+      // one day, both ends kept, read as moments: one moment, said once
+      if (lo.value === hi.value && saysItsMoment(range.bounds, 0)) return endValueWords(range, 1, say);
+      return `${endValueWords(range, 0, say)} – ${endValueWords(range, 1, say)}`;
+    }
+    const low = lo === null ? [] : [lo.exclusive ? leftOutWords(range, 0, say) : `${range.dated && hi !== null ? 'from' : 'at least'} ${endValueWords(range, 0, say)}`];
+    const high = hi === null ? [] : [hi.exclusive ? leftOutWords(range, 1, say) : `up to ${endValueWords(range, 1, say)}`];
     return [...low, ...high].join(', ');
   };
   const reading = readingWords(stored);
   return reading === undefined ? ends() : `${ends()} (${reading})`;
+}
+
+/**
+ * ONE END OF A RANGE, SAID BY ITSELF — what a brush's thumb says for the end
+ * it holds (`vizfootprint-ui/primitives/rangeInForce.ts` · `endSaid`), in the
+ * words {@link rangeWords} uses for the same end of the same range: a kept
+ * end as its value (and its moment, where the range's words say it), an end
+ * that leaves its value out by its own comparison ("less than 30", "after
+ * 2026-01-01 00:00 UTC"). `at` is the end: 0 low, 1 high. `say` is handed the
+ * end's value as written. `undefined` for an absent end and for a pair
+ * {@link rangeWords} has no words for.
+ */
+export function rangeEndWords(bounds: unknown, at: 0 | 1, say: (value: number | string) => string): string | undefined {
+  const range = sayableRange(bounds);
+  const end = at === 0 ? range?.lo : range?.hi;
+  if (range === undefined || end === null || end === undefined) return undefined;
+  return end.exclusive ? leftOutWords(range, at, say) : endValueWords(range, at, say);
+}
+
+/** A pair of ends these words can say, with the reading both engines give it. */
+interface SayableRange {
+  readonly bounds: readonly unknown[];
+  readonly lo: ReadEnd | null;
+  readonly hi: ReadEnd | null;
+  readonly stored: StoredRange;
+  /** A pair is dated when an end's value is a string. */
+  readonly dated: boolean;
+}
+
+/**
+ * The pair, or `undefined` for anything the words cannot say: not a pair, an
+ * end that is no string or finite number, or a pair the engines read as
+ * malformed (it keeps no row, and no words claim otherwise).
+ */
+function sayableRange(bounds: unknown): SayableRange | undefined {
+  if (!Array.isArray(bounds) || bounds.length !== 2) return undefined;
+  const lo = readEnd(bounds[0]);
+  const hi = readEnd(bounds[1]);
+  if ([lo, hi].some((end) => end !== null && !isSayable(end.value))) return undefined;
+  const stored = readStoredRange(bounds);
+  if (stored.reads === 'malformed') return undefined;
+  return { bounds, lo, hi, stored, dated: typeof lo?.value === 'string' || typeof hi?.value === 'string' };
+}
+
+/** One end's value through `say`, then the moment a date-only end is compared as, where the range says it. */
+function endValueWords(range: SayableRange, at: 0 | 1, say: (value: number | string) => string): string {
+  const end = (at === 0 ? range.lo : range.hi)!;
+  const said = say(end.value as number | string);
+  return saysItsMoment(range.bounds, at) ? `${said} ${DAY_START}` : said;
+}
+
+/** An end that leaves its value out, by its own comparison: numbers "more than" / "less than", dates "after" / "before". */
+function leftOutWords(range: SayableRange, at: 0 | 1, say: (value: number | string) => string): string {
+  const word = at === 0 ? (range.dated ? 'after' : 'more than') : range.dated ? 'before' : 'less than';
+  return `${word} ${endValueWords(range, at, say)}`;
 }
 
 /** An interval's plain words — {@link rangeWords} with each value said as a bound; `undefined` for anything else. */

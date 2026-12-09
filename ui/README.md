@@ -485,7 +485,10 @@ can draw is the same capability lie in the other direction.
 The dated tick labels and the point tooltips can be spelled in the host's own
 time format: `<VizLine formatDate={(iso) => …}>`. Formatting is words only —
 it never moves a point, changes a date's identity or what a brush emits, and a
-formatter's output is rendered as text, never as markup. Category labels keep
+formatter's output is rendered as text, never as markup. The formatter is
+handed a date as the data or the record holds it; where the chart says its
+range in force and a date with no time is one moment, the moment follows the
+formatter's words (`up to 31 May 00:00 UTC`). Category labels keep
 their literal names. The frame's merged time axis still spells the default,
 so a host's format does not yet reach a layered line.
 

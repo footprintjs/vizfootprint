@@ -180,7 +180,10 @@ Two rules keep the sentence from claiming a comparison no engine makes. A stored
 it is read, after its ends: `apple – banana (compared as text)`, `3 – 1 (keeps no row: the low end is above the
 high end)`, `1 – 2020-01-05 (keeps no row: the ends are of two kinds)`, `any value (no bound on either side)`. And
 a date with no time, which is compared as 00:00 UTC of its day, says that moment on the two ends where the bare day
-would read as the whole day: `up to 2026-05-31 00:00 UTC`, `after 2026-01-01 00:00 UTC`. The moment is said on
+would read as the whole day: `up to 2026-05-31 00:00 UTC`, `after 2026-01-01 00:00 UTC` (and beside an end that
+names a time of day; two kept ends that are one day read as the one moment, `2026-05-31 00:00 UTC`). The function
+a caller hands in to print an end is handed the end's value as recorded, and what the words add is added outside
+it. `rangeEndWords` says one end by itself in the same words, for a brush's thumb. The moment is said on
 every column: the words are made from the range and are not told whether the column holds times of day. A range
 an act door admits has no other change to its words. The tables are in `orderedHistory/sentence/README.md` and
 `../data/README.md` ("One rule for a range's two ends"); `rangeWords.stored.test.ts` reads each stored range

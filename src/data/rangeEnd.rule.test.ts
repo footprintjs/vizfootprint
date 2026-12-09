@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { compareInstants, isoInstantOf, microsecondsOf, nanosecondsOf } from '../derive/dates.js';
-import { copyCellValues, copyRange, endAsSaid, endSaidAt, instantOfValue, judgeNewRange, lowAboveHigh, newRangeIssue, readEnd, readStoredRange, storedRangeIssue, type EndNames } from './rangeEnd.js';
+import { DAY_START, copyCellValues, copyRange, instantOfValue, judgeNewRange, lowAboveHigh, newRangeIssue, readStoredRange, saysItsMoment, storedRangeIssue, type EndNames } from './rangeEnd.js';
 import { clauseMatcher, resolvePredicateSQL } from './predicate.js';
 import type { IntervalClause, Row } from './types.js';
 import { SourceRegistry, builtinSelection, isRejection } from '../selection/index.js';
@@ -232,47 +232,103 @@ describe('a selection port lands every range a door could have written, and refu
 });
 
 describe('the words for a date-only end', () => {
-  it('beside a time of day it is said with the time it stands for; elsewhere as it is', () => {
-    expect(endAsSaid('2020-01-05', ['2020-01-04T18:00:00Z', '2020-01-05'])).toBe('2020-01-05 00:00');
-    expect(endAsSaid('2020-01-05', [{ exclusive: '2020-01-04 18:00' }, '2020-01-05'])).toBe('2020-01-05 00:00');
-    expect(endAsSaid('2020-01-05', ['2020-01-01', '2020-01-05'])).toBe('2020-01-05');
-    expect(endAsSaid('2020-01-05', [null, '2020-01-05'])).toBe('2020-01-05');
-    expect(endAsSaid('2020-01-04T18:00:00Z', ['2020-01-04T18:00:00Z', '2020-01-05'])).toBe('2020-01-04T18:00:00Z');
-    expect(endAsSaid('2020-02-30', ['2020-01-04T18:00:00Z', '2020-02-30'])).toBe('2020-02-30');
-    expect(endAsSaid(20, [10, 20])).toBe(20);
-    expect(endAsSaid('Jan 5 2020', ['2020-01-04T18:00:00Z', 'x'])).toBe('Jan 5 2020');
+  it('the moment is spelled one way', () => {
+    expect(DAY_START).toBe('00:00 UTC');
   });
 
-  // ONE END AT ITS POSITION: a kept high end and a low end left out say the moment, in a range read as moments
+  // DOES THIS END SAY ITS MOMENT? Asked of the range and the position; the end's value is printed by the caller
   it.each([
-    { name: 'a kept high day', range: [null, '2026-05-31'], at: 1, said: '2026-05-31 00:00 UTC' },
-    { name: 'a low day left out', range: [{ exclusive: '2026-01-01' }, null], at: 0, said: '2026-01-01 00:00 UTC' },
-    { name: 'a kept low day', range: ['2026-01-01', null], at: 0, said: '2026-01-01' },
-    { name: 'a high day left out', range: [null, { exclusive: '2026-05-31' }], at: 1, said: '2026-05-31' },
-    { name: 'a kept low day beside a time of day', range: ['2026-01-01', '2026-01-02T10:00:00Z'], at: 0, said: '2026-01-01 00:00' },
-    { name: 'a kept high end that names its time', range: [null, '2026-05-31T10:00:00Z'], at: 1, said: '2026-05-31T10:00:00Z' },
-    { name: 'a low end left out that names its time', range: [{ exclusive: '2026-05-31 10:00' }, null], at: 0, said: '2026-05-31 10:00' },
-    { name: 'a kept high number', range: [null, 30], at: 1, said: 30 },
-    { name: 'a low number left out', range: [{ exclusive: 20 }, null], at: 0, said: 20 },
-  ] as const)('$name is said $said', ({ range, at, said }) => {
-    const read = readStoredRange(range);
-    expect(endSaidAt(readEnd(range[at])!, at, range, read.reads === 'instant')).toBe(said);
+    { name: 'a kept high day', range: [null, '2026-05-31'], at: 1, says: true },
+    { name: 'a kept high day beside a kept low day', range: ['2026-05-01', '2026-05-31'], at: 1, says: true },
+    { name: 'a low day left out', range: [{ exclusive: '2026-01-01' }, null], at: 0, says: true },
+    { name: 'a low day left out, beside a day', range: [{ exclusive: '2026-01-01' }, { exclusive: '2026-02-01' }], at: 0, says: true },
+    { name: 'a kept low day', range: ['2026-01-01', null], at: 0, says: false },
+    { name: 'a kept low day beside a later day', range: ['2026-05-01', '2026-05-31'], at: 0, says: false },
+    { name: 'a kept low day beside a day left out', range: ['2026-01-01', { exclusive: '2026-02-01' }], at: 0, says: false },
+    { name: 'a high day left out', range: [null, { exclusive: '2026-05-31' }], at: 1, says: false },
+    { name: 'a high day left out, beside a kept day', range: ['2026-01-01', { exclusive: '2026-02-01' }], at: 1, says: false },
+    // beside an end that names a time of day, every date-only end says its moment
+    { name: 'a kept low day beside a time of day', range: ['2026-01-01', '2026-01-02T10:00:00Z'], at: 0, says: true },
+    { name: 'a kept low day beside a time of day left out', range: ['2026-01-01', { exclusive: '2026-01-02 10:00' }], at: 0, says: true },
+    { name: 'a high day left out beside a time of day', range: ['2026-01-01T18:00:00Z', { exclusive: '2026-01-03' }], at: 1, says: true },
+    // one day, both ends kept, is one moment: both ends say it
+    { name: 'the low end of one day kept twice', range: ['2026-05-31', '2026-05-31'], at: 0, says: true },
+    { name: 'the high end of one day kept twice', range: ['2026-05-31', '2026-05-31'], at: 1, says: true },
+    { name: 'the low end of one day, its high end left out', range: ['2026-05-31', { exclusive: '2026-05-31' }], at: 0, says: false },
+    { name: 'the high end of one day, left out', range: ['2026-05-31', { exclusive: '2026-05-31' }], at: 1, says: false },
+    // an end that names its own time adds nothing
+    { name: 'a kept high end that names its time', range: [null, '2026-05-31T10:00:00Z'], at: 1, says: false },
+    { name: 'a low end left out that names its time', range: [{ exclusive: '2026-05-31 10:00' }, null], at: 0, says: false },
+    { name: 'the time of day beside a day', range: ['2026-01-01', '2026-01-02T10:00:00Z'], at: 1, says: false },
+    // no moment is compared in these, so none is said
+    { name: 'a kept high number', range: [null, 30], at: 1, says: false },
+    { name: 'a low number left out', range: [{ exclusive: 20 }, null], at: 0, says: false },
+    { name: 'an absent end', range: [null, '2026-05-31'], at: 0, says: false },
+    { name: 'a day in a range compared as text', range: ['2026-13-45', '2026-05-31'], at: 1, says: false },
+    { name: 'a day that does not exist', range: [null, '2026-02-30'], at: 1, says: false },
+    { name: 'a day beside a number', range: [{ exclusive: '2026-05-31' }, 7], at: 0, says: false },
+    { name: 'no bound', range: [null, null], at: 1, says: false },
+    { name: 'a pair the engines read as malformed', range: [undefined, '2026-05-31'], at: 1, says: false },
+  ] as const)('$name $range, end $at: $says', ({ range, at, says }) => {
+    expect(saysItsMoment(range, at)).toBe(says);
   });
 
   it('a day in a range compared as text, or beside a number, is said as written: no moment is compared there', () => {
-    const text = [null, '2026-05-31'] as const;
-    expect(endSaidAt(readEnd(text[1])!, 1, text, false)).toBe('2026-05-31');
     expect(rangeWords(['2026-13-45', '2026-05-31'], String)).toBe('2026-13-45 – 2026-05-31 (compared as text; keeps no row: the low end is above the high end)');
     expect(rangeWords(['2026-05-31', 'x'], String)).toBe('2026-05-31 – x (compared as text)');
     expect(rangeWords([{ exclusive: '2026-05-31' }, 7], String)).toBe('after 2026-05-31, up to 7 (keeps no row: the ends are of two kinds)');
   });
 
-  // CHANGED ON PURPOSE (a date-only end says its moment): the kept high end said "2020-01-05 00:00" beside a time of
-  // day and "2020-01-05" beside a day; it says "2020-01-05 00:00 UTC" in both, for it keeps that one moment of the 5th
+  // CHANGED ON PURPOSE (a date-only end says its moment, in one spelling): the kept high end said "2020-01-05 00:00"
+  // beside a time of day and "2020-01-05" beside a day; a date-only end beside a time of day said "00:00" with no
+  // "UTC". Every date-only end that gains its moment says "00:00 UTC".
   it('a range\'s words say it, so "up to the 5th" cannot be read as the whole of the 5th', () => {
     expect(rangeWords(['2020-01-04T18:00:00Z', '2020-01-05'], String)).toBe('2020-01-04T18:00:00Z – 2020-01-05 00:00 UTC');
-    expect(rangeWords(['2020-01-04 18:00', { exclusive: '2020-01-06' }], String)).toBe('from 2020-01-04 18:00, before 2020-01-06 00:00');
+    expect(rangeWords(['2020-01-04 18:00', { exclusive: '2020-01-06' }], String)).toBe('from 2020-01-04 18:00, before 2020-01-06 00:00 UTC');
+    expect(rangeWords(['2020-01-05', '2020-01-06T18:00:00Z'], String)).toBe('2020-01-05 00:00 UTC – 2020-01-06T18:00:00Z');
     expect(rangeWords(['2020-01-01', '2020-01-05'], String)).toBe('2020-01-01 – 2020-01-05 00:00 UTC');
+  });
+
+  // one day, both ends kept: the range is that one moment, and is said as one
+  it('two kept ends that are one day are one moment, said once', () => {
+    expect(rangeWords(['2026-05-31', '2026-05-31'], String)).toBe('2026-05-31 00:00 UTC');
+    const test = clauseMatcher({ kind: 'interval', field: 'v', value: ['2026-05-31', '2026-05-31'] });
+    expect(['2026-05-30T23:59:59.999999Z', '2026-05-31', '2026-05-31T00:00:00Z', '2026-05-31T00:00:00.000001Z', '2026-05-31T10:00:00Z'].map((v) => test({ v } as Row))).toEqual([false, true, true, false, false]);
+    // every other pair of equal ends keeps its words
+    expect(rangeWords([5, 5], String)).toBe('5 – 5');
+    expect(rangeWords(['2026-05-31T10:00:00Z', '2026-05-31T10:00:00Z'], String)).toBe('2026-05-31T10:00:00Z – 2026-05-31T10:00:00Z');
+    expect(rangeWords(['2026-05-31', '2026-05-31T00:00:00Z'], String)).toBe('2026-05-31 00:00 UTC – 2026-05-31T00:00:00Z');
+    expect(rangeWords(['2026-05-31', { exclusive: '2026-05-31' }], String)).toBe('from 2026-05-31, before 2026-05-31');
+  });
+
+  // THE FORMATTER IS HANDED THE END'S VALUE, AS WRITTEN: whatever the words add stands outside it
+  it('say receives each end as recorded, never the words added to it', () => {
+    const RANGES: readonly (readonly [unknown, unknown])[] = [
+      [null, '2027-02-01'],
+      ['2027-01-01', '2027-02-01'],
+      [{ exclusive: '2027-01-01' }, null],
+      [{ exclusive: '2027-01-01' }, { exclusive: '2027-02-01' }],
+      ['2027-01-01', '2027-01-02T10:00:00Z'],
+      ['2027-01-01T10:00:00Z', { exclusive: '2027-02-01' }],
+      ['2027-02-01', '2027-02-01'],
+      ['banana', 'apple'],
+      [3, 1],
+      [1, '2027-01-01'],
+    ];
+    for (const range of RANGES) {
+      const handed: unknown[] = [];
+      const words = rangeWords(range, (value) => { handed.push(value); return `D(${value})`; })!;
+      const values = range.filter((end) => end !== null).map((end) => (typeof end === 'object' ? (end as { exclusive: unknown }).exclusive : end));
+      // every value handed is an end's own value; one moment said once hands its value once
+      for (const value of handed) expect(values, JSON.stringify(range)).toContain(value);
+      expect(new Set(handed), JSON.stringify(range)).toEqual(new Set(values));
+      // and the added words stand outside the formatter's
+      expect(words, JSON.stringify(range)).not.toMatch(/D\([^)]*(UTC|compared|keeps)/);
+    }
+    expect(rangeWords([null, '2027-02-01'], (v) => `D(${v})`)).toBe('up to D(2027-02-01) 00:00 UTC');
+    expect(rangeWords(['2027-01-01', '2027-02-01'], (v) => `D(${v})`)).toBe('D(2027-01-01) – D(2027-02-01) 00:00 UTC');
+    expect(rangeWords([{ exclusive: '2027-01-01' }, null], (v) => `D(${v})`)).toBe('after D(2027-01-01) 00:00 UTC');
+    expect(rangeWords(['2027-02-01', '2027-02-01'], (v) => `D(${v})`)).toBe('D(2027-02-01) 00:00 UTC');
   });
 });
 
