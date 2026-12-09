@@ -214,6 +214,13 @@ and what lands is the `act` as prepared: the port hands it out deeply frozen,
 and the prepared call `onScreen` returns is frozen too, so nothing done to the
 arguments, the context or the `act` after `prepare` changes either.
 
+What a host states at the land is handed on to the port's own `land`:
+`land({ approval })` on a prepared call from `onScreen` records the approval
+on the commit the shown act lands, and an approval the port cannot read is
+refused by the port, so nothing lands (`src/agent/README.md`, "A person's yes
+or no on a held call"). The port reads the approval at the press, after the
+play. `stale` and `decline` on the prepared call are the port's own.
+
 | the call | drawn | lands | result |
 |---|---|---|---|
 | refused at prepare | nothing | no | the refusal, unchanged |

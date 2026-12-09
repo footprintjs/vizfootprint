@@ -1166,15 +1166,38 @@ not read as one.
 - **An act that lands no commit has nothing to approve.** A fork, a bookmark,
   a navigate to a view, and a window reset that changes nothing are refused
   (`guard-failed`) when an approval is stated, and land as before without one.
-- **A replay carries none.** A step brought over or an adopted path is a new
-  act; the approval of the original stays on the original.
+- **A replay carries none of the original's.** A step brought over or an
+  adopted path is a new act; the approval of the original stays on the
+  original.
+- **`adoptPath(name, { approval })` and `proposeChart(input, { approval })`
+  take one too.** An adopt records it on every commit it lands, a proposal on
+  both of its commits. A proposal judges `asOf` at its door and again just
+  before its two commits, which are written together: a moved position lands
+  neither. An adopt judges `asOf` at its door and refuses whole
+  (`stale-offer`, one gap and one side act) when the session stands
+  elsewhere. After that each step is expected where the adopt's own last
+  step left the session. If another act lands between two steps, the steps
+  already landed stay landed, with the approval; the step that met the moved
+  position files its `stale-offer` gap, and it and every later step are
+  reported `applied: false` with that sentence and are not sent. With no
+  approval both doors do what they did.
+- **The session takes the approval as stated.** It does not check that the
+  approver is someone other than the act's author: `by: 'agent'` beside an
+  agent's act is recorded as given.
+- **The position names the cursor only.** `asOf` is the stamp of the commit
+  the session stands at. Data that changes under an unchanged cursor is not
+  a moved position.
 
 A person's no lands no commit. The agent port's prepared call declines
 through a symbol door (`declineAct`), which no tool argument and no public
 method reaches. It files one gap with the code `declined`, whose sentence says
-who declined, the host's label for them and the reason in quotes, and it
+who declined, the host's label for them, what was declined when it was not
+one act (the tool and its steps: `declined by user ("reviewer-7") —
+clear_all, 2 steps: "not now"`) and the reason in quotes, and it
 writes one `refused` act in the ordered journal when a host opened one
-(`orderedHistory/README.md`). The reason is cut at 300 characters.
+(`orderedHistory/README.md`). The reason is cut at 300 characters. The gap
+row is the host's to read: the agent's port gives a count of gaps, never
+their sentences (`../agent/README.md`).
 `GAP_CODES` holds `declined`, so the ledger's per-code counts
 (`GapLedger.byCode`) have a `declined` key, zero when nobody declined.
 

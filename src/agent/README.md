@@ -1214,7 +1214,10 @@ A host that holds a call can show it to a person and record their answer.
 The approval is the HOST's statement about that person. The library verifies
 nobody, and no tool argument can state one: an `approval` among a tool's
 arguments or in its context never reaches the record (`heldAnswer.test.ts`
-tries every tool on the menu).
+tries every tool on the menu). The host states who approved or declined, and
+the library takes it as stated: it does not check that it is someone other
+than whoever asked for the act, so `by: 'agent'` is recorded as it is given
+(for a host where a second agent reviews the first).
 
 ```ts
 const prepared = await port.prepare('viz.dispatch', args, context);
@@ -1235,37 +1238,74 @@ to record the no through, and must not report it as recorded.
 - **`land({ approval })`** lands the call with `approval: { by, approver? }`
   on every commit it writes (`VizLandOptions`). The call then lands only
   where the session stood at `prepare`. The session judges that, at its door
-  and again just before each commit; a moved position lands nothing and
-  answers `POSITION_MOVED`, the answer the gesture tools give
-  (`gestures/position.ts` owns it). A malformed approval answers
+  and again just before each commit. A malformed approval answers
   `PAYLOAD_INVALID` and lands nothing; the call can still be landed. `land()`
   with no options is unchanged, byte for byte.
+- **A moved position, for one act and for a group.** A call of one act
+  (`dispatch`, `declare_analysis`) or of one judgement (`propose_chart`, its
+  two commits written together) lands nothing when the session moved, and
+  answers `POSITION_MOVED`, the answer the gesture tools give
+  (`gestures/position.ts` owns it). A call of several steps (`clear_all`,
+  `open`, `paths` adopt) is judged step by step, each step expected where the
+  one before left the session. If a person acts between two steps, the steps
+  already landed stay landed, with the approval on their commits, and the
+  rest are not sent. The answer says which: a gesture tool answers
+  `POSITION_MOVED` with the steps it landed (`cleared`, `landed`) and how
+  many are `left`; an adopt answers its report, each step not sent marked
+  `applied: false` with the sentence of the moved position. An adopt the
+  session moved under before its first step answers `POSITION_MOVED`.
 - **`stale()`** is true when the session stands elsewhere than at `prepare`,
   or when a relative `step` would now go to another commit. It reads only.
+  The position names the cursor only, the commit the session stands at. Data
+  that changes under an unchanged cursor (a table the host replaced) is not
+  a moved position: `stale()` stays false and an approved land still lands.
 - **`decline({ by, approver?, reason? })`** records the no and lands nothing
   (`VizDeclineOptions`). The session files one `declined` gap and, when a
   host opened the ordered journal, one `refused` act that says who asked, who
   declined and why (`../session/README.md`). The answer is `{ ok: false,
   reason: 'DECLINED', detail, declined: { by, reason? } }`: hand it to the
   model as the call's result. The reason is cut at 300 characters and
-  quoted. The host's label for the approver is kept on the gap row and is not
-  in the answer. A decline does not depend on the position.
-- **Once only.** After a decline, `land` answers the decline. After a land,
-  `decline` answers `ALREADY_LANDED`. A second `decline` answers the first.
-  A second `land` answers the first one's promise when it states no approval
-  or the same one, and `ALREADY_LANDED` when it states another.
-- **Nothing to approve.** An approval or a decline is recorded only for a
-  call that lands a commit through the act door: `dispatch`,
-  `declare_analysis`, a `clear_all` with clears to make and an `open` with
-  notes to land. Every other call (a read, `step`, `paths`, `propose_chart`,
-  `fork`, `bookmark`, a navigate that lands no commit, a call refused for its
-  identity) answers `NOTHING_TO_APPROVE` to both, records nothing and can
-  still be landed with no approval.
+  quoted. A decline does not depend on the position. A call that is not one
+  act is declined once, and its sentence says what was declined: the tool
+  and how many steps (`declined by user — clear_all, 2 steps`). A proposal
+  and an adopt are filed under the session door they land through
+  (`proposeChart`, `adoptPath`) and the chart's id or the path's name.
+- **Once only.** After a decline, `land` answers the decline. A second
+  `decline` answers the first. `decline` answers `ALREADY_LANDED` only when
+  something of the call landed, or may have: its land landed a commit, has
+  not answered yet, or failed with an error. A land the session refused
+  whole (a moved position, a view that does not exist) landed nothing, so
+  the call is still open to a decline, and the no is recorded. A second
+  `land` answers the first one's promise when it states no approval or the
+  same one; when it states another it answers `ALREADY_LANDED`, or the first
+  refusal again when the first land landed nothing.
+- **Nothing to approve.** Every call that lands a commit takes an approval
+  and a decline: `dispatch` of an act that lands one, `declare_analysis`,
+  `propose_chart` (on both of its commits), `paths` adopt (on every step it
+  replays), a `clear_all` with clears to make and an `open` with notes to
+  land. A call that lands no commit answers `NOTHING_TO_APPROVE` to both,
+  records nothing and can still be landed with no approval: a read, `step`,
+  `rows`, `hover`, `fork`, `bookmark`, a navigate to a view, every other
+  `paths` action (they change a name, a ref or the cursor), a `clear_all`
+  with nothing in force, an `open` of the view in front, and a call refused
+  for its identity. `heldAnswer.test.ts` puts every tool on the menu in one
+  of the two columns, each from a run.
 
-These refusals are `VizHeldRefusal`. An agent reads a person's yes in the
-acts page (`approvedBy`) and, with `selectionActors`, on the active selection;
-it reads a no in the acts page (`declinedBy`, `reason`) and as one more in
-the count the `gaps` part gives.
+These refusals are `VizHeldRefusal`.
+
+**The host's label never reaches the agent.** One rule, one owner
+(`toolCall/servedCommit.ts`): an answer the agent can read says who KIND
+approved (`approval.by`: a person, an agent, the system) and never the
+host's label for them (`approval.approver`). A commit in the answer of a
+landed call carries `approval: { by }`. A decline's answer carries
+`declined: { by, reason? }`. The acts page says `approvedBy` and
+`declinedBy`, and with `selectionActors` the active selection says
+`approvedBy`; the `gaps` part gives a count. The label is the host's, and it
+goes where a host reads: on the commit in the session's log
+(`session.log.records`), in a checkpoint of the ordered history, and in the
+sentence of the `declined` gap row (`session.gaps()`). `heldAnswer.test.ts`
+searches every answer the agent can read for the label after approved lands
+and after declines, and finds none.
 
 ## Reading committed scalar selections
 
