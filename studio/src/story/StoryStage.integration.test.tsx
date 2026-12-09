@@ -21,6 +21,13 @@ import { makeDashboardDef, SAMPLE_ROWS } from '../../../src/session/dashboard.fi
 import { createSessionView, sessionSource, VizFrame, VizScatter } from 'vizfootprint-ui';
 import { toStory } from 'vizfootprint-ui/story';
 import { StoryStage } from './StoryStage.js';
+import { polyfillPointerEvent } from '../../../ui/src/contract/pointerEvent.coverage.helpers.js';
+
+// CHANGED ON PURPOSE (range-ends): without a PointerEvent, jsdom's events carry no `clientX`, so the
+// control brush below sent the range [NaN, NaN]. The session used to commit that range, which kept
+// no row, and the control passed on a range that selected nothing. A NaN end is now refused, so the
+// gesture needs a real pointer position, as in this folder's other tests.
+polyfillPointerEvent();
 
 const cause = { requestedBy: 'user', computedBy: 'user' } as const;
 
