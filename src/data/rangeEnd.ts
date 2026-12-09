@@ -38,9 +38,10 @@ const ONE_BOUND = 'each bound of a range is one plain value, null for no bound, 
 function judgeMarker(end: unknown): { readonly value: unknown } | { readonly issue: string } | undefined {
   if (end === null || typeof end !== 'object' || Array.isArray(end) || !('exclusive' in end)) return undefined;
   const proto: unknown = Object.getPrototypeOf(end);
-  if (proto !== Object.prototype && proto !== null) return { issue: MARKER_IS_PLAIN };
+  // an `exclusive` that is not its own, or an object with a prototype of its own: not the plain object a copy keeps
   const keys = Reflect.ownKeys(end);
-  if (keys.length !== 1 || keys[0] !== 'exclusive') return { issue: Object.hasOwn(end, 'exclusive') ? NO_OTHER_KEY : MARKER_IS_PLAIN };
+  if (!keys.includes('exclusive') || (proto !== Object.prototype && proto !== null)) return { issue: MARKER_IS_PLAIN };
+  if (keys.length !== 1) return { issue: NO_OTHER_KEY };
   const slot = Object.getOwnPropertyDescriptor(end, 'exclusive');
   if (slot === undefined || !('value' in slot) || slot.enumerable !== true) return { issue: ORDINARY_PROPERTY };
   const value: unknown = slot.value;
