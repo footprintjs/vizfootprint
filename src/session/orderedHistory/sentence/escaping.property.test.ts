@@ -99,9 +99,12 @@ describe('every piece of outside text passes the caller’s strategy exactly onc
       .toBe('f = &lt;i&gt; on "&lt;script&gt;x&lt;/script&gt;"');
     expect(commitWords({ viewId: 'link:e', kind: 'point', field: 'edge', value: { source: 'a', kind: 'select', target: 'b', response: 'filter' } }, html, { labels: { a: '<b>B</b>' } }))
       .toBe('"&lt;b&gt;B&lt;/b&gt;" select → b: filter');
-    // the cut note is the library's words, after the escaped part, never escaped itself
-    expect(commitWords({ viewId: 'bar', kind: 'point', field: 'f', value: `${'<'.repeat(70)}` }, html))
-      .toBe(`f = ${'&lt;'.repeat(60)} (the first 60 of 70 characters)`);
+    // a value the chip said before reads whole, escaped
+    expect(commitWords({ viewId: 'bar', kind: 'point', field: 'f', value: '<'.repeat(70) }, html)).toBe(`f = ${'&lt;'.repeat(70)}`);
+    // new text is cut: the cut note is the library's words, after the escaped part, never escaped itself
+    const formula = { id: 'r', table: 'data', def: { builtin: 'formula', name: 'r', expression: '<'.repeat(70) } };
+    expect(commitWords({ viewId: 'analysis:r', kind: 'point', field: '__analysis__', value: formula }, html))
+      .toBe(`added column r = ${'&lt;'.repeat(60)} (the first 60 of 70 characters)`);
   });
 
   it('the sentence (its own strategy) quotes a label as every name: escaped, cut, its length said', () => {
@@ -111,14 +114,15 @@ describe('every piece of outside text passes the caller’s strategy exactly onc
   });
 });
 
-describe('one bound, both doors', () => {
-  it('the chip cuts a formula, a column name and a value as the sentence does', () => {
+describe('one bound for the new text, on both doors; the text the chip said before reads whole', () => {
+  it('the chip cuts an added column\'s name and formula as the sentence does, and keeps a long value and field whole', () => {
     const long = 'c'.repeat(10_000);
     const value = { id: 'rate', table: 'data', def: { builtin: 'formula', name: long, expression: long } };
     const cut = `${'c'.repeat(60)} (the first 60 of 10000 characters)`;
     const chip = commitWords({ viewId: 'analysis:rate', kind: 'point', field: '__analysis__', value });
     expect(chip).toBe(`added column ${cut} = ${cut}`);
     expect(actSentence({ kind: 'analyze', by: 'user', viewId: 'analysis:rate', field: '__analysis__', value })).toBe(`user: ${chip}`);
-    expect(commitWords({ viewId: 'bar', kind: 'point', field: long, value: long })).toBe(`${cut} = ${cut}`);
+    expect(commitWords({ viewId: 'bar', kind: 'point', field: long, value: long })).toBe(`${long} = ${long}`);
+    expect(actSentence({ kind: 'select', by: 'user', viewId: 'bar', field: long, value: long })).toBe(`user: ${cut} = ${cut}`);
   });
 });

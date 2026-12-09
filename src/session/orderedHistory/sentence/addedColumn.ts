@@ -15,7 +15,9 @@
  * and a `receipt` on a `derive` or `keyedColumn` declaration follows as
  * ` (its receipt: formula = zscore, parameters = {window = 7})`. A receipt is
  * inert to the library (`../../../def/receipt.ts`): its names and values are
- * said as they are, never interpreted. Every list in it is cut by the one list
+ * said as they are, never interpreted. The caller hands the bounded strategy
+ * (`./text.ts` · `bounded`), so every piece of text here is cut at 60
+ * characters on the chip and in the sentence alike. Every list in it is cut by the one list
  * rule, and a part nested past {@link OPENED} levels says only how much it holds.
  *
  * A record that holds no such declaration (a module, a raw def, a declaration

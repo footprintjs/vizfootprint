@@ -10,9 +10,10 @@
  * A {@link Text} strategy says how text that came from outside — a column
  * name, a string value, an interval bound, a walk's seed — is printed. The
  * chip prints it as it is (React escapes it); a sentence a model will read
- * escapes it its own way. Either way the text is cut first by the one bound
- * (`./text.ts`, 60 characters and how long it was), so the chip and the
- * sentence say the same text, escaped once.
+ * escapes and cuts it with the one owner of caller text (`../../../prose/quoted.ts`).
+ * Either way each piece passes the strategy exactly once (`./text.ts`); a
+ * view's label and an added column's words are also cut by the one bound on
+ * both doors, because they are text the chip never said before.
  */
 import { isPairKind, neighbourhoodValueFromWire, readEnd, type NeighbourhoodValueBody, type ReadEnd } from '../../../data/index.js';
 import { verbOf } from '../../../branches/features.js';
@@ -58,7 +59,7 @@ const ONE_COLUMN_KINDS: ReadonlySet<unknown> = new Set(['point', 'interval', 'ma
  * is not a function prints text as given.
  */
 const fieldsOf = (c: unknown): Readonly<Record<string, unknown>> => (c !== null && typeof c === 'object' && !Array.isArray(c) ? c as Record<string, unknown> : {});
-/** The caller's strategy, bounded (`./text.ts`): every piece of outside text is cut once and escaped once. */
+/** The caller's strategy as the words use it (`./text.ts`): every piece of outside text through it exactly once. */
 const strategy = (text: unknown): Words => wordsFor(typeof text === 'function' ? text as Text : asGiven);
 const columnWords = (field: unknown, text: Text): string => (typeof field === 'string' ? text(field) : COLUMN_NOT_NAMED);
 
@@ -287,7 +288,7 @@ export function chartWords(viewId: string, words: Words, options: ReadOptions): 
 export function commitBody(commit: Readonly<Record<string, unknown>>, viewId: string, words: Words, options: ReadOptions): string {
   const say = words.say;
   const lane = typeof commit.field === 'string' ? laneWords(commit.field, viewId, say) : undefined;
-  if (lane !== undefined) return (commit.field === ANALYSIS_FIELD ? addedColumnWords(commit.value, say, options.listed) : undefined) ?? lane;
+  if (lane !== undefined) return (commit.field === ANALYSIS_FIELD ? addedColumnWords(commit.value, words.bounded, options.listed) : undefined) ?? lane;
   const field = columnWords(commit.field, say);
   const value = valueWords(commit, words, options);
   if (value === undefined) return `${field} (${VALUE_NOT_SAID})`;

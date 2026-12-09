@@ -82,6 +82,20 @@ const CHIPS: readonly (readonly [CommitWordsInput, string, string])[] = [
   [{"viewId":"layout:dashboard","kind":"point","field":"preset","value":"grid"}, "preset = grid", "grid"],
 ];
 
+/** Long outside text, recorded from main: a chip reads a value, a field and a layout order whole; the sentence cuts them as it always did. */
+const LONG: readonly (readonly [CommitWordsInput, string, string])[] = [
+  [{"viewId": "bar", "kind": "point", "field": "category", "value": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvX"}, "category = vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvX", "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvX"],
+  [{"viewId": "bar", "kind": "point", "field": "field_fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffZ", "value": "Formal"}, "field_fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffZ = Formal", "Formal"],
+  [{"viewId": "layout:dashboard", "kind": "point", "field": "order", "value": "chart:000,chart:001,chart:002,chart:003,chart:004,chart:005,chart:006,chart:007,chart:008,chart:009,chart:010,chart:011,chart:012,chart:013,chart:014,chart:015,chart:016,chart:017,chart:018,chart:019,chart:020,chart:021,chart:022,chart:023,chart:024,chart:025,chart:026,chart:027,chart:028,chart:029,chart:030,chart:031,chart:032,chart:033,chart:034,chart:035,chart:036,chart:037,chart:038,chart:039,chart:040,chart:041,chart:042,chart:043,chart:044,chart:045,chart:046,chart:047,chart:048,chart:049x"}, "order = chart:000,chart:001,chart:002,chart:003,chart:004,chart:005,chart:006,chart:007,chart:008,chart:009,chart:010,chart:011,chart:012,chart:013,chart:014,chart:015,chart:016,chart:017,chart:018,chart:019,chart:020,chart:021,chart:022,chart:023,chart:024,chart:025,chart:026,chart:027,chart:028,chart:029,chart:030,chart:031,chart:032,chart:033,chart:034,chart:035,chart:036,chart:037,chart:038,chart:039,chart:040,chart:041,chart:042,chart:043,chart:044,chart:045,chart:046,chart:047,chart:048,chart:049x", "chart:000,chart:001,chart:002,chart:003,chart:004,chart:005,chart:006,chart:007,chart:008,chart:009,chart:010,chart:011,chart:012,chart:013,chart:014,chart:015,chart:016,chart:017,chart:018,chart:019,chart:020,chart:021,chart:022,chart:023,chart:024,chart:025,chart:026,chart:027,chart:028,chart:029,chart:030,chart:031,chart:032,chart:033,chart:034,chart:035,chart:036,chart:037,chart:038,chart:039,chart:040,chart:041,chart:042,chart:043,chart:044,chart:045,chart:046,chart:047,chart:048,chart:049x"],
+  [{"viewId": "bar", "kind": "match", "field": "field_fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffZ", "value": {"values": ["vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvX", "b"]}}, "field_fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffZ in {vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvX, b}", "in {vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvX, b}"],
+];
+const LONG_SENTENCES: readonly (readonly [Act, string])[] = [
+  [{"kind": "select", "by": "user", "viewId": "bar", "field": "category", "value": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvX"}, "user: category = vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv (the first 60 of 61 characters)"],
+  [{"kind": "select", "by": "user", "viewId": "bar", "field": "field_fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffZ", "value": "Formal"}, "user: field_ffffffffffffffffffffffffffffffffffffffffffffffffffffff (the first 60 of 74 characters) = Formal"],
+  [{"kind": "navigate", "by": "user", "viewId": "layout:dashboard", "field": "order", "value": "chart:000,chart:001,chart:002,chart:003,chart:004,chart:005,chart:006,chart:007,chart:008,chart:009,chart:010,chart:011,chart:012,chart:013,chart:014,chart:015,chart:016,chart:017,chart:018,chart:019,chart:020,chart:021,chart:022,chart:023,chart:024,chart:025,chart:026,chart:027,chart:028,chart:029,chart:030,chart:031,chart:032,chart:033,chart:034,chart:035,chart:036,chart:037,chart:038,chart:039,chart:040,chart:041,chart:042,chart:043,chart:044,chart:045,chart:046,chart:047,chart:048,chart:049x"}, "user: order = chart:000,chart:001,chart:002,chart:003,chart:004,chart:005, (the first 60 of 500 characters)"],
+  [{"kind": "select", "by": "user", "viewId": "bar", "field": "field_fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffZ", "value": {"values": ["vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvX", "b"]}}, "user: field_ffffffffffffffffffffffffffffffffffffffffffffffffffffff (the first 60 of 74 characters) in {vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv (the first 60 of 61 characters), b}"],
+];
+
 const c = (kind: string, extra: Partial<ActToSay>): ActToSay => ({ kind, by: 'user', computedBy: 'user', viewId: 'bar', field: 'category', ...extra });
 
 describe('a call with no options says every act as main did', () => {
@@ -96,6 +110,14 @@ describe('a call with no options says every act as main did', () => {
       expect(commitWords(commit)).toBe(words);
       expect(commitValueWords(commit)).toBe(value);
     }
+  });
+
+  it('a value of 61, a field of 74 and a layout order of 500 characters: whole on the chip, cut in the sentence, as on main', () => {
+    for (const [commit, words, value] of LONG) {
+      expect(commitWords(commit)).toBe(words);
+      expect(commitValueWords(commit)).toBe(value);
+    }
+    for (const [act, said] of LONG_SENTENCES) expect(actSentence(act)).toBe(said);
   });
 
   it('the steps of one request', () => {
