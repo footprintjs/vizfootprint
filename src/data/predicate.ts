@@ -51,6 +51,7 @@ import type { CellClause, CellSide, IntervalBounds, IntervalClause, MatchClause,
 import { neighbourhoodFieldLabel } from './types.js';
 // the ONE owner of "an array side is an interval" — the same lift the wire translation exports
 import { cellSideClause } from './clauseFromWire.js';
+import { cellOf } from './rowRecord.js';
 
 /** The JS string Mosaic itself produces for a cleared/inactive clause: `String(null)`. */
 const CLEARED_SQL = 'null';
@@ -727,17 +728,18 @@ export function membershipOf(list: readonly unknown[]): Membership {
  *     present — `[150, null]` matches every row `>= 150`, `[null, hi]` every
  *     row `<= hi` — never a fabricated opposite bound.
  */
+// every cell is read as the row's OWN property (./rowRecord.ts): a column the row lacks is missing, never an inherited member
 export function matchesClause(row: Row, clause: PredicateClause | null): boolean {
   if (clause === null) return true;
   switch (clause.kind) {
     case 'point': {
       if (clause.value === undefined) return true; // cleared
-      if (clause.value === null) return row[clause.field] == null;
-      return row[clause.field] === clause.value;
+      if (clause.value === null) return cellOf(row, clause.field) == null;
+      return cellOf(row, clause.field) === clause.value;
     }
     case 'interval': {
       if (clause.value === null) return true; // cleared
-      const v = row[clause.field];
+      const v = cellOf(row, clause.field);
       if (isStringBounds(clause.value)) {
         if (typeof v !== 'string') return false; // no cross-type coercion
         const [lo, hi] = clause.value;
@@ -756,7 +758,7 @@ export function matchesClause(row: Row, clause: PredicateClause | null): boolean
       // (real FALSE, not "cleared"), exclude excludes nothing — every row kept, NULL rows too
       if (clause.values.length === 0) return clause.exclude === true;
       const { set, holdsNull } = membershipOf(clause.values);
-      const v = row[clause.field];
+      const v = cellOf(row, clause.field);
       // IN: the set holds no NULL entry, so a NULL row is a member of no list — `NULL IN (…)` is never TRUE
       if (clause.exclude !== true) return set.has(v);
       // NOT IN: three-valued — a NULL in the list or in the row makes the whole test NULL, never TRUE
@@ -780,7 +782,7 @@ export function matchesClause(row: Row, clause: PredicateClause | null): boolean
       // carries no NULL id, so a missing endpoint is kept by no walk, exactly as `IN (NULL)`
       // keeps no row). The SAME membership the match arm asks: one law for the two IN-lists.
       const { set } = membershipOf(clause.ids);
-      return set.has(row[clause.fields[0]]) && set.has(row[clause.fields[1]]);
+      return set.has(cellOf(row, clause.fields[0])) && set.has(cellOf(row, clause.fields[1]));
     }
   }
 }

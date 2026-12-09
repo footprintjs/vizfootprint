@@ -15,6 +15,7 @@
  */
 
 import { foldOnce, numbers } from '../data/fold.js';
+import { cellOf } from '../data/rowRecord.js';
 import { flowChart } from 'footprintjs';
 import type { FlowChart } from 'footprintjs';
 import { defineAnalysis } from './defineAnalysis.js';
@@ -244,10 +245,10 @@ function buildGroupByChart(): FlowChart {
         const measure = scope.$getValue('measureField') as string;
         const groups = new Map<string, { count: number; sum: number }>();
         for (const row of rows) {
-          const key = String(row[by]);
+          const key = String(cellOf(row, by));
           const g = groups.get(key) ?? { count: 0, sum: 0 };
           g.count += 1;
-          g.sum += Number(row[measure]);
+          g.sum += Number(cellOf(row, measure));
           groups.set(key, g);
         }
         /* v8 ignore next -- the `: 0` (equal-keys) arm is structurally unreachable: a/b are entries

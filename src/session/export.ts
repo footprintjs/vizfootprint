@@ -39,7 +39,7 @@
  * to one question.
  */
 import { compareSourceVersions } from '../source/version.js';
-import { cellString, type Row, type SortSpec } from '../data/index.js';
+import { cellOf, cellString, type Row, type SortSpec } from '../data/index.js';
 import type { InteractionSession } from './session.js';
 import type { ReachingClause } from './types.js';
 
@@ -102,7 +102,7 @@ export function tabularText(columns: readonly string[], rows: readonly Row[], fo
   const delimiter = DELIMITER[format];
   const line = (cells: readonly string[]): string => cells.map((c) => quoteField(c, format)).join(delimiter);
   const header = line(columns);
-  const body = rows.map((row) => line(columns.map((c) => cellString(row[c]))));
+  const body = rows.map((row) => line(columns.map((c) => cellString(cellOf(row, c)))));
   return [header, ...body].join('\n');
 }
 

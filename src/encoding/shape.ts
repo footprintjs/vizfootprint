@@ -86,7 +86,20 @@ const LANDED_COLUMN_KEYS = COLUMN_DECL_KEYS;
  * Returns one sentence per problem, an empty array for "nothing to say" —
  * `judgeTable`'s own shape, and never a throw.
  */
+/**
+ * The names the run's state refuses as keys: footprintjs drops a write under any of them, its guard
+ * against an object's prototype (the rule is foottrace's, `foottrace/paths` · `isDeniedSegment`). Kept
+ * here as data rather than imported, because this library reads foottrace only where it reads a run's
+ * record; `landedColumn.test.ts` runs the engine with every name and pins this list to what it drops.
+ */
+export const STATE_REFUSED_NAMES: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
+
 export function landedColumnProblems(raw: unknown, at: string, field: string, decl: unknown): string[] {
+  // A NAME THE RUN CANNOT CARRY comes first, because it is the reason the rest cannot matter: an act's
+  // values come back as the run's state under the column's own name, and that state refuses some names
+  // as keys ({@link STATE_REFUSED_NAMES}). Without this sentence the act would be refused for having
+  // "produced no values", which is not the reason.
+  if (STATE_REFUSED_NAMES.has(field)) return [`${at}, a name the run's state cannot hold as a key ("__proto__", "constructor" and "prototype" are refused there), so this column was not written. Give the column another name.`];
   const problems: string[] = [];
   if (!isObject(raw)) return [`${at} must be an object { type, role?, scale?, label?, unit? }`];
   for (const key of Object.keys(raw)) if (!LANDED_COLUMN_KEYS.has(key)) problems.push(`${at} carries "${key}", which is not a landed column key (${[...LANDED_COLUMN_KEYS].join(', ')})`);

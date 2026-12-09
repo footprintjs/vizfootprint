@@ -73,7 +73,8 @@ function formOf(cell: object): unknown {
 
 const isObject = (cell: unknown): cell is object => typeof cell === 'object' && cell !== null;
 
-const cellOf = (row: RenderRow, field: string): unknown => (field in row ? row[field] : ABSENT);
+// an OWN key: a row that lacks a column named `constructor` has no such cell, it does not inherit one
+const readingOf = (row: RenderRow, field: string): unknown => (Object.hasOwn(row, field) ? row[field] : ABSENT);
 
 /** Do these rows read as the kept reading did? Stops at the first cell that does not, and builds nothing. */
 function same(asked: RowReading, was: Kept): boolean {
@@ -84,7 +85,7 @@ function same(asked: RowReading, was: Kept): boolean {
     const row = rows[r]!;
     if (row !== was.rows[r]) return false;
     for (const field of fields) {
-      const cell = cellOf(row, field);
+      const cell = readingOf(row, field);
       if (!Object.is(cell, was.cells[at])) return false;
       if (isObject(cell) && !Object.is(formOf(cell), was.forms.get(at))) return false;
       at += 1;
@@ -99,7 +100,7 @@ function read(asked: RowReading, value: unknown): Kept {
   const forms = new Map<number, unknown>();
   for (const row of asked.rows) {
     for (const field of asked.fields) {
-      const cell = cellOf(row, field);
+      const cell = readingOf(row, field);
       if (isObject(cell)) forms.set(cells.length, formOf(cell));
       cells.push(cell);
     }

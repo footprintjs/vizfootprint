@@ -23,6 +23,7 @@ import { cellString } from './cellText.js';
 import { compareSortValues } from './compareSortValues.js';
 import { parseCSVTyped } from './csv.js';
 import { deltaByKey } from './delta.js';
+import { copyRow, nameRecord, rowFromEntries } from './rowRecord.js';
 import { matchesClause, resolvePredicateSQL } from './predicate.js';
 import { TypeTally, columnTypes, columnar, foldOnce } from './fold.js';
 import {
@@ -104,17 +105,18 @@ export function columnNamesOf(rows: readonly Row[]): string[] {
 }
 
 function toRowStore(input: RowsInput, csvDelimiter?: string): RowStore {
-  // Clone each row (`{...r}`), not just the array — `materializeColumn`
-  // mutates row objects in place for this layout, and the caller's own
-  // input array must never be a hidden alias for our internal storage.
+  // Clone each row, not just the array — `materializeColumn` mutates row
+  // objects in place for this layout, and the caller's own input array must
+  // never be a hidden alias for our internal storage. The copy has no
+  // prototype and keeps only the row's OWN cells (./rowRecord.ts).
   const rows: Row[] =
     typeof input === 'string'
       ? [...parseCSVTyped(input, { delimiter: csvDelimiter }).rows]
-      : input.map((r) => ({ ...r }));
+      : input.map(copyRow);
   const names = columnNamesOf(rows);
   // one walk answers every column's type (one pass, not one per column)
   const { types } = foldOnce(rows, { types: columnTypes(names) });
-  return { layout: 'row', rows, columnTypes: { ...types } };
+  return { layout: 'row', rows, columnTypes: Object.assign(nameRecord<ColumnType>(), types) };
 }
 
 function toColumnStore(input: RowsInput, csvDelimiter?: string): ColumnStore {
@@ -123,7 +125,7 @@ function toColumnStore(input: RowsInput, csvDelimiter?: string): ColumnStore {
   // one walk builds every column AND answers every column's type
   const folded = foldOnce(rows, { columns: columnar(order), types: columnTypes(order) });
   // the recorder promises its callers read-only columns; the store owns these arrays and grows them on materializeColumn
-  return { layout: 'column', columns: { ...(folded.columns as Record<string, unknown[]>) }, order, rowCount: rows.length, columnTypes: { ...folded.types } };
+  return { layout: 'column', columns: Object.assign(nameRecord<unknown[]>(), folded.columns as Record<string, unknown[]>), order, rowCount: rows.length, columnTypes: Object.assign(nameRecord<ColumnType>(), folded.types) };
 }
 
 function storeColumnNames(store: TableStore): string[] {
@@ -154,7 +156,7 @@ function allRowsOf(store: TableStore): readonly Row[] {
 
 /** A row restricted to `keep` — what an old row looks like once the columns the new rows do not carry are stripped from it. */
 function onlyColumns(row: Row, keep: ReadonlySet<string>): Row {
-  return Object.fromEntries(Object.entries(row).filter(([column]) => keep.has(column)));
+  return rowFromEntries(Object.entries(row).filter(([column]) => keep.has(column)));
 }
 
 /** Materialize a row object for index `i`, honoring an optional column projection. */
@@ -162,12 +164,12 @@ function rowAt(store: TableStore, i: number, projection?: readonly string[]): Ro
   if (store.layout === 'row') {
     const r = store.rows[i]!;
     if (!projection) return r;
-    const out: Row = {};
+    const out: Row = nameRecord();
     for (const c of projection) out[c] = r[c];
     return out;
   }
   const cols = projection ?? store.order;
-  const out: Row = {};
+  const out: Row = nameRecord();
   for (const c of cols) out[c] = store.columns[c]?.[i];
   return out;
 }
@@ -222,7 +224,7 @@ function collectMatches(store: TableStore, clauses: readonly PredicateClause[], 
   for (let k = 0; k < n; k++) {
     const i = order === undefined ? k : order[k]!;
     if (extent !== undefined && i >= extent) continue;
-    const probe: Row = {};
+    const probe: Row = nameRecord();
     for (const f of fields) probe[f] = fieldAt(store, f, i);
     if (!clauses.every((c) => matchesClause(probe, c))) continue;
     count++;
@@ -261,7 +263,7 @@ function findInOrder(
   let hit: { readonly position: number; readonly ordinal: number; readonly index: number } | null = null;
   for (let k = 0; k < n; k++) {
     const i = order === undefined ? k : order[k]!;
-    const probe: Row = {};
+    const probe: Row = nameRecord();
     for (const f of fields) probe[f] = fieldAt(store, f, i);
     if (!clauses.every((c) => matchesClause(probe, c))) continue;
     position += 1; // the view position: counted over the rows the filter KEPT, never over the table

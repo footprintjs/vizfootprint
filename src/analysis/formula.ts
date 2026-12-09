@@ -40,6 +40,7 @@
 import { flowChart } from 'footprintjs';
 import type { FlowChart } from 'footprintjs';
 import { columnar, foldOnce } from '../data/fold.js';
+import { cellOf } from '../data/rowRecord.js';
 import type { ColumnInfo } from '../data/types.js';
 import { defineAnalysis } from './defineAnalysis.js';
 import type { DataRow } from './builtins.js';
@@ -383,7 +384,7 @@ export function evaluateWith(node: FormulaNode, read: CellReader): number | null
 
 /** One ROW through the tree — the door a caller holding rows wants. */
 export function evaluateFormula(node: FormulaNode, row: DataRow): number | null {
-  return evaluateWith(node, (name) => (row as Record<string, unknown>)[name]);
+  return evaluateWith(node, (name) => cellOf(row, name));
 }
 
 // ── the judge ────────────────────────────────────────────────────────────────
@@ -486,7 +487,8 @@ function buildFormulaChart(node: FormulaNode, column: string): FlowChart {
         // reaches data only through this, so the columnar walk and the row door
         // are the same evaluation.
         let at = 0;
-        const read: CellReader = (name) => input.columns[name]?.[at];
+        // an OWN read: the columns came back through the scope as a plain object, which inherits `constructor`
+        const read: CellReader = (name) => (cellOf(input.columns, name) as readonly unknown[] | undefined)?.[at];
         const values: (number | null)[] = [];
         for (at = 0; at < input.rows; at += 1) values.push(evaluateWith(node, read));
         scope.$setValue(column, values);

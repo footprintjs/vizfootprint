@@ -39,6 +39,7 @@ import { absenceContradictionOf } from './absenceContradiction.js';
 import { silenceOfDecl, type TableSilence } from './silence.js';
 import { parseCSVTyped } from './csv.js';
 import { columnTypes, extent, foldOnce, type RowRecorder } from './fold.js';
+import { cellOf } from './rowRecord.js';
 import type { ColumnType, Row } from './types.js';
 import type { AbsenceDecl } from '../def/types.js';
 
@@ -126,7 +127,7 @@ function dateExtent(field: string): RowRecorder<readonly [Date, Date] | null> {
   let seen = false;
   return {
     step: (row) => {
-      const v = row[field];
+      const v = cellOf(row, field);
       if (!(v instanceof Date) || Number.isNaN(v.getTime())) return; // an invalid date is a date that is not one
       const t = v.getTime();
       seen = true;
@@ -159,7 +160,7 @@ function distinctValues(field: string, cap: number): RowRecorder<{ readonly valu
   let nonMissing = 0;
   return {
     step: (row) => {
-      const value = row[field];
+      const value = cellOf(row, field);
       if (holdsValue(value)) nonMissing += 1;
       if (values.length > cap) return;
       if (value instanceof Date) {

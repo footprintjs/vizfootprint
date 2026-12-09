@@ -12,6 +12,9 @@
 import { describe, expect, it } from 'vitest';
 import { landedColumnProblems, landedMeaning, resolveFacet, COLUMN_MEANING_KEYS } from './index.js';
 import type { ColumnMeaning } from '../data/index.js';
+import { FlowChartExecutor, flowChart } from 'footprintjs';
+import { isDeniedSegment } from 'foottrace/paths';
+import { STATE_REFUSED_NAMES } from './shape.js';
 
 const AT = 'analysis "ranker" lands column "rank" on table "data"';
 const judge = (raw: unknown, decl?: unknown): string[] => landedColumnProblems(raw, AT, 'rank', decl);
@@ -128,5 +131,27 @@ describe('the ownership rule, as the facet fold applies it', () => {
     );
     expect(facet.role).toBe('absence');
     expect(facet.absence).toEqual(['present', 'unavailable']);
+  });
+});
+
+describe('a name the run cannot carry is refused by that name', () => {
+  const NAMES = ['__proto__', 'constructor', 'prototype', 'toString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf', '__defineGetter__', 'plain'];
+
+  it('the list is exactly the names the engine drops when an act writes its values under them', async () => {
+    const dropped: string[] = [];
+    for (const name of NAMES) {
+      const chart = flowChart('write', (scope) => void scope.$setValue(name, [1, 2]), 'write').build();
+      const executor = new FlowChartExecutor(chart);
+      await executor.run();
+      if (!Object.hasOwn(executor.getSnapshot().sharedState, name)) dropped.push(name);
+    }
+    expect(dropped).toEqual([...STATE_REFUSED_NAMES]);
+    expect(NAMES.filter((name) => isDeniedSegment(name))).toEqual([...STATE_REFUSED_NAMES]);
+  });
+
+  it.each([...STATE_REFUSED_NAMES])('"%s" gets one sentence that names it, before any other judgement', (name) => {
+    expect(landedColumnProblems('not even an object', `analysis "d" lands column "${name}" on table "t"`, name, { [name]: {} })).toEqual([
+      `analysis "d" lands column "${name}" on table "t", a name the run's state cannot hold as a key ("__proto__", "constructor" and "prototype" are refused there), so this column was not written. Give the column another name.`,
+    ]);
   });
 });

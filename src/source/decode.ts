@@ -45,7 +45,7 @@ export function decodeRows(format: SourceFormat, payload: unknown, options: Read
         }
       }
       if (Array.isArray(value)) return value.every(isObject) ? (value as Row[]) : { rejected: 'format json: a list must hold row objects' };
-      if (isObject(value) && 'rows' in value) {
+      if (isObject(value) && Object.hasOwn(value, 'rows')) {
         // a payload that says `rows` is judged on what it says — never read as a one-row envelope
         const rows = value['rows'];
         return Array.isArray(rows) && rows.every(isObject) ? (rows as Row[]) : { rejected: 'format json: `rows` must be a list of row objects' };

@@ -64,6 +64,7 @@ import type { DataRow } from '../analysis/builtins.js';
 import type { AnalysisModule, ColumnsOutput, InputBinding } from '../analysis/types.js';
 import type { ColumnInfo } from '../data/types.js';
 import { columnar, foldOnce } from '../data/fold.js';
+import { cellOf } from '../data/rowRecord.js';
 import { silenceOfDecl, silenceOfNothing, type TableSilence } from '../data/silence.js';
 import type { AbsenceDecl } from '../def/types.js';
 import { valuesOf, type Rows } from './groups.js';
@@ -231,7 +232,8 @@ function buildDeriveChart(declared: DerivedColumnDecl, column: string, silence: 
         // The cursor moves and the reader does not, so a million rows cost one
         // closure — which is the whole reason `Rows.at` hands one back.
         let at = 0;
-        const cells: CellReader = (name) => input.columns[name]?.[at];
+        // an OWN read: the columns came back through the scope as a plain object, which inherits `constructor`
+        const cells: CellReader = (name) => (cellOf(input.columns, name) as readonly unknown[] | undefined)?.[at];
         const read = readerOver(cells, silence);
         const rows: Rows = {
           count: input.rows,

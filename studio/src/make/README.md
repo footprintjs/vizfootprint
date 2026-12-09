@@ -212,3 +212,7 @@ ascend numerically, and 10 comes after 9 rather than before it); a made table pr
 stopped drawing (`the 40 tallest of 312`, `the first 200 of 90,300`) rather than
 truncating quietly, and a missing value is a silence in all three — never a bar
 called "null", never a point at zero.
+
+## A column name is any text
+
+The made charts read a row's cells by own key (`cellOf` from `vizfootprint/data`), so a column named `__proto__` or `toString` counts and sums like any other.

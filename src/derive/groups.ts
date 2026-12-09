@@ -59,6 +59,7 @@
  */
 
 import type { TableSilence } from '../data/silence.js';
+import { cellOf, nameRecord } from '../data/rowRecord.js';
 import type { Row } from '../data/types.js';
 import { opOf, wantAt, type Reduce, type Tally } from './ops.js';
 import type { Cell, CellReader, DerivedColumnDecl, Expr, OpExpr, Over } from './types.js';
@@ -99,8 +100,8 @@ export interface Rows {
  * ```
  */
 export function rowsOver(rows: readonly Row[], silence?: TableSilence): Rows {
-  let row: Row = {};
-  const read = readerOver((column) => row[column], silence);
+  let row: Row = nameRecord();
+  const read = readerOver((column) => cellOf(row, column), silence);
   return {
     count: rows.length,
     at: (at) => {

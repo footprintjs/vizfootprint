@@ -68,6 +68,10 @@ export type { Membership } from './predicate.js';
 // matches a person's typing against it. `vizfootprint/session` re-exports it
 // under the same name (it lived there first).
 export { cellString } from './cellText.js';
+// A ROW IS KEYED BY ANY TEXT: the rows and column maps the library builds have
+// no prototype, and a cell is read as an OWN property, so a column named
+// `__proto__` or `constructor` is a column like any other (./rowRecord.ts).
+export { cellOf, copyRow, nameRecord, rowFromEntries } from './rowRecord.js';
 
 // Complete field identities compiled to native column names; metadata only.
 export { createFieldNamespace, FieldNamespaceError, FIELD_NAMESPACE_PREFIX } from './fieldNamespace.js';

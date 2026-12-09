@@ -2263,3 +2263,7 @@ first consumer: law 3 is now stated through law 6's door rather than around it.
 See [Continue a drained dashboard reader across a declared join](columnHistory/PUBLIC-JOIN.md) for the opt-in host contract.
 
 Historical row counts and claims that depend on a 3.x HTTP version report `version-incomparable`, even if both stamp strings match or the record carries a growing extent. A multi-page export that needs that comparison refuses with `not-judged`.
+
+## A column name is any text
+
+The rows the session hands out (`viewQuery`, `selectedRows`, an analysis's related rows) are copies with no prototype, and every cell the session reads (a row id, a near fold, a saved selection, an export field) is an own-property read (`../data/rowRecord.ts`). Read them with `Object.hasOwn`, not `row.hasOwnProperty`.

@@ -150,3 +150,7 @@ The public example `examples/profile-semantics.mjs` includes two rank pages.
 The packed-package check runs it with only the unpacked package and again as a
 standalone dependency-free bundle. The existing real browser Worker test checks
 that its rank metadata and pages equal the Node output.
+
+## A column name is any text
+
+A ranked row's metric and keys are read by own key, and its key record has no prototype (`run.ts`), so a key column named `__proto__` is kept.

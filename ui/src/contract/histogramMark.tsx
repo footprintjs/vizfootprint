@@ -3,7 +3,7 @@ import { VizHistogram, type VizHistogramProps } from '../charts/VizHistogram.js'
 import type { MarkDraw } from './markDraw.js';
 import type { HistogramBinDatum } from '../charts/histogramBins.js';
 import type { RenderRow } from './types.js';
-import { edge, num } from './rowValues.js';
+import { cellOf, edge, num } from './rowValues.js';
 import { namedField, sentCount } from '../charts/share/index.js';
 import { hoverPort, rowIdsOf } from '../charts/hover/index.js';
 import { groupFieldOf } from '../charts/groups/groups.js';
@@ -51,7 +51,7 @@ export function histogramData(rows: readonly RenderRow[], encodings: Readonly<Re
   const rowIdsField = options.rowIdsField ?? 'rowIds';
   // OVERLAID where the layer binds `group` (`groupFieldOf`): each bin's group cell rides beside its edges
   const groupField = groupFieldOf(encodings);
-  return rows.map((r) => ({ x0: edge(r[x0Field]), x1: edge(r[x1Field]), count: num(r[countField]), rowIds: rowIdsOf(r[rowIdsField]), ...(highlightField === undefined ? {} : { highlightCount: sentCount(r[highlightField]) }), ...(groupField === undefined ? {} : { group: r[groupField] }) }));
+  return rows.map((r) => ({ x0: edge(cellOf(r, x0Field)), x1: edge(cellOf(r, x1Field)), count: num(cellOf(r, countField)), rowIds: rowIdsOf(cellOf(r, rowIdsField)), ...(highlightField === undefined ? {} : { highlightCount: sentCount(cellOf(r, highlightField)) }), ...(groupField === undefined ? {} : { group: cellOf(r, groupField) }) }));
 }
 
 /** One layer (or one view) of host-binned buckets. `ownKey` false: a frame draws a grouped layer's key beside the plot, so the histogram draws none in its box. */

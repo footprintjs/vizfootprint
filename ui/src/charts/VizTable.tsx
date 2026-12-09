@@ -44,6 +44,7 @@ import { slotValue } from '../primitives/slotValues.js';
 import { useBrightPredicate, selectedSet, inSet, markClass, dimClass } from '../primitives/useSelection.js';
 import { missingSortField, sortRows } from './VizTable/sortRows.js';
 import { useTableSort, type TableSortState } from './VizTable/useTableSort.js';
+import { cellOf } from '../contract/rowValues.js';
 
 export type { SortDirection, TableSortState } from './VizTable/useTableSort.js';
 
@@ -201,7 +202,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
                 {sorted.map((row) => {
                   // the row's own key cell, and the NAME the chart draws it under (`String`) — the outline,
                   // the react key and the accessible label all read the name; only the CLAUSE reads the cell
-                  const key = row[idField];
+                  const key = cellOf(row, idField);
                   const id = String(key);
                   const isSelected = inSet(id, set);
                   const isKept = keep ? keep(row) : true;
@@ -216,7 +217,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
                       onKeyDown={(e) => onRowKey(e, id, key)}
                     >
                       {columns.map((field) => {
-                        const value = row[field];
+                        const value = cellOf(row, field);
                         return (
                           <td key={field} className={typeof value === 'number' ? 'vzf-mono' : undefined}>
                             {formatCell(value)}

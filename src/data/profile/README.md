@@ -246,3 +246,7 @@ This verifies the small-data execution path in both hosts; it does not transfer
 large captures into a browser or provide a production Worker job service.
 
 A statistic assertion keeps the canonical JSON text of its selection and statistic as its comparison keys. For example, an assertion saved before a writer upgrade still compares with a later assertion about the same selection, mean and epoch. Its provenance remains JSON text containing the operation and result references.
+
+## A column name is any text
+
+A scanned row is read by own key (`memory.ts`), so a column named `__proto__` or `constructor` profiles like any other.

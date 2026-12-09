@@ -56,7 +56,7 @@ export type RefreshDelta =
  * is never text-cast into looking the same).
  */
 const same = (a: Row, b: Row): boolean =>
-  Object.keys(b).every((column) => column in a && JSON.stringify(a[column]) === JSON.stringify(b[column]));
+  Object.keys(b).every((column) => Object.hasOwn(a, column) && JSON.stringify(a[column]) === JSON.stringify(b[column]));
 
 export function deltaByKey(before: readonly Row[], after: readonly Row[], key: string | undefined): RefreshDelta {
   if (key === undefined) return { keyed: false, replaced: after.length };

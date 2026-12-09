@@ -47,6 +47,7 @@
 
 import { flowChart } from 'footprintjs';
 import type { FlowChart } from 'footprintjs';
+import { cellOf, nameRecord, rowFromEntries } from '../data/rowRecord.js';
 import type { ColumnInfo, Row } from '../data/types.js';
 import { defineAnalysis } from './defineAnalysis.js';
 import type { DataRow } from './builtins.js';
@@ -142,11 +143,11 @@ function indexOf(related: readonly Row[], joins: readonly BringOverJoin[], colum
     if (byKey.has(join.key)) continue;
     const index = new Map<string, readonly unknown[]>();
     for (const row of related) {
-      const key = keyOf(row[join.key]);
+      const key = keyOf(cellOf(row, join.key));
       if (key === undefined || index.has(key)) continue;
       index.set(
         key,
-        columns.map((column) => row[column] ?? null),
+        columns.map((column) => cellOf(row, column) ?? null),
       );
     }
     byKey.set(join.key, index);
@@ -164,8 +165,8 @@ function indexOf(related: readonly Row[], joins: readonly BringOverJoin[], colum
 export function bringOverColumns(work: BringOverWork): BroughtColumns {
   const { joins, columns, rows, related } = work;
   const indexes = indexOf(related, joins, columns);
-  const values: Record<string, unknown[]> = {};
-  const counts: Record<string, BringOverCounts> = {};
+  const values = nameRecord<unknown[]>();
+  const counts = nameRecord<BringOverCounts>();
   for (const join of joins) {
     const index = indexes.get(join.key)!;
     const names = columns.map((column) => broughtColumnName(join.column, column));
@@ -176,7 +177,7 @@ export function bringOverColumns(work: BringOverWork): BroughtColumns {
     });
     let counted = 0;
     for (const row of rows) {
-      const key = keyOf(row[join.column]);
+      const key = keyOf(cellOf(row, join.column));
       const found = key === undefined ? undefined : index.get(key);
       if (found === undefined) {
         for (const lane of lanes) lane.push(null);
@@ -258,7 +259,7 @@ export function bringOverProblems(
 function repeatedIn(related: readonly Row[], key: string): { readonly value: string; readonly rows: number } | null {
   const seen = new Map<string, number>();
   for (const row of related) {
-    const at = keyOf(row[key]);
+    const at = keyOf(cellOf(row, key));
     if (at === undefined) continue;
     seen.set(at, (seen.get(at) ?? 0) + 1);
   }
@@ -313,7 +314,7 @@ function refuseNotUnique(id: string, from: string, joins: readonly BringOverJoin
  */
 function refuseMissingColumns(id: string, from: string, columns: readonly string[], related: readonly Row[]): void {
   if (related.length === 0) return;
-  const absent = columns.filter((column) => !related.some((row) => Object.prototype.hasOwnProperty.call(row, column)));
+  const absent = columns.filter((column) => !related.some((row) => Object.hasOwn(row, column)));
   if (absent.length === 0) return;
   throw new BringOverError(`analysis "${id}" brings ${listOf(absent)} over from "${from}", which has no such column — compute it there first`);
 }
@@ -444,8 +445,8 @@ export function bringOverAnalysis(opts: BringOverOptions = {}): AnalysisModule<r
         // Narrowed on the way in: what is committed is what the fold reads, and
         // no more — a commit is a copy, and copying two whole tables to read
         // four columns of them is a cost nobody asked for.
-        rows: rows.map((row) => Object.fromEntries(joins.map((join) => [join.column, row[join.column] ?? null]))),
-        related: source.map((row) => Object.fromEntries([...keys, ...columns].map((name) => [name, row[name] ?? null]))),
+        rows: rows.map((row) => rowFromEntries(joins.map((join) => [join.column, cellOf(row, join.column) ?? null]))),
+        related: source.map((row) => rowFromEntries([...keys, ...columns].map((name) => [name, cellOf(row, name) ?? null]))),
       };
       return { [arg]: work };
     },
