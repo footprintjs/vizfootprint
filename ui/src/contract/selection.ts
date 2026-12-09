@@ -40,8 +40,8 @@
  *
  * 2. THE STRATEGY, which is why this file still exists. These are not the same
  *    algorithm with two spellings. `clausePredicate` COMPILES a clause once —
- *    `selectionForView` calls it per clause, and `intervalPredicate` picks its
- *    string/number arm and closes over `lo`/`hi` before a single row is seen.
+ *    `selectionForView` calls it per clause, and the interval arm takes the
+ *    library's own `clauseMatcher`, which decides its ends before a row is seen.
  *    `matchesClause` INTERPRETS, re-branching on kind and re-sniffing the
  *    bounds for every row. The folded predicate runs per row per frame over a
  *    90k-row table, so swapping the compiler for the interpreter would put a
@@ -97,13 +97,10 @@
  * the interpreter was never meant to be asked.
  */
 
-import { cellReader, cellSideClause, hasCell, clauseFromWire, isSQLNull, membershipOf, neighbourhoodValueFromWire } from 'vizfootprint/data';
-import type { IntervalBounds, NeighbourhoodValueBody, PredicateClause } from 'vizfootprint/data';
+import { cellReader, cellSideClause, clauseMatcher, hasCell, clauseFromWire, isSQLNull, membershipOf, neighbourhoodValueFromWire } from 'vizfootprint/data';
+import type { NeighbourhoodValueBody, PredicateClause, RangeEnd } from 'vizfootprint/data';
 import type { ClearedSelectionView, LinkGraphView, SelectionView } from '../adapter/types.js';
 import type { RenderRow, RenderSelection, SelectionClauseView, EmissionKind } from './types.js';
-
-/** An interval clause's bounds as the clause carries them (the session's own `FilterRange` shape). */
-type IntervalValue = IntervalBounds<number> | IntervalBounds<string>;
 
 /** Keeps every row — the compiled form of "no filter", the one thing a cleared clause means. */
 const KEEP_ALL = (): boolean => true;
@@ -154,28 +151,6 @@ function judgeable(columns: readonly string[], test: (row: RenderRow) => boolean
   return (row) => !columns.every((column) => hasCell(row, column)) || test(row);
 }
 
-/** The interval evaluator, shared by the plain interval arm and a cell's interval side. */
-function intervalPredicate(field: string, iv: IntervalValue): (row: RenderRow) => boolean {
-  const [lo, hi] = iv;
-  const read = cellReader(field);
-  if (typeof lo === 'string' || typeof hi === 'string') {
-    return (row) => {
-      const v = read(row);
-      if (typeof v !== 'string') return false; // no cross-type coercion
-      if (lo !== null && v < (lo as string)) return false;
-      if (hi !== null && v > (hi as string)) return false;
-      return true;
-    };
-  }
-  return (row) => {
-    const v = read(row);
-    if (typeof v !== 'number' || Number.isNaN(v)) return false;
-    if (lo !== null && v < lo) return false;
-    if (hi !== null && v > hi) return false;
-    return true;
-  };
-}
-
 /**
  * COMPILE one clause into a row predicate — the whole of this tier's own work.
  * Every branch here is a shape of `PredicateClause`, never a shape of the wire:
@@ -200,10 +175,10 @@ function compileClause(clause: PredicateClause | null): (row: RenderRow) => bool
       if (value === null) return judgeable([field], (row) => read(row) == null);
       return judgeable([field], (row) => read(row) === value);
     }
-    case 'interval': {
-      const iv = clause.value;
-      return iv === null ? KEEP_ALL : judgeable([clause.field], intervalPredicate(clause.field, iv));
-    }
+    case 'interval':
+      // the library's own test, decided once (`clauseMatcher`: each end kept, left out or absent) — one owner of
+      // "is this row in the range", so this tier cannot read an end another way
+      return clause.value === null ? KEEP_ALL : judgeable([clause.field], clauseMatcher(clause));
     case 'match': {
       const { field, values } = clause;
       // an empty list is the library's own rule, decided once: keep matches nothing, exclude keeps all
@@ -532,11 +507,11 @@ function setOf(clause: SelectionClauseView): SelfSelectedSet | null {
  */
 export function selfSelectedInterval(
   selection: RenderSelection,
-): readonly [number | string | null, number | string | null] | null {
+): readonly [RangeEnd<number | string>, RangeEnd<number | string>] | null {
   if (selection.selfClauseId === null) return null;
   const own = selection.clauses.get(selection.selfClauseId);
   if (!own || own.kind !== 'interval' || own.value == null) return null;
-  return own.value as readonly [number | string | null, number | string | null];
+  return own.value as readonly [RangeEnd<number | string>, RangeEnd<number | string>];
 }
 
 /** The consuming view's own live INTERVAL with the field it names. */
