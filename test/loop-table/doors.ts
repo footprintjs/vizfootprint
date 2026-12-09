@@ -34,7 +34,7 @@ export const DOORS: Readonly<Record<string, readonly string[]>> = {
   'clear': ['store.clear', 'act.clear', 'prop.SelectionChipsProps.onClear', 'prop.CockpitChart.onClear'],
   'clear-all': ['store.clearAll', 'prop.SelectionChipsProps.onClearAll'],
   // the chart's own door to its window (the reset records `{}`), which the renderer wires to `callback.navigate`
-  'zoom-pan': ['callback.navigate', 'prop.VizLineProps.onWindow', 'prop.VizScatterProps.onWindow', 'prop.WindowNoteProps.onReset'],
+  'zoom-pan': ['callback.navigate', 'prop.VizLineProps.onWindow', 'prop.VizScatterProps.onWindow', 'prop.WindowKeysProps.onKeyDown', 'prop.WindowNoteProps.onReset'],
   'zoom-pan-host': ['store.navigate', 'viz.dispatch.verb.navigate'],
   'hover': ['callback.hover'],
   'export-rows': ['prop.ExportRowsProps.onDeliver'],

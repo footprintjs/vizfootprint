@@ -96,13 +96,13 @@ export const TABLE: readonly Row[] = [
     yes('acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: regions, products, grid; row counts read: regions 1, grid 1'),
     yes('1 call (viz.dispatch filter) ends in the person\'s state; every entry it added names agent'),
     yes('the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map')),
-  // a person has no zoom gesture on any chart in this version (a window is set by a host or an agent; the chart's
-  // reset only shows the whole range again), so the person's cells stay gaps; the agent's call sets the window
+  // a person zooms the scatter by hand (here by the keys: `+` on the plot's keyboard control); the chart records one
+  // act when the keys rest, through the same `navigate` the agent's call makes
   row('zoom-pan', 'Zoom or pan, asked of the chart',
-    no('L3', 'nothing in the log, the stores or the path events; opt-in journal: nothing'),
-    no('L3', 'acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: [10,20]'),
-    yes('the person\'s gesture does not leave [10,20], and 1 call (viz.dispatch navigate) does; every entry it added names agent'),
-    no('L3', 'no part the gesture changed says: 10 – 20 (changed: time bar); the chart has no zoom gesture: a wheel over it emits nothing and changes nothing')),
+    yes('1 commit by user, with the reason; opt-in journal: navigate by user'),
+    yes('acts page: navigate by user; recent acts: navigate by user; selection changes: none; since: views, currentView, time, paths moved'),
+    yes('1 call (viz.dispatch navigate) ends in the person\'s state; every entry it added names agent'),
+    yes('the same 4 parts change: chart sizes, commit log, time bar, branch map; chart sizes says what was done')),
   row('zoom-pan-host', 'Zoom or pan, asked of the store by a host with its own zoom control',
     yes('1 commit by user, with the reason; opt-in journal: navigate by user'),
     yes('acts page: navigate by user; recent acts: navigate by user; selection changes: none; since: views, currentView, time, paths moved'),
