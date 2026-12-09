@@ -18,6 +18,8 @@ describe('SelectionChips — every live selection in words, removable, flippable
     expect(chipWords(match)).toBe('region not in {North, South}');
     expect(chipWords(interval)).toBe('price 100 – 150');
     expect(chipWords(cell)).toBe('price 100 – 150 and category = Formal');
+    // a pressed bar: the range leaves its top edge out, and the chip says so
+    expect(chipWords({ ...interval, value: [20, { exclusive: 30 }] })).toBe('price at least 20, less than 30');
     render(<SelectionChips selections={[point, match, interval, cell, cleared]} labels={{ bar: 'Categories' }} />);
     expect(screen.getAllByText(/Categories|map|scatter|heat/)).toHaveLength(4);
     expect(screen.queryByText(/line/)).toBeNull();
