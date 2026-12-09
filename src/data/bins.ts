@@ -21,12 +21,19 @@
  *     (`YYYY-MM-DD`) when the edge lands exactly on a UTC midnight (so edges
  *     compare lexicographically with date-only column values), full ISO
  *     otherwise;
- *   - THE EDGE RULE, stated once ({@link binLocator}) and asked by every
- *     count and every membership in this module: a bin holds its lower edge
+ *   - THE EDGE RULE FOR A COUNT, stated once ({@link binLocator}) and asked
+ *     by every count in this module: a bin holds its lower edge
  *     and not its upper one, `[x0, x1)`, except the LAST bin, which holds
  *     both, `[x0, x1]`, so the maximum lands in a bin. This is d3-array's
  *     `bin` convention. The edges are each bin's `x0` and the last bin's `x1`;
  *     a value below the first or above the last falls in no bin;
+ *   - KNOWN LIMIT — what a pressed or brushed bin SELECTS is not this rule.
+ *     A chart lands a bin as the interval `[x0, x1]`, and the session keeps
+ *     both ends, so a value on a bin's upper inside edge is selected by a
+ *     press on that bin though the next bin counts it (rows `0, 5, 10` in two
+ *     bins: the first counts 1 row and its press selects 2). The heatmap cell
+ *     and the brush snap land the same closed interval. Closing it needs an
+ *     interval with an open end in the session;
  *   - unusable values (NaN, non-finite numbers, unparseable date strings)
  *     are SKIPPED, never guessed; mixing numbers and dates in one call is an
  *     error (bin one column at a time);
@@ -41,10 +48,11 @@
 /**
  * WHICH BIN A VALUE FALLS IN, decided once for a set of bins and asked per
  * value: the bin's index, or `null` when it falls in none. It is the edge rule
- * above, and the one owner of it: {@link equalWidthBins} and
- * {@link recountBins} count through it, and a host that lists which rows each
- * bin stands for asks the same function, so a count and a membership can
- * never disagree about a value on an edge.
+ * above, and the one owner of which bin a value is COUNTED in:
+ * {@link equalWidthBins} and {@link recountBins} count through it, and a host
+ * that lists which rows each bin stands for asks the same function, so a
+ * bin's listed rows equal its count. The rows a pressed or brushed bin
+ * selects are not decided here (see the known limit in the header).
  *
  * A value falls in none when it is outside the edges, of the other domain's
  * type (a number in a date domain, a string in a number domain: no
@@ -151,6 +159,22 @@ function toEdge(domain: 'number' | 'date', position: number): number | string {
 }
 
 /**
+ * The `i`-th of `n` equal steps from `lo` to `hi`. The ordinary form,
+ * `lo + (hi - lo) * i / n`, is kept wherever it is finite, so ordinary
+ * edges are exactly what they always were. Two finite values can be further
+ * apart than any number (`hi - lo` is Infinity for `-1e308` and `1e308`, and
+ * `(hi - lo) * i` for `0` and `1e308`); there the edge is weighed from both
+ * ends, `lo * (1 - t) + hi * t`, which stays finite for finite `lo` and `hi`.
+ */
+function edgeOf(lo: number, hi: number, n: number): (i: number) => number {
+  const span = hi - lo;
+  return (i) => {
+    const ordinary = lo + (span * i) / n;
+    return Number.isFinite(ordinary) ? ordinary : lo * (1 - i / n) + hi * (i / n);
+  };
+}
+
+/**
  * Equal-width buckets over the values' own [min, max], with counts. Empty
  * usable input → zero buckets; an all-equal input → ONE degenerate bucket
  * `[v, v]` holding everything (width zero, honestly).
@@ -170,11 +194,11 @@ export function equalWidthBins(values: readonly (number | string)[], options: Eq
     return { domain, bins: [{ x0: toEdge(domain, lo), x1: toEdge(domain, hi), count: positions.length }] };
   }
 
-  const span = hi - lo;
+  const edgeAt = edgeOf(lo, hi, buckets);
   const edges: Bin[] = Array.from({ length: buckets }, (_, i) => ({
-    x0: toEdge(domain, lo + (span * i) / buckets),
+    x0: toEdge(domain, edgeAt(i)),
     // the last upper edge is EXACTLY the maximum (no floating drift)
-    x1: toEdge(domain, i === buckets - 1 ? hi : lo + (span * (i + 1)) / buckets),
+    x1: toEdge(domain, i === buckets - 1 ? hi : edgeAt(i + 1)),
     count: 0,
   }));
   // counted by the edge rule over the edges as written, so a value printed on an edge is counted in the
@@ -196,10 +220,10 @@ export function recountBins(bins: Bins, values: readonly (number | string)[]): B
   return { domain: bins.domain, bins: bins.bins.map((b, i) => ({ x0: b.x0, x1: b.x1, count: counts[i]! })) };
 }
 
-/** A stored edge's numeric position. Edges are this module's own output, so they always parse. */
+/** A stored edge's numeric position: an edge that is not one refuses, rather than miscounting. */
 function posOfEdge(domain: 'number' | 'date', edge: number | string): number {
   const p = posOf(domain, edge);
-  /* v8 ignore next 2 -- edges arrive from equalWidthBins' own toEdge, so a numeric-domain edge is always a number and a date-domain edge always parses; the throw guards a hand-built Bins with corrupted edges rather than silently miscounting */
+  /* v8 ignore next 2 -- equalWidthBins writes only edges that read back: finite numbers (`edgeOf` weighs from both ends when the span overflows) and ISO text of epochs between its own min and max. Only a hand-built Bins with an unusable edge reaches the throw */
   if (p === null) throw new TypeError(`bins: unusable ${domain} edge ${String(edge)}`);
   return p;
 }

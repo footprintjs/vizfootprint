@@ -222,3 +222,38 @@ describe('binLocator — which bin a value falls in', () => {
     expect([at(7), at(7.0001), at(6.9999)]).toEqual([0, null, null]);
   });
 });
+
+describe('equalWidthBins never throws on finite values', () => {
+  /** Finite, strictly increasing edges where the range is not zero, and counts that add up to the values. */
+  function sound(values: readonly number[], buckets: number): void {
+    const bins = equalWidthBins(values, { buckets });
+    const edges = [...bins.bins.map((b) => b.x0 as number), bins.bins.at(-1)!.x1 as number];
+    for (const e of edges) expect(Number.isFinite(e), `edge ${String(e)} of ${JSON.stringify(values)}`).toBe(true);
+    // strictly increasing where the range holds at least one number per bin; a range of a few subnormals
+    // (`[-5e-324, 0]` in 12 bins) holds fewer numbers than bins, so there the edges only never go down
+    const wide = Math.max(...values) / 2 - Math.min(...values) / 2 >= 1;
+    for (let i = 1; i < edges.length; i++) {
+      if (wide) expect(edges[i]!).toBeGreaterThan(edges[i - 1]!);
+      else expect(edges[i]!).toBeGreaterThanOrEqual(edges[i - 1]!);
+    }
+    expect(bins.bins.reduce((a, b) => a + b.count, 0)).toBe(values.length);
+  }
+
+  it('a range wider than any number gives finite edges: [1e308, -1e308] in 2 and [0, 1e308] in 4', () => {
+    expect(equalWidthBins([1e308, -1e308], { buckets: 2 }).bins).toEqual([
+      { x0: -1e308, x1: 0, count: 1 },
+      { x0: 0, x1: 1e308, count: 1 },
+    ]);
+    sound([0, 1e308], 4);
+    sound([-Number.MAX_VALUE, Number.MAX_VALUE], 7);
+  });
+
+  it('an ordinary range keeps its exact edges', () => {
+    expect(equalWidthBins([0, 1], { buckets: 3 }).bins.map((b) => b.x0)).toEqual([0, 1 / 3, 2 / 3]);
+  });
+
+  it('over extreme finite pairs, generated', () => {
+    const extremes = [-Number.MAX_VALUE, -1e308, -1e300, -1, -Number.MIN_VALUE, 0, Number.MIN_VALUE, 1, 1e300, 1e308, Number.MAX_VALUE];
+    for (const a of extremes) for (const b of extremes) for (const buckets of [1, 2, 3, 4, 7, 12]) sound([a, b, a / 2 + b / 2], buckets);
+  });
+});
