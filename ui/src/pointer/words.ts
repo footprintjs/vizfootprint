@@ -37,6 +37,7 @@ export const said = {
   unseen: (target: PointerTarget, why: Unseen): string => `${targetWords(target)} cannot be seen on screen, even brought into view: ${UNSEEN[why]}.`,
   moved: (target: PointerTarget): string => `${targetWords(target)} moved, went or was covered before the press, so nothing was pressed.`,
   stopped: (target: PointerTarget): string => `Stopped before the act on ${targetWords(target)} landed: nothing landed.`,
+  stoppedWithNoPlace: (): string => 'Stopped before the act landed: it had no place on screen, and nothing landed.',
   overtaken: (target: PointerTarget): string => `Another act took the pointer over before the act on ${targetWords(target)} landed: nothing landed.`,
   disposed: (target: PointerTarget): string => `The pointer is disposed: nothing was shown for ${targetWords(target)}, and nothing landed.`,
   waiting: (target: PointerTarget): string => `${targetWords(target)}: waiting there, not pressed.`,

@@ -8,7 +8,8 @@ should see all need it.
 
 It only shows. It never dispatches, holds no session and knows nothing of who
 made the act: the host hands it a **placement** (plain data) and a `land`
-callback, and lands the act itself when `land` is called.
+callback, and lands the act itself when `land` is called. For an agent's tool
+calls, `onScreen` does that joining (below, "A tool call on screen").
 
 It is its own entry, `vizfootprint-ui/pointer`, built into its own file and
 imported by nothing else in the package (`../layers.test.ts`, rule 5), so an
@@ -24,7 +25,7 @@ const result = await pointer.play(
   (shown) => landTheAct(shown),               // called at the press, told how it went
   { signal: stop.signal, landOn: ['pressed'] }, // this act cannot be undone: land it only where it was pressed
 );
-// → { status: 'pressed', says: '…', landed: true }
+// → { status: 'pressed', says: '…', landed: true, answer: <what landTheAct answered> }
 pointer.dispose();                            // when the view goes: the layer it made leaves the page
 ```
 
@@ -107,9 +108,11 @@ every end but `stopped` and `overtaken`, which never land whatever it says).
 an act also lands where nothing was pressed (with the sentence saying why), so
 a host that only records is told every end, and a host that changes something
 irreversibly is not made to change it on a play that pressed nothing.
-`land` is awaited: if it throws, `play` rejects with that error and the stage
-is cleared; if it never settles, neither does `play` (the pointer holds no
-listener meanwhile).
+`land` is awaited, and what it answers comes back as the play's `answer`
+(present exactly when `landed` is true; `play<T>` is typed by it). If `land`
+throws, or its promise rejects, `play` rejects with that error, `land` is not
+called again, and the stage is cleared; if it never settles, neither does
+`play` (the pointer holds no listener meanwhile).
 
 - **A waiting act**: `wait(placement, words)` goes to where the gesture would
   begin and says the words; it never presses. A wait stopped (`clear()`,
@@ -161,6 +164,73 @@ ends `no-place` with the chart's `other-field` sentence instead of pressing the
 same numbers where the act never was. Whether an old act may be shown at all is
 the host's decision; the library only refuses a place it knows is false.
 
+## A tool call on screen
+
+A host that runs an agent against a dashboard a person is watching wraps the
+agent's tool port (`vizAsTools`, `vizfootprint/agent`) with `onScreen`. Each act
+a call makes is shown where a person would have made it, lands at the press,
+and the tool's result says how it was shown:
+
+```ts
+import { buildDashboard, vizAsTools } from 'vizfootprint/agent';
+const { createPointer, onScreen } = await import('vizfootprint-ui/pointer');
+
+const session = buildDashboard(def).createSession();
+const pointer = createPointer({ announce: (text) => (liveRegion.textContent = text) });
+const views = (viewId: string) => onScreenNow.get(viewId); // the host's ViewLookup: { locate, element, shows, bands?, rowField? }
+const stop = new AbortController();
+const port = onScreen(vizAsTools(session), {
+  pointer,
+  views,
+  reveal: (viewId) => openTabOf(viewId), // optional: bring the view on screen first
+  signal: () => stop.signal,             // optional: the host's stop button aborts it
+});
+
+// hand the tools and the call to any agent loop
+const tools = port.tools();
+const runTool = (name: string, args: unknown, context?: { toolCallId: string; runId?: string }) => port.call(name, args, context);
+// → a brush lands as { ok: true, commit: …, shown: { status: 'pressed', says: 'The arrow performed the act on …' } }
+```
+
+It wraps the port at `prepare` (`src/agent/README.md`, "Prepare, then land"):
+a `ready` call with an `act` is placed by `placementOf` and played, and the act
+lands at the press. Its `call` is its own `prepare`, then `land`.
+
+| the call | drawn | lands | result |
+|---|---|---|---|
+| refused at prepare | nothing | no | the refusal, unchanged |
+| a read (no `act`) | nothing | yes | unchanged, no `shown` key |
+| an act, played to `pressed` or `shown` | the play | at the press | the tool's result plus `shown: { status, says }` |
+| an act `placementOf` cannot place | nothing | when `landOn` holds `no-place` (the default) | the result plus `shown: { status: 'no-place', reason, says }`, `says` being `placementOf`'s words |
+| an act played to `no-place`, `not-seen` or `moved`, in `landOn` | as the pointer does | yes | the result plus `shown` |
+| an act played to an end outside `landOn`, or `stopped`, or `overtaken` | as the pointer does | no | `{ ok: false, reason: 'NOT_LANDED', shown: { status, says } }` |
+| an act the session refuses at the land | the play ran | (refused) | the session's refusal plus `shown` |
+
+**An act with no placement draws nothing.** The pointer shows an act at a
+place; words with no place on screen would point at nothing the person can
+see. The sentence rides in the result, for the host's record or its live
+region. A stop seen before such an act lands keeps it from landing
+(`stopped`, the pointer's sentence for an act with no place).
+
+**One at a time, in arrival order, reads included.** Calls that arrive together
+take turns: none begins before the one before it has landed (or failed), so no
+call overtakes another on the pointer, and each result is its own call's. A
+prepared call takes its turn when its `land` is called. A call whose play or
+land throws rejects with that error, and the next call goes on.
+
+**`reveal(viewId)`**, when given, is awaited before the place is asked, for an
+act that names a view; a throw or a rejection from it is let go, and the place
+is asked anyway (the play then says what it found). One that never settles
+holds the line. **`signal()`** is asked once per call that makes an act, at its
+turn; a stop ends its play `stopped`, nothing lands, and the next call goes on.
+**`landOn`** is the play's (default `LANDS_ON`): a host whose acts cannot be
+undone passes `['pressed']`.
+
+`shown` and the reason `NOT_LANDED` are keys no tool result uses (a test asks
+every tool). `onScreen` adds no words of its own: every sentence is the
+pointer's or `placementOf`'s. It reads the agent port as a type only
+(`../layers.test.ts`, rule 5), as `placementOf` reads the session's act.
+
 ## The ports
 
 | port | built in | a host may hand |
@@ -192,5 +262,7 @@ Speeds: `slow`, `normal`, `fast`, `instant` (`TIMES`).
 | `where.ts` | `whereOnPage`: the one DOM-reading file of the order |
 | `domStage.ts` | `domStage`: the drawn layer; `ownStage`, the one a pointer makes for itself (none drawn where there is no document) |
 | `placementOf.ts` | from a recorded act to a placement; pure |
+| `onScreen.ts` | `onScreen`: an agent's tool port whose acts are shown, then landed |
+| `oneAtATime.ts` | the turns `onScreen` takes: one at a time, in the order asked |
 | `words.ts` | the sentences |
 | `index.ts` | the one door |

@@ -327,17 +327,20 @@ describe('rule 4 — the charts answer "where", the page answers "seen"', () => 
  * The pointer shows an act; it holds no session and draws no chart. It reads its own files, the locate port, the
  * on-screen check, the one rule that names a band's slots (`primitives/slotValues.ts` · `slotName`, so a pick on a
  * band is asked by the band's own spelling), the two named rules of the definition door the locate port may take
- * (`quote`, `epochDayOf`), and the session's act vocabulary as a TYPE only.
+ * (`quote`, `epochDayOf`), and two library doors as TYPES only: the session's act vocabulary and the agent's tool port
+ * (`onScreen` wraps a port it is handed; it never makes one).
  */
 const POINTER_MAY_READ = /^(pointer\/|contract\/locate\.ts$|onScreen\/|primitives\/slotValues\.ts$)/;
 const SESSION = 'vizfootprint/session';
+const AGENT = 'vizfootprint/agent';
+const TYPES_ONLY: readonly string[] = [SESSION, AGENT];
 
 /** What a pointer file reads that it may not, one line each. */
 function pointerOverreach(file: Source, files: readonly Source[]): string[] {
   return importsOf(file)
     .filter((i) => {
       const target = resolve(file, i.from, files)?.name ?? i.from;
-      return !(POINTER_MAY_READ.test(target) || target === DEF || (target === SESSION && !i.bringsValue));
+      return !(POINTER_MAY_READ.test(target) || target === DEF || (TYPES_ONLY.includes(target) && !i.bringsValue));
     })
     .map((i) => `${file.name} → ${i.from}${i.bringsValue ? '' : ' (type)'}`);
 }
@@ -348,7 +351,7 @@ describe('rule 5 — the pointer is its own entry, loaded only when a host asks 
     expect(outside.flatMap((f) => targetsOf(f, FILES).filter((t) => t.startsWith('pointer/')).map((t) => `${f.name} → ${t}`))).toEqual([]);
   });
 
-  it('the pointer reaches only its own files, the locate port, the on-screen check, the band\'s slot-name rule, two named rules of the definition door, and the session\'s types', () => {
+  it('the pointer reaches only its own files, the locate port, the on-screen check, the band\'s slot-name rule, two named rules of the definition door, and the session\'s and the agent port\'s types', () => {
     const pointer = FILES.filter((f) => f.name.startsWith('pointer/'));
     expect(pointer.length).toBeGreaterThan(1);
     expect(pointer.flatMap((f) => pointerOverreach(f, FILES))).toEqual([]);
@@ -358,8 +361,8 @@ describe('rule 5 — the pointer is its own entry, loaded only when a host asks 
   it('the checks see a pointer import by every form, and a value from the session', () => {
     const files = [parse('pointer/index.ts', ''), parse('pointer/play.ts', ''), parse('charts/A.tsx', "const p = await import('../pointer/index.js'); import type { Pointer } from '../pointer/play.js';")];
     expect(targetsOf(files[2]!, files)).toEqual(['pointer/index.ts', 'pointer/play.ts']);
-    const reaching = parse('pointer/x.ts', "import { createSessionView } from '../adapter/index.js'; import { session } from 'vizfootprint/session'; import type { DispatchAction } from 'vizfootprint/session'; import { seenAt } from '../onScreen/index.js';");
-    expect(pointerOverreach(reaching, [...files, parse('adapter/index.ts', ''), parse('onScreen/index.ts', '')])).toEqual(['pointer/x.ts → ../adapter/index.js', 'pointer/x.ts → vizfootprint/session']);
+    const reaching = parse('pointer/x.ts', "import { createSessionView } from '../adapter/index.js'; import { session } from 'vizfootprint/session'; import type { DispatchAction } from 'vizfootprint/session'; import { seenAt } from '../onScreen/index.js'; import type { VizToolsPort } from 'vizfootprint/agent'; import { vizAsTools } from 'vizfootprint/agent'; import type { Mcp } from 'vizfootprint/mcp';");
+    expect(pointerOverreach(reaching, [...files, parse('adapter/index.ts', ''), parse('onScreen/index.ts', '')])).toEqual(['pointer/x.ts → ../adapter/index.js', 'pointer/x.ts → vizfootprint/session', 'pointer/x.ts → vizfootprint/agent', 'pointer/x.ts → vizfootprint/mcp (type)']);
   });
 });
 
