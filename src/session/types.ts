@@ -206,8 +206,27 @@ export interface GapRow {
   readonly detail: string;
   /** The data-space target the request named (viewId / field / analysisId). */
   readonly target?: string;
+  /**
+   * On a `needs-view` or `needs-column` gap only: the closest real names to the one asked for,
+   * closest first, at most 5 — views (and layer addresses) for a view, the table's columns for a
+   * column, only names `whats_here` lists. Absent when nothing is close. The `detail` sentence is
+   * unchanged. See `./nearestNames.ts` for the rule.
+   */
+  readonly nearest?: readonly NearestView[] | readonly NearestColumn[];
   /** Logical arrival time (monotone within a session). */
   readonly ts: number;
+}
+
+/** A view (or a layer, by its address) close to the name a refusal was asked for ({@link GapRow.nearest}). */
+export interface NearestView {
+  readonly viewId: string;
+  readonly label?: string;
+}
+
+/** A column of the table close to the name a refusal was asked for ({@link GapRow.nearest}). */
+export interface NearestColumn {
+  readonly field: string;
+  readonly label?: string;
 }
 
 // ── The dispatch action vocabulary (SPEC §9). ──────────────────────────────────

@@ -59,7 +59,8 @@ export const DISPATCH_DESCRIPTION =
   'link (layer 4: edit ONE edge of the link graph — what target does with source\'s kind emission: response ' +
   'filter | highlight | navigate | mirror | none, or null to fall back to the def\'s rule; with kind "encoding" the target ' +
   'FOLLOWS the source\'s channel bindings (response follow | none) — read views[].effective to see what a view shows and which edge it follows; read the graph in ' +
-  'whats_here.links first). This is the ONLY way to change state — there is no raw-event path.';
+  'whats_here.links first). This is the ONLY way to change state — there is no raw-event path. ' +
+  'A refusal for a view or a column that does not exist lists the closest real names on `gap.nearest` (at most 5, closest first).';
 
 export const DECLARE_ANALYSIS_DESCRIPTION =
   'Run a DECLARED analysis by id over the current selection (a columns analysis runs over the full ' +
@@ -82,7 +83,7 @@ export const WHY_DESCRIPTION =
   'it there — a cleared view answers nothing-live); { kind: "chart", viewId } asks why a view SHOWS ' +
   'what it shows (the last commit that shaped it, plus every reaching clause with its response, ' +
   'binding, arrangement, link edit and the act that computed each derived column it draws — an ' +
-  'untouched chart answers declared-in-def). Tiers that were not threaded come back as typed misses, ' +
+  'untouched chart answers declared-in-def; a viewId no view answers to is a no-such-target miss whose `nearest` lists the closest real ones). Tiers that were not threaded come back as typed misses, ' +
   'never faked. When a kernel chain is returned, kernel.limits says where its proof stops (cut by a ' +
   'budget, reads not recorded, untracked input, a value from before the run, uncertain edges, ' +
   'reported outside inputs or calls, or unavailable outside-input evidence) and ' +

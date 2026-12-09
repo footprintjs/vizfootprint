@@ -44,6 +44,7 @@ each file's own header carries the reasoning:
 | `names/` | who holds a name — an analysis id, a column, a derived or filled table: held and reserved names, the one deciding function (`decideTaking`), supersession, names that read alike, an agent declaration's bounds and what a replay checks (its own [README](names/README.md); see *Who holds a name*) |
 | `tablesInfo.ts` | the Sources rows — one of the two parts of `overview()` that project the MAP and not the trace; the other is `overview().relations` (`runtime.relations` echoed by reference, resolved once at build — [`../def/README.md`](../def/README.md), "Relations") |
 | `gapLedger.ts` | the R14 ledger, and `messageOf`, which turns whatever third-party code threw into a sentence a gap can carry |
+| `nearestNames.ts` | the closest real names to a view or column that does not exist (`GapRow.nearest`), one pure function (Law 1, "A refusal for a name that does not exist names the closest real ones") |
 | `claims/` | the reader of a ref's claim: the `check` every read derives on each ref of a record that carries one, read at the cited position through a port that can count and cannot move or land anything, at most 16 claims a read, the rest named (its own [README](claims/README.md)) |
 | `publicationScope.ts` | one invocation's exact landed records and queued effects; its shared synchronous/asynchronous finalizer attempts cleanup and publishes those records once on every exit, preserving the original completion error. It owns no cursor, fold, refs or session state |
 
@@ -101,6 +102,33 @@ for, a saved picture that could land nothing: all refused with a typed gap
 judges every condition first, because a `replace` clears the live filters to
 make room — and clearing to make room for something that then cannot land would
 be a change to the dashboard nobody asked for.
+
+#### A refusal for a name that does not exist names the closest real ones
+
+A `needs-view` or `needs-column` gap for a name nothing answers to carries
+`nearest`: the closest real view addresses (`{ viewId, label? }`, layer
+addresses included) or the closest columns of the table the act was gated on
+(`{ field, label? }`), closest first, at most 5. The sentence (`detail`) does
+not change. The key is absent when nothing is close. The rule is one pure
+function, `nearestNames.ts` · `closestNames`, the "did you mean" rule of the
+Rust compiler (`find_best_match_for_name`) and the TypeScript checker
+(`getSpellingSuggestion`): case ignored; close when the edit distance is at
+most a third of the asked name's length (at least 1), or when a name starts
+with an asked name of 3 characters or more; a name is also found by its label
+and by each word of either. Every door that takes a view or a column refuses
+through the same helpers (`missingView`, `missingColumn`), so `select`,
+`filter`, `cell`, `neighbourhood`, `reencode`, `navigate`, `describe` and
+`mountView` all carry it. `why()` misses for a chart, a selection or prose on a
+view no address answers to carry the same `nearest` (`WhyTargetMiss`).
+
+```ts
+const r = await s.dispatch({ verb: 'filter', viewId: 'scatter', field: 'prise', range: [60, 80], cause });
+r.gap; // { code: 'needs-column', detail: 'no column "prise" in table "data"', target: 'prise', nearest: [{ field: 'price' }], … }
+```
+
+Not covered: a link's own `guard-failed` refusal, the missing columns of a
+proposed chart, a `stale-offer` refusal judged before the view is looked up,
+and a `why()` column target.
 
 ### 2. THE APPLY PHASE MAY NOT FAIL PARTWAY
 

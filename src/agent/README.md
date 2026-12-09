@@ -429,6 +429,32 @@ sentence structure, different tier.
 `dropped` is absent when nothing was dropped, which keeps the disclosure free in
 the common case — clause 4 applies to clause 3 too.
 
+### A refusal for a name that does not exist lists the closest real ones
+
+A `viz.dispatch` refusal for a view or a column nothing answers to carries
+`gap.nearest`: the closest real names, closest first, at most 5 —
+`{ viewId, label? }` for a view (layer addresses included), `{ field, label? }`
+for a column of the table the act was gated on. The sentence in `gap.detail`
+is unchanged, and the key is absent when nothing is close. A `viz.why` miss
+for a chart, a selection or prose on a view no address answers to carries the
+same list as `nearest`. The rule is the "did you mean" rule of the Rust
+compiler (`find_best_match_for_name`) and the TypeScript checker
+(`getSpellingSuggestion`), in `../session/nearestNames.ts`; the session's
+README has it in full (Law 1). The port adds nothing: the MCP server returns
+the same JSON (pinned in `nearest.agent.test.ts`).
+
+```ts
+await viz.call('viz.dispatch', { verb: 'select', viewId: 'scater', field: 'price', value: 60 });
+// { ok: false, verb: 'select', gap: { code: 'needs-view', detail: 'no declared view "scater"',
+//   target: 'scater', nearest: [{ viewId: 'scatter', label: 'Price × rating' }], … } }
+```
+
+Doors that carry it: every dispatch verb that names a view or a column
+(`select` in all its kinds, `filter`, `reencode`, `navigate`, `describe`), the
+mount of a view, and `viz.why`. Not covered: a link's own refusal, the missing
+columns of a proposed chart, a stale offer refused before the view is looked
+up, and a `why` column target.
+
 ---
 
 ## Clause 4 — the answer owes the reader no repetition it can avoid

@@ -71,6 +71,7 @@ import { nearColumnsOf, relationEnds, sameRelation } from './projectedRelations.
 import { travelPositionKey } from './travelPosition.js';
 import { RowCounts, type RowCountReads } from './rowCount.js';
 import { keepsFragment, keepsOf, NO_KEEPS, type KeepsPort } from './selectionKeeps.js';
+import { closestNames } from './nearestNames.js';
 import { PositionJudgement } from './positionJudgement.js';
 import { travelFoldKey } from './travelFoldKey.js';
 import { extentsInForce, foldGrown, growStep, nearAt, type NearFold, type SelectionStep } from './nearFold.js';
@@ -163,6 +164,7 @@ import type {
   FindInViewResult,
   GapCode,
   GapOp,
+  NearestView,
   GapRow,
   LayerInfo,
   NewPathResult,
@@ -3853,7 +3855,7 @@ class InteractionSessionImpl implements InteractionSession {
   // ── mountView (R3) ───────────────────────────────────────────────────────────
   mountView(viewId: string, adapter: ViewAdapter): { ok: true } | { ok: false; gap: GapRow } {
     if (!this.holdsView(viewId)) {
-      return { ok: false, gap: this.gapLedger.file('needs-view', 'mountView', `no declared view "${viewId}"`, viewId) };
+      return { ok: false, gap: this.missingView('mountView', viewId) };
     }
     this.adapters.set(viewId, adapter);
     return { ok: true };
@@ -3953,6 +3955,41 @@ class InteractionSessionImpl implements InteractionSession {
     }
   }
 
+  /**
+   * The ONE refusal of an address no view or layer answers to (R14: needs-view), with the
+   * closest addresses `whats_here` lists as data (`./nearestNames.ts`): the sentence stays as it
+   * was, `nearest` is absent when nothing is close.
+   */
+  private missingView(op: GapOp, viewId: string, detail = `no declared view "${viewId}"`): GapRow {
+    return this.gapLedger.file('needs-view', op, detail, viewId, this.nearestViews(viewId));
+  }
+
+  /** The addresses `whats_here` lists (each view, then its layers) closest to `asked`, with their declared labels. */
+  private nearestViews(asked: string): NearestView[] {
+    const known = addressesOf(this.runtime.views.values()).map((address) => {
+      const label = labelAt(this.runtime.views, address);
+      return { name: address, ...(label !== undefined ? { label } : {}) };
+    });
+    return closestNames(asked, known).map(({ name, label }) => ({ viewId: name, ...(label !== undefined ? { label } : {}) }));
+  }
+
+  /** A `why` miss at an address no view answers to, with the closest addresses when any is close (the refusal's `nearest`). */
+  private unknownViewMiss(target: Extract<WhyTarget, { viewId: string }>): WhyResult {
+    const nearest = this.nearestViews(target.viewId);
+    return { ok: false, missing: 'no-such-target', target, ...(nearest.length > 0 ? { nearest } : {}) };
+  }
+
+  /**
+   * The ONE refusal of a column the table does not have here (R14: needs-column), with the
+   * closest columns `whats_here` lists for that table (`columns[table]`, the same facets, labels
+   * included) as data. `cols` is the branch-scoped reading the guard just judged against.
+   */
+  private missingColumn(op: GapOp, field: string, table: string, cols: readonly ResolvedColumn[]): GapRow {
+    const known = this.runtime.encoding.facetsOf(table, cols).map((f) => ({ name: f.field, ...(f.label !== undefined ? { label: f.label } : {}) }));
+    const nearest = closestNames(field, known).map(({ name, label }) => ({ field: name, ...(label !== undefined ? { label } : {}) }));
+    return this.gapLedger.file('needs-column', op, `no column "${field}" in table "${table}"`, field, nearest);
+  }
+
   private reject(verb: DispatchVerb, intent: DispatchResult['intent'], gap: GapRow, actor: Actor | undefined): DispatchResult {
     side(this, actor, { kind: 'refused', op: gap.op, code: gap.code, target: gap.target });
     return { ok: false, verb, intent, rejection: gap };
@@ -3974,7 +4011,7 @@ class InteractionSessionImpl implements InteractionSession {
       const verb: DispatchVerb = kind === 'interval' ? 'filter' : 'select';
       // 1. the view must be declared (R14: needs-view) — a layer address names a declared layer of one.
       if (!this.holdsView(viewId)) {
-        return this.reject(verb, intent, this.gapLedger.file('needs-view', verb, `no declared view "${viewId}"`, viewId), as);
+        return this.reject(verb, intent, this.missingView(verb, viewId), as);
       }
       // 2. the view's own door (R14): what it DECLARES (`guard-failed`) and whether the table it draws is
       //    here yet (`needs-act`) — one guard, and it says which code it is refused under.
@@ -4000,7 +4037,7 @@ class InteractionSessionImpl implements InteractionSession {
       }
       const column = cols.find((c) => c.name === field);
       if (column === undefined) {
-        return this.reject(verb, intent, this.gapLedger.file('needs-column', verb, `no column "${field}" in table "${table}"`, field), as);
+        return this.reject(verb, intent, this.missingColumn(verb, field, table, cols), as);
       }
       // 3c. …AND THE VALUES MUST BE ABLE TO ADDRESS IT. A clause of the wrong quantity keeps no row, and
       //     until this step it LANDED: a drag across a band drawn over a column of numbers emitted a set
@@ -4090,7 +4127,7 @@ class InteractionSessionImpl implements InteractionSession {
       const verb: DispatchVerb = 'select';
       // 1. the view must be declared (R14: needs-view) — a layer address names a declared layer of one.
       if (!this.holdsView(viewId)) {
-        return this.reject(verb, intent, this.gapLedger.file('needs-view', verb, `no declared view "${viewId}"`, viewId), as);
+        return this.reject(verb, intent, this.missingView(verb, viewId), as);
       }
       // 2. the view's own door (R14, the two codes of `probeGuard`) — a cell must be a
       //    DECLARED emission kind (the classic charts honestly do not emit cells).
@@ -4120,7 +4157,7 @@ class InteractionSessionImpl implements InteractionSession {
       }
       for (const field of fields) {
         if (!cols.some((c) => c.name === field)) {
-          return this.reject(verb, intent, this.gapLedger.file('needs-column', verb, `no column "${field}" in table "${table}"`, field), as);
+          return this.reject(verb, intent, this.missingColumn(verb, field, table, cols), as);
         }
       }
       // 3b. the cell TRAVELS the relations its edges carry, before the commit — the point door's step, the same law
@@ -4196,7 +4233,7 @@ class InteractionSessionImpl implements InteractionSession {
       const verb: DispatchVerb = 'select';
       // 1. the view must be declared (R14: needs-view) — a layer address names a declared layer of one.
       if (!this.holdsView(viewId)) {
-        return this.reject(verb, intent, this.gapLedger.file('needs-view', verb, `no declared view "${viewId}"`, viewId), as);
+        return this.reject(verb, intent, this.missingView(verb, viewId), as);
       }
       // 2. the view's own door (R14, the two codes of `probeGuard`) — a walk is a DECLARED
       //    emission kind, implied by nothing (`../links/voice.ts`).
@@ -4236,7 +4273,7 @@ class InteractionSessionImpl implements InteractionSession {
       }
       for (const end of fields) {
         if (!cols.some((c) => c.name === end)) {
-          return this.reject(verb, intent, this.gapLedger.file('needs-column', verb, `no column "${end}" in table "${table}"`, end), as);
+          return this.reject(verb, intent, this.missingColumn(verb, end, table, cols), as);
         }
       }
       // 5. the WALK — once, now, at the cursor. A clear reads no rows: there is no
@@ -4333,7 +4370,7 @@ class InteractionSessionImpl implements InteractionSession {
   private async reencodeGuards(viewId: string, pairs: readonly (readonly [string, string])[]): Promise<{ readonly cols: readonly ResolvedColumn[] } | { readonly gap: GapRow }> {
     // 1. the view must be declared (R14: needs-view).
     if (!this.holdsView(viewId)) {
-      return { gap: this.gapLedger.file('needs-view', 'reencode', `no declared view "${viewId}"`, viewId) };
+      return { gap: this.missingView('reencode', viewId) };
     }
     // 1b. a LAYER's bindings are declared on the layer and stay so in this version: the encoding fold
     //     (initial seeds, fits, effective, follows) is per VIEW. The frame now folds shared scales, but
@@ -4368,7 +4405,7 @@ class InteractionSessionImpl implements InteractionSession {
     }
     for (const [, field] of pairs) {
       if (!cols.some((c) => c.name === field)) {
-        return { gap: this.gapLedger.file('needs-column', 'reencode', `no column "${field}" in table "${this.defaultTable}"`, field) };
+        return { gap: this.missingColumn('reencode', field, this.defaultTable, cols) };
       }
     }
     // 5. a channel this view FOLLOWS belongs to the edge (encoding links): its own rebind is refused with the sentence that names the edge
@@ -4503,7 +4540,7 @@ class InteractionSessionImpl implements InteractionSession {
 
   /** The guards a propose / accept / decline share: a declared view and a real slot. */
   private proseGuards(viewId: string, slot: ProseSlot, op: 'describe'): GapRow | null {
-    if (viewId !== DASHBOARD_PROSE_ID && !isNoteSubject(viewId) && !this.holdsView(viewId)) return this.gapLedger.file('needs-view', op, `no declared view "${viewId}" — the prose subjects are a declared view, "dashboard", or a note ("note:<id>")`, viewId);
+    if (viewId !== DASHBOARD_PROSE_ID && !isNoteSubject(viewId) && !this.holdsView(viewId)) return this.missingView(op, viewId, `no declared view "${viewId}" — the prose subjects are a declared view, "dashboard", or a note ("note:<id>")`);
     if (!(PROSE_SLOTS as readonly string[]).includes(slot)) return this.gapLedger.file('guard-failed', op, `"${String(slot)}" is not a prose slot — the slots are ${PROSE_SLOTS.join(', ')}`, String(slot));
     if (isNoteSubject(viewId) && slot !== 'title' && slot !== 'caption') return this.gapLedger.file('guard-failed', op, `a note carries a title and a caption — "${slot}" is not a note slot`, slot);
     return null;
@@ -4975,7 +5012,7 @@ class InteractionSessionImpl implements InteractionSession {
       return this.doLayoutNote(viewId, field, value, cause, as, intent, correlationId, agentCall);
     }
     if (!this.holdsView(viewId)) {
-      return this.reject('navigate', intent, this.gapLedger.file('needs-view', 'navigate', `no declared view "${viewId}"`, viewId), as);
+      return this.reject('navigate', intent, this.missingView('navigate', viewId), as);
     }
     // A declared-view navigate (pan/zoom) is the RP-1 contract: recorded as the
     // verb itself, deliberately NO commit — `field`/`value`, if sent, are ignored.
@@ -6245,6 +6282,7 @@ class InteractionSessionImpl implements InteractionSession {
     if (entry === undefined) {
       // no describe commit on this branch (or the last one said null = back to the declaration)
       const declared = this.runtime.prose.get(target.viewId)?.[target.slot] !== undefined;
+      if (!declared && target.viewId !== DASHBOARD_PROSE_ID && !isNoteSubject(target.viewId) && !this.holdsView(target.viewId)) return this.unknownViewMiss(target);
       return { ok: false, missing: declared ? 'declared-in-def' : 'no-such-target', target };
     }
     const landing = this.recordAt(entry.commitId)!; // the fold entry names a commit of this log
@@ -6295,7 +6333,7 @@ class InteractionSessionImpl implements InteractionSession {
       // dashboard cannot hold a selection at all, and a view that is here and
       // holds nothing has none AT THIS CURSOR. They send a reader to two
       // different places — one to the definition, one to a seek.
-      return { ok: false, missing: this.holdsView(target.viewId) ? 'nothing-live' : 'no-such-target', target };
+      return this.holdsView(target.viewId) ? { ok: false, missing: 'nothing-live', target } : this.unknownViewMiss(target);
     }
     // the fold names a commit of THIS log: every live clause was landed by a door that records its commit beside it
     const landing = this.recordAt(anchorId)!;
@@ -6542,7 +6580,7 @@ class InteractionSessionImpl implements InteractionSession {
    * reached by asking `why({kind:'column'})` about the column named here.
    */
   private whyChart(target: Extract<WhyTarget, { kind: 'chart' }>, opts: { agentEventLog?: readonly AgentEventFrame[] }): WhyResult {
-    if (!this.holdsView(target.viewId)) return { ok: false, missing: 'no-such-target', target };
+    if (!this.holdsView(target.viewId)) return this.unknownViewMiss(target);
     const shaping = this.shapingCommits(target.viewId);
     const own = this.activeFilterCommits.get(target.viewId);
     // The view's own brush is DRAWN on the view, so it shapes the picture. It
