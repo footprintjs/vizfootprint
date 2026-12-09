@@ -44,6 +44,8 @@ export type { OverviewReadGrant, VizShowing } from './port.js';
 export { GESTURE_TOOLS, ROWS_LIMIT, ROWS_DEFAULT_LIMIT, ROWS_CELL_CHARACTERS } from './gestures/menu.js';
 export type { VizGestureTool } from './gestures/menu.js';
 export type { VizGestureRefusal, VizGestureRefusalReason, NearestTable } from './gestures/names.js';
+export { ATTENTION_READ_LIMIT, ATTENTION_IDS_LISTED, ATTENTION_ID_CHARACTERS } from './attention/read.js';
+export type { VizAttention, VizAttentionHover, VizAttentionReader, VizAttentionUnread } from './attention/read.js';
 export type { SelectionHistoryGrant } from '../session/selectionHistoryReader.js';
 export type { SelectionHistoryTool } from './selectionChanges.js';
 export { whatLanded } from './landed.js';
