@@ -9,6 +9,13 @@
  * non-enumerable property and a symbol key are not arguments: they are never
  * read and never handed on.
  *
+ * ONE CALLER READS SOMETHING ELSE: a value a host's own function answered,
+ * which never crossed a wire (`../attention/read.ts`). There a property that
+ * is not enumerable is still data the host handed over, and to pass it by
+ * would be to read the answer as a shape it does not have. Such a caller asks
+ * for every own string key (`names: 'own'`); an inherited name and a symbol
+ * key are still not read.
+ *
  * What is admitted is a NEW plain object holding only what was read here, so
  * the tool that runs next cannot meet a getter, a Proxy trap or a prototype.
  * A value under a listed name is handed on as it is, except where the schema
@@ -25,6 +32,9 @@ export type Refused =
   | { readonly why: 'unreadable'; readonly at: readonly string[]; readonly name?: string };
 
 export type Admitted = { readonly args: Record<string, unknown> } | { readonly refused: Refused };
+
+/** Which own string keys of a value are read: the enumerable ones (the arguments of a call), or every one (a host's own answer). */
+export type NamesRead = 'enumerable' | 'own';
 
 type Properties = Record<string, unknown>;
 
@@ -73,8 +83,8 @@ function received(value: unknown): string {
   return typeof value === 'object' ? 'an object that is not a plain object' : `a ${typeof value}`;
 }
 
-function hold(node: Node, value: Record<string, unknown>, at: readonly string[]): Admitted {
-  const names = Object.keys(value);
+function hold(node: Node, value: Record<string, unknown>, at: readonly string[], read: NamesRead): Admitted {
+  const names = read === 'own' ? Object.getOwnPropertyNames(value) : Object.keys(value);
   if (node.closed) {
     const unlisted = names.filter((name) => !Object.hasOwn(node.properties, name));
     if (unlisted.length > 0) return { refused: { why: 'unlisted', at, names: unlisted, takes: Object.keys(node.properties) } };
@@ -93,7 +103,7 @@ function hold(node: Node, value: Record<string, unknown>, at: readonly string[])
     if (below !== undefined && admitted !== null && typeof admitted === 'object' && !Array.isArray(admitted)) {
       const path = [...at, name];
       if (!plainObject(admitted)) return { refused: { why: 'not-plain', at: path, received: received(admitted) } };
-      const inner = hold(below, admitted, path);
+      const inner = hold(below, admitted, path, read);
       if ('refused' in inner) return inner;
       admitted = inner.args;
     }
@@ -102,12 +112,15 @@ function hold(node: Node, value: Record<string, unknown>, at: readonly string[])
   return { args };
 }
 
-/** Hold `raw` to the names `schema` lists. `undefined` is a call with no arguments. Never throws. */
-export function admit(schema: unknown, raw: unknown): Admitted {
+/**
+ * Hold `raw` to the names `schema` lists. `undefined` is a call with no arguments. Never throws.
+ * `names` is `'enumerable'` unless the caller says otherwise (see the file header).
+ */
+export function admit(schema: unknown, raw: unknown, names: NamesRead = 'enumerable'): Admitted {
   try {
     const value = raw === undefined ? {} : raw;
     if (!plainObject(value)) return { refused: { why: 'not-plain', at: [], received: received(value) } };
-    return hold(walked(schema) ?? OPEN, value, []);
+    return hold(walked(schema) ?? OPEN, value, [], names);
   } catch {
     // Only reading the caller's value can throw here: a Proxy trap, or a revoked Proxy.
     return { refused: { why: 'unreadable', at: [] } };
