@@ -26,6 +26,7 @@ import { describe, expect, it } from 'vitest';
 import { buildDashboard, vizAsTools } from '../agent/index.js';
 import { deserializeLog, serializeLog } from '../log/index.js';
 import { clauseMatcher } from '../data/predicate.js';
+import { newRangeIssue } from '../data/rangeEnd.js';
 import type { IntervalClause } from '../data/types.js';
 import type { FilterRange } from './types.js';
 import { actSentence, commitWords, openHistoryReader, rangeWords, restoreOrderedHistory, type ReaderState, type ReaderStore } from './index.js';
@@ -195,5 +196,40 @@ describe('a range an act door admits says no reading', () => {
     const result = await session.dispatch({ verb: 'filter', viewId: 'view', field, range: range as unknown as FilterRange, cause: { requestedBy: 'user', computedBy: 'user' } });
     expect(result.ok).toBe(true);
     expect(commitWords(session.log.records[0]!)).toBe(`${field} = ${words}`);
+  });
+});
+
+describe('the words carry a reading exactly when no act door admits the range', () => {
+  // every pair over a pool of ends the words can say: numbers, days, moments with a time, text that is no date, a day
+  // that does not exist — each kept or left out — and an absent end
+  const VALUES = [1, 3, 5, '2020-01-05', '2020-12-31', '2020-01-05T10:00:00Z', 'apple', 'banana', 'Jan 5 2020', '2020-02-30'] as const;
+  const ENDS: readonly unknown[] = [null, ...VALUES, ...VALUES.map((value) => ({ exclusive: value }))];
+  const PAIRS = ENDS.flatMap((lo) => ENDS.map((hi) => [lo, hi] as const));
+  const READING = / \((compared as text|keeps no row: the low end is above the high end|keeps no row: the ends are of two kinds|compared as text; keeps no row: the low end is above the high end)\)$/;
+
+  it('the pool holds every pair, admitted and refused', () => {
+    expect(PAIRS).toHaveLength(21 * 21);
+    const admitted = PAIRS.filter((pair) => newRangeIssue(pair) === null);
+    expect(admitted.length).toBeGreaterThan(50);
+    expect(PAIRS.length - admitted.length).toBeGreaterThan(50);
+  });
+
+  it('an admitted range says no reading; a refused one says its reading, or that it has no bound', () => {
+    for (const pair of PAIRS) {
+      const words = rangeWords(pair, String);
+      const label = JSON.stringify(pair);
+      expect(words, label).toBeDefined();
+      const admitted = newRangeIssue(pair) === null;
+      if (pair[0] === null && pair[1] === null) {
+        expect(admitted, label).toBe(false);
+        expect(words, label).toBe('any value (no bound on either side)');
+        continue;
+      }
+      expect(READING.test(words!), label).toBe(!admitted);
+      // "keeps no row" is said exactly when the shared row test keeps none of the pool's own values
+      const test = clauseMatcher({ kind: 'interval', field: 'v', value: pair as unknown as IntervalClause['value'] });
+      const keepsSome = VALUES.some((v) => test({ v }));
+      if (words!.includes('keeps no row')) expect(keepsSome, label).toBe(false);
+    }
   });
 });
