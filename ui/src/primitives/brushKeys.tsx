@@ -110,12 +110,16 @@ export function valueOnScale(scale: LinearScale, kind?: ScaleKind): BrushKeyOpti
 const INSTRUCTIONS = 'Arrow keys move this end one step; Page Up and Page Down, or Shift with an arrow, move it ten; Home and End move it to the ends of the axis. Space moves to the next end. Enter selects the range; Escape puts back the range in force.';
 
 export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: readonly Span[]) => void): BrushKeys {
-  const [draft, setDraft] = useState<readonly Span[] | null>(null);
+  // a preview belongs to the axes it was made on: when the brushed axes change, it is gone
+  const [made, setMade] = useState<{ readonly on: string; readonly spans: readonly Span[] } | null>(null);
   const [active, setActive] = useState(0);
   const thumbs = useRef<(SVGRectElement | null)[]>([]);
   const group = useRef<SVGGElement | null>(null);
-  const drop = (): void => setDraft(null);
+  const drop = (): void => setMade(null);
   if (axes === null) return { preview: null, edges: null, drop };
+  const on = axes.map((axis) => axis.axis).join();
+  const draft = made !== null && made.on === on ? made.spans : null;
+  const setDraft = (spans: readonly Span[] | null): void => setMade(spans === null ? null : { on, spans });
 
   const clampTo = (axis: KeyAxis, px: number): number => Math.min(axis.max, Math.max(axis.min, px));
   // where each axis's two ends stand now: the preview, else the range in force, else the axis's own two ends

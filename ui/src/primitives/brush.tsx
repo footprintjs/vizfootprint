@@ -144,7 +144,7 @@ type AxisBrushOptions = Omit<HorizontalBrushOptions, 'plotLeft' | 'plotRight' | 
 };
 
 /** One measured axis of a brush: its plot bounds, the svg extent a pointer is rescaled by, and its keys. */
-interface PlaneAxis {
+export interface PlaneAxis {
   readonly axis: BrushAxis;
   readonly min: number;
   readonly max: number;
@@ -153,7 +153,7 @@ interface PlaneAxis {
   readonly keys?: BrushKeyOptions;
 }
 
-interface PlaneOptions {
+export interface PlaneOptions {
   readonly axes: readonly PlaneAxis[];
   /** True when the chart draws the range in force itself (`held` given): a landed drag is then not kept. */
   readonly holding: boolean;
@@ -161,15 +161,21 @@ interface PlaneOptions {
   readonly reset: string;
   /** A completed drag or a landed key range, one clamped `[lo, hi]` per axis: the emission, or null for nothing. */
   complete(spans: readonly (readonly [number, number])[]): ChartEmission | null;
-  /** A release that moved under 4 units on every axis. */
+  /**
+   * A release that moved under 4 units on some axis it measures: a click, or (on a box) a range with no
+   * extent on one side, which d3-brush also reads as no selection.
+   */
   tap(px: readonly number[], downTarget: EventTarget): void;
   /** Does a cancelled pointer release the drag (the horizontal brush's old rule) or drop it? */
   readonly cancelReleases: boolean;
   onEmit?(emission: ChartEmission): void;
 }
 
-/** One pointer sequence (and one keyboard path) over one or two axes, in the units of the SVG viewBox. */
-function usePlaneBrush({ axes, holding, reset, complete, tap, cancelReleases, onEmit }: PlaneOptions) {
+/**
+ * One pointer sequence (and one keyboard path) over one or two axes, in the units of the SVG viewBox: one
+ * axis is d3-brush's `brushX` / `brushY`, two are its `brush` (a box). `preview` is one range per axis.
+ */
+export function usePlaneBrush({ axes, holding, reset, complete, tap, cancelReleases, onEmit }: PlaneOptions) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<{ start: readonly number[]; target: EventTarget } | null>(null);
   const [live, setLive] = useState<readonly BrushRange[] | null>(null);
@@ -216,8 +222,8 @@ function usePlaneBrush({ axes, holding, reset, complete, tap, cancelReleases, on
     if (!drag) return;
     dragRef.current = null;
     const px = pxFromEvent(ev);
-    if (px.every((p, at) => Math.abs(p - drag.start[at]!) < 4)) {
-      // a click, not a drag — the completion discipline's tap arm
+    if (px.some((p, at) => Math.abs(p - drag.start[at]!) < 4)) {
+      // a click, not a drag (on a box: no extent on one side) — the completion discipline's tap arm
       setLive(null);
       tap(px, drag.target);
       return;
