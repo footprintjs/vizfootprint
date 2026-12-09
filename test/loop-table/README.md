@@ -50,10 +50,11 @@ Every cell is measured by running the real thing. Nothing is decided by reading 
 
 Left at their defaults on purpose, each measured: `selectionActors` (turning it on moves no cell), the port's `as` (the session's default actor is `agent`) and the store's `as` (its default is `user`).
 
-Three things the measurement leaves out on purpose, so that they are not mistaken for answers:
+Four things the measurement leaves out on purpose, so that they are not mistaken for answers:
 
 - The record a host may open in addition (the ordered journal) does not make a `recorded` cell `yes`. What it holds is in the evidence line.
 - The static `links` part of `viz.whats_here` lists every edge of the dashboard. It does not move when a person acts, so it is not news. `viz.why` asked about one chart names the commit that reaches it. That is a question per chart the agent has to know to ask. When a linked chart is not named, the evidence line says how many linked charts it answers for. Neither makes a `reaches the agent` cell `yes`.
+- Where the person's pointer is now. A host can let the agent read it at each `viz.whats_here` (`vizAsTools(session, { attention })`, `src/agent/attention/README.md`): a fact about the moment, read from the host and never recorded. The harness does not turn it on, and it is not news of an act: nothing about pointing is in the record or on any of the four ports' pages. So the rows `hover` and `point-phrase` stay `not applicable` in every column.
 - "Who acted aside" on the screen means: the words `agent`, `user`, `human` and `the analyst` (the screen's name for an agent author), and the tag a note carries only when an agent wrote it.
 
 <!-- loop-table:start (printed from table.ts by readme.ts: do not edit by hand) -->

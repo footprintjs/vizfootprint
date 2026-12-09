@@ -22,6 +22,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildDashboard, vizAsTools, type DashboardDef, type VizPrepare, type VizPrepared, type VizShowing, type VizToolResult, type VizToolsPort } from 'vizfootprint/agent';
 import type { DispatchAction } from 'vizfootprint/session';
 import { locatePort, type ScreenBox } from '../contract/locate.js';
+import { attentionOf, createDashboardHover } from '../linkedPhrases/index.js';
 import { handFrames, recordingStage, runFrames, scriptedWhere, type HandFrames } from './fakes.coverage.helpers.js';
 import { said } from './words.js';
 import { createPointer, onScreen, placementOf, type OnScreenOptions, type Placement, type Pointer, type Spot, type ViewOnScreen } from './index.js';
@@ -246,10 +247,10 @@ describe('the `hover` option', () => {
     const hover = vi.fn();
     const r = rig((log) => handPort(log, () => shows, 'hover'), { hover });
     await r.port.call('viz.hover');
-    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }]]);
+    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }, 'agent']]);
     shows = [LOOK];
     await r.port.call('viz.hover');
-    expect(hover.mock.calls.at(-1)).toEqual([null]);
+    expect(hover.mock.calls.at(-1)).toEqual([null, 'agent']);
     await r.port.call('viz.hover');
     expect(hover).toHaveBeenCalledTimes(2);
   });
@@ -262,7 +263,7 @@ describe('the `hover` option', () => {
     shows = undefined;
     expect(await r.port.call('viz.hover')).toEqual({ ok: true });
     await r.port.call('viz.hover');
-    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }], [null]]);
+    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }, 'agent'], [null, 'agent']]);
   });
 
   it('another tool with nothing to show leaves lit rows as they are', async () => {
@@ -273,7 +274,7 @@ describe('the `hover` option', () => {
     tool = 'read';
     const read = rig((log) => handPort(log, () => undefined, 'read'), { hover });
     await read.port.call('viz.read');
-    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }]]);
+    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }, 'agent']]);
     expect(r.log.at(-1)).toBe('land hover');
   });
 
@@ -302,7 +303,7 @@ describe('a look is named as a look, and lit rows never outlive the call that li
     const result = await settled(r.frames, r.port.call('viz.hover'));
     // the detail names a look too, as `says` does
     expect(result).toEqual({ ok: false, reason: 'NOT_LANDED', detail: 'The call was stopped before the look was shown: nothing was changed.', shown: { status: 'stopped', says: said.lookStopped(at(LOOK_ROWS).target) } });
-    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }], [null]]);
+    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }, 'agent'], [null, 'agent']]);
     expect(r.log.filter((line) => line.startsWith('land'))).toEqual([]);
   });
 
@@ -313,7 +314,7 @@ describe('a look is named as a look, and lit rows never outlive the call that li
     await vi.waitFor(() => expect(r.frames.armed()).toBeGreaterThan(0));
     r.pointer.point(at(LOOK), 'look here');
     expect(await call).toMatchObject({ ok: false, reason: 'NOT_LANDED', detail: 'Another act took the pointer over before this look was shown: nothing was changed.', shown: { status: 'overtaken', says: said.lookOvertaken(at(LOOK_ROWS).target) } });
-    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }], [null]]);
+    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }, 'agent'], [null, 'agent']]);
   });
 
   it('a look stopped with no place says a look was stopped (an act keeps the act\'s words: onScreen.test.ts)', async () => {
@@ -328,7 +329,7 @@ describe('a look is named as a look, and lit rows never outlive the call that li
     const r = rig((log) => handPort(log, () => [LOOK_ROWS], 'hover'), { hover, glide: true, where: (ask) => (ask === 'first' && r.pointer.dispose(), FOUND) });
     const result = await settled(r.frames, r.port.call('viz.hover'));
     expect(result).toMatchObject({ ok: false, reason: 'NOT_LANDED', shown: { status: 'stopped' } });
-    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }], [null]]);
+    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }, 'agent'], [null, 'agent']]);
   });
 
   it('a look whose land answers a refusal (not only NOT_LANDED) turns its rows off, and the refusal is the answer', async () => {
@@ -341,7 +342,7 @@ describe('a look is named as a look, and lit rows never outlive the call that li
     } as unknown as Port;
     const r = rig(() => port, { hover });
     expect(await r.port.call('viz.hover')).toMatchObject({ ...refusal, shown: { status: 'shown' } });
-    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }], [null]]);
+    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }, 'agent'], [null, 'agent']]);
   });
 
   it('a call whose signal is already stopped lights nothing, and turns off what an earlier look lit', async () => {
@@ -354,7 +355,7 @@ describe('a look is named as a look, and lit rows never outlive the call that li
     stopped = true;
     expect(await r.port.call('viz.hover')).toMatchObject({ ok: false, reason: 'NOT_LANDED', shown: { status: 'stopped' } });
     // lit once by the first call, turned off by the second, never lit again
-    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }], [null]]);
+    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }, 'agent'], [null, 'agent']]);
     const fresh = vi.fn();
     const already = rig((log) => handPort(log, () => [LOOK_ROWS], 'hover'), { hover: fresh, signal: () => stop.signal });
     await already.port.call('viz.hover');
@@ -366,7 +367,7 @@ describe('a look is named as a look, and lit rows never outlive the call that li
     const thrown = new Error('host failed');
     const r = rig((log) => throwingPort(log, [LOOK_ROWS], thrown), { hover });
     await expect(r.port.call('viz.hover')).rejects.toBe(thrown);
-    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }], [null]]);
+    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }, 'agent'], [null, 'agent']]);
   });
 
   it('a `hover` option that throws is contained: the look is reported not shown, the call goes on as with no place, and the next end still asks it to turn off', async () => {
@@ -383,7 +384,7 @@ describe('a look is named as a look, and lit rows never outlive the call that li
     expect(asked(r.log)).toBe(1);
     shows = undefined;
     expect(await r.port.call('viz.hover')).toEqual({ ok: true });
-    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }], [null]]);
+    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }, 'agent'], [null, 'agent']]);
   });
 
   it('a `hover` option that throws, with `no-place` not among the statuses that land: nothing lands', async () => {
@@ -431,6 +432,30 @@ describe('real gesture tools, end to end', () => {
     const result = await r.port.call('viz.hover', { viewId: 'ids', field: 'id', value: 'd2' });
     expect(result).toMatchObject({ ok: true, field: 'id', value: 'd2' });
     expect(await r.port.call('viz.hover', { viewId: null })).toEqual({ ok: true, hover: null });
-    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }], [null]]);
+    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }, 'agent'], [null, 'agent']]);
+  });
+
+  it('a host that passes its dashboard hover\'s `set` itself: the agent\'s look lights rows, and the person\'s hover is neither read as the agent\'s nor wiped', async () => {
+    const store = createDashboardHover();
+    const session = buildDashboard({ ...DEF, encodings: [...(DEF.encodings ?? []), { viewId: 'ids', chartKind: 'bar', channels: ['x'], initial: { x: 'id' } }], actors: { ...DEF.actors, ids: { actor: 'user', label: 'Rows' } } }).createSession();
+    const inner = vizAsTools(session, { gestures: ['hover'], attention: attentionOf(store) });
+    const r = rig(() => inner, { hover: store.set });
+    const pointerOf = async (): Promise<unknown> => (await r.port.call('viz.whats_here', { of: [] }))['attention'];
+    // the person rests on a mark
+    store.set({ table: 'data', ids: ['d5', 'd8'] });
+    expect(await pointerOf()).toEqual({ hover: { table: 'data', rows: 2, ids: ['d5', 'd8'], more: 0 } });
+    // the agent looks at a row: the views are drawn under its rows, and the agent still reads the person's pointer
+    expect(await r.port.call('viz.hover', { viewId: 'ids', field: 'id', value: 'd2' })).toMatchObject({ ok: true, value: 'd2' });
+    expect(store.get()).toEqual({ table: 'data', ids: ['d2'] });
+    expect(store.of('agent')).toEqual({ table: 'data', ids: ['d2'] });
+    expect(await pointerOf()).toEqual({ hover: { table: 'data', rows: 2, ids: ['d5', 'd8'], more: 0 } });
+    // the agent's pointing ends: the person's hover shows again, never wiped
+    expect(await r.port.call('viz.hover', { viewId: null })).toEqual({ ok: true, hover: null });
+    expect(store.get()).toEqual({ table: 'data', ids: ['d5', 'd8'] });
+    // with nothing under the person's pointer the agent's own look is not handed back as the person's
+    store.set(null);
+    await r.port.call('viz.hover', { viewId: 'ids', field: 'id', value: 'd3' });
+    expect(store.get()).toEqual({ table: 'data', ids: ['d3'] });
+    expect(await pointerOf()).toEqual({ hover: null });
   });
 });

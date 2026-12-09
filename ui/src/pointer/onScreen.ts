@@ -45,8 +45,15 @@ export interface OnScreenOptions {
    * Light the rows a look points at on the host's other charts. Called for a look only when the tool call itself
    * named row ids (its field is the table's key), with those ids; with `null` when a later look names none, or the
    * pointing ends. Never called otherwise: a hover's answer counts rows, it does not list their ids.
+   *
+   * These rows are lit FOR THE AGENT, so every call says so in its second argument, `'agent'` (the session's word
+   * for that actor). A host that passes its dashboard hover's `set` itself (`createDashboardHover().set`) is right
+   * with no change: the store keeps the agent's lit rows apart from the person's own hover, and ending the one
+   * never ends the other. A host that wraps it must pass the actor on, `(state, actor) => hover.set(state, actor)`:
+   * a wrapper that drops it lights the rows in the person's voice, and an agent that reads where the person's
+   * pointer is (`VizToolsOptions.attention`) is then handed its own look back as the person's.
    */
-  readonly hover?: (state: { readonly table: string; readonly ids: readonly string[] } | null) => void;
+  readonly hover?: (state: { readonly table: string; readonly ids: readonly string[] } | null, actor: 'agent') => void;
 }
 
 /**
@@ -163,10 +170,10 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
 
   /** Whether the host's other charts are lit for a look's rows, so every later path that does not light them turns them off. */
   let lit = false;
-  /** Ask the host's `hover`, contained: `false` when it threw. */
+  /** Ask the host's `hover`, in the agent's voice (the rows are lit for its look), contained: `false` when it threw. */
   function hoverSafely(state: { readonly table: string; readonly ids: readonly string[] } | null): boolean {
     try {
-      options.hover?.(state);
+      options.hover?.(state, 'agent');
       return true;
     } catch {
       return false;

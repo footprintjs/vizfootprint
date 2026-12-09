@@ -9,6 +9,7 @@ import type { CompactAnalysisOptions } from './compactAnalysis.js';
 import type { SelectionHistoryTool } from './selectionChanges.js';
 import type { VizGestureTool } from './gestures/menu.js';
 import type { Meanings } from '../meaning/index.js';
+import type { VizAttentionReader } from './attention/read.js';
 
 /** One tool descriptor (shape-compatible with footprintjs `MCPToolDescription` / the MCP SDK `Tool`). */
 export interface VizTool {
@@ -235,4 +236,9 @@ export interface VizToolsOptions {
    * answers its `declared` meaning.
    */
   meanings?: Meanings;
+  /**
+   * Where the person's pointer is now, asked of the host at each `viz.whats_here` answer and carried on it as
+   * `attention`. A fact about the moment: nothing is filtered by it and nothing is recorded (`./attention/README.md`).
+   */
+  attention?: VizAttentionReader;
 }

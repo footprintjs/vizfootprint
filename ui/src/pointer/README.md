@@ -197,7 +197,7 @@ const port = onScreen(vizAsTools(session), {
   reveal: (viewId) => openTabOf(viewId), // optional, best effort: bring the view on screen first
   revealWithin: 5000,                    // optional: the longest a reveal is awaited, in ms (the default)
   signal: () => stop.signal,             // optional: the host's stop button aborts it
-  hover: (rows) => lightRows(rows),      // optional: { table, ids } for a look at a key value, null when it ends
+  hover: (rows, actor) => lightRows(rows, actor), // optional: { table, ids } for a look at a key value, null when it ends; actor is 'agent'
 });
 
 // hand the tools and the call to any agent loop
@@ -291,7 +291,17 @@ each cockpit cell's `CockpitChart.id` is the view id the session knows
 `open` lands both notes, the focus note is placed while the preset is still
 being shown, so its play may end `no-place` and land by the default `landOn`.
 
-**`hover(state)`**, when given, lights rows on the host's other charts. It is
+**`hover(state, actor)`**, when given, lights rows on the host's other charts.
+The rows are lit for the agent's look, so `actor` is always `'agent'` (the
+session's word for that actor). A host that passes its dashboard hover's `set`
+itself (`vizfootprint-ui` · `createDashboardHover().set`) is right with no
+change: that store holds one transient hover per actor, so the agent's lit
+rows never overwrite the hover of the person and ending them never wipes it.
+A host that wraps `set` must pass the actor on: `(state, actor) =>
+hover.set(state, actor)`. A wrapper that drops it lights the rows in the
+person's voice, and an agent that reads where the person's pointer is
+(`VizToolsOptions.attention`) is then handed its own look back as the
+person's. It is
 called with `{ table, ids }` for a look whose call named row ids (its field is
 the table's key), with `null` when a later look names none, a `hover` call
 ends the pointing, or the look's land did not answer ok (a stop, a takeover,

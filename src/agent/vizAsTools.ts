@@ -57,6 +57,7 @@ import { gestureRoute } from './gestures/route.js';
 import { declaredActs } from './declaredActs/table.js';
 import { MEANINGS_PART } from './surfaceParts.js';
 import { withDeclared } from './declaredActs/answer.js';
+import { attentionOn } from './attention/answer.js';
 export type { VizAnalysisResult, VizDispatchOk, VizDispatchRefusal, VizDispatchResult, VizProposeChartResult, VizServedAnalysisResult, VizServedDispatchResult } from './toolCall/results.js';
 export { vizToolDescriptors, vizToolNames } from './toolMenu/catalog.js';
 export type { VizDescriptorOptions } from './toolMenu/catalog.js';
@@ -87,6 +88,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   const { names, served: staticTools } = catalog({
     namespace: ns, names: opts?.names, chartKinds: opts?.chartKinds,
     selectionHistory: Boolean(opts?.selectionHistory), gestures: opts?.gestures, meanings: acts !== undefined,
+    attention: opts?.attention !== undefined,
   });
   const historyDoor = opts?.selectionHistory && selectionHistoryDoor(session, source, names.encode(ns + '.selection_changes'), opts.selectionHistory);
   const history = historyDoor && historyDoor.tool;
@@ -190,17 +192,22 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   const gesture = gestureRoute(session, source, opts?.gestures);
 
   const overviewMaxBytes = opts?.overviewMaxBytes;
+  // where the person's pointer is now: asked of the host after each overview answer is made, so no base a `since` is
+  // made from holds it; with no reader the overview readers below are used as they are
+  const attend = opts?.attention === undefined ? undefined : attentionOn(session, opts.attention, overviewMaxBytes);
+  const attended = <Ask,>(read: (ask: Ask) => Promise<Record<string, unknown>>): typeof read =>
+    attend === undefined ? read : async (ask) => attend(await read(ask));
   const pathPaging = opts?.pathEventPaging && openPathEventPager(session, opts.readPosition, overviewMaxBytes, selectionActors, names.encode(ns + '.whats_here'), acts);
   const servedTools = pathPaging ? staticTools.map(tool =>
     tool.name === names.encode(ns + '.paths') ? pathEventDescriptor(tool) : tool) : staticTools;
   const admitArguments = argumentAdmission(servedTools);
   // A port has one overview reader. With a byte budget it reads its grant before it judges the request.
   const budgeted = overviewMaxBytes === undefined ? undefined : {
-    overview: pathPaging ? pathPaging.overview
-      : overviewReader(session, selectionActors, opts?.readPosition, overviewMaxBytes, opts?.pathEventOrigins, acts),
+    overview: attended(pathPaging ? pathPaging.overview
+      : overviewReader(session, selectionActors, opts?.readPosition, overviewMaxBytes, opts?.pathEventOrigins, acts)),
   };
   const ordinaryOverview = budgeted ? undefined
-    : overviewReader(session, selectionActors, opts?.readPosition, undefined, opts?.pathEventOrigins, acts);
+    : attended(overviewReader(session, selectionActors, opts?.readPosition, undefined, opts?.pathEventOrigins, acts));
 
   function callWhatsHere(args: Record<string, unknown>) {
     const asked = readLensArgs(args, addedParts);
