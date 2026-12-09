@@ -1060,16 +1060,30 @@ if (prepared.status === 'ready') {
 }
 ```
 
-What `prepare` read is fixed at `prepare`. It takes one private copy of the
-arguments and the context, from their own data (`heldCopy.ts`: plain objects,
-arrays and dates are copied; a function, a symbol, a class instance or a `Map`
-is passed on as it is). The `act` handed out is a deeply frozen copy, and the
-prepared call is frozen too; `land` hands the session its own act built from the
-same copy. So nothing done to the arguments, the context or the `act` after
-`prepare` changes what lands. Four reads are the exception, by their own laws:
-the selection history, the budgeted `whats_here`, an acts page and a path-event
-page read no argument before their grant, so they read the arguments at the
-land, as they always did.
+What `prepare` read is fixed at `prepare`, on every route. The selection
+history parses its request there, with its own parser; every other route,
+the budgeted `whats_here`, acts pages and path-event pages included, reads one
+copy of the arguments and the context taken there (`heldCopy.ts`). The copy
+never shares a container with the caller: every plain object and array in it is
+new, and a date is a new date; a function, a symbol, a class instance or a
+`Map` is held as it is, and so is a container whose trap throws, for the
+session to judge at the land as before. A getter stays a getter (a reader that
+refuses one still refuses it without running it) and runs at most once, at its
+first read, its answer kept. The `act` handed out is a deeply frozen copy, and
+the prepared call is frozen too; `land` hands the session its own act built
+from the same copy. So nothing done to the arguments, the context or the `act`
+after `prepare` changes what lands. Because the copy is taken when the call is
+read, before any grant is asked, the grant-first reads still judge the
+arguments only after the grant, and read the caller's object the same way with
+or without one.
+
+Two exotic inputs read differently from a reader that reaches them directly.
+A context or arguments given as a Proxy that answers only `get` (no `ownKeys`
+or descriptor trap) are read as the data it holds, which is none: for a
+context the call answers `PAYLOAD_INVALID` (for arguments, argument admission
+always read them that way). A Proxy nested in the arguments whose `get`
+throws or lies is read as its target's data, so the act lands where the
+session reached with that Proxy would throw.
 
 `call` is `prepare`, then `land` (or the refusal), with no wait between them,
 so an act reaches the session within `call`, and `call` answers every input as
@@ -1179,7 +1193,7 @@ each read by name (`toolCall/ownVerb.ts`).
 | The `propose_chart` route | `toolCall/proposeChart.ts` | `proposeChartCall`, holding `callProposeChart` |
 | Public result types | `toolCall/results.ts` | `VizDispatchOk`, `VizDispatchRefusal`, `VizDispatchResult`, `VizAnalysisResult`, `VizServedAnalysisResult`, `VizServedDispatchResult`, `VizProposeChartResult` |
 | Prepare, then land | `prepared.ts` | `refusedCall`, `readyCall`, `landPrepared` |
-| What prepare read, held | `heldCopy.ts` | `heldCopy`: a copy of a call's containers from their own data, frozen on request; never throws |
+| What prepare read, held | `heldCopy.ts` | `heldCopy`: a copy of a call's containers, every one new, read once from their own data, a getter kept and run at most once, frozen on request; never throws |
 | Identity admission, the budgeted `whats_here`, routing | `vizAsTools.ts` | `vizAsTools`, holding `dispatchAct`, `landDispatch`, `preparedDispatch`, `callWhatsHere`, `budgetedWhatsHere`, `prepareNow` and `admittedThen`; the re-exports |
 
 `toolMenu/README.md`, `toolCall/README.md` and `toolArguments/README.md` say

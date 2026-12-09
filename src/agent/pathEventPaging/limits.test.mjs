@@ -134,7 +134,9 @@ it('rejects malformed and foreign positions before accessing the native prefix',
     [new Proxy({}, { getOwnPropertyDescriptor: getter }), { why: 'action' }],
   ];
   for (const [args, cause] of malformed) expect(await f.port.call('viz.paths', args)).toStrictEqual(because(unavailable, cause));
-  expect(getter).toHaveBeenCalledTimes(1);
+  // no getter runs: an accessor is refused as one, and the Proxy lists no key, so the port's held copy of it
+  // (taken when the call is read) never asks its descriptor trap; it is refused as `action`, as before
+  expect(getter).not.toHaveBeenCalled();
   expect(await page(g.port, token)).toStrictEqual(notHeld);
   expect(counters.snapshot()).toEqual(work(0));
   expect((await f.port.call('viz.paths', { action: 'events', after: token })).events).toHaveLength(5);

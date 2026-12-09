@@ -57,7 +57,10 @@ answered every refusal with one bare code, so a caller could not tell a
 misspelt part from a budget the host set too low.
 
 **Authority first, and an authority refusal stays bare.** Each route reads
-the grant before it judges the arguments. A caller with no grant gets
+the grant before it judges the arguments. (The port copies what a call sent
+once, when it reads the call, before any grant is asked, so a later change to
+the caller's object changes nothing; the route judges that copy. So the
+caller's object is read the same way with or without a grant.) A caller with no grant gets
 `{ ok: false, reason }` and nothing else, the same bytes whatever arguments it
 sent, so it does not learn whether its arguments were well formed (one
 exception, a call context, on `viz.paths` and on `viz.whats_here` with `of`

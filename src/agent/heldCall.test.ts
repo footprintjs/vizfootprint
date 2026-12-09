@@ -3,8 +3,8 @@
  *
  *  P1 against an independent oracle: two sessions from one fixture. One is driven through `port.call`, the other
  *     straight through `session.dispatch` with the act built by hand. Over a generated set of calls (values a
- *     session holds, and values it refuses: a function, a symbol, nested arrays, dates, objects), the answers and
- *     the logs are equal.
+ *     session holds, and values it refuses: a function, a symbol, nested arrays, dates, objects, a getter on an
+ *     object property and on an array element), the answers and the logs are equal.
  *  P4 held: arguments, context and the handed-out act edited between prepare and land change nothing the session
  *     receives (generated), and the reviewer's two cases stay pinned with their exact inputs.
  */
@@ -46,6 +46,15 @@ function valueOf(random: () => number, depth = 0): unknown {
     () => new Date(Date.UTC(2026, 0, 1 + Math.floor(random() * 30))),
     () => Array.from({ length: Math.floor(random() * 3) }, () => (depth < 2 ? valueOf(random, depth + 1) : 1)),
     () => ({ nested: depth < 2 ? valueOf(random, depth + 1) : 'deep' }),
+    // a getter, on an object property and on an array element: each answers what it holds, as data would
+    () => {
+      const held = depth < 2 ? valueOf(random, depth + 1) : 'deep';
+      return { get nested() { return held; } };
+    },
+    () => {
+      const held = depth < 2 ? valueOf(random, depth + 1) : 'deep';
+      return Object.defineProperty(['first', 'second'], 1, { get: () => held, enumerable: true });
+    },
   ];
   return kinds[Math.floor(random() * kinds.length)]!();
 }
@@ -111,6 +120,21 @@ describe('P4 — what prepare read is held', () => {
     expect(session.commits('anywhere')).toMatchObject([{ value: { values: ['Casual'] } }]);
   });
 
+  it('the reviewer\'s case: `values` with a getter at index 1, then `values[0] = \'Party\'`: the act and the session keep `Casual`', async () => {
+    const session = fresh();
+    const values: unknown[] = ['Casual', 'Work'];
+    Object.defineProperty(values, 1, { get: () => 'Work', enumerable: true });
+    const prepared = await vizAsTools(session).prepare('viz.dispatch', { verb: 'select', viewId: 'scatter', field: 'category', values });
+    values[0] = 'Party';
+    if (prepared.status !== 'ready') throw new Error('expected a ready call');
+    const held = (prepared.act as unknown as { values: unknown[] }).values;
+    expect(held).not.toBe(values);
+    expect(Object.isFrozen(held)).toBe(true);
+    expect([...held]).toEqual(['Casual', 'Work']);
+    await prepared.land();
+    expect(session.commits('anywhere')).toMatchObject([{ value: { values: ['Casual', 'Work'] } }]);
+  });
+
   it('the reviewer\'s case: `value: () => 1` answers the guard-failed gap `call` answered, never a DataCloneError', async () => {
     const asPrepared = fresh();
     const asCalled = fresh();
@@ -162,5 +186,34 @@ describe('P4 — what prepare read is held', () => {
       expect(text(result)).toBe(text(expected));
       expect(logOf(session)).toBe(logOf(plain));
     }
+  });
+});
+
+describe('two exotic inputs the held copy reads differently from a reader that reaches them directly', () => {
+  it('a context given as a Proxy that answers only `get` is read as empty: the call answers PAYLOAD_INVALID', async () => {
+    const context = new Proxy({}, { get: (_target, key) => (key === 'toolCallId' ? 'call-1' : undefined) }) as VizToolCallContext;
+    const result = await vizAsTools(fresh()).call('viz.dispatch', { verb: 'annotate', target: 'scatter', note: 'n' }, context);
+    expect(result).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });
+  });
+
+  it('arguments given as such a Proxy are read as empty too, as argument admission always read them', async () => {
+    const args = new Proxy({}, { get: (_target, key) => (key === 'verb' ? 'annotate' : undefined) });
+    const result = await vizAsTools(fresh()).call('viz.dispatch', args);
+    expect(result).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID', detail: expect.stringContaining('verb must be one of') });
+  });
+
+  it('a Proxy nested in the arguments lands as its target\'s data, where the session reached directly throws', async () => {
+    // a Proxy whose `get` throws for an element: the copy reads its elements from their descriptors, as data
+    const nested = () => new Proxy(['Casual'], {
+      get: (target, key, receiver) => {
+        if (key === 'length' || typeof key === 'symbol') return Reflect.get(target, key, receiver);
+        throw new Error('the caller\'s trap ran');
+      },
+    });
+    const viaPort = await vizAsTools(fresh()).call('viz.dispatch', { verb: 'select', viewId: 'scatter', field: 'category', values: nested() });
+    expect(viaPort).toMatchObject({ ok: true, commit: { value: { values: ['Casual'] } } });
+    const direct = fresh();
+    const action = { verb: 'select', viewId: 'scatter', field: 'category', values: nested(), cause: { requestedBy: 'agent', computedBy: 'agent' } } as DispatchAction;
+    await expect(Promise.resolve().then(() => direct.dispatch(action, { as: 'agent' }))).rejects.toThrow('the caller\'s trap ran');
   });
 });

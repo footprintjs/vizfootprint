@@ -30,7 +30,7 @@ import { orderedActsPart } from './orderedActs.js';
 import type { VizPortRefusal, VizPrepare, VizPrepared, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
 import { heldCopy } from './heldCopy.js';
 import { landPrepared, readyCall, refusedCall } from './prepared.js';
-import { selectionHistoryTool, type SelectionHistoryTool } from './selectionChanges.js';
+import { selectionHistoryDoor, type SelectionHistoryTool } from './selectionChanges.js';
 export type { VizPortRefusal, VizPrepare, VizPrepared, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
 import type { InteractionSession } from '../session/index.js';
 import type { DispatchAction } from '../session/index.js';
@@ -79,7 +79,8 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     namespace: ns, names: opts?.names, chartKinds: opts?.chartKinds,
     selectionHistory: Boolean(opts?.selectionHistory),
   });
-  const history = opts?.selectionHistory && selectionHistoryTool(session, source, names.encode(ns + '.selection_changes'), opts.selectionHistory);
+  const historyDoor = opts?.selectionHistory && selectionHistoryDoor(session, source, names.encode(ns + '.selection_changes'), opts.selectionHistory);
+  const history = historyDoor && historyDoor.tool;
 
   const buildAction = actionBuilder(source);
 
@@ -157,14 +158,19 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   /**
    * Read a call; land nothing, and record nothing. Everything a call does is in the `land` it returns; a refusal
    * that files a gap (a malformed execution identity) is `ready`, and its land files the gap and answers the
-   * refusal. What is read is held: the context and the arguments are copied from their own data (`heldCopy`)
-   * before they are read, so a later change to them changes nothing that lands. Four reads are the exception, by
-   * their own laws: the selection history, the budgeted `whats_here`, an acts page and a path-event page read no
-   * argument before their grant, so they read the caller's arguments at the land, as they always did.
+   * refusal. What is read is held, on every route, so a later change to the arguments or the context changes
+   * nothing that lands: the selection history parses its request here; every other route reads one copy of the
+   * arguments and the context taken here (`heldCopy`), the page checks and the grant-first reads included.
    */
   function prepareNow(name: string, sentArgs?: unknown, sentContext?: VizToolCallContext): VizPrepared {
-    // the scalar selection history reads its own arguments and context, and moves its marker, when it lands
-    if (history && history.name === name) return readyCall('selection_changes', () => JSON.parse(history.read(sentArgs, sentContext)) as VizToolResult);
+    // the scalar selection history reads its arguments and context here, with its own parser, and holds the request;
+    // it reads its grant and moves its marker when it lands
+    if (historyDoor && historyDoor.tool.name === name) {
+      const answer = historyDoor.prepare(sentArgs, sentContext);
+      return readyCall('selection_changes', () => JSON.parse(answer()) as VizToolResult);
+    }
+    const heldArgs = heldCopy(sentArgs);
+    const context = heldCopy(sentContext);
     // Project ONLY native execution identity; model args cannot stamp it and
     // a richer runtime context cannot smuggle fields onto the saved record.
     const route = names.decode(name)?.slice(ns.length + 1);
@@ -173,24 +179,21 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     });
     if (budgeted && route === 'whats_here') {
       // a read: the reader reads its grant before it says anything, refusals included, so all of it is the land
-      return readyCall(route, () => budgetedWhatsHere(budgeted.overview, sentArgs, sentContext, rejectIdentity));
+      return readyCall(route, () => budgetedWhatsHere(budgeted.overview, heldArgs, context, rejectIdentity));
     }
-    // what is read is held: a later change to the caller's arguments or context changes nothing that lands
-    const context = heldCopy(sentContext);
     const identity = parseAgentCall(context, { optional: true, hostContext: true });
     // the refusal files a gap, so it is the land's to file: prepare records nothing
     if (!identity.ok) return readyCall(route ?? name, () => rejectIdentity(identity.detail));
     const agentCall = identity.identity;
     // An acts page and a path-event page refuse in their own fixed words, as before; each is a read, so it is the land
-    // (their page checks read the caller's own arguments at the land, before the grant, never earlier)
-    const sent = (sentArgs ?? {}) as Record<string, unknown>;
+    const sent = (heldArgs ?? {}) as Record<string, unknown>;
     if (route === 'whats_here' && opts?.acts) {
-      return readyCall(route, () => orderedActsPart(session, opts.acts, sent, sentContext) ?? admittedThen(name, sentArgs, callWhatsHere));
+      return readyCall(route, () => orderedActsPart(session, opts.acts, sent, context) ?? admittedThen(name, heldArgs, callWhatsHere));
     }
     if (route === 'paths' && pathPaging) {
-      return readyCall(route, () => pathPaging.pageIfRequested(sent) ?? admittedThen(name, sentArgs, (args) => callPaths(session, source, args, agentCall, context?.correlationId)));
+      return readyCall(route, () => pathPaging.pageIfRequested(sent) ?? admittedThen(name, heldArgs, (args) => callPaths(session, source, args, agentCall, context?.correlationId)));
     }
-    const admitted = admitArguments(name, heldCopy(sentArgs));
+    const admitted = admitArguments(name, heldArgs);
     if ('refusal' in admitted) return refusedCall(admitted.refusal);
     const args = admitted.args;
     const correlationId = context?.correlationId;

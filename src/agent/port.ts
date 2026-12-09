@@ -82,8 +82,7 @@ export interface VizPrepare {
    * Read a call; land nothing. A refusal that records nothing comes back
    * `refused`; anything else is `ready`, and its `land` does all the call does.
    * What was read is held here: a later change to `args`, to `context` or to the
-   * handed-out `act` changes nothing that lands (four reads that read no argument
-   * before their grant read them at the land: see the agent README).
+   * handed-out `act` changes nothing that lands, on every route.
    */
   prepare(name: string, args?: unknown, context?: VizToolCallContext): Promise<VizPrepared>;
 }
