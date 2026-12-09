@@ -37,7 +37,7 @@ import { voiceOf } from '../links/index.js';
 import type { Actor, Cause } from '../cause/index.js';
 import { validateCause } from '../cause/index.js';
 import { CauseSelectionSession, parseCommitLog } from '../log/index.js';
-import type { AgentCallIdentity, CommitInput, CommitRecord } from '../log/index.js';
+import type { AgentCallIdentity, CommitInput, CommitRecord, StatedApproval } from '../log/index.js';
 import { parseAgentCall } from '../log/agentCall.js';
 // The record → re-landing input translation, one owner for both replays (the
 // L1 `replayLog` and this session's own `replay`). Not on the `/log` barrel:
@@ -426,7 +426,7 @@ export interface InteractionSession {
    * adapter) is reported as a skip with the thrown message and files a gap —
    * the run continues, and the caller always gets its report.
    */
-  adoptPath(name: string, opts?: { as?: Actor; agentCall?: AgentCallIdentity; correlationId?: string }): Promise<AdoptPathResult>;
+  adoptPath(name: string, opts?: { as?: Actor; agentCall?: AgentCallIdentity; correlationId?: string; approval?: StatedApproval }): Promise<AdoptPathResult>;
 
   /** Register a view adapter under a declared view identity (R3). */
   mountView(viewId: string, adapter: ViewAdapter): { ok: true } | { ok: false; gap: RefusalGap };
@@ -450,7 +450,7 @@ export interface InteractionSession {
    * back and repairs. A rejected proposal never registers a hypothesis and so
    * never advances the FDR wealth ("alpha spent only on real claims").
    */
-  proposeChart(input: ProposeChartInput, opts?: { as?: Actor; agentCall?: AgentCallIdentity }): Promise<ProposeChartResult>;
+  proposeChart(input: ProposeChartInput, opts?: { as?: Actor; agentCall?: AgentCallIdentity; approval?: StatedApproval }): Promise<ProposeChartResult>;
 
   /** The agent-authored charts registered this session (with their gated specs) — the host's render source. */
   charts(): readonly ChartView[];
@@ -1706,6 +1706,13 @@ class InteractionSessionImpl implements InteractionSession {
 
   // ── the trail lifecycle (TL-1: refs move, commits are forever) ─────────────
 
+  /** An approval names a position the session no longer stands at: the one refusal of a moved position (`stale-offer`), for a door that is not `dispatch`. */
+  private refusedElsewhere(op: GapOp, asOf: string, target: string, actor: Actor | undefined): { ok: false; gap: GapRow } {
+    const gap = this.gapLedger.file('stale-offer', op, this.movedSince(asOf), target);
+    this.noteRefused(actor, gap);
+    return { ok: false, gap };
+  }
+
   /** File a lifecycle rejection as a typed gap (R14) — never a silent no-op. */
   private lifecycleGap(op: GapOp, detail: string, target: string, actor?: Actor): { ok: false; gap: GapRow } {
     const gap = this.gapLedger.file('guard-failed', op, detail, target);
@@ -1754,10 +1761,19 @@ class InteractionSessionImpl implements InteractionSession {
     return { ok: true, path: target.name, at, kept: res.kept, keptTip: res.from, steps };
   }
 
-  async adoptPath(name: string, opts: { as?: Actor; agentCall?: AgentCallIdentity; correlationId?: string } = {}): Promise<AdoptPathResult> {
+  async adoptPath(name: string, opts: { as?: Actor; agentCall?: AgentCallIdentity; correlationId?: string; approval?: StatedApproval } = {}): Promise<AdoptPathResult> {
     const identity = parseAgentCall(opts.agentCall, { optional: true });
     if (!identity.ok) return this.lifecycleGap('adoptPath', identity.detail, name, opts.as ?? this.defaultActor);
-    opts = { ...opts, agentCall: identity.identity };
+    // who approved the adopt, as the host states it beside it (`./approvedAct.ts`): recorded on every commit the adopt
+    // lands. The approval of an adopted step's ORIGINAL stays on the original; this one is of the adopt itself.
+    const stated = readApproved(opts.approval);
+    if (!stated.ok) return this.lifecycleGap('adoptPath', stated.detail, name, opts.as ?? this.defaultActor);
+    const approved = stated.approved;
+    // a position the approver was shown: the adopt starts only there, and each step lands only where the adopt's
+    // own last step left the session (the act door judges each, at its door and again at its commit)
+    let expected = approved?.asOf;
+    if (expected !== undefined && expected !== this.offerStamp()) return this.refusedElsewhere('adoptPath', expected, name, opts.as ?? this.defaultActor);
+    opts = { as: opts.as, agentCall: identity.identity, correlationId: opts.correlationId };
     const sourceTip = this.refs.tipOf(name); // archived paths answer too — adopting from one is fair
     if (sourceTip === undefined) return this.lifecycleGap('adoptPath', `no path named "${name}"`, name, opts.as ?? this.defaultActor);
     if (name === this.refs.currentBranch()) {
@@ -1770,7 +1786,12 @@ class InteractionSessionImpl implements InteractionSession {
     const originTip = this._cursor;
 
     const report: AdoptStep[] = [];
+    let movedUnder: string | undefined;
     for (const step of steps) {
+      if (movedUnder !== undefined) {
+        report.push({ commitId: step.id, applied: false, conflicts: [], skippedReason: movedUnder });
+        continue;
+      }
       if (step.viewId.startsWith(CHART_VIEW_PREFIX)) {
         // RP-3: a chart registration is a proposal, not a state change — it has
         // to pass its own governed pipeline here, so replaying its commit would
@@ -1802,7 +1823,10 @@ class InteractionSessionImpl implements InteractionSession {
       // step and an `effect-failed` gap — which is what actually happened.
       let landed: BringOverResult;
       try {
-        landed = await this.#executePlan(plan, { replayedFrom: step.id }, 'adoptPath', opts.as, opts);
+        landed = await this.#executePlan(plan, { replayedFrom: step.id }, 'adoptPath', opts.as, {
+          ...opts,
+          ...(approved !== undefined ? { approval: { ...approved.approval, ...(expected !== undefined ? { asOf: expected } : {}) } } : {}),
+        });
       } catch (error) {
         const detail = `replaying this step threw: ${messageOf(error)}`; // ONE spelling of "what did it say" — see messageOf
         this.gapLedger.file('guard-failed', 'adoptPath', detail, step.id);
@@ -1811,8 +1835,12 @@ class InteractionSessionImpl implements InteractionSession {
       }
       if (!landed.ok) {
         report.push({ commitId: step.id, applied: false, conflicts: plan.conflicts, skippedReason: landed.gap.detail });
+        // the session moved under an approved adopt: the approver was not shown this position, so nothing more is sent
+        if (expected !== undefined && landed.gap.code === 'stale-offer' && expected !== this.offerStamp()) movedUnder = landed.gap.detail;
         continue;
       }
+      // the next step of an approved adopt lands only where this one left the session
+      if (expected !== undefined && landed.commit) expected = offerStampOf(landed.commit.id);
       report.push({
         commitId: step.id,
         applied: true,
@@ -1969,7 +1997,7 @@ class InteractionSessionImpl implements InteractionSession {
     bookmark: { replayedFrom?: string; revertOf?: string },
     op: 'bringOver' | 'undo' | 'adoptPath',
     as: Actor | undefined,
-    attribution?: { readonly agentCall?: AgentCallIdentity; readonly correlationId?: string },
+    attribution?: { readonly agentCall?: AgentCallIdentity; readonly correlationId?: string; readonly approval?: StatedApproval },
     nativeUndo?: ReturnType<typeof undoRows>,
   ): Promise<BringOverResult> {
     const actor = as ?? this.defaultActor;
@@ -1993,7 +2021,11 @@ class InteractionSessionImpl implements InteractionSession {
       stamped = { ...action, asOf: this.offerStamp() };
     }
     const correlated = attribution?.correlationId === undefined ? stamped : { ...stamped, correlationId: attribution.correlationId };
-    const invoke = () => this.dispatch(correlated, { as: actor, ...(attribution?.agentCall !== undefined ? { agentCall: attribution.agentCall } : {}) });
+    const invoke = () => this.dispatch(correlated, {
+      as: actor,
+      ...(attribution?.agentCall !== undefined ? { agentCall: attribution.agentCall } : {}),
+      ...(attribution?.approval !== undefined ? { approval: attribution.approval } : {}),
+    });
     const result = await dispatchNativeUndo(this, nativeUndo, correlated, nativeUndo ? this.refs.currentBranch() : null, this._cursor, actor, invoke);
     if (!result.ok) return { ok: false, gap: result.rejection };
     // An analyze recipe's record rides inside the AnalysisCommit (absent only
@@ -6379,11 +6411,21 @@ class InteractionSessionImpl implements InteractionSession {
     return [...this._charts.values()];
   }
 
-  async proposeChart(input: ProposeChartInput, opts: { as?: Actor; agentCall?: AgentCallIdentity } = {}): Promise<ProposeChartResult> {
+  async proposeChart(input: ProposeChartInput, opts: { as?: Actor; agentCall?: AgentCallIdentity; approval?: StatedApproval } = {}): Promise<ProposeChartResult> {
     return this.withPublication('proposeChart', async (publication) => {
       const identity = parseAgentCall(opts.agentCall, { optional: true });
       if (!identity.ok) return { ok: false, gap: this.gapLedger.file('guard-failed', 'proposeChart', identity.detail, input.id) };
       const agentCall = identity.identity;
+      // who approved the proposal, as the host states it beside it (`./approvedAct.ts`): on both commits it lands
+      const stated = readApproved(opts.approval);
+      if (!stated.ok) return { ok: false, gap: this.gapLedger.file('guard-failed', 'proposeChart', stated.detail, input.id) };
+      const approved = stated.approved;
+      // a position the approver was shown: judged here and again below, with nothing awaited before the two commits
+      const elsewhere = (): ProposeChartResult | undefined => approved?.asOf === undefined || approved.asOf === this.offerStamp()
+        ? undefined
+        : { ok: false, gap: this.gapLedger.file('stale-offer', 'proposeChart', this.movedSince(approved.asOf), input.id) };
+      const movedAtDoor = elsewhere();
+      if (movedAtDoor !== undefined) return movedAtDoor;
       const { id, spec, correlationId } = input;
       const as = opts.as;
       const file = (code: GapCode, detail: string, target?: string): ProposeChartResult => ({
@@ -6455,6 +6497,9 @@ class InteractionSessionImpl implements InteractionSession {
       } catch (error) {
         return file('chart-invalid-spec', `the chart spec cannot be written to the trace — it must be plain JSON: ${messageOf(error)}`, id);
       }
+      // the columns were read from the engine above, so another act may have landed meanwhile
+      const movedSinceDoor = elsewhere();
+      if (movedSinceDoor !== undefined) return movedSinceDoor;
 
       // (a) the ledgered hypothesis — an UNTESTED visual claim entered at p = 1.0:
       //     it COSTS multiplicity budget (an agent cannot fish charts for free) but
@@ -6465,6 +6510,7 @@ class InteractionSessionImpl implements InteractionSession {
       this._ledger.push(deepFreeze(fdrStep)); // an audit row is finished when it lands (see the other push site)
       const { record: hypothesisCommit } = publication.commit({
         ...(agentCall !== undefined ? { agentCall } : {}),
+        ...approvalOf(approved),
         id: this.nextId(),
         parent: this._cursor, // R8 branch-on-act: proposing from a past cursor branches first
         ...(correlationId !== undefined ? { correlationId } : {}),
@@ -6487,6 +6533,7 @@ class InteractionSessionImpl implements InteractionSession {
       //     the judge phase — nothing between the two commits may throw.
       const { record: specCommit } = publication.commit({
         ...(agentCall !== undefined ? { agentCall } : {}),
+        ...approvalOf(approved),
         id: this.nextId(),
         parent: this._cursor,
         ...(correlationId !== undefined ? { correlationId } : {}),

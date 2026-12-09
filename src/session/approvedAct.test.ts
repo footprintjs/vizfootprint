@@ -19,7 +19,7 @@ import { buildDashboard, layerAddress, type DashboardDef } from '../def/index.js
 import { makeNetworkDef, NETWORK_RELATIONS } from '../def/network.fixture.js';
 import { serializeLog } from '../log/index.js';
 import { makeDashboardDef } from './dashboard.fixture.js';
-import { actTarget, approvalOf, commitFree, cutReason, declineAct, declinedDetail, readApproved, readDecline, DECLINE_REASON_MAX_CHARACTERS, NO_COMMIT_TO_APPROVE, type DeclineOwner } from './approvedAct.js';
+import { actTarget, approvalOf, commitFree, cutReason, declineAct, declinedCall, declinedDetail, readApproved, readDecline, DECLINE_REASON_MAX_CHARACTERS, NO_COMMIT_TO_APPROVE, type DeclineOwner } from './approvedAct.js';
 import { openOrderedHistory, restoreOrderedHistory, type DispatchAction, type InteractionSession } from './index.js';
 
 const cause: Cause = { requestedBy: 'agent', computedBy: 'agent' };
@@ -104,6 +104,13 @@ describe('the reader of a decline', () => {
     ['a trap that throws', new Proxy({}, { ownKeys: () => { throw new Error('ran'); } }), 'decline could not be read as plain data'],
   ])('%s is a sentence, never a throw', (_name, raw, detail) => {
     expect(readDecline(raw)).toEqual({ ok: false, detail });
+  });
+
+  it('says what was declined when it was not one act: the tool and its steps, before the reason', () => {
+    expect(declinedCall('clear_all', 2)).toBe('clear_all, 2 steps');
+    expect(declinedCall('open', 1)).toBe('open, 1 step');
+    expect(declinedDetail({ by: 'user', what: 'clear_all, 2 steps' })).toBe('declined by user — clear_all, 2 steps');
+    expect(declinedDetail({ by: 'user', approver: 'reviewer-7', what: 'clear_all, 2 steps', reason: 'not now' })).toBe('declined by user ("reviewer-7") — clear_all, 2 steps: "not now"');
   });
 
   it('says who declined once, the label and the reason each quoted', () => {
@@ -433,6 +440,167 @@ describe('a rebuild keeps the approval; a new act that replays an old one carrie
     const replayed = s.log.records.at(-1)!;
     expect(replayed.cause.replayedFrom).toBe(approved);
     expect(replayed).not.toHaveProperty('approval');
+  });
+});
+
+/** A side path of two steps, and the session back on `main`: an adopt of `side` replays both. */
+async function twoStepsAside(s: InteractionSession): Promise<void> {
+  const first = await s.dispatch(pick(), { as: 'user' });
+  expect(s.newPathAt((first as { commit: { id: string } }).commit.id, 'side').ok).toBe(true);
+  await s.dispatch({ verb: 'reencode', viewId: 'scatter', channel: 'color', field: 'category', cause }, { as: 'user' });
+  await s.dispatch({ verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 100], cause }, { as: 'user' });
+  expect(s.switchPath('main').ok).toBe(true);
+}
+
+/** Land one act of a person right after the session's next landed act, before whoever asked for that act goes on. */
+function personActsAfterNextAct(s: InteractionSession): void {
+  const real = s.dispatch.bind(s);
+  let armed = true;
+  (s as { dispatch: InteractionSession['dispatch'] }).dispatch = async (action, options) => {
+    const answer = await real(action, options);
+    if (armed && answer.ok) {
+      armed = false;
+      await real(pick('Party'), { as: 'user' });
+    }
+    return answer;
+  };
+}
+
+describe('an approval beside an adopted path', () => {
+  it('is recorded on every commit the adopt lands, and the originals keep what was stated of them', async () => {
+    const s = dresses();
+    await twoStepsAside(s);
+    const before = s.log.records.length;
+    const adopted = await s.adoptPath('side', { as: 'agent', agentCall: { toolCallId: 'call-3' }, approval: { ...yes, asOf: s.offerStamp() } });
+    expect(adopted).toMatchObject({ ok: true, applied: 2, skipped: 0 });
+    const landed = s.log.records.slice(before);
+    expect(landed).toHaveLength(2);
+    expect(landed.map((r) => r.approval)).toEqual([yes, yes]);
+    expect(landed.map((r) => r.agentCall)).toEqual([{ toolCallId: 'call-3' }, { toolCallId: 'call-3' }]);
+    for (const original of s.log.records.slice(0, before)) expect(original).not.toHaveProperty('approval');
+    expect(serializeLog(s.log.records)).not.toContain('asOf');
+  });
+
+  it('with an approval that names no position, every step lands with it', async () => {
+    const s = dresses();
+    await twoStepsAside(s);
+    expect(await s.adoptPath('side', { approval: { by: 'system' } })).toMatchObject({ ok: true, applied: 2 });
+    expect(s.log.records.slice(-2).map((r) => r.approval)).toEqual([{ by: 'system' }, { by: 'system' }]);
+  });
+
+  it('an approval that cannot be read: a refusal value, and nothing lands', async () => {
+    const s = dresses();
+    await twoStepsAside(s);
+    const before = standing(s);
+    expect(await s.adoptPath('side', { as: 'agent', approval: { by: 'nobody' } as never })).toMatchObject({ ok: false, gap: { code: 'guard-failed', op: 'adoptPath', target: 'side', detail: 'approval.by must be one of user|agent|system' } });
+    expect(standing(s)).toEqual(before);
+  });
+
+  it('the session stands elsewhere than the approver was shown: refused whole at the door, in the words of a moved position', async () => {
+    const history = openOrderedHistory(dresses(), identity);
+    const s = history.session;
+    await twoStepsAside(s);
+    const shown = s.offerStamp();
+    await s.dispatch(pick('Work'), { as: 'user' });
+    const [before, acts] = [standing(s), history.length];
+    const answer = await s.adoptPath('side', { as: 'agent', approval: { ...yes, asOf: shown } });
+    expect(answer).toMatchObject({ ok: false, gap: { code: 'stale-offer', op: 'adoptPath', target: 'side', detail: `asOf ${shown} is stale — the position moved since whats_here answered; the current position is ${s.offerStamp()}` } });
+    expect(standing(s)).toEqual(before);
+    // the refusal is one gap and its one side act, as every refusal is
+    expect(s.gaps().map((gap) => gap.code)).toEqual(['stale-offer']);
+    expect(history.length).toBe(acts + 1);
+    expect(history.at(acts)).toMatchObject({ kind: 'refused', op: 'adoptPath', code: 'stale-offer', by: 'agent' });
+  });
+
+  it('a person acts between its two steps: the first stays landed with the approval, the second is not sent, and the answer says both', async () => {
+    const s = dresses();
+    await twoStepsAside(s);
+    const before = s.log.records.length;
+    personActsAfterNextAct(s);
+    const answer = await s.adoptPath('side', { as: 'agent', approval: { ...yes, asOf: s.offerStamp() } });
+    expect(answer).toMatchObject({ ok: true, applied: 1, skipped: 1 });
+    const steps = (answer as { steps: { applied: boolean; landedAs?: string; skippedReason?: string }[] }).steps;
+    expect(steps.map((step) => step.applied)).toEqual([true, false]);
+    // the adopt's first step, then the person's act: nothing of the second step
+    const landed = s.log.records.slice(before);
+    expect(landed.map((r) => [r.id === steps[0]!.landedAs, r.approval, r.cause.requestedBy])).toEqual([[true, yes, 'agent'], [false, undefined, 'user']]);
+    expect(steps[1]!.skippedReason).toBe(`asOf o-${steps[0]!.landedAs} is stale — the position moved since whats_here answered; the current position is o-${landed[1]!.id}`);
+  });
+
+  it('a person acts after its first of three steps: the third is reported in the same words and never sent', async () => {
+    const s = dresses();
+    const first = await s.dispatch(pick(), { as: 'user' });
+    expect(s.newPathAt((first as { commit: { id: string } }).commit.id, 'side').ok).toBe(true);
+    await s.dispatch({ verb: 'reencode', viewId: 'scatter', channel: 'color', field: 'category', cause }, { as: 'user' });
+    await s.dispatch({ verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 100], cause }, { as: 'user' });
+    await s.dispatch({ verb: 'annotate', target: 'scatter', note: 'a note', cause }, { as: 'user' });
+    expect(s.switchPath('main').ok).toBe(true);
+    personActsAfterNextAct(s);
+    const answer = await s.adoptPath('side', { as: 'agent', approval: { ...yes, asOf: s.offerStamp() } }) as { steps: { applied: boolean; skippedReason?: string; conflicts: string[] }[] };
+    expect(answer.steps.map((step) => step.applied)).toEqual([true, false, false]);
+    expect(answer.steps[2]).toEqual({ commitId: expect.any(String), applied: false, conflicts: [], skippedReason: answer.steps[1]!.skippedReason });
+    // one refusal was filed: the step that met the moved position. The step never sent files none
+    expect(s.gaps().filter((gap) => gap.code === 'stale-offer')).toHaveLength(1);
+  });
+
+  it('with no approval, a person acting between the steps stops nothing, as before', async () => {
+    const s = dresses();
+    await twoStepsAside(s);
+    personActsAfterNextAct(s);
+    expect(await s.adoptPath('side', { as: 'agent' })).toMatchObject({ ok: true, applied: 2 });
+    expect(serializeLog(s.log.records)).not.toContain('approval');
+  });
+});
+
+describe('an approval beside a chart proposal', () => {
+  const chart = (id = 'p1') => ({ id, spec: { mark: 'point', encoding: { x: { field: 'price' }, y: { field: 'rating' } } } });
+
+  it('is recorded on both commits the proposal lands', async () => {
+    const s = dresses();
+    const answer = await s.proposeChart(chart(), { as: 'agent', agentCall: { toolCallId: 'call-4' }, approval: { ...yes, asOf: s.offerStamp() } });
+    expect(answer.ok).toBe(true);
+    expect(s.log.records).toHaveLength(2);
+    expect(s.log.records.map((r) => r.approval)).toEqual([yes, yes]);
+    expect(serializeLog(s.log.records)).not.toContain('asOf');
+  });
+
+  it('with no approval the two commits say nothing of one', async () => {
+    const s = dresses();
+    expect((await s.proposeChart(chart(), { as: 'agent' })).ok).toBe(true);
+    expect(serializeLog(s.log.records)).not.toContain('approval');
+  });
+
+  it('an approval that cannot be read: a refusal value, and nothing lands', async () => {
+    const s = dresses();
+    const before = standing(s);
+    expect(await s.proposeChart(chart(), { as: 'agent', approval: { by: 'user', commit: 's1' } as never })).toMatchObject({ ok: false, gap: { code: 'guard-failed', op: 'proposeChart', target: 'p1', detail: 'approval carries an unknown key' } });
+    expect(standing(s)).toEqual(before);
+  });
+
+  it('the session stands elsewhere than the approver was shown: refused at the door, and nothing lands', async () => {
+    const s = dresses();
+    const shown = s.offerStamp();
+    await s.dispatch(pick(), { as: 'user' });
+    const before = standing(s);
+    expect(await s.proposeChart(chart(), { as: 'agent', approval: { ...yes, asOf: shown } })).toMatchObject({ ok: false, gap: { code: 'stale-offer', op: 'proposeChart', target: 'p1', detail: `asOf ${shown} is stale — the position moved since whats_here answered; the current position is o-s1` } });
+    expect(standing(s)).toEqual(before);
+  });
+
+  it('an act that lands while the proposal reads its columns: judged again before the two commits, and neither lands', async () => {
+    const s = dresses();
+    const shown = s.offerStamp();
+    // a layout note's door is synchronous, so it lands while the proposal still waits for the columns
+    const note = (): DispatchAction => ({ verb: 'navigate', viewId: 'layout:dashboard', field: 'preset', value: 'focus', cause: { requestedBy: 'user', computedBy: 'user' } });
+    const [proposal, act] = await Promise.all([s.proposeChart(chart(), { as: 'agent', approval: { ...yes, asOf: shown } }), s.dispatch(note(), { as: 'user' })]);
+    expect(act.ok).toBe(true);
+    expect(proposal).toMatchObject({ ok: false, gap: { code: 'stale-offer', op: 'proposeChart', target: 'p1', detail: `asOf ${shown} is stale — the position moved since whats_here answered; the current position is o-s1` } });
+    expect(s.log.records).toHaveLength(1);
+    expect(s.charts()).toEqual([]);
+    // the same two with no approval both land, as before
+    const plain = dresses();
+    const both = await Promise.all([plain.proposeChart(chart(), { as: 'agent' }), plain.dispatch(note(), { as: 'user' })]);
+    expect(both.map((r) => r.ok)).toEqual([true, true]);
+    expect(plain.log.records).toHaveLength(3);
   });
 });
 

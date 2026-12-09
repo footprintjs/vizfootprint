@@ -84,6 +84,8 @@ export interface DeclinedAct {
   /** The act that was asked for: its verb, and what it named. */
   readonly op: GapOp;
   readonly target?: string;
+  /** For a call that is not one act: the tool and how many steps it would have landed (`clear_all, 2 steps`), said in the gap's sentence. */
+  readonly what?: string;
   /** Who asked for the act: the side act's `by`, as on every refusal. */
   readonly asked: Actor;
   /** Who declined, in the library's actor words. */
@@ -117,10 +119,17 @@ export function readDecline(raw: unknown): { readonly ok: true; readonly decline
   return { ok: true, decline: { by, ...(approver !== undefined ? { approver } : {}), ...(kept.length > 0 ? { reason: kept } : {}) } };
 }
 
-/** The gap's sentence: who declined, under the host's label when it gave one, and the reason, each quoted once. */
-export function declinedDetail(declined: Pick<DeclinedAct, 'by' | 'approver' | 'reason'>): string {
+/** What a call that is not one act would have done, for {@link DeclinedAct.what}: the tool's bare name and its steps. */
+export const declinedCall = (tool: string, steps: number): string => `${tool}, ${steps} step${steps === 1 ? '' : 's'}`;
+
+/**
+ * The one sentence of a declined act: who declined, under the host's label when it gave one, what was declined
+ * when it was not one act (the gap's `op` and `target` name one act), and the reason, each quoted once.
+ */
+export function declinedDetail(declined: Pick<DeclinedAct, 'by' | 'approver' | 'reason' | 'what'>): string {
   const who = declined.approver === undefined ? declined.by : `${declined.by} (${escapeQuote(declined.approver)})`;
-  return `declined by ${who}${declined.reason === undefined ? '' : `: ${quoteCharacters(declined.reason, DECLINE_REASON_MAX_CHARACTERS)}`}`;
+  const what = declined.what === undefined ? '' : ` — ${declined.what}`;
+  return `declined by ${who}${what}${declined.reason === undefined ? '' : `: ${quoteCharacters(declined.reason, DECLINE_REASON_MAX_CHARACTERS)}`}`;
 }
 
 /** Record a declined act: one gap, and its side act where an ordered history is open. Lands no commit. */
