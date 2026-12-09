@@ -90,7 +90,13 @@ export interface VizToolsOptions {
   namespace?: string;
   /** Opt in to reversible provider names of at most 64 ASCII characters. */
   names?: import('./toolNames.js').VizToolNameStyle;
-  /** Acting principal stamped on dispatches made through this port. Default: the session's default actor. */
+  /**
+   * Acting principal stamped on every act made through this port. Default:
+   * `'agent'` — this is an agent's door, so it never falls back to the
+   * session's default actor. A host that serves the port to another principal
+   * says so here. Tool arguments cannot set it (`cause` and `as` are refused
+   * by name).
+   */
   as?: Actor;
   /** Optional compact successful-analysis output; default preserves the complete native result. */
   analysisResults?: CompactAnalysisOptions;

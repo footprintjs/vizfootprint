@@ -48,8 +48,13 @@ describe('native rank analysis', () => {
  });
  it('refuses substituted input and incompatible schema before committing', async () => {
    const session = buildDashboard(def).createSession();
+   // by the session's default actor, an agent: refused for choosing its rows (./names/)
    const input = await session.declareAnalysis('ranking', { table: 'nodes', input: rows.slice(0, 1) });
    expect(input.result.ok).toBe(false); expect(session.log.records).toHaveLength(0);
+   expect(input.gap?.detail).toContain('an agent runs that analysis as declared, or not at all');
+   // by the system: the rank's own law — explicit input cannot vouch for the complete native selection
+   const bySystem = await session.declareAnalysis('ranking', { table: 'nodes', input: rows.slice(0, 1), as: 'system' });
+   expect(bySystem.result.ok).toBe(false); expect(bySystem.gap?.detail).toContain('explicit input cannot vouch for it'); expect(session.log.records).toHaveLength(0);
    const other = await session.declareAnalysis('wrong', { table: 'nodes', def: { ...rank, schema: { ...schema, table: 'other' } } });
    expect(other.result.ok).toBe(false); expect(session.log.records).toHaveLength(0);
  });

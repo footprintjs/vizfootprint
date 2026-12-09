@@ -34,6 +34,7 @@
  * update), `networkRenderer` (its one px-per-unit frame over nodes + edge
  * endpoints), and the generic frame renderer.
  */
+import { cellOf, nameRecord } from '../data/rowRecord.js';
 import type { ColumnType } from '../data/types.js';
 import type { YTarget } from '../def/yTarget.js';
 import type { ChannelResolution } from '../def/types.js';
@@ -702,7 +703,7 @@ function axisNature(channel: ChannelResolution) {
 }
 
 export function resolutionFor(channel: string, frame?: Readonly<Record<string, ChannelResolution>>): EffectiveResolution {
-  const declared = frame?.[channel];
+  const declared = frame === undefined ? undefined : (cellOf(frame, channel) as ChannelResolution | undefined);
   if (declared === undefined) return { mode: 'shared', domain: 'union', basis: 'table', guide: 'merged' };
   // `transform` and `zeroGuide` are the AXIS's own nature and ride on BOTH modes; like `zero` they stay
   // absent where they were not declared, because 'linear' is what every scale already is, a chart drew no
@@ -815,7 +816,7 @@ export function frameLint(layers: readonly { readonly layerId: string }[]): read
  * the declared ones, or a def that declared no column facts at all.
  */
 export function frameDomains(layers: readonly FrameLayer[], frame?: Readonly<Record<string, ChannelResolution>>): Readonly<Record<string, ResolvedChannel>> {
-  const out: Record<string, ResolvedChannel> = {};
+  const out = nameRecord<ResolvedChannel>();
   for (const channel of channelsOfLayers(layers)) {
     const resolution = resolutionFor(channel, frame);
     // the transform and the zero guide are the AXIS's own nature, so they ride BOTH modes: an independent
@@ -826,13 +827,13 @@ export function frameDomains(layers: readonly FrameLayer[], frame?: Readonly<Rec
       out[channel] = { mode: 'independent', guide: 'per-layer', ...nature };
       continue;
     }
-    const binding = layers.filter((layer) => layer.channels[channel] !== undefined);
+    const binding = layers.filter((layer) => valuesOf(layer, channel) !== undefined);
     // THE GROUP CHANNEL FOLDS AS A LIST, whatever its column's type: a group is a value a mark gives a
     // sub-slot and a colour to, never a position, so a number or a date column folds its distinct values
     // (sorted, `groupList`, the one owner of a group value) and not a span. Over the table by default, so
     // the list does not move with a filter and every grouped layer keeps one group in one colour.
     if (channel === GROUP_CHANNEL) {
-      const groups = groupList(binding.flatMap((layer) => layer.channels[channel]!.values));
+      const groups = groupList(binding.flatMap((layer) => valuesOf(layer, channel)!.values));
       if (groups.length > 0) out[channel] = { mode: 'shared', basis: resolution.basis, guide: resolution.guide, scale: 'categorical', domain: groups };
       continue;
     }
@@ -866,6 +867,11 @@ export function frameDomains(layers: readonly FrameLayer[], frame?: Readonly<Rec
 }
 
 /** Every channel any layer binds, in declaration order, first-seen wins — the frame answers about exactly these. */
+/** What a layer binds on `channel`, read by the reading law: a layer that binds no channel named `constructor` has not bound `Object` to it. */
+function valuesOf(layer: FrameLayer, channel: string): ChannelValues | undefined {
+  return cellOf(layer.channels, channel) as ChannelValues | undefined;
+}
+
 function channelsOfLayers(layers: readonly FrameLayer[]): readonly string[] {
   const seen: string[] = [];
   for (const layer of layers) {
@@ -877,7 +883,7 @@ function channelsOfLayers(layers: readonly FrameLayer[]): readonly string[] {
 /** The scale kind the frame folds this channel as: the first binding layer's, in declaration order. */
 function firstScaleOf(binding: readonly FrameLayer[], channel: string): ResolvedDomain['scale'] | undefined {
   for (const layer of binding) {
-    const scale = frameScaleOf(layer.channels[channel]!.type);
+    const scale = frameScaleOf(valuesOf(layer, channel)!.type);
     if (scale !== undefined) return scale;
   }
   return undefined;
@@ -885,7 +891,7 @@ function firstScaleOf(binding: readonly FrameLayer[], channel: string): Resolved
 
 /** The union, per scale kind. `undefined` = not one readable cell across the layers. */
 function foldDomain(binding: readonly FrameLayer[], channel: string, scale: ResolvedDomain['scale'], zero: boolean, transform?: 'linear' | 'log'): ResolvedDomain | undefined {
-  const cells = binding.flatMap((layer) => layer.channels[channel]!.values);
+  const cells = binding.flatMap((layer) => valuesOf(layer, channel)!.values);
   if (scale === 'quantitative') return quantitative(cells, zero, transform);
   if (scale === 'temporal') return temporal(cells);
   return categorical(cells);

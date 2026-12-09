@@ -55,6 +55,7 @@
  * bite on a built-in kind at all, because four candidates on at most three
  * channels is sixty-four. Both numbers are where a reader can check them.
  */
+import { nameRecord } from '../data/rowRecord.js';
 import type { AbsenceDecl } from '../def/types.js';
 import { CHART_KIND_FOR_READING, graphReadingFor, type GraphFact, type GraphReading, type GraphReadingKind } from './graphReading.js';
 import { policyRecommender } from './recommend.js';
@@ -303,7 +304,7 @@ function proposeKind(input: ProposeChartsInput, kind: ProposalKind, ports: Encod
   // where the candidates and their reasons come from — and where a channel
   // nothing fits ends the kind.
   const open = whatFits(asked);
-  const candidates: Record<string, readonly Fit[]> = {};
+  const candidates = nameRecord<readonly Fit[]>();
   for (const channel of channels) {
     const fitting = open[channel]!.filter((fit) => fit.ok && !unoffered.has(fit.field));
     if (fitting.length > PROPOSAL_CANDIDATES) {
@@ -356,7 +357,7 @@ function proposeKind(input: ProposeChartsInput, kind: ProposalKind, ports: Encod
 
 /** Per channel: what it takes, and why this column was offered for it. */
 function reasonsOf(chartKind: string, channels: readonly string[], bindings: Bindings, open: Readonly<Record<string, readonly Fit[]>>, overrides?: ChannelRequirements): Record<string, string> {
-  const out: Record<string, string> = {};
+  const out = nameRecord<string>();
   for (const channel of channels) {
     const field = bindings[channel]!;
     const fit = open[channel]!.find((f) => f.field === field)!;

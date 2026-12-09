@@ -21,6 +21,8 @@ analyses: {
                column: { ops: 1, kind: 'row', expr: { op: 'div', args: [{ col: 'cases' }, { col: 'population' }] } } },
   totals:    { builtin: 'aggregate',   table: 'cells', name: 'by_disease', ops: 1, groupBy: ['disease'],
                measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'cases' }] } }] },
+  score:     { builtin: 'keyedColumn', table: 'cells', name: 'score', values: [['a', 0.9], ['b', 0.4]],
+               receipt: { formula: 'zscore', parameters: { of: 'cases' }, inputs: { cells: 'sha256:9f2c…' } } },
 }
 ```
 
@@ -38,10 +40,15 @@ The record's keys **are** the factory's own options, so there is one vocabulary 
 | `derive` | **a declared column: the closed op grammar, as a new column** | `name`, `column` |
 | `rank` | a bounded ranking receipt over existing numeric observations | `schema`, `plan`, `operationId`, `resultRef` |
 | `aggregate` | **a derived TABLE: one row per group, its measures the derive reducers** | `name`, `ops`, `groupBy`, `measures` |
+| `keyedColumn` | **values a host computed, one per key, as a new column joined on the table's declared key** | `name`, `values`, `table` |
 
 `formula` is the one whose content is a sentence a PERSON typed rather than options a developer chose, so it is the one this door judges twice: the grammar reads `expression` here, at validation, and refuses a token it has no rule for by naming it and its position (`analyses["rate"].expression is not a formula: the formula has no rule for "%" at position 7`); the SESSION then judges the columns it names against the table it will read, before the act exists. The grammar, the five functions it knows and every refusal either judge makes are in [`../analysis/README.md`](../analysis/README.md).
 
 `derive` is the same act said as a TREE rather than as a sentence, which is what lets it hold comparisons, conditionals, strings, dates and a calendar — none of which arithmetic text can spell. This door judges the declaration's SHAPE (`column must be a derived-column declaration — { ops, kind, expr }`); the session judges the tree against the table's own columns, and refuses in the derive taxonomy rather than the general one. Like `bringOver`, it names one thing it may not: its table's absence vocabulary is the def's (`data[<table>].absence`) and rides beside the record as context, because a record that could name its own would name one nobody declared. The absence vocabulary itself must be able to say `present` (and `unknown`): a table may use its own words for the silences, but the derived-column arithmetic reads exactly that one word to know a row reported a value, so `validateAbsence` refuses a vocabulary without it — `states: ['not catalogued', 'unknown']` would read as absent in every cell of every row. The grammar, its 51 ops, its pinned answers and every refusal are in [`../derive/README.md`](../derive/README.md).
+
+`keyedColumn` lands values the grammar cannot compute from the row — a score, a rank or a cluster a host computed over the whole table — as a real column, `(key → value)` pairs on the record, joined on the table's DECLARED key (`data[<table>].key`) in one walk: a `Map` of the pairs and one lookup per row, so the cost is linear in rows plus pairs (the keyed `case` a host had to write before was one comparison per row and branch). This door judges the pairs as data: a non-empty list of `[key, value]`, each key text or a finite number and no key twice (`analyses["score"].values[1] repeats the key "a" — one key has one value`), every value a finite number, text or true/false and all of one kind (a key left out is a missing cell; `null` is refused rather than read as one). The record names its `table` (required: a key is declared per table, so a record that left the table to whichever session reads it could join on another table's key), and an act that reads a different table is refused. Like `bringOver`, the record names no join column: the key is the def's, and rides beside the record as context (`BuiltinAnalysisContext.keys`, `keysByTable`); a table that declares none is refused at the session's door, in the derive taxonomy. Keys match by value and kind (`1` is not `'1'`) and nothing is coerced. The answer carries the join's counts (`output.join`: rows, matched, missing, values, unmatched, and the first 20 unmatched keys, `UNMATCHED_NAMED`), so a value whose key is not in the table is counted and named, never dropped silently. The pairs ride the commit, so a replay lands the same column from the log alone, and the column's type is read off the record's own values, so it survives the replay too. A rank or window operator in the grammar is a different thing and is not this record. The act is in [`../derive/README.md`](../derive/README.md), law 14.
+
+**A receipt** may ride a `derive` or a `keyedColumn` record: a small free-form record of how the values were made (formula name, parameters, digests of the inputs). It is stored with the declaration, so the commit carries it and it is served back unchanged (`AnalysisAct.def.receipt`); the library never reads a key of it. This door judges only that it is data a log can carry — text, finite numbers, true/false, null, lists and records, no cycle, no getter, no hole — and that it is small: at most `RECEIPT_MAX_BYTES` (4,096) bytes as JSON and `RECEIPT_MAX_DEPTH` (16) levels deep. Past a bound it is refused in words and nothing lands (`analyses["score"].receipt is 5012 bytes as JSON, past the 4096 bytes a receipt may take — keep digests of large inputs, not the inputs`). No other builtin takes one (`receipt.ts`, `judgeReceipt`).
 
 ### What a column IS — and who may say it
 
@@ -201,7 +208,7 @@ Every refusal is a sentence naming the analysis and the problem:
 ```
 analyses["bins"].k must be a whole number of at least 1 (the "clustering" analysis needs it)
 analyses["a"].pValue is not an option of the "correlation" analysis — it takes x, y, id, branchId
-analyses["a"].builtin "kmeans" is not a builtin analysis — one of groupBy | correlation | regression | clustering | formula | layout | bringOver | derive | aggregate
+analyses["a"].builtin "kmeans" is not a builtin analysis — one of groupBy | correlation | regression | clustering | formula | layout | bringOver | derive | aggregate | rank | keyedColumn
 analyses["rate"].expression is not a formula: the formula has no rule for "%" at position 7
 analyses["map"].algo must name a layout algorithm — "stress" (the "layout" analysis needs it)
 analyses["ends"].columns must be a non-empty array of distinct, non-empty column names (the "bringOver" analysis needs it)
@@ -1038,7 +1045,8 @@ Two of the library's one-owner rules ride this door for the UI, beside the defin
 | `relations.ts` | the relation laws as refusals, `relationEdgeId`, the default kind, the read-across permission (`joinsTables`, `judgeAnalysisReads`), the join a `bringOver` follows (`relationsFrom`), and the edge a neighbourhood is walked over (`neighbourhoodEndpoints`) |
 | `layerAddress.ts` | THE one owner of the layer marker — `LAYER_MARKER`, `layerAddress`, `splitLayerAddress`, `holdsLayerMarker` |
 | `layers.ts` | the layer laws as refusals; `layerSurfaceOf` / `layerSurfacesOf`, the surfaces the build door and `lint()` judge |
-| `builtinAnalyses.ts` | an analysis as data (the nine records, their options, the extra judge one carries, and the def context another needs) |
+| `builtinAnalyses.ts` | an analysis as data (the eleven records, their options, the judges past an option's shape, and the def context — relations, absence, keys — some need) |
+| `receipt.ts` | a receipt: how a declaration's values were made, judged as data and bounded (`judgeReceipt`, `RECEIPT_MAX_BYTES`, `RECEIPT_MAX_DEPTH`), never interpreted |
 | `tableReach.ts` | `tableReachOf(def)` — the ONE reader of what this definition says about its tables reaching one another (the relations, and the columns of every table whose list is known), so the def door and the build door judge a link's reach off one reading (`../links/README.md`, "A default edge is a promise the engine can keep") |
 | `register.ts` | the one registry boundary |
 | `buildDashboard.ts` | the build — resolves engines (and notes, in the engine's own words, a table routed to one this version does not run), keys, relations and each view's layers onto the runtime; owns the DERIVED-TABLE slots (`landDerivedTable` mints a provider under an act's own name; a refresh drops that parent's tables and every table cut from those, reported as `derivedLost`); `lintData` judges keys and relations against the engine; `lint()` judges every layer against its own table's columns; `lintFrames()` reports the frame's own advice (`frameLint`) per view |

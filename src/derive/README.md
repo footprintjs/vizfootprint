@@ -461,6 +461,24 @@ Measured, not claimed — `bench/derive` (`npm run bench:derive`; every walk arm
 
 The same bench found `rowsOver` building a reader — and deciding every column's gate — per ROW, at twice the columnar door's cost on a bare read (66.9 ms against 30.4 ms); it is now one reader over a moving row, the shape `deriveAnalysis` already built, and the two doors measure the same (31.5 ms). What remains between the walk and the floor is a call per node and the arithmetic edge's check per node — 3.55× on the six-op tree — and is left where it is until a brief asks for it with a threshold.
 
+## Law 14 — values a host computed land BY KEY, in one walk, and say how they met the rows
+
+Some columns cannot be computed from the row: a score, a rank or a cluster a host computed over the whole table, outside this library. Before this law the only way to land one through the grammar was one `case` with a branch per key — `case(eq(id, "a"), 0.9, eq(id, "b"), 0.4, …, null)` — compared once per row and branch, so its cost grew with the square of the rows. A `keyedColumn` record (`../def/README.md`) hands the values in as DATA instead, `(key → value)` pairs, and `keyed.ts` joins them on the table's declared key in one walk: a `Map` of the pairs, one lookup per row. Linear in rows plus pairs, measured by `keyed.test.ts` (eight times the rows must cost well under the sixty-four times a square would).
+
+```ts
+joinByKey(['a', 'b', 'c', null], [['a', 1], ['c', 3], ['z', 26]]);
+// { cells: [1, null, 3, null],
+//   join: { rows: 4, matched: 2, missing: 2, values: 3, unmatched: 1, unmatchedKeys: ['z'] } }
+```
+
+- **The key is the table's, declared.** The join column is `data[<table>].key`, handed in beside the record (law 12's reason: a record that could name its own join column could name one nobody declared). A table that declares none is refused at the door in a sentence; a replay that never judged refuses it again at build rather than joining nothing.
+- **Nothing is guessed.** Keys match by value AND kind (`1` is not `'1'`). A row whose key has no pair, or whose key cell is missing, is a missing cell, counted (`missing`); a pair whose key no row holds is counted (`unmatched`) and named (`unmatchedKeys`, the first `UNMATCHED_NAMED` = 20 in the record's order). The counts ride the act's output (`KeyedColumnOutput.join`), the `RankTableOutput` pattern: the closed output types are not touched.
+- **The pairs are judged whole, as data** (`judgeKeyedValues`): a non-empty list of `[key, value]`, each key text or a finite number, no key twice, every value a finite number, text or true/false, all of one kind. `null` is refused: a key left out IS the missing cell, and two spellings of one silence would be one too many.
+- **The type is the record's.** The values are part of the declaration, so the column's type is read off them (`OUTPUT_TYPE`: a number lands as `float`) — and unlike a derived column's, it survives a replay.
+- **Keys are read by the reading law** (`cellReader`), so a key column named `constructor` is read only where a row owns it, and a key spelled like an `Object.prototype` member is a key like any other in the `Map`.
+
+What this is NOT: a rank or window operator in the grammar. Those compute a value from an ordering of the rows and are still refused by name (`window`); a host that ranked the rows itself lands the ranks through this record.
+
 ## Where the code lives
 
 | file | one job |
@@ -475,11 +493,12 @@ The same bench found `rowsOver` building a reader — and deciding every column'
 | `words.ts` | the tree as a sentence, in the table's own words |
 | `analysis.ts` | THE ACT: the record's factory — one column, judged at the cursor, landed through `analyze` |
 | `aggregate.ts` | THE ACT's twin: the `aggregate` record's factory — one TABLE of one row per group, judged at the cursor, landed through `analyze` (law 13) |
+| `keyed.ts` | the `keyedColumn` record's factory — values a host computed, joined on the table's declared key in one walk (`joinByKey`), the pairs' judge (`judgeKeyedValues`) and the join's counts (law 14) |
 | `index.ts` | the folder's door, with TWO edges out: `../def/builtinAnalyses.ts` takes the factory (one act), and `../def/index.ts` republishes `OPS_VERSION` plus the declaration types onto the published `vizfootprint/def` entry — public names, so renaming one is a breaking change |
 
 ## Not in this step, and why
 
-- **`window`** — needs an ordering as well as a group, and an ordering is not in this version. Refused by name.
+- **`window`** — needs an ordering as well as a group, and an ordering is not in this version. Refused by name. A rank or window OPERATOR is its own step; values a host ranked itself land by key today (law 14).
 - **`lookup` as an OP** — not deferred: ruled out. Law 12.
 - **`{ param }`** — reserved in the design, refused here.
 - **Set-valued `distinct`** — the name is reserved for the op that answers the different values themselves; `countDistinct` counts them today.

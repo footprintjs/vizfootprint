@@ -134,7 +134,7 @@ describe('R8 — the ledger never rewinds: scrubbing back refunds no alpha (cf. 
     // main-line: brush, then declare test #1 (weak signal → NOT a discovery → wealth draws down)
     const brush = await s.dispatch({ verb: 'filter', viewId: 'scatter', field: 'price', range: [0, 500], cause: userCause() });
     const brushId = brush.ok ? brush.commit!.id : '';
-    const t1 = await s.declareAnalysis('correlation', { input: WEAK_ROWS });
+    const t1 = await s.declareAnalysis('correlation', { input: WEAK_ROWS, cause: userCause() });
     expect(t1.fdrStep?.reject).toBe(false); // non-discovery (so wealth strictly decreases)
     const ov1 = await s.overview();
     expect(ov1.fdr.tests).toBe(1);
@@ -149,7 +149,7 @@ describe('R8 — the ledger never rewinds: scrubbing back refunds no alpha (cf. 
     expect(back.fdr.wealth).toBe(w1); // NO alpha refunded by scrubbing back
 
     // declare AGAIN from the past cursor → branches, lands test #2 on the GLOBAL ledger
-    const t2 = await s.declareAnalysis('correlation', { input: WEAK_ROWS });
+    const t2 = await s.declareAnalysis('correlation', { input: WEAK_ROWS, cause: userCause() });
     expect(t2.fdrStep?.reject).toBe(false);
     const ov2 = await s.overview();
     expect(ov2.fdr.tests).toBe(2); // global count grew…

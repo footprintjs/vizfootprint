@@ -12,6 +12,7 @@
  * never applies to a business rule: a rule is a fact about the columns, not
  * about their shape.
  */
+import { cellOf } from '../data/rowRecord.js';
 import type { ColumnFacet } from '../data/types.js';
 import { requirementFor } from './requirements.js';
 import { SENTENCES, fill, listOf } from './sentences.js';
@@ -71,7 +72,7 @@ export function validateBindings(input: ValidateInput): EncodingProblem[] {
 
   // 1. each changed binding: a real column, and the channel's requirement holds (or a coercer makes it hold)
   for (const channel of changed) {
-    const field = bindings[channel];
+    const field = cellOf(bindings, channel) as string | undefined;
     if (field === undefined) continue;
     const facet = byField.get(field);
     if (facet === undefined) {
@@ -103,7 +104,7 @@ export function validateBindings(input: ValidateInput): EncodingProblem[] {
       case 'never-on': {
         const forbidden = rule.channels !== undefined ? new Set(rule.channels) : CHANNEL_CLASSES[rule.class!];
         for (const channel of changed) {
-          const field = bindings[channel];
+          const field = cellOf(bindings, channel) as string | undefined;
           if (field === undefined || !forbidden.has(channel)) continue;
           const facet = byField.get(field);
           const hit = rule.column !== undefined ? rule.column === field : facet?.role !== undefined && facet.role === rule.role;

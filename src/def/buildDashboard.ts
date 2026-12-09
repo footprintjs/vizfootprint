@@ -45,7 +45,7 @@ import { notTheDeclaredTable, unlandedProvider } from './declaredTable.js';
 // The OTHER way a table's rows arrive: declared with no carrier, filled by an act (./actFilled.ts).
 import { unfilledTableRefusal, withdrawnTableRefusal } from './actFilled.js';
 import { createAlphaInvesting, createLordPlusPlus } from '../fdr/index.js';
-import { absenceByTable } from './builtinAnalyses.js';
+import { absenceByTable, keysByTable } from './builtinAnalyses.js';
 import { DashboardDefError, validateForBuild } from './validate.js';
 import { registerAnalysisSlot } from './register.js';
 import {
@@ -1566,7 +1566,7 @@ function assemble(def: DashboardDef, revision: string, options: BuildDashboardOp
     // the def's relations ride along: a `bringOver` record reads its joins off
     // them (law 6), and a `derive` record reads its table's absence vocabulary
     // off the same context for the same reason
-    analyses.set(id, registerAnalysisSlot(id, slot, { relations, absence: absenceByTable(def.data) }));
+    analyses.set(id, registerAnalysisSlot(id, slot, { relations, absence: absenceByTable(def.data), keys: keysByTable(def.data) }));
   }
 
   // ── declared views + capability envelope + encoding surface ──

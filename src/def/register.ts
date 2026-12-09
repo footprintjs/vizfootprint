@@ -12,7 +12,7 @@
  */
 
 import { defineAnalysis, type AnalysisOutput } from '../analysis/index.js';
-import { buildBuiltinAnalysis, isBuiltinRecord, type BuiltinAnalysisContext, type BuiltinAnalysisDecl } from './builtinAnalyses.js';
+import { buildDetached, detachedRecord, isBuiltinRecord, type BuiltinAnalysisContext, type BuiltinAnalysisDecl } from './builtinAnalyses.js';
 import type { AnalysisSlot, RegisteredAnalysis } from './types.js';
 
 function isAnalysisModule(slot: AnalysisSlot): slot is Extract<AnalysisSlot, { run: unknown }> {
@@ -47,11 +47,15 @@ export function registerAnalysisSlot(id: string, slot: AnalysisSlot, context: Bu
   // relations. It rides beside the record rather than into it for the same
   // reason: a relation is the def's to declare, so a log that carried one could
   // replay a join this dashboard never permitted.
-  const record = isAnalysisModule(slot) || !isBuiltinRecord(slot) ? undefined : ({ ...slot, id: slot.id ?? id } as BuiltinAnalysisDecl);
+  //
+  // …and the record kept is a COPY, judged, cloned and frozen where it is
+  // admitted (`detachedRecord`): the caller's object stays the caller's, so
+  // changing it after the call changes no act, no commit and no declarer.
+  const record = isAnalysisModule(slot) || !isBuiltinRecord(slot) ? undefined : detachedRecord({ ...slot, id: slot.id ?? id } as BuiltinAnalysisDecl);
   const mod = isAnalysisModule(slot)
     ? slot
     : record !== undefined
-      ? buildBuiltinAnalysis(record, context)
+      ? buildDetached(record, context)
       : defineAnalysis(slot as Parameters<typeof defineAnalysis>[0]);
   return {
     id,

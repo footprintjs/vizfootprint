@@ -129,16 +129,22 @@ class Joins {
   cells = 0;
   recurring = false;
   tokens = true;
-  private readonly pieces = new Map<string, true>();
+  /** piece → the first whole cell (its trimmed parts, joined) that held it. */
+  private readonly pieces = new Map<string, string>();
   see(text: string, separator: string): void {
     if (!text.includes(separator)) return;
     const parts = text.split(separator).map((part) => part.trim());
     if (parts.some((part) => part.length === 0)) return;
     this.cells += 1;
+    // a piece RECURS only across cells that differ as wholes: the same prose
+    // cell written twice ("yes; I agree", twice) is one value repeated, not a list
+    const whole = parts.join(separator);
     for (const piece of new Set(parts)) {
       if (/\s/.test(piece)) this.tokens = false;
-      if (this.pieces.has(piece)) this.recurring = true;
-      else if (this.pieces.size < NOTES_DISTINCT_CAP) this.pieces.set(piece, true);
+      const first = this.pieces.get(piece);
+      if (first !== undefined) {
+        if (first !== whole) this.recurring = true;
+      } else if (this.pieces.size < NOTES_DISTINCT_CAP) this.pieces.set(piece, whole);
     }
   }
   result(): JoinedTally {

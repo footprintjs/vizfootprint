@@ -1,0 +1,114 @@
+{
+ "answer": {
+  "ok": true,
+  "verb": "analyze",
+  "intent": "mandatory-analytical",
+  "analysis": {
+   "analysisId": "byCase",
+   "kind": "transform",
+   "result": {
+    "ok": true,
+    "output": {
+     "as": "table",
+     "name": "by_caseId",
+     "schema": {
+      "caseId": "string",
+      "count": "int",
+      "score_mean": "float"
+     },
+     "rows": [
+      {
+       "caseId": "case-a",
+       "count": 1,
+       "score_mean": 4
+      },
+      {
+       "caseId": "case-b",
+       "count": 1,
+       "score_mean": 8
+      }
+     ]
+    }
+   },
+   "commit": {
+    "id": "s2",
+    "parent": "s1",
+    "viewId": "analysis:byCase",
+    "actorMeta": {
+     "actor": "system"
+    },
+    "kind": "point",
+    "field": "__analysis__",
+    "value": {
+     "id": "byCase",
+     "table": "answers",
+     "def": {
+      "builtin": "groupBy",
+      "by": "caseId",
+      "measure": "score",
+      "id": "byCase"
+     }
+    },
+    "clientViewIds": [
+     "analysis:byCase"
+    ],
+    "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
+    "cause": {
+     "requestedBy": "agent",
+     "computedBy": "system"
+    }
+   }
+  }
+ },
+ "records": [
+  {
+   "id": "s1",
+   "parent": null,
+   "viewId": "incidents",
+   "actorMeta": {
+    "actor": "user",
+    "label": "Incidents"
+   },
+   "kind": "point",
+   "field": "category",
+   "value": "A",
+   "clientViewIds": [
+    "incidents"
+   ],
+   "predicateSQL": "(\"category\" IN ('A'))",
+   "cause": {
+    "requestedBy": "user",
+    "computedBy": "user",
+    "replayed": true
+   }
+  },
+  {
+   "id": "s2",
+   "parent": "s1",
+   "viewId": "analysis:byCase",
+   "actorMeta": {
+    "actor": "system"
+   },
+   "kind": "point",
+   "field": "__analysis__",
+   "value": {
+    "id": "byCase",
+    "table": "answers",
+    "def": {
+     "builtin": "groupBy",
+     "by": "caseId",
+     "measure": "score",
+     "id": "byCase"
+    }
+   },
+   "clientViewIds": [
+    "analysis:byCase"
+   ],
+   "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
+   "cause": {
+    "requestedBy": "agent",
+    "computedBy": "system"
+   }
+  }
+ ]
+}

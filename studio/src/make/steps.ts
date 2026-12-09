@@ -134,6 +134,9 @@ export const ANALYSIS_OPTIONS: Readonly<Record<BuiltinAnalysisName, readonly Ana
   // result reference (`vizfootprint` · `src/def/builtinAnalyses.ts` · `rank`) —
   // nodes the picker's column/number/text options cannot fill; not offered here.
   rank: null,
+  // A keyed column's content is values a HOST computed, one per key — data a
+  // program hands in, not something a person types into the wizard's boxes.
+  keyedColumn: null,
 };
 
 /**

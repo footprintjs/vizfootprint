@@ -36,13 +36,13 @@ describe('the builtin analysis record — what it refuses', () => {
 
   it('refuses a record whose `builtin` is not a name', () => {
     expect(problemsOf({ builtin: 7 })).toEqual([
-      'analyses["a"].builtin must name a builtin analysis — one of groupBy | correlation | regression | clustering | formula | layout | bringOver | derive | aggregate | rank',
+      'analyses["a"].builtin must name a builtin analysis — one of groupBy | correlation | regression | clustering | formula | layout | bringOver | derive | aggregate | rank | keyedColumn',
     ]);
   });
 
   it('refuses an unknown builtin name, and says which names there are', () => {
     expect(problemsOf({ builtin: 'kmeans', column: 'cases' })).toEqual([
-      'analyses["a"].builtin "kmeans" is not a builtin analysis — one of groupBy | correlation | regression | clustering | formula | layout | bringOver | derive | aggregate | rank',
+      'analyses["a"].builtin "kmeans" is not a builtin analysis — one of groupBy | correlation | regression | clustering | formula | layout | bringOver | derive | aggregate | rank | keyedColumn',
     ]);
   });
 
@@ -84,7 +84,7 @@ describe('the builtin analysis record — what it refuses', () => {
   });
 
   it('accepts every builtin at its plainest', () => {
-    expect(BUILTIN_ANALYSES).toEqual(['groupBy', 'correlation', 'regression', 'clustering', 'formula', 'layout', 'bringOver', 'derive', 'aggregate', 'rank']);
+    expect(BUILTIN_ANALYSES).toEqual(['groupBy', 'correlation', 'regression', 'clustering', 'formula', 'layout', 'bringOver', 'derive', 'aggregate', 'rank', 'keyedColumn']);
     expect(problemsOf({ builtin: 'groupBy', by: 'disease', measure: 'cases' })).toEqual([]);
     expect(problemsOf({ builtin: 'correlation', x: 'cases', y: 'ytd' })).toEqual([]);
     expect(problemsOf({ builtin: 'regression', x: 'cases', y: 'ytd' })).toEqual([]);
@@ -444,6 +444,7 @@ const VALID: Record<BuiltinAnalysisName, BuiltinAnalysisDecl> = {
   derive: { builtin: 'derive', name: 'rate', column: { ops: 1, kind: 'row', expr: { col: 'cases' } } },
   aggregate: { builtin: 'aggregate', name: 'by_disease', ops: 1, groupBy: ['disease'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'cases' }] } }] },
   rank: { builtin: 'rank', schema, plan: { kind: 'rank', version: 1, ops: 1, source: schema.source, selectionRef: 'selection:current', keys: ['disease'], metric: 'cases', direction: 'desc', limit: 2, missing: 'exclude', ties: 'keys-ascending' }, operationId: 'op:rank', resultRef: 'result:rank' },
+  keyedColumn: { builtin: 'keyedColumn', table: 'cases', name: 'score', values: [['measles', 0.5]] },
 };
 
 describe('which channel each builtin lands — the spec table and the factory, pinned to each other', () => {
@@ -453,7 +454,27 @@ describe('which channel each builtin lands — the spec table and the factory, p
     });
   }
 
-  it('exactly three of the ten land a TABLE — groupBy, aggregate and rank', () => {
+  it('exactly three of the eleven land a TABLE — groupBy, aggregate and rank', () => {
     expect(BUILTIN_ANALYSES.filter((name) => builtinChannel(name) === 'table')).toEqual(['groupBy', 'aggregate', 'rank']);
+  });
+});
+
+describe('keysByTable — each table key, by a table of any name', () => {
+  it('reads tables named like Object.prototype members as tables, and a keyed column finds its key there', async () => {
+    const { keysByTable: keysOf, buildBuiltinAnalysis: build } = await import('./builtinAnalyses.js');
+    const { cellOf } = await import('../data/rowRecord.js');
+    const data = JSON.parse('{"constructor":{"key":"id"},"__proto__":{"key":"k"},"toString":{},"valueOf":{"key":"v"}}') as Record<string, { key?: string }>;
+    const keys = keysOf(data);
+    expect([cellOf(keys, 'constructor'), cellOf(keys, '__proto__'), cellOf(keys, 'toString'), cellOf(keys, 'valueOf')]).toEqual(['id', 'k', undefined, 'v']);
+    const judge = (table: string) => build({ builtin: 'keyedColumn', table, name: 'score', values: [['a', 1]] }, { keys }).def.judgeTable!(table, [{ name: 'id', type: 'string' }]);
+    expect(judge('constructor')).toEqual([]);
+    expect(judge('toString')).toEqual(['values by key are joined on the table\'s declared key, and table "toString" declares none — declare data.toString.key']);
+  });
+});
+
+describe('a record is detached where it is admitted', () => {
+  it('a record that cannot be copied as data — a Proxy where the record holds its pairs — is refused in words', () => {
+    const values = new Proxy([['a', 1]], {});
+    expect(() => registerAnalysisSlot('k', { builtin: 'keyedColumn', table: 'cells', name: 'k', values } as never)).toThrow('builtin analysis cannot be copied as data');
   });
 });

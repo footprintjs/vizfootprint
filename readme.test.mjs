@@ -186,9 +186,9 @@ describe('README.md: "What you can do today" keeps one example and one README li
     expect(table).toEqual(vizToolDescriptors().map((tool) => tool.name));
   });
 
-  it('"Ten kinds of analysis" is the count the definition door knows, and the four it names are among them', () => {
-    expect(capabilities[4]).toContain('Ten kinds of analysis can be declared by name');
-    expect(BUILTIN_ANALYSES).toHaveLength(10);
+  it('"Eleven kinds of analysis" is the count the definition door knows, and the four it names are among them', () => {
+    expect(capabilities[4]).toContain('Eleven kinds of analysis can be declared by name');
+    expect(BUILTIN_ANALYSES).toHaveLength(11);
     for (const name of ['groupBy', 'regression', 'formula', 'rank']) {
       expect(capabilities[4]).toContain(`\`${name}\``);
       expect(BUILTIN_ANALYSES).toContain(name);

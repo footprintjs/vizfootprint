@@ -695,6 +695,23 @@ readsValueTestOf(own.silenceFor('demand')!)('final');    // true  — present-on
 
 The def door holds the list to **one column, one owner**: an entry must name what it `governs` (two entries each claiming "every other column" are two answers to one question), no two entries may govern the same column, `governs` may not name a column the table does not declare or the entry's own state column, and an empty list is refused. The port's own resolution order — a state column first, then the first entry naming the column, then the entry that names none — exists only so it is TOTAL, and every overlap that would make that order visible is already a sentence ([`../def/README.md`](../def/README.md)).
 
+## Delimited text, by position
+
+`readCSVRecords(text, { delimiter? })` is the one tokenizer for delimited text. It hands back each record as its cells IN ORDER, with the line of the text it starts on, before anything is keyed by a header name, and says when the text ends inside quotes:
+
+```ts
+readCSVRecords('id,score,score\nx,1,2,,9\ny\n"open\nz,3');
+// { records: [ { cells: ['id', 'score', 'score'], line: 1 },
+//              { cells: ['x', '1', '2', '', '9'], line: 2 },   // five cells: a long row is long
+//              { cells: ['y'], line: 3 },                      // one cell: a short row is short
+//              { cells: ['open\nz,3'], line: 4 } ],
+//   openQuote: { line: 4, swallowed: 1 } }                     // opened on line 4, read line 5 into its cell
+```
+
+`parseCSV` is built on the same tokenizer and keys every record after the first by that first record's cells; its output is what it always was — including the two places it differs from the records: a last line of only `""` with no line end after it is no row there, and its delimiter is not judged (an empty or longer one never matches, so every line is one cell) (a generated test, `csv.records.test.ts`, compares it with the old parser on random text with quotes, CRLF, a lone CR, a BOM and empty lines). Keying by name is where a header written twice keeps one column (the last cell under it), a cell past the header's width has no name to go under, and a short row's missing cells read as `''`. A reader that must keep all of that reads the records.
+
+The laws it counts by: a line end outside quotes (`\n`, `\r\n` or a lone `\r`) ends a record, and one inside quotes is part of the cell but still moves the line count on; a leading byte-order mark is neither a cell nor a line; an empty line in the middle of the text is a record of one empty cell (for a one-column table that is an empty cell, and dropping it would drop data); the text's LAST line is a record only when something is written on it — a cell's text, a delimiter or a quoted cell — so a file ending with a line end has no empty record after it, and a last line holding only `""` is a record of one empty cell with or without a line end after it (`h\nx\n""` is three records, as `h\nx\n""\n` is). The delimiter is exactly one character and not a quote, a carriage return or a line feed; any other is refused with a sentence (a `RangeError`) before the text is read. An open quote's `swallowed` counts every line after the one it opened on, to the end of the text (a final line end does not start a line). Counts and line numbers only: what a long or short row means is the caller's question, and the reader does not guess. Cells are arrays, so a header named `__proto__` or `constructor` is a cell like any other; `parseCSV` writes it under its name through `setCell` (below).
+
 ## A column name is any text
 
 A file may name a column `__proto__`, `constructor` or `toString`. On a plain object those names are already taken by `Object.prototype`: `row['__proto__'] = '5'` sets or ignores the prototype and the cell is gone, and `row['constructor']` on a row without that column reads `Object`. Either way a count over the column is wrong and nothing says so.
@@ -735,6 +752,7 @@ Tests: `rowRecord.test.ts` holds both laws one name at a time against a `Map`, a
 | `describeTable.ts` | what is in a table before there is a dashboard — and, given a vocabulary, whether it keeps its word |
 | `tableNotes/` | which columns will mislead a picture: counted facts with one sentence each, one walk |
 | `fold.ts` | one pass, many recorders |
+| `csv.ts` | delimited text: `readCSVRecords` (the one tokenizer — records by position, their lines, an open quote), `parseCSV` (those records keyed by the header) and `parseCSVTyped` (and type-sniffed) |
 | `rowRecord.ts` | a row is keyed by any text: the reading law (`cellOf`, `hasCell`, `cellReader`, `isInheritedName`) and the writing law (`setCell`, `cellWriter`, `rowFromEntries`, `copyRow`, and `nameRecord` for maps with no prototype) |
 | `cellText.ts` | the TEXT FORM of a cell (`cellString`) — one owner, below every door that reads it: the export writes it into a field, a copy puts it on a clipboard, a FIND matches against it |
 | `predicate.ts` / `clauseFromWire.ts` | the clause shape this folder evaluates, and the one translation from a commit's wire triple |

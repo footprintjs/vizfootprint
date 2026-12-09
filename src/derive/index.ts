@@ -50,3 +50,7 @@ export { groupRowsOf, rowsOver, valuesOf } from './groups.js';
 // THE AGGREGATE — the derive act's twin: a derived TABLE of one row per group, landed through `analyze`.
 export type { AggregateOptions } from './aggregate.js';
 export { aggregateAnalysis, aggregateWords } from './aggregate.js';
+
+// THE KEYED COLUMN — values a host computed, one per key, joined on the table's declared key in one walk.
+export type { KeyedColumnOptions, KeyedColumnOutput, KeyedJoin, KeyedKey, KeyedPair, KeyedValue } from './keyed.js';
+export { joinByKey, judgeKeyedValues, keyedColumnAnalysis, noKeyRefusal, UNMATCHED_NAMED } from './keyed.js';

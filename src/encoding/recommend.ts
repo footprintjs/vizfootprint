@@ -54,6 +54,7 @@
  * host's own ranking (`policyRecommender(myRules)`, or a `Recommender` of its
  * own), and a fact the default did not read is never named in its reasons.
  */
+import { nameRecord } from '../data/rowRecord.js';
 import type { ColumnFacet } from '../data/types.js';
 import { fill } from './sentences.js';
 import { CHANNEL_CLASSES } from './types.js';
@@ -102,13 +103,13 @@ export interface RankingRule {
  * that. Order it the other way and a map of NNDSS is offered `disease` for its
  * geography, which is what sent this rule up the list.
  */
-export const CHANNEL_NAMES: Readonly<Record<string, ReadonlySet<string>>> = Object.freeze({
+export const CHANNEL_NAMES: Readonly<Record<string, ReadonlySet<string>>> = Object.freeze(Object.assign(nameRecord<ReadonlySet<string>>(), {
   x: new Set(['x', 'time', 'date', 'when', 'week', 'month', 'year']),
   y: new Set(['y', 'value', 'count', 'total']),
   size: new Set(['size', 'count', 'n', 'weight']),
   color: new Set(['color', 'colour', 'group', 'series']),
   region: new Set(['region', 'state', 'country', 'jurisdiction', 'area']),
-});
+}));
 
 /** A column with a value in fewer than this share of the rows is SPARSE, and is offered after every column that covers the rows. */
 export const SPARSE_SHARE = 0.5;

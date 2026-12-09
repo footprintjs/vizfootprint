@@ -30,7 +30,13 @@ export type { MintedTable } from './builtinAnalyses.js';
 // declaration, with the sentence a read of one gets before the act runs
 // (./actFilled.ts; ./README.md, "Two doors for a computed table").
 export { actFilledTables, tableFilledBy, unfilledTableRefusal } from './actFilled.js';
-export type { BuiltinAnalysisDecl, BuiltinAnalysisName, GroupByDecl, CorrelationDecl, RegressionDecl, ClusteringDecl, FormulaDecl, LayoutDecl, BringOverDecl, DeriveDecl, AggregateDecl, RankDecl, BuiltinAnalysisContext } from './builtinAnalyses.js';
+export type { BuiltinAnalysisDecl, BuiltinAnalysisName, GroupByDecl, CorrelationDecl, RegressionDecl, ClusteringDecl, FormulaDecl, LayoutDecl, BringOverDecl, DeriveDecl, AggregateDecl, RankDecl, KeyedColumnDecl, BuiltinAnalysisContext } from './builtinAnalyses.js';
+// A receipt: how a declaration's values were made, carried with it, judged as data and bounded at the door, never interpreted.
+export { judgeReceipt, RECEIPT_MAX_BYTES, RECEIPT_MAX_DEPTH } from './receipt.js';
+export type { Receipt, ReceiptValue } from './receipt.js';
+// What a keyed column's record holds, and the join counts its act answers with.
+export { UNMATCHED_NAMED } from '../derive/index.js';
+export type { KeyedColumnOutput, KeyedJoin, KeyedKey, KeyedPair, KeyedValue } from '../derive/index.js';
 // The DECLARATION a `derive` record carries, from the barrel that owns the
 // record. WHY here and not a subpath of its own: the grammar is consumed as ONE
 // act, never op by op, so what a def author has to be able to NAME is the tree

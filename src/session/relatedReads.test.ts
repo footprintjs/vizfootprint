@@ -100,7 +100,7 @@ describe('an analysis reads the table its relation names', () => {
       doubled: { builtin: 'formula', expression: 'weight * 2', name: 'weight2', table: 'edges' },
       pull: pullAnalysis({ id: 'pull', weight: 'weight2' }),
     }));
-    const first = await s.declareAnalysis('doubled', { table: 'edges' });
+    const first = await s.declareAnalysis('doubled', { table: 'edges', as: 'system' });
     expect(first.materialized).toEqual(['weight2']);
     const out = await s.declareAnalysis('pull');
     expect(out.materialized).toEqual(['pull']);
@@ -124,7 +124,7 @@ describe('a caller that brings its own rows still reads the tables the def decla
     const s = sessionOn(joined({ pull: pullAnalysis({ id: 'pull', weight: 'weight' }) }));
     const rows = await s.viewQuery({ columns: ['id'], limit: 20 });
     const input = rows.ok ? rows.rows : [];
-    const out = await s.declareAnalysis('pull', { input });
+    const out = await s.declareAnalysis('pull', { input, cause });
     expect(out.gap).toBeUndefined();
     expect(out.materialized).toEqual(['pull']);
     expect(await pullOn(s)).toEqual([5, 6, 1]); // the same answer, not three zeroes
@@ -133,7 +133,7 @@ describe('a caller that brings its own rows still reads the tables the def decla
   it('a backend that refuses a related table stops the act, even when the rows were brought in', async () => {
     const s = sessionOn(joined({ pull: pullAnalysis({ id: 'pull', weight: 'weight' }) }));
     providerOf(s, 'edges').evaluate = async () => reject('memory', 'evaluate', 'no-backend-connection', 'the edge store is offline');
-    const out = await s.declareAnalysis('pull', { input: [{ id: 'flu' }] });
+    const out = await s.declareAnalysis('pull', { input: [{ id: 'flu' }], cause });
     expect(out.commit).toBeUndefined();
     expect(out.gap).toMatchObject({ code: 'needs-backend-data', op: 'declareAnalysis', target: 'pull' });
     expect(out.gap!.detail).toBe('related table "edges": the edge store is offline');
@@ -217,7 +217,7 @@ describe('why() names the selection that shaped the related table', () => {
       doubled: { builtin: 'formula', expression: 'weight * 2', name: 'weight2', table: 'edges' },
     }));
     await s.dispatch({ verb: 'select', viewId: EDGES_ADDRESS, field: 'weight', value: 5, cause });
-    await s.declareAnalysis('doubled', { table: 'edges' });
+    await s.declareAnalysis('doubled', { table: 'edges', as: 'system' });
     const why = s.why({ kind: 'column', column: 'weight2' });
     expect(why.ok).toBe(true);
     if (why.ok) expect(why.commits.filter((c) => c.kind === 'input-selection')).toEqual([]);

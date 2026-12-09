@@ -46,7 +46,9 @@ export interface McpServerOptions extends VizToolsOptions {
 /**
  * Build an MCP `Server` backed by a live session. Attach any transport with
  * `server.connect(transport)`. The tool surface is IDENTICAL to
- * `vizAsTools(session)` (family dual-surface parity).
+ * `vizAsTools(session)` (family dual-surface parity), and so is its actor: an
+ * agent's, unless the host states another with `as` — never the session's
+ * default actor.
  */
 export function mcpServer(session: InteractionSession, opts?: McpServerOptions): Server {
   if (opts?.pathEventPaging) throw new Error('path-event paging requires a host-authorized delivery port');
