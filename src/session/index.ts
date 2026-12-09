@@ -158,7 +158,7 @@ export type { ActToSay, OmissionReason } from './orderedHistory/sentence/actSent
 export { commitWords, commitValueWords, isSelfDescribingKind, analysisLaneWords, rangeWords } from './orderedHistory/sentence/commitWords.js';
 export type { CommitWordsInput, Text } from './orderedHistory/sentence/commitWords.js';
 // a window act in words, with the views' labels when the caller holds them
-export { windowWords } from './orderedHistory/sentence/windowWords.js';
+export { windowBoundWords, windowShownWords, windowWords, type ShownChannel, type WindowShown } from './orderedHistory/sentence/windowWords.js';
 // What a host may add to those words: a view's label, and how many values a list names before it says how many more.
 export type { WordsOptions } from './orderedHistory/sentence/options.js';
 export type { HistoryGrant, ReaderState, ReaderStore, ReaderTransaction } from './orderedHistory/reader.js';

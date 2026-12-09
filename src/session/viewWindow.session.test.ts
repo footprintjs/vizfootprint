@@ -9,11 +9,17 @@
  * | W3  | a window filters nothing: twin sessions agree on every count (generated) |
  * | W4  | every refusal is a sentence; nothing lands (case table)               |
  * | W5  | served on `ViewInfo.window`; seek and a branch restore their own      |
+ * | V1  | one door: the plain layout door refuses the `window:` scope; a stored window the judge refuses is never served |
+ * | V6  | a reset of nothing lands nothing; `layouts` never carries the window scope |
+ * | V7  | a window outside the data, and one wider than it                       |
  */
 import { describe, expect, it } from 'vitest';
+import { vizAsTools } from '../agent/index.js';
 import { buildDashboard } from '../def/index.js';
 import { makeNetworkDef } from '../def/network.fixture.js';
-import type { DispatchAction, InteractionSession } from './index.js';
+import type { CommitRecord } from '../log/index.js';
+import { commitWords, type DispatchAction, type InteractionSession } from './index.js';
+import { windowViewOf } from './orderedHistory/sentence/windowWords.js';
 import { userCause, windowDef, windowSession } from './viewWindow.fixture.js';
 
 const cause = userCause();
@@ -95,8 +101,13 @@ describe('W4 — refused at the door, in a sentence, with nothing landed', () =>
     ['a layout scope', 'layout:dashboard', { x: [1, 2] }, 'is a layout scope'],
     ['not an object', 'scatter', [1, 2], 'a window names x and/or y'],
     ['no channel', 'scatter', {}, 'at least one channel'],
-    ['a channel that is not a position', 'scatter', { color: [1, 2] }, '"color" is not a position channel'],
-    ['bounds that are not a pair', 'scatter', { x: [1, 2, 3] }, 'the x window is [lo, hi]'],
+    ['a channel that is not a position', 'scatter', { color: [1, 2] }, 'the window holds a key a window does not have: "color" — a window has x and y'],
+    ['bounds that are not a pair', 'scatter', { x: [1, 2, 3] }, 'the x window holds 3 bounds — at most 2'],
+    ['a getter, never called', 'scatter', Object.defineProperty({}, 'x', { enumerable: true, get: () => [60, 80] }), 'the window.x is a getter, not a value — it is read as data'],
+    ['a getter on a bound', 'scatter', { x: Object.defineProperty([60, 0], 1, { get: () => 80 }) }, 'window.x[1] is a getter'],
+    ['a Proxy that throws', 'scatter', new Proxy({}, { ownKeys: () => { throw new Error('no'); } }), 'the window could not be read: reading it threw'],
+    ['a reset on a view that can have no window there', 'bar', { y: null }, 'a bar is read from zero'],
+    ['a reset on a view with no encoding', 'plain', { x: null }, 'shows no column on x'],
     ['a channel the view binds nothing on', 'hist', { y: [0, 3] }, 'a histogram is read from zero'],
     ['a view with no encoding', 'plain', { x: [1, 2] }, 'shows no column on x'],
     ['a category axis', 'bar', { x: [1, 2] }, 'a category axis has no window'],
@@ -177,19 +188,33 @@ describe('W3 — a window filters nothing (generated twin sessions)', () => {
     (n) => ({ verb: 'navigate', viewId: 'trend', window: { x: ['2020-01-0' + (1 + Math.floor(n() * 5)), '2020-01-2' + Math.floor(n() * 9)] }, cause }),
     () => ({ verb: 'navigate', viewId: 'trend', window: { y: null }, cause }),
   ];
-  /** Every count the overview serves, with the ids a twin's extra commits shift taken out. */
+  /** Every count the overview serves, the selections' `keeps`, with the ids a twin's extra commits shift taken out. */
   const counts = async (s: InteractionSession) => {
     const o = await s.overview({ rowCounts: true, selectionCounts: true });
     return {
       selectedRowCount: o.selectedRowCount,
       rowCount: Object.fromEntries(o.views.map((v) => [v.viewId, v.rowCount])),
       selections: o.activeSelections.map(({ commitId: _c, ...rest }) => rest),
+      keeps: o.activeSelections.map((a) => a.keeps ?? a.keepsNotJudged),
       filters: o.filters,
       offers: o.offers.length,
     };
   };
+  /**
+   * The whole `viz.whats_here` answer, less what a window act moves by design: the view's own
+   * `window`/`windowNote`, the position it went to, and the ids, stamps and steps its extra commits take.
+   */
+  const MOVED = new Set(['asOf', 'basis', 'time', 'paths', 'currentView', 'window', 'windowNote', 'commitId']);
+  const strip = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(strip);
+    if (value === null || typeof value !== 'object') return typeof value === 'string' && /^(o-)?s\d+$/.test(value) ? 'id' : value;
+    return Object.fromEntries(Object.entries(value).filter(([key]) => !MOVED.has(key)).map(([key, v]) => [key, strip(v)]));
+  };
+  const whatsHere = async (s: InteractionSession) => strip(await vizAsTools(s).call('viz.whats_here'));
+  /** The history in words, less the window acts themselves. */
+  const sentences = (s: InteractionSession) => s.log.records.filter((r) => windowViewOf(r.viewId, r.field) === undefined).map((r) => commitWords(r));
 
-  it('random windows on random views never change any count (40 seeds)', async () => {
+  it('random windows on random views never change any count, any `viz.whats_here` answer or any other act’s words (40 seeds)', async () => {
     for (let seed = 1; seed <= 40; seed++) {
       const next = rng(seed);
       const plain = windowSession();
@@ -205,6 +230,8 @@ describe('W3 — a window filters nothing (generated twin sessions)', () => {
           await windowed.dispatch(act);
         }
         expect(await counts(windowed), `seed ${seed} step ${step}`).toEqual(await counts(plain));
+        expect(await whatsHere(windowed), `seed ${seed} step ${step}: viz.whats_here`).toEqual(await whatsHere(plain));
+        expect(sentences(windowed), `seed ${seed} step ${step}: history`).toEqual(sentences(plain));
       }
     }
   });
@@ -251,16 +278,15 @@ describe('W5 — served from the one fold; seek and branch restore their own', (
   });
 
   it('a stored note this version cannot read is served as no window and a sentence', async () => {
-    const s = windowSession();
-    const res = await s.dispatch({ verb: 'navigate', viewId: 'layout:window:scatter', field: 'window', value: 'zoomed in a bit', cause });
-    expect(res.ok).toBe(true);
-    const view = await windowOf(s, 'scatter');
+    const t = windowSession();
+    expect((await t.replay([await craftedWindow('scatter', 'zoomed in a bit')])).ok).toBe(true);
+    const view = await windowOf(t, 'scatter');
     expect('window' in view).toBe(false);
     expect(view.windowNote).toContain('cannot read');
     // a new window act replaces it
-    await s.dispatch({ verb: 'navigate', viewId: 'scatter', window: { x: [60, 80] }, cause });
-    expect(await windowOf(s, 'scatter')).toEqual(expect.objectContaining({ window: { x: [60, 80] } }));
-    expect('windowNote' in (await windowOf(s, 'scatter'))).toBe(false);
+    await t.dispatch({ verb: 'navigate', viewId: 'scatter', window: { x: [60, 80] }, cause });
+    expect(await windowOf(t, 'scatter')).toEqual(expect.objectContaining({ window: { x: [60, 80] } }));
+    expect('windowNote' in (await windowOf(t, 'scatter'))).toBe(false);
   });
 
   it('a replay of the log rebuilds the same window', async () => {
@@ -272,6 +298,172 @@ describe('W5 — served from the one fold; seek and branch restore their own', (
     expect((await windowOf(t, 'trend')).window).toEqual({ x: ['2020-01-03', '2020-01-09'] });
   });
 });
+
+describe('V1 — one door and one judge, on the write side and the read side', () => {
+  it('the plain layout door refuses the window scope, naming the window door, and lands nothing', async () => {
+    const s = windowSession();
+    const res = await s.dispatch({ verb: 'navigate', viewId: 'layout:window:bar', field: 'window', value: '{"y":{"field":"price","lo":60,"hi":80}}', cause });
+    expect(!res.ok && res.rejection.detail).toBe('the "window:" layout scope is reserved for a view\'s window: set it with navigate on the view ("bar") with window: { x?, y? }');
+    expect(s.log.records).toHaveLength(0);
+    // any prop under the scope, and the bare scope
+    const other = await s.dispatch({ verb: 'navigate', viewId: 'layout:window:', field: 'preset', value: 'grid', cause });
+    expect(!other.ok && other.rejection.detail).toContain('is reserved for a view\'s window');
+    // other layout scopes land as they always did
+    expect((await s.dispatch({ verb: 'navigate', viewId: 'layout:dashboard', field: 'preset', value: 'grid', cause })).ok).toBe(true);
+  });
+
+  it('through `viz.dispatch` too', async () => {
+    const s = buildDashboard(windowDef()).createSession({ as: 'agent' });
+    const res = (await vizAsTools(s).call('viz.dispatch', { verb: 'navigate', viewId: 'layout:window:scatter', field: 'window', value: '{"x":{"field":"price","lo":60,"hi":80}}' })) as Record<string, unknown>;
+    expect(res['ok']).toBe(false);
+    expect((res['gap'] as { detail: string }).detail).toContain('reserved for a view\'s window');
+    expect(s.log.records).toHaveLength(0);
+  });
+
+  it.each([
+    ['a y window on a bar', 'bar', '{"y":{"field":"price","lo":60,"hi":80}}', 'a bar is read from zero'],
+    ['numbers on a date column', 'trend', '{"x":{"field":"day","lo":1,"hi":2}}', 'takes two dates'],
+    ['dates on a number column', 'scatter', '{"x":{"field":"price","lo":"2020-01-01","hi":"2020-02-01"}}', 'takes two finite numbers'],
+    ['a window on a view with no encoding', 'plain', '{"x":{"field":"price","lo":1,"hi":2}}', 'x shows no column now'],
+  ])('a stored %s (from a replayed log) is never served as a window', async (_name, viewId, value, detail) => {
+    const t = windowSession();
+    expect((await t.replay([await craftedWindow(viewId, value)])).ok).toBe(true);
+    const view = await windowOf(t, viewId);
+    expect('window' in view).toBe(false);
+    expect(view.windowNote).toContain(detail);
+    expect(view.windowNote).toContain('not applied');
+    // and `viz.whats_here` serves the same: no window, the note, no raw scope
+    const here = (await vizAsTools(t).call('viz.whats_here')) as { views: { viewId: string; window?: unknown; windowNote?: string }[]; layouts: Record<string, unknown> };
+    const served = here.views.find((v) => v.viewId === viewId)!;
+    expect(served.window).toBeUndefined();
+    expect(served.windowNote).toBe(view.windowNote);
+    expect(Object.keys(here.layouts)).toEqual([]);
+  });
+
+  it('a bring-over re-lands a window through the window door', async () => {
+    const s = windowSession();
+    const base = await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause });
+    const set = await s.dispatch({ verb: 'navigate', viewId: 'scatter', window: { x: [60, 80] }, cause });
+    s.seek(base.ok ? base.commit!.id : '');
+    await s.dispatch({ verb: 'navigate', viewId: 'trend', window: { x: ['2020-01-02', '2020-01-09'] }, cause }); // a fork
+    const brought = await s.bringOver(set.ok ? set.commit!.id : '');
+    expect(brought.ok).toBe(true);
+    expect((await windowOf(s, 'scatter')).window).toEqual({ x: [60, 80] });
+    expect(brought.ok && brought.commit!.viewId).toBe('layout:window:scatter');
+    expect(brought.ok && brought.commit!.cause.replayedFrom).toBe(set.ok ? set.commit!.id : '');
+  });
+
+  it('a bring-over of a reset re-lands the reset where the target holds a window, and nothing where it holds none', async () => {
+    const s = windowSession();
+    const base = await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause });
+    await s.dispatch({ verb: 'navigate', viewId: 'scatter', window: { x: [60, 80] }, cause });
+    const reset = await s.dispatch({ verb: 'navigate', viewId: 'scatter', window: { x: null }, cause });
+    s.seek(base.ok ? base.commit!.id : '');
+    await s.dispatch({ verb: 'navigate', viewId: 'scatter', window: { x: [70, 90] }, cause }); // a fork holding a window
+    const brought = await s.bringOver(reset.ok ? reset.commit!.id : '');
+    expect(brought.ok).toBe(true);
+    expect('window' in (await windowOf(s, 'scatter'))).toBe(false);
+    const again = await s.bringOver(reset.ok ? reset.commit!.id : '');
+    expect(again.ok && again.commit).toBeUndefined();
+  });
+
+  it('a bring-over refuses a window set on another column than the target shows', async () => {
+    const s = windowSession();
+    const base = await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause });
+    const set = await s.dispatch({ verb: 'navigate', viewId: 'scatter', window: { x: [60, 80] }, cause });
+    s.seek(base.ok ? base.commit!.id : '');
+    await s.dispatch({ verb: 'reencode', viewId: 'scatter', channel: 'x', field: 'rating', cause });
+    const records = s.log.records.length;
+    const brought = await s.bringOver(set.ok ? set.commit!.id : '');
+    expect(!brought.ok && brought.gap.detail).toBe('the x window in this step was set on "price"; x shows "rating" here, so it cannot be brought over');
+    expect(s.log.records).toHaveLength(records);
+  });
+
+  it('a bring-over answers needs-backend-data when the table cannot be read, and a gap for a view this definition does not declare', async () => {
+    const s = windowSession();
+    const base = await s.dispatch({ verb: 'navigate', viewId: 'layout:dashboard', field: 'preset', value: 'grid', cause });
+    await s.dispatch({ verb: 'navigate', viewId: 'scatter', window: { x: [60, 80] }, cause });
+    s.seek(base.ok ? base.commit!.id : '');
+    await s.dispatch({ verb: 'navigate', viewId: 'layout:dashboard', field: 'preset', value: 'stack', cause });
+    const ghostWindow = { ...s.log.records[1]!, id: 'g1', viewId: 'layout:window:ghost', clientViewIds: ['layout:window:ghost'] };
+    const log = [...s.log.records, ghostWindow];
+    const unread = buildDashboard(windowDef()).createSession({ defaultTable: 'ghost-table' });
+    expect((await unread.replay(log)).ok).toBe(true);
+    unread.seek(log[2]!.id);
+    const blind = await unread.bringOver(log[1]!.id);
+    expect(!blind.ok && blind.gap.code).toBe('needs-backend-data');
+    const t = windowSession();
+    expect((await t.replay(log)).ok).toBe(true);
+    t.seek(log[2]!.id);
+    const ghost = await t.bringOver('g1');
+    expect(!ghost.ok && ghost.gap.detail).toContain('the x window in this step was set on "price"; x shows no column here');
+  });
+});
+
+describe('V6 — a reset of nothing lands nothing; the layouts never carry a window', () => {
+  it('a reset of a channel holding no window lands no commit, as navigate without a window', async () => {
+    const s = windowSession();
+    const res = await s.dispatch({ verb: 'navigate', viewId: 'scatter', window: { x: null, y: null }, cause });
+    expect(res).toEqual({ ok: true, verb: 'navigate', intent: res.intent, navigatedTo: 'scatter' });
+    expect(s.log.records).toHaveLength(0);
+    await s.dispatch({ verb: 'navigate', viewId: 'scatter', window: { x: [60, 80] }, cause });
+    // y holds nothing: a reset of y alone changes nothing
+    expect((await s.dispatch({ verb: 'navigate', viewId: 'scatter', window: { y: null }, cause })).ok).toBe(true);
+    expect(s.log.records).toHaveLength(1);
+  });
+
+  it('`layouts` never carries the window scope; other scopes are served as before', async () => {
+    const s = windowSession();
+    await s.dispatch({ verb: 'navigate', viewId: 'scatter', window: { x: [60, 80] }, cause });
+    expect((await s.overview()).layouts).toEqual({});
+    await s.dispatch({ verb: 'navigate', viewId: 'layout:dashboard', field: 'preset', value: 'grid', cause });
+    expect((await s.overview()).layouts).toEqual({ dashboard: { preset: 'grid' } });
+  });
+});
+
+describe('V5 — a window act moves the position (a stated behaviour change)', () => {
+  it('in a session that requires an offer, an act prepared before a window act is refused as stale', async () => {
+    const s = buildDashboard(windowDef()).createSession({ requireOffer: true });
+    const { asOf } = await s.overview();
+    expect((await s.dispatch({ verb: 'navigate', viewId: 'scatter', window: { x: [60, 80] }, cause })).ok).toBe(true);
+    const stale = await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', asOf, cause });
+    expect(!stale.ok && stale.rejection.code).toBe('stale-offer');
+    const fresh = (await s.overview()).asOf;
+    expect((await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', asOf: fresh, cause })).ok).toBe(true);
+  });
+});
+
+describe('V7 — a window outside the data, and one wider than it', () => {
+  it.each([
+    ['fully outside the data', { x: [1000, 2000] }, { x: [1000, 2000] }, 'asked scatter to show x (price) from 1000 to 2000; nothing is filtered'],
+    ['wider than the data', { x: [-1000, 1000], y: [-50, 50] }, { x: [-1000, 1000], y: [-50, 50] }, 'asked scatter to show x (price) from -1000 to 1000 and y (rating) from -50 to 50; nothing is filtered'],
+  ] as const)('a window %s lands, is served as asked, filters nothing, and is said as asked', async (_name, ask, served, words) => {
+    const s = windowSession();
+    const before = await s.overview({ rowCounts: true });
+    const res = await s.dispatch({ verb: 'navigate', viewId: 'scatter', window: ask, cause });
+    expect(res.ok).toBe(true);
+    expect((await windowOf(s, 'scatter')).window).toEqual(served);
+    const after = await s.overview({ rowCounts: true });
+    expect(after.views.map((v) => v.rowCount)).toEqual(before.views.map((v) => v.rowCount));
+    expect(after.selectedRowCount).toBe(before.selectedRowCount);
+    expect(commitWords(res.ok ? res.commit! : ({} as never))).toBe(words);
+  });
+  it('a date window outside the data, on the line', async () => {
+    const s = windowSession();
+    const res = await s.dispatch({ verb: 'navigate', viewId: 'trend', window: { x: ['2030-01-01', '2030-02-01'] }, cause });
+    expect(res.ok).toBe(true);
+    expect((await windowOf(s, 'trend')).window).toEqual({ x: ['2030-01-01', '2030-02-01'] });
+  });
+});
+
+/** One window commit as another writer could have made it, for a replay to land: the real commit's shape, a value set by hand. */
+async function craftedWindow(viewId: string, value: string): Promise<CommitRecord> {
+  const s = windowSession();
+  await s.dispatch({ verb: 'navigate', viewId: 'layout:dashboard', field: 'preset', value: 'grid', cause });
+  const [real] = s.log.records;
+  const id = `layout:window:${viewId}`;
+  return { ...real!, viewId: id, field: 'window', value, clientViewIds: [id] };
+}
 
 function windowSessionWith(column: string): InteractionSession {
   const def = windowDef();

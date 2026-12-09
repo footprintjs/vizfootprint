@@ -16,7 +16,7 @@
  * THE VALUE carries the column each channel showed when its window was set. A
  * window is a range of THAT column's values: when the channel is later bound to
  * another column, the stored range is not applied there (it would be a range of
- * prices laid over weights) and the view says so in {@link WindowProjection.windowNote}.
+ * prices laid over weights) and the view says so in `windowNote` (`./windowAsk.ts` · `windowOfView`).
  *
  * Plotly calls this the axis `range` and ECharts the data window; here `filter`
  * already owns the word range, so the word is window.
@@ -112,43 +112,7 @@ export function parseWindow(text: string): StoredWindow | undefined {
   return out;
 }
 
-/** What a view serves about its window: the window it shows, and a sentence when a stored one is not applied. */
-export interface WindowProjection {
-  readonly window?: ViewWindow;
-  readonly windowNote?: string;
-}
-
-/**
- * THE ONE PROJECTION of the layout fold into what a view shows. `stored` is the
- * fold's value for the view's window prop (absent when none was ever set);
- * `bindings` is what the view shows on each channel now.
- */
-export function windowOfView(stored: string | undefined, bindings: Readonly<Record<string, string>>): WindowProjection {
-  if (stored === undefined) return {};
-  const parsed = parseWindow(stored);
-  if (parsed === undefined) {
-    return { windowNote: 'a window is recorded for this view that this version cannot read, so the view shows its whole range' };
-  }
-  // not called `window`: this module is reached by `openSession`, which refuses a reach for the screen global by that name
-  const shown: { x?: WindowBounds; y?: WindowBounds } = {};
-  const notes: string[] = [];
-  for (const channel of WINDOW_CHANNELS) {
-    const entry = parsed[channel];
-    if (entry === undefined) continue;
-    const now = bindings[channel];
-    if (now === entry.field) {
-      shown[channel] = [entry.lo, entry.hi] as WindowBounds;
-    } else {
-      notes.push(now === undefined
-        ? `the ${channel} window was set on "${entry.field}"; ${channel} shows no column now, so it is not applied`
-        : `the ${channel} window was set on "${entry.field}"; ${channel} shows "${now}" now, so it is not applied`);
-    }
-  }
-  return {
-    ...(Object.keys(shown).length > 0 ? { window: shown } : {}),
-    ...(notes.length > 0 ? { windowNote: notes.join('; ') } : {}),
-  };
-}
+/* The projection of a stored window onto what a view serves is the judge's (`./windowAsk.ts` · `windowOfView`): one set of rules on both sides. */
 
 /**
  * Lay an act's channels over the stored window: bounds replace, `null` removes,

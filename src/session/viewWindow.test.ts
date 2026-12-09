@@ -1,17 +1,15 @@
 /**
- * The window codec and its one projection (`./viewWindow.ts`).
+ * The window codec (`./viewWindow.ts`); its projection onto a view is the
+ * judge's, tested in `./windowAsk.test.ts`.
  *
  * | case                                         | answer                                   |
  * |----------------------------------------------|------------------------------------------|
  * | any window written by `encodeWindow`         | `parseWindow` gives it back (generated)  |
  * | the same window, keys in another order       | the same bytes                           |
  * | a string the codec did not write             | `undefined`, never a guessed range       |
- * | stored, channel shows the column it was set on | served                                 |
- * | stored, channel now shows another column     | not served; the note says why            |
- * | stored but unreadable                        | no window; the note says so              |
  */
 import { describe, expect, it } from 'vitest';
-import { boundsKind, encodeWindow, mergeWindow, parseWindow, windowLayoutId, windowOfView, windowScope, type StoredChannel, type StoredWindow } from './viewWindow.js';
+import { boundsKind, encodeWindow, mergeWindow, parseWindow, windowLayoutId, windowScope, type StoredChannel, type StoredWindow } from './viewWindow.js';
 
 /** mulberry32: a small seeded generator. */
 function rng(seed: number): () => number {
@@ -103,29 +101,4 @@ describe('mergeWindow', () => {
   });
 });
 
-describe('windowOfView — the one projection', () => {
-  const bindings = { x: 'price', y: 'rating' };
-  it('serves nothing when nothing is stored', () => {
-    expect(windowOfView(undefined, bindings)).toEqual({});
-  });
-  it('serves a channel while it shows the column the window was set on', () => {
-    const stored = encodeWindow({ x: { field: 'price', lo: 60, hi: 80 } });
-    expect(windowOfView(stored, bindings)).toEqual({ window: { x: [60, 80] } });
-  });
-  it('serves an empty stored window as none', () => {
-    expect(windowOfView('{}', bindings)).toEqual({});
-  });
-  it('does not lay a range of one column over another, and says so', () => {
-    const stored = encodeWindow({ x: { field: 'price', lo: 60, hi: 80 }, y: { field: 'rating', lo: 2, hi: 3 } });
-    expect(windowOfView(stored, { x: 'weight', y: 'rating' })).toEqual({
-      window: { y: [2, 3] },
-      windowNote: 'the x window was set on "price"; x shows "weight" now, so it is not applied',
-    });
-    expect(windowOfView(stored, {})).toEqual({
-      windowNote: 'the x window was set on "price"; x shows no column now, so it is not applied; the y window was set on "rating"; y shows no column now, so it is not applied',
-    });
-  });
-  it('serves an unreadable stored value as no window plus a note', () => {
-    expect(windowOfView('zoomed', bindings)).toEqual({ windowNote: 'a window is recorded for this view that this version cannot read, so the view shows its whole range' });
-  });
-});
+// the projection of a stored window onto a view is the judge's: `./windowAsk.test.ts` · windowOfView

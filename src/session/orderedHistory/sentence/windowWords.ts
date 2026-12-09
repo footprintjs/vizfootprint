@@ -1,23 +1,31 @@
 /**
- * THE WORDS OF A WINDOW ACT — what a `navigate` with `window` did, said plainly
- * (`../../viewWindow.ts`). A window changes what a view shows and filters
- * nothing, so every sentence says both:
+ * THE WORDS OF A WINDOW — the one owner, for the record and for the chart.
  *
- * | stored window                 | words                                                              |
- * |-------------------------------|--------------------------------------------------------------------|
- * | `{ x }`                       | `showing x (price) from 60 to 80 on scatter; nothing is filtered`   |
- * | `{ x, y }`                    | `showing x (price) from 60 to 80 and y (rating) from 2 to 3 on scatter; nothing is filtered` |
- * | `{}`                          | `showing the whole range of scatter again; nothing is filtered`    |
- * | a value the codec cannot read | `a window on scatter (a value these words cannot say)`            |
+ * An ACT (`windowWords`, said by the commit log and the act sentences) says
+ * what the act ASKED the view to show, which is always true of the act
+ * whatever a chart could draw, and that nothing is filtered:
  *
- * The record holds the window AFTER the act, not the change, so the words say
- * what the view shows, never "zoomed in" or "out" (law 1 of `./README.md`). A
- * caller that holds the views' labels passes them and the view is named by its
- * label; the commit log's chip names it by its id. Text from outside goes
- * through the caller's {@link Text} strategy, like every other commit's words.
+ * | stored window                 | words                                                                       |
+ * |-------------------------------|-----------------------------------------------------------------------------|
+ * | `{ x }`                       | `asked scatter to show x (price) from 60 to 80; nothing is filtered`         |
+ * | `{ x, y }`                    | `asked scatter to show x (price) from 60 to 80 and y (rating) from 2 to 3; nothing is filtered` |
+ * | `{}`                          | `asked scatter to show its whole range again; nothing is filtered`          |
+ * | a value these words cannot read | `a window on scatter (a value these words cannot say)`                    |
+ *
+ * A CHART (`windowShownWords`, said by `vizfootprint-ui`'s charts) says the
+ * range it draws — `showing x 60 – 80; nothing is filtered` — never "zoomed
+ * in": a window wider than the data is not a zoom. It says too when no mark
+ * falls inside the window, when a window could not be drawn, and the view's
+ * `windowNote`.
+ *
+ * BOUNDS ARE NEVER SAID AS ONE NUMBER: a number is printed with d3-format's
+ * `precisionRound(step, max)` significant digits (enough to tell values one
+ * step apart), with the step `hi − lo` ({@link windowBoundWords}); a date is
+ * said as written, time and all. Text from outside goes through the caller's
+ * {@link Text} strategy, like every other commit's words.
  */
 import { LAYOUT_VIEW_PREFIX } from '../../../branches/fold.js';
-import { WINDOW_CHANNELS, WINDOW_FIELD, parseWindow, windowScope } from '../../viewWindow.js';
+import { WINDOW_CHANNELS, WINDOW_FIELD, parseWindow, windowScope, type WindowChannel } from '../../viewWindow.js';
 import type { Text } from './commitWords.js';
 
 /** Text exactly as it came (the chip's strategy; `./commitWords.ts` · `asGiven`, spelled here so the two files do not import each other's values). */
@@ -33,8 +41,77 @@ export function windowViewOf(viewId: unknown, field: unknown): string | undefine
   return view.length > 0 ? view : undefined;
 }
 
-/** One bound: a number to six significant digits (a zoom can be narrow), a date as written. */
-const boundWords = (v: number | string, text: Text): string => (typeof v === 'number' ? String(Number(v.toPrecision(6))) : text(v));
+/** The decimal exponent of a finite non-zero number (d3-format's `exponent`); `-Infinity` for zero. */
+function exponentOf(x: number): number {
+  const a = Math.abs(x);
+  if (a === 0) return Number.NEGATIVE_INFINITY;
+  return Number(a.toExponential().split('e')[1]);
+}
+
+/** The most significant digits a number is ever printed with: past this a double has no more to say. */
+const MOST_DIGITS = 17;
+
+/**
+ * The two bounds of a window in words, never one word for two values.
+ *
+ * Numbers follow d3-format's `precisionRound(step, max)`: with the step
+ * `hi − lo` and the larger magnitude `max`, `max(0, exponent(max − step) −
+ * exponent(step)) + 1` significant digits tell values one step apart. Rounding
+ * can still meet at a tie, so the digits grow until the two words differ.
+ * Trailing zeros are dropped (d3's `~`). Dates are said as written.
+ */
+export function windowBoundWords(lo: number | string, hi: number | string, text: Text = asGiven): readonly [string, string] {
+  if (typeof lo !== 'number' || typeof hi !== 'number') {
+    return [typeof lo === 'number' ? String(lo) : text(lo), typeof hi === 'number' ? String(hi) : text(hi)];
+  }
+  const step = Math.abs(hi - lo);
+  const rest = Math.max(Math.abs(lo), Math.abs(hi)) - step;
+  const wanted = Math.max(0, exponentOf(rest) - exponentOf(step)) + 1;
+  // a step past the largest double (bounds near ±1.8e308 on both sides) has no exponent: start from one digit and grow
+  let digits = Number.isFinite(wanted) ? Math.min(MOST_DIGITS, Math.max(1, wanted)) : 1;
+  const say = (v: number, p: number): string => {
+    const rounded = v.toPrecision(p);
+    // trailing zeros dropped (d3's `~`) by reading the digits back — except where rounding passes the largest double
+    return Number.isFinite(Number(rounded)) ? String(Number(rounded)) : rounded;
+  };
+  while (digits < MOST_DIGITS && say(lo, digits) === say(hi, digits)) digits++;
+  return [say(lo, digits), say(hi, digits)];
+}
+
+/** One channel's window as a chart shows it: `x 60 – 80`. */
+export interface ShownChannel {
+  readonly channel: WindowChannel;
+  readonly lo: number | string;
+  readonly hi: number | string;
+}
+
+/** What a chart can say about its window: what it draws, what it could not draw, whether any mark falls inside, and the view's note. */
+export interface WindowShown {
+  readonly shown: readonly ShownChannel[];
+  readonly undrawn?: readonly WindowChannel[];
+  /** True when the chart draws a window and none of its marks falls inside it. */
+  readonly empty?: boolean;
+  /** The view's `windowNote`, said as the session served it. */
+  readonly note?: string;
+}
+
+/**
+ * The words a chart says about its window, for the picture and the accessible
+ * name alike; `''` when there is nothing to say. Never "zoomed in".
+ */
+export function windowShownWords(at: WindowShown, text: Text = asGiven): string {
+  const parts = at.shown.map(({ channel, lo, hi }) => {
+    const [from, to] = windowBoundWords(lo, hi, text);
+    return `${channel} ${from} – ${to}`;
+  });
+  const undrawn = at.undrawn ?? [];
+  return [
+    parts.length === 0 ? '' : `showing ${parts.join(' and ')}; nothing is filtered`,
+    parts.length > 0 && at.empty === true ? 'no mark falls inside this window' : '',
+    undrawn.length === 0 ? '' : `a window on ${undrawn.join(' and ')} could not be drawn, so the whole range is shown`,
+    at.note === undefined || at.note === '' ? '' : text(at.note),
+  ].filter((part) => part !== '').join('; ');
+}
 
 /**
  * The words of a window commit, or `undefined` when the commit is not one
@@ -70,8 +147,10 @@ export function windowSentence(
   if (stored === undefined) return `a window on ${named} (a value these words cannot say)`;
   const shown = WINDOW_CHANNELS.flatMap((channel) => {
     const entry = stored[channel];
-    return entry === undefined ? [] : [`${channel} (${say(entry.field)}) from ${boundWords(entry.lo, say)} to ${boundWords(entry.hi, say)}`];
+    if (entry === undefined) return [];
+    const [from, to] = windowBoundWords(entry.lo, entry.hi, say);
+    return [`${channel} (${say(entry.field)}) from ${from} to ${to}`];
   });
-  if (shown.length === 0) return `showing the whole range of ${named} again; nothing is filtered`;
-  return `showing ${shown.join(' and ')} on ${named}; nothing is filtered`;
+  if (shown.length === 0) return `asked ${named} to show its whole range again; nothing is filtered`;
+  return `asked ${named} to show ${shown.join(' and ')}; nothing is filtered`;
 }

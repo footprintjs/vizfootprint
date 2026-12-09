@@ -607,7 +607,7 @@ and a byte budget, which drops it only with `views` and names that part on
 
 ### What range each chart shows
 
-`viz.dispatch` `navigate` takes `window` on a declared view: `{ x?, y?: [lo, hi] or null }`, the range of a position channel the view shows (`null` shows the whole range again). It changes what is shown and filters nothing; the session judges it (`../session/README.md`, "A view's window is a layout note"). `viz.whats_here` serves it on the view as `window`, absent when the view shows its whole range, with `windowNote` when a recorded window is not applied. `prepare` holds it like any other argument (`window.agent.test.ts`).
+`viz.dispatch` `navigate` takes `window` on a declared view: `{ x?, y?: [lo, hi] or null }`, the range of a position channel the view shows (`null` shows the whole range again). It changes what is shown and filters nothing; the session judges it (`../session/README.md`, "A view's window is a layout note"). `viz.whats_here` serves it on the view as `window` (the range the view was ASKED to show: the session does not know what the chart on screen can draw, and a chart that cannot draw it says so), absent when the view shows its whole range, with `windowNote` when a recorded window is not applied; `layouts` never carries the `window:` scope. The plain `layout:<scope>` navigate refuses that scope, so a window has one door. `prepare` holds it like any other argument (`window.agent.test.ts`).
 
 ### Which charts a selection reaches
 

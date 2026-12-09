@@ -78,7 +78,7 @@ export const DISPATCH_SCHEMA = {
       description:
         'navigate on a declared view only: the range of x and/or y the view SHOWS — [lo, hi] low end first (numbers on a ' +
         'number column, ISO-8601 date strings on a date column), or null to show that channel\'s whole range again; a channel ' +
-        'left out keeps its window. It changes what is shown and filters nothing. whats_here.views[].window is the window a view shows now.',
+        'left out keeps its window. It changes what is shown and filters nothing. whats_here.views[].window is the window a view was asked to show.',
     },
     target: { type: 'string', description: 'The annotation target (annotate) — or, for link, the target view id.' },
     source: { type: 'string', description: 'link only: the source view id whose emission the edge carries.' },

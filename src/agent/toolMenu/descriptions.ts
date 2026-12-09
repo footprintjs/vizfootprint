@@ -2,7 +2,7 @@
 
 export const WHATS_HERE_DESCRIPTION =
   'Describe the current analytical position: the declared views and their current channel->field visual ' +
-  'encodings (a view\'s `chartKind`: the kind the definition declares, absent when it declares none; its `window`: the range of x / y it shows, absent when it shows the whole range, filtering nothing; its `rowCount`: rows this chart keeps under the filters that reach it; absent when no filter ' +
+  'encodings (a view\'s `chartKind`: the kind the definition declares, absent when it declares none; its `window`: the range of x / y the view was asked to show (a chart that cannot draw it says so on screen), absent when it shows the whole range, filtering nothing; its `windowNote`: why a recorded window is not applied; its `rowCount`: rows this chart keeps under the filters that reach it; absent when no filter ' +
   'reaches it or it could not be read; at a past position where a table a count reads — its own, or one a filter ' +
   'travelled a relation from — was replaced since, or is one the record names no version for, that count is not judged: its ' +
   '`rowCount` is absent (over the default table `analyses[].selectedRows` is absent too and `selectedRowCount` is null), and ' +

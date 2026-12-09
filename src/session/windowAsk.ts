@@ -1,34 +1,54 @@
 /**
- * THE DOOR'S RULES FOR A WINDOW: what a `navigate` with `window` may ask, judged
- * before anything moves (law 1). A pure function over what the session hands
- * in, so every refusal is one sentence the caller can read, and the table of
- * them is tested without a session.
+ * THE ONE JUDGE OF A WINDOW, on both sides of the record.
  *
- * Judged per channel the act names, in this order:
+ * WRITE SIDE: what a `navigate` with `window` may ask, judged before anything
+ * moves (law 1). The ask is read ONCE into plain data by the library's reader
+ * for caller input (`../meaning/readData.ts`: own data properties only, no
+ * getter called, a throwing Proxy a sentence), and that copy is what is judged
+ * and stored — a value that answers differently when asked again cannot pass
+ * the judge with one answer and land another.
+ *
+ * READ SIDE: a stored window is judged by the SAME rules before it is served
+ * ({@link windowOfView}), because a record can come from a replay or another
+ * writer. A stored channel the rules refuse is never served as `window`: the
+ * view shows its whole range and `windowNote` says why.
+ *
+ * The rules, per channel, in this order:
  *
  * 1. the channel is `x` or `y`, and its value is `[lo, hi]` or `null`;
  * 2. `null` (show the whole range again) needs nothing more;
- * 3. the view binds a column on that channel — except a histogram's count axis,
- *    which binds none and is refused by rule 5's reason;
- * 4. that column's type (`ColumnFacet.type`) is `'number'` or `'date'`: a
+ * 3. the view is not drawn in layers (a window on a layered view is not in
+ *    this version);
+ * 4. the view binds a column on that channel — except a histogram's count axis,
+ *    which binds none and is refused by rule 6's reason;
+ * 5. that column's type (`ColumnFacet.type`) is `'number'` or `'date'`: a
  *    category axis has no window in this version;
- * 5. the honesty rule of `../encoding/frame.ts` (`ZERO_ANCHORED_KINDS`, asked
+ * 6. the honesty rule of `../encoding/frame.ts` (`ZERO_ANCHORED_KINDS`, asked
  *    through its one owner `zeroAnchorsChannel`): a bar's, a histogram's and a
  *    box's extent is read from zero, so a window on the axis that extent is read
  *    on is refused; a line or a point chart may zoom;
- * 6. the bounds are of the column's kind — two finite numbers, or two date
+ * 7. the bounds are of the column's kind — two finite numbers, or two date
  *    strings `Date.parse` reads (the instants a `filter` range takes) — and the
  *    low end comes strictly first.
+ *
+ * What this judge does NOT know: which channels the chart on screen can draw.
+ * That is the renderer's (`canPanZoom`), and no route carries it to the session
+ * today, so a window the session accepts is the range the view was ASKED to
+ * show; a chart that cannot draw it says so on screen.
  */
 import type { ColumnType } from '../data/types.js';
 import { zeroAnchorsChannel } from '../encoding/index.js';
-import { boundsKind, isWindowChannel, type StoredChannel, type WindowChannel } from './viewWindow.js';
+import { Problems } from '../meaning/problems.js';
+import { readFields, readList, UNREAD } from '../meaning/readData.js';
+import { WINDOW_CHANNELS, boundsKind, parseWindow, type StoredChannel, type WindowBounds, type WindowChannel } from './viewWindow.js';
 
-/** What the session knows about the view, handed to {@link judgeWindowAsk}. */
+/** What the session knows about the view, handed to the judge. */
 export interface WindowContext {
   readonly viewId: string;
   /** The kind the definition declares for the view; absent when it declares no encoding. */
   readonly chartKind?: string;
+  /** True for a view drawn in layers (a frame): it has no window in this version. */
+  readonly layered?: boolean;
   /** What the view shows on each channel now (own bindings, followed ones laid over). */
   readonly bindings: Readonly<Record<string, string>>;
   /** A column's type on the view's table, or `undefined` when the table has no such column. */
@@ -44,33 +64,91 @@ export interface WindowRefusal {
   readonly target: string;
 }
 
-export function judgeWindowAsk(ask: unknown, ctx: WindowContext): WindowRefusal | { readonly set: WindowSet } {
-  if (ask === null || typeof ask !== 'object' || Array.isArray(ask)) {
-    return { refusal: 'a window names x and/or y, each [lo, hi] or null to show the whole range', target: 'window' };
-  }
-  const keys = Object.keys(ask);
-  if (keys.length === 0) return { refusal: 'a window names at least one channel: x or y', target: 'window' };
-  const set: Partial<Record<WindowChannel, StoredChannel | null>> = {};
-  for (const channel of keys) {
-    if (!isWindowChannel(channel)) {
-      return { refusal: `a window is on x or y; "${channel}" is not a position channel`, target: channel };
+/** An ask read as plain data: per channel named, two bounds as they were read, or `null`. */
+type PlainAsk = ReadonlyMap<WindowChannel, readonly [unknown, unknown] | null>;
+
+const PAIR_WORDS = (channel: WindowChannel) => ({ subject: `the ${channel} window`, path: `window.${channel}`, one: 'bound', many: 'bounds' });
+
+/**
+ * Read the caller's ask ONCE, as data: a plain object holding only `x` / `y`,
+ * each `null` or a plain list of two. Every property is asked for once; no
+ * getter is called. Answers the plain copy, or the first problem as a refusal.
+ */
+export function readWindowAsk(ask: unknown): PlainAsk | WindowRefusal {
+  const problems = new Problems();
+  const fields = readFields(ask, WINDOW_CHANNELS, { noun: 'window' }, 'the window', problems);
+  const plain = new Map<WindowChannel, readonly [unknown, unknown] | null>();
+  if (fields !== undefined) {
+    for (const channel of WINDOW_CHANNELS) {
+      if (!fields.has(channel)) continue;
+      const value = fields.get(channel);
+      if (value === UNREAD) continue; // already a problem
+      if (value === null) {
+        plain.set(channel, null);
+        continue;
+      }
+      const items = readList(value, 2, PAIR_WORDS(channel), problems);
+      if (items === undefined) continue;
+      if (items.length !== 2) {
+        problems.add(`the ${channel} window is [lo, hi], or null to show the whole ${channel} range`);
+        continue;
+      }
+      plain.set(channel, [items[0]!.value, items[1]!.value]);
     }
-    const bounds = (ask as Record<string, unknown>)[channel];
+  }
+  const [first] = problems.sentences();
+  if (first !== undefined) return { refusal: `${first}; a window names x and/or y, each [lo, hi] or null to show the whole range`, target: 'window' };
+  if (plain.size === 0) return { refusal: 'a window names at least one channel: x or y', target: 'window' };
+  return plain;
+}
+
+/** Judge an ask: read it once ({@link readWindowAsk}), then judge that copy, channel by channel. */
+export function judgeWindowAsk(ask: unknown, ctx: WindowContext): WindowRefusal | { readonly set: WindowSet } {
+  const plain = readWindowAsk(ask);
+  if ('refusal' in plain) return plain;
+  const set: Partial<Record<WindowChannel, StoredChannel | null>> = {};
+  for (const [channel, bounds] of plain) {
     if (bounds === null) {
+      // a reset follows the view's own refusals: a channel that can have no window cannot be reset either
+      const refused = channelRefusal(channel, ctx);
+      if (refused !== undefined) return refused;
       set[channel] = null;
       continue;
     }
-    const judged = judgeChannel(channel, bounds, ctx);
+    const judged = judgeWindowChannel(channel, bounds, ctx);
     if ('refusal' in judged) return judged;
     set[channel] = judged;
   }
   return { set };
 }
 
-function judgeChannel(channel: WindowChannel, bounds: unknown, ctx: WindowContext): WindowRefusal | StoredChannel {
-  if (!Array.isArray(bounds) || bounds.length !== 2) {
-    return { refusal: `the ${channel} window is [lo, hi], or null to show the whole ${channel} range`, target: channel };
+/**
+ * One channel's bounds against the view: rules 3–7. Shared by the door and by
+ * {@link windowOfView}, so a stored window passes exactly what an ask passes.
+ */
+export function judgeWindowChannel(channel: WindowChannel, bounds: readonly [unknown, unknown], ctx: WindowContext): WindowRefusal | StoredChannel {
+  const refused = channelRefusal(channel, ctx);
+  if (refused !== undefined) return refused;
+  const field = ctx.bindings[channel]!;
+  const type = ctx.typeOf(field);
+  const got = boundsKind(bounds);
+  const [lo, hi] = bounds;
+  if (type === 'number' && got !== 'number') {
+    return typeof lo === 'number' && typeof hi === 'number' && Number.isFinite(lo) && Number.isFinite(hi)
+      ? { refusal: `the ${channel} window needs its low end first: [${lo}, ${hi}] is not lo < hi`, target: field }
+      : { refusal: `the ${channel} window on "${field}" takes two finite numbers, low end first`, target: field };
   }
+  if (type === 'date' && got !== 'date') {
+    return typeof lo === 'string' && typeof hi === 'string' && Number.isFinite(Date.parse(lo)) && Number.isFinite(Date.parse(hi))
+      ? { refusal: `the ${channel} window needs its earlier date first: ["${lo}", "${hi}"] is not lo < hi`, target: field }
+      : { refusal: `the ${channel} window on "${field}" takes two dates (ISO-8601 strings, as a filter range takes), earlier first`, target: field };
+  }
+  return { field, lo: lo as number | string, hi: hi as number | string };
+}
+
+/** Rules 3–6: can this channel of this view have a window at all? `undefined` when it can. */
+function channelRefusal(channel: WindowChannel, ctx: WindowContext): WindowRefusal | undefined {
+  if (ctx.layered === true) return layeredRefusal(ctx.viewId);
   const kind = ctx.chartKind;
   const field = ctx.bindings[channel];
   if (field === undefined) {
@@ -95,19 +173,85 @@ function judgeChannel(channel: WindowChannel, bounds: unknown, ctx: WindowContex
   if (zeroAnchorsChannel(kind, channel)) {
     return { refusal: zeroSentence(kind!, channel, `"${field}"`), target: field };
   }
-  const got = boundsKind(bounds);
-  const [lo, hi] = bounds as readonly unknown[];
-  if (type === 'number' && got !== 'number') {
-    return typeof lo === 'number' && typeof hi === 'number' && Number.isFinite(lo) && Number.isFinite(hi)
-      ? { refusal: `the ${channel} window needs its low end first: [${lo}, ${hi}] is not lo < hi`, target: field }
-      : { refusal: `the ${channel} window on "${field}" takes two finite numbers, low end first`, target: field };
+  return undefined;
+}
+
+/** What a view serves about its window: the window it was asked to show, and a sentence when a stored one is not applied. */
+export interface WindowProjection {
+  readonly window?: { readonly x?: WindowBounds; readonly y?: WindowBounds };
+  readonly windowNote?: string;
+}
+
+/**
+ * THE ONE PROJECTION of the layout fold into what a view serves. `stored` is
+ * the fold's value for the view's window prop (absent when none was ever set).
+ * Each stored channel is served only when the view still shows the column it
+ * was set on AND the judge accepts it now; otherwise the view shows that
+ * channel's whole range and `windowNote` says why.
+ */
+export function windowOfView(stored: string | undefined, ctx: WindowContext): WindowProjection {
+  if (stored === undefined) return {};
+  const parsed = parseWindow(stored);
+  if (parsed === undefined) {
+    return { windowNote: 'a window is recorded for this view that this version cannot read, so the view shows its whole range' };
   }
-  if (type === 'date' && got !== 'date') {
-    return typeof lo === 'string' && typeof hi === 'string' && Number.isFinite(Date.parse(lo)) && Number.isFinite(Date.parse(hi))
-      ? { refusal: `the ${channel} window needs its earlier date first: ["${lo}", "${hi}"] is not lo < hi`, target: field }
-      : { refusal: `the ${channel} window on "${field}" takes two dates (ISO-8601 strings, as a filter range takes), earlier first`, target: field };
+  // not called `window`: `openSession` reaches this module, and refuses a reach for the screen global by that name
+  const shown: { x?: WindowBounds; y?: WindowBounds } = {};
+  const notes: string[] = [];
+  for (const channel of WINDOW_CHANNELS) {
+    const entry = parsed[channel];
+    if (entry === undefined) continue;
+    const now = ctx.bindings[channel];
+    if (now !== entry.field) {
+      notes.push(now === undefined
+        ? `the ${channel} window was set on "${entry.field}"; ${channel} shows no column now, so it is not applied`
+        : `the ${channel} window was set on "${entry.field}"; ${channel} shows "${now}" now, so it is not applied`);
+      continue;
+    }
+    const judged = judgeWindowChannel(channel, [entry.lo, entry.hi], ctx);
+    if ('refusal' in judged) notes.push(`the ${channel} window recorded for this view is not one it can take (${judged.refusal}), so it is not applied`);
+    else shown[channel] = [judged.lo, judged.hi] as WindowBounds;
   }
-  return { field, lo: lo as number | string, hi: hi as number | string };
+  return {
+    ...(Object.keys(shown).length > 0 ? { window: shown } : {}),
+    ...(notes.length > 0 ? { windowNote: notes.join('; ') } : {}),
+  };
+}
+
+/**
+ * A recorded window as an ask for the window door, so a bring-over (or an
+ * adopted path) re-lands it through the one judge and never around it. The
+ * record holds the WHOLE window, so a channel it does not hold is asked back to
+ * its whole range — but only where the target holds one (a reset of nothing is
+ * no ask). A channel the record set on another column than the target shows is
+ * refused: those bounds are a range of a different column. `ask` is absent
+ * when there is nothing to ask.
+ */
+export function askOfRecorded(recorded: string, held: string | undefined, bindings: Readonly<Record<string, string>>): WindowRefusal | { readonly ask?: Partial<Record<WindowChannel, WindowBounds | null>> } {
+  const parsed = parseWindow(recorded);
+  if (parsed === undefined) return { refusal: 'the window in this step is not one this version can read, so it cannot be brought over', target: 'window' };
+  const heldNow = held === undefined ? undefined : parseWindow(held);
+  const ask: Partial<Record<WindowChannel, WindowBounds | null>> = {};
+  for (const channel of WINDOW_CHANNELS) {
+    const entry = parsed[channel];
+    if (entry === undefined) {
+      if (heldNow?.[channel] !== undefined) ask[channel] = null;
+      continue;
+    }
+    const now = bindings[channel];
+    if (now !== entry.field) {
+      return {
+        refusal: `the ${channel} window in this step was set on "${entry.field}"; ${channel} shows ${now === undefined ? 'no column' : `"${now}"`} here, so it cannot be brought over`,
+        target: entry.field,
+      };
+    }
+    ask[channel] = [entry.lo, entry.hi] as WindowBounds;
+  }
+  return Object.keys(ask).length > 0 ? { ask } : {};
+}
+
+function layeredRefusal(viewId: string): WindowRefusal {
+  return { refusal: `view "${viewId}" is drawn in layers; a window on a layered view is not in this version`, target: viewId };
 }
 
 function zeroSentence(kind: string, channel: WindowChannel, what: string): string {

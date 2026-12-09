@@ -379,7 +379,9 @@ export type DispatchAction =
    *   • a declared view WITH `window` (what range of x / y it shows; `null` on
    *     a channel shows its whole range again): ONE commit lands as the view's
    *     layout note (`./viewWindow.ts`), filters nothing, and is served back
-   *     on `ViewInfo.window`. Without `window` the act is the first shape.
+   *     on `ViewInfo.window`; a reset of channels that hold no window lands
+   *     nothing. Without `window` the act is the first shape. The plain
+   *     layout door refuses the `window:` scope: a window has one door.
    */
   | { readonly verb: 'navigate'; readonly viewId: string; readonly field?: string; readonly value?: string; readonly window?: WindowAsk; readonly cause: Cause; readonly correlationId?: string }
   | {
@@ -1107,15 +1109,18 @@ export interface ViewInfo {
    */
   readonly notes?: readonly NoteDecl[];
   /**
-   * THE WINDOW: the range of x and / or y the view shows, set by a `navigate`
-   * with `window` and folded at the cursor like a layout (undo, seek and a
-   * branch each restore their own). It filters nothing: every count is the
+   * THE WINDOW: the range of x and / or y the view was ASKED to show, set by a
+   * `navigate` with `window` and folded at the cursor like a layout (seek and
+   * a branch each restore their own). It filters nothing: every count is the
    * whole one. Absent when the view shows its whole range on both channels.
-   * A channel's window applies only while the channel shows the column it was
-   * set on (`./viewWindow.ts`).
+   * A channel's window is served only while the channel shows the column it
+   * was set on and the window's rules accept it (`./windowAsk.ts` ·
+   * `windowOfView`). The session does not know which channels the chart on
+   * screen can draw (that is the renderer's `canPanZoom`): a chart that cannot
+   * draw a window says so on screen.
    */
   readonly window?: ViewWindow;
-  /** Why a recorded window is not applied: it cannot be read, or its channel shows another column now. Absent otherwise. */
+  /** Why a recorded window is not applied: it cannot be read, its channel shows another column now, or the window's rules refuse it. Absent otherwise. */
   readonly windowNote?: string;
 }
 
