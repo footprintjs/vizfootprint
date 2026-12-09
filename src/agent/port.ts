@@ -7,6 +7,7 @@ import type { GapRow } from '../session/index.js';
 import type { AgentEventFrame } from '../why/index.js';
 import type { CompactAnalysisOptions } from './compactAnalysis.js';
 import type { SelectionHistoryTool } from './selectionChanges.js';
+import type { Meanings } from '../meaning/index.js';
 
 /** One tool descriptor (shape-compatible with footprintjs `MCPToolDescription` / the MCP SDK `Tool`). */
 export interface VizTool {
@@ -133,4 +134,10 @@ export interface VizToolsOptions {
   as?: Actor;
   /** Optional compact successful-analysis output; default preserves the complete native result. */
   analysisResults?: CompactAnalysisOptions;
+  /**
+   * The app's meaning table, only as `readMeanings` served it (`vizfootprint/meaning`), checked against this session's
+   * views when the port is made: `viz.whats_here` answers the part `meanings`, and a selection `viz.dispatch` lands
+   * answers its `declared` meaning.
+   */
+  meanings?: Meanings;
 }

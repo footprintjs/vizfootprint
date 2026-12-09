@@ -2714,3 +2714,14 @@ Historical row counts and claims that depend on a 3.x HTTP version report `versi
 ## A column name is any text
 
 The rows the session hands out (`viewQuery`, `selectedRows`, an analysis's related rows) are plain copies that keep every own cell, `__proto__` included, and every cell the session reads (a row id, a near fold, a saved selection, an export field) is read by the reading law: a name `Object.prototype` also carries is a cell only when the row owns it (`../data/rowRecord.ts`).
+
+## What each view offers, read without waiting
+
+`overview().views[].selectionKinds` and `canProbe` come from one private owner
+(`voiceFacts`). The same two facts are offered synchronously, off the public
+interface, through the symbol `viewActsNow` (`./viewActs.ts`), the way
+`pathEventOverview` is: the agent port reads them when it is made, to check an
+app's meaning table against this session's views (`../agent/declaredActs/README.md`).
+With them comes `frame`, present only for a view drawn as layers: the layer
+addresses its acts land on, from `frameOf`, the same owner the act door asks,
+so the port knows which views an app's row cannot name.

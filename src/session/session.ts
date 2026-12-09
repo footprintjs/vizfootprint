@@ -49,6 +49,7 @@ import { dispatchNativeUndo, takeNativeUndo, type UndoOperation } from './ordere
 import { rowIdOf } from './rowIdentity.js';
 import { readSavedRows, type SavedRowsPlace, type SavedRowsResult } from './savedRows.js';
 import { capturePathEventOverview, pathEventOverview, projectPaths, type OverviewProjection } from './pathEventOverview.js';
+import { viewActsNow, type ViewActsNow } from './viewActs.js';
 import { listSessionPaths, pathToRewind } from './pathQueries.js';
 import { recordById, replayInput } from '../log/log.js';
 import { NO_RELATED_ROWS, type AnalysisRunInput, type ColumnsOutput, type RelatedRows, type TableOutput } from '../analysis/index.js';
@@ -6772,6 +6773,22 @@ class InteractionSessionImpl implements InteractionSession {
       readPaths => this.buildOverview({ selectionActors: actors, rowCounts: true, selectionCounts: true }, readPaths), includePaths, authorized, () => !pathMoveInProgress(this));
   }
 
+  [viewActsNow](): readonly ViewActsNow[] {
+    return [...this.runtime.views.values()].map((view) => {
+      const frame = this.frameOf(view.viewId); // where its gestures land, the act door's own answer
+      return { viewId: view.viewId, ...this.voiceFacts(this.probeCapability(view.viewId), view.picture !== undefined), ...(frame === undefined ? {} : { frame }) };
+    });
+  }
+
+  /** What a view offers to be acted on, the one answer `overview().views` and `viewActsNow` give. */
+  private voiceFacts(cap: ReturnType<InteractionSessionImpl['probeCapability']>, picture: boolean): { selectionKinds: EmissionKind[]; canProbe: boolean } {
+    return {
+      // the same voice the act door and the offers use — never a second answer to "what can this view emit"
+      selectionKinds: voiceOf(cap, { picture }).filter((k): k is EmissionKind => k !== ENCODING_KIND),
+      canProbe: !picture && (cap?.canProbe ?? true),
+    };
+  }
+
   private buildOverview(options?: OverviewOptions): Promise<Overview>;
   private buildOverview(options: OverviewOptions, readPaths: () => PathsState | undefined): Promise<OverviewProjection>;
   private async buildOverview(options?: OverviewOptions, readPaths?: () => PathsState | undefined): Promise<OverviewProjection> {
@@ -6824,9 +6841,7 @@ class InteractionSessionImpl implements InteractionSession {
         ...(view.meta.does !== undefined ? { does: view.meta.does } : {}),
         // the kind the definition declares, verbatim; absent with no encoding — never guessed from the channels
         ...(view.encoding !== undefined ? { chartKind: view.encoding.chartKind } : {}),
-        // the same voice the act door and the offers use — never a second answer to "what can this view emit"
-        selectionKinds: voiceOf(cap, { picture }).filter((k): k is EmissionKind => k !== ENCODING_KIND),
-        canProbe: !picture && (cap?.canProbe ?? true),
+        ...this.voiceFacts(cap, picture),
         // OMIT-NEVER-DENY: the library knows a view is outside the grammar, so it SAYS so
         ...(silent !== undefined ? { silent } : {}),
         mounted: this.adapters.has(view.viewId),
