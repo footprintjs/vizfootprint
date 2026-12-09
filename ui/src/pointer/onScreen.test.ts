@@ -252,7 +252,7 @@ describe('a stop, and another act on the pointer', () => {
     const served = async () => (await session.overview()).views.find((v) => v.viewId === 'scatter')!.window;
     // the view as a host hands it: its renderer draws a window on x and y, and it shows what the session serves now
     let shown: Awaited<ReturnType<typeof served>>;
-    const views = (id: string): ViewOnScreen | undefined => (id === 'scatter' ? { ...VIEWS.scatter!, zooms: ['x', 'y'], ...(shown === undefined ? {} : { window: shown }) } : VIEWS[id]);
+    const views = (id: string): ViewOnScreen | undefined => (id === 'scatter' ? { ...VIEWS.scatter!, zooms: { x: { kind: 'numbers' }, y: { kind: 'numbers' } }, ...(shown === undefined ? {} : { window: shown }) } : VIEWS[id]);
     const port = onScreen(logged(vizAsTools(session), log), { pointer, views });
 
     const zoom = await settled(frames, port.call('viz.dispatch', { verb: 'navigate', viewId: 'scatter', window: { x: [60, 90] } }));

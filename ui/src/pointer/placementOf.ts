@@ -18,6 +18,7 @@
 import type { DispatchAction, ViewWindow, WindowAsk } from 'vizfootprint/session';
 import { DASHBOARD_LAYOUT, quote } from 'vizfootprint/def';
 import type { LocateChannel, LocatePort, LocateQuestion, LocateValue } from '../contract/locate.js';
+import { windowRefusal, type WindowAxisKind } from '../charts/window/windowSpan.js';
 import { slotName } from '../primitives/slotValues.js';
 import type { Placement } from './types.js';
 import { lookWords, withArticle } from './words.js';
@@ -40,6 +41,14 @@ export interface LookAct {
 /** What a host may hand in: an act as the session records it, a step, a move to a commit, or a look at a mark. */
 export type RecordedAct = DispatchAction | StepAct | SeekAct | LookAct;
 
+/** How a channel's axis places its values: what the chart's own rule reads to say whether it draws a window there. */
+export interface ZoomAxis {
+  /** Numbers, or dates placed by their epoch (a line over dates). */
+  readonly kind: WindowAxisKind;
+  /** The curve the axis is drawn on. Absent = linear. */
+  readonly transform?: 'linear' | 'log';
+}
+
 /** A view as it is on screen now. */
 export interface ViewOnScreen {
   /** The port its chart answers on. */
@@ -58,9 +67,13 @@ export interface ViewOnScreen {
   readonly colorField?: string;
   /**
    * The position channels its chart can draw a window on (its renderer's `canPanZoom`: a scatter's x and y, a
-   * line's x). A window asked on any other channel has no place there. Absent = it draws none.
+   * line's x), each with how its axis places values now. A window asked on any other channel has no place
+   * there, and neither has one the axis refuses to draw (bounds that are not its kind or do not run low to
+   * high, a low end at or below zero on a logarithmic axis): the chart's own rule is asked
+   * (`../charts/window/windowSpan.ts`), so no drag is offered where the chart would show its whole range.
+   * Absent = it draws none.
    */
-  readonly zooms?: readonly LocateChannel[];
+  readonly zooms?: Readonly<Partial<Record<LocateChannel, ZoomAxis>>>;
   /**
    * The window it shows now, as the session serves it (`views[].window`). While its chart draws one it draws
    * a reset control too (`[data-vzf="window-reset"]`), which is where a reset is pressed. Absent = the whole range.
@@ -216,6 +229,8 @@ interface WindowSide { readonly channel: LocateChannel; readonly field: string; 
  * - a channel the view's chart draws no window on (`ViewOnScreen.zooms`): `no-place-known`;
  * - a channel that shows no column now: `field-not-shown`;
  * - a bound that is not a finite number or a text: `not-a-value`;
+ * - bounds the chart's axis refuses to draw (`windowRefusal`, the chart's own rule and its own reason: not the
+ *   axis's kind, not low to high, a low end at or below zero on a logarithmic axis): `no-place-known`;
  * - a reset while the view shows no window, or one that leaves a shown window in place: `no-place-known`;
  * - a window on one channel with a reset of a window shown on the other: `no-place-known` (no one gesture does both).
  */
@@ -231,11 +246,15 @@ function windowOf(viewId: string, ask: WindowAsk, views: ViewLookup): PlacementA
       resets.push(channel);
       continue;
     }
-    if (view.zooms?.includes(channel) !== true) return noPlaceKnown(`a window on ${channel} of view ${quote(viewId)}`);
+    const axis = view.zooms?.[channel];
+    if (axis === undefined) return noPlaceKnown(`a window on ${channel} of view ${quote(viewId)}`);
     const field = view.shows[channel];
     if (field === undefined) return none('field-not-shown', `view ${quote(viewId)} shows no column on ${channel} now, so a window there has no true place`);
     const [lo, hi] = bounds as readonly [unknown, unknown];
     if (!isBound(lo) || !isBound(hi)) return none('not-a-value', `a bound of the ${channel} window is not a number or a text, so no chart places it`);
+    // the chart's own rule: a window it refuses is drawn as the whole range, and a drag shown there would be a place the act never has
+    const refused = windowRefusal([lo, hi], axis.kind, axis.transform);
+    if (refused !== undefined) return none('no-place-known', `view ${quote(viewId)} draws no window on ${channel} between these bounds, because ${refused}; it shows its whole range, so there is no place to drag`);
     sides.push({ channel, field, bounds: [lo, hi] });
   }
   const shown = WINDOW_CHANNELS.filter((channel) => view.window?.[channel] !== undefined);

@@ -13,6 +13,7 @@
  * | VizLine    | date and value fields declared            | every dot drawn; marks inside said as shown, none inside said so      |
  * | VizLine    | a window on y, or on a band               | said as not drawn; no clip                                            |
  * | renderer   | `RenderState.window` on a scatter / line  | drawn, and the reset is `callbacks.navigate({})`                      |
+ * | scatter, logarithmic scatter, line over dates | 300 generated windows, the chart as the oracle | the pointer (`placementOf`) offers a drag exactly when the chart draws the window, and answers `no-place-known` when the chart says it could not draw it |
  * | VizScatter | an agent's window and its reset, placed by the pointer (`placementOf`) | the chart answers the drag with the box between the bounds; the reset's selector finds the reset control |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -157,7 +158,7 @@ describe('from an agent\'s window to the place a pointer shows it at', () => {
     );
     const { container, rerender } = render(chart());
     container.querySelector('svg')!.getBoundingClientRect = () => ({ left: 0, top: 0, width: 520, height: 340 }) as DOMRect;
-    const view = (window?: { x: [number, number] }): ViewOnScreen => ({ locate: port, element: '#dots', shows: { x: 'x', y: 'y' }, zooms: ['x', 'y'], ...(window === undefined ? {} : { window }) });
+    const view = (window?: { x: [number, number] }): ViewOnScreen => ({ locate: port, element: '#dots', shows: { x: 'x', y: 'y' }, zooms: { x: { kind: 'numbers' }, y: { kind: 'numbers' } }, ...(window === undefined ? {} : { window }) });
 
     const zoom = placementOf(act({ x: [20, 60] }), () => view());
     if (!zoom.placed || zoom.placement.target.on !== 'chart') throw new Error('expected a place on the chart');
@@ -181,6 +182,42 @@ describe('from an agent\'s window to the place a pointer shows it at', () => {
     expect(control.getAttribute('aria-label')).toBe('Reset the window: show the whole range');
     fireEvent.click(control);
     expect(onWindow).toHaveBeenCalledWith({});
+  });
+});
+
+describe('the pointer offers a drag exactly where the chart draws the window', () => {
+  const act = (window: unknown): RecordedAct => ({ verb: 'navigate', viewId: 'v', window, cause: {} }) as unknown as RecordedAct;
+  const DOTS: ScatterDatum[] = [{ id: 'a', x: 1, y: 10 }, { id: 'b', x: 50, y: 40 }, { id: 'c', x: 900, y: 80 }];
+  const DAYS = [{ date: '2026-04-01', value: 10 }, { date: '2026-04-10', value: 40 }, { date: '2026-04-30', value: 15 }];
+  /** Bounds as an act may carry them: numbers of either sign, zero, dates, texts that are no date; in either order, or the same twice. */
+  const BOUNDS: readonly (number | string)[] = [-20, -1, 0, 0.5, 3, 40, 700, '2026-04-03', '2026-04-12', '2026-04-28', 'soon', '12'];
+  /** The three charts, each with the axis its `ViewOnScreen` names. */
+  const CHARTS = [
+    { name: 'a scatter', zooms: { x: { kind: 'numbers' }, y: { kind: 'numbers' } }, draw: (window: object) => <VizScatter data={DOTS} xField="x" yField="y" window={window} /> },
+    { name: 'a scatter on a logarithmic x', zooms: { x: { kind: 'numbers', transform: 'log' }, y: { kind: 'numbers' } }, draw: (window: object) => <VizScatter data={DOTS} xField="x" yField="y" domain={{ transform: { x: 'log' } }} window={window} /> },
+    { name: 'a line over dates', zooms: { x: { kind: 'dates' } }, draw: (window: object) => <VizLine data={DAYS} width={520} height={340} window={window} /> },
+  ] as const;
+
+  it('300 generated windows on x: the chart is the oracle (it says a window it could not draw), and the pointer answers no place exactly then', () => {
+    const tally = { drawn: 0, refused: 0 };
+    for (let seed = 1; seed <= 300; seed++) {
+      const r = rng(seed);
+      const chart = CHARTS[seed % CHARTS.length]!;
+      const bounds = [BOUNDS[Math.floor(r() * BOUNDS.length)]!, BOUNDS[Math.floor(r() * BOUNDS.length)]!];
+      const { container } = render(chart.draw({ x: bounds }));
+      const said = container.querySelector('.vzf-window-words')!.textContent!;
+      const drawn = !said.includes('a window on x could not be drawn');
+      // (a window the chart draws is said as shown, so the two sentences never stand together)
+      expect(said.startsWith('showing x '), `seed ${seed} ${chart.name} ${JSON.stringify(bounds)}: ${said}`).toBe(drawn);
+      const answer = placementOf(act({ x: bounds }), () => ({ locate: locatePort(), element: '#v', shows: { x: 'x', y: 'y' }, zooms: chart.zooms }));
+      expect(answer.placed, `seed ${seed} ${chart.name} ${JSON.stringify(bounds)}: ${answer.placed ? 'a drag' : answer.words}`).toBe(drawn);
+      if (!answer.placed) expect(answer.reason).toBe('no-place-known');
+      tally[drawn ? 'drawn' : 'refused']++;
+      cleanup();
+    }
+    // both answers were met, many times each
+    expect(tally.drawn).toBeGreaterThan(30);
+    expect(tally.refused).toBeGreaterThan(100);
   });
 });
 

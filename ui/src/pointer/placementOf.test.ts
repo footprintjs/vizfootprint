@@ -16,8 +16,9 @@
  * For a view's window: `plot` is a scatter that can draw a window on x and y
  * and shows none; `zoomed` is the same and shows one on both; `trend` is a
  * line (a window on x only) showing one on its run of days; `half` can draw
- * one on both and shows a column on y only. `scatter` and `bars` declare no
- * channel they can draw a window on.
+ * one on both and shows a column on y only; `logs` is a scatter whose x axis
+ * is logarithmic. `scatter` and `bars` declare no channel they can draw a
+ * window on.
  */
 import { describe, expect, it } from 'vitest';
 import type { DispatchAction } from 'vizfootprint/session';
@@ -26,6 +27,9 @@ import { cssString, NO_PLACEMENT_REASONS, placementOf, type NoPlacementReason, t
 
 const cause = { requestedBy: { actor: 'user' }, computedBy: { actor: 'user' } } as unknown as DispatchAction['cause'];
 const act = (body: Record<string, unknown>): DispatchAction => ({ ...body, cause }) as unknown as DispatchAction;
+
+/** A scatter's two axes of numbers, drawn straight. */
+const NUMBERS = { x: { kind: 'numbers' }, y: { kind: 'numbers' } } as const;
 
 const VIEWS: Readonly<Record<string, ViewOnScreen>> = {
   scatter: { locate: locatePort(), element: '[data-view-chart="scatter"]', shows: { x: 'price', y: 'weight' } },
@@ -38,10 +42,11 @@ const VIEWS: Readonly<Record<string, ViewOnScreen>> = {
   map: { locate: locatePort(), element: '#map', shows: {}, categoryField: 'state' },
   net: { locate: locatePort(), element: '#net', shows: {}, rowField: 'name' },
   dots: { locate: locatePort(), element: '#dots', shows: { x: 'price', y: 'weight' }, colorField: 'team' },
-  plot: { locate: locatePort(), element: '#plot', shows: { x: 'price', y: 'weight' }, zooms: ['x', 'y'] },
-  zoomed: { locate: locatePort(), element: '#zoomed', shows: { x: 'price', y: 'weight' }, zooms: ['x', 'y'], window: { x: [10, 20], y: [1, 2] } },
-  trend: { locate: locatePort(), element: '[data-view-chart="trend"]', shows: { x: 'day', y: 'amount' }, zooms: ['x'], window: { x: ['2024-01-01', '2024-02-01'] } },
-  half: { locate: locatePort(), element: '#half', shows: { y: 'weight' }, zooms: ['x', 'y'] },
+  plot: { locate: locatePort(), element: '#plot', shows: { x: 'price', y: 'weight' }, zooms: NUMBERS },
+  zoomed: { locate: locatePort(), element: '#zoomed', shows: { x: 'price', y: 'weight' }, zooms: NUMBERS, window: { x: [10, 20], y: [1, 2] } },
+  trend: { locate: locatePort(), element: '[data-view-chart="trend"]', shows: { x: 'day', y: 'amount' }, zooms: { x: { kind: 'dates' } }, window: { x: ['2024-01-01', '2024-02-01'] } },
+  half: { locate: locatePort(), element: '#half', shows: { y: 'weight' }, zooms: NUMBERS },
+  logs: { locate: locatePort(), element: '#logs', shows: { x: 'price', y: 'weight' }, zooms: { x: { kind: 'numbers', transform: 'log' }, y: { kind: 'numbers', transform: 'linear' } } },
 };
 const views = (id: string): ViewOnScreen | undefined => VIEWS[id];
 
@@ -53,6 +58,8 @@ const press = (selector: string): PlacementAnswer => ({ placed: true, placement:
 const chip = (view: string): PlacementAnswer => press(`[data-vzf="selection-chips"] [data-view="${view}"] [data-vzf="selection-clear"]`);
 const cell = (x: LocateValue | readonly [LocateValue, LocateValue], y: LocateValue | readonly [LocateValue, LocateValue], xField: string, yField: string): LocateQuestion => ({ kind: 'mark', mark: { by: 'cell', x, y, xField, yField } });
 const none = (reason: NoPlacementReason, because: string): PlacementAnswer => ({ placed: false, reason, words: `No placement: ${because}.` });
+/** A window the chart's axis refuses to draw: no drag is offered, and the reason is the chart's own. */
+const refused = (view: string, channel: 'x' | 'y', why: string): PlacementAnswer => none('no-place-known', `view "${view}" draws no window on ${channel} between these bounds, because ${why}; it shows its whole range, so there is no place to drag`);
 
 const CASES: readonly (readonly [string, RecordedAct, PlacementAnswer])[] = [
   // a range selection on a channel: dragged across, on the channel that shows its field now, with the field
@@ -156,6 +163,19 @@ const CASES: readonly (readonly [string, RecordedAct, PlacementAnswer])[] = [
   ['a window whose low bound is not a number', act({ verb: 'navigate', viewId: 'plot', window: { x: [Number.NaN, 2] } }), none('not-a-value', 'a bound of the x window is not a number or a text, so no chart places it')],
   ['a window whose high bound is not finite', act({ verb: 'navigate', viewId: 'plot', window: { y: [1, Number.POSITIVE_INFINITY] } }), none('not-a-value', 'a bound of the y window is not a number or a text, so no chart places it')],
   ['a window on a view not on screen', act({ verb: 'navigate', viewId: 'gone', window: { x: [1, 2] } }), none('unknown-view', 'no view "gone" is on screen')],
+  // bounds the chart's axis refuses to draw: it would show its whole range, so no drag is offered, and the reason is the chart's own
+  ['a window whose bounds run high to low', act({ verb: 'navigate', viewId: 'plot', window: { x: [20, 10] } }), refused('plot', 'x', 'the two bounds do not run low to high')],
+  ['a window with no length', act({ verb: 'navigate', viewId: 'plot', window: { y: [5, 5] } }), refused('plot', 'y', 'the two bounds do not run low to high')],
+  ['a window of dates on an axis of numbers', act({ verb: 'navigate', viewId: 'plot', window: { x: ['2024-01-01', '2024-02-01'] } }), refused('plot', 'x', 'its axis places numbers, and the two bounds are not both numbers')],
+  ['a window with one number and one text on an axis of numbers', act({ verb: 'navigate', viewId: 'plot', window: { x: [1, '2'] } }), refused('plot', 'x', 'its axis places numbers, and the two bounds are not both numbers')],
+  ['a window of numbers on an axis of dates', act({ verb: 'navigate', viewId: 'trend', window: { x: [1, 2] } }), refused('trend', 'x', 'its axis places dates, and the two bounds are not both dates')],
+  ['a window of texts that are not dates', act({ verb: 'navigate', viewId: 'trend', window: { x: ['soon', 'later'] } }), refused('trend', 'x', 'its axis places dates, and the two bounds are not both dates')],
+  ['a window of dates that run late to early', act({ verb: 'navigate', viewId: 'trend', window: { x: ['2024-04-01', '2024-03-01'] } }), refused('trend', 'x', 'the two bounds do not run low to high')],
+  ['a window from zero on a logarithmic axis', act({ verb: 'navigate', viewId: 'logs', window: { x: [0, 10] } }), refused('logs', 'x', 'a logarithmic axis has no place for a low end at or below zero')],
+  ['a window from below zero on a logarithmic axis', act({ verb: 'navigate', viewId: 'logs', window: { x: [-5, 10] } }), refused('logs', 'x', 'a logarithmic axis has no place for a low end at or below zero')],
+  ['a window above zero on a logarithmic axis', act({ verb: 'navigate', viewId: 'logs', window: { x: [0.5, 10] } }), onChart('logs', { kind: 'range', channel: 'x', from: 0.5, to: 10, field: 'price' }, 'drag')],
+  ['a window from zero on the straight axis beside a logarithmic one', act({ verb: 'navigate', viewId: 'logs', window: { y: [0, 10] } }), onChart('logs', { kind: 'range', channel: 'y', from: 0, to: 10, field: 'weight' }, 'drag')],
+  ['a box one side of which the chart refuses', act({ verb: 'navigate', viewId: 'plot', window: { x: [10, 20], y: [2, 1] } }), refused('plot', 'y', 'the two bounds do not run low to high')],
   ['a window that names no channel', act({ verb: 'navigate', viewId: 'plot', window: {} }), none('no-place-known', 'the library knows no place on screen where a navigate act is made')],
   // a reset: the chart's reset control, drawn only while the view shows a window, and it shows the whole range on every channel
   ['a reset of both channels of a view that shows a window', act({ verb: 'navigate', viewId: 'zoomed', window: { x: null, y: null } }), press('#zoomed [data-vzf="window-reset"]')],
