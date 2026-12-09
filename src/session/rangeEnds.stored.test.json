@@ -1,0 +1,179 @@
+{
+ "madeBy": "715d16e (4.15.0)",
+ "howMade": "git archive 715d16e into a scratch folder (node_modules linked from the worktree, package.json identical); a vitest file there built this dashboard, opened an ordered history per shape, dispatched one user filter with the range below, and wrote serializeLog(records) and history.checkpoint() for each admitted shape, with the ids that version kept in memory. Refused shapes carry 4.15.0 own sentence. The file is the bytes as written; rangeEnds.stored.test.ts pins its sha256.",
+ "rows": [
+  {
+   "id": "r1",
+   "fruit": "apple",
+   "level": 1,
+   "when": "2020-01-05",
+   "flag": true
+  },
+  {
+   "id": "r2",
+   "fruit": "apricot",
+   "level": 2,
+   "when": "2020-01-05T06:00:00Z",
+   "flag": false
+  },
+  {
+   "id": "r3",
+   "fruit": "banana",
+   "level": 3,
+   "when": "2020-01-05 12:00:00",
+   "flag": true
+  },
+  {
+   "id": "r4",
+   "fruit": "blueberry",
+   "level": 4,
+   "when": "2020-01-05T20:00:00-05:00",
+   "flag": false
+  },
+  {
+   "id": "r5",
+   "fruit": "cherry",
+   "level": 5,
+   "when": "2020-01-06T00:30:00+01:00",
+   "flag": true
+  },
+  {
+   "id": "r6",
+   "fruit": "Banana",
+   "level": 6,
+   "when": "Jan 7 2020",
+   "flag": false
+  },
+  {
+   "id": "r7",
+   "fruit": "kiwi",
+   "level": 7,
+   "when": "2020-12-31",
+   "flag": true
+  }
+ ],
+ "identity": {
+  "stream": "stored-ranges",
+  "generation": "one",
+  "dataRevision": "rows"
+ },
+ "shapes": [
+  {
+   "name": "text range on a text column",
+   "field": "fruit",
+   "range": [
+    "apple",
+    "banana"
+   ],
+   "admitted": true,
+   "keptAt4150": [
+    "r1",
+    "r2",
+    "r3"
+   ],
+   "log": "[{\"id\":\"s1\",\"parent\":null,\"viewId\":\"view\",\"actorMeta\":{\"actor\":\"user\"},\"kind\":\"interval\",\"field\":\"fruit\",\"value\":[\"apple\",\"banana\"],\"clientViewIds\":[\"view\"],\"predicateSQL\":\"(\\\"fruit\\\" BETWEEN \\\"apple\\\" AND \\\"banana\\\")\",\"cause\":{\"requestedBy\":\"user\",\"computedBy\":\"user\",\"intent\":\"text range on a text column\"},\"ts\":0}]",
+   "checkpoint": {
+    "body": "{\"version\":2,\"readerRecords\":{\"name\":\"viz.acts\",\"version\":1},\"bookmarkCounter\":0,\"lineage\":\"04b9ab9f-ac48-4de6-bd47-6e10c9fc8086\",\"stream\":\"stored-ranges\",\"generation\":\"one\",\"dataRevision\":\"rows\",\"dashboardRevision\":\"r-sha256:1e5f39b0686a490e283d1735203e8053bb5eca79b0c2b0dd473813e20962e66e\",\"log\":\"[{\\\"id\\\":\\\"s1\\\",\\\"parent\\\":null,\\\"viewId\\\":\\\"view\\\",\\\"actorMeta\\\":{\\\"actor\\\":\\\"user\\\"},\\\"kind\\\":\\\"interval\\\",\\\"field\\\":\\\"fruit\\\",\\\"value\\\":[\\\"apple\\\",\\\"banana\\\"],\\\"clientViewIds\\\":[\\\"view\\\"],\\\"predicateSQL\\\":\\\"(\\\\\\\"fruit\\\\\\\" BETWEEN \\\\\\\"apple\\\\\\\" AND \\\\\\\"banana\\\\\\\")\\\",\\\"cause\\\":{\\\"requestedBy\\\":\\\"user\\\",\\\"computedBy\\\":\\\"user\\\",\\\"intent\\\":\\\"text range on a text column\\\"},\\\"ts\\\":0}]\",\"entries\":[{\"kind\":\"commit\",\"id\":\"s1\",\"witness\":\"88fff2ec-49f3-4926-9b58-2f0acb7d8ff8\",\"routed\":\"start\"}],\"gaps\":[],\"bookmarks\":[],\"head\":\"s1\",\"cursor\":\"s1\"}",
+    "sha256": "0792da41c61f1e49a97ad1f3dcca9e27d5ee60ee391c070f64227b23bc214a1d"
+   }
+  },
+  {
+   "name": "low end above the high end",
+   "field": "level",
+   "range": [
+    3,
+    1
+   ],
+   "admitted": true,
+   "keptAt4150": [],
+   "log": "[{\"id\":\"s1\",\"parent\":null,\"viewId\":\"view\",\"actorMeta\":{\"actor\":\"user\"},\"kind\":\"interval\",\"field\":\"level\",\"value\":[3,1],\"clientViewIds\":[\"view\"],\"predicateSQL\":\"(\\\"level\\\" BETWEEN 3 AND 1)\",\"cause\":{\"requestedBy\":\"user\",\"computedBy\":\"user\",\"intent\":\"low end above the high end\"},\"ts\":0}]",
+   "checkpoint": {
+    "body": "{\"version\":2,\"readerRecords\":{\"name\":\"viz.acts\",\"version\":1},\"bookmarkCounter\":0,\"lineage\":\"87c6c7e4-1281-4186-9113-9ec9fb424590\",\"stream\":\"stored-ranges\",\"generation\":\"one\",\"dataRevision\":\"rows\",\"dashboardRevision\":\"r-sha256:1e5f39b0686a490e283d1735203e8053bb5eca79b0c2b0dd473813e20962e66e\",\"log\":\"[{\\\"id\\\":\\\"s1\\\",\\\"parent\\\":null,\\\"viewId\\\":\\\"view\\\",\\\"actorMeta\\\":{\\\"actor\\\":\\\"user\\\"},\\\"kind\\\":\\\"interval\\\",\\\"field\\\":\\\"level\\\",\\\"value\\\":[3,1],\\\"clientViewIds\\\":[\\\"view\\\"],\\\"predicateSQL\\\":\\\"(\\\\\\\"level\\\\\\\" BETWEEN 3 AND 1)\\\",\\\"cause\\\":{\\\"requestedBy\\\":\\\"user\\\",\\\"computedBy\\\":\\\"user\\\",\\\"intent\\\":\\\"low end above the high end\\\"},\\\"ts\\\":0}]\",\"entries\":[{\"kind\":\"commit\",\"id\":\"s1\",\"witness\":\"a7084251-ab21-4f27-aa89-fc06356cb219\",\"routed\":\"start\"}],\"gaps\":[],\"bookmarks\":[],\"head\":\"s1\",\"cursor\":\"s1\"}",
+    "sha256": "5b82c24cd0d89db557d4eac211fd6bf1cf220a7eca160c1687e7f5a219138220"
+   }
+  },
+  {
+   "name": "no bound on either side",
+   "field": "level",
+   "range": [
+    null,
+    null
+   ],
+   "admitted": true,
+   "keptAt4150": [
+    "r1",
+    "r2",
+    "r3",
+    "r4",
+    "r5",
+    "r6",
+    "r7"
+   ],
+   "log": "[{\"id\":\"s1\",\"parent\":null,\"viewId\":\"view\",\"actorMeta\":{\"actor\":\"user\"},\"kind\":\"interval\",\"field\":\"level\",\"value\":[null,null],\"clientViewIds\":[\"view\"],\"predicateSQL\":\"(\\\"level\\\" BETWEEN NULL AND NULL)\",\"cause\":{\"requestedBy\":\"user\",\"computedBy\":\"user\",\"intent\":\"no bound on either side\"},\"ts\":0}]",
+   "checkpoint": {
+    "body": "{\"version\":2,\"readerRecords\":{\"name\":\"viz.acts\",\"version\":1},\"bookmarkCounter\":0,\"lineage\":\"435134b6-89c5-45d4-bc8a-adab338e1bfb\",\"stream\":\"stored-ranges\",\"generation\":\"one\",\"dataRevision\":\"rows\",\"dashboardRevision\":\"r-sha256:1e5f39b0686a490e283d1735203e8053bb5eca79b0c2b0dd473813e20962e66e\",\"log\":\"[{\\\"id\\\":\\\"s1\\\",\\\"parent\\\":null,\\\"viewId\\\":\\\"view\\\",\\\"actorMeta\\\":{\\\"actor\\\":\\\"user\\\"},\\\"kind\\\":\\\"interval\\\",\\\"field\\\":\\\"level\\\",\\\"value\\\":[null,null],\\\"clientViewIds\\\":[\\\"view\\\"],\\\"predicateSQL\\\":\\\"(\\\\\\\"level\\\\\\\" BETWEEN NULL AND NULL)\\\",\\\"cause\\\":{\\\"requestedBy\\\":\\\"user\\\",\\\"computedBy\\\":\\\"user\\\",\\\"intent\\\":\\\"no bound on either side\\\"},\\\"ts\\\":0}]\",\"entries\":[{\"kind\":\"commit\",\"id\":\"s1\",\"witness\":\"2fb99cee-5c51-450a-b950-224aa103bac4\",\"routed\":\"start\"}],\"gaps\":[],\"bookmarks\":[],\"head\":\"s1\",\"cursor\":\"s1\"}",
+    "sha256": "d897308fdc0e244ab4e6167f75d5cc2965e96a011bb8badb42efe40b83f81263"
+   }
+  },
+  {
+   "name": "non-ISO date range",
+   "field": "when",
+   "range": [
+    "Jan 5 2020",
+    "2020-12-31"
+   ],
+   "admitted": true,
+   "keptAt4150": [],
+   "log": "[{\"id\":\"s1\",\"parent\":null,\"viewId\":\"view\",\"actorMeta\":{\"actor\":\"user\"},\"kind\":\"interval\",\"field\":\"when\",\"value\":[\"Jan 5 2020\",\"2020-12-31\"],\"clientViewIds\":[\"view\"],\"predicateSQL\":\"(\\\"when\\\" BETWEEN \\\"Jan 5 2020\\\" AND \\\"2020-12-31\\\")\",\"cause\":{\"requestedBy\":\"user\",\"computedBy\":\"user\",\"intent\":\"non-ISO date range\"},\"ts\":0}]",
+   "checkpoint": {
+    "body": "{\"version\":2,\"readerRecords\":{\"name\":\"viz.acts\",\"version\":1},\"bookmarkCounter\":0,\"lineage\":\"b0ff1613-2384-4163-b61b-6daf023961d8\",\"stream\":\"stored-ranges\",\"generation\":\"one\",\"dataRevision\":\"rows\",\"dashboardRevision\":\"r-sha256:1e5f39b0686a490e283d1735203e8053bb5eca79b0c2b0dd473813e20962e66e\",\"log\":\"[{\\\"id\\\":\\\"s1\\\",\\\"parent\\\":null,\\\"viewId\\\":\\\"view\\\",\\\"actorMeta\\\":{\\\"actor\\\":\\\"user\\\"},\\\"kind\\\":\\\"interval\\\",\\\"field\\\":\\\"when\\\",\\\"value\\\":[\\\"Jan 5 2020\\\",\\\"2020-12-31\\\"],\\\"clientViewIds\\\":[\\\"view\\\"],\\\"predicateSQL\\\":\\\"(\\\\\\\"when\\\\\\\" BETWEEN \\\\\\\"Jan 5 2020\\\\\\\" AND \\\\\\\"2020-12-31\\\\\\\")\\\",\\\"cause\\\":{\\\"requestedBy\\\":\\\"user\\\",\\\"computedBy\\\":\\\"user\\\",\\\"intent\\\":\\\"non-ISO date range\\\"},\\\"ts\\\":0}]\",\"entries\":[{\"kind\":\"commit\",\"id\":\"s1\",\"witness\":\"84a6adf1-f55e-40ba-9ef2-04104c814be2\",\"routed\":\"start\"}],\"gaps\":[],\"bookmarks\":[],\"head\":\"s1\",\"cursor\":\"s1\"}",
+    "sha256": "b375151412e0f171c2bed47dd4f45353ca40fb3edce98962f251d44ebc4b1d30"
+   }
+  },
+  {
+   "name": "non-ISO date range that keeps a cell as text",
+   "field": "when",
+   "range": [
+    "Jan 5 2020",
+    "Jan 9 2020"
+   ],
+   "admitted": true,
+   "keptAt4150": [
+    "r6"
+   ],
+   "log": "[{\"id\":\"s1\",\"parent\":null,\"viewId\":\"view\",\"actorMeta\":{\"actor\":\"user\"},\"kind\":\"interval\",\"field\":\"when\",\"value\":[\"Jan 5 2020\",\"Jan 9 2020\"],\"clientViewIds\":[\"view\"],\"predicateSQL\":\"(\\\"when\\\" BETWEEN \\\"Jan 5 2020\\\" AND \\\"Jan 9 2020\\\")\",\"cause\":{\"requestedBy\":\"user\",\"computedBy\":\"user\",\"intent\":\"non-ISO date range that keeps a cell as text\"},\"ts\":0}]",
+   "checkpoint": {
+    "body": "{\"version\":2,\"readerRecords\":{\"name\":\"viz.acts\",\"version\":1},\"bookmarkCounter\":0,\"lineage\":\"0ce4f10a-c257-4bb4-bb61-d7e6bbf5f471\",\"stream\":\"stored-ranges\",\"generation\":\"one\",\"dataRevision\":\"rows\",\"dashboardRevision\":\"r-sha256:1e5f39b0686a490e283d1735203e8053bb5eca79b0c2b0dd473813e20962e66e\",\"log\":\"[{\\\"id\\\":\\\"s1\\\",\\\"parent\\\":null,\\\"viewId\\\":\\\"view\\\",\\\"actorMeta\\\":{\\\"actor\\\":\\\"user\\\"},\\\"kind\\\":\\\"interval\\\",\\\"field\\\":\\\"when\\\",\\\"value\\\":[\\\"Jan 5 2020\\\",\\\"Jan 9 2020\\\"],\\\"clientViewIds\\\":[\\\"view\\\"],\\\"predicateSQL\\\":\\\"(\\\\\\\"when\\\\\\\" BETWEEN \\\\\\\"Jan 5 2020\\\\\\\" AND \\\\\\\"Jan 9 2020\\\\\\\")\\\",\\\"cause\\\":{\\\"requestedBy\\\":\\\"user\\\",\\\"computedBy\\\":\\\"user\\\",\\\"intent\\\":\\\"non-ISO date range that keeps a cell as text\\\"},\\\"ts\\\":0}]\",\"entries\":[{\"kind\":\"commit\",\"id\":\"s1\",\"witness\":\"d7de42c2-b4e1-4705-a43a-b9113f26a8b0\",\"routed\":\"start\"}],\"gaps\":[],\"bookmarks\":[],\"head\":\"s1\",\"cursor\":\"s1\"}",
+    "sha256": "c3cdf68e55207c50cd824367982b8df37d0733319be3eb793b19d4c042916c35"
+   }
+  },
+  {
+   "name": "boolean ends",
+   "field": "flag",
+   "range": [
+    true,
+    false
+   ],
+   "admitted": false,
+   "refusal": "view \"view\" delivered the interval [true,false] on \"flag\", whose scale is categorical — string bounds address that axis, so no row can answer the clause; an interval addresses the axis it was drawn on"
+  },
+  {
+   "name": "ISO moments over mixed spellings",
+   "field": "when",
+   "range": [
+    "2020-01-05T06:00:00Z",
+    "2020-01-05T23:30:00Z"
+   ],
+   "admitted": true,
+   "keptAt4150": [
+    "r2",
+    "r4"
+   ],
+   "log": "[{\"id\":\"s1\",\"parent\":null,\"viewId\":\"view\",\"actorMeta\":{\"actor\":\"user\"},\"kind\":\"interval\",\"field\":\"when\",\"value\":[\"2020-01-05T06:00:00Z\",\"2020-01-05T23:30:00Z\"],\"clientViewIds\":[\"view\"],\"predicateSQL\":\"(\\\"when\\\" BETWEEN \\\"2020-01-05T06:00:00Z\\\" AND \\\"2020-01-05T23:30:00Z\\\")\",\"cause\":{\"requestedBy\":\"user\",\"computedBy\":\"user\",\"intent\":\"ISO moments over mixed spellings\"},\"ts\":0}]",
+   "checkpoint": {
+    "body": "{\"version\":2,\"readerRecords\":{\"name\":\"viz.acts\",\"version\":1},\"bookmarkCounter\":0,\"lineage\":\"0652ec0a-589b-4081-b180-d6cf4cc1463b\",\"stream\":\"stored-ranges\",\"generation\":\"one\",\"dataRevision\":\"rows\",\"dashboardRevision\":\"r-sha256:1e5f39b0686a490e283d1735203e8053bb5eca79b0c2b0dd473813e20962e66e\",\"log\":\"[{\\\"id\\\":\\\"s1\\\",\\\"parent\\\":null,\\\"viewId\\\":\\\"view\\\",\\\"actorMeta\\\":{\\\"actor\\\":\\\"user\\\"},\\\"kind\\\":\\\"interval\\\",\\\"field\\\":\\\"when\\\",\\\"value\\\":[\\\"2020-01-05T06:00:00Z\\\",\\\"2020-01-05T23:30:00Z\\\"],\\\"clientViewIds\\\":[\\\"view\\\"],\\\"predicateSQL\\\":\\\"(\\\\\\\"when\\\\\\\" BETWEEN \\\\\\\"2020-01-05T06:00:00Z\\\\\\\" AND \\\\\\\"2020-01-05T23:30:00Z\\\\\\\")\\\",\\\"cause\\\":{\\\"requestedBy\\\":\\\"user\\\",\\\"computedBy\\\":\\\"user\\\",\\\"intent\\\":\\\"ISO moments over mixed spellings\\\"},\\\"ts\\\":0}]\",\"entries\":[{\"kind\":\"commit\",\"id\":\"s1\",\"witness\":\"db73b13e-a08d-4867-acda-e40e9f8dacc2\",\"routed\":\"start\"}],\"gaps\":[],\"bookmarks\":[],\"head\":\"s1\",\"cursor\":\"s1\"}",
+    "sha256": "16b3d049a863325a559de8b052c50e34d4f2990a6f0f44315e27882b880e8097"
+   }
+  }
+ ]
+}
