@@ -8,7 +8,7 @@
  * xy | ONE cell on `[x field, y field]` | the same clause an agent's `select` with both fields lands | a box whose edges stand where the dots for its bounds stand
  * xy, a tap, or a box with no extent on one side | the cleared cell | nothing | no box
  * xy, a cancelled pointer | nothing | — | no box
- * xy, the keys | four edges, one tab stop; Enter lands the drag's cell; Escape puts the box in force back | — | —
+ * xy, the keys | one "Select a box" button, then four thumbs, each a tab stop; Enter lands the drag's cell, an untouched side as recorded; Escape puts the box in force back | — | —
  * both mounts: the component and the renderer contract (and a point layer of the layered renderer)
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -188,18 +188,26 @@ describe('a box', () => {
     expect(svg.querySelector('.vzf-brush')).toBeNull();
   });
 
-  it('the keys: four edges behind one tab stop, x then y, each saying its axis', () => {
+  /** The one control a box with nothing in force has: it starts a preview of four thumbs. */
+  const begin = (svg: Element): void => {
+    const start = svg.querySelector<SVGElement>('.vzf-brush-start')!;
+    start.focus();
+    fireEvent.keyDown(start, { key: 'Enter' });
+  };
+
+  it('the keys: one "Select a box" button with nothing in force; then four thumbs, each a tab stop, x then y, each saying its axis', () => {
     const { container } = box();
+    const start = container.querySelector('.vzf-brush-start')!;
+    expect(start.getAttribute('aria-label')).toBe('Select a box of x and y');
+    expect(container.querySelectorAll('[role="slider"]')).toHaveLength(0);
+    begin(container);
     const thumbs = [...container.querySelectorAll('[role="slider"]')];
     expect(thumbs.map((t) => t.getAttribute('data-edge'))).toEqual(['x-from', 'x-to', 'y-from', 'y-to']);
-    expect(thumbs.map((t) => t.getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1']);
+    expect(thumbs.map((t) => t.getAttribute('tabindex'))).toEqual(['0', '0', '0', '0']);
     expect(thumbs.map((t) => t.getAttribute('aria-label'))).toEqual(['x, from', 'x, to', 'y, from', 'y, to']);
     expect(thumbs.map((t) => t.getAttribute('aria-orientation'))).toEqual(['horizontal', 'horizontal', 'vertical', 'vertical']);
-    (thumbs[0] as SVGElement).focus();
-    for (const next of [1, 2, 3, 0]) {
-      fireEvent.keyDown(document.activeElement!, { key: ' ' });
-      expect(document.activeElement).toBe(thumbs[next]);
-    }
+    expect(document.activeElement).toBe(thumbs[0]);
+    expect(container.querySelector('.vzf-brush-keys')!.getAttribute('aria-label')).toBe('box of x and y: a preview, not applied until Enter');
   });
 
   it('Enter lands ONE cell, equal to a drag over the same box; Escape puts the box in force back', () => {
@@ -210,6 +218,7 @@ describe('a box', () => {
     const press = (which: string, key: string, times: number): void => {
       for (let n = 0; n < times; n += 1) fireEvent.keyDown(edge(which), { key });
     };
+    begin(svg);
     press('x-from', 'ArrowRight', 12);
     press('x-to', 'ArrowLeft', 23);
     press('y-from', 'ArrowUp', 7);
@@ -239,17 +248,43 @@ describe('a box', () => {
     expect(held(surface)).toBeNull();
     fireEvent.keyDown(surface.querySelector('[data-edge="y-from"]')!, { key: 'Escape' });
     expect(where(held(surface)!)).toEqual(inForce);
+    // moving one side of the box keeps the other side's bounds exactly as the record holds them
+    const onEmit = vi.fn();
+    third.unmount();
+    const fourth = box(onEmit, own);
+    fireEvent.keyDown(fourth.container.querySelector('[data-edge="x-to"]')!, { key: 'ArrowRight' });
+    fireEvent.keyDown(fourth.container.querySelector('[data-edge="x-to"]')!, { key: 'Enter' });
+    const [xs, ys] = onEmit.mock.calls[0]![0].rawValue as [[number, number], [number, number]];
+    const [recordedX, recordedY] = byKeys[0]!.rawValue as [[number, number], [number, number]];
+    expect(xs[0]).toBe(recordedX[0]);
+    expect(xs[1]).toBeGreaterThan(recordedX[1]);
+    expect(ys).toEqual(recordedY);
+  });
+
+  it('an interval on x in force, in a box: the button starts from it, and the box lands with x as recorded', () => {
+    const onEmit = vi.fn();
+    const own = selectionForView([{ viewId: 'v', field: 'x', kind: 'interval', value: [20, 30] } as never], 'v');
+    const { container } = box(onEmit, own);
+    expect(container.querySelector('.vzf-brush-start')!.getAttribute('aria-label')).toBe('Select a box of x and y');
+    begin(container);
+    const edge = (which: string): SVGElement => container.querySelector<SVGElement>(`[data-edge="${which}"]`)!;
+    expect(edge('x-from').getAttribute('aria-valuenow')).toBe('20');
+    fireEvent.keyDown(edge('y-from'), { key: 'ArrowUp' });
+    fireEvent.keyDown(edge('y-from'), { key: 'Enter' });
+    const [xs] = onEmit.mock.calls[0]![0].rawValue as [[number, number], [number, number]];
+    expect(xs).toEqual([20, 30]);
   });
 
   it('a preview belongs to the axes it was made on: a new brushAxis drops it', () => {
     const onEmit = vi.fn();
     const data = ROWS.map((r) => ({ id: r.id, x: r.units, y: r.price }));
     const { container, rerender } = render(<VizScatter data={data} brushAxis="xy" width={WIDTH} height={HEIGHT} onEmit={onEmit} />);
+    begin(container);
     fireEvent.keyDown(container.querySelector('[data-edge="x-from"]')!, { key: 'ArrowRight' });
     expect(container.querySelector('rect.vzf-brush')).not.toBeNull();
     rerender(<VizScatter data={data} brushAxis="x" width={WIDTH} height={HEIGHT} onEmit={onEmit} />);
     expect(container.querySelector('rect.vzf-brush')).toBeNull();
-    fireEvent.keyDown(container.querySelector('[data-edge="x-from"]')!, { key: 'Enter' });
+    expect(container.querySelector('[data-edge]')).toBeNull();
     expect(onEmit).not.toHaveBeenCalled();
   });
 });

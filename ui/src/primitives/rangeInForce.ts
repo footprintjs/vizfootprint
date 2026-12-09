@@ -37,9 +37,22 @@ export interface HeldSpan {
   readonly continues?: Continues;
 }
 
+/**
+ * The range in force on one axis as a brush's keys read it: where it is drawn (`start`, `span`, cut at the
+ * plot), which data ends go on past the plot (`continues`), the record's own two bounds, low value first
+ * (`bounds`), and whether the WHOLE range lies past the plot (`outside`: then `span` is 0 at that end, and
+ * `continues` names the end). A thumb says the bound the record holds, never the plot's edge, and an end
+ * the person did not move keeps it exactly.
+ */
+export interface HeldRange extends HeldSpan {
+  readonly bounds?: readonly [unknown, unknown];
+  readonly outside?: true;
+}
+
 export type SpanReading =
   | { readonly drawn: HeldSpan }
-  | { readonly missing: 'outside' | 'unplaced' | 'empty' };
+  | { readonly missing: 'outside'; readonly side: 'low' | 'high' }
+  | { readonly missing: 'unplaced' | 'empty' };
 
 /** Below this many svg units a bound is ON the axis's end, not past it (a scale's round trip is not exact). */
 const EPSILON = 1e-6;
@@ -67,7 +80,8 @@ export function spanOnAxis(bounds: readonly [unknown, unknown], axis: RangeAxis)
   const hi = along(bounds[1], Infinity);
   if (lo === null || hi === null) return { missing: 'unplaced' };
   if (lo > hi + EPSILON) return { missing: 'empty' };
-  if (hi < -EPSILON || lo > length + EPSILON) return { missing: 'outside' };
+  if (hi < -EPSILON) return { missing: 'outside', side: 'low' };
+  if (lo > length + EPSILON) return { missing: 'outside', side: 'high' };
   const low = lo < -EPSILON;
   const high = hi > length + EPSILON;
   const onAxis = (t: number): number => r0 + Math.min(Math.max(t, 0), length) * direction;
@@ -104,9 +118,12 @@ export function rangeNote(missing: 'outside' | 'unplaced' | 'empty', label: stri
   return `the selected range of ${label}, ${spanWords(bounds, format)}, ${WHY[missing]}`;
 }
 
-/** The sentence for a range in force on a field no axis of this chart draws (the chart was re-encoded since). */
-export function undrawnRangeNote(field: string): string {
-  return `the selected range is on ${field}, which no axis here draws`;
+/**
+ * The sentence for a range in force on a field no axis of this chart draws (the chart was re-encoded since).
+ * `title` is what the field is called: its declared label, by the owner the axis titles use.
+ */
+export function undrawnRangeNote(title: string): string {
+  return `the selected range is on ${title}, which no axis here draws`;
 }
 
 /** A drawn axis of a chart, with the field it draws and the words its title says. */
@@ -123,6 +140,11 @@ export interface InForce {
   readonly x?: HeldSpan;
   readonly y?: HeldSpan;
   readonly notes: readonly string[];
+  /**
+   * The range in force on each axis as the brush's keys read it — drawn, or wholly past one end of the axis
+   * (not drawn, but still the record's range: a key may move it, and an end not moved keeps its bound).
+   */
+  readonly held?: { readonly x?: HeldRange; readonly y?: HeldRange };
 }
 
 const NOTHING: InForce = { notes: [] };
@@ -134,33 +156,43 @@ const NOTHING: InForce = { notes: [] };
  * whole: a box with a side that cannot be drawn is not drawn, and that side is said. Any other clause (a
  * point, a match) is not a range, and this reads nothing for it.
  */
-export function inForceOn(selection: RenderSelection | undefined, axes: { readonly x?: DrawnAxis; readonly y?: DrawnAxis }): InForce {
+export function inForceOn(selection: RenderSelection | undefined, axes: { readonly x?: DrawnAxis; readonly y?: DrawnAxis }, titleOf: (field: string) => string = String): InForce {
   if (selection === undefined) return NOTHING;
   const along = [axes.x, axes.y].filter((axis): axis is DrawnAxis => axis !== undefined);
   const axisOf = (field: string): 'x' | 'y' | undefined => (axes.x?.field === field ? 'x' : axes.y?.field === field ? 'y' : undefined);
-  const read = (channel: 'x' | 'y', bounds: readonly [unknown, unknown]): { readonly span?: HeldSpan; readonly note?: string } => {
+  interface Side { readonly span?: HeldSpan; readonly held?: HeldRange; readonly note?: string }
+  const read = (channel: 'x' | 'y', bounds: readonly [unknown, unknown]): Side => {
     const axis = axes[channel]!;
     const reading = spanOnAxis(bounds, axis);
-    return 'drawn' in reading ? { span: reading.drawn } : { note: rangeNote(reading.missing, axis.label, bounds, axis.format) };
+    if ('drawn' in reading) return { span: reading.drawn, held: { ...reading.drawn, bounds } };
+    const note = rangeNote(reading.missing, axis.label, bounds, axis.format);
+    if (reading.missing !== 'outside') return { note };
+    // wholly past one end: not drawn, but still the range in force — its keys stand at that end and say its bounds
+    const [r0, r1] = axis.scale.range;
+    const edge = reading.side === 'low' ? r0 : r1;
+    return { note, held: { start: edge, span: 0, continues: reading.side, bounds, outside: true } };
   };
   const range = selfSelectedRange(selection);
   if (range !== null) {
     const channel = axisOf(range.field);
-    if (channel === undefined) return along.length === 0 ? NOTHING : { notes: [undrawnRangeNote(range.field)] };
-    const { span, note } = read(channel, range.bounds);
-    return span !== undefined ? { [channel]: span, notes: [] } : { notes: [note!] };
+    if (channel === undefined) return along.length === 0 ? NOTHING : { notes: [undrawnRangeNote(titleOf(range.field))] };
+    const { span, held, note } = read(channel, range.bounds);
+    const keys = held === undefined ? {} : { held: { [channel]: held } };
+    return span !== undefined ? { [channel]: span, notes: [], ...keys } : { notes: [note!], ...keys };
   }
   const cell = selfSelectedCell(selection);
   if (cell === null) return NOTHING;
   const first = axisOf(cell.fields[0]);
   const second = axisOf(cell.fields[1]);
-  if (first === undefined || second === undefined || first === second) return { notes: [undrawnRangeNote(`${cell.fields[0]} and ${cell.fields[1]}`)] };
+  if (first === undefined || second === undefined || first === second) return { notes: [undrawnRangeNote(`${titleOf(cell.fields[0])} and ${titleOf(cell.fields[1])}`)] };
   // a side that is one value is a range of one value; a side that is null (IS NULL) has no place on an axis
-  const side = (channel: 'x' | 'y', value: unknown): { readonly span?: HeldSpan; readonly note?: string } =>
+  const side = (channel: 'x' | 'y', value: unknown): Side =>
     value === null ? { note: `the selected ${axes[channel]!.label} is an empty value, which has no place on this axis` }
       : read(channel, Array.isArray(value) ? [value[0], value[1]] : [value, value]);
-  const sides = [side(first, cell.values[0]), side(second, cell.values[1])];
+  const sides = [side(first, cell.values[0]), side(second, cell.values[1])] as const;
   const notes = sides.flatMap((side) => (side.note === undefined ? [] : [side.note]));
-  if (notes.length > 0) return { notes };
-  return { [first]: sides[0]!.span!, [second]: sides[1]!.span!, notes: [] };
+  // the keys hold the box only when both of its sides are a range they can read (drawn, or wholly past an end)
+  const keys = sides[0].held !== undefined && sides[1].held !== undefined ? { held: { [first]: sides[0].held, [second]: sides[1].held } } : {};
+  if (notes.length > 0) return { notes, ...keys };
+  return { [first]: sides[0].span!, [second]: sides[1].span!, notes: [], ...keys };
 }

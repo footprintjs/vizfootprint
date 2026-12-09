@@ -32,11 +32,11 @@ exports[`the markup each door draws (fingerprints captured on main before the la
 
 exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'a split line with its default legend' 1`] = `"88dfd24126a5143f825bb441523bd5590023f1e83e9e4c8256cac3522b2ece55 · 243 bytes"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'a stack with a warning as a badge' 1`] = `"a3e27efede05679798195fdb05565e2f68670f063f06e963462e97b3d0f14442 · 3919 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'a stack with a warning as a badge' 1`] = `"839debdf5320668a519ca7c1fc3a81a646e32ebb8495c57f96f8bfa34e52a14b · 3923 bytes"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'a stack with a warning as a list' 1`] = `"03ca43b5ab14635423eb36681a7cf0b72fc33e89376b419aaebe379a49eea8d3 · 3653 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'a stack with a warning as a list' 1`] = `"e330bed14d6b31400f3b3fe1dea1c824d93c24d80b756c6e29cb37ddf257f3cf · 3657 bytes"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'a stack, hover on' 1`] = `"f10dd6fcfdd4d328083bfdeafc583629d952d671c9caf04336e1d40d668a9366 · 4200 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'a stack, hover on' 1`] = `"4cbfae454775ccb09239ce5c1dae928a4a2091eda472c1ca6ee6a18c9a2645f4 · 4204 bytes"`;
 
 exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'a third own y' 1`] = `"df12e1539532aedfc05add83e6de93744a2ef389c2e27cb746ca7c63303f446c · 236 bytes"`;
 
@@ -44,7 +44,7 @@ exports[`the markup each door draws (fingerprints captured on main before the la
 
 exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'an x left to the layers' 1`] = `"eb5b790b707dd91acf4da003604d6a81ec4fbff409ac2161df011ecfde8e16eb · 203 bytes"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'bar + line on one band' 1`] = `"3df8866fa78ef7448e16babb372e75709c0a50074119db32f07bee08a7ca442d · 3892 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'bar + line on one band' 1`] = `"c1d15635599e736d94cd107b0c3baa97ada8ad8406b5facdc60f7d5d93df6460 · 3894 bytes"`;
 
 exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'bar alone, a declared y' 1`] = `"e544a2eaaa41abf19cdbe6a390b452db6409a6a3c807c597d4487998ebd11719 · 1731 bytes"`;
 
@@ -68,13 +68,13 @@ exports[`the markup each door draws (fingerprints captured on main before the la
 
 exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'histogram alone, hover on' 1`] = `"5c186194167779cf916b406750e91cf3b6f45a55f45786519283d8ae4f964f2a · 2059 bytes"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'line + point on one run' 1`] = `"184630cfde51bb35c5169a3cda7282afd30483493af2ed82fe28c02089b47318 · 4048 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'line + point on one run' 1`] = `"09247e786bc59cea2ab554d282322dc3a81ae27560e35a5dc09f819fc0e8a4f5 · 4052 bytes"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'line alone' 1`] = `"1b96400a4c611ffae0997d1a703c28e6e35b1b1a6c85eb3abc18de8b36594a0c · 3315 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'line alone' 1`] = `"9c8705abb1c1223425e81d4521d984471e257b8248e89a7e34ff131ac9326b5c · 3317 bytes"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'line alone, a declared y' 1`] = `"3bfc64c8ee1189ba454f41d020e8b9efe8c9dff73d8c8d3d15608d2a7df6217d · 3357 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'line alone, a declared y' 1`] = `"1fb14c0496b39d3d361870d9997054a7d638dd7c5bb542acb0cc1c258aed53d3 · 3359 bytes"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'line alone, hover on' 1`] = `"3c3202613f1c196db01d9c04206ed0bfa9adc5d7ccaa0ff0e72d1c67d5309a48 · 3426 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'line alone, hover on' 1`] = `"9d683a623b856c1047db82bf40c2c8453d9766f436e4f8c7d8fec1fc4b261031 · 3428 bytes"`;
 
 exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'no layers' 1`] = `"82270efc21c954faabff176a572281fbf7e264de1de075ca4eaa1986bc7c5305 · 226 bytes"`;
 
@@ -90,25 +90,25 @@ exports[`the markup each door draws (fingerprints captured on main before the la
 
 exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'one histogram layer, no frame' 1`] = `"2fbaa48b2a2ea617bd45c5de9544970e3dd48b156413dcaa5f03508c3416ec36 · 2350 bytes"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'one line layer, a merged frame' 1`] = `"da18005d7f85ab383489a0c827d433adc1168f474616b304aa068dda8b5c8202 · 3462 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'one line layer, a merged frame' 1`] = `"22d5b176afdb22a7b6b4db6f7c92fdfc839c662bad172f4206b7066be4bdcaa9 · 3464 bytes"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'one line layer, no frame' 1`] = `"d8583b0a88f051bd4812ca72136748e3cd7ae8ca850b94930c543ba3657ac409 · 3700 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'one line layer, no frame' 1`] = `"73a13b51fd4729bf4214dfdb4ab6e4cc7281684b6ab82bdbb8d14f4ea090bd37 · 3702 bytes"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'one point layer, a merged frame' 1`] = `"7ed50a88ee5c8060d97a4df94e75b920103fbb15388105819481fce013e4dd0e · 3282 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'one point layer, a merged frame' 1`] = `"ef00b9ef5bdbed97571258e96c7e4e56af48b5b9fe0ddeba2c084a83af4f0e29 · 3284 bytes"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'one point layer, no frame' 1`] = `"db7787a4a02c4446d22b096692bb52ba2596ce59048db8beb9c5f09376d0d057 · 4379 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'one point layer, no frame' 1`] = `"976abf2f9a541b956f94a7d8293e07d55c1138de4b75c6c899a38422b1754425 · 4381 bytes"`;
 
 exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'scatter alone on a band' 1`] = `"f98857b26fbd5d59ae9e13b561e00658db1d40316ab39a813090cd17c481ec3f · 196 bytes"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'scatter alone' 1`] = `"a9b95a8adf35452e23534dfdfaa469fc1c4857c55bbd65f4d7994d77ccd7db17 · 3994 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'scatter alone' 1`] = `"9ffe78d4781a89dc94e4ce47449d46a7e54e1515e0ea9b5994f866cdfaee3b1a · 3996 bytes"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'scatter alone, a declared y' 1`] = `"1b2723628b644557c0ab708da7f7bca6da9c899d8c283f11f7665b95330151cb · 4029 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'scatter alone, a declared y' 1`] = `"2ba3d55d9ee86429dbec5818229b12d795b2f4266215409923a854d40f90a10a · 4031 bytes"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'scatter alone, a warning as a badge' 1`] = `"edc1f47aa5b29fd0497d1cd74aab932b2665a10601362f9c5dc824e320a52582 · 3951 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'scatter alone, a warning as a badge' 1`] = `"038718ee6bc32f06712884bdfa0c9d5d26334fb4a2d2e9cb363283a05e9d3c3a · 3953 bytes"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'scatter alone, a warning as a list' 1`] = `"bbf4964eee61ecae907d5f182ed90ab3d53cfeb7a31923d3d405a2b447b6f692 · 3663 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'scatter alone, a warning as a list' 1`] = `"e54675b052d8428afd327765a82e135efb6a5b95c6818fa25a815c74809358ec · 3665 bytes"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'scatter alone, hover on' 1`] = `"716da3c25e534403c7faec35d4f576e12174a93210de359fcea4d633ec4f036a · 4035 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'scatter alone, hover on' 1`] = `"bca64ba5a578a9f4f7123e48df5cc005b65bf38eb69463f58799527522a146a8 · 4037 bytes"`;
 
 exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'the hello of a bar frame with a highl…' 1`] = `"{"protocolVersion":"2.3","capabilities":{"canBrush":false,"canPointSelect":true,"canHighlight":true,"canReencode":false,"canPanZoom":false,"emissionKinds":["point","match"],"canLayer":true},"transforms":[]}"`;
 
@@ -130,14 +130,14 @@ exports[`the markup each door draws (fingerprints captured on main before the la
 
 exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'the hello of a point frame' 1`] = `"{"protocolVersion":"2.3","capabilities":{"canBrush":true,"canPointSelect":false,"canHighlight":true,"canReencode":false,"canPanZoom":false,"emissionKinds":["interval"],"canLayer":true},"transforms":[]}"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'the two-axis figure' 1`] = `"691d18d4cc3b099d53c961a7cddee7a7fb229f0f90c7560d167824e16b1dea5d · 6507 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'the two-axis figure' 1`] = `"38ebce6c961333fb5b3e256a864463428b4505f0f5c965cbe51b31cd36a9d4c6 · 6509 bytes"`;
 
 exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'two bars on one band' 1`] = `"60c9d6505a708d71de557c9833c6cfdf9de537bb512cb3a42f41919712e1ed12 · 4977 bytes"`;
 
-exports[`the markup of a stack drawn through the real path > 'bar + line', typed columns: false 1`] = `"718b6103783c032573bf1aafff306099c63335df36f4fa5fe434bdfc4fcee0fd · 3812 bytes"`;
+exports[`the markup of a stack drawn through the real path > 'bar + line', typed columns: false 1`] = `"9051ba74a6e2ba2ae662afc8cbf06641af1b1503a13705dd17d81a4527af7b5c · 3814 bytes"`;
 
-exports[`the markup of a stack drawn through the real path > 'bar + line', typed columns: true 1`] = `"718b6103783c032573bf1aafff306099c63335df36f4fa5fe434bdfc4fcee0fd · 3812 bytes"`;
+exports[`the markup of a stack drawn through the real path > 'bar + line', typed columns: true 1`] = `"9051ba74a6e2ba2ae662afc8cbf06641af1b1503a13705dd17d81a4527af7b5c · 3814 bytes"`;
 
-exports[`the markup of a stack drawn through the real path > 'line + point', typed columns: false 1`] = `"47af862d31b22f0050b092410d031e30adfbb5f13a114ee36ebe91bc40fcde5f · 3632 bytes"`;
+exports[`the markup of a stack drawn through the real path > 'line + point', typed columns: false 1`] = `"bdff9b9211752c59ab28f276d4d0217775abfa68867d1388f6abf99e2b3d2a73 · 3636 bytes"`;
 
-exports[`the markup of a stack drawn through the real path > 'line + point', typed columns: true 1`] = `"47af862d31b22f0050b092410d031e30adfbb5f13a114ee36ebe91bc40fcde5f · 3632 bytes"`;
+exports[`the markup of a stack drawn through the real path > 'line + point', typed columns: true 1`] = `"bdff9b9211752c59ab28f276d4d0217775abfa68867d1388f6abf99e2b3d2a73 · 3636 bytes"`;

@@ -34,8 +34,8 @@ describe('spanOnAxis — a range in force read onto one drawn axis', () => {
     { name: 'past both ends', bounds: [null, null], axis: X, want: { drawn: { start: 50, span: 400, continues: 'both' } } },
     { name: 'a range of one value', bounds: [50, 50], axis: X, want: { drawn: { start: 250, span: 0 } } },
     { name: 'on the ends exactly', bounds: [0, 100], axis: X, want: { drawn: { start: 50, span: 400 } } },
-    { name: 'wholly above', bounds: [200, 300], axis: X, want: { missing: 'outside' } },
-    { name: 'wholly below', bounds: [null, -1], axis: X, want: { missing: 'outside' } },
+    { name: 'wholly above', bounds: [200, 300], axis: X, want: { missing: 'outside', side: 'high' } },
+    { name: 'wholly below', bounds: [null, -1], axis: X, want: { missing: 'outside', side: 'low' } },
     { name: 'a date on a number axis', bounds: ['2026-01-01', 50], axis: X, want: { missing: 'unplaced' } },
     { name: 'low above high', bounds: [60, 40], axis: X, want: { missing: 'empty' } },
     { name: 'a y axis, inside', bounds: [2, 5], axis: Y, want: { drawn: { start: 160, span: 84 } } },
@@ -81,7 +81,7 @@ describe('spanOnAxis — a range in force read onto one drawn axis', () => {
       const at = (s: number): number => r0 + Math.min(1, Math.max(0, s)) * (r1 - r0);
       const label = `case ${n}: domain ${d0}…${d1} on ${r0}…${r1}, range ${lo}…${hi}`;
       if (sHi < 0 || sLo > 1) {
-        expect(got, label).toEqual({ missing: 'outside' });
+        expect(got, label).toEqual({ missing: 'outside', side: sHi < 0 ? 'low' : 'high' });
         continue;
       }
       const drawn = drawnSpan(got)!;
@@ -136,6 +136,29 @@ describe('inForceOn — the chart’s own clause, as it draws it', () => {
         expect(got[channel]!.span).toBeCloseTo(span.span);
       }
     }
+  });
+  it('a cell on one field twice is not a box: it is said, never drawn on one axis', () => {
+    const got = inForceOn(own({ field: 'units × units', fields: ['units', 'units'], kind: 'cell', value: [[25, 75], [30, 40]] }), axes);
+    expect(got).toEqual({ notes: ['the selected range is on units and units, which no axis here draws'] });
+  });
+  it('the words for a field no axis draws name it by its declared title (`titleOf`, the axis titles’ owner)', () => {
+    const title = (field: string): string => (field === 'weight' ? 'Weight (kg)' : field);
+    expect(inForceOn(own({ field: 'weight', kind: 'interval', value: [1, 2] }), axes, title).notes).toEqual(['the selected range is on Weight (kg), which no axis here draws']);
+    expect(inForceOn(own({ field: 'units × weight', fields: ['units', 'weight'], kind: 'cell', value: [[1, 2], [3, 4]] }), axes, title).notes).toEqual(['the selected range is on units and Weight (kg), which no axis here draws']);
+  });
+  it('the keys read the range in force with its bounds, drawn or wholly past one end', () => {
+    expect(inForceOn(own({ field: 'units', kind: 'interval', value: [25, 75] }), axes).held).toEqual({ x: { start: 150, span: 200, bounds: [25, 75] } });
+    // past the high end of x (drawn left to right): at its right edge; past the high end of y (drawn bottom-up): at its top
+    expect(inForceOn(own({ field: 'units', kind: 'interval', value: [200, 300] }), axes).held).toEqual({ x: { start: X.scale.range[1], span: 0, continues: 'high', bounds: [200, 300], outside: true } });
+    expect(inForceOn(own({ field: 'price', kind: 'interval', value: [-9, -8] }), axes).held).toEqual({ y: { start: Y.scale.range[0], span: 0, continues: 'low', bounds: [-9, -8], outside: true } });
+    // a box with a side outside is not drawn, but the keys hold both sides
+    const box = inForceOn(own({ field: 'units × price', fields: ['units', 'price'], kind: 'cell', value: [[25, 75], [20, 30]] }), axes);
+    expect(box.x).toBeUndefined();
+    expect(box.held!.x!.bounds).toEqual([25, 75]);
+    expect(box.held!.y!.outside).toBe(true);
+    // a side that cannot be placed leaves the keys nothing to hold
+    expect(inForceOn(own({ field: 'units', kind: 'interval', value: ['a', 'b'] }), axes).held).toBeUndefined();
+    expect(inForceOn(own({ field: 'units × price', fields: ['units', 'price'], kind: 'cell', value: [null, [2, 5]] }), axes).held).toBeUndefined();
   });
   it('a chart with no axis to draw on reads nothing, and says nothing', () => {
     expect(inForceOn(own({ field: 'units', kind: 'interval', value: [1, 2] }), {})).toEqual({ notes: [] });

@@ -75,7 +75,7 @@ describe('D30 first source review regressions',()=>{
   const {el}=mount(lineRenderer(),state({size})); // renderer uses original cells
   expect(el.querySelector('.vzf-date-order-refusal')).toBeNull();expect(el.querySelectorAll('.vzf-line-dot')).toHaveLength(3);
   expect(words(el)).toContain('2/3');expect(words(el)).toContain('text');expect(words(el)).toContain('time');
-  expect(el.querySelector('[role="img"]')?.getAttribute('aria-label')).toContain('any of these dates');
+  expect(el.querySelector('svg.vzf-chart')?.getAttribute('aria-label')).toContain('any of these dates');
   expect(el.querySelectorAll('.vzf-date-order-note tspan')).toHaveLength(1);
  });
  it('two-line 300 x 200 stack uses compact words and retains all marks',()=>{

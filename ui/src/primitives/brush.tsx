@@ -39,9 +39,12 @@
  *     or forward, a clear) is drawn too, and a refused or snapped act shows
  *     the record's range, not the drag's. Without `held` the last drag stays
  *     drawn, as it always did;
- *   - THE KEYBOARD PATH (`keys`, `./brushKeys.tsx`): the range's edges as a
- *     two-thumb slider, landed on Enter through the SAME completion a release
- *     runs, so a key and a drag over the same positions emit the same bytes.
+ *   - THE KEYBOARD PATH (`keys`, `./brushKeys.tsx`): the range's ends as a
+ *     multi-thumb slider, landed on Enter through the SAME completion a release
+ *     runs, so a key and a drag over the same positions emit the same bytes for
+ *     any drag long enough to count as one (a drag under 4 units is a tap; a
+ *     narrower range by keys still lands as a range). An end the keys did not
+ *     move keeps the bound the record holds (`held.bounds`), exactly.
  *
  * `<BrushOverlay>` renders the live drag rectangle with the shared
  * `.vzf-brush` styling hook (theme-token fill, both palettes).
@@ -49,7 +52,8 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { BrushBand, brushPosition, type BrushAxis, type BrushRange } from './brushAxis.js';
-import { useBrushKeys, type BrushKeyOptions, type KeyAxis } from './brushKeys.js';
+import { useBrushKeys, type BrushKeyOptions, type KeyAxis, type KeptEnds } from './brushKeys.js';
+import type { HeldRange } from './rangeInForce.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 
 /** The live drag rectangle, in viewBox units. */
@@ -102,9 +106,10 @@ export interface HorizontalBrushOptions {
   /**
    * The range in force on this axis, in viewBox units (the chart's own clause read onto its scale, or
    * `null` for none). Given, `brush` is a drag or a key preview only, and the chart draws the record's
-   * range itself; absent, the last drag stays drawn, as before.
+   * range itself; absent, the last drag stays drawn, as before. With `bounds` (the record's own two
+   * bounds, low value first) the keys say those bounds and keep the one an act did not move.
    */
-  readonly held?: BrushRange | null;
+  readonly held?: HeldRange | null;
   /** The keyboard path (`./brushKeys.tsx`); absent, the brush draws no edges and `edges` is null. */
   readonly keys?: BrushKeyOptions;
 }
@@ -149,7 +154,7 @@ export interface PlaneAxis {
   readonly min: number;
   readonly max: number;
   readonly extent: number;
-  readonly held: BrushRange | null;
+  readonly held: HeldRange | null;
   readonly keys?: BrushKeyOptions;
 }
 
@@ -184,9 +189,10 @@ export function usePlaneBrush({ axes, holding, reset, complete, tap, cancelRelea
     setLive(null);
   }, [reset]);
 
-  const land = (spans: readonly (readonly [number, number])[]): void => {
-    const emission = complete(spans);
-    if (emission === null) return;
+  const land = (spans: readonly (readonly [number, number])[], kept: KeptEnds): void => {
+    const completed = complete(spans);
+    if (completed === null) return;
+    const emission = keepBounds(completed, axes, kept);
     // without `held` the landed range stays drawn, as a landed drag always did
     if (!holding) setLive(spans.map(([lo, hi]) => ({ start: lo, span: hi - lo })));
     onEmit?.(emission);
@@ -243,6 +249,22 @@ export function usePlaneBrush({ axes, holding, reset, complete, tap, cancelRelea
     edges: keys.edges,
     handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: cancelReleases ? onPointerUp : drop },
   };
+}
+
+/**
+ * An end the keys did not move keeps the bound the record holds, exactly — never the plot's edge it is
+ * drawn at, nor a value read back through the scale. The range sides of an interval and of a cell are in
+ * value order, low first, one per axis in the brush's axis order; any other emission holds no range.
+ */
+function keepBounds(emission: ChartEmission, axes: readonly PlaneAxis[], kept: KeptEnds): ChartEmission {
+  const side = (value: unknown, at: number): unknown => {
+    const bounds = axes[at]!.held?.bounds;
+    if (bounds === undefined || !Array.isArray(value)) return value;
+    return [kept[at]![0] ? bounds[0] : value[0], kept[at]![1] ? bounds[1] : value[1]];
+  };
+  if (emission.encoding.kind === 'interval') return { ...emission, rawValue: side(emission.rawValue, 0) } as ChartEmission;
+  if (emission.encoding.kind === 'cell' && Array.isArray(emission.rawValue)) return { ...emission, rawValue: emission.rawValue.map(side) } as ChartEmission;
+  return emission;
 }
 
 /** One pointer sequence measures one axis, in the units of its SVG viewBox. */

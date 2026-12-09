@@ -1,37 +1,57 @@
 /**
- * THE KEYBOARD PATH TO A BRUSH — the two-thumb slider (WAI-ARIA APG, "Slider (Multi-Thumb)") on each axis a
- * brush holds, so a person without a pointer makes the same act a drag makes.
+ * THE KEYBOARD PATH TO A BRUSH — the WAI-ARIA multi-thumb slider ("Slider (Multi-Thumb)" in the APG) on each
+ * axis a brush holds, so a person without a pointer makes the same act a drag makes.
  *
- * - Each edge of the range is a `role="slider"` that says its axis's declared title, which end it is
- *   ("from" / "to"), its value (`aria-valuenow`, `aria-valuetext`) and the axis's limits
- *   (`aria-valuemin`, `aria-valuemax`).
- * - ONE TAB STOP for the whole brush (a roving `tabIndex`): Tab enters at the first edge (the low end of the
- *   first axis) and the next Tab leaves the chart's brush; Space moves to the next edge (Shift+Space to the one
- *   before). Leaving the brush puts the tab stop back on the first edge, so what is drawn is a function of
- *   the record and the chart's state, never of where a reader's focus once was.
- * - The arrow keys move an edge one step, Page Up / Page Down (or Shift with an arrow) ten, Home / End to
- *   the axis's ends; an edge never passes the other end of its range. A step is the chart's own: the
- *   values its completion snaps to (`stops` — a histogram's bucket edges, a line's dates), else one
- *   hundredth of the drawn axis, the same share of what is drawn on a linear, a logarithmic or a date axis.
- * - Moving an edge is a PREVIEW and records nothing. Enter lands the previewed range as ONE act, through
- *   the chart's own completion (the one a release runs), so a key and a drag over the same positions emit
- *   the same bytes. Escape, or leaving the brush, puts the range in force back.
- * - With no range in force the edges stand at the axis's two ends; moving one starts a range.
+ * - WITH A RANGE IN FORCE each end is a `role="slider"` thumb, in the tab order (two for a range, four for
+ *   a box, always x "from", x "to", then y "from", y "to"). A thumb is named by its axis's title and its end
+ *   ("from" / "to") and says the BOUND THE RECORD HOLDS (`aria-valuenow`, `aria-valuetext`), even where that
+ *   bound lies past the drawn axis — then its words say so ("beyond the drawn axis", or, for a range wholly
+ *   past one end, "the selected range lies outside the drawn axis", job 1's words). Its limits follow the
+ *   other thumb, as the pattern has them: "from" runs from the axis's low end to "to", "to" from "from" to
+ *   the axis's high end, so an end never passes the other.
+ * - WITH NOTHING IN FORCE there is no slider, since a slider at each end of the axis would sound like a
+ *   selection of the whole axis: there is ONE control, a button named for the column ("Select a range of
+ *   …"). Enter or Space on it starts a preview at the axis's ends and moves to the first thumb.
+ * - The arrow keys move a thumb one step, Page Up / Page Down (or Shift with an arrow) ten, Home and End to
+ *   its limits. A step is the chart's own: the values its completion snaps to (`stops` — a histogram's
+ *   bucket edges, a line's dates, a band's slots), else one hundredth of the drawn axis. A thumb past the
+ *   plot comes into it at the plot's edge on its first move inwards.
+ * - Moving a thumb is a PREVIEW and records nothing; the group says so in its name. Enter lands the preview
+ *   as ONE act through the chart's own completion (the one a release runs), and an end the person did not
+ *   move keeps the bound the record holds, exactly. A preview equal to the range in force lands nothing,
+ *   and so does a range of no width (a drag that short is a tap, which clears; a key never clears). Escape,
+ *   or leaving the brush, puts the range in force back.
+ * - The instructions are hidden text the thumbs point at (`aria-describedby`); their id is the chart's
+ *   (`BrushKeyOptions.id`), never a generated one, so a fresh mount and an update draw the same markup.
  */
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { FocusEvent as ReactFocusEvent, KeyboardEvent as ReactKeyboardEvent } from 'react';
-import type { BrushAxis, BrushRange } from './brushAxis.js';
+import type { BrushAxis } from './brushAxis.js';
+import type { HeldRange } from './rangeInForce.js';
 import { pointerValue, roundToAxis, type LinearScale, type ScaleKind } from './scales.js';
 
-/** What a chart tells the keyboard edges of one axis. */
+/** What a thumb says: a number for `aria-valuenow` and its words for `aria-valuetext`. */
+export interface Said {
+  readonly now: number;
+  readonly text: string;
+}
+
+/** What a chart tells the keyboard path of one axis. */
 export interface BrushKeyOptions {
   /** The axis's title — the field's declared label when there is one (the axis title's own owner). */
   readonly label: string;
-  /** What an edge at this svg position says: a number for `aria-valuenow` and its words for `aria-valuetext`. */
-  valueAt(px: number): { readonly now: number; readonly text: string };
-  /** The svg positions an edge rests on, ascending — what the chart's completion snaps to. Absent: a hundredth of the axis. */
+  /** Unique on the page: the hidden instructions take ids that start with it. A chart passes its view's id. */
+  readonly id: string;
+  /** What a thumb at this svg position says, in the axis's own format. */
+  valueAt(px: number): Said;
+  /**
+   * What a thumb on a bound the record holds says, in the axis's own format; absent or `null`: what its position
+   * says. It is asked only of a bound the chart's own reading placed on this axis (the `held` range it handed in).
+   */
+  say?(bound: unknown): Said | null;
+  /** The svg positions a thumb rests on, ascending — what the chart's completion snaps to. Absent: a hundredth of the axis. */
   readonly stops?: readonly number[];
-  /** Where an edge's handle is drawn across the plot: its start and length along the other axis. */
+  /** Where a thumb's handle is drawn across the plot: its start and length along the other axis. */
   readonly crossStart: number;
   readonly crossSpan: number;
 }
@@ -42,14 +62,17 @@ export interface KeyAxis extends BrushKeyOptions {
   /** The plot's two bounds on this axis, in svg units, `min < max`. */
   readonly min: number;
   readonly max: number;
-  /** The range in force on this axis (svg units), or null. */
-  readonly held: BrushRange | null;
+  /** The range in force on this axis, or null. */
+  readonly held: HeldRange | null;
 }
 
+/** Which ends of each axis's landed range were not moved, low value first: those keep the record's bound. */
+export type KeptEnds = readonly (readonly [boolean, boolean])[];
+
 export interface BrushKeys {
-  /** The ranges the keys preview, one per axis, or null when they preview nothing. */
-  readonly preview: readonly BrushRange[] | null;
-  /** The edges to draw inside the chart's svg; null when the chart gave no keyboard options. */
+  /** The ranges the keys preview, one per axis (svg units), or null when they preview nothing. */
+  readonly preview: readonly { readonly start: number; readonly span: number }[] | null;
+  /** The controls to draw inside the chart's svg; null when the chart gave no keyboard options. */
   readonly edges: JSX.Element | null;
   /** Drop the preview (a pointer took over). */
   drop(): void;
@@ -59,156 +82,259 @@ export interface BrushKeys {
 export const STEPS_ACROSS = 100;
 /** How many steps Page Up, Page Down and a shifted arrow take. */
 export const BIG_STEP = 10;
-/** The width of an edge's focus handle, in svg units. */
+/** The width of a thumb's focus handle, in svg units. */
 const HANDLE = 6;
 const NEAR = 1e-9;
 
 type Span = readonly [number, number];
-interface Edge { readonly at: number; readonly side: 0 | 1; readonly end: 'from' | 'to' }
+/** An end of a preview: a position moved to (measured from the axis's low-value end), or the record's own bound. */
+type End = number | 'kept';
+type Ends = readonly [End, End];
 
-/** Does the data rise with the svg position on this axis (an x axis does; a y axis is drawn bottom-up)? */
-function rising(axis: KeyAxis): boolean {
-  return axis.valueAt(axis.max).now >= axis.valueAt(axis.min).now;
+/** One axis measured from its low-value end: a y axis is drawn bottom-up, so its positions run backwards. */
+interface Line {
+  readonly axis: KeyAxis;
+  readonly length: number;
+  /** The positions a thumb rests on, ascending, or none. */
+  readonly stops: readonly number[];
+  px(t: number): number;
+  /** The range in force, by data end: a position, or ±Infinity for an end past the plot. Null: none. */
+  readonly held: Span | null;
 }
 
-/** The edges in the order Space visits them: each axis's "from" then its "to". */
-function edgesOf(axes: readonly KeyAxis[]): readonly Edge[] {
-  return axes.flatMap((axis, at): Edge[] => rising(axis)
-    ? [{ at, side: 0, end: 'from' }, { at, side: 1, end: 'to' }]
-    : [{ at, side: 1, end: 'from' }, { at, side: 0, end: 'to' }]);
-}
-
-/** `count` steps from `px` towards `toward` (+1 = larger svg position), by the axis's stops or its hundredths. */
-function stepped(axis: KeyAxis, px: number, toward: number, count: number): number {
-  const stops = axis.stops;
-  if (stops !== undefined && stops.length > 0) {
-    const ahead = toward > 0 ? stops.filter((s) => s > px + NEAR) : stops.filter((s) => s < px - NEAR).reverse();
-    return ahead.length === 0 ? px : ahead[Math.min(count, ahead.length) - 1]!;
+function lineOf(axis: KeyAxis): Line {
+  const length = axis.max - axis.min;
+  const rising = axis.valueAt(axis.max).now >= axis.valueAt(axis.min).now;
+  const along = (px: number): number => (rising ? px - axis.min : axis.max - px);
+  const stops = (axis.stops ?? []).map(along).sort((a, b) => a - b);
+  const h = axis.held;
+  let held: Span | null = null;
+  if (h !== null) {
+    const [a, b] = [along(h.start), along(h.start + h.span)].sort((p, q) => p - q) as [number, number];
+    const low = h.outside === true || h.continues === 'low' || h.continues === 'both';
+    const high = h.outside === true || h.continues === 'high' || h.continues === 'both';
+    // a range wholly past one end has both its ends there
+    held = h.outside === true
+      ? (h.continues === 'low' ? [-Infinity, -Infinity] : [Infinity, Infinity])
+      : [low ? -Infinity : a, high ? Infinity : b];
   }
-  return px + toward * count * ((axis.max - axis.min) / STEPS_ACROSS);
+  return { axis, length, stops, held, px: (t) => (rising ? axis.min + t : axis.max - t) };
 }
 
-/** The axis's end in svg units: its lowest value's position, or its highest. */
-function endOf(axis: KeyAxis, value: 'min' | 'max'): number {
-  const stops = axis.stops !== undefined && axis.stops.length > 0 ? axis.stops : [axis.min, axis.max];
-  const atLow = (value === 'min') === rising(axis);
-  return atLow ? stops[0]! : stops[stops.length - 1]!;
+const clampTo = (line: Line, t: number): number => Math.min(line.length, Math.max(0, t));
+/** The lowest and highest place a thumb rests on: the first and last stop, or the axis's two ends. */
+const lowest = (line: Line): number => line.stops[0] ?? 0;
+const highest = (line: Line): number => line.stops[line.stops.length - 1] ?? line.length;
+
+/** `count` steps from `t` towards `toward` (+1 = a larger value), by the axis's stops or its hundredths. */
+function stepped(line: Line, t: number, toward: number, count: number): number {
+  if (line.stops.length > 0) {
+    const ahead = toward > 0 ? line.stops.filter((s) => s > t + NEAR) : line.stops.filter((s) => s < t - NEAR).reverse();
+    return ahead.length === 0 ? t : ahead[Math.min(count, ahead.length) - 1]!;
+  }
+  return t + toward * count * (line.length / STEPS_ACROSS);
 }
 
 /**
- * What an edge says on a number axis: the value under it as the brush records it (`pointerValue` — the
- * axis's own end at the plot's edge), shown rounded to what the axis can tell apart (`roundToAxis`).
+ * What a thumb on a number axis says: the value under it as the brush records it (`pointerValue` — the
+ * axis's own end at the plot's edge), shown to the precision of ONE KEY STEP (a hundredth of the drawn
+ * axis), so the words never hide a move: on a linear axis rounded to the step's own decimal place (d3-format's
+ * `precisionFixed(step)`: the place of the step's leading digit), on a logarithmic one to the significant
+ * digits that tell this step from the next (`roundToAxis`); and written by the axis's own format (`format`,
+ * the one its ticks are written by, with its unit; default `String`), which keeps every digit it is handed.
  */
-export function valueOnScale(scale: LinearScale, kind?: ScaleKind): BrushKeyOptions['valueAt'] {
+export function valueOnScale(scale: LinearScale, kind?: ScaleKind, format: (value: number) => string = String): BrushKeyOptions['valueAt'] {
+  const [r0, r1] = scale.range;
+  const stepPx = Math.abs(r1 - r0) / STEPS_ACROSS;
   return (px) => {
-    const now = pointerValue(scale, px);
-    const pixel = Math.abs(scale.invert(px + 1) - scale.invert(px));
-    return { now, text: String(roundToAxis(now, Math.abs(scale.domain[1] - scale.domain[0]), kind, pixel)) };
+    const value = pointerValue(scale, px);
+    const step = Math.abs(scale.invert(px + stepPx) - scale.invert(px));
+    const now = kind === 'log'
+      ? roundToAxis(value, 0, 'log', step)
+      : step > 0 && Number.isFinite(step) ? toPlace(value, Math.floor(Math.log10(step))) : value;
+    return { now, text: format(now) };
   };
 }
 
-const INSTRUCTIONS = 'Arrow keys move this end one step; Page Up and Page Down, or Shift with an arrow, move it ten; Home and End move it to the ends of the axis. Space moves to the next end. Enter selects the range; Escape puts back the range in force.';
+/** `value` rounded to the decimal place `10^place` (a negative place is a decimal digit), without binary dust. */
+function toPlace(value: number, place: number): number {
+  if (place < 0) return Number(value.toFixed(Math.min(100, -place)));
+  const grain = 10 ** place;
+  return Math.round(value / grain) * grain;
+}
 
-export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: readonly Span[]) => void): BrushKeys {
-  // a preview belongs to the axes it was made on: when the brushed axes change, it is gone
-  const [made, setMade] = useState<{ readonly on: string; readonly spans: readonly Span[] } | null>(null);
-  const [active, setActive] = useState(0);
-  const thumbs = useRef<(SVGRectElement | null)[]>([]);
+const MOVE_HELP = 'Tab moves between the ends. Arrow keys move an end one step; Page Up and Page Down, or Shift with an arrow, move it ten; Home and End move it to its limits. Moving an end is a preview: Enter applies it, Escape puts back the range in force.';
+const START_HELP = 'Enter or Space starts a preview at the ends of the axis; nothing is applied until Enter.';
+
+export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: readonly Span[], kept: KeptEnds) => void): BrushKeys {
+  // a preview belongs to the axes it was made on and to whether each held a range: when either changes, it is gone
+  const [made, setMade] = useState<{ readonly on: string; readonly ends: readonly Ends[] } | null>(null);
   const group = useRef<SVGGElement | null>(null);
+  // focus that was inside the brush stays inside it when the control holding it goes (a start becomes thumbs)
+  const inside = useRef(false);
+  useLayoutEffect(() => {
+    const at = group.current;
+    if (!inside.current || at === null || at.contains(document.activeElement)) return;
+    at.querySelector<SVGElement>('[tabindex="0"]')?.focus();
+  });
   const drop = (): void => setMade(null);
   if (axes === null) return { preview: null, edges: null, drop };
-  const on = axes.map((axis) => axis.axis).join();
-  const draft = made !== null && made.on === on ? made.spans : null;
-  const setDraft = (spans: readonly Span[] | null): void => setMade(spans === null ? null : { on, spans });
 
-  const clampTo = (axis: KeyAxis, px: number): number => Math.min(axis.max, Math.max(axis.min, px));
-  // where each axis's two ends stand now: the preview, else the range in force, else the axis's own two ends
-  const current: readonly Span[] = draft ?? axes.map((axis) => (axis.held === null ? [axis.min, axis.max] : [clampTo(axis, axis.held.start), clampTo(axis, axis.held.start + axis.held.span)]));
-  const edges = edgesOf(axes);
-  const focused = Math.min(active, edges.length - 1);
+  const lines = axes.map(lineOf);
+  const on = axes.map((axis) => `${axis.axis}${axis.held === null ? '' : '*'}`).join();
+  const draft = made !== null && made.on === on ? made.ends : null;
+  const setDraft = (ends: readonly Ends[] | null): void => setMade(ends === null ? null : { on, ends });
+  const inForce = lines.every((line) => line.held !== null);
+  // where each end stands: a moved end at its position, a kept end on the record's bound (±Infinity past the plot)
+  const where = (at: number, ends: Ends): Span => ends.map((end, k) => (end === 'kept' ? lines[at]!.held![k]! : end)) as unknown as Span;
+  const shown: readonly Ends[] | null = draft ?? (inForce ? lines.map((): Ends => ['kept', 'kept']) : null);
 
-  const moveTo = (edge: Edge, px: number): void => {
-    const axis = axes[edge.at]!;
-    const [lo, hi] = current[edge.at]!;
-    // an edge never passes the other end of its range (the multi-thumb slider's own rule)
-    const next = edge.side === 0 ? Math.min(clampTo(axis, px), hi) : Math.max(clampTo(axis, px), lo);
-    setDraft(current.map((span, at): Span => (at !== edge.at ? span : edge.side === 0 ? [next, hi] : [lo, next])));
+  const move = (at: number, k: 0 | 1, to: (t: number) => number): void => {
+    const line = lines[at]!;
+    const ends = shown![at]!;
+    const [t0, t1] = where(at, ends);
+    let next = to(k === 0 ? t0 : t1);
+    if (Number.isFinite(next)) next = clampTo(line, next);
+    // an end never passes the other (its limits follow the other thumb)
+    next = k === 0 ? Math.min(next, t1) : Math.max(next, t0);
+    // an end that stays past the plot (only a kept one can), or comes back onto its own bound, is the record's bound again
+    const back = line.held !== null && Math.abs(next - line.held[k]!) < NEAR;
+    const end: End = !Number.isFinite(next) || back ? 'kept' : next;
+    const all = shown!.map((e, i): Ends => (i !== at ? e : k === 0 ? [end, e[1]] : [e[0], end]));
+    // a preview that is the range in force again is no preview
+    setDraft(inForce && all.every((e) => e[0] === 'kept' && e[1] === 'kept') ? null : all);
   };
-  const visit = (to: number): void => {
-    const next = (to + edges.length) % edges.length;
-    setActive(next);
-    thumbs.current[next]?.focus();
-  };
-  const onKeyDown = (edge: Edge, at: number) => (ev: ReactKeyboardEvent<SVGRectElement>): void => {
-    const axis = axes[edge.at]!;
-    const px = current[edge.at]![edge.side];
-    // +1 raises the value; on a y axis that is a smaller svg position
-    const up = rising(axis) ? 1 : -1;
+  const towards = (line: Line, up: 1 | -1, count: number) => (t: number): number =>
+    t === -Infinity ? (up > 0 ? lowest(line) : t) : t === Infinity ? (up < 0 ? highest(line) : t) : stepped(line, t, up, count);
+
+  const onThumbKey = (at: number, k: 0 | 1) => (ev: ReactKeyboardEvent<SVGRectElement>): void => {
+    const line = lines[at]!;
     const big = ev.shiftKey ? BIG_STEP : 1;
     switch (ev.key) {
-      case 'ArrowRight': case 'ArrowUp': moveTo(edge, stepped(axis, px, up, big)); break;
-      case 'ArrowLeft': case 'ArrowDown': moveTo(edge, stepped(axis, px, -up, big)); break;
-      case 'PageUp': moveTo(edge, stepped(axis, px, up, BIG_STEP)); break;
-      case 'PageDown': moveTo(edge, stepped(axis, px, -up, BIG_STEP)); break;
-      case 'Home': moveTo(edge, endOf(axis, 'min')); break;
-      case 'End': moveTo(edge, endOf(axis, 'max')); break;
-      case ' ': visit(at + (ev.shiftKey ? -1 : 1)); break;
+      case 'ArrowRight': case 'ArrowUp': move(at, k, towards(line, 1, big)); break;
+      case 'ArrowLeft': case 'ArrowDown': move(at, k, towards(line, -1, big)); break;
+      case 'PageUp': move(at, k, towards(line, 1, BIG_STEP)); break;
+      case 'PageDown': move(at, k, towards(line, -1, BIG_STEP)); break;
+      case 'Home': move(at, k, () => lowest(line)); break;
+      case 'End': move(at, k, () => highest(line)); break;
       case 'Escape':
         if (draft === null) return; // nothing previewed: the key is the host's
         setDraft(null);
         break;
-      case 'Enter':
+      case 'Enter': {
         if (draft === null) return;
+        const spans = draft.map((ends, i) => where(i, ends));
+        // a range of no width selects nothing a drag could make: nothing is landed, and the preview stays to be widened
+        if (spans.some(([t0, t1]) => Number.isFinite(t0) && Number.isFinite(t1) && t1 - t0 < NEAR)) break;
         setDraft(null);
-        // a range of no length on any axis selects nothing a drag could make: nothing is landed
-        if (draft.every(([lo, hi]) => hi > lo)) land(draft);
+        land(
+          spans.map(([t0, t1], i): Span => {
+            const line = lines[i]!;
+            const [a, b] = [line.px(clampTo(line, t0)), line.px(clampTo(line, t1))];
+            return [Math.min(a, b), Math.max(a, b)];
+          }),
+          draft.map((ends) => [ends[0] === 'kept', ends[1] === 'kept'] as const),
+        );
         break;
+      }
       default: return;
     }
     ev.preventDefault();
   };
+  const onStartKey = (ev: ReactKeyboardEvent<SVGRectElement>): void => {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    ev.preventDefault();
+    // an axis that holds a range starts from it; one that holds none starts at its ends
+    setDraft(lines.map((line): Ends => (line.held !== null ? ['kept', 'kept'] : [lowest(line), highest(line)])));
+  };
+  const onFocus = (): void => { inside.current = true; };
   const onBlur = (ev: ReactFocusEvent<SVGGElement>): void => {
-    // leaving the brush puts the range in force back; moving between its own edges does not
+    // leaving the brush puts the range in force back; moving between its own controls does not, and nor
+    // does a control that went away under the focus (a start becoming thumbs)
     const to = ev.relatedTarget as Node | null;
-    if (to === null || !group.current?.contains(to)) {
+    if (to !== null ? !group.current?.contains(to) : (ev.target as Element).isConnected) {
+      inside.current = false;
       setDraft(null);
-      setActive(0);
     }
   };
 
-  const element = (
-    <g className="vzf-brush-keys" ref={group} onBlur={onBlur}>
-      {edges.map((edge, at) => {
-        const axis = axes[edge.at]!;
-        const px = current[edge.at]![edge.side];
-        const vertical = axis.axis === 'y';
-        const said = axis.valueAt(px);
+  const first = axes[0]!;
+  const id = first.id.replace(/\s/g, '_');
+  const name = axes.length === 1 ? `range of ${first.label}` : `box of ${axes.map((axis) => axis.label).join(' and ')}`;
+  const state = shown === null ? 'none in force' : draft !== null ? 'a preview, not applied until Enter' : 'in force';
+  const helpId = `${id}-brush-${shown === null ? 'start' : 'keys'}`;
+  const bound = (line: Line, k: 0 | 1, t: number): Said => {
+    const px = line.px(clampTo(line, t));
+    const h = line.axis.held;
+    if (h === null || h.bounds === undefined) return line.axis.valueAt(px);
+    const recorded = h.bounds[k];
+    const said = recorded === null || recorded === undefined
+      ? { now: line.axis.valueAt(px).now, text: k === 0 ? 'no lower limit' : 'no upper limit' }
+      : line.axis.say?.(recorded) ?? line.axis.valueAt(px);
+    const where = h.outside === true ? '; the selected range lies outside the drawn axis' : Number.isFinite(t) ? '' : ', beyond the drawn axis';
+    return { now: said.now, text: said.text + where };
+  };
+
+  const controls = shown === null
+    ? (
+      <rect
+        className="vzf-brush-start"
+        role="button"
+        tabIndex={0}
+        aria-label={`Select a ${name}`}
+        aria-describedby={helpId}
+        x={lines.find((l) => l.axis.axis === 'x')?.axis.min ?? first.crossStart}
+        y={lines.find((l) => l.axis.axis === 'y')?.axis.min ?? first.crossStart}
+        width={(() => { const x = lines.find((l) => l.axis.axis === 'x'); return x === undefined ? first.crossSpan : x.length; })()}
+        height={(() => { const y = lines.find((l) => l.axis.axis === 'y'); return y === undefined ? first.crossSpan : y.length; })()}
+        onKeyDown={onStartKey}
+      />
+    )
+    : lines.flatMap((line, at) => {
+      const ends = shown[at]!;
+      const span = where(at, ends);
+      const said = ([0, 1] as const).map((k) => (ends[k] === 'kept' ? bound(line, k, span[k]) : line.axis.valueAt(line.px(span[k]))));
+      const low = line.axis.valueAt(line.px(lowest(line))).now;
+      const high = line.axis.valueAt(line.px(highest(line))).now;
+      const vertical = line.axis.axis === 'y';
+      return ([0, 1] as const).map((k) => {
+        const px = line.px(clampTo(line, span[k]));
+        const end = k === 0 ? 'from' : 'to';
         return (
           <rect
-            key={at}
-            ref={(el) => { thumbs.current[at] = el; }}
+            key={`${line.axis.axis}-${end}`}
             className="vzf-brush-edge"
             role="slider"
-            tabIndex={at === focused ? 0 : -1}
-            aria-label={`${axis.label}, ${edge.end}`}
+            tabIndex={0}
+            aria-label={`${line.axis.label}, ${end}`}
             aria-orientation={vertical ? 'vertical' : 'horizontal'}
-            aria-valuemin={axis.valueAt(endOf(axis, 'min')).now}
-            aria-valuemax={axis.valueAt(endOf(axis, 'max')).now}
-            aria-valuenow={said.now}
-            aria-valuetext={said.text}
-            aria-description={INSTRUCTIONS}
-            data-edge={`${axis.axis}-${edge.end}`}
-            x={vertical ? axis.crossStart : px - HANDLE / 2}
-            y={vertical ? px - HANDLE / 2 : axis.crossStart}
-            width={vertical ? axis.crossSpan : HANDLE}
-            height={vertical ? HANDLE : axis.crossSpan}
-            onFocus={() => setActive(at)}
-            onKeyDown={onKeyDown(edge, at)}
+            aria-valuemin={k === 0 ? Math.min(low, said[0]!.now) : said[0]!.now}
+            aria-valuemax={k === 0 ? said[1]!.now : Math.max(high, said[1]!.now)}
+            aria-valuenow={said[k]!.now}
+            aria-valuetext={said[k]!.text}
+            aria-describedby={helpId}
+            data-edge={`${line.axis.axis}-${end}`}
+            x={vertical ? line.axis.crossStart : px - HANDLE / 2}
+            y={vertical ? px - HANDLE / 2 : line.axis.crossStart}
+            width={vertical ? line.axis.crossSpan : HANDLE}
+            height={vertical ? HANDLE : line.axis.crossSpan}
+            onKeyDown={onThumbKey(at, k)}
           />
         );
-      })}
+      });
+    });
+
+  const element = (
+    <g className="vzf-brush-keys" role="group" aria-label={`${name}: ${state}`} ref={group} onFocus={onFocus} onBlur={onBlur}>
+      <text id={helpId} className="vzf-brush-help" display="none">{shown === null ? START_HELP : MOVE_HELP}</text>
+      {controls}
     </g>
   );
-  const preview = draft === null ? null : draft.map(([lo, hi]) => ({ start: lo, span: hi - lo }));
+  const preview = draft === null ? null : draft.map((ends, i) => {
+    const line = lines[i]!;
+    const [t0, t1] = where(i, ends);
+    const [a, b] = [line.px(clampTo(line, t0)), line.px(clampTo(line, t1))];
+    return { start: Math.min(a, b), span: Math.abs(b - a) };
+  });
   return { preview, edges: element, drop };
 }

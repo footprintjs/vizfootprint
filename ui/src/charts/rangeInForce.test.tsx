@@ -221,10 +221,30 @@ describe('a bound a chart cannot place is said, never drawn', () => {
     { name: 'a histogram handed a boolean bound', chart: (s: RenderSelection) => <VizHistogram viewId="v" field="units" data={BINS} selection={s} width={WIDTH} height={HEIGHT} />, bounds: [true, 30], want: 'the selected range of units, true to 30, cannot be placed on this axis' },
     { name: 'a line over numbers handed a date', chart: (s: RenderSelection) => <VizLine viewId="v" dateField="units" data={ROWS.map((r) => ({ at: r.units, value: r.price }))} selection={s} width={WIDTH} height={HEIGHT} />, bounds: ['2026-01-01', 30], want: 'the selected range of units, 2026-01-01 to 30, cannot be placed on this axis' },
     { name: 'a line over dates handed a number', chart: (s: RenderSelection) => <VizLine viewId="v" dateField="units" data={[{ date: '2026-04-01', value: 1 }, { date: '2026-04-08', value: 2 }]} selection={s} width={WIDTH} height={HEIGHT} />, bounds: [3, '2026-04-08'], want: 'the selected range of units, 3 to 2026-04-08, cannot be placed on this axis' },
+    // a date that is no time: said as recorded, never handed to the caller's date formatter (which here throws on one)
+    { name: 'a line over dates handed a date that is no time, with a strict date formatter', chart: (s: RenderSelection) => <VizLine viewId="v" dateField="units" onEmit={() => {}} formatDate={(iso) => new Date(iso).toISOString().slice(0, 10)} data={[{ date: '2026-04-01', value: 1 }, { date: '2026-04-08', value: 2 }]} selection={s} width={WIDTH} height={HEIGHT} />, bounds: ['2026-13-45', '2026-04-08'], want: 'the selected range of units, 2026-13-45 to 2026-04-08, cannot be placed on this axis' },
+    { name: 'a histogram over dates handed a date that is no time', chart: (s: RenderSelection) => <VizHistogram viewId="v" field="units" onEmit={() => {}} data={[{ x0: '2026-04-01', x1: '2026-04-08', count: 1 }]} selection={s} width={WIDTH} height={HEIGHT} />, bounds: ['not a day', '2026-04-08'], want: 'the selected range of units, not a day to 2026-04-08, cannot be placed on this axis' },
   ])('$name', ({ chart, bounds, want }) => {
     const { container } = render(chart(own('units', bounds as unknown as readonly [unknown, unknown])));
     expect(container.querySelector('.vzf-brush')).toBeNull();
     expect(said(container)).toContain(want);
+    // nothing in force that the keys could hold: the brush offers to start a range
+    const start = container.querySelector('.vzf-brush-start');
+    if (start !== null) expect(container.querySelectorAll('[role="slider"]')).toHaveLength(0);
+  });
+});
+
+describe('a range on a column no axis here draws is said by that column’s declared title, as an axis would name it', () => {
+  const own = selectionForView([{ viewId: 'v', field: 'weight', kind: 'interval', value: [1, 2] } as never], 'v');
+  const labels = [{ field: 'weight', label: 'Weight', unit: 'kg' }];
+  it.each([
+    { name: 'a histogram', chart: () => <VizHistogram viewId="v" field="units" data={BINS} selection={own} fieldLabels={labels} width={WIDTH} height={HEIGHT} /> },
+    { name: 'a line', chart: () => <VizLine viewId="v" dateField="units" data={ROWS.map((r) => ({ at: r.units, value: r.price }))} selection={own} fieldLabels={labels} width={WIDTH} height={HEIGHT} /> },
+    { name: 'a scatter', chart: () => <VizScatter viewId="v" xField="units" yField="price" data={ROWS.map((r) => ({ id: r.id, x: r.units, y: r.price, row: r }))} selection={own} fieldLabels={labels} width={WIDTH} height={HEIGHT} /> },
+  ])('$name', ({ chart }) => {
+    const { container } = render(chart());
+    expect(container.querySelector('.vzf-brush')).toBeNull();
+    expect(container.querySelector('svg')!.getAttribute('aria-label')).toContain('the selected range is on Weight (kg), which no axis here draws');
   });
 });
 

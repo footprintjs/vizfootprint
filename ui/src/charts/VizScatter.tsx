@@ -37,7 +37,7 @@ import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { DOT_RADIUS, labelTexts, scatterLabels } from './scatterLabels/index.js';
 import { DrawingNote, MarkSlices, drawingName, evenSlices, useDrawEnd, useMarkDraw, useSliceSelections, useSliceHovers, type MarkBuilder, type MarkDrawOptions } from './markLayers/index.js';
-import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
+import { axisNumberFormat, drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderRow, RenderSelection } from '../contract/types.js';
@@ -311,17 +311,23 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   const inForce = inForceOn(selection, {
     x: { scale: x, kind: xKind, field: xField, label: xLabel },
     y: { scale: y, kind: yKind, field: yField, label: yLabel },
+  }, (field) => axisTitleOf(field, columns, undefined, props.fieldLabels).text);
+  // THE KEYBOARD PATH to the same act (`../primitives/brushKeys.tsx`) — only where a gesture can land one
+  // (`onEmit`): each brushed axis's two ends as a multi-thumb slider, named by its title, saying the bound
+  // in force in the axis's own number format, stepping a hundredth of the drawn axis, landed on Enter
+  // through the completion a release runs. A bound is said only once `inForceOn` placed it: a finite number.
+  const keysOn = (field: string, label: string, scale: typeof x, kind: typeof xKind, format: (value: number) => string, crossStart: number, crossSpan: number) => (onEmit === undefined ? {} : {
+    keys: { label, id: `${viewId}-${field}`, valueAt: valueOnScale(scale, kind, format), say: (b: unknown) => ({ now: b as number, text: format(b as number) }), crossStart, crossSpan },
   });
-  // THE KEYBOARD PATH to the same act (`../primitives/brushKeys.tsx`): each brushed axis's two edges as a
-  // two-thumb slider, named by its title, stepping a hundredth of the drawn axis, landed on Enter through the
-  // completion a release runs
+  const xFormat = axisNumberFormat([xlo, xhi], x, 5, 'width', xKind, [0, width]);
+  const yFormat = frameFormat ?? axisNumberFormat([ylo, yhi], y, 5, 'height', yKind);
   const xAxis: PlaneAxis = {
-    axis: 'x', min: pad.l, max: width - pad.r, extent: width, held: inForce.x ?? null,
-    keys: { label: xLabel, valueAt: valueOnScale(x, xKind), crossStart: pad.t, crossSpan: height - pad.t - pad.b },
+    axis: 'x', min: pad.l, max: width - pad.r, extent: width, held: inForce.held?.x ?? null,
+    ...keysOn(xField, xLabel, x, xKind, xFormat, pad.t, height - pad.t - pad.b),
   };
   const yAxis: PlaneAxis = {
-    axis: 'y', min: pad.t, max: height - pad.b, extent: height, held: inForce.y ?? null,
-    keys: { label: yLabel, valueAt: valueOnScale(y, yKind), crossStart: pad.l, crossSpan: width - pad.r - pad.l },
+    axis: 'y', min: pad.t, max: height - pad.b, extent: height, held: inForce.held?.y ?? null,
+    ...keysOn(yField, yLabel, y, yKind, yFormat, pad.l, width - pad.r - pad.l),
   };
   // a span on y is drawn top-down: its larger svg position is its lower value
   const onX = ([lo, hi]: readonly [number, number]): [number, number] => [pointerValue(x, lo), pointerValue(x, hi)];
@@ -488,7 +494,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         ref={svgRef}
         className={`vzf-chart vzf-scatter${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
-        role={labels ? 'group' : 'img'}
+        // a root that holds controls (label buttons, the brush's keys) is a group: an image's children are presentational
+        role={labels || brushEdges !== null ? 'group' : 'img'}
         aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + target.words}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...handlers}

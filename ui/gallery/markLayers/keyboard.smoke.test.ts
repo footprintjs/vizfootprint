@@ -8,7 +8,7 @@
  * |----------------------------------------|----------------------------------------------------------------------------------------|
  * | the first frame of a big draw          | the first slice, `aria-busy`, and the progress in the name and in the picture          |
  * | the last slice                         | every point; no `aria-busy`, no note; the live region says all points are drawn        |
- * | the focus order                        | before → series a → series b → the charts' axis labels → after: no point is a tab stop |
+ * | the focus order                        | before → series a → series b → the line's brush (one "Select a range of at" button: it can emit, and nothing is in force) → the charts' axis labels → after: no point is a tab stop, and the scatter, which cannot emit, has no brush |
  * | focus on a series                      | the chart says the series' rows; the host shows them: its dots and its path are lit, and its name says `all 60 rows hovered` |
  * | the arrow keys                         | move no focus, say nothing and select nothing: these charts have no arrow-key path     |
  * | the pointer on a dot of the OTHER series, focus held | the dot's row is said and lit; the focused series is not lit           |
@@ -111,18 +111,20 @@ describe.skipIf(chrome !== undefined && !existsSync(chrome))('a chart that draws
 
       // THE FOCUS ORDER: no point is a tab stop, in either chart
       const order: string[] = [];
-      for (let stop = 0; stop < 7; stop++) {
+      for (let stop = 0; stop < 8; stop++) {
         await page.keyboard.press('Tab');
         order.push(await focused(page));
       }
       // (a focused series is hovered by the host's echo, and its name says so: that is what a screen reader reads at the stop)
       expect(order).toEqual([
         'Select series a — all 60 rows hovered', 'Select series b — all 60 rows hovered',
+        // the line's keyboard brush: with nothing in force, one control that starts a range
+        'Select a range of at',
         'Encode the x axis (currently at)', 'Encode the y axis (currently value)',
         'Encode the x axis (currently x)', 'Encode the y axis (currently y)',
         'after',
       ]);
-      for (let stop = 0; stop < 6; stop++) await page.keyboard.press('Shift+Tab');
+      for (let stop = 0; stop < 7; stop++) await page.keyboard.press('Shift+Tab');
       expect(await focused(page)).toBe(HELD);
 
       // FOCUS ON A SERIES says its rows, and the host shows them: the series' dots and its path are lit

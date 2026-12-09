@@ -898,19 +898,24 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const inForce: InForce = band !== undefined ? { notes: [] } : inForceOn(xSelection, { x: {
     scale: x, kind: xKind, field: dateField, label: xLabel,
     read: (b) => (kind === 'numbers' ? (typeof b === 'number' && Number.isFinite(b) ? b : null) : typeof b === 'string' ? epochOf(b) : null),
-    format: (b) => (kind === 'dates' && typeof b === 'string' ? formatDate(b) : String(b)),
-  } });
+    // a date the axis cannot read is said as it was recorded: a caller's date formatter is never handed a non-date
+    format: (b) => (kind === 'dates' && typeof b === 'string' && epochOf(b) !== null ? formatDate(b) : String(b)),
+  } }, (field) => axisTitleOf(field, columns, undefined, props.fieldLabels).text);
   // THE KEYBOARD PATH to the same act (`../primitives/brushKeys.tsx`), stepping as the drag lands: a hundredth
   // of the drawn axis on a run of numbers (its bounds are the axis's, never snapped), one DATE on a run of dates
   // (a drag snaps to the data's own dates), one SLOT on a band (a drag selects the slots it crosses)
+  // Only where a gesture can land an act (`onEmit`). A thumb says what the ticks say: a number as written
+  // (the run's ticks are its own values), a date by `formatDate`, a slot by its name. A bound is said only once
+  // the chart's own reading (`inForceOn` above) placed it, so it is a finite number or a date string here.
+  const across = { label: xLabel, id: `${viewId}-${dateField}`, crossStart: top, crossSpan: height - top - pad.b };
   const keyAxis: BrushKeyOptions = band !== undefined
-    ? { label: xLabel, stops: Array.from({ length: band.length + 1 }, (_, at) => pad.l + at * slot), valueAt: (px) => { const at = Math.max(0, slotAt(pad.l, width - pad.r, band.length, px)); return { now: at, text: band[at] ?? '' }; }, crossStart: top, crossSpan: height - top - pad.b }
+    ? { ...across, stops: Array.from({ length: band.length + 1 }, (_, at) => pad.l + at * slot), valueAt: (px) => { const at = Math.max(0, slotAt(pad.l, width - pad.r, band.length, px)); return { now: at, text: band[at] ?? '' }; } }
     : kind === 'numbers'
-      ? { label: xLabel, valueAt: valueOnScale(x, xKind), crossStart: top, crossSpan: height - top - pad.b }
-      : { label: xLabel, stops: positions.map((p) => x(p.at)), valueAt: (px) => { const near = snapToDate(x.invert(px)); return near === null ? { now: x.invert(px), text: '' } : { now: near.at, text: formatDate(near.key) }; }, crossStart: top, crossSpan: height - top - pad.b };
+      ? { ...across, valueAt: valueOnScale(x, xKind), say: (b) => ({ now: b as number, text: String(b) }) }
+      : { ...across, stops: positions.map((p) => x(p.at)), valueAt: (px) => { const near = snapToDate(x.invert(px)); return near === null ? { now: x.invert(px), text: '' } : { now: near.at, text: formatDate(near.key) }; }, say: (b) => ({ now: epochOf(b as string)!, text: formatDate(b as string) }) };
   const { svgRef, brush, handlers, edges: brushEdges } = useHorizontalBrush({
-    held: inForce.x ?? null,
-    keys: keyAxis,
+    held: inForce.held?.x ?? null,
+    ...(onEmit === undefined ? {} : { keys: keyAxis }),
     onMarkTap: seriesField === undefined ? undefined : controls.tap,
     plotLeft: pad.l,
     plotRight: width - pad.r,
@@ -1214,7 +1219,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
         aria-description={[legendDescription, endDescription].filter(Boolean).join('. ') || undefined}
         className={`vzf-chart vzf-line${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
-        role={seriesField === undefined || !onEmit ? 'img' : 'group'}
+        // a root that holds controls (the series buttons, the brush's keys) is a group: an image's children are presentational
+        role={brushEdges !== null || (seriesField !== undefined && onEmit) ? 'group' : 'img'}
         aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...handlers}

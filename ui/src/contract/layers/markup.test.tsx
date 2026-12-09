@@ -28,7 +28,9 @@
  * | bar + line and line + point, typed and untyped inline rows | buildDashboard → store → frameFor → `layeredRenderer` | one frame | the same bytes |
  *
  * Every brushing chart draws its keyboard brush edges since the keyboard path (`.vzf-brush-keys`); the
- * markup is fingerprinted with them removed (`withoutBrushEdges`), so these pins still prove the rest.
+ * markup is fingerprinted with them removed (`withoutBrushEdges`), so these pins still prove the rest; and
+ * a root that holds those controls is a `group`, not an `img` (an image's children are presentational), so the scatter's and the line's fingerprints were taken again; with that one attribute put back to `img` they are the earlier ones.
+ * The brush's own markup is pinned in `../../primitives/brushKeys.test.tsx`.
  */
 import { createHash } from 'node:crypto';
 import { withoutBrushEdges } from '../../primitives/brushEdges.coverage.helpers.js';

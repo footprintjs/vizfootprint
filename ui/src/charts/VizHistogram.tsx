@@ -273,22 +273,39 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // THE RANGE IN FORCE, drawn from the view's own clause at every render (`inForceOn`, the one owner): an
   // act from anywhere is drawn, a cleared or stepped-back one is not, and a drag is drawn only while it lasts.
   // A bucket edge is a number or an ISO date; it is placed as the bins are (`edgePos`) and said as the ticks say it.
-  const inForce = inForceOn(selection, { x: { scale: x, kind: xKind, field, label, read: (b) => (typeof b === 'number' || typeof b === 'string' ? edgePos(b) : null), format: (b) => (typeof b === 'number' || typeof b === 'string' ? edgeLabel(b) : String(b)) } });
+  const inForce = inForceOn(selection, { x: { scale: x, kind: xKind, field, label, read: (b) => (typeof b === 'number' || typeof b === 'string' ? edgePos(b) : null), format: (b) => (typeof b === 'number' || typeof b === 'string' ? edgeLabel(b) : String(b)) } }, (other) => axisTitleOf(other, columns, undefined, props.fieldLabels).text);
+  // A BUCKET EDGE AS THE AXIS SAYS IT (`edgeLabel`, the ticks' words), kept only where it reads back as the
+  // edge itself; a finer edge is said in full, so two neighbouring edges never read alike
+  const edgeWords = (edge: number | string): string => {
+    const words = edgeLabel(edge);
+    return typeof edge === 'string' || Number(words) === edge ? words : String(edge);
+  };
 
   // ONE gesture surface — the shared brush primitive; its sub-4px tap arm IS
   // the bar click (no competing per-bar click handlers, no double emissions)
   // THE KEYBOARD PATH to the same act (`../primitives/brushKeys.tsx`): one step is one BUCKET EDGE, because a
   // drag snaps to the edges (`snap` below) and a smaller step would preview a range the record would not hold
+  const bucketEdges = spans.length === 0 ? [] : [...spans.map((g) => g.x0), spans[spans.length - 1]!.x1];
   const stops = spans.length === 0 ? [] : [...spans.map((g) => x(g.p0)), x(spans[spans.length - 1]!.p1)];
   const { svgRef, brush, handlers, edges: brushEdges } = useHorizontalBrush({
-    held: inForce.x ?? null,
-    keys: {
+    held: inForce.held?.x ?? null,
+    // only where a gesture can land an act (`onEmit`)
+    ...(onEmit === undefined ? {} : { keys: {
       label,
+      id: `${viewId}-${field}`,
       stops,
-      valueAt: (px) => { const now = pointerValue(x, px); return { now, text: dated ? dateOfEpoch(now) : edgeLabel(now) }; },
+      // a thumb rests on a bucket edge and says that edge; between edges (never reached by a key), the value there
+      valueAt: (px: number) => {
+        const at = stops.findIndex((stop) => Math.abs(stop - px) < 1e-6);
+        if (at >= 0) return { now: edgePos(bucketEdges[at]!)!, text: edgeWords(bucketEdges[at]!) };
+        const now = pointerValue(x, px);
+        return { now, text: dated ? dateOfEpoch(now) : String(now) };
+      },
+      // a bound is said only once the chart's own reading (`inForceOn` above) placed it: an edge position exists
+      say: (bound: unknown) => ({ now: edgePos(bound as number | string)!, text: edgeWords(bound as number | string) }),
       crossStart: top,
       crossSpan: plot,
-    },
+    } }),
     plotLeft: PAD.l,
     plotRight: width - PAD.r,
     width,
