@@ -259,6 +259,67 @@ describe('VizHistogram — the tap gestures (click a bucket / click-again clears
   });
 });
 
+describe('VizHistogram — the words of a press say what the press does', () => {
+  const hit = (el: HTMLElement, x0: number): Element => el.querySelector(`[data-bucket="${String(x0)}"]`)!;
+  const titleOf = (el: HTMLElement, x0: number): string => hit(el, x0).querySelector('title')!.textContent!;
+
+  it('a closed range in force (recorded before the bin rule, or set by an agent) is outlined, but its bar\'s press selects, and says so', () => {
+    const onEmit = vi.fn();
+    const { container } = render(<VizHistogram data={BINS} field="price" selection={ownSelection([50, 75])} onEmit={onEmit} />);
+    expect(hit(container, 50).getAttribute('aria-pressed')).toBe('false');
+    expect(titleOf(container, 50)).toMatch(/click to select$/);
+    // drawn inside the range in force: a drawing fact, by position
+    expect(container.querySelectorAll('rect.vzf-histbar.vzf-selected')).toHaveLength(1);
+    fireEvent.keyDown(hit(container, 50), { key: 'Enter' });
+    expect(onEmit).toHaveBeenLastCalledWith({ rawValue: [50, { exclusive: 75 }], encoding: { kind: 'interval', field: 'price' } });
+  });
+
+  it('the range a press lands, in force: its bar says "click to clear", is pressed, and its press clears', () => {
+    const onEmit = vi.fn();
+    const { container } = render(<VizHistogram data={BINS} field="price" selection={ownSelection([50, { exclusive: 75 }])} onEmit={onEmit} />);
+    expect(hit(container, 50).getAttribute('aria-pressed')).toBe('true');
+    expect(titleOf(container, 50)).toMatch(/click to clear$/);
+    expect(titleOf(container, 25)).toMatch(/click to select$/);
+    fireEvent.keyDown(hit(container, 50), { key: 'Enter' });
+    expect(onEmit).toHaveBeenLastCalledWith({ rawValue: null, encoding: { kind: 'interval', field: 'price' } });
+  });
+
+  it('a range over two bars outlines both; a press on either selects that bar alone, so neither is pressed', () => {
+    const { container } = render(<VizHistogram data={BINS} field="price" selection={ownSelection([25, { exclusive: 75 }])} />);
+    expect(container.querySelectorAll('rect.vzf-histbar.vzf-selected')).toHaveLength(2);
+    expect([0, 25, 50, 75].map((x0) => hit(container, x0).getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false', 'false']);
+    expect(titleOf(container, 25)).toMatch(/click to select$/);
+  });
+});
+
+describe('VizHistogram — which bar is last is read off its edges, never off the order the host gave', () => {
+  const ORDERS: readonly (readonly [string, HistogramBinDatum[]])[] = [
+    ['ascending', BINS],
+    ['descending', [...BINS].reverse()],
+    ['shuffled', [BINS[2]!, BINS[0]!, BINS[3]!, BINS[1]!]],
+  ];
+  it.each(ORDERS)('%s: each bar, a drag and a key land the same ranges', (_order, data) => {
+    const onEmit = vi.fn();
+    const { container } = render(<VizHistogram data={data} field="price" onEmit={onEmit} />);
+    const svg = container.querySelector('svg.vzf-histogram')!;
+    const landed = (): unknown => onEmit.mock.calls.at(-1)![0].rawValue;
+    brushOn(svg, PX(10), PX(10));
+    expect(landed()).toEqual([0, { exclusive: 25 }]);
+    brushOn(svg, PX(90), PX(90));
+    expect(landed()).toEqual([75, 100]);
+    brushOn(svg, PX(30), PX(60));
+    expect(landed()).toEqual([25, { exclusive: 75 }]);
+    brushOn(svg, PX(60), PX(90));
+    expect(landed()).toEqual([50, 100]);
+    fireEvent.keyDown(container.querySelector('[data-bucket="75"]')!, { key: 'Enter' });
+    expect(landed()).toEqual([75, 100]);
+    fireEvent.keyDown(container.querySelector('[data-bucket="50"]')!, { key: 'Enter' });
+    expect(landed()).toEqual([50, { exclusive: 75 }]);
+    // the axis runs from the lowest edge to the highest, whatever the order
+    expect(Array.from(container.querySelectorAll('text.vzf-tick')).map((t) => t.textContent)).toEqual(['0', '25', '50', '75', '100']);
+  });
+});
+
 describe('VizHistogram — the own-interval outline (from the addressable fold)', () => {
   it('buckets inside the view\'s own live interval wear the selection outline', () => {
     const { container } = render(
@@ -266,7 +327,8 @@ describe('VizHistogram — the own-interval outline (from the addressable fold)'
     );
     const selected = Array.from(container.querySelectorAll('rect.vzf-histbar.vzf-selected'));
     expect(selected).toHaveLength(2); // buckets [25,50] and [50,75]
-    expect(container.querySelector('[data-bucket="25"][aria-pressed="true"]')).toBeTruthy();
+    // pressed is what a press does: no bar's press lands [25, 75], so none would clear it
+    expect(container.querySelector('[data-bucket="25"][aria-pressed="false"]')).toBeTruthy();
     expect(container.querySelector('[data-bucket="0"][aria-pressed="false"]')).toBeTruthy();
   });
 

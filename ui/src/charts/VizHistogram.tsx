@@ -56,7 +56,7 @@ import { selfSelectedInterval } from '../contract/selection.js';
 import { dateValue, findMark, namesRow, rectBox, usePlotLocator } from './locate/index.js';
 import type { LocatePort } from '../contract/locate.js';
 import { pointerValue, dateOfEpoch, domainOr, countSpan, linearScale, scaleFor, excludedNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
-import { edgePos, edgeLabel, isRangeInForce, pressedRange, toGeoms, type BinGeom, type HistogramBinDatum } from './histogramBins.js';
+import { edgePos, edgeLabel, inEdgeOrder, isRangeInForce, pressedRange, toGeoms, type BinGeom, type HistogramBinDatum } from './histogramBins.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf } from './axisTitle.js';
 import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
@@ -202,9 +202,10 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   }, [given, xKind, props.groupField, props.domain?.groups]);
   const { geoms, excluded, overlay } = placed;
   const groupRead = overlay?.read;
-  // THE BUCKETS a reader presses and the axis spans: one per pair of edges. Ungrouped they are the bins as
-  // given; grouped, the distinct edges of every group's bins (`./groups/steps.ts`)
-  const spans = groupRead === undefined ? geoms : sharedBins(geoms);
+  // THE BUCKETS a reader presses and the axis spans: one per pair of edges, IN EDGE ORDER, whatever order the
+  // host gave them in (which bucket is last decides whether a press keeps its top edge, `pressedRange`).
+  // Ungrouped they are the bins as given, sorted; grouped, the distinct edges of every group's bins (`./groups/steps.ts`)
+  const spans = groupRead === undefined ? inEdgeOrder(geoms) : sharedBins(geoms);
   // the frame's domain when a frame gave one, the buckets' own span otherwise (../primitives/scales.ts).
   // No bins at all under a LOGARITHMIC axis falls back to [0, 0] rather than the ordinary [0, 1]: every
   // surviving `geom`'s edges are already positive (`toGeoms` filtered them), so [0, 1] here could only
@@ -268,8 +269,12 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // a press on bucket `at` lands the bin rule as a range (`pressedRange`): `[x0, { exclusive: x1 }]`, the last
   // bucket `[x0, x1]` — so the rows it selects are the rows the bar counts
   // (every bucket a press reaches is one of `spans`: the bars drawn ungrouped, the shared buckets grouped, the tap's hit)
+  const pressOf = (g: BinGeom): readonly [unknown, unknown] => pressedRange(spans, spans.indexOf(g));
+  // THE ONE TEST of what a press on a bucket does: it clears when the range it lands is the range in force.
+  // The words ("click to clear") and `aria-pressed` say this; the outline (`isSelected`) is where the bar is drawn
+  const pressClears = (g: BinGeom): boolean => isRangeInForce(own, pressOf(g));
   const emitBin = (g: BinGeom): void => {
-    const pressed = pressedRange(spans, spans.indexOf(g));
+    const pressed = pressOf(g);
     if (isRangeInForce(own, pressed)) {
       // clicking the selected bucket again CLEARS the interval — releasing the filter
       onEmit?.(clearedEmission());
@@ -397,13 +402,14 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         {/* buckets: a full-height HIT area (keyboard + tooltip) + the count bar */}
         {groupRead !== undefined ? (
           <OverlaidBins read={groupRead} bins={spans} geoms={geoms} x={x} y={y} top={top} plot={plot} plotBottom={plotBottom} label={label} countLabel={countLabel}
-            isSelected={isSelected} hover={props.hover} voice={voice} colorOf={props.colorOf} onPress={emitBin} />
+            isSelected={isSelected} pressClears={pressClears} hover={props.hover} voice={voice} colorOf={props.colorOf} onPress={emitBin} />
         ) : geoms.map((g, i) => {
           const px0 = x(g.p0);
           const px1 = x(g.p1);
           const barY = y(g.count);
           const h = countHeight(g.count);
           const sel = isSelected(g);
+          const clears = pressClears(g);
           const range = `${edgeLabel(g.x0)}–${edgeLabel(g.x1)}`;
           const { share, label: shareLabel } = hl.parts[i]!;
           // the bin's rows under the host's hover (`./hover`, the one rule): the outline, the words, and its voice
@@ -443,12 +449,12 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
                 height={plot}
                 role="button"
                 tabIndex={0}
-                aria-pressed={sel}
+                aria-pressed={clears}
                 aria-label={`${label} ${range} (${said})${hoverSaid === undefined ? '' : ` — ${hoverSaid}`}`}
                 data-bucket={`${g.x0}`}
                 onKeyDown={keyActivates(() => emitBin(g))}
               >
-                <title>{`${range} · ${said}${hoverSaid === undefined ? '' : ` · ${hoverSaid}`} · click to ${sel ? 'clear' : 'select'}`}</title>
+                <title>{`${range} · ${said}${hoverSaid === undefined ? '' : ` · ${hoverSaid}`} · click to ${clears ? 'clear' : 'select'}`}</title>
               </rect>
             </g>
           );
