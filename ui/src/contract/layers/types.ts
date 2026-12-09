@@ -55,9 +55,9 @@ export interface LayerFacts {
   /** With this spec, a split into series lays its legend inside its own box (a line's default legend). */
   readonly legendInBox: boolean;
   /**
-   * It reads its x column's date strings as text: with no folded scale it places the column's own
-   * cells (its own extent), and a date range it selects is matched by text. So the frame's date-order
-   * note names its cells, and says what a selected range does with them (a line).
+   * It reads its x column's own date strings: with no folded scale it places the column's own cells
+   * (its own extent), and it selects a date range over them. So the frame's date-order note names its
+   * cells, and says what a selected range does with them (a line): reads each as the moment it is.
    */
   readonly dateText: boolean;
   readonly refusals: LayerRefusals;

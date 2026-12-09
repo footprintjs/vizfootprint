@@ -1,15 +1,17 @@
 /**
  * Reviewer D30 probe, now a source regression: declared dates and untyped
- * original text take the SAME interval through real memory and DuckDB sessions.
- * This pins the user-facing warning's premise without normalizing stored rows.
+ * original text take the SAME interval through real memory and DuckDB sessions,
+ * each date compared as the moment it is, without normalizing stored rows.
  */
 import { describe, expect, it } from 'vitest';
 import { buildDashboardAsync } from '../def/index.js';
 import { duckdbConnection } from './duckdbConnection.js';
 import { canLoad, type LoadingConnection } from './sqlConnection.js';
 const cases = [
-  { name: 'mixed offsets', values: ['2026-04-01T23:00:00-05:00','2026-04-02T01:00:00Z','2026-04-02T05:00:00Z'], range: ['2026-04-02T01:00:00Z','2026-04-02T05:00:00Z'], ids: ['1','2'] },
-  { name: 'same instant', values: ['2026-04-02T01:00:00Z','2026-04-01T20:00:00-05:00','2026-04-02T05:00:00Z'], range: ['2026-04-02T01:00:00Z','2026-04-02T05:00:00Z'], ids: ['0','2'] },
+  // CHANGED ON PURPOSE (one rule for two ends): both engines compared the TEXT and agreed on the wrong rows;
+  // they compare the moments now — 23:00 at -05:00 is 04:00 UTC, inside the range; 20:00 at -05:00 IS 01:00 UTC
+  { name: 'mixed offsets', values: ['2026-04-01T23:00:00-05:00','2026-04-02T01:00:00Z','2026-04-02T05:00:00Z'], range: ['2026-04-02T01:00:00Z','2026-04-02T05:00:00Z'], ids: ['0','1','2'] },
+  { name: 'same instant', values: ['2026-04-02T01:00:00Z','2026-04-01T20:00:00-05:00','2026-04-02T05:00:00Z'], range: ['2026-04-02T01:00:00Z','2026-04-02T05:00:00Z'], ids: ['0','1','2'] },
   { name: 'uniform UTC', values: ['2026-04-02T00:00:00Z','2026-04-02T01:00:00Z','2026-04-02T05:00:00Z'], range: ['2026-04-02T00:00:00Z','2026-04-02T05:00:00Z'], ids: ['0','1','2'] },
   { name: 'a month, its next first day left out', values: ['2026-01-01','2026-01-31','2026-02-01','2025-12-31'], range: ['2026-01-01',{exclusive:'2026-02-01'}], ids: ['0','1'] },
 ];

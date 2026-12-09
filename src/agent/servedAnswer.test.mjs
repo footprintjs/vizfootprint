@@ -6,8 +6,8 @@
  *
  * | # | port                     | act before the held answer                                    | held, in process (before)                      | after                                   |
  * |---|--------------------------|---------------------------------------------------------------|------------------------------------------------|-----------------------------------------|
- * | 1 | ordinary                 | `filter price [60, Infinity]`                                 | refused: "its content gives another name"      | admitted; the held answer reads `null`  |
- * | 2 | ordinary                 | `filter price [NaN, 130]`                                     | refused, the same false sentence               | admitted                                |
+ * | 1 | ordinary                 | `filter price [60, Infinity]`                                 | refused: "its content gives another name"      | refused AT THE DOOR since the one rule for a range's ends: an end is finite (`[60, null]` reads "at least 60") |
+ * | 2 | ordinary                 | `filter price [NaN, 130]`                                     | refused, the same false sentence               | refused at the door: an end is a number |
  * | 3 | ordinary                 | `select price NaN` over rows that hold NaN (untyped rows)     | refused, the same false sentence               | admitted                                |
  * | 4 | read grant               | 1 to 3                                                        | refused, the same false sentence               | admitted                                |
  * | 5 | byte budget              | 1 to 3                                                        | admitted (it already served the JSON value)    | admitted                                |
@@ -62,13 +62,26 @@ const PORTS = {
   },
 };
 const CASES = {
-  'filter price [60, Infinity]': { def: makeDashboardDef, act: { verb: 'filter', viewId: 'scatter', field: 'price', range: [60, Number.POSITIVE_INFINITY] }, then: 'scatter' },
-  'filter price [NaN, 130]': { def: makeDashboardDef, act: { verb: 'filter', viewId: 'scatter', field: 'price', range: [Number.NaN, 130] }, then: 'scatter' },
   'select price NaN over rows that hold NaN': { def: nanRows, act: { verb: 'select', viewId: 'scatter', field: 'price', value: Number.NaN }, then: 'bar' },
 };
 const reencode = { scatter: { verb: 'reencode', viewId: 'scatter', channel: 'x', field: 'rating' }, bar: { verb: 'select', viewId: 'bar', field: 'category', value: 'A' } };
 
-describe('1 to 6 · a held answer that came from a non-finite act takes the delta made from it, in process and over the wire', () => {
+// CHANGED ON PURPOSE (one rule for a range's two ends): cases 1 and 2 were admitted; a non-finite end is refused now
+describe('1 and 2 · a range with a non-finite end never lands: no held answer can come from one', () => {
+  for (const [port, { open }] of Object.entries(PORTS)) {
+    it.each([
+      [[60, Number.POSITIVE_INFINITY], 'the high end is infinite (Infinity) — a bound is a finite number, with null for no bound on that side: [60, null] reads \\"at least 60\\"'],
+      [[Number.NaN, 130], 'the low end is not a number (NaN)'],
+    ])(`${port}: filter price %j is refused in words`, async (range, says) => {
+      const session = buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
+      const refused = await open(session).call('viz.dispatch', { verb: 'filter', viewId: 'scatter', field: 'price', range });
+      expect(text(refused)).toContain(says);
+      expect(session.log.records).toHaveLength(0);
+    });
+  }
+});
+
+describe('3 to 6 · a held answer that came from a non-finite act takes the delta made from it, in process and over the wire', () => {
   for (const [port, { open, form }] of Object.entries(PORTS)) {
     for (const [label, { def, act, then }] of Object.entries(CASES)) {
       it(`${port}: ${label}`, async () => {

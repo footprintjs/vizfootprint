@@ -98,7 +98,7 @@ export function readList(value: unknown, max: number, words: ListWords, problems
     }
     const extra = Reflect.ownKeys(value).filter((key) => key !== 'length' && !(typeof key === 'string' && INDEX.test(key) && Number(key) < length));
     if (extra.length > 0) {
-      problems.add(`${subject} holds ${listed(extra, keyWords)}, which ${extra.length === 1 ? `is not a ${one}` : `are not ${many}`} — it holds ${many} only`);
+      problems.add(`${subject} holds ${listed(extra, keyWords)}, which ${extra.length === 1 ? `is not ${/^[aeiou]/i.test(one) ? 'an' : 'a'} ${one}` : `are not ${many}`} — it holds ${many} only`);
     }
     const items: ListItem[] = [];
     for (let index = 0; index < length; index++) {

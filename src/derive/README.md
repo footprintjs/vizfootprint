@@ -154,7 +154,7 @@ the op "week" must say which calendar counts its weeks — one of iso, mmwr — 
 the op "add" does not count on a calendar, so it may not name one — only week, dayOfWeek and a dateTrunc by week do
 ```
 
-`dateTrunc` needs one only when its unit is `week`; the other three units begin where every calendar agrees they begin. Two companions live in `dates.ts` for the same reason: **a date is an ISO string** (`cast(to date)` answers with one, never a `Date`), and **there is no clock** anywhere in the folder.
+`dateTrunc` needs one only when its unit is `week`; the other three units begin where every calendar agrees they begin. Two companions live in `dates.ts` for the same reason: **a date is an ISO string** (`cast(to date)` answers with one, never a `Date`), and **there is no clock** anywhere in the folder. `dates.ts` also reads a MOMENT for the ends of a range (`isoInstantOf`, `ISO_INSTANT_PATTERN`): the same ISO rule, with a time, a fraction and a zone, read exactly (milliseconds and the microseconds past them), never by `Date.parse`; `../data/rangeEnd.ts` asks it, and the SQL engine is handed the same pattern.
 
 ## Law 5 — the answers are pinned, not the engine's
 

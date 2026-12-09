@@ -127,10 +127,11 @@ describe('the row test and both SQL renderings', () => {
     expect(executablePredicateSQL(interval([0.1, { exclusive: 0.3 }]))).toBe('(("v" >= 1e-1) AND ("v" < 3e-1))');
   });
 
-  it('date text: a string end is a literal and matches only text, never a column', () => {
+  // CHANGED ON PURPOSE (one rule for two ends): a date end compared as TEXT; it is the moment it names now
+  it('date ends: a string end is a moment, matches only moments, and is never a column', () => {
     const value = ['2026-01-01', { exclusive: '2026-02-01' }];
-    expect(kept(value, ['2025-12-31', '2026-01-01', '2026-01-31', '2026-02-01', 20260115])).toEqual(['2026-01-01', '2026-01-31']);
-    expect(resolvePredicateSQL(interval(value))).toBe(`(("v" >= '2026-01-01') AND ("v" < '2026-02-01'))`);
+    expect(kept(value, ['2025-12-31', '2026-01-01', '2026-01-31', '2026-02-01', 20260115, '2026-01-31T23:59:59.999999Z', '2026-02-01T00:30:00+01:00'])).toEqual(['2026-01-01', '2026-01-31', '2026-01-31T23:59:59.999999Z', '2026-02-01T00:30:00+01:00']);
+    expect(resolvePredicateSQL(interval(value))).toMatch(/ END\) >= 1767225600000000\) AND \(.* END\) < 1769904000000000\)\)$/);
     expect(mosaicDescriptorSQL('interval', 'v', value)).toBe(`(("v" >= '2026-01-01') AND ("v" < '2026-02-01'))`);
     expect(kept([null, { exclusive: '2026-01-01' }], ['2025-12-31', '2026-01-01'])).toEqual(['2025-12-31']);
   });
