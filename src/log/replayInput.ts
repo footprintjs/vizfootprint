@@ -28,6 +28,10 @@ export function replayInput(rec: CommitRecord): CommitInput {
     // is an ADDRESS, not provenance).
     ...(rec.correlationId !== undefined && { correlationId: rec.correlationId }),
     ...(rec.agentCall !== undefined && { agentCall: rec.agentCall }),
+    // …and who approved the act: a rebuild of the same log keeps what the host stated of it. A NEW act that
+    // replays this one (a bring-over, an adopted path) is dispatched afresh and carries none: the approver
+    // approved the original act, not the replay.
+    ...(rec.approval !== undefined && { approval: rec.approval }),
     viewId: rec.viewId,
     actorMeta: rec.actorMeta,
     kind: rec.kind,
