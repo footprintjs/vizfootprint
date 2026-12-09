@@ -69,10 +69,11 @@ export const journalKinds = (before: RecordNow, after: RecordNow): string[] => u
  * a commit's `cause.requestedBy`, a bookmark's or a saved selection's `editedBy` (or `by`) and a
  * path event's `by` (or `actor`). The opt-in journal is not read: a host has to open it, and
  * the table measures what a host gets by default. An entry that names nobody adds nothing here.
+ * A commit `except` picks out is not read (see `approvedByPerson`).
  */
-export function actorsNamed(before: RecordNow, after: RecordNow): string[] {
+export function actorsNamed(before: RecordNow, after: RecordNow, except: (commit: Record<string, unknown>) => boolean = () => false): string[] {
   const named = [
-    ...added(before.commits, after.commits).map((c) => (c['cause'] as { requestedBy?: unknown } | undefined)?.requestedBy),
+    ...added(before.commits, after.commits).filter((c) => !except(c)).map((c) => (c['cause'] as { requestedBy?: unknown } | undefined)?.requestedBy),
     ...[...added(before.bookmarks, after.bookmarks), ...added(before.saved, after.saved)].map((e) => e['editedBy'] ?? e['by']),
     ...added(before.events, after.events).map((e) => e['by'] ?? e['actor']),
   ];
@@ -80,10 +81,25 @@ export function actorsNamed(before: RecordNow, after: RecordNow): string[] {
 }
 
 /**
+ * A PERSON'S YES on an act someone else asked for: the commit names both, who asked in its
+ * `cause` and the person in `approval.by`. That commit names the person, and the one who asked
+ * is on it on purpose, so it is not "an entry that names anyone else".
+ */
+const approvedByPerson = (commit: Record<string, unknown>): boolean => (commit['approval'] as { by?: unknown } | undefined)?.by === 'user';
+/**
+ * A PERSON'S NO on such an act: no commit, and one `declined` row in the gap ledger every session
+ * keeps, whose sentence says who declined and quotes the reason when one was given.
+ */
+const declinedByPerson = (gap: Record<string, unknown>): boolean => gap['code'] === 'declined' && String(gap['detail']).startsWith('declined by user');
+const quotesReason = (gap: Record<string, unknown>): boolean => /: ".+"$/s.test(String(gap['detail']));
+
+/**
  * RECORDED. Judged on the record EVERY session keeps with no host opt-in: the commit log, the
- * bookmark store, the saved-selection store and the path events. `yes` when the gesture added
+ * bookmark store, the saved-selection store, the path events and, for a person's no on an
+ * agent's act, the `declined` rows of the gap ledger. `yes` when the gesture added
  * an entry there that names the person (and no entry it added names anyone else), and that
- * keeps the reason whenever the door was handed one. What the opt-in ordered journal holds is said in the evidence and does not change the
+ * keeps the reason whenever the door was handed one. A commit the person approved names the
+ * person as its approver beside who asked. What the opt-in ordered journal holds is said in the evidence and does not change the
  * answer: a host has to open that journal, and the promise is about every session. A row may
  * name facts the entry must hold (`records`), for a gesture the library reads as another one.
  * `agentReasonLost` is true when the agent's tool call for the same act was handed a reason and
@@ -98,9 +114,11 @@ export function judgeRecorded(before: RecordNow, after: RecordNow, givesReason: 
     const causes = commits.map((c) => c['cause'] as { requestedBy?: string; intent?: string });
     const by = unique(causes.map((c) => String(c.requestedBy)));
     const reasons = causes.filter((c) => typeof c.intent === 'string' && c.intent.length > 0).length;
-    who ||= by.includes('user');
+    const approved = commits.filter(approvedByPerson).length;
+    who ||= by.includes('user') || approved > 0;
     why ||= reasons > 0;
-    said.push(`${String(commits.length)} commit${commits.length > 1 ? 's' : ''} by ${by.join('+')}, ${reasons === commits.length ? 'with the reason' : reasons === 0 ? 'no reason' : 'some with the reason'}`);
+    const yesOf = approved === 0 ? '' : approved === commits.length ? ', approved by user' : ', some approved by user';
+    said.push(`${String(commits.length)} commit${commits.length > 1 ? 's' : ''} by ${by.join('+')}${yesOf}, ${reasons === commits.length ? 'with the reason' : reasons === 0 ? 'no reason' : 'some with the reason'}`);
   }
   for (const [store, entries] of [['bookmark store', added(before.bookmarks, after.bookmarks)], ['saved-selection store', added(before.saved, after.saved)]] as const) {
     if (entries.length === 0) continue;
@@ -119,10 +137,14 @@ export function judgeRecorded(before: RecordNow, after: RecordNow, givesReason: 
     said.push(`path event ${unique(events.map((e) => String(e['type']))).join('+')}, ${named ? 'with who' : 'no who'}, no reason`);
   }
   const gaps = added(before.gaps, after.gaps);
-  if (gaps.length > 0) said.push(`gap ${unique(gaps.map((g) => String(g['code']))).join('+')}`);
-  const kept = commits.length > 0 || said.some((s) => s.startsWith('bookmark store') || s.startsWith('saved-selection store') || s.startsWith('path event'));
+  const declined = gaps.filter(declinedByPerson);
+  who ||= declined.length > 0;
+  why ||= declined.some(quotesReason);
+  const noOf = declined.length === 0 ? '' : `, by user, ${declined.every(quotesReason) ? 'with the reason' : 'no reason'}`;
+  if (gaps.length > 0) said.push(`gap ${unique(gaps.map((g) => String(g['code']))).join('+')}${noOf}`);
+  const kept = commits.length > 0 || declined.length > 0 || said.some((s) => s.startsWith('bookmark store') || s.startsWith('saved-selection store') || s.startsWith('path event'));
   if (!kept && gaps.length === 0) said.push('nothing in the log, the stores or the path events');
-  const entries = gained(before, after);
+  const entries = gained(before, after) + JSON.stringify(declined);
   const absent = kept ? records.filter((fact) => !entries.includes(fact)) : [];
   if (absent.length > 0) said.push(`the entry does not hold: ${absent.join(', ')}`);
   if (agentReasonLost) said.push("the reason an agent's call gives is not kept");
@@ -130,7 +152,7 @@ export function judgeRecorded(before: RecordNow, after: RecordNow, givesReason: 
   const journalWho = unique(journal.map((j) => String(j['by'])));
   const onlyThere = kept && !who && journalWho.includes('user') ? ', the only record that names who acted: a host opens it with openOrderedHistory' : '';
   said.push(journal.length === 0 ? 'opt-in journal: nothing' : `opt-in journal: ${unique(journal.map((j) => String(j['kind']))).join('+')} by ${journalWho.join('+')}${onlyThere}`);
-  const others = actorsNamed(before, after).filter((name) => name !== 'user');
+  const others = actorsNamed(before, after, approvedByPerson).filter((name) => name !== 'user');
   if (others.length > 0) said.splice(said.length - 1, 0, `an entry names ${others.join('+')}, not the person`);
   const yes = kept && who && others.length === 0 && (!givesReason || why) && absent.length === 0 && !agentReasonLost;
   return { is: yes ? 'yes' : 'no', evidence: said.join('; ') };

@@ -5,7 +5,7 @@
  * id said anywhere else, or on another selection's row, is not that.
  */
 import { describe, expect, it } from 'vitest';
-import { judgeReaches, type Reach } from './judge.js';
+import { judgeReaches, judgeRecorded, type Reach, type RecordNow } from './judge.js';
 
 const quiet = { status: 'ready', acts: [] } as const;
 const ready = { status: 'ready', entries: [] } as const;
@@ -119,5 +119,44 @@ describe('a chart a filter reaches: the agent reads the rows it keeps, as its wi
     const untold = judgeReaches(delta({ ...named, views: [{ viewId: 'products' }], time: { viewingPast: true } }), quiet, quiet, ready, [], [replaced], 0);
     expect(untold.is).toBe('no');
     expect(untold.evidence).toContain('products (no count, and time.notJudged does not name sales)');
+  });
+});
+
+describe('a person\'s yes or no on an act an agent asked for is a record that names the person', () => {
+  const none: RecordNow = { commits: [], bookmarks: [], saved: [], events: [], gaps: [], journal: [] };
+  const commit = (id: string, approval?: Record<string, unknown>): string =>
+    JSON.stringify({ id, cause: { requestedBy: 'agent', computedBy: 'agent', intent: 'the South' }, ...(approval === undefined ? {} : { approval }) });
+  const gap = (detail: string, code = 'declined'): string => JSON.stringify({ code, op: 'select', detail, target: 'regions', ts: 1 });
+
+  it('a commit the person approved names the person beside who asked; one nobody approved names only the agent', () => {
+    const approved = judgeRecorded(none, { ...none, commits: [commit('s1', { by: 'user', approver: 'the analyst' })] }, false, ['"approval":{"by":"user"'], false);
+    expect(approved).toEqual({ is: 'yes', evidence: '1 commit by agent, approved by user, with the reason; opt-in journal: nothing' });
+    const bare = judgeRecorded(none, { ...none, commits: [commit('s1')] }, false, [], false);
+    expect(bare).toEqual({ is: 'no', evidence: '1 commit by agent, with the reason; an entry names agent, not the person; opt-in journal: nothing' });
+    // an approval that names another actor is not the person's
+    expect(judgeRecorded(none, { ...none, commits: [commit('s1', { by: 'agent' })] }, false, [], false).is).toBe('no');
+  });
+
+  it('every commit the gesture adds has to hold the yes: one without it still names only the agent', () => {
+    const some = judgeRecorded(none, { ...none, commits: [commit('s1', { by: 'user' }), commit('s2')] }, false, [], false);
+    expect(some).toEqual({ is: 'no', evidence: '2 commits by agent, some approved by user, with the reason; an entry names agent, not the person; opt-in journal: nothing' });
+    expect(judgeRecorded(none, { ...none, commits: [commit('s1', { by: 'user' }), commit('s2', { by: 'user' })] }, false, [], false).is).toBe('yes');
+  });
+
+  it('a no leaves no commit: its `declined` row says who declined and quotes the reason', () => {
+    const declined = judgeRecorded(none, { ...none, gaps: [gap('declined by user ("the analyst"): "not the South"')] }, true, ['declined by user', 'not the South'], false);
+    expect(declined).toEqual({ is: 'yes', evidence: 'gap declined, by user, with the reason; opt-in journal: nothing' });
+    // the row has to hold what the table's row names
+    const other = judgeRecorded(none, { ...none, gaps: [gap('declined by user: "too wide"')] }, true, ['not the South'], false);
+    expect(other).toEqual({ is: 'no', evidence: 'gap declined, by user, with the reason; the entry does not hold: not the South; opt-in journal: nothing' });
+    // no reason kept where the door was handed one
+    const bare = judgeRecorded(none, { ...none, gaps: [gap('declined by user')] }, true, [], false);
+    expect(bare).toEqual({ is: 'no', evidence: 'gap declined, by user, no reason; opt-in journal: nothing' });
+    expect(judgeRecorded(none, { ...none, gaps: [gap('declined by user')] }, false, [], false).is).toBe('yes');
+  });
+
+  it('a row another actor declined, or a refusal of another code, is not the person\'s record', () => {
+    expect(judgeRecorded(none, { ...none, gaps: [gap('declined by agent: "not now"')] }, false, [], false)).toEqual({ is: 'no', evidence: 'gap declined; opt-in journal: nothing' });
+    expect(judgeRecorded(none, { ...none, gaps: [gap('declined by user', 'guard-failed')] }, false, [], false)).toEqual({ is: 'no', evidence: 'gap guard-failed; opt-in journal: nothing' });
   });
 });
