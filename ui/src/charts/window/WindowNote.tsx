@@ -15,7 +15,8 @@
  * the chart's own markup (`role="button"`, Enter or Space or a click), shown
  * only while a window is drawn and the chart can record the reset (`onReset`).
  * It carries the class the brush already leaves alone (`.vzf-axis-group`), so
- * pressing it never starts a drag or clears a selection.
+ * pressing it never starts a drag or clears a selection, and a hook the
+ * pointer finds it by (`data-vzf="window-reset"`).
  */
 import { windowShownWords, type WindowShown } from './chartWindow.js';
 import { keyActivates } from '../../primitives/pointSelect.js';
@@ -41,6 +42,7 @@ export function WindowNote(props: WindowNoteProps): JSX.Element | null {
       {onReset !== undefined && (
         <g
           className="vzf-axis-group vzf-window-reset"
+          data-vzf="window-reset"
           role="button"
           tabIndex={0}
           aria-label="Reset the window: show the whole range"

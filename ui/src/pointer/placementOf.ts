@@ -1,7 +1,7 @@
 /**
  * FROM A RECORDED ACT TO A PLACEMENT — pure, no DOM. An act in the session's
  * own vocabulary (a `filter` range, a `select` pick, a clear, a step back or
- * forward) becomes the placement the pointer shows it at, so a host can show
+ * forward, a view's window) becomes the placement the pointer shows it at, so a host can show
  * any recorded step, whoever made it. An act it cannot place is answered "no
  * placement" with a reason and a sentence, never with a guess.
  *
@@ -15,7 +15,7 @@
  * and names the UI's locate port; the record library below must not know the
  * UI. It reads the session's act type only as a type.
  */
-import type { DispatchAction } from 'vizfootprint/session';
+import type { DispatchAction, ViewWindow, WindowAsk } from 'vizfootprint/session';
 import { DASHBOARD_LAYOUT, quote } from 'vizfootprint/def';
 import type { LocateChannel, LocatePort, LocateQuestion, LocateValue } from '../contract/locate.js';
 import { slotName } from '../primitives/slotValues.js';
@@ -56,6 +56,16 @@ export interface ViewOnScreen {
   readonly categoryField?: string;
   /** The field it shows as colour, with a legend entry a press on which picks one of its values (a scatter's `color` with `selectGroups`). A value picked there is pressed on its entry, asked as the category the legend names it by. */
   readonly colorField?: string;
+  /**
+   * The position channels its chart can draw a window on (its renderer's `canPanZoom`: a scatter's x and y, a
+   * line's x). A window asked on any other channel has no place there. Absent = it draws none.
+   */
+  readonly zooms?: readonly LocateChannel[];
+  /**
+   * The window it shows now, as the session serves it (`views[].window`). While its chart draws one it draws
+   * a reset control too (`[data-vzf="window-reset"]`), which is where a reset is pressed. Absent = the whole range.
+   */
+  readonly window?: ViewWindow;
 }
 
 /** The host's lookup from a view id to the view on screen; `undefined` = no such view is drawn. */
@@ -189,6 +199,61 @@ function endValue(end: RangeEnd): number | string {
 /** A recorded range end that holds a value: kept as it is, or left out (`{ exclusive: v }`). */
 type RangeEnd = number | string | { readonly exclusive: number | string };
 
+const WINDOW_CHANNELS = ['x', 'y'] as const;
+
+/** A bound a chart can place: a finite number, or a date as the record writes it. */
+const isBound = (bound: unknown): bound is LocateValue => typeof bound === 'string' || (typeof bound === 'number' && Number.isFinite(bound));
+
+/** One channel of a window as a question names it: the field the view shows there now, and the two bounds. */
+interface WindowSide { readonly channel: LocateChannel; readonly field: string; readonly bounds: readonly [LocateValue, LocateValue] }
+
+/**
+ * A view's window (`navigate` with `window`) is made on the plot: a drag along the channel between its two
+ * bounds, as a filter range gets, or across the box when it names both channels. A reset is a press on the
+ * chart's reset control, which is drawn only while the view shows a window and shows the whole range on every
+ * channel at once. Each of these has no placement, by a reason this file already had:
+ *
+ * - a channel the view's chart draws no window on (`ViewOnScreen.zooms`): `no-place-known`;
+ * - a channel that shows no column now: `field-not-shown`;
+ * - a bound that is not a finite number or a text: `not-a-value`;
+ * - a reset while the view shows no window, or one that leaves a shown window in place: `no-place-known`;
+ * - a window on one channel with a reset of a window shown on the other: `no-place-known` (no one gesture does both).
+ */
+function windowOf(viewId: string, ask: WindowAsk, views: ViewLookup): PlacementAnswer {
+  const view = views(viewId);
+  if (view === undefined) return unknownView(viewId);
+  const sides: WindowSide[] = [];
+  const resets: LocateChannel[] = [];
+  for (const channel of WINDOW_CHANNELS) {
+    const bounds = ask[channel];
+    if (bounds === undefined) continue;
+    if (bounds === null) {
+      resets.push(channel);
+      continue;
+    }
+    if (view.zooms?.includes(channel) !== true) return noPlaceKnown(`a window on ${channel} of view ${quote(viewId)}`);
+    const field = view.shows[channel];
+    if (field === undefined) return none('field-not-shown', `view ${quote(viewId)} shows no column on ${channel} now, so a window there has no true place`);
+    const [lo, hi] = bounds as readonly [unknown, unknown];
+    if (!isBound(lo) || !isBound(hi)) return none('not-a-value', `a bound of the ${channel} window is not a number or a text, so no chart places it`);
+    sides.push({ channel, field, bounds: [lo, hi] });
+  }
+  const shown = WINDOW_CHANNELS.filter((channel) => view.window?.[channel] !== undefined);
+  const [first, second] = sides;
+  if (first === undefined) {
+    if (resets.length === 0) return noPlaceKnown('a navigate act');
+    if (shown.length === 0) return none('no-place-known', `view ${quote(viewId)} shows no window now, so it draws no reset control to press`);
+    const kept = shown.find((channel) => !resets.includes(channel));
+    if (kept !== undefined) return none('no-place-known', `the reset control of view ${quote(viewId)} shows the whole range on every channel, and this act leaves the ${kept} window in place`);
+    return press(`${view.element} [data-vzf="window-reset"]`);
+  }
+  const undone = resets.find((channel) => shown.includes(channel));
+  if (undone !== undefined) return none('no-place-known', `the act sets a window on ${first.channel} and resets the one on ${undone}, and no one gesture does both`);
+  // x comes first in `WINDOW_CHANNELS`, so two sides are x then y
+  if (second !== undefined) return onChart(view, { kind: 'box', x: first.bounds, y: second.bounds, xField: first.field, yField: second.field }, 'drag');
+  return onChart(view, { kind: 'range', channel: first.channel, from: first.bounds[0], to: first.bounds[1], field: first.field }, 'drag');
+}
+
 /** The cockpit's arrangement (`layout:dashboard`): a preset is made with its option, the focused view with its thumbnail. */
 function layoutNote(field: string | undefined, value: unknown): PlacementAnswer {
   // a note's value is read as the record holds it: only a text names an option or a view
@@ -225,7 +290,8 @@ export function placementOf(act: RecordedAct, views: ViewLookup): PlacementAnswe
     case 'bookmark':
       return press('[data-vzf="bookmark-open"]');
     case 'navigate':
-      return act.viewId === DASHBOARD_LAYOUT ? layoutNote(act.field, act.value) : noPlaceKnown(`${withArticle(act.verb)} act`);
+      if (act.viewId === DASHBOARD_LAYOUT) return layoutNote(act.field, act.value);
+      return act.window === undefined ? noPlaceKnown(`${withArticle(act.verb)} act`) : windowOf(act.viewId, act.window, views);
     default:
       return noPlaceKnown(`${withArticle(act.verb)} act`);
   }

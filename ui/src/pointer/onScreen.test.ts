@@ -18,6 +18,8 @@
  * | the pointer is disposed                                | nothing                       | a placed act: NO; an act with no place: yes | `NOT_LANDED`, `stopped`   |
  * | `views` (or `placementOf`) throws                      | nothing                       | NO            | the call rejects; the next call goes on                 |
  * | args, context or the act edited after prepare          | the act as prepared           | the act as prepared | as the plain port answers the call as sent        |
+ * | a view's window from an agent; its reset               | a drag along the plot between the bounds; a press on the chart's reset control | yes | result plus `shown` |
+ * | a reset while the view shows no window                 | nothing                       | yes           | result plus `shown: { status: 'no-place', … }`           |
  */
 import { describe, expect, it, vi } from 'vitest';
 import { afterEach } from 'vitest';
@@ -238,6 +240,41 @@ describe('a stop, and another act on the pointer', () => {
     expect(await settled(r.frames, second)).toMatchObject({ ok: true, shown: { status: 'pressed' } });
     expect(r.log.filter((line) => line.startsWith('land'))).toEqual(['land dispatch']);
     expect(r.session.commits('anywhere')).toMatchObject([{ kind: 'interval' }]);
+  });
+
+  it('a view\'s window from an agent is dragged along the plot and lands; its reset is pressed on the chart\'s reset control', async () => {
+    const log: string[] = [];
+    const frames = handFrames();
+    const asked: Placement[] = [];
+    const where = scriptedWhere(log, (ask, placement) => (ask === 'first' && asked.push(placement), placement.gesture === 'drag' ? DRAG : FOUND));
+    const pointer = createPointer({ stage: recordingStage(log), where, frames, reducedMotion: () => false, start: { x: 0, y: 0 } });
+    const session = buildDashboard(DEF).createSession();
+    const served = async () => (await session.overview()).views.find((v) => v.viewId === 'scatter')!.window;
+    // the view as a host hands it: its renderer draws a window on x and y, and it shows what the session serves now
+    let shown: Awaited<ReturnType<typeof served>>;
+    const views = (id: string): ViewOnScreen | undefined => (id === 'scatter' ? { ...VIEWS.scatter!, zooms: ['x', 'y'], ...(shown === undefined ? {} : { window: shown }) } : VIEWS[id]);
+    const port = onScreen(logged(vizAsTools(session), log), { pointer, views });
+
+    const zoom = await settled(frames, port.call('viz.dispatch', { verb: 'navigate', viewId: 'scatter', window: { x: [60, 90] } }));
+    expect(asked).toEqual([{ target: { on: 'chart', locate: VIEWS.scatter!.locate, question: { kind: 'range', channel: 'x', from: 60, to: 90, field: 'price' }, element: '#scatter' }, gesture: 'drag' }]);
+    expect(zoom).toMatchObject({ ok: true, shown: { status: 'pressed' } });
+    // the band the drag draws, then the press at its far end, then the land
+    expect(log.slice(-4)).toEqual(['band 30,30,20,20', 'where again', 'press 50,40', 'land dispatch']);
+    shown = await served();
+    expect(shown).toEqual({ x: [60, 90] });
+
+    const reset = await settled(frames, port.call('viz.dispatch', { verb: 'navigate', viewId: 'scatter', window: { x: null } }));
+    expect(asked[1]).toEqual({ target: { on: 'element', selector: '#scatter [data-vzf="window-reset"]' }, gesture: 'press' });
+    expect(reset).toMatchObject({ ok: true, shown: { status: 'pressed' } });
+    expect(log.slice(-2)).toEqual(['press 40,40', 'land dispatch']);
+    shown = await served();
+    expect(shown).toBeUndefined();
+
+    // no window is shown now, so no reset control is drawn: nothing is pointed at, and the act still lands
+    const again = await settled(frames, port.call('viz.dispatch', { verb: 'navigate', viewId: 'scatter', window: { x: null } }));
+    expect(asked).toHaveLength(2);
+    expect(again).toMatchObject({ ok: true, shown: { status: 'no-place', reason: 'no-place-known', says: 'No placement: view "scatter" shows no window now, so it draws no reset control to press.' } });
+    expect(session.commits('anywhere')).toHaveLength(2);
   });
 
   it('another act on the same pointer overtakes the play: NOT_LANDED', async () => {

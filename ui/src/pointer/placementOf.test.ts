@@ -12,6 +12,12 @@
  * `net` its nodes by `name`. `dots` is a scatter showing `price` on x and
  * `weight` on y, coloured by `team` with a legend a press acts on. `gone` is
  * not on screen.
+ *
+ * For a view's window: `plot` is a scatter that can draw a window on x and y
+ * and shows none; `zoomed` is the same and shows one on both; `trend` is a
+ * line (a window on x only) showing one on its run of days; `half` can draw
+ * one on both and shows a column on y only. `scatter` and `bars` declare no
+ * channel they can draw a window on.
  */
 import { describe, expect, it } from 'vitest';
 import type { DispatchAction } from 'vizfootprint/session';
@@ -32,6 +38,10 @@ const VIEWS: Readonly<Record<string, ViewOnScreen>> = {
   map: { locate: locatePort(), element: '#map', shows: {}, categoryField: 'state' },
   net: { locate: locatePort(), element: '#net', shows: {}, rowField: 'name' },
   dots: { locate: locatePort(), element: '#dots', shows: { x: 'price', y: 'weight' }, colorField: 'team' },
+  plot: { locate: locatePort(), element: '#plot', shows: { x: 'price', y: 'weight' }, zooms: ['x', 'y'] },
+  zoomed: { locate: locatePort(), element: '#zoomed', shows: { x: 'price', y: 'weight' }, zooms: ['x', 'y'], window: { x: [10, 20], y: [1, 2] } },
+  trend: { locate: locatePort(), element: '[data-view-chart="trend"]', shows: { x: 'day', y: 'amount' }, zooms: ['x'], window: { x: ['2024-01-01', '2024-02-01'] } },
+  half: { locate: locatePort(), element: '#half', shows: { y: 'weight' }, zooms: ['x', 'y'] },
 };
 const views = (id: string): ViewOnScreen | undefined => VIEWS[id];
 
@@ -132,6 +142,29 @@ const CASES: readonly (readonly [string, RecordedAct, PlacementAnswer])[] = [
   ['an arrangement focus on a value that is not a text', act({ verb: 'navigate', viewId: 'layout:dashboard', field: 'focus', value: 3 }), none('no-place-known', 'the library knows no place on screen where a focus note of the arrangement is made')],
   ['an arrangement note with no field', act({ verb: 'navigate', viewId: 'layout:dashboard' }), none('no-place-known', 'the library knows no place on screen where a layout note of the arrangement is made')],
   ['a navigate act on another view', act({ verb: 'navigate', viewId: 'layout:other', field: 'focus', value: 'scatter' }), none('no-place-known', 'the library knows no place on screen where a navigate act is made')],
+  // a view's window: dragged along the channel between its bounds, as a range is; across the box when it names both
+  ['a window on x', act({ verb: 'navigate', viewId: 'plot', window: { x: [10, 20] } }), onChart('plot', { kind: 'range', channel: 'x', from: 10, to: 20, field: 'price' }, 'drag')],
+  ['a window on y', act({ verb: 'navigate', viewId: 'plot', window: { y: [1, 2] } }), onChart('plot', { kind: 'range', channel: 'y', from: 1, to: 2, field: 'weight' }, 'drag')],
+  ['a window of dates on a line', act({ verb: 'navigate', viewId: 'trend', window: { x: ['2024-03-01', '2024-04-01'] } }), onChart('trend', { kind: 'range', channel: 'x', from: '2024-03-01', to: '2024-04-01', field: 'day' }, 'drag')],
+  ['a window on both channels: the box', act({ verb: 'navigate', viewId: 'plot', window: { y: [1, 2], x: [10, 20] } }), onChart('plot', { kind: 'box', x: [10, 20], y: [1, 2], xField: 'price', yField: 'weight' }, 'drag')],
+  ['a window on x that leaves the y window as it is', act({ verb: 'navigate', viewId: 'zoomed', window: { x: [12, 18] } }), onChart('zoomed', { kind: 'range', channel: 'x', from: 12, to: 18, field: 'price' }, 'drag')],
+  ['a window on x with a reset of a y that holds none', act({ verb: 'navigate', viewId: 'plot', window: { x: [10, 20], y: null } }), onChart('plot', { kind: 'range', channel: 'x', from: 10, to: 20, field: 'price' }, 'drag')],
+  ['a window on x with a reset of the y window shown', act({ verb: 'navigate', viewId: 'zoomed', window: { x: [12, 18], y: null } }), none('no-place-known', 'the act sets a window on x and resets the one on y, and no one gesture does both')],
+  ['a window on a channel the chart draws none on (a line\'s y)', act({ verb: 'navigate', viewId: 'trend', window: { y: [1, 2] } }), none('no-place-known', 'the library knows no place on screen where a window on y of view "trend" is made')],
+  ['a window on a view whose chart draws none (a bar)', act({ verb: 'navigate', viewId: 'bars', window: { x: [0, 1] } }), none('no-place-known', 'the library knows no place on screen where a window on x of view "bars" is made')],
+  ['a window on a channel that shows no column', act({ verb: 'navigate', viewId: 'half', window: { x: [0, 1] } }), none('field-not-shown', 'view "half" shows no column on x now, so a window there has no true place')],
+  ['a window whose low bound is not a number', act({ verb: 'navigate', viewId: 'plot', window: { x: [Number.NaN, 2] } }), none('not-a-value', 'a bound of the x window is not a number or a text, so no chart places it')],
+  ['a window whose high bound is not finite', act({ verb: 'navigate', viewId: 'plot', window: { y: [1, Number.POSITIVE_INFINITY] } }), none('not-a-value', 'a bound of the y window is not a number or a text, so no chart places it')],
+  ['a window on a view not on screen', act({ verb: 'navigate', viewId: 'gone', window: { x: [1, 2] } }), none('unknown-view', 'no view "gone" is on screen')],
+  ['a window that names no channel', act({ verb: 'navigate', viewId: 'plot', window: {} }), none('no-place-known', 'the library knows no place on screen where a navigate act is made')],
+  // a reset: the chart's reset control, drawn only while the view shows a window, and it shows the whole range on every channel
+  ['a reset of both channels of a view that shows a window', act({ verb: 'navigate', viewId: 'zoomed', window: { x: null, y: null } }), press('#zoomed [data-vzf="window-reset"]')],
+  ['a reset of the one channel a line shows a window on', act({ verb: 'navigate', viewId: 'trend', window: { x: null } }), press('[data-view-chart="trend"] [data-vzf="window-reset"]')],
+  ['a reset of x that leaves the y window in place', act({ verb: 'navigate', viewId: 'zoomed', window: { x: null } }), none('no-place-known', 'the reset control of view "zoomed" shows the whole range on every channel, and this act leaves the y window in place')],
+  ['a reset of y that leaves the x window in place', act({ verb: 'navigate', viewId: 'zoomed', window: { y: null } }), none('no-place-known', 'the reset control of view "zoomed" shows the whole range on every channel, and this act leaves the x window in place')],
+  ['a reset of a view that shows no window: no reset control is drawn', act({ verb: 'navigate', viewId: 'plot', window: { x: null, y: null } }), none('no-place-known', 'view "plot" shows no window now, so it draws no reset control to press')],
+  ['a reset of a view whose chart draws no window', act({ verb: 'navigate', viewId: 'bars', window: { x: null } }), none('no-place-known', 'view "bars" shows no window now, so it draws no reset control to press')],
+  ['a reset on a view not on screen', act({ verb: 'navigate', viewId: 'gone', window: { x: null } }), none('unknown-view', 'no view "gone" is on screen')],
   // a look: pointed at where a pick of the mark is pressed, with its own words; its misses are the pick's
   ['a look at a bar', { look: { viewId: 'bars', field: 'region', value: 'East' } }, { placed: true, placement: { ...(onChart('bars', { kind: 'mark', mark: { by: 'category', category: 'East', field: 'region' } }, 'press') as { placement: object }).placement, gesture: 'point', words: 'pointing at "East" on "region"' } } as PlacementAnswer],
   ['a look at a row by a number', { look: { viewId: 'table', field: 'id', value: 7 } }, { placed: true, placement: { ...(onChart('table', { kind: 'mark', mark: { by: 'row', id: '7' } }, 'press') as { placement: object }).placement, gesture: 'point', words: 'pointing at 7 on "id"' } } as PlacementAnswer],

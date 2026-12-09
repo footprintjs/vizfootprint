@@ -136,12 +136,15 @@ called again, and the stage is cleared; if it never settles, neither does
 
 `placementOf(act, views)` is pure (no DOM): it turns an act of the session's
 own vocabulary into a placement, given the host's lookup from a view id to the
-view on screen (`{ locate, element, shows, bands?, rowField?, categoryField?, colorField? }`;
+view on screen (`{ locate, element, shows, bands?, rowField?, categoryField?, colorField?, zooms?, window? }`;
 `shows` names the field on each channel now, `bands` the channels drawn as a
 band of categories, `rowField` the field its rows or nodes are named by, and
 `categoryField` the field its marks are named by when no channel shows it, a
 map's `regionField`, and `colorField` the field it shows as colour with a
-legend a press acts on, a scatter's `color` with `selectGroups`). With it a
+legend a press acts on, a scatter's `color` with `selectGroups`; `zooms` names
+the channels its chart can draw a window on, its renderer's `canPanZoom`
+(`panZoomChannels`, `vizfootprint-ui/contract`), and `window` the window it
+shows now, `views[].window` as the session serves it). With it a
 host shows any recorded step, whoever made it.
 
 | act | placement |
@@ -162,12 +165,23 @@ host shows any recorded step, whoever made it.
 | `{ look: { viewId, field, value } }` | a `point` (no press) where a `select` of that value would be pressed, with the words `pointing at <value> on <field>`; its misses are the select's |
 | `navigate` on `layout:dashboard`, `preset` | a `press` on the arrangement switch's option (`[data-preset-option="<preset>"]`) |
 | `navigate` on `layout:dashboard`, `focus` | a `press` on that view's thumbnail (`[data-chart="<viewId>"] [data-vzf="focus-thumb"]`) |
+| `navigate` with a `window` on one channel the view `zooms` | a `drag` along that channel between the two bounds, as a `filter` range gets, asked with the field the view shows there now. A `null` beside it on a channel that shows no window changes nothing |
+| `navigate` with a `window` on both channels | a `drag` across the box (`{ kind: 'box' }`, with `xField` and `yField`) |
+| `navigate` with a `window` of `null` on every channel the view shows a window on | a `press` on the chart's reset control (`<element> [data-vzf="window-reset"]`), which a chart draws only while it shows a window |
 
 No placement, with a reason and a sentence: `unknown-view` (not on screen),
 `field-not-shown` (the view shows the field on no channel now), `open-range`
 (no second edge to drag to), `many-values` (several values, or all but some),
 `not-a-value` (not a number or a text, on a channel that is not a band), `no-place-known` (a cell on one field
-twice, a walk, any other arrangement note or one whose value is not a text, a `navigate` on any other view, and every verb not made at a place on screen). A cell with a side open at one end is `open-range`.
+twice, a walk, any other arrangement note or one whose value is not a text, a `navigate` on any other view with no `window`, and every verb not made at a place on screen). A cell with a side open at one end is `open-range`.
+
+A view's window adds no reason. A window on a channel the view does not
+`zooms` is `no-place-known` (a bar, a line's `y`), and so is a reset while the
+view shows no window (no reset control is drawn), a reset that leaves a shown
+window in place (the control shows the whole range on every channel), and a
+window on one channel with a reset of a window shown on the other. A channel
+that shows no column is `field-not-shown`, and a bound that is not a finite
+number or a text is `not-a-value`.
 
 **A recorded place is true only on the view it was made on.** Every placement
 that names a channel or a category carries the act's field, and the chart
@@ -189,7 +203,7 @@ const { createPointer, onScreen } = await import('vizfootprint-ui/pointer');
 
 const session = buildDashboard(def).createSession();
 const pointer = createPointer({ announce: (text) => (liveRegion.textContent = text) });
-const views = (viewId: string) => onScreenNow.get(viewId); // the host's ViewLookup: { locate, element, shows, bands?, rowField? }
+const views = (viewId: string) => onScreenNow.get(viewId); // the host's ViewLookup: { locate, element, shows, bands?, rowField?, zooms?, window? }
 const stop = new AbortController();
 const port = onScreen(vizAsTools(session), {
   pointer,

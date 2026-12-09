@@ -13,6 +13,7 @@
  * | VizLine    | date and value fields declared            | every dot drawn; marks inside said as shown, none inside said so      |
  * | VizLine    | a window on y, or on a band               | said as not drawn; no clip                                            |
  * | renderer   | `RenderState.window` on a scatter / line  | drawn, and the reset is `callbacks.navigate({})`                      |
+ * | VizScatter | an agent's window and its reset, placed by the pointer (`placementOf`) | the chart answers the drag with the box between the bounds; the reset's selector finds the reset control |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -22,6 +23,8 @@ import { withoutWindowKeys } from './windowKeys.coverage.helpers.js';
 import { lineRenderer, scatterRenderer } from '../../contract/renderers.js';
 import { emptySelection } from '../../contract/selection.js';
 import { RENDERER_PROTOCOL_VERSION, type RendererCallbacks, type RenderRow } from '../../contract/index.js';
+import { locatePort } from '../../contract/locate.js';
+import { placementOf, type RecordedAct, type ViewOnScreen } from '../../pointer/index.js';
 
 afterEach(() => {
   cleanup();
@@ -139,6 +142,45 @@ describe('VizScatter draws a window, clipped, never filtered', () => {
     const zoomed = texts(render(<VizScatter data={grouped} xField="x" yField="y" legend window={{ x: [40, 100] }} />).container);
     expect(whole.slice(0, 2)).toEqual(['East · 1', 'West · 2']);
     expect(zoomed).toEqual(whole);
+  });
+});
+
+describe('from an agent\'s window to the place a pointer shows it at', () => {
+  const act = (window: unknown): RecordedAct => ({ verb: 'navigate', viewId: 'dots', window, cause: {} }) as unknown as RecordedAct;
+  const DATA: ScatterDatum[] = [{ id: 'a', x: 10, y: 10 }, { id: 'b', x: 50, y: 40 }, { id: 'c', x: 90, y: 80 }];
+
+  it('a window on x is a drag between where its two bounds stand, down the whole plot; its reset is the chart\'s reset control', () => {
+    const port = locatePort();
+    const onWindow = vi.fn();
+    const chart = (window?: { x: [number, number] }): JSX.Element => (
+      <div id="dots"><VizScatter viewId="dots" data={DATA} xField="x" yField="y" domain={{ x: [0, 100], y: [0, 100] }} locate={port} onWindow={onWindow} {...(window === undefined ? {} : { window })} /></div>
+    );
+    const { container, rerender } = render(chart());
+    container.querySelector('svg')!.getBoundingClientRect = () => ({ left: 0, top: 0, width: 520, height: 340 }) as DOMRect;
+    const view = (window?: { x: [number, number] }): ViewOnScreen => ({ locate: port, element: '#dots', shows: { x: 'x', y: 'y' }, zooms: ['x', 'y'], ...(window === undefined ? {} : { window }) });
+
+    const zoom = placementOf(act({ x: [20, 60] }), () => view());
+    if (!zoom.placed || zoom.placement.target.on !== 'chart') throw new Error('expected a place on the chart');
+    expect(zoom.placement.gesture).toBe('drag');
+    const plot = box(container.querySelector('.vzf-window-keys')!);
+    const width = plot.right - plot.left;
+    expect(zoom.placement.target.locate.locate(zoom.placement.target.question)).toEqual({
+      found: true,
+      kind: 'box',
+      box: { left: plot.left + 0.2 * width, top: plot.top, width: expect.closeTo(0.4 * width, 6), height: plot.bottom - plot.top },
+    });
+
+    // the whole range shows no reset control, so a reset has no place; once the window is drawn it is the control
+    expect(placementOf(act({ x: null }), () => view())).toMatchObject({ placed: false, reason: 'no-place-known' });
+    expect(container.querySelector('[data-vzf="window-reset"]')).toBeNull();
+    rerender(chart({ x: [20, 60] }));
+    const reset = placementOf(act({ x: null }), () => view({ x: [20, 60] }));
+    if (!reset.placed || reset.placement.target.on !== 'element') throw new Error('expected a press on an element');
+    expect(reset.placement.gesture).toBe('press');
+    const control = container.querySelector(reset.placement.target.selector)!;
+    expect(control.getAttribute('aria-label')).toBe('Reset the window: show the whole range');
+    fireEvent.click(control);
+    expect(onWindow).toHaveBeenCalledWith({});
   });
 });
 
