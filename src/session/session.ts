@@ -70,6 +70,7 @@ import { isClearedSelection } from '../branches/fold.js';
 import { nearColumnsOf, relationEnds, sameRelation } from './projectedRelations.js';
 import { travelPositionKey } from './travelPosition.js';
 import { RowCounts, type RowCountReads } from './rowCount.js';
+import { keepsFragment, keepsOf, NO_KEEPS, type KeepsPort } from './selectionKeeps.js';
 import { PositionJudgement } from './positionJudgement.js';
 import { travelFoldKey } from './travelFoldKey.js';
 import { extentsInForce, foldGrown, growStep, nearAt, type NearFold, type SelectionStep } from './nearFold.js';
@@ -795,6 +796,12 @@ class InteractionSessionImpl implements InteractionSession {
     versionOf: (table) => this.sourceVersion(table),
     hostTables: () => this.runtime.hostTables,
     judged: (reach) => this.position.unreadBy(reach.table, reach.clauses).length === 0,
+  };
+  /** What `activeSelections[].keeps` asks (`./selectionKeeps.ts`): the session's one count, over the table each address draws, judged at this position. */
+  private readonly keepsPort: KeepsPort = {
+    tableOf: (viewId) => this.tableFor(viewId),
+    unread: (table) => this.position.unreadBy(table, [])[0]?.reason,
+    count: (table, clauses) => this.selectedCount(table, clauses),
   };
   /** The travelled sets at the last position read, under the key of everything they depend on ({@link travelledSets}, `./travelPosition.ts`). */
   private travelMemo: { readonly key: string; readonly sets: TravelledSets } | undefined;
@@ -6629,7 +6636,7 @@ class InteractionSessionImpl implements InteractionSession {
 
   [pathEventOverview](actors: boolean, includePaths: boolean, authorized: () => boolean) {
     return capturePathEventOverview(() => this.refs, refs => listSessionPaths(refs, this.log.records, id => this.branchPath(id), {}),
-      readPaths => this.buildOverview({ selectionActors: actors, rowCounts: true }, readPaths), includePaths, authorized, () => !pathMoveInProgress(this));
+      readPaths => this.buildOverview({ selectionActors: actors, rowCounts: true, selectionCounts: true }, readPaths), includePaths, authorized, () => !pathMoveInProgress(this));
   }
 
   private buildOverview(options?: OverviewOptions): Promise<Overview>;
@@ -6670,6 +6677,8 @@ class InteractionSessionImpl implements InteractionSession {
     // `views[].rowCount` only when the caller asks (`./rowCount.ts`): without it the overview asks the engine nothing more and awaits nothing more
     const counting = options?.rowCounts === true ? this.rowCounts.rowCountsHere(this.runtime.views.keys(), this.countReads) : undefined; // a promise only where a filter reaches
     const rowCounts = counting === undefined ? NO_ROW_COUNTS : await counting;
+    // `activeSelections[].keeps` only when the caller asks (`./selectionKeeps.ts`): each live selection's own count, of its table's rows
+    const keeps = options?.selectionCounts === true ? await keepsOf(this.activeFilters, this.keepsPort) : NO_KEEPS;
 
     const views = [...this.runtime.views.values()].map((view) => {
       const cap = this.probeCapability(view.viewId);
@@ -6754,6 +6763,7 @@ class InteractionSessionImpl implements InteractionSession {
       return {
         ...selectionInfoOf(viewId, clause, commitId, this.liveQuestionOf(viewId)),
         ...reachedFragment(viewId),
+        ...keepsFragment(keeps, viewId, clause),
         ...(cause === undefined ? {} : { requestedBy: cause.requestedBy, computedBy: cause.computedBy }),
       };
     });

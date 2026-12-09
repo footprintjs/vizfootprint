@@ -1283,7 +1283,40 @@ export interface SelectionInfo {
    * to be fixed separately). ABSENT when no link reaches another chart.
    */
   readonly reaches?: readonly ReachedView[];
+  /**
+   * HOW MANY ROWS THIS SELECTION KEEPS ON ITS OWN, of how many: over the table
+   * its view draws (a layer's own table, the default table for a view), the
+   * rows that match this one clause with every other selection ignored, and
+   * the rows of that table, both counted by the session's one count (the
+   * count `selectedRowCount` is, at the rows this position saw). A missing
+   * value is counted as the engine's clause reader counts it: a pick, a match
+   * and a range keep no row whose value is missing, and an `exclude` keeps
+   * none either (SQL's `NOT IN`). Live selections only, and only when the
+   * caller asks (`overview({ selectionCounts: true })`; `viz.whats_here`
+   * always asks). Absent where the count could not be read, and then
+   * {@link keepsNotJudged} says why. See `./README.md`, "How many rows each
+   * selection keeps".
+   */
+  readonly keeps?: SelectionKeeps;
+  /**
+   * Present exactly when {@link keeps} was asked for and could not be read:
+   * `data-replaced` / `version-unknown` / `version-incomparable` (the table's
+   * rows here are not the rows this position's commit saw,
+   * `TimeState.notJudged`) or `count-refused` (the engine could not count) —
+   * the words `AnalysisReadiness.guardNotJudged` uses.
+   */
+  readonly keepsNotJudged?: KeepsNotJudged;
 }
+
+/** What one selection keeps on its own ({@link SelectionInfo.keeps}): `rows` of the `of` rows of `table`. */
+export interface SelectionKeeps {
+  readonly table: string;
+  readonly rows: number;
+  readonly of: number;
+}
+
+/** Why a selection carries no {@link SelectionKeeps} ({@link SelectionInfo.keepsNotJudged}). */
+export type KeepsNotJudged = DataReason | 'count-refused';
 
 /**
  * One chart a selection reaches ({@link SelectionInfo.reaches}): what the
@@ -1734,6 +1767,13 @@ export interface OverviewOptions {
    * the key. `viz.whats_here` always asks.
    */
   readonly rowCounts?: boolean;
+  /**
+   * Work out `activeSelections[].keeps`: one engine count per live selection,
+   * and one of the whole table per table they draw, on every read that asks
+   * (nothing is kept between reads). Without it no selection carries the key.
+   * `viz.whats_here` always asks.
+   */
+  readonly selectionCounts?: boolean;
 }
 
 /** The structured payload `whats_here` projects. All app content lives in DATA fields. */

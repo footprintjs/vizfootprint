@@ -5,9 +5,12 @@
  * touched, at any depth.
  *
  *   - `views[].chartKind`: the kind the definition declares for the view.
+ *   - `activeSelections[].keeps` / `keepsNotJudged`: the rows a selection keeps on its own
+ *     (only on an overview that asks for counts, as `viz.whats_here` does).
  */
 const ADDED_ON_ROWS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['views', new Set(['chartKind'])],
+  ['activeSelections', new Set(['keeps', 'keepsNotJudged'])],
 ]);
 
 /** `value` with the keys listed above taken off every row of the part that carries them. */

@@ -21,7 +21,7 @@
  * | `{ of: ['paths'] }`, cap 1684: 9 events, then 10                        | served, then refused for good  | refused at both (says the widest reference)|
  * | `{ of: ['paths'] }`, cap 1686 / 1688: 99 then 100 / 999 then 1,000      | served, then refused for good  | refused at both                            |
  * | `{}`, cap 1376 / 1378 / 1380: 9/10, 99/100, 999/1,000 events            | served, then refused for good  | refused at both                            |
- * | the smallest cap that serves 9, 99 or 999 events                        | 1684 / 1686 / 1688             | 1714 at every count from 1 on (`{}`: 1406); 1771 (`{}`: 1457) with the current revision and cursor stamp |
+ * | the smallest cap that serves 9, 99 or 999 events                        | 1684 / 1686 / 1688             | 1714 at every count from 1 on (`{}`: 1406); 1771 (`{}`: 1458) with the current revision and cursor stamp |
  * | that cap at 10, 100, 1,000 events, on a new port and after renames      | refused                        | served                                     |
  * | a fixed overview at 0 to 1,000,000 events, budgets around the edge, every argument shape (generated) | outcome moves with the count | one outcome |
  * | one session grown by renames from 1 to 1,000,000 events, the same ports (generated)            | outcome moves with the count | one outcome |
@@ -126,7 +126,7 @@ describe("the review's cases: a tight budget at 9/10, 99/100 and 999/1,000 event
       // the smallest cap that serves `a` serves `b`, on a new port and on the same port after the renames
       const cap = await smallestServing(fa, args);
       // The paths subset carries o-s1 once, the ordinary reply twice: six or twelve bytes saved.
-      expect(cap).toBe(args === pathsOnly ? 1771 : 1457);
+      expect(cap).toBe(args === pathsOnly ? 1771 : 1458);
       expect((await overview(fb.portFor(cap), args)).ok).toBe(true);
       const port = fa.portFor(cap);
       grow(fa.session, b - a, fa.name);

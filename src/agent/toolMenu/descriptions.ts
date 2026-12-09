@@ -10,7 +10,7 @@ export const WHATS_HERE_DESCRIPTION =
   'the columns you may name (`columns`, keyed by table — a plain view reads ' +
   '`columns[defaultTable]`, so that is the list a select, a filter or a rebind must come from; ' +
   'a LAYER reads its own table, `views[].layers[].table`, and its `accepts` names the columns that fit ITS channels), ' +
-  'the active selections in DATA space (each lists `reaches`: the charts its links reach and the response each is sent — ' +
+  'the active selections in DATA space (each says `keeps`: the rows it keeps on its own, of its table\'s rows — absent with `keepsNotJudged` saying why when that count could not be read; each lists `reaches`: the charts its links reach and the response each is sent — ' +
   'sent by the link; whether a chart draws it is not recorded; one hop: a chart never passes a response on; a cleared ' +
   'selection lists `released`: the charts a link in force now connects to it whose `onClear: showAll` shows all their rows again), the ' +
   'declared analyses with their readiness, the online-FDR ledger, the count of unmet requests ' +

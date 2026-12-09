@@ -626,6 +626,27 @@ comes back by id, so a view whose count alone moved is in `changed`) and
 `applySurfaceDelta`; a byte budget counts its bytes and drops it only with
 `views`; a reader with no grant learns nothing new (`rowCount.agent.test.ts`).
 
+### How many rows each selection keeps
+
+Each `activeSelections` row says `keeps: { table, rows, of }`: over the table
+its view draws (a layer's own, the default table for a view), the rows this
+one clause keeps with every other selection ignored, of that table's rows. So
+a status line such as "40 of 200 selected · 2 in force" can also say what each
+one keeps alone; `selectedRowCount` stays the together count. Every kind is
+counted by the engine that reads every other clause (a pick, a match and its
+`exclude`, an interval with open or left-out ends, dates, a cell, a
+neighbourhood), so a missing value is kept by no pick, match, range or
+`exclude`. Where the count cannot be read the row has no `keeps` and says why
+on `keepsNotJudged`, in the words `analyses[].guardNotJudged` uses:
+`data-replaced`, `version-unknown` or `version-incomparable` behind the head
+over other rows, `count-refused` when the engine could not count. A cleared
+selection has neither key. `viz.whats_here` always asks
+(`overview({ selectionCounts: true })`); the cost is one engine count per live
+selection and one per table they draw, on every read. The keys ride the
+`activeSelections` part: `of`, `since`, `applySurfaceDelta` in both forms, and
+a byte budget, which drops them only with the part and names it on `omitted`
+(`keeps.agent.test.ts`).
+
 ### `of` — the parts this reader wants
 
 ```ts
@@ -944,13 +965,13 @@ const late = await two.call('viz.whats_here');                   // late.asOf ==
 // … a filter lands …
 const delta = await two.call('viz.whats_here', { since: late.asOf });
 delta.since; // { requested: 'o-s1', served: 'delta',
-             //   madeFrom: 'a-sha256:e27c30bafda4b0798558a2e60f328cf2f858faa62d1da7db36e99866a4152220' }
+             //   madeFrom: 'a-sha256:e584a79552eebf1c444d9c782a7b83cae0be7672bff8368cb4333ece99346c8f' }
 
 applySurfaceDelta(late, delta);  // { ok: true, answer: … }
 applySurfaceDelta(early, delta);
 // { ok: false, detail:
 //   'The reply holds what moved since position "o-s1" and names the answer it was made from,
-//    "a-sha256:e27c30bafda4b0798558a2e60f328cf2f858faa62d1da7db36e99866a4152220". The answer you hold names that position too, but its content gives another
+//    "a-sha256:e584a79552eebf1c444d9c782a7b83cae0be7672bff8368cb4333ece99346c8f". The answer you hold names that position too, but its content gives another
 //    name, so it is not that answer. Nothing was applied. Apply the reply to the answer it was made
 //    from, or ask the port that made the reply again with no arguments and keep that whole answer.' }
 ```

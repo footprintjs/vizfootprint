@@ -63,6 +63,9 @@ export type {
   ClauseVia,
   // …and which charts its links reach, with the response each is sent (`SelectionInfo.reaches`)
   ReachedView,
+  // …and how many rows it keeps on its own, or why that is not judged (`SelectionInfo.keeps`, `keepsNotJudged`)
+  SelectionKeeps,
+  KeepsNotJudged,
   Offer,
   AnalysisReadiness,
   FdrSummary,
