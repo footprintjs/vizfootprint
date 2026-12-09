@@ -834,6 +834,21 @@ await s.dispatch({ verb: 'filter', viewId: 'A', field: 'units', range: null, cau
 (await s.overview()).clearedSelections[0].released; // ['B', 'C'] — both links are in force and `showAll`, the default
 ```
 
+### Which kind each chart is
+
+`overview().views[i].chartKind` is the kind the definition declares for the
+view (`encodings[].chartKind`), echoed as written, the same string
+`defFeatures(dashboard).views[i].chartKind` reads. A view that declares no
+encoding has no key: the kind is never guessed from the channels. A frame says
+its own declared kind; each layer's is on `views[i].layers[j].chartKind`. It
+is the definition's, so no act, seek or refresh moves it
+(`viewChartKind.test.ts`).
+
+```ts
+(await s.overview()).views.map((v) => [v.viewId, v.chartKind]);
+// [['scatter', 'point'], ['bar', 'bar'], ['cluster', undefined], ['display', undefined]]
+```
+
 ### How many rows a linked chart keeps
 
 `reaches` says a brush on A filters B; it does not say what B now shows. The

@@ -37,7 +37,7 @@ describe('whole-reply overview budget', () => {
     const ordinary = vizAsTools(session);
     const released = await ordinary.call('viz.whats_here');
     // The two empty-cursor stamps are each four bytes shorter than the old 10-byte stamp.
-    expect(bytes(released)).toBe(49110);
+    expect(bytes(released)).toBe(49292);
     expect(port.tools()).toEqual(ordinary.tools());
     const reply = await read();
     expect(reply.overviewCoverage).toBe('partial');
@@ -45,7 +45,7 @@ describe('whole-reply overview budget', () => {
     expect(reply.basis).toEqual(released.basis);
     expect(reply.omitted).toEqual([
       { part: 'links', reason: 'over-budget', bytes: 20511 },
-      { part: 'views', reason: 'over-budget', bytes: 19514 },
+      { part: 'views', reason: 'over-budget', bytes: 19696 },
     ]);
     for (const [part, value] of Object.entries(released)) {
       if (part !== 'views' && part !== 'links') expect(reply[part]).toEqual(value);

@@ -42,7 +42,7 @@ These are UTF-8 byte counts for complete serialized replies from the public test
 
 | Public call and fixture state | Bytes |
 | --- | ---: |
-| Nine-view fixture, ordinary `viz.whats_here`, before the first selection | 49,110 |
+| Nine-view fixture, ordinary `viz.whats_here`, before the first selection | 49,292 |
 | One-view fixture, pick then bookmark, read the current position, then request a delta from that position | 1,985 |
 | Nine-view fixture, pick and read a position, save a bookmark, then request a delta from the pre-bookmark position | 2,103 |
 
@@ -209,12 +209,12 @@ port with `pathEventPaging` fewer path events may sit inline. On a port with
   starts at a `since` that is no longer than a position.
 
 ```ts
-const held = await port.call('viz.whats_here', {});         // complete, with a budget of 11,315 bytes on the test dashboard
+const held = await port.call('viz.whats_here', {});         // complete, with a budget of 11,353 bytes on the test dashboard
 // … a caption 9,000 bytes long lands on one view …
 await port.call('viz.whats_here', { since: held.basis.readPosition });
 // → { ok: true, basis, since: { requested, served: 'partial', reason: 'delta-not-served',
 //      detail: 'A delta from the requested position does not fit the reply budget.' },
-//     overviewCoverage: 'partial', …, omitted: [{ part: 'views', reason: 'over-budget', bytes: 19205 }] }
+//     overviewCoverage: 'partial', …, omitted: [{ part: 'views', reason: 'over-budget', bytes: 19243 }] }
 ```
 
 On 3.0.0 that call was refused bare while `{}` was served. On the one-view test

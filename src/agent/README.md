@@ -558,6 +558,19 @@ add its requester as `clearedByActor`. If the corresponding commit is
 unavailable, its actor fields are absent. Hosts reading the session directly can
 use `session.overview({ selectionActors: true })`.
 
+### Which kind each chart is
+
+Each `views` row says `chartKind`: the kind the definition declares for that
+view (`encodings[].chartKind`), as written there. A view that declares no
+encoding has no `chartKind` key; the kind is never guessed from the channels.
+A frame over layers says its own declared kind, and each layer keeps its own
+on `layers[].chartKind`. So three histograms on one screen each say
+`histogram`, and `viewId` and `label` tell them apart. The key rides the
+`views` part as the session states it: `of`, the `since` delta (a view that
+changed comes back whole, kind included), `applySurfaceDelta` in both forms,
+and a byte budget, which drops it only with `views` and names that part on
+`omitted` (`chartKind.agent.test.ts`).
+
 ### Which charts a selection reaches
 
 Each `activeSelections` row lists `reaches`: the charts its links reach, with
@@ -931,13 +944,13 @@ const late = await two.call('viz.whats_here');                   // late.asOf ==
 // … a filter lands …
 const delta = await two.call('viz.whats_here', { since: late.asOf });
 delta.since; // { requested: 'o-s1', served: 'delta',
-             //   madeFrom: 'a-sha256:3a3add6029c33eaa1cdd3e3bf053483aef68532e221e47261aa4bd33daba0ebb' }
+             //   madeFrom: 'a-sha256:e27c30bafda4b0798558a2e60f328cf2f858faa62d1da7db36e99866a4152220' }
 
 applySurfaceDelta(late, delta);  // { ok: true, answer: … }
 applySurfaceDelta(early, delta);
 // { ok: false, detail:
 //   'The reply holds what moved since position "o-s1" and names the answer it was made from,
-//    "a-sha256:3a3add6029c33eaa1cdd3e3bf053483aef68532e221e47261aa4bd33daba0ebb". The answer you hold names that position too, but its content gives another
+//    "a-sha256:e27c30bafda4b0798558a2e60f328cf2f858faa62d1da7db36e99866a4152220". The answer you hold names that position too, but its content gives another
 //    name, so it is not that answer. Nothing was applied. Apply the reply to the answer it was made
 //    from, or ask the port that made the reply again with no arguments and keep that whole answer.' }
 ```

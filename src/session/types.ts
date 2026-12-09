@@ -961,6 +961,16 @@ export interface ViewInfo {
   /** Layer 4: what acting on this view DOES, in one sentence — the routing text a phrase is matched against (`actors[viewId].does`). */
   readonly does?: string;
   /**
+   * The chart kind the definition declares for this view
+   * (`encodings[].chartKind`, the same string `features(def).views[].chartKind`
+   * reads), echoed verbatim. Absent when the view declares no encoding: never
+   * guessed from its channels or its layers (a layer's own kind is on
+   * `layers[].chartKind`). So two charts of one kind are told apart by
+   * `viewId` and `label`, and a reader can say "the scatter" without reading
+   * the definition.
+   */
+  readonly chartKind?: string;
+  /**
    * Which SELECTION kinds this view can emit (R3 capability — renamed from
    * the old `encodings` to free that name for the visual-channel sense below;
    * nothing shipped ever read the old name off `Overview`). Typed from

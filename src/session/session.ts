@@ -6680,6 +6680,8 @@ class InteractionSessionImpl implements InteractionSession {
         actor: view.meta.actor,
         ...(view.meta.label !== undefined ? { label: view.meta.label } : {}),
         ...(view.meta.does !== undefined ? { does: view.meta.does } : {}),
+        // the kind the definition declares, verbatim; absent with no encoding — never guessed from the channels
+        ...(view.encoding !== undefined ? { chartKind: view.encoding.chartKind } : {}),
         // the same voice the act door and the offers use — never a second answer to "what can this view emit"
         selectionKinds: voiceOf(cap, { picture }).filter((k): k is EmissionKind => k !== ENCODING_KIND),
         canProbe: !picture && (cap?.canProbe ?? true),
