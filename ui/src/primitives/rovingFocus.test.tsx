@@ -11,6 +11,7 @@
  * | a modified key                          | Alt, Ctrl or Meta with an arrow is the browser's or the host's       |
  * | focus memory                            | the stop stays on the item that last held focus, by key, across a    |
  * |                                         | re-sort; when that item leaves, the item at its place takes the stop |
+ * | the focused item leaves                 | focus goes with the stop; focus not in the list is never taken       |
  * | an empty list                           | no stop, and no key moves                                            |
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -28,7 +29,7 @@ function List({ keys, orientation, stray }: { readonly keys: readonly string[]; 
         {keys.map((key) => {
           const props = roving.itemProps(key);
           return (
-            <li key={key} data-key={key} tabIndex={props.tabIndex} ref={props.ref} onFocus={props.onFocus} onKeyDown={(e) => roving.onKeyDown(e)}>
+            <li key={key} data-key={key} tabIndex={props.tabIndex} ref={props.ref} onFocus={props.onFocus} onBlur={props.onBlur} onKeyDown={(e) => roving.onKeyDown(e)}>
               {key}
             </li>
           );
@@ -153,6 +154,56 @@ describe('focus memory', () => {
     focusOn(item(container, 'e'));
     rerender(<List keys={['a']} />);
     expect(stops(container)).toEqual(['a']);
+  });
+
+  it('the item holding focus leaves: focus goes to the item that takes the stop', () => {
+    const { container, rerender } = render(<List keys={KEYS} />);
+    focusOn(item(container, 'c'));
+    act(() => rerender(<List keys={['a', 'b', 'd', 'e']} />));
+    expect(document.activeElement).toBe(item(container, 'd'));
+    expect(stops(container)).toEqual(['d']);
+    // and again from the last item: the new last one takes focus
+    focusOn(item(container, 'e'));
+    act(() => rerender(<List keys={['a', 'b']} />));
+    expect(document.activeElement).toBe(item(container, 'b'));
+  });
+
+  it('focus elsewhere is never taken when the remembered item leaves', () => {
+    const { container, rerender, getByText } = render(<List keys={KEYS} />);
+    focusOn(item(container, 'c'));
+    focusOn(getByText('after'));
+    act(() => rerender(<List keys={['a', 'b', 'd']} />));
+    expect(document.activeElement).toBe(getByText('after'));
+    expect(stops(container)).toEqual(['d']);
+  });
+
+  it('focus put down on the page before the item leaves is not taken up', async () => {
+    const { container, rerender } = render(<List keys={KEYS} />);
+    focusOn(item(container, 'd'));
+    await act(async () => item(container, 'd').blur());
+    act(() => rerender(<List keys={['a', 'b']} />));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('focus moved elsewhere in the same turn as the item leaves is not taken back', () => {
+    const { container, rerender, getByText } = render(<List keys={KEYS} />);
+    focusOn(item(container, 'c'));
+    act(() => {
+      getByText('before').focus();
+      rerender(<List keys={['a', 'b', 'd']} />);
+    });
+    expect(document.activeElement).toBe(getByText('before'));
+  });
+
+  it('a blur as the focused item is removed (as some browsers fire) still lets focus follow the stop', () => {
+    const { container, rerender } = render(<List keys={KEYS} />);
+    focusOn(item(container, 'c'));
+    act(() => {
+      // the browser's blur on removal: the item is gone from the page when the blur settles
+      fireEvent.blur(item(container, 'c'));
+      rerender(<List keys={['a', 'b', 'd']} />);
+    });
+    expect(document.activeElement).toBe(item(container, 'd'));
   });
 
   it('focusing a key the list does not hold does nothing', () => {

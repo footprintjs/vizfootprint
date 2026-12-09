@@ -174,11 +174,16 @@ export function VizTable(props: VizTableProps): JSX.Element {
   };
   // ONE TAB STOP: the rows are one roving list and a sortable header another; `zone` says which of the
   // two holds the stop, and it is set by where focus last landed
-  const rowKeys = useMemo(() => sorted.map((row) => String(cellOf(row, idField))), [sorted, idField]);
+  // each drawn row's id, and the roving list's keys: each id once, so rows sharing an id (unique ids
+  // stay the caller's duty) are one item, held by the first of them, and the arrows still move past it
+  const rowIds = useMemo(() => sorted.map((row) => String(cellOf(row, idField))), [sorted, idField]);
+  const rowKeys = useMemo(() => [...new Set(rowIds)], [rowIds]);
   const rows = useRovingFocus({ keys: rowKeys });
   const head = useRovingFocus({ keys: columns, orientation: 'horizontal' });
   const [zone, setZone] = useState<'rows' | 'head'>('rows');
   const stopInHead = cycle !== undefined && zone === 'head';
+  // the ONE row holding the stop: the first row with the stop's id
+  const stopRow = stopInHead || rows.active === null ? -1 : rowIds.indexOf(rows.active);
   const voice = useHoverVoice(props.hover);
 
   const onRowKey = (e: KeyboardEvent<HTMLTableRowElement>, id: string, key: unknown): void => {
@@ -270,7 +275,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
                 </tr>
               </thead>
               <tbody ref={body}>
-                {sorted.map((row) => {
+                {sorted.map((row, i) => {
                   // the row's own key cell, and the NAME the chart draws it under (`String`) — the outline,
                   // the react key and the accessible label all read the name; only the CLAUSE reads the cell
                   const key = cellOf(row, idField);
@@ -281,14 +286,15 @@ export function VizTable(props: VizTableProps): JSX.Element {
                   const h = markHover(props.hover, [rowIdOf(key)]);
                   const said = hoverWords(h);
                   const roving = rows.itemProps(id);
+                  const first = rowIds.indexOf(id) === i;
                   const heard = voice.both(h, id);
                   return (
                     <tr
                       key={id}
-                      ref={roving.ref}
+                      ref={first ? roving.ref : undefined}
                       className={`vzf-table-row${markClass(id, set)}${dimClass(isKept)}${hoverClass(h)}`}
                       {...hoverAttrs(h)}
-                      tabIndex={!stopInHead && rows.active === id ? 0 : -1}
+                      tabIndex={i === stopRow ? 0 : -1}
                       aria-selected={isSelected && !set.exclude}
                       aria-label={`row ${id}${isSelected ? (set.exclude ? ' excluded' : ' selected') : ''}${said === undefined ? '' : ` — ${said}`}`}
                       onClick={(e) => emit(id, key, e.shiftKey || e.metaKey || e.ctrlKey)}
@@ -297,7 +303,10 @@ export function VizTable(props: VizTableProps): JSX.Element {
                       onPointerEnter={heard.onPointerEnter}
                       onPointerLeave={heard.onPointerLeave}
                       onPointerDown={heard.onPointerDown}
-                      onBlur={heard.onBlur}
+                      onBlur={() => {
+                        roving.onBlur();
+                        heard.onBlur?.();
+                      }}
                       onFocus={() => {
                         roving.onFocus();
                         setZone('rows');

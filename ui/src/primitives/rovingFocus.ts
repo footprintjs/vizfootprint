@@ -14,13 +14,15 @@
  * FOCUS IS REMEMBERED BY KEY, not by place. The item that last held focus
  * keeps the stop, so a person who tabs away and back lands where they were,
  * and a re-sort keeps the stop on the same item. When that item leaves the
- * list, the stop goes to the item now at its place (or the last one).
+ * list, the stop goes to the item now at its place (or the last one), and if
+ * the item held focus as it left, focus goes with the stop, as the Authoring
+ * Practices ask; focus elsewhere on the page is never taken.
  *
  * One list's state; a widget of two directions (a table's header row above
  * its rows) composes two, and asks one before the other (`onKeyDown` answers
  * whether it moved).
  */
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface RovingFocusOptions {
   /** The items' keys, in the order they are drawn. Each key is one item. */
@@ -37,6 +39,8 @@ export interface RovingItemProps {
   readonly ref: (element: HTMLElement | null) => void;
   /** Focus landing on the item by any means (a click, a screen reader) makes it the stop. */
   readonly onFocus: () => void;
+  /** Focus leaving the item while it stays on the page: it no longer holds focus, so its leaving the list later takes nobody's focus. */
+  readonly onBlur: () => void;
 }
 
 /** The part of a key event this reads. */
@@ -87,8 +91,22 @@ export function useRovingFocus(options: RovingFocusOptions): RovingFocus {
   const { keys, orientation = 'vertical', pageSize = 10 } = options;
   const [remembered, setRemembered] = useState<{ readonly key: string | null; readonly index: number }>({ key: null, index: 0 });
   const elements = useRef(new Map<string, HTMLElement>());
+  // the item holding focus now: set when focus lands on it, cleared when focus leaves it for
+  // somewhere else on the page. Removing a focused item may fire a blur (some browsers do, the
+  // standard does not), so a blur is read after it settles, and only an item still on the page
+  // counts as left by focus: a key still held here and gone from the list left WITH focus
+  const focused = useRef<string | null>(null);
   const at = stopIndex(keys, remembered.key, remembered.index);
   const active = at < 0 ? null : keys[at]!;
+
+  useEffect(() => {
+    const was = focused.current;
+    if (was === null || keys.includes(was)) return;
+    focused.current = null;
+    // the page's focus fell to nothing when the item left; anywhere else, it is not ours to move
+    const now = document.activeElement;
+    if (active !== null && (now === null || now === document.body)) elements.current.get(active)?.focus();
+  });
 
   const remember = useCallback((key: string, index: number): void => {
     setRemembered((was) => (was.key === key && was.index === index ? was : { key, index }));
@@ -118,8 +136,14 @@ export function useRovingFocus(options: RovingFocusOptions): RovingFocus {
       else elements.current.set(key, element);
     },
     onFocus: () => {
+      focused.current = key;
       const index = keys.indexOf(key);
       if (index >= 0) remember(key, index);
+    },
+    onBlur: () => {
+      queueMicrotask(() => {
+        if (focused.current === key && elements.current.get(key)?.isConnected === true) focused.current = null;
+      });
     },
   });
 

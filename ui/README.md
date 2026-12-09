@@ -705,7 +705,10 @@ A sortable header is a second list beside the rows: Up from the first row
 reaches it, Left and Right move along it, Enter or Space sorts, and Down goes
 back to the first row. The row or header cell that last held focus keeps the
 stop, so Tab passes the table in one press and comes back to the same row,
-even after a re-sort. Every row is still drawn. The table also takes the
+even after a re-sort. When the row holding focus leaves the data, focus moves
+to the row that takes the stop; focus outside the table is never taken. Every
+row is still drawn, and exactly one is the stop. Unique row ids stay the
+caller's duty: rows sharing an id are one stop, held by the first of them. The table also takes the
 charts' `hover` port: a row whose id is hovered wears the hover look (wholly
 or in part, by the same rule as a bar) and says so in its name, and pointing
 at or focusing a row says its id. An empty table says so plainly ("no rows to show")

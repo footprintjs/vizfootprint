@@ -173,8 +173,61 @@ describe('VizTable — focus is remembered', () => {
   it('when the remembered row leaves the data, the row now at its place takes the stop', () => {
     const { container, rerender } = render(<VizTable data={ROWS} columns={COLUMNS} sort={null} />);
     focusOn(row(container, 'd02'));
-    rerender(<VizTable data={ROWS.filter((r) => r['id'] !== 'd02')} columns={COLUMNS} sort={null} />);
+    act(() => rerender(<VizTable data={ROWS.filter((r) => r['id'] !== 'd02')} columns={COLUMNS} sort={null} />));
     expect(stops(container)).toEqual([row(container, 'd03')]);
+  });
+
+  it('the focused row leaves: focus goes to the row that takes the stop', () => {
+    const { container, rerender } = render(<VizTable data={ROWS} columns={COLUMNS} sort={null} />);
+    focusOn(row(container, 'd03'));
+    act(() => rerender(<VizTable data={ROWS.slice(0, 2)} columns={COLUMNS} sort={null} />));
+    expect(document.activeElement).toBe(row(container, 'd02'));
+    expect(stops(container)).toEqual([row(container, 'd02')]);
+  });
+
+  it('focus outside the table is not taken when the remembered row leaves', () => {
+    const { container, rerender, getByText } = render(
+      <>
+        <VizTable data={ROWS} columns={COLUMNS} sort={null} />
+        <button type="button">after</button>
+      </>,
+    );
+    focusOn(row(container, 'd03'));
+    focusOn(getByText('after'));
+    act(() =>
+      rerender(
+        <>
+          <VizTable data={ROWS.slice(0, 2)} columns={COLUMNS} sort={null} />
+          <button type="button">after</button>
+        </>,
+      ),
+    );
+    expect(document.activeElement).toBe(getByText('after'));
+    expect(stops(container)).toEqual([row(container, 'd02')]);
+  });
+});
+
+describe('VizTable — one stop whatever the rows', () => {
+  it('two rows with one id: the first holds the one stop, and focus on either keeps it there', () => {
+    const twins: TableRow[] = [
+      { id: 'a', price: 1 },
+      { id: 'a', price: 2 },
+      { id: 'b', price: 3 },
+    ];
+    // React warns of the shared key: unique ids stay the caller's duty
+    const warn = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { container } = render(<VizTable data={twins} columns={['price']} sort={null} />);
+    const [first, second, third] = [...container.querySelectorAll<HTMLElement>('tbody tr')];
+    expect(stops(container)).toEqual([first]);
+    focusOn(third!);
+    expect(stops(container)).toEqual([third]);
+    focusOn(second!);
+    expect(stops(container)).toEqual([first]);
+    press('ArrowDown');
+    expect(document.activeElement).toBe(third);
+    press('ArrowUp');
+    expect(document.activeElement).toBe(first);
+    warn.mockRestore();
   });
 });
 
