@@ -46,8 +46,8 @@ const keyOf = (x: XPart): string => ('at' in x ? `n${String(x.at)}` : 'date' in 
 function byX(a: XPart, b: XPart): number {
   if ('at' in a && 'at' in b) return a.at - b.at;
   if ('date' in a && 'date' in b) return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
-  const rank = (x: XPart): number => ('at' in x ? 0 : 'date' in x ? 1 : 2);
-  return rank(a) - rank(b);
+  // a run holds only numbers and dates (a band is never sorted): a number comes first
+  return 'at' in a ? -1 : 1;
 }
 
 /** The line's prepared marks: `LinePoint`s, one a row or one a bucket. */

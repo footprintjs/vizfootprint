@@ -60,6 +60,11 @@ describe('barMarks — a bar per category, counting the kept rows', () => {
     expect(out.undrawn).toEqual({ ...NONE, noValue: 1, outside: 1 });
   });
 
+  it('a category listed twice is one bar', () => {
+    const out = barMarks({ rows: ROWS, encodings: { category: 'kind' }, categories: ['dog', 'dog'] });
+    expect(out.marks.map((m) => [m.category, m.count])).toEqual([['dog', 2]]);
+  });
+
   it('a filter that reaches the view keeps rows out; the view’s own clause does not', () => {
     const selection = selectionForView([
       { viewId: 'other', field: 'w', kind: 'interval', value: [1, 3] },
@@ -144,6 +149,17 @@ describe('lineMarks — points on a run or a band', () => {
   it('summed dates order by their text; numbers come before dates', () => {
     const rows = [{ id: 'a', t: '2026-02-01', v: 1 }, { id: 'b', t: '2026-01-01', v: 2 }, { id: 'c', t: 5, v: 1 }, { id: 'd', t: '2026-02-01', v: 1 }];
     expect(lineMarks({ rows, encodings: { x: 't', y: 'v' }, combine: 'sum' }).marks.map((m) => ('at' in m ? m.at : 'date' in m ? m.date : m.category))).toEqual([5, '2026-01-01', '2026-02-01']);
+  });
+
+  it('summed dates in two series: each date once per series, in date order either way round', () => {
+    const rows = [
+      { id: 'a', t: '2026-03-01', v: 1, s: 'x' }, { id: 'b', t: '2026-01-01', v: 2, s: 'y' }, { id: 'c', t: 4, v: 1, s: 'x' },
+      { id: 'd', t: '2026-03-01', v: 1, s: 'y' }, { id: 'e', t: '2026-02-01', v: 1, s: 'x' }, { id: 'f', t: 2, v: 1, s: 'y' },
+    ];
+    const at = (out: ReturnType<typeof lineMarks>): unknown[] => out.marks.map((m) => ('at' in m ? m.at : 'date' in m ? m.date : m.category));
+    const want = [2, 4, '2026-01-01', '2026-02-01', '2026-03-01', '2026-03-01'];
+    expect(at(lineMarks({ rows, encodings: { x: 't', y: 'v', color: 's' }, combine: 'sum' }))).toEqual(want);
+    expect(at(lineMarks({ rows: [...rows].reverse(), encodings: { x: 't', y: 'v', color: 's' }, combine: 'sum' }))).toEqual(want);
   });
 
   it('a band keeps every cell in its slot, in the order the rows bring them; series split the sums', () => {
