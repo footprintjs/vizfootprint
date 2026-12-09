@@ -2058,8 +2058,9 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
     },
 
     async navigate(viewId, viewState) {
-      // RP-1: the view state is serialized into the intent — INERT, human-readable,
-      // never parsed back. The verb itself is the record; navigate never filters.
+      // RP-1: the view state is also said in the intent, human-readable and never parsed back. With a
+      // state the record is the view's WINDOW (one layout note, `./viewWindow.ts`); without one nothing
+      // lands. Either way navigate never filters.
       const described = viewState
         ? ' ' +
           Object.entries(viewState)

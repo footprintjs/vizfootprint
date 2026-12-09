@@ -279,6 +279,19 @@ bound.view.navigate({ x: [0, 100] });
 //   detail: 'view "bar" declares canPanZoom: false — the navigate request was not recorded' } }
 ```
 
+`canPanZoom` names WHICH channels, because a window on a channel the chart
+cannot draw would otherwise be served as shown while the chart showed the whole
+range: `true` is x and y, `{ x: true }` is x only (the line), `false` is none
+(`panZoom.ts` · `panZoomChannels`, the one reader). A state naming a channel the
+renderer does not declare is refused the same way:
+
+```ts
+const line = bindRenderer(lineRenderer(), el, { viewId: 'trend', callbacks });
+line.view.navigate({ x: [0, 1], y: [2, 3] });
+// { ok: false, gap: { code: 'navigate-unsupported', op: 'navigate',
+//   detail: 'view "trend" can draw a window on x only — a window on y was not recorded' } }
+```
+
 The other flags need no guard, and adding one would be theatre. `canBrush` and
 `canPointSelect` describe gestures the *user* makes, and those ride `emit`,
 which the session records whether or not a flag was set. `canHighlight` and
@@ -1676,6 +1689,7 @@ The reference and label leave pointer and keyboard controls available.
 | [rowData.ts](rowData.ts) | What a renderer derives from its rows, kept for as long as the rows READ the same (`perRows`): on every update the cells the marks are drawn from are read again and compared with the last reading (one pass, nothing built), and the data is derived again only when a row, a cell or the order differs. So an update that changes only the hover or the selection hands the chart the same data and its marks are not built again, and rows a host changed where they stand (a push, a cell edit, a sort of the same array) are drawn as they now are. One reading is kept a mark. The point and line renderers use it. |
 | [layers/](layers/README.md) | The layer port: each mark kind of a frame as an adapter (`LayerAdapter`), the library's five on it (`defaultLayerAdapters`), the one React bridge, and the laws the frame enforces on every adapter. A frame draws with `layeredRenderer({ adapters })`, and draws a view's declared notes (`RenderState.notes`, protocol 2.1) above its layers ([layers/notes/](layers/notes/README.md)). |
 | [locate.ts](locate.ts) | The locate port: what a host may ask a drawn chart (a value, a range, a box, a mark: a row, a category, a bin or a cell), the place it answers in viewport CSS pixels, and the closed set of reasons for no place. `locatePort()` makes one; a chart attaches to it (`locate={port}`), and a renderer or layer adapter may attach to it too. No first-party renderer passes one on yet. See the [charts' side](../charts/locate/README.md). |
+| [panZoom.ts](panZoom.ts), [windowProps.ts](windowProps.ts) | Which channels a renderer can draw a window on (`canPanZoom`, read by `bindRenderer`'s navigate guard and the conformance kit), and what a plain view hands its chart for its window (`RenderState.window`, `windowNote`, the reset through `callbacks.navigate`). |
 | [selection.ts](selection.ts), [yTarget.ts](yTarget.ts) | How selections reach a view, and when a declared y target can be drawn. |
 | [image/imageRenderer.ts](image/imageRenderer.ts) | The picture panel: one declared resource drawn as an image, with its required text alternative and credit line. See the [picture panel guide](image/README.md). |
 | [arrangement/guard.ts](arrangement/guard.ts), [arrangement/tableSort.ts](arrangement/tableSort.ts) | Checking renderer support for a recorded arrangement and communicating the table sort it can apply. See the [arrangement guide](arrangement/README.md). |

@@ -74,8 +74,26 @@ describe('VizScatter draws a window, clipped, never filtered', () => {
           expect(cy >= plot.top - 1e-9 && cy <= plot.bottom + 1e-9, `seed ${seed} ${d.id}`).toBe(d.y >= lo && d.y <= hi);
         }
       }
+      // the chart says so exactly when no point falls inside the window (an oracle over the data, not the chart)
+      const inside = data.some((d) => (window.x === undefined || (d.x >= window.x[0] && d.x <= window.x[1])) && (window.y === undefined || (d.y >= window.y[0] && d.y <= window.y[1])));
+      expect(container.querySelector('.vzf-window-words')!.textContent!.includes('no mark falls inside this window'), `seed ${seed}`).toBe(!inside);
       unmount();
     }
+  });
+
+  it.each([
+    ['fully outside the data', { x: [1000, 2000] as [number, number] }, 'showing x 1000 – 2000; nothing is filtered; no mark falls inside this window'],
+    ['wider than the data', { x: [-1000, 1000] as [number, number], y: [-50, 50] as [number, number] }, 'showing x -1000 – 1000 and y -50 – 50; nothing is filtered'],
+    ['two bounds one axis format would print alike', { x: [10.0001, 10.0002] as [number, number] }, 'showing x 10.0001 – 10.0002; nothing is filtered; no mark falls inside this window'],
+  ])('a window %s is said as it is, never as a zoom', (_name, window, words) => {
+    const { container } = render(<VizScatter data={DATA} xField="x" yField="y" window={window} />);
+    expect(container.querySelectorAll('circle.vzf-dot')).toHaveLength(DATA.length);
+    expect(container.querySelector('.vzf-window-words')!.textContent).toBe(words);
+  });
+
+  it('says the view’s note beside the window', () => {
+    const { container } = render(<VizScatter data={DATA} xField="x" yField="y" window={{ x: [20, 80] }} windowNote={'the y window was set on "w"; y shows "y" now, so it is not applied'} />);
+    expect(container.querySelector('.vzf-window-words')!.textContent).toBe('showing x 20 – 80; nothing is filtered; the y window was set on "w"; y shows "y" now, so it is not applied');
   });
 
   const DATA: ScatterDatum[] = [
@@ -95,9 +113,9 @@ describe('VizScatter draws a window, clipped, never filtered', () => {
   it('says the window in its own words and in its name, with a reset that records the whole range', () => {
     const onWindow = vi.fn();
     const { container } = render(<VizScatter data={DATA} xField="x" yField="y" window={{ x: [20, 80] }} onWindow={onWindow} />);
-    expect(container.querySelector('.vzf-window-words')!.textContent).toBe('zoomed in: showing x 20 – 80; nothing is filtered');
-    expect(container.querySelector('svg.vzf-scatter')!.getAttribute('aria-label')).toContain(' — zoomed in: showing x 20 – 80; nothing is filtered');
-    fireEvent.click(screen.getByRole('button', { name: 'Reset the zoom: show the whole range' }));
+    expect(container.querySelector('.vzf-window-words')!.textContent).toBe('showing x 20 – 80; nothing is filtered');
+    expect(container.querySelector('svg.vzf-scatter')!.getAttribute('aria-label')).toContain(' — showing x 20 – 80; nothing is filtered');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset the window: show the whole range' }));
     expect(onWindow).toHaveBeenCalledWith({});
   });
 
@@ -133,14 +151,24 @@ describe('VizLine draws a window on its x', () => {
     expect(clip.querySelectorAll('circle.vzf-line-dot')).toHaveLength(4);
     const ticks = [...container.querySelectorAll('text.vzf-tick')].map((t) => t.textContent).filter((t) => t!.startsWith('2026-'));
     expect(ticks).toEqual(['2026-04-10', '2026-04-20']);
-    expect(container.querySelector('.vzf-window-words')!.textContent).toBe('zoomed in: showing x 2026-04-05 – 2026-04-25; nothing is filtered');
+    expect(container.querySelector('.vzf-window-words')!.textContent).toBe('showing x 2026-04-05 – 2026-04-25; nothing is filtered');
   });
 
   it('on a run of numbers: the numbers as they are', () => {
     const run = [{ at: 1, value: 3 }, { at: 5, value: 4 }, { at: 9, value: 2 }];
     const { container } = render(<VizLine data={run} width={520} height={340} window={{ x: [2, 8] }} />);
     expect(container.querySelectorAll('svg.vzf-window-clip circle.vzf-line-dot')).toHaveLength(3);
-    expect(container.querySelector('.vzf-window-words')!.textContent).toBe('zoomed in: showing x 2 – 8; nothing is filtered');
+    expect(container.querySelector('.vzf-window-words')!.textContent).toBe('showing x 2 – 8; nothing is filtered');
+  });
+
+  it.each([
+    ['fully outside the data', { x: ['2030-01-01', '2030-02-01'] as [string, string] }, 'showing x 2030-01-01 – 2030-02-01; nothing is filtered; no mark falls inside this window'],
+    ['wider than the data', { x: ['2020-01-01', '2030-01-01'] as [string, string] }, 'showing x 2020-01-01 – 2030-01-01; nothing is filtered'],
+    ['inside one day: the time is kept', { x: ['2026-04-10T06:00', '2026-04-10T18:00'] as [string, string] }, 'showing x 2026-04-10T06:00 – 2026-04-10T18:00; nothing is filtered; no mark falls inside this window'],
+  ])('a window %s is said as it was given', (_name, window, words) => {
+    const { container } = render(<VizLine data={DATA} width={520} height={340} window={window} />);
+    expect(container.querySelectorAll('circle.vzf-line-dot')).toHaveLength(4);
+    expect(container.querySelector('.vzf-window-words')!.textContent).toBe(words);
   });
 
   it('a window on y is said and not drawn: the value axis keeps its span', () => {
@@ -165,18 +193,20 @@ describe('the renderers hand RenderState.window to the chart, and the reset to n
   ];
 
   it.each([
-    ['scatter', scatterRenderer(), { x: 'price', y: 'weight' }, { x: [20, 80] as [number, number] }],
-    ['line', lineRenderer(), { x: 'date', y: 'weight' }, { x: ['2026-04-05', '2026-04-15'] as [string, string] }],
-  ])('%s', (_name, renderer, encodings, window) => {
+    ['scatter', scatterRenderer(), { x: 'price', y: 'weight' }, { x: [20, 80] as [number, number] }, true],
+    ['line', lineRenderer(), { x: 'date', y: 'weight' }, { x: ['2026-04-05', '2026-04-15'] as [string, string] }, { x: true }],
+  ])('%s', (_name, renderer, encodings, window, panZoom) => {
     const root = document.createElement('div');
     document.body.appendChild(root);
     const navigate = vi.fn();
     const callbacks: RendererCallbacks = { emit: vi.fn(), hover: vi.fn(), reencodeRequest: vi.fn(), navigate };
     const mounted = renderer.mount(root, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'v', callbacks });
-    expect(mounted.hello.capabilities.canPanZoom).toBe(true);
-    mounted.update({ rows: ROWS, encodings, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 520, height: 340 }, window });
+    expect(mounted.hello.capabilities.canPanZoom).toEqual(panZoom);
+    const windowNote = 'the y window was set on "price"; y shows "weight" now, so it is not applied';
+    mounted.update({ rows: ROWS, encodings, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 520, height: 340 }, window, windowNote });
     expect(root.querySelector('svg.vzf-window-clip')).not.toBeNull();
-    fireEvent.click(root.querySelector('[aria-label="Reset the zoom: show the whole range"]')!);
+    expect(root.querySelector('.vzf-window-words')!.textContent).toContain(`; ${windowNote}`);
+    fireEvent.click(root.querySelector('[aria-label="Reset the window: show the whole range"]')!);
     expect(navigate).toHaveBeenCalledWith({});
     mounted.unmount();
   });

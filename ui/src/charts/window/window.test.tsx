@@ -8,13 +8,12 @@
  * | `windowSpan`     | numbers on a number axis, dates on a date axis             | the span, dates as epochs                      |
  * | `windowSpan`     | absent, the other kind, high end first, log low end <= 0   | `undefined`: the whole range is drawn          |
  * | `isWindowed`     | a window on a channel the chart draws, or not              | true / false                                   |
- * | `windowNoteWords`| drawn, undrawn, both, neither                              | the sentence; `''` for neither                 |
- * | `WindowNote`     | nothing to say / words without a reset / with a reset      | nothing / words only / words and a button      |
+ * | `WindowNote`     | nothing to say / words without a reset / with a reset / a note only | nothing / the core's words only / words and a button / the note, no reset |
  * | `WindowClip`     | off / on                                                   | the children as they are / a nested svg box    |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { WindowClip, WindowNote, isWindowed, windowNoteWords, windowSpan } from './index.js';
+import { WindowClip, WindowNote, isWindowed, windowSpan } from './index.js';
 
 afterEach(cleanup);
 
@@ -43,16 +42,6 @@ describe('isWindowed', () => {
   });
 });
 
-describe('windowNoteWords', () => {
-  it('says what is shown, what could not be drawn, both, or nothing', () => {
-    expect(windowNoteWords([{ channel: 'x', from: '60', to: '80' }])).toBe('zoomed in: showing x 60 – 80; nothing is filtered');
-    expect(windowNoteWords([{ channel: 'x', from: '1', to: '2' }, { channel: 'y', from: '3', to: '4' }])).toBe('zoomed in: showing x 1 – 2 and y 3 – 4; nothing is filtered');
-    expect(windowNoteWords([], ['y'])).toBe('a window on y could not be drawn, so the whole range is shown');
-    expect(windowNoteWords([{ channel: 'x', from: '1', to: '2' }], ['y'])).toBe('zoomed in: showing x 1 – 2; nothing is filtered; a window on y could not be drawn, so the whole range is shown');
-    expect(windowNoteWords([])).toBe('');
-  });
-});
-
 describe('WindowNote', () => {
   const inSvg = (node: JSX.Element) => render(<svg>{node}</svg>).container;
 
@@ -61,15 +50,21 @@ describe('WindowNote', () => {
   });
 
   it('says the words without a reset when the chart cannot record one', () => {
-    const c = inSvg(<WindowNote shown={[{ channel: 'x', from: '1', to: '2' }]} right={300} top={10} />);
-    expect(c.querySelector('.vzf-window-words')!.textContent).toBe('zoomed in: showing x 1 – 2; nothing is filtered');
+    const c = inSvg(<WindowNote shown={[{ channel: 'x', lo: 1, hi: 2 }]} right={300} top={10} />);
+    expect(c.querySelector('.vzf-window-words')!.textContent).toBe('showing x 1 – 2; nothing is filtered');
+    expect(c.querySelector('[role="button"]')).toBeNull();
+  });
+
+  it('says the view’s note with no reset while no window is drawn', () => {
+    const c = inSvg(<WindowNote shown={[]} note={'the x window was set on "price"; x shows "rating" now, so it is not applied'} right={300} top={10} onReset={() => {}} />);
+    expect(c.querySelector('.vzf-window-words')!.textContent).toBe('the x window was set on "price"; x shows "rating" now, so it is not applied');
     expect(c.querySelector('[role="button"]')).toBeNull();
   });
 
   it('draws a reset the brush leaves alone, pressed by a click, Enter or Space', () => {
     const onReset = vi.fn();
-    const c = inSvg(<WindowNote shown={[{ channel: 'x', from: '1', to: '2' }]} right={300} top={10} onReset={onReset} />);
-    const reset = screen.getByRole('button', { name: 'Reset the zoom: show the whole range' });
+    const c = inSvg(<WindowNote shown={[{ channel: 'x', lo: 1, hi: 2 }]} right={300} top={10} onReset={onReset} />);
+    const reset = screen.getByRole('button', { name: 'Reset the window: show the whole range' });
     expect(reset.classList.contains('vzf-axis-group')).toBe(true);
     expect(c.querySelector('.vzf-window-words')!.getAttribute('x')).toBe(String(300 - 44 - 8));
     fireEvent.click(reset);

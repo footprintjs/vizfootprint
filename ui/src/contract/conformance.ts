@@ -60,10 +60,11 @@
  *                             still cannot see is a kind NO state ever
  *                             delivers: one run is one state, so that takes a
  *                             second run over the other one
- *  12. navigate             — a canPanZoom renderer's navigate is recorded as
- *                             ONE window commit (the view's layout note) and
- *                             is NON-FILTERING; a non-capable one lands the typed
- *                             `navigate-unsupported` gap and records nothing
+ *  12. navigate             — a renderer whose `canPanZoom` names every channel
+ *                             the plan's state names records it as ONE window
+ *                             commit (the view's layout note), NON-FILTERING;
+ *                             otherwise (`false`, or a channel it does not name)
+ *                             the typed `navigate-unsupported` gap, nothing recorded
  *  13. bring-into-view      — protocol 1.11: a renderer DECLARING
  *                             `canBringIntoView` is asked to frame the plan's
  *                             rows, asked AGAIN for the same rows, asked with
@@ -94,6 +95,7 @@
  */
 
 import { layerAddress } from 'vizfootprint/def';
+import { panZoomChannels, undeclaredChannels } from './panZoom.js';
 import { bindRenderer, type BoundRenderer } from './bind.js';
 import { selectionForView, selfSelectedNeighbourhood } from './selection.js';
 import {
@@ -702,7 +704,8 @@ export async function runConformance(plan: ConformancePlan): Promise<Conformance
       name: 'navigate',
       async run() {
         const navState = plan.navigateState ?? { x: [0, 1] };
-        if (bound!.capabilities.canPanZoom) {
+        // a renderer that can draw a window on every channel the state names records it; one that cannot is refused at bind
+        if (panZoomChannels(bound!.capabilities.canPanZoom).length > 0 && undeclaredChannels(bound!.capabilities.canPanZoom, navState).length === 0) {
           const selectionsBefore = JSON.stringify(view.getState().selections);
           const commitsBeforeNav = view.getState().commits.length;
           const sessionGapsBefore = view.getState().gaps.length;
@@ -732,8 +735,8 @@ export async function runConformance(plan: ConformancePlan): Promise<Conformance
         ].join(' · ');
         return check(
           descriptor === 'refused · typed-gap-filed · nothing-recorded',
-          'a host-driven navigate on this non-capable view landed the typed navigate-unsupported gap and recorded nothing',
-          `navigate on a canPanZoom:false view misbehaved: ${descriptor}`,
+          'a host-driven navigate naming a channel this renderer cannot draw a window on landed the typed navigate-unsupported gap and recorded nothing',
+          `navigate on a view that cannot draw this window misbehaved: ${descriptor}`,
         );
       },
     },

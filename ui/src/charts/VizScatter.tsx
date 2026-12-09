@@ -71,7 +71,7 @@ import { clickEmission } from '../primitives/pointSelect.js';
 import { slotName, slotPress } from '../primitives/slotValues.js';
 import { announce } from '../primitives/announce.js';
 import type { LocatePort } from '../contract/locate.js';
-import { WindowClip, WindowNote, windowNoteWords, windowSpan, type ChartWindow, type ShownWindow } from './window/index.js';
+import { WindowClip, WindowNote, windowShownWords, windowSpan, type ChartWindow, type ShownChannel, type WindowShown } from './window/index.js';
 
 export interface ScatterDatum extends HoverRows {
   readonly id: string;
@@ -224,11 +224,15 @@ export interface VizScatterProps {
    */
   readonly draw?: MarkDrawOptions;
   /**
-   * THE WINDOW: the range of x and / or y to show (`ViewInfo.window`, `./window`). Marks outside it are
-   * clipped at the plot's edge, never dropped: `data` stays whole. While one is drawn the chart says so
-   * on screen, with a reset control when `onWindow` is given. Absent = the whole range, byte-identical.
+   * THE WINDOW: the range of x and / or y to show (`ViewInfo.window`, `./window`), on a number axis — a
+   * scatter places numbers only, so a window of dates is said as not drawn. Marks outside it are clipped
+   * at the plot's edge, never dropped: `data` stays whole. While one is drawn the chart says what it
+   * shows (and when no mark falls inside), with a reset control when `onWindow` is given. Absent = the
+   * whole range, byte-identical.
    */
   readonly window?: ChartWindow;
+  /** Why a recorded window is not applied (`ViewInfo.windowNote`): said on screen beside the window's words. */
+  readonly windowNote?: string;
   /** Record a window: the whole window the chart should show next (`{}` = the whole range). The host lands it (`navigate`). */
   readonly onWindow?: (window: ChartWindow) => void;
 }
@@ -628,13 +632,20 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     } } : {}),
   }));
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
-  // WHAT A ZOOMED CHART SAYS (`./window`): the windows drawn, in each axis's own number format, and the ones it could not draw
-  const shownWindows: ShownWindow[] = [
-    ...(windowX === undefined ? [] : [{ channel: 'x' as const, from: xFormat(windowX[0]), to: xFormat(windowX[1]) }]),
-    ...(windowY === undefined ? [] : [{ channel: 'y' as const, from: yFormat(windowY[0]), to: yFormat(windowY[1]) }]),
+  // WHAT A CHART WITH A WINDOW SAYS (`./window`, the core's words): the windows drawn, the ones it could not draw,
+  // whether any mark falls inside, and the view's note
+  const shownWindows: ShownChannel[] = [
+    ...(windowX === undefined ? [] : [{ channel: 'x' as const, lo: windowX[0], hi: windowX[1] }]),
+    ...(windowY === undefined ? [] : [{ channel: 'y' as const, lo: windowY[0], hi: windowY[1] }]),
   ];
-  const undrawnWindows = (['x', 'y'] as const).filter((c) => props.window?.[c] !== undefined && (c === 'x' ? windowX : windowY) === undefined);
-  const windowWords = windowNoteWords(shownWindows, undrawnWindows);
+  const inWindow = (v: number, span: readonly [number, number] | undefined) => span === undefined || (v >= span[0] && v <= span[1]);
+  const windowAt: WindowShown = {
+    shown: shownWindows,
+    undrawn: (['x', 'y'] as const).filter((c) => props.window?.[c] !== undefined && (c === 'x' ? windowX : windowY) === undefined),
+    empty: shownWindows.length > 0 && !drawable.some((d) => inWindow(d.x, windowX) && inWindow(d.y, windowY)),
+    ...(props.windowNote === undefined ? {} : { note: props.windowNote }),
+  };
+  const windowWords = windowShownWords(windowAt);
   const onWindow = props.onWindow;
 
   return (
@@ -704,7 +715,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         {/* how far the draw has come, for as long as it draws: on the notes' first line, at the plot's other edge */}
         <DrawingNote draw={draw} x={width - sided.r} y={sided.t - 6} />
         {target.mark}
-        <WindowNote shown={shownWindows} undrawn={undrawnWindows} right={width - pad.r} top={pad.t} {...(onWindow === undefined ? {} : { onReset: () => onWindow({}) })} />
+        <WindowNote {...windowAt} right={width - pad.r} top={pad.t} {...(onWindow === undefined ? {} : { onReset: () => onWindow({}) })} />
         {report}
       </svg>
       <EncodingPicker

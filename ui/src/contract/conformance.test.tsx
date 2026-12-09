@@ -139,11 +139,13 @@ async function buildFixture(): Promise<{ view: SessionView }> {
 }
 
 /**
- * The window the line runs navigate to. The fixture's `date` is a column of ISO strings, which the session
- * types `string` (a category axis, no window — the def would declare it `type: 'date'`), so the line's
- * window is asked on its y, `price`: a line is not read from zero, so its y may zoom.
+ * The window the dated line runs navigate to. A line declares `canPanZoom: { x: true }` (its value axis
+ * keeps its span), and the fixture's `date` is a column of ISO strings the session types `string` (no
+ * window there), so these runs ask y — and the kit's refusal arm pins that a renderer is never asked to
+ * record a window it cannot draw: `navigate-unsupported` at bind, nothing recorded.
  */
 const LINE_WINDOW = { y: [60, 200] } as const;
+
 
 function mountEl(): HTMLElement {
   const el = document.createElement('div');
@@ -471,7 +473,7 @@ describe('conformance — all eight first-party charts pass (the reference claim
     expect(range[1]).toBeCloseTo(3.2044, 3);
     // …AND THE SESSION ACCEPTED IT: the landed clause is this interval, on this field, as an interval
     // commit — not a gap. Asserting the ACCEPTED CLAUSE, never merely that something was emitted.
-    // the gesture's commit is the view's last: the run's navigate lands after it, on `layout:window:line`
+    // the gesture's commit is the view's last (a window commit would land on `layout:window:line`, never on `line`)
     const landed = view.getState().commits.filter((c) => c.viewId === 'line').at(-1)!;
     expect([landed.viewId, landed.kind, landed.field]).toEqual(['line', 'interval', 'rating']);
     expect(landed.value).toEqual(range);
@@ -480,7 +482,8 @@ describe('conformance — all eight first-party charts pass (the reference claim
     // quantity costs a reader their gesture and nothing anywhere says so (see the FINDING in the
     // report, and `declared-delivered`'s own arm below, which is where that fence now lives)
     expect(view.getState().gaps.map((g) => g.code)).toEqual([]);
-    expect(report.gaps.map((g) => g.code)).toEqual(['bring-into-view-unsupported']); // the one honest CONTRACT gap: a line pans and zooms, and declares no framing
+    // the honest CONTRACT gaps: a line draws no window on y (LINE_WINDOW), and declares no framing
+    expect(report.gaps.map((g) => g.code)).toEqual(['navigate-unsupported', 'bring-into-view-unsupported']);
     expect(report.steps.find((s) => s.step === 'declared-delivered')!.detail).toBe('every declared kind this state can deliver was delivered: interval (of interval+match+point, this state delivers interval)');
   });
 
@@ -512,7 +515,7 @@ describe('conformance — all eight first-party charts pass (the reference claim
       { rawValue: { values: [2, 3] }, encoding: { kind: 'match', field: 'rating' } },
     ]);
     // …AND THE SESSION ACCEPTED IT: the landed clause is this match, on this field, with no gap filed
-    // the gesture's commit is the view's last: the run's navigate lands after it, on `layout:window:line`
+    // the gesture's commit is the view's last (a window commit would land on `layout:window:line`, never on `line`)
     const landed = view.getState().commits.filter((c) => c.viewId === 'line').at(-1)!;
     expect([landed.viewId, landed.kind, landed.field]).toEqual(['line', 'match', 'rating']);
     expect(landed.value).toEqual({ values: [2, 3] });
@@ -522,7 +525,7 @@ describe('conformance — all eight first-party charts pass (the reference claim
     const kept = ROWS.filter(keepPredicate(selectionForView(view.getState().selections, 'other')));
     expect(kept.map((r) => r['rating'])).toEqual(ROWS.filter((r) => r['rating'] === 2 || r['rating'] === 3).map((r) => r['rating']));
     expect(kept).toHaveLength(5);
-    expect(report.gaps.map((g) => g.code)).toEqual(['bring-into-view-unsupported']); // a line pans and zooms; the one contract gap left is the framing ask
+    expect(report.gaps.map((g) => g.code)).toEqual(['navigate-unsupported', 'bring-into-view-unsupported']); // a line draws no y window, and declares no framing
   });
 
   it('VizBar (point select on the category)', async () => {

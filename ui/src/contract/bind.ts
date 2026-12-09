@@ -11,8 +11,10 @@
  *
  * A successful bind returns a {@link BoundRenderer}: `update`/`unmount` pass
  * through, and `navigate` adds the host-driving guard — asking a
- * `canPanZoom: false` view to navigate files a typed `navigate-unsupported`
- * gap instead of silently no-oping (and never reaches the recording rail).
+ * `canPanZoom: false` view to navigate — or a view to navigate on a channel
+ * its `canPanZoom` does not name (`./panZoom.ts`) — files a typed
+ * `navigate-unsupported` gap instead of silently no-oping (and never reaches
+ * the recording rail).
  * Every gap is BOTH returned to the caller and offered to `onGap` (so an app
  * can surface contract gaps beside the session's own in `<GapsPanel>`).
  *
@@ -34,6 +36,7 @@
  * resource records nothing and hides nothing.
  */
 
+import { panZoomChannels, undeclaredChannels } from './panZoom.js';
 import { arrangementGuard } from './arrangement/guard.js';
 import { layerAddress } from 'vizfootprint/def';
 import {
@@ -223,13 +226,27 @@ export function bindRenderer(renderer: Renderer, el: Element, options: BindOptio
       },
       arrange: (change) => arrangements.request(options.viewId, options.callbacks, change),
       navigate(viewState) {
-        if (!capabilities.canPanZoom) {
+        const declared = panZoomChannels(capabilities.canPanZoom);
+        if (declared.length === 0) {
           return {
             ok: false,
             gap: file({
               code: 'navigate-unsupported',
               op: 'navigate',
               detail: `view "${options.viewId}" declares canPanZoom: false — the navigate request was not recorded`,
+              target: options.viewId,
+            }),
+          };
+        }
+        // a window on a channel this renderer cannot draw would be served as shown while the chart showed the whole range
+        const undeclared = undeclaredChannels(capabilities.canPanZoom, viewState);
+        if (undeclared.length > 0) {
+          return {
+            ok: false,
+            gap: file({
+              code: 'navigate-unsupported',
+              op: 'navigate',
+              detail: `view "${options.viewId}" can draw a window on ${declared.join(' and ')} only — a window on ${undeclared.join(' and ')} was not recorded`,
               target: options.viewId,
             }),
           };

@@ -140,6 +140,9 @@ describe('W4 — refused at the door, in a sentence, with nothing landed', () =>
   it('a histogram’s bin axis may take a window: it is a position, not its extent', async () => {
     const res = await windowSession().dispatch({ verb: 'navigate', viewId: 'hist', window: { x: [60, 80] }, cause });
     expect(res.ok).toBe(true);
+    // the whole window a host sends, null where it shows none: the count axis's reset is a reset of nothing
+    const whole = await windowSession().dispatch({ verb: 'navigate', viewId: 'hist', window: { x: [60, 80], y: null }, cause });
+    expect(whole.ok).toBe(true);
   });
 
   it('a layer address and a layered view are refused', async () => {

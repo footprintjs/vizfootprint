@@ -62,12 +62,12 @@ Three things the measurement leaves out on purpose, so that they are not mistake
 
 | | yes | no | not applicable |
 |---|---|---|---|
-| recorded | 49 | 14 | 2 |
-| reaches the agent | 60 | 3 | 2 |
+| recorded | 48 | 15 | 2 |
+| reaches the agent | 59 | 4 | 2 |
 | the agent can do it | 48 | 15 | 2 |
-| shows on screen | 47 | 15 | 3 |
+| shows on screen | 46 | 16 | 3 |
 
-Gaps by card: L2 0, L3 16, L4 0, new 31.
+Gaps by card: L2 0, L3 19, L4 0, new 31.
 
 | row | what a person does | recorded | reaches the agent | the agent can do it | shows on screen |
 |---|---|---|---|---|---|
@@ -80,7 +80,7 @@ Gaps by card: L2 0, L3 16, L4 0, new 31.
 | `clear` | Clear one chart's selection | yes | yes | yes | yes |
 | `clear-all` | Clear every selection | yes | yes | yes | yes |
 | `vertical-drag` | Drag down a scatter plot set to brush y | yes | yes | yes | yes |
-| `zoom-pan` | Zoom or pan, asked of the chart | yes | yes | yes | yes |
+| `zoom-pan` | Zoom or pan, asked of the chart | **no** (L3) | **no** (L3) | yes | **no** (L3) |
 | `zoom-pan-host` | Zoom or pan, asked of the store by a host with its own zoom control | yes | yes | yes | yes |
 | `legend-click` | Click a legend entry | **no** (L3) | **no** (L3) | **no** (L3) | **no** (L3) |
 | `table-sort` | Click a column header of the table chart | yes | yes | yes | yes |
@@ -204,15 +204,15 @@ Gaps by card: L2 0, L3 16, L4 0, new 31.
 
 **`zoom-pan`** Zoom or pan, asked of the chart
 
-- recorded: yes. 1 commit by user, with the reason; opt-in journal: navigate by user
-- reaches the agent: yes. acts page: navigate by user; recent acts: navigate by user; selection changes: none; since: views, layouts, currentView, time, paths moved
-- the agent can do it: yes. 1 call (viz.dispatch navigate) ends in the person's state; every entry it added names agent
-- shows on screen: yes. the same 4 parts change: chart sizes, commit log, time bar, branch map
+- recorded: **no**, gap L3. nothing in the log, the stores or the path events; opt-in journal: nothing
+- reaches the agent: **no**, gap L3. acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: [10,20]
+- the agent can do it: yes. the person's gesture does not leave [10,20], and 1 call (viz.dispatch navigate) does; every entry it added names agent
+- shows on screen: **no**, gap L3. no part the gesture changed says: 10 – 20 (changed: time bar); the chart has no zoom gesture: a wheel over it emits nothing and changes nothing
 
 **`zoom-pan-host`** Zoom or pan, asked of the store by a host with its own zoom control
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: navigate by user
-- reaches the agent: yes. acts page: navigate by user; recent acts: navigate by user; selection changes: none; since: views, layouts, currentView, time, paths moved
+- reaches the agent: yes. acts page: navigate by user; recent acts: navigate by user; selection changes: none; since: views, currentView, time, paths moved
 - the agent can do it: yes. 1 call (viz.dispatch navigate) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 4 parts change: chart sizes, commit log, time bar, branch map; chart sizes says what was done
 

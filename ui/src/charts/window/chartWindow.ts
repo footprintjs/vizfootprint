@@ -11,6 +11,13 @@
  */
 import type { ViewWindow } from 'vizfootprint/session';
 
+/**
+ * The words a chart says about its window are the core's (`vizfootprint/session`, the one owner of a
+ * window's words): handed on here, so a component reaches them through this folder's door, never a
+ * library door (`../../layers.test.ts`, rule 2; the `../../primitives/rangeInForce.ts` precedent).
+ */
+export { windowShownWords, type ShownChannel, type WindowShown } from 'vizfootprint/session';
+
 /** The window a chart is handed: the one name across the session and the charts. */
 export type ChartWindow = ViewWindow;
 

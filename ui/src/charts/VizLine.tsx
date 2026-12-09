@@ -161,7 +161,7 @@ import { axisTitleOf } from './axisTitle.js';
 import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { BrushBand } from '../primitives/brushAxis.js';
-import { WindowClip, WindowNote, windowNoteWords, windowSpan, type ChartWindow, type ShownWindow } from './window/index.js';
+import { WindowClip, WindowNote, windowShownWords, windowSpan, type ChartWindow, type WindowShown } from './window/index.js';
 import { inForceOn, finiteBound, positionTest, type InForce } from '../primitives/rangeInForce.js';
 import { valueOnScale, type BrushKeyOptions } from '../primitives/brushKeys.js';
 import { matchEmission, clickEmission } from '../primitives/pointSelect.js';
@@ -387,11 +387,13 @@ export interface VizLineProps extends LineDotOptions {
   /**
    * THE WINDOW: the range of x to show on a run of numbers or dates (`ViewInfo.window`, `./window`). The
    * lines and dots outside it are clipped at the plot's edge, never dropped, and the value axis keeps its
-   * span. While one is drawn the chart says so on screen, with a reset control when `onWindow` is given.
-   * A band has no window. Absent = the whole range, byte-identical. (`xDomain` above is older: it DROPS the
-   * points outside it.)
+   * span (a window on y is said as not drawn). While one is drawn the chart says what it shows (and when
+   * no point falls inside), with a reset control when `onWindow` is given. A band has no window. Absent =
+   * the whole range, byte-identical. (`xDomain` above is older: it DROPS the points outside it.)
    */
   readonly window?: ChartWindow;
+  /** Why a recorded window is not applied (`ViewInfo.windowNote`): said on screen beside the window's words. */
+  readonly windowNote?: string;
   /** Record a window: the whole window the chart should show next (`{}` = the whole range). The host lands it (`navigate`). */
   readonly onWindow?: (window: ChartWindow) => void;
 }
@@ -1222,13 +1224,16 @@ export function VizLine(props: VizLineProps): JSX.Element {
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   const target = drawYTarget(props.domain?.yTarget, y.domain, y, pad.l, width - pad.r, 4, yKind, frameFormat);
-  // WHAT A ZOOMED CHART SAYS (`./window`): the window drawn, in the axis's own words, or that it could not be drawn
-  // a drawn window on dates holds two date strings (`windowSpan` reads no other kind there)
-  const boundWords = (b: number | string): string => (kind === 'dates' ? formatDate(b as string) : String(b));
-  const shownWindows: ShownWindow[] = windowX === undefined || props.window?.x === undefined ? [] : [{ channel: 'x', from: boundWords(props.window.x[0]), to: boundWords(props.window.x[1]) }];
-  // a line draws no y window (its value axis keeps its span), so one recorded on y is said, never hidden
-  const undrawnWindows = (['x', 'y'] as const).filter((c) => props.window?.[c] !== undefined && (c === 'y' || windowX === undefined));
-  const windowWords = windowNoteWords(shownWindows, undrawnWindows);
+  // WHAT A CHART WITH A WINDOW SAYS (`./window`, the core's words): the window drawn as it was given (a date as
+  // written, time and all), or that it could not be drawn — a line draws no y window (its value axis keeps its
+  // span), so one recorded on y is said, never hidden — whether any point falls inside, and the view's note
+  const windowAt: WindowShown = {
+    shown: windowX === undefined || props.window?.x === undefined ? [] : [{ channel: 'x', lo: props.window.x[0], hi: props.window.x[1] }],
+    undrawn: (['x', 'y'] as const).filter((c) => props.window?.[c] !== undefined && (c === 'y' || windowX === undefined)),
+    empty: windowX !== undefined && tickPositions.length === 0,
+    ...(props.windowNote === undefined ? {} : { note: props.windowNote }),
+  };
+  const windowWords = windowShownWords(windowAt);
   const onWindow = props.onWindow;
 
   return (
@@ -1263,7 +1268,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         {zeroY !== undefined && 'at' in zeroY && <line className="vzf-zero" x1={pad.l} y1={zeroY.at} x2={width - pad.r} y2={zeroY.at} />}
         {/* each series, as far as the draw has come: its paths under its dots, the view's own outline and
             the hover laid on them (`./markLayers`) */}
-        <WindowClip on={shownWindows.length > 0} left={pad.l} top={top} right={width - pad.r} bottom={bottom}>
+        <WindowClip on={windowAt.shown.length > 0} left={pad.l} top={top} right={width - pad.r} bottom={bottom}>
         {seriesRuns.map((s, run) => {
           // the series' rows as it draws them, under the host's hover (`./hover`, the one rule)
           const line = lines[run]!;
@@ -1297,7 +1302,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         {/* how far the draw has come, for as long as it draws: on the notes' first line, at the plot's other edge */}
         <DrawingNote draw={draw} x={width - sided.r} y={sided.t - 6} />
         {target.mark}
-        <WindowNote shown={shownWindows} undrawn={undrawnWindows} right={width - pad.r} top={top} {...(onWindow === undefined ? {} : { onReset: () => onWindow({}) })} />
+        <WindowNote {...windowAt} right={width - pad.r} top={top} {...(onWindow === undefined ? {} : { onReset: () => onWindow({}) })} />
         {report}
       </svg>
       <EncodingPicker

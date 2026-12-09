@@ -96,6 +96,12 @@ describe('windowBoundWords — two bounds are never one number (d3-format precis
       const [from, to] = windowBoundWords(lo, hi);
       expect(from, `seed ${seed}: ${lo} – ${hi}`).not.toBe(to);
       expect(Number(from), `seed ${seed}: ${lo} – ${hi}`).toBeLessThan(Number(to));
+      // and each word is its bound, off by at most half the step (never a whole part rounded away)
+      const half = (hi - lo) / 2;
+      if (Number.isFinite(half)) {
+        expect(Math.abs(Number(from) - lo), `seed ${seed}: ${lo} -> ${from}`).toBeLessThanOrEqual(half);
+        expect(Math.abs(Number(to) - hi), `seed ${seed}: ${hi} -> ${to}`).toBeLessThanOrEqual(half);
+      }
     }
   });
   it.each([
@@ -105,8 +111,14 @@ describe('windowBoundWords — two bounds are never one number (d3-format precis
     [0.1 + 0.2, 0.4, '0.3', '0.4'],
     [-5e-9, 5e-9, '-5e-9', '5e-9'],
     [123456.7, 123456.8, '123456.7', '123456.8'],
-    [-1.5e308, 1.5e308, '-2e+308', '2e+308'],
-    [-Number.MAX_VALUE, Number.MAX_VALUE, '-2e+308', '2e+308'],
+    [8, 12, '8', '12'],
+    [8.3, 12.7, '8.3', '12.7'],
+    [3, 4.5, '3', '4.5'],
+    [1 / 3, 2 / 3, '0.333333', '0.666667'],
+    [0.123456789, 9.87654321, '0.123457', '9.87654'],
+    [0, 99, '0', '99'],
+    [-1.5e308, 1.5e308, '-1.5e+308', '1.5e+308'],
+    [-Number.MAX_VALUE, Number.MAX_VALUE, '-1.7976931348623157e+308', '1.7976931348623157e+308'],
   ])('%s – %s reads %s – %s', (lo, hi, from, to) => {
     expect(windowBoundWords(lo, hi)).toEqual([from, to]);
   });

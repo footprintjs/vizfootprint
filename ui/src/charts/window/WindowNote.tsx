@@ -1,29 +1,26 @@
 /**
- * WHAT A ZOOMED CHART SAYS ON SCREEN: that it shows a window, which one, and a
- * visible "reset" control. A person must always be able to tell a zoomed chart
- * from a whole one, and to get back to the whole one.
+ * WHAT A CHART WITH A WINDOW SAYS ON SCREEN: the range it shows, that nothing
+ * is filtered, when no mark falls inside, what it could not draw, and the
+ * view's `windowNote` — and a visible "reset" control. A person must always be
+ * able to tell a windowed chart from a whole one, and to get back to the whole
+ * one.
+ *
+ * The words are the core's (`vizfootprint/session` · `windowShownWords`, the
+ * one owner of a window's words): never "zoomed in", because a window wider
+ * than the data is not a zoom; two bounds are never said as one number; a date
+ * is said as written, time and all.
  *
  * Drawn at the plot's top right, inside the plot, over the marks (with a halo in
  * the surface colour so it reads over them). The reset control is a button in
  * the chart's own markup (`role="button"`, Enter or Space or a click), shown
- * only where the chart can record the reset (`onReset`). It carries the class
- * the brush already leaves alone (`.vzf-axis-group`), so pressing it never
- * starts a drag or clears a selection.
+ * only while a window is drawn and the chart can record the reset (`onReset`).
+ * It carries the class the brush already leaves alone (`.vzf-axis-group`), so
+ * pressing it never starts a drag or clears a selection.
  */
+import { windowShownWords, type WindowShown } from './chartWindow.js';
 import { keyActivates } from '../../primitives/pointSelect.js';
 
-/** One channel's window as the chart draws it, in the axis's own words. */
-export interface ShownWindow {
-  readonly channel: 'x' | 'y';
-  readonly from: string;
-  readonly to: string;
-}
-
-export interface WindowNoteProps {
-  /** The windows drawn, x first. */
-  readonly shown: readonly ShownWindow[];
-  /** The channels whose window was given and could not be drawn: the chart shows their whole range. */
-  readonly undrawn?: readonly ('x' | 'y')[];
+export interface WindowNoteProps extends WindowShown {
   /** The plot's right edge and top, in the chart's viewBox. */
   readonly right: number;
   readonly top: number;
@@ -31,18 +28,11 @@ export interface WindowNoteProps {
   readonly onReset?: () => void;
 }
 
-/** The words a zoomed chart says, for the picture and the accessible name alike. */
-export function windowNoteWords(shown: readonly ShownWindow[], undrawn: readonly ('x' | 'y')[] = []): string {
-  const parts = shown.map((w) => `${w.channel} ${w.from} – ${w.to}`);
-  const said = parts.length === 0 ? '' : `zoomed in: showing ${parts.join(' and ')}; nothing is filtered`;
-  const unsaid = undrawn.length === 0 ? '' : `a window on ${undrawn.join(' and ')} could not be drawn, so the whole range is shown`;
-  return [said, unsaid].filter((s) => s !== '').join('; ');
-}
-
 export function WindowNote(props: WindowNoteProps): JSX.Element | null {
-  const words = windowNoteWords(props.shown, props.undrawn);
+  const words = windowShownWords(props);
   if (words === '') return null;
-  const { right, top, onReset } = props;
+  const { right, top } = props;
+  const onReset = props.shown.length > 0 ? props.onReset : undefined;
   const resetWidth = 44;
   const textRight = onReset === undefined ? right - 4 : right - resetWidth - 8;
   return (
@@ -53,7 +43,7 @@ export function WindowNote(props: WindowNoteProps): JSX.Element | null {
           className="vzf-axis-group vzf-window-reset"
           role="button"
           tabIndex={0}
-          aria-label="Reset the zoom: show the whole range"
+          aria-label="Reset the window: show the whole range"
           onClick={onReset}
           onKeyDown={keyActivates<SVGGElement>(onReset)}
           style={{ cursor: 'pointer' }}

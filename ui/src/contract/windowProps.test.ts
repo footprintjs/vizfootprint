@@ -3,7 +3,7 @@
  *
  * | draw                  | window        | onWindow                                 |
  * |-----------------------|---------------|------------------------------------------|
- * | a plain view, a window | the window   | records through `callbacks.navigate`     |
+ * | a plain view, a window | the window (and its note) | records through `callbacks.navigate` |
  * | a plain view, none    | absent        | records through `callbacks.navigate`     |
  * | a layer of a frame    | absent        | absent: a layer has no window of its own |
  */
@@ -18,9 +18,10 @@ const draw = (over: Partial<MarkDraw>) => {
 
 describe('windowProps', () => {
   it('a plain view gets its window and records the next one through navigate', () => {
-    const { d, navigate } = draw({ window: { x: [1, 2] } });
+    const { d, navigate } = draw({ window: { x: [1, 2] }, windowNote: 'a note' });
     const props = windowProps(d);
     expect(props.window).toEqual({ x: [1, 2] });
+    expect(props.windowNote).toBe('a note');
     props.onWindow!({ y: [3, 4] });
     props.onWindow!({});
     expect(navigate.mock.calls).toEqual([[{ y: [3, 4] }], [{}]]);
@@ -29,10 +30,11 @@ describe('windowProps', () => {
   it('a plain view with no window gets no window key, and can still record one', () => {
     const props = windowProps(draw({}).d);
     expect('window' in props).toBe(false);
+    expect('windowNote' in props).toBe(false);
     expect(typeof props.onWindow).toBe('function');
   });
 
   it('a layer gets neither', () => {
-    expect(windowProps(draw({ layerId: 'dots', window: { x: [1, 2] } }).d)).toEqual({});
+    expect(windowProps(draw({ layerId: 'dots', window: { x: [1, 2] }, windowNote: 'a note' }).d)).toEqual({});
   });
 });

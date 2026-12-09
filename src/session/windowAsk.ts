@@ -16,7 +16,8 @@
  * The rules, per channel, in this order:
  *
  * 1. the channel is `x` or `y`, and its value is `[lo, hi]` or `null`;
- * 2. `null` (show the whole range again) needs nothing more;
+ * 2. `null` (show the whole range again) needs nothing more — unless the view
+ *    can have no window on either channel, when it is refused as a set is;
  * 3. the view is not drawn in layers (a window on a layered view is not in
  *    this version);
  * 4. the view binds a column on that channel — except a histogram's count axis,
@@ -109,9 +110,10 @@ export function judgeWindowAsk(ask: unknown, ctx: WindowContext): WindowRefusal 
   const set: Partial<Record<WindowChannel, StoredChannel | null>> = {};
   for (const [channel, bounds] of plain) {
     if (bounds === null) {
-      // a reset follows the view's own refusals: a channel that can have no window cannot be reset either
+      // a reset on a view that can have no window at all is refused as a set is; on a view that can have one,
+      // a reset of a channel that cannot is a reset of nothing (a host sends the whole window, null where it shows none)
       const refused = channelRefusal(channel, ctx);
-      if (refused !== undefined) return refused;
+      if (refused !== undefined && WINDOW_CHANNELS.every((other) => channelRefusal(other, ctx) !== undefined)) return refused;
       set[channel] = null;
       continue;
     }

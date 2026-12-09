@@ -177,6 +177,7 @@ function viewDraw(state: RenderState, handshake: HostHandshake, domain: ChartDom
     frame: state.frame,
     ...labelsOf(state.fieldLabels),
     ...(state.window === undefined ? {} : { window: state.window }),
+    ...(state.windowNote === undefined ? {} : { windowNote: state.windowNote }),
   };
 }
 
@@ -303,7 +304,7 @@ export function lineRenderer(options: LineRendererOptions = {}): Renderer {
       canPointSelect: true, // on a BAND: a tap selects the slot under the pointer (the reachability law)
       canHighlight: options.selectSeries === true,
       canReencode: true,
-      canPanZoom: true, // a window on x (`../charts/window`)
+      canPanZoom: { x: true }, // a window on x only: the value axis keeps its span (`../charts/window`)
       emissionKinds: ['interval', 'match', 'point'],
     },
     render(state, handshake) {

@@ -6,14 +6,17 @@ import { describe, expect, it } from 'vitest';
 import { buildDashboard } from 'vizfootprint/def';
 import { createSessionView, sessionSource } from './index.js';
 
-const ROWS = Array.from({ length: 12 }, (_, i) => ({ id: `d${i}`, price: 60 + i * 20, rating: (i % 5) + 1 }));
+const ROWS = Array.from({ length: 12 }, (_, i) => ({ id: `d${i}`, price: 60 + i * 20, rating: (i % 5) + 1, kind: ['a', 'b'][i % 2]! }));
 
 async function fixture() {
   const dashboard = buildDashboard({
     meta: { title: 'window fixture' },
     data: { data: { rows: ROWS } },
-    actors: { scatter: { actor: 'user', label: 'Price × rating' } },
-    encodings: [{ viewId: 'scatter', chartKind: 'point', channels: ['x', 'y', 'color'], initial: { x: 'price', y: 'rating' } }],
+    actors: { scatter: { actor: 'user', label: 'Price × rating' }, bar: { actor: 'user', label: 'Kinds' }, plain: { actor: 'user', label: 'Readout' } },
+    encodings: [
+      { viewId: 'scatter', chartKind: 'point', channels: ['x', 'y', 'color'], initial: { x: 'price', y: 'rating' } },
+      { viewId: 'bar', chartKind: 'bar', channels: ['x', 'y'], initial: { x: 'kind', y: 'price' } },
+    ],
     defaultTable: 'data',
   });
   const view = createSessionView(sessionSource(dashboard.createSession({ as: 'user' })), { as: 'user' });
@@ -50,6 +53,29 @@ describe('a window through the adapter', () => {
     expect(view.getState().commits.length).toBe(commits);
     expect(view.getState().gaps.at(-1)!.detail).toBe('the x window needs its low end first: [200, 80] is not lo < hi');
     expect(scatter(view).window).toBeUndefined();
+  });
+
+  it.each([
+    ['a bar (a category x, a measure read from zero)', 'bar', { x: [0, 1] }, '"kind" on x is a string column'],
+    ['a view that shows no column', 'plain', { x: [0, 1] }, 'view "plain" shows no column on x, so it has no x window'],
+    ['a state naming a channel that is not a position', 'scatter', { zoom: [1, 2] }, 'the window holds a key a window does not have: "zoom"'],
+  ] as const)('a navigate state is read as a window, so on %s it answers ok:false and files the sentence (a stated behaviour change)', async (_name, viewId, state, detail) => {
+    const view = await fixture();
+    const commits = view.getState().commits.length;
+    const gaps = view.getState().gaps.length;
+    const outcome = await view.navigate(viewId, state as never);
+    expect(outcome.ok).toBe(false);
+    expect(view.getState().gaps).toHaveLength(gaps + 1);
+    expect(view.getState().gaps.at(-1)!.detail).toContain(detail);
+    expect(view.getState().commits.length).toBe(commits);
+  });
+
+  it('a navigate with no state lands nothing, and a reset of a view holding no window lands nothing', async () => {
+    const view = await fixture();
+    const commits = view.getState().commits.length;
+    expect((await view.navigate('scatter')).ok).toBe(true);
+    expect((await view.navigate('scatter', {})).ok).toBe(true);
+    expect(view.getState().commits.length).toBe(commits);
   });
 
   it('a window recorded on a column the view no longer shows is not applied, and the view says why', async () => {

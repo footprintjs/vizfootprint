@@ -120,13 +120,15 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     agent: (w, why) => dispatch(w, { verb: 'filter', viewId: 'sizes', field: 'price', range: dragged, intent: why }),
   },
   'zoom-pan': {
+    // a PERSON's zoom: the gesture a chart would take one by, a wheel over the plot (a drag is the brush's).
+    // No chart has a zoom gesture in this version — a window is set by a host or an agent, and the chart's reset only
+    // shows the whole range again — so the person's cells stay `no` until a gesture exists.
     person: async (_w, s) => {
-      let refused: string | undefined;
-      const zoom = await onChart(s, 'sizes', (_el, chart) => {
-        const answer = chart.bound.navigate({ x: [10, 20] });
-        if (!answer.ok) refused = answer.gap.code;
+      const zoom = await onChart(s, 'sizes', (el) => {
+        const plot = need(el.querySelector('svg'), 'chart sizes');
+        fireEvent.wheel(plot, { deltaY: -120, clientX: 100, clientY: 100 });
       });
-      return refused === undefined ? `the chart took the zoom and ${zoom.moved ? 'changes' : 'does not change'}` : `the chart refuses to zoom (${refused})`;
+      return `the chart has no zoom gesture: a wheel over it ${zoom.emissions.length === 0 ? 'emits nothing' : said(zoom)} and ${zoom.moved ? 'changes it' : 'changes nothing'}`;
     },
     givesReason: true,
     tells: ['[10,20]'],

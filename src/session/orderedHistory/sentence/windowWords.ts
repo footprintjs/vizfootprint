@@ -51,29 +51,47 @@ function exponentOf(x: number): number {
 /** The most significant digits a number is ever printed with: past this a double has no more to say. */
 const MOST_DIGITS = 17;
 
+/** d3-format's default precision: a bound written with at most this many significant digits is said as written. */
+const DEFAULT_DIGITS = 6;
+
+/** The significant digits of a number as JavaScript writes it (its shortest round-trip spelling). */
+function digitsOf(x: number): number {
+  return x.toExponential().split('e')[0]!.replace(/[-.]/g, '').length;
+}
+
 /**
  * The two bounds of a window in words, never one word for two values.
  *
  * Numbers follow d3-format's `precisionRound(step, max)`: with the step
  * `hi − lo` and the larger magnitude `max`, `max(0, exponent(max − step) −
- * exponent(step)) + 1` significant digits tell values one step apart. Rounding
- * can still meet at a tie, so the digits grow until the two words differ.
- * Trailing zeros are dropped (d3's `~`). Dates are said as written.
+ * exponent(step)) + 1` significant digits tell values one step apart — and
+ * never fewer than the larger bound's integer digits, since d3's rule is for
+ * ticks that are multiples of the step and a window's bounds are not, nor
+ * fewer than a bound as written up to d3-format's default precision (6), so a
+ * typed bound is said whole. A word is off its bound by at most half the
+ * step. Rounding can still meet at a tie, so the digits grow until the two
+ * words differ.
+ * Trailing zeros are dropped (d3-format's trim option). Dates are said as written.
  */
 export function windowBoundWords(lo: number | string, hi: number | string, text: Text = asGiven): readonly [string, string] {
   if (typeof lo !== 'number' || typeof hi !== 'number') {
     return [typeof lo === 'number' ? String(lo) : text(lo), typeof hi === 'number' ? String(hi) : text(hi)];
   }
   const step = Math.abs(hi - lo);
-  const rest = Math.max(Math.abs(lo), Math.abs(hi)) - step;
-  const wanted = Math.max(0, exponentOf(rest) - exponentOf(step)) + 1;
-  // a step past the largest double (bounds near ±1.8e308 on both sides) has no exponent: start from one digit and grow
-  let digits = Number.isFinite(wanted) ? Math.min(MOST_DIGITS, Math.max(1, wanted)) : 1;
-  const say = (v: number, p: number): string => {
-    const rounded = v.toPrecision(p);
-    // trailing zeros dropped (d3's `~`) by reading the digits back — except where rounding passes the largest double
-    return Number.isFinite(Number(rounded)) ? String(Number(rounded)) : rounded;
-  };
+  const max = Math.max(Math.abs(lo), Math.abs(hi));
+  // d3's rule reads ticks that are multiples of the step; a window's bounds are not, so the whole part is never rounded
+  // away (8 – 12 is never said "8 – 10"): at least the digits of the larger bound's integer part
+  const whole = exponentOf(max) + 1; // finite: lo < hi, so the larger magnitude is a finite non-zero number
+  const tick = Math.max(0, exponentOf(max - step) - exponentOf(step)) + 1;
+  // a bound as short as a person writes one (d3-format's default precision, 6) is said whole: [3, 4.5] is never "3 – 5"
+  const written = Math.min(DEFAULT_DIGITS, Math.max(digitsOf(lo), digitsOf(hi)));
+  // a step past the largest double (bounds near ±1.8e308 on both sides) has no exponent: the whole part decides
+  let digits = Math.min(MOST_DIGITS, Math.max(1, written, whole, Number.isFinite(tick) ? tick : 0));
+  // trailing zeros dropped (d3-format's trim option) by reading the digits back; never past the largest double, since the whole part is kept
+  const say = (v: number, p: number): string => String(Number(v.toPrecision(p)));
+  // the floors above already part any two bounds (3000 generated pairs, `windowWords.test.ts`); this is the law, kept
+  // as a loop rather than trusted to that proof: never one word for two values
+  /* v8 ignore next */
   while (digits < MOST_DIGITS && say(lo, digits) === say(hi, digits)) digits++;
   return [say(lo, digits), say(hi, digits)];
 }

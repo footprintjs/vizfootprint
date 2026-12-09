@@ -61,5 +61,7 @@ export interface MarkDraw {
   readonly fieldLabels?: readonly TitledColumn[];
   /** The view's window (`RenderState.window`): a plain view's only, never a layer's. Absent = the whole range. */
   readonly window?: ViewWindow;
+  /** Why a recorded window is not applied (`RenderState.windowNote`): the chart says it. A plain view's only. */
+  readonly windowNote?: string;
 }
 
