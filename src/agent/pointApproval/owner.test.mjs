@@ -36,8 +36,9 @@ it('exposes one mutation request and refuses alternate writers, forged decisions
 });
 
 it.each(['decline', 'withdraw'])('records %s with no protected selection or branch effect', async outcome => {
-  const { owner, session, ask, audit, snapshot } = await fixture();
+  const { owner, session, history, ask, audit, snapshot } = await fixture();
   const before = snapshot();
+  const acts = history.length;
   const observed = vi.fn();
   session.log.port.listen(observed);
   const { askId } = await ask();
@@ -48,7 +49,27 @@ it.each(['decline', 'withdraw'])('records %s with no protected selection or bran
   expect(receipt).toMatchObject({ ok: true, status: outcome === 'decline' ? 'declined' : 'withdrawn' });
   expect(receipt).not.toHaveProperty('commitId');
   expect(observed).not.toHaveBeenCalled();
-  expect(snapshot()).toEqual(before);
+  if (outcome === 'withdraw') {
+    expect(snapshot()).toEqual(before);
+    expect(session.gaps()).toEqual([]);
+    return;
+  }
+  // the no is recorded as something not done: one gap and one act of the history, and no commit, cursor or path moves
+  const { witness, ...same } = snapshot();
+  const { witness: witnessBefore, ...sameBefore } = before;
+  expect(same).toEqual(sameBefore);
+  expect(witness).not.toBe(witnessBefore);
+  expect(session.gaps()).toEqual([expect.objectContaining({ code: 'declined', op: 'select', target: 'incidents', detail: 'declined by user ("approver")' })]);
+  expect(history.length).toBe(acts + 1);
+  expect(history.at(acts)).toMatchObject({ kind: 'refused', op: 'select', code: 'declined', target: 'incidents', by: 'agent', declinedBy: 'user' });
+});
+
+it('records who approved on the commit it lands, under the label the write grant gave', async () => {
+  const { owner, session, approved } = await fixture();
+  await owner.apply(...await approved());
+  expect(session.log.records.at(-1).approval).toEqual({ by: 'user', approver: 'approver' });
+  // the commit a person made alone, before, says nothing of an approval
+  expect(session.log.records[0]).not.toHaveProperty('approval');
 });
 
 it('lands one exact commit, recovers the receipt after a lost reply and cannot spend after undo', async () => {

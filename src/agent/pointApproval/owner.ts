@@ -3,6 +3,8 @@ import { buildDashboard } from '../../def/buildDashboard.js';
 import { NativeAppendRefused } from '../../log/appendGuard.js';
 import { parseAgentCall } from '../../log/agentCall.js';
 import type { AgentCallIdentity } from '../../log/agentCall.js';
+import { identifier } from '../../log/approval.js';
+import { declineAct, type DeclineOwner } from '../../session/approvedAct.js';
 import { fixedInlineProfile } from '../../session/columnHistory/profile.js';
 import { offerStampOf } from '../../session/offers.js';
 import { openOrderedHistory } from '../../session/orderedHistory/journal.js';
@@ -66,10 +68,6 @@ const unavailable = Object.freeze({ ok: false, reason: 'POINT_APPROVAL_UNAVAILAB
 const READS = new Set(['viz.whats_here', 'viz.why', 'viz.compare']);
 const ASK_MS = 60_000;
 const MAX_DECISIONS = 256;
-
-function identifier(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 256;
-}
 
 function scalar(value: unknown): value is Point['value'] {
   return typeof value === 'boolean' || (typeof value === 'string' && value.length <= 4096) ||
@@ -215,7 +213,12 @@ export function openPointApproval(definition: DashboardDef, identity: StreamIden
     const decision: Decision = { askId, decisionId, human: attempt.lease.human, status: result === 'approve' ? 'approved' : 'declined' };
     attempt.decision = decision;
     decisions.set(decisionId, decision);
-    if (result === 'decline') retire(attempt);
+    if (result === 'decline') {
+      // the no is recorded as something not done: one gap and its `refused` act, who asked and who declined
+      const { point, agentCall } = attempt.ask;
+      (session as typeof session & DeclineOwner)[declineAct]({ op: 'select', target: point.viewId, asked: 'agent', by: 'user', approver: decision.human, agentCall });
+      retire(attempt);
+    }
     return true;
   }
 
@@ -247,14 +250,16 @@ export function openPointApproval(definition: DashboardDef, identity: StreamIden
     const { viewId, field, value, asOf } = ask.point;
     let preparedReceipt: PointAppendReceipt | undefined;
     try {
-      return await dispatchApprovedPoint(session, { viewId, field, value, asOf }, ask.agentCall, {
+      // the commit says who approved it: a person, under the label the write grant gave
+      return await dispatchApprovedPoint(session, { viewId, field, value, asOf }, ask.agentCall, { by: 'user', approver: decision.human }, {
         prepare: () => !attempt.lease.allows || attempt.lease.allows(ask) === true,
         current(record) {
           if (!live(attempt, now()) || decision.status !== 'approved' || !attempt.reserved ||
               record.parent !== origin.commitId || record.kind !== 'point' || record.viewId !== viewId ||
               record.field !== field || !Object.is(record.value, value) || record.cause.requestedBy !== 'agent' ||
               record.cause.computedBy !== 'agent' || record.agentCall?.runId !== ask.agentCall.runId ||
-              record.agentCall.toolCallId !== ask.agentCall.toolCallId) return false;
+              record.agentCall.toolCallId !== ask.agentCall.toolCallId ||
+              record.approval?.by !== 'user' || record.approval.approver !== decision.human) return false;
           preparedReceipt = Object.freeze({ ok: true, status: 'recorded', askId, decisionId,
             human: decision.human, commitId: record.id, agentCall: record.agentCall, requestedBy: 'agent', spent: true });
           return true;
