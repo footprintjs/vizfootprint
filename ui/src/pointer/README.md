@@ -21,10 +21,11 @@ const pointer = createPointer({ announce: (text) => (liveRegion.textContent = te
 const stop = new AbortController();
 const result = await pointer.play(
   { target: { on: 'chart', locate: port, question: { kind: 'range', channel: 'x', from: 3, to: 7, field: 'price' }, element: '[data-chart="scatter"]' }, gesture: 'drag', words: 'brush price 3 to 7' },
-  () => landTheAct(),                         // called at the press
-  { signal: stop.signal },
+  (shown) => landTheAct(shown),               // called at the press, told how it went
+  { signal: stop.signal, landOn: ['pressed'] }, // this act cannot be undone: land it only where it was pressed
 );
 // → { status: 'pressed', says: '…', landed: true }
+pointer.dispose();                            // when the view goes: the layer it made leaves the page
 ```
 
 ## A placement
@@ -37,46 +38,71 @@ const result = await pointer.play(
 
 ## The order of play
 
-1. The play takes the pointer over: an older play, wait or point stops drawing.
+1. The play takes the pointer over: an older play or wait ends `overtaken` and stops drawing.
 2. The stop (`signal`) is registered before any wait, so it is seen at any moment.
-3. The place is asked, the target brought into view first. No place, or a place a press would not reach (`seenAt`: outside the window, covered): the sentence is shown alone, and the act lands with it.
-4. Under reduced motion, at the `instant` speed, or with no frame source: no glide. A short highlight on the place, and the act lands.
+3. The place is asked, the target brought into view first, at once (`scrollIntoView` with `behavior: 'instant'` and the nearest block and inline, so a page with `scroll-behavior: smooth` is measured where its scroll ends). No place, or a place a press would not reach (`seenAt`: outside the window, covered): the sentence is shown alone, and the act lands with it.
+4. Under reduced motion, at the `instant` speed, or with no frame source: no glide. A short highlight on the place, and the act lands (`shown`).
 5. The arrow glides to where the gesture begins, then drags across the place (the rectangle grows behind it) or rests on the spot.
 6. The place is asked **again**. Moved by more than `SAME_PLACE` pixels, gone or covered: nothing is pressed, the sentence is shown alone, and the act lands with it.
-7. The press, and `land` at that moment.
+7. The press (a `point` is highlighted instead, `shown`), and `land` at that moment.
 
-| result | when | lands by default |
-|---|---|---|
-| `pressed` | found, seen and unmoved at the press (with no glide: highlighted) | yes |
-| `no-place` | the port answers no place (its own reason and sentence, `other-field` included), or no element matches | yes |
-| `not-seen` | brought into view, a press there would still not reach it | yes |
-| `moved` | there when the arrow set off, not at the press | yes |
-| `stopped` | the signal stopped it, or another act or a clear took the pointer over | never |
+**A stop is seen between any two steps.** After every await, and after every
+call into the host that could end the play (its stage, its `Where`, its
+`announce`, its speed and motion questions), the play asks whether it is still
+live before it asks, draws or lands anything more. Its end cancels its motion
+at once, and a cancelled motion's frame draws nothing, even on a frame source
+that runs it anyway. The listener on the signal is removed on every way out,
+and before `land` is awaited: a stop cannot un-land an act.
 
-`landOn` names the ends after which the act still lands; `stopped` never does.
-Every result carries `says`, a plain sentence naming what was shown and what
-happened.
+| result | when | sentence (`says`) | lands by default |
+|---|---|---|---|
+| `pressed` | the arrow performed the press or the drag at the place, found, seen and unmoved | `The arrow performed the act on <target> at its place on screen.` | yes, at the press |
+| `shown` | highlighted with no gesture: no glide (reduced motion, `instant`, no frame source), or the gesture is `point` | `<target> was highlighted at its place on screen, with no gesture.` | yes, at the highlight |
+| `no-place` | the port answers no place (its own reason and sentence, `other-field` included), no element matches, or there is no page | the port's sentence, or `<target> has no place on screen: no element matches it.` (… `there is no page to show it on.`) | yes |
+| `not-seen` | brought into view, a press there would still not reach it | `<target> cannot be seen on screen, even brought into view: <why>.` | yes |
+| `moved` | there when the arrow set off, not at the press (moved, gone or covered) | `<target> moved, went or was covered before the press, so nothing was pressed.` | yes |
+| `stopped` | ended by the signal, `clear()` or `dispose()` | `Stopped before the act on <target> landed: nothing landed.` | never |
+| `overtaken` | another play, wait or point began on the same pointer | `Another act took the pointer over before the act on <target> landed: nothing landed.` | never |
+
+`landOn` names the ends after which the act still lands (default `LANDS_ON`,
+every end but `stopped` and `overtaken`, which never land whatever it says).
+**A host whose act cannot be undone passes `landOn: ['pressed']`**: by default
+an act also lands where nothing was pressed (with the sentence saying why), so
+a host that only records is told every end, and a host that changes something
+irreversibly is not made to change it on a play that pressed nothing.
+`land` is awaited: if it throws, `play` rejects with that error; if it never
+settles, neither does `play` (the pointer holds no listener meanwhile).
 
 - **A waiting act**: `wait(placement, words)` goes to where the gesture would
-  begin and says the words; it never presses. A wait overtaken on the way draws
-  nothing when it arrives (`overtaken`).
+  begin and says the words; it never presses. A wait stopped (`clear()`,
+  `dispose()`) or overtaken on the way draws nothing more (`stopped`,
+  `overtaken`).
 - **Point, for a person**: `point(placement, words)` highlights the place with
   the words: no glide, no press, nothing lands. It answers `shown`, `no-place`
-  or `not-seen`. A host uses it to show the step a sentence cites.
-- `clear()` takes everything away; a play still running ends `stopped`.
+  or `not-seen` (`stopped` once the pointer is disposed). A host uses it to
+  show the step a sentence cites.
+- `clear()` takes everything away; a play or wait still running ends `stopped`.
+- `dispose()` ends what is playing (`stopped`) and takes the layer the pointer
+  made off the page; a stage the host handed in is the host's, and is only
+  cleared. Afterwards every call answers `stopped` and draws nothing. The
+  default layer is made at first use, so a pointer can be made where there is
+  no page (a server render); with no document, every placement answers
+  `no-place` in a sentence.
 
 ## From a recorded act to a placement
 
 `placementOf(act, views)` is pure (no DOM): it turns an act of the session's
 own vocabulary into a placement, given the host's lookup from a view id to the
-view on screen (`{ locate, element, shows, rowField? }`; `shows` names the
-field on each channel now). With it a host shows any recorded step, whoever
+view on screen (`{ locate, element, shows, bands?, rowField? }`; `shows` names
+the field on each channel now, `bands` the channels drawn as a band of
+categories). With it a host shows any recorded step, whoever
 made it.
 
 | act | placement |
 |---|---|
 | `filter` with a closed range | a `drag` along the channel that shows its field now, asked with that `field` |
 | `select` of one value on the view's row field | a `press` on the row (`{ by: 'row' }`) |
+| `select` of one value on a channel drawn as a band (`bands`, a bar's `x`) | a `press` on the category the band draws it under, by the band's own rule (`slotName`: a bar of a number field draws `2` under `"2"`), with its `field` |
 | `select` of one text value on a shown field | a `press` on the category's mark, with its `field` |
 | `select` of one number on a shown field | a `press` at the value on that channel, with its `field` |
 | a clear (`range`, `value`, `values`, a cell's `values` or a walk's `seed` set to `null`) | a `press` on the remove button of the view's selection chip |
@@ -101,12 +127,18 @@ the host's decision; the library only refuses a place it knows is false.
 | port | built in | a host may hand |
 |---|---|---|
 | `PointerStage` — what is drawn: `arrow`, `label`, `band`, `press`, `highlight`, `clear` | `domStage({ container? })`: one layer over the page in the theme's tokens (`.vzf-pointer…` in the stylesheet) | its own stage |
-| `Where` — where a placement is, asked `first` (brought into view) and `again` (at the press) | `whereOnPage(root?)`: the locate port or the control's box, kept only where `seenAt` says a press would reach it | its own |
+| `Where` — where a placement is, asked `first` (brought into view) and `again` (at the press) | `whereOnPage(root?)`: the locate port or the control's box, kept only where `seenAt` says a press would reach it; with no root, the global document at each ask | its own |
 | `FrameSource` — `now()` and `request(run)`, the frame scheduler's shape | the host's animation frames on `performance.now` | the scheduler's `animationFrame()` or `manual()` as they are, or `null` for no glide |
 
 It never takes the person's pointer: the layer has `pointer-events: none` and
 is hidden from assistive technology (`aria-hidden`, `inert`); the words it
-shows go to `announce`, for the host's live region.
+shows go to `announce`, for the host's live region. The layer is `position:
+fixed` in window coordinates: put in a `container` under an ancestor with a
+`transform`, `filter` or `perspective`, it is placed against that ancestor
+instead and the arrow is drawn off its place, so such a container is the
+host's to avoid. What is brought into view is the chart's element, not the
+place on it: on a chart taller than the window, a mark at its far end can stay
+outside it (`not-seen`).
 
 **Motion** is timed by the clock, not counted in frames: each frame draws the
 arrow where it is at that moment (eased as `d3.easeCubicInOut`, D3's default
@@ -116,10 +148,10 @@ Speeds: `slow`, `normal`, `fast`, `instant` (`TIMES`).
 | file | owns |
 |---|---|
 | `types.ts` | the placement, the results and the three ports |
-| `play.ts` | `createPointer`: the order of play; no DOM |
+| `play.ts` | `createPointer`: the order of play; it reads no DOM itself, and makes its page defaults (`ownStage`, `whereOnPage`) at first use |
 | `motion.ts` | the speeds, the easing, a move on frames, the host's frames and reduced-motion preference |
 | `where.ts` | `whereOnPage`: the one DOM-reading file of the order |
-| `domStage.ts` | `domStage`: the drawn layer |
+| `domStage.ts` | `domStage`: the drawn layer; `ownStage`, the one a pointer makes for itself (none drawn where there is no document) |
 | `placementOf.ts` | from a recorded act to a placement; pure |
 | `words.ts` | the sentences |
 | `index.ts` | the one door |

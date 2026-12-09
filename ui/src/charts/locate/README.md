@@ -81,7 +81,9 @@ reason of eleven (`NoPlaceReason`) and a sentence naming what is missing:
   Each chart says which field each channel shows: scatter `xField` / `yField`,
   line `dateField` / `valueField`, histogram `field` on x, bar `field` on its
   band; a count axis names none. A geometry handed to `locateInPlot` says it
-  with `field` on a channel.
+  with `field` on a channel. The line's y says `valueField` though it draws
+  the MEAN of that field per date: its units are the field's, so a value or a
+  range of `valueField` is placed on that axis in the field's own units.
 
 - **No place holds a number that is not finite.** A datum whose value is NaN or
   infinite is drawn at no place, so its mark is `not-drawn`. Every answer also
