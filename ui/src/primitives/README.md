@@ -9,7 +9,7 @@ pointEmission('region', 'East');
 // { rawValue: 'East', encoding: { kind: 'point', field: 'region' } }
 ```
 
-- [Scales](scales.ts), [axes](Axis.tsx), [labels](AxisLabel.tsx) and [ChartFrame](ChartFrame.tsx) handle the drawing area, ticks and units (an axis label given a `room` cuts a longer title with `clipToWidth`, the cut a slanted tick takes, and keeps the whole title in a `<title>`) (a ChartFrame `thumbnail` draws its chart at a size it draws in, scaled down to the frame as an inert picture). [Zero guides](zeroGuide.ts) and [y targets](yTarget.tsx) position reference marks.
+- [Scales](scales.ts), [axes](Axis.tsx), [labels](AxisLabel.tsx) and [ChartFrame](ChartFrame.tsx) handle the drawing area, ticks and units (an axis label given a `room` cuts a longer title with `clipToWidth`, the cut a slanted tick takes, and keeps the whole title in a `<title>`; the cut counts and falls between the characters a reader sees — grapheme clusters through `Intl.Segmenter` where the platform has it, code points otherwise — so an emoji or a letter with a combining mark is never split) (a ChartFrame `thumbnail` draws its chart at a size it draws in, scaled down to the frame as an inert picture). [Zero guides](zeroGuide.ts) and [y targets](yTarget.tsx) position reference marks.
 - [Point selection](pointSelect.ts), [brushes](brush.tsx) and [slot values](slotValues.ts) translate pointer and keyboard actions into chart emissions. [Selection hooks](useSelection.ts) read the supplied selection.
 - [announce](announce.ts) speaks an interaction through a live region. A chart's own notes are drawn by [MarginNotes](../charts/frameWarnings/MarginNotes.tsx), in its top margin.
 
