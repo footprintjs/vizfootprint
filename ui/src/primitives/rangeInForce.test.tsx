@@ -45,11 +45,12 @@ describe('spanOnAxis — a range in force read onto one drawn axis', () => {
   ] as const)('$name', ({ bounds, axis, want }) => {
     const got = spanOnAxis(bounds, axis);
     if ('drawn' in want) {
+      const wanted = want.drawn as { start: number; span: number; continues?: string };
       expect('drawn' in got).toBe(true);
       const drawn = drawnSpan(got)!;
-      expect(drawn.start).toBeCloseTo(want.drawn.start);
-      expect(drawn.span).toBeCloseTo(want.drawn.span);
-      expect(drawn.continues).toBe('continues' in want.drawn ? want.drawn.continues : undefined);
+      expect(drawn.start).toBeCloseTo(wanted.start);
+      expect(drawn.span).toBeCloseTo(wanted.span);
+      expect(drawn.continues).toBe(wanted.continues);
     } else {
       expect(got).toEqual(want);
       expect(drawnSpan(got)).toBeNull();

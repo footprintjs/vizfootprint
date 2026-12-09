@@ -85,7 +85,7 @@ async function mounted(chart: Chart, mount: 'component' | 'contract') {
   const onEmit = (e: ChartEmission): void => { emitted.push(e); };
   const el = document.createElement('div');
   document.body.append(el);
-  let view: ReturnType<typeof render> | undefined;
+  let view: { rerender(ui: JSX.Element): void; unmount(): void } | undefined;
   const renderer = chart.renderer();
   const live = mount === 'contract' ? renderer.mount(el, { viewId: 'v', protocolVersion: RENDERER_PROTOCOL_VERSION, callbacks: { emit: onEmit, hover() {}, navigate() {}, reencodeRequest() {} } }) : undefined;
   /** Draw what the session holds now (or the given selection — a host that did not land the act). */
@@ -222,7 +222,7 @@ describe('a bound a chart cannot place is said, never drawn', () => {
     { name: 'a line over numbers handed a date', chart: (s: RenderSelection) => <VizLine viewId="v" dateField="units" data={ROWS.map((r) => ({ at: r.units, value: r.price }))} selection={s} width={WIDTH} height={HEIGHT} />, bounds: ['2026-01-01', 30], want: 'the selected range of units, 2026-01-01 to 30, cannot be placed on this axis' },
     { name: 'a line over dates handed a number', chart: (s: RenderSelection) => <VizLine viewId="v" dateField="units" data={[{ date: '2026-04-01', value: 1 }, { date: '2026-04-08', value: 2 }]} selection={s} width={WIDTH} height={HEIGHT} />, bounds: [3, '2026-04-08'], want: 'the selected range of units, 3 to 2026-04-08, cannot be placed on this axis' },
   ])('$name', ({ chart, bounds, want }) => {
-    const { container } = render(chart(own('units', bounds as readonly [unknown, unknown])));
+    const { container } = render(chart(own('units', bounds as unknown as readonly [unknown, unknown])));
     expect(container.querySelector('.vzf-brush')).toBeNull();
     expect(said(container)).toContain(want);
   });
