@@ -17,6 +17,9 @@ export type {
   // protocol 1.5: one channel of the frame, resolved — the library's own shape, re-exported so a
   // renderer author reads the frame's type from the barrel it draws through
   ResolvedChannel,
+  // protocol 2.3: what a person declared for one drawn field — the library's own shape, exported in the
+  // SAME change as the field that carries it (`RenderState.fieldLabels`)
+  TitledColumn,
   SelectionClauseView,
   RenderSelection,
   RenderState,

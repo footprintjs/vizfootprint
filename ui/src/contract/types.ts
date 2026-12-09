@@ -55,7 +55,7 @@ import type { ChartEmission } from 'vizfootprint/selection';
 // the host folds them with `frameDomains` and pushes exactly what it folded, so
 // there is one shape and it cannot drift (the `ChartEmission` precedent above).
 // Through `/def` — the door that re-exports the encoding plane (PACKAGING.md, Law 1).
-import type { NoteDecl, ResolvedChannel } from 'vizfootprint/def';
+import type { NoteDecl, ResolvedChannel, TitledColumn } from 'vizfootprint/def';
 
 /**
  * The protocol version this build of vizfootprint-ui speaks. 1.1 ADDED the
@@ -169,12 +169,21 @@ import type { NoteDecl, ResolvedChannel } from 'vizfootprint/def';
  * hover holds: an aggregate's group of which a cited selection holds some).
  * Optional; a 2.1 renderer ignores it and draws those rows unhovered (never as
  * wholly hovered, because `hover` lists only the whole ids), and a host that
- * pushes none draws byte-identically. The minor stays compatible.
+ * pushes none draws byte-identically. The minor stays compatible. 2.3 ADDED
+ * `RenderState.fieldLabels` and `RenderLayer.fieldLabels` — what a person
+ * declared (a label, a unit) for the fields the view or the layer draws, so a
+ * renderer can title an axis "label (unit)" the way a built-in chart mounted
+ * directly does. Optional, and absent when nothing is declared for a drawn
+ * field; a 2.2 renderer ignores it and prints the field's name, as it always
+ * did. A host fills it with `renderFieldLabelsOn(columns, table, encodings)`.
  */
-export const RENDERER_PROTOCOL_VERSION = '2.2';
+export const RENDERER_PROTOCOL_VERSION = '2.3';
 
 export type { ChartEmission };
 export type { ResolvedChannel };
+// What a person declared for one drawn field — the library's own shape (the one its
+// title rule, `columnTitle`, reads), not a twin declared here: the `ResolvedChannel` precedent.
+export type { TitledColumn };
 
 /**
  * The emission kinds the R3 rail carries. `'cell'` (D30, protocol 1.1) is the
@@ -565,6 +574,13 @@ export interface RenderLayer {
    * (`capabilities.test.tsx`).
    */
   readonly selection?: RenderSelection;
+  /**
+   * Protocol 2.3: what a person declared for the fields THIS layer draws,
+   * against the layer's own table — the same shape and the same law as
+   * {@link RenderState.fieldLabels}. Absent when nothing is declared for any of
+   * them.
+   */
+  readonly fieldLabels?: readonly TitledColumn[];
 }
 
 /**
@@ -672,6 +688,28 @@ export interface RenderState {
    * byte-identically to a frame before notes existed.
    */
   readonly notes?: readonly NoteDecl[];
+  /**
+   * Protocol 2.3: WHAT A PERSON DECLARED FOR THE FIELDS THIS VIEW DRAWS — one
+   * entry per field its `encodings` name that has a declared label or unit,
+   * `{ field, label?, unit? }`, each key present only when declared. Nothing
+   * else about a column rides here (its type is already on `frame`).
+   *
+   * A LIST, NOT A MAP KEYED BY FIELD: a column may be named `constructor` or
+   * `__proto__`, and a plain object answers those from its prototype; a list
+   * is searched by `entry.field === field`, which no name can confuse.
+   *
+   * THE WORDS ARE THE DECLARATION, UNCUT: a string of any length, echoed
+   * verbatim (the definition door checks only that it is a string), so it may
+   * be blank or hold characters nobody can see. The first-party renderers
+   * title a channel through the built-in charts' one owner (`axisTitleOf` →
+   * `columnTitle`): "label (unit)", words nobody can see count as none, and a
+   * declared title is cut to its axis with the whole kept in a `<title>`.
+   *
+   * Absent = nothing declared for any drawn field: the state is what it was
+   * before 2.3, and a renderer titles each axis with the field's name. A host
+   * fills it with `renderFieldLabelsOn(columns, table, encodings)`.
+   */
+  readonly fieldLabels?: readonly TitledColumn[];
 }
 
 /** The mounted half a renderer returns: its hello plus the two lifecycle verbs. */

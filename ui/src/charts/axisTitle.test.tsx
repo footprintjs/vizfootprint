@@ -92,7 +92,7 @@ describe('axisTitleOf', () => {
     expect(axisTitleOf('gone', DECLARED)).toEqual({ text: 'gone', declared: false });
     expect(axisTitleOf('mass_kg', undefined)).toEqual({ text: 'mass_kg', declared: false });
     expect(axisTitleOf('mass_kg', DECLARED, 'mine')).toEqual({ text: 'mine', declared: false });
-    expect(axisTitleOf('m', [{ field: 'm', type: 'number', label: '​' }])).toEqual({ text: 'm', declared: false });
-    expect(axisTitleOf('m', [{ field: 'm', type: 'number', unit: 'kg' }])).toEqual({ text: 'm (kg)', declared: true });
+    expect(axisTitleOf('m', [{ field: 'm', label: '​' }])).toEqual({ text: 'm', declared: false });
+    expect(axisTitleOf('m', [{ field: 'm', unit: 'kg' }])).toEqual({ text: 'm (kg)', declared: true });
   });
 });

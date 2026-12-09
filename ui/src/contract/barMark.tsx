@@ -79,6 +79,8 @@ export function barMark(d: MarkDraw, options: BarRendererOptions, ownKey = true)
   return (
     <VizBar
       viewId={d.viewId}
+      // the words declared for the fields it draws (2.3): the chart titles its axes with them, as when mounted directly
+      {...(d.fieldLabels === undefined ? {} : { fieldLabels: d.fieldLabels })}
       data={data}
       highlight={highlight}
       field={field}

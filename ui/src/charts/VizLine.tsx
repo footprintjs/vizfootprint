@@ -135,6 +135,7 @@
  * series: each slice adds its dots and the stretch of path that reaches them,
  * and the chart says how far it has come until its last point is in.
  */
+import type { TitledColumn } from 'vizfootprint/def';
 import { FrameLegendActions, useSeriesControls } from './lineSelection/controls.js';
 import { LineLegendBand } from './lineLegend/LineLegendBand.js';
 import { forField } from './lineSelection/selection.js';
@@ -255,6 +256,12 @@ export interface VizLineProps extends LineDotOptions {
   readonly colorOf?: (series: string | undefined) => string;
   /** Columns offered by the encoding picker (from adapter state). */
   readonly columns?: readonly ColumnView[];
+  /**
+   * The label and unit declared for the fields this chart draws, as a contract renderer is handed them
+   * (`RenderState.fieldLabels`, protocol 2.3). Read for the axis titles only, in place of `columns` (which
+   * also feeds the encoding picker). Absent = the titles are read off `columns`, as before.
+   */
+  readonly fieldLabels?: readonly TitledColumn[];
   /** The encoding plane's verdicts per channel (`views[].fits` on the wire) — the built-in picker greys with the session's own sentences. */
   readonly fits?: Readonly<Record<string, readonly FitView[]>>;
   /**
@@ -606,8 +613,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const dateField = boundField(encoding, 'x', props.dateField ?? 'date');
   const valueField = boundField(encoding, 'y', props.valueField ?? 'value');
   // a declared label and unit title the axis ("Mass (kg)"); with none, the field as always
-  const xTitle = axisTitleOf(dateField, columns, props.xLabel);
-  const yTitle = axisTitleOf(valueField, columns, props.yLabel);
+  const xTitle = axisTitleOf(dateField, props.fieldLabels ?? columns, props.xLabel);
+  const yTitle = axisTitleOf(valueField, props.fieldLabels ?? columns, props.yLabel);
   const xLabel = xTitle.text;
   const yLabel = yTitle.text;
   const formatDate = props.formatDate ?? dayOf;

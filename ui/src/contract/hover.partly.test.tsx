@@ -76,7 +76,7 @@ describe('RenderState.hoverPartly — rows hovered in part, drawn `some`', () =>
     ]);
   });
 
-  it('the protocol is 2.2', () => {
-    expect(RENDERER_PROTOCOL_VERSION).toBe('2.2');
+  it('the protocol is at least 2.2 within its major', () => {
+    expect(RENDERER_PROTOCOL_VERSION).toMatch(/^2\.([2-9]|\d\d+)$/);
   });
 });

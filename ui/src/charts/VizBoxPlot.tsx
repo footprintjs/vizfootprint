@@ -42,6 +42,7 @@
  * applied per-band; the full name always rides the hit column's
  * `aria-label`/`title`.
  */
+import type { TitledColumn } from 'vizfootprint/def';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
@@ -107,6 +108,12 @@ export interface VizBoxPlotProps {
   readonly selection?: RenderSelection;
   /** Columns offered by the encoding pickers (from adapter state). */
   readonly columns?: readonly ColumnView[];
+  /**
+   * The label and unit declared for the fields this chart draws, as a contract renderer is handed them
+   * (`RenderState.fieldLabels`, protocol 2.3). Read for the axis titles only, in place of `columns` (which
+   * also feeds the encoding picker). Absent = the titles are read off `columns`, as before.
+   */
+  readonly fieldLabels?: readonly TitledColumn[];
   /** The encoding plane's verdicts per channel (`views[].fits` on the wire) — the built-in picker greys with the session's own sentences. */
   readonly fits?: Readonly<Record<string, readonly FitView[]>>;
   /**
@@ -264,8 +271,8 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   const xField = boundField(encoding, 'x', props.xField ?? 'category');
   const yField = boundField(encoding, 'y', props.yField ?? 'value');
   // a declared label and unit title the axis ("Mass (kg)"); with none, the field as always
-  const xTitle = axisTitleOf(xField, columns, props.xLabel);
-  const yTitle = axisTitleOf(yField, columns, props.yLabel);
+  const xTitle = axisTitleOf(xField, props.fieldLabels ?? columns, props.xLabel);
+  const yTitle = axisTitleOf(yField, props.fieldLabels ?? columns, props.yLabel);
   const xLabel = xTitle.text;
   const yLabel = yTitle.text;
 

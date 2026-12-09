@@ -16,6 +16,48 @@ host simply believes something untrue. So this folder is written to a single
 standard, and the three laws below are why each piece of it looks the way it
 does.
 
+## What a host puts on the state
+
+The host builds each `RenderState` itself and spreads on what the library's
+helpers answer. Each helper answers `{}` when it has nothing to say, so a
+state carries a key only when it holds something:
+
+```ts
+const frame = await viewFrameFor(session, { viewId, table, chartKind, encodings, frame: view.frame, columns: st.columns });
+bound.view.update({
+  rows, encodings, selection, theme, size,
+  ...(Object.keys(frame).length > 0 ? { frame } : {}), // the declared axes, folded (protocol 1.5)
+  ...renderHoverOn(hover, table),                      // hover, and hoverPartly (2.2)
+  ...renderFieldLabelsOn(st.columns, table, encodings), // fieldLabels: the declared label and unit (2.3)
+  ...(view.notes === undefined ? {} : { notes: view.notes }), // the view's notes, as served (2.1)
+});
+// a layer of a frame: the same call against the layer's own table
+const layer = { layerId, table, rows, encodings, ...renderFieldLabelsOn(st.columns, table, encodings) };
+```
+
+**`fieldLabels` (protocol 2.3)** is what a person declared for the fields the
+view draws: one `{ field, label?, unit? }` entry for each field its encodings
+name that has a declared label or unit, each key only when declared. Nothing
+else about a column rides it. It is a list searched by `field`, never a record
+keyed by field, so a column named `constructor` or `__proto__` cannot be read
+off a prototype. The first-party renderers title an axis from it through the
+built-in charts' one owner (`../charts/axisTitle.ts` · `axisTitleOf` over the
+library's `columnTitle`), so a view prints "Mass (kg)" whether it is mounted
+directly or drawn through this contract; a frame's merged axis does the same
+when every layer drawing its field agrees on the words, and a caller's own
+`xLabel` / `yLabel` still wins. That follows Vega-Lite, whose field definition
+carries its own `title`, and Observable Plot, whose scale takes a `label`.
+
+**What a renderer is handed there.** The words as the definition declared
+them, uncut. The definition door (`src/encoding/shape.ts` in the library:
+`validateColumnDecls`, and `landedColumnProblems` for a column an act lands)
+admits a label or a unit that is any string: it checks the type and nothing
+else, so there is no length limit, and a word may be blank or hold only
+characters nobody can see. A renderer cuts a title to its own axis. The
+first-party ones do it the way a slanted tick is cut (`clipToWidth`, the whole
+title kept in a `<title>`), and treat words nobody can see as no words
+(`columnTitle`), printing the field's name instead.
+
 ---
 
 ## Law 1 — a capability is a promise about the BOUND renderer, not about the chart underneath
@@ -1552,7 +1594,7 @@ structural no-commit check over `bind.ts`).
    `scale` or `domain`) — all optional or unseen by a reader that matches
    `scale` before it reads `domain`, so every one of them stayed a minor. A
    renderer that falls through to "the remaining kind" and then reads `domain`
-   must add that check for 1.12. Protocol 2.0 adds the outgoing arrangement request and requires the renderer and host to speak the new major. 2.1 adds `RenderState.notes`, the view's declared notes as the overview serves them (`ViewView.notes`), passed on as they are the way `layers` is; `layeredRenderer` draws them (`layers/notes/README.md`). Optional and absent on a view that declares none, so it stays a minor. 2.2 adds `RenderState.hoverPartly`, the hovered row ids that are hovered only in part (a row standing for more rows than the hover holds, such as an aggregate's group a cited selection holds some of); `hover` lists only the whole ids, so a 2.1 renderer that ignores it draws those rows unhovered, never as wholly hovered. The first-party renderers read it through the hover owner (`hoverPort`) and draw the mark `some`. A host fills both with `renderHoverOn(hover, table)`. Optional, so it stays a minor.
+   must add that check for 1.12. Protocol 2.0 adds the outgoing arrangement request and requires the renderer and host to speak the new major. 2.1 adds `RenderState.notes`, the view's declared notes as the overview serves them (`ViewView.notes`), passed on as they are the way `layers` is; `layeredRenderer` draws them (`layers/notes/README.md`). Optional and absent on a view that declares none, so it stays a minor. 2.2 adds `RenderState.hoverPartly`, the hovered row ids that are hovered only in part (a row standing for more rows than the hover holds, such as an aggregate's group a cited selection holds some of); `hover` lists only the whole ids, so a 2.1 renderer that ignores it draws those rows unhovered, never as wholly hovered. The first-party renderers read it through the hover owner (`hoverPort`) and draw the mark `some`. A host fills both with `renderHoverOn(hover, table)`. Optional, so it stays a minor. 2.3 adds `RenderState.fieldLabels` and `RenderLayer.fieldLabels`, the label and unit a person declared for the fields the view or the layer draws ("What a host puts on the state", above); a 2.2 renderer ignores them and prints the field's name, as before. A host fills them with `renderFieldLabelsOn(columns, table, encodings)`. Optional, so it stays a minor.
 
 ## One more habit: the derivation helpers ship in a set
 

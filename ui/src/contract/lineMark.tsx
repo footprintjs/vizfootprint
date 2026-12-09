@@ -51,6 +51,8 @@ export function lineMark(d: MarkDraw, options: LineRendererOptions, input?: Retu
   return (
     <VizLine
       viewId={d.viewId}
+      // the words declared for the fields it draws (2.3): the chart titles its axes with them, as when mounted directly
+      {...(d.fieldLabels === undefined ? {} : { fieldLabels: d.fieldLabels })}
       data={data}
       dots={options.dots}
       legend={options.legend}

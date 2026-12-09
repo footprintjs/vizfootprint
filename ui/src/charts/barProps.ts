@@ -2,6 +2,7 @@
  * WHAT A BAR CHART IS HANDED: one host-aggregated datum per category, and the
  * props of `<VizBar>` (`./VizBar.tsx`, which draws them).
  */
+import type { TitledColumn } from 'vizfootprint/def';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
@@ -59,6 +60,12 @@ export interface VizBarProps {
   /** The host's locate port (`../contract/locate.ts`): asked where a category, a count, a range, a box or a bar (by its category or a row id in its `rowIds`) is on screen, the chart answers from its own scales. */
   readonly locate?: LocatePort;
   readonly columns?: readonly ColumnView[];
+  /**
+   * The label and unit declared for the fields this chart draws, as a contract renderer is handed them
+   * (`RenderState.fieldLabels`, protocol 2.3). Read for the axis titles only, in place of `columns` (which
+   * also feeds the encoding picker). Absent = the titles are read off `columns`, as before.
+   */
+  readonly fieldLabels?: readonly TitledColumn[];
   /** The encoding plane's verdicts per channel (`views[].fits` on the wire) — the built-in picker greys with the session's own sentences. */
   readonly fits?: Readonly<Record<string, readonly FitView[]>>;
   /**
