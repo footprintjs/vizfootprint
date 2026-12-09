@@ -16,10 +16,10 @@
  * stop and released after `revealWithin`, so a reveal that never settles (or
  * one that waits on this port, whose turn it holds) costs at most that wait.
  */
-import type { VizPrepare, VizPrepared, VizToolCallContext, VizToolResult, VizToolsPort } from 'vizfootprint/agent';
+import type { VizPrepare, VizPrepared, VizShowing, VizToolCallContext, VizToolResult, VizToolsPort } from 'vizfootprint/agent';
 import type { DispatchAction } from 'vizfootprint/session';
 import { oneAtATime } from './oneAtATime.js';
-import { placementOf, type NoPlacementReason, type ViewLookup } from './placementOf.js';
+import { placementOf, type NoPlacementReason, type RecordedAct, type ViewLookup } from './placementOf.js';
 import { LANDS_ON } from './play.js';
 import type { LandingStatus, PlayStatus, Pointer } from './types.js';
 import { notLandedDetail, said } from './words.js';
@@ -41,6 +41,12 @@ export interface OnScreenOptions {
   readonly landOn?: readonly LandingStatus[];
   /** The host's stop, asked once per call that makes an act. */
   readonly signal?: () => AbortSignal | undefined;
+  /**
+   * Light the rows a look points at on the host's other charts. Called for a look only when the tool call itself
+   * named row ids (its field is the table's key), with those ids; with `null` when a later look names none, or the
+   * pointing ends. Never called otherwise: a hover's answer counts rows, it does not list their ids.
+   */
+  readonly hover?: (state: { readonly table: string; readonly ids: readonly string[] } | null) => void;
 }
 
 /** How an act was shown, as a tool result carries it under `shown`. `reason` is present when the act had no placement. */
@@ -61,6 +67,23 @@ const LONGEST_TIMER = 2 ** 31 - 1;
 function viewOf(act: DispatchAction): string | undefined {
   const viewId = (act as { readonly viewId?: unknown }).viewId;
   return typeof viewId === 'string' ? viewId : undefined;
+}
+
+/** The view a shown item brings on screen: the view an act or a look names (for the focus note of an arrangement, the view it brings to the front); none for a step. */
+function viewToReveal(item: VizShowing): string | undefined {
+  if (item.kind === 'look') return item.viewId;
+  if (item.kind === 'step') return undefined;
+  const viewId = viewOf(item.act);
+  if (viewId === undefined || !viewId.startsWith('layout:')) return viewId;
+  const note = item.act as { readonly field?: unknown; readonly value?: unknown };
+  return note.field === 'focus' && typeof note.value === 'string' ? note.value : undefined;
+}
+
+/** A shown item as the pointer places it. */
+function recordedOf(item: VizShowing): RecordedAct {
+  if (item.kind === 'act') return item.act;
+  if (item.kind === 'look') return { look: { viewId: item.viewId, field: item.field, value: item.value } };
+  return item.direction === 'to' ? { seek: item.to } : { step: item.direction };
 }
 
 const notLanded = (shown: ShownOnScreen): VizToolResult => ({ ok: false, reason: 'NOT_LANDED', detail: notLandedDetail(shown.status), shown });
@@ -96,14 +119,14 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
   const revealWithin = options.revealWithin ?? REVEAL_WITHIN;
   const inTurn = oneAtATime();
 
+  /** Bring a view on screen first, best effort: `true` when the call was stopped meanwhile. A call already stopped is not revealed. */
+  const revealed = async (viewId: string | undefined, signal: AbortSignal | undefined): Promise<boolean> =>
+    viewId !== undefined && options.reveal !== undefined && signal?.aborted !== true && await bringOnScreen(options.reveal, viewId, signal, revealWithin);
+
   /** Show the act, and land it at the press. `act` is the frozen copy the port handed out at prepare. */
-  async function show(ready: Ready, act: DispatchAction): Promise<VizToolResult> {
-    const signal = options.signal?.();
-    const viewId = viewOf(act);
+  async function show(ready: Ready, act: RecordedAct, viewId: string | undefined, signal: AbortSignal | undefined): Promise<VizToolResult> {
     // a call stopped before it began is not revealed: the play below says it was stopped, at its place or with none
-    if (viewId !== undefined && options.reveal !== undefined && signal?.aborted !== true && await bringOnScreen(options.reveal, viewId, signal, revealWithin)) {
-      return notLanded({ status: 'stopped', says: said.stoppedRevealing(viewId) });
-    }
+    if (await revealed(viewId, signal)) return notLanded({ status: 'stopped', says: said.stoppedRevealing(viewId!) });
     const place = placementOf(act, views);
     if (!place.placed) {
       // nothing is drawn: the pointer shows an act at a place, and this act has none; the sentence rides in the result
@@ -118,8 +141,47 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
     return played.landed ? { ...(played.answer as VizToolResult), shown } : notLanded(shown);
   }
 
-  /** A read lands as it is; an act is shown first. The act is read once, here, from what prepare handed out. */
-  const landOnScreen = (ready: Ready, act: DispatchAction | undefined): Promise<VizToolResult> => (act === undefined ? ready.land() : show(ready, act));
+  /** Whether the host's other charts were lit for a look's rows, so a later look without ids or an end turns them off. */
+  let lit = false;
+  function light(item: VizShowing | undefined): void {
+    const rows = item?.kind === 'look' ? item.rows : undefined;
+    if (rows !== undefined) {
+      options.hover?.({ table: rows.table, ids: rows.ids });
+      lit = true;
+    } else if (lit) {
+      lit = false;
+      options.hover?.(null);
+    }
+  }
+
+  /**
+   * Play what a tool that is not one dispatch shows, in order: each item but the last is pointed at, and nothing
+   * lands with it; the last is played with the land, as an act is. A stop or a takeover before the last lands nothing.
+   */
+  async function showAll(ready: Ready, shows: readonly VizShowing[]): Promise<VizToolResult> {
+    const signal = options.signal?.();
+    for (const item of shows.slice(0, -1)) {
+      const viewId = viewToReveal(item);
+      if (await revealed(viewId, signal)) return notLanded({ status: 'stopped', says: said.stoppedRevealing(viewId!) });
+      const place = placementOf(recordedOf(item), views);
+      // an item with no place is not drawn: the next one is pointed at
+      if (!place.placed) continue;
+      const played = await pointer.play({ ...place.placement, gesture: 'point' }, () => undefined, { ...(signal !== undefined ? { signal } : {}), landOn: LANDS_ON });
+      if (played.status === 'stopped' || played.status === 'overtaken') return notLanded({ status: played.status, says: played.says });
+    }
+    const last = shows[shows.length - 1]!;
+    light(last);
+    return show(ready, recordedOf(last), viewToReveal(last), signal);
+  }
+
+  /** A read lands as it is; an act is shown first, and so is what a tool that is not one dispatch shows. Each is read once, here, from what prepare handed out. */
+  function landOnScreen(ready: Ready, act: DispatchAction | undefined, shows: readonly VizShowing[] | undefined): Promise<VizToolResult> {
+    if (act !== undefined) return show(ready, act, viewOf(act), options.signal?.());
+    if (shows !== undefined && shows.length > 0) return showAll(ready, shows);
+    // the end of a pointing turns the host's lit rows off
+    if (ready.tool === 'hover') light(undefined);
+    return ready.land();
+  }
 
   return {
     ...(port.selectionHistory !== undefined ? { selectionHistory: port.selectionHistory } : {}),
@@ -130,15 +192,15 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
       // a refusal (or a status this version does not know) is handed on as it is
       if (prepared.status !== 'ready') return prepared;
       let landed: Promise<VizToolResult> | undefined;
-      const act = prepared.act;
+      const { act, shows } = prepared;
       // a prepared call takes its turn when it is landed, and lands once; it is frozen, as the port's own is
-      return Object.freeze({ ...prepared, land: () => (landed ??= inTurn(() => landOnScreen(prepared, act))) });
+      return Object.freeze({ ...prepared, land: () => (landed ??= inTurn(() => landOnScreen(prepared, act, shows))) });
     },
     // `call` is the same prepare and land, its turn taken when it arrives, so calls made together land in their order
     call(name: string, args?: unknown, context?: VizToolCallContext): Promise<VizToolResult> {
       return inTurn(async () => {
         const prepared = await port.prepare(name, args, context);
-        if (prepared.status === 'ready') return landOnScreen(prepared, prepared.act);
+        if (prepared.status === 'ready') return landOnScreen(prepared, prepared.act, prepared.shows);
         if (prepared.status === 'refused') return prepared.result;
         // a status this version does not know is not landed
         return { ok: false, reason: 'NOT_LANDED', detail: notLandedDetail(undefined) };

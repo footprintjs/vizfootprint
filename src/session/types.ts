@@ -1635,6 +1635,31 @@ export type ViewQueryResult =
     }
   | { readonly ok: false; readonly reason: ViewQueryRefusal; readonly engineReason?: string; readonly rejected: string };
 
+/**
+ * ONE MARK OF ONE VIEW, COUNTED — what a pointer at a mark (a hover) reads:
+ * the rows whose `field` holds `value`, under the clauses that reach the view
+ * (the window's "whose eyes", its own clause excluded), of the rows the view
+ * keeps under those clauses. A read: nothing lands, and no gap is filed.
+ */
+export interface MarkQuery {
+  /** The view (or `viewId~layerId` layer address) the mark is on. */
+  readonly viewId: string;
+  readonly field: string;
+  /** The mark's value, compared as a match of this one value (`null` is the missing value). */
+  readonly value: unknown;
+}
+
+/**
+ * The count of one mark, or why there is none: `notJudged` behind the head over
+ * rows that are not the rows the position saw (as a window says it), or
+ * `count-refused` when the engine could not count. A view or table the window
+ * door refuses is refused in its words.
+ */
+export type MarkCountResult =
+  | { readonly ok: true; readonly viewId: string; readonly table: string; readonly rows: number; readonly of: number }
+  | { readonly ok: true; readonly viewId: string; readonly table: string; readonly notJudged: readonly NotJudged[] | 'count-refused' }
+  | { readonly ok: false; readonly reason: ViewQueryRefusal; readonly rejected: string };
+
 // ── The find port: where the next match is, in the order this view is in. ──
 
 /**

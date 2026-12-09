@@ -1090,6 +1090,33 @@ await session.findInView({ text: 'form', from: 0, direction: 'forward' });   // 
 
 **An engine that cannot answer it is refused in words.** Only an engine can say where the next match is without walking the table, so the session never scans rows on a provider's behalf: a provider without `find`/`canFind` (the stub engines) is `{ ok: false, reason: 'unsupported-find', rejected: 'the server engine cannot find — filter instead' }`. Everything else is the window's own vocabulary, plus the engine's `bad-find` for a malformed ask (`src/data/README.md`, "A find is a READ, and it is a TEXT question"). The version is read beside the provider and re-checked after the answer, exactly as a window's is: a refresh in between is `version-moved`.
 
+## Counting the rows under one mark (`countMark`)
+
+`countMark({ viewId, field, value })` answers how many rows of the view's table
+have `field` equal to `value`, under the selections that reach the view, and of
+how many: `{ ok: true, viewId, table, rows, of }`. It is a read, like
+`findInView`: no commit, no cursor move, no gap. It uses the same private
+`viewClauses` helper, so it counts what the view sees. It asks the engine twice
+(with the mark's `match` clause and without it), and checks the version as a
+window does: a refresh in between is `version-moved`. An engine that refuses a
+count answers `notJudged: 'count-refused'`; a view not judged at the cursor
+answers its `notJudged` list. The agent's `hover` tool is built on it.
+
+```ts
+await session.countMark({ viewId: 'bar', field: 'category', value: 'B' });
+// → { ok: true, viewId: 'bar', table: 'data', rows: 4, of: 12 }
+```
+
+## Clearing every selection (`clearAllActions`)
+
+`clearAllActions(selections, cause, correlationId?)` builds one clear act per
+selection, by the same per-kind rule a single clear uses (`clearAction` in
+`wire.ts`): a range clears with `range: null`, a point with `value: null`, a
+cell with `values: null`, a walk with `seed: null`. It lands nothing; the
+caller dispatches the list. Given a `correlationId`, every act carries it, so
+the clears read as one group in the log. The agent's `clear_all` tool is
+built on it.
+
 ## Export is a read that carries its address (`exportFromSession`, `exportWindows`)
 
 Two laws, and neither of them is about files.

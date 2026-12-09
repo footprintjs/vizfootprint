@@ -162,6 +162,8 @@ import type {
   DispatchResult,
   FindQuery,
   FindInViewResult,
+  MarkQuery,
+  MarkCountResult,
   GapCode,
   GapOp,
   NearestView,
@@ -544,6 +546,15 @@ export interface InteractionSession {
    * walked over row by row here.
    */
   findInView(query: FindQuery): Promise<FindInViewResult>;
+
+  /**
+   * HOW MANY ROWS ONE MARK HOLDS — a pointer at a mark, counted: the rows of
+   * `value` on `field` under the clauses that reach the view, of the rows the
+   * view keeps under them. Two engine counts, read at the call, never kept.
+   * A read only: nothing lands, no gap is filed, and the answer is the same
+   * however often it is asked.
+   */
+  countMark(query: MarkQuery): Promise<MarkCountResult>;
 
   /**
    * Every table name readable AT THE CURSOR: the declared ones, then the
@@ -3217,6 +3228,25 @@ class InteractionSessionImpl implements InteractionSession {
     const unread = this.position.unreadBy(table, clauses); // behind the head over replaced data these are today's rows: said, never hidden
     /* v8 ignore next -- an offset is always sent, so `start` is always answered */
     return { ok: true, columns, rows, rowIds, positional: key === undefined, ...(key !== undefined ? { key } : {}), count: res.count, start: res.start ?? 0, version, cursor, clauses, ...(unread.length > 0 ? { notJudged: unread } : {}) };
+  }
+
+  async countMark(query: MarkQuery): Promise<MarkCountResult> {
+    const reach = await this.viewClauses({ viewId: query.viewId });
+    if (!reach.ok) return { ok: false, reason: reach.reason, rejected: reach.rejected };
+    const { table, provider, version, clauses, filters } = reach;
+    const base = { ok: true as const, viewId: query.viewId, table };
+    // behind the head over replaced rows, a count would be today's rows under that position's clauses: said, never served
+    const unread = this.position.unreadBy(table, clauses);
+    if (unread.length > 0) return { ...base, notJudged: unread };
+    const mark: PredicateClause = { kind: 'match', field: query.field, values: [query.value] };
+    const [rows, of] = await Promise.all([
+      this.ask(table, provider, [...filters, mark], { mode: 'count' }),
+      this.ask(table, provider, filters, { mode: 'count' }),
+    ]);
+    // the version law of every window: a refresh while the counts were out makes them counts of rows that are gone
+    if (this.sourceVersion(table) !== version) return { ok: false, reason: 'version-moved', rejected: `table "${table}" was refreshed while the mark was counted — ask again` };
+    if (isRejection(rows) || isRejection(of)) return { ...base, notJudged: 'count-refused' };
+    return { ...base, rows: rows.count, of: of.count };
   }
 
   async findInView(query: FindQuery): Promise<FindInViewResult> {

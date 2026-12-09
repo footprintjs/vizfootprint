@@ -109,7 +109,7 @@ export const NOT_ACTS: readonly Aside[] = [
       'session.log', 'session.id', 'session.revision', 'session.defaultTable', 'session.defaultActor', 'session.head', 'session.cursor', 'session.branches', 'session.paths',
       'session.compare', 'session.charts', 'session.hasAnalysis', 'session.analysisDeclaredBy', 'session.analysisIds', 'session.why', 'session.commits', 'session.gaps', 'session.gapLedger', 'session.ledger',
       'session.bookmarkViews', 'session.selectedRows', 'session.clausesFor', 'session.viewQuery', 'session.findInView', 'session.tablesAt', 'session.saved', 'session.savedRows', 'session.bookmarks',
-      'session.viewEncodings', 'session.overview',
+      'session.viewEncodings', 'session.overview', 'session.countMark',
       'tool.viz.whats_here', 'tool.viz.why', 'tool.viz.compare', 'tool.viz.selection_changes', 'tool.viz.recent_acts',
       'viz.paths.action.list', 'viz.selection_changes.mode.changes', 'viz.selection_changes.mode.rebaseline',
       'prop.CompareModalProps.onCompare', 'prop.BranchMapProps.onCompare',

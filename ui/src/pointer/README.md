@@ -158,12 +158,16 @@ host shows any recorded step, whoever made it.
 | a clear (`range`, `value`, `values`, a cell's `values` or a walk's `seed` set to `null`) | a `press` on the remove button of the view's selection chip |
 | `{ step: 'back' }` / `{ step: 'forward' }` | a `press` on the time-travel bar's step button |
 | `bookmark` | a `press` on the bookmark button |
+| `{ seek: <commit id> }` | a `press` on that commit's chip (`[data-commit="<id>"]`) |
+| `{ look: { viewId, field, value } }` | a `point` (no press) where a `select` of that value would be pressed, with the words `pointing at <value> on <field>`; its misses are the select's |
+| `navigate` on `layout:dashboard`, `preset` | a `press` on the arrangement switch's option (`[data-preset-option="<preset>"]`) |
+| `navigate` on `layout:dashboard`, `focus` | a `press` on that view's thumbnail (`[data-chart="<viewId>"] [data-vzf="focus-thumb"]`) |
 
 No placement, with a reason and a sentence: `unknown-view` (not on screen),
 `field-not-shown` (the view shows the field on no channel now), `open-range`
 (no second edge to drag to), `many-values` (several values, or all but some),
 `not-a-value` (not a number or a text, on a channel that is not a band), `no-place-known` (a cell on one field
-twice, a walk, and every verb not made at a place on screen). A cell with a side open at one end is `open-range`.
+twice, a walk, any other arrangement note or one whose value is not a text, a `navigate` on any other view, and every verb not made at a place on screen). A cell with a side open at one end is `open-range`.
 
 **A recorded place is true only on the view it was made on.** Every placement
 that names a channel or a category carries the act's field, and the chart
@@ -193,6 +197,7 @@ const port = onScreen(vizAsTools(session), {
   reveal: (viewId) => openTabOf(viewId), // optional, best effort: bring the view on screen first
   revealWithin: 5000,                    // optional: the longest a reveal is awaited, in ms (the default)
   signal: () => stop.signal,             // optional: the host's stop button aborts it
+  hover: (rows) => lightRows(rows),      // optional: { table, ids } for a look at a key value, null when it ends
 });
 
 // hand the tools and the call to any agent loop
@@ -254,6 +259,30 @@ lands, and the next call goes on. A call already stopped is not revealed.
 placement still lands, as it draws nothing anyway, and so does a read. A host
 that disposes the pointer while its agent still runs should stop the agent's
 calls too (abort the `signal`), or stop handing them to this port.
+
+**What a tool shows that is not one dispatch.** A gesture tool
+(`src/agent/gestures/README.md`) hands `shows`, a list of acts, steps and
+looks, instead of one `act`. `onScreen` plays them in order. Each item before
+the last is pointed at (gesture `point`) and nothing lands with it; an item
+with no place is not drawn, and the next is pointed at. The last is played as
+an act is, and the call lands there, once. A stop or a takeover while an
+earlier item is pointed at, or a stop while its view is revealed, ends the call
+`NOT_LANDED`, and nothing lands. `reveal` is asked for a look's view and for
+the view a focus note brings to the front; a step, a move to a commit and a
+preset note name none. A `shows` list that is empty lands as a read.
+
+**"In front" is the record's note, and the host's tab.** `viz.open` lands the
+layout notes; the cockpit draws them. A host whose views live in its own tabs
+shows the view with its `reveal`. The focus note finds its thumbnail only when
+each cockpit cell's `CockpitChart.id` is the view id the session knows
+(`cockpit.test.tsx`). The thumbnails exist once the preset is `focus`; when
+`open` lands both notes, the focus note is placed while the preset is still
+being shown, so its play may end `no-place` and land by the default `landOn`.
+
+**`hover(state)`**, when given, lights rows on the host's other charts. It is
+called with `{ table, ids }` for a look whose call named row ids (its field is
+the table's key), with `null` when a later look names none or a `hover` call
+ends the pointing, and never otherwise.
 
 **A `views` lookup or `placementOf` that throws** rejects that call with the
 error, nothing lands, and the next call runs.

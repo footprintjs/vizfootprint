@@ -52,6 +52,7 @@ import { dispatchProjector } from './toolCall/project.js';
 import { proposeChartCall } from './toolCall/proposeChart.js';
 import { analyzeArguments, analyzeDeclaration, bookmarkArguments, forkArguments, type AnalyzeDeclaration } from './toolCall/ownVerb.js';
 import { argumentAdmission } from './toolArguments/admission.js';
+import { gestureRoute } from './gestures/route.js';
 export type { VizAnalysisResult, VizDispatchOk, VizDispatchRefusal, VizDispatchResult, VizProposeChartResult, VizServedAnalysisResult, VizServedDispatchResult } from './toolCall/results.js';
 export { vizToolDescriptors, vizToolNames } from './toolMenu/catalog.js';
 export type { VizDescriptorOptions } from './toolMenu/catalog.js';
@@ -77,7 +78,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
 
   const { names, served: staticTools } = catalog({
     namespace: ns, names: opts?.names, chartKinds: opts?.chartKinds,
-    selectionHistory: Boolean(opts?.selectionHistory),
+    selectionHistory: Boolean(opts?.selectionHistory), gestures: opts?.gestures,
   });
   const historyDoor = opts?.selectionHistory && selectionHistoryDoor(session, source, names.encode(ns + '.selection_changes'), opts.selectionHistory);
   const history = historyDoor && historyDoor.tool;
@@ -114,6 +115,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   }
 
   const callProposeChart = proposeChartCall(session, source);
+  const gesture = gestureRoute(session, source, opts?.gestures);
 
   const overviewMaxBytes = opts?.overviewMaxBytes;
   const pathPaging = opts?.pathEventPaging && openPathEventPager(session, opts.readPosition, overviewMaxBytes, selectionActors, names.encode(ns + '.whats_here'));
@@ -162,7 +164,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
    * nothing that lands: the selection history parses its request here; every other route reads one copy of the
    * arguments and the context taken here (`heldCopy`), the page checks and the grant-first reads included.
    */
-  function prepareNow(name: string, sentArgs?: unknown, sentContext?: VizToolCallContext): VizPrepared {
+  function prepareNow(name: string, sentArgs?: unknown, sentContext?: VizToolCallContext): VizPrepared | Promise<VizPrepared> {
     // the scalar selection history reads its arguments and context here, with its own parser, and holds the request;
     // it reads its grant and moves its marker when it lands
     if (historyDoor && historyDoor.tool.name === name) {
@@ -197,6 +199,9 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     if ('refusal' in admitted) return refusedCall(admitted.refusal);
     const args = admitted.args;
     const correlationId = context?.correlationId;
+    // a gesture tool the host asked for reads what it needs at prepare (the session's own reads, nothing lands)
+    const gestureCall = gesture(route, args, agentCall, correlationId);
+    if (gestureCall !== undefined) return gestureCall;
     switch (route) {
       case 'whats_here':
         return readyCall(route, () => callWhatsHere(args));
@@ -261,7 +266,9 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     },
     // ONE route: prepare, then land. No await between them, so an act reaches the session within `call`, as it always did
     async call(name: string, rawArgs?: unknown, context?: VizToolCallContext): Promise<VizToolResult> {
-      return landPrepared(prepareNow(name, rawArgs, context));
+      const prepared = prepareNow(name, rawArgs, context);
+      // a gesture tool reads the session at prepare, so its land follows that read; every other route lands at once
+      return landPrepared(prepared instanceof Promise ? await prepared : prepared);
     },
   };
 }

@@ -5,6 +5,7 @@ import { selectionHistoryDescriptor } from '../selectionChanges.js';
 import { WHATS_HERE_DESCRIPTION, DISPATCH_DESCRIPTION, DECLARE_ANALYSIS_DESCRIPTION, WHY_DESCRIPTION, FORK_DESCRIPTION, BOOKMARK_DESCRIPTION, PATHS_DESCRIPTION, COMPARE_DESCRIPTION, PROPOSE_CHART_DESCRIPTION } from './descriptions.js';
 import { DECLARE_ANALYSIS_SCHEMA, WHY_SCHEMA, FORK_SCHEMA, BOOKMARK_SCHEMA, PATHS_SCHEMA, COMPARE_SCHEMA, PROPOSE_CHART_SCHEMA, WHATS_HERE_SCHEMA } from './schemas.js';
 import { DISPATCH_SCHEMA } from './dispatchSchema.js';
+import { gestureDescriptors, type VizGestureTool } from '../gestures/menu.js';
 
 const baseDescriptors: readonly VizTool[] = [
   { name: 'whats_here', description: WHATS_HERE_DESCRIPTION, inputSchema: WHATS_HERE_SCHEMA },
@@ -26,11 +27,16 @@ export interface VizDescriptorOptions {
   selectionHistory?: boolean;
   /** Include the read-only catalog of built-in charts. */
   chartKinds?: boolean;
+  /** Include the gesture tools named, listed after every other tool in the menu's own order. */
+  gestures?: readonly VizGestureTool[];
 }
 
-function descriptorSet(options: Pick<VizDescriptorOptions, 'selectionHistory' | 'chartKinds'>): readonly VizTool[] {
+function descriptorSet(options: Pick<VizDescriptorOptions, 'selectionHistory' | 'chartKinds' | 'gestures'>): readonly VizTool[] {
   const tools = options.selectionHistory ? historyDescriptors : baseDescriptors;
-  return options.chartKinds ? [...tools, chartKindsDescriptor] : tools;
+  const withKinds = options.chartKinds ? [...tools, chartKindsDescriptor] : tools;
+  const gestures = gestureDescriptors(options.gestures);
+  // no gesture asked for: the very array, so a menu without them keeps its bytes
+  return gestures.length === 0 ? withKinds : [...withKinds, ...gestures];
 }
 
 export function catalog(options: VizDescriptorOptions) {

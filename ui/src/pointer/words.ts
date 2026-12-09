@@ -27,6 +27,11 @@ export function withArticle(word: string): string {
   return `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word}`;
 }
 
+/** The words a look at a mark shows beside the arrow: `pointing at "Party" on "category"`. */
+export function lookWords(field: string, value: unknown): string {
+  return `pointing at ${typeof value === 'string' ? quote(value) : String(value)} on ${quote(field)}`;
+}
+
 export const said = {
   pressed: (target: PointerTarget): string => `The arrow performed the act on ${targetWords(target)} at its place on screen.`,
   shownInPlay: (target: PointerTarget): string => `${targetWords(target)} was highlighted at its place on screen, with no gesture.`,

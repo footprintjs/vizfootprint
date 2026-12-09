@@ -1187,6 +1187,10 @@ makes the ask at the land and hands no `act`, because what lands is a request
 to a person. `vizfootprint-ui/pointer`'s `onScreen(port, …)` is built on
 `prepare`: it shows each act where a person would make it, then lands it.
 
+A tool that is not one dispatch (the optional [gesture tools](./gestures/README.md))
+hands `shows` instead of `act`: a frozen list of acts, steps and looks, in the
+order they are shown. A prepared call never carries both.
+
 ## Reading committed scalar selections
 
 Install the candidate Viz archive and its FootPrintJS peer in the consumer. The runnable example imports only `vizfootprint/agent` and uses one live dashboard session. With an archive at `./vizfootprint-2.0.0.tgz`, run:
@@ -1281,3 +1285,5 @@ each read by name (`toolCall/ownVerb.ts`).
 what each file owns.
 
 A host can enable [chart discovery](./chartKinds/README.md) with `vizAsTools(session, { chartKinds: true })`. Call `viz.chart_kinds` with `{}` for the built-in list or with `{ kind: 'table' }` for one kind’s settings.
+
+A host can enable the [gesture tools](./gestures/README.md) with `vizAsTools(session, { gestures: ['step', 'clear_all', 'rows', 'open', 'hover'] })`, any of the five.

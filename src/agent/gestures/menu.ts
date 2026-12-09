@@ -1,0 +1,114 @@
+/**
+ * THE GESTURE TOOLS ON THE MENU — what a person does with one gesture, offered
+ * to an agent only when the host asks (`VizToolsOptions.gestures`). Every text
+ * here is an authored constant: runtime content rides results only.
+ */
+import type { VizTool } from '../port.js';
+import { OPTIONAL_INTENT } from '../toolMenu/schemas.js';
+
+/** The gesture tools, by the bare name the menu lists them under. */
+export type VizGestureTool = 'step' | 'clear_all' | 'rows' | 'open' | 'hover';
+
+/** Every gesture tool, in the order the menu lists them, whatever order a host names them in. */
+export const GESTURE_TOOLS: readonly VizGestureTool[] = ['step', 'clear_all', 'rows', 'open', 'hover'];
+
+/** The most rows one `rows` call answers, and the number it answers when it names none. */
+export const ROWS_LIMIT = 50;
+export const ROWS_DEFAULT_LIMIT = 10;
+/** The most characters of one text cell a `rows` answer carries; a longer text is cut and counted under `cut`. */
+export const ROWS_CELL_CHARACTERS = 200;
+
+const STEP: VizTool = {
+  name: 'step',
+  description:
+    'Move the cursor through the history, as a person does with the back and forward buttons: to "back" (the commit before ' +
+    'this one), "forward" (the next one on this path) or a commit id. Nothing is undone or deleted: the cursor moves and ' +
+    'the dashboard shows that moment. The answer says where the cursor is now and which step back and forward remain.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      to: { type: 'string', description: '"back", "forward", or the id of a commit to move the cursor to.' },
+    },
+    required: ['to'],
+    additionalProperties: false,
+  },
+};
+
+const CLEAR_ALL: VizTool = {
+  name: 'clear_all',
+  description:
+    'Clear every selection in force, as one gesture: each is cleared kind-faithfully as its own commit, all under one ' +
+    'correlationId. The answer lists what was cleared; nothing in force answers ok with an empty list.',
+  inputSchema: { type: 'object', properties: { ...OPTIONAL_INTENT }, additionalProperties: false },
+};
+
+const ROWS: VizTool = {
+  name: 'rows',
+  description:
+    'Read the rows a view holds under the selections that reach it (or a whole table, under every selection in force). ' +
+    `A read: nothing lands. At most ${ROWS_LIMIT} rows per call (default ${ROWS_DEFAULT_LIMIT}); page with offset. The answer ` +
+    'says rows, shown and of, so a cut list never reads as the whole; a text cell longer than ' +
+    `${ROWS_CELL_CHARACTERS} characters is cut and counted under cut.`,
+  inputSchema: {
+    type: 'object',
+    properties: {
+      viewId: { type: 'string', description: 'The view whose rows to read. Give viewId or table, not both.' },
+      table: { type: 'string', description: 'A table to read under every selection in force. Give viewId or table, not both.' },
+      sort: {
+        type: 'object',
+        description: 'Optional order: { field, order: "asc" | "desc" }.',
+        properties: { field: { type: 'string' }, order: { type: 'string', enum: ['asc', 'desc'] } },
+        required: ['field', 'order'],
+        additionalProperties: false,
+      },
+      limit: { type: 'integer', minimum: 1, maximum: ROWS_LIMIT, description: `How many rows, 1 to ${ROWS_LIMIT}. Default ${ROWS_DEFAULT_LIMIT}.` },
+      offset: { type: 'integer', minimum: 0, description: 'How many rows to skip first. Default 0.' },
+    },
+    additionalProperties: false,
+  },
+};
+
+const OPEN: VizTool = {
+  name: 'open',
+  description:
+    'Bring a declared view to the front of the dashboard: the arrangement becomes "focus" with that view in front, landed ' +
+    'as layout notes (one group of commits, like any arrangement a person makes). Selects and filters nothing.',
+  inputSchema: {
+    type: 'object',
+    properties: { viewId: { type: 'string', description: 'The view to bring to the front.' }, ...OPTIONAL_INTENT },
+    required: ['viewId'],
+    additionalProperties: false,
+  },
+};
+
+const HOVER: VizTool = {
+  name: 'hover',
+  description:
+    'Point at one mark of a view without selecting it: the mark of value on field. A read: nothing lands and nothing is ' +
+    'filtered. The answer says how many rows that mark holds now, of the view\'s rows, under the selections that reach ' +
+    'the view. viewId null ends the pointing.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      viewId: { type: ['string', 'null'], description: 'The view the mark is on; null ends the pointing.' },
+      field: { type: 'string', description: 'A field the view shows on one of its channels.' },
+      value: { description: 'The value whose mark to point at.' },
+    },
+    required: ['viewId'],
+    additionalProperties: false,
+  },
+};
+
+const DESCRIPTORS: Readonly<Record<VizGestureTool, VizTool>> = { step: STEP, clear_all: CLEAR_ALL, rows: ROWS, open: OPEN, hover: HOVER };
+
+/** The descriptors of the gesture tools a host asked for, in the menu's order; a name that is not one is refused. */
+export function gestureDescriptors(asked: readonly VizGestureTool[] | undefined): readonly VizTool[] {
+  if (asked === undefined) return [];
+  if (!Array.isArray(asked)) throw new TypeError('gestures must be a list of tool names: ' + GESTURE_TOOLS.join(', '));
+  for (const name of asked) {
+    if (!(GESTURE_TOOLS as readonly unknown[]).includes(name)) {
+      throw new TypeError(`gestures names ${JSON.stringify(String(name))}, which is not a gesture tool — the gesture tools are ${GESTURE_TOOLS.join(', ')}`);
+    }
+  }
+  return GESTURE_TOOLS.filter((name) => asked.includes(name)).map((name) => DESCRIPTORS[name]);
+}
