@@ -1,7 +1,13 @@
 import type { Actor, Cause } from '../../cause/index.js';
 import { DISPATCH_VERBS } from '../../def/index.js';
 import type { CellValues, DispatchAction, FilterRange, WalkAsk } from '../../session/index.js';
-import { isScalarValue, isValidCellFields, isValidCellSide, isValidFilterRange, walkPayloadError } from './shapes.js';
+import { filterRangeIssue, isScalarValue, isValidCellFields, isValidCellSide, walkPayloadError } from './shapes.js';
+
+/** What a `filter.range` is, said to a model whose range was refused: the rule, with one example of each form. */
+export const FILTER_RANGE_RULE =
+  'filter.range must be [lo, hi] — both numbers, both ISO date strings ("YYYY-MM-DD"), or one bound ' +
+  'null for an open-ended range (e.g. [150, null] means "150 or more"); write a bound as {"exclusive": v} ' +
+  'to leave v itself out (e.g. [{"exclusive": 150}, null] means "more than 150") — or null to clear';
 
 export function actionBuilder(source: Actor) {
   /** Build the two-slot cause from the port's principal + an inert intent (Q8: intent is data). */
@@ -30,7 +36,7 @@ export function actionBuilder(source: Actor) {
             return {
               error:
                 'cell select requires values: the two sides matching fields — each a plain value or a [lo, hi] ' +
-                'interval (one bound may be null; never both) — or values: null to clear the cell',
+                'interval (one bound may be null, never both; a bound may be {"exclusive": v} to leave v out) — or values: null to clear the cell',
             };
           }
           return {
@@ -77,18 +83,13 @@ export function actionBuilder(source: Actor) {
           return { error: 'filter requires string viewId and field' };
         }
         const range = args['range'];
-        if (range !== null && !isValidFilterRange(range)) {
-          return {
-            error:
-              'filter.range must be [lo, hi] — both numbers, both ISO date strings ("YYYY-MM-DD"), or one bound ' +
-              'null for an open-ended range (e.g. [150, null] means "150 or more") — or null to clear',
-          };
-        }
+        const issue = range === null ? null : filterRangeIssue(range);
+        if (issue !== null) return { error: `${FILTER_RANGE_RULE} — here ${issue}` };
         return {
           verb: 'filter',
           viewId: args['viewId'],
           field: args['field'],
-          range: range === null ? null : ([range[0], range[1]] as FilterRange),
+          range: range === null ? null : ([(range as unknown[])[0], (range as unknown[])[1]] as FilterRange),
           cause,
         };
       }

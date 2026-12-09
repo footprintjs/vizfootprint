@@ -14,7 +14,10 @@
 import { describe, expect, it } from 'vitest';
 import { DISPATCH_VERBS } from '../../def/index.js';
 import { DISPATCH_SCHEMA } from '../toolMenu/dispatchSchema.js';
-import { actionBuilder } from './action.js';
+import { buildDashboard } from '../../def/index.js';
+import { makeDashboardDef } from '../../session/dashboard.fixture.js';
+import { vizAsTools } from '../vizAsTools.js';
+import { actionBuilder, FILTER_RANGE_RULE } from './action.js';
 
 type Arguments = Record<string, unknown>;
 
@@ -96,16 +99,80 @@ describe('the arguments each dispatch verb reads', () => {
   });
 });
 
-describe('an end that leaves its value out is not in the agent\'s filter range', () => {
-  // The session takes { exclusive: v } as a range end; the agent tool schema does not offer it yet,
-  // so an object in `range` is refused in the sentence it always was.
-  const said =
+describe('the agent\'s filter range takes an end that leaves its value out', () => {
+  // CHANGED ON PURPOSE: part one pinned the old sentence and refused every object in `range`. The
+  // rule now offers { "exclusive": v }, and each refusal says what is wrong before the rule.
+  const rule =
     'filter.range must be [lo, hi] — both numbers, both ISO date strings ("YYYY-MM-DD"), or one bound ' +
-    'null for an open-ended range (e.g. [150, null] means "150 or more") — or null to clear';
-  it.each([[[20, { exclusive: 30 }]], [[{ exclusive: 20 }, null]], [[null, { exclusive: '2026-02-01' }]]])('%j is refused as before', (range) => {
-    expect(buildAction({ verb: 'filter', viewId: 'bar', field: 'price', range })).toEqual({ error: said });
+    'null for an open-ended range (e.g. [150, null] means "150 or more"); write a bound as {"exclusive": v} ' +
+    'to leave v itself out (e.g. [{"exclusive": 150}, null] means "more than 150") — or null to clear';
+  const filter = (range: unknown) => buildAction({ verb: 'filter', viewId: 'bar', field: 'price', range });
+
+  it('the rule the model is told is the one exported sentence', () => {
+    expect(FILTER_RANGE_RULE).toBe(rule);
   });
-  it('and a cell side holding one is refused too', () => {
-    expect(buildAction({ verb: 'select', viewId: 'bar', fields: ['price', 'category'], values: [[20, { exclusive: 30 }], 'Formal'] })).toHaveProperty('error');
+
+  it.each([
+    [[20, { exclusive: 30 }]],
+    [[{ exclusive: 20 }, null]],
+    [[null, { exclusive: '2026-02-01' }]],
+    [[{ exclusive: 20 }, { exclusive: 30 }]],
+    [['2026-01-01', { exclusive: '2026-02-01' }]],
+    // a range with no marker keeps its exact value
+    [[20, 30]],
+    [[150, null]],
+    [[null, '2026-05-31']],
+  ])('%j lands as the filter it says', (range) => {
+    expect(filter(range)).toEqual({ verb: 'filter', viewId: 'bar', field: 'price', range, cause: { requestedBy: 'agent', computedBy: 'agent' } });
+  });
+
+  it.each([
+    // the end's own faults are the library's door rule (`endIssue`), named by the end
+    [[20, { exclusive: 30, x: 1 }], 'the high end: an end that leaves its value out is { exclusive: value } with no other key'],
+    [[{ inclusive: 20 }, 30], 'the low end: each bound of a range is one plain value, null for no bound, or { exclusive: value } to leave that value out'],
+    [[{ exclusive: null }, 30], 'the low end: an end that leaves its value out holds one value, never null — send null alone for no bound on that side'],
+    [[20, { exclusive: { at: 30 } }], 'the high end: an end that leaves its value out holds one plain value (a string, number, boolean or date)'],
+    [[20, { exclusive: [30] }], 'the high end: an end that leaves its value out holds one plain value (a string, number, boolean or date)'],
+    [[[20], 30], 'the low end: each bound of a range is one plain value, null for no bound, or { exclusive: value } to leave that value out'],
+    // the kinds a range holds: a number or a date string, one kind for both ends
+    [[{ exclusive: true }, null], 'the low end holds true, which is neither a number nor an ISO date string'],
+    [[null, false], 'the high end holds false, which is neither a number nor an ISO date string'],
+    [[new Date(0), null], 'the low end holds a date object, which is neither a number nor an ISO date string'],
+    [[1, { exclusive: '2026-01-01' }], 'one end is a number and the other a date string'],
+    [[1, '2026-01-01'], 'one end is a number and the other a date string'],
+    [[null, null], 'both ends are null'],
+    [[{ exclusive: 1 }, null, 2], 'it is not a pair of two ends'],
+    [150, 'it is not a pair of two ends'],
+    [{ exclusive: 150 }, 'it is not a pair of two ends'],
+  ])('%j is refused: %s', (range, issue) => {
+    expect(filter(range)).toEqual({ error: `${rule} — here ${issue}` });
+  });
+
+  it('a cell side holds the same range, one rule for both', () => {
+    const cell = (side: unknown) => buildAction({ verb: 'select', viewId: 'bar', fields: ['price', 'category'], values: [side, 'Formal'] });
+    expect(cell([20, { exclusive: 30 }])).toMatchObject({ values: [[20, { exclusive: 30 }], 'Formal'] });
+    for (const side of [[20, { exclusive: null }], [null, null], [1, { exclusive: '2026-01-01' }]]) {
+      expect(cell(side)).toEqual({
+        error:
+          'cell select requires values: the two sides matching fields — each a plain value or a [lo, hi] interval (one bound may be null, ' +
+          'never both; a bound may be {"exclusive": v} to leave v out) — or values: null to clear the cell',
+      });
+    }
+  });
+});
+
+describe('what the agent is handed back for a range that leaves an end out', () => {
+  // No agent tool says a range in words: the dispatch answer and whats_here hand back the pair as the
+  // commit recorded it, the marker included, and the SQL the session ran — never the range widened.
+  it('the dispatch answer and whats_here carry the pair as recorded', async () => {
+    const session = buildDashboard(makeDashboardDef()).createSession();
+    const agent = vizAsTools(session, { as: 'agent' });
+    const landed = (await agent.call('viz.dispatch', { verb: 'filter', viewId: 'scatter', field: 'price', range: [{ exclusive: 60 }, null] })) as { ok: boolean; commit: { value: unknown; predicateSQL: string } };
+    expect(landed.ok).toBe(true);
+    expect(landed.commit.value).toEqual([{ exclusive: 60 }, null]);
+    expect(landed.commit.predicateSQL).toBe('("price" > 60)');
+    const here = (await agent.call('viz.whats_here')) as { filters: Record<string, unknown>; activeSelections: { value: unknown }[] };
+    expect(here.filters['scatter']).toEqual({ kind: 'interval', field: 'price', value: [{ exclusive: 60 }, null] });
+    expect(here.activeSelections.map((s) => s.value)).toEqual([[{ exclusive: 60 }, null]]);
   });
 });
