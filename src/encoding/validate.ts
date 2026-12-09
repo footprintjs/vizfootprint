@@ -173,10 +173,29 @@ export function requirementFailure(facet: ColumnFacet, req: ChannelRequirement, 
   };
   const say = (template: string): string => fill(req.sentence ?? template, slots);
   if (req.accepts !== undefined && facet.type !== 'unknown' && !req.accepts.includes(facet.type)) return say(SENTENCES.accepts);
-  if (req.scale !== undefined && facet.scale !== undefined && facet.scale !== req.scale) return say(SENTENCES.scale);
+  if (req.scale !== undefined && facet.scale !== undefined && facet.scale !== req.scale && !declaredDiscrete(facet, req)) return say(SENTENCES.scale);
   if (req.roles !== undefined && facet.role !== undefined && !req.roles.includes(facet.role)) return say(SENTENCES.roles);
   if (req.notRoles !== undefined && facet.role !== undefined && req.notRoles.includes(facet.role)) return say(SENTENCES.notRoles);
   return undefined;
+}
+
+/**
+ * A DECLARED ROLE WINS OVER THE SCALE A TYPE IMPLIES, for the fit: a NUMBER
+ * column a person declared a `dimension` is a set of labels written as numbers
+ * (a cluster id, a tier, a 0/1 flag), so it takes a channel that needs a
+ * discrete column. It only ever ACCEPTS — it never refuses a column that fit
+ * before — and the facet's own scale is untouched, so the frame still folds the
+ * column by its type (a bar's category is a band whatever its column holds).
+ *
+ * WHY numbers only: a date declared a dimension (a reporting week) is still
+ * read along an axis by every chart that takes it today, and widening it onto
+ * every category channel is a separate question this rule does not take. A
+ * column that DECLARED its scale continuous said so in so many words; this
+ * cannot tell that from the type's own fallback on the facet, so a host that
+ * means "continuous" leaves the role off or declares `measure`.
+ */
+function declaredDiscrete(facet: ColumnFacet, req: ChannelRequirement): boolean {
+  return req.scale === 'discrete' && facet.role === 'dimension' && facet.type === 'number';
 }
 
 /** The coercers the policy allows: none under `refuse`; the named one (by name) otherwise. */

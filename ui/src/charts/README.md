@@ -17,6 +17,8 @@ The [line series selection guide](lineSelection/README.md) covers picking a plot
 
 Read the [renderer contract](../contract/README.md) to mount a chart on a session and route its emissions. Read the [primitives guide](../primitives/README.md) to reuse an axis or gesture in a new chart.
 
+An axis prints the label and unit a person declared for its column. Hand the chart the column projection (`columns`, the session's `ColumnView` list) and a column declared `{ label: 'Mass', unit: 'kg' }` is titled `Mass (kg)` on its axis and in the chart's name, the way Vega-Lite writes an axis `title`. With nothing declared the markup is what it always was. A declared title longer than its axis is cut the way a slanted tick is (its head and an ellipsis), and the whole title stays in a `<title>` and in the axis button's name. A caller's own `xLabel`, `yLabel` or `label` still wins. The words come from one owner, [axisTitle.ts](axisTitle.ts) over the library's `columnTitle`.
+
 A frame with a shared y span draws a target on its last bound layer. For example,
 a per-layer guide can still show one shared y span; its target omits `layerId`.
 For separate local scales name the bound layer. Histogram bins and targets

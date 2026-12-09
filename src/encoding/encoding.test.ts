@@ -316,21 +316,24 @@ describe('shape checks (the def door)', () => {
   it('column declarations', () => {
     const problems: string[] = [];
     validateColumnDecls('x', 'data["t"].columns', problems);
-    validateColumnDecls({ a: 1, b: { role: 'boss', scale: 'huge', label: 2, unit: 3, extra: 1, type: 'int' }, rs: { role: 'measure' } }, 'c', problems, ['rs']);
+    validateColumnDecls({ a: 1, b: { role: 'boss', scale: 'huge', label: 2, unit: 3, better: 'up', origin: 'guessed', group: 4, extra: 1, type: 'int' }, rs: { role: 'measure' } }, 'c', problems, ['rs']);
     expect(problems).toEqual([
-      'data["t"].columns must be an object mapping field -> { type?, role?, scale?, label?, unit? }',
+      'data["t"].columns must be an object mapping field -> { type?, role?, scale?, label?, unit?, better?, origin?, group? }',
       'c["a"] must be an object',
       'c["b"].extra is not a column declaration key',
       'c["b"].type must be one of number, string, boolean, date, unknown',
-      'c["b"].role must be one of identifier, dimension, measure, absence',
+      'c["b"].role must be one of identifier, dimension, measure, absence, note',
       'c["b"].scale must be one of discrete, continuous',
       'c["b"].label must be a string',
       // the UNIT a shared scale is judged by (src/def/README.md, "The frame", law 10) — a word, echoed verbatim
       'c["b"].unit must be a string',
+      'c["b"].better must be one of lower, higher',
+      'c["b"].origin must be one of measured, predicted, derived',
+      'c["b"].group must be a string',
       'c["rs"].role is "measure" but "rs" is the table\'s declared absence column — its role is absence',
     ]);
     const fine: string[] = [];
-    validateColumnDecls({ rs: { role: 'absence' }, m: { role: 'measure', scale: 'continuous', label: 'M', type: 'number' } }, 'c', fine, ['rs']);
+    validateColumnDecls({ rs: { role: 'absence' }, m: { role: 'measure', scale: 'continuous', label: 'M', type: 'number', better: 'lower', origin: 'predicted', group: 'error' }, n: { role: 'note' } }, 'c', fine, ['rs']);
     expect(fine).toEqual([]);
   });
   it('the rule set', () => {
@@ -369,8 +372,8 @@ describe('shape checks (the def door)', () => {
       'e.channels["bar"][1].channel must be a non-empty string',
       'e.channels["bar"][1].accepts must be an array of column types (number, string, boolean, date, unknown)',
       'e.channels["bar"][1].scale must be one of discrete, continuous',
-      'e.channels["bar"][1].roles must be an array of roles (identifier, dimension, measure, absence)',
-      'e.channels["bar"][1].notRoles must be an array of roles (identifier, dimension, measure, absence)',
+      'e.channels["bar"][1].roles must be an array of roles (identifier, dimension, measure, absence, note)',
+      'e.channels["bar"][1].notRoles must be an array of roles (identifier, dimension, measure, absence, note)',
       'e.channels["bar"][1].optional must be true or false',
       'e.channels["bar"][1].sentence must be a string',
       'e.channels["bar"][2].channel may not be "*" — it is reserved for a binding set',
@@ -383,7 +386,7 @@ describe('shape checks (the def door)', () => {
       'e.rules[2].scope does not apply to never-on',
       'e.rules[3] must name exactly one of column, role',
       'e.rules[3].column must be a non-empty string',
-      'e.rules[3].role must be one of identifier, dimension, measure, absence',
+      'e.rules[3].role must be one of identifier, dimension, measure, absence, note',
       'e.rules[3] must name exactly one of channels, class',
       'e.rules[3].channels must be a non-empty array of channel names',
       'e.rules[3].class must be one of magnitude, category',

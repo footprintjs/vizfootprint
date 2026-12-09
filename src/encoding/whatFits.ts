@@ -39,6 +39,8 @@ export interface FitColumn extends ColumnDecl {
   readonly cardinality?: number;
   /** How many cells hold a value (`describeTable`'s `nonMissing`). Absent means nobody counted. */
   readonly nonMissing?: number;
+  /** How many rows the two counts were taken over (`describeTable`'s `rows`), so a count reads as a share. Absent means nobody said. */
+  readonly rows?: number;
 }
 
 export interface WhatFitsInput {
@@ -99,6 +101,7 @@ export function whatFits(input: WhatFitsInput): Readonly<Record<string, readonly
       type: c.type ?? 'unknown',
       ...(c.cardinality !== undefined ? { cardinality: c.cardinality } : {}),
       ...(c.nonMissing !== undefined ? { nonMissing: c.nonMissing } : {}),
+      ...(c.rows !== undefined ? { rows: c.rows } : {}),
     })),
     source,
   );

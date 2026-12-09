@@ -203,7 +203,7 @@ describe('a declaration the vocabulary does not admit is refused at the door tha
     const landed = await s.declareAnalysis('ranker');
     expect(landed.materialized).toEqual([]);
     expect(landed.gap?.detail).toBe(
-      `analysis "ranker" lands column "${RANK}" on table "data" declares role "rank" — a role is one of identifier, dimension, measure, absence`,
+      `analysis "ranker" lands column "${RANK}" on table "data" declares role "rank" — a role is one of identifier, dimension, measure, absence, note`,
     );
   });
 

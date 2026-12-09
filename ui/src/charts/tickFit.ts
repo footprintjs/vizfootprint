@@ -9,7 +9,7 @@
  * asks the same question of its value labels and simply omits the ones that
  * would collide — a number that cannot be read is worse than none.
  */
-import { TICK_SLANT_DEG } from '../primitives/scales.js';
+import { TICK_SLANT_DEG, clipToWidth } from '../primitives/scales.js';
 
 /** Pixels one tick character occupies (`.vzf-tick` is 10px monospace ≈ 6px advance). */
 export const TICK_CHAR_PX = 6;
@@ -43,7 +43,5 @@ export function fitTick(label: string, band: number, room: number, leftRoom: num
   if (fitsBand(label, band)) return { rotate: false, text: label, clipped: false };
   const rad = (TICK_ANGLE * Math.PI) / 180;
   const slantPx = Math.min(room / Math.sin(rad), leftRoom / Math.cos(rad));
-  const max = Math.max(1, Math.floor(slantPx / TICK_CHAR_PX));
-  if (label.length <= max) return { rotate: true, text: label, clipped: false };
-  return { rotate: true, text: `${label.slice(0, Math.max(1, max - 1))}…`, clipped: true };
+  return { rotate: true, ...clipToWidth(label, slantPx, TICK_CHAR_PX) };
 }

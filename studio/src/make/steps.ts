@@ -341,9 +341,36 @@ export function assembleDef(draft: MakeDraft): DashboardDef {
 
 // ── what fits, per channel ──────────────────────────────────────────────────
 
-/** The columns as the encoding plane holds them: the name plus whatever the person has declared on it. */
+/** What the table COUNTED for each column, by name: the cells holding a value, the distinct values, and the table's rows. */
+type ColumnCounts = ReadonlyMap<string, Pick<FitColumn, 'nonMissing' | 'cardinality' | 'rows'>>;
+
+/** The last CSV counted, and its counts: every picker and offer asks for the same table many times between edits. */
+let counted: { readonly csv: string; readonly counts: ColumnCounts } | null = null;
+
+/** The counts `describeTable` takes of the draft's CSV, once per text. */
+function countsOf(csv: string): ColumnCounts {
+  if (counted?.csv === csv) return counted.counts;
+  const described = describeTable(csv);
+  const counts: ColumnCounts = new Map(
+    described.columns.map((c) => [c.name, { nonMissing: c.nonMissing, rows: described.rows, ...(c.cardinality === undefined ? {} : { cardinality: c.cardinality }) }] as const),
+  );
+  counted = { csv, counts };
+  return counts;
+}
+
+/**
+ * The columns as the encoding plane holds them: the name, what the table
+ * counted for it (`nonMissing`, `cardinality` and the table's `rows`, read off
+ * the draft's own CSV), and whatever the person has declared on it.
+ *
+ * WHY the counts ride along: the plane's default ranking reads them — a column
+ * with a value in few rows is offered after the columns that cover them, and a
+ * picture of nothing is not offered — and this wizard has read the whole table.
+ * A fact it holds and does not hand over is a fact the offer cannot use.
+ */
 export function fitColumns(draft: MakeDraft): readonly FitColumn[] {
-  return draft.columns.map((c) => ({ ...c }));
+  const counts = countsOf(draft.csv);
+  return draft.columns.map((c) => ({ ...counts.get(c.name), ...c }));
 }
 
 /**
