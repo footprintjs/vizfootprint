@@ -56,9 +56,19 @@ const CASES: ReadonlyArray<{ readonly name: string; readonly text: string; reado
     want: { records: [{ cells: ['a'], line: 1 }, { cells: ['1'], line: 2 }, { cells: [''], line: 3 }, { cells: ['2'], line: 4 }] },
   },
   {
-    name: 'a last line holding only "" is not a record (quotes are how a cell is written)',
+    name: 'a last line holding only "" is a record of one empty cell, with no line end after it',
     text: 'a\n""',
-    want: { records: [{ cells: ['a'], line: 1 }] },
+    want: { records: [{ cells: ['a'], line: 1 }, { cells: [''], line: 2 }] },
+  },
+  {
+    name: 'a last line holding only "" is a record of one empty cell, with a line end after it',
+    text: 'a\n""\n',
+    want: { records: [{ cells: ['a'], line: 1 }, { cells: [''], line: 2 }] },
+  },
+  {
+    name: 'h, x, "" — three records, with or without the last line end',
+    text: 'h\nx\n""',
+    want: { records: [{ cells: ['h'], line: 1 }, { cells: ['x'], line: 2 }, { cells: [''], line: 3 }] },
   },
   {
     name: 'a last line holding a delimiter is a record',
@@ -100,9 +110,9 @@ const CASES: ReadonlyArray<{ readonly name: string; readonly text: string; reado
     },
   },
   {
-    name: 'an open quote on the last line, with nothing after it',
+    name: 'an open quote on the last line, with nothing after it: one empty cell, still open',
     text: 'a\n"',
-    want: { records: [{ cells: ['a'], line: 1 }], openQuote: { line: 2, swallowed: 0 } },
+    want: { records: [{ cells: ['a'], line: 1 }, { cells: [''], line: 2 }], openQuote: { line: 2, swallowed: 0 } },
   },
   {
     name: 'an open quote whose cell ends in CRLF',
@@ -136,6 +146,35 @@ describe('readCSVRecords — the cells by position, with counts and lines', () =
     expect(parsed.rows[0]!['__proto__']).toBe('5');
     expect(Object.getPrototypeOf(parsed.rows[0])).toBe(Object.prototype);
     expect(parseCSVTyped('__proto__,constructor\n5,6\n').rows[0]!['constructor']).toBe(6);
+  });
+
+  it('parseCSV keeps its own reading of a last "" line: no row without a line end after it, as it always was', () => {
+    expect(parseCSV('h\nx\n""').rows).toEqual([{ h: 'x' }]);
+    expect(parseCSV('h\nx\n""\n').rows).toEqual([{ h: 'x' }, { h: '' }]);
+    expect(readCSVRecords('h\nx\n""').records).toHaveLength(3);
+  });
+
+  it.each([
+    ['', 'is empty'],
+    [';;', 'is 2 characters long'],
+    ['\u{1F600}', 'is 2 characters long'],
+    ['"', 'is the quote'],
+    ['\r', 'ends a line'],
+    ['\n', 'ends a line'],
+  ])('refuses the delimiter %j in a sentence: it %s', (delimiter, problem) => {
+    expect(() => readCSVRecords('a\n1', { delimiter })).toThrow(
+      new RangeError(`readCSVRecords: the delimiter ${JSON.stringify(delimiter)} ${problem} — a delimiter is exactly one character, and not a quote, a carriage return or a line feed`),
+    );
+  });
+
+  it('refuses a delimiter that is not text', () => {
+    expect(() => readCSVRecords('a', { delimiter: 9 as unknown as string })).toThrow(/the delimiter 9 is not text/);
+  });
+
+  it('parseCSV keeps its old reading of those delimiters: an empty or longer one never matches, so every line is one cell', () => {
+    expect(parseCSV('a;b\n1;2', { delimiter: '' }).rows).toEqual([{ 'a;b': '1;2' }]);
+    expect(parseCSV('a;;b\n1;;2', { delimiter: ';;' }).rows).toEqual([{ 'a;;b': '1;;2' }]);
+    expect(parseCSV('a\tb\n1\t2', { delimiter: '\t' }).rows).toEqual([{ a: '1', b: '2' }]);
   });
 });
 

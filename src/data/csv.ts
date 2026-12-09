@@ -68,15 +68,38 @@ const BOM = '\uFEFF';
  *
  * Two laws decide where a record ends. A line end outside quotes (`\n`,
  * `\r\n`, or a lone `\r`) ends one; a line end inside quotes is part of the
- * cell. And the text's LAST line is a record only when it holds a cell's text
- * or a delimiter: a file that ends with a line end has no empty record after
- * it, and neither does a last line holding only `""` (quotes are how a cell is
- * written, not what it holds). An empty line anywhere else is a record of one
- * empty cell: for a one-column table that IS an empty cell, and dropping it
- * would drop data.
+ * cell. And the text's LAST line is a record only when something is written
+ * on it — a cell's text, a delimiter or a quoted cell: a file that ends with a
+ * line end has no empty record after it, and a last line holding only `""` is
+ * a record of one empty cell, with or without a line end after it. An empty
+ * line anywhere else is a record of one empty cell: for a one-column table
+ * that IS an empty cell, and dropping it would drop data.
+ *
+ * The delimiter is exactly one character, and not a quote or a line end; any
+ * other is refused with a sentence (`RangeError`), before the text is read.
  */
 export function readCSVRecords(text: string, options: { delimiter?: string } = {}): CSVRecords {
   const delimiter = options.delimiter ?? ',';
+  const problem = delimiterProblem(delimiter);
+  if (problem !== undefined) throw new RangeError(`readCSVRecords: the delimiter ${JSON.stringify(delimiter)} ${problem} — a delimiter is exactly one character, and not a quote, a carriage return or a line feed`);
+  return tokenize(text, delimiter, true);
+}
+
+/** What is wrong with a delimiter, or `undefined`. One character is one code point: an astral one is two UTF-16 units and never matches one. */
+function delimiterProblem(delimiter: string): string | undefined {
+  if (typeof delimiter !== 'string') return 'is not text';
+  if (delimiter.length !== 1) return delimiter.length === 0 ? 'is empty' : `is ${String(delimiter.length)} characters long`;
+  if (delimiter === '"') return 'is the quote';
+  if (delimiter === '\r' || delimiter === '\n') return 'ends a line';
+  return undefined;
+}
+
+/**
+ * The tokenizer itself. `quotedLastLine` keeps a last line written as only
+ * `""` (no line end after it) as a record of one empty cell — the records'
+ * law; `parseCSV` reads it as it always did, as no record.
+ */
+function tokenize(text: string, delimiter: string, quotedLastLine: boolean): CSVRecords {
   const src = text.startsWith(BOM) ? text.slice(1) : text;
 
   const records: CSVRecord[] = [];
@@ -86,6 +109,8 @@ export function readCSVRecords(text: string, options: { delimiter?: string } = {
   let line = 1;
   let start = 1;
   let openedAt = 0;
+  /** A quoted cell was opened on the current line. */
+  let quoted = false;
   let i = 0;
   const n = src.length;
 
@@ -97,6 +122,7 @@ export function readCSVRecords(text: string, options: { delimiter?: string } = {
     endField();
     records.push({ cells: row, line: start });
     row = [];
+    quoted = false;
   };
 
   while (i < n) {
@@ -120,6 +146,7 @@ export function readCSVRecords(text: string, options: { delimiter?: string } = {
     }
     if (c === '"' && field.length === 0) {
       inQuotes = true;
+      quoted = true;
       openedAt = line;
       i += 1;
       continue;
@@ -140,9 +167,9 @@ export function readCSVRecords(text: string, options: { delimiter?: string } = {
     field += c;
     i += 1;
   }
-  // Trailing field/row (no terminating newline), but skip a last line that
-  // holds no cell text and no delimiter (the common "file ends with a newline" case).
-  if (field.length > 0 || row.length > 0) {
+  // Trailing field/row (no terminating newline), but skip a last line on which
+  // nothing is written (the common "file ends with a newline" case).
+  if (field.length > 0 || row.length > 0 || (quotedLastLine && quoted)) {
     endRow();
   }
   if (!inQuotes) return { records };
@@ -161,9 +188,14 @@ export function readCSVRecords(text: string, options: { delimiter?: string } = {
  * Keying by name is where a repeated header cell collapses into one key and a
  * cell past the header's width has no name to go under: what the file said by
  * position is in {@link readCSVRecords}, and this answers by name only.
+ *
+ * Two things it keeps as it always was, where {@link readCSVRecords} differs: a
+ * last line written as only `""` with no line end after it is no row here, and
+ * the delimiter is not judged — an empty or longer one never matches, so every
+ * line is one cell.
  */
 export function parseCSV(text: string, options: { delimiter?: string } = {}): ParsedCSV {
-  const [first, ...dataRows] = readCSVRecords(text, options).records;
+  const [first, ...dataRows] = tokenize(text, options.delimiter ?? ',', false).records;
   if (!first) return { header: [], rows: [] };
   const header = first.cells;
 
