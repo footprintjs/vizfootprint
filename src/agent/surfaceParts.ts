@@ -52,7 +52,9 @@ export type PartStability = (typeof PART_STABILITIES)[number];
  * What a reader may do with a part.
  *
  *  - `stable`   — keep it while `basis.revision` and `basis.data` still hold.
- *  - `session`  — keep it for this `basis.session`, and never share it.
+ *  - `session`  — keep it for this `basis.session`, and never share it. A
+ *                 session id is unique within its dashboard only: a reader of
+ *                 more than one dashboard keys by its own dashboard name too.
  *  - `volatile` — do not keep it; it is a claim about a position, or it moves
  *                 with nothing to compare.
  */

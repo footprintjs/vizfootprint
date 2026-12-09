@@ -23,6 +23,14 @@ export interface AnalysisOutputDescriptor {
 /** Identity for host-managed access, not a new retrieval tool or an automatically retained output. */
 export interface AnalysisRetrievalReference {
   readonly kind: 'host-required';
+  /**
+   * The session's `id`: unique within ONE built dashboard and nowhere else —
+   * two dashboards, even two builds of one definition, each open their first
+   * session as `sess1`, and an `analysisId` is the definition's own name. So
+   * two dashboards can hand out the same reference. A host that keeps results
+   * from more than one dashboard keys them by its own name for the dashboard
+   * as well as this. The library keeps no store by it.
+   */
   readonly sessionId: string;
   readonly analysisId: string;
   readonly commitId?: string;

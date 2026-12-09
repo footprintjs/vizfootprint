@@ -292,29 +292,57 @@ describe('authorized reader delivery', () => {
         application={id,body};
         expect(reader.accept(id)).toBe('accepted');
       } else {
+        // A version-1 receiver is refused as version 1 was: nothing it cannot decode is handed to it.
         expect(page(reader,id)).toEqual({status:'unavailable',reason:'unsupported-value'});
         expect(reader.accept(id)).toBe('unavailable');
       }
     }
   });
 
-  it('admits only representable values and keeps a preceding good page deliverable', () => {
+  it('delivers a value it cannot carry as a named omission after a preceding good act, and reading goes on', () => {
     for (const [value, reason] of [
       [NaN, 'unsupported-value'], [-0, 'unsupported-value'], [1n, 'unsupported-value'],
       [{}, 'unsupported-value'], [[NaN], 'unsupported-value'], [[-0], 'unsupported-value'],
-      [[[1]], 'unsupported-value'], [Array(8193).fill(null), 'entry-too-large'],
-      [['x'.repeat(8192)], 'entry-too-large'], ['x'.repeat(8193), 'entry-too-large'],
-      ['漢'.repeat(4000), 'entry-too-large'],
+      [[[1]], 'unsupported-value'], [Array(8193).fill(null), 'too-large'],
+      [['x'.repeat(8192)], 'too-large'], ['x'.repeat(8193), 'too-large'],
+      // fits the per-value check, but not a page on its own: only its identity is delivered
+      ['漢'.repeat(4000), 'too-large'],
     ]) {
       const good = act([null, false, 1, 'ok']);
-      const r = host([good, act(value)]).open();
-      const id = issue(r);
-      expect(page(r, id)).toMatchObject({ acts: [good], boundary: 'open' });
-      expect(r.accept(id)).toBe('accepted');
-      expect(page(r, r.issue())).toEqual({ status: 'unavailable', reason });
+      const after = act('after');
+      const r = host([good, act(value), after]).open();
+      const delivered = [];
+      for (let round = 0; round < 3 && delivered.length < 3; round++) {
+        const id = issue(r);
+        delivered.push(...page(r, id).acts);
+        expect(r.accept(id)).toBe('accepted');
+      }
+      expect(delivered).toEqual([good, { kind: 'select', by: 'user', omitted: { value: reason } }, after]);
+    }
+    // An act whose identity cannot be carried, or does not fit a page even alone, is still refused.
+    for (const [row, reason] of [
+      [{ ...act(1), id: 'x'.repeat(8193) }, 'entry-too-large'],
+      [{ ...act(1), by: NaN }, 'unsupported-value'],
+      [{ ...act(1), id: 'x'.repeat(5000), at: 'x'.repeat(5000) }, 'entry-too-large'],
+    ]) {
+      const r = host([row]).open();
+      expect(page(r, issue(r))).toEqual({ status: 'unavailable', reason });
     }
     const h = host([{ ...act(true), optional: undefined }]);
     const r = h.open();
     expect(page(r, issue(r)).acts).toEqual([act(true)]);
+  });
+
+  it.each([
+    ['cannot be carried', { ...act(1), by: NaN }],
+    ['does not fit a page even alone', { ...act(1), id: 'x'.repeat(5000), at: 'x'.repeat(5000) }],
+  ])('an act whose identity %s, met after authority was lost, answers unavailable with no reason', (_name, row) => {
+    const h = host([row]);
+    let revoked = false;
+    const r = h.open(() => (revoked ? undefined : h.grant));
+    const id = issue(r);
+    // the grant is withdrawn while the act is being judged: the refusal must not say why, only that it is unavailable
+    h.grant.allows = () => { revoked = true; return true; };
+    expect(page(r, id)).toEqual(refused);
   });
 });

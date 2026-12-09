@@ -99,6 +99,9 @@ describe('opt-in ordered acts at the agent entry', () => {
     const atLimit = await probe(exact);
     expect(atLimit.bytes).toBe(8192);
     expect(atLimit.result).toMatchObject({ status: 'ready', acts: [{ target: exact }] });
-    expect((await probe(exact + 'x')).result).toEqual({ status: 'unavailable', reason: 'entry-too-large' });
+    // One byte more: the refusal is still delivered, its target left out and named, so reading goes on.
+    const over = (await probe(exact + 'x')).result as { status: string; acts: Record<string, unknown>[] };
+    expect(over).toMatchObject({ status: 'ready', boundary: 'done', acts: [{ kind: 'refused', op: 'renamePath', omitted: { target: 'too-large' } }] });
+    expect(over.acts[0]).not.toHaveProperty('target');
   });
 });
