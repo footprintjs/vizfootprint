@@ -82,6 +82,17 @@ describe('the menu', () => {
     for (const g of ALL) expect(vizAsTools(fresh(), { gestures: [g] }).tools()).toEqual(vizToolDescriptors({ gestures: [g] }));
   });
 
+  it('beside `meanings`: each option alone keeps its own bytes, and both together are the meanings menu with the gesture tools after it, untouched', () => {
+    const off = vizToolDescriptors();
+    const meanings = vizToolDescriptors({ meanings: true });
+    const both = vizToolDescriptors({ gestures: ALL, meanings: true });
+    expect(digest(off)).toBe('e69ad2cfa04890dd43d9e6c1c0e8c098dfcfab39e00d9e708a305aa6d079654c');
+    expect(digest(vizToolDescriptors({ gestures: ALL }))).toBe('c1c73776d215ae4bbc5999eefa279014e2ce2adfc7f0e6d9d7b177b7518db81e');
+    expect(digest(meanings)).toBe('ca34887e784da21c5ed706420a2419c596a80484e4f3b44d5a30957c0a0f0cf2');
+    expect(digest(both)).toBe('a5a979807322aac6ab227c363f05bf343d836edea2c5ff1b6d7d74c2ec3c6ab3');
+    expect(both).toEqual([...meanings, ...vizToolDescriptors({ gestures: ALL }).slice(off.length)]);
+  });
+
   it('a host that names something that is not a gesture tool is refused when the port is built', () => {
     expect(() => vizAsTools(fresh(), { gestures: ['zoom' as VizGestureTool] })).toThrow('gestures names "zoom", which is not a gesture tool — the gesture tools are step, clear_all, rows, open, hover');
     expect(() => gestureDescriptors('step' as unknown as VizGestureTool[])).toThrow('gestures must be a list of tool names');
