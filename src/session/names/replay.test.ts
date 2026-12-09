@@ -51,6 +51,12 @@ describe('supersedes', () => {
     expect(names.step(act({ commitId: 's5', parent: null, analysisId: 'p', record: formula('c'), supersedes: [held] }))).toContain('does not show holding it');
     expect(names.step(act({ commitId: 's6', parent: 'nowhere', analysisId: 'p', supersedes: [{ ...held, kind: 'table' }] }))).toContain('table "c"');
   });
+  it('a clustering that names its column says where it lands', () => {
+    const names = new ReplayNames([]);
+    names.step(act({ commitId: 's1', analysisId: 'g', actor: 'agent', record: { builtin: 'clustering', column: 'cases', k: 2, table: 'cells', outColumn: 'grp' } as never }));
+    expect(names.step(act({ commitId: 's2', parent: 's1', analysisId: 'p', supersedes: [{ ...held, name: 'grp' }] }))).toBeUndefined();
+    expect(names.step(act({ commitId: 's3', parent: 's1', analysisId: 'p', supersedes: [{ ...held, name: 'other' }] }))).toContain('does not show holding it');
+  });
   it('a holder whose record does not say its names may have landed it', () => {
     const names = new ReplayNames([]);
     names.step(act({ commitId: 's1', analysisId: 'g', actor: 'agent', record: { builtin: 'clustering', column: 'cases', k: 2, table: 'cells' } as never }));

@@ -168,7 +168,8 @@ export function decideTaking(world: NameWorld, taking: Taking, landed: readonly 
       }
     }
     // the rows: an analysis an agent did not declare runs as declared, or not at all
-    if (choseRows(taking) && !takesAsAgent(taking)) return { refusal: chosenRowsRefusal(taking, taking.declarer === 'this act' ? undefined : taking.declarer) };
+    // (an agent's act bringing its own declaration takes as an agent, so the declarer here is one in force)
+    if (choseRows(taking) && !takesAsAgent(taking)) return { refusal: chosenRowsRefusal(taking, taking.declarer as NameDeclarer | undefined) };
     if (takesAsAgent(taking)) {
       const introduced = [...landed, ...(taking.record === undefined ? [] : namesIntroducedBy(taking.record))];
       for (const name of introduced) {
@@ -183,7 +184,8 @@ export function decideTaking(world: NameWorld, taking: Taking, landed: readonly 
       const verdict = judgeName(name, holder, taking);
       if ('refusal' in verdict) return verdict;
       const heldBy = (holder as Extract<NameHolder, { by: 'analysis' }>).analysisId;
-      if (verdict.supersedes && !supersedes.some((s) => sameName(s, name) && s.heldBy === heldBy)) supersedes.push({ ...name, heldBy });
+      // a landed name comes once per act, and each analysis holds it once (`NameWorld.held`)
+      if (verdict.supersedes) supersedes.push({ ...name, heldBy });
     }
   }
   return { supersedes };

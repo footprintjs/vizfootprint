@@ -24,9 +24,10 @@ export class NameLedger {
 
   /** Note that `analysisId`'s commit lands `names`; the answer releases them, once. */
   landing(analysisId: string, names: readonly LandedName[]): () => void {
-    const keys = [...new Set(names.map(keyOf))];
-    keys.forEach((key, index) => {
-      const entry = this.writing.get(key) ?? { name: names.find((n) => keyOf(n) === key) ?? names[index]!, by: new Map<string, number>() };
+    const byKey = new Map(names.map((name) => [keyOf(name), name] as const));
+    const keys = [...byKey.keys()];
+    byKey.forEach((name, key) => {
+      const entry = this.writing.get(key) ?? { name, by: new Map<string, number>() };
       entry.by.set(analysisId, (entry.by.get(analysisId) ?? 0) + 1);
       this.writing.set(key, entry);
     });

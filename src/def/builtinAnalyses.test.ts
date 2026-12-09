@@ -471,3 +471,10 @@ describe('keysByTable — each table key, by a table of any name', () => {
     expect(judge('toString')).toEqual(['values by key are joined on the table\'s declared key, and table "toString" declares none — declare data.toString.key']);
   });
 });
+
+describe('a record is detached where it is admitted', () => {
+  it('a record that cannot be copied as data — a Proxy where the record holds its pairs — is refused in words', () => {
+    const values = new Proxy([['a', 1]], {});
+    expect(() => registerAnalysisSlot('k', { builtin: 'keyedColumn', table: 'cells', name: 'k', values } as never)).toThrow('builtin analysis cannot be copied as data');
+  });
+});

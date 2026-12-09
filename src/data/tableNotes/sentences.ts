@@ -11,11 +11,15 @@ import { escapeQuote, quote, QUOTE_LIMIT } from '../../name/quote.js';
 /** How many characters a cut quote shows on each side of the first place two spellings differ. */
 const AROUND = 12;
 
-/** `text` cut to {@link AROUND} characters each side of `at`, each cut part marked with an ellipsis outside the quotes. */
+/**
+ * `text` cut to {@link AROUND} characters each side of `at`, each cut part
+ * marked with an ellipsis outside the quotes. Asked only where the first
+ * {@link QUOTE_LIMIT} characters agree, so `at` is past {@link AROUND} and the
+ * earlier part is always cut.
+ */
 function around(text: string, at: number): string {
-  const start = Math.max(0, at - AROUND);
   const end = Math.min(text.length, at + AROUND);
-  return `${start > 0 ? '…' : ''}${escapeQuote(text.slice(start, end))}${end < text.length ? '…' : ''}`;
+  return `…${escapeQuote(text.slice(at - AROUND, end))}${end < text.length ? '…' : ''}`;
 }
 
 /**

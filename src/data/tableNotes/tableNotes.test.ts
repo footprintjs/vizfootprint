@@ -189,6 +189,12 @@ describe('each kind, on a table made by hand', () => {
     );
   });
 
+  it('a long part after the first difference is cut too, marked after the quote', () => {
+    const digits = '123456789012345678901234567890123456789012345';
+    const [sentence] = sentences([`${digits}.${'0'.repeat(21)}`, `${digits}e0`].map((s) => ({ s })), 'two-spellings');
+    expect(sentence).toContain('which agree in their first 45 characters; around where they differ: …"456789012345.00000000000"… against …"456789012345e0"');
+  });
+
   it('a CSV number column keeps no text, so it has no two spellings', () => {
     expect(sentences('s\n0\n0.0\n1.5\n', 'two-spellings')).toEqual([]);
   });

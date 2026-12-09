@@ -872,7 +872,7 @@ export function detachedRecord(decl: BuiltinAnalysisDecl): BuiltinAnalysisDecl {
   try {
     copy = structuredClone(decl);
   } catch (error) {
-    throw new BuiltinAnalysisError([`builtin analysis cannot be copied as data: ${error instanceof Error ? error.message : String(error)}`]);
+    throw new BuiltinAnalysisError([`builtin analysis cannot be copied as data: ${String(error)}`]);
   }
   return deepFreeze(copy);
 }

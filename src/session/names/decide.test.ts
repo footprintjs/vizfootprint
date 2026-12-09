@@ -183,3 +183,20 @@ describe('what bounds an agent\'s declaration', () => {
     expect(pairsRefusal('k', formula('f'), 0)).toBeUndefined();
   });
 });
+
+describe('what the rule says, case by case', () => {
+  it('a declaration a person\'s act is still declaring is named as such when an agent chooses its rows', () => {
+    const declaring = { by: 'declaring', actor: 'user' } as const;
+    expect(refusal(decideTaking(world([]), taking({ analysisId: 'd', declarer: declaring, declares: false, rows: { input: true, table: undefined, defaultTable: 'cells' } }), []))).toContain(
+      "(a user's act is declaring it, its commit not landed yet): an agent runs that analysis as declared, or not at all",
+    );
+  });
+  it('a table name an agent introduces is a name too', () => {
+    const record = { builtin: 'aggregate', name: 'by\u200bregion', ops: 1, groupBy: ['g'], measures: [] } as never;
+    expect(refusal(decideTaking(world([]), taking({ record }), []))).toContain('the table name "by\\u200bregion" holds the character U+200B');
+  });
+  it('a name that reads like one only the taking analysis holds is its own', () => {
+    const w = world([{ id: 'x', record: undefined, declarer: AGENT }], { cells: { score: 'x' } });
+    expect(decideTaking(w, taking({ declarer: AGENT, declares: false }), [column('Score')])).toEqual({ supersedes: [] });
+  });
+});

@@ -431,6 +431,19 @@ describe('an agent\'s declaration is private until its commit, and judged again 
     expect((await replayOf(s, DEF)).analysisDeclaredBy('mine')).toEqual(s.analysisDeclaredBy('mine'));
   });
 
+  it('two agents bringing the very same record at once: the first declares it, the second lands as that declaration run again', async () => {
+    const { s, hold } = gatedColumns();
+    const open = hold();
+    const first = s.declareAnalysis('mine', { def: keyed('same', 1), cause: asAgent });
+    const second = s.declareAnalysis('mine', { def: keyed('same', 1), cause: asAgent });
+    open();
+    const [a, b] = await Promise.all([first, second]);
+    const [earlier, later] = [a.commit!, b.commit!].sort((x, y) => Number(x.id.slice(1)) - Number(y.id.slice(1)));
+    expect(later).toBeDefined();
+    expect(s.analysisDeclaredBy('mine')).toEqual({ by: 'act', actor: 'agent', commitId: earlier!.id });
+    expect((await replayOf(s, DEF)).analysisDeclaredBy('mine')).toEqual(s.analysisDeclaredBy('mine'));
+  });
+
   it('an agent\'s run of a declaration that was declared again while it ran is refused: its commit would carry a record no longer in force', async () => {
     const { s, hold } = gatedColumns();
     await s.declareAnalysis('mine', { def: keyed('first', 1), cause });

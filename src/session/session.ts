@@ -657,6 +657,9 @@ interface ActGate {
 }
 
 
+/** The error an act on an id nothing declares throws. */
+const unknownAnalysis = (id: string): Error => new Error(`vizfootprint: unknown analysis "${id}" — declare it in the def or pass { def }`);
+
 /** Nothing travels — the shared answer on a dashboard that declares no relation (`travelledSets`). */
 const NO_TRAVEL: TravelledSets = new Map();
 
@@ -1161,15 +1164,15 @@ class InteractionSessionImpl implements InteractionSession {
         return this.replayRefusal(`commit #${index} "${rec.id}" cannot be re-performed: ${act.unperformable}`);
       }
       if (rec.viewId.startsWith(ANALYSIS_VIEW_PREFIX)) {
-        const value = (rec.value ?? {}) as { readonly adopts?: unknown; readonly supersedes?: unknown };
+        const value = rec.value as { readonly adopts?: unknown; readonly supersedes?: unknown } | null | undefined;
         const named = replayNames.step({
           commitId: rec.id,
           parent: rec.parent,
           analysisId: rec.viewId.slice(ANALYSIS_VIEW_PREFIX.length),
           actor: rec.cause.requestedBy,
           record: act?.module?.record,
-          adopts: typeof value === 'object' ? value.adopts : undefined,
-          supersedes: typeof value === 'object' ? value.supersedes : undefined,
+          adopts: value?.adopts,
+          supersedes: value?.supersedes,
         });
         if (named !== undefined) return this.replayRefusal(`commit #${index} "${rec.id}" ${named}`);
       } else replayNames.pass(rec.id, rec.parent);
@@ -5533,9 +5536,9 @@ class InteractionSessionImpl implements InteractionSession {
   private agentAct(id: string, opts: DeclareAnalysisOptions, agentCall: AgentCallIdentity | undefined, publication: PublicationScope, built: RegisteredAnalysis | undefined): Promise<AnalysisCommit> {
     // the act's actor as its commit will name it: a cause the library cannot read throws here, before anything is done
     stampCause(opts.cause ?? { requestedBy: opts.as ?? this.defaultActor, computedBy: 'system' }, 'analyze', opts.as);
-    const refuse = (kind: RegisteredAnalysis['kind'] | undefined, detail: string): AnalysisCommit => ({
+    const refuse = (kind: RegisteredAnalysis['kind'], detail: string): AnalysisCommit => ({
       analysisId: id,
-      kind: kind ?? this.analysis(id)?.kind ?? 'unknown',
+      kind,
       result: { ok: false, reason: 'guard-failed', detail },
       gap: this.gapLedger.file('guard-failed', 'declareAnalysis', detail, id),
     });
@@ -5550,8 +5553,10 @@ class InteractionSessionImpl implements InteractionSession {
     const how: Declaring | 'run' = module === undefined ? 'run' : this.declaringHow(id, module, true);
     const analysis = how === 'new' ? module : inForce;
     const declaration = this.declarationOf(id, analysis, opts);
+    // an id nothing declares: the act throws where it always did, naming it
+    if (analysis === undefined) return Promise.reject(unknownAnalysis(id));
     const early = decideTaking(this.nameWorld(), declaration(how === 'new' ? 'this act' : undefined), []);
-    if ('refusal' in early) return Promise.resolve(refuse(analysis?.kind ?? module?.kind, early.refusal));
+    if ('refusal' in early) return Promise.resolve(refuse(analysis.kind, early.refusal));
     /** How the act stands at its commit: a new declaration may meanwhile have become the very record in force. */
     let landing: Declaring | 'run' = how;
     return this.performAnalysis(id, opts, agentCall, publication, analysis, {
@@ -5645,7 +5650,7 @@ class InteractionSessionImpl implements InteractionSession {
     gate: ActGate,
     releases: (() => void)[],
   ): Promise<AnalysisCommit> {
-    if (!analysis) throw new Error(`vizfootprint: unknown analysis "${id}" — declare it in the def or pass { def }`);
+    if (!analysis) throw unknownAnalysis(id);
 
     const table = opts.table ?? this.defaultTable;
     /** Nothing happened, and here is the sentence — the shape every refusal below answers with. */
