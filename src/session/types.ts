@@ -210,6 +210,30 @@ export interface GapRow {
   readonly ts: number;
 }
 
+/**
+ * A refusal as the caller is ANSWERED: the filed gap row, and on a `needs-view` or `needs-column`
+ * refusal the closest real names to the one asked for (`nearest`), closest first, at most 5 —
+ * views (and layer addresses) for a view, the table's columns for a column, only names
+ * `whats_here` lists. Absent when nothing is close; the `detail` sentence is unchanged. `nearest`
+ * is part of the answer only: the ledger row (`gaps()`), a checkpoint and the log never hold it.
+ * See `./nearestNames.ts` for the rule.
+ */
+export interface RefusalGap extends GapRow {
+  readonly nearest?: readonly NearestView[] | readonly NearestColumn[];
+}
+
+/** A view (or a layer, by its address) close to the name a refusal was asked for ({@link RefusalGap.nearest}). */
+export interface NearestView {
+  readonly viewId: string;
+  readonly label?: string;
+}
+
+/** A column of the table close to the name a refusal was asked for ({@link RefusalGap.nearest}). */
+export interface NearestColumn {
+  readonly field: string;
+  readonly label?: string;
+}
+
 // ── The dispatch action vocabulary (SPEC §9). ──────────────────────────────────
 
 /**
@@ -864,7 +888,7 @@ export type DispatchResult =
       readonly ok: false;
       readonly verb: DispatchVerb;
       readonly intent: IntentClass;
-      readonly rejection: GapRow;
+      readonly rejection: RefusalGap;
     };
 
 // ── The R3 symmetric view adapter (over L2's emission types). ──────────────────
@@ -960,6 +984,16 @@ export interface ViewInfo {
   readonly label?: string;
   /** Layer 4: what acting on this view DOES, in one sentence — the routing text a phrase is matched against (`actors[viewId].does`). */
   readonly does?: string;
+  /**
+   * The chart kind the definition declares for this view
+   * (`encodings[].chartKind`, the same string `features(def).views[].chartKind`
+   * reads), echoed verbatim. Absent when the view declares no encoding: never
+   * guessed from its channels or its layers (a layer's own kind is on
+   * `layers[].chartKind`). So two charts of one kind are told apart by
+   * `viewId` and `label`, and a reader can say "the scatter" without reading
+   * the definition.
+   */
+  readonly chartKind?: string;
   /**
    * Which SELECTION kinds this view can emit (R3 capability — renamed from
    * the old `encodings` to free that name for the visual-channel sense below;
@@ -1273,7 +1307,42 @@ export interface SelectionInfo {
    * to be fixed separately). ABSENT when no link reaches another chart.
    */
   readonly reaches?: readonly ReachedView[];
+  /**
+   * HOW MANY ROWS THIS SELECTION KEEPS ON ITS OWN, of how many: over the table
+   * its view draws (a layer's own table, the default table for a view), the
+   * rows that match this one clause with every other selection ignored, and
+   * the rows of that table, both counted by the session's one count (the
+   * count `selectedRowCount` is, at the rows this position saw). A missing
+   * value is counted as the engine's clause reader counts it: a pick, a match
+   * and a range keep no row whose value is missing, and an `exclude` keeps
+   * none either (SQL's `NOT IN`). Live selections only, and only when the
+   * caller asks (`overview({ selectionCounts: true })`; `viz.whats_here`
+   * always asks). Absent where the count could not be read, and then
+   * {@link keepsNotJudged} says why. See `./README.md`, "How many rows each
+   * selection keeps".
+   */
+  readonly keeps?: SelectionKeeps;
+  /**
+   * Present exactly when {@link keeps} was asked for and could not be read:
+   * `data-replaced` / `version-unknown` / `version-incomparable` (the table's
+   * rows here are not the rows this position's commit saw,
+   * `TimeState.notJudged`) or `count-refused` (the engine could not count) —
+   * the words `AnalysisReadiness.guardNotJudged` uses — or
+   * `changed-while-counted` (this selection was made, changed or replaced
+   * while the counts were out, so no count is for the clause in force).
+   */
+  readonly keepsNotJudged?: KeepsNotJudged;
 }
+
+/** What one selection keeps on its own ({@link SelectionInfo.keeps}): `rows` of the `of` rows of `table`. */
+export interface SelectionKeeps {
+  readonly table: string;
+  readonly rows: number;
+  readonly of: number;
+}
+
+/** Why a selection carries no {@link SelectionKeeps} ({@link SelectionInfo.keepsNotJudged}). */
+export type KeepsNotJudged = DataReason | 'count-refused' | 'changed-while-counted';
 
 /**
  * One chart a selection reaches ({@link SelectionInfo.reaches}): what the
@@ -1724,6 +1793,13 @@ export interface OverviewOptions {
    * the key. `viz.whats_here` always asks.
    */
   readonly rowCounts?: boolean;
+  /**
+   * Work out `activeSelections[].keeps`: one engine count per live selection,
+   * and one of the whole table per table they draw, on every read that asks
+   * (nothing is kept between reads). Without it no selection carries the key.
+   * `viz.whats_here` always asks.
+   */
+  readonly selectionCounts?: boolean;
 }
 
 /** The structured payload `whats_here` projects. All app content lives in DATA fields. */

@@ -25,6 +25,7 @@ import type { Row } from '../data/index.js';
 import { vizAsTools } from '../agent/vizAsTools.js';
 import { linkedDef, person, SALES } from './rowCount.fixture.js';
 import { withNames3x } from '../def/revision.coverage.helpers.js';
+import { withoutOverviewAdditions } from './overviewAdditions.coverage.helpers.js';
 import type { DispatchAction, InteractionSession } from './index.js';
 
 /** Main `89eb629`'s bytes for this scenario. */
@@ -80,7 +81,7 @@ async function scenario(): Promise<{ served: Record<string, unknown>; def: Dashb
 describe('the head, and a past position over the same data, are served as main served them', () => {
   it('every reading hashes to main\'s bytes', async () => {
     const { served, def } = await scenario();
-    const asMain = masked(withNames3x(served, def));
+    const asMain = masked(withoutOverviewAdditions(withNames3x(served, def))); // the keys added since taken off (`./overviewAdditions.coverage.helpers.ts`)
     if (process.env['PRINT_PAST_COUNTS'] !== undefined) process.stdout.write(`${createHash('sha256').update(asMain).digest('hex')}\n`);
     expect(createHash('sha256').update(asMain).digest('hex')).toBe(MAIN_SHA256);
     expect(asMain).not.toBe(masked(served)); // the readings DO carry the revision, so the mapping is not idle

@@ -82,12 +82,12 @@ describe('the audit’s reproduction (E2): a delta over the budget', () => {
     const port = portAt(session, cap);
     const held = await port.call('viz.whats_here', {});
     // Two o-root stamps save eight bytes in the complete reply. The cap still leaves 40 bytes of room.
-    expect([cap, held.overviewCoverage]).toEqual([11315, 'complete']);
+    expect([cap, held.overviewCoverage]).toEqual([11353, 'complete']);
     expect((await port.call('viz.dispatch', caption('あ'.repeat(3000)))).ok).toBe(true);
 
     const reply = await port.call('viz.whats_here', { since: held.basis.readPosition });
     const without = await port.call('viz.whats_here', {});
-    expect(without.omitted).toEqual([{ part: 'views', reason: 'over-budget', bytes: 19205 }]);
+    expect(without.omitted).toEqual([{ part: 'views', reason: 'over-budget', bytes: 19243 }]);
     expect(reply.since).toEqual({ requested: held.basis.readPosition, served: 'partial', reason: 'delta-not-served', detail: DOES_NOT_FIT });
     const { since: _since, ...rest } = reply;
     expect(text(rest)).toBe(text(without));

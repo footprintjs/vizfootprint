@@ -2,7 +2,7 @@
 
 export const WHATS_HERE_DESCRIPTION =
   'Describe the current analytical position: the declared views and their current channel->field visual ' +
-  'encodings (a view\'s `rowCount`: rows this chart keeps under the filters that reach it; absent when no filter ' +
+  'encodings (a view\'s `chartKind`: the kind the definition declares, absent when it declares none; its `rowCount`: rows this chart keeps under the filters that reach it; absent when no filter ' +
   'reaches it or it could not be read; at a past position where a table a count reads — its own, or one a filter ' +
   'travelled a relation from — was replaced since, or is one the record names no version for, that count is not judged: its ' +
   '`rowCount` is absent (over the default table `analyses[].selectedRows` is absent too and `selectedRowCount` is null), and ' +
@@ -10,7 +10,7 @@ export const WHATS_HERE_DESCRIPTION =
   'the columns you may name (`columns`, keyed by table — a plain view reads ' +
   '`columns[defaultTable]`, so that is the list a select, a filter or a rebind must come from; ' +
   'a LAYER reads its own table, `views[].layers[].table`, and its `accepts` names the columns that fit ITS channels), ' +
-  'the active selections in DATA space (each lists `reaches`: the charts its links reach and the response each is sent — ' +
+  'the active selections in DATA space (each says `keeps`: the rows it keeps on its own, of its table\'s rows — absent with `keepsNotJudged` saying why when that count could not be read; each lists `reaches`: the charts its links reach and the response each is sent — ' +
   'sent by the link; whether a chart draws it is not recorded; one hop: a chart never passes a response on; a cleared ' +
   'selection lists `released`: the charts a link in force now connects to it whose `onClear: showAll` shows all their rows again), the ' +
   'declared analyses with their readiness, the online-FDR ledger, the count of unmet requests ' +
@@ -59,7 +59,8 @@ export const DISPATCH_DESCRIPTION =
   'link (layer 4: edit ONE edge of the link graph — what target does with source\'s kind emission: response ' +
   'filter | highlight | navigate | mirror | none, or null to fall back to the def\'s rule; with kind "encoding" the target ' +
   'FOLLOWS the source\'s channel bindings (response follow | none) — read views[].effective to see what a view shows and which edge it follows; read the graph in ' +
-  'whats_here.links first). This is the ONLY way to change state — there is no raw-event path.';
+  'whats_here.links first). This is the ONLY way to change state — there is no raw-event path. ' +
+  'A refusal for a view or a column that does not exist lists the closest real names on `gap.nearest` (at most 5, closest first).';
 
 export const DECLARE_ANALYSIS_DESCRIPTION =
   'Run a DECLARED analysis by id over the current selection (a columns analysis runs over the full ' +
@@ -82,7 +83,7 @@ export const WHY_DESCRIPTION =
   'it there — a cleared view answers nothing-live); { kind: "chart", viewId } asks why a view SHOWS ' +
   'what it shows (the last commit that shaped it, plus every reaching clause with its response, ' +
   'binding, arrangement, link edit and the act that computed each derived column it draws — an ' +
-  'untouched chart answers declared-in-def). Tiers that were not threaded come back as typed misses, ' +
+  'untouched chart answers declared-in-def; a viewId no view answers to is a no-such-target miss whose `nearest` lists the closest real ones). Tiers that were not threaded come back as typed misses, ' +
   'never faked. When a kernel chain is returned, kernel.limits says where its proof stops (cut by a ' +
   'budget, reads not recorded, untracked input, a value from before the run, uncertain edges, ' +
   'reported outside inputs or calls, or unavailable outside-input evidence) and ' +
