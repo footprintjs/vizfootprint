@@ -8,6 +8,7 @@
  * | a match body on a select                               | yes            | no             |
  * | a match body on another kind, or with another key      | no             | no             |
  * | `omitted`, `fields` or `correlationId` on an act       | no             | no             |
+ * | who approved an act, who declined one, or why          | no             | no             |
  * | a cell (a list holding a list) or a walk (an object)   | no             | no             |
  * | a range with an end that leaves its value out          | no             | no             |
  * | not JSON, no act list, an act that is not an object    | no             | no             |
@@ -29,6 +30,10 @@ describe('versionOneHolds', () => {
     ['an act with omitted', page({ ...select('A'), omitted: { value: 'too-large' } }), false, false],
     ['an act with fields', page(select('A', { fields: ['a', 'b'] })), false, false],
     ['an act with a correlationId', page(select('A', { correlationId: 'turn-1' })), false, false],
+    ['an act that says who approved it', page(select('A', { approvedBy: 'user' })), false, false],
+    ['a refused act that says who declined it', page({ kind: 'refused', op: 'select', code: 'declined', target: 'bar', id: 'r', at: 's1', by: 'agent', declinedBy: 'user' }), false, false],
+    ['a refused act that says why it was declined', page({ kind: 'refused', op: 'select', code: 'declined', id: 'r', at: 's1', by: 'agent', reason: 'no' }), false, false],
+    ['a refused act as version 1 gave it', page({ kind: 'refused', op: 'select', code: 'declined', target: 'bar', id: 'r', at: 's1', by: 'agent' }), true, true],
     ['a cell', page(select([[1, 2], 'A'], {})), false, false],
     ['a walk', page(select({ seed: 'a', derivation: 'ego', hops: 1, ids: ['a'] })), false, false],
     ['a range with an end that leaves its value out', page({ ...select([20, { exclusive: 30 }]), kind: 'filter' }), false, false],

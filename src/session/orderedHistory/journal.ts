@@ -10,7 +10,7 @@ import { isPairKind } from '../../data/index.js';
 import type { InteractionSession } from '../session.js';
 import { attach, complete, completeNative, hydrateNavigation, bookmarkCounter, type NativeNavigation } from './recording.js';
 import { restoreNavigation } from './navigation.js';
-import { keepMoveCalls, moveCallsPart, restoreMoveCalls } from './moveCalls.js';
+import { declinedCallsPart, keepDeclinedCalls, keepMoveCalls, moveCallsPart, restoreDeclinedCalls, restoreMoveCalls } from './moveCalls.js';
 import type { AgentCallIdentity } from '../../log/agentCall.js';
 import { SIDE_ACT_KINDS, type Entry, type StreamIdentity } from './types.js';
 import { nativeEntries, nativeHistoryOwners } from './nativeEntries.js';
@@ -55,17 +55,21 @@ function projectAct(log: InteractionSession['log'], row: Entry | undefined) {
   // `correlationId`. Absent when the record has none, so every other act keeps its shape.
   return { id:r.id, at:r.id, kind,
     viewId:r.viewId, field:r.field, value:r.value, ...(isPairKind(r.kind) && r.fields !== undefined ? { fields: r.fields } : {}),
-    by:r.cause.requestedBy, computedBy:r.cause.computedBy, ...(r.correlationId !== undefined ? { correlationId: r.correlationId } : {}) };
+    by:r.cause.requestedBy, computedBy:r.cause.computedBy,
+    // who approved it, as the host stated it: there only when the record holds an approval, so every other act keeps its shape
+    ...(r.approval !== undefined ? { approvedBy: r.approval.by } : {}),
+    ...(r.correlationId !== undefined ? { correlationId: r.correlationId } : {}) };
 }
 
 function open(session: InteractionSession, identity: StreamIdentity, rows: Entry[], lineage: string, nativeUndo: boolean, origins?: OriginRecorder,
-  waiting = false, moveCalls = new Map<string, AgentCallIdentity>()) {
+  waiting = false, moveCalls = new Map<string, AgentCallIdentity>(), declinedCalls = new Map<string, AgentCallIdentity>()) {
   for (const key of ['stream', 'generation', 'dataRevision'] as const) {
     if (typeof identity[key] !== 'string' || !identity[key].length || identity[key].length > 256) throw new Error('invalid stream identity');
   }
   const scope = Object.freeze({stream:identity.stream, generation:identity.generation, dataRevision:identity.dataRevision});
   attach(session, rows, nativeUndo);
   keepMoveCalls(session, moveCalls);
+  keepDeclinedCalls(session, declinedCalls);
   if (origins) enroll(session, origins);
   const log = session.log;
   const witness = (position: number) => position === 0 ? lineage : rows[position - 1]?.witness;
@@ -87,7 +91,7 @@ function open(session: InteractionSession, identity: StreamIdentity, rows: Entry
       const profile = origins ? {version:4, originPrefix:origins.prefix, nativeUndo} : {version:nativeUndo ? 3 : 2};
       // A history that still waits for the host's statement writes the body it was restored from: no reader records named.
       const body = JSON.stringify({...profile, ...(waiting ? {} : {readerRecords:ACTS_RECORDS}), bookmarkCounter:counter, lineage, ...scope, dashboardRevision:session.revision, log:serializeLog(records),
-        entries:origins ? origins.pairs.serialize(rows) : rows, ...moveCallsPart(session), gaps:session.gaps(), bookmarks, head:nav.head, cursor:nav.cursor});
+        entries:origins ? origins.pairs.serialize(rows) : rows, ...moveCallsPart(session), ...declinedCallsPart(session), gaps:session.gaps(), bookmarks, head:nav.head, cursor:nav.cursor});
       const sha256 = await digest(body);
       if (origins && !origins.eligible) throw new Error('path-origin recording is incomplete');
       return {body, sha256};
@@ -147,6 +151,7 @@ async function restore(create: () => InteractionSession, identity: StreamIdentit
   const rows = origins?.entries ?? data.entries;
   const nav = restoreNavigation(rows, records, data.version === 3 || (data.version === 4 && nativeUndo), origins);
   const moveCalls = restoreMoveCalls(data, rows);
+  const declinedCalls = restoreDeclinedCalls(data, rows);
   if (nav.cursor !== data.cursor || nav.head !== data.head) throw new Error('checkpoint cursor mismatch');
   const session = create();
   if (!(hydrateNavigation in session) || session.log.records.length || session.gaps().length || session.bookmarks().length ||
@@ -158,5 +163,5 @@ async function restore(create: () => InteractionSession, identity: StreamIdentit
   for (const gap of data.gaps) session.gapLedger.file(gap.code, gap.op, gap.detail, gap.target);
   const restored = session.restoreBookmarks(data.bookmarks);
   if (restored.refused.length || restored.reidentified.length || restored.restored.length !== data.bookmarks.length) throw new Error('incomplete bookmark restore');
-  return open(session, successor?.identity ?? identity, rows, data.lineage, nativeUndo, origins?.recorder, ruling === 'waiting', moveCalls);
+  return open(session, successor?.identity ?? identity, rows, data.lineage, nativeUndo, origins?.recorder, ruling === 'waiting', moveCalls, declinedCalls);
 }

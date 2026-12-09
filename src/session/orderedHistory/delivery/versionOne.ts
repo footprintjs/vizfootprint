@@ -8,8 +8,9 @@
  *
  * A receiver gets only the shapes the release that introduced these formats
  * could give it: the same fields, value kinds and reason words. The fields
- * `history.at()` has gained since (`fields`, `correlationId`) are not handed
- * out; nothing is named in `omitted`. An act version 1 has no shape for is
+ * `history.at()` has gained since (`fields`, `correlationId`, `approvedBy`,
+ * and a declined act's `declinedBy` and `reason`) are not handed out; nothing
+ * is named in `omitted`. An act version 1 has no shape for is
  * refused with the same body and reason as then (`unsupported-value`,
  * `entry-too-large`).
  */
@@ -22,7 +23,8 @@ const refusal = (issue: Issue): string => issue === 'too-large' ? tooLarge : uns
 
 /** The act as version 1 knew it: the fields `history.at()` added later are not part of it. */
 function asReleased(given: Act): Act {
-  const { fields: _pair, correlationId: _label, ...act } = given as Act & { fields?: unknown; correlationId?: unknown };
+  const { fields: _pair, correlationId: _label, approvedBy: _approver, declinedBy: _decliner, reason: _why, ...act } =
+    given as Act & { fields?: unknown; correlationId?: unknown; approvedBy?: unknown; declinedBy?: unknown; reason?: unknown };
   return act as Act;
 }
 
@@ -57,17 +59,21 @@ export function projectVersionOne(history: OrderedHistory, position: number, giv
   return projected;
 }
 
+/** What the ordinary reader carries and version 1 never did. */
+const LATER_KEYS: ReadonlySet<string> = new Set(['omitted', 'fields', 'correlationId', 'approvedBy', 'declinedBy', 'reason']);
+
 const plainObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** Whether a stored page body holds only what version 1 could give this receiver. A page made by the ordinary
- * reader can hold more (`omitted`, `fields`, `correlationId`, a cell or a walk); it is never handed to a receiver. */
+ * reader can hold more (`omitted`, `fields`, `correlationId`, who approved or declined, a cell or a walk); it is never
+ * handed to a receiver. */
 export function versionOneHolds(body: string, matchEnabled: boolean): boolean {
   let page: unknown;
   try { page = JSON.parse(body); } catch { return false; }
   if (!plainObject(page) || !Array.isArray(page.acts)) return false;
   return page.acts.every((act: unknown) => plainObject(act) && Object.entries(act).every(([key, value]) => {
-    if (key === 'omitted' || key === 'fields' || key === 'correlationId') return false;
+    if (LATER_KEYS.has(key)) return false;
     if (key !== 'value' || !plainObject(value)) return flatValueIssue(value) === undefined;
     return matchEnabled && act.kind === 'select' && Object.keys(value).every((name) => name === 'values' || name === 'exclude') &&
       Array.isArray(value.values) && flatValueIssue(value.values) === undefined &&

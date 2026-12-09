@@ -12,6 +12,7 @@ export type { SelectionPort } from '../selection/index.js';
 export type {
   DispatchAction,
   DispatchResult,
+  DispatchOptions,
   FilterRange,
   CellValues,
   // WHICH walk a neighbourhood select asks for — the one spelling of those three slots,

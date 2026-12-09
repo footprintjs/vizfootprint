@@ -24,7 +24,12 @@ export type SideAct =
   | { kind: (typeof sideKinds.lifecycle)[number]; name: string }
   | { kind: typeof sideKinds.discard; name: string; to: string; kept: string }
   | { kind: typeof sideKinds.bookmark; op: 'create' | 'rename' | 'describe' | 'forget'; bookmark: string; name: string }
-  | { kind: typeof sideKinds.refused; op: GapOp; code: GapCode; target?: string };
+  /**
+   * Something not done. `declinedBy` and `reason` are there only when it was not done because someone declined it
+   * (code `declined`): who declined, as the host stated it, and why in their words (inert text, at most 300
+   * characters). `by` on the row is, as on every refusal, who asked.
+   */
+  | { kind: typeof sideKinds.refused; op: GapOp; code: GapCode; target?: string; declinedBy?: Actor; reason?: string };
 
 export type UndoWitness = Readonly<{ target: string; targetWitness: string; ref: string }>;
 

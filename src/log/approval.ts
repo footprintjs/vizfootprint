@@ -38,7 +38,26 @@ export type ApprovalParseResult =
   | { readonly ok: true; readonly approval: Approval | undefined; readonly asOf?: string }
   | { readonly ok: false; readonly detail: string };
 
-const refused = (detail: string): ApprovalParseResult => ({ ok: false, detail });
+/**
+ * Read the own keys of a host's statement as plain data, each once, from its
+ * descriptor: no getter runs, and a key `known` does not name is refused.
+ * `name` is what the statement is called in the refusal. Never throws.
+ */
+export function plainKeys<K extends string>(raw: unknown, name: string, known: (key: string | symbol) => key is K, shape: string): { readonly ok: true; readonly read: { readonly [key in K]?: unknown } } | { readonly ok: false; readonly detail: string } {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, detail: `${name} must be an object ${shape}` };
+  const read: { [key in K]?: unknown } = {};
+  try {
+    for (const key of Reflect.ownKeys(raw)) {
+      if (!known(key)) return { ok: false, detail: `${name} carries an unknown key` };
+      const property = Object.getOwnPropertyDescriptor(raw, key);
+      if (property === undefined || !('value' in property)) return { ok: false, detail: `${name}.${key} must be plain data, not a getter` };
+      read[key] = property.value;
+    }
+  } catch {
+    return { ok: false, detail: `${name} could not be read as plain data` };
+  }
+  return { ok: true, read };
+}
 
 /**
  * Read an approval as plain data, once. `optional` reads `undefined` as none;
@@ -47,22 +66,12 @@ const refused = (detail: string): ApprovalParseResult => ({ ok: false, detail })
  */
 export function parseApproval(raw: unknown, options: { readonly optional?: boolean; readonly position?: boolean } = {}): ApprovalParseResult {
   if (raw === undefined && options.optional === true) return { ok: true, approval: undefined };
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return refused('approval must be an object that names who approved: { by, approver? }');
-  const read: { by?: unknown; approver?: unknown; asOf?: unknown } = {};
-  try {
-    for (const key of Reflect.ownKeys(raw)) {
-      if (key !== 'by' && key !== 'approver' && !(options.position === true && key === 'asOf')) return refused('approval carries an unknown key');
-      const property = Object.getOwnPropertyDescriptor(raw, key);
-      if (property === undefined || !('value' in property)) return refused(`approval.${key} must be plain data, not a getter`);
-      read[key] = property.value;
-    }
-  } catch {
-    return refused('approval could not be read as plain data');
-  }
-  const { by, approver, asOf } = read;
-  if (!isActor(by)) return refused(`approval.by must be one of ${ACTORS.join('|')}`);
-  if (approver !== undefined && !identifier(approver)) return refused('approval.approver, if present, must be text of 1 to 256 characters');
-  if (asOf !== undefined && (typeof asOf !== 'string' || asOf.length === 0)) return refused('approval.asOf, if present, must be the position stamp the approver was shown');
+  const plain = plainKeys(raw, 'approval', (key): key is 'by' | 'approver' | 'asOf' => key === 'by' || key === 'approver' || (options.position === true && key === 'asOf'), 'that names who approved: { by, approver? }');
+  if (!plain.ok) return plain;
+  const { by, approver, asOf } = plain.read;
+  if (!isActor(by)) return { ok: false, detail: `approval.by must be one of ${ACTORS.join('|')}` };
+  if (approver !== undefined && !identifier(approver)) return { ok: false, detail: 'approval.approver, if present, must be text of 1 to 256 characters' };
+  if (asOf !== undefined && (typeof asOf !== 'string' || asOf.length === 0)) return { ok: false, detail: 'approval.asOf, if present, must be the position stamp the approver was shown' };
   return {
     ok: true,
     approval: Object.freeze({ by, ...(approver !== undefined ? { approver } : {}) }),

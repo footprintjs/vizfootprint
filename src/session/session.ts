@@ -44,12 +44,14 @@ import { parseAgentCall } from '../log/agentCall.js';
 // no importer outside this package has asked for it — PACKAGING.md, Law 2.
 import { seekMove, namedMove } from './orderedHistory/pathOrigin/move.js';
 import { pathMoveInProgress } from './orderedHistory/pathOrigin/state.js';
+import { rememberDeclinedCall } from './orderedHistory/moveCalls.js';
 import { landed as recordLanding, side, hydrateNavigation, bookmarkCounter, commitCounter, restoreCommitCounter, savedCounter, undoRows, prepareUndoLanding, rememberLinkLanding } from './orderedHistory/recording.js';
 import { dispatchNativeUndo, takeNativeUndo, type UndoOperation } from './orderedHistory/undo/operation.js';
 import { rowIdOf } from './rowIdentity.js';
 import { readSavedRows, type SavedRowsPlace, type SavedRowsResult } from './savedRows.js';
 import { capturePathEventOverview, pathEventOverview, projectPaths, type OverviewProjection } from './pathEventOverview.js';
 import { viewActsNow, type ViewActsNow } from './viewActs.js';
+import { actTarget, approvalOf, commitFree, declineAct, declinedDetail, readApproved, NO_COMMIT_TO_APPROVE, type Approved, type DeclinedAct } from './approvedAct.js';
 import { listSessionPaths, pathToRewind } from './pathQueries.js';
 import { recordById, replayInput } from '../log/log.js';
 import { NO_RELATED_ROWS, type AnalysisRunInput, type ColumnsOutput, type RelatedRows, type TableOutput } from '../analysis/index.js';
@@ -170,6 +172,7 @@ import type {
   MarkCountResult,
   GapCode,
   GapOp,
+  DispatchOptions,
   NearestView,
   NearestColumn,
   RefusalGap,
@@ -428,7 +431,7 @@ export interface InteractionSession {
   mountView(viewId: string, adapter: ViewAdapter): { ok: true } | { ok: false; gap: RefusalGap };
 
   /** THE single semantic entry point (R4). */
-  dispatch(action: DispatchAction, opts?: { as?: Actor; agentCall?: AgentCallIdentity }): Promise<DispatchResult>;
+  dispatch(action: DispatchAction, opts?: DispatchOptions): Promise<DispatchResult>;
 
   /** Run a declared analysis: stamp cause, land the AnalysisCommit, step L4, materialize columns (R11). */
   declareAnalysis(id: string, opts?: DeclareAnalysisOptions): Promise<AnalysisCommit>;
@@ -1494,10 +1497,14 @@ class InteractionSessionImpl implements InteractionSession {
    * so another act can commit meanwhile): nothing slips between the judgement and the commit. An act that names
    * no `asOf` is not judged here.
    */
-  private positionGuard(verb: DispatchVerb, viewId: string, asOf: string | undefined, intent: DispatchResult['intent'], actor?: Actor): DispatchResult | null {
-    const current = this.offerStamp();
-    if (asOf === undefined || asOf === current) return null;
-    return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, `asOf ${asOf} is stale — the position moved since whats_here answered; the current position is ${current}`, viewId), actor);
+  private positionGuard(verb: DispatchVerb, viewId: string | undefined, asOf: string | undefined, intent: DispatchResult['intent'], actor?: Actor): DispatchResult | null {
+    if (asOf === undefined || asOf === this.offerStamp()) return null;
+    return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, this.movedSince(asOf), viewId), actor);
+  }
+
+  /** The one sentence of a position that moved: the stamp an act or an approval named, and where the session stands. */
+  private movedSince(asOf: string): string {
+    return `asOf ${asOf} is stale — the position moved since whats_here answered; the current position is ${this.offerStamp()}`;
   }
 
   /** A clear remembers what it cleared (only a live clause can be cleared; clearing nothing notes nothing). */
@@ -1697,7 +1704,7 @@ class InteractionSessionImpl implements InteractionSession {
   /** File a lifecycle rejection as a typed gap (R14) — never a silent no-op. */
   private lifecycleGap(op: GapOp, detail: string, target: string, actor?: Actor): { ok: false; gap: GapRow } {
     const gap = this.gapLedger.file('guard-failed', op, detail, target);
-    side(this, actor, { kind: 'refused', op, code: gap.code, target });
+    this.noteRefused(actor, gap);
     return { ok: false, gap };
   }
 
@@ -3884,7 +3891,7 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   // ── link (layer 4) — edit ONE edge of the graph, as a commit ───────────────────
-  #doLink(action: Extract<DispatchAction, { verb: 'link' }>, as: Actor | undefined, intent: DispatchResult['intent'], agentCall?: AgentCallIdentity): DispatchResult {
+  #doLink(action: Extract<DispatchAction, { verb: 'link' }>, as: Actor | undefined, intent: DispatchResult['intent'], agentCall?: AgentCallIdentity, approved?: Approved): DispatchResult {
     return this.withPublication('link', (publication) => {
       const { source, kind, target, response, mapping, channels, onClear, fold, cause, correlationId } = action;
       const id = edgeId(source, kind, target);
@@ -3904,6 +3911,7 @@ class InteractionSessionImpl implements InteractionSession {
       const stamped = stampCause(cause, 'link', as);
       const { record } = publication.commit({
         ...(agentCall !== undefined ? { agentCall } : {}),
+        ...approvalOf(approved),
         id: this.nextId(),
         parent: this._cursor,
         ...(correlationId !== undefined ? { correlationId } : {}),
@@ -3938,16 +3946,28 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   // ── dispatch (R4) ─────────────────────────────────────────────────────────────
-  async dispatch(action: DispatchAction, opts: { as?: Actor; agentCall?: AgentCallIdentity } = {}): Promise<DispatchResult> {
+  async dispatch(action: DispatchAction, opts: DispatchOptions = {}): Promise<DispatchResult> {
     const verb = action.verb;
     const intent = this.runtime.intentOf(verb);
     const as = opts.as;
     const identity = parseAgentCall(opts.agentCall, { optional: true });
     if (!identity.ok) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, identity.detail), as);
     const agentCall = identity.identity;
+    // who approved the act, as the host states it BESIDE the act (`./approvedAct.ts`): read once, as plain data
+    const stated = readApproved(opts.approval);
+    if (!stated.ok) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, stated.detail), as);
+    const approved = stated.approved;
+    // an approval is recorded on the commit its act lands: an act that lands none has no place for one, and says so
+    const free = approved === undefined ? undefined : commitFree(action);
+    if (free !== undefined) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, NO_COMMIT_TO_APPROVE(free), actTarget(action)), as);
+    // an approval that names the position its approver was shown lands only there: judged here, at the door, and
+    // again just before the commit is written (the act's own `asOf`, when it names one, is judged as it always was)
+    const shown = approved?.asOf;
+    const elsewhere = this.positionGuard(verb, actTarget(action), shown, intent, as);
+    if (elsewhere !== null) return elsewhere;
     switch (action.verb) {
       case 'select': {
-        const stale = this.offerGuard('select', action.viewId, kindOfAct(action), action.asOf, intent, as);
+        const stale = this.offerGuard('select', action.viewId, kindOfAct(action), action.asOf ?? shown, intent, as);
         if (stale !== null) return stale;
         // D30: the cell form of `select` (fields+values) is the compound-cell
         // gesture — one gesture, ONE commit; the plain form stays the point probe.
@@ -3959,10 +3979,10 @@ class InteractionSessionImpl implements InteractionSession {
           if (action.seed === undefined) {
             return this.reject('select', intent, this.gapLedger.file('guard-failed', 'select', 'select.seed is missing — a neighbourhood names the node it walks from, or `null` to clear it (the one spelling of cleared; `undefined` does not survive JSON)', action.field), as);
           }
-          return this.doNeighbourhoodProbe(action.viewId, action.field, action.seed, action.walk, action.cause, as, intent, action.correlationId, agentCall, action.asOf);
+          return this.doNeighbourhoodProbe(action.viewId, action.field, action.seed, action.walk, action.cause, as, intent, action.correlationId, agentCall, action.asOf ?? shown, approved);
         }
         if ('fields' in action) {
-          return this.doCellProbe(action.viewId, action.fields, action.values, action.cause, as, intent, action.correlationId, agentCall, action.asOf);
+          return this.doCellProbe(action.viewId, action.fields, action.values, action.cause, as, intent, action.correlationId, agentCall, action.asOf ?? shown, approved);
         }
         if ('values' in action) {
           // SET-1: the MATCH form — many values on one field, optional exclude; `values: null` clears.
@@ -3971,7 +3991,7 @@ class InteractionSessionImpl implements InteractionSession {
             return this.reject('select', intent, this.gapLedger.file('guard-failed', 'select', 'select.values must be an array of values, or null to clear the match', action.field), as);
           }
           const value: MatchValue = action.values === null ? null : { values: action.values, ...(action.exclude === true ? { exclude: true } : {}) };
-          return this.#doProbe(action.viewId, action.field, value, 'match', action.cause, as, intent, action.correlationId, agentCall, undefined, action.asOf);
+          return this.#doProbe(action.viewId, action.field, value, 'match', action.cause, as, intent, action.correlationId, agentCall, undefined, action.asOf ?? shown, approved);
         }
         // The POINT form. Cleared is `null` — the one spelling every kind uses,
         // because it is the only one that survives JSON (README, law 6). Every
@@ -3982,10 +4002,10 @@ class InteractionSessionImpl implements InteractionSession {
         if (action.value === undefined) {
           return this.reject('select', intent, this.gapLedger.file('guard-failed', 'select', 'select.value is missing — a point names the value it selects, or `null` to clear it (the one spelling of cleared; `undefined` does not survive JSON)', action.field), as);
         }
-        return this.#doProbe(action.viewId, action.field, action.value, 'point', action.cause, as, intent, action.correlationId, agentCall, undefined, action.asOf);
+        return this.#doProbe(action.viewId, action.field, action.value, 'point', action.cause, as, intent, action.correlationId, agentCall, undefined, action.asOf ?? shown, approved);
       }
       case 'filter': {
-        const stale = this.offerGuard('filter', action.viewId, 'interval', action.asOf, intent, as);
+        const stale = this.offerGuard('filter', action.viewId, 'interval', action.asOf ?? shown, intent, as);
         if (stale !== null) return stale;
         // The point form's law, for the interval: `undefined` is the one value the selection port
         // (which mints it as CLEARED) and the fold (which keeps it as LIVE) disagree about, and a live
@@ -4004,37 +4024,38 @@ class InteractionSessionImpl implements InteractionSession {
           action.correlationId,
           agentCall,
           takeNativeUndo(this, action),
-          action.asOf,
+          action.asOf ?? shown,
+          approved,
         );
       }
       case 'annotate':
-        return this.doAnnotate(action.target, action.note, action.cause, as, intent, action.correlationId, agentCall);
+        return this.doAnnotate(action.target, action.note, action.cause, as, intent, action.correlationId, agentCall, approved);
       case 'link':
-        return this.#doLink(action, as, intent, agentCall);
+        return this.#doLink(action, as, intent, agentCall, approved);
       case 'describe':
         // three modes, told apart by the key each REQUIRES (`DispatchAction`): an accept with its key dropped is not a clear
-        if ('accept' in action) return this.doAccept(action.viewId, action.slot, action.accept, action.cause, as, intent, action.correlationId, agentCall);
-        if ('decline' in action) return this.doDecline(action.viewId, action.slot, action.decline, action.cause, as, intent, action.correlationId, agentCall);
-        if (action.proposal === true) return this.doPropose(action.viewId, action.slot, action.record, action.cause, as, intent, action.correlationId, agentCall);
-        return this.doDescribe(action.viewId, action.slot, action.record, action.cause, as, intent, action.correlationId, agentCall);
+        if ('accept' in action) return this.doAccept(action.viewId, action.slot, action.accept, action.cause, as, intent, action.correlationId, agentCall, approved);
+        if ('decline' in action) return this.doDecline(action.viewId, action.slot, action.decline, action.cause, as, intent, action.correlationId, agentCall, approved);
+        if (action.proposal === true) return this.doPropose(action.viewId, action.slot, action.record, action.cause, as, intent, action.correlationId, agentCall, approved);
+        return this.doDescribe(action.viewId, action.slot, action.record, action.cause, as, intent, action.correlationId, agentCall, approved);
       case 'navigate': {
         // a navigate that names `asOf` lands only at that position. A layout note's door is synchronous (judged once
         // is judged at the commit); a window's door reads the engine first, so it judges again before its commit
         const moved = this.positionGuard('navigate', action.viewId, action.asOf, intent, as);
         if (moved !== null) return moved;
-        if (action.window !== undefined) return this.doWindow(action.viewId, action.window, action.cause, as, intent, action.correlationId, agentCall, action.asOf);
-        return this.doNavigate(action.viewId, action.field, action.value, action.cause, as, intent, action.correlationId, agentCall);
+        if (action.window !== undefined) return this.doWindow(action.viewId, action.window, action.cause, as, intent, action.correlationId, agentCall, action.asOf ?? shown, approved);
+        return this.doNavigate(action.viewId, action.field, action.value, action.cause, as, intent, action.correlationId, agentCall, approved);
       }
       case 'analyze':
-        return this.doAnalyze(action, as, intent, agentCall);
+        return this.doAnalyze(action, as, intent, agentCall, approved);
       case 'fork':
         return this.doFork(action.fromCommitId, intent, as);
       case 'bookmark':
         return this.doBookmark(action.label, action.cause, as, intent);
       case 'reencode':
         return 'bindings' in action
-          ? this.doReencodeSet(action.viewId, action.bindings, action.cause, as, intent, action.correlationId, agentCall)
-          : this.doReencode(action.viewId, action.channel, action.field, action.cause, as, intent, action.correlationId, agentCall);
+          ? this.doReencodeSet(action.viewId, action.bindings, action.cause, as, intent, action.correlationId, agentCall, approved)
+          : this.doReencode(action.viewId, action.channel, action.field, action.cause, as, intent, action.correlationId, agentCall, approved);
     }
   }
 
@@ -4080,8 +4101,28 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   private reject(verb: DispatchVerb, intent: DispatchResult['intent'], gap: RefusalGap, actor: Actor | undefined): DispatchResult {
-    side(this, actor, { kind: 'refused', op: gap.op, code: gap.code, target: gap.target });
+    this.noteRefused(actor, gap);
     return { ok: false, verb, intent, rejection: gap };
+  }
+
+  /** The journal's record of something not done: the one writer of a `refused` side act, for a refusal and for a decline. */
+  private noteRefused(actor: Actor | undefined, gap: GapRow, declined?: Pick<DeclinedAct, 'by' | 'reason'>) {
+    return side(this, actor, {
+      kind: 'refused', op: gap.op, code: gap.code, target: gap.target,
+      ...(declined === undefined ? {} : { declinedBy: declined.by, ...(declined.reason !== undefined ? { reason: declined.reason } : {}) }),
+    });
+  }
+
+  /**
+   * An act a host held, and someone declined (`./approvedAct.ts`): one gap under `declined` and its side act,
+   * through the refusal path every refusal takes. No commit lands, and neither the cursor nor a fold moves.
+   */
+  [declineAct](declined: DeclinedAct): GapRow {
+    const gap = this.gapLedger.file('declined', declined.op, declinedDetail(declined), declined.target);
+    const row = this.noteRefused(declined.asked, gap, declined);
+    // the call the act was asked in is kept beside the row, never on it, as a move's is (`./orderedHistory/moveCalls.ts`)
+    if (row !== undefined && declined.agentCall !== undefined) rememberDeclinedCall(this, row.id, declined.agentCall);
+    return gap;
   }
 
   async #doProbe(
@@ -4096,6 +4137,7 @@ class InteractionSessionImpl implements InteractionSession {
     agentCall?: AgentCallIdentity,
     undo?: UndoOperation,
     asOf?: string,
+    approved?: Approved,
   ): Promise<DispatchResult> {
     return this.withPublication(kind === 'interval' ? 'filter' : 'select', async (publication) => {
       const verb: DispatchVerb = kind === 'interval' ? 'filter' : 'select';
@@ -4160,6 +4202,7 @@ class InteractionSessionImpl implements InteractionSession {
       const stamped = stampCause(cause, verb, as);
       const { record, clause } = publication.commit(bindPointAppend(this, cause, {
         ...(agentCall !== undefined ? { agentCall } : {}),
+        ...approvalOf(approved),
         id: this.nextId(),
         parent: this._cursor,
         ...(correlationId !== undefined ? { correlationId } : {}),
@@ -4216,6 +4259,7 @@ class InteractionSessionImpl implements InteractionSession {
     correlationId: string | undefined,
     agentCall?: AgentCallIdentity,
     asOf?: string,
+    approved?: Approved,
   ): Promise<DispatchResult> {
     return this.withPublication('select', async (publication) => {
       const verb: DispatchVerb = 'select';
@@ -4264,6 +4308,7 @@ class InteractionSessionImpl implements InteractionSession {
       const stamped = stampCause(cause, verb, as);
       const { record, clause } = publication.commit({
         ...(agentCall !== undefined ? { agentCall } : {}),
+        ...approvalOf(approved),
         id: this.nextId(),
         parent: this._cursor,
         ...(correlationId !== undefined ? { correlationId } : {}),
@@ -4326,6 +4371,7 @@ class InteractionSessionImpl implements InteractionSession {
     correlationId: string | undefined,
     agentCall?: AgentCallIdentity,
     asOf?: string,
+    approved?: Approved,
   ): Promise<DispatchResult> {
     const result = await this.withPublication('select', async (publication): Promise<DispatchResult> => {
       const verb: DispatchVerb = 'select';
@@ -4420,6 +4466,7 @@ class InteractionSessionImpl implements InteractionSession {
       const stamped = stampCause(cause, verb, as);
       const { record, clause } = publication.commit({
         ...(agentCall !== undefined ? { agentCall } : {}),
+        ...approvalOf(approved),
         id: this.nextId(),
         parent: this._cursor,
         ...(correlationId !== undefined ? { correlationId } : {}),
@@ -4519,10 +4566,11 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /** Land one `encoding:` commit (single channel, or the `*`-marked binding set) and fold it live. */
-  private landEncoding(publication: PublicationScope, viewId: string, field: string, value: unknown, next: Bindings, cause: Cause, as: Actor | undefined, correlationId: string | undefined, agentCall?: AgentCallIdentity): CommitRecord {
+  private landEncoding(publication: PublicationScope, viewId: string, field: string, value: unknown, next: Bindings, cause: Cause, as: Actor | undefined, correlationId: string | undefined, agentCall?: AgentCallIdentity, approved?: Approved): CommitRecord {
     const stamped = stampCause(cause, 'reencode', as);
     const { record } = publication.commit({
       ...(agentCall !== undefined ? { agentCall } : {}),
+      ...approvalOf(approved),
       id: this.nextId(),
       parent: this._cursor, // R8 branch-on-act: a reencode from a past cursor branches, exactly like doProbe
       ...(correlationId !== undefined ? { correlationId } : {}),
@@ -4554,6 +4602,7 @@ class InteractionSessionImpl implements InteractionSession {
     intent: DispatchResult['intent'],
     correlationId: string | undefined,
     agentCall?: AgentCallIdentity,
+    approved?: Approved,
   ): Promise<DispatchResult> {
     return this.withPublication('reencode', async (publication) => {
       const guarded = await this.reencodeGuards(viewId, [[channel, field]]);
@@ -4567,8 +4616,11 @@ class InteractionSessionImpl implements InteractionSession {
       //    coercer may take the binding instead; the coercion rides the result.
       const judged = this.judgeBindings(viewId, { ...this.viewEncodings(viewId), [channel]: field }, [channel], guarded.cols);
       if (refuses(judged)) return this.reject('reencode', intent, this.refusalGap(judged, field), as);
-      // 6. land ONE cause-tagged commit (commit-on-intent).
-      const record = this.landEncoding(publication, viewId, channel, field, { [channel]: field }, cause, as, correlationId, agentCall);
+      // 6. land ONE cause-tagged commit (commit-on-intent). An approval's position is judged again here, with
+      //    nothing awaited before the commit: the reads above may have let another act land.
+      const moved = this.positionGuard('reencode', viewId, approved?.asOf, intent, as);
+      if (moved !== null) return moved;
+      const record = this.landEncoding(publication, viewId, channel, field, { [channel]: field }, cause, as, correlationId, agentCall, approved);
       return { ok: true, verb: 'reencode', intent, commit: record, reencoded: { viewId, channel, field }, ...(judged.length > 0 ? { coerced: judged } : {}) };
     });
   }
@@ -4587,6 +4639,7 @@ class InteractionSessionImpl implements InteractionSession {
     intent: DispatchResult['intent'],
     correlationId: string | undefined,
     agentCall?: AgentCallIdentity,
+    approved?: Approved,
   ): Promise<DispatchResult> {
     return this.withPublication('reencode', async (publication) => {
       const pairs = Object.entries(bindings).map(([channel, field]) => [channel, field] as const);
@@ -4597,7 +4650,10 @@ class InteractionSessionImpl implements InteractionSession {
       if ('gap' in guarded) return this.reject('reencode', intent, guarded.gap, as);
       const judged = this.judgeBindings(viewId, { ...this.viewEncodings(viewId), ...bindings }, Object.keys(bindings), guarded.cols);
       if (refuses(judged)) return this.reject('reencode', intent, this.refusalGap(judged, viewId), as);
-      const record = this.landEncoding(publication, viewId, ENCODING_SET_FIELD, { ...bindings }, bindings, cause, as, correlationId, agentCall);
+      // an approval's position, judged again just before the commit (`doReencode`, step 6)
+      const moved = this.positionGuard('reencode', viewId, approved?.asOf, intent, as);
+      if (moved !== null) return moved;
+      const record = this.landEncoding(publication, viewId, ENCODING_SET_FIELD, { ...bindings }, bindings, cause, as, correlationId, agentCall, approved);
       return { ok: true, verb: 'reencode', intent, commit: record, reencoded: { viewId, bindings }, ...(judged.length > 0 ? { coerced: judged } : {}) };
     });
   }
@@ -4706,10 +4762,11 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /** Land one prose-lane commit (a slot's words, or its proposal lane) and fold it live. */
-  private landProse(publication: PublicationScope, viewId: string, field: string, value: unknown, cause: Cause, as: Actor | undefined, correlationId: string | undefined, agentCall?: AgentCallIdentity): CommitRecord {
+  private landProse(publication: PublicationScope, viewId: string, field: string, value: unknown, cause: Cause, as: Actor | undefined, correlationId: string | undefined, agentCall?: AgentCallIdentity, approved?: Approved): CommitRecord {
     const stamped = stampCause(cause, 'describe', as);
     const { record: commit } = publication.commit({
       ...(agentCall !== undefined ? { agentCall } : {}),
+      ...approvalOf(approved),
       id: this.nextId(),
       parent: this._cursor,
       ...(correlationId !== undefined ? { correlationId } : {}),
@@ -4725,7 +4782,7 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /** PROPOSE: the record lands in the slot's proposal lane (status open), judged by the same laws — never as the live words. */
-  private async doPropose(viewId: string, slot: ProseSlot, record: ProseRecord | null, cause: Cause, as: Actor | undefined, intent: DispatchResult['intent'], correlationId: string | undefined, agentCall?: AgentCallIdentity): Promise<DispatchResult> {
+  private async doPropose(viewId: string, slot: ProseSlot, record: ProseRecord | null, cause: Cause, as: Actor | undefined, intent: DispatchResult['intent'], correlationId: string | undefined, agentCall?: AgentCallIdentity, approved?: Approved): Promise<DispatchResult> {
     return this.withPublication('describe', async (publication) => {
       const gap = this.proseGuards(viewId, slot, 'describe');
       if (gap !== null) return this.reject('describe', intent, gap, as);
@@ -4736,7 +4793,10 @@ class InteractionSessionImpl implements InteractionSession {
       if (proseRefuses(problems)) return this.reject('describe', intent, this.gapLedger.file('guard-failed', 'describe', problems.map((p) => p.sentence).join('; '), slot), as);
       const by = stampCause(cause, 'describe', as).requestedBy;
       const value: ProseProposal = { record, status: 'open', by };
-      const commit = this.landProse(publication, viewId, `${slot}${PROPOSAL_LANE}`, value, cause, as, correlationId, agentCall);
+      // an approval's position is judged again here, with nothing awaited before the commit
+      const moved = this.positionGuard('describe', viewId, approved?.asOf, intent, as);
+      if (moved !== null) return moved;
+      const commit = this.landProse(publication, viewId, `${slot}${PROPOSAL_LANE}`, value, cause, as, correlationId, agentCall, approved);
       this.foldProposal(viewId, slot, value, commit.id);
       const proposed = this.proposalsOf(viewId).find((p) => p.slot === slot)!;
 
@@ -4745,7 +4805,7 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /** ACCEPT: the open proposal's record lands on the slot with `author.acceptedFrom` = the proposing commit — one commit, and the proposal reads accepted. */
-  private async doAccept(viewId: string, slot: ProseSlot, proposalId: string, cause: Cause, as: Actor | undefined, intent: DispatchResult['intent'], correlationId: string | undefined, agentCall?: AgentCallIdentity): Promise<DispatchResult> {
+  private async doAccept(viewId: string, slot: ProseSlot, proposalId: string, cause: Cause, as: Actor | undefined, intent: DispatchResult['intent'], correlationId: string | undefined, agentCall?: AgentCallIdentity, approved?: Approved): Promise<DispatchResult> {
     return this.withPublication('describe', async (publication) => {
       const gap = this.proseGuards(viewId, slot, 'describe');
       if (gap !== null) return this.reject('describe', intent, gap, as);
@@ -4760,7 +4820,10 @@ class InteractionSessionImpl implements InteractionSession {
       const cols = await this.effectiveColumnsOf(table);
       /* v8 ignore next 2 -- an open proposal exists only where the columns could be listed when it was proposed; a provider that answered then and refuses now is a mid-session engine failure this door cannot exercise */
       if ('rejected' in cols) return this.reject('describe', intent, this.gapLedger.file('needs-backend-data', 'describe', cols.rejected, viewId), as);
-      const commit = this.landProse(publication, viewId, slot, record, cause, as, correlationId, agentCall);
+      // an approval's position is judged again here, with nothing awaited before the commit
+      const moved = this.positionGuard('describe', viewId, approved?.asOf, intent, as);
+      if (moved !== null) return moved;
+      const commit = this.landProse(publication, viewId, slot, record, cause, as, correlationId, agentCall, approved);
       this.foldProse(viewId, slot, record);
       const described = this.proseOf(viewId, this.runtime.encoding.facetsOf(table, cols), undefined, await this.claimChecksHere()).find((p) => p.slot === slot)!; // the slot was just set
       const proposed = this.proposalsOf(viewId).find((p) => p.slot === slot)!;
@@ -4770,7 +4833,7 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /** DECLINE: a `declined` value with its reason lands in the lane, answering the open proposal — the words never land. */
-  private async doDecline(viewId: string, slot: ProseSlot, decline: { readonly proposal: string; readonly reason: string }, cause: Cause, as: Actor | undefined, intent: DispatchResult['intent'], correlationId: string | undefined, agentCall?: AgentCallIdentity): Promise<DispatchResult> {
+  private async doDecline(viewId: string, slot: ProseSlot, decline: { readonly proposal: string; readonly reason: string }, cause: Cause, as: Actor | undefined, intent: DispatchResult['intent'], correlationId: string | undefined, agentCall?: AgentCallIdentity, approved?: Approved): Promise<DispatchResult> {
     return this.withPublication('describe', async (publication) => {
       const gap = this.proseGuards(viewId, slot, 'describe');
       if (gap !== null) return this.reject('describe', intent, gap, as);
@@ -4784,7 +4847,10 @@ class InteractionSessionImpl implements InteractionSession {
       }
       const by = stampCause(cause, 'describe', as).requestedBy;
       const value: ProseProposal = { record: open.record, status: 'declined', proposal: decline.proposal, by, reason: decline.reason };
-      const commit = this.landProse(publication, viewId, `${slot}${PROPOSAL_LANE}`, value, cause, as, correlationId, agentCall);
+      // an approval's position is judged again here, with nothing awaited before the commit
+      const moved = this.positionGuard('describe', viewId, approved?.asOf, intent, as);
+      if (moved !== null) return moved;
+      const commit = this.landProse(publication, viewId, `${slot}${PROPOSAL_LANE}`, value, cause, as, correlationId, agentCall, approved);
       this.foldProposal(viewId, slot, value, commit.id);
       const proposed = this.proposalsOf(viewId).find((p) => p.slot === slot)!;
 
@@ -4897,6 +4963,7 @@ class InteractionSessionImpl implements InteractionSession {
     intent: DispatchResult['intent'],
     correlationId: string | undefined,
     agentCall?: AgentCallIdentity,
+    approved?: Approved,
   ): Promise<DispatchResult> {
     return this.withPublication('describe', async (publication) => {
       const gap = this.proseGuards(viewId, slot, 'describe');
@@ -4926,7 +4993,10 @@ class InteractionSessionImpl implements InteractionSession {
           return this.reject('describe', intent, this.gapLedger.file('guard-failed', 'describe', problems.map((p) => p.sentence).join('; '), slot), as);
         }
       }
-      const commit = this.landProse(publication, viewId, slot, record, cause, as, correlationId, agentCall);
+      // an approval's position is judged again here, with nothing awaited before the commit
+      const moved = this.positionGuard('describe', viewId, approved?.asOf, intent, as);
+      if (moved !== null) return moved;
+      const commit = this.landProse(publication, viewId, slot, record, cause, as, correlationId, agentCall, approved);
       this.foldProse(viewId, slot, record);
       const described = this.proseOf(viewId, this.runtime.encoding.facetsOf(table, cols), undefined, await this.claimChecksHere()).find((p) => p.slot === slot) ?? null;
 
@@ -5072,6 +5142,7 @@ class InteractionSessionImpl implements InteractionSession {
     intent: DispatchResult['intent'],
     correlationId: string | undefined,
     agentCall?: AgentCallIdentity,
+    approved?: Approved,
   ): DispatchResult {
     return this.withPublication('annotate', (publication) => {
       // An annotation is an INERT note (R12): stored as commit data, never parsed.
@@ -5081,6 +5152,7 @@ class InteractionSessionImpl implements InteractionSession {
       const viewId = `${ANNOTATION_VIEW_PREFIX}${stamped.requestedBy}`; // single-sourced wire prefix (BR-1)
       const { record } = publication.commit({
         ...(agentCall !== undefined ? { agentCall } : {}),
+        ...approvalOf(approved),
         id: this.nextId(),
         parent: this._cursor, // R8 branch-on-act: an annotation from a past cursor branches too
         ...(correlationId !== undefined ? { correlationId } : {}),
@@ -5106,11 +5178,12 @@ class InteractionSessionImpl implements InteractionSession {
     intent: DispatchResult['intent'],
     correlationId: string | undefined,
     agentCall?: AgentCallIdentity,
+    approved?: Approved,
   ): DispatchResult {
     // LY-1: the `layout:${scope}` synthetic identity LANDS a fold-carried
     // commit (see LAYOUT_SOURCE_META); every other navigate stays commit-free.
     if (viewId.startsWith(LAYOUT_VIEW_PREFIX)) {
-      return this.doLayoutNote(viewId, field, value, cause, as, intent, correlationId, agentCall);
+      return this.doLayoutNote(viewId, field, value, cause, as, intent, correlationId, agentCall, approved);
     }
     if (!this.holdsView(viewId)) {
       return this.reject('navigate', intent, this.missingView('navigate', viewId), as);
@@ -5137,6 +5210,7 @@ class InteractionSessionImpl implements InteractionSession {
     correlationId: string | undefined,
     agentCall?: AgentCallIdentity,
     asOf?: string,
+    approved?: Approved,
   ): Promise<DispatchResult> {
     const refuse = (detail: string, target: string): DispatchResult => this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', detail, target), as);
     if (viewId.startsWith(LAYOUT_VIEW_PREFIX)) return refuse(`a window belongs to a declared view; "${viewId}" is a layout scope`, viewId);
@@ -5155,11 +5229,12 @@ class InteractionSessionImpl implements InteractionSession {
     const encoded = encodeWindow(mergeWindow((stored === undefined ? undefined : parseWindow(stored)) ?? {}, judged.set));
     // a reset of channels that hold no window changes nothing, so it lands nothing — the answer of a navigate without a window
     if (encoded === before && Object.values(judged.set).every((entry) => entry === null)) {
+      if (approved !== undefined) return refuse(NO_COMMIT_TO_APPROVE('a reset of a window that is not set'), viewId);
       this._currentView = viewId;
       return { ok: true, verb: 'navigate', intent, navigatedTo: viewId };
     }
     if (encoded.length > LAYOUT_VALUE_MAX) return refuse(`this window is too long to record (more than ${LAYOUT_VALUE_MAX} characters with its column names)`, viewId);
-    const landed = this.withPublication('navigate', (publication) => this.landLayoutNote(publication, windowLayoutId(viewId), windowScope(viewId), WINDOW_FIELD, encoded, cause, as, intent, correlationId, agentCall));
+    const landed = this.withPublication('navigate', (publication) => this.landLayoutNote(publication, windowLayoutId(viewId), windowScope(viewId), WINDOW_FIELD, encoded, cause, as, intent, correlationId, agentCall, approved));
     this._currentView = viewId;
     return { ...landed, navigatedTo: viewId };
   }
@@ -5200,6 +5275,7 @@ class InteractionSessionImpl implements InteractionSession {
     intent: DispatchResult['intent'],
     correlationId: string | undefined,
     agentCall?: AgentCallIdentity,
+    approved?: Approved,
   ): DispatchResult {
     return this.withPublication('navigate', (publication) => {
       const scope = viewId.slice(LAYOUT_VIEW_PREFIX.length);
@@ -5220,7 +5296,7 @@ class InteractionSessionImpl implements InteractionSession {
       if (value.length > LAYOUT_VALUE_MAX) {
         return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `layout value too long (max ${LAYOUT_VALUE_MAX} chars)`, field), as);
       }
-      return this.landLayoutNote(publication, viewId, scope, field, value, cause, as, intent, correlationId, agentCall);
+      return this.landLayoutNote(publication, viewId, scope, field, value, cause, as, intent, correlationId, agentCall, approved);
     });
   }
 
@@ -5236,10 +5312,12 @@ class InteractionSessionImpl implements InteractionSession {
     intent: DispatchResult['intent'],
     correlationId: string | undefined,
     agentCall?: AgentCallIdentity,
+    approved?: Approved,
   ): Extract<DispatchResult, { ok: true }> {
     const stamped = stampCause(cause, 'navigate', as);
     const { record } = publication.commit({
       ...(agentCall !== undefined ? { agentCall } : {}),
+      ...approvalOf(approved),
       id: this.nextId(),
       parent: this._cursor, // R8 branch-on-act: a layout set from a past cursor branches too
       ...(correlationId !== undefined ? { correlationId } : {}),
@@ -5263,6 +5341,7 @@ class InteractionSessionImpl implements InteractionSession {
     as: Actor | undefined,
     intent: DispatchResult['intent'],
     agentCall?: AgentCallIdentity,
+    approved?: Approved,
   ): Promise<DispatchResult> {
     const { analysisId, input, def, table, cause, correlationId } = action;
     // a library door's vouch that it fixed this act's rows: membership of THIS object, spent here (`./names/hostDoor.ts`)
@@ -5293,7 +5372,7 @@ class InteractionSessionImpl implements InteractionSession {
       cause,
       ...(as !== undefined ? { as } : {}),
       ...(correlationId !== undefined ? { correlationId } : {}),
-    }, built, rowsFixedByHostDoor);
+    }, built, rowsFixedByHostDoor, approved);
     // An act that landed NO commit and filed a gap did not happen, and a
     // dispatch that answered `ok` for it would tell the caller the opposite of
     // the truth — the one thing law 1 is about. The gap is already on the
@@ -5692,7 +5771,7 @@ class InteractionSessionImpl implements InteractionSession {
    * once, and whether a library door vouched that it fixed the act's rows
    * (`./names/hostDoor.ts` — never a caller's option).
    */
-  private declareWith(id: string, opts: DeclareAnalysisOptions, built: RegisteredAnalysis | undefined, rowsFixedByHostDoor: boolean): Promise<AnalysisCommit> {
+  private declareWith(id: string, opts: DeclareAnalysisOptions, built: RegisteredAnalysis | undefined, rowsFixedByHostDoor: boolean, approved?: Approved): Promise<AnalysisCommit> {
     return this.withPublication('declareAnalysis', async (publication): Promise<AnalysisCommit> => {
       const identity = parseAgentCall(opts.agentCall, { optional: true });
       if (!identity.ok) {
@@ -5704,8 +5783,8 @@ class InteractionSessionImpl implements InteractionSession {
       // THE ACTOR DECIDES THE PATH. An act no agent made is performed exactly as
       // it always was; an agent's act is judged by the name rule (`./names/`)
       return this.isAgentAct(opts)
-        ? this.agentAct(id, opts, agentCall, publication, built, rowsFixedByHostDoor)
-        : this.otherAct(id, opts, agentCall, publication, built);
+        ? this.agentAct(id, opts, agentCall, approved, publication, built, rowsFixedByHostDoor)
+        : this.otherAct(id, opts, agentCall, approved, publication, built);
     });
   }
 
@@ -5744,7 +5823,7 @@ class InteractionSessionImpl implements InteractionSession {
    * the one in force), and on its commit, `adopts` and `supersedes` when an
    * agent's analysis is involved — absent otherwise.
    */
-  private otherAct(id: string, opts: DeclareAnalysisOptions, agentCall: AgentCallIdentity | undefined, publication: PublicationScope, built: RegisteredAnalysis | undefined): Promise<AnalysisCommit> {
+  private otherAct(id: string, opts: DeclareAnalysisOptions, agentCall: AgentCallIdentity | undefined, approved: Approved | undefined, publication: PublicationScope, built: RegisteredAnalysis | undefined): Promise<AnalysisCommit> {
     let how: Declaring | 'run' = 'run';
     let module: RegisteredAnalysis | undefined;
     if (opts.def) {
@@ -5760,7 +5839,7 @@ class InteractionSessionImpl implements InteractionSession {
     }
     const analysis = module ?? this.analysis(id);
     const declaration = this.declarationOf(id, analysis, opts, false);
-    return this.performAnalysis(id, opts, agentCall, publication, analysis, {
+    return this.performAnalysis(id, opts, agentCall, approved, publication, analysis, {
       agent: false,
       admit: (lands) => {
         const decided = decideTaking(this.nameWorld(), declaration(how === 'new' || how === 'adopts' ? 'this act' : undefined), lands);
@@ -5789,7 +5868,7 @@ class InteractionSessionImpl implements InteractionSession {
    * in words; against another agent's act, the later commit stands. On any
    * other way out — a refusal, a throw, an abort — nothing was registered.
    */
-  private agentAct(id: string, opts: DeclareAnalysisOptions, agentCall: AgentCallIdentity | undefined, publication: PublicationScope, built: RegisteredAnalysis | undefined, rowsFixedByHostDoor: boolean): Promise<AnalysisCommit> {
+  private agentAct(id: string, opts: DeclareAnalysisOptions, agentCall: AgentCallIdentity | undefined, approved: Approved | undefined, publication: PublicationScope, built: RegisteredAnalysis | undefined, rowsFixedByHostDoor: boolean): Promise<AnalysisCommit> {
     // the act's actor as its commit will name it: a cause the library cannot read throws here, before anything is done
     stampCause(opts.cause ?? { requestedBy: opts.as ?? this.defaultActor, computedBy: 'system' }, 'analyze', opts.as);
     // every refusal of an agent's act says how to name the actor when nobody did (`decideTaking` adds it to its own)
@@ -5817,7 +5896,7 @@ class InteractionSessionImpl implements InteractionSession {
     if ('refusal' in early) return Promise.resolve(refuse(analysis.kind, early.refusal));
     /** How the act stands at its commit: a new declaration may meanwhile have become the very record in force. */
     let landing: Declaring | 'run' = how;
-    return this.performAnalysis(id, opts, agentCall, publication, analysis, {
+    return this.performAnalysis(id, opts, agentCall, approved, publication, analysis, {
       agent: true,
       rowsRead: (rows) => {
         const tooMany = opts.def !== undefined && module?.record !== undefined ? pairsRefusal(id, module.record, rows.length) : undefined;
@@ -5895,13 +5974,14 @@ class InteractionSessionImpl implements InteractionSession {
     id: string,
     opts: DeclareAnalysisOptions,
     agentCall: AgentCallIdentity | undefined,
+    approved: Approved | undefined,
     publication: PublicationScope,
     analysis: RegisteredAnalysis | undefined,
     gate: ActGate,
   ): Promise<AnalysisCommit> {
     const releases: (() => void)[] = [];
     try {
-      return await this.performGated(id, opts, agentCall, publication, analysis, gate, releases);
+      return await this.performGated(id, opts, agentCall, approved, publication, analysis, gate, releases);
     } finally {
       for (const release of releases) release();
       gate.ended?.();
@@ -5912,6 +5992,7 @@ class InteractionSessionImpl implements InteractionSession {
     id: string,
     opts: DeclareAnalysisOptions,
     agentCall: AgentCallIdentity | undefined,
+    approved: Approved | undefined,
     publication: PublicationScope,
     analysis: RegisteredAnalysis | undefined,
     gate: ActGate,
@@ -6056,6 +6137,12 @@ class InteractionSessionImpl implements InteractionSession {
           : output.as === 'table' && fills !== undefined
             ? [{ kind: 'table', name: fills, table: fills }]
             : [];
+    // an approval's position is judged again here, with nothing awaited before the commit and before the budget is
+    // spent: the reads and the run above may have let another act land (`positionGuard` says the same of every door)
+    const shownAt = approved?.asOf;
+    if (shownAt !== undefined && shownAt !== this.offerStamp()) {
+      return refused(this.gapLedger.file('stale-offer', 'declareAnalysis', this.movedSince(shownAt), id));
+    }
     // THE NAME RULE'S LAST WORD, with no await between it and the commit (`./names/decide.ts`)
     const admitted = gate.admit(lands);
     if ('refusal' in admitted) return refused(this.gapLedger.file('guard-failed', 'declareAnalysis', admitted.refusal, id));
@@ -6101,6 +6188,7 @@ class InteractionSessionImpl implements InteractionSession {
     }
     const { record } = publication.commit({
       ...(agentCall !== undefined ? { agentCall } : {}),
+      ...approvalOf(approved),
       id: this.nextId(),
       parent: this._cursor, // R8 branch-on-act: declaring from a past cursor branches first, then lands
       ...(opts.correlationId !== undefined ? { correlationId: opts.correlationId } : {}),
@@ -6995,12 +7083,14 @@ class InteractionSessionImpl implements InteractionSession {
     const activeSelections = [...this.activeFilters.entries()].map(([viewId, clause]) => {
       // The fold stores the landing id alongside every active clause.
       const commitId = this.activeFilterCommits.get(viewId)!;
-      const cause = selectionActors ? recordById(this.log, commitId)?.cause : undefined;
+      const landing = selectionActors ? recordById(this.log, commitId) : undefined;
       return {
         ...selectionInfoOf(viewId, clause, commitId, this.liveQuestionOf(viewId)),
         ...reachedFragment(viewId),
         ...keepsFragment(keeps, viewId, clause),
-        ...(cause === undefined ? {} : { requestedBy: cause.requestedBy, computedBy: cause.computedBy }),
+        ...(landing === undefined ? {} : { requestedBy: landing.cause.requestedBy, computedBy: landing.cause.computedBy }),
+        // who approved the landing commit, as the host stated it: only when that commit holds an approval
+        ...(landing?.approval === undefined ? {} : { approvedBy: landing.approval.by }),
       };
     });
     const offers = this.offersNow();

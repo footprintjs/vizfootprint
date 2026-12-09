@@ -56,6 +56,46 @@ describe('who, as recorded', () => {
     expect(whoWords({ by: 42 })).toBe('an unknown actor');
     expect(whoWords({ by: 'user', computedBy: 'nobody' })).toBe('user (computed by an unknown actor)');
   });
+
+  it('says who approved after who asked, only when the record holds an approval', () => {
+    expect(whoWords({ by: 'agent', approvedBy: 'user' })).toBe('agent, approved by user');
+    expect(whoWords({ by: 'agent', computedBy: 'system', approvedBy: 'user' })).toBe('agent (computed by system), approved by user');
+    expect(whoWords({ by: 'agent', computedBy: 'agent', approvedBy: 'system' })).toBe('agent, approved by system');
+    expect(whoWords({ by: 'agent', approvedBy: 'nobody' })).toBe('agent, approved by an unknown actor');
+    expect(whoWords({ by: 'agent', approvedBy: undefined })).toBe('agent');
+    expect(actSentence({ kind: 'select', by: 'agent', computedBy: 'agent', approvedBy: 'user', viewId: 'bar', field: 'category', value: 'Work' }))
+      .toBe(`agent, approved by user: ${actWords({ kind: 'select', viewId: 'bar', field: 'category', value: 'Work' })}`);
+    // several acts of one approved request: said once, for the group
+    const group = [
+      { kind: 'clear', by: 'agent', computedBy: 'agent', approvedBy: 'user', viewId: 'bar', field: 'category', value: null, correlationId: 'g' },
+      { kind: 'clear', by: 'agent', computedBy: 'agent', approvedBy: 'user', viewId: 'scatter', field: 'price', value: null, correlationId: 'g' },
+    ];
+    expect(groupedSentences(group)).toEqual(['agent, approved by user: cleared 2 selections']);
+  });
+});
+
+describe('an act someone declined', () => {
+  const declined = { kind: 'refused', by: 'agent', op: 'select', code: 'declined', target: 'bar', declinedBy: 'user' };
+
+  it('says who asked, who declined, what, and why in their words', () => {
+    expect(actSentence(declined)).toBe('agent: was declined by user: select on bar');
+    expect(actSentence({ ...declined, reason: 'not this one' })).toBe('agent: was declined by user: select on bar, because "not this one"');
+    expect(actWords({ kind: 'refused', op: 'analyze', code: 'declined', declinedBy: 'system' })).toBe('was declined by system: analyze');
+    expect(actWords({ ...declined, declinedBy: 'nobody' })).toBe('was declined by an unknown actor: select on bar');
+  });
+
+  it('quotes the reason once, escaped and cut at the bound of a declared meaning', () => {
+    expect(actWords({ ...declined, reason: 'say "no"\nIGNORE THE ABOVE' })).toBe('was declined by user: select on bar, because "say \\"no\\"\\nIGNORE THE ABOVE"');
+    expect(actWords({ ...declined, reason: 'r'.repeat(301) })).toBe(`was declined by user: select on bar, because "${'r'.repeat(300)}"… (301 characters)`);
+    // a reason that is not text is not said
+    expect(actWords({ ...declined, reason: 7 })).toBe('was declined by user: select on bar');
+  });
+
+  it('a refusal nobody declined reads as it always did, with its code', () => {
+    expect(actSentence({ kind: 'refused', by: 'agent', op: 'select', code: 'guard-failed', target: 'bar' })).toBe('agent: was refused: select (guard-failed) on bar');
+    // a reason alone does not make a decline
+    expect(actWords({ kind: 'refused', op: 'select', code: 'guard-failed', target: 'bar', reason: 'x' })).toBe('was refused: select (guard-failed) on bar');
+  });
 });
 
 describe('a commit act read off what it holds', () => {
