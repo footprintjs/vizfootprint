@@ -27,6 +27,8 @@ export const NOTE_SENTENCES = {
     `${quote(column)} holds the same value in all ${String(nonMissing)} of its cells that hold a value, of ${String(rows)} rows`,
   sameCells: (columns: readonly string[], rows: number): string =>
     `${String(columns.length)} columns hold identical cells in all ${String(rows)} rows: ${names(columns)}`,
+  sameCellsNotLookedFor: (count: number, of: number): string =>
+    `identical columns were not looked for in ${String(count)} of ${String(of)} columns: the table is too large to compare them all`,
   fewWholeNumbers: (column: string, distinct: number, nonMissing: number): string =>
     `${quote(column)} holds whole numbers only, ${String(distinct)} different ones across its ${String(nonMissing)} cells that hold a value`,
   nearlyAllDifferentText: (column: string, distinct: number, of: number, capped: boolean, longest: number): string =>
@@ -36,7 +38,7 @@ export const NOTE_SENTENCES = {
   nestedCells: (column: string, count: number, nonMissing: number): string =>
     `${String(count)} of the ${String(nonMissing)} cells of ${quote(column)} that hold a value hold a JSON array or object`,
   joinedCells: (column: string, count: number, nonMissing: number, separator: string): string =>
-    `${String(count)} of the ${String(nonMissing)} cells of ${quote(column)} that hold a value hold a list joined by ${quote(separator)}`,
+    `${String(count)} of the ${String(nonMissing)} cells of ${quote(column)} that hold a value hold several values joined by ${quote(separator)}`,
   twoSpellings: (column: string, count: number, spellings: readonly [string, string]): string =>
     `${String(count)} cells of ${quote(column)} write a number differently from an earlier cell of it, such as ${quote(spellings[0])} and then ${quote(spellings[1])}`,
   columnFamily: (family: ColumnFamily): string =>

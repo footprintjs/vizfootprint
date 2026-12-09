@@ -336,7 +336,7 @@ What a person does with the answer is DECLARE on top of it — `{ type, role, sc
 
 ## Table notes: which columns will mislead a picture
 
-`tableNotes(input, options?)` sits beside `describeTable`. It reads a table once and returns notes: measured facts with counts, each with one plain sentence that states them. A note is never a verdict, and nothing is reshaped. The kinds are a closed list: a column with no values, a column with one value, columns with identical cells, whole numbers and few of them, long text that is nearly all different, JSON array or object cells, separator-joined lists, one number written two ways, and families of column names. The rules (one pass, bounded memory, a cap per kind, a deterministic order) and the cost are in [`tableNotes/README.md`](tableNotes/README.md).
+`tableNotes(input, options?)` sits beside `describeTable`. It reads a table once and returns notes: measured facts with counts, each with one plain sentence that states them. A note is never a verdict, and nothing is reshaped. The kinds are a closed list: a column with no values, a column with one value, columns with identical cells (and, when the comparison budget runs out, the columns not looked for), whole numbers and few of them, long text that is nearly all different, JSON array or object cells, several values joined by a separator, one decimal value written two ways, and families of column names. The rules (one pass, bounded memory, a bounded comparison, a cap per kind, a deterministic order) and the cost are in [`tableNotes/README.md`](tableNotes/README.md).
 
 Not a recorder: bins — `bins.ts` recounts NEW values into fixed edges, one walk of its own — and the group-by chart's count-and-sum, likewise one walk.
 

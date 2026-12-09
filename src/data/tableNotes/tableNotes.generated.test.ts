@@ -42,8 +42,8 @@ const MAKERS: Readonly<Record<string, (rand: Rand) => Maker>> = {
   },
   category: () => (r) => pick(r, ['north', 'south', 'east', 'west']),
   jsonText: () => (r) => (r() < 0.5 ? pick(r, ['[1,2]', '{"a":1}', ' [ ]', '[broken']) : letters(r, 4)),
-  joined: () => (r) => (r() < 0.5 ? pick(r, ['a;b', 'a|b', 'a; b|c', 'a;', '|x']) : letters(r, 4)),
-  respelled: () => (r) => (r() < 0.1 ? null : pick(r, ['0', '0.0', '1', '1.50', '1.5', '2'])),
+  joined: () => (r) => (r() < 0.5 ? pick(r, ['a;b', 'a|b', 'a; b|c', 'a;', '|x', `${letters(r, 3)};${letters(r, 3)}`, `I said ${letters(r, 3)}; you said ${letters(r, 3)}`, 'red; light blue']) : letters(r, 4)),
+  respelled: () => (r) => (r() < 0.1 ? null : pick(r, ['0', '0.0', '1', '1.50', '1.5', '2', '15e-1', '1234567890123456780', '1234567890123456781', '1e400', '2e400'])),
 };
 const MAKER_NAMES = Object.keys(MAKERS);
 
@@ -125,6 +125,21 @@ const isJsonContainer = (v: unknown): boolean => {
 };
 const PLAIN_NUMBER = /^[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$/;
 
+/** A plain decimal literal as an exact fraction: an integer of digits and a power of ten (BigInt — never a double). */
+const exactOf = (text: string): { readonly digits: bigint; readonly power: bigint } => {
+  const [mantissa, exponent = '0'] = text.split(/[eE]/);
+  const [int = '', frac = ''] = mantissa!.replace(/^[+-]/, '').split('.');
+  const sign = mantissa!.startsWith('-') ? -1n : 1n;
+  return { digits: sign * BigInt(`${int}${frac}` || '0'), power: BigInt(exponent) - BigInt(frac.length) };
+};
+/** Two literals are one value when their fractions are equal once raised to one power of ten. */
+const sameValue = (a: string, b: string): boolean => {
+  const x = exactOf(a);
+  const y = exactOf(b);
+  const low = x.power < y.power ? x.power : y.power;
+  return x.digits * 10n ** (x.power - low) === y.digits * 10n ** (y.power - low);
+};
+
 /** The oracle's notes, as `kind|columns|count|of|extra` lines, in the documented order. */
 function oracle({ rows, names, families }: Generated): string[] {
   // rows name their columns by the first row's keys, so a table of no rows has no columns to note
@@ -141,7 +156,7 @@ function oracle({ rows, names, families }: Generated): string[] {
       add('no-values', [name], 0, rows.length);
       continue;
     }
-    if (distinct === 1) add('one-value', [name], held.length, rows.length, '1');
+    if (distinct === 1 && held.length >= 2) add('one-value', [name], held.length, rows.length, '1');
     const nonNull = cells.filter((v) => v !== null && v !== undefined);
     const type = nonNull.every((v) => typeof v === 'number') ? 'number' : nonNull.every((v) => typeof v === 'boolean') ? 'boolean' : 'string';
     if (type === 'number' && held.every((v) => Number.isInteger(v)) && distinct >= 2 && distinct <= 12) add('few-whole-numbers', [name], distinct, held.length, String(distinct));
@@ -153,14 +168,17 @@ function oracle({ rows, names, families }: Generated): string[] {
     const nested = held.filter(isJsonContainer).length;
     if (nested > 0) add('nested-cells', [name], nested, held.length);
     for (const separator of [';', '|']) {
-      const joined = texts.filter((t) => t.split(separator).length > 1 && t.split(separator).every((part) => part.trim() !== '')).length;
-      if (joined > 0) add('joined-cells', [name], joined, held.length, separator);
+      const lists = texts.filter((t) => t.split(separator).length > 1 && t.split(separator).every((part) => part.trim() !== '')).map((t) => [...new Set(t.split(separator).map((part) => part.trim()))]);
+      const cellsHolding = (piece: string): number => lists.filter((pieces) => pieces.includes(piece)).length;
+      const recurring = lists.some((pieces) => pieces.some((piece) => cellsHolding(piece) >= 2));
+      const tokens = lists.every((pieces) => pieces.every((piece) => !/\s/.test(piece)));
+      if (lists.length >= 2 && (recurring || tokens)) add('joined-cells', [name], lists.length, held.length, separator);
     }
-    const first = new Map<number, string>();
+    const firsts: string[] = [];
     const respelled: string[] = [];
     for (const t of texts.filter((t) => PLAIN_NUMBER.test(t))) {
-      const was = first.get(Number(t));
-      if (was === undefined) first.set(Number(t), t);
+      const was = firsts.find((f) => sameValue(f, t));
+      if (was === undefined) firsts.push(t);
       else if (was !== t) respelled.push(`${was}>${t}`);
     }
     if (respelled.length > 0) add('two-spellings', [name], respelled.length, undefined, respelled[0]!);
@@ -210,7 +228,8 @@ describe('generated tables agree with the oracle', () => {
   it('every kind is reached, often enough that agreement means something', () => {
     const hits = new Map<TableNoteKind, number>(TABLE_NOTE_KINDS.map((kind) => [kind, 0]));
     for (const table of tables) for (const note of tableNotes(table.rows, { notesPerKind: Number.POSITIVE_INFINITY }).notes) hits.set(note.kind, hits.get(note.kind)! + 1);
-    for (const [kind, count] of hits) expect(count, kind).toBeGreaterThanOrEqual(20);
+    // the budget's own note never arises at the default budget on tables this small: its property is below
+    for (const [kind, count] of hits) if (kind !== 'same-cells-not-looked-for') expect(count, kind).toBeGreaterThanOrEqual(20);
   });
 
   it('every sentence states its count', () => {
@@ -233,6 +252,46 @@ describe('generated tables agree with the oracle', () => {
 
   it('the same table in the same order gives the same notes', () => {
     for (const table of tables.slice(0, 50)) expect(tableNotes(table.rows)).toEqual(tableNotes(table.rows.map((row) => ({ ...row }))));
+  });
+});
+
+describe('the comparison budget, over generated tables', () => {
+  it('never claims a group that is not identical, and names every candidate it did not finish', () => {
+    for (const table of Array.from({ length: 150 }, (_, seed) => generate(seed + 1))) {
+      if (table.rows.length === 0) continue;
+      const cells = (name: string): string => JSON.stringify(table.rows.map((row) => key(row[name])));
+      for (const budget of [0, 3, 25, 400]) {
+        const notes = tableNotes(table.rows, { notesPerKind: Number.POSITIVE_INFINITY, compareBudget: budget }).notes;
+        const groups = notes.filter((note) => note.kind === 'same-cells').map((note) => note.columns);
+        const left = new Set(notes.filter((note) => note.kind === 'same-cells-not-looked-for').flatMap((note) => note.columns));
+        for (const group of groups) expect(new Set(group.map(cells)).size, JSON.stringify(group)).toBe(1);
+        // every identical pair the oracle sees is grouped together, or one of the two was not looked for
+        const holding = table.names.filter((name) => table.rows.some((row) => holds(row[name])));
+        for (const a of holding) {
+          for (const b of holding) {
+            if (a >= b || cells(a) !== cells(b)) continue;
+            const together = groups.some((group) => group.includes(a) && group.includes(b));
+            expect(together || left.has(a) || left.has(b), `${a} ${b} at ${String(budget)}`).toBe(true);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('long numbers that differ in one digit are never two spellings', () => {
+  it('over 500 seeded pairs of 16 to 40 digits', () => {
+    const rand = mulberry32(4242);
+    for (let k = 0; k < 500; k++) {
+      const length = int(rand, 16, 40);
+      const digits = Array.from({ length }, (_, i) => String(i === 0 ? int(rand, 1, 9) : int(rand, 0, 9)));
+      const at = int(rand, 0, length - 1);
+      const other = [...digits];
+      other[at] = String((Number(digits[at]) + int(rand, 1, at === 0 ? 8 : 9)) % 10 || (at === 0 ? 1 : 0));
+      if (other.join('') === digits.join('')) continue;
+      const rows = [digits.join(''), other.join(''), digits.join('')].map((id) => ({ id }));
+      expect(tableNotes(rows).notes.filter((note) => note.kind === 'two-spellings'), `${digits.join('')} ${other.join('')}`).toEqual([]);
+    }
   });
 });
 

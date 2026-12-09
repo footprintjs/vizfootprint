@@ -126,10 +126,12 @@ export { tableNotes } from './tableNotes/tableNotes.js';
 export { columnFamilies } from './tableNotes/families.js';
 export type { ColumnFamily } from './tableNotes/families.js';
 export {
+  COMPARE_BUDGET,
   DIFFERENT_AT_LEAST,
   FAMILY_AT_LEAST,
   FAMILY_LAST_PART_AT_MOST,
   FEW_WHOLE_AT_MOST,
+  JOINED_AT_LEAST,
   JOINED_SEPARATORS,
   LONG_TEXT,
   NEARLY_ALL_DIFFERENT,

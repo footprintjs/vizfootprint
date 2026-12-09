@@ -1,21 +1,37 @@
 /**
- * SAME CELLS — columns whose cells are identical in every row. Found in two
- * steps, so the walk stays one pass and its memory stays bounded:
+ * SAME CELLS — columns whose cells are identical in every row. The work is
+ * bounded, and when it stops it says so:
  *
  *  1. the walk gives each column a SIGNATURE (`./column.ts`): columns with
  *     identical cells always share one, so only columns sharing one are
- *     candidates;
- *  2. each candidate group is compared cell by cell, by the one cell key
- *     (`cellKey`: `0` and `"0"` differ), stopping at a column's first
- *     differing row.
+ *     candidates, and a column whose signature no other column shares is
+ *     known to have no twin without another look;
+ *  2. inside a signature group, every other column is compared with the
+ *     group's FIRST column, cell by cell (`sameCell`: `0` and `"0"` differ),
+ *     stopping at the first row that differs. The columns equal to it are one
+ *     group; the rest start a group of their own, headed by the first of them,
+ *     and are compared again the same way;
+ *  3. every cell compared spends one unit of a BUDGET. When it runs out the
+ *     comparing stops: a column whose comparison did not finish, and every
+ *     candidate after it, is reported as not looked for — and no column is
+ *     called identical to another unless every one of its cells was compared.
  *
  * A column no row holds a value in is left out: that is its own note.
  */
 import type { Row } from '../types.js';
-import { cellKey, type ColumnTally } from './column.js';
+import { sameCell, type ColumnTally } from './column.js';
 
-/** The groups of two or more columns with identical cells, each in the table's order, ordered by their first column. */
-export function sameCellGroups(rows: readonly Row[], tallies: readonly ColumnTally[]): readonly (readonly string[])[] {
+/** What the comparing found, and what it did not reach. */
+export interface SameCells {
+  /** Groups of two or more columns with identical cells, each in the table's order, ordered by their first column. */
+  readonly groups: readonly (readonly string[])[];
+  /** The candidate columns whose comparison the budget did not let finish, in the table's order. */
+  readonly notLookedFor: readonly string[];
+}
+
+/** Find the identical columns, spending at most `budget` cell comparisons. */
+export function sameCellGroups(rows: readonly Row[], tallies: readonly ColumnTally[], budget: number): SameCells {
+  const order = new Map(tallies.map((tally, i) => [tally.name, i]));
   const bySignature = new Map<string, string[]>();
   for (const tally of tallies) {
     if (tally.nonMissing === 0) continue;
@@ -23,23 +39,50 @@ export function sameCellGroups(rows: readonly Row[], tallies: readonly ColumnTal
     if (group === undefined) bySignature.set(tally.signature, [tally.name]);
     else group.push(tally.name);
   }
+  let left = budget;
   const groups: string[][] = [];
+  const notLookedFor: string[] = [];
   for (const candidates of bySignature.values()) {
-    if (candidates.length < 2) continue;
-    const classes: string[][] = [];
-    for (const name of candidates) {
-      const home = classes.find((members) => sameCells(rows, members[0]!, name));
-      if (home === undefined) classes.push([name]);
-      else home.push(name);
+    let pool = candidates;
+    while (pool.length >= 2) {
+      if (left <= 0) {
+        notLookedFor.push(...pool.slice(1));
+        break;
+      }
+      const head = pool[0]!;
+      const headCells = rows.map((row) => row[head]); // read once: each comparison then reads one cell a row
+      const same = [head];
+      const rest: string[] = [];
+      for (const name of pool.slice(1)) {
+        if (left <= 0) {
+          notLookedFor.push(name);
+          continue;
+        }
+        const compared = compare(rows, headCells, name, left);
+        left -= compared.spent;
+        if (compared.same === undefined) notLookedFor.push(name);
+        else (compared.same ? same : rest).push(name);
+      }
+      if (same.length >= 2) groups.push(same);
+      // the head is settled either way; the ones that differed from it are compared among themselves
+      pool = rest;
     }
-    groups.push(...classes.filter((members) => members.length >= 2));
   }
-  const order = new Map(tallies.map((tally, i) => [tally.name, i]));
-  return groups.sort((a, b) => order.get(a[0]!)! - order.get(b[0]!)!);
+  return {
+    groups: groups.sort((a, b) => order.get(a[0]!)! - order.get(b[0]!)!),
+    notLookedFor: notLookedFor.sort((a, b) => order.get(a)! - order.get(b)!),
+  };
 }
 
-/** True when two columns hold the same cell in every row. */
-function sameCells(rows: readonly Row[], a: string, b: string): boolean {
-  for (const row of rows) if (cellKey(row[a]) !== cellKey(row[b])) return false;
-  return true;
+/** Compare a column with the group's first, cell by cell, spending at most `budget` comparisons: same, different, or undefined when the budget ended first. */
+function compare(rows: readonly Row[], headCells: readonly unknown[], name: string, budget: number): { readonly same: boolean | undefined; readonly spent: number } {
+  const reach = Math.min(rows.length, budget);
+  for (let i = 0; i < reach; i++) {
+    const a = headCells[i];
+    const b = rows[i]![name];
+    // the common case first: the same primitive (NaN never equals itself, and falls to the full rule)
+    if (a === b && typeof a !== 'object') continue;
+    if (!sameCell(a, b)) return { same: false, spent: i + 1 };
+  }
+  return { same: reach === rows.length ? true : undefined, spent: reach };
 }
