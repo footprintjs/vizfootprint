@@ -8,6 +8,7 @@
  * (`./text.ts` · `appWords`) so they have a visible end.
  */
 import { meaningWords } from '../../../meaning/words.js';
+import { visible } from '../../../name/visible.js';
 import { appWords } from './text.js';
 
 /** The lookup a host hands in: a served table (`Meanings`) has it. */
@@ -21,8 +22,9 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
  * The lookup as the words use it, from options given as any JSON: the app's
  * words for an act, or `undefined`. Anything that is not an object with an
  * `of` function is no lookup; an answer that is not a meaning labelled
- * `from: 'app'` with text `means` is no meaning. Each answer's `from` and
- * `means` are read once.
+ * `from: 'app'` with text `means` a reader can see is no meaning (`visible`,
+ * the rule `readMeanings` refuses a blank meaning by). Each answer's `from`
+ * and `means` are read once.
  */
 export function readMeaningLookup(given: unknown): (viewId: string, kind: string) => string | undefined {
   if (!isRecord(given) || typeof given['of'] !== 'function') return () => undefined;
@@ -31,7 +33,7 @@ export function readMeaningLookup(given: unknown): (viewId: string, kind: string
     const meaning: unknown = lookup.of(viewId, kind);
     if (!isRecord(meaning) || meaning['from'] !== 'app') return undefined;
     const means = meaning['means'];
-    return typeof means === 'string' ? means : undefined;
+    return visible(means) ? means : undefined;
   };
 }
 

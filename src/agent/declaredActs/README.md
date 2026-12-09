@@ -44,7 +44,8 @@ const port = vizAsTools(session, { meanings: read.meanings });
    reader adds each table it serves to) before it calls any method of the
    value. A hand-built `{ all, undeclared }`, a Proxy, an `Object.create` of a
    served table and a copy are refused with a `TypeError`, and none of their
-   code runs. A served table, its lists, rows and phrases are frozen, so what
+   code runs. So is a table from a second installed copy of the library: the
+   sentence says it must come from the same copy that made this port. A served table, its lists, rows and phrases are frozen, so what
    the port reads at registration is what it reads at every answer; the port
    holds the served table itself, not a copy.
 3. **Checked when the port is made.** `vizAsTools` compares the table with the
@@ -79,7 +80,12 @@ const port = vizAsTools(session, { meanings: read.meanings });
    order, so it is the first a budget leaves out, and it is served whole or
    not at all, never half a sentence. `views` keeps its bytes with and without
    the option. It is bounded by the table's bounds (300 characters a meaning,
-   8 phrases of 80). Without the option `of: ['meanings']` is refused as an
+   8 phrases of 80). Its policy row is `views`'s (`turn`, `volatile`): the
+   meanings are held from registration, but the entries follow each view's
+   kinds at the answer, so a view mounted again with other encodings changes
+   them. Every refusal of a part name, on the plain, budgeted and paging ports
+   alike, lists the parts from one owner (`../surfaceParts.ts` · `partNamesOf`),
+   `meanings` last. Without the option `of: ['meanings']` is refused as an
    unknown part, and `parts` lists no `meanings`.
 7. **`declared` on a landed selection.** A `select` or `filter` that lands a
    commit answers `declared: { means, from: 'app' }` when the app declared a

@@ -132,6 +132,26 @@ describe('R5: said right after its own act, quoted, bounded', () => {
     expect(sentence.length).toBeLessThan(400);
   });
 
+  it('the cut and its note count one unit, characters: a surrogate pair is one, a lone half is one', () => {
+    const clapper = '🎬';
+    expect(actSentence(DRAMA, { meanings: everything(clapper.repeat(MEANING_MAX_CHARACTERS + 1)) }))
+      .toBe(`user: genre = Drama${said(clapper.repeat(MEANING_MAX_CHARACTERS))}… (301 characters)`);
+    // a pair that would straddle the cut is kept whole or left out whole, never split
+    const straddling = `${'x'.repeat(MEANING_MAX_CHARACTERS - 1)}${clapper}${clapper}x`;
+    expect(actSentence(DRAMA, { meanings: everything(straddling) }))
+      .toBe(`user: genre = Drama${said(`${'x'.repeat(MEANING_MAX_CHARACTERS - 1)}${clapper}`)}… (302 characters)`);
+    const lone = `${'x'.repeat(MEANING_MAX_CHARACTERS)}\ud83c\ud83c`;
+    expect(actSentence(DRAMA, { meanings: everything(lone) })).toBe(`user: genre = Drama${said('x'.repeat(MEANING_MAX_CHARACTERS))}… (302 characters)`);
+  });
+
+  it('a meaning of only white space or unseen characters is no meaning, by the rule readMeanings refuses it with', () => {
+    for (const blank of ['', '   ', '\u00a0\t', '\u200b\u2800']) {
+      expect(actSentence(DRAMA, { meanings: everything(blank) })).toBe('user: genre = Drama');
+      expect(readMeanings([{ viewId: 'genres', kind: 'point', means: blank }], VIEWS).ok).toBe(false);
+    }
+    expect(actSentence(DRAMA, { meanings: everything(' Keeps it. ') })).toBe(`user: genre = Drama${said(' Keeps it. ')}`);
+  });
+
   it('the answer is read once, and a lookup that is not one, or an answer that is not the app\'s meaning, adds nothing', () => {
     let reads = 0;
     const once = { of: () => ({ from: 'app', get means() { reads++; return 'Keeps it.'; } }) };

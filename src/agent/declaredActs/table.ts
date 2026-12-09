@@ -49,7 +49,7 @@ const pairKey = (viewId: string, kind: string): string => JSON.stringify([viewId
  * against other views (the first three differences named, the rest counted).
  */
 export function declaredActs(session: InteractionSession, meanings: Meanings): DeclaredActs {
-  if (!isServedMeanings(meanings)) throw new TypeError('meanings must be the table `readMeanings` serves (`vizfootprint/meaning`)');
+  if (!isServedMeanings(meanings)) throw new TypeError('meanings must be the table `readMeanings` serves (`vizfootprint/meaning`), from the same copy of the library that made this port');
   if (!(viewActsNow in session)) throw new TypeError('meanings requires a session the library built: it reads the session\'s own views');
   // the library's own frozen table: no caller code runs below
   const rows = meanings.all();

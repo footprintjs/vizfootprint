@@ -86,7 +86,7 @@ describe('without the option nothing changes', () => {
 });
 
 describe('C1, R2: only a served table, checked against the session\'s own views when the port is made', () => {
-  const NOT_SERVED = new TypeError('meanings must be the table `readMeanings` serves (`vizfootprint/meaning`)');
+  const NOT_SERVED = new TypeError('meanings must be the table `readMeanings` serves (`vizfootprint/meaning`), from the same copy of the library that made this port');
 
   it('takes a table read against this session\'s views', async () => {
     const session = fresh();
@@ -176,7 +176,10 @@ describe('C2, R3: the part `meanings`', () => {
     expect(answer['meanings']).toEqual(EXPECTED);
     // the last part, and its row in `parts`
     expect(Object.keys(answer).filter((key) => key !== 'ok' && key !== 'basis').at(-1)).toBe('meanings');
-    expect((answer['parts'] as { part: string }[]).at(-1)).toEqual({ part: 'meanings', scope: 'session', stability: 'immutable', cacheClass: 'session' });
+    // its policy is `views`'s: the entries follow each view's kinds at the answer
+    const parts = answer['parts'] as { part: string }[];
+    expect(parts.at(-1)).toEqual({ part: 'meanings', scope: 'turn', stability: 'volatile', cacheClass: 'volatile' });
+    expect(parts.at(-1)).toEqual({ ...parts.find((row) => row.part === 'views'), part: 'meanings' });
     // `of` serves it alone, or leaves it out
     const only = await port.call('viz.whats_here', { of: ['meanings'] });
     expect(only['meanings']).toEqual(EXPECTED);
@@ -192,6 +195,46 @@ describe('C2, R3: the part `meanings`', () => {
     expect(JSON.stringify((await port.call('viz.whats_here', { of: ['views'] }))['views'])).toBe(JSON.stringify(plain['views']));
     const allowed = new Set([...TABLE.flatMap((row) => [row.viewId, row.kind, row.means, ...(row.phrases ?? [])]), 'app', 'scatter', 'interval', 'cell', 'match']);
     for (const text of stringsIn((await port.call('viz.whats_here', { of: ['meanings'] }))['meanings'])) expect(allowed.has(text)).toBe(true);
+  });
+
+  it('a view mounted again with other encodings changes the part, as its policy row says it may', async () => {
+    const session = fresh();
+    const port = vizAsTools(session, { meanings: await meaningsFor(session) });
+    const first = await port.call('viz.whats_here');
+    expect(session.mountView('bar', { capabilities: { canProbe: true, encodings: ['point'] } })).toEqual({ ok: true });
+    const after = await port.call('viz.whats_here', { since: first['asOf'] });
+    // a view that offers `point` also offers `match`; `interval` and `cell` are gone
+    expect(after['meanings']).toEqual(EXPECTED.filter((entry) => entry.viewId !== 'bar' || entry.kind === 'point' || entry.kind === 'match'));
+    expect(after['omitted'] ?? []).not.toContainEqual({ part: 'meanings', reason: 'unchanged-since' });
+    expect((first['parts'] as { part: string; cacheClass: string }[]).at(-1)).toMatchObject({ part: 'meanings', cacheClass: 'volatile' });
+  });
+
+  it('one list of parts in every refusal: a budgeted port names `meanings` as the plain port does', async () => {
+    const session = fresh();
+    const meanings = await meaningsFor(session);
+    const listsOf = async (port: VizToolsPort): Promise<string[]> => {
+      const lists: string[] = [];
+      for (const of of [['meaningz'], 'meanings', [7]]) {
+        const refusal = await port.call('viz.whats_here', { of });
+        expect(refusal['ok']).toBe(false);
+        lists.push(String(refusal['detail']).replace(/^.*the parts are:? /i, '').replace(/\.$/, ''));
+      }
+      return lists;
+    };
+    const budget = (on: InteractionSession) => {
+      const grant = Object.freeze({ session: on, reader: 'reader', revision: on.revision, overviewPartSizes: true });
+      return { overviewMaxBytes: 65_536, readPosition: (() => grant) as never };
+    };
+    const plain = await listsOf(vizAsTools(session, { meanings }));
+    const budgeted = await listsOf(vizAsTools(session, { meanings, ...budget(session) }));
+    const paging = await listsOf(vizAsTools(session, { meanings, ...budget(session), pathEventPaging: true }));
+    for (const list of [...plain, ...budgeted, ...paging]) expect(list).toBe(plain[0]);
+    expect(plain[0]).toMatch(/, parts, meanings$/);
+    // without the option neither names it
+    const other = fresh();
+    for (const list of [...await listsOf(vizAsTools(fresh())), ...await listsOf(vizAsTools(other, budget(other)))]) {
+      expect(list).toMatch(/, parts$/);
+    }
   });
 
   it('`since` leaves it out as unchanged once held', async () => {

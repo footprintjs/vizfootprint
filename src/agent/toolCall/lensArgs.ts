@@ -1,10 +1,7 @@
-import { SURFACE_PARTS, SURFACE_PART_NAMES } from '../surfaceParts.js';
+import { SURFACE_PART_NAMES, partNamesOf } from '../surfaceParts.js';
 
 /** What the reader asked for: the parts, and the position they already hold. */
 type LensArgs = { readonly of?: ReadonlySet<string>; readonly since?: string } | { readonly error: string };
-
-/** The parts, named, for a refusal sentence — authored constants, in the table's own order. */
-const PART_LIST = SURFACE_PARTS.map((p) => p.part).join(', ');
 
 /**
  * Read `of` and `since` off the wire (Mode B fire-time validation). An unknown
@@ -14,7 +11,7 @@ const PART_LIST = SURFACE_PARTS.map((p) => p.part).join(', ');
  */
 export function readLensArgs(args: Record<string, unknown>, added?: ReadonlySet<string>): LensArgs {
   // a part this port adds (`meanings`) is a part here too, named last
-  const partList = added === undefined ? PART_LIST : [PART_LIST, ...added].join(', ');
+  const partList = partNamesOf(added);
   const isPart = (name: string): boolean => SURFACE_PART_NAMES.has(name) || added?.has(name) === true;
   const of = args['of'];
   const since = args['since'];

@@ -18,8 +18,29 @@ const escape = (char: string): string => {
 /** Quote exactly the supplied text. The caller owns clipping and its explanation. */
 export const escapeQuote = (text: string): string => JSON.stringify(text).replace(INVISIBLE, escape);
 
+/** What follows a cut text: how long it was, in the unit the cut counted. */
+const cutNote = (length: number): string => `… (${String(length)} characters)`;
+
 /** `"text"`, or its first `limit` units ({@link QUOTE_LIMIT} unless said) and how long it was. */
 export const quote = (text: string, limit: number = QUOTE_LIMIT): string => {
   const shown = escapeQuote(text.slice(0, limit));
-  return text.length <= limit ? shown : `${shown}… (${String(text.length)} characters)`;
+  return text.length <= limit ? shown : `${shown}${cutNote(text.length)}`;
+};
+
+/** UTF-16 units of the code point at `index`: 2 for a whole surrogate pair, else 1. */
+const unitsAt = (text: string, index: number): number => (text.codePointAt(index)! > 0xffff ? 2 : 1);
+
+/**
+ * `"text"`, or its first `limit` characters (code points, a lone surrogate
+ * counted as one) and how long it was in characters, for text whose bound is
+ * stated in characters: the cut and its note count the same unit. Linear in
+ * the text, with no copy of it.
+ */
+export const quoteCharacters = (text: string, limit: number): string => {
+  let cut = 0;
+  for (let shown = 0; cut < text.length && shown < limit; shown++) cut += unitsAt(text, cut);
+  if (cut >= text.length) return escapeQuote(text);
+  let characters = limit;
+  for (let at = cut; at < text.length; characters++) at += unitsAt(text, at);
+  return `${escapeQuote(text.slice(0, cut))}${cutNote(characters)}`;
 };

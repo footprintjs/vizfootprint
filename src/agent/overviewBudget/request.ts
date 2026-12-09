@@ -31,14 +31,16 @@ export function readBudgetRequest(args: object, added?: ReadonlySet<string>): Ov
     }
     const of = Object.getOwnPropertyDescriptor(args, 'of');
     if (!of) return since ? { since: since.value } : {};
-    if (!('value' in of) || !Array.isArray(of.value)) return refused({ why: 'of' });
+    // the parts this port adds are named in the refusal too, as `lensArgs.ts` names them
+    const withAdded = added === undefined ? {} : { added };
+    if (!('value' in of) || !Array.isArray(of.value)) return refused({ why: 'of', ...withAdded });
     const length = of.value.length;
-    if (!Number.isSafeInteger(length) || length < 0) return refused({ why: 'of' });
+    if (!Number.isSafeInteger(length) || length < 0) return refused({ why: 'of', ...withAdded });
     const names = new Set<string>();
     for (let index = 0; index < length; index++) {
       const part = Object.getOwnPropertyDescriptor(of.value, index);
-      if (!part || !('value' in part) || typeof part.value !== 'string') return refused({ why: 'of' });
-      if (!SURFACE_PART_NAMES.has(part.value) && added?.has(part.value) !== true) return refused({ why: 'part', sent: part.value });
+      if (!part || !('value' in part) || typeof part.value !== 'string') return refused({ why: 'of', ...withAdded });
+      if (!SURFACE_PART_NAMES.has(part.value) && added?.has(part.value) !== true) return refused({ why: 'part', sent: part.value, ...withAdded });
       names.add(part.value);
     }
     return { of: names, ...(since && { since: since.value }) };
