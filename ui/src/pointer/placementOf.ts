@@ -16,7 +16,7 @@
  * UI. It reads the session's act type only as a type.
  */
 import type { DispatchAction } from 'vizfootprint/session';
-import { quote } from 'vizfootprint/def';
+import { DASHBOARD_LAYOUT, quote } from 'vizfootprint/def';
 import type { LocateChannel, LocatePort, LocateQuestion, LocateValue } from '../contract/locate.js';
 import { slotName } from '../primitives/slotValues.js';
 import type { Placement } from './types.js';
@@ -190,7 +190,6 @@ function endValue(end: RangeEnd): number | string {
 type RangeEnd = number | string | { readonly exclusive: number | string };
 
 /** The cockpit's arrangement (`layout:dashboard`): a preset is made with its option, the focused view with its thumbnail. */
-const DASHBOARD_LAYOUT = 'layout:dashboard';
 function layoutNote(field: string | undefined, value: unknown): PlacementAnswer {
   // a note's value is read as the record holds it: only a text names an option or a view
   if (field === 'preset' && typeof value === 'string') return press(`[data-preset-option=${cssString(value)}]`);

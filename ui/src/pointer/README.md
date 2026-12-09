@@ -269,7 +269,12 @@ an act is, and the call lands there, once. A stop or a takeover while an
 earlier item is pointed at, or a stop while its view is revealed, ends the call
 `NOT_LANDED`, and nothing lands. `reveal` is asked for a look's view and for
 the view a focus note brings to the front; a step, a move to a commit and a
-preset note name none. A `shows` list that is empty lands as a read.
+preset note name none. A `shows` list that is empty lands as a read. With more
+than one item, `shown.items` says what happened to each, in order (shown, no
+place, stopped, overtaken, or not reached because the call ended before it);
+`shown.status` and `shown.says` stay the call's own end. A look is named as a
+look in every sentence: a stopped look says no look was shown, not that an
+act did not land.
 
 **"In front" is the record's note, and the host's tab.** `viz.open` lands the
 layout notes; the cockpit draws them. A host whose views live in its own tabs
@@ -281,8 +286,13 @@ being shown, so its play may end `no-place` and land by the default `landOn`.
 
 **`hover(state)`**, when given, lights rows on the host's other charts. It is
 called with `{ table, ids }` for a look whose call named row ids (its field is
-the table's key), with `null` when a later look names none or a `hover` call
-ends the pointing, and never otherwise.
+the table's key), with `null` when a later look names none, a `hover` call
+ends the pointing, or the call that lit the rows did not land (a stop, a
+takeover, a disposed pointer, or a land that threw), and never otherwise. A
+pointer disposed between calls is not seen here: lit rows then stay until the
+next call. A `hover` that throws is contained: that look is reported not shown
+(`no-place`, `said.notLit`), and the call goes on as an item with no place
+does (it lands when `landOn` holds `no-place`).
 
 **A `views` lookup or `placementOf` that throws** rejects that call with the
 error, nothing lands, and the next call runs.

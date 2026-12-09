@@ -52,6 +52,11 @@ export const said = {
   shown: (target: PointerTarget): string => `${targetWords(target)} is highlighted at its place on screen.`,
   pointStopped: (target: PointerTarget): string => `Stopped before ${targetWords(target)} was highlighted: nothing more was drawn.`,
   pointOvertaken: (target: PointerTarget): string => `Another act took the pointer over before ${targetWords(target)} was highlighted: nothing more was drawn.`,
+  lookStopped: (target: PointerTarget): string => `Stopped before the look at ${targetWords(target)} was shown: nothing was shown.`,
+  lookOvertaken: (target: PointerTarget): string => `Another act took the pointer over before the look at ${targetWords(target)} was shown: nothing was shown.`,
+  lookStoppedWithNoPlace: (): string => 'Stopped before the look was shown: it had no place on screen, and nothing was shown.',
+  notReached: (): string => 'Not shown: the call ended before this item.',
+  notLit: (): string => 'Not shown: the host could not light the rows this look points at.',
 };
 
 /**

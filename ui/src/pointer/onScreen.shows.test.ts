@@ -11,6 +11,10 @@
  * | the host stops the call while an earlier item is revealed | nothing more                            | NO: `NOT_LANDED`         |
  * | `reveal` given                                            | a look's view; the view a focus note brings to the front; nothing for a step or another note | |
  * | `hover` given                                             | called with a look's row ids; `null` when a later look has none, or the pointing ends; never otherwise | |
+ * | more than one item                                        | `shown.items`: each item's end, in order; an item never reached says so | |
+ * | a look stopped or overtaken                               | its sentence names a look               | NO                       |
+ * | lit rows, then a stop, a takeover, a dispose or a land that throws | `hover(null)`                  | NO                       |
+ * | a `hover` option that throws                              | the look is not shown (`notLit`)        | as an item with no place |
  * | a real `viz.step`, `viz.clear_all`, `viz.hover` call       | as above                                | as the plain port lands it |
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -130,26 +134,36 @@ describe('each kind, in order, and one land', () => {
     expect(placements.map((p) => p.gesture)).toEqual(['point', 'point', 'point', 'point', 'press']);
     expect(r.log.filter((line) => line.startsWith('land'))).toEqual(['land show']);
     expect(r.log.at(-1)).toBe('land show');
-    expect(result).toEqual({ ok: true, shown: { status: 'shown', says: said.shownInPlay(at(CLEAR_BAR).target) } });
+    // with more than one item, `items` says what happened to each, in order; `status` and `says` stay the call's end
+    const items = shows.map((item) => ({ status: 'shown', says: said.shownInPlay(at(item).target) }));
+    expect(result).toEqual({ ok: true, shown: { status: 'shown', says: said.shownInPlay(at(CLEAR_BAR).target), items } });
   });
 
   it('a look last: pointed at, with its own words, and the call lands', async () => {
     const r = rig((log) => handPort(log, () => [LOOK]));
     expect(at(LOOK)).toMatchObject({ gesture: 'point', words: 'pointing at "B" on "category"' });
-    expect(await r.port.call('viz.show')).toMatchObject({ ok: true, shown: { status: 'shown' } });
+    const result = await r.port.call('viz.show');
+    expect(result).toMatchObject({ ok: true, shown: { status: 'shown' } });
+    // one item: the call's own end is the whole story, and no `items` list is added
+    expect(result['shown']).not.toHaveProperty('items');
     expect(r.log.at(-1)).toBe('land show');
   });
 
   it('an item before the last with no place is not drawn; the next is pointed at, and the call lands', async () => {
     const r = rig((log) => handPort(log, () => [LOOK_NOWHERE, STEP_BACK]));
-    expect(await r.port.call('viz.show')).toMatchObject({ ok: true, shown: { status: 'shown' } });
+    const none = placementOf({ look: { viewId: 'nowhere', field: 'category', value: 'B' } }, views) as { reason: string; words: string };
+    expect(await r.port.call('viz.show')).toMatchObject({
+      ok: true,
+      shown: { status: 'shown', items: [{ status: 'no-place', reason: none.reason, says: none.words }, { status: 'shown', says: said.shownInPlay(at(STEP_BACK).target) }] },
+    });
     expect(asked(r.log)).toBe(1);
   });
 
   it('the last item with no place: nothing is drawn for it, and it lands as an act with no place does', async () => {
     const r = rig((log) => handPort(log, () => [STEP_BACK, LOOK_NOWHERE]));
     const none = placementOf({ look: { viewId: 'nowhere', field: 'category', value: 'B' } }, views);
-    expect(await r.port.call('viz.show')).toEqual({ ok: true, shown: { status: 'no-place', reason: 'unknown-view', says: (none as { words: string }).words } });
+    const last = { status: 'no-place', reason: 'unknown-view', says: (none as { words: string }).words };
+    expect(await r.port.call('viz.show')).toEqual({ ok: true, shown: { ...last, items: [{ status: 'shown', says: said.shownInPlay(at(STEP_BACK).target) }, last] } });
     expect(asked(r.log)).toBe(1);
   });
 
@@ -177,7 +191,9 @@ describe('stopped mid-way: nothing lands', () => {
       where: (ask) => (ask === 'first' && stop.abort(), FOUND),
     });
     const result = await settled(r.frames, r.port.call('viz.show'));
-    expect(result).toMatchObject({ ok: false, reason: 'NOT_LANDED', shown: { status: 'stopped' } });
+    // the earlier item is named as a highlight, and the item never reached says so
+    const end = { status: 'stopped', says: said.pointStopped(at(STEP_BACK).target) };
+    expect(result).toEqual({ ok: false, reason: 'NOT_LANDED', detail: expect.any(String), shown: { ...end, items: [end, { status: 'stopped', says: said.notReached() }] } });
     expect(r.log.filter((line) => line.startsWith('land'))).toEqual([]);
     expect(asked(r.log)).toBe(1);
   });
@@ -187,14 +203,17 @@ describe('stopped mid-way: nothing lands', () => {
     const call = r.port.call('viz.show');
     await vi.waitFor(() => expect(r.frames.armed()).toBeGreaterThan(0));
     r.pointer.point(at(LOOK), 'look here');
-    expect(await call).toEqual({ ok: false, reason: 'NOT_LANDED', detail: expect.any(String), shown: { status: 'overtaken', says: said.overtaken(at(STEP_BACK).target) } });
+    // the earlier item was a highlight, not an act that lands: it is named as one
+    const end = { status: 'overtaken', says: said.pointOvertaken(at(STEP_BACK).target) };
+    expect(await call).toEqual({ ok: false, reason: 'NOT_LANDED', detail: expect.any(String), shown: { ...end, items: [end, { status: 'overtaken', says: said.notReached() }] } });
     expect(r.log.filter((line) => line.startsWith('land'))).toEqual([]);
   });
 
   it('the host stops the call while an earlier item\'s view is revealed', async () => {
     const stop = new AbortController();
     const r = rig((log) => handPort(log, () => [LOOK, CLEAR_BAR]), { signal: () => stop.signal, reveal: async () => stop.abort() });
-    expect(await r.port.call('viz.show')).toMatchObject({ ok: false, reason: 'NOT_LANDED', shown: { status: 'stopped', says: said.stoppedRevealing('bar') } });
+    const end = { status: 'stopped', says: said.stoppedRevealing('bar') };
+    expect(await r.port.call('viz.show')).toMatchObject({ ok: false, reason: 'NOT_LANDED', shown: { ...end, items: [end, { status: 'stopped', says: said.notReached() }] } });
     expect(r.log).toEqual([]);
   });
 
@@ -262,6 +281,86 @@ describe('the `hover` option', () => {
     expect(await r.port.call('viz.hover')).toMatchObject({ ok: true, shown: { status: 'shown' } });
     const end = rig((log) => handPort(log, () => undefined, 'hover'));
     expect(await end.port.call('viz.hover')).toEqual({ ok: true });
+  });
+});
+
+describe('a look is named as a look, and lit rows never outlive the call that lit them', () => {
+  /** A port whose `viz.hover` shows `shows`, and whose land throws `thrown` when it is given. */
+  function throwingPort(log: string[], shows: readonly VizShowing[], thrown: Error): Port {
+    return {
+      tools: () => [],
+      prepare: async () => ({ status: 'ready', tool: 'hover', shows, land: async () => (log.push('land hover'), Promise.reject(thrown)) }) as unknown as VizPrepared,
+      call: async () => ({ ok: true }),
+    } as unknown as Port;
+  }
+
+  it('a look the host stops while it is pointed at says a look was stopped, lands nothing, and turns its rows off', async () => {
+    const stop = new AbortController();
+    const hover = vi.fn();
+    const r = rig((log) => handPort(log, () => [LOOK_ROWS], 'hover'), { hover, glide: true, signal: () => stop.signal, where: (ask) => (ask === 'first' && stop.abort(), FOUND) });
+    const result = await settled(r.frames, r.port.call('viz.hover'));
+    expect(result).toEqual({ ok: false, reason: 'NOT_LANDED', detail: expect.any(String), shown: { status: 'stopped', says: said.lookStopped(at(LOOK_ROWS).target) } });
+    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }], [null]]);
+    expect(r.log.filter((line) => line.startsWith('land'))).toEqual([]);
+  });
+
+  it('a look another play overtakes says a look was overtaken, and turns its rows off', async () => {
+    const hover = vi.fn();
+    const r = rig((log) => handPort(log, () => [LOOK_ROWS], 'hover'), { hover, glide: true });
+    const call = r.port.call('viz.hover');
+    await vi.waitFor(() => expect(r.frames.armed()).toBeGreaterThan(0));
+    r.pointer.point(at(LOOK), 'look here');
+    expect(await call).toMatchObject({ ok: false, reason: 'NOT_LANDED', shown: { status: 'overtaken', says: said.lookOvertaken(at(LOOK_ROWS).target) } });
+    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }], [null]]);
+  });
+
+  it('a look stopped with no place says a look was stopped (an act keeps the act\'s words: onScreen.test.ts)', async () => {
+    const stop = new AbortController();
+    stop.abort();
+    const look = rig((log) => handPort(log, () => [LOOK_NOWHERE], 'hover'), { signal: () => stop.signal });
+    expect(await look.port.call('viz.hover')).toMatchObject({ ok: false, reason: 'NOT_LANDED', shown: { status: 'stopped', says: said.lookStoppedWithNoPlace() } });
+  });
+
+  it('a pointer disposed while a look is pointed at: the dispose\'s own words, nothing lands, and the rows are turned off', async () => {
+    const hover = vi.fn();
+    const r = rig((log) => handPort(log, () => [LOOK_ROWS], 'hover'), { hover, glide: true, where: (ask) => (ask === 'first' && r.pointer.dispose(), FOUND) });
+    const result = await settled(r.frames, r.port.call('viz.hover'));
+    expect(result).toMatchObject({ ok: false, reason: 'NOT_LANDED', shown: { status: 'stopped' } });
+    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }], [null]]);
+  });
+
+  it('a land that throws turns the rows off, and the call rejects with what it threw', async () => {
+    const hover = vi.fn();
+    const thrown = new Error('host failed');
+    const r = rig((log) => throwingPort(log, [LOOK_ROWS], thrown), { hover });
+    await expect(r.port.call('viz.hover')).rejects.toBe(thrown);
+    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }], [null]]);
+  });
+
+  it('a `hover` option that throws is contained: the look is reported not shown, the call goes on as with no place, and the next end still asks it to turn off', async () => {
+    const hover = vi.fn(() => {
+      throw new Error('host cannot light');
+    });
+    let shows: readonly VizShowing[] | undefined = [STEP_BACK, LOOK_ROWS];
+    const r = rig((log) => handPort(log, () => shows, 'hover'), { hover });
+    const result = await r.port.call('viz.hover');
+    const end = { status: 'no-place', says: said.notLit() };
+    expect(result).toEqual({ ok: true, shown: { ...end, items: [{ status: 'shown', says: said.shownInPlay(at(STEP_BACK).target) }, end] } });
+    expect(r.log.filter((line) => line.startsWith('land'))).toEqual(['land hover']);
+    // only the step was drawn: the look the host could not light is not pointed at
+    expect(asked(r.log)).toBe(1);
+    shows = undefined;
+    expect(await r.port.call('viz.hover')).toEqual({ ok: true });
+    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }], [null]]);
+  });
+
+  it('a `hover` option that throws, with `no-place` not among the statuses that land: nothing lands', async () => {
+    const hover = vi.fn(() => {
+      throw new Error('host cannot light');
+    });
+    const r = rig((log) => handPort(log, () => [LOOK_ROWS], 'hover'), { hover, landOn: ['shown', 'pressed'] });
+    expect(await r.port.call('viz.hover')).toMatchObject({ ok: false, reason: 'NOT_LANDED', shown: { status: 'no-place', says: said.notLit() } });
+    expect(r.log.filter((line) => line.startsWith('land'))).toEqual([]);
   });
 });
 
