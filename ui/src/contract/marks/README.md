@@ -18,7 +18,7 @@ const selection = selectionForView(state.selections, 'prices', 'intersect', stat
 const { marks, drawn, undrawn } = histogramMarks({ rows, encodings: { x: 'price' }, selection, idField: 'id' });
 // marks: [{ x0: 0, x1: 10, count: 3, rowIds: ['r1', 'r4', 'r9'] }, …]
 // undrawn: { filtered: 12, noValue: 2, notANumber: 1, outside: 0 }
-undrawnWords(undrawn, ['filtered']); // → "3 rows draw nothing: 2 have no value to draw, 1 holds a value that cannot be placed as a number or a date"
+undrawnWords(undrawn, { without: ['filtered'], takes: 'number' }); // → "3 rows draw nothing: 2 have no value to draw, 1 holds a value that cannot be placed as a number"
 <VizHistogram data={marks} field="price" hover={hoverPort(hovered, setHover)} />;
 ```
 
@@ -39,9 +39,12 @@ undrawnWords(undrawn, ['filtered']); // → "3 rows draw nothing: 2 have no valu
    keeps the row out (`filtered`); the row has no value on a channel the mark is
    drawn from (`noValue`: `null`, `undefined`, or no such cell); its value
    cannot be placed where a number (or, on a date axis, a date) is needed
-   (`notANumber`: no coercion, so `'5'` is not 5); it lies outside the axis the
+   (`notANumber`: no coercion, so `'5'` is neither 5 nor a date); it lies outside the axis the
    caller fixed (`outside`). The counts are part of the answer, never dropped,
-   and `undrawnWords` says them.
+   and `undrawnWords` says them. Its `notANumber` clause names only the kinds
+   the axis takes, so the caller passes them (`takes`): `'number'` for
+   `pointMarks`, `'number or date'` for a line's run, and for a histogram the
+   kind of its domain. Without `takes` the clause names no kind.
 2. **Each mark lists its rows** (`rowIds`, one entry per row, by `idField`,
    default `'id'`), so the shared hover and the locate port work from the
    marks with no second pass. Only a string cell is an id (the hover's own
@@ -51,22 +54,40 @@ undrawnWords(undrawn, ['filtered']); // → "3 rows draw nothing: 2 have no valu
    `keepPredicate` keeps: the filters that reach the view through the link
    graph, never the view's own clause (crossfilter). A highlight does not drop
    a row here; it is a chart's look over the rows it draws.
-4. **Bin membership is the record library's.** Which bin a value falls in is
+4. **The bin a value is counted in is the record library's.** It is
    `vizfootprint/data` · `binLocator`, the edge rule stated once: d3-array's
    `bin` convention, a bin holds `[x0, x1)` and the last bin `[x0, x1]`, so the
    top value lands in a bin. `equalWidthBins` and `recountBins` count through
-   the same owner, so a bin's listed rows and its count agree about every value
-   on an edge. The edges are read off ALL the rows, kept or not, unless the
-   caller fixes them (`edges`): a filter repaints the bins and leaves the axis.
-   The domain is numbers when the column holds a finite number anywhere, else
-   dates (ISO-8601 text) when it holds a readable date, else numbers.
+   the same owner, and the door lists a bin's rows by it, so a bin's listed
+   rows equal its count. The edges are read off ALL the rows, kept or not,
+   unless the caller fixes them (`edges`): a filter repaints the bins and
+   leaves the axis. The domain is numbers when the column holds a finite
+   number anywhere, else dates when it holds an ISO date that exists, else
+   numbers.
+   **Known limit: what a pressed or brushed bin selects is not that rule.** The
+   chart lands a bin as `[x0, x1]` and the session keeps both ends, so a row on
+   the bin's upper inside edge is selected by a press on that bin though the
+   next bin counts it. Rows `0, 5, 10` in two bins: the first bar counts 1 row,
+   hovering it lights 1 row, pressing it selects 2. The heatmap cell and the
+   brush snap land the same closed interval. Closing it needs an interval with
+   an open end in the session (`limits.test.tsx` pins today's answer).
+   **A date is an ISO date that exists**, by the library's one reader of what a
+   date is (`epochDayOf`), placed at the instant the charts place it by
+   (`epochOf`): the locate port's own rule (`../../charts/locate/dateValue.ts`).
+   `'5'`, `'2026-02-30'` and `'hello 5'` are not dates. A date-time with no
+   offset is read in the zone of the process that folds, so a histogram's
+   edges over such cells depend on the machine's time zone (as
+   `src/encoding/temporal.ts` says of the fold).
 5. **A bar counts; its order is the rows'.** One bar per category a kept row
    holds, in the order the rows first hold it, named by the band's own rule
    (`slotName`, `String(cell)`) with the cell beside it, so a click selects the
-   column's value. Pass `categories` to fix the bars (all drawn, empty ones
+   column's value. A bar over several distinct cells (`7` and `'7'`, one slot
+   `"7"`) keeps them all (`cells`), so its press is refused out loud by the slot
+   law (`../../primitives/slotValues.ts`) rather than landing one value. Pass
+   `categories` to fix the bars (all drawn, empty ones
    included, in that order; an unlisted category is `outside`).
-6. **A line keeps its quantity.** On a run, a number stays a number (`at`) and a
-   date is its ISO text (`date`); on a band (`x: 'band'`) a point sits in its
+6. **A line keeps its quantity.** On a run, a number stays a number (`at`) and an
+   ISO date that exists is its text (`date`, the rule in 4); on a band (`x: 'band'`) a point sits in its
    cell's slot. Summed, numbers are in numeric order (10 after 9), dates in the
    order of their text, bands in the order the rows bring them.
 7. **Cells are read by the cell law** (`vizfootprint/data` · `cellReader`): a
@@ -83,7 +104,9 @@ inclusive of its upper edge), which this repository's `bins.ts` already stated.
 d3-array's `bin` also returns each bin as the array of the input elements that
 fall in it, with `x0` and `x1` on that array, so a bin's members and its count
 are one thing. A mark here keeps that: it lists its members, as row ids
-because a hover names rows by id, and its count is their number.
+because a hover names rows by id, and its count is their number. Vega-Lite
+reads a binned field's range as right-exclusive too; the selection a pressed
+bin lands does not follow it yet (the known limit in 4).
 
 ## Not in this folder yet
 
@@ -95,4 +118,7 @@ point outside a declared axis (the charts draw those at their true place with a
 note, so the doors do not drop them) are not folded here either. `barRows`
 writes the count under `count` and the ids under `rowIds`, the renderer's
 default fields, so a bar whose slot column is itself named `count` or `rowIds`
-needs the renderer's `countField` or `rowIdsField` set to another name.
+needs the renderer's `countField` or `rowIdsField` set to another name. A bar
+renderer row carries one cell, so `barRows` writes a mixed bar's first cell
+only: through the renderer, a press on a bar over `7` and `'7'` still lands `7`
+(mounted directly, `VizBar` takes `cells` and refuses).

@@ -1102,9 +1102,13 @@ draws with and the selection that reaches it, and give back the marks the
 chart takes as its data. Each mark lists the rows it stands for, so the shared
 hover and the locate port work from it, and every row that draws nothing is
 counted under its reason (`filtered`, `noValue`, `notANumber`, `outside`);
-`undrawnWords` says them. Which bin a value falls in is the record library's
-(`binLocator`, d3-array's `[x0, x1)` rule with the last bin closed). The doors
-reach no React. See [`src/contract/marks/`](src/contract/marks/README.md).
+`undrawnWords` says them, naming in its `notANumber` clause only the kinds
+the axis takes. The bin a value is counted in is the record library's
+(`binLocator`, d3-array's `[x0, x1)` rule with the last bin closed), so a
+bin's listed rows equal its count. A pressed bin does not select by that rule
+yet: it lands `[x0, x1]` with both ends kept, so a value on an inside edge is
+counted in the upper bin and selected by the lower one too (the known limit in
+the marks README). The doors reach no React. See [`src/contract/marks/`](src/contract/marks/README.md).
 
 ```tsx
 const { marks, undrawn } = barMarks({ rows, encodings: { category: 'region' }, selection: selectionForView(state.selections, 'regions') });
