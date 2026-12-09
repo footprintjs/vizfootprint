@@ -25,11 +25,15 @@ export interface BarDatum extends HoverRows {
    */
   readonly cell?: unknown;
   /**
-   * EVERY DISTINCT CELL BEHIND THE BAR, when there is more than one: a column
-   * holding `7` and `"7"` draws one bar under the slot `"7"` over both rows.
-   * The press reads them all (`../primitives/slotValues.ts` · `slotPress`), so
-   * it refuses out loud rather than landing one value and dropping the other
-   * rows; a drag-run lands the set. Absent = the bar stands for `cell` alone.
+   * THE DISTINCT CELLS THE BAR'S ROWS HOLD, when there is more than one: a
+   * column holding `7` and `"7"` draws one bar under the slot `"7"` over both
+   * rows. Only rows count: a fixed category's own value (`barMarks`'
+   * `categories`) stands in, as `cell`, only when no row is behind the bar, so
+   * `categories: [7]` over one row holding `'7'` is a bar of the one cell
+   * `'7'`. The press reads them all (`../primitives/slotValues.ts` ·
+   * `slotPress`), so it refuses out loud rather than landing one value and
+   * dropping the other rows; a drag-run lands the set. Absent = the bar
+   * stands for `cell` alone.
    */
   readonly cells?: readonly unknown[];
   /**

@@ -87,7 +87,10 @@ undrawnWords(undrawn, { without: ['filtered'], takes: 'number' }); // → "3 row
    `"7"`) keeps them all (`cells`), so its press is refused out loud by the slot
    law (`../../primitives/slotValues.ts`) rather than landing one value. Pass
    `categories` to fix the bars (all drawn, empty ones
-   included, in that order; an unlisted category is `outside`).
+   included, in that order; an unlisted category is `outside`). A bar's cells
+   are the ones its rows hold: a fixed category's own value stands in only
+   when no row is behind the bar, so `categories: [7]` over a row holding `'7'`
+   lands `'7'`, the value that row holds.
 6. **A line keeps its quantity.** On a run, a number stays a number (`at`) and an
    date is its text (`date`, the rule in 4); on a band (`x: 'band'`) a point sits in its
    cell's slot. Summed, numbers are in numeric order (10 after 9), dates in the

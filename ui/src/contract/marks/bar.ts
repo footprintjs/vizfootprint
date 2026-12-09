@@ -34,11 +34,13 @@ export function barMarks(input: BarMarksInput): PreparedMarks<BarDatum> {
   const read = readerOf(field);
   const { keep, idOf } = walkOf(input);
   const count = tally();
-  const bars = new Map<string, { readonly cell: unknown; readonly cells: Set<unknown>; readonly rowIds: (string | undefined)[] }>();
+  // `stand`: the value a bar stands for when no row is behind it (a fixed category's own); `cells`: the
+  // distinct cells its rows hold, the only cells a press reads once a row is there
+  const bars = new Map<string, { readonly stand: unknown; readonly cells: Set<unknown>; readonly rowIds: (string | undefined)[] }>();
   const fixed = input.categories !== undefined;
   for (const cell of input.categories ?? []) {
     const name = slotName(cell);
-    if (!bars.has(name)) bars.set(name, { cell, cells: new Set([cell]), rowIds: [] });
+    if (!bars.has(name)) bars.set(name, { stand: cell, cells: new Set(), rowIds: [] });
   }
   for (const row of input.rows) {
     if (!keep(row)) {
@@ -57,14 +59,17 @@ export function barMarks(input: BarMarksInput): PreparedMarks<BarDatum> {
         count.skip('outside');
         continue;
       }
-      bars.set(name, (bar = { cell, cells: new Set(), rowIds: [] }));
+      bars.set(name, (bar = { stand: cell, cells: new Set(), rowIds: [] }));
     }
-    // every distinct cell the bar stands for, so a press over `7` and `'7'` can refuse (the slot law)
+    // every distinct cell the bar's rows hold, so a press over `7` and `'7'` can refuse (the slot law)
     bar.cells.add(cell);
     bar.rowIds.push(idOf(row));
     count.draw();
   }
-  const marks = [...bars].map(([category, bar]): BarDatum => ({ category, cell: bar.cell, ...(bar.cells.size > 1 ? { cells: [...bar.cells] } : {}), count: bar.rowIds.length, rowIds: bar.rowIds }));
+  const marks = [...bars].map(([category, bar]): BarDatum => {
+    const held = [...bar.cells];
+    return { category, cell: held.length > 0 ? held[0] : bar.stand, ...(held.length > 1 ? { cells: held } : {}), count: bar.rowIds.length, rowIds: bar.rowIds };
+  });
   return { marks, drawn: count.drawn(), undrawn: count.undrawn() };
 }
 
