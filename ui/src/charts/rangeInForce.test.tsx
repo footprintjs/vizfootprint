@@ -234,6 +234,50 @@ describe('a bound a chart cannot place is said, never drawn', () => {
   });
 });
 
+describe('a bound that is not a finite number is said as one that cannot be placed, on every chart, in the same words', () => {
+  const own = (value: readonly [unknown, unknown]) => selectionForView([{ viewId: 'v', field: 'units', kind: 'interval', value } as never], 'v');
+  // NaN, Infinity and -Infinity, on each end: one finite check (`finiteBound`) refuses all six on all three charts
+  const cases = [NaN, Infinity, -Infinity].flatMap((bad) => [[bad, 20], [20, bad]] as const);
+  it.each(CHARTS.flatMap((chart) => cases.map((bounds) => ({ chart, bounds, name: `${chart.kind}: [${bounds[0]}, ${bounds[1]}]` }))))('$name', ({ chart, bounds }) => {
+    const { container } = render(chart.component(own(bounds), vi.fn()));
+    const svg = container.querySelector('svg')!;
+    // nothing drawn for it, and no thumb holds it: the keys offer to start a range instead
+    expect(svg.querySelector('.vzf-brush[data-brush="in-force"]')).toBeNull();
+    expect(svg.querySelectorAll('[role="slider"]')).toHaveLength(0);
+    expect(svg.querySelector('.vzf-brush-start')).not.toBeNull();
+    // no drawn or spoken attribute carries the number: only the accessible name's sentence names the bound, as recorded
+    const attributes = [...container.querySelectorAll('*')].flatMap((element) => [...element.attributes].filter((attribute) => !(element === svg && attribute.name === 'aria-label')).map((attribute) => attribute.value));
+    expect(attributes.filter((value) => /NaN|Infinity/.test(value))).toEqual([]);
+    expect(svg.getAttribute('aria-label')).toContain(`the selected range of units, ${bounds[0]} to ${bounds[1]}, cannot be placed on this axis`);
+    // a histogram outlines no bin for it
+    expect(svg.querySelectorAll('.vzf-histbar.vzf-selected')).toHaveLength(0);
+  });
+});
+
+describe('a date histogram says a bound recorded as an epoch number as a date, in its axis’s own day format', () => {
+  // the histogram takes no date formatter of its own: its ticks say a day (`edgeLabel`), and a bound is said in those words
+  const MONTHS = [{ x0: '2024-01-01', x1: '2024-02-01', count: 1 }, { x0: '2024-02-01', x1: '2024-03-01', count: 2 }];
+  const own = (value: readonly [unknown, unknown]) => selectionForView([{ viewId: 'v', field: 'units', kind: 'interval', value } as never], 'v');
+  const thumbs = (container: HTMLElement): string[] => [...container.querySelectorAll('[role="slider"]')].map((thumb) => thumb.getAttribute('aria-valuetext')!);
+  it('an epoch at a midnight is said as its day, beside an ISO bound said as its day', () => {
+    const { container } = render(<VizHistogram viewId="v" field="units" data={MONTHS} selection={own([Date.parse('2024-01-01'), '2024-02-01'])} onEmit={vi.fn()} width={WIDTH} height={HEIGHT} />);
+    expect(thumbs(container)).toEqual(['2024-01-01', '2024-02-01']);
+  });
+  it('an epoch inside a day is said in full, so two bounds of one day never read alike', () => {
+    const { container } = render(<VizHistogram viewId="v" field="units" data={MONTHS} selection={own([Date.parse('2024-01-01T12:00:00.000Z'), '2024-02-01'])} onEmit={vi.fn()} width={WIDTH} height={HEIGHT} />);
+    expect(thumbs(container)).toEqual(['2024-01-01T12:00:00.000Z', '2024-02-01']);
+  });
+  it('a range of epochs wholly past the axis is said in days in the accessible name', () => {
+    const { container } = render(<VizHistogram viewId="v" field="units" data={MONTHS} selection={own([Date.parse('2025-01-01'), Date.parse('2025-02-01')])} onEmit={vi.fn()} width={WIDTH} height={HEIGHT} />);
+    expect(container.querySelector('svg')!.getAttribute('aria-label')).toContain('the selected range of units, 2025-01-01 to 2025-02-01, lies outside the drawn axis');
+    expect(thumbs(container)).toEqual(['2025-01-01; the selected range lies outside the drawn axis', '2025-02-01; the selected range lies outside the drawn axis']);
+  });
+  it('a histogram over numbers still says a number as its ticks do', () => {
+    const { container } = render(<VizHistogram viewId="v" field="units" data={BINS} selection={own([10, 30])} onEmit={vi.fn()} width={WIDTH} height={HEIGHT} />);
+    expect(thumbs(container)).toEqual(['10', '30']);
+  });
+});
+
 describe('a range on a column no axis here draws is said by that column’s declared title, as an axis would name it', () => {
   const own = selectionForView([{ viewId: 'v', field: 'weight', kind: 'interval', value: [1, 2] } as never], 'v');
   const labels = [{ field: 'weight', label: 'Weight', unit: 'kg' }];

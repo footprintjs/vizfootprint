@@ -162,7 +162,7 @@ import { axisTitleOf } from './axisTitle.js';
 import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { BrushBand } from '../primitives/brushAxis.js';
-import { inForceOn, type InForce } from '../primitives/rangeInForce.js';
+import { inForceOn, finiteBound, type InForce } from '../primitives/rangeInForce.js';
 import { valueOnScale, type BrushKeyOptions } from '../primitives/brushKeys.js';
 import { matchEmission, clickEmission } from '../primitives/pointSelect.js';
 import { slotValues, slotPress, noSlotValuesNote, type SlotRow } from '../primitives/slotValues.js';
@@ -897,7 +897,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // a range: its outlined slots are its reading, and a drag over it is drawn only while it lasts.
   const inForce: InForce = band !== undefined ? { notes: [] } : inForceOn(xSelection, { x: {
     scale: x, kind: xKind, field: dateField, label: xLabel,
-    read: (b) => (kind === 'numbers' ? (typeof b === 'number' && Number.isFinite(b) ? b : null) : typeof b === 'string' ? epochOf(b) : null),
+    read: (b) => (kind === 'numbers' ? finiteBound(b) : typeof b === 'string' ? epochOf(b) : null),
     // a date the axis cannot read is said as it was recorded: a caller's date formatter is never handed a non-date
     format: (b) => (kind === 'dates' && typeof b === 'string' && epochOf(b) !== null ? formatDate(b) : String(b)),
   } }, (field) => axisTitleOf(field, columns, undefined, props.fieldLabels).text);

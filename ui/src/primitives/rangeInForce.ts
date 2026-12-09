@@ -57,7 +57,12 @@ export type SpanReading =
 /** Below this many svg units a bound is ON the axis's end, not past it (a scale's round trip is not exact). */
 const EPSILON = 1e-6;
 
-const plainNumber = (bound: unknown): number | null => (typeof bound === 'number' && Number.isFinite(bound) ? bound : null);
+/**
+ * THE ONE CHECK a numeric bound passes before any chart places it: a finite number, or nothing. `NaN` and
+ * `±Infinity` have no place on a drawn axis, so a chart that reads them through this says "cannot be placed"
+ * instead of drawing `NaN` or a range cut at an end it never reaches. Every chart's `read` asks it.
+ */
+export const finiteBound = (bound: unknown): number | null => (typeof bound === 'number' && Number.isFinite(bound) ? bound : null);
 
 /**
  * Read a clause's `[lo, hi]` onto one axis. `null` (or a missing bound) is an open side: it runs to that
@@ -68,7 +73,7 @@ export function spanOnAxis(bounds: readonly [unknown, unknown], axis: RangeAxis)
   // `along` measures from the axis's low-value end towards its high-value end, so a y axis (drawn bottom-up) reads like an x
   const direction = r1 >= r0 ? 1 : -1;
   const length = Math.abs(r1 - r0);
-  const read = axis.read ?? plainNumber;
+  const read = axis.read ?? finiteBound;
   const along = (bound: unknown, open: number): number | null => {
     if (bound === null || bound === undefined) return open;
     const value = read(bound);

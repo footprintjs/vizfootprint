@@ -59,7 +59,7 @@ import { axisTitleOf } from './axisTitle.js';
 import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { BrushBand } from '../primitives/brushAxis.js';
-import { inForceOn } from '../primitives/rangeInForce.js';
+import { inForceOn, finiteBound } from '../primitives/rangeInForce.js';
 import { keyActivates } from '../primitives/pointSelect.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
@@ -253,8 +253,11 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // the view's OWN live interval, from the addressable fold — the outline and
   // the click-again-clear comparison both ride it (never local state)
   const own = selection ? selfSelectedInterval(selection) : null;
-  const ownLo = own && own[0] !== null ? edgePos(own[0]) : null;
-  const ownHi = own && own[1] !== null ? edgePos(own[1]) : null;
+  // a bound is placed as every chart places one: an ISO date by its epoch, a number only when it is finite
+  // (`finiteBound`), so a clause that cannot be placed outlines no bin
+  const placeBound = (bound: unknown): number | null => (typeof bound === 'string' ? edgePos(bound) : finiteBound(bound));
+  const ownLo = own ? placeBound(own[0]) : null;
+  const ownHi = own ? placeBound(own[1]) : null;
   const isSelected = (g: BinGeom): boolean => ownLo !== null && ownHi !== null && g.p0 >= ownLo && g.p1 <= ownHi;
 
   const clearedEmission = (): ChartEmission => ({ rawValue: null, encoding: { kind: 'interval', field } });
@@ -272,14 +275,18 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
 
   // THE RANGE IN FORCE, drawn from the view's own clause at every render (`inForceOn`, the one owner): an
   // act from anywhere is drawn, a cleared or stepped-back one is not, and a drag is drawn only while it lasts.
-  // A bucket edge is a number or an ISO date; it is placed as the bins are (`edgePos`) and said as the ticks say it.
-  const inForce = inForceOn(selection, { x: { scale: x, kind: xKind, field, label, read: (b) => (typeof b === 'number' || typeof b === 'string' ? edgePos(b) : null), format: (b) => (typeof b === 'number' || typeof b === 'string' ? edgeLabel(b) : String(b)) } }, (other) => axisTitleOf(other, columns, undefined, props.fieldLabels).text);
   // A BUCKET EDGE AS THE AXIS SAYS IT (`edgeLabel`, the ticks' words), kept only where it reads back as the
-  // edge itself; a finer edge is said in full, so two neighbouring edges never read alike
+  // edge itself; a finer edge is said in full, so two neighbouring edges never read alike. On a date axis a
+  // bound recorded as an epoch number is said as a date (`dateOfEpoch`, the words a thumb between edges says),
+  // never as the number.
   const edgeWords = (edge: number | string): string => {
+    if (typeof edge === 'string') return edgeLabel(edge);
+    if (dated) return dateOfEpoch(edge);
     const words = edgeLabel(edge);
-    return typeof edge === 'string' || Number(words) === edge ? words : String(edge);
+    return Number(words) === edge ? words : String(edge);
   };
+  // A bucket edge is placed as the outline above places it (`placeBound`) and said as the ticks say it (`edgeWords`).
+  const inForce = inForceOn(selection, { x: { scale: x, kind: xKind, field, label, read: placeBound, format: (b) => (typeof b === 'number' || typeof b === 'string' ? edgeWords(b) : String(b)) } }, (other) => axisTitleOf(other, columns, undefined, props.fieldLabels).text);
 
   // ONE gesture surface — the shared brush primitive; its sub-4px tap arm IS
   // the bar click (no competing per-bar click handlers, no double emissions)
