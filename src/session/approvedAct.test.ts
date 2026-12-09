@@ -443,6 +443,9 @@ describe('a rebuild keeps the approval; a new act that replays an old one carrie
   });
 });
 
+/** The position stamp a reader is shown. */
+const stampOf = async (s: InteractionSession): Promise<string> => (await s.overview()).asOf;
+
 /** A side path of two steps, and the session back on `main`: an adopt of `side` replays both. */
 async function twoStepsAside(s: InteractionSession): Promise<void> {
   const first = await s.dispatch(pick(), { as: 'user' });
@@ -471,7 +474,7 @@ describe('an approval beside an adopted path', () => {
     const s = dresses();
     await twoStepsAside(s);
     const before = s.log.records.length;
-    const adopted = await s.adoptPath('side', { as: 'agent', agentCall: { toolCallId: 'call-3' }, approval: { ...yes, asOf: s.offerStamp() } });
+    const adopted = await s.adoptPath('side', { as: 'agent', agentCall: { toolCallId: 'call-3' }, approval: { ...yes, asOf: await stampOf(s) } });
     expect(adopted).toMatchObject({ ok: true, applied: 2, skipped: 0 });
     const landed = s.log.records.slice(before);
     expect(landed).toHaveLength(2);
@@ -500,11 +503,11 @@ describe('an approval beside an adopted path', () => {
     const history = openOrderedHistory(dresses(), identity);
     const s = history.session;
     await twoStepsAside(s);
-    const shown = s.offerStamp();
+    const shown = await stampOf(s);
     await s.dispatch(pick('Work'), { as: 'user' });
     const [before, acts] = [standing(s), history.length];
     const answer = await s.adoptPath('side', { as: 'agent', approval: { ...yes, asOf: shown } });
-    expect(answer).toMatchObject({ ok: false, gap: { code: 'stale-offer', op: 'adoptPath', target: 'side', detail: `asOf ${shown} is stale — the position moved since whats_here answered; the current position is ${s.offerStamp()}` } });
+    expect(answer).toMatchObject({ ok: false, gap: { code: 'stale-offer', op: 'adoptPath', target: 'side', detail: `asOf ${shown} is stale — the position moved since whats_here answered; the current position is ${await stampOf(s)}` } });
     expect(standing(s)).toEqual(before);
     // the refusal is one gap and its one side act, as every refusal is
     expect(s.gaps().map((gap) => gap.code)).toEqual(['stale-offer']);
@@ -517,9 +520,9 @@ describe('an approval beside an adopted path', () => {
     await twoStepsAside(s);
     const before = s.log.records.length;
     personActsAfterNextAct(s);
-    const answer = await s.adoptPath('side', { as: 'agent', approval: { ...yes, asOf: s.offerStamp() } });
+    const answer = await s.adoptPath('side', { as: 'agent', approval: { ...yes, asOf: await stampOf(s) } });
     expect(answer).toMatchObject({ ok: true, applied: 1, skipped: 1 });
-    const steps = (answer as { steps: { applied: boolean; landedAs?: string; skippedReason?: string }[] }).steps;
+    const steps = (answer as unknown as { steps: { applied: boolean; landedAs?: string; skippedReason?: string }[] }).steps;
     expect(steps.map((step) => step.applied)).toEqual([true, false]);
     // the adopt's first step, then the person's act: nothing of the second step
     const landed = s.log.records.slice(before);
@@ -536,7 +539,7 @@ describe('an approval beside an adopted path', () => {
     await s.dispatch({ verb: 'annotate', target: 'scatter', note: 'a note', cause }, { as: 'user' });
     expect(s.switchPath('main').ok).toBe(true);
     personActsAfterNextAct(s);
-    const answer = await s.adoptPath('side', { as: 'agent', approval: { ...yes, asOf: s.offerStamp() } }) as { steps: { applied: boolean; skippedReason?: string; conflicts: string[] }[] };
+    const answer = await s.adoptPath('side', { as: 'agent', approval: { ...yes, asOf: await stampOf(s) } }) as unknown as { steps: { applied: boolean; skippedReason?: string; conflicts: string[] }[] };
     expect(answer.steps.map((step) => step.applied)).toEqual([true, false, false]);
     expect(answer.steps[2]).toEqual({ commitId: expect.any(String), applied: false, conflicts: [], skippedReason: answer.steps[1]!.skippedReason });
     // one refusal was filed: the step that met the moved position. The step never sent files none
@@ -557,7 +560,7 @@ describe('an approval beside a chart proposal', () => {
 
   it('is recorded on both commits the proposal lands', async () => {
     const s = dresses();
-    const answer = await s.proposeChart(chart(), { as: 'agent', agentCall: { toolCallId: 'call-4' }, approval: { ...yes, asOf: s.offerStamp() } });
+    const answer = await s.proposeChart(chart(), { as: 'agent', agentCall: { toolCallId: 'call-4' }, approval: { ...yes, asOf: await stampOf(s) } });
     expect(answer.ok).toBe(true);
     expect(s.log.records).toHaveLength(2);
     expect(s.log.records.map((r) => r.approval)).toEqual([yes, yes]);
@@ -579,7 +582,7 @@ describe('an approval beside a chart proposal', () => {
 
   it('the session stands elsewhere than the approver was shown: refused at the door, and nothing lands', async () => {
     const s = dresses();
-    const shown = s.offerStamp();
+    const shown = await stampOf(s);
     await s.dispatch(pick(), { as: 'user' });
     const before = standing(s);
     expect(await s.proposeChart(chart(), { as: 'agent', approval: { ...yes, asOf: shown } })).toMatchObject({ ok: false, gap: { code: 'stale-offer', op: 'proposeChart', target: 'p1', detail: `asOf ${shown} is stale — the position moved since whats_here answered; the current position is o-s1` } });
@@ -588,7 +591,7 @@ describe('an approval beside a chart proposal', () => {
 
   it('an act that lands while the proposal reads its columns: judged again before the two commits, and neither lands', async () => {
     const s = dresses();
-    const shown = s.offerStamp();
+    const shown = await stampOf(s);
     // a layout note's door is synchronous, so it lands while the proposal still waits for the columns
     const note = (): DispatchAction => ({ verb: 'navigate', viewId: 'layout:dashboard', field: 'preset', value: 'focus', cause: { requestedBy: 'user', computedBy: 'user' } });
     const [proposal, act] = await Promise.all([s.proposeChart(chart(), { as: 'agent', approval: { ...yes, asOf: shown } }), s.dispatch(note(), { as: 'user' })]);
