@@ -183,8 +183,8 @@ export function createPointer(options: PointerOptions = {}): Pointer {
         if (!landOn.includes(status)) return { status, says, landed: false };
         // from here the act lands: a stop cannot un-land it, so nothing listens for one any more
         unlisten();
-        await land({ status, says });
-        return { status, says, landed: true };
+        const answer = await land({ status, says });
+        return { status, says, landed: true, answer };
       };
       try {
         begin(hold);

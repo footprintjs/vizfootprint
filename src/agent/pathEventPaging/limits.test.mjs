@@ -134,8 +134,25 @@ it('rejects malformed and foreign positions before accessing the native prefix',
     [new Proxy({}, { getOwnPropertyDescriptor: getter }), { why: 'action' }],
   ];
   for (const [args, cause] of malformed) expect(await f.port.call('viz.paths', args)).toStrictEqual(because(unavailable, cause));
-  expect(getter).toHaveBeenCalledTimes(1);
+  // no getter runs: an accessor is refused as one, and the Proxy lists no key, so the port's held copy of it
+  // (taken when the call is read) never asks its descriptor trap; it is refused as `action`, as before
+  expect(getter).not.toHaveBeenCalled();
   expect(await page(g.port, token)).toStrictEqual(notHeld);
   expect(counters.snapshot()).toEqual(work(0));
   expect((await f.port.call('viz.paths', { action: 'events', after: token })).events).toHaveLength(5);
+});
+
+it('a grant rotated between the two reads of one ask: a malformed ask is refused bare, on the overview and on a page', async () => {
+  // The host's grant callback answers a new grant object on every call, as a host that rotates its grant would:
+  // the ask is judged under the grant read first, and its reason is told only if the grant still stands after.
+  const f = await fixture(5);
+  const rotating = () => Object.freeze({ ...f.current() });
+  const port = f.portFor(16000, rotating);
+  const malformedOverview = { of: ['paths'], bogus: 1 };
+  const malformedPage = { action: 'events', after: 'x'.repeat(37) };
+  expect(await port.call('viz.whats_here', malformedOverview)).toStrictEqual(refused);
+  expect(await port.call('viz.paths', malformedPage)).toStrictEqual(unavailable);
+  // under a grant that stands, the same asks are told why
+  expect(await f.port.call('viz.whats_here', malformedOverview)).toMatchObject({ ...refused, detail: expect.any(String) });
+  expect(await f.port.call('viz.paths', malformedPage)).toStrictEqual(because(unavailable, { why: 'after' }));
 });

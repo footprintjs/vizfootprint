@@ -6,7 +6,7 @@
 import { expect } from 'vitest';
 import { buildDashboard, vizAsTools } from './index.js';
 import { answerName } from './answerName.js';
-import type { ApplyResult, DashboardDef, VizToolsPort } from './index.js';
+import type { ApplyResult, DashboardDef, VizPrepare, VizToolsPort } from './index.js';
 import type { InteractionSession } from '../session/index.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
 
@@ -41,7 +41,7 @@ export const untypedDef = (): DashboardDef => ({
 } as DashboardDef);
 
 /** The audit's walk: A, a filter, B, a re-encode — all through the real session and port. */
-export async function auditWalk(): Promise<{ port: VizToolsPort; session: InteractionSession; a: Answer; b: Answer }> {
+export async function auditWalk(): Promise<{ port: VizToolsPort & VizPrepare; session: InteractionSession; a: Answer; b: Answer }> {
   const session = buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
   const port = vizAsTools(session);
   const a = await here(port);

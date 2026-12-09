@@ -1,7 +1,8 @@
 /**
  * vizfootprint-ui/pointer — an on-screen pointer that shows an act where it
  * happens: an arrow glides to the place, performs the gesture, and the act
- * lands at the press. It only shows: it never dispatches and holds no session.
+ * lands at the press. It only shows: it never dispatches and holds no session;
+ * `onScreen` wraps an agent's tool port so each act a call makes is shown first.
  * Its own entry point, loaded with a dynamic `import()` by a host that needs
  * it, so an app that never shows an act never bundles it. See README.md.
  */
@@ -14,9 +15,12 @@ export { SPEEDS, TIMES, animate, easeCubicInOut } from './motion.js';
 export type { Motion } from './motion.js';
 export { placementOf, cssString, NO_PLACEMENT_REASONS } from './placementOf.js';
 export type { NoPlacementReason, PlacementAnswer, RecordedAct, StepAct, ViewLookup, ViewOnScreen } from './placementOf.js';
+export { onScreen } from './onScreen.js';
+export type { OnScreenOptions, ShownOnScreen } from './onScreen.js';
 export type {
   FrameSource,
   Gesture,
+  LandingStatus,
   Placement,
   PlayOptions,
   PlayResult,

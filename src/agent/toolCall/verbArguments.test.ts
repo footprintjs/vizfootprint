@@ -9,7 +9,7 @@
  * from a true list.
  *
  * `asOf` is not in the table: the port reads it after `buildAction`, for
- * `select` and `filter` only (`../vizAsTools.ts · callDispatch`).
+ * `select` and `filter` only (`../vizAsTools.ts · dispatchAct`).
  */
 import { describe, expect, it } from 'vitest';
 import { DISPATCH_VERBS } from '../../def/index.js';

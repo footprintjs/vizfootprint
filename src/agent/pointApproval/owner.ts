@@ -8,10 +8,12 @@ import { offerStampOf } from '../../session/offers.js';
 import { openOrderedHistory } from '../../session/orderedHistory/journal.js';
 import type { StreamIdentity } from '../../session/orderedHistory/types.js';
 import { dispatchApprovedPoint, readPointTip } from '../../session/pointApproval/native.js';
-import type { VizToolCallContext, VizToolsPort } from '../port.js';
+import type { VizPrepare, VizPrepared, VizToolCallContext, VizToolsPort } from '../port.js';
+import { landPrepared, readyCall, refusedCall } from '../prepared.js';
 import { vizAsTools } from '../vizAsTools.js';
 import { runPointApplication } from './applyChart.js';
 import { admit } from '../toolArguments/admit.js';
+import { heldCopy } from '../heldCopy.js';
 
 type Point = Readonly<{ viewId: string; table: string; field: string; value: string | number | boolean; asOf: string }>;
 
@@ -150,25 +152,41 @@ export function openPointApproval(definition: DashboardDef, identity: StreamIden
     return current?.ref === ref && current.commitId === commitId && current.length === length && current.witness === witness;
   }
 
-  const agentPort: VizToolsPort = Object.freeze({
+  /** The dispatch ask: the point is read and the ask is made when the call lands, never when it is prepared. */
+  function askFor(args: unknown, context?: VizToolCallContext) {
+    if (closed || decisions.size >= MAX_DECISIONS) return unavailable;
+    const point = pointInput(args, profile.view, profile.table, profile.columns);
+    const caller = parseAgentCall(context, { hostContext: true });
+    const issuedAt = now();
+    const tip = position();
+    const lease = write;
+    if (closed || !point || !caller.ok || !identifier(caller.identity?.runId) || !identifier(caller.identity?.toolCallId) ||
+        !tip || point.asOf !== offerStampOf(tip.commitId) || !lease || !unexpired(lease.expiresAt, issuedAt)) return unavailable;
+    if (pending && live(pending, issuedAt)) return unavailable;
+    retire(pending);
+    const agentCall = Object.freeze({ runId: caller.identity.runId, toolCallId: caller.identity.toolCallId });
+    const ask = Object.freeze({ askId: crypto.randomUUID(), point, agentCall, expiresAt: Math.min(lease.expiresAt, issuedAt + ASK_MS) });
+    pending = { ask, lease, position: tip, reserved: false };
+    return { ok: true, status: 'awaiting-approval', askId: ask.askId };
+  }
+
+  /** Read a call; land nothing. A read lands through the ordinary port; a dispatch lands as an ask, so it hands no `act`. */
+  function prepareNow(name: string, sentArgs?: unknown, sentContext?: VizToolCallContext): VizPrepared {
+    if (closed) return refusedCall(unavailable);
+    // what is read is held: a later change to the caller's arguments or context changes nothing that lands
+    const [args, context] = [heldCopy(sentArgs), heldCopy(sentContext)];
+    if (READS.has(name)) return readyCall(name.slice('viz.'.length), () => (closed ? unavailable : ordinary.call(name, args, context)));
+    if (name !== 'viz.dispatch' || decisions.size >= MAX_DECISIONS) return refusedCall(unavailable);
+    return readyCall('dispatch', () => askFor(args, context));
+  }
+
+  const agentPort: VizToolsPort & VizPrepare = Object.freeze({
     tools: () => structuredClone([...tools, pointTool]),
+    async prepare(name: string, args?: unknown, context?: VizToolCallContext) {
+      return prepareNow(name, args, context);
+    },
     async call(name: string, args?: unknown, context?: VizToolCallContext) {
-      if (closed) return unavailable;
-      if (READS.has(name)) return ordinary.call(name, args, context);
-      if (name !== 'viz.dispatch' || decisions.size >= MAX_DECISIONS) return unavailable;
-      const point = pointInput(args, profile.view, profile.table, profile.columns);
-      const caller = parseAgentCall(context, { hostContext: true });
-      const issuedAt = now();
-      const tip = position();
-      const lease = write;
-      if (closed || !point || !caller.ok || !identifier(caller.identity?.runId) || !identifier(caller.identity?.toolCallId) ||
-          !tip || point.asOf !== offerStampOf(tip.commitId) || !lease || !unexpired(lease.expiresAt, issuedAt)) return unavailable;
-      if (pending && live(pending, issuedAt)) return unavailable;
-      retire(pending);
-      const agentCall = Object.freeze({ runId: caller.identity.runId, toolCallId: caller.identity.toolCallId });
-      const ask = Object.freeze({ askId: crypto.randomUUID(), point, agentCall, expiresAt: Math.min(lease.expiresAt, issuedAt + ASK_MS) });
-      pending = { ask, lease, position: tip, reserved: false };
-      return { ok: true, status: 'awaiting-approval', askId: ask.askId };
+      return landPrepared(prepareNow(name, args, context));
     },
   });
 

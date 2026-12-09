@@ -46,19 +46,29 @@ function parseRequest(args: unknown, context?: VizToolCallContext): Request | un
   }
 }
 
-export function selectionHistoryTool(
+/** The tool, and the port's own door to it: read a call's arguments now, answer it later (`prepare`, then the land). */
+export interface SelectionHistoryDoor {
+  readonly tool: SelectionHistoryTool;
+  /** Read the arguments and context now, as `read` reads them; the returned answer reads the grant and moves the marker. */
+  prepare(args?: unknown, context?: VizToolCallContext): () => string;
+}
+
+export function selectionHistoryDoor(
   session: InteractionSession, actor: Actor, name: string, current: () => SelectionHistoryGrant | undefined,
-): SelectionHistoryTool {
+): SelectionHistoryDoor {
   const reader = createSelectionHistoryReader(session, () => {
     const grant = current();
     return grant?.reader === actor ? grant : undefined;
   });
 
-  function read(args: unknown = {}, context?: VizToolCallContext): string {
+  function prepare(args: unknown = {}, context?: VizToolCallContext): () => string {
     const request = parseRequest(args, context);
-    if (!request) return invalid;
-    return request.mode === 'rebaseline' ? reader.rebaseline() : reader.changes(request.after);
+    return () => {
+      if (!request) return invalid;
+      return request.mode === 'rebaseline' ? reader.rebaseline() : reader.changes(request.after);
+    };
   }
 
-  return Object.freeze({ name, read, dispose: reader.dispose });
+  const read = (args?: unknown, context?: VizToolCallContext): string => prepare(args, context)();
+  return { tool: Object.freeze({ name, read, dispose: reader.dispose }), prepare };
 }

@@ -205,16 +205,29 @@ describe('a caller with no grant learns nothing: every answer is the same bare b
     expect(text(await f.ports.P.call('viz.paths', args))).toBe(BARE_PAGE);
   });
 
-  it('B: the arguments of a caller with no grant are not read at all', async () => {
-    const f = await open();
-    f.grant(undefined);
-    let read = 0;
-    const watched = () => new Proxy({}, {
-      getPrototypeOf(target) { read++; return Reflect.getPrototypeOf(target); },
-      ownKeys(target) { read++; return Reflect.ownKeys(target); },
-    });
-    expect(text(await f.ports.B.call('viz.whats_here', watched()))).toBe(BARE_OVERVIEW);
-    expect(read).toBe(0);
+  it('B: the arguments of a caller with no grant are not judged; the port reads them once, as it reads the call, whatever the grant', async () => {
+    // What a call sent is held when the call is read (`prepare`), before any grant is asked, so a later change to it
+    // changes nothing; the reader judges that copy only after its grant. So the caller's object is read the same
+    // way with a grant and without one, and never again at the land: how it is read says nothing about the grant.
+    const readsOf = async (granted) => {
+      const f = await open();
+      if (!granted) f.grant(undefined);
+      let read = 0;
+      const watched = new Proxy({}, {
+        getPrototypeOf(target) { read++; return Reflect.getPrototypeOf(target); },
+        ownKeys(target) { read++; return Reflect.ownKeys(target); },
+      });
+      const prepared = await f.ports.B.prepare('viz.whats_here', watched);
+      const atPrepare = read;
+      const answer = text(await prepared.land());
+      expect(read).toBe(atPrepare);
+      return { answer, read };
+    };
+    const without = await readsOf(false);
+    expect(without.answer).toBe(BARE_OVERVIEW);
+    const withGrant = await readsOf(true);
+    expect(withGrant.answer).not.toBe(BARE_OVERVIEW);
+    expect(without.read).toBe(withGrant.read);
   });
 });
 

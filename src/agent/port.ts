@@ -1,5 +1,5 @@
 import type { openHistoryReader } from '../session/orderedHistory/reader.js';
-import type { InteractionSession } from '../session/index.js';
+import type { DispatchAction, InteractionSession } from '../session/index.js';
 import type { Actor } from '../cause/index.js';
 import type { AgentCallIdentity } from '../log/index.js';
 import type { SelectionHistoryGrant } from '../session/selectionHistoryReader.js';
@@ -44,6 +44,25 @@ export interface VizToolCallContext extends AgentCallIdentity {
   readonly agentEventLog?: readonly AgentEventFrame[];
 }
 
+/**
+ * What a call would do, before anything lands. More statuses may be added in a
+ * minor release: treat one you do not know as "not landed".
+ *
+ * `ready` means the port could read the call, not that the session will accept
+ * it: the session judges the act when it lands, and its refusal is the result.
+ */
+export type VizPrepared =
+  | { readonly status: 'refused'; readonly result: VizToolResult }
+  | {
+      readonly status: 'ready';
+      /** The bare tool name (`dispatch`), whatever the namespace or name style. */
+      readonly tool: string;
+      /** The one act landing hands the session, equal to what it receives, as a deeply frozen copy; absent for a read and for a tool that lands no single act. */
+      readonly act?: DispatchAction;
+      /** Land the call and answer its result. A second call answers the first one's promise: the call never lands twice. */
+      land(): Promise<VizToolResult>;
+    };
+
 export interface VizToolsPort {
   /** Present only when the host registers the scalar selection history tool. */
   readonly selectionHistory?: SelectionHistoryTool;
@@ -52,6 +71,20 @@ export interface VizToolsPort {
   tools(): VizTool[];
   /** Route a tool call by name. Unknown names / verbs return a structured error result. */
   call(name: string, args?: unknown, context?: VizToolCallContext): Promise<VizToolResult>;
+}
+
+/**
+ * A port that can read a call before it lands it. `vizAsTools` and the approval
+ * port offer it beside `VizToolsPort`; their `call` is `prepare`, then `land`.
+ */
+export interface VizPrepare {
+  /**
+   * Read a call; land nothing. A refusal that records nothing comes back
+   * `refused`; anything else is `ready`, and its `land` does all the call does.
+   * What was read is held here: a later change to `args`, to `context` or to the
+   * handed-out `act` changes nothing that lands, on every route.
+   */
+  prepare(name: string, args?: unknown, context?: VizToolCallContext): Promise<VizPrepared>;
 }
 
 /** Host authorization for this live reader's complete ordinary overview and optional attribution. */
