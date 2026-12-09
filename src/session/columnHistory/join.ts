@@ -78,7 +78,7 @@ function ownJoin(profile: ReturnType<typeof joinProfile>, history: OrderedHistor
       return runNative(() => !addition ? session.forgetSaved(name) : unavailable);
     },
     analyze() {
-      // the join profile fixed these rows, not the caller: the door vouches for them (rows only, `../names/hostDoor.ts`)
+      // the join profile fixed this table, not the caller: the door vouches for it (the table only, `../names/hostDoor.ts`)
       return addition ? runCommit(() => session.dispatch(vouchRowsFixed({
         verb:'analyze', analysisId:addition.analysisId, table:addition.table.table, cause:agent,
       }))) : Promise.resolve(unavailable);

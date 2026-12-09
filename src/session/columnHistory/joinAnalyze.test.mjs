@@ -1,10 +1,10 @@
 /**
  * The dashboard join's `analyze()` records exactly what it recorded before the
  * name rule — an agent's act — and the rule lets it through for the true
- * reason: the host's join profile fixed its rows, and the door vouches for
- * them (`../names/hostDoor.ts`). The vouch is a capability only library code
- * holds; every channel from outside is refused or ignored, and it is about
- * rows only.
+ * reason: the host's join profile fixed its table, and the door vouches for
+ * it (`../names/hostDoor.ts`). The vouch is on no package entry; a field, a
+ * key, a copy, a tool argument and a replayed log carry nothing; and it is
+ * about the table only — rows handed to the run are refused, vouched or not.
  */
 import { readFileSync } from 'node:fs';
 import { expect, it, describe } from 'vitest';
@@ -93,7 +93,26 @@ describe('the vouch', () => {
     }
   });
 
-  it('is about rows only: a vouched act still may not take an id or a name it could not take without it', async () => {
+  it('is about the table only: a vouched act that hands the run its own rows is refused before any row is read', async () => {
+    const s = joined();
+    const res = await s.dispatch(vouchRowsFixed({ ...act(), input: [{ caseId: 'c1', score: 1 }] }));
+    expect(res.ok).toBe(false);
+    expect(res.rejection.detail).toContain(`${RULE} — it handed the run its own rows`);
+    expect(s.log.records).toEqual([]);
+  });
+
+  it('holds the table it vouched for: the frozen act cannot name another afterwards, and nothing nested is covered', async () => {
+    const vouched = vouchRowsFixed({ ...act(), def: { builtin: 'groupBy', by: 'caseId', measure: 'score' } });
+    expect(() => { vouched.table = 'cells'; }).toThrow(TypeError);
+    expect(() => { vouched.input = []; }).toThrow(TypeError);
+    // the freeze is shallow: a nested value edited after the vouch is judged as it stands at dispatch
+    vouched.def.measure = 'caseId';
+    const res = await joined().dispatch(vouched);
+    expect(res.ok).toBe(false);
+    expect(res.rejection.detail).toContain('is the dashboard\'s own');
+  });
+
+  it('is about the table only: a vouched act still may not take an id or a name it could not take without it', async () => {
     const def = { builtin: 'groupBy', by: 'caseId', measure: 'score' };
     const over = await joined().dispatch(vouchRowsFixed({ ...act(), def: { ...def, measure: 'caseId' } }));
     expect(over.ok).toBe(false);

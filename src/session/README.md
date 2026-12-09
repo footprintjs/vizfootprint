@@ -2172,14 +2172,17 @@ act no agent made, the table stays open. The agent tool's `table` argument is
 the same `table`. No other parameter of a run sets or renames an output name;
 `cause`, `as`, `correlationId` and `agentCall` decide none.
 
-One door inside the library fixes the rows of the act it dispatches itself:
+One door inside the library fixes the table of the act it dispatches itself:
 the dashboard join's `analyze()` runs the join profile's analysis over the
-table the profile adds. It VOUCHES for those rows (`./names/hostDoor.ts`), and
-its act, recorded as an agent's as it always was, is not refused for them. The
+table the profile adds. It VOUCHES for that table (`./names/hostDoor.ts`), and
+its act, recorded as an agent's as it always was, is not refused for it. The
 vouch is the membership of that one action object in a module-private set:
 JSON, a tool argument, a string or `Symbol.for` key, a copy and a replayed log
-carry nothing, and no package entry exports it. It is about rows only: a
-vouched act takes no name it could not take without it.
+carry nothing, and no package entry exports it. It is not a secret: a host
+that imports that file by its path can vouch, and a host can already state any
+actor. It is about the table only: rows handed to the run are refused on a
+vouched act as on any other, and a vouched act takes no name it could not take
+without it.
 
 **An act that names no actor is an agent's.** The session's default actor is
 `agent`: an act that does not say who acts gets the least authority. A host

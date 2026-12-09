@@ -24,11 +24,12 @@
  *   at all (`./decide.ts`, chosen rows): over no table it names, the
  *   session's default table, or the table its record fixes ({@link fixedTableOf}),
  *   and never over rows it hands the run;
- * - a library door that FIXED the rows of the act it dispatches may vouch for
- *   them (`./hostDoor.ts`): the rows are then not the act's choice. One door
+ * - a library door that FIXED the table of the act it dispatches may vouch for
+ *   it (`./hostDoor.ts`): the table is then not the act's choice. One door
  *   does — the dashboard join's `analyze()` (`../columnHistory/join.ts`), whose
- *   rows the host's join profile fixes. The vouch is about rows only: it never
- *   lets an act take a name it could not take without it.
+ *   table the host's join profile fixes. The vouch is about the table only:
+ *   rows handed to the run are still refused, and it never lets an act take a
+ *   name it could not take without it.
  *
  * Pure: it is handed the name, one holder, and the taker, and answers.
  * `./decide.ts` asks it for every holder of every name an act would take.

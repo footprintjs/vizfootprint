@@ -11,8 +11,8 @@ generated from them are in the session's README, *Who holds a name*
 | file | one job |
 |---|---|
 | `rule.ts` | the rule for one name and one holder (`judgeName`), whose authority a taking carries (`takesAsAgent`), the table a record fixes (`fixedTableOf`), the names a record lands and the table they land on (`namesDeclaredBy`, `ownTableOf`), and the sentences |
-| `decide.ts` | THE ONE DECIDING FUNCTION, `decideTaking`: an agent's id and the id its record carries, the rows an act chose (rows handed in, or a table neither the session nor the record fixes, unless a library door vouched for the rows), every name it introduces (is it a name, does it read like another holder's), each name it lands against every holder — held and reserved — and what it supersedes; the clause a refusal ends with when no actor was stated (`UNNAMED_ACTOR`); `judgeSource`, the source law the writers ask |
-| `hostDoor.ts` | the vouch a library door gives for rows it fixed itself (`vouchRowsFixed`, `takeVouch`): membership of one frozen action object in a module-private set, used once, on no package entry. Its one user is the dashboard join's `analyze()` (`../columnHistory/join.ts`), whose rows the host's join profile fixes |
+| `decide.ts` | THE ONE DECIDING FUNCTION, `decideTaking`: an agent's id and the id its record carries, the rows an act chose (rows handed in, or a table neither the session nor the record fixes, unless a library door vouched for the table), every name it introduces (is it a name, does it read like another holder's), each name it lands against every holder — held and reserved — and what it supersedes; the clause a refusal ends with when no actor was stated (`UNNAMED_ACTOR`); `judgeSource`, the source law the writers ask |
+| `hostDoor.ts` | the vouch a library door gives for the table it fixed itself (`vouchRowsFixed`, `takeVouch`): membership of one frozen action object in a module-private set, used once, on no package entry (a host that imports the file by its path can reach it; it is not a secret). Its one user is the dashboard join's `analyze()` (`../columnHistory/join.ts`), whose table the host's join profile fixes |
 | `ledger.ts` | the names a committed act is still writing, so a name is held from its commit on — bookkeeping only an agent's judgement reads |
 | `bounds.ts` | what an agent's declaration may hold: `AGENT_DECLARATION_MAX_BYTES` (65,536 bytes as JSON) and one keyed pair per row |
 | `replay.ts` | what a replayed log may say: an `adopts` or a `supersedes` the log itself contradicts refuses the replay; nothing else is judged again |
@@ -40,8 +40,9 @@ it always has). Until that act's commit lands, the session answers
 act already ended without landing — never `host`, and the name rule's
 sentences say the same.
 
-**The vouch is about rows only.** A vouched act's rows are not its choice
-(`Taking.rows.fixedByHostDoor`); every other question — the id, every name it
+**The vouch is about the table only.** The table a vouched act names is not
+its choice (`Taking.rows.fixedByHostDoor`); rows it hands the run are refused
+as on any other act, and every other question — the id, every name it
 introduces or lands — is asked exactly as without it.
 
 **Names that read alike.** `../../name/visible.ts` owns what a reader can tell

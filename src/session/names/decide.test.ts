@@ -71,9 +71,12 @@ describe('the rows an act chose', () => {
     expect(choseRows(taking({ record, rows: rows('third') }))).toBe(true);
     expect(choseRows(taking({ record, rows: rows(fixed, true) }))).toBe(true);
   });
-  it('rows a library door vouched it fixed are not the act\'s choice, whatever it named', () => {
+  it('a table a library door vouched it fixed is not the act\'s choice; rows handed to the run still are', () => {
     expect(choseRows(taking({ rows: rows('third', false, true) }))).toBe(false);
-    expect(choseRows(taking({ rows: rows(undefined, true, true) }))).toBe(false);
+    expect(choseRows(taking({ rows: rows(undefined, true, true) }))).toBe(true);
+    expect(choseRows(taking({ rows: rows('third', true, true) }))).toBe(true);
+    expect(refusal(decideTaking(world([]), taking({ analysisId: 'd', declarer: { by: 'definition' }, declares: false, rows: rows('third', true, true) }), [])))
+      .toContain('an agent runs that analysis as declared, or not at all — it handed the run its own rows');
   });
   it('an agent may choose them only for an analysis an agent declared', () => {
     const w = world([]);

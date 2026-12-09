@@ -62,8 +62,8 @@ export interface Taking extends NameTaker {
    * The rows it runs over, as the act chose them: rows it handed the run
    * (`input`), the table it named (`table`, absent when it named none), the
    * session's default table — what a run that names none reads — and whether
-   * a library door vouched that it fixed these rows itself
-   * (`fixedByHostDoor`, `./hostDoor.ts`; nothing outside the library can say so).
+   * a library door vouched that it fixed the table itself
+   * (`fixedByHostDoor`, `./hostDoor.ts`; the vouch is on no package entry).
    */
   readonly rows: { readonly input: boolean; readonly table: string | undefined; readonly defaultTable: string; readonly fixedByHostDoor: boolean };
   /**
@@ -93,12 +93,13 @@ function chosenTable(taking: Taking): string | undefined {
 
 /**
  * Does the act choose its rows? It handed the run rows, or named a table that
- * neither the session nor the record fixes — unless a library door vouched
- * that it fixed the rows itself.
+ * neither the session nor the record fixes. A library door's vouch answers
+ * for the TABLE only: rows handed to the run are the act's choice, whoever
+ * dispatched it.
  */
 export function choseRows(taking: Taking): boolean {
-  if (taking.rows.fixedByHostDoor) return false;
-  return taking.rows.input || chosenTable(taking) !== undefined;
+  if (taking.rows.input) return true;
+  return !taking.rows.fixedByHostDoor && chosenTable(taking) !== undefined;
 }
 
 function chosenRowsRefusal(taking: Taking, declarer: NameDeclarer | undefined): string {
