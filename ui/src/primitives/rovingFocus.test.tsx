@@ -225,9 +225,10 @@ describe('focus memory', () => {
       await settle();
       // the browser's removal: the focused node is blurred as it is taken off the page
       Node.prototype.removeChild = function <T extends Node>(this: Node, child: T): T {
-        if (child === document.activeElement) {
-          child.dispatchEvent(new FocusEvent('blur'));
-          child.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+        const node: Node = child;
+        if (node === document.activeElement) {
+          node.dispatchEvent(new FocusEvent('blur'));
+          node.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
         }
         return removeChild.call(this, child) as T;
       };
