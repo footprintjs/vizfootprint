@@ -335,4 +335,17 @@ describe('authorized reader delivery', () => {
     const r = h.open();
     expect(page(r, issue(r)).acts).toEqual([act(true)]);
   });
+
+  it.each([
+    ['cannot be carried', { ...act(1), by: NaN }],
+    ['does not fit a page even alone', { ...act(1), id: 'x'.repeat(5000), at: 'x'.repeat(5000) }],
+  ])('an act whose identity %s, met after authority was lost, answers unavailable with no reason', (_name, row) => {
+    const h = host([row]);
+    let revoked = false;
+    const r = h.open(() => (revoked ? undefined : h.grant));
+    const id = issue(r);
+    // the grant is withdrawn while the act is being judged: the refusal must not say why, only that it is unavailable
+    h.grant.allows = () => { revoked = true; return true; };
+    expect(page(r, id)).toEqual(refused);
+  });
 });

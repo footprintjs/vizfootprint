@@ -146,7 +146,8 @@ function carryValue(history: OrderedHistory, position: number, act: Act, value: 
 
 /** The fields every delivered act keeps however large it is: where it was, what kind, and who. */
 const IDENTITY = new Set(['id', 'at', 'kind', 'by', 'computedBy']);
-const bytesOf = (value: unknown): number => encoder.encode(JSON.stringify(value) ?? '').length;
+// (`JSON.stringify` of `undefined` is `undefined`, which encodes as no bytes)
+const bytesOf = (value: unknown): number => encoder.encode(JSON.stringify(value)).length;
 
 /**
  * An act that cannot fit a page on its own, made to fit: its largest parts are
@@ -530,11 +531,11 @@ function openReader(accepts: readonly ReceiverFormat[], history: OrderedHistory,
           let draft = readyBody(id, acts, through + 1 === w.cut, nextOmitted);
           if (encoder.encode(draft).length > byteLimit) {
             if (through !== state.position) break;
-            // Alone and still too large: deliver where it was, what kind and who, and name the rest as omitted.
             // Alone and still too large: leave out its largest parts, named, until it fits. A native link keeps
-            // its own refusal: its value is the proof the receiver decodes.
+            // its own refusal: its value is the proof the receiver decodes. (An own act is never in `acts`, so a
+            // page that holds only one is never too large.)
             const done = through + 1 === w.cut;
-            const fitted = own || (linkEnabled && linkNeedsProof(act)) ? undefined : fitAlone(acts[0] as Record<string, unknown>,
+            const fitted = linkEnabled && linkNeedsProof(act) ? undefined : fitAlone(acts[0] as Record<string, unknown>,
               (row) => encoder.encode(readyBody(id, [row], done, nextOmitted)).length <= byteLimit);
             if (!fitted) return authorized() ? tooLarge : unavailable;
             acts[0] = fitted;
