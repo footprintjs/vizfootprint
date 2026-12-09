@@ -406,11 +406,14 @@ it('leaves the ordinary and match partitions independent and keeps native remova
   for (const {reader} of ports) settle(host,endpoint,reader,issue(reader));
   expect((await link(history.session)).ok).toBe(true);
   expect((await brush(history.session)).ok).toBe(true);
+  // A receiver that does not decode a native link gets the act with its value named as omitted, and reads on.
   for (const {reader,key} of ports.slice(0,2)) {
     const page=issue(reader);
-    expect(JSON.parse(page.body)).toEqual({status:'unavailable',reason:'unsupported-value'});
-    expect(reader.accept(page.id)).toBe('unavailable');
+    expect(JSON.parse(page.body).acts.map(({kind,omitted})=>({kind,omitted}))).toEqual([
+      {kind:'link',omitted:{value:'unsupported-value'}},{kind:'filter',omitted:undefined}]);
     expect(host.snapshot(key).state.position).toBe(1);
+    settle(host,endpoint,reader,page);
+    expect(host.snapshot(key).state.position).toBe(3);
   }
   const prior=ports.slice(0,2).map(({key})=>host.snapshot(key));
   settle(host,endpoint,ports[2].reader,issue(ports[2].reader));

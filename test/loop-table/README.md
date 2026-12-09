@@ -149,14 +149,14 @@ Gaps by card: L2 0, L3 24, L4 0, new 33.
 **`select-many`** Shift-click a second mark
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: select by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: select by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: sizes, products, grid; row counts read: sizes 4, products 4, grid 4
+- reaches the agent: yes. acts page: select by user; recent acts: select by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: sizes, products, grid; row counts read: sizes 4, products 4, grid 4
 - the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`exclude`** Flip a selection to "all but these"
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: select by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: select by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, time, paths moved; linked charts named: sizes, products, grid; row counts read: sizes 3, products 3, grid 3
+- reaches the agent: yes. acts page: select by user; recent acts: select by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, time, paths moved; linked charts named: sizes, products, grid; row counts read: sizes 3, products 3, grid 3
 - the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
@@ -170,14 +170,14 @@ Gaps by card: L2 0, L3 24, L4 0, new 33.
 **`select-cell`** Click a heat-map cell
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: select by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: select by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: sizes, regions, products; row counts read: sizes 2, regions 2, products 2
+- reaches the agent: yes. acts page: select by user; recent acts: select by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: sizes, regions, products; row counts read: sizes 2, regions 2, products 2
 - the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`select-neighbourhood`** Pick a node and its neighbours in a node-link chart
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: select by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: select by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, time, paths moved
+- reaches the agent: yes. acts page: select by user; recent acts: select by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, time, paths moved
 - the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
 - shows on screen: **no**, gap new. no part the gesture changed says: cold (changed: selection chips, commit log, time bar, branch map)
 
@@ -317,91 +317,91 @@ Gaps by card: L2 0, L3 24, L4 0, new 33.
 **`reencode-after-many`** Put another column on an axis, after an earlier multi-select
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: reencode by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: reencode by user; selection changes: unavailable before the gesture (unsupported-value); since: views, encodings, effectiveEncodings, time, paths moved
+- reaches the agent: yes. acts page: reencode by user; recent acts: reencode by user; selection changes: unavailable before the gesture (unsupported-value); since: views, encodings, effectiveEncodings, time, paths moved
 - the agent can do it: yes. 1 call (viz.dispatch reencode) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 4 parts change: chart sizes, commit log, time bar, branch map; chart sizes, commit log say what was done
 
 **`reencode-several`** Rebind several axes in one act
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: reencode by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: reencode by user; selection changes: none; since: views, encodings, effectiveEncodings, time, paths moved
+- reaches the agent: yes. acts page: reencode by user; recent acts: reencode by user; selection changes: none; since: views, encodings, effectiveEncodings, time, paths moved
 - the agent can do it: yes. 1 call (viz.dispatch reencode) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 4 parts change: chart sizes, commit log, time bar, branch map; chart sizes, commit log say what was done
 
 **`link-edit`** Change what one chart's selection does to another
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: link by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: link by user; selection changes: none; since: links, time, paths moved
+- reaches the agent: yes. acts page: link by user; recent acts: link by user; selection changes: none; since: links, time, paths moved
 - the agent can do it: yes. 1 call (viz.dispatch link) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 6 parts change: commit log, time bar, branch map, link matrix, editor of regions, editor of products; link matrix, commit log say what was done
 
 **`describe`** Write a chart's words
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: views, time, paths moved
+- reaches the agent: yes. acts page: describe by user; recent acts: describe by user; selection changes: none; since: views, time, paths moved
 - the agent can do it: yes. 1 call (viz.dispatch describe) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, editor of sizes; editor of sizes, commit log say what was done
 
 **`propose-words`** Propose words for a chart, for someone to accept
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: views, time, paths moved
+- reaches the agent: yes. acts page: describe by user; recent acts: describe by user; selection changes: none; since: views, time, paths moved
 - the agent can do it: yes. 1 call (viz.dispatch describe) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, editor of sizes; editor of sizes, commit log say what was done
 
 **`accept-proposal`** Accept proposed words
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: views, time, paths moved
+- reaches the agent: yes. acts page: describe by user; recent acts: describe by user; selection changes: none; since: views, time, paths moved
 - the agent can do it: **no**, gap new. the call viz.dispatch describe is refused: viz.dispatch does not take the argument "accept". It takes only: verb, viewId, field, value, seed, walk, va...
 - shows on screen: **no**, gap new. the tool call is refused, so there is nothing to show
 
 **`decline-proposal`** Decline proposed words, with a reason
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: views, time, paths moved
+- reaches the agent: yes. acts page: describe by user; recent acts: describe by user; selection changes: none; since: views, time, paths moved
 - the agent can do it: **no**, gap new. the call viz.dispatch describe is refused: viz.dispatch does not take the argument "decline". It takes only: verb, viewId, field, value, seed, walk, v...
 - shows on screen: **no**, gap new. the tool call is refused, so there is nothing to show
 
 **`note`** Write a note on the dashboard
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: none; since: notes, time, paths moved
+- reaches the agent: yes. acts page: describe by user; recent acts: describe by user; selection changes: none; since: notes, time, paths moved
 - the agent can do it: yes. 1 call (viz.dispatch describe) ends in the person's state; every entry it added names agent; it also leaves basis (what an agent's words rest on, which the library demands of an agent only): notes.prose.record is {"text":"Coffee sells in bigger orders.","author":"who"} for the person and {"text":"Coffee sells in bigger orders.","author":"who","basis":{"columns":["units"]}} for the agent (the same at commits.value)
 - shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, note n1; note n1 says what was done
 
 **`phrase-seek`** Click a cited phrase in a note
 
 - recorded: **no**, gap L3. path event switch, no who, no reason; the reason an agent's call gives is not kept; opt-in journal: seek by user, the only record that names who acted: a host opens it with openOrderedHistory
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: seek by user; selection changes: unavailable before the gesture (unsupported-value); since: views, notes, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them); row counts read: products 3, grid 3
+- reaches the agent: yes. acts page: seek by user; recent acts: seek by user; selection changes: unavailable before the gesture (unsupported-value); since: views, notes, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid (sizes: the row is gone, and the row held before lists them); row counts read: products 3, grid 3
 - the agent can do it: yes. 1 call (viz.fork) ends in the person's state; no entry it added names who acted, as none of the person's does
 - shows on screen: yes. the same 8 parts change: chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map, path pill; time bar, path pill say what was done
 
 **`point-phrase`** Point at a cited phrase in a note
 
 - recorded: not applicable: pointing at a cited phrase is never an act on a screen shared with an agent: it tells the host (`ProseTextProps.onPoint`) and moves nothing (`ui/src/panels/PhraseLink.tsx`). Measured: nothing in the log, the stores or the path events; opt-in journal: nothing
-- reaches the agent: not applicable: pointing at a cited phrase is never an act on a screen shared with an agent: it tells the host (`ProseTextProps.onPoint`) and moves nothing (`ui/src/panels/PhraseLink.tsx`). Measured: acts page: unavailable (unsupported-value); recent acts: no new act; selection changes: unavailable before the gesture (unsupported-value); since: nothing moved; not told: point
+- reaches the agent: not applicable: pointing at a cited phrase is never an act on a screen shared with an agent: it tells the host (`ProseTextProps.onPoint`) and moves nothing (`ui/src/panels/PhraseLink.tsx`). Measured: acts page: no new act; recent acts: no new act; selection changes: unavailable before the gesture (unsupported-value); since: nothing moved; not told: point
 - the agent can do it: not applicable: pointing at a cited phrase is never an act on a screen shared with an agent: it tells the host (`ProseTextProps.onPoint`) and moves nothing (`ui/src/panels/PhraseLink.tsx`). Measured: no sequence of the port's tools reaches it: pointing is not an act a tool can make
 - shows on screen: not applicable: pointing at a cited phrase is never an act on a screen shared with an agent: it tells the host (`ProseTextProps.onPoint`) and moves nothing (`ui/src/panels/PhraseLink.tsx`). Measured: no tool call to show; a pointer and the focus on a cited phrase: the host is told 2 times, and nothing seeks
 
 **`link-words`** Link words of a note to a commit, typing [words](#s1)
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: unavailable before the gesture (unsupported-value); since: notes, time, paths moved
+- reaches the agent: yes. acts page: describe by user; recent acts: describe by user; selection changes: unavailable before the gesture (unsupported-value); since: notes, time, paths moved
 - the agent can do it: yes. 1 call (viz.dispatch describe) ends in the person's state; every entry it added names agent; it also leaves basis (what an agent's words rest on, which the library demands of an agent only): notes.prose.record is {"text":"3 orders came from the South.","author":"who","refs":[{"span":[0,8],"commit":"s1","label":"region — the South"}]} for the person and {"text":"3 orders came from the South.","author":"who","basis":{},"refs":[{"span":[0,8],"commit":"s1","label":"region — the South"}]} for the agent (the same at commits.value)
 - shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, note n1; note n1 says what was done
 
 **`check-number`** Ask the record to check a number a linked phrase states
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: unavailable before the gesture (unsupported-value); since: notes, time, paths moved
+- reaches the agent: yes. acts page: describe by user; recent acts: describe by user; selection changes: unavailable before the gesture (unsupported-value); since: notes, time, paths moved
 - the agent can do it: yes. 1 call (viz.dispatch describe) ends in the person's state; every entry it added names agent; it also leaves basis (what an agent's words rest on, which the library demands of an agent only): notes.prose.record is {"text":"3 orders came from the South.","author":"who","refs":[{"span":[0,8],"commit":"s1","claim":{"measure":"rows","value":3}}]} for the person and {"text":"3 orders came from the South.","author":"who","basis":{},"refs":[{"span":[0,8],"commit":"s1","claim":{"measure":"rows","value":3}}]} for the agent (the same at commits.value)
 - shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, note n1; note n1 says what was done
 
 **`uncheck-number`** Take that check off
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: describe by user; selection changes: unavailable before the gesture (unsupported-value); since: notes, time, paths moved
+- reaches the agent: yes. acts page: describe by user; recent acts: describe by user; selection changes: unavailable before the gesture (unsupported-value); since: notes, time, paths moved
 - the agent can do it: yes. 1 call (viz.dispatch describe) ends in the person's state; every entry it added names agent; it also leaves basis (what an agent's words rest on, which the library demands of an agent only): notes.prose.record is {"text":"3 orders came from the South.","author":"who","refs":[{"span":[0,8],"commit":"s1"}]} for the person and {"text":"3 orders came from the South.","author":"who","basis":{},"refs":[{"span":[0,8],"commit":"s1"}]} for the agent (the same at commits.value)
 - shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, note n1; note n1, commit log say what was done
 
@@ -415,28 +415,28 @@ Gaps by card: L2 0, L3 24, L4 0, new 33.
 **`analyze`** Run a declared analysis
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: analyze by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: analyze by user; selection changes: none; since: views, columns, time, paths moved
+- reaches the agent: yes. acts page: analyze by user; recent acts: analyze by user; selection changes: none; since: views, columns, time, paths moved
 - the agent can do it: yes. 1 call (viz.declare_analysis) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 6 parts change: commit log, time bar, branch map, editor of sizes, editor of regions, editor of grid; editor of sizes says what was done
 
 **`add-column`** Add a computed column
 
 - recorded: yes. 1 commit by user, with the reason; gap needs-backend-data; opt-in journal: analyze by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: analyze by user; selection changes: none; since: analyses, gaps, time, paths moved
+- reaches the agent: yes. acts page: analyze by user; recent acts: analyze by user; selection changes: none; since: analyses, gaps, time, paths moved
 - the agent can do it: **no**, gap new. the call viz.dispatch analyze is refused: viz.dispatch does not take the argument "def". It takes only: verb, viewId, field, value, seed, walk, value...
 - shows on screen: **no**, gap new. the tool call is refused, so there is nothing to show
 
 **`add-aggregate`** Add a grouped summary table
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: analyze by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: analyze by user; selection changes: none; since: tables, relations, analyses, columns, time, paths moved
+- reaches the agent: yes. acts page: analyze by user; recent acts: analyze by user; selection changes: none; since: tables, relations, analyses, columns, time, paths moved
 - the agent can do it: **no**, gap new. the call viz.dispatch analyze is refused: viz.dispatch does not take the argument "def". It takes only: verb, viewId, field, value, seed, walk, value...
 - shows on screen: **no**, gap new. the tool call is refused, so there is nothing to show
 
 **`propose-chart`** Propose a new chart
 
 - recorded: yes. 2 commits by user, no reason; opt-in journal: commit by user
-- reaches the agent: yes. acts page: unavailable (unsupported-value); recent acts: commit+commit by user; selection changes: none; since: fdr, time, paths, charts moved
+- reaches the agent: yes. acts page: commit+commit by user; recent acts: commit+commit by user; selection changes: none; since: fdr, time, paths, charts moved
 - the agent can do it: yes. 1 call (viz.propose_chart) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, ledger; ledger says what was done
 

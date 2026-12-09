@@ -6,6 +6,7 @@ import { serializeLog, deserializeLog } from '../../log/index.js';
 import { recordById } from '../../log/log.js';
 import { COMMIT_VERBS, verbOf } from '../../branches/features.js';
 import { isClearedSelection } from '../../branches/fold.js';
+import { isPairKind } from '../../data/index.js';
 import type { InteractionSession } from '../session.js';
 import { attach, complete, completeNative, hydrateNavigation, bookmarkCounter, type NativeNavigation } from './recording.js';
 import { restoreNavigation } from './navigation.js';
@@ -46,8 +47,11 @@ function projectAct(log: InteractionSession['log'], row: Entry | undefined) {
     ? CLEARED_KIND : verb ?? UNCLASSIFIED_COMMIT_KIND;
   // Keep the existing host-facing row type open to string discriminators.
   const kind: string = projectedKind;
+  // A two-column kind (a cell, a neighbourhood) carries its pair: its `field` is only the joint label, and a
+  // cell's two sides cannot be read without the two columns they are on. Every other commit keeps its shape.
   return { id:r.id, at:r.id, kind,
-    viewId:r.viewId, field:r.field, value:r.value, by:r.cause.requestedBy, computedBy:r.cause.computedBy };
+    viewId:r.viewId, field:r.field, value:r.value, ...(isPairKind(r.kind) && r.fields !== undefined ? { fields: r.fields } : {}),
+    by:r.cause.requestedBy, computedBy:r.cause.computedBy };
 }
 
 function open(session: InteractionSession, identity: StreamIdentity, rows: Entry[], lineage: string, nativeUndo: boolean, origins?: OriginRecorder,

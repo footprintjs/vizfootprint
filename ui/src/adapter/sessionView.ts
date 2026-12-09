@@ -20,7 +20,7 @@
 
 import type { Actor } from 'vizfootprint/cause';
 import type { CommitRecord } from 'vizfootprint/log';
-import { familyOf, ANALYSIS_VIEW_PREFIX } from 'vizfootprint/branches';
+import { familyOf } from 'vizfootprint/branches';
 import { PROPOSAL_LANE } from 'vizfootprint/prose';
 import type {
   Overview,
@@ -41,6 +41,7 @@ import type {
   ApplySavedOptions,
   ApplySavedResult,
 } from 'vizfootprint/session';
+import { analysisLaneWords } from 'vizfootprint/session';
 import type { ChannelResolution, NoteDecl, OpName, SavedSelection } from 'vizfootprint/def';
 // the op-vocabulary version a declaration is written against — read from the
 // library and never restated, so a build that moved on refuses this act by name;
@@ -374,11 +375,6 @@ interface RawCommit {
   conflicts?: readonly string[];
 }
 
-/** `analysis`/`test`, named by the analysis the viewId carries — bare when the viewId is not one of ours (a foreign log). */
-function analysisLane(lane: string, viewId: string): string {
-  return viewId.startsWith(ANALYSIS_VIEW_PREFIX) ? `${lane} ${viewId.slice(ANALYSIS_VIEW_PREFIX.length)}` : lane;
-}
-
 /** A short, safe label for a chip/dot — never a raw value dump. */
 function commitLabel(field: string, viewId: string): string {
   if (viewId.startsWith('prose:')) {
@@ -396,8 +392,9 @@ function commitLabel(field: string, viewId: string): string {
   // So the label names WHICH analysis, from the id the viewId already carries,
   // and the row reads the act. The words of the act itself are the cause's own
   // intent ("add column rate = cases / 1000"), which the row shows beside this.
-  if (field === '__analysis__') return analysisLane('analysis', viewId);
-  if (field === 'pValue') return analysisLane('test', viewId);
+  // `analysis`/`test`, named by the analysis the viewId carries: the library's one spelling, which the chip's words read too
+  const lane = analysisLaneWords(field, viewId);
+  if (lane !== undefined) return lane;
   if (field === '__annotation__') return 'note';
   if (viewId.startsWith('annotation:')) return `note on ${field}`;
   if (field === '__bookmark__') return 'bookmark'; // a legacy `bookmark:` commit from an older log

@@ -132,6 +132,11 @@ export { openOrderedHistory, restoreOrderedHistory, ORDERED_ACT_KINDS } from './
 export type { OrderedHistory, OrderedActKind, Checkpoint, OrderedHistoryOptions, OrderedHistoryOpenOptions, OrderedHistoryRestoreOptions } from './orderedHistory/journal.js';
 export type { EarlierReaderRecords, EarlierReaderRecordsStatement } from './orderedHistory/readerRecords.js';
 export { openHistoryReader, openValueOmissionReader } from './orderedHistory/reader.js';
+// One act of the ordered history in one plain sentence, and the words of one commit that its chip and that sentence share.
+export { actSentence, actWords, whoWords, OMISSION_REASONS } from './orderedHistory/sentence/actSentence.js';
+export type { ActToSay, OmissionReason } from './orderedHistory/sentence/actSentence.js';
+export { commitWords, commitValueWords, isSelfDescribingKind, analysisLaneWords } from './orderedHistory/sentence/commitWords.js';
+export type { CommitWordsInput, Text } from './orderedHistory/sentence/commitWords.js';
 export type { HistoryGrant, ReaderState, ReaderStore, ReaderTransaction } from './orderedHistory/reader.js';
 export type { NativeLinkConsumer, NativeMatchConsumer, NativeUndoConsumer, ValueOmissionConsumer } from './orderedHistory/receivers.js';
 

@@ -82,7 +82,7 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     person: async (w) => void (await w.store.clear('regions' as never)),
     givesReason: true,
     tells: ['"regions"'],
-    drawn: { '"regions"': 'region = ∅' },
+    drawn: { '"regions"': 'region (cleared)' },
     shows: { 'selection chips': [], 'commit log': ['"regions"'] },
     agent: (w, why) => dispatch(w, { verb: 'select', viewId: 'regions', field: 'region', value: null, intent: why }),
   },
@@ -91,7 +91,7 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     person: async (w) => void (await w.store.clearAll()),
     givesReason: true,
     tells: ['"regions"', '"sizes"'],
-    drawn: { '"regions"': 'region = ∅', '"sizes"': 'units = (cleared)' },
+    drawn: { '"regions"': 'region (cleared)', '"sizes"': 'units (cleared)' },
     shows: { 'selection chips': [], 'commit log': ['"regions"', '"sizes"'] },
     agent: async (w, why) => {
       await dispatch(w, { verb: 'select', viewId: 'regions', field: 'region', value: null, intent: why });

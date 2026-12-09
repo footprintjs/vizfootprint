@@ -84,7 +84,9 @@ async function readJoined(app) {
   expect(records[1].value).toBeTypeOf('object');
   expect((await reopened.rows('cases')).rowIds).toEqual(['case-a','case-b']);
   expect((await reopened.rows('answers')).rowIds).toEqual(['answer-a','answer-b']);
-  expect(JSON.parse(await reopened.page(await offer(reopened)))).toEqual({status:'unavailable',reason:'unsupported-value'});
+  // The analysis act's value is not one this reader carries: it is delivered in place, named as omitted, and the brush follows.
+  const page = JSON.parse(await reopened.page(await offer(reopened)));
+  expect(page.acts.map(act => [act.id, act.kind, act.omitted])).toEqual([['s2','analyze',{value:'unsupported-value'}], ['s3','filter',undefined]]);
   expect(app.position().position).toBe(3);
 }
 

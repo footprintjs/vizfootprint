@@ -13,6 +13,7 @@ import type { Consumer, ServingConsumer, ValueOmissionConsumer } from './receive
 import { HISTORY_READER_FORMATS, OMISSION_READER_FORMATS, receiverRefusal, refuse, storeRefusal } from './versionRefusal.js';
 import { viewRefusal } from './readerRecords.js';
 import type { ReceiverFormat } from '../formatNames.js';
+import type { OmissionReason } from './sentence/actSentence.js';
 import type { Acceptance, Disclosure, OrdinaryApplication, OrdinarySpan, Page, Position, ReaderState, ReaderStore, ReversalSpan, Window } from './readerStore.js';
 
 export type { OrdinaryApplication, ReaderState, ReaderStore, ReaderTransaction } from './readerStore.js';
@@ -41,27 +42,138 @@ const inspectLimit = 256;
 const readyBody = (id: string, acts: readonly object[], done: boolean, omittedOwn: number) =>
   JSON.stringify({status:'ready', delivery:id, boundary:done ? 'done' : 'open', acts, ...(omittedOwn ? {omittedOwn} : {})}, null, 1);
 
+type Issue = OmissionReason;
+type Carried = { readonly value: unknown } | { readonly issue: Issue };
+
+const finiteScalar = (value: unknown): boolean =>
+  value === null || typeof value === 'boolean' || typeof value === 'string' ||
+  (typeof value === 'number' && Number.isFinite(value) && !Object.is(value, -0));
+
 // Check flat values before encoding them, so a large input cannot create an unbounded wire draft.
-function flatValueIssue(value: unknown): string | undefined {
-  if (typeof value === 'string' && value.length > byteLimit) return tooLarge;
+function flatValueIssue(value: unknown): Issue | undefined {
+  if (typeof value === 'string' && value.length > byteLimit) return 'too-large';
   if (value === null || value === undefined) return;
-  if (typeof value === 'number' && (!Number.isFinite(value) || Object.is(value, -0))) return unsupported;
+  if (typeof value === 'number' && (!Number.isFinite(value) || Object.is(value, -0))) return 'unsupported-value';
   if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string') return;
-  if (!Array.isArray(value)) return unsupported;
-  if (value.length > byteLimit) return tooLarge;
+  if (!Array.isArray(value)) return 'unsupported-value';
+  if (value.length > byteLimit) return 'too-large';
   let units = value.length;
   for (let index = 0; index < value.length; index++) {
-    if (!Object.hasOwn(value, index)) return unsupported;
+    if (!Object.hasOwn(value, index)) return 'unsupported-value';
     const item: unknown = value[index];
     if (typeof item === 'string') units += item.length;
     else if (typeof item === 'number') {
-      if (!Number.isFinite(item) || Object.is(item, -0)) return unsupported;
-    } else if (item !== null && typeof item !== 'boolean') return unsupported;
-    if (units > byteLimit) return tooLarge;
+      if (!Number.isFinite(item) || Object.is(item, -0)) return 'unsupported-value';
+    } else if (item !== null && typeof item !== 'boolean') return 'unsupported-value';
+    if (units > byteLimit) return 'too-large';
   }
 }
 
-/** Project structured values only for the corresponding native delivery format. */
+const flat = (value: unknown): Carried => {
+  const issue = flatValueIssue(value);
+  return issue ? { issue } : { value };
+};
+
+/** An own data property, read once; a getter is never run. */
+const own = (value: object, key: string): PropertyDescriptor | undefined => Object.getOwnPropertyDescriptor(value, key);
+
+/**
+ * A CELL'S VALUE as what it is: two sides, each a point (one scalar) or an
+ * interval (`[lo, hi]`, either bound a scalar or `null` for half-open). Built
+ * fresh, so nothing else on the recorded arrays rides along.
+ */
+function cellValue(value: unknown): Carried {
+  if (!Array.isArray(value) || value.length !== 2 || !Object.hasOwn(value, 0) || !Object.hasOwn(value, 1)) return { issue: 'unsupported-value' };
+  let units = 0;
+  const sides: unknown[] = [];
+  for (const side of [value[0], value[1]] as unknown[]) {
+    const items = Array.isArray(side) ? side : [side];
+    if (Array.isArray(side) && (side.length !== 2 || !Object.hasOwn(side, 0) || !Object.hasOwn(side, 1))) return { issue: 'unsupported-value' };
+    for (const item of items) {
+      if (!finiteScalar(item)) return { issue: 'unsupported-value' };
+      if (typeof item === 'string') units += item.length;
+    }
+    if (units > byteLimit) return { issue: 'too-large' };
+    sides.push(Array.isArray(side) ? [side[0], side[1]] : side);
+  }
+  return { value: sides };
+}
+
+/**
+ * A NEIGHBOURHOOD'S VALUE as what it is: the walk's question (`seed`,
+ * `derivation`, `hops`, and `to` on a path) with its answer (`ids`). Read field
+ * by field from own data properties and built fresh, as a match body is.
+ */
+function neighbourhoodValue(value: object): Carried {
+  const seed = own(value, 'seed'), derivation = own(value, 'derivation'), hops = own(value, 'hops'), to = own(value, 'to'), ids = own(value, 'ids');
+  if (!seed || !finiteScalar(seed.value) || typeof derivation?.value !== 'string' || derivation.value.length > 64 ||
+      !hops || !(hops.value === null || (Number.isSafeInteger(hops.value) && hops.value >= 0)) ||
+      (to && !finiteScalar(to.value)) || !Array.isArray(ids?.value)) return { issue: 'unsupported-value' };
+  const issue = flatValueIssue(ids.value) ?? (typeof seed.value === 'string' && seed.value.length > byteLimit ? 'too-large' : undefined);
+  if (issue) return { issue };
+  return { value: { seed: seed.value, derivation: derivation.value, hops: hops.value, ...(to && { to: to.value }), ids: [...ids.value as unknown[]] } };
+}
+
+/** The native record behind a commit act, when the journal row at `position` is that commit. */
+function recordAt(history: OrderedHistory, position: number, act: Act) {
+  const row = nativeEntries.get(history)?.[position];
+  return row?.kind === 'commit' && row.id === act.id ? recordById(history.session.log, row.id) : undefined;
+}
+
+/** A recorded value, carried as what it is or named as an issue. A match body rides only to a receiver that decodes it. */
+function carryValue(history: OrderedHistory, position: number, act: Act, value: unknown, matchEnabled: boolean): Carried {
+  if (value === null || typeof value !== 'object') return flat(value);
+  // The record is looked up only for a value whose shape it decides: a two-column kind's, or a match a receiver decodes.
+  if ('fields' in act) {
+    const record = recordAt(history, position, act);
+    if (record?.value !== value) return Array.isArray(value) ? flat(value) : { issue: 'unsupported-value' };
+    if (record.kind === 'cell') return cellValue(value);
+    return record.kind === 'neighbourhood' && !Array.isArray(value) ? neighbourhoodValue(value) : flat(value);
+  }
+  if (Array.isArray(value)) return flat(value);
+  if (!matchEnabled || act.kind !== 'select') return { issue: 'unsupported-value' };
+  const record = recordAt(history, position, act);
+  if (record?.kind !== 'match' || record.value !== value) return { issue: 'unsupported-value' };
+  const items: unknown = own(value, 'values')?.value;
+  if (!Array.isArray(items)) return { issue: 'unsupported-value' };
+  const issue = flatValueIssue(items);
+  if (issue) return { issue };
+  const polarity = own(value, 'exclude');
+  if (polarity && typeof polarity.value !== 'boolean') return { issue: 'unsupported-value' };
+  // Build the typed wire body explicitly. Never serialize extra properties of the input object.
+  return { value: { values: [...items], ...(polarity && { exclude: polarity.value }) } };
+}
+
+/** The fields every delivered act keeps however large it is: where it was, what kind, and who. */
+const IDENTITY = new Set(['id', 'at', 'kind', 'by', 'computedBy']);
+const bytesOf = (value: unknown): number => encoder.encode(JSON.stringify(value) ?? '').length;
+
+/**
+ * An act that cannot fit a page on its own, made to fit: its largest parts are
+ * left out one by one, each named in `omitted` as too large, until it fits. Its
+ * identity is never left out; when that alone does not fit, there is no act to
+ * deliver (`undefined`).
+ */
+function fitAlone(act: Record<string, unknown>, fits: (act: object) => boolean): Record<string, unknown> | undefined {
+  const omitted: Record<string, Issue> = { ...(act.omitted as Record<string, Issue> | undefined) };
+  const kept: Record<string, unknown> = { ...act };
+  delete kept.omitted;
+  const parts = Object.keys(kept).filter((key) => !IDENTITY.has(key)).sort((a, b) => bytesOf(kept[b]) - bytesOf(kept[a]));
+  for (const key of parts) {
+    delete kept[key];
+    omitted[key] ??= 'too-large';
+    const next = { ...kept, omitted: { ...omitted } };
+    if (fits(next)) return next;
+  }
+  return undefined;
+}
+
+/**
+ * Project an act for delivery. A field the reader cannot carry — too large, or a
+ * kind of value this receiver does not decode — is left out and NAMED in
+ * `omitted` (`{ value: 'too-large' }`), so the act is still delivered and the
+ * reader goes on. Only a native link that cannot be proved is refused.
+ */
 function projectAct(history: OrderedHistory, position: number, act: Act, matchEnabled: boolean, linkEnabled: boolean): Act | string {
   if (linkEnabled && linkNeedsProof(act)) {
     const link = projectNativeLink(history, position, act, byteLimit);
@@ -70,28 +182,16 @@ function projectAct(history: OrderedHistory, position: number, act: Act, matchEn
     // The native projection supplies fixed commit metadata and has already bounded the edge ID.
     return { ...act, value: link };
   }
-  let projected = act;
+  const projected: Record<string, unknown> = {};
+  const omitted: Record<string, Issue> = {};
   for (const [key, value] of Object.entries(act)) {
-    if (key === 'value' && value !== null && typeof value === 'object' && !Array.isArray(value)) {
-      if (!matchEnabled || act.kind !== 'select') return unsupported;
-      const row = nativeEntries.get(history)?.[position];
-      if (row?.kind !== 'commit' || row.id !== act.id) return unsupported;
-      const record = recordById(history.session.log, row.id);
-      if (record?.kind !== 'match' || record.value !== value) return unsupported;
-      const items: unknown = Object.getOwnPropertyDescriptor(value, 'values')?.value;
-      if (!Array.isArray(items)) return unsupported;
-      const issue = flatValueIssue(items);
-      if (issue) return issue;
-      const polarity = Object.getOwnPropertyDescriptor(value, 'exclude');
-      if (polarity && typeof polarity.value !== 'boolean') return unsupported;
-      // Build the typed wire body explicitly. Never serialize extra properties of the input object.
-      projected = { ...act, value: { values: [...items], ...(polarity && { exclude: polarity.value }) } };
-    } else {
-      const issue = flatValueIssue(value);
-      if (issue) return issue;
-    }
+    const carried = key === 'value' ? carryValue(history, position, act, value, matchEnabled) : flat(value);
+    // An act that cannot say where it was, what kind or who is not one to deliver: refused as before.
+    if ('issue' in carried && IDENTITY.has(key)) return carried.issue === 'too-large' ? tooLarge : unsupported;
+    if ('issue' in carried) omitted[key] = carried.issue;
+    else projected[key] = carried.value;
   }
-  return projected;
+  return (Object.keys(omitted).length ? { ...projected, omitted } : projected) as Act;
 }
 
 export type OrdinaryReaderCut = Readonly<Position & { key: string; reader: string; revision: string; proofIdentity: string }>;
@@ -427,10 +527,18 @@ function openReader(accepts: readonly ReceiverFormat[], history: OrderedHistory,
             acts.push(projected);
           }
           const nextOmitted = omittedOwn + Number(own);
-          const draft = readyBody(id, acts, through + 1 === w.cut, nextOmitted);
+          let draft = readyBody(id, acts, through + 1 === w.cut, nextOmitted);
           if (encoder.encode(draft).length > byteLimit) {
-            if (through === state.position) return authorized() ? tooLarge : unavailable;
-            break;
+            if (through !== state.position) break;
+            // Alone and still too large: deliver where it was, what kind and who, and name the rest as omitted.
+            // Alone and still too large: leave out its largest parts, named, until it fits. A native link keeps
+            // its own refusal: its value is the proof the receiver decodes.
+            const done = through + 1 === w.cut;
+            const fitted = own || (linkEnabled && linkNeedsProof(act)) ? undefined : fitAlone(acts[0] as Record<string, unknown>,
+              (row) => encoder.encode(readyBody(id, [row], done, nextOmitted)).length <= byteLimit);
+            if (!fitted) return authorized() ? tooLarge : unavailable;
+            acts[0] = fitted;
+            draft = readyBody(id, acts, done, nextOmitted);
           }
           through++;
           omittedOwn = nextOmitted;
