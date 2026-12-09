@@ -1,5 +1,5 @@
 /** Names accepted by each built-in UI renderer factory. The UI contract test checks every key and its requiredness. */
-const scatter = { brushAxis: 'optional', idField: 'optional', labelField: 'optional', colorOf: 'optional', warningPlacement: 'optional' } as const;
+const scatter = { brushAxis: 'optional', idField: 'optional', labelField: 'optional', colorOf: 'optional', legend: 'optional', legendLimit: 'optional', selectGroups: 'optional', warningPlacement: 'optional' } as const;
 
 export const rendererOptions = {
   line: { colorOf: 'optional', dots: 'optional', legend: 'optional', selectSeries: 'optional', endLabels: 'optional', idField: 'optional', warningPlacement: 'optional' },

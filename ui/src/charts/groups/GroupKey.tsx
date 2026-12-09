@@ -1,4 +1,4 @@
-import { LEGEND_ROW, layoutLegend } from '../lineLegend/layout.js';
+import { LEGEND_ROW, layoutLegend } from '../legend/layout.js';
 import { groupDash, groupInk, type GroupRead } from './groups.js';
 
 /** How a key shows a group: a filled square (a bar), or a short stroke in the group's dash (an outline). */

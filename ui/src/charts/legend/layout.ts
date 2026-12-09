@@ -23,3 +23,10 @@ export function layoutLegend(names: readonly string[], maxWidth: number, swatch 
   }
   return { items, height: (row + 1) * LEGEND_ROW + 4 };
 }
+
+/** The pressable box of one laid-out entry, in the chart's SVG units: the hit area the band draws round its swatch and words. One owner, so the drawn box and the box a locate answer gives are the same numbers. */
+export function entryBox(item: { readonly x: number; readonly row: number; readonly width: number }, left: number, top: number): { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number } {
+  const x = left + item.x;
+  const y = top + item.row * LEGEND_ROW;
+  return { left: x - 2, top: y - 2, right: x + item.width + 2, bottom: y + 10 };
+}

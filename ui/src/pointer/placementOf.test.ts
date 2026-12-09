@@ -9,7 +9,9 @@
  * band; `table` names its rows by `id`. `heat` shows the bucketed `price`
  * on x and the band of `category` on y, `grid` a band on each channel (`shop`
  * on x, `region` on y); `map` names its regions by `state` on no channel, and
- * `net` its nodes by `name`. `gone` is not on screen.
+ * `net` its nodes by `name`. `dots` is a scatter showing `price` on x and
+ * `weight` on y, coloured by `team` with a legend a press acts on. `gone` is
+ * not on screen.
  */
 import { describe, expect, it } from 'vitest';
 import type { DispatchAction } from 'vizfootprint/session';
@@ -29,6 +31,7 @@ const VIEWS: Readonly<Record<string, ViewOnScreen>> = {
   grid: { locate: locatePort(), element: '#grid', shows: { x: 'shop', y: 'region' }, bands: ['x', 'y'] },
   map: { locate: locatePort(), element: '#map', shows: {}, categoryField: 'state' },
   net: { locate: locatePort(), element: '#net', shows: {}, rowField: 'name' },
+  dots: { locate: locatePort(), element: '#dots', shows: { x: 'price', y: 'weight' }, colorField: 'team' },
 };
 const views = (id: string): ViewOnScreen | undefined => VIEWS[id];
 
@@ -82,6 +85,14 @@ const CASES: readonly (readonly [string, RecordedAct, PlacementAnswer])[] = [
   // a region and a node: pressed, by the field the chart names its marks by
   ['a pick of a region, by the field the map names them by', act({ verb: 'select', viewId: 'map', field: 'state', value: 'Ohio' }), onChart('map', { kind: 'mark', mark: { by: 'category', category: 'Ohio', field: 'state' } }, 'press')],
   ['a region named by a number: the name the map draws it under', act({ verb: 'select', viewId: 'map', field: 'state', values: [39] }), onChart('map', { kind: 'mark', mark: { by: 'category', category: '39', field: 'state' } }, 'press')],
+  // a group of a scatter's colour: pressed on its legend entry, by the name the legend gives it, with its field
+  ['a pick of a colour group: its legend entry', act({ verb: 'select', viewId: 'dots', field: 'team', value: 'East' }), onChart('dots', { kind: 'mark', mark: { by: 'category', category: 'East', field: 'team' } }, 'press')],
+  ['a colour group named by a number: the name the legend gives it', act({ verb: 'select', viewId: 'dots', field: 'team', value: 7 }), onChart('dots', { kind: 'mark', mark: { by: 'category', category: '7', field: 'team' } }, 'press')],
+  ['true as a colour group', act({ verb: 'select', viewId: 'dots', field: 'team', value: true }), onChart('dots', { kind: 'mark', mark: { by: 'category', category: 'true', field: 'team' } }, 'press')],
+  ['one colour group in a match', act({ verb: 'select', viewId: 'dots', field: 'team', values: ['West'] }), onChart('dots', { kind: 'mark', mark: { by: 'category', category: 'West', field: 'team' } }, 'press')],
+  ['several colour groups', act({ verb: 'select', viewId: 'dots', field: 'team', values: ['West', 'East'] }), none('many-values', 'the pick names 2 values, so it has no one place to press')],
+  ['a number on the same scatter\'s x is still a value on its axis', act({ verb: 'select', viewId: 'dots', field: 'price', value: 12 }), onChart('dots', { kind: 'value', channel: 'x', value: 12, field: 'price' }, 'press')],
+  ['a colour group cleared', act({ verb: 'select', viewId: 'dots', field: 'team', value: null }), chip('dots')],
   ['a pick of a node, by its key', act({ verb: 'select', viewId: 'net', field: 'name', value: 'n1' }), onChart('net', { kind: 'mark', mark: { by: 'row', id: 'n1' } }, 'press')],
   // a cell: a value on either side is the drawn cell a press acts on; two closed ranges are the box a drag draws
   ['a heatmap cell as the chart records it: its bucket, the top edge left out, by its row', act({ verb: 'select', viewId: 'heat', fields: ['price', 'category'], values: [[0, { exclusive: 50 }], 'Formal'] }), onChart('heat', cell([0, 50], 'Formal', 'price', 'category'), 'press')],

@@ -33,7 +33,7 @@ A mounted frame collects every chart notice (outside-axis, pointer-crowding, log
 
 Use `dots="ends"` on a line to mark the ends of each continuous run. See [line markers](lineDots/README.md) for gaps, singletons and the stock renderer options.
 
-A [line legend](lineLegend/README.md) can show selected series names or be hidden while every series stays drawn.
+A [line legend](lineLegend/README.md) can show selected series names or be hidden while every series stays drawn. A scatter coloured by a group draws [the legend](legend/README.md) the line draws: each group, its count of points, `n of m` under a selection made elsewhere, cut at a stated bound, and with `selectGroups` a press that selects the group.
 
 A press on a histogram bar lands the bin rule as a range, `[x0, { exclusive: x1 }]`, and `[x0, x1]` on the bar with the highest edges, whatever order the host gave the bins in. So a press selects the rows the bar counts when the host counted them as the library's `equalWidthBins` and d3-array's `bin` do: `[x0, x1)`, the last bin closed. A bar says "click to clear", and is `aria-pressed`, only when its press would clear: when the range in force is the range its press lands. A bar drawn inside a wider range, or inside a closed range recorded before this rule, is outlined but not pressed, and its press selects that bar alone.
 

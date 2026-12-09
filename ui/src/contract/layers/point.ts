@@ -34,5 +34,6 @@ export const pointLayer = reactLayer<LayeredLayerSpec>({
     },
   }),
   describe: (_spec, rows) => countWords(rows.length, 'one point', 'points'),
-  mark: (draw, spec) => pointMark(draw, spec),
+  // in a frame its legend would move its plot top off the frame's, so it draws none in its own box
+  mark: (draw, spec) => pointMark(draw, { ...spec, legend: false }),
 });

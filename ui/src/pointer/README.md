@@ -132,18 +132,20 @@ listener meanwhile).
 
 `placementOf(act, views)` is pure (no DOM): it turns an act of the session's
 own vocabulary into a placement, given the host's lookup from a view id to the
-view on screen (`{ locate, element, shows, bands?, rowField?, categoryField? }`;
+view on screen (`{ locate, element, shows, bands?, rowField?, categoryField?, colorField? }`;
 `shows` names the field on each channel now, `bands` the channels drawn as a
 band of categories, `rowField` the field its rows or nodes are named by, and
 `categoryField` the field its marks are named by when no channel shows it, a
-map's `regionField`). With it a host shows any recorded step, whoever
-made it.
+map's `regionField`, and `colorField` the field it shows as colour with a
+legend a press acts on, a scatter's `color` with `selectGroups`). With it a
+host shows any recorded step, whoever made it.
 
 | act | placement |
 |---|---|
 | `filter` with a closed range | a `drag` along the channel that shows its field now, asked with that `field`; an end that leaves its value out (`{ exclusive: v }`) is dragged to its value, and the act lands as recorded |
 | `select` of one value on the view's row field | a `press` on the row (`{ by: 'row' }`): a table row, a network node |
 | `select` of one value on the view's category field | a `press` on the mark the chart draws it under (`{ by: 'category' }`, with its `field`): a map region |
+| `select` of one value on the view's colour field | a `press` on its legend entry (`{ by: 'category' }`, the value as the legend names it, `slotName`, with its `field`): a scatter's colour group. The chart answers with the entry's box; a group cut into "and N more" is `not-drawn` |
 | `select` of a cell (`fields` + `values`) with a value on either side | a `press` on the cell (`{ by: 'cell' }`), each side on the channel that shows its field now and asked with it (`xField`, `yField`); a range side is its two ends, an end that leaves its value out stands at its value, and a value on a band is asked as the band names it. A heatmap's own cell (a bucket by a row) is one; the chart answers `no-mark` when no one drawn cell holds it |
 | `select` of a cell with a closed range on both sides | a `drag` across the box (`{ kind: 'box' }`, with `xField` and `yField`), corner to corner: a scatter's box brush |
 | `select` of one value of any kind on a channel drawn as a band (`bands`, a bar's `x`) | a `press` on the category the band draws it under, by the band's own rule (`slotName`, the cell as text: `true` under `"true"`, `false` under `"false"`, the number `2` and the text `"2"` both under `"2"`), with its `field`. A `value: null` is the act's word for a clear, so it is the chip's press below; a match of `[null]` is the null cell, drawn under `"null"` |

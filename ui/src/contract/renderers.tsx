@@ -245,16 +245,17 @@ function plainView(state: RenderState, handshake: HostHandshake, adapter: LayerA
 
 export type { ScatterRendererOptions } from './pointMark.js';
 
-/** Interval brush on the configured axis · dims under the non-self clauses · axis re-encode requests. */
+/** Interval brush on the configured axis · dims under the non-self clauses · axis re-encode requests · a legend that counts each colour group, pressed to select one where `selectGroups` asks. */
 export function scatterRenderer(options: ScatterRendererOptions = {}): Renderer {
   return reactRenderer({
     capabilities: {
       canBrush: true,
-      canPointSelect: false,
+      // a legend press selects a group, where the host asked for it (`selectGroups`)
+      canPointSelect: options.selectGroups === true,
       canHighlight: true,
       canReencode: true,
       canPanZoom: false,
-      emissionKinds: pointEmissionKinds(options.brushAxis),
+      emissionKinds: pointEmissionKinds(options.brushAxis, options.selectGroups),
     },
     render(state, handshake) {
       return plainView(state, handshake, pointLayer, (draw) => pointMark(draw, options), options.warningPlacement);

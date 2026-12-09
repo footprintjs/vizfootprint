@@ -36,7 +36,8 @@ export interface RovingFocusOptions {
 /** What one item takes. */
 export interface RovingItemProps {
   readonly tabIndex: 0 | -1;
-  readonly ref: (element: HTMLElement | null) => void;
+  /** The item's element: an HTML element, or an SVG one (a legend entry drawn inside a chart). */
+  readonly ref: (element: HTMLElement | SVGElement | null) => void;
   /** Focus landing on the item by any means (a click, a screen reader) makes it the stop. */
   readonly onFocus: () => void;
   /** Focus leaving the item: it no longer holds focus, so its leaving the list takes nobody's focus. */
@@ -90,7 +91,7 @@ export function rovingTarget(key: string, at: number, n: number, orientation: 'v
 export function useRovingFocus(options: RovingFocusOptions): RovingFocus {
   const { keys, orientation = 'vertical', pageSize = 10 } = options;
   const [remembered, setRemembered] = useState<{ readonly key: string | null; readonly index: number }>({ key: null, index: 0 });
-  const elements = useRef(new Map<string, HTMLElement>());
+  const elements = useRef(new Map<string, HTMLElement | SVGElement>());
   // the item holding focus now: set when focus lands on it, cleared the moment a blur reaches it, so
   // a key still held here and gone from the list is one that left WITH focus. A blur a browser fires
   // while React removes the node never reaches it (React's event system is off during its commit);

@@ -44,6 +44,8 @@ export interface ViewOnScreen {
   readonly rowField?: string;
   /** The field whose values name its marks though no channel shows it (a map's `regionField`). A value picked there is asked as the category the chart draws it under. */
   readonly categoryField?: string;
+  /** The field it shows as colour, with a legend entry a press on which picks one of its values (a scatter's `color` with `selectGroups`). A value picked there is pressed on its entry, asked as the category the legend names it by. */
+  readonly colorField?: string;
 }
 
 /** The host's lookup from a view id to the view on screen; `undefined` = no such view is drawn. */
@@ -94,7 +96,7 @@ function pick(viewId: string, field: string, value: unknown, views: ViewLookup):
   if (view === undefined) return unknownView(viewId);
   const placeable = typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value));
   if (view.rowField === field) return placeable ? onChart(view, { kind: 'mark', mark: { by: 'row', id: String(value) } }, 'press') : notAValue(field);
-  if (view.categoryField === field) return onChart(view, { kind: 'mark', mark: { by: 'category', category: slotName(value), field } }, 'press');
+  if (view.categoryField === field || view.colorField === field) return onChart(view, { kind: 'mark', mark: { by: 'category', category: slotName(value), field } }, 'press');
   const channel = channelOf(view, field);
   if (channel === undefined) return notShown(viewId, field);
   // on a band the value is asked as the band names it, whatever its kind (2 under "2", true under "true", a null cell
