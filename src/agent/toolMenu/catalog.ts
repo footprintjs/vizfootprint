@@ -5,6 +5,7 @@ import { selectionHistoryDescriptor } from '../selectionChanges.js';
 import { WHATS_HERE_DESCRIPTION, DISPATCH_DESCRIPTION, DECLARE_ANALYSIS_DESCRIPTION, WHY_DESCRIPTION, FORK_DESCRIPTION, BOOKMARK_DESCRIPTION, PATHS_DESCRIPTION, COMPARE_DESCRIPTION, PROPOSE_CHART_DESCRIPTION } from './descriptions.js';
 import { DECLARE_ANALYSIS_SCHEMA, WHY_SCHEMA, FORK_SCHEMA, BOOKMARK_SCHEMA, PATHS_SCHEMA, COMPARE_SCHEMA, PROPOSE_CHART_SCHEMA, WHATS_HERE_SCHEMA } from './schemas.js';
 import { DISPATCH_SCHEMA } from './dispatchSchema.js';
+import { withMeaningsDescriptions } from '../declaredActs/descriptions.js';
 
 const baseDescriptors: readonly VizTool[] = [
   { name: 'whats_here', description: WHATS_HERE_DESCRIPTION, inputSchema: WHATS_HERE_SCHEMA },
@@ -26,11 +27,14 @@ export interface VizDescriptorOptions {
   selectionHistory?: boolean;
   /** Include the read-only catalog of built-in charts. */
   chartKinds?: boolean;
+  /** Describe the part `meanings` and the `declared` a port given `meanings` serves. */
+  meanings?: boolean;
 }
 
-function descriptorSet(options: Pick<VizDescriptorOptions, 'selectionHistory' | 'chartKinds'>): readonly VizTool[] {
+function descriptorSet(options: Pick<VizDescriptorOptions, 'selectionHistory' | 'chartKinds' | 'meanings'>): readonly VizTool[] {
   const tools = options.selectionHistory ? historyDescriptors : baseDescriptors;
-  return options.chartKinds ? [...tools, chartKindsDescriptor] : tools;
+  const menu = options.chartKinds ? [...tools, chartKindsDescriptor] : tools;
+  return options.meanings ? withMeaningsDescriptions(menu) : menu;
 }
 
 export function catalog(options: VizDescriptorOptions) {

@@ -1230,6 +1230,25 @@ A host can call `vizToolDescriptors()` from `vizfootprint/agent` before a dashbo
 Use `names: 'api-safe'` on discovery and on `vizAsTools` to serve the same provider-compatible spelling. Names fit the 64-character provider limit or construction throws. The default Viz namespace uses bare tool names in this mode. Custom namespaces preserve punctuation and Unicode identities in the encoding. A host converting a dotted source name can use `vizToolNames({ namespace, style: 'api-safe' })`. Its `encode` method accepts a canonical name such as `viz.whats_here`. Its `decode` method returns the canonical name for a member of that menu and `undefined` for other names. Hosts still enforce their read or write policy at dispatch.
 
 
+### What the app declares each act means
+
+A host can pass the app's meaning table (`readMeanings`, `vizfootprint/meaning`)
+as `vizAsTools(session, { meanings })`; only a table `readMeanings` served is
+taken. The port checks it against the session's own views when it is made and
+throws a `TypeError` naming the differences when it was read against other
+views, or when it declares a meaning for a view whose acts land on its layers.
+`viz.whats_here` then answers a part `meanings`, the last part: one entry per
+(view that can be acted on, kind), `{ viewId, kind, means, phrases?, from:
+'app' }` or `{ viewId, kind, declared: false }`; a selection that lands through
+`viz.dispatch` answers `declared: { means, from: 'app' }` beside its facts; and
+`whats_here` and `dispatch` gain one sentence each in the menu
+(`vizToolDescriptors({ meanings: true })` describes the same menu). A meaning is
+the app's statement of what an act does to the data, never a reason a person
+had. Acts pages and selection-changes pages carry no meaning text: a model joins
+a row to its meaning by the view id and kind, in the part `meanings`. Without
+the option every answer and the menu keep their bytes. See
+[declaredActs](./declaredActs/README.md).
+
 ### Where the parts of `vizAsTools` live
 
 `vizAsTools.ts` is the facade: it builds one port from the files below and
@@ -1275,6 +1294,9 @@ each read by name (`toolCall/ownVerb.ts`).
 | Public result types | `toolCall/results.ts` | `VizDispatchOk`, `VizDispatchRefusal`, `VizDispatchResult`, `VizAnalysisResult`, `VizServedAnalysisResult`, `VizServedDispatchResult`, `VizProposeChartResult` |
 | Prepare, then land | `prepared.ts` | `refusedCall`, `readyCall`, `landPrepared` |
 | What prepare read, held | `heldCopy.ts` | `heldCopy`: a copy of a call's containers, every one new, read once from their own data, a getter kept and run at most once, frozen on request; never throws |
+| The app's meaning table: the checks at registration and the held table | `declaredActs/table.ts` | `ViewMeaning`, `DeclaredMeaningOfAct`, `DeclaredActs`, `declaredActs` |
+| `declared` on a landed selection | `declaredActs/answer.ts` | `withDeclared` |
+| The two menu sentences a table adds | `declaredActs/descriptions.ts` | `WHATS_HERE_MEANINGS_SENTENCE`, `DISPATCH_MEANINGS_SENTENCE`, `withMeaningsDescriptions` |
 | Identity admission, the budgeted `whats_here`, routing | `vizAsTools.ts` | `vizAsTools`, holding `dispatchAct`, `landDispatch`, `preparedDispatch`, `callWhatsHere`, `budgetedWhatsHere`, `prepareNow` and `admittedThen`; the re-exports |
 
 `toolMenu/README.md`, `toolCall/README.md` and `toolArguments/README.md` say

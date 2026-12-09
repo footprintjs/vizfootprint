@@ -10,6 +10,7 @@ import { continuationsPerCut, continuationStore, cutsHeld } from './continuation
 import { pathEventGrant } from './grant.js';
 import { collectPathRows, inlineTail, pageByteLimit, reservedToken, widestReference, type PathReference } from './packing.js';
 import { pathPageCall } from './request.js';
+import type { DeclaredActs } from '../declaredActs/table.js';
 
 /** A cut copies no event: it keeps the journal's own prefix and where its inline tail starts. */
 type Cut = { readonly id: string; readonly prefix: PathEventPrefix; readonly end: number };
@@ -24,7 +25,7 @@ const pageRefusal = (reason = 'PATH_EVENTS_UNAVAILABLE'): Reply => ({ ok: false,
  * refusal is made.
  */
 export function openPathEventPager(session: InteractionSession, current: (() => OverviewReadGrant | undefined) | undefined,
-  limit: number | undefined, actors: boolean, overviewTool: string) {
+  limit: number | undefined, actors: boolean, overviewTool: string, acts?: DeclaredActs) {
   if (!current || limit === undefined || !Number.isSafeInteger(limit) || limit < MIN_OVERVIEW_BYTES ||
       !(pathEventOverview in session)) throw new RangeError('path-event paging requires a budgeted native overview and read grant');
   const owner = session as InteractionSession & PathEventOverviewOwner;
@@ -57,7 +58,7 @@ export function openPathEventPager(session: InteractionSession, current: (() => 
         const projection = await owner[pathEventOverview](actors && grant.actors, include, authorized);
         if (!authorized()) return overviewRefusal();
         if (!projection) return overviewWhy({ why: 'journal' });
-        const full = shapeOverview(session, projection.overview);
+        const full = shapeOverview(session, projection.overview, acts);
         const prefix = projection.prefix;
         if (!prefix) {
           const reply = planPartialOverview(full, asked, undefined, limit);
