@@ -244,12 +244,32 @@ and what lands is the `act` as prepared: the port hands it out deeply frozen,
 and the prepared call `onScreen` returns is frozen too, so nothing done to the
 arguments, the context or the `act` after `prepare` changes either.
 
-What a host states at the land is handed on to the port's own `land`:
-`land({ approval })` on a prepared call from `onScreen` records the approval
-on the commit the shown act lands, and an approval the port cannot read is
-refused by the port, so nothing lands (`src/agent/README.md`, "A person's yes
-or no on a held call"). The port reads the approval at the press, after the
-play. `stale` and `decline` on the prepared call are the port's own.
+What a host states at the land is the port's to record and to answer for
+(`src/agent/README.md`, "A person's yes or no on a held call"). `onScreen`
+keeps one answer, the answer of the land the call was shown for, and gives
+it again only for a repeat of that same call.
+
+- `land({ approval })` records the approval on the commit the shown act
+  lands.
+- An approval the port cannot read is refused before anything is shown, in
+  the port's own words (`readLandOptions`, `vizfootprint/agent`), with no
+  `shown` key. Nothing was drawn, so the person saw nothing. The refusal is
+  not kept: the call can still be landed, and it is then shown once.
+- A later `land` that states the same approval, or none, answers the kept
+  answer. Nothing is shown again.
+- A later `land` that states an approval the first did not carry, or another
+  one, is answered by the port, after the first land has ended:
+  `ALREADY_LANDED`, which says the approval is recorded nowhere. Nothing is
+  shown again. If the play never reached the port (it was stopped or
+  overtaken), nothing landed, and the kept `NOT_LANDED` answer says so; the
+  port is not asked to land the call off screen.
+- An approval beside a call the port has no place for one on is the port's
+  `NOTHING_TO_APPROVE`. For an act the answer carries `shown`, which says
+  what was drawn for it (a navigate to a view has no place, so nothing).
+  That answer is not kept either: the call can still be landed with no
+  approval.
+
+`stale` and `decline` on the prepared call are the port's own.
 
 | the call | drawn | lands | result |
 |---|---|---|---|

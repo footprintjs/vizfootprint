@@ -16,7 +16,7 @@
  * stop and released after `revealWithin`, so a reveal that never settles (or
  * one that waits on this port, whose turn it holds) costs at most that wait.
  */
-import type { VizLandOptions, VizPrepare, VizPrepared, VizShowing, VizToolCallContext, VizToolResult, VizToolsPort } from 'vizfootprint/agent';
+import { readLandOptions, type VizLandOptions, type VizPrepare, type VizPrepared, type VizShowing, type VizToolCallContext, type VizToolResult, type VizToolsPort } from 'vizfootprint/agent';
 import type { DispatchAction } from 'vizfootprint/session';
 import { oneAtATime } from './oneAtATime.js';
 import { placementOf, type NoPlacementReason, type RecordedAct, type ViewLookup } from './placementOf.js';
@@ -132,6 +132,11 @@ function bringOnScreen(reveal: (viewId: string) => void | Promise<void>, viewId:
     }
   });
 }
+
+/** The approval a host stated at a land, as the port's reader read it; `undefined` when it stated none. */
+type StatedApproval = Extract<ReturnType<typeof readLandOptions>, { readonly ok: true }>['approval'];
+/** Whether two lands state the same approval: the same kind of actor under the same label. */
+const sameApproval = (a: NonNullable<StatedApproval>, b: StatedApproval): boolean => a.by === b?.by && a.approver === b?.approver;
 
 export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptions): VizToolsPort & VizPrepare {
   const { pointer, views } = options;
@@ -270,15 +275,37 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
       const prepared = await port.prepare(name, args, context);
       // a refusal (or a status this version does not know) is handed on as it is
       if (prepared.status !== 'ready') return prepared;
-      let landed: Promise<VizToolResult> | undefined;
+      /** The one land this call was shown for: its answer, the approval it carried, and whether its play reached the port's own `land`. */
+      let kept: { answer: Promise<VizToolResult>; readonly approval: StatedApproval; reached: boolean } | undefined;
       const { act, shows } = prepared;
-      // a prepared call takes its turn when it is landed, and lands once; it is frozen, as the port's own is.
-      // What the host states at the land (who approved) is handed on to the port's own `land`, which reads it:
-      // a good approval is recorded there, and one that cannot be read is refused there and nothing lands.
+      // a prepared call takes its turn when it is landed, and is shown and landed once; it is frozen, as the port's
+      // own is. What the host states at the land (who approved) is the port's to record and to answer for.
       // `stale` and `decline` are the port's own, handed on as they are.
       return Object.freeze({
         ...prepared,
-        land: (options?: VizLandOptions) => (landed ??= inTurn(() => landOnScreen(options === undefined ? prepared : { ...prepared, land: () => prepared.land(options) }, act, shows))),
+        land: (options?: VizLandOptions) => {
+          const stated = readLandOptions(options);
+          // a statement the port cannot read is its refusal, before anything is shown. It is not kept: the call can
+          // still be landed, and it is then shown once
+          if (!stated.ok) return Promise.resolve(stated.refusal);
+          const first = kept;
+          if (first !== undefined) {
+            // a repeat of the same call: the kept answer
+            if (stated.approval === undefined || sameApproval(stated.approval, first.approval)) return first.answer;
+            // an approval the kept land did not carry: the port's own answer, never this wrapper's, once the play has
+            // ended. A play that never reached the port landed nothing, and its kept answer says so
+            const ports = (): Promise<VizToolResult> => (first.reached ? prepared.land(options) : first.answer);
+            return first.answer.then(ports, ports);
+          }
+          const mine = { approval: stated.approval, reached: false, answer: undefined as unknown as Promise<VizToolResult> };
+          const reaching: Ready = { ...prepared, land: () => { mine.reached = true; return prepared.land(options); } };
+          mine.answer = inTurn(() => landOnScreen(reaching, act, shows));
+          kept = mine;
+          // the port had no place for the approval and landed nothing: its answer is not kept either, so the call can
+          // still be landed with no approval
+          mine.answer.then((answer) => { if (answer['reason'] === 'NOTHING_TO_APPROVE' && kept === mine) kept = undefined; }, () => undefined);
+          return mine.answer;
+        },
       });
     },
     // `call` is the same prepare and land, its turn taken when it arrives, so calls made together land in their order
