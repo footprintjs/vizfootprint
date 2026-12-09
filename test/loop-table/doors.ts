@@ -25,6 +25,8 @@ export const DOORS: Readonly<Record<string, readonly string[]>> = {
   'exclude': ['store.setPolarity', 'prop.SelectionChipsProps.onSetPolarity'],
   'brush': [
     'emission.interval', 'act.filter', 'viz.dispatch.verb.filter', 'viz.dispatch.kind.interval', 'prop.HorizontalBrushOptions.onEmit',
+    // the one brush under the public horizontal one and the scatter's (one axis, or both as a box)
+    'prop.PlaneOptions.onEmit',
     'prop.BrushHandlers.onPointerDown', 'prop.BrushHandlers.onPointerMove', 'prop.BrushHandlers.onPointerUp', 'prop.BrushHandlers.onPointerCancel',
   ],
   'select-cell': ['emission.cell', 'viz.dispatch.kind.cell'],
