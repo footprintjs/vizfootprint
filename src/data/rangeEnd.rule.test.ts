@@ -82,6 +82,11 @@ describe('every refusal is a value with its sentence', () => {
     expect(judgeNewRange([10n, 20n])).toBe('the low end: each bound of a range is one plain value, null for no bound, or { exclusive: value } to leave that value out — got a bigint');
   });
 
+  it('a new act\'s rule asked of a pair no door takes says why', () => {
+    expect(newRangeIssue('1..3')).toBe('it is not a pair of two ends');
+    expect(newRangeIssue([1, { exclusive: 2, x: 1 }])).toBe('the high end: an end that leaves its value out is { exclusive: value } with no other key — got a record');
+  });
+
   it('a door names the ends in its own words; the rule is the same', () => {
     expect(judgeNewRange([5, 2], session)).toBe('the low end of the range (5) is above the high end of the range (2) — a range runs from its low end up to its high end; swap them');
     expect(newRangeIssue([5, 2])).toBe(judgeNewRange([5, 2]));
@@ -123,6 +128,13 @@ describe('the caller\'s range is read once, as data, and copied', () => {
     ['a length that grows', new Proxy([1, 2], { getOwnPropertyDescriptor: (t, k) => (k === 'length' ? { value: 3, writable: true, enumerable: false, configurable: false } : Reflect.getOwnPropertyDescriptor(t, k)) }), 'it is not a pair of two ends'],
     ['a marker that is not one', [{ exclusive: 1, x: 1 }, 2], 'the low end: an end that leaves its value out is { exclusive: value } with no other key'],
     ['a value that is no end at all', [Symbol('x'), 2], 'the low end: each bound of a range is one plain value'],
+    ['a length that shrinks between reads', (() => {
+      let reads = 0;
+      return new Proxy([1, 2], {
+        getOwnPropertyDescriptor: (t, k) => (k === 'length' ? { value: reads++ === 0 ? 2 : 1, writable: true, enumerable: false, configurable: false } : Reflect.getOwnPropertyDescriptor(t, k)),
+        ownKeys: () => ['0', 'length'],
+      });
+    })(), 'it is not a pair of two ends'],
     ['a revoked Proxy', (() => { const r = Proxy.revocable([1, 2], {}); r.revoke(); return r.proxy; })(), 'the range could not be read: reading it threw'],
   ])('%s is a refusal, never a throw', (_, range, says) => {
     const copy = copyRange(range);
@@ -145,6 +157,7 @@ describe('the engines read moments as moments', () => {
     expect(kept(['apple', 'banana'], rows)).toEqual(['apple', 'banana']);
     expect(kept([{ exclusive: 'apple' }, 'cherry'], rows)).toEqual(['banana', 'cherry']);
     expect(kept(['Jan 5 2020', null], rows)).toEqual(['apple', 'banana', 'cherry']);
+    expect(kept([null, { exclusive: 'apricot' }], rows)).toEqual(['apple', '2020-01-05']);
     expect(kept([null, null], rows)).toEqual(rows);
     expect(resolvePredicateSQL(interval([null, null]))).toBe('(TRUE)');
     for (const value of [[Number.NaN, 3], [1, '2020-01-05'], [true, false], [false, true], [1, new Date(0)], [new Date(0), 'apple'], [{ exclusive: 1, x: 1 }, 2], [[1], 2], 'x']) {
@@ -255,6 +268,7 @@ describe('the cell door reads its two sides once, as data', () => {
     ['a side that is nothing', [1, undefined], 'each side of a cell is one plain value or a [low, high] pair of range ends — got nothing'],
     ['a getter side', Object.defineProperty([1, 2], 1, { get: () => 2 }), 'values[1] is a getter, not a value — it is read as data'],
     ['a getter end', [Object.defineProperty([2, 3], 1, { get: () => 4 }), 1], 'the x side: range[1] is a getter, not a value — it is read as data'],
+    ['a getter end on the y side', [1, Object.defineProperty([2, 3], 0, { get: () => 4 })], 'the y side: range[0] is a getter, not a value — it is read as data'],
     ['one side', [1], "a cell's value is a pair, [x side, y side]"],
     ['not a list', 'x', "the cell's value is not a list"],
     ['a revoked values', revoked.proxy, "the cell's value could not be read: reading it threw"],

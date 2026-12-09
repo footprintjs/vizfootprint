@@ -193,3 +193,104 @@ describe('a cell\'s range side meets the same rule, refused in words', () => {
     expect(await keptIds(s)).toEqual(['c']);
   });
 });
+
+describe('the cell door reads its two sides once, into a plain copy; hostile input is a refusal, never a throw', () => {
+  const cellSession = () =>
+    buildDashboard({
+      meta: { title: 'readings' },
+      data: { t: { key: 'id', rows: ROWS, columns: { id: { role: 'identifier' }, when: { type: 'date', role: 'dimension' } } } },
+      actors: { view: { actor: 'user' } },
+      capabilities: [{ viewId: 'view', canProbe: true, encodings: ['cell'] }],
+      defaultTable: 't',
+    }).createSession();
+  const select = (s: ReturnType<typeof cellSession>, values: unknown) =>
+    s.dispatch({ verb: 'select', viewId: 'view', fields: ['level', 'id'], values: values as never, cause });
+
+  /** A getter that answers the given values in turn, counting its calls. */
+  const answering = (...answers: number[]) => {
+    const calls = { n: 0 };
+    const side = Object.defineProperty([2, 0], 1, { get: () => answers[Math.min(calls.n++, answers.length - 1)], enumerable: true });
+    return { side, calls };
+  };
+  const revoked = () => {
+    const r = Proxy.revocable([1, 2], {});
+    r.revoke();
+    return r.proxy;
+  };
+  const throwingOn = (trap: 'ownKeys' | 'getPrototypeOf' | 'getOwnPropertyDescriptor') => new Proxy([2, 4], { [trap]: () => { throw new Error('no'); } });
+  const throwingValues = (trap: 'ownKeys' | 'getPrototypeOf' | 'getOwnPropertyDescriptor') => new Proxy([[2, 4], 'c'], { [trap]: () => { throw new Error('no'); } });
+
+  it.each([
+    ['a getter end answering 4, 4, then 6', () => answering(4, 4, 6).side, 'the x side: range[1] is a getter, not a value — it is read as data'],
+    ['a getter end answering 1 at its third read', () => answering(4, 4, 1).side, 'the x side: range[1] is a getter, not a value — it is read as data'],
+    ['a getter end that throws', () => Object.defineProperty([2, 0], 1, { get: () => { throw new Error('no'); } }), 'the x side: range[1] is a getter, not a value — it is read as data'],
+    ['a side whose ownKeys trap throws', () => throwingOn('ownKeys'), 'the x side: the range could not be read: reading it threw'],
+    ['a side whose getPrototypeOf trap throws', () => throwingOn('getPrototypeOf'), "the cell's value could not be read: reading it threw"],
+    ['a side whose getOwnPropertyDescriptor trap throws', () => throwingOn('getOwnPropertyDescriptor'), 'the x side: the range could not be read: reading it threw'],
+    ['a revoked side', () => revoked(), "the cell's value could not be read: reading it threw"],
+    ['a revoked marker', () => [2, revoked()], 'the x side: the range could not be read: reading it threw'],
+  ])('%s', async (_, side, says) => {
+    const s = cellSession();
+    expect((await select(s, [[1, 3], 'a'])).ok).toBe(true);
+    const [records, revision, gaps] = [[...s.log.records], s.revision, s.gaps()];
+    const r = await select(s, [side(), 'c']);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.rejection).toMatchObject({ code: 'guard-failed' });
+    if (!r.ok) expect(r.rejection.detail).toContain(says);
+    expect(s.log.records).toEqual(records);
+    expect(s.revision).toBe(revision);
+    expect(s.gaps().slice(gaps.length)).toEqual([expect.objectContaining({ code: 'guard-failed', op: 'select' })]);
+  });
+
+  it.each([
+    ['a values Proxy whose ownKeys trap throws', () => throwingValues('ownKeys')],
+    ['a values Proxy whose getPrototypeOf trap throws', () => throwingValues('getPrototypeOf')],
+    ['a values Proxy whose getOwnPropertyDescriptor trap throws', () => throwingValues('getOwnPropertyDescriptor')],
+    ['a revoked values', () => revoked()],
+  ])('%s', async (_, values) => {
+    const s = cellSession();
+    const r = await select(s, values());
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.rejection.detail).toContain("the cell's value could not be read: reading it threw");
+    expect(s.log.records).toHaveLength(0);
+    expect(s.gaps()).toEqual([expect.objectContaining({ code: 'guard-failed', op: 'select' })]);
+  });
+
+  it('a getter end is never called, whatever it would answer', async () => {
+    const s = cellSession();
+    const { side, calls } = answering(4, 4, 6);
+    expect((await select(s, [side, 'c'])).ok).toBe(false);
+    expect(calls.n).toBe(0);
+  });
+
+  it('each slot of values and of a side is read once; what lands is a plain copy, never the caller\'s', async () => {
+    const s = cellSession();
+    const asked: string[] = [];
+    const count = <T extends object>(name: string, target: T) =>
+      new Proxy(target, {
+        getOwnPropertyDescriptor: (t, k) => (asked.push(`${name}:${String(k)}`), Reflect.getOwnPropertyDescriptor(t, k)),
+        get: (t, k) => (asked.push(`${name}.get:${String(k)}`), Reflect.get(t, k)),
+      });
+    const marker = count('marker', { exclusive: 4 });
+    const side = count('side', [2, marker]);
+    const values = count('values', [side, 'c']);
+    const r = await select(s, values);
+    expect(r.ok).toBe(true);
+    expect(asked.filter((k) => /\.get:/.test(k))).toEqual([]);
+    for (const slot of ['values:0', 'values:1', 'side:0', 'side:1', 'marker:exclusive']) expect(asked.filter((k) => k === slot)).toHaveLength(1);
+    if (!r.ok) return;
+    const stored = r.commit.value as readonly unknown[];
+    expect(stored).toEqual([[2, { exclusive: 4 }], 'c']);
+    expect(stored[0]).not.toBe(side);
+    expect((stored[0] as unknown[])[1]).not.toBe(marker);
+    expect(await keptIds(s)).toEqual(['c']);
+  });
+
+  it('a get or has trap that throws is never asked: the data it holds lands as a plain copy', async () => {
+    const s = cellSession();
+    const quiet = new Proxy([2, 4], { get: () => { throw new Error('no'); }, has: () => { throw new Error('no'); } });
+    const r = await select(s, [quiet, 'c']);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.commit.value).toEqual([[2, 4], 'c']);
+  });
+});
