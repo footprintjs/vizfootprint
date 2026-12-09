@@ -15,6 +15,7 @@ One owner of the words for every act the ordered history records, below the Reac
 4. **Text from outside goes through the one owner of caller text** (`../../../prose/quoted.ts`): path and bookmark names quoted, column names, values and ids escaped and cut at 60 characters without quotation marks. A chip draws the same text as it is, because React escapes it; so the two read alike for any text up to 60 characters with no quote, backslash or control character in it.
 5. **A sentence never throws.** A delivered act is JSON from another process: every field is read as `unknown`, a malformed pair or a kind this version does not know is said in general words ("a select act").
 6. **Every recordable kind has its own words.** A side-act kind without an entry does not compile, and `actSentence.test.ts` is generated from `ORDERED_ACT_KINDS`, so a new kind without words fails it.
+7. **One gesture is one sentence.** `gestureSentences(acts)` says consecutive acts with the same `gesture` and the same who as one act: a gesture of clears as "cleared 3 selections", any other as "2 acts in one gesture: …", its steps' words in order. Grouping is by position: steps another act came between are two gestures. A gesture id that is not text groups nothing.
 
 ## What the words are
 

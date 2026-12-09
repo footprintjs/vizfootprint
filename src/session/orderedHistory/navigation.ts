@@ -4,6 +4,7 @@ import { BranchRefs } from '../../branches/index.js';
 import type { CommitRecord } from '../../log/index.js';
 import type { Entry } from './types.js';
 import { undoPrefix, verifiesUndo } from './undo/proof.js';
+import { parseAgentCall } from '../../log/agentCall.js';
 
 function valid(ok: unknown): asserts ok {
   if (!ok) throw new Error('ordered checkpoint is inconsistent');
@@ -46,6 +47,8 @@ export function restoreNavigation(rows: readonly Entry[], records: readonly Comm
     switch (row.kind) {
       case 'seek': case 'fork': {
         valid(commits.has(row.to));
+        // a seek's caller identity, when the row has one, is a stored identity: strict, and only on a seek
+        valid(!Object.hasOwn(row, 'agentCall') || (row.kind === 'seek' && parseAgentCall(row.agentCall).ok));
         const event = refs[detachEvent](row.to);
         if (row.kind === 'seek') origins?.verify(position, row, event, cursor);
         cursor = row.to; break;

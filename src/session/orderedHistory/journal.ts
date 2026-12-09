@@ -37,7 +37,8 @@ export interface OrderedHistoryRestoreOptions extends OrderedHistoryOptions, Ear
 function projectAct(log: InteractionSession['log'], row: Entry | undefined) {
   if (!row) return undefined;
   if (row.kind !== 'commit') {
-    const { witness: _, pathOrigin: _private, ...act } = row as typeof row & { pathOrigin?: unknown };
+    // the caller's identity on a seek is the record's, as a commit's `agentCall` is: kept, not projected
+    const { witness: _, pathOrigin: _private, agentCall: _call, ...act } = row as typeof row & { pathOrigin?: unknown; agentCall?: unknown };
     return act;
   }
   const r = recordById(log, row.id);
@@ -49,9 +50,11 @@ function projectAct(log: InteractionSession['log'], row: Entry | undefined) {
   const kind: string = projectedKind;
   // A two-column kind (a cell, a neighbourhood) carries its pair: its `field` is only the joint label, and a
   // cell's two sides cannot be read without the two columns they are on. Every other commit keeps its shape.
+  // A commit made as one step of a larger gesture (a batch, "clear all") says which: its `correlationId`, the
+  // record's existing grouping label, as `gesture`. Absent when the record has none, so every other act keeps its shape.
   return { id:r.id, at:r.id, kind,
     viewId:r.viewId, field:r.field, value:r.value, ...(isPairKind(r.kind) && r.fields !== undefined ? { fields: r.fields } : {}),
-    by:r.cause.requestedBy, computedBy:r.cause.computedBy };
+    by:r.cause.requestedBy, computedBy:r.cause.computedBy, ...(r.correlationId !== undefined ? { gesture: r.correlationId } : {}) };
 }
 
 function open(session: InteractionSession, identity: StreamIdentity, rows: Entry[], lineage: string, nativeUndo: boolean, origins?: OriginRecorder,

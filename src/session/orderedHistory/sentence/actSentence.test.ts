@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { ORDERED_ACT_KINDS } from '../journal.js';
-import { actSentence, actWords, whoWords, type ActToSay } from './actSentence.js';
+import { actSentence, actWords, gestureSentences, whoWords, type ActToSay } from './actSentence.js';
 
 const commit = (kind: string, extra: Partial<ActToSay>): ActToSay => ({ kind, by: 'user', computedBy: 'user', viewId: 'bar', field: 'category', ...extra });
 
@@ -105,5 +105,35 @@ describe('side acts', () => {
   it('a side act with a part left out, and a kind this version does not know, read in general words', () => {
     expect(actWords({ kind: 'rename-path', from: 'a', omitted: { name: 'too-large' } })).toBe('a rename-path act (its name is not shown: too large to deliver)');
     expect(actSentence({ kind: 'teleport', by: 'agent' })).toBe('agent: a teleport act');
+  });
+});
+
+describe('gestureSentences — one gesture, one sentence', () => {
+  const clear = (viewId: string, gesture?: unknown, by = 'user'): ActToSay => commit('clear', { viewId, value: null, by, computedBy: by, ...(gesture !== undefined ? { gesture } : {}) });
+
+  it('says consecutive steps of one gesture by one actor as one act', () => {
+    expect(gestureSentences([clear('bar', 'g1'), clear('scatter', 'g1'), clear('map', 'g1')])).toEqual(['user: cleared 3 selections']);
+  });
+
+  it('says a gesture of other steps in order, one clause each', () => {
+    const acts = [commit('select', { value: 'Work', gesture: 'g2', by: 'agent', computedBy: 'agent' }), commit('filter', { field: 'price', value: [1, 2], gesture: 'g2', by: 'agent', computedBy: 'agent' })];
+    expect(gestureSentences(acts)).toEqual(['agent: 2 acts in one gesture: category = Work; price = 1 – 2']);
+  });
+
+  it('says every act without a gesture, a gesture of one, and a gesture id that is not text, on its own', () => {
+    expect(gestureSentences([clear('bar'), clear('scatter', 'g3'), clear('map', 7), clear('line', 7), { kind: 'seek', by: 'user', to: 's1' }])).toEqual([
+      'user: category (cleared)', 'user: category (cleared)', 'user: category (cleared)', 'user: category (cleared)', 'user: moved to step s1',
+    ]);
+  });
+
+  it('splits a gesture another act came between, or another actor joined', () => {
+    expect(gestureSentences([clear('bar', 'g4'), { kind: 'seek', by: 'user', to: 's1' }, clear('map', 'g4'), clear('line', 'g4')])).toEqual([
+      'user: category (cleared)', 'user: moved to step s1', 'user: cleared 2 selections',
+    ]);
+    expect(gestureSentences([clear('bar', 'g5'), clear('map', 'g5', 'agent')])).toEqual(['user: category (cleared)', 'agent: category (cleared)']);
+  });
+
+  it('says nothing for no acts', () => {
+    expect(gestureSentences([])).toEqual([]);
   });
 });

@@ -48,4 +48,11 @@ describe('the agent column compares the two records whole', () => {
   it('who acted is compared by presence: a who the agent leaves out is missing', () => {
     expect(compareRecords(masked(person), masked(agentWith((_note, cause) => { delete cause['requestedBy']; }))).missing).toEqual(['commits.cause.requestedBy']);
   });
+
+  it('a gesture id is compared by which steps share one, never by its value', () => {
+    const steps = (a: string, b: string) => ({ commits: [{ id: 's1' }, { id: 's2', correlationId: a }, { id: 's3', correlationId: b }] });
+    expect(compareRecords(masked(steps('gesture:x', 'gesture:x')), masked(steps('clear all', 'clear all')))).toMatchObject({ missing: [], extra: [] });
+    expect(compareRecords(masked(steps('gesture:x', 'gesture:x')), masked(steps('one', 'two'))).missing).toEqual(['commits.correlationId']);
+    expect(compareRecords(masked({ commits: [{ correlationId: 'g' }] }), masked({ commits: [{}] })).missing).toEqual(['commits.correlationId']);
+  });
 });

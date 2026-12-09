@@ -2,6 +2,7 @@
  * THE SAME RECORD: how the column "the agent can do it" compares what the agent's calls leave
  * with what the person's gesture leaves. The two are compared whole, field by field at every
  * depth. Two things differ by nature and are compared by presence only: who acted and when.
+ * A gesture's id is minted fresh, so it is compared by which steps share one.
  * One more is allowed on the agent's side alone: a field the library demands only of an agent
  * (`AGENT_ONLY`). Nothing else is set aside, and a field the person's side holds that the
  * agent's does not is never allowed.
@@ -15,12 +16,16 @@
 export const AGENT_ONLY: Readonly<Record<string, string>> = {
   // the library refuses an agent's words that state no basis ("written by an agent and states no basis") and asks none of a person
   basis: 'what an agent\'s words rest on, which the library demands of an agent only',
+  // a host marks an agent's calls as one gesture through its call context, which always names the call (`VizToolCallContext`)
+  agentCall: 'the tool call that made the act, which only an act made through a tool call has',
 };
 
 /** Fields that name who acted. Both sides must hold the field; the name in it differs by nature. */
 const WHO = new Set(['requestedBy', 'computedBy', 'by', 'editedBy', 'authoredBy', 'author']);
 /** A read position: a token over the whole answer, so it differs whenever who acted differs. */
 const READ_POSITION = 'asOf';
+/** The label that marks the steps of one gesture: compared by which steps share one, in order of first use (`gesture 1`, `gesture 2`). */
+const GESTURE = 'correlationId';
 const ISO_TIME = /^\d{4}-\d\d-\d\dT/;
 /** The two actors' names inside a value or a key (an annotation's own lane, a proposed chart's author), made one. */
 const anyone = (text: string): string => text.replace(/\b(agent|user)\b/g, 'who');
@@ -30,12 +35,17 @@ const anyone = (text: string): string => text.replace(/\b(agent|user)\b/g, 'who'
  * `who`, a time or a read position becomes `when`, and the actors' names become `who`. The
  * fields stay where they are, so that a missing one is still missing.
  */
-export function masked(value: unknown, key = ''): unknown {
+export function masked(value: unknown, key = '', gestures = new Map<string, string>()): unknown {
   if (WHO.has(key)) return 'who';
+  // a gesture id is minted fresh for each gesture, so its value differs by nature; what must agree is which steps share one
+  if (key === GESTURE && typeof value === 'string') {
+    if (!gestures.has(value)) gestures.set(value, `gesture ${String(gestures.size + 1)}`);
+    return gestures.get(value);
+  }
   if (key === READ_POSITION || (typeof value === 'string' && ISO_TIME.test(value))) return 'when';
   if (typeof value === 'string') return anyone(value);
-  if (Array.isArray(value)) return value.map((inner) => masked(inner));
-  if (value !== null && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([inner, v]) => [anyone(inner), masked(v, inner)]));
+  if (Array.isArray(value)) return value.map((inner) => masked(inner, '', gestures));
+  if (value !== null && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([inner, v]) => [anyone(inner), masked(v, inner, gestures)]));
   return value;
 }
 

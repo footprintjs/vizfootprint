@@ -93,9 +93,11 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     tells: ['"regions"', '"sizes"'],
     drawn: { '"regions"': 'region (cleared)', '"sizes"': 'units (cleared)' },
     shows: { 'selection chips': [], 'commit log': ['"regions"', '"sizes"'] },
+    // the person's clears are one gesture (one id on each); the agent's host marks its two calls as one the same way
     agent: async (w, why) => {
-      await dispatch(w, { verb: 'select', viewId: 'regions', field: 'region', value: null, intent: why });
-      return dispatch(w, { verb: 'filter', viewId: 'sizes', field: 'units', range: null, intent: why });
+      const oneGesture = { toolCallId: 'clear-all', correlationId: 'clear all' };
+      await w.agent.call('viz.dispatch', { verb: 'select', viewId: 'regions', field: 'region', value: null, intent: why }, oneGesture);
+      return w.agent.call('viz.dispatch', { verb: 'filter', viewId: 'sizes', field: 'units', range: null, intent: why }, oneGesture);
     },
   },
 

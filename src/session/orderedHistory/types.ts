@@ -1,5 +1,6 @@
 import type { Actor } from '../../cause/index.js';
 import type { GapCode, GapOp } from '../types.js';
+import type { AgentCallIdentity } from '../../log/agentCall.js';
 
 const sideKinds = {
   move: ['seek', 'fork'],
@@ -18,7 +19,8 @@ export const SIDE_ACT_KINDS = Object.freeze([
 
 export type By = Actor | 'unknown';
 export type SideAct =
-  | { kind: (typeof sideKinds.move)[number]; to: string }
+  // `agentCall`: the caller's identity for a seek, present only when the caller gave one (`InteractionSession.seek`)
+  | { kind: (typeof sideKinds.move)[number]; to: string; agentCall?: AgentCallIdentity }
   | { kind: (typeof sideKinds.namedMove)[number]; name: string; to: string }
   | { kind: typeof sideKinds.rename; from: string; name: string }
   | { kind: (typeof sideKinds.lifecycle)[number]; name: string }

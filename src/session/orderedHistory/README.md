@@ -19,6 +19,16 @@ A value it cannot carry never stops it. A value too large for a page, or of a ki
 
 `actSentence(act)` says any act `history.at()` projects or a reader delivers in one plain line, `who: what` ("user: price 100 – 150 and category = Formal", "agent: moved to step s3", "user: category (its value is not shown: too large to deliver)"). Its "what" for a commit is `commitWords`, the words the commit log's chip prints, so every reader of one record prints the same words. See `./sentence/README.md`.
 
+### One gesture, one act
+
+Some gestures land more than one step: "clear all" lands one clear per live selection, an agent's batch lands one commit per call. Each step stays its own commit, stored as before, and carries the record's existing grouping label, `correlationId` (the cockpit's "clear all" mints one per gesture of two or more steps; an agent's host hands one in its call context). `history.at()` and every reader give such a commit that id as `gesture`, absent on a commit without one. `gestureSentences(acts)` says consecutive acts with the same gesture and the same actor as one sentence ("user: cleared 3 selections", "agent: 2 acts in one gesture: category = Work; price = 1 – 2") and every other act by `actSentence`. A reader still delivers the steps one by one: a position, a page and an acceptance are each about one journal row, and merging rows would move every reader's saved place. A gesture split across two pages is said whole when the caller hands the two pages together.
+
+A recorded "one step" for a whole gesture (one journal row holding several clears) is possible without breaking old logs only as a NEW row kind beside the existing ones: an old checkpoint holds no such row and restores unchanged, but every reader, the value-omission projection and the restore walk would learn the new kind, and a reader of an older version would refuse a checkpoint that holds one. It is not built.
+
+### A move names its caller
+
+`session.seek(commitId, actor, { agentCall })` keeps the caller's identity (`toolCallId`, optional `runId`) on the move's journal row, checked as a dispatch checks it; a malformed one is refused before the cursor moves. A move without one is stored exactly as before, so an existing checkpoint restores and checkpoints again to the same rows. The identity is the record's, like a commit's `agentCall`: the checkpoint keeps it and a restore checks it, but `history.at()` and the readers do not project it. Which commit back and forward reach is `stepBackTarget` / `stepForwardTarget` (`../stepTargets.ts`); the agent door offers no move of its own (it offers no `seek`), so it offers no back or forward either.
+
 With the normal dependencies installed, run `npm run build` and `node test/ordered-history.consumer.mjs` to exercise the two-process host fixture.
 
 ## Names and versions

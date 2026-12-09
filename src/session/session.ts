@@ -262,8 +262,15 @@ export interface InteractionSession {
    * path root→commitId. The active head is UNCHANGED — seek is navigation, not
    * mutation, and refunds no alpha. The NEXT act parents from the cursor, so a
    * dispatch/declareAnalysis from a past cursor branches (see the file header).
+   *
+   * `opts.agentCall` is the caller's own identity for the move (`toolCallId`,
+   * optional `runId`), checked and kept the way a dispatch keeps it: an ordered
+   * history records it on the move's row, and a move made without one records
+   * none (an existing history's bytes are unchanged). One that is not an
+   * identity is refused before the cursor moves. Which commit back and forward
+   * lead to is `stepBackTarget` / `stepForwardTarget` (`./stepTargets.ts`).
    */
-  seek(commitId: string, actor?: Actor): SeekResult;
+  seek(commitId: string, actor?: Actor, opts?: { readonly agentCall?: AgentCallIdentity }): SeekResult;
 
   /** The current read-only cursor position (the parent the next act commits from). */
   cursor(): string | null;
@@ -957,8 +964,10 @@ class InteractionSessionImpl implements InteractionSession {
     this.rebuildFold(commitId);
   }
 
-  seek(commitId: string, actor?: Actor): SeekResult {
-    const result = seekMove(this, this.refs, this._cursor, commitId, actor, id => this.seekTo(id));
+  seek(commitId: string, actor?: Actor, opts: { readonly agentCall?: AgentCallIdentity } = {}): SeekResult {
+    const identity = parseAgentCall(opts.agentCall, { optional: true });
+    if (!identity.ok) return this.lifecycleGap('seek', identity.detail, commitId, actor);
+    const result = seekMove(this, this.refs, this._cursor, commitId, actor, id => this.seekTo(id), identity.identity);
     return result.ok ? result : this.lifecycleGap('seek', `no commit "${commitId}" to seek to`, commitId, actor);
   }
 

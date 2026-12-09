@@ -44,6 +44,8 @@ export interface ActToSay {
   readonly code?: unknown;
   readonly target?: unknown;
   readonly omitted?: unknown;
+  /** The gesture this act is one step of — the same id on every step (`gestureSentences`). */
+  readonly gesture?: unknown;
 }
 
 const text: Text = unquoted;
@@ -141,4 +143,35 @@ export function actWords(act: ActToSay): string {
 /** One act in one sentence: `who: what` — "user: price = 100", "agent: moved to step c3". */
 export function actSentence(act: ActToSay): string {
   return `${whoWords(act)}: ${actWords(act)}`;
+}
+
+/**
+ * ONE GESTURE, ONE SENTENCE. Acts in history order, said as a person would:
+ * consecutive acts that carry the same `gesture` and the same actor are one
+ * act ("user: cleared 3 selections"); every other act is its own sentence
+ * (`actSentence`). A gesture of clears says how many selections it cleared;
+ * any other gesture says its steps in order, one clause each. Grouping is by
+ * position only — steps another act came between are said as two gestures —
+ * so a caller handing acts page by page keeps a gesture whole by handing the
+ * pages together.
+ */
+export function gestureSentences(acts: readonly ActToSay[]): string[] {
+  const said: string[] = [];
+  for (let i = 0; i < acts.length; ) {
+    const first = acts[i]!;
+    let end = i + 1;
+    const gesture = str(first.gesture);
+    if (gesture !== undefined) {
+      while (end < acts.length && acts[end]!.gesture === gesture && whoWords(acts[end]!) === whoWords(first)) end++;
+    }
+    const steps = acts.slice(i, end);
+    said.push(steps.length === 1 ? actSentence(first) : `${whoWords(first)}: ${gestureWords(steps)}`);
+    i = end;
+  }
+  return said;
+}
+
+function gestureWords(steps: readonly ActToSay[]): string {
+  if (steps.every((act) => act.kind === 'clear')) return `cleared ${steps.length} selections`;
+  return `${steps.length} acts in one gesture: ${steps.map(actWords).join('; ')}`;
 }

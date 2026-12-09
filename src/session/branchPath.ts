@@ -27,10 +27,10 @@ import type { CommitRecord } from '../log/index.js';
  * cursor) yields the empty path. Cycle-guarded defensively (the append-only log
  * cannot form one, but a fold must never loop).
  */
-export function branchPathOf(records: readonly CommitRecord[], cursorId: string | null): CommitRecord[] {
+export function branchPathOf<T extends { readonly id: string; readonly parent: string | null } = CommitRecord>(records: readonly T[], cursorId: string | null): T[] {
   if (cursorId === null) return [];
   const byId = new Map(records.map((r) => [r.id, r]));
-  const chain: CommitRecord[] = [];
+  const chain: T[] = [];
   const seen = new Set<string>();
   let cur: string | null = cursorId;
   while (cur !== null && !seen.has(cur)) {
