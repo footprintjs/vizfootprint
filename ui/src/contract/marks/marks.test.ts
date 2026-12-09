@@ -339,13 +339,27 @@ describe('every row is in exactly one mark or exactly one reason (400 seeded tab
 describe('undrawnWords — what the picture leaves out', () => {
   it('one clause per reason, in order, singular and plural', () => {
     expect(undrawnWords({ filtered: 2, noValue: 1, notANumber: 0, outside: 3 })).toBe('6 rows draw nothing: 2 are kept out by a selection, 1 has no value to draw, 3 lie outside the axis');
-    expect(undrawnWords({ ...NONE, notANumber: 1 })).toBe('1 row draws nothing: 1 holds a value that cannot be placed as a number or a date');
-    expect(undrawnWords({ ...NONE, notANumber: 2, noValue: 2 })).toBe('4 rows draw nothing: 2 have no value to draw, 2 hold a value that cannot be placed as a number or a date');
+    expect(undrawnWords({ ...NONE, notANumber: 2, noValue: 2 }, { takes: 'number or date' })).toBe('4 rows draw nothing: 2 have no value to draw, 2 hold a value that cannot be placed as a number or a date');
     expect(undrawnWords({ ...NONE, filtered: 1, outside: 1 })).toBe('2 rows draw nothing: 1 is kept out by a selection, 1 lies outside the axis');
   });
 
   it('nothing when every row is drawn, or when only a left-out reason counted', () => {
     expect(undrawnWords(NONE)).toBeUndefined();
-    expect(undrawnWords({ ...NONE, filtered: 4 }, ['filtered'])).toBeUndefined();
+    expect(undrawnWords({ ...NONE, filtered: 4 }, { without: ['filtered'] })).toBeUndefined();
+    expect(undrawnWords({ ...NONE, filtered: 4, outside: 1 }, { without: ['filtered'] })).toBe('1 row draws nothing: 1 lies outside the axis');
+  });
+
+  it('the notANumber clause names only the kinds the axis takes, and none when not told', () => {
+    const one = { ...NONE, notANumber: 1 };
+    expect(undrawnWords(one, { takes: 'number' })).toBe('1 row draws nothing: 1 holds a value that cannot be placed as a number');
+    expect(undrawnWords(one, { takes: 'date' })).toBe('1 row draws nothing: 1 holds a value that cannot be placed as a date');
+    expect(undrawnWords(one, { takes: 'number or date' })).toBe('1 row draws nothing: 1 holds a value that cannot be placed as a number or a date');
+    expect(undrawnWords(one)).toBe('1 row draws nothing: 1 holds a value that cannot be placed on the axis');
+  });
+
+  it("a scatter's sentence never says 'date': its door places numbers only", () => {
+    const { undrawn } = pointMarks({ rows: [{ id: 'a', x: '2026-01-05', y: 1 }, { id: 'b', x: 1, y: 2 }], encodings: { x: 'x', y: 'y' } });
+    expect(undrawn.notANumber).toBe(1);
+    expect(undrawnWords(undrawn, { takes: 'number' })).toBe('1 row draws nothing: 1 holds a value that cannot be placed as a number');
   });
 });

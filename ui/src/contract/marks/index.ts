@@ -14,4 +14,5 @@ export type { LineMarksInput } from './line.js';
 export { tableMarks } from './table.js';
 export type { TableMark } from './table.js';
 export { undrawnWords } from './words.js';
+export type { AxisTakes, UndrawnWordsOptions } from './words.js';
 export type { MarksInput, PreparedMarks, UndrawnReason, UndrawnRows } from './types.js';

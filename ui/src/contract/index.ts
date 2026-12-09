@@ -73,7 +73,7 @@ export type { LocateChannel, LocatePort, LocateQuestion, LocateValue, Locator, M
 // built-in kind draws: the marks, each listing its rows, and every row that draws nothing counted by
 // reason. Pure (no React), beside the renderers that receive prepared rows (`./marks/README.md`).
 export { barMarks, barRows, histogramMarks, histogramRows, pointMarks, lineMarks, tableMarks, undrawnWords } from './marks/index.js';
-export type { BarMarksInput, HistogramMarksInput, LineMarksInput, MarksInput, PreparedMarks, TableMark, UndrawnReason, UndrawnRows } from './marks/index.js';
+export type { AxisTakes, BarMarksInput, HistogramMarksInput, LineMarksInput, MarksInput, PreparedMarks, TableMark, UndrawnReason, UndrawnRows, UndrawnWordsOptions } from './marks/index.js';
 
 export { bindRenderer } from './bind.js';
 // protocol 1.11: the framing ask's outcome — exported in the SAME change as the
