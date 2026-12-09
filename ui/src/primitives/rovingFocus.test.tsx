@@ -12,10 +12,13 @@
  * | focus memory                            | the stop stays on the item that last held focus, by key, across a    |
  * |                                         | re-sort; when that item leaves, the item at its place takes the stop |
  * | the focused item leaves                 | focus goes with the stop; focus not in the list is never taken       |
+ * | focus taken elsewhere while it leaves   | another part of the page takes focus in the same draw: not taken back|
+ * | a blur that reaches another item        | the item holding focus is still the one remembered                   |
  * | an empty list                           | no stop, and no key moves                                            |
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { useLayoutEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { rovingTarget, useRovingFocus } from './rovingFocus.js';
 
@@ -40,6 +43,15 @@ function List({ keys, orientation, stray }: { readonly keys: readonly string[]; 
       <button type="button" onClick={() => roving.focusKey('nope')}>after</button>
     </div>
   );
+}
+
+/** Another part of the page that takes focus while the page is drawn (as an opening dialog or an autofocus field does). */
+function Elsewhere({ takeFocus }: { readonly takeFocus: boolean }): JSX.Element {
+  const field = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    if (takeFocus) field.current!.focus();
+  }, [takeFocus]);
+  return <input ref={field} aria-label="elsewhere" />;
 }
 
 const KEYS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
@@ -194,6 +206,24 @@ describe('focus memory', () => {
       rerender(<List keys={['a', 'b', 'd']} />);
     });
     expect(document.activeElement).toBe(getByText('before'));
+  });
+
+  it('focus another part of the page takes in the draw that removes the item is not taken back', () => {
+    // no blur reaches the item here: it is off the page before the other part takes focus, so the
+    // list still remembers it held focus, and must see that focus is no longer on nothing
+    const { container, rerender, getByLabelText } = render(<><List keys={KEYS} /><Elsewhere takeFocus={false} /></>);
+    focusOn(item(container, 'c'));
+    act(() => rerender(<><List keys={['a', 'b', 'd']} /><Elsewhere takeFocus /></>));
+    expect(document.activeElement).toBe(getByLabelText('elsewhere'));
+    expect(stops(container)).toEqual(['d']);
+  });
+
+  it('a blur that reaches another item does not forget the item holding focus', () => {
+    const { container, rerender } = render(<List keys={KEYS} />);
+    focusOn(item(container, 'c'));
+    fireEvent.blur(item(container, 'b'));
+    act(() => rerender(<List keys={['a', 'b', 'd']} />));
+    expect(document.activeElement).toBe(item(container, 'd'));
   });
 
   it('a host that removes the item from its own blur handler: focus went to the page, and is not taken back', () => {
