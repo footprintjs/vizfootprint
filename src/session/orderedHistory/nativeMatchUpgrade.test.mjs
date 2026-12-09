@@ -59,6 +59,8 @@ function storage() {
   const route = {current:receiver};
   const applications = new Map();
   const apply = body => applications.set(JSON.parse(body).delivery,body);
+  // An inbox that keeps the first body per delivery ID and drops later bytes for it as a duplicate.
+  const applyFirst = body => { const id = JSON.parse(body).delivery; if (!applications.has(id)) applications.set(id,body); };
   const capable = {receiver, currentReceiver:()=>route.current,
     hasApplied:(id,body)=>applications.get(id)===body, format:'native-match',version:1,openPartition(legacyKey,matchKey) {
     expect(matchKey).not.toBe(legacyKey);
@@ -76,7 +78,7 @@ function storage() {
     return true;
   }
   const retiredRows=()=>[...retired].filter(key=>slots.has(key));
-  return {db,storeFor,capable,apply,route,hooks,sendLegacy,retiredRows,position:()=>[...slots.values()][0].state.position};
+  return {db,storeFor,capable,apply,applyFirst,route,hooks,sendLegacy,retiredRows,position:()=>[...slots.values()][0].state.position};
 }
 const grant = h => {
   const g = {session:h.session,reader:'consumer',revision:'policy-v1',allows:()=>true};
@@ -261,6 +263,29 @@ describe('a receiver upgraded after the ordinary reader met a match', () => {
     const upgraded = upgrade(h,store);
     expect(issue(upgraded)).toBe(id);
     expect(JSON.parse(upgraded.page(id))).toEqual({status:'unavailable'});
+    expect(upgraded.accept(id)).toBe('accepted');
+    expect(store.position()).toBe(2);
+  });
+
+  it('a host that broke the cutover rule: ordinary bytes landing after the page was made again leave the reader waiting until the host replaces them', async () => {
+    const {h,store,s1,s2,id,waiting} = await paged();
+    const upgraded = upgrade(h,store);
+    expect(issue(upgraded)).toBe(id);
+    const remade = upgraded.page(id);
+    // One delivery ID, two bodies: the bytes for this ID are not the bytes the ordinary route carried.
+    expect(remade).not.toBe(waiting);
+    expect(JSON.parse(remade).acts.map(a=>a.id)).toEqual(JSON.parse(waiting).acts.map(a=>a.id));
+    expect(JSON.parse(remade).acts.map(a=>a.id)).toEqual([s1,s2]);
+    // The ordinary copy was still in flight and lands first; the made-again page is then dropped as a duplicate.
+    store.applyFirst(waiting);
+    store.applyFirst(remade);
+    expect(upgraded.accept(id)).toBe('unavailable');
+    // The reader serves the same made-again bytes and waits; nothing it can do finishes this ID.
+    expect(upgraded.page(id)).toBe(remade);
+    expect(upgraded.accept(id)).toBe('unavailable');
+    expect(store.position()).toBe(0);
+    // The way out is the host's: its inbox holds the bytes the reader serves for that ID (the same acts again).
+    store.apply(remade);
     expect(upgraded.accept(id)).toBe('accepted');
     expect(store.position()).toBe(2);
   });
