@@ -4,13 +4,16 @@
  * recorded range into a placement, the pointer asks the chart's port with the
  * act's field, and the act lands at the press. Once the chart's x shows
  * another field, the same act has no place there: the pointer presses
- * nothing and lands it with the chart's own sentence.
+ * nothing and lands it with the chart's own sentence. And a pick the bar chart
+ * itself recorded on a number field is shown on the bar it was made on.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { DispatchAction } from 'vizfootprint/session';
 import { locatePort } from '../contract/locate.js';
 import { VizScatter } from '../charts/VizScatter.js';
+import { VizBar } from '../charts/VizBar.js';
+import { barData } from '../contract/barMark.js';
 import { createPointer, placementOf, type Shown } from './index.js';
 import { handFrames, recordingStage, runFrames } from './fakes.coverage.helpers.js';
 
@@ -54,5 +57,41 @@ describe('a recorded range on a real scatter', () => {
     // and the helper, asked now, finds the field on y instead: the place it shows there is true
     expect(placementOf(range, () => ({ locate: port, element: '[data-chart="scatter"]', shows: { x: 'weight', y: 'price' } }))).toMatchObject({ placement: { target: { question: { channel: 'y', field: 'price' } } } });
     expect(landed.map((s) => s.status)).toEqual(['pressed', 'no-place']);
+  });
+});
+
+describe('a pick the bar chart recorded on a number field', () => {
+  it('is pressed on the bar it was made on: the band names 31 as "31", by its own rule', async () => {
+    const port = locatePort();
+    const rows = [{ resnum: 13, n: 2 }, { resnum: 31, n: 5 }];
+    const emitted: { readonly rawValue: unknown }[] = [];
+    const view = render(<div data-chart="bars"><VizBar viewId="bars" data={barData(rows, { category: 'resnum' }, { countField: 'n' })} field="resnum" locate={port} onEmit={(e) => void emitted.push(e as { readonly rawValue: unknown })} /></div>);
+    const svg = view.container.querySelector('svg')!;
+    const [, , w, h] = svg.getAttribute('viewBox')!.split(' ').map(Number) as [number, number, number, number];
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: w, height: h }) as DOMRect;
+    document.elementFromPoint = () => svg;
+
+    // the reader presses the second bar: the chart records the NUMBER the column holds
+    fireEvent.click(view.container.querySelectorAll('rect.vzf-mark-hit')[1]!);
+    expect(emitted).toMatchObject([{ rawValue: 31 }]);
+    const pick = { verb: 'select', viewId: 'bars', field: 'resnum', value: emitted[0]!.rawValue, cause: {} } as unknown as DispatchAction;
+
+    const answer = placementOf(pick, () => ({ locate: port, element: '[data-chart="bars"]', shows: { x: 'resnum' }, bands: ['x'] }));
+    expect(answer).toMatchObject({ placed: true, placement: { target: { question: { kind: 'mark', mark: { by: 'category', category: '31', field: 'resnum' } } } } });
+    if (!answer.placed) return;
+    const frames = handFrames();
+    const stage = recordingStage();
+    const pointer = createPointer({ stage, frames, reducedMotion: () => false, speed: () => 'fast' });
+    const playing = pointer.play(answer.placement, () => undefined);
+    await runFrames(frames);
+    expect(await playing).toMatchObject({ status: 'pressed', landed: true });
+    // pressed at the middle of the bar that was clicked
+    const bar = view.container.querySelectorAll('rect.vzf-barrect')[1]!;
+    const middle = Number(bar.getAttribute('x')) + Number(bar.getAttribute('width')) / 2;
+    expect(stage.drawn.pressed?.x).toBeCloseTo(middle);
+    // a host that does not say the channel is a band asks a value question, and a band places no value: no place, nothing pressed
+    const asValue = placementOf(pick, () => ({ locate: port, element: '[data-chart="bars"]', shows: { x: 'resnum' } }));
+    if (!asValue.placed) throw new Error('expected a placement');
+    expect(await pointer.play(asValue.placement, () => undefined)).toMatchObject({ status: 'no-place' });
   });
 });

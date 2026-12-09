@@ -325,10 +325,11 @@ describe('rule 4 — the charts answer "where", the page answers "seen"', () => 
 
 /**
  * The pointer shows an act; it holds no session and draws no chart. It reads its own files, the locate port, the
- * on-screen check, the two named rules of the definition door the locate port may take (`quote`, `epochDayOf`),
- * and the session's act vocabulary as a TYPE only.
+ * on-screen check, the one rule that names a band's slots (`primitives/slotValues.ts` · `slotName`, so a pick on a
+ * band is asked by the band's own spelling), the two named rules of the definition door the locate port may take
+ * (`quote`, `epochDayOf`), and the session's act vocabulary as a TYPE only.
  */
-const POINTER_MAY_READ = /^(pointer\/|contract\/locate\.ts$|onScreen\/)/;
+const POINTER_MAY_READ = /^(pointer\/|contract\/locate\.ts$|onScreen\/|primitives\/slotValues\.ts$)/;
 const SESSION = 'vizfootprint/session';
 
 /** What a pointer file reads that it may not, one line each. */
@@ -347,7 +348,7 @@ describe('rule 5 — the pointer is its own entry, loaded only when a host asks 
     expect(outside.flatMap((f) => targetsOf(f, FILES).filter((t) => t.startsWith('pointer/')).map((t) => `${f.name} → ${t}`))).toEqual([]);
   });
 
-  it('the pointer reaches only its own files, the locate port, the on-screen check, two named rules of the definition door, and the session\'s types', () => {
+  it('the pointer reaches only its own files, the locate port, the on-screen check, the band\'s slot-name rule, two named rules of the definition door, and the session\'s types', () => {
     const pointer = FILES.filter((f) => f.name.startsWith('pointer/'));
     expect(pointer.length).toBeGreaterThan(1);
     expect(pointer.flatMap((f) => pointerOverreach(f, FILES))).toEqual([]);

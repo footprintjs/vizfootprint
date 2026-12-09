@@ -18,7 +18,9 @@
 import type { DispatchAction } from 'vizfootprint/session';
 import { quote } from 'vizfootprint/def';
 import type { LocateChannel, LocatePort, LocateQuestion } from '../contract/locate.js';
+import { slotName } from '../primitives/slotValues.js';
 import type { Placement } from './types.js';
+import { withArticle } from './words.js';
 
 /** A step through the record, made with the time-travel bar's buttons. */
 export interface StepAct {
@@ -36,6 +38,8 @@ export interface ViewOnScreen {
   readonly element: string;
   /** The field each position channel shows now (a bar's band is its `x`). */
   readonly shows: Readonly<Partial<Record<LocateChannel, string>>>;
+  /** The channels drawn as a band of categories (a bar's `x`). A value picked there is asked as the category the band draws it under (`slotName`), whatever its type. */
+  readonly bands?: readonly LocateChannel[];
   /** The field whose values are its rows' ids, the ids the hover port speaks (a table's id field). */
   readonly rowField?: string;
 }
@@ -82,7 +86,7 @@ const channelOf = (view: ViewOnScreen, field: string): LocateChannel | undefined
 const notShown = (viewId: string, field: string): PlacementAnswer => none('field-not-shown', `view ${quote(viewId)} shows ${quote(field)} on no channel now, so the act has no true place there`);
 const unknownView = (viewId: string): PlacementAnswer => none('unknown-view', `no view ${quote(viewId)} is on screen`);
 
-/** One picked value on one field: a row by its id, a category by its band, a number at its place on the channel. */
+/** One picked value on one field: a row by its id, a value on a band by the category it is drawn under, a text by its category, a number at its place on the channel. */
 function pick(viewId: string, field: string, value: unknown, views: ViewLookup): PlacementAnswer {
   const view = views(viewId);
   if (view === undefined) return unknownView(viewId);
@@ -90,6 +94,8 @@ function pick(viewId: string, field: string, value: unknown, views: ViewLookup):
   if (view.rowField === field) return placeable ? onChart(view, { kind: 'mark', mark: { by: 'row', id: String(value) } }, 'press') : notAValue(field);
   const channel = channelOf(view, field);
   if (channel === undefined) return notShown(viewId, field);
+  // on a band the value is asked as the band names it (a bar of a number field draws 2 under "2"), by the band's own rule
+  if (placeable && view.bands?.includes(channel) === true) return onChart(view, { kind: 'mark', mark: { by: 'category', category: slotName(value), field } }, 'press');
   if (typeof value === 'string') return onChart(view, { kind: 'mark', mark: { by: 'category', category: value, field } }, 'press');
   if (typeof value === 'number' && Number.isFinite(value)) return onChart(view, { kind: 'value', channel, value, field }, 'press');
   return notAValue(field);
@@ -130,6 +136,6 @@ export function placementOf(act: RecordedAct, views: ViewLookup): PlacementAnswe
     case 'bookmark':
       return press('[data-vzf="bookmark-open"]');
     default:
-      return noPlaceKnown(`a ${act.verb} act`);
+      return noPlaceKnown(`${withArticle(act.verb)} act`);
   }
 }

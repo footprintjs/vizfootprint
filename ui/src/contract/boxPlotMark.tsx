@@ -2,6 +2,7 @@ import { VizBoxPlot } from '../charts/VizBoxPlot.js';
 import { boundField } from '../charts/binding.js';
 import type { WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
 import type { MarkDraw } from './markDraw.js';
+import { slotName } from '../primitives/slotValues.js';
 
 export interface BoxPlotRendererOptions extends WarningPlacementOption {
   /** The row field carrying the category label. Default `'category'`. */
@@ -27,7 +28,7 @@ export function boxPlotMark(d: MarkDraw, options: BoxPlotRendererOptions): JSX.E
   const categoryField = options.categoryField ?? 'category';
   const countLabel = options.countLabel;
   const data = d.rows.map((r) => ({
-    category: String(r[categoryField]),
+    category: slotName(r[categoryField]),
     // the clause carries the CELL, not the label (`BoxPlotDatum.cell` — the `BarDatum.cell` law on the
     // band this mark stands on, through the same one owner)
     cell: r[categoryField],

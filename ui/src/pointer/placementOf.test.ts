@@ -4,7 +4,8 @@
  * records, and a step, against one lookup. Each row is written out by hand.
  *
  * The view `scatter` shows `price` on x and `weight` on y; `bars` shows
- * `region` on its band (x); `table` names its rows by `id`. `gone` is not on
+ * `region` on its band (x), and `residues` the number field `resnum` on its
+ * band (x, declared a band); `table` names its rows by `id`. `gone` is not on
  * screen.
  */
 import { describe, expect, it } from 'vitest';
@@ -18,6 +19,7 @@ const act = (body: Record<string, unknown>): DispatchAction => ({ ...body, cause
 const VIEWS: Readonly<Record<string, ViewOnScreen>> = {
   scatter: { locate: locatePort(), element: '[data-view-chart="scatter"]', shows: { x: 'price', y: 'weight' } },
   bars: { locate: locatePort(), element: '#bars', shows: { x: 'region' } },
+  residues: { locate: locatePort(), element: '#residues', shows: { x: 'resnum' }, bands: ['x'] },
   table: { locate: locatePort(), element: '#table', shows: {}, rowField: 'id' },
 };
 const views = (id: string): ViewOnScreen | undefined => VIEWS[id];
@@ -43,6 +45,10 @@ const CASES: readonly (readonly [string, RecordedAct, PlacementAnswer])[] = [
   // a pick of a mark or a row: pressed
   ['a pick of a row, by its id field', act({ verb: 'select', viewId: 'table', field: 'id', value: 7 }), onChart('table', { kind: 'mark', mark: { by: 'row', id: '7' } }, 'press')],
   ['a pick of a bar, by its category and field', act({ verb: 'select', viewId: 'bars', field: 'region', value: 'East' }), onChart('bars', { kind: 'mark', mark: { by: 'category', category: 'East', field: 'region' } }, 'press')],
+  ['a pick of a number on a band: the category the band draws it under, with its field', act({ verb: 'select', viewId: 'residues', field: 'resnum', value: 2 }), onChart('residues', { kind: 'mark', mark: { by: 'category', category: '2', field: 'resnum' } }, 'press')],
+  ['one number in a match on a band', act({ verb: 'select', viewId: 'residues', field: 'resnum', values: [31.5] }), onChart('residues', { kind: 'mark', mark: { by: 'category', category: '31.5', field: 'resnum' } }, 'press')],
+  ['a text on a band', act({ verb: 'select', viewId: 'residues', field: 'resnum', value: '7' }), onChart('residues', { kind: 'mark', mark: { by: 'category', category: '7', field: 'resnum' } }, 'press')],
+  ['a pick on a band that is not a number or a text', act({ verb: 'select', viewId: 'residues', field: 'resnum', value: Number.POSITIVE_INFINITY }), none('not-a-value', 'the value picked on "resnum" is not a number or a text, so no chart places it')],
   ['a pick of a number on a channel', act({ verb: 'select', viewId: 'scatter', field: 'price', value: 12 }), onChart('scatter', { kind: 'value', channel: 'x', value: 12, field: 'price' }, 'press')],
   ['a pick of one value in a match', act({ verb: 'select', viewId: 'bars', field: 'region', values: ['West'] }), onChart('bars', { kind: 'mark', mark: { by: 'category', category: 'West', field: 'region' } }, 'press')],
   ['a pick of several values', act({ verb: 'select', viewId: 'bars', field: 'region', values: ['West', 'East', 'North'] }), none('many-values', 'the pick names 3 values, so it has no one place to press')],
@@ -65,7 +71,8 @@ const CASES: readonly (readonly [string, RecordedAct, PlacementAnswer])[] = [
   // the acts the library knows no place for
   ['a cell selection', act({ verb: 'select', viewId: 'heat', fields: ['a', 'b'], values: [1, 'x'] }), none('no-place-known', 'the library knows no place on screen where a cell selection is made')],
   ['a walk from a node', act({ verb: 'select', viewId: 'net', field: 'source', seed: 'n1' }), none('no-place-known', 'the library knows no place on screen where a walk from a node is made')],
-  ...(['annotate', 'link', 'describe', 'navigate', 'analyze', 'fork', 'reencode'] as const).map((verb) => [`a ${verb} act`, act({ verb, viewId: 'scatter' }), none('no-place-known', `the library knows no place on screen where a ${verb} act is made`)] as const),
+  // the article by the written rule: "an" before a vowel letter
+  ...([['annotate', 'an'], ['link', 'a'], ['describe', 'a'], ['navigate', 'a'], ['analyze', 'an'], ['fork', 'a'], ['reencode', 'a'], ['Edit', 'an']] as const).map(([verb, article]) => [`${article} ${verb} act`, act({ verb, viewId: 'scatter' }), none('no-place-known', `the library knows no place on screen where ${article} ${verb} act is made`)] as const),
 ];
 
 describe('placementOf', () => {

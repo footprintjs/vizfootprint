@@ -5,6 +5,7 @@ import type { MarkDraw } from './markDraw.js';
 import { lineCellIsNumber, lineNumberOf } from '../primitives/lineCell.js';
 import { perRows } from './rowData.js';
 import { num } from './rowValues.js';
+import { slotName } from '../primitives/slotValues.js';
 import { rowIdOf } from '../charts/hover/index.js';
 
 /** `idField`: the row field carrying a row's id, so a point can take part in the contract's `hover` (`../charts/hover`); a row without one names no row. */
@@ -22,12 +23,12 @@ export function lineData(d: Pick<MarkDraw, 'rows' | 'encodings' | 'domain' | 'ca
   // row does not have. NaN is what the chart SKIPS (`runPositionOf`, its own never-guess law).
   const xOf = (r: RenderRow): { category: string; cell: unknown } | { at: number } | { date: string; cell: unknown } => {
     const v = r[dateField];
-    // A BAND'S LABEL IS `String(cell)` AND THE CLAUSE CARRIES THE CELL, so the row's own value rides
+    // A BAND'S LABEL IS `slotName(cell)` (`String(cell)`) AND THE CLAUSE CARRIES THE CELL, so the row's own value rides
     // BESIDE the label it is drawn under (`VizLine`'s `BandLinePoint.cell` → `slotValues`, the one
     // owner): a band over a boolean column selects `true`, a band over a column of numbers selects
     // `63`. A band over a STRING column hands a cell identical to its label, which is what makes that
     // band byte-identical to the chart before the value ever travelled.
-    if (onBand) return { category: String(v), cell: v };
+    if (onBand) return { category: slotName(v), cell: v };
     return onNumber(v) ? { at: lineNumberOf(v) } : { date: String(v), cell: v };
   };
   // one point a row, derived again only when the rows read differently (`perRows`): a host update that brings
