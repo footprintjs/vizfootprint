@@ -71,7 +71,7 @@ import { clickEmission } from '../primitives/pointSelect.js';
 import { slotName, slotPress } from '../primitives/slotValues.js';
 import { announce } from '../primitives/announce.js';
 import type { LocatePort } from '../contract/locate.js';
-import { WindowClip, WindowNote, windowShownWords, windowSpan, type ChartWindow, type ShownChannel, type WindowShown } from './window/index.js';
+import { WindowClip, WindowKeys, WindowNote, useWindowGestures, windowSpan, windowWordsNow, zoomable, type ChartWindow, type ShownChannel, type WindowShown } from './window/index.js';
 
 export interface ScatterDatum extends HoverRows {
   readonly id: string;
@@ -233,8 +233,14 @@ export interface VizScatterProps {
   readonly window?: ChartWindow;
   /** Why a recorded window is not applied (`ViewInfo.windowNote`): said on screen beside the window's words. */
   readonly windowNote?: string;
-  /** Record a window: the whole window the chart should show next (`{}` = the whole range). The host lands it (`navigate`). */
-  readonly onWindow?: (window: ChartWindow) => void;
+  /**
+   * Record a window: the whole window the chart should show next (`{}` = the whole range). The host lands it
+   * (`navigate`). Given, the chart takes a person's zoom (`./window`, "Gestures": Ctrl or ⌘ with the wheel, a pinch,
+   * a drag with Shift held, keys) and calls this ONCE per gesture, when it ends. A promise it returns
+   * is awaited: the gesture's picture stays until it settles, and the chart says meanwhile that the window is not
+   * recorded yet; then the record is drawn.
+   */
+  readonly onWindow?: (window: ChartWindow) => unknown;
 }
 
 /** The slices a chart is drawn in when it is told nothing else. */
@@ -318,10 +324,18 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   const ownX = useMemo(() => roomyExtent(drawable, (d) => d.x, xKind), [drawable, xKind]);
   const ownY = useMemo(() => roomyExtent(drawable, (d) => d.y, yKind), [drawable, yKind]);
   // THE WINDOW, when one is given and this axis can draw it (`./window`): it replaces the span the axis is drawn on
-  const windowX = windowSpan(props.window?.x, 'numbers', xKind);
-  const windowY = windowSpan(props.window?.y, 'numbers', yKind);
-  const [xlo, xhi] = windowX ?? domainOr(props.domain?.x, ownX, xKind);
-  const [ylo, yhi] = windowY ?? domainOr(props.domain?.y, withYTarget(ownY, props.domain?.yTarget, yKind), yKind);
+  const recordedX = windowSpan(props.window?.x, 'numbers', xKind);
+  const recordedY = windowSpan(props.window?.y, 'numbers', yKind);
+  // the whole range each axis draws with no window: what a person's zoom is kept inside
+  const wholeX = domainOr(props.domain?.x, ownX, xKind);
+  const wholeY = domainOr(props.domain?.y, withYTarget(ownY, props.domain?.yTarget, yKind), yKind);
+  // A PERSON'S ZOOM (`./window`, "Gestures"): drawn while the gesture runs, recorded once when it ends
+  const zoomed = [...zoomable('x', xKind, wholeX, recordedX), ...zoomable('y', yKind, wholeY, recordedY)];
+  const gestures = useWindowGestures({ channels: zoomed, windowed: props.window?.x !== undefined || props.window?.y !== undefined, onWindow: props.onWindow });
+  const windowX = gestures.span('x', recordedX);
+  const windowY = gestures.span('y', recordedY);
+  const [xlo, xhi] = windowX ?? wholeX;
+  const [ylo, yhi] = windowY ?? wholeY;
   // THE NOTES THIS CHART MAY DRAW ITSELF, decided before its plot is laid out — by the data and the spans
   // it was given, never by a pixel — so the top margin can make room for them on the first render.
   // A zero guide asked for and refused (`zeroGuideRefusals`, the one owner of its words; the guide itself
@@ -433,7 +447,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // a span on y is drawn top-down: its larger svg position is its lower value
   const onX = ([lo, hi]: readonly [number, number]): [number, number] => [pointerValue(x, lo), pointerValue(x, hi)];
   const onY = ([lo, hi]: readonly [number, number]): [number, number] => [pointerValue(y, hi), pointerValue(y, lo)];
-  const { svgRef, preview, handlers, edges: brushEdges } = usePlaneBrush({
+  const { svgRef, preview, handlers, edges: brushEdges, drop: dropBrush } = usePlaneBrush({
     axes: mode === 'x' ? [xAxis] : mode === 'y' ? [yAxis] : [xAxis, yAxis],
     holding: true,
     reset: mode,
@@ -448,6 +462,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     cancelReleases: mode === 'x',
     onEmit,
   });
+
+  gestures.place(svgRef, { left: pad.l, right: width - pad.r, top: pad.t, bottom: height - pad.b, width, height });
 
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);
 
@@ -641,11 +657,11 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   const inWindow = (v: number, span: readonly [number, number] | undefined) => span === undefined || (v >= span[0] && v <= span[1]);
   const windowAt: WindowShown = {
     shown: shownWindows,
-    undrawn: (['x', 'y'] as const).filter((c) => props.window?.[c] !== undefined && (c === 'x' ? windowX : windowY) === undefined),
+    undrawn: (['x', 'y'] as const).filter((c) => props.window?.[c] !== undefined && (c === 'x' ? recordedX : recordedY) === undefined),
     empty: shownWindows.length > 0 && !drawable.some((d) => inWindow(d.x, windowX) && inWindow(d.y, windowY)),
     ...(props.windowNote === undefined ? {} : { note: props.windowNote }),
   };
-  const windowWords = windowShownWords(windowAt);
+  const windowWords = windowWordsNow(windowAt, gestures.waiting);
   const onWindow = props.onWindow;
 
   return (
@@ -655,10 +671,10 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         className={`vzf-chart vzf-scatter${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         // a root that holds controls (label buttons, the brush's keys) is a group: an image's children are presentational
-        role={labels || brushEdges !== null || legendOn ? 'group' : 'img'}
+        role={labels || brushEdges !== null || legendOn || gestures.on ? 'group' : 'img'}
         aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped, ...inForce.notes, ...sharedInk].map((note) => ` — ${note}`).join('') + drawingName(draw) + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
         aria-busy={draw.status === 'drawing' ? true : undefined}
-        {...handlers}
+        {...gestures.over(handlers, dropBrush)}
       >
         {/* the axes (`Axis`, the one part every chart's axis is drawn by) — absent while the FRAME draws
             one merged guide for the stack; the x one absent while the frame draws x once and this chart
@@ -715,7 +731,9 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         {/* how far the draw has come, for as long as it draws: on the notes' first line, at the plot's other edge */}
         <DrawingNote draw={draw} x={width - sided.r} y={sided.t - 6} />
         {target.mark}
-        <WindowNote {...windowAt} right={width - pad.r} top={pad.t} {...(onWindow === undefined ? {} : { onReset: () => onWindow({}) })} />
+        {/* the window's keys, one tab stop over the plot, only where a person's zoom can be recorded */}
+        {gestures.on && <WindowKeys channels={zoomed.map((c) => ({ channel: c.channel, label: c.channel === 'x' ? xLabel : yLabel }))} words={windowWords} left={pad.l} top={pad.t} right={width - pad.r} bottom={height - pad.b} waiting={gestures.waiting} onKeyDown={gestures.onKeyDown} />}
+        <WindowNote {...windowAt} right={width - pad.r} top={pad.t} waiting={gestures.waiting} {...(onWindow === undefined ? {} : { onReset: gestures.reset })} />
         {report}
       </svg>
       <EncodingPicker

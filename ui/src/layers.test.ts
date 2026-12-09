@@ -328,11 +328,13 @@ describe('rule 4 — the charts answer "where", the page answers "seen"', () => 
 /**
  * The pointer shows an act; it holds no session and draws no chart. It reads its own files, the locate port, the
  * on-screen check, the one rule that names a band's slots (`primitives/slotValues.ts` · `slotName`, so a pick on a
- * band is asked by the band's own spelling), the two named rules of the definition door the locate port may take
+ * band is asked by the band's own spelling), the one rule that says which window an axis draws
+ * (`charts/window/windowSpan.ts` · `windowRefusal`, so no drag is offered for a window the chart refuses; the file
+ * holds that rule alone and reads the session as types only), the two named rules of the definition door the locate port may take
  * (`quote`, `epochDayOf`) and the arrangement's one address (`DASHBOARD_LAYOUT`), and two library doors as TYPES only: the session's act vocabulary and the agent's tool port
  * (`onScreen` wraps a port it is handed; it never makes one).
  */
-const POINTER_MAY_READ = /^(pointer\/|contract\/locate\.ts$|onScreen\/|primitives\/slotValues\.ts$)/;
+const POINTER_MAY_READ = /^(pointer\/|contract\/locate\.ts$|onScreen\/|primitives\/slotValues\.ts$|charts\/window\/windowSpan\.ts$)/;
 const SESSION = 'vizfootprint/session';
 const AGENT = 'vizfootprint/agent';
 const TYPES_ONLY: readonly string[] = [SESSION, AGENT];
@@ -353,11 +355,18 @@ describe('rule 5 — the pointer is its own entry, loaded only when a host asks 
     expect(outside.flatMap((f) => targetsOf(f, FILES).filter((t) => t.startsWith('pointer/')).map((t) => `${f.name} → ${t}`))).toEqual([]);
   });
 
-  it('the pointer reaches only its own files, the locate port, the on-screen check, the band\'s slot-name rule, two named rules and the arrangement\'s address from the definition door, and the session\'s and the agent port\'s types', () => {
+  it('the pointer reaches only its own files, the locate port, the on-screen check, the band\'s slot-name rule, the axis\'s window rule, two named rules and the arrangement\'s address from the definition door, and the session\'s and the agent port\'s types', () => {
     const pointer = FILES.filter((f) => f.name.startsWith('pointer/'));
     expect(pointer.length).toBeGreaterThan(1);
     expect(pointer.flatMap((f) => pointerOverreach(f, FILES))).toEqual([]);
     expect(pointer.flatMap((f) => defOverreach(f, POINTER_MAY_TAKE_FROM_DEF))).toEqual([]);
+  });
+
+  it('the axis\'s window rule comes alone: its file brings no value from anywhere (no chart, no component, no session)', () => {
+    const rule = FILES.find((f) => f.name === 'charts/window/windowSpan.ts')!;
+    expect(importsOf(rule).filter((i) => i.bringsValue).map((i) => i.from)).toEqual([]);
+    // and the pointer does read it, so the rule above is not an empty allowance
+    expect(FILES.filter((f) => f.name.startsWith('pointer/') && targetsOf(f, FILES).includes(rule.name)).map((f) => f.name)).toEqual(['pointer/placementOf.ts']);
   });
 
   it('the checks see a pointer import by every form, and a value from the session', () => {
