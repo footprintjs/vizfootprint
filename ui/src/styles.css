@@ -2677,6 +2677,17 @@
   gap: 6px;
   font-size: 0.85em;
 }
+/* the condition control beside the chips (panels/ColumnFilter.tsx): one line that wraps, its sentence soft */
+:where(.vzf) .vzf-colfilter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85em;
+}
+:where(.vzf) .vzf-colfilter-said {
+  color: var(--vzf-ink-soft);
+}
 :where(.vzf) .vzf-selchip {
   display: inline-flex;
   align-items: center;

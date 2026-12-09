@@ -764,6 +764,19 @@ clause in the commit log's own words, each removable, each flippable. Put it
 in the cockpit's `top` slot. A `CockpitChart` may also carry `active` +
 `onClear` for a ✕ pill on the chart itself.
 
+**A condition on any column:** `<ColumnFilter columns={state.columns[table]}
+onEmit={(e) => view.emit('conditions', e)} />` lets a person set what an
+agent can: at least, at most, between, equal to, not equal to, or one of, on
+any column of the table, whether or not a chart draws it. The condition is
+the emission a chart would emit, landed through the same door on a declared
+view address that draws no chart (`actors: { conditions: { actor: 'user' } }`
+with no encoding), so the session holds it as that address's selection: the
+chips show it and clear it, the commit log and the history reader say it, and
+it steps back and forward like any act. Each column is offered only what its
+declared type allows, named by its declared label, and a value it cannot hold
+is refused in a sentence before anything lands. "More than" and "less than"
+are not offered; they wait for an exact strict bound.
+
 Chart-side helpers for a consumer-built chart: `selectedSet` (the view's own
 set from the fold), `markClass` (`.vzf-selected` / `.vzf-excluded` / none),
 `matchEmission`, `toggleInSetEmission`.

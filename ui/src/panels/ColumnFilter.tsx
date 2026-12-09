@@ -1,0 +1,121 @@
+/**
+ * `<ColumnFilter>` — a condition on any column of a table, set by a person:
+ * at least, at most, between, equal to, not equal to, one of.
+ *
+ * An agent can set a condition on any column; a person used to be able to
+ * select only through a chart that draws the column. This control closes that:
+ * the condition is the `ChartEmission` a chart would emit (`./columnCondition.ts`),
+ * handed to `onEmit`, which a host wires to `view.emit(address, emission)` —
+ * the door every chart lands through. The session holds it as the selection of
+ * that address, as it holds an agent's act on a declared view that draws no
+ * chart, so the chips, the commit log, the history reader's sentence and step
+ * back and forward all treat it as any selection. One condition per address: a
+ * second one replaces the first, as a second brush does.
+ *
+ * Only what the column's type allows is offered, and a value the column cannot
+ * hold is refused in a sentence before anything lands. One press of the button
+ * is one act; typing lands nothing. Every part is labelled, and the sentence
+ * (a refusal here, or the session's own) is read out in a status line.
+ */
+import { useId, useState } from 'react';
+import type { FormEvent } from 'react';
+import type { ChartEmission } from 'vizfootprint/selection';
+import type { ColumnView } from '../adapter/types.js';
+import { CONDITION_WORDS, conditionColumnName, conditionEmission, conditionsFor, type ConditionOperator } from './columnCondition.js';
+
+/** What landing an act may answer: the session's refusal is said in the control's status line. */
+export type ColumnFilterOutcome = { readonly ok: true } | { readonly ok: false; readonly sentence: string };
+
+export interface ColumnFilterProps {
+  /** The table's columns as the session projects them (`state.columns[table]`); each is named by its declared label. */
+  readonly columns: readonly ColumnView[];
+  /** Land the condition: wire to `(e) => view.emit(address, e)`, the door a chart lands through. Its answer, when it refuses, is said. */
+  readonly onEmit?: (emission: ChartEmission) => void | Promise<ColumnFilterOutcome | void>;
+  /** The control's accessible name. Default `filter by a condition`. */
+  readonly label?: string;
+  /** Present mode: show the control, land nothing. */
+  readonly readOnly?: boolean;
+  readonly className?: string;
+}
+
+export function ColumnFilter({ columns, onEmit, label = 'filter by a condition', readOnly = false, className }: ColumnFilterProps): JSX.Element {
+  // a column of no declared type is offered nothing, so it is not offered at all
+  const offered = columns.filter((c) => conditionsFor(c.type).length > 0);
+  const [field, setField] = useState<string | undefined>(undefined);
+  const [chosen, setChosen] = useState<ConditionOperator | undefined>(undefined);
+  const [text, setText] = useState('');
+  const [to, setTo] = useState('');
+  const [said, setSaid] = useState('');
+  const id = useId();
+  const column = offered.find((c) => c.field === field) ?? offered[0];
+  if (column === undefined) {
+    return (
+      <p className={`vzf vzf-colfilter vzf-soft${className ? ' ' + className : ''}`} role="note" data-vzf="column-filter">
+        no column of a declared type to set a condition on
+      </p>
+    );
+  }
+  const name = conditionColumnName(column);
+  const ops = conditionsFor(column.type);
+  const is = chosen !== undefined && ops.includes(chosen) ? chosen : ops[0]!;
+  const truth = column.type === 'boolean';
+
+  const submit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    const answer = conditionEmission({ column, is, text: truth && text === '' ? 'true' : text, to });
+    if (!answer.ok) {
+      setSaid(answer.sentence);
+      return;
+    }
+    setSaid('');
+    void Promise.resolve(onEmit?.(answer.emission)).then((outcome) => {
+      if (outcome !== undefined && !outcome.ok) setSaid(outcome.sentence);
+    });
+  };
+
+  return (
+    <form className={`vzf vzf-colfilter${className ? ' ' + className : ''}`} aria-label={label} data-vzf="column-filter" onSubmit={submit}>
+      <select value={column.field} disabled={readOnly} onChange={(e) => setField(e.target.value)} aria-label="column">
+        {offered.map((c) => (
+          <option key={c.field} value={c.field}>
+            {conditionColumnName(c)}
+          </option>
+        ))}
+      </select>{' '}
+      <select value={is} disabled={readOnly} onChange={(e) => setChosen(e.target.value as ConditionOperator)} aria-label={`comparison for ${name}`}>
+        {ops.map((op) => (
+          <option key={op} value={op}>
+            {CONDITION_WORDS[op]}
+          </option>
+        ))}
+      </select>{' '}
+      {truth ? (
+        <select value={text === '' ? 'true' : text} disabled={readOnly} onChange={(e) => setText(e.target.value)} aria-label={`value for ${name}`}>
+          <option value="true">true</option>
+          <option value="false">false</option>
+        </select>
+      ) : (
+        <input
+          value={text}
+          disabled={readOnly}
+          onChange={(e) => setText(e.target.value)}
+          aria-label={is === 'one-of' ? `values for ${name}, separated by commas` : is === 'between' ? `low end for ${name}` : `value for ${name}`}
+          aria-describedby={`${id}-said`}
+          {...(column.type === 'date' ? { placeholder: 'YYYY-MM-DD' } : {})}
+        />
+      )}
+      {is === 'between' && (
+        <>
+          {' and '}
+          <input value={to} disabled={readOnly} onChange={(e) => setTo(e.target.value)} aria-label={`high end for ${name}`} aria-describedby={`${id}-said`} {...(column.type === 'date' ? { placeholder: 'YYYY-MM-DD' } : {})} />
+        </>
+      )}{' '}
+      <button type="submit" disabled={readOnly || onEmit === undefined} data-vzf="column-filter-add">
+        set condition
+      </button>
+      <span id={`${id}-said`} role="status" className="vzf-colfilter-said">
+        {said}
+      </span>
+    </form>
+  );
+}
