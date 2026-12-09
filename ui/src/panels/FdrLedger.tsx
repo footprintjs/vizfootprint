@@ -7,6 +7,7 @@
  * the most recent test. Controlled by the adapter's `ledger` view.
  */
 import type { LedgerView } from '../adapter/types.js';
+import { pValueWords } from './format.js';
 
 export interface FdrLedgerProps {
   readonly ledger: LedgerView;
@@ -16,11 +17,11 @@ export interface FdrLedgerProps {
 function headlineFor(ledger: LedgerView): string | null {
   const last = ledger.steps[ledger.steps.length - 1];
   if (!last) return null;
-  const p = last.pValue.toFixed(4);
+  const p = pValueWords(last.pValue);
   const thr = last.alphaThreshold.toFixed(5);
-  if (last.reject) return `Test #${last.step}: p=${p} — DISCOVERY (p ≤ threshold ${thr}).`;
-  if (last.pValue <= ledger.alpha) return `Test #${last.step}: p=${p} — significant alone, NOT a discovery at your current test count (threshold ${thr}).`;
-  return `Test #${last.step}: p=${p} — not significant (threshold ${thr}).`;
+  if (last.reject) return `Test #${last.step}: ${p} — DISCOVERY (p ≤ threshold ${thr}).`;
+  if (last.pValue <= ledger.alpha) return `Test #${last.step}: ${p} — significant alone, NOT a discovery at your current test count (threshold ${thr}).`;
+  return `Test #${last.step}: ${p} — not significant (threshold ${thr}).`;
 }
 
 export function FdrLedger(props: FdrLedgerProps): JSX.Element {
@@ -73,7 +74,7 @@ export function FdrLedger(props: FdrLedgerProps): JSX.Element {
                 <tr key={s.step} className={s.reject ? 'vzf-discovery' : ''}>
                   <td>{s.step}</td>
                   <td>{s.hypothesisId}</td>
-                  <td>{s.pValue.toFixed(4)}</td>
+                  <td>{pValueWords(s.pValue)}</td>
                   <td>{s.alphaThreshold.toFixed(5)}</td>
                   <td className={s.reject ? 'vzf-verdict-yes' : 'vzf-verdict-no'}>{s.reject ? 'DISCOVERY' : 'no'}</td>
                 </tr>

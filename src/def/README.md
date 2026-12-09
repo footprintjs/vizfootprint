@@ -24,12 +24,12 @@ analyses: {
 }
 ```
 
-The record's keys **are** the factory's own options, so there is one vocabulary and no second one to keep in step. One option has no spelling: `correlationAnalysis`'s `pValue` judge is a function, so a declared correlation takes the built-in normal-approximation judge — a caller who wants their own is writing code, and passes the module.
+The record's keys **are** the factory's own options, so there is one vocabulary and no second one to keep in step. One option has no spelling: `correlationAnalysis`'s `pValue` judge is a function, so a declared correlation takes the built-in judge, the exact t test on n − 2 degrees of freedom (`correlationPValue`, valid from 3 rows; below that the correlation is not tested and lands nothing) — a caller who wants their own is writing code, and passes the module.
 
 | the builtin | what it is | what it must be given |
 |---|---|---|
 | `groupBy` | a summary as a new queryable table | `by`, `measure` |
-| `correlation` | Pearson's r as a scalar, with its p-value | `x`, `y` |
+| `correlation` | Pearson's r as a scalar, with its p-value (t test, n − 2 degrees of freedom) | `x`, `y` |
 | `regression` | an OLS line as a geometry layer | `x`, `y` |
 | `clustering` | quantile bins as a new int column | `column`, `k` |
 | `formula` | **an arithmetic expression over this table's number columns, as a new column** | `expression`, `name` |

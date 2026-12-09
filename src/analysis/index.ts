@@ -31,6 +31,7 @@ export {
   correlationAnalysis,
   regressionAnalysis,
   groupByAnalysis,
+  correlationPValue,
   normalApproxPValue,
   REGRESSION_MIN_POINTS,
   type DataRow,

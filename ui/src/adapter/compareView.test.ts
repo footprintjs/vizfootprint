@@ -27,12 +27,13 @@ describe('entryLabel / entryDetail — plain language for each fold-entry kind',
     expect(entryLabel(ENC)).toBe('scatter');
     expect(entryDetail(ENC)).toBe('x axis shows price');
     expect(entryLabel(TEST)).toBe('correlation');
-    expect(entryDetail(TEST)).toBe('test ran (p = 0.004)');
+    expect(entryDetail(TEST)).toBe('test ran (p = 0.0040)');
     expect(entryDetail(TRANSFORM)).toBe('ran');
   });
 
-  it('a tiny p rounds to 2 significant digits — plain words, never a float dump', () => {
-    expect(entryDetail({ kind: 'analysis', analysisId: 'corr', field: 'pValue', value: { id: 'corr', table: 'data', pValue: 0.00001855381883775209 } })).toBe('test ran (p = 0.000019)');
+  it('a tiny p reads as a bound — plain words, never a float dump and never "p = 0"', () => {
+    expect(entryDetail({ kind: 'analysis', analysisId: 'corr', field: 'pValue', value: { id: 'corr', table: 'data', pValue: 0.00001855381883775209 } })).toBe('test ran (p < 0.0001)');
+    expect(entryDetail({ kind: 'analysis', analysisId: 'corr', field: 'pValue', value: { id: 'corr', table: 'data', pValue: 0 } })).toBe('test ran (p < 0.0001)');
     // the shape before this law — a bare number on the lane — is not read as a p any more
     expect(entryDetail({ kind: 'analysis', analysisId: 'corr', field: 'pValue', value: 0.004 })).toBe('ran');
     expect(entryDetail({ kind: 'analysis', analysisId: 'corr', field: 'pValue', value: null })).toBe('ran');
@@ -88,7 +89,7 @@ describe('mapCompareResult', () => {
       b: { ref: 'premium', tip: 't2', rows: null },
       ancestor: 'c0',
       changed: [{ key: 'selection|scatter', kind: 'selection', label: 'scatter', a: 'price between 30 and 210', b: 'price between 120 and 220' }],
-      onlyA: [{ key: 'analysis|correlation', kind: 'analysis', label: 'correlation', detail: 'test ran (p = 0.004)' }],
+      onlyA: [{ key: 'analysis|correlation', kind: 'analysis', label: 'correlation', detail: 'test ran (p = 0.0040)' }],
       onlyB: [{ key: 'encoding|scatter|x', kind: 'encoding', label: 'scatter', detail: 'x axis shows price' }],
     });
   });

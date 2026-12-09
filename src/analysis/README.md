@@ -1,6 +1,6 @@
 # analysis — declared analyses, and the one a person writes
 
-An analysis is DECLARED and executed as a footprintjs flowchart, and its output re-enters the data space through one of four existing rails (`columns`, `geometry`, `scalar`, `table`) — never a row-id list, never a new dispatch verb. `defineAnalysis` is the door; `builtins.ts` holds the four a developer gets for free, `formula.ts` the one a person writes, and `layout.ts` and `bringOver.ts` the two that read a second table; `stats.ts` holds the arithmetic they share.
+An analysis is DECLARED and executed as a footprintjs flowchart, and its output re-enters the data space through one of four existing rails (`columns`, `geometry`, `scalar`, `table`) — never a row-id list, never a new dispatch verb. `defineAnalysis` is the door; `builtins.ts` holds the four a developer gets for free, `formula.ts` the one a person writes, and `layout.ts` and `bringOver.ts` the two that read a second table; `stats.ts` holds the arithmetic they share, and `tdist.ts` the exact p of a correlation.
 
 Six of the seven are code a DEVELOPER wrote. The seventh is a sentence a PERSON typed, and that difference is what the next section is about.
 
@@ -21,6 +21,21 @@ const result: AnalysisResult = {
   rejection: { ok: false, engine: 'wasm', operation: 'evaluate', reason: 'not-implemented', detail: 'the wasm engine is a stub in this build' },
 };
 ```
+
+## A correlation's p: the exact t test, and "no p" when there is none
+
+`correlationAnalysis` judges its r by default with `correlationPValue(r, n)` (`tdist.ts`): the exact two-sided p from Student's t on n − 2 degrees of freedom — ln Γ, the regularised incomplete beta by continued fraction, the tail. It is deterministic and has no dependency. It is valid from 3 rows; r = 0.9796 over 3 rows is p ≈ 0.129.
+
+Where no p exists it answers `undefined`, never a number standing in for one: fewer than three rows (two points always lie on a line), an r that is not finite, |r| above 1. The correlation is then **not tested**: the run returns `degenerate-fit` with its n, no `HypothesisRecord` is emitted, and the false-discovery procedure neither counts it nor rejects it. A caller's own judge may answer `undefined` the same way, which is how a host writes a minimum-rows policy:
+
+```ts
+const atLeast = (minRows: number) => (r: number, n: number) => (n < minRows ? undefined : correlationPValue(r, n));
+correlationAnalysis({ x: 'price', y: 'rating', pValue: atLeast(10) });
+```
+
+A perfect line over three or more rows is p = 0 exactly; a reader prints it with `formatPValue` (`vizfootprint/session`) as "p < 0.0001", never "p = 0". `pearson` keeps r inside [−1, 1], because rounding put about one exact line in four at 1.0000000000000002.
+
+`normalApproxPValue` stays exported, but no default uses it: it is a large-sample approximation, wrong by orders of magnitude at small n (about 0.000001 for that 3-row r). Where no p exists it returns 1, the answer that claims nothing.
 
 ## The `table` channel: where an act's rows LAND
 
