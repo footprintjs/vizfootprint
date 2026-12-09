@@ -94,12 +94,14 @@ describe('spanOnAxis — a range in force read onto one drawn axis', () => {
   });
 });
 
+// CHANGED ON PURPOSE (a stored range says its reading): the last two ranges are ones no act door admits; the one owner
+// of range words says how each is compared, and the chart's own reason follows it
 describe('the words for a range in force that is not drawn', () => {
   it.each([
     { missing: 'outside', bounds: [800, 900], want: 'the selected range of units, 800 – 900, lies outside the drawn axis' },
     { missing: 'outside', bounds: [null, -2], want: 'the selected range of units, up to -2, lies outside the drawn axis' },
-    { missing: 'unplaced', bounds: ['x', null], want: 'the selected range of units, at least x, cannot be placed on this axis' },
-    { missing: 'empty', bounds: [9, 3], want: 'the selected range of units, 9 – 3, holds no value' },
+    { missing: 'unplaced', bounds: ['x', null], want: 'the selected range of units, at least x (compared as text), cannot be placed on this axis' },
+    { missing: 'empty', bounds: [9, 3], want: 'the selected range of units, 9 – 3 (keeps no row: the low end is above the high end), holds no value' },
   ] as const)('$want', ({ missing, bounds, want }) => {
     expect(rangeNote(missing, 'units', bounds)).toBe(want);
   });

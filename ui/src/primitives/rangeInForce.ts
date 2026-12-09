@@ -136,7 +136,8 @@ export function endValue(end: unknown): unknown {
 /**
  * ONE RECORDED END, AS A THUMB SAYS IT: the value a chart places and says, and the words around the chart's own
  * words for it — none for a kept end, the end's own comparison for one that leaves its value out ("less than 30",
- * "after 2026-01-01", by the one owner of range words). `null` for an absent end. `k` is the end: 0 low, 1 high.
+ * "after 2026-01-01", by the one owner of range words). The value's own text is the chart's, so a date-only end is
+ * the chart's day, without the moment. `null` for an absent end. `k` is the end: 0 low, 1 high.
  */
 export function endSaid(recorded: unknown, k: 0 | 1): { readonly value: unknown; readonly words: (text: string) => string } | null {
   const end = readEnd(recorded);
@@ -153,8 +154,10 @@ export function drawnSpan(reading: SpanReading | null): HeldSpan | null {
 
 /**
  * How a range's two bounds are said — the library's one owner of range words (`rangeWords`): "10 – 20",
- * "up to 20", "at least 10", "at least 10, less than 20". An end it cannot say (a value of no kind a range holds)
- * is said by the chart's own format, end by end.
+ * "up to 20", "at least 10", "at least 10, less than 20", and a stored range no act door admits with how it is
+ * read ("9 – 3 (keeps no row: the low end is above the high end)"). An end it cannot say (a value of no kind a range
+ * holds) is said by the chart's own format, end by end. Each end is said by the chart's format: a date axis says a
+ * date-only end as its own day, without the moment ("00:00 UTC") the library's sentence carries on two ends.
  */
 function spanWords(bounds: readonly [unknown, unknown], format: (bound: unknown) => string): string {
   const said = rangeWords(bounds, format);

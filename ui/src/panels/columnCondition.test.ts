@@ -39,7 +39,7 @@ describe('what a column is offered', () => {
   it.each([
     [PRICE, 'more-than', '150', 'more than 150'],
     [PRICE, 'less-than', '150', 'less than 150'],
-    [DAY, 'more-than', '2026-01-10', 'after 2026-01-10'],
+    [DAY, 'more-than', '2026-01-10', 'after 2026-01-10 00:00 UTC'], // CHANGED ON PURPOSE: said the bare day, which reads as "from the 11th"; it keeps the later times of the 10th
     [DAY, 'less-than', '2026-01-10', 'before 2026-01-10'],
   ] as const)('%o %s %s: the record says "%s", the form offered its first word', (column, is, text, said) => {
     const answer = conditionEmission({ column, is, text });

@@ -24,7 +24,7 @@ describe('formatCommitValue — the D30 cell wording ("price 100 – 150 and cat
       'price at least 150 and category = Formal',
     );
     expect(formatCommitValue({ kind: 'cell', fields: ['date', 'category'], value: [[null, '2026-05-31'], 'Party'] })).toBe(
-      'date up to 2026-05-31 and category = Party',
+      'date up to 2026-05-31 00:00 UTC and category = Party',
     );
     expect(formatCommitValue({ kind: 'cell', fields: ['price', 'rating'], value: [[0, 10], 4.256] })).toBe(
       'price 0 – 10 and rating = 4.26',

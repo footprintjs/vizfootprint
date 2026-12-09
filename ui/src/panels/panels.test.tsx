@@ -51,9 +51,10 @@ describe('formatCommitValue', () => {
     expect(formatCommitValue({ kind: 'interval', value: [null, 150] })).toBe('up to 150');
   });
 
-  it('FILTER-1: renders an ISO-8601 date interval verbatim (no numeric rounding on a string bound)', () => {
-    expect(formatCommitValue({ kind: 'interval', value: ['2026-05-01', '2026-05-31'] })).toBe('2026-05-01 – 2026-05-31');
-    expect(formatCommitValue({ kind: 'interval', value: [null, '2026-05-31'] })).toBe('up to 2026-05-31');
+  // CHANGED ON PURPOSE (a date-only end says its moment): the kept high day said "2026-05-31" alone
+  it('FILTER-1: renders an ISO-8601 date interval (no numeric rounding on a string bound), a kept high day with its moment', () => {
+    expect(formatCommitValue({ kind: 'interval', value: ['2026-05-01', '2026-05-31'] })).toBe('2026-05-01 – 2026-05-31 00:00 UTC');
+    expect(formatCommitValue({ kind: 'interval', value: [null, '2026-05-31'] })).toBe('up to 2026-05-31 00:00 UTC');
     expect(formatCommitValue({ kind: 'interval', value: ['2026-05-01', null] })).toBe('at least 2026-05-01');
   });
 });
