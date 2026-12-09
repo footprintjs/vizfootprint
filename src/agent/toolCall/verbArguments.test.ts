@@ -99,6 +99,40 @@ describe('the arguments each dispatch verb reads', () => {
   });
 });
 
+describe('two refusals the verb table does not reach', () => {
+  it('reencode without a string viewId is refused', () => {
+    expect(buildAction({ verb: 'reencode', channel: 'x', field: 'price' })).toEqual({ error: 'reencode requires a string viewId' });
+  });
+
+  it('describe without a viewId and slot, or with a record that is not an object, is refused', () => {
+    expect(buildAction({ verb: 'describe', viewId: 'bar' })).toEqual({ error: 'describe requires a string viewId and slot' });
+    for (const record of [['a'], 'a', 1]) {
+      expect(buildAction({ verb: 'describe', viewId: 'bar', slot: 'title', record })).toEqual({ error: "describe.record must be an object, or null to go back to the def's words" });
+    }
+  });
+
+  it('link channels that are not a list of { from, to } names are refused', () => {
+    for (const channels of ['x', [null], [{ from: 'x' }], [{ from: 'x', to: 1 }]]) {
+      expect(buildAction({ verb: 'link', source: 'a', target: 'b', kind: 'point', response: 'filter', channels })).toEqual({ error: 'link.channels, if given, must be an array of { from, to } channel names' });
+    }
+  });
+
+  it('a link with response null lands null, falling back to the def\'s rule', () => {
+    expect(buildAction({ verb: 'link', source: 'a', target: 'b', kind: 'point', response: null, channels: [{ from: 'x', to: 'y' }] })).toMatchObject({ response: null, channels: [{ from: 'x', to: 'y' }] });
+  });
+
+  it('reencode bindings that are not a map of channel to column name are refused', () => {
+    for (const bindings of [null, ['x'], 'x', { x: 1 }]) {
+      expect(buildAction({ verb: 'reencode', viewId: 'bar', bindings })).toEqual({ error: 'reencode bindings must be an object mapping channel -> column name' });
+    }
+  });
+
+  it('a link response outside its kind\'s list is refused, naming the list', () => {
+    expect(buildAction({ verb: 'link', source: 'a', target: 'b', kind: 'encoding', response: 'filter' })).toEqual({ error: "link.response must be follow | none, or null to fall back to the def's rule" });
+    expect(buildAction({ verb: 'link', source: 'a', target: 'b', kind: 'point', response: 'follow' })).toEqual({ error: "link.response must be filter | highlight | navigate | mirror | none, or null to fall back to the def's rule" });
+  });
+});
+
 describe('the agent\'s filter range takes an end that leaves its value out', () => {
   // CHANGED ON PURPOSE: part one pinned the old sentence and refused every object in `range`. The
   // rule now offers { "exclusive": v }, and each refusal says what is wrong before the rule.
