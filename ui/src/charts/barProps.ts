@@ -25,6 +25,14 @@ export interface BarDatum extends HoverRows {
    */
   readonly cell?: unknown;
   /**
+   * EVERY DISTINCT CELL BEHIND THE BAR, when there is more than one: a column
+   * holding `7` and `"7"` draws one bar under the slot `"7"` over both rows.
+   * The press reads them all (`../primitives/slotValues.ts` · `slotPress`), so
+   * it refuses out loud rather than landing one value and dropping the other
+   * rows; a drag-run lands the set. Absent = the bar stands for `cell` alone.
+   */
+  readonly cells?: readonly unknown[];
+  /**
    * THE GROUP CELL of this bar, read only when the chart is given a
    * `groupField`: one row per category and group, each drawn in its group's
    * sub-slot of the category's band. A cell that names no group (null, an

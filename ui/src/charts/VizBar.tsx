@@ -142,8 +142,9 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // WHAT THIS CHART'S SLOTS STAND FOR — its own rows as the one owner of that question reads them
   // (`../primitives/slotValues.ts`): the label a slot is drawn with, and the CELL the row holds there.
   // This chart's rows are already one per slot, so there is nothing to fold — the `cell` is simply
-  // carried through, and a datum without one says "the label is the value".
-  const slotRows = data.map((d) => ({ name: d.category, cell: d.cell }));
+  // carried through, and a datum without one says "the label is the value". A bar over several cells
+  // (`cells`: `7` and `"7"` under one slot) hands every one, so the owner sees the slot is mixed.
+  const slotRows = data.flatMap((d) => (d.cells ?? [d.cell]).map((cell) => ({ name: d.category, cell })));
   // the slot geometry is `bandWidth`/`bandStart`/`bandCentre` (../primitives/scales.ts), the ONE owner shared with
   // the line's band points and the frame's merged ticks — so one category is one x on every mark that stands on it
   const band = bandWidth(PAD.l, width - PAD.r, bands.length);

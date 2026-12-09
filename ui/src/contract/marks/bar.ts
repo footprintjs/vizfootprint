@@ -34,11 +34,11 @@ export function barMarks(input: BarMarksInput): PreparedMarks<BarDatum> {
   const read = readerOf(field);
   const { keep, idOf } = walkOf(input);
   const count = tally();
-  const bars = new Map<string, { readonly cell: unknown; readonly rowIds: (string | undefined)[] }>();
+  const bars = new Map<string, { readonly cell: unknown; readonly cells: Set<unknown>; readonly rowIds: (string | undefined)[] }>();
   const fixed = input.categories !== undefined;
   for (const cell of input.categories ?? []) {
     const name = slotName(cell);
-    if (!bars.has(name)) bars.set(name, { cell, rowIds: [] });
+    if (!bars.has(name)) bars.set(name, { cell, cells: new Set([cell]), rowIds: [] });
   }
   for (const row of input.rows) {
     if (!keep(row)) {
@@ -57,12 +57,14 @@ export function barMarks(input: BarMarksInput): PreparedMarks<BarDatum> {
         count.skip('outside');
         continue;
       }
-      bars.set(name, (bar = { cell, rowIds: [] }));
+      bars.set(name, (bar = { cell, cells: new Set(), rowIds: [] }));
     }
+    // every distinct cell the bar stands for, so a press over `7` and `'7'` can refuse (the slot law)
+    bar.cells.add(cell);
     bar.rowIds.push(idOf(row));
     count.draw();
   }
-  const marks = [...bars].map(([category, bar]): BarDatum => ({ category, cell: bar.cell, count: bar.rowIds.length, rowIds: bar.rowIds }));
+  const marks = [...bars].map(([category, bar]): BarDatum => ({ category, cell: bar.cell, ...(bar.cells.size > 1 ? { cells: [...bar.cells] } : {}), count: bar.rowIds.length, rowIds: bar.rowIds }));
   return { marks, drawn: count.drawn(), undrawn: count.undrawn() };
 }
 
