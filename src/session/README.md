@@ -46,6 +46,7 @@ each file's own header carries the reasoning:
 | `gapLedger.ts` | the R14 ledger, and `messageOf`, which turns whatever third-party code threw into a sentence a gap can carry |
 | `nearestNames.ts` | the closest real names to a view or column that does not exist (`RefusalGap.nearest`, on the answer only), one pure bounded function (Law 1, "A refusal for a name that does not exist names the closest real ones") |
 | `claims/` | the reader of a ref's claim: the `check` every read derives on each ref of a record that carries one, read at the cited position through a port that can count and cannot move or land anything, at most 16 claims a read, the rest named (its own [README](claims/README.md)) |
+| `orderedHistory/sentence/` | the words of one commit and one act (`commitWords`, `actSentence`, `groupedSentences`): one owner for a person's log and an agent's read. A host may hand them a view's label (the chart an act was made on is named by it) and how many values a list names before it says how many more (`WordsOptions`); an act that adds a computed column says the column and what its record holds about how it was made. See [`orderedHistory/sentence/README.md`](orderedHistory/sentence/README.md) |
 | `publicationScope.ts` | one invocation's exact landed records and queued effects; its shared synchronous/asynchronous finalizer attempts cleanup and publishes those records once on every exit, preserving the original completion error. It owns no cursor, fold, refs or session state |
 
 The memos stayed behind with everything else that is state: a cache key is

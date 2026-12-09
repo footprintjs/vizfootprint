@@ -11,11 +11,19 @@
  * name, a string value, an interval bound, a walk's seed — is printed. The
  * chip prints it as it is (React escapes it); a sentence a model will read
  * escapes and cuts it with the one owner of caller text (`../../../prose/quoted.ts`).
+ * Either way each piece passes the strategy exactly once (`./text.ts`); a
+ * view's label and an added column's words are also cut by the one bound on
+ * both doors, because they are text the chip never said before.
  */
 import { isPairKind, neighbourhoodValueFromWire, readEnd, type NeighbourhoodValueBody, type ReadEnd } from '../../../data/index.js';
 import { verbOf } from '../../../branches/features.js';
 import { ANALYSIS_VIEW_PREFIX, LINK_VIEW_PREFIX } from '../../../branches/fold.js';
 import type { CommitRecord } from '../../../log/index.js';
+import { listed } from '../../../prose/listed.js';
+import { addedColumnWords } from './addedColumn.js';
+import { readOptions, type ReadOptions, type WordsOptions } from './options.js';
+import { round2, scalarWords, textWords } from './scalar.js';
+import { wordsFor, type Words } from './text.js';
 
 /** How a sentence prints text that came from outside. */
 export type Text = (text: string) => string;
@@ -25,8 +33,6 @@ export const asGiven: Text = (text) => text;
 
 /** What the words of one commit read: its clause kind, the column it names, its value, and the pair of a two-column kind. */
 export type CommitWordsInput = Pick<CommitRecord, 'viewId' | 'kind' | 'field' | 'value'> & { readonly fields?: readonly [string, string] };
-
-const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 /**
  * The general words for a value that is there but that these words do not
@@ -41,6 +47,9 @@ const COLUMN_NOT_NAMED = 'a column these words cannot name';
 
 const CLEARED = '(cleared)';
 
+/** The field an analysis act lands under (`../../namespaces.ts` · `ANALYSIS_FIELD`, spelled here so this folder reads no session module). */
+const ANALYSIS_FIELD = '__analysis__';
+
 /** The one-column clause kinds a `null` value clears (the two-column kinds clear their own way). */
 const ONE_COLUMN_KINDS: ReadonlySet<unknown> = new Set(['point', 'interval', 'match']);
 
@@ -50,7 +59,8 @@ const ONE_COLUMN_KINDS: ReadonlySet<unknown> = new Set(['point', 'interval', 'ma
  * is not a function prints text as given.
  */
 const fieldsOf = (c: unknown): Readonly<Record<string, unknown>> => (c !== null && typeof c === 'object' && !Array.isArray(c) ? c as Record<string, unknown> : {});
-const strategy = (text: unknown): Text => (typeof text === 'function' ? text as Text : asGiven);
+/** The caller's strategy as the words use it (`./text.ts`): every piece of outside text through it exactly once. */
+const strategy = (text: unknown): Words => wordsFor(typeof text === 'function' ? text as Text : asGiven);
 const columnWords = (field: unknown, text: Text): string => (typeof field === 'string' ? text(field) : COLUMN_NOT_NAMED);
 
 /**
@@ -64,9 +74,6 @@ const columnWords = (field: unknown, text: Text): string => (typeof field === 's
 export function isSelfDescribingKind(kind: string): boolean {
   return typeof kind === 'string' && isPairKind(kind); // the library's own list of the two-column kinds, never a second spelling of it
 }
-
-/** Text that came from outside, through the strategy; the empty text as `""`, so a value never reads as nothing. */
-const textWords = (v: string, text: Text): string => (v === '' ? '""' : text(v));
 
 /** A value a range end can be said by: a finite number or a string. */
 const isSayable = (v: unknown): v is number | string => typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v));
@@ -117,15 +124,6 @@ function intervalWords(v: unknown, text: Text): string | undefined {
   return rangeWords(v, (bound) => boundWords(bound, text));
 }
 
-/** One scalar in plain words: `∅` for the blank value, 2dp for a fractional number, the value itself otherwise; `undefined` for anything that is not a scalar. */
-function scalarWords(v: unknown, text: Text): string | undefined {
-  if (v === null) return '∅';
-  if (typeof v === 'number') return Number.isFinite(v) ? String(Number.isInteger(v) ? v : round2(v)) : undefined;
-  if (typeof v === 'string') return textWords(v, text);
-  if (typeof v === 'boolean') return String(v);
-  return undefined;
-}
-
 /**
  * A neighbourhood's plain words: the SEED, how many nodes the walk found
  * beside it, and the question that found them — "Salmonellosis and its 12
@@ -158,14 +156,19 @@ function columnPair(fields: unknown): readonly [string, string] | undefined {
   return Array.isArray(fields) && fields.length === 2 && typeof fields[0] === 'string' && typeof fields[1] === 'string' ? [fields[0], fields[1]] : undefined;
 }
 
-/** A match body's plain words — "in {A, B}" / "not in {A, B}"; `undefined` unless it is a list of scalars with an optional boolean polarity. */
-function matchWords(v: unknown, text: Text): string | undefined {
+/**
+ * A match body's plain words — "in {A, B}" / "not in {A, B}"; `undefined`
+ * unless it is a list of scalars with an optional boolean polarity. A long list
+ * names its first values and how many more (`listed`): "not in {A, B, C, D, E,
+ * and 35 more}" — the polarity and the count are the record's, never cut.
+ */
+function matchWords(v: unknown, text: Text, shown: unknown): string | undefined {
   if (v === null || typeof v !== 'object' || Array.isArray(v)) return undefined;
   const { values, exclude } = v as { values?: unknown; exclude?: unknown };
   if (!Array.isArray(values) || (exclude !== undefined && typeof exclude !== 'boolean')) return undefined;
   const items = values.map((item) => scalarWords(item, text));
   if (items.some((item) => item === undefined)) return undefined;
-  return `${exclude === true ? 'not in' : 'in'} {${items.join(', ')}}`;
+  return `${exclude === true ? 'not in' : 'in'} {${listed(items as string[], ', ', shown)}}`;
 }
 
 /** A `link` commit's value: the edge as a LinkDecl (null = un-declared). */
@@ -175,9 +178,16 @@ function isLinkValue(v: unknown): v is { source: string; kind: string; target: s
   return typeof edge.source === 'string' && typeof edge.kind === 'string' && typeof edge.target === 'string' && typeof edge.response === 'string';
 }
 
+/** One end of an edited link: the host's label of the view when it has one, its id otherwise. */
+function endWords(viewId: string, words: Words, options: ReadOptions): string {
+  const label = options.labelOf(viewId);
+  return label === undefined ? words.say(viewId) : words.name(label);
+}
+
 /** A commit's value in words, or `undefined` when these words do not recognise it. */
-function valueWords(c: Readonly<Record<string, unknown>>, text: Text): string | undefined {
+function valueWords(c: Readonly<Record<string, unknown>>, words: Words, options: ReadOptions): string | undefined {
   const { kind, value } = c;
+  const text = words.say;
   if (kind === 'cell') {
     if (value === null) return CLEARED;
     const pair = columnPair(c.fields);
@@ -187,7 +197,7 @@ function valueWords(c: Readonly<Record<string, unknown>>, text: Text): string | 
     return first === undefined || second === undefined ? undefined : `${first} and ${second}`;
   }
   if (kind === 'interval') return value === null ? CLEARED : intervalWords(value, text);
-  if (kind === 'match') return value === null ? CLEARED : matchWords(value, text);
+  if (kind === 'match') return value === null ? CLEARED : matchWords(value, text, options.listed);
   if (kind === 'neighbourhood') {
     if (value === null) return CLEARED;
     // read through the library's own door: a body carrying no id list is not a walk to report
@@ -195,7 +205,7 @@ function valueWords(c: Readonly<Record<string, unknown>>, text: Text): string | 
     return walk === null ? undefined : neighbourhoodWords(walk, text);
   }
   // layer 4: an edited edge
-  if (isLinkValue(value)) return `${text(value.source)} ${text(value.kind)} → ${text(value.target)}: ${text(value.response)}`;
+  if (isLinkValue(value)) return `${endWords(value.source, words, options)} ${text(value.kind)} → ${endWords(value.target, words, options)}: ${text(value.response)}`;
   return scalarWords(value, text);
 }
 
@@ -208,8 +218,8 @@ function valueWords(c: Readonly<Record<string, unknown>>, text: Text): string | 
  * for its kind reads {@link VALUE_NOT_SAID}; "(cleared)" is said only for a
  * `null` value on a clause kind that a `null` clears.
  */
-export function commitValueWords(c: Pick<CommitWordsInput, 'kind' | 'value' | 'fields'>, text: Text = asGiven): string {
-  return valueWords(fieldsOf(c), strategy(text)) ?? VALUE_NOT_SAID;
+export function commitValueWords(c: Pick<CommitWordsInput, 'kind' | 'value' | 'fields'>, text: Text = asGiven, options?: WordsOptions): string {
+  return valueWords(fieldsOf(c), strategy(text), readOptions(options)) ?? VALUE_NOT_SAID;
 }
 
 /**
@@ -219,9 +229,14 @@ export function commitValueWords(c: Pick<CommitWordsInput, 'kind' | 'value' | 'f
  * not a value to read, so their words name WHICH analysis instead.
  */
 export function analysisLaneWords(field: string, viewId: string, text: Text = asGiven): string | undefined {
-  const lane = field === '__analysis__' ? 'analysis' : field === 'pValue' ? 'test' : undefined;
+  return laneWords(field, viewId, strategy(text).say);
+}
+
+/** {@link analysisLaneWords} with a strategy already bounded. */
+function laneWords(field: string, viewId: string, say: Text): string | undefined {
+  const lane = field === ANALYSIS_FIELD ? 'analysis' : field === 'pValue' ? 'test' : undefined;
   if (lane === undefined) return undefined;
-  return typeof viewId === 'string' && viewId.startsWith(ANALYSIS_VIEW_PREFIX) ? `${lane} ${strategy(text)(viewId.slice(ANALYSIS_VIEW_PREFIX.length))}` : lane;
+  return typeof viewId === 'string' && viewId.startsWith(ANALYSIS_VIEW_PREFIX) ? `${lane} ${say(viewId.slice(ANALYSIS_VIEW_PREFIX.length))}` : lane;
 }
 
 /**
@@ -240,22 +255,42 @@ export function clearsOneColumn(c: Pick<CommitWordsInput, 'viewId' | 'kind' | 'v
 /**
  * THE WORDS OF ONE COMMIT, as its chip in the commit log reads them:
  *
- * - an analysis lane: which analysis ("analysis rate", "test lift");
+ * - an analysis that adds one named column: the column and what its record
+ *   holds about how it was made ("added column rate from cases, population",
+ *   `./addedColumn.ts`);
+ * - any other analysis lane: which analysis ("analysis rate", "test lift");
  * - a two-column kind: its own words ("price 100 – 150 and category = Formal");
  * - a cleared one-column selection: "price (cleared)";
  * - a match: "category in {A, B}";
  * - an edited link: the edge ("bar select → table: filter");
  * - a value missing or malformed for its kind: "price (a value these words cannot say)";
  * - anything else: "price = 100".
+ *
+ * With `options` (`./options.ts`): a chart the host labelled is named after
+ * the words ("price = 100 on "Price by region""), a link's two views by their
+ * labels, and a list names `listed` values before it says how many more.
  */
-export function commitWords(c: CommitWordsInput, text: Text = asGiven): string {
-  const say = strategy(text);
+export function commitWords(c: CommitWordsInput, text: Text = asGiven, options?: WordsOptions): string {
+  const read = readOptions(options);
   const commit = fieldsOf(c);
   const viewId = typeof commit.viewId === 'string' ? commit.viewId : '';
-  const lane = typeof commit.field === 'string' ? analysisLaneWords(commit.field, viewId, say) : undefined;
-  if (lane !== undefined) return lane;
+  const words = strategy(text);
+  return `${commitBody(commit, viewId, words, read)}${chartWords(viewId, words, read)}`;
+}
+
+/** ` on "Price by region"` — the chart a commit with this view id was made on, when the host labelled it; `''` otherwise. */
+export function chartWords(viewId: string, words: Words, options: ReadOptions): string {
+  const label = options.chartLabelOf(viewId);
+  return label === undefined ? '' : ` on ${words.name(label)}`;
+}
+
+/** {@link commitWords} without the chart's label: the words of the commit itself. */
+export function commitBody(commit: Readonly<Record<string, unknown>>, viewId: string, words: Words, options: ReadOptions): string {
+  const say = words.say;
+  const lane = typeof commit.field === 'string' ? laneWords(commit.field, viewId, say) : undefined;
+  if (lane !== undefined) return (commit.field === ANALYSIS_FIELD ? addedColumnWords(commit.value, words.bounded, options.listed) : undefined) ?? lane;
   const field = columnWords(commit.field, say);
-  const value = valueWords(commit, say);
+  const value = valueWords(commit, words, options);
   if (value === undefined) return `${field} (${VALUE_NOT_SAID})`;
   if (isSelfDescribingKind(commit.kind as string)) return value;
   if (clearsOneColumn(commit as CommitWordsInput)) return `${field} (cleared)`;

@@ -43,7 +43,8 @@ describe('CommitLog — the two analysis lanes read the ACT, never the record in
       />,
     );
     const body = (id: string): string => container.querySelector(`[data-commit="${id}"] .vzf-chip-body`)!.textContent!;
-    expect(body('c1')).toBe('analysis rate');
+    // a record that holds the declaration of one named column says the column and its formula, as the sentence does
+    expect(body('c1')).toBe('added column rate = cases / 1000');
     expect(body('c2')).toBe('test corr');
     expect(container.querySelector('[data-commit="c1"]')!.textContent).toContain('add column rate = cases / 1000');
     // the defect this closes: the act's record rendered as a value

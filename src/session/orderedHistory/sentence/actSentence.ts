@@ -14,7 +14,9 @@
  * names quoted, everything else escaped and cut.
  */
 import { quoted, unquoted } from '../../../prose/quoted.js';
-import { commitWords, analysisLaneWords, clearsOneColumn, type CommitWordsInput, type Text } from './commitWords.js';
+import { chartWords, commitBody, analysisLaneWords, clearsOneColumn, type CommitWordsInput, type Text } from './commitWords.js';
+import { wordsFor } from './text.js';
+import { readOptions, type ReadOptions, type WordsOptions } from './options.js';
 import { COMMIT_VERBS } from '../../../branches/features.js';
 import type { SIDE_ACT_KINDS } from '../types.js';
 
@@ -51,6 +53,8 @@ export interface ActToSay {
 }
 
 const text: Text = unquoted;
+/** The sentence's strategy, bounded, for the words a commit shares with its chip. */
+const sentenceText = wordsFor(unquoted);
 const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 /** A step id or other library id as a sentence prints it: escaped and cut, without quotation marks. */
 const step = (value: unknown): string => (typeof value === 'string' ? unquoted(value) : quoted(value));
@@ -123,19 +127,21 @@ function clauseKindOf(act: ActToSay): CommitWordsInput['kind'] {
   return 'point';
 }
 
-function commitActWords(act: ActToSay, left: ReadonlySet<string>): string {
+/** A commit act's words: the commit's own (`commitBody`, the chip's words), then the chart it was made on when the host labelled it. */
+function commitActWords(act: ActToSay, left: ReadonlySet<string>, options: ReadOptions): string {
   const field = str(act.field);
   const viewId = str(act.viewId) ?? '';
   if (field === undefined) return `a ${text(act.kind)} act`;
-  if (left.has('value')) return analysisLaneWords(field, viewId, text) ?? text(field);
+  if (left.has('value')) return `${analysisLaneWords(field, viewId, text) ?? text(field)}${chartWords(viewId, sentenceText, options)}`;
   if (act.fields === undefined) {
     const commit: CommitWordsInput = { viewId, kind: clauseKindOf(act), field, value: act.value };
     // only a selection act clears: a null value on any other act (its view id gone) is the blank value, as the record says it
-    return !SELECTION_ACTS.has(act.kind) && clearsOneColumn(commit) ? `${text(field)} = ∅` : commitWords(commit, text);
+    const said = !SELECTION_ACTS.has(act.kind) && clearsOneColumn(commit) ? `${text(field)} = ∅` : commitBody(commit, viewId, sentenceText, options);
+    return `${said}${chartWords(viewId, sentenceText, options)}`;
   }
   // a pair that is not two column names is not a cell to read: said in general words, never as "(cleared)"
   if (!Array.isArray(act.fields) || act.fields.length !== 2 || !act.fields.every((f) => typeof f === 'string')) return `a ${text(act.kind)} act`;
-  return commitWords({ viewId, kind: clauseKindOf(act), field, value: act.value, fields: act.fields as [string, string] }, text);
+  return `${commitBody({ viewId, kind: clauseKindOf(act), field, value: act.value, fields: act.fields }, viewId, sentenceText, options)}${chartWords(viewId, sentenceText, options)}`;
 }
 
 /** Why an act that arrived as JSON cannot be said, or `undefined` when it can. */
@@ -145,14 +151,23 @@ function unsayable(act: unknown): string | undefined {
   return undefined;
 }
 
-/** What the act did, without who: a commit's chip words, or a side act's own phrase. */
-export function actWords(act: ActToSay): string {
+/**
+ * What the act did, without who: a commit's chip words, or a side act's own
+ * phrase. `options` (`./options.ts`) name the chart a commit was made on by the
+ * host's label and set how many values a list names; without them every act
+ * reads as it always did.
+ */
+export function actWords(act: ActToSay, options?: WordsOptions): string {
+  return wordsOf(act, readOptions(options));
+}
+
+function wordsOf(act: ActToSay, options: ReadOptions): string {
   const cannot = unsayable(act);
   if (cannot !== undefined) return `an act that cannot be said: ${cannot}`;
   const notShown = omissions(act);
   const left = new Set(notShown.map(([key]) => key));
   let words: string;
-  if (COMMIT_KINDS.has(act.kind)) words = commitActWords(act, left);
+  if (COMMIT_KINDS.has(act.kind)) words = commitActWords(act, left, options);
   else if (Object.hasOwn(SIDE_WORDS, act.kind) && left.size === 0) words = SIDE_WORDS[act.kind as SideKind](act);
   else words = `a ${text(act.kind)} act`;
   for (const [key, why] of notShown) words += ` (its ${text(key)} is not shown: ${why})`;
@@ -161,9 +176,13 @@ export function actWords(act: ActToSay): string {
 
 /** One act in one sentence: `who: what` — "user: price = 100", "agent: moved to step c3". An act that is not an
  * object has no who to read: its sentence is only why it cannot be said. */
-export function actSentence(act: ActToSay): string {
-  if (unsayable(act) === 'it is not an object') return actWords(act);
-  return `${whoWords(act)}: ${actWords(act)}`;
+export function actSentence(act: ActToSay, options?: WordsOptions): string {
+  return sentenceOf(act, readOptions(options));
+}
+
+function sentenceOf(act: ActToSay, options: ReadOptions): string {
+  if (unsayable(act) === 'it is not an object') return wordsOf(act, options);
+  return `${whoWords(act)}: ${wordsOf(act, options)}`;
 }
 
 /** The record's label on an act that can be said, when it is text. */
@@ -181,8 +200,9 @@ const labelOf = (act: ActToSay): string | undefined => (unsayable(act) === undef
  * handing acts page by page keeps them together by handing the pages together.
  * A value that is not a list is said as acts that cannot be said.
  */
-export function groupedSentences(acts: readonly ActToSay[]): string[] {
+export function groupedSentences(acts: readonly ActToSay[], options?: WordsOptions): string[] {
   if (!Array.isArray(acts)) return ['acts that cannot be said: they are not a list'];
+  const read = readOptions(options);
   const said: string[] = [];
   for (let i = 0; i < acts.length; ) {
     const first = acts[i]!;
@@ -192,7 +212,7 @@ export function groupedSentences(acts: readonly ActToSay[]): string[] {
       while (end < acts.length && labelOf(acts[end]!) === label && whoWords(acts[end]!) === whoWords(first)) end++;
     }
     const steps = acts.slice(i, end);
-    said.push(steps.length === 1 ? actSentence(first) : `${whoWords(first)}: ${togetherWords(steps)}`);
+    said.push(steps.length === 1 ? sentenceOf(first, read) : `${whoWords(first)}: ${togetherWords(steps, read)}`);
     i = end;
   }
   return said;
@@ -201,7 +221,7 @@ export function groupedSentences(acts: readonly ActToSay[]): string[] {
 /** The record's clear, as the ordered history projects it: an act of kind `clear` whose value is `null`, nothing left out. */
 const isClear = (act: ActToSay): boolean => act.kind === 'clear' && act.value === null && act.omitted === undefined;
 
-function togetherWords(steps: readonly ActToSay[]): string {
+function togetherWords(steps: readonly ActToSay[], options: ReadOptions): string {
   if (steps.every(isClear)) return `cleared ${steps.length} selections`;
-  return `${steps.length} acts together: ${steps.map(actWords).join('; ')}`;
+  return `${steps.length} acts together: ${steps.map((step) => wordsOf(step, options)).join('; ')}`;
 }

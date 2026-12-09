@@ -38,7 +38,7 @@ A host that broke the rule sees this: ordinary bytes for that ID arrive after th
 
 ## Saying an act
 
-`actSentence(act)` says any act `history.at()` projects or a reader delivers in one plain line, `who: what` ("user: price 100 – 150 and category = Formal", "agent: moved to step s3", "user: category (its value is not shown: too large to deliver)"). Its "what" for a commit is `commitWords`, the words the commit log's chip prints, so every reader of one record prints the same words, with outside text escaped and cut in the sentence. Any JSON gets a sentence: `null`, a number, an array or an act whose `kind` is not text is said as an act that cannot be said, with the reason. See `./sentence/README.md`.
+`actSentence(act)` says any act `history.at()` projects or a reader delivers in one plain line, `who: what` ("user: price 100 – 150 and category = Formal", "agent: moved to step s3", "user: category (its value is not shown: too large to deliver)"). Its "what" for a commit is `commitWords`, the words the commit log's chip prints, so every reader of one record prints the same words, with outside text escaped and cut in the sentence. Any JSON gets a sentence: `null`, a number, an array or an act whose `kind` is not text is said as an act that cannot be said, with the reason. A host may pass options: `actSentence(act, { labels: { bar: 'Price by region' } })` names the chart an act was made on (`user: category = Formal on "Price by region"`), and `listed` sets how many values a list names before "and N more" (five unless set). See `./sentence/README.md`.
 
 ### Steps of one request, said together
 
