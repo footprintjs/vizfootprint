@@ -17,6 +17,7 @@
  * | the end of a gesture                      | the record is drawn again at once, or when the host's promise settles             |
  * | the record moving under a gesture         | another's act drops the gesture; the chart's own act landing lets it go on        |
  * | the keyboard control                      | its markup, its name, the keys it says                                            |
+ * | a control marked disabled (a paused cockpit) | takes no key: nothing drawn, nothing recorded                                  |
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
@@ -412,6 +413,22 @@ describe('the whole range again', () => {
 });
 
 describe('the keys', () => {
+  it('a control marked disabled takes no key (a paused cockpit marks every control in its charts so)', () => {
+    const s = scatter({ window: { x: [20, 80] } });
+    // what `VizCockpit` does to every focusable in its read-only band (`../../layout/VizCockpit.test.tsx`)
+    keys(s.container).setAttribute('tabindex', '-1');
+    keys(s.container).setAttribute('aria-disabled', 'true');
+    for (const name of ['+', '-', 'ArrowLeft', '0']) expect(key(s.container, name), name).toBe(false);
+    settle();
+    expect(s.onWindow).not.toHaveBeenCalled();
+    expectSpan(drawn(s.svg()).x, [20, 80]);
+    // acting again: the control takes its keys
+    keys(s.container).removeAttribute('aria-disabled');
+    expect(key(s.container, '+')).toBe(true);
+    settle();
+    expect(s.onWindow).toHaveBeenCalledTimes(1);
+  });
+
   it('+ and = zoom in, - and _ zoom out, about the middle; a run of keys is ONE act when they rest', () => {
     const s = scatter();
     expect(key(s.container, '+')).toBe(true);

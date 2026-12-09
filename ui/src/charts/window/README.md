@@ -154,7 +154,10 @@ reset.
 **The keyboard control** is one tab stop over the plot (`role="application"`,
 because its keys must reach the chart). Its name is the window it shows
 (`Window of price and rating: the whole range is shown`), and its description
-says the keys. It is never a pointer target.
+says the keys. It is never a pointer target. A control marked
+`aria-disabled="true"` takes no key: the cockpit's read-only band marks every
+control in its charts so and takes it out of the tab order, and its
+`pointer-events: none` keeps the wheel and the pointer from the chart.
 
 ## Not yet
 

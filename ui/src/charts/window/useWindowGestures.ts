@@ -334,6 +334,9 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
   const onKeyDown = (ev: ReactKeyboardEvent<SVGElement>): void => {
     // a key with Ctrl, ⌘ or Alt is the browser's or the system's (Ctrl + is the page's zoom)
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    // a control that says it is disabled takes no key: a host that pauses acting marks it so (the cockpit's
+    // read-only band takes every control out of the tab order and sets `aria-disabled`)
+    if (ev.currentTarget.getAttribute('aria-disabled') === 'true') return;
     if (ev.key === '0') {
       ev.preventDefault();
       return reset();
