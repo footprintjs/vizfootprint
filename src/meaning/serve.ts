@@ -13,6 +13,19 @@ export interface ViewOffer {
 
 const NOTHING: readonly never[] = Object.freeze([]);
 
+/** Every table this module served. Module-private: only {@link serveMeanings} adds to it. */
+const SERVED = new WeakSet<object>();
+
+/**
+ * Is this a table `readMeanings` served? Asked of the value itself, never of
+ * anything it holds: no method, getter or Proxy trap of the caller's runs.
+ * A hand-built object with the same methods, a Proxy over a served table and
+ * an object made from one (`Object.create`) are not.
+ */
+export function isServedMeanings(value: unknown): value is Meanings {
+  return typeof value === 'object' && value !== null && SERVED.has(value);
+}
+
 /** The lookups over checked rows (`declared`: viewId → kind → row). A view that cannot be acted on offers no kind. */
 export function serveMeanings(offers: readonly ViewOffer[], declared: ReadonlyMap<string, ReadonlyMap<string, DeclaredMeaning>>): Meanings {
   const byView = new Map<string, readonly ViewKindMeaning[]>();
@@ -34,10 +47,12 @@ export function serveMeanings(offers: readonly ViewOffer[], declared: ReadonlyMa
   }
   Object.freeze(all);
   Object.freeze(undeclared);
-  return Object.freeze({
+  const served: Meanings = Object.freeze({
     of: (viewId: string, kind: string) => declared.get(viewId)?.get(kind),
     forView: (viewId: string) => byView.get(viewId) ?? NOTHING,
     all: () => all,
     undeclared: () => undeclared,
   });
+  SERVED.add(served);
+  return served;
 }
