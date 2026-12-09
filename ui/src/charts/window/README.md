@@ -112,7 +112,7 @@ A plain drag stays the brush: it selects, as before.
   the brush, so Shift makes it a pan. An axis drag was not taken: a drag begun
   on the margin is already the brush's. Vega-Lite (installed, read) pans with
   a plain drag and names no modifier by default, so it was not followed here.
-- **Leaflet and Google Maps** for the keys: `+`, `-` and the arrows. A key
+- **Leaflet**, as web maps do, for the keys: `+`, `-` and the arrows. A key
   with Ctrl, ⌘ or Alt held is the browser's (its own zoom, its history) and is
   not taken.
 - **visx** `Zoom` is not installed in this repository, so it was not read.

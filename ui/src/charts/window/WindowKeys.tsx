@@ -3,7 +3,7 @@
  * person without a pointer zooms, moves and resets the window as a wheel, a pan
  * and a double-click do (`./useWindowGestures.ts` · `onKeyDown`).
  *
- * The keys are a map's (Leaflet's keyboard handler, Google Maps): `+` or `=`
+ * The keys are a web map's (Leaflet's keyboard handler): `+` or `=`
  * zooms in and `-` zooms out, each by half or double the span about the middle
  * of the plot; an arrow key moves the window a tenth of its span along its
  * axis; `0` shows the whole range again. The control says them
