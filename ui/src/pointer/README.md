@@ -143,8 +143,12 @@ band of categories, `rowField` the field its rows or nodes are named by, and
 map's `regionField`, and `colorField` the field it shows as colour with a
 legend a press acts on, a scatter's `color` with `selectGroups`; `zooms` names
 the channels its chart can draw a window on, its renderer's `canPanZoom`
-(`panZoomChannels`, `vizfootprint-ui/contract`), and `window` the window it
-shows now, `views[].window` as the session serves it). With it a
+(`panZoomChannels`, `vizfootprint-ui/contract`), each with how its axis places
+values now, `{ kind: 'numbers' | 'dates', transform?: 'linear' | 'log' }` (a
+scatter: `{ x: { kind: 'numbers' }, y: { kind: 'numbers' } }`, with
+`transform: 'log'` on an axis drawn so; a line over dates: `{ x: { kind:
+'dates' } }`), and `window` the window it shows now, `views[].window` as the
+session serves it). With it a
 host shows any recorded step, whoever made it.
 
 | act | placement |
@@ -165,7 +169,7 @@ host shows any recorded step, whoever made it.
 | `{ look: { viewId, field, value } }` | a `point` (no press) where a `select` of that value would be pressed, with the words `pointing at <value> on <field>`; its misses are the select's |
 | `navigate` on `layout:dashboard`, `preset` | a `press` on the arrangement switch's option (`[data-preset-option="<preset>"]`) |
 | `navigate` on `layout:dashboard`, `focus` | a `press` on that view's thumbnail (`[data-chart="<viewId>"] [data-vzf="focus-thumb"]`) |
-| `navigate` with a `window` on one channel the view `zooms` | a `drag` along that channel between the two bounds, as a `filter` range gets, asked with the field the view shows there now. A `null` beside it on a channel that shows no window changes nothing |
+| `navigate` with a `window` on one channel the view `zooms`, which its axis draws | a `drag` along that channel between the two bounds, as a `filter` range gets, asked with the field the view shows there now. A `null` beside it on a channel that shows no window changes nothing |
 | `navigate` with a `window` on both channels | a `drag` across the box (`{ kind: 'box' }`, with `xField` and `yField`) |
 | `navigate` with a `window` of `null` on every channel the view shows a window on | a `press` on the chart's reset control (`<element> [data-vzf="window-reset"]`), which a chart draws only while it shows a window |
 
@@ -182,6 +186,18 @@ window in place (the control shows the whole range on every channel), and a
 window on one channel with a reset of a window shown on the other. A channel
 that shows no column is `field-not-shown`, and a bound that is not a finite
 number or a text is `not-a-value`.
+
+**No drag is offered for a window the chart refuses to draw.** A chart draws
+its whole range for bounds that are not its axis's kind (dates on an axis of
+numbers), that do not run low to high, or that start at or below zero on a
+logarithmic axis, and says so on screen. A drag shown there would be a place
+the act never has. `placementOf` asks the chart's own rule, not a copy of it
+(`../charts/window/windowSpan.ts` · `windowRefusal`, read with the axis the
+view's `zooms` names), and answers `no-place-known` with the chart's reason:
+`No placement: view "plot" draws no window on x between these bounds, because
+the two bounds do not run low to high; it shows its whole range, so there is
+no place to drag.` A test draws 300 generated windows on the real charts and
+checks the two agree (`../charts/window/windowedCharts.test.tsx`).
 
 **A recorded place is true only on the view it was made on.** Every placement
 that names a channel or a category carries the act's field, and the chart

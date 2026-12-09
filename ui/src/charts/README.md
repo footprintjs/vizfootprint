@@ -31,7 +31,7 @@ A chart given too little width or height to draw its plot readably is refused in
 
 A mounted frame collects every chart notice (outside-axis, pointer-crowding, logarithm and zero-guide) in [one warning list](frameWarnings/README.md). For example, two point layers with the same warning share one entry that names both layers. Static HTML carries the original mark warnings until hydration. A plain view drawn by its renderer has the same list, and `warningPlacement: 'badge'` puts either one behind a button in the chart's corner.
 
-A [window](window/README.md) is the range of x (a line) or of x and y (a scatter) a view shows: the marks outside it are clipped at the plot's edge, never dropped; the chart says so on screen and offers a reset. A person zooms a scatter and a line over a run of numbers by hand (Ctrl or ⌘ with the wheel, a pinch, a drag with Shift held, a double-click, keys), and each gesture is one recorded act.
+A [window](window/README.md) is the range of x (a line) or of x and y (a scatter) a view shows: the marks outside it are clipped at the plot's edge, never dropped; the chart says so on screen and offers a reset. A person zooms a scatter and a line over a run of numbers by hand (Ctrl or ⌘ with the wheel, a pinch, a drag with Shift held, keys), and each gesture is one recorded act. The reset is the control on the chart and the `0` key; a double-click is two clicks, as before.
 
 Use `dots="ends"` on a line to mark the ends of each continuous run. See [line markers](lineDots/README.md) for gaps, singletons and the stock renderer options.
 

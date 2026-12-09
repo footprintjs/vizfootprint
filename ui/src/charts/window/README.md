@@ -8,12 +8,13 @@ the range of x and / or y the view shows, as the session serves it
 
 | file | owns |
 |---|---|
-| `chartWindow.ts` | `windowSpan`: one channel's window as positions on the axis (a number as it is, a date as its `Date.parse` epoch, as the charts place a date), or `undefined` when the axis cannot draw it; `isWindowed` |
+| `windowSpan.ts` | which window an axis draws, the one rule: `windowSpan` is one channel's window as positions on the axis (a number as it is, a date as its `Date.parse` epoch, as the charts place a date), or `undefined` when the axis cannot draw it; `windowRefusal` is why, in words. A file of its own, with types only from the session, so the pointer asks this rule and not a copy of it |
+| `chartWindow.ts` | the folder's door to that rule and to the window's words: `windowWordsNow` (the core's words, and "not recorded yet" while a window waits for its record), `isWindowed` |
 | `WindowNote.tsx` | the words a chart with a window says (the core's `windowShownWords`, `vizfootprint/session`, the one owner of a window's words; also appended to the chart's accessible name) and the reset control |
 | `WindowClip.tsx` | the clip: a nested `<svg>` over the plot box, only while a window is drawn |
-| `gestureSpan.ts` | the arithmetic of a gesture, pure: the span a zoom by `k` that holds one place under the pointer leaves, clamped to the whole range and to the narrowest window (`MIN_WINDOW_SHARE`). One rule for a wheel, a pinch, a pan and a key, on a linear and a logarithmic axis |
-| `useWindowGestures.ts` | a person's zoom: the wheel, the pinch, the pan, the double-click and the keys, drawn live and recorded once when the gesture ends (`WINDOW_SETTLE_MS`) |
-| `WindowKeys.tsx` | the plot's keyboard control: one tab stop that names the window and says its keys |
+| `gestureSpan.ts` | the arithmetic of a gesture, pure: the span a zoom by `k` that holds one place under the pointer leaves, clamped to the whole range and to the narrowest window (`MIN_WINDOW_SHARE`). One rule for a wheel, a pinch, a pan and a key, on a linear and a logarithmic axis. It owns the tolerance too (`SPAN_TOLERANCE`, `sameSpan`): when two ends are one end |
+| `useWindowGestures.ts` | a person's zoom: the wheel, the pinch, the pan and the keys, drawn live and recorded once when the gesture ends (`WINDOW_SETTLE_MS`) |
+| `WindowKeys.tsx` | the plot's keyboard control: one tab stop that names the window and says its keys. It is the plot's box, so it carries the marker of a window that waits for its record (`data-vzf="window-waiting"`) |
 | `index.ts` | the one door the charts import |
 
 ## Example
@@ -31,7 +32,8 @@ A person's zoom goes through the same callback. A host drawing the charts
 itself hands them `window`, `windowNote` and `onWindow` off the view row (the
 studio desk, the demo agent and the gallery do). `onWindow` may hand back the
 promise of the record (`onWindow={(w) => view.navigate(id, w)}`): the chart then
-holds the picture of the gesture until the record has it.
+holds the picture of the gesture until the record has it, and says meanwhile
+that the window is not recorded yet.
 
 ## The rules
 
@@ -85,12 +87,14 @@ A person zooms a `VizScatter` (x and y) and a `VizLine` on a run of numbers
 | the wheel with Ctrl or ⌘ held; a trackpad pinch | zooms about the pointer: the value under it stays under it |
 | two fingers on a touch screen | zooms about the middle of the two, and moves with it |
 | a drag with Shift held | moves the window (a pan) |
-| a double-click on the plot | shows the whole range again |
 | `+` or `=`, `-` or `_` on the keyboard control | zooms in, zooms out: half or double the span, about the middle of the plot |
 | the arrow keys | move the window a tenth of its span along that axis |
-| `0` | shows the whole range again |
+| `0`, or the reset control on the chart | shows the whole range again |
 
-A plain drag stays the brush: it selects, as before.
+A plain drag stays the brush: it selects, as before. A click stays the brush's
+too, and so does a double-click, which is two clicks: a click on the plot
+clears the brush, so a double-click that also reset the window would cost a
+person their selection. It is not a reset here.
 
 **The conventions followed, and where this differs.**
 
@@ -102,11 +106,12 @@ A plain drag stays the brush: it selects, as before.
   is d3-zoom's too: 150 ms after the last event (`wheelDelay`). Two
   differences: one wheel event never zooms by more than √2, so one notch of a
   mouse wheel with Ctrl held is a step and not a jump of 4×; and a double-click
-  resets where d3-zoom zooms in by 2.
+  does nothing to the window, where d3-zoom zooms in by 2.
 - **Plotly** (documented behaviour; not installed) for the page keeping the
-  wheel (`scrollZoom` is off by default) and for the double-click that resets.
-  The form the wheel takes here is **ECharts'** `zoomOnMouseWheel: 'ctrl'`
-  (documented; not installed).
+  wheel (`scrollZoom` is off by default). The form the wheel takes here is
+  **ECharts'** `zoomOnMouseWheel: 'ctrl'` (documented; not installed).
+  Plotly's double-click that resets was not followed: here a click already
+  means "clear the brush".
 - **Plotly** again for the pan: it documents Shift as the key that turns a
   drag into the other of its two drag modes (zoom and pan). Here the drag is
   the brush, so Shift makes it a pan. An axis drag was not taken: a drag begun
@@ -121,24 +126,63 @@ A plain drag stays the brush: it selects, as before.
 pinch arrives so). A plain wheel is the page's: the page scrolls, and the chart
 draws and records nothing. With the key held the wheel is always the chart's,
 also at the end of its range, so the browser does not zoom the page under a
-person who is zooming the chart. A chart that takes no gesture (no `onWindow`,
-a bar, a line over dates or a band) never takes the wheel.
+person who is zooming the chart. That holds over the whole chart, its margins
+included: there the zoom is about the nearest edge of the plot. A chart that
+takes no gesture (no `onWindow`, a bar, a line over dates or a band) never
+takes the wheel.
 
 **One act per gesture.** The chart draws the gesture as it runs and calls
 `onWindow` once, with the whole next window, when it ends: 150 ms
 (`WINDOW_SETTLE_MS`) after the last wheel event or key, when the pointer of a
-pan lifts, when a finger of a pinch lifts, at once for a double-click or `0`.
-A gesture that ends where it began calls nothing. A pan that the browser
-cancels calls nothing and the picture goes back. What is drawn while the
-gesture runs is not the record; the record changes once, through the door an
-agent's `navigate` uses.
+pan lifts, when a finger of a pinch lifts, at once for `0` or the reset
+control. A pan that the browser cancels calls nothing and the picture goes
+back. What is drawn while the gesture runs is not the record; the record
+changes once, through the door an agent's `navigate` uses.
+
+**While a button or a finger is down it is one gesture.** A key or a wheel in
+the middle of a pan or a pinch is part of it. No timer is armed and none
+fires while the pointer is down; the drag goes on from the picture the key
+left, under the place the pointer stands at; and the one act is sent at the
+release, or once the keys and the wheel have rested (150 ms after the last
+one) if that is later. `0` in the middle shows the whole range as part of the
+gesture.
+
+**A gesture that ends where it began calls nothing**, and a zoom all the way
+out is the whole range, not a window a hair short of it. A gesture divides and
+multiplies floats, so a zoom in and back out lands a few last bits from where
+it began. One rule owns the answer (`gestureSpan.ts`): two ends are one end
+when they are within a billionth of the whole range of each other
+(`SPAN_TOLERANCE`, in decades on a logarithmic axis). An end that close to the
+whole range's end is that end; both ends there is the whole range, sent as
+`{}`; and a gesture whose two ends are that close to the ones it began on is
+not sent. Why a billionth: over 2000 generated round trips (the wheel in and
+out, the keys, a pan there and back) the furthest landed about three parts in
+10^12 of the whole range from where it began, and the smallest move a person
+can make on purpose, one pixel of the narrowest window on a plot a thousand
+pixels wide, is one part in 10^6. A billionth is hundreds of times clear of
+both. A range that lies very far from zero for its length (1 000 000 to
+1 000 001) holds floats coarser than that, and a round trip there drifted
+about eight parts in 10^9: there the tolerance is 1024 float steps of the
+range's larger end. The generated round trips miss zero times
+(`gestureSpan.test.ts`, and through the charts in `windowGestures.test.tsx`).
 
 **After the act.** If `onWindow` answers nothing, the chart draws the record
 again at once (the brush's rule: a chart draws the range in force). If it
 answers a promise, the chart holds the gesture's picture until the promise
 settles, then draws the record. A window the session refuses therefore puts
-the chart back, and the adapter files why (`gaps`). Another's act that moves
+the chart back. The chart does not say why: the adapter files the session's
+sentence (`gaps`), which is where a host reads it. Another's act that moves
 the record while a gesture runs drops the gesture: the record is drawn.
+
+**A window waiting for its record says so.** Between the act being sent and
+the promise settling, the picture is a window no record holds yet. The chart's
+words then end `not recorded yet` (`showing x 30 – 50; nothing is filtered;
+not recorded yet`, or `the whole range is shown; not recorded yet`), on screen,
+in the chart's accessible name and in the keyboard control's, and the plot's
+box (`.vzf-window-keys`) carries `data-vzf="window-waiting"` for a host to
+style. There is no timeout: a promise that never settles says so for as long
+as it waits, and the reset is still there. When the answer comes the words are
+the record's.
 
 **While a gesture runs** the chart says what it shows, in the same words, and
 draws the reset, as for a recorded window. The reset then drops the gesture.
@@ -149,7 +193,9 @@ data's extent). It is never narrower than a thousandth of that range
 (`MIN_WINDOW_SHARE`); on a logarithmic axis both rules run in decades. A window
 an agent set narrower than that is not widened by a pan. A channel back on its
 whole range is left out of the window sent, so a zoom all the way out is a
-reset.
+reset. A recorded window wider than the whole range (an agent may set one) is
+drawn as recorded; a gesture begun on it is kept inside the whole range, so one
+arrow key there sends `{}`.
 
 **The keyboard control** is one tab stop over the plot (`role="application"`,
 because its keys must reach the chart). Its name is the window it shows
