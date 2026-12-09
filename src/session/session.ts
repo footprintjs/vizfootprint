@@ -4173,6 +4173,14 @@ class InteractionSessionImpl implements InteractionSession {
       // 2d. each side compares its column with one plain value, or a [low, high] pair of them (`doProbe`, 2c).
       const unplain = notOnePlainValue('cell', values);
       if (unplain !== null) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `select on "${cellFieldLabel(fields)}": ${unplain}`, fields[0]), as);
+      // 2e. a range side meets the one rule for two ends (`../data/rangeEnd.ts`) here, in words — the selection
+      //     port asks the same rule and would refuse it later, as a thrown rejection rather than a refusal
+      if (values !== null) {
+        for (const [at, side] of values.entries()) {
+          const unruly = Array.isArray(side) ? rangeIssue(side, RANGE_END_NAMES) : null;
+          if (unruly !== null) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `select on "${cellFieldLabel(fields)}": the ${at === 0 ? 'x' : 'y'} side: ${unruly}`, fields[at]!), as);
+        }
+      }
       // 3. BOTH fields must be columns VISIBLE on this branch (R14: needs-column
       //    / needs-backend-data) — the doProbe guard, applied to each side.
       const table = this.tableFor(viewId); // a layer's own table; the default for a view

@@ -67,7 +67,7 @@ const UNREADABLE = ['Jan 5 2020', '2020-02-30', '1', '2020-1-5', '2020-01-05T24:
 
 interface Drawn {
   readonly rows: readonly { readonly id: string; readonly when: string; readonly at: Micros | null }[];
-  readonly range: FilterRange;
+  readonly range: readonly [unknown, unknown];
   readonly keeps: readonly string[];
 }
 
@@ -84,7 +84,7 @@ function draw(seed: number): Drawn {
   const end = (k: 0 | 1): unknown => (absent === k ? null : exclusive[k] ? { exclusive: spell(ends[k]!, pick) } : spell(ends[k]!, pick));
   const inside = (at: Micros): boolean =>
     (absent === 0 || (exclusive[0] ? at > ends[0]! : at >= ends[0]!)) && (absent === 1 || (exclusive[1] ? at < ends[1]! : at <= ends[1]!));
-  return { rows, range: [end(0), end(1)] as unknown as FilterRange, keeps: rows.filter((r) => r.at !== null && inside(r.at)).map((r) => r.id) };
+  return { rows, range: [end(0), end(1)], keeps: rows.filter((r) => r.at !== null && inside(r.at)).map((r) => r.id) };
 }
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => 1 + i * 7919);
@@ -95,7 +95,7 @@ describe('a range of moments keeps the same rows in memory, in SQL and after a r
     const drawn = SEEDS.map(draw);
     expect(drawn.some((d) => d.keeps.length > 0 && d.keeps.length < d.rows.length)).toBe(true);
     expect(drawn.some((d) => d.rows.some((r) => r.at === null))).toBe(true);
-    expect(drawn.some((d) => d.range.includes(null as never))).toBe(true);
+    expect(drawn.some((d) => d.range.includes(null))).toBe(true);
     expect(drawn.some((d) => d.range.some((e) => e !== null && typeof e === 'object'))).toBe(true);
   });
 
@@ -123,7 +123,7 @@ describe('a range of moments keeps the same rows in memory, in SQL and after a r
       defaultTable: 't',
     };
     const live = buildDashboard(def).createSession();
-    expect((await live.dispatch({ verb: 'filter', viewId: 'view', field: 'when', range, cause })).ok).toBe(true);
+    expect((await live.dispatch({ verb: 'filter', viewId: 'view', field: 'when', range: range as unknown as FilterRange, cause })).ok).toBe(true);
     const ids = async (s: typeof live) => (await s.selectedRows()).map((r) => r['id']).sort();
     expect(await ids(live)).toEqual([...keeps].sort());
     const replayed = buildDashboard(def).createSession();

@@ -149,3 +149,34 @@ describe('twin check: a refused range changes nothing but the refusal it files',
     expect(await keptIds(s)).toEqual(['a', 'b', 'c']);
   });
 });
+
+describe('a cell\'s range side meets the same rule, refused in words', () => {
+  const cell = (values: unknown) =>
+    buildDashboard({
+      meta: { title: 'readings' },
+      data: { t: { key: 'id', rows: ROWS, columns: { id: { role: 'identifier' }, when: { type: 'date', role: 'dimension' } } } },
+      actors: { view: { actor: 'user' } },
+      capabilities: [{ viewId: 'view', canProbe: true, encodings: ['cell'] }],
+      defaultTable: 't',
+    }).createSession();
+  it.each([
+    [[[5, 2], 'a'], 'the x side: the low end of the range (5) is above the high end of the range (2)'],
+    [['a', [Number.NaN, 3]], 'the y side: the low end of the range is not a number (NaN)'],
+    [[['Jan 5 2020', null], 'a'], 'the x side: the low end of the range is "Jan 5 2020"'],
+  ])('%j', async (values, says) => {
+    const s = cell(values);
+    const fields = (values[0] as unknown) === 'a' ? ['id', 'level'] : ['level', 'id'];
+    const r = await s.dispatch({ verb: 'select', viewId: 'view', fields: fields as [string, string], values: values as never, cause });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.rejection).toMatchObject({ code: 'guard-failed' });
+    if (!r.ok) expect(r.rejection.detail).toContain(says);
+    expect(s.log.records).toHaveLength(0);
+  });
+
+  it('a cell whose range side the rule takes lands', async () => {
+    const s = cell(null);
+    const r = await s.dispatch({ verb: 'select', viewId: 'view', fields: ['level', 'id'], values: [[2, 4], 'c'], cause });
+    expect(r.ok).toBe(true);
+    expect(await keptIds(s)).toEqual(['c']);
+  });
+});
