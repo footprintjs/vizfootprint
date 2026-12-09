@@ -429,6 +429,21 @@ describe('a `since` call', () => {
     expect(next.ok && next.answer).toEqual(await port.call('viz.whats_here'));
   });
 
+  it('on a port with a read grant the delta is asked by `readPosition`, and the door rebuilds the same way', async () => {
+    let list = ['d1'];
+    const session = fresh();
+    const grant = { session, reader: 'reader', revision: '1' };
+    const port = vizAsTools(session, { readPosition: () => grant, attention: () => ({ hover: { table: TABLE, ids: list } }) });
+    const first = await port.call('viz.whats_here');
+    await port.call('viz.dispatch', FORMAL);
+    list = [];
+    const delta = await port.call('viz.whats_here', { since: (first['basis'] as Answer)['readPosition'] });
+    expect((delta['since'] as Answer)['served']).toBe('delta');
+    expect(delta['attention']).toEqual({ hover: { table: TABLE, rows: 0, ids: [], more: 0 } });
+    const rebuilt = applySurfaceDelta(first, delta);
+    expect(rebuilt.ok && rebuilt.answer).toEqual(await port.call('viz.whats_here'));
+  });
+
   it('a pointer that could not be read does not stop the delta or the door', async () => {
     let fail = false;
     const session = fresh();
