@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { buildDashboard } from 'vizfootprint/def';
 import { actSentence, openOrderedHistory } from 'vizfootprint/session';
+import { vizAsTools } from 'vizfootprint/agent';
 import { createSessionView, sessionSource, type SessionView } from '../adapter/sessionView.js';
 import { ColumnFilter } from './ColumnFilter.js';
 import { SelectionChips, chipWords } from './SelectionChips.js';
@@ -59,7 +60,7 @@ async function opened() {
 }
 
 /** Mount the control over the view, set its parts and press the button once. */
-async function setCondition(view: SessionView, column: string, is: string, text?: string, to?: string) {
+async function setCondition(view: SessionView, column: string, is: string, text?: string, to?: string, leaveOut: readonly ('low' | 'high')[] = []) {
   const mounted = render(<ColumnFilter columns={view.getState().columns['d']!} onEmit={(e) => view.emit('conditions', e)} />);
   const pick = (name: string | RegExp, value: string) => fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
   pick('column', column);
@@ -69,6 +70,7 @@ async function setCondition(view: SessionView, column: string, is: string, text?
     fireEvent.change(box, { target: { value: text } });
   }
   if (to !== undefined) fireEvent.change(screen.getByRole('textbox', { name: /^high end for / }), { target: { value: to } });
+  for (const end of leaveOut) fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(`^leave out the ${end} end for `) }));
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'set condition' }));
   });
@@ -87,10 +89,13 @@ const actOf = (r: { readonly viewId?: string; readonly kind?: string; readonly f
   by: r.cause?.requestedBy,
 });
 
-const CASES: readonly { readonly name: string; readonly column: string; readonly is: string; readonly text: string; readonly to?: string; readonly own: Record<string, unknown>; readonly chip: string; readonly said: string }[] = [
+const CASES: readonly { readonly name: string; readonly column: string; readonly is: string; readonly text: string; readonly to?: string; readonly leaveOut?: readonly ('low' | 'high')[]; readonly own: Record<string, unknown>; readonly chip: string; readonly said: string }[] = [
   { name: 'at least', column: 'price', is: 'at-least', text: '150', own: { verb: 'filter', field: 'price', range: [150, null] }, chip: 'price at least 150', said: 'price = at least 150' },
   { name: 'at most', column: 'price', is: 'at-most', text: ' 90 ', own: { verb: 'filter', field: 'price', range: [null, 90] }, chip: 'price up to 90', said: 'price = up to 90' },
   { name: 'between', column: 'price', is: 'between', text: '60', to: '120', own: { verb: 'filter', field: 'price', range: [60, 120] }, chip: 'price 60 – 120', said: 'price = 60 – 120' },
+  { name: 'more than', column: 'price', is: 'more-than', text: '120', own: { verb: 'filter', field: 'price', range: [{ exclusive: 120 }, null] }, chip: 'price more than 120', said: 'price = more than 120' },
+  { name: 'a date before', column: 'day', is: 'less-than', text: '2026-01-12', own: { verb: 'filter', field: 'day', range: [null, { exclusive: '2026-01-12' }] }, chip: 'day before 2026-01-12', said: 'day = before 2026-01-12' },
+  { name: 'between leaving out its high end', column: 'price', is: 'between', text: '50', to: '200', leaveOut: ['high'], own: { verb: 'filter', field: 'price', range: [50, { exclusive: 200 }] }, chip: 'price at least 50, less than 200', said: 'price = at least 50, less than 200' },
   { name: 'a date at least', column: 'day', is: 'at-least', text: '2026-01-10', own: { verb: 'filter', field: 'day', range: ['2026-01-10', null] }, chip: 'day at least 2026-01-10', said: 'day = at least 2026-01-10' },
   { name: 'equal to', column: 'category', is: 'equal', text: 'Formal', own: { verb: 'select', field: 'category', value: 'Formal' }, chip: 'category = Formal', said: 'category = Formal' },
   { name: 'not equal to', column: 'category', is: 'not-equal', text: 'Formal', own: { verb: 'select', field: 'category', values: ['Formal'], exclude: true }, chip: 'category not in {Formal}', said: 'category not in {Formal}' },
@@ -103,9 +108,9 @@ const own = async (session: ReturnType<typeof dashboard>, action: Record<string,
   session.dispatch({ ...action, viewId: 'conditions', cause: { requestedBy: 'user', computedBy: 'user' } } as never, { as: 'user' });
 
 describe('each condition lands the act the session’s own door lands', () => {
-  it.each(CASES)('$name: the same record, and the chip, the log and the reader say it', async ({ column, is, text, to, own: action, chip, said }) => {
+  it.each(CASES)('$name: the same record, and the chip, the log and the reader say it', async ({ column, is, text, to, leaveOut, own: action, chip, said }) => {
     const mine = await opened();
-    await setCondition(mine.view, column, is, text, to);
+    await setCondition(mine.view, column, is, text, to, leaveOut);
     const theirs = await opened();
     expect((await own(theirs.session, action)).ok).toBe(true);
     await theirs.view.refresh();
@@ -119,6 +124,30 @@ describe('each condition lands the act the session’s own door lands', () => {
     const log = render(<CommitLog commits={mine.view.getState().commits} families={false} />);
     expect([...log.container.querySelectorAll('.vzf-chip-body')].at(-1)!.textContent!.trim()).toBe(said);
     expect(actSentence(mine.history.at(mine.history.length - 1) as never)).toBe(`user: ${said}`);
+  });
+});
+
+describe('the agent tool lands the act a person\'s condition lands', () => {
+  // the two doors a range comes through: the control (`view.emit`, a person) and the agent's `filter` tool
+  it.each([
+    ['price', 'more-than', '120', undefined, [], [{ exclusive: 120 }, null]],
+    ['day', 'less-than', '2026-01-12', undefined, [], [null, { exclusive: '2026-01-12' }]],
+    ['price', 'between', '50', '200', ['low'], [{ exclusive: 50 }, 200]],
+    ['price', 'between', '60', '120', [], [60, 120]],
+  ] as const)('%s %s %s: the same value, the same bytes, the same rows', async (column, is, text, to, leaveOut, range) => {
+    const mine = await opened();
+    await setCondition(mine.view, column, is, text, to, leaveOut);
+    const theirs = await opened();
+    const agent = vizAsTools(theirs.session, { as: 'agent' });
+    expect(((await agent.call('viz.dispatch', { verb: 'filter', viewId: 'conditions', field: column, range })) as { ok: boolean }).ok).toBe(true);
+    await theirs.view.refresh();
+    const person = mine.session.log.records.at(-1)!;
+    const tool = theirs.session.log.records.at(-1)!;
+    expect(person.value).toEqual(range);
+    expect(JSON.stringify([tool.viewId, tool.kind, tool.field, tool.value, tool.predicateSQL])).toBe(JSON.stringify([person.viewId, person.kind, person.field, person.value, person.predicateSQL]));
+    expect([person.cause.requestedBy, tool.cause.requestedBy]).toEqual(['user', 'agent']);
+    const kept = (v: SessionView) => ROWS.filter(keepPredicate(selectionForView(v.getState().selections, 'bar'))).map((row) => row.id);
+    expect(kept(theirs.view)).toEqual(kept(mine.view));
   });
 });
 

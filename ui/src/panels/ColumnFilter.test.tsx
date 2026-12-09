@@ -39,12 +39,12 @@ describe('what is offered', () => {
   });
 
   it.each([
-    ['price', 'comparison for Price (USD)', ['at least', 'at most', 'between']],
-    ['day', 'comparison for day', ['at least', 'at most', 'between']],
+    ['price', 'comparison for Price (USD)', ['at least', 'at most', 'more than', 'less than', 'between']],
+    ['day', 'comparison for day', ['at least', 'at most', 'after', 'before', 'between']],
     ['kind', 'comparison for Kind', ['equal to', 'not equal to', 'one of']],
     ['sold', 'comparison for sold', ['equal to', 'not equal to']],
     ['constructor', 'comparison for constructor', ['equal to', 'not equal to', 'one of']],
-  ])('a %s column is offered only what its type allows, never more than or less than', (field, name, ops) => {
+  ])('a %s column is offered only what its type allows, a date\'s strict bounds as after and before', (field, name, ops) => {
     render(<ColumnFilter columns={COLUMNS} />);
     pick('column', field);
     expect(options(name)).toEqual(ops);
@@ -75,9 +75,17 @@ describe('every part labelled', () => {
     render(<ColumnFilter columns={COLUMNS} label="conditions on dresses" />);
     expect(screen.getByRole('form', { name: 'conditions on dresses' })).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'value for Price (USD)' })).toBeTruthy();
+    expect(screen.queryByRole('checkbox')).toBeNull();
     pick('comparison for Price (USD)', 'between');
     expect(screen.getByRole('textbox', { name: 'low end for Price (USD)' })).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'high end for Price (USD)' })).toBeTruthy();
+    // the two ends a between may leave out: labelled, their visible words the start of their names, unchecked
+    for (const end of ['low', 'high']) {
+      const box = screen.getByRole('checkbox', { name: `leave out the ${end} end for Price (USD)` }) as HTMLInputElement;
+      expect(box.checked).toBe(false);
+      expect(box.closest('label')!.textContent!.trim()).toBe(`leave out the ${end} end`);
+      expect(document.getElementById(box.getAttribute('aria-describedby')!)!.getAttribute('role')).toBe('status');
+    }
     pick('column', 'day');
     expect(screen.getByRole('textbox', { name: 'low end for day' }).getAttribute('placeholder')).toBe('YYYY-MM-DD');
     expect(screen.getByRole('textbox', { name: 'high end for day' }).getAttribute('placeholder')).toBe('YYYY-MM-DD');
@@ -147,9 +155,46 @@ describe('one act per press', () => {
     render(<ColumnFilter columns={COLUMNS} readOnly onEmit={vi.fn()} className="mine" />);
     expect(screen.getByRole('form').className).toBe('vzf vzf-colfilter mine');
     for (const el of [...screen.getAllByRole('combobox'), screen.getByRole('textbox'), screen.getByRole('button')]) expect((el as HTMLInputElement).disabled).toBe(true);
+    pick('comparison for Price (USD)', 'between');
+    for (const el of screen.getAllByRole('checkbox')) expect((el as HTMLInputElement).disabled).toBe(true);
     cleanup();
     render(<ColumnFilter columns={COLUMNS} />);
     expect((screen.getByRole('button') as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('more than, less than, and a between that leaves an end out', () => {
+  it('more than and less than land the end that leaves its value out', async () => {
+    const onEmit = vi.fn();
+    render(<ColumnFilter columns={COLUMNS} onEmit={onEmit} />);
+    pick('comparison for Price (USD)', 'more-than');
+    fireEvent.change(screen.getByRole('textbox', { name: 'value for Price (USD)' }), { target: { value: '150' } });
+    await press();
+    pick('column', 'day');
+    pick('comparison for day', 'less-than');
+    fireEvent.change(screen.getByRole('textbox', { name: 'value for day' }), { target: { value: '2026-02-01' } });
+    await press();
+    expect(onEmit.mock.calls.map(([e]) => e.rawValue)).toEqual([[{ exclusive: 150 }, null], [null, { exclusive: '2026-02-01' }]]);
+  });
+
+  it('a between lands each end the person left out as left out, and refuses a range with no room in a sentence', async () => {
+    const onEmit = vi.fn();
+    render(<ColumnFilter columns={COLUMNS} onEmit={onEmit} />);
+    pick('comparison for Price (USD)', 'between');
+    fireEvent.change(screen.getByRole('textbox', { name: 'low end for Price (USD)' }), { target: { value: '20' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'high end for Price (USD)' }), { target: { value: '30' } });
+    await press();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'leave out the high end for Price (USD)' }));
+    await press();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'leave out the low end for Price (USD)' }));
+    await press();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'leave out the high end for Price (USD)' }));
+    await press();
+    expect(onEmit.mock.calls.map(([e]) => e.rawValue)).toEqual([[20, 30], [20, { exclusive: 30 }], [{ exclusive: 20 }, { exclusive: 30 }], [{ exclusive: 20 }, 30]]);
+    fireEvent.change(screen.getByRole('textbox', { name: 'high end for Price (USD)' }), { target: { value: '20' } });
+    await press();
+    expect(onEmit).toHaveBeenCalledTimes(4);
+    expect(screen.getByRole('status').textContent).toBe('the low end 20 is not below the high end 20: a range that leaves out an end must have room between its ends');
   });
 });
 
@@ -326,6 +371,8 @@ describe('what is shown is what lands', () => {
     fireEvent.change(box, { target: { value: a.good } });
     const high = screen.queryByRole('textbox', { name: /^high end for / });
     if (high !== null) fireEvent.change(high, { target: { value: a.good } });
+    // a between's ends left out belong to its column too
+    for (const end of screen.queryAllByRole('checkbox')) fireEvent.click(end);
     if (how === 'chosen') pick('column', b.column.field);
     else mounted.rerender(<ColumnFilter columns={[b.column]} onEmit={onEmit} />);
     // what the control shows now
@@ -336,6 +383,7 @@ describe('what is shown is what lands', () => {
     // the second column's own default, never the first column's text
     expect(shownText).toBe(b.column.type === 'boolean' ? 'true' : '');
     if (shownHigh !== null) expect(shownHigh.value).toBe('');
+    for (const end of screen.queryAllByRole('checkbox')) expect((end as HTMLInputElement).checked).toBe(false);
     await press();
     const expected = conditionEmission({ column: b.column, is: shownIs, text: shownText, ...(shownHigh === null ? {} : { to: shownHigh.value }) });
     if (expected.ok) {

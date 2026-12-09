@@ -200,6 +200,18 @@ describe('the band and the box as drawn', () => {
   });
 });
 
+describe('a cell whose side leaves an end out (a heatmap press), in force', () => {
+  it('is drawn as a box at its values, the left-out edge named on its side, and its keys hold the range as recorded', () => {
+    const axes: { x: DrawnAxis; y: DrawnAxis } = { x: { ...X, field: 'units', label: 'Units' }, y: { ...Y, field: 'price', label: 'Price (€)' } };
+    const value = [[25, { exclusive: 75 }], [2, 5]];
+    const got = inForceOn(selectionForView([{ viewId: 'v', field: 'units × price', fields: ['units', 'price'], kind: 'cell', value } as never], 'v'), axes);
+    expect(got.notes).toEqual([]);
+    expect(got.x).toEqual({ start: 150, span: 200, excludes: 'high' });
+    expect(got.y!.excludes).toBeUndefined();
+    expect(got.held!.x!.bounds).toEqual([25, { exclusive: 75 }]);
+  });
+});
+
 describe('an end that leaves its value out, in force', () => {
   it.each([
     { bounds: [25, { exclusive: 75 }], want: { start: 150, span: 200, excludes: 'high' } },

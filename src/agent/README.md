@@ -1108,8 +1108,8 @@ each read by name (`toolCall/ownVerb.ts`).
 | Input schemas | `toolMenu/schemas.ts` | `OPTIONAL_INTENT`, `DECLARE_ANALYSIS_SCHEMA`, `WHY_SCHEMA`, `FORK_SCHEMA`, `BOOKMARK_SCHEMA`, `PATHS_SCHEMA`, `COMPARE_SCHEMA`, `PROPOSE_CHART_SCHEMA`, `WHATS_HERE_SCHEMA` |
 | Input schemas | `toolMenu/dispatchSchema.ts` | `DISPATCH_SCHEMA` |
 | Catalogue and names | `toolMenu/catalog.ts` | `baseDescriptors`, `historyDescriptors`, `VizDescriptorOptions`, `descriptorSet`, `catalog`, `vizToolDescriptors`, `vizToolNames` |
-| Fire-time validators | `toolCall/shapes.ts` | `RawBound`, `isValidFilterRange`, `walkPayloadError`, `isScalarValue`, `isValidCellSide`, `CellValuesSide`, `isValidCellFields` |
-| Fire-time validators | `toolCall/action.ts` | `actionBuilder`, holding `causeFor` and `buildAction` |
+| Fire-time validators | `toolCall/shapes.ts` | `filterRangeIssue`, `walkPayloadError`, `isScalarValue`, `cellValuesIssue`, `isValidCellFields` |
+| Fire-time validators | `toolCall/action.ts` | `FILTER_RANGE_RULE`, `CELL_VALUES_RULE`, `actionBuilder`, holding `causeFor` and `buildAction`; a refused range or cell side says its fault, then the rule |
 | Listed arguments only | `toolArguments/admit.ts` | `Refused`, `Admitted`, `walked`, `admit` |
 | Listed arguments only | `toolArguments/refusal.ts` | `refusalSentence` |
 | Listed arguments only | `toolArguments/admission.ts` | `ArgumentAdmission`, `argumentAdmission` |

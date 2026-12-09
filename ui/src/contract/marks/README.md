@@ -69,8 +69,8 @@ undrawnWords(undrawn, { without: ['filtered'], takes: 'number' }); // → "3 row
    counts, and the last bin as `[x0, x1]` (`binRange` in the data library).
    Rows `0, 5, 10` in two bins: the first bar counts 1 row, hovering it lights
    1 row, pressing it selects 1 (`limits.test.tsx`, with a generated check
-   that each bar's rows are the rows its press keeps). The heatmap cell still
-   lands a closed range: a cell press is not changed here.
+   that each bar's rows are the rows its press keeps). A heatmap cell's press
+   lands the same range on its binned side (`VizHeatmap.press.test.tsx`).
    **A date is an ISO date that exists**, by the library's one reader of what a
    date is (`epochDayOf`), placed at the instant the charts place it by
    (`epochOf`): the locate port's own rule (`../../charts/locate/dateValue.ts`).

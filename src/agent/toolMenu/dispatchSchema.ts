@@ -52,8 +52,9 @@ export const DISPATCH_SCHEMA = {
         'Two forms, never both. (1) select WITH field: MANY data-space values on that field — a multi-select ' +
         '(strings, numbers, booleans; null in the list means "is empty"), or null to clear the match. ' +
         '(2) select WITH fields — a CELL: the two sides matching fields, each a plain value (equality; null ' +
-        'means "is empty") or a [lo, hi] interval (bucket bounds, inclusive; either bound may be null for ' +
-        'open-ended), e.g. [[100, 150], "Formal"]; values: null clears the cell. A cell lands ONE commit whose ' +
+        'means "is empty") or a [lo, hi] interval (bucket bounds; either bound may be null for ' +
+        'open-ended, and a bound written {"exclusive": v} leaves v itself out, as a heatmap bucket below the last ' +
+        'leaves out its top edge), e.g. [[100, {"exclusive": 150}], "Formal"]; values: null clears the cell. A cell lands ONE commit whose ' +
         'predicate is the AND of both sides.',
     },
     exclude: {
@@ -67,7 +68,8 @@ export const DISPATCH_SCHEMA = {
         'or both ISO-8601 date strings "YYYY-MM-DD" (e.g. a date column) — the two never mix. Either bound ' +
         'may be null for an OPEN-ENDED range: [150, null] means "150 or more", [null, "2026-05-31"] means ' +
         '"up to that date" — never invent a made-up ceiling/floor number when the user names only one side. ' +
-        'Both bounds cannot be null (use range: null on the whole call to clear instead).',
+        'Both bounds cannot be null (use range: null on the whole call to clear instead). A bound written ' +
+        '{"exclusive": v} leaves v itself out — more than 150: [{"exclusive": 150}, null].',
     },
     target: { type: 'string', description: 'The annotation target (annotate) — or, for link, the target view id.' },
     source: { type: 'string', description: 'link only: the source view id whose emission the edge carries.' },

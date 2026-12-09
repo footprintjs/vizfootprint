@@ -147,18 +147,18 @@ describe('rendering — host cells on the shared ramp, honest absence', () => {
 });
 
 describe('the D30 cell gesture — one click, one compound emission', () => {
-  it('a cell click emits ONE cell emission carrying BOTH fields and the bucket interval', () => {
+  it('a cell click emits ONE cell emission carrying BOTH fields and the bucket as the bins count it: its top edge left out', () => {
     const { container, onEmit } = renderHeatmap();
     fireEvent.click(container.querySelector('[data-cell="0|Casual"]')!);
     expect(onEmit).toHaveBeenCalledTimes(1);
     expect(onEmit.mock.calls[0]![0]).toEqual({
-      rawValue: [[0, 50], 'Casual'],
+      rawValue: [[0, { exclusive: 50 }], 'Casual'],
       encoding: { kind: 'cell', fields: ['price', 'category'] },
     });
   });
 
   it('the selected cell (from the fold, not local state) wears the outline; clicking it AGAIN clears', () => {
-    const { container, onEmit } = renderHeatmap({ selection: ownSelection([[0, 50], 'Casual']) });
+    const { container, onEmit } = renderHeatmap({ selection: ownSelection([[0, { exclusive: 50 }], 'Casual']) });
     const selected = container.querySelector('[data-cell="0|Casual"]')!;
     expect(selected.getAttribute('class') ?? '').toContain('vzf-selected');
     expect(selected.getAttribute('aria-pressed')).toBe('true');
@@ -166,8 +166,31 @@ describe('the D30 cell gesture — one click, one compound emission', () => {
     expect(onEmit.mock.calls[0]![0]).toEqual({ rawValue: null, encoding: { kind: 'cell', fields: ['price', 'category'] } });
   });
 
-  it('clicking a DIFFERENT cell while one is selected selects the new cell (last-wins, no clear)', () => {
+  it('the LAST column keeps its top edge, which it counts: [x0, x1], the same bytes as before', () => {
+    const { container, onEmit } = renderHeatmap();
+    fireEvent.click(container.querySelector('[data-cell="50|Casual"]')!);
+    expect(JSON.stringify(onEmit.mock.calls[0]![0])).toBe('{"rawValue":[[50,100],"Casual"],"encoding":{"kind":"cell","fields":["price","category"]}}');
+  });
+
+  it('a cell held as the old closed range is outlined, by position, but is not pressed: a press lands the bucket, never a clear', () => {
     const { container, onEmit } = renderHeatmap({ selection: ownSelection([[0, 50], 'Casual']) });
+    const cell = container.querySelector('[data-cell="0|Casual"]')!;
+    expect(cell.getAttribute('class') ?? '').toContain('vzf-selected');
+    expect(cell.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(cell);
+    expect(onEmit.mock.calls[0]![0]).toEqual({ rawValue: [[0, { exclusive: 50 }], 'Casual'], encoding: { kind: 'cell', fields: ['price', 'category'] } });
+  });
+
+  it('the same x side on another row is not this cell', () => {
+    const { container } = renderHeatmap({ selection: ownSelection([[0, { exclusive: 50 }], 'Casual']) });
+    const other = container.querySelector('[data-cell="0|Formal"]')!;
+    expect(other.getAttribute('class') ?? '').not.toContain('vzf-selected');
+    expect(other.getAttribute('aria-pressed')).toBe('false');
+    expect(container.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
+  });
+
+  it('clicking a DIFFERENT cell while one is selected selects the new cell (last-wins, no clear)', () => {
+    const { container, onEmit } = renderHeatmap({ selection: ownSelection([[0, { exclusive: 50 }], 'Casual']) });
     fireEvent.click(container.querySelector('[data-cell="50|Formal"]')!);
     expect(onEmit.mock.calls[0]![0]).toEqual({
       rawValue: [[50, 100], 'Formal'],
@@ -192,7 +215,7 @@ describe('the D30 cell gesture — one click, one compound emission', () => {
     expect(cell.getAttribute('tabindex')).toBe('0');
     fireEvent.keyDown(cell, { key: 'Enter' });
     expect(onEmit.mock.calls[0]![0]).toEqual({
-      rawValue: [[0, 50], 'Formal'],
+      rawValue: [[0, { exclusive: 50 }], 'Formal'],
       encoding: { kind: 'cell', fields: ['price', 'category'] },
     });
   });
@@ -263,8 +286,8 @@ describe('A SLOT IS A NAME FOR A VALUE — the y side of a cell is a BAND', () =
     const onEmit = vi.fn<(e: ChartEmission) => void>();
     const { container } = render(<VizHeatmap viewId="heatmap" data={BOOLEAN_ROWS} xField="price" yField="inStock" onEmit={onEmit} />);
     fireEvent.click(container.querySelector('[data-cell="0|true"]')!);
-    expect(onEmit).toHaveBeenCalledWith({ rawValue: [[0, 50], true], encoding: { kind: 'cell', fields: ['price', 'inStock'] } });
-    const keeps = clausePredicate('cell', 'price × inStock', [[0, 50], true], ['price', 'inStock']);
+    expect(onEmit).toHaveBeenCalledWith({ rawValue: [[0, { exclusive: 50 }], true], encoding: { kind: 'cell', fields: ['price', 'inStock'] } });
+    const keeps = clausePredicate('cell', 'price × inStock', [[0, { exclusive: 50 }], true], ['price', 'inStock']);
     expect(ROWS.filter(keeps)).toEqual([{ price: 10, inStock: true }]);
     // the clause it used to land keeps NOTHING
     expect(ROWS.filter(clausePredicate('cell', 'price × inStock', [[0, 50], 'true'], ['price', 'inStock']))).toEqual([]);
@@ -272,7 +295,7 @@ describe('A SLOT IS A NAME FOR A VALUE — the y side of a cell is a BAND', () =
 
   it('the OUTLINE and the click-again release read the same value — a landed cell holds the row\'s own, so a comparison against the label would never match the chart\'s own clause', () => {
     const onEmit = vi.fn<(e: ChartEmission) => void>();
-    const selection = selectionForView([{ viewId: 'heatmap', field: 'price × inStock', kind: 'cell', value: [[0, 50], true], fields: ['price', 'inStock'] }], 'heatmap');
+    const selection = selectionForView([{ viewId: 'heatmap', field: 'price × inStock', kind: 'cell', value: [[0, { exclusive: 50 }], true], fields: ['price', 'inStock'] }], 'heatmap');
     const { container } = render(<VizHeatmap viewId="heatmap" data={BOOLEAN_ROWS} xField="price" yField="inStock" selection={selection} onEmit={onEmit} />);
     expect(container.querySelectorAll('rect.vzf-heatcell.vzf-selected')).toHaveLength(1);
     fireEvent.click(container.querySelector('[data-cell="0|true"]')!);
@@ -303,6 +326,87 @@ describe('A SLOT IS A NAME FOR A VALUE — the y side of a cell is a BAND', () =
     const b = render(<VizHeatmap viewId="heatmap" data={CELLS} xField="price" yField="category" onEmit={withoutCell} />);
     fireEvent.click(b.container.querySelector('[data-cell="0|Casual"]')!);
     expect(JSON.stringify(withCell.mock.calls[0]![0])).toBe(JSON.stringify(withoutCell.mock.calls[0]![0]));
-    expect(withCell.mock.calls[0]![0]).toEqual({ rawValue: [[0, 50], 'Casual'], encoding: { kind: 'cell', fields: ['price', 'category'] } });
+    expect(withCell.mock.calls[0]![0]).toEqual({ rawValue: [[0, { exclusive: 50 }], 'Casual'], encoding: { kind: 'cell', fields: ['price', 'category'] } });
+  });
+});
+
+describe('the last column is read off its edges, never off the host\'s order', () => {
+  const ASCENDING: HeatmapCellDatum[] = [0, 50, 100, 150].flatMap((x0) => (['p', 'q'] as const).map((y) => ({ x0, x1: x0 + 50, y, count: 1 })));
+  const ORDERS = {
+    ascending: ASCENDING,
+    descending: [...ASCENDING].reverse(),
+    shuffled: [ASCENDING[4]!, ASCENDING[7]!, ASCENDING[0]!, ASCENDING[2]!, ASCENDING[6]!, ASCENDING[1]!, ASCENDING[5]!, ASCENDING[3]!],
+  };
+  const pressEach = (data: HeatmapCellDatum[]): unknown[] => {
+    const onEmit = vi.fn<(e: ChartEmission) => void>();
+    const { container } = render(<VizHeatmap viewId="heatmap" data={data} xField="price" yField="category" onEmit={onEmit} />);
+    for (const x0 of [0, 50, 100, 150]) fireEvent.click(container.querySelector(`[data-cell="${x0}|q"]`)!);
+    cleanup();
+    return onEmit.mock.calls.map(([e]) => e.rawValue);
+  };
+  it.each(Object.keys(ORDERS))('cells given %s land the same range for every column, the column with the highest edges closed', (order) => {
+    expect(pressEach(ORDERS[order as keyof typeof ORDERS])).toEqual([
+      [[0, { exclusive: 50 }], 'q'],
+      [[50, { exclusive: 100 }], 'q'],
+      [[100, { exclusive: 150 }], 'q'],
+      [[150, 200], 'q'],
+    ]);
+  });
+});
+
+describe('a cell in force is always drawn; only the cell its press would clear says so', () => {
+  const GRID: HeatmapCellDatum[] = [50, 100, 150].flatMap((x0) => (['p', 'q'] as const).map((y) => ({ x0, x1: x0 + 50, y, count: 2 })));
+  const held = (value: unknown) => render(
+    <VizHeatmap viewId="heatmap" data={GRID} xField="price" yField="category" onEmit={vi.fn()}
+      selection={selectionForView([{ viewId: 'heatmap', field: 'price × category', kind: 'cell', value, fields: ['price', 'category'] }], 'heatmap')} />,
+  );
+  const look = (container: HTMLElement, cell: string) => {
+    const el = container.querySelector(`[data-cell="${cell}"]`)!;
+    return { outlined: (el.getAttribute('class') ?? '').includes('vzf-selected'), pressed: el.getAttribute('aria-pressed'), says: el.querySelector('title')!.textContent!.split(' · ').at(-1) };
+  };
+
+  it('a closed range in force on a middle column (an old record, an agent\'s act): outlined, says select, and its press lands the bucket', () => {
+    const onEmit = vi.fn<(e: ChartEmission) => void>();
+    const { container } = render(
+      <VizHeatmap viewId="heatmap" data={GRID} xField="price" yField="category" onEmit={onEmit}
+        selection={selectionForView([{ viewId: 'heatmap', field: 'price × category', kind: 'cell', value: [[100, 150], 'q'], fields: ['price', 'category'] }], 'heatmap')} />,
+    );
+    expect(look(container, '100|q')).toEqual({ outlined: true, pressed: 'false', says: 'click to select' });
+    fireEvent.click(container.querySelector('[data-cell="100|q"]')!);
+    expect(onEmit).toHaveBeenCalledWith({ rawValue: [[100, { exclusive: 150 }], 'q'], encoding: { kind: 'cell', fields: ['price', 'category'] } });
+  });
+
+  it('the cell its press lands: outlined, says clear, and is pressed', () => {
+    const { container } = held([[100, { exclusive: 150 }], 'q']);
+    expect(look(container, '100|q')).toEqual({ outlined: true, pressed: 'true', says: 'click to clear' });
+    expect(look(container, '100|p')).toEqual({ outlined: false, pressed: 'false', says: 'click to select' });
+    expect(look(container, '150|q').outlined).toBe(false);
+  });
+
+  it('a range wider than one column: every covered cell of that row is outlined, none says clear', () => {
+    const { container } = held([[50, { exclusive: 200 }], 'q']);
+    for (const x0 of [50, 100, 150]) expect(look(container, `${x0}|q`)).toEqual({ outlined: true, pressed: 'false', says: 'click to select' });
+    for (const x0 of [50, 100, 150]) expect(look(container, `${x0}|p`).outlined).toBe(false);
+  });
+
+  it('a date range in force is placed by its days: the column it covers is outlined', () => {
+    const days: HeatmapCellDatum[] = [
+      { x0: '2026-05-01', x1: '2026-05-15', y: 'q', count: 2 },
+      { x0: '2026-05-15', x1: '2026-05-29', y: 'q', count: 3 },
+    ];
+    const { container } = render(
+      <VizHeatmap viewId="heatmap" data={days} xField="date" yField="category" onEmit={vi.fn()}
+        selection={selectionForView([{ viewId: 'heatmap', field: 'date × category', kind: 'cell', value: [['2026-05-01', { exclusive: '2026-05-15' }], 'q'], fields: ['date', 'category'] }], 'heatmap')} />,
+    );
+    expect(look(container, '2026-05-01|q')).toEqual({ outlined: true, pressed: 'true', says: 'click to clear' });
+    expect(look(container, '2026-05-15|q').outlined).toBe(false);
+  });
+
+  it('a range that cannot be placed, or a point on the x side, outlines nothing', () => {
+    for (const value of [[[100, null], 'q'], [[Number.NaN, 150], 'q'], [120, 'q']]) {
+      const { container } = held(value);
+      expect(container.querySelectorAll('.vzf-selected')).toHaveLength(0);
+      cleanup();
+    }
   });
 });

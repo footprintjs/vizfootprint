@@ -7,14 +7,17 @@
  * door (`SessionView.emit`) as a brush or a click, and an agent's `filter` or
  * `select` lands the same record:
  *
- * | comparison    | emission                                   | the record                     |
- * |---------------|--------------------------------------------|--------------------------------|
- * | at least v    | interval `[v, null]`                       | `filter`, range `[v, null]`    |
- * | at most v     | interval `[null, v]`                       | `filter`, range `[null, v]`    |
- * | between a, b  | interval `[a, b]` (both ends kept)         | `filter`, range `[a, b]`       |
- * | equal to v    | point `v`                                  | `select`, value `v`            |
- * | not equal to v| match `{ values: [v], exclude: true }`     | `select`, values, exclude      |
- * | one of a, b   | match `{ values: [a, b] }`                 | `select`, values               |
+ * | comparison    | emission                                   | the record                              |
+ * |---------------|--------------------------------------------|-----------------------------------------|
+ * | at least v    | interval `[v, null]`                       | `filter`, range `[v, null]`             |
+ * | at most v     | interval `[null, v]`                       | `filter`, range `[null, v]`             |
+ * | more than v   | interval `[{ exclusive: v }, null]`        | `filter`, range `[{ exclusive: v }, null]` |
+ * | less than v   | interval `[null, { exclusive: v }]`        | `filter`, range `[null, { exclusive: v }]` |
+ * | between a, b  | interval `[a, b]` (both ends kept)         | `filter`, range `[a, b]`                |
+ * |   leaving out an end | that end as `{ exclusive: a }` / `{ exclusive: b }` | `filter`, the same range |
+ * | equal to v    | point `v`                                  | `select`, value `v`                     |
+ * | not equal to v| match `{ values: [v], exclude: true }`     | `select`, values, exclude               |
+ * | one of a, b   | match `{ values: [a, b] }`                 | `select`, values                        |
  *
  * WHAT A COLUMN IS OFFERED is read from its declared type, and nothing else is
  * offered: a number or a date takes the bounds (a date's bounds are ISO-8601
@@ -22,10 +25,13 @@
  * takes equal, not equal and one of; a true/false column takes equal and not
  * equal; a column of no declared type takes nothing.
  *
- * MORE THAN AND LESS THAN ARE NOT OFFERED. A bound the session holds keeps its
- * end (`[v, null]` is "v or more"), and turning "more than 5" into "at least"
- * some other number would record a condition nobody asked for. The two wait
- * for an exact strict bound.
+ * MORE THAN AND LESS THAN are exact: the session holds an end that leaves its
+ * value out (`{ exclusive: v }`, `vizfootprint/data` · `RangeEnd`), so "more
+ * than 5" is recorded as itself, never as "at least" some other number. Their
+ * words are the library's range words (`rangeWords`): on a date column they
+ * read "after" and "before", in the form and in the sentence alike. BETWEEN
+ * keeps both ends unless it is asked to leave one out (`leavesOutLow`,
+ * `leavesOutHigh`); with both kept its record is the closed pair it always was.
  *
  * TYPED TEXT is read once, by the column's type, and what cannot be read is
  * refused in a sentence before anything lands: a number column reads a number
@@ -46,22 +52,40 @@
 import type { ColumnType } from 'vizfootprint/data';
 import { columnTitle, epochDayOf, frameScaleOf, quote, unaddressableClause, unaddressableValueRefusal } from 'vizfootprint/def';
 import type { ChartEmission } from 'vizfootprint/selection';
+import { rangeWords } from 'vizfootprint/session';
 import type { ColumnView } from '../adapter/types.js';
 
 /** The comparisons a person may set. */
-export type ConditionOperator = 'at-least' | 'at-most' | 'between' | 'equal' | 'not-equal' | 'one-of';
+export type ConditionOperator = 'at-least' | 'at-most' | 'more-than' | 'less-than' | 'between' | 'equal' | 'not-equal' | 'one-of';
 
-/** The words each comparison is offered under. */
+/**
+ * The word of a strict bound, read off the library's one owner of range words (`rangeWords`), so the form
+ * and the sentence say one thing: a number's "more than" / "less than", a date's (an ISO text end's)
+ * "after" / "before".
+ */
+function strictWord(is: 'more-than' | 'less-than', end: number | string): string {
+  const range = is === 'more-than' ? [{ exclusive: end }, null] : [null, { exclusive: end }];
+  return rangeWords(range, () => '')!.trim();
+}
+
+/** The words each comparison is offered under (a number column's; a date column's strict bounds: {@link conditionWords}). */
 export const CONDITION_WORDS: Readonly<Record<ConditionOperator, string>> = {
   'at-least': 'at least',
   'at-most': 'at most',
+  'more-than': strictWord('more-than', 0),
+  'less-than': strictWord('less-than', 0),
   between: 'between',
   equal: 'equal to',
   'not-equal': 'not equal to',
   'one-of': 'one of',
 };
 
-const BOUNDS: readonly ConditionOperator[] = ['at-least', 'at-most', 'between'];
+/** The words a comparison is offered under on a column of this type: {@link CONDITION_WORDS}, except a date's "after" and "before". */
+export function conditionWords(is: ConditionOperator, type: string): string {
+  return type === 'date' && (is === 'more-than' || is === 'less-than') ? strictWord(is, '') : CONDITION_WORDS[is];
+}
+
+const BOUNDS: readonly ConditionOperator[] = ['at-least', 'at-most', 'more-than', 'less-than', 'between'];
 
 /** The comparisons a column of this declared type is offered, in the order they are shown. */
 export function conditionsFor(type: string): readonly ConditionOperator[] {
@@ -90,6 +114,10 @@ export interface AskedCondition {
   readonly text: string;
   /** The high end, for `between`. */
   readonly to?: string;
+  /** For `between`: the range leaves the low end's value out ("more than" it). Default: the low end is kept. */
+  readonly leavesOutLow?: boolean;
+  /** For `between`: the range leaves the high end's value out ("less than" it). Default: the high end is kept. */
+  readonly leavesOutHigh?: boolean;
 }
 
 /** The emission to land, or the sentence that says why nothing lands. */
@@ -162,16 +190,25 @@ function emissionOf(asked: AskedCondition): ConditionAnswer {
     const high = valueOf(asked.to ?? '', column);
     if ('sentence' in high) return refuse(high.sentence);
     const h = high.value;
+    const leavesOut = asked.leavesOutLow === true || asked.leavesOutHigh === true;
     // both ends are the column's one kind: two numbers, or two ISO days, whose text order is their date order
+    // ORDER first: reversed ends are that fault whatever is left out; only equal ends that leave one out lack room
     if ((v as number | string) > (h as number | string)) {
-      return refuse(`the low end ${String(v)} is above the high end ${String(h)}: between keeps both ends, low first`);
+      // the sentence a between has always given when it keeps both ends; one that leaves an end out does not say it keeps both
+      return refuse(`the low end ${String(v)} is above the high end ${String(h)}: between ${leavesOut ? 'takes its ends' : 'keeps both ends,'} low first`);
     }
-    range = [v, h];
+    if (leavesOut && v === h) {
+      return refuse(`the low end ${String(v)} is not below the high end ${String(h)}: a range that leaves out an end must have room between its ends`);
+    }
+    // an end left out is the marker; an end kept is the plain value, so a between that leaves none out is today's pair
+    range = [asked.leavesOutLow === true ? { exclusive: v } : v, asked.leavesOutHigh === true ? { exclusive: h } : h];
+  } else if (is === 'at-least' || is === 'more-than') {
+    range = [is === 'more-than' ? { exclusive: v } : v, null];
   } else {
-    range = is === 'at-least' ? [v, null] : [null, v];
+    range = [null, is === 'less-than' ? { exclusive: v } : v];
   }
   // A HALF-OPEN OR TEXT RANGE rides the interval emission as the session's own `filter` range holds it
-  // (`IntervalClause`: a bound may be null, and a date's bounds are ISO text); the emission's type names
+  // (`IntervalClause`: a bound may be null or leave its value out, and a date's bounds are ISO text); the emission's type names
   // the numeric pair a brush draws, so it is widened here, as `VizHistogram`'s date bins are.
   return { ok: true, emission: { rawValue: range as unknown as [number, number], encoding: { kind: 'interval', field } } };
 }
@@ -181,13 +218,14 @@ function emissionOf(asked: AskedCondition): ConditionAnswer {
  * or the sentence refusing it before anything lands: a comparison the column's
  * type is not offered, a value missing or one the column's type cannot read
  * (a number, exactly true or false, a `YYYY-MM-DD` day that exists), a
- * between whose low end is above its high end, or a value the library's door
+ * between whose low end is above its high end (or equal to it, when an end
+ * is left out), or a value the library's door
  * rule refuses (in its own words, `unaddressableValueRefusal`).
  */
 export function conditionEmission(asked: AskedCondition): ConditionAnswer {
   const name = conditionColumnName(asked.column);
   if (!conditionsFor(asked.column.type).includes(asked.is)) {
-    return refuse(`${name} is not offered “${CONDITION_WORDS[asked.is]}”: its type is ${asked.column.type}`);
+    return refuse(`${name} is not offered “${conditionWords(asked.is, asked.column.type)}”: its type is ${asked.column.type}`);
   }
   const answer = emissionOf(asked);
   if (!answer.ok) return answer;

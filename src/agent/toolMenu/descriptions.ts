@@ -41,7 +41,7 @@ export const DISPATCH_DESCRIPTION =
   'add walk to say WHICH walk — two hops, a path to another node, a whole component; ' +
   'seed: null clears), filter (an ' +
   'interval [lo, hi] on a field, or null to clear — see the range parameter for the full shape, ' +
-  'including open-ended and date ranges), annotate (an inert note), navigate (move view state — a ' +
+  'including open-ended, left-out ("more than 150") and date ranges), annotate (an inert note), navigate (move view state — a ' +
   'declared viewId focuses/pans it, field and value are ignored; OR the "layout:<scope>" identity, ' +
   'e.g. "layout:dashboard", rearranges the cockpit — field names the arrangement prop (preset|order|' +
   'focus) and value is its new plain-string value, and this lands a real commit), ' +

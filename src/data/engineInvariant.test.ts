@@ -1492,6 +1492,13 @@ describe('D24 invariant — a range with an end that leaves its value out keeps 
     { clause: on('day', [{ exclusive: '2026-01-01' }, '2026-02-01']), expected: ['c', 'd', 'e'] },
     { clause: on('day', [null, { exclusive: '2026-01-01' }]), expected: ['a'] },
     { clause: { kind: 'cell', fields: ['v', 'day'], value: [[20, { exclusive: 30 }], ['2026-01-15', null]] }, expected: ['c', 'd'] },
+    // what the column filter lands for a date ("after", both ends left out) and what a heatmap cell press lands:
+    // a bucket that leaves its top edge out on the binned side, one value on the other
+    { clause: on('day', [{ exclusive: '2026-01-15' }, null]), expected: ['d', 'e', 'f'] },
+    { clause: on('day', [{ exclusive: '2026-01-01' }, { exclusive: '2026-02-01' }]), expected: ['c', 'd'] },
+    { clause: { kind: 'cell', fields: ['v', 'day'], value: [[20, { exclusive: 30 }], '2026-01-15'] }, expected: ['c'] },
+    { clause: { kind: 'cell', fields: ['day', 'v'], value: [['2026-01-01', { exclusive: '2026-02-01' }], 29.999] }, expected: ['d'] },
+    { clause: { kind: 'cell', fields: ['day', 'v'], value: [['2026-01-01', { exclusive: '2026-02-01' }], 30] }, expected: [] },
   ];
 
   for (const { clause, expected } of MATRIX) {

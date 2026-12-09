@@ -1,36 +1,37 @@
-import type { CellValues } from '../../session/index.js';
-
-/** One bound of a `filter` range as it arrives off the wire: a concrete value, or `null` (open-ended). */
-type RawBound = number | string | null;
+import { endIssue, readEnd } from '../../data/index.js';
 
 /**
- * Validate a raw `filter.range` array against the `FilterRange` shape
- * (mirrors `src/data`'s `IntervalBounds`, fire-time validated here since Mode
- * B cannot enforce per-verb shape ahead of the call): exactly two elements,
- * each a number, a string, or null; not both null (that is not "open-ended
- * both ways", it is malformed — `range: null` on the whole call is how a
- * model clears a filter); and non-null bounds must share a type — a
- * [number, string] pair is never a legal interval (see `IntervalClause` in
- * `src/data/types.ts`: numeric and date-string bounds never mix).
+ * WHAT IS WRONG WITH A RAW `filter.range`, in words, or `null` when it is a
+ * range the `FilterRange` shape holds (`src/data`'s `IntervalBounds`, judged
+ * here at fire time since Mode B cannot enforce per-verb shape ahead of the
+ * call): exactly two ends; each a number, an ISO date string, `null` (no bound
+ * on that side) or `{ "exclusive": v }` (leave `v` itself out) holding a
+ * number or a string; not both null (that is not "open-ended both ways", it is
+ * malformed — `range: null` on the whole call is how a model clears a filter);
+ * and the ends that hold a value hold ONE kind — a number beside a date is
+ * never a legal interval (see `IntervalClause` in `src/data/types.ts`).
+ *
+ * An end's own faults (a marker with another or an extra key, a marker holding
+ * `null`, an object or an array) are the library's door rule, asked here
+ * (`endIssue`) and read through its one reader (`readEnd`), never a second
+ * reading of the marker.
  */
-export function isValidFilterRange(range: unknown): range is readonly [RawBound, RawBound] {
-  if (!Array.isArray(range) || range.length !== 2) return false;
-  const isBound = (v: unknown): v is RawBound => v === null || typeof v === 'number' || typeof v === 'string';
-  const [lo, hi] = range as [unknown, unknown];
-  if (!isBound(lo) || !isBound(hi)) return false;
-  if (lo === null && hi === null) return false;
-  if (lo !== null && hi !== null && typeof lo !== typeof hi) return false;
-  return true;
+export function filterRangeIssue(range: unknown): string | null {
+  if (!Array.isArray(range) || range.length !== 2) return 'it is not a pair of two ends';
+  const kinds = new Set<string>();
+  for (const [at, end] of [range[0], range[1]].entries()) {
+    const name = at === 0 ? 'the low end' : 'the high end';
+    const issue = endIssue(end);
+    if (issue !== null) return `${name}: ${issue}`;
+    const value = readEnd(end)?.value;
+    if (value === undefined) continue;
+    if (typeof value !== 'number' && typeof value !== 'string') return `${name} holds ${typeof value === 'boolean' ? String(value) : 'a date object'}, which is neither a number nor an ISO date string`;
+    kinds.add(typeof value);
+  }
+  if (kinds.size === 0) return 'both ends are null';
+  return kinds.size === 2 ? 'one end is a number and the other a date string' : null;
 }
 
-/**
- * Validate ONE cell side (D30, fire-time — Mode B cannot enforce per-verb
- * shape ahead of the call): an array side must be a legal interval (the
- * `isValidFilterRange` rules verbatim — the two disciplines never fork);
- * anything else must be a plain JSON scalar (number/string/boolean/null —
- * `null` is a real IS-NULL constraint, never a per-side clear).
- */
-/** A plain value a match list may carry — a string, number, boolean, or null (IS NULL). */
 /**
  * Is this payload a walk QUESTION at all? A sentence when it is not, `null`
  * when it is (including when it is absent — a walk nobody asked for is the
@@ -56,16 +57,34 @@ export function walkPayloadError(walk: unknown): string | null {
   return null;
 }
 
+/** A plain value a match list may carry — a string, number, boolean, or null (IS NULL). */
 export function isScalarValue(v: unknown): boolean {
   return v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean';
 }
 
-export function isValidCellSide(side: unknown): side is CellValuesSide {
-  if (Array.isArray(side)) return isValidFilterRange(side);
-  return side === null || typeof side === 'number' || typeof side === 'string' || typeof side === 'boolean';
+/**
+ * WHAT IS WRONG WITH A RAW cell `values` (D30, fire-time — Mode B cannot
+ * enforce per-verb shape ahead of the call), in words naming the side, or
+ * `null` when it holds two sides. An array side must be a legal interval:
+ * `filterRangeIssue`, the filter's own rule and words, an end that leaves its
+ * value out included — the two disciplines never fork. Any other side must be
+ * a plain JSON scalar (number/string/boolean/null — `null` is a real IS-NULL
+ * constraint, never a per-side clear). `values: null` (clear the cell) is the
+ * caller's to read before asking.
+ */
+export function cellValuesIssue(values: unknown): string | null {
+  if (!Array.isArray(values) || values.length !== 2) return 'values is not a pair of two sides';
+  for (const [at, side] of [values[0], values[1]].entries()) {
+    const name = at === 0 ? 'the x side' : 'the y side';
+    if (Array.isArray(side)) {
+      const issue = filterRangeIssue(side);
+      if (issue !== null) return `${name}: ${issue}`;
+    } else if (!isScalarValue(side)) {
+      return `${name} is neither a plain value nor a [lo, hi] pair of range ends`;
+    }
+  }
+  return null;
 }
-
-type CellValuesSide = NonNullable<CellValues>[number];
 
 /** The whole cell payload: exactly two string fields + two valid sides (or values: null to clear). */
 export function isValidCellFields(fields: unknown): fields is readonly [string, string] {

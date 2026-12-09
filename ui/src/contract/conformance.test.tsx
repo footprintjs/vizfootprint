@@ -580,7 +580,7 @@ describe('conformance — all eight first-party charts pass (the reference claim
     expect(report.ok, explain(report)).toBe(true);
     // the base gesture emitted the compound: both fields, one emission
     expect(report.emissions[0]).toEqual({
-      rawValue: [[60, 115], 'Casual'],
+      rawValue: [[60, { exclusive: 115 }], 'Casual'],
       encoding: { kind: 'cell', fields: ['price', 'category'] },
     });
     const cellStep = report.steps.find((s) => s.step === 'cell')!;

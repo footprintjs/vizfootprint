@@ -362,6 +362,10 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
     //    that cell's rows and the scatter dims the rows either side excluded
     const c0 = await commits();
     const cell = page.locator('svg.vzf-heatmap rect.vzf-heatcell:not(.vzf-heatcell-empty)').first();
+    // which column the pressed cell is in, read before the press (`data-cell` is "<x0>|<y>"): the last column keeps its top edge
+    const lowEdge = (cellName: string | null): number => Number((cellName ?? '').split('|')[0]);
+    const pressedLow = lowEdge(await cell.getAttribute('data-cell'));
+    const lastLow = Math.max(...(await page.locator('svg.vzf-heatmap rect.vzf-heatcell').evaluateAll((cells) => cells.map((c) => c.getAttribute('data-cell')))).map(lowEdge));
     await cell.click();
     await page.waitForFunction(
       (n) => Number(document.querySelector('[data-report="commits"] .vzf-report-badge')?.textContent) > n,
@@ -377,11 +381,12 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
     await page.waitForSelector('svg.vzf-heatmap rect.vzf-heatcell.vzf-selected');
     await maybeScreenshot(page, { path: path.join(SHOTS, 'gallery-heatmap-crossfiltered.png'), fullPage: false });
 
-    // the commit log tells the compound in plain words ("price 120 – 165 and category = Formal")
+    // the commit log tells the compound in plain words, the x side as the bucket counts it: "price at least 120, less than
+    // 165 and category = Formal", and "price 165 – 210 and category = Formal" on the last column, which keeps its top edge
     await page.locator('[data-report="commits"]').click();
     await page.waitForSelector('[data-vzf-modal="report-commits"] [data-vzf="commit-log"]');
     const logText = (await page.locator('[data-vzf-modal="report-commits"]').textContent()) ?? '';
-    expect(logText).toMatch(/price \d+(\.\d+)? – \d+(\.\d+)? and category = /);
+    expect(logText).toMatch(pressedLow === lastLow ? /price \d+(\.\d+)? – \d+(\.\d+)? and category = / : /price at least \d+(\.\d+)?, less than \d+(\.\d+)? and category = /);
     await page.keyboard.press('Escape');
     await page.waitForSelector('[data-vzf-modal="report-commits"]', { state: 'detached' });
 

@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { byteLimit } from './bodies.js';
-import { intervalValue } from './carry.js';
+import { cellValue, intervalValue } from './carry.js';
 import { fitAlone } from './ordinary.js';
 
 describe('intervalValue — a range with an end that leaves its value out', () => {
@@ -32,6 +32,21 @@ describe('intervalValue — a range with an end that leaves its value out', () =
   it('a range whose text passes the page limit is too large', () => {
     expect(intervalValue([{ exclusive: 'a'.repeat(byteLimit) }, 'b'])).toEqual({ issue: 'too-large' });
     expect(intervalValue([{ exclusive: 'a'.repeat(byteLimit - 1) }, 'b'])).toEqual({ value: [{ exclusive: 'a'.repeat(byteLimit - 1) }, 'b'] });
+  });
+});
+
+describe('cellValue — a heatmap press, its binned side leaving its top edge out', () => {
+  it('rides as recorded, the marker built fresh', () => {
+    const value = [[100, { exclusive: 150 }], 'Formal'];
+    const carried = cellValue(value);
+    expect(carried).toEqual({ value: [[100, { exclusive: 150 }], 'Formal'] });
+    expect((carried as { value: unknown[][] }).value[0]![1]).not.toBe(value[0]![1]);
+    expect(cellValue([['2026-01-01', { exclusive: '2026-02-01' }], 3])).toEqual({ value: [['2026-01-01', { exclusive: '2026-02-01' }], 3] });
+  });
+
+  it('a side whose marker is malformed is an unsupported value, never carried without it', () => {
+    expect(cellValue([[100, { exclusive: 150, x: 1 }], 'Formal'])).toEqual({ issue: 'unsupported-value' });
+    expect(cellValue([[100, { exclusive: null }], 'Formal'])).toEqual({ issue: 'unsupported-value' });
   });
 });
 
