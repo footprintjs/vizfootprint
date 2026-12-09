@@ -44,7 +44,7 @@ const without = ({ attention: _attention, ...rest }: Answer): Answer => rest;
 const FORMAL = { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' };
 const NOTES = {
   threw: { unread: 'reader-threw', note: 'The reader the host gave for attention threw, so the pointer was not read.' },
-  malformed: { unread: 'malformed', note: 'The reader the host gave for attention did not answer { hover?: { table, ids } } as plain data with text ids, so the pointer was not read.' },
+  malformed: { unread: 'malformed', note: 'The reader the host gave for attention did not answer { hover?: { table, ids, partly? } } as plain data with text ids, so the pointer was not read.' },
   table: { unread: 'unknown-table', note: 'The reader the host gave for attention named a table this session does not hold, so the pointer was not read.' },
   budget: { unread: 'over-budget', note: 'What the pointer is on did not fit the byte budget of this reply.' },
 };
@@ -98,10 +98,10 @@ describe('with the option, the menu', () => {
     };
     expect(pinned).toMatchInlineSnapshot(`
       {
-        "all": "0fd8c910164c9fb789c53c3f24c4f2c89d01e9f642bca2f8a5e0e9a01d97636a",
-        "attention": "205aa64b59e81818585d5c1733b1f4e5c88aa0baec66a1f20166c28b31946cec",
-        "withGestures": "b2414555a1268879582d58802417cceacf5847fb9114f524ce2983373058ffa2",
-        "withMeanings": "3a8b380d9d02ea2596f30f349f1561dafa1396538d9a6c6196be478a1a970a27",
+        "all": "c86b6a31c32a1e46905c7a14e28adb988bc67d5220f687dabad43c990dbde27e",
+        "attention": "7170ea3d5852fd7064f84d9059378b39772998d0c8241e75607efa4e6eb22670",
+        "withGestures": "d6d34c1cc9d47840325fdd4ef32b7fdc58f48b3782546f256b345a936706fe3d",
+        "withMeanings": "a646cece5c946effc5dc805cc7527cd600c524ce3a270f7b85ccfb31c4f3ac30",
       }
     `);
     // each other option alone keeps the bytes it had
@@ -119,7 +119,8 @@ describe('with the option, the menu', () => {
 
   it('the sentence says what the part is and is not, with the two bounds as the code holds them', () => {
     for (const words of ['where the person\'s pointer is now', 'what is under the pointer, never why', 'not a decision', 'nothing is selected or filtered by it', 'nothing is recorded', 'it may have moved since',
-      `at most ${ATTENTION_IDS_LISTED} of their ids`, `past ${ATTENTION_READ_LIMIT} ids`]) {
+      `at most ${ATTENTION_IDS_LISTED} of their ids`, `Past ${ATTENTION_READ_LIMIT} ids a count says "at least" a number`,
+      '`partly`, present only when there are any, counts those of the rows hovered only in part (a row that stands for more than the mark under the pointer covers)']) {
       expect(WHATS_HERE_ATTENTION_SENTENCE).toContain(words);
     }
     expect([ATTENTION_IDS_LISTED, ATTENTION_READ_LIMIT, ATTENTION_ID_CHARACTERS]).toEqual([20, 10_000, 200]);
@@ -129,7 +130,7 @@ describe('with the option, the menu', () => {
 
   it('a reader that is not a function is refused when the port is made', () => {
     expect(() => vizAsTools(fresh(), { attention: { hover: { table: TABLE, ids: [] } } as unknown as VizAttentionReader }))
-      .toThrow(new TypeError('attention must be a function that answers { hover?: { table, ids } } or undefined'));
+      .toThrow(new TypeError('attention must be a function that answers { hover?: { table, ids, partly? } } or undefined'));
     expect(() => vizAsTools(fresh(), { attention: null as unknown as VizAttentionReader })).toThrow(TypeError);
   });
 });
@@ -151,6 +152,8 @@ describe('the part', () => {
     ['the reader answers undefined', () => undefined],
     ['the reader answers an object with no hover', () => ({})],
     ['the reader answers hover: undefined', () => ({ hover: undefined })],
+    ['the reader answers hover: null, the way the part itself says it', () => ({ hover: null })],
+    ['the reader answers a hidden hover: null', () => Object.defineProperty({}, 'hover', { value: null, enumerable: false })],
   ] as [string, VizAttentionReader][])('nothing hovered (%s) is `hover: null`', async (_name, reader) => {
     expect(await partFor(reader)).toEqual({ hover: null });
   });
@@ -172,6 +175,52 @@ describe('the part', () => {
     expect(await partFor(hovering(list))).toEqual({ hover });
   });
 
+  it.each([
+    ['no `partly`: the part keeps the bytes it had', undefined, '{"hover":{"table":"data","rows":3,"ids":["d0","d1","d2"],"more":0}}'],
+    ['an empty `partly`: no row is hovered in part, and the key is left out', [], '{"hover":{"table":"data","rows":3,"ids":["d0","d1","d2"],"more":0}}'],
+    ['one of three rows in part', ['d1'], '{"hover":{"table":"data","rows":3,"ids":["d0","d1","d2"],"more":0,"partly":1}}'],
+    ['every row in part is still three rows, never none', ['d0', 'd1', 'd2'], '{"hover":{"table":"data","rows":3,"ids":["d0","d1","d2"],"more":0,"partly":3}}'],
+    ['the same id twice in `partly` is one row', ['d2', 'd2', 'd0', 'd2'], '{"hover":{"table":"data","rows":3,"ids":["d0","d1","d2"],"more":0,"partly":2}}'],
+    ['a `partly` id that is not among the ids is not counted', ['d1', 'elsewhere'], '{"hover":{"table":"data","rows":3,"ids":["d0","d1","d2"],"more":0,"partly":1}}'],
+    ['when none of `partly` is among the ids the key is left out', ['elsewhere', 'd9'], '{"hover":{"table":"data","rows":3,"ids":["d0","d1","d2"],"more":0}}'],
+  ] as [string, string[] | undefined, string][])('rows hovered only in part: %s', async (_name, partly, part) => {
+    const hover = partly === undefined ? { table: TABLE, ids: ids(3) } : { table: TABLE, ids: ids(3), partly };
+    expect(JSON.stringify(await partFor(() => ({ hover })))).toBe(part);
+  });
+
+  it.each([
+    ['the ids past the bound, one of those read in part', ids(ATTENTION_READ_LIMIT + 1), ['d7'], 'at least 1'],
+    ['the ids past the bound, a row in part that was not among those read', ids(ATTENTION_READ_LIMIT + 1), ['d10000'], 'at least 0'],
+    ['the ids past the bound and no `partly`', ids(ATTENTION_READ_LIMIT + 1), undefined, undefined],
+    ['the ids past the bound and an empty `partly`', ids(ATTENTION_READ_LIMIT + 1), [], undefined],
+    ['`partly` at the bound exactly: a count', ids(ATTENTION_READ_LIMIT), ids(ATTENTION_READ_LIMIT), 10_000],
+    ['`partly` past the bound', ids(30), [...Array.from({ length: ATTENTION_READ_LIMIT }, () => 'd3'), 'd4'], 'at least 1'],
+    ['`partly` past the bound, none of those read among the ids', ids(30), Array.from({ length: ATTENTION_READ_LIMIT + 1 }, () => 'elsewhere'), 'at least 0'],
+  ] as [string, string[], string[] | undefined, unknown][])('a count past the read bound is said in words: %s', async (_name, list, partly, said) => {
+    const part = await partFor(() => ({ hover: partly === undefined ? { table: TABLE, ids: list } : { table: TABLE, ids: list, partly } })) as { hover: Answer };
+    expect(part.hover['partly']).toEqual(said);
+    expect(Object.hasOwn(part.hover, 'partly')).toBe(said !== undefined);
+  });
+
+  it('nothing past the read bound of `partly` is read either', async () => {
+    const partly: unknown[] = ids(ATTENTION_READ_LIMIT);
+    partly.push(7, null);
+    expect(await partFor(answering({ hover: { table: TABLE, ids: ids(2), partly } }))).toEqual({ hover: { table: TABLE, rows: 2, ids: ids(2), more: 0, partly: 'at least 2' } });
+  });
+
+  it('a name the answer holds is read also when it is not enumerable: never passed by as "nothing hovered"', async () => {
+    const hide = <T extends object>(holder: T, name: string, value: unknown): T => Object.defineProperty(holder, name, { value, enumerable: false });
+    const seen = { hover: { table: TABLE, rows: 2, ids: ['d1', 'd2'], more: 0 } };
+    expect(await partFor(answering(hide({}, 'hover', { table: TABLE, ids: ['d1', 'd2'] })))).toEqual(seen);
+    expect(await partFor(answering({ hover: hide({ ids: ['d1', 'd2'] }, 'table', TABLE) }))).toEqual(seen);
+    expect(await partFor(answering({ hover: hide({ table: TABLE }, 'ids', ['d1', 'd2']) }))).toEqual(seen);
+    expect(await partFor(answering({ hover: hide({ table: TABLE, ids: ['d1', 'd2'] }, 'partly', ['d2']) }))).toEqual({ hover: { ...seen.hover, partly: 1 } });
+    // a hidden name the shape does not have, and a hidden value of the wrong type, are malformed as the plain ones are
+    expect(await partFor(answering(hide({}, 'focus', 'bar')))).toEqual(NOTES.malformed);
+    expect(await partFor(answering(hide({}, 'hover', 'd1')))).toEqual(NOTES.malformed);
+    expect(await partFor(answering({ hover: hide({ table: TABLE, ids: [] }, 'partly', 'd1') }))).toEqual(NOTES.malformed);
+  });
+
   it('nothing past the read bound is read: what lies there is never judged', async () => {
     const list: unknown[] = ids(ATTENTION_READ_LIMIT);
     list.push(7, null, { not: 'a string' });
@@ -187,7 +236,13 @@ describe('the part', () => {
       for (const id of list) if (!seen.includes(id)) seen.push(id);
       const shown: string[] = [];
       for (let at = 0; at < seen.length && at < 20; at += 1) if (seen[at]!.length <= 200) shown.push(seen[at]!);
-      expect(readAttention(hovering(list), () => [TABLE])).toEqual({ hover: { table: TABLE, rows: seen.length, ids: shown, more: seen.length - shown.length } });
+      const whole = { table: TABLE, rows: seen.length, ids: shown, more: seen.length - shown.length };
+      expect(readAttention(hovering(list), () => [TABLE])).toEqual({ hover: whole });
+      // some rows in part, some of them not rows of the hover: the count is of the hover's own rows named there, once each
+      const partly = Array.from({ length: pick(12) }, () => `row-${pick(60)}`);
+      let inPart = 0;
+      for (const id of seen) if (partly.includes(id)) inPart += 1;
+      expect(readAttention(() => ({ hover: { table: TABLE, ids: list, partly } }), () => [TABLE])).toEqual({ hover: inPart === 0 ? whole : { ...whole, partly: inPart } });
     }
   });
 });
@@ -206,11 +261,15 @@ describe('left out, in words, and the call never fails', () => {
     ['a promise', Promise.resolve({ hover: { table: TABLE, ids: [] } })],
     ['a class instance', new (class Hover { hover = { table: TABLE, ids: [] }; })()],
     ['a name it does not take', { hover: { table: TABLE, ids: [] }, focus: 'bar' }],
-    ['hover: null', { hover: null }],
     ['hover: a text', { hover: 'd1' }],
     ['hover: a list', { hover: ['d1'] }],
     ['hover: a function', { hover: () => ({ table: TABLE, ids: [] }) }],
-    ['hover with a name it does not take', { hover: { table: TABLE, ids: [], partly: [] } }],
+    ['hover with a name it does not take', { hover: { table: TABLE, ids: [], related: [] } }],
+    ['partly that is not a list', { hover: { table: TABLE, ids: ['d1'], partly: 'd1' } }],
+    ['partly: null', { hover: { table: TABLE, ids: ['d1'], partly: null } }],
+    ['a partly id that is a number', { hover: { table: TABLE, ids: ['d1'], partly: [1] } }],
+    // eslint-disable-next-line no-sparse-arrays
+    ['a hole in partly', { hover: { table: TABLE, ids: ['d1'], partly: [, 'd1'] } }],
     ['no table', { hover: { ids: ['d1'] } }],
     ['a table that is not a text', { hover: { table: 7, ids: ['d1'] } }],
     ['no ids', { hover: { table: TABLE } }],
@@ -263,21 +322,73 @@ describe('read as data: no code of the answer runs', () => {
     expect(runs).toBe(0);
   });
 
-  it('a Proxy is read as the data it holds: its `get`, `has` and `apply` hooks run zero times', async () => {
-    let hooks = 0;
-    const watched = <T extends object>(target: T): T => new Proxy(target, {
-      get: (holder, key, receiver) => { hooks += 1; return Reflect.get(holder, key, receiver) as unknown; },
-      has: (holder, key) => { hooks += 1; return Reflect.has(holder, key); },
-      apply: () => { hooks += 1; return undefined; },
-    });
+  /** Every hook a Proxy has, each counted and then answered as the object behind it would. */
+  const TRAPS = ['apply', 'construct', 'defineProperty', 'deleteProperty', 'get', 'getOwnPropertyDescriptor', 'getPrototypeOf', 'has',
+    'isExtensible', 'ownKeys', 'preventExtensions', 'set', 'setPrototypeOf'] as const;
+  type Trap = typeof TRAPS[number];
+  function counting(asked: Partial<Record<Trap, number>>, failing?: Trap): <T extends object>(target: T) => T {
+    const handler: Record<string, (...args: unknown[]) => unknown> = {};
+    for (const trap of TRAPS) {
+      handler[trap] = (...args) => {
+        asked[trap] = (asked[trap] ?? 0) + 1;
+        if (trap === failing) throw new Error('made up');
+        return (Reflect[trap] as (...all: unknown[]) => unknown)(...args);
+      };
+    }
+    return (target) => new Proxy(target, handler as ProxyHandler<typeof target>);
+  }
+
+  it('a Proxy at every level: `get`, `has` and `apply` are never asked; its prototype, keys and descriptors are, a bounded number of times', async () => {
+    const asked: Partial<Record<Trap, number>> = {};
+    const watched = counting(asked);
     const answer = watched({ hover: watched({ table: TABLE, ids: watched(ids(25)) }) });
     expect(await partFor(answering(answer))).toEqual({ hover: { table: TABLE, rows: 25, ids: ids(20), more: 5 } });
-    expect(hooks).toBe(0);
+    // every hook that ran, counted in this run: two objects asked for a prototype and their keys, one descriptor for each
+    // name read (`hover`; `table`, `ids`), then the list's length and its 25 entries
+    expect(asked).toEqual({ getPrototypeOf: 2, ownKeys: 2, getOwnPropertyDescriptor: 29 });
+    // with rows in part: one more name on `hover`, and that list's length and its 2 entries
+    const again: Partial<Record<Trap, number>> = {};
+    const twice = counting(again);
+    const withPartly = twice({ hover: twice({ table: TABLE, ids: twice(ids(3)), partly: twice(['d0', 'd2']) }) });
+    expect(await partFor(answering(withPartly))).toEqual({ hover: { table: TABLE, rows: 3, ids: ids(3), more: 0, partly: 2 } });
+    expect(again).toEqual({ getPrototypeOf: 2, ownKeys: 2, getOwnPropertyDescriptor: 11 });
   });
 
-  it('a Proxy whose `get` hook lies is read as its own data, not as what the hook says', async () => {
+  it('the descriptors read are bounded by the read bound, whatever the host hands over', async () => {
+    const asked: Partial<Record<Trap, number>> = {};
+    const watched = counting(asked);
+    const answer = { hover: { table: TABLE, ids: watched(ids(ATTENTION_READ_LIMIT + 500)), partly: watched(ids(ATTENTION_READ_LIMIT + 500)) } };
+    expect(await partFor(answering(answer))).toEqual({ hover: { table: TABLE, rows: 'at least 10000', ids: ids(20), more: 'at least 9980', partly: 'at least 10000' } });
+    expect(asked).toEqual({ getOwnPropertyDescriptor: 2 * (ATTENTION_READ_LIMIT + 1) });
+  });
+
+  it.each(
+    (['getPrototypeOf', 'ownKeys', 'getOwnPropertyDescriptor'] as const).flatMap((trap) => (['the answer', '`hover`', 'the list of ids', 'the list in `partly`'] as const).map((level) => [trap, level] as const)),
+  )('a `%s` hook that throws on %s: left out as malformed, and the call does not fail', async (trap, level) => {
+    const asked: Partial<Record<Trap, number>> = {};
+    const failing = counting(asked, trap);
+    const at = <T extends object>(here: string, value: T): T => (here === level ? failing(value) : value);
+    const answer = at('the answer', { hover: at('`hover`', { table: TABLE, ids: at('the list of ids', ['d1']), partly: at('the list in `partly`', ['d1']) }) });
+    const reply = await vizAsTools(fresh(), { attention: answering(answer) }).call('viz.whats_here');
+    // a list is never asked for its prototype or its keys, so those two hooks do not run there and the list is read
+    const reached = (asked[trap] ?? 0) > 0;
+    expect(reached).toBe(!(level.startsWith('the list') && trap !== 'getOwnPropertyDescriptor'));
+    expect(reply['ok']).toBe(true);
+    expect(reply['attention']).toEqual(reached ? NOTES.malformed : { hover: { table: TABLE, rows: 1, ids: ['d1'], more: 0, partly: 1 } });
+  });
+
+  it('a `get` hook that lies is never asked: the data the Proxy holds is read', async () => {
     const lying = new Proxy({ hover: { table: TABLE, ids: ['d1'] } }, { get: () => ({ table: 'films', ids: ['x', 'y', 'z'] }) });
     expect(await partFor(answering(lying))).toEqual({ hover: { table: TABLE, rows: 1, ids: ['d1'], more: 0 } });
+  });
+
+  it('what a Proxy answers for its keys and descriptors is taken as the host\'s data, as any answer of the reader is', async () => {
+    const lyingList = new Proxy(['d1'], {
+      getOwnPropertyDescriptor: (list, key) => (key === '0' ? { value: 'LIE', writable: true, enumerable: true, configurable: true } : Reflect.getOwnPropertyDescriptor(list, key)),
+    });
+    expect(await partFor(answering({ hover: { table: TABLE, ids: lyingList } }))).toEqual({ hover: { table: TABLE, rows: 1, ids: ['LIE'], more: 0 } });
+    const lyingKeys = new Proxy({ hover: { table: TABLE, ids: ['d1'] } }, { ownKeys: () => [] });
+    expect(await partFor(answering(lyingKeys))).toEqual({ hover: null });
   });
 
   it('a Proxy whose hooks throw, a revoked Proxy and a list whose length is not a count are malformed', async () => {
@@ -429,6 +540,20 @@ describe('a `since` call', () => {
     expect(next.ok && next.answer).toEqual(await port.call('viz.whats_here'));
   });
 
+  it('a delta that carries no pointer rebuilds an answer with none: the held answer\'s pointer is from an earlier call', async () => {
+    const session = fresh();
+    const plain = vizAsTools(session);
+    const first = await plain.call('viz.whats_here');
+    await plain.call('viz.dispatch', FORMAL);
+    const delta = await plain.call('viz.whats_here', { since: first['asOf'] });
+    expect((delta['since'] as Answer)['served']).toBe('delta');
+    const held = { ...first, attention: { hover: { table: TABLE, rows: 1, ids: ['d1'], more: 0 } } };
+    const rebuilt = applySurfaceDelta(held, delta);
+    if (!rebuilt.ok) throw new Error(rebuilt.detail);
+    expect(Object.hasOwn(rebuilt.answer, 'attention')).toBe(false);
+    expect(rebuilt.answer).toEqual(await plain.call('viz.whats_here'));
+  });
+
   it('on a port with a read grant the delta is asked by `readPosition`, and the door rebuilds the same way', async () => {
     let list = ['d1'];
     const session = fresh();
@@ -469,7 +594,7 @@ describe('on a port with a byte budget a reply never grows past it', () => {
     return { reply, size: bytes(reply) };
   }
   const member = (attention: VizAttention): number => Buffer.byteLength(',"attention":' + JSON.stringify(attention));
-  const budgeted = (session: InteractionSession, overviewMaxBytes: number, attention: VizAttentionReader) => {
+  const budgeted = (session: InteractionSession, overviewMaxBytes: number, attention: VizAttentionReader | undefined) => {
     const grant = grantFor(session);
     return vizAsTools(session, { overviewMaxBytes, readPosition: () => grant, attention });
   };
@@ -514,6 +639,66 @@ describe('on a port with a byte budget a reply never grows past it', () => {
     expect((await budgeted(session, 60, reader).call('viz.whats_here'))['ok']).toBe(false);
     expect((await budgeted(session, 64_000, reader).call('viz.whats_here', { of: ['nothing'] }))['ok']).toBe(false);
     expect(reader).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the ordinary door', (session: InteractionSession) => vizAsTools(session, { attention: hovering(['d1']) }), 'asOf', undefined],
+    ['the budgeted door', (session: InteractionSession) => budgeted(session, 64_000, hovering(['d1'])), 'readPosition', { budgetedOverview: true as const }],
+  ] as const)('a rebuilt answer never carries the held pointer, through %s: the same held pointer, the same three deltas', async (_door, open, position, options) => {
+    const session = fresh();
+    const port = open(session);
+    const first = await port.call('viz.whats_here');
+    expect(first['attention']).toEqual({ hover: { table: TABLE, rows: 1, ids: ['d1'], more: 0 } });
+    await vizAsTools(session).call('viz.dispatch', FORMAL);
+    const delta = await port.call('viz.whats_here', { since: (first['basis'] as Answer)[position] });
+    expect((delta['since'] as Answer)['served']).toBe('delta');
+    const door = (held: Answer, reply: Answer) => (options ? applySurfaceDelta(held, reply, options) : applySurfaceDelta(held, reply));
+    // the delta in hand carries no pointer: the result says nothing about it, whatever the held answer said
+    const bare = door(first, without(delta));
+    if (!bare.ok) throw new Error(bare.detail);
+    expect(Object.hasOwn(bare.answer, 'attention')).toBe(false);
+    expect(bare.answer['activeSelections']).toEqual((await port.call('viz.whats_here'))['activeSelections']);
+    // the delta in hand carries one: the result holds that one
+    const moved = door(first, { ...delta, attention: { hover: null } });
+    expect(moved.ok && moved.answer['attention']).toEqual({ hover: null });
+    // and a held answer with no pointer gains the delta's
+    const gained = door(without(first), delta);
+    expect(gained.ok && gained.answer['attention']).toEqual(delta['attention']);
+  });
+
+  it('a real delta whose pointer did not fit the budget rebuilds an answer with no pointer', async () => {
+    const session = fresh();
+    await vizAsTools(session).call('viz.dispatch', FORMAL);
+    // a second port, with room to spare and no pointer, measures the replies this state gives
+    const wide = budgeted(session, 64_000, undefined);
+    const wideFirst = await wide.call('viz.whats_here');
+    const deltaSize = async (): Promise<number> => bytes(await wide.call('viz.whats_here', { since: (wideFirst['basis'] as Answer)['readPosition'] }));
+    // the budget: the first whole reply and its pointer, to the byte
+    let list = ['d1'];
+    const held: VizAttention = { hover: { table: TABLE, rows: 1, ids: ['d1'], more: 0 } };
+    const budget = bytes(wideFirst) + member(held);
+    const port = budgeted(session, budget, () => ({ hover: { table: TABLE, ids: list } }));
+    const first = await port.call('viz.whats_here');
+    expect(first['overviewCoverage']).toBe('complete');
+    expect(first['attention']).toEqual(held);
+    // made-up words on bookmarks, which a delta carries whole, grow the delta to ten bytes under the budget:
+    // it fits, and neither the pointer nor the short note fits beside it
+    for (const name of ['one', 'two', 'three', 'four']) expect(session.bookmark(name, undefined, 'user', 'w'.repeat(2000)).ok).toBe(true);
+    expect(session.bookmark('five', undefined, 'user', 'w'.repeat(1000)).ok).toBe(true);
+    expect(session.describeBookmark('five', 'w'.repeat(1000)).ok).toBe(true);
+    const words = 1000 + (budget - 10) - await deltaSize();
+    expect(session.describeBookmark('five', 'w'.repeat(words)).ok).toBe(true);
+    expect(await deltaSize()).toBe(budget - 10);
+    list = LONG;
+    const delta = await port.call('viz.whats_here', { since: (first['basis'] as Answer)['readPosition'] });
+    expect(delta['overviewCoverage']).toBe('delta');
+    expect(bytes(delta)).toBe(budget - 10);
+    expect(Object.hasOwn(delta, 'attention')).toBe(false);
+    const rebuilt = applySurfaceDelta(first, delta, { budgetedOverview: true });
+    if (!rebuilt.ok) throw new Error(rebuilt.detail);
+    expect(Object.hasOwn(rebuilt.answer, 'attention')).toBe(false);
+    expect((rebuilt.answer['bookmarks'] as unknown[]).length).toBe(5);
+    expect(rebuilt.answer['overviewCoverage']).toBe('complete');
   });
 
   it('a complete reply and its delta carry it, and the budgeted door rebuilds from them', async () => {

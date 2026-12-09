@@ -41,18 +41,27 @@ true`): whole, narrowed by `of`, and a `since` delta alike.
 
 | the host answers | `attention` |
 |---|---|
-| `undefined`, `{}` or `{ hover: undefined }` | `{ hover: null }`: nothing is hovered |
+| `undefined`, `{}`, `{ hover: undefined }` or `{ hover: null }` | `{ hover: null }`: nothing is hovered |
 | `{ hover: { table, ids } }` | `{ hover: { table, rows, ids, more } }` |
-| a list longer than the read bound | the same, with `rows` and `more` in words: `"at least 10000"` |
+| `{ hover: { table, ids, partly } }` with rows in part | `{ hover: { table, rows, ids, more, partly } }` |
+| a list longer than the read bound | the same, with the counts in words: `"at least 10000"` |
 | something it could not read | `{ unread, note }`, see below |
 
-- `rows` counts the distinct ids read. The same id twice is one row.
+- The host's `ids` is every row the pointer touches on that table. `rows`
+  counts the distinct ids read. The same id twice is one row.
 - `ids` lists at most `ATTENTION_IDS_LISTED` (20) of them, the first ones. An
   id longer than `ATTENTION_ID_CHARACTERS` (200 UTF-16 code units) is counted
   and not listed.
 - `more` counts the rows not listed: `rows` minus the length of `ids`.
-- The ids are the host's word. They are not checked against the rows of the
-  table; only the table's name is checked.
+- `partly` counts the rows of `rows` hovered only in part: a row that stands
+  for more than the mark under the pointer covers (a group of which the mark
+  holds some). The host names them in its own `partly` list. The key is
+  present only when the count is above zero, so a hover with no such row
+  reads as it did before. An id in the host's `partly` that is not among the
+  ids read is not counted. A row hovered in part is still a row under the
+  pointer: it is counted in `rows`, never left out.
+- The ids are the host's words, handed to the agent as given (bounded in
+  count and length); only the table's name is checked against the session.
 
 `attention` is not a part of the overview. `of` cannot name it and does not
 leave it out, `parts` has no row for it, and it is never on `omitted`. To read
@@ -74,17 +83,37 @@ says nothing about the pointer. Only `hover: null` says nothing is hovered.
   (`../answerName.ts` · `DELIVERY_KEYS`), so `since.madeFrom` names the whole
   answer a caller holds, `attention` included, and `applySurfaceDelta` rebuilds
   from it. The rebuilt answer carries the delta's `attention`.
+  A rebuilt answer holds `attention` only when the delta in hand carries one:
+  the held answer's is from an earlier call and is never carried over. The
+  ordinary door and the budgeted door (`{ budgetedOverview: true }`) decide
+  that in one place (`../narrow.ts` · `overlaySurfaceDelta`), so a delta whose
+  pointer did not fit a byte budget rebuilds an answer with no `attention`.
 - **As data, once.** The answer is read through the owner the tool arguments
-  use (`../toolArguments`): `admit` holds it to the names `hover`, `table` and
-  `ids`, and `admitStrings` reads the ids. Only own data properties are read,
-  each from its descriptor. A getter is never run, and a Proxy's `get` hook is
-  never run: a Proxy is read as the data it holds. The answer must be plain
+  use (`../toolArguments`): `admit` holds it to the names `hover`, `table`,
+  `ids` and `partly`, and `admitStrings` reads each list. Only own data
+  properties are read, each from its descriptor. The answer must be plain
   data with exactly those names, and each id a string.
-- **Bounded.** At most `ATTENTION_READ_LIMIT` (10 000) ids are read. One mark
-  of a chart can stand for many rows, so the bound is high enough to count an
-  ordinary mark exactly, and it keeps the cost of one read fixed whatever the
-  host hands over. Nothing past the bound is read, so no count is stated
-  beyond it: `rows` and `more` then say `"at least <number>"`, in words.
+  - A getter is never run.
+  - The `get`, `has` and `apply` hooks of a Proxy are never asked.
+  - Telling a plain property from a getter does ask a Proxy for its
+    prototype, its keys and its descriptors, a bounded number of times: once
+    each for the prototype and the keys of the answer and of `hover`, and one
+    descriptor for each name and each list entry read (at most 10 001 for one
+    list). What such a Proxy answers there is taken as the host's data, as
+    any answer of the host's reader is. One of those hooks throwing leaves
+    the part out as `malformed`.
+  - Every own name is read, enumerable or not. A `hover` the answer holds as
+    a hidden property is read as the data it is, never passed by as "nothing
+    hovered". A name on a prototype and a symbol key are not data and are not
+    read.
+- **Bounded.** At most `ATTENTION_READ_LIMIT` (10 000) entries of `ids` are
+  read, and as many of `partly`. One mark of a chart can stand for many rows,
+  so the bound is high enough to count an ordinary mark exactly, and it keeps
+  the cost of one read fixed whatever the host hands over. Nothing past the
+  bound is read, so no count is stated beyond it: `rows` and `more` then say
+  `"at least <number>"`, in words. So does `partly` when the host named rows
+  in part and either list was longer than the bound: an id that was not read
+  may be one of them.
 
 ## Left out, in words
 
@@ -94,7 +123,7 @@ The call never fails because of the pointer. When it could not be read,
 | `unread` | when |
 |---|---|
 | `reader-threw` | the host's function threw. What it threw is not read. |
-| `malformed` | the answer is not `{ hover?: { table, ids } }` as plain data with string ids: another type, another name, a getter, a hole, an id that is not a string. |
+| `malformed` | the answer is not `{ hover?: { table, ids, partly? } }` as plain data with string ids: another type, another name, a getter, a hole, an id that is not a string, a Proxy hook that throws. |
 | `unknown-table` | `table` is not a table the session holds at the cursor (`session.tablesAt()`). |
 | `over-budget` | only on a port with `overviewMaxBytes`: the part did not fit the reply's byte budget. |
 
@@ -132,3 +161,4 @@ carries `attention`.
 - No tool moves the person's pointer.
 - The rows a hover reaches on other tables through a relation are not
   carried: the part names one table.
+- Which rows are hovered in part is not listed, only how many.

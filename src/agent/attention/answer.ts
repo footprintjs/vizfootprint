@@ -20,7 +20,7 @@ type Reply = Record<string, unknown>;
 
 /** The step that adds `attention` to one reply of `whats_here`. The reader is refused here when it is not a function. */
 export function attentionOn(session: InteractionSession, reader: VizAttentionReader, maxBytes?: number): (reply: Reply) => Reply {
-  if (typeof reader !== 'function') throw new TypeError('attention must be a function that answers { hover?: { table, ids } } or undefined');
+  if (typeof reader !== 'function') throw new TypeError('attention must be a function that answers { hover?: { table, ids, partly? } } or undefined');
   return (reply) => {
     if (reply['ok'] !== true) return reply;
     const attention = readAttention(reader, () => session.tablesAt());

@@ -1273,7 +1273,7 @@ the option every answer and the menu keep their bytes. See
 
 A host can pass one function, `vizAsTools(session, { attention })`, that
 answers the rows under the person's pointer now: `{ hover: { table, ids } }`,
-or no `hover` when nothing is hovered. `viz.whats_here` then carries
+or no `hover` (or `hover: null`) when nothing is hovered. `viz.whats_here` then carries
 `attention` on every answer, the last key:
 
 ```ts
@@ -1284,7 +1284,10 @@ const port = vizAsTools(session, { attention: () => ({ hover: { table: 'films', 
 
 - **What it is.** A fact about the moment the answer was made: what is under
   the pointer, as the host reports it. `rows` counts the rows, `ids` lists at
-  most 20 of them and `more` counts the rest.
+  most 20 of them and `more` counts the rest. When the host names rows hovered
+  only in part (`partly`: a row that stands for more than the mark under the
+  pointer covers), the part counts them under `partly`; they are rows of
+  `rows` all the same. The ids are the host's words, handed on as given.
 - **What it is not.** It is not a decision: nothing is selected or filtered by
   it. It says what is pointed at, never why. It may have moved since. It is
   never recorded: no commit, gap row, path event or journal entry.
@@ -1292,10 +1295,17 @@ const port = vizAsTools(session, { attention: () => ({ hover: { table: 'films', 
   The part is added after the overview reader made its reply, so no base a
   `since` is made from holds it: a delta carries the fresh part every time,
   and `applySurfaceDelta` rebuilds from a held answer that carries one (an
-  answer's name leaves the key out). `of` does not leave it out and cannot
+  answer's name leaves the key out). A rebuilt answer holds `attention` only
+  when the delta in hand carries one, through the ordinary door and the
+  budgeted one alike: the held answer's pointer is from an earlier call and
+  is never carried over. `of` does not leave it out and cannot
   name it; `{ of: [] }` answers the envelope and the pointer alone.
 - **The bound.** The answer is read as plain data, once, by the owner of tool
-  arguments (`toolArguments/`): no getter and no Proxy `get` hook runs. At
+  arguments (`toolArguments/`). A getter is never run, and the `get`, `has`
+  and `apply` hooks of a Proxy are never asked. Telling a plain property from
+  a getter asks a Proxy for its prototype, its keys and its descriptors, a
+  bounded number of times; what it answers there is taken as the host's data,
+  as any answer of the host's reader is. At
   most `ATTENTION_READ_LIMIT` (10 000) ids are read. Past that nothing is
   counted that was not read: `rows` and `more` say `"at least 10000"` and
   `"at least 9980"`, in words.
