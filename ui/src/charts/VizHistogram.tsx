@@ -49,6 +49,8 @@ import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
 import { selfSelectedInterval } from '../contract/selection.js';
+import { dateValue, findMark, namesRow, rectBox, usePlotLocator } from './locate/index.js';
+import type { LocatePort } from '../contract/locate.js';
 import { pointerValue, dateOfEpoch, domainOr, countSpan, linearScale, scaleFor, excludedNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
 import { edgePos, edgeLabel, toGeoms, type BinGeom, type HistogramBinDatum } from './histogramBins.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
@@ -91,6 +93,8 @@ export interface VizHistogramProps {
   readonly selection?: RenderSelection;
   /** The host's hover and the `hover` verb (`./hover`): a bin any of whose rows is hovered wears the outline (dashed when only some are) and says how many in its name; the pointer over a bin, or focus on it, says the bin's row ids. */
   readonly hover?: HoverPort;
+  /** The host's locate port (`../contract/locate.ts`): asked where an x value or edge, a count, a range, a box or a bin (by its `x0` or a row id in its `rowIds`) is on screen, the chart answers from its own scales. */
+  readonly locate?: LocatePort;
   /** Columns offered by the encoding picker (from adapter state). */
   readonly columns?: readonly ColumnView[];
   /** The encoding plane's verdicts per channel (`views[].fits` on the wire) — the built-in picker greys with the session's own sentences. */
@@ -296,6 +300,20 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   const edges = edgeTicks(spans, x, width - PAD.l - PAD.r);
 
   const target = drawYTarget(props.domain?.yTarget, [0, max], y, PAD.l, width - PAD.r, 4, undefined, frameFormat);
+  // WHERE IS IT ON SCREEN (`./locate`): the bin axis and the count axis above, read only when the host asks.
+  // A bin's box is the bar it is drawn as; an overlaid group's outlines answer no bin.
+  usePlotLocator(props.locate, svgRef, () => ({
+    plot: { left: PAD.l, right: width - PAD.r, top, bottom: plotBottom },
+    // with no bins and no domain a frame declared, the chart draws nothing on either scale (no edge ticks, no bar):
+    // the fallback span it sizes itself by is not a scale, so a value asked there has no place
+    ...(spans.length > 0 || props.domain?.x !== undefined ? { x: { type: 'number', scale: x, kind: xKind, read: dateValue } } : {}),
+    ...(spans.length > 0 || props.domain?.y !== undefined ? { y: { type: 'number', scale: linearScale(0, max, plotBottom, top) } } : {}),
+    mark: (name) => {
+      if (name.by === 'category' || groupRead !== undefined) return { missing: 'not-answered' };
+      const matches = (g: { readonly x0: number | string; readonly rowIds?: readonly (string | undefined)[] }): boolean => (name.by === 'bin' ? g.x0 === name.x0 : namesRow(g.rowIds, name.id));
+      return findMark(geoms, geoms.length, matches, (g) => rectBox(x(g.p0) + 1, y(g.count), Math.max(1, x(g.p1) - x(g.p0) - 2), countHeight(g.count)), () => given.some(matches));
+    },
+  }));
   // groups a reader could not tell apart, or bins that do not share their edges: refused in words, never
   // truncated, merged or overlapped
   if (overlay?.refused !== undefined) return <ChartRefusal sentence={overlay.refused} />;

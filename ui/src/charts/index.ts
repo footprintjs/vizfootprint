@@ -44,6 +44,10 @@ export type { HoverState, TableHover } from './hover/index.js';
 // how many of a mark's rows are hovered, the attribute its look reads (all or some), and its words
 export { markHover, hoverAttrs, hoverWords } from './hover/index.js';
 export type { MarkHover } from './hover/index.js';
+// …and the chart's side of the locate port (`../contract/locate.ts`), for a layer adapter or a custom chart drawn in
+// SVG: describe the scales and marks as drawn, and the question is answered and carried to the page the same way
+export { locateInPlot } from './locate/index.js';
+export type { BandChannel, ChannelGeometry, MarkAnswer, NumberChannel, PlotGeometry, SvgBox } from './locate/index.js';
 // THE GROUP LIMIT — how many groups a grouped bar or an overlaid histogram draws (one palette hue each); more are refused in words.
 export { MAX_GROUPS } from './groups/groups.js';
 // ChartFrame / AxisLabel / scales / defaultCompat moved to the public

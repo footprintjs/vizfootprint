@@ -62,6 +62,8 @@ export { MAX_NOTES, NOTE_KINDS, noteListProblems, noteProblems, noteWords } from
 export type { NoteDecl, NoteValue, NotePoint, TextNote, ArrowNote, RegionNote } from './notes.js';
 // The one quote a sentence prints a caller's text with (../name/quote.ts) — so a renderer's refusal quotes a name as the def door does.
 export { quote } from '../name/quote.js';
+// The one reader of what a date is (../derive/dates.ts): an ISO date that exists, or null — so a chart asked to place `2024-02-30` refuses it as the derive grammar does, instead of placing 1 March.
+export { epochDayOf } from '../derive/index.js';
 export { validateLayers, validateFrame, layerSurfaceOf, layerSurfacesOf, AXIS_KEYS } from './layers.js';
 export type { LayerSurface } from './layers.js';
 // The long-form series contract (F3): `{t, entity, metric, value}` in, rows +

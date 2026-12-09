@@ -55,6 +55,8 @@ import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
 import { distinctIds, hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort, type HoverRows } from './hover/index.js';
+import { circleBox, findMark, namesRow, usePlotLocator } from './locate/index.js';
+import type { LocatePort } from '../contract/locate.js';
 
 export interface ScatterDatum extends HoverRows {
   readonly id: string;
@@ -100,6 +102,8 @@ export interface VizScatterProps {
   readonly selection?: RenderSelection;
   /** The host's hover and the `hover` verb (`./hover`): a point whose row is hovered wears the outline; the pointer over a point says its row id. */
   readonly hover?: HoverPort;
+  /** The host's locate port (`../contract/locate.ts`): asked where an x or y value, a range, a box or a point (by a row id in its `rowIds`) is on screen, the chart answers from its own scales. */
+  readonly locate?: LocatePort;
   readonly regression?: RegressionGeom | null;
   /** Columns offered by the encoding picker (from adapter state). */
   readonly columns?: readonly ColumnView[];
@@ -422,6 +426,15 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // room draws no point, so it has no draw (`null`): a draw still running for its old size is cancelled.
   const draw = useMarkDraw(cramped === undefined ? plan : null, build, drawEnd, { ...props.draw, scope: svgRef });
   drawnMarks.current = draw.marks;
+  // WHERE IS IT ON SCREEN (`./locate`): the scales above, read only when the host asks
+  usePlotLocator(props.locate, svgRef, () => ({
+    plot: { left, right, top, bottom },
+    yAxis: props.axisSide ?? 'left',
+    x: { type: 'number', scale: x, kind: xKind },
+    y: { type: 'number', scale: y, kind: yKind },
+    mark: (name) => name.by !== 'row' ? { missing: 'not-answered' }
+      : findMark(drawable, drawnMarks.current, (d) => namesRow(d.rowIds, name.id), (d) => circleBox(x(d.x), y(d.y), DOT_RADIUS), () => data.some((d) => namesRow(d.rowIds, name.id))),
+  }));
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   return (

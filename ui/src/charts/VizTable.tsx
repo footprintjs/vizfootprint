@@ -35,7 +35,7 @@
  * guesses a "sane" column count; that restraint lives at the call site,
  * where the actual data shape is known.
  */
-import { useId, useMemo } from 'react';
+import { useId, useMemo, useRef } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { RenderSelection } from '../contract/types.js';
@@ -44,6 +44,8 @@ import { slotValue } from '../primitives/slotValues.js';
 import { useBrightPredicate, selectedSet, inSet, markClass, dimClass } from '../primitives/useSelection.js';
 import { missingSortField, sortRows } from './VizTable/sortRows.js';
 import { useTableSort, type TableSortState } from './VizTable/useTableSort.js';
+import { useLocator } from './locate/index.js';
+import { noPlace, type LocatePort } from '../contract/locate.js';
 
 export type { SortDirection, TableSortState } from './VizTable/useTableSort.js';
 
@@ -80,6 +82,8 @@ export interface VizTableProps {
   readonly sortNotice?: string;
   readonly onSortChange?: (sort: TableSortState | null) => void;
   readonly onEmit?: (emission: ChartEmission) => void;
+  /** The host's locate port (`../contract/locate.ts`): asked where a row is (by its id field's value), the table answers with the row's box. A table has no scale, so a value, a range or a box has no place in it. */
+  readonly locate?: LocatePort;
   readonly width?: number;
   readonly height?: number;
   readonly className?: string;
@@ -116,6 +120,20 @@ export function VizTable(props: VizTableProps): JSX.Element {
   const sortNoticeId = useId();
   const sorted = useMemo(() => sortRows(data, sort), [data, sort]);
   const visibleCount = keep ? data.filter(keep).length : data.length;
+
+  // WHERE IS A ROW ON SCREEN (`./locate`): the row element the table drew for it, measured when the host asks.
+  // Whether it is scrolled into sight is the host's question (`../onScreen`), not the table's.
+  const body = useRef<HTMLTableSectionElement | null>(null);
+  useLocator(props.locate, (question) => {
+    if (question.kind !== 'mark') return noPlace(question, 'no-scale');
+    const { mark } = question;
+    if (mark.by !== 'row') return noPlace(question, 'not-answered');
+    const at = sorted.findIndex((row) => String(row[idField]) === mark.id);
+    const element = at < 0 ? undefined : body.current?.rows[at];
+    if (element === undefined) return noPlace(question, 'no-mark');
+    const { left, top, width: w, height: h } = element.getBoundingClientRect();
+    return w > 0 && h > 0 ? { found: true, kind: 'box', box: { left, top, width: w, height: h } } : noPlace(question, 'not-laid-out');
+  });
 
 
   const emit = (id: string, key: unknown, additive: boolean): void => {
@@ -197,7 +215,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              <tbody ref={body}>
                 {sorted.map((row) => {
                   // the row's own key cell, and the NAME the chart draws it under (`String`) — the outline,
                   // the react key and the accessible label all read the name; only the CLAUSE reads the cell

@@ -1,0 +1,52 @@
+/**
+ * THE CHART'S SIDE OF THE PORT. A chart given `locate` attaches one answerer
+ * when it mounts and detaches it when it unmounts; the answerer reads the
+ * scales of the chart's last committed render, and only when a host asks.
+ *
+ * A chart given no port does nothing here: no answerer is attached, nothing is
+ * kept, and its scales are never read for this.
+ */
+import { useLayoutEffect, useRef } from 'react';
+import { noPlace, type LocatePort, type LocateQuestion, type Locator, type Place } from '../../contract/locate.js';
+import { answerIn, type PlotGeometry } from './answer.js';
+import { screenMapOf, toPage, type MeasuredSvg } from './viewport.js';
+
+/**
+ * Attach `locator` to `port` for as long as the chart is mounted with it. Only a
+ * COMMITTED render answers: the locator is taken in the commit phase, never
+ * while rendering, because React may render and then throw the render away or
+ * hold it back (a transition that suspends keeps the old chart on the page).
+ * So a question asked between a render and its commit is answered by the last
+ * committed render, which is the one on the page. With no port nothing is
+ * attached or kept.
+ */
+export function useLocator(port: LocatePort | undefined, locator: Locator): void {
+  const committed = useRef<Locator | undefined>(undefined);
+  // no dependency list: every commit hands over the locator of the render it committed
+  useLayoutEffect(() => {
+    if (port !== undefined) committed.current = locator;
+  });
+  useLayoutEffect(() => {
+    if (port === undefined) return undefined;
+    // the effect above ran first in this commit (React runs one component's effects in order), so the answerer always holds a locator
+    return port.attach((question) => committed.current!(question));
+  }, [port]);
+}
+
+/**
+ * Answer one question for a chart drawn in an SVG element: `no-plot` when the
+ * element is not there (the chart was refused), `not-laid-out` when it takes no
+ * room, otherwise the geometry applied and carried to the page.
+ */
+export function locateInPlot(svg: MeasuredSvg | null, geometry: () => PlotGeometry, question: LocateQuestion): Place {
+  if (svg === null) return noPlace(question, 'no-plot');
+  const map = screenMapOf(svg);
+  if (map === undefined) return noPlace(question, 'not-laid-out');
+  const answer = answerIn(geometry(), question);
+  return answer.found ? toPage(map, answer) : noPlace(question, answer.reason);
+}
+
+/** The usual hook for an SVG chart: attach, and answer from the element and the geometry read at the moment of asking. */
+export function usePlotLocator(port: LocatePort | undefined, svg: { readonly current: MeasuredSvg | null }, geometry: () => PlotGeometry): void {
+  useLocator(port, (question) => locateInPlot(svg.current, geometry, question));
+}
