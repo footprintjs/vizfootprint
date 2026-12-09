@@ -5,8 +5,10 @@
  * host draws one: mount `layeredRenderer` once with `bindRenderer`, then push a
  * `RenderState` at every update — the layer's rows, the selection folded at the
  * LAYER's address, the shared scales from `frameFor` (the session's own fold of
- * the table at the cursor, so a filter dims points and never moves the axes)
- * and the view's notes exactly as the overview serves them. The frame draws the
+ * the table at the cursor, so a filter dims points and never moves the axes),
+ * the label and unit declared for the layer's fields (`renderFieldLabelsOn`,
+ * read off the session's columns for the layer's table) and the view's notes
+ * exactly as the overview serves them. The frame draws the
  * notes above the points; this file never places one.
  *
  * The frame is drawn under the page's one dashboard hover, read on the layer's
@@ -15,7 +17,7 @@
  * (`hoverPortOn`), so a point pointed at marks the phrases about its row.
  */
 import { useEffect, useRef, useState } from 'react';
-import { bindRenderer, frameFor, hoverPortOn, layerAddress, layeredRenderer, renderHoverOn, selectionForView, useDashboardHover } from 'vizfootprint-ui';
+import { bindRenderer, frameFor, hoverPortOn, layerAddress, layeredRenderer, renderFieldLabelsOn, renderHoverOn, selectionForView, useDashboardHover } from 'vizfootprint-ui';
 import type { BoundRenderer, ChartEmission, DashboardHover, FrameSessionLike, HoverState, RenderLayer, RenderState, RendererCallbacks, SessionView, SessionViewState } from 'vizfootprint-ui';
 import type { Row } from 'vizfootprint/data';
 import { TABLE } from './def.mjs';
@@ -87,6 +89,8 @@ export function WhenFrame({ view, state, session, rows, size, hover }: WhenFrame
       rows,
       encodings: ENCODINGS,
       selection: selectionForView(state.selections, layerAddress(VIEW, LAYER), 'intersect', state.links, state.cleared),
+      // what a person declared for the fields this layer draws, against its own table
+      ...renderFieldLabelsOn(state.columns, TABLE, ENCODINGS),
     };
     void frameFor(session, { viewId: VIEW, columns: state.columns, layers: [{ layerId: LAYER, table: TABLE, chartKind: 'point', encodings: ENCODINGS }] }).then((frame) => {
       if (!live) return;

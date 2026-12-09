@@ -71,7 +71,9 @@ import {
   type RenderRow,
   type RenderSelection,
   type RenderState,
+  type TitledColumn,
 } from './types.js';
+import { axisTitleOf, type AxisTitle } from '../charts/axisTitle.js';
 import { frameDomains, firstScaleTakenRefusal, intervalGestureRefusal, zeroGuideKindRefusal, boundsFitACount, countBoundsRefusal as countBoundsSentence, countOffAxisRefusal as countOffAxisSentence, scaleKindOf, needsANumberRefusal, type ResolvedChannel } from 'vizfootprint/def';
 import { boundField } from '../charts/binding.js';
 import type { MarkDraw } from './markDraw.js';
@@ -172,7 +174,13 @@ function viewDraw(state: RenderState, handshake: HostHandshake, domain: ChartDom
     domain,
     axes: true,
     frame: state.frame,
+    ...labelsOf(state.fieldLabels),
   };
+}
+
+/** The declared words for the drawn fields (protocol 2.3), when the host pushed any — absent otherwise, so a 2.2 host's draw is unchanged. */
+function labelsOf(fieldLabels: readonly TitledColumn[] | undefined): { readonly fieldLabels?: readonly TitledColumn[] } {
+  return fieldLabels === undefined ? {} : { fieldLabels };
 }
 
 /**
@@ -472,6 +480,7 @@ export function heatmapRenderer(options: HeatmapRendererOptions = {}): Renderer 
           xField={xField}
           yField={yField}
           countLabel={options.countLabel}
+          {...labelsOf(state.fieldLabels)}
           selection={state.selection}
           width={state.size.width}
           height={state.size.height}
@@ -1806,14 +1815,23 @@ function frameGuide(frame: Readonly<Record<string, ResolvedChannel>> | undefined
 function frameAxisOf(framed: readonly FramedLayer[], frame: Readonly<Record<string, ResolvedChannel>> | undefined, axis: 'x' | 'y', label: string | undefined): FrameAxis | undefined {
   const shared = sharedAxis(framed, frame, axis);
   if (shared === undefined || shared.resolved.guide !== 'merged') return undefined;
-  const named = label ?? channelLabel(framed, shared.channels);
-  return { scale: kindOf(shared.resolved), ...(named === undefined ? {} : { label: named }) };
+  // the caller's own words win, as on a chart mounted directly (`xLabel`), and are never cut
+  const title = label === undefined ? channelTitle(framed, shared.channels) : { text: label, declared: false };
+  return { scale: kindOf(shared.resolved), ...(title === undefined ? {} : { label: title.text, ...(title.declared ? { declared: true } : {}) }) };
 }
 
-/** The field name a merged axis carries: the one every layer binding any of the axis's channels agrees on — an axis of two fields has no single name. */
-function channelLabel(framed: readonly FramedLayer[], channels: readonly string[]): string | undefined {
+/**
+ * The title a merged axis carries: the one field every layer binding any of the axis's channels agrees on
+ * (an axis of two fields has no single name), titled by the built-in charts' one owner (`axisTitleOf`) with
+ * what each of those layers was handed for its own table (`RenderLayer.fieldLabels`, 2.3). Two layers whose
+ * tables declare different words for that field have no single title either: the field's name stands.
+ */
+function channelTitle(framed: readonly FramedLayer[], channels: readonly string[]): AxisTitle | undefined {
   const fields = new Set(framed.flatMap((f) => channels.map((channel) => f.layer.encodings[channel])).filter((field): field is string => field !== undefined));
-  return fields.size === 1 ? [...fields][0] : undefined;
+  if (fields.size !== 1) return undefined;
+  const [field] = [...fields] as [string];
+  const titles = framed.filter((f) => channels.some((channel) => f.layer.encodings[channel] === field)).map((f) => axisTitleOf(field, f.layer.fieldLabels));
+  return titles.every((t) => t.text === titles[0]!.text) ? titles[0]! : { text: field, declared: false };
 }
 
 /**
@@ -1998,6 +2016,8 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
                   domain: { ...domain, ...(draw.domain.yTarget === undefined ? {} : { yTarget: draw.domain.yTarget }) },
                   dateOrderOnFrame: true,
                   ...fold,
+                  // the words declared for what THIS layer draws, against its own table (2.3)
+                  ...labelsOf(f.layer.fieldLabels),
                   axes: draw.axes,
                   ...(draw.axisSide === undefined ? {} : { axisSide: draw.axisSide }),
                   // the ink of this layer's scale, when the frame decided there are two of them (law 4)

@@ -40,6 +40,9 @@ export type { HoverPort, HoverRows } from './hover/index.js';
 // its own table (`hoverOn`, `hoverPortOn`), and only a relation the session holds carries rows to another (`TableHover.related`).
 export { hoverOn, hoverPortOn, partlyOn, renderHoverOn, rowsOn } from './hover/index.js';
 export type { HoverState, TableHover } from './hover/index.js';
+// …and beside it, what a host puts on `RenderState.fieldLabels` (protocol 2.3): the label and unit declared for each
+// field a view (or one layer) draws, so a view drawn through the contract prints the words a chart mounted directly does
+export { renderFieldLabelsOn } from './fieldLabels.js';
 // …and the rest of that one rule, for a layer adapter drawing its own marks (law 5 of the layer port):
 // how many of a mark's rows are hovered, the attribute its look reads (all or some), and its words
 export { markHover, hoverAttrs, hoverWords } from './hover/index.js';

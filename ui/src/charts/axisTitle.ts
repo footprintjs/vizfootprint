@@ -1,16 +1,22 @@
 /**
  * THE WORDS A BUILT-IN CHART TITLES A CHANNEL WITH: the column's declared label
- * and unit, "label (unit)", read off the column projection the chart is handed
- * (`ColumnView`, carried from the facet the library built). The title's rule is
- * the library's (`columnTitle`, which keeps an invisible label out); this only
- * finds the column.
+ * and unit, "label (unit)", read off what the chart is handed — the column
+ * projection when it is mounted directly (`ColumnView`, carried from the facet
+ * the library built), or the declared words a contract renderer is handed
+ * (`RenderState.fieldLabels`, protocol 2.3). Both are a list of
+ * `{ field, label?, unit? }`, so one rule reads either. The title's rule is the
+ * library's (`columnTitle`, which keeps an invisible label out); this only
+ * finds the column, by `field`, so no column name can be mistaken for another.
  *
- * A caller's own words (`xLabel`, `label`) still win: the caller chose them.
+ * PER FIELD, in this order: a caller's own words (`xLabel`, `label`) win, the
+ * caller chose them; then the field's entry in `fieldLabels`; then its entry in
+ * `columns`; then the field's own name. A chart handed both lists loses no
+ * declared title: a field `fieldLabels` does not name is still read off
+ * `columns`.
  * With nothing declared the title is the field, exactly as before, and
  * `declared` is false so the chart draws its axis title as it always did.
  */
-import { columnTitle, titleIsDeclared } from 'vizfootprint/def';
-import type { ColumnView } from '../adapter/types.js';
+import { columnTitle, titleIsDeclared, type TitledColumn } from 'vizfootprint/def';
 
 export interface AxisTitle {
   /** The words to print. */
@@ -19,10 +25,10 @@ export interface AxisTitle {
   readonly declared: boolean;
 }
 
-/** The title for `field`: the caller's words when given, else the declared label and unit off `columns`, else the field. */
-export function axisTitleOf(field: string, columns: readonly ColumnView[] | undefined, given?: string): AxisTitle {
+/** The title for `field`: the caller's words when given, else the declared label and unit off `fieldLabels`, else off `columns`, else the field. */
+export function axisTitleOf(field: string, columns: readonly TitledColumn[] | undefined, given?: string, fieldLabels?: readonly TitledColumn[]): AxisTitle {
   if (given !== undefined) return { text: given, declared: false };
-  const column = columns?.find((c) => c.field === field);
+  const column = fieldLabels?.find((c) => c.field === field) ?? columns?.find((c) => c.field === field);
   if (column === undefined) return { text: field, declared: false };
   const titled = { field, ...(column.label === undefined ? {} : { label: column.label }), ...(column.unit === undefined ? {} : { unit: column.unit }) };
   return { text: columnTitle(titled), declared: titleIsDeclared(titled) };
