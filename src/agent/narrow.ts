@@ -95,6 +95,16 @@ export type ApplyResult =
  */
 export const ENVELOPE_KEYS: ReadonlySet<string> = new Set(['ok', 'basis', 'omitted', 'since']);
 
+/**
+ * Keys that say something about ONE CALL and nothing about the answer: where
+ * the person's pointer was when that reply was made (`./attention/README.md`).
+ * A rebuilt answer holds one only when the delta in hand carries it. The one a
+ * held answer carries is from an earlier call, so it is never carried over.
+ * Every rebuild door lays its delta over the held answer in
+ * `overlaySurfaceDelta`, so the rule is decided there, once.
+ */
+const OF_ONE_CALL: ReadonlySet<string> = new Set(['attention']);
+
 /** The two containers that narrow one level further, and the field that identifies an entry in each. */
 const NARROWED_LISTS: Readonly<Record<string, string>> = { views: 'viewId' };
 /** Inside `links`, the one sub-key that carries the graph (95%+ of it at every measured shape). */
@@ -232,7 +242,9 @@ function applyValue(previous: unknown, next: unknown, problems: string[], path: 
  *
  * `omitted` and `since` are never copied onto the result — they describe the
  * delta, not the answer — so what comes back is a full answer, ready to be the
- * `previous` of the next one.
+ * `previous` of the next one. `attention` is of one call: the result holds the
+ * delta's when the delta carries one, and never the held answer's, through
+ * this door and through the budgeted one alike.
  */
 export function applySurfaceDelta(previous: Record<string, unknown>, delta: Record<string, unknown>): ApplyResult;
 export function applySurfaceDelta(previous: Record<string, unknown> | undefined, delta: Record<string, unknown>,
@@ -258,7 +270,7 @@ function overlaySurfaceDelta(previous: Record<string, unknown>, delta: Record<st
   const problems: string[] = [];
   const out: Record<string, unknown> = {};
   for (const [key, held] of Object.entries(previous)) {
-    if (key === 'omitted' || key === 'since') continue;
+    if (key === 'omitted' || key === 'since' || OF_ONE_CALL.has(key)) continue;
     out[key] = key in delta ? applyValue(held, delta[key], problems, key) : held;
   }
   for (const [key, value] of Object.entries(delta)) {
