@@ -32,13 +32,24 @@ export interface NearestTable {
 /**
  * A gesture tool's refusal: a reason to branch on, the sentence, and the closest real names when any is close.
  * `NO_STEP` says, beside it, where the cursor is and which step back and forward remain (`null`: none).
+ * `POSITION_MOVED` says how many of the call's steps were not sent (`left`), and, for `clear_all` and `open`,
+ * what this call's own steps landed before the session moved (`cleared` / `landed`; empty when none did).
  */
 export type VizGestureRefusal =
   | {
       readonly ok: false;
-      readonly reason: Exclude<VizGestureRefusalReason, 'NO_STEP'>;
+      readonly reason: Exclude<VizGestureRefusalReason, 'NO_STEP' | 'POSITION_MOVED'>;
       readonly detail: string;
       readonly nearest?: GestureNearest;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: 'POSITION_MOVED';
+      readonly detail: string;
+      readonly left: number;
+      readonly cleared?: readonly { readonly viewId: string; readonly commit: string }[];
+      readonly landed?: readonly string[];
+      readonly correlationId?: string;
     }
   | {
       readonly ok: false;
@@ -49,7 +60,7 @@ export type VizGestureRefusal =
       readonly forward: string | null;
     };
 
-export function gestureRefusal(reason: Exclude<VizGestureRefusalReason, 'NO_STEP'>, detail: string, nearest?: GestureNearest): VizGestureRefusal {
+export function gestureRefusal(reason: Exclude<VizGestureRefusalReason, 'NO_STEP' | 'POSITION_MOVED'>, detail: string, nearest?: GestureNearest): VizGestureRefusal {
   return { ok: false, reason, detail, ...(nearest !== undefined && nearest.length > 0 ? { nearest } : {}) };
 }
 

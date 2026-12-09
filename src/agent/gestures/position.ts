@@ -1,45 +1,43 @@
 /**
  * WHAT WAS COMPUTED FROM THE POSITION LANDS ONLY AT THAT POSITION.
  *
- * `clear_all`, `open` and a relative `step` decide what they will do at
- * prepare, from where the session stands: which selections are in force,
- * which layout notes are needed, which commit is one step away. The land
- * compares the position prepare read with the position now, before anything
- * is sent to the session. If it moved, the land answers `POSITION_MOVED`,
- * sends nothing and files nothing: the caller prepares again.
+ * `clear_all`, `open` and a relative `step` decide what they do at prepare,
+ * from where the session stands: which selections are in force, which layout
+ * notes are needed, which commit is one step away. The position is the
+ * session's own stamp, the one `whats_here` serves as `asOf`
+ * (`../../session/offers.ts`).
  *
- * The position is the session's own stamp, the one `whats_here` serves as
- * `asOf` and the act door checks an offer against (`../../session/offers.ts`).
+ * The SESSION judges it, at the commit. Each clear and each layout note is sent
+ * with the position it expects (`asOf`): the position prepare read for the
+ * first step, the position this call's previous step left for the next. The
+ * act door refuses a stale `asOf` as it refuses any (`stale-offer`), and judges
+ * it again just before the commit is written, so no other act can land between
+ * the judgement and the commit. A refused step stops the call: nothing more is
+ * sent, and the answer is `POSITION_MOVED`, with what this call's own steps
+ * landed and how many were not sent. The `stale-offer` gap the session files
+ * for the refused step is its own record, and stays.
  *
- * The check and the acts after it are one turn: the session's act door does
- * not take one act at a time (each `dispatch` awaits before it commits), so
- * two lands started back to back would both read the old position before
- * either moved it. `inTurn` runs the lands of this port's gesture tools on one
- * session one after another; the later one then reads the position the
- * earlier one left, and is refused. An act sent by another door while a land
- * is under way is not held: the session does not order its own doors.
+ * The stamp names the cursor, so it is the same after a person branches and
+ * seeks back: what the selections in force and the layout are at one cursor
+ * does not change with that, but what "forward" leads to does. So a relative
+ * `step` also resolves its target again at the land and compares
+ * (`./step.ts`); `seek` is synchronous, so that check and the move are one.
  */
 import type { InteractionSession } from '../../session/index.js';
 import { offerStampOf } from '../../session/offers.js';
-import { gestureRefusal, type VizGestureRefusal } from './names.js';
+import type { VizGestureRefusal } from './names.js';
 
 /** Where the session stands now: the stamp `whats_here` serves as `asOf`. */
 export const positionOf = (session: InteractionSession): string => offerStampOf(session.cursor());
 
-/** The refusal of a land whose position moved since its prepare, or `undefined` when it stands where it was read. */
-export function movedSince(session: InteractionSession, at: string): VizGestureRefusal | undefined {
-  const now = positionOf(session);
-  if (now === at) return undefined;
-  return gestureRefusal('POSITION_MOVED', `the session moved since this call was prepared (from ${at} to ${now}), so nothing was done — prepare the call again`);
-}
+/** Where the session stands once a step of this call landed its commit: the stamp of that commit. */
+export const positionAfter = (commitId: string): string => offerStampOf(commitId);
 
-/** The last land started on each session, settled or not. */
-const turns = new WeakMap<InteractionSession, Promise<unknown>>();
-
-/** Run `land` once every land started before it on `session` has settled: its position check and its acts are one turn. */
-export function inTurn<T>(session: InteractionSession, land: () => T | Promise<T>): Promise<T> {
-  const mine = (turns.get(session) ?? Promise.resolve()).then(land);
-  // a land that rejects ends its turn all the same: the next one runs
-  turns.set(session, mine.catch(() => undefined));
-  return mine;
+/**
+ * The answer of a call the session moved under: `expected` is where its next step was to land, `now` where the
+ * session stands; `left` of `total` steps were not sent. What landed before rides beside it, from the caller.
+ */
+export function positionMoved(expected: string, now: string, left: number, total: number): Extract<VizGestureRefusal, { reason: 'POSITION_MOVED' }> {
+  const what = left === total ? 'nothing was done' : `${left} of its ${total} steps were not sent`;
+  return { ok: false, reason: 'POSITION_MOVED', detail: `the session moved since this call was prepared or last landed a step (it expected ${expected}, it stands at ${now}), so ${what} — prepare the call again`, left };
 }

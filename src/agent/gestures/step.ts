@@ -10,8 +10,12 @@
  * prepare: nothing is asked of the session and nothing is filed.
  *
  * "back" and "forward" are relative: they are landed only at the position
- * prepare read them at (`./position.ts`); a land after the session moved sends
- * nothing (`POSITION_MOVED`). A commit id is absolute and lands as `seek` does.
+ * prepare read them at, and only when the same step resolved again at the land
+ * leads to the same commit (`./position.ts`): the session's stamp names the
+ * cursor, and what "forward" leads to can change while the cursor does not (a
+ * person branches and seeks back). Otherwise nothing is sent
+ * (`POSITION_MOVED`). `seek` is synchronous, so the check and the move are one.
+ * A commit id is absolute and lands as `seek` does.
  */
 import type { Actor } from '../../cause/index.js';
 import type { AgentCallIdentity } from '../../log/index.js';
@@ -19,7 +23,7 @@ import { stepBackTarget, stepForwardTarget, type InteractionSession } from '../.
 import type { VizPrepared } from '../port.js';
 import { readyCall, refusedCall } from '../prepared.js';
 import { gestureRefusal } from './names.js';
-import { inTurn, movedSince, positionOf } from './position.js';
+import { positionMoved, positionOf } from './position.js';
 
 /** The steps that remain from a cursor: the commit a step back leads to, and the one a step forward leads to (null: none). */
 function remaining(session: InteractionSession, cursor: string | null) {
@@ -45,11 +49,19 @@ export function prepareStep(session: InteractionSession, source: Actor, args: Re
     return refusedCall({ ok: false, reason: 'NO_STEP', detail: NO_STEP[direction as 'back' | 'forward'](cursor), cursor, ...now });
   }
   const at = positionOf(session);
-  return readyCall('step', () => inTurn(session, () => {
-    const moved = direction === 'to' ? undefined : movedSince(session, at);
-    if (moved !== undefined) return moved;
+  return readyCall('step', () => {
+    if (direction !== 'to') {
+      const now = positionOf(session);
+      if (now !== at) return positionMoved(at, now, 1, 1);
+      // the same cursor, and a step that now leads elsewhere: the record changed around it. The log only grows, so
+      // a step that led to a commit at prepare leads to one now (a commit never loses its parent or its children)
+      const again = remaining(session, session.cursor())[direction]!;
+      if (again !== target) {
+        return { ...positionMoved(at, now, 1, 1), detail: `the record changed since this call was prepared: a step ${direction} from here now leads to ${again}, not ${target}, so nothing was done — prepare the call again` };
+      }
+    }
     const sought = session.seek(target, source, agentCall !== undefined ? { agentCall } : {});
     if (!sought.ok) return { ok: false, gap: sought.gap };
     return { ok: true, cursor: sought.cursor, ...remaining(session, sought.cursor) };
-  }), undefined, [{ kind: 'step', to: target, direction }]);
+  }, undefined, [{ kind: 'step', to: target, direction }]);
 }

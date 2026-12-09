@@ -1114,6 +1114,20 @@ await session.countMark({ viewId: 'bar', field: 'category', value: 'B' });
 // → { ok: true, viewId: 'bar', table: 'data', rows: 4, of: 12 }
 ```
 
+## An act that names `asOf` lands only at that position
+
+`asOf` (the stamp `whats_here` serves) is judged at the act door, and judged
+again just before the commit is written. Each probe door (point, match,
+interval, cell, neighbourhood) reads the engine between the two, so another act
+can land meanwhile; the second judgement, with nothing awaited before the
+commit, refuses it as `stale-offer`, in the same words. So two acts naming one
+stamp can never both land (`offerAtCommit.test.ts`). A `navigate` may name
+`asOf` too, and is judged the same way (its door is synchronous); a session
+that requires an offer never requires one of a navigate. An act that names no
+`asOf` is not judged by position, as before. The agent's `clear_all` and
+`open` send each step with the position it expects, so the session is the one
+that refuses a step the record moved under.
+
 ## Clearing every selection (`clearAllActions`)
 
 `clearAllActions(selections, cause, group?)` builds one clear act per

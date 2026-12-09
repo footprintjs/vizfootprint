@@ -1168,7 +1168,8 @@ session reached with that Proxy would throw.
 
 `call` is `prepare`, then `land` (or the refusal), with no wait between them,
 so an act reaches the session within `call`, and `call` answers every input as
-it did before. Nothing happens at `prepare`: the log, cursor, bookmarks, paths,
+it did before. The optional gesture tools are the exception, said below: their
+prepare may wait on a read of the session. Nothing happens at `prepare`: the log, cursor, bookmarks, paths,
 ledger and gap ledger stay as they were, and the selection history, the acts
 reader and the read-position grant are not asked. A refusal that records
 something is `ready`, with no `act`: a malformed execution identity files its
@@ -1190,13 +1191,15 @@ to a person. `vizfootprint-ui/pointer`'s `onScreen(port, …)` is built on
 A tool that is not one dispatch (the optional [gesture tools](./gestures/README.md))
 hands `shows` instead of `act`: a frozen list of acts, steps and looks, in the
 order they are shown. A prepared call never carries both. Their `call` is
-prepare then land too, but `clear_all`, `open`, `rows` and `hover` read the
-session asynchronously at prepare (`overview()`; the session has no
-synchronous read of what they need), so their `call` waits for that read
-before it lands. A land of `clear_all`, `open` or a relative `step` runs after
-any earlier land of these tools on the same session, and answers
-`POSITION_MOVED` (nothing sent, nothing filed) when the session moved since
-its prepare.
+prepare then land too, with no wait between the two, but `clear_all`, `open`,
+`rows` and `hover` read the session asynchronously at prepare (`overview()` or
+a count; the session has no synchronous read of what they need), so their
+`call` waits for that read before it lands, and the session may move during
+that wait. That is why the land of `clear_all` and `open` sends each step with
+the position it expects and the session refuses a stale one at the commit; a
+relative `step` checks its position and target right before its synchronous
+`seek`. A moved position answers `POSITION_MOVED`, with only what the call's
+own steps landed.
 
 ## Reading committed scalar selections
 

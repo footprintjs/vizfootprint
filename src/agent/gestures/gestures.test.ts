@@ -9,8 +9,9 @@
  *  - `shows`: frozen, equal to what lands, never with `act`.
  *  - Edit after prepare (generated): every field of the arguments and the context replaced by another call's
  *    changes nothing that lands.
- *  - F1–F3: a land whose position moved since prepare is `POSITION_MOVED`, lands nothing and files nothing; the
- *    group id is made at the land; a session that requires an offer is answered; two lands run in turn.
+ *  - G1–G3: each step is sent with the position it expects and the session judges it at the commit; a moved
+ *    one stops the call (`POSITION_MOVED`, only this call's own commits claimed); the group id is made at the
+ *    land; a session that requires an offer is answered; no queue holds a later or re-entrant call.
  *  - F4, F9: arguments of the wrong shape are refusals; duplicate names throw; a non-text intent is no intent;
  *    the dashboard layout identity has one owner.
  */
@@ -210,15 +211,14 @@ describe('clear_all', () => {
     expect(seen.mock.calls.map((c) => c[0])).toEqual(prepared.shows!.map((item, i) => ({ ...(item as Extract<VizShowing, { kind: 'act' }>).act, correlationId: 'clear-all#2', asOf: `o-s${2 + i}` })));
   });
 
-  it('a clear on a view with no voice of its kind is sent with no offer: the session answers it in its own words', async () => {
+  it('a stale-offer refusal while the session stands where this call expects (a view with no such voice) is that clear\'s refusal; the rest still land', async () => {
     const s = fresh();
     await twoSelections(s);
-    const real = await s.overview();
-    vi.spyOn(s, 'overview').mockResolvedValueOnce({ ...real, offers: [] });
     const prepared = ready(await portOf(s).prepare('viz.clear_all', {}));
-    const seen = vi.spyOn(s, 'dispatch');
-    expect(await prepared.land()).toMatchObject({ ok: true, cleared: [{ viewId: 'bar' }, { viewId: 'scatter' }] });
-    expect(seen.mock.calls.map((c) => 'asOf' in c[0])).toEqual([false, false]);
+    const dispatch = s.dispatch.bind(s);
+    const noVoice = { code: 'stale-offer', op: 'select', detail: 'asOf o-s2 names view "bar" point — view "bar" has no point voice', ts: 0 };
+    vi.spyOn(s, 'dispatch').mockImplementationOnce(async (act) => ({ ok: false, verb: act.verb, intent: 'mandatory-analytical', rejection: noVoice }) as never).mockImplementation(dispatch);
+    expect(await prepared.land()).toEqual({ ok: false, correlationId: 'clear-all#2', cleared: [{ viewId: 'scatter', commit: 's3' }], refused: [{ viewId: 'bar', gap: noVoice }] });
   });
 
   it('twin sessions: the tool and `clearAllActions` dispatched directly leave the sessions alike', async () => {
@@ -286,23 +286,57 @@ describe('open', () => {
   });
 });
 
-describe('F1–F3: what was read from the position lands only at that position', () => {
+describe('G1–G3: the session judges the position each step expects, at the commit', () => {
   const offered = (): InteractionSession => buildDashboard(makeDashboardDef()).createSession({ requireOffer: true });
   /** The two selections of `twoSelections`, each naming the offer of the position it lands at. */
   async function twoOffered(s: InteractionSession): Promise<void> {
     for (const act of [FORMAL, MID]) await vizAsTools(s).call('viz.dispatch', { ...act, asOf: (await s.overview()).asOf });
   }
-  const moved = (from: string, to: string) => ({ ok: false, reason: 'POSITION_MOVED', detail: `the session moved since this call was prepared (from ${from} to ${to}), so nothing was done — prepare the call again` });
+  const moved = (expected: string, now: string, left: number, total: number) => ({
+    ok: false, reason: 'POSITION_MOVED', left,
+    detail: `the session moved since this call was prepared or last landed a step (it expected ${expected}, it stands at ${now}), so ${left === total ? 'nothing was done' : `${left} of its ${total} steps were not sent`} — prepare the call again`,
+  });
+  const staleGaps = (s: InteractionSession) => s.gaps().filter((g) => g.code === 'stale-offer').length;
+  /** A person's clear of the scatter range, as the screen lands it. */
+  const personClears = (s: InteractionSession) => s.dispatch({ verb: 'filter', viewId: 'scatter', field: 'price', range: null, cause: { requestedBy: 'user', computedBy: 'user', intent: 'clear scatter' } }, { as: 'user' });
 
-  it('clear_all prepared twice, landed twice: the second is refused, lands nothing and files nothing — two clears, not four', async () => {
+  it('a person\'s clear landing between the agent\'s two clears: the agent stops, claims only its own clear, and lands no clear of nothing', async () => {
+    const s = fresh();
+    await twoSelections(s);
+    const prepared = ready(await portOf(s).prepare('viz.clear_all', {}));
+    const real = s.dispatch.bind(s);
+    vi.spyOn(s, 'dispatch').mockImplementationOnce(async (act, opts) => {
+      const first = await real(act, opts);
+      await personClears(s);
+      return first;
+    }).mockImplementation(real);
+    expect(await prepared.land()).toEqual({ ...moved('o-s3', 'o-s4', 1, 2), cleared: [{ viewId: 'bar', commit: 's3' }], correlationId: 'clear-all#2' });
+    expect(s.log.records.slice(2).map((r) => [r.viewId, r.cause.requestedBy, r.correlationId])).toEqual([['bar', 'agent', 'clear-all#2'], ['scatter', 'user', undefined]]);
+    // the session's own record of the refused clear stays
+    expect(staleGaps(s)).toBe(1);
+  });
+
+  it('a person\'s clear in flight beside the land: whichever commits second is refused, and the agent claims only its own commits', async () => {
+    const s = fresh();
+    await twoSelections(s);
+    const prepared = ready(await portOf(s).prepare('viz.clear_all', {}));
+    const [answer] = await Promise.all([prepared.land(), personClears(s)]);
+    const own = s.log.records.filter((r) => r.cause.requestedBy === 'agent' && r.correlationId === 'clear-all#2').map((r) => r.id);
+    expect(answer).toMatchObject({ ok: false, reason: 'POSITION_MOVED' });
+    expect((answer['cleared'] as { commit: string }[]).map((c) => c.commit)).toEqual(own);
+    // no clear of a view whose selection was already gone: the scatter clear is the person's alone
+    expect(s.log.records.filter((r) => r.viewId === 'scatter' && r.value === null)).toHaveLength(1);
+  });
+
+  it('clear_all prepared twice, landed twice: the second is refused at its first step and lands nothing — two clears, not four', async () => {
     const s = fresh();
     await twoSelections(s);
     const port = portOf(s);
     const [first, second] = [ready(await port.prepare('viz.clear_all', {})), ready(await port.prepare('viz.clear_all', {}))];
     expect(await first.land()).toMatchObject({ ok: true, correlationId: 'clear-all#2' });
-    expect(await second.land()).toEqual(moved('o-s2', 'o-s4'));
+    expect(await second.land()).toEqual({ ...moved('o-s2', 'o-s4', 2, 2), cleared: [] });
     expect(s.log.records).toHaveLength(4);
-    expect(s.gaps()).toEqual([]);
+    expect(staleGaps(s)).toBe(1);
   });
 
   it('open prepared twice, landed twice: the second is refused, and its group id is never handed out', async () => {
@@ -310,9 +344,23 @@ describe('F1–F3: what was read from the position lands only at that position',
     const port = portOf(s);
     const [first, second] = [ready(await port.prepare('viz.open', { viewId: 'bar' })), ready(await port.prepare('viz.open', { viewId: 'bar' }))];
     expect(await first.land()).toEqual({ ok: true, front: 'bar', landed: ['s1', 's2'] });
-    expect(await second.land()).toEqual(moved('o-root', 'o-s2'));
+    expect(await second.land()).toEqual({ ...moved('o-root', 'o-s2', 2, 2), landed: [] });
     expect(s.log.records.map((r) => r.correlationId)).toEqual(['open#0', 'open#0']);
-    expect(s.gaps()).toEqual([]);
+    expect(staleGaps(s)).toBe(1);
+  });
+
+  it('open: a person\'s act between the two notes stops it; the answer names only the note this call landed', async () => {
+    const s = fresh();
+    await twoSelections(s);
+    const prepared = ready(await portOf(s).prepare('viz.open', { viewId: 'bar' }));
+    const real = s.dispatch.bind(s);
+    vi.spyOn(s, 'dispatch').mockImplementationOnce(async (act, opts) => {
+      const first = await real(act, opts);
+      await personClears(s);
+      return first;
+    }).mockImplementation(real);
+    expect(await prepared.land()).toEqual({ ...moved('o-s3', 'o-s4', 1, 2), landed: ['s3'], correlationId: 'open#2' });
+    expect(s.log.records.at(-1)).toMatchObject({ viewId: 'scatter', cause: { requestedBy: 'user' } });
   });
 
   it('a group id is made at the land, from the session, so two groups never share one', async () => {
@@ -331,13 +379,46 @@ describe('F1–F3: what was read from the position lands only at that position',
     const back = ready(await port.prepare('viz.step', { to: 'back' }));
     const named = ready(await port.prepare('viz.step', { to: 's1' }));
     await vizAsTools(s).call('viz.dispatch', CELL);
-    expect(await back.land()).toEqual(moved('o-s2', 'o-s3'));
+    expect(await back.land()).toEqual(moved('o-s2', 'o-s3', 1, 1));
     expect(s.cursor()).toBe('s3');
     expect(await named.land()).toMatchObject({ ok: true, cursor: 's1' });
     expect(s.gaps()).toEqual([]);
   });
 
-  it('a land that throws ends its turn: the next land on the session runs', async () => {
+  it('G2: the cursor is where it was, but a person branched from it: "forward" now leads elsewhere, and the land is refused', async () => {
+    const s = fresh();
+    await twoSelections(s);
+    s.seek('s1');
+    const forward = ready(await portOf(s).prepare('viz.step', { to: 'forward' }));
+    expect(forward.shows).toEqual([{ kind: 'step', to: 's2', direction: 'forward' }]);
+    await vizAsTools(s).call('viz.dispatch', CELL);
+    s.seek('s1');
+    expect(await forward.land()).toEqual({ ...moved('o-s1', 'o-s1', 1, 1), detail: 'the record changed since this call was prepared: a step forward from here now leads to s3, not s2, so nothing was done — prepare the call again' });
+    expect(s.cursor()).toBe('s1');
+  });
+
+  it('G3: a land that never settles holds no later call, and a call made from inside a land runs', async () => {
+    const s = fresh();
+    await twoSelections(s);
+    const port = portOf(s);
+    const real = s.dispatch.bind(s);
+    vi.spyOn(s, 'dispatch').mockImplementationOnce(() => new Promise(() => undefined)).mockImplementation(real);
+    void port.call('viz.clear_all', {});
+    expect(await port.call('viz.step', { to: 'back' })).toMatchObject({ ok: true, cursor: 's1' });
+    const t = fresh();
+    await twoSelections(t);
+    const inner = portOf(t);
+    let reentered: unknown;
+    const tReal = t.dispatch.bind(t);
+    vi.spyOn(t, 'dispatch').mockImplementationOnce(async (act, opts) => {
+      reentered = await inner.call('viz.open', { viewId: 'bar' });
+      return tReal(act, opts);
+    }).mockImplementation(tReal);
+    expect(await inner.call('viz.clear_all', {})).toEqual({ ...moved('o-s2', 'o-s4', 2, 2), cleared: [] });
+    expect(reentered).toEqual({ ok: true, front: 'bar', landed: ['s3', 's4'] });
+  });
+
+  it('a land that throws rejects with what it threw, and the next call on the session runs', async () => {
     const s = fresh();
     await twoSelections(s);
     const port = portOf(s);
@@ -348,7 +429,7 @@ describe('F1–F3: what was read from the position lands only at that position',
     expect(await port.call('viz.step', { to: 'back' })).toMatchObject({ ok: true });
   });
 
-  it('a session that requires an offer: clear_all, open and step land, each step naming the offer of its own position, and file no gap', async () => {
+  it('a session that requires an offer: clear_all, open and step land, each step naming the position it expects, and file no gap', async () => {
     const s = offered();
     await twoOffered(s);
     expect(s.log.records).toHaveLength(2);
@@ -360,27 +441,28 @@ describe('F1–F3: what was read from the position lands only at that position',
     expect((await s.overview()).activeSelections).toHaveLength(0);
   });
 
-  it('a session that requires an offer: a moved position is refused by the land, with no gap', async () => {
+  it('a session that requires an offer: a moved position is refused by the session at the first step', async () => {
     const s = offered();
     await twoOffered(s);
     const clear = ready(await portOf(s).prepare('viz.clear_all', {}));
     await vizAsTools(s).call('viz.dispatch', { ...CELL, asOf: (await s.overview()).asOf });
-    expect(await clear.land()).toEqual(moved('o-s2', 'o-s3'));
-    expect(s.gaps()).toEqual([]);
+    expect(await clear.land()).toEqual({ ...moved('o-s2', 'o-s3', 2, 2), cleared: [] });
+    expect(s.log.records).toHaveLength(3);
+    expect(staleGaps(s)).toBe(1);
   });
 
-  it('two gesture calls started back to back run in turn: the later reads the moved position and is refused, so no clear of nothing lands', async () => {
+  it('two gesture calls started back to back: the first lands whole, the second is refused with no commit', async () => {
     const s = fresh();
     await twoSelections(s);
     const port = portOf(s);
     const [a, b] = await Promise.all([port.call('viz.clear_all', {}), port.call('viz.clear_all', {})]);
-    expect(a).toMatchObject({ ok: true, correlationId: 'clear-all#2' });
-    expect(b).toMatchObject({ ok: false, reason: 'POSITION_MOVED' });
+    expect(a).toEqual({ ok: true, correlationId: 'clear-all#2', cleared: [{ viewId: 'bar', commit: 's3' }, { viewId: 'scatter', commit: 's4' }] });
+    expect(b).toMatchObject({ ok: false, reason: 'POSITION_MOVED', cleared: [], left: 2 });
     expect(s.log.records).toHaveLength(4);
     const t = fresh();
     await twoSelections(t);
-    // a plain act started beside it is not held by the turn; here it commits before clear_all reads the position,
-    // so clear_all clears what is in force where it read: the two first picks and the new cell, one clear each
+    // a plain act started beside it commits before clear_all reads the position, so clear_all clears what is
+    // in force where it read: the two first picks and the new cell, one clear each
     const both = await Promise.all([portOf(t).call('viz.clear_all', {}), vizAsTools(t).call('viz.dispatch', CELL)]);
     expect(both[1]).toMatchObject({ ok: true, commit: { id: 's3' } });
     expect(both[0]).toEqual({ ok: true, correlationId: 'clear-all#3', cleared: [{ viewId: 'bar', commit: 's4' }, { viewId: 'scatter', commit: 's5' }] });

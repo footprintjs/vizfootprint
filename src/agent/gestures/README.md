@@ -33,32 +33,50 @@ which commit a step goes to, which selections are live, which notes are
 needed. So what a host shows is what lands.
 
 `clear_all`, `open` and a relative `step` (`back`, `forward`) decide what they
-do from where the session stands. Their land compares the position prepare
-read (the stamp `whats_here` serves as `asOf`) with the position now. If it
-moved, the land answers `POSITION_MOVED`, sends nothing and files nothing: the
-caller prepares again. So a second land of the same prepared call, or a land
-after another act, never clears what is already cleared or reuses a group id.
-A `step` to a named commit id is not refused this way: the commit it names
-does not depend on where the cursor stands.
+do from where the session stands. The position is the session's own stamp,
+the one `whats_here` serves as `asOf`.
+
+**The session judges it, at the commit.** Each clear and each layout note is
+sent with the position it expects: the position prepare read for the first
+step, the position this call's previous step left for the next. The session
+refuses a stale `asOf` at its door and again just before the commit is written
+(`../../session/README.md`, "An act that names `asOf`"), so no other act, a
+person's or another call's, can land between the judgement and the commit.
+The first step refused that way stops the call: nothing more is sent, and the
+answer is `POSITION_MOVED` with `left` (how many steps were not sent) and only
+what this call's own steps landed (`cleared` for `clear_all`, `landed` for
+`open`; empty when none did). So a clear of nothing never lands, and the
+answer never claims another actor's act. The `stale-offer` gap the session
+files for the refused step is the session's own record, and stays. A
+`stale-offer` refusal while the session still stands where the call expects
+(a view with no voice of that kind) is that one clear's refusal, listed under
+`refused`, and the other clears still land.
+
+So two calls started back to back cannot both land: the second's first step
+is refused by the session, with nothing landed. No queue orders the calls, so
+no call waits on another, and a call made from inside a land runs.
+
+**The stamp names the cursor.** It is the same after a person branches from
+the cursor and seeks back to it. What the selections in force and the layout
+are at one cursor does not change with that; what "forward" leads to does. So
+a relative `step` also resolves its target again at the land and compares
+(the session's stamp is not patched here). `seek` is synchronous, so that
+check and the move are one, and a refused step files nothing. A `step` to a
+named commit id is not refused this way: the commit it names does not depend
+on where the cursor stands.
 
 A group id (`clear-all#<n>`, `open#<n>`) is made at the land, from the session,
 so two groups never share one. A host's own `correlationId` names the group
 when it gives one.
 
-Each clear names the offer of the position it lands at, when its view offers
-that kind, as the session's replay does. So `clear_all` works on a session
-built with `createSession({ requireOffer: true })`, and files no
-`stale-offer` gap.
+Because each clear names the position, `clear_all` works on a session built
+with `createSession({ requireOffer: true })`. The layout notes `open` lands
+name it too; a session never requires one of a navigate.
 
-`clear_all` and `open` read the session with `overview()`, which is
-asynchronous; the session has no synchronous read of the selections in force
-or of the layout. So `call` waits once before it lands. The lands of these
-tools on one session run in turn (`position.ts · inTurn`): two calls started
-back to back do not both read the old position; the later one reads where the
-earlier one left the session, and is refused. An act sent through another door
-while a land is under way is not held, because the session does not order its
-own doors; the position check still refuses a land prepared before that act
-committed.
+`clear_all`, `open`, `rows` and `hover` read the session with `overview()`
+(or a count), which is asynchronous; the session has no synchronous read of
+the selections in force or of the layout. So their `call` waits for that read
+before it lands.
 
 ## Refusals
 
@@ -73,7 +91,7 @@ A refusal is `{ ok: false, reason, detail, nearest? }`. The reasons are
 | `UNKNOWN_COLUMN` | a field that is no column of the view's table; `nearest` lists the closest |
 | `NOT_SHOWN` | `hover` names a column the view draws on no channel now |
 | `UNADDRESSABLE_VALUE` | `hover` names a value of the wrong type for its column; the sentence is the one `viz.dispatch` files for the same value |
-| `POSITION_MOVED` | the session moved since the call was prepared; nothing was sent |
+| `POSITION_MOVED` | the session moved since the call was prepared or since its last step; `left` steps were not sent, and `cleared`/`landed` list what this call's own steps landed |
 | `NO_STEP` | there is no step back or forward from the cursor; the answer carries `cursor`, `back` and `forward` |
 | `UNREADABLE` | the session refused the read at the land (`rejected` says why) |
 
@@ -119,7 +137,7 @@ at the last.
 |---|---|
 | `menu.ts` | `GESTURE_TOOLS`, the bounds, the five descriptors, `gestureDescriptors` |
 | `names.ts` | the refusal type and the name helpers (`nearest` views, columns and tables) |
-| `position.ts` | the position check of a land (`movedSince`) and the turn lands run in (`inTurn`) |
+| `position.ts` | the position a step expects (`positionOf`, `positionAfter`) and the `POSITION_MOVED` answer |
 | `route.ts` | `gestureRoute`: which file prepares which tool |
 | `step.ts`, `clearAll.ts`, `rows.ts`, `open.ts`, `hover.ts` | one tool each |
 

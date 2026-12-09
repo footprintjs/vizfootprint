@@ -1482,8 +1482,19 @@ class InteractionSessionImpl implements InteractionSession {
     }
     if (!voiced) return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, `asOf ${asOf} names view "${viewId}" ${kind} — view "${viewId}" has no ${kind} voice`, viewId), actor);
     if (isEarlierOfferStamp(asOf)) return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, 'This offer uses the 3.x stamp. Read whats_here again and use its asOf for this position.', viewId), actor);
-    if (asOf !== current) return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, `asOf ${asOf} is stale — the position moved since whats_here answered; the current position is ${current}`, viewId), actor);
-    return null;
+    return this.positionGuard(verb, viewId, asOf, intent, actor);
+  }
+
+  /**
+   * The position half of the offer: an act that names `asOf` lands only where the session stands at that stamp.
+   * Judged at the door AND again just before the commit is written (the probe doors read the engine in between,
+   * so another act can commit meanwhile): nothing slips between the judgement and the commit. An act that names
+   * no `asOf` is not judged here.
+   */
+  private positionGuard(verb: DispatchVerb, viewId: string, asOf: string | undefined, intent: DispatchResult['intent'], actor?: Actor): DispatchResult | null {
+    const current = this.offerStamp();
+    if (asOf === undefined || asOf === current) return null;
+    return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, `asOf ${asOf} is stale — the position moved since whats_here answered; the current position is ${current}`, viewId), actor);
   }
 
   /** A clear remembers what it cleared (only a live clause can be cleared; clearing nothing notes nothing). */
@@ -3934,10 +3945,10 @@ class InteractionSessionImpl implements InteractionSession {
           if (action.seed === undefined) {
             return this.reject('select', intent, this.gapLedger.file('guard-failed', 'select', 'select.seed is missing — a neighbourhood names the node it walks from, or `null` to clear it (the one spelling of cleared; `undefined` does not survive JSON)', action.field), as);
           }
-          return this.doNeighbourhoodProbe(action.viewId, action.field, action.seed, action.walk, action.cause, as, intent, action.correlationId, agentCall);
+          return this.doNeighbourhoodProbe(action.viewId, action.field, action.seed, action.walk, action.cause, as, intent, action.correlationId, agentCall, action.asOf);
         }
         if ('fields' in action) {
-          return this.doCellProbe(action.viewId, action.fields, action.values, action.cause, as, intent, action.correlationId, agentCall);
+          return this.doCellProbe(action.viewId, action.fields, action.values, action.cause, as, intent, action.correlationId, agentCall, action.asOf);
         }
         if ('values' in action) {
           // SET-1: the MATCH form — many values on one field, optional exclude; `values: null` clears.
@@ -3946,7 +3957,7 @@ class InteractionSessionImpl implements InteractionSession {
             return this.reject('select', intent, this.gapLedger.file('guard-failed', 'select', 'select.values must be an array of values, or null to clear the match', action.field), as);
           }
           const value: MatchValue = action.values === null ? null : { values: action.values, ...(action.exclude === true ? { exclude: true } : {}) };
-          return this.#doProbe(action.viewId, action.field, value, 'match', action.cause, as, intent, action.correlationId, agentCall);
+          return this.#doProbe(action.viewId, action.field, value, 'match', action.cause, as, intent, action.correlationId, agentCall, undefined, action.asOf);
         }
         // The POINT form. Cleared is `null` — the one spelling every kind uses,
         // because it is the only one that survives JSON (README, law 6). Every
@@ -3957,7 +3968,7 @@ class InteractionSessionImpl implements InteractionSession {
         if (action.value === undefined) {
           return this.reject('select', intent, this.gapLedger.file('guard-failed', 'select', 'select.value is missing — a point names the value it selects, or `null` to clear it (the one spelling of cleared; `undefined` does not survive JSON)', action.field), as);
         }
-        return this.#doProbe(action.viewId, action.field, action.value, 'point', action.cause, as, intent, action.correlationId, agentCall);
+        return this.#doProbe(action.viewId, action.field, action.value, 'point', action.cause, as, intent, action.correlationId, agentCall, undefined, action.asOf);
       }
       case 'filter': {
         const stale = this.offerGuard('filter', action.viewId, 'interval', action.asOf, intent, as);
@@ -3979,6 +3990,7 @@ class InteractionSessionImpl implements InteractionSession {
           action.correlationId,
           agentCall,
           takeNativeUndo(this, action),
+          action.asOf,
         );
       }
       case 'annotate':
@@ -3991,8 +4003,12 @@ class InteractionSessionImpl implements InteractionSession {
         if ('decline' in action) return this.doDecline(action.viewId, action.slot, action.decline, action.cause, as, intent, action.correlationId, agentCall);
         if (action.proposal === true) return this.doPropose(action.viewId, action.slot, action.record, action.cause, as, intent, action.correlationId, agentCall);
         return this.doDescribe(action.viewId, action.slot, action.record, action.cause, as, intent, action.correlationId, agentCall);
-      case 'navigate':
+      case 'navigate': {
+        // a navigate that names `asOf` lands only at that position (the door is synchronous: judged once is judged at the commit)
+        const moved = this.positionGuard('navigate', action.viewId, action.asOf, intent, as);
+        if (moved !== null) return moved;
         return this.doNavigate(action.viewId, action.field, action.value, action.cause, as, intent, action.correlationId, agentCall);
+      }
       case 'analyze':
         return this.doAnalyze(action, as, intent, agentCall);
       case 'fork':
@@ -4063,6 +4079,7 @@ class InteractionSessionImpl implements InteractionSession {
     correlationId: string | undefined,
     agentCall?: AgentCallIdentity,
     undo?: UndoOperation,
+    asOf?: string,
   ): Promise<DispatchResult> {
     return this.withPublication(kind === 'interval' ? 'filter' : 'select', async (publication) => {
       const verb: DispatchVerb = kind === 'interval' ? 'filter' : 'select';
@@ -4120,7 +4137,10 @@ class InteractionSessionImpl implements InteractionSession {
       //     read, like step 3's, that cannot fail the act — a refusal is filed beside it. Nothing to travel for a clear.
       const landing = isClearedSelection({ kind, value }) ? null : await this.travelFor(viewId, probeClause(kind, field, value), verb);
       // 4. land the cause-tagged clause commit (commit-on-intent) + update the active filter set.
-      //    Parent is the CURSOR: a probe from a past cursor branches (R8 branch-on-act).
+      //    Parent is the CURSOR: a probe from a past cursor branches (R8 branch-on-act). A named position is
+      //    judged again here, with nothing awaited before the commit: the reads above may have let another act land.
+      const moved = this.positionGuard(verb, viewId, asOf, intent, as);
+      if (moved !== null) return moved;
       const stamped = stampCause(cause, verb, as);
       const { record, clause } = publication.commit(bindPointAppend(this, cause, {
         ...(agentCall !== undefined ? { agentCall } : {}),
@@ -4179,6 +4199,7 @@ class InteractionSessionImpl implements InteractionSession {
     intent: DispatchResult['intent'],
     correlationId: string | undefined,
     agentCall?: AgentCallIdentity,
+    asOf?: string,
   ): Promise<DispatchResult> {
     return this.withPublication('select', async (publication) => {
       const verb: DispatchVerb = 'select';
@@ -4220,7 +4241,10 @@ class InteractionSessionImpl implements InteractionSession {
       // 3b. the cell TRAVELS the relations its edges carry, before the commit — the point door's step, the same law
       const landing = values === null ? null : await this.travelFor(viewId, { kind: 'cell', fields: [fields[0], fields[1]], value: values } satisfies CellClause, verb);
       // 4. land ONE cause-tagged compound commit (commit-on-intent). Parent is
-      //    the CURSOR: a cell select from a past cursor branches (R8), like doProbe.
+      //    the CURSOR: a cell select from a past cursor branches (R8), like doProbe. A named position is judged
+      //    again here, as doProbe judges it.
+      const moved = this.positionGuard(verb, viewId, asOf, intent, as);
+      if (moved !== null) return moved;
       const stamped = stampCause(cause, verb, as);
       const { record, clause } = publication.commit({
         ...(agentCall !== undefined ? { agentCall } : {}),
@@ -4285,6 +4309,7 @@ class InteractionSessionImpl implements InteractionSession {
     intent: DispatchResult['intent'],
     correlationId: string | undefined,
     agentCall?: AgentCallIdentity,
+    asOf?: string,
   ): Promise<DispatchResult> {
     const result = await this.withPublication('select', async (publication): Promise<DispatchResult> => {
       const verb: DispatchVerb = 'select';
@@ -4372,7 +4397,10 @@ class InteractionSessionImpl implements InteractionSession {
       // 5b. the walk's clause TRAVELS the relations its edges carry, before the commit — the point door's step, the same law
       const landing = value === null ? null : await this.travelFor(viewId, probeClause('neighbourhood', neighbourhoodFieldLabel(fields), value, fields), verb);
       // 6. land ONE cause-tagged commit (commit-on-intent), parented at the CURSOR
-      //    (R8 branch-on-act) — the question and its answer in one value.
+      //    (R8 branch-on-act) — the question and its answer in one value. A named position is judged again
+      //    here, as doProbe judges it.
+      const moved = this.positionGuard(verb, viewId, asOf, intent, as);
+      if (moved !== null) return moved;
       const stamped = stampCause(cause, verb, as);
       const { record, clause } = publication.commit({
         ...(agentCall !== undefined ? { agentCall } : {}),

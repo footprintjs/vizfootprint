@@ -7,8 +7,10 @@
  * tab a host shows is the host's to decide (`onScreen`'s `reveal`).
  *
  * Which notes are needed is read at prepare. At the land (`./position.ts`):
- * when the session moved since, nothing is sent (`POSITION_MOVED`); otherwise
- * the group id is made then, from the session, and never reused.
+ * each note is sent with the position it expects, and the session refuses it
+ * at the commit when it stands elsewhere; the first refused that way stops the
+ * call (`POSITION_MOVED`, with only what this call's own notes landed). The
+ * group id is made at the land, from the session, and never reused.
  */
 import type { Actor, Cause } from '../../cause/index.js';
 import type { AgentCallIdentity } from '../../log/index.js';
@@ -18,7 +20,7 @@ import { DASHBOARD_LAYOUT } from '../../def/index.js';
 import { readyCall, refusedCall } from '../prepared.js';
 import { statedIntent } from '../toolCall/action.js';
 import { gestureRefusal, named, nearestViews } from './names.js';
-import { inTurn, movedSince } from './position.js';
+import { positionAfter, positionMoved, positionOf } from './position.js';
 
 export async function prepareOpen(session: InteractionSession, source: Actor, args: Record<string, unknown>, agentCall: AgentCallIdentity | undefined, correlationId: string | undefined): Promise<VizPrepared> {
   const viewId = args['viewId'];
@@ -36,22 +38,31 @@ export async function prepareOpen(session: InteractionSession, source: Actor, ar
   if (layout['focus'] !== viewId) notes.push({ verb: 'navigate', viewId: DASHBOARD_LAYOUT, field: 'focus', value: viewId, cause: cause(`layout = focus on ${viewId}`) });
   const at = overview.asOf;
   // what is shown is what lands, but for the group id, which only the land can know
-  return readyCall('open', () => inTurn(session, () => landNotes(session, source, viewId, notes, at, agentCall, correlationId)), undefined, notes.map((act) => ({ kind: 'act', act })));
+  return readyCall('open', () => landNotes(session, source, viewId, notes, at, agentCall, correlationId), undefined, notes.map((act) => ({ kind: 'act', act })));
 }
 
 async function landNotes(session: InteractionSession, source: Actor, viewId: string, notes: readonly DispatchAction[], at: string, agentCall: AgentCallIdentity | undefined, correlationId: string | undefined): Promise<VizToolResult> {
-  const moved = movedSince(session, at);
-  if (moved !== undefined) return moved;
   // a host's own turn label names the group when it gave one; else several notes are one group, its id made now
   const group = correlationId ?? (notes.length > 1 ? `open#${session.log.records.length}` : undefined);
   const acts = group === undefined ? notes : notes.map((n) => ({ ...n, correlationId: group }) as DispatchAction);
   const landed: string[] = [];
-  for (const act of acts) {
-    const r = await session.dispatch(act, { as: source, ...(agentCall !== undefined ? { agentCall } : {}) });
-    // a later note is not landed over a refused one: the view would not be in front
-    if (!r.ok) return { ok: false, gap: r.rejection, ...(landed.length > 0 ? { landed } : {}) };
+  // where this call expects the session to stand: where prepare read it, then where its own last note left it
+  let expected = at;
+  for (const [i, act] of acts.entries()) {
+    const r = await session.dispatch({ ...act, asOf: expected } as DispatchAction, { as: source, ...(agentCall !== undefined ? { agentCall } : {}) });
+    if (!r.ok) {
+      // the session moved under this call: nothing more is sent, and only this call's own notes are claimed
+      const now = positionOf(session);
+      if (r.rejection.code === 'stale-offer' && now !== expected) {
+        return { ...positionMoved(expected, now, acts.length - i, acts.length), landed, ...(landed.length > 0 && group !== undefined ? { correlationId: group } : {}) };
+      }
+      // a later note is not landed over a refused one: the view would not be in front
+      return { ok: false, gap: r.rejection, ...(landed.length > 0 ? { landed } : {}) };
+    }
     /* v8 ignore next -- a layout note lands its commit; the arm keeps the type honest */
-    if (r.commit !== undefined) landed.push(r.commit.id);
+    if (r.commit === undefined) continue;
+    landed.push(r.commit.id);
+    expected = positionAfter(r.commit.id);
   }
   return { ok: true, front: viewId, landed };
 }

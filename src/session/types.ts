@@ -376,7 +376,8 @@ export type DispatchAction =
    *     cause-tagged commit LANDS so the session fold carries the arrangement
    *     through seek / switchPath / fork (time-travel restores the layout).
    */
-  | { readonly verb: 'navigate'; readonly viewId: string; readonly field?: string; readonly value?: string; readonly cause: Cause; readonly correlationId?: string }
+  /** `asOf`, when named, is judged as a select's is: the navigate lands only at that position (never required). */
+  | { readonly verb: 'navigate'; readonly viewId: string; readonly field?: string; readonly value?: string; readonly cause: Cause; readonly correlationId?: string; readonly asOf?: string }
   | {
       readonly verb: 'analyze';
       readonly analysisId: string;
