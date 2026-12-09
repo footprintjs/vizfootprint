@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { locatePort, noPlace, questionWords, NO_PLACE_REASONS, type LocateQuestion, type NoPlaceReason } from './locate.js';
+import { locatePort, noPlace, questionWords, NO_PLACE_REASONS, type LocateQuestion, type Locator, type NoPlaceReason } from './locate.js';
 
 const ASK: LocateQuestion = { kind: 'mark', mark: { by: 'row', id: 'r7' } };
 
@@ -32,6 +32,14 @@ describe('locatePort', () => {
     port.attach(() => place);
     expect(port.locate(question)).toEqual(noPlace(question, reason));
   });
+
+  it.each([['nothing', undefined], ['null', null], ['a text', 'here'], ['an object with no answer', { kind: 'box' }]] as const)('the one exit: an answerer that hands back %s has not answered', (_, given) => {
+    // an answerer written before a kind of question existed may fall through and hand back nothing for it
+    const port = locatePort();
+    port.attach(() => given as unknown as ReturnType<Locator>);
+    const cell: LocateQuestion = { kind: 'mark', mark: { by: 'cell', x: [0, 10], y: 'Formal' } };
+    expect(port.locate(cell)).toEqual(noPlace(cell, 'not-answered'));
+  });
 });
 
 describe('the words', () => {
@@ -46,6 +54,11 @@ describe('the words', () => {
     [{ kind: 'value', channel: 'x', value: 3, field: 'price' }, 'the x value 3 of "price"'],
     [{ kind: 'range', channel: 'y', from: 1, to: 2, field: 'weight' }, 'the y range 1 to 2 of "weight"'],
     [{ kind: 'mark', mark: { by: 'category', category: 'East', field: 'region' } }, 'the category "East" of "region"'],
+    [{ kind: 'box', x: [0, 1], y: ['2024-01-01', '2024-02-01'], xField: 'price', yField: 'day' }, 'the box x 0 to 1 of "price", y "2024-01-01" to "2024-02-01" of "day"'],
+    [{ kind: 'box', x: [0, 1], y: [2, 3], yField: 'weight' }, 'the box x 0 to 1, y 2 to 3 of "weight"'],
+    [{ kind: 'mark', mark: { by: 'cell', x: [0, 50], y: 'Formal' } }, 'the cell x 0 to 50, y "Formal"'],
+    [{ kind: 'mark', mark: { by: 'cell', x: [0, 50], y: 'Formal', xField: 'price', yField: 'category' } }, 'the cell x 0 to 50 of "price", y "Formal" of "category"'],
+    [{ kind: 'mark', mark: { by: 'cell', x: 'East', y: 3, xField: 'region' } }, 'the cell x "East" of "region", y 3'],
   ] as const)('%j is "%s"', (question, words) => {
     expect(questionWords(question as LocateQuestion)).toBe(words);
   });

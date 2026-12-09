@@ -14,6 +14,8 @@ import { VizScatter, PAD as SCATTER_PAD } from '../VizScatter.js';
 import { VizHistogram, PAD as HIST_PAD } from '../VizHistogram.js';
 import { VizBar, PAD as BAR_PAD } from '../VizBar.js';
 import { VizLine } from '../VizLine.js';
+import { VizHeatmap } from '../VizHeatmap.js';
+import { VizBoxPlot, PAD as BOX_PAD } from '../VizBoxPlot.js';
 
 afterEach(cleanup);
 
@@ -115,6 +117,64 @@ describe('every drawn mark answers its own box, inside the plot', () => {
       // the tallest bar's top is the plot's ceiling, and the axis line its floor
       const plot = { left: BAR_PAD.l, right: width - BAR_PAD.r, top: Math.min(...bars.map((b) => Number(b.getAttribute('y')))), bottom: Number(axis.getAttribute('y1')) };
       bars.forEach((bar, i) => check(port.locate({ kind: 'mark', mark: { by: 'category', category: data[i]!.category } }), bar, plot));
+    }
+  });
+});
+
+describe('GENERATED: a heatmap cell, by its bucket and its row, is the rect drawn for it', () => {
+  it('over random small tables: every drawn cell is found as its own rect; a range of two buckets, or part of one, is no cell', () => {
+    let asked = 0;
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      cleanup();
+      const { random, int, width, height } = caseOf(seed);
+      const port = locatePort();
+      // random edges, random rows, and each cell given or left out at random (one left out is still drawn, empty)
+      const edges = [int(-50, 50)];
+      for (let i = int(1, 6); i > 0; i--) edges.push(edges[edges.length - 1]! + int(1, 40));
+      const rows = Array.from({ length: int(1, 6) }, (_, i) => `row ${i}`);
+      const data = rows.flatMap((y) => edges.slice(1).map((x1, i) => ({ x0: edges[i]!, x1, y, count: int(0, 9) }))).filter(() => random() < 0.8);
+      if (data.length === 0) continue;
+      const { container } = render(<VizHeatmap data={data} width={width} height={height} locate={port} />);
+      if (layAtOrigin(container) === undefined) continue;
+      const rects = [...container.querySelectorAll('rect.vzf-heatcell')];
+      // the oracle: each drawn rect, named by its own `data-cell` and the edge that follows its low edge in the data
+      const highOf = new Map(data.map((c) => [c.x0, c.x1]));
+      for (const rect of rects) {
+        const [low, y] = rect.getAttribute('data-cell')!.split('|') as [string, string];
+        const x0 = Number(low);
+        const n = (name: string): number => Number(rect.getAttribute(name));
+        const place = port.locate({ kind: 'mark', mark: { by: 'cell', x: [x0, highOf.get(x0)!], y } });
+        if (!place.found || place.kind !== 'box') throw new Error(`seed ${seed}: ${JSON.stringify(place)}`);
+        expect(near(place.box.left, n('x')) && near(place.box.top, n('y')) && near(place.box.width, n('width')) && near(place.box.height, n('height')), `seed ${seed}`).toBe(true);
+        asked++;
+      }
+      // a range of two neighbouring buckets, or the first half of one, names no cell
+      const columns = [...new Set(data.map((c) => c.x0))].sort((a, b) => a - b);
+      if (columns.length > 1) expect(port.locate({ kind: 'mark', mark: { by: 'cell', x: [columns[0]!, highOf.get(columns[1]!)!], y: data[0]!.y } }), `seed ${seed}`).toMatchObject({ found: false, reason: 'no-mark' });
+      const [x0, x1] = [columns[0]!, highOf.get(columns[0]!)!];
+      if (x1 - x0 > 1) expect(port.locate({ kind: 'mark', mark: { by: 'cell', x: [x0, (x0 + x1) / 2], y: data[0]!.y } }), `seed ${seed}`).toMatchObject({ found: false, reason: 'no-mark' });
+    }
+    expect(asked).toBeGreaterThan(SEEDS);
+  });
+});
+
+describe('GENERATED: a box plot box, by its category, is the rect drawn for it, inside the plot', () => {
+  it('over random summaries', () => {
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      cleanup();
+      const { int, width, height } = caseOf(seed);
+      const port = locatePort();
+      const data = Array.from({ length: int(1, 8) }, (_, i) => {
+        const [lo, q1, median, q3, hi] = Array.from({ length: 5 }, () => int(-500, 500)).sort((a, b) => a - b) as [number, number, number, number, number];
+        return { category: `c${i}`, q1, median, q3, whiskerLo: lo, whiskerHi: hi, outliers: [], count: int(1, 50) };
+      });
+      const { container } = render(<VizBoxPlot data={data} width={width} height={height} locate={port} />);
+      if (layAtOrigin(container) === undefined) continue;
+      const boxes = [...container.querySelectorAll('rect.vzf-box')];
+      expect(boxes, `seed ${seed}`).toHaveLength(data.length);
+      const plot = { left: BOX_PAD.l, right: width - BOX_PAD.r, top: BOX_PAD.t, bottom: height - BOX_PAD.b };
+      // a box is at least 6 px wide, so in a slot narrower than that it reaches past the plot's side by up to 3 px
+      boxes.forEach((el, i) => check(port.locate({ kind: 'mark', mark: { by: 'category', category: data[i]!.category } }), el, plot, 3));
     }
   });
 });

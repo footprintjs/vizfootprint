@@ -42,8 +42,8 @@ where.locate({ kind: 'value', channel: 'x', value: 1e9 });  // far past the data
 |---|---|
 | `{ kind: 'value', channel, value, field? }` | a position: along the channel, the value's place (a band's slot middle); across it, the edge the axis is drawn on (the plot's floor for `x`, the y axis's side for `y`) |
 | `{ kind: 'range', channel, from, to, field? }` | a box: the range along the channel (whole slots on a band), the whole plot across it |
-| `{ kind: 'box', x, y }` | a box: one range on each channel |
-| `{ kind: 'mark', mark }` | the drawn mark's own box: by `row` id (the id the hover port speaks), by `category` (a bar; with an optional `field`), by `bin` (a histogram bin's `x0`) |
+| `{ kind: 'box', x, y, xField?, yField? }` | a box: one range on each channel |
+| `{ kind: 'mark', mark }` | the drawn mark's own box: by `row` id (the id the hover port speaks), by `category` (a bar, a box plot's box, a map's region; with an optional `field`), by `bin` (a histogram bin's `x0`), by `cell` (a heatmap's cell: `{ by: 'cell', x, y, xField?, yField? }`, each side one value or a range `[from, to]`) |
 
 Every place is in viewport CSS pixels, the space `getBoundingClientRect` and
 `clientX`/`clientY` use, so a host needs no knowledge of the chart's SVG
@@ -78,9 +78,13 @@ reason of eleven (`NoPlaceReason`) and a sentence naming what is missing:
   only where the channel (or the band) shows that field; elsewhere, or on a
   channel that shows no field (a count axis), the answer is `other-field`,
   before the value is read. A question without `field` is answered as before.
-  Each chart says which field each channel shows: scatter `xField` / `yField`,
-  line `dateField` / `valueField`, histogram `field` on x, bar `field` on its
-  band; a count axis names none. A geometry handed to `locateInPlot` says it
+  A box and a cell name one field per channel (`xField`, `yField`); either may
+  be left out. Each chart says which field each channel shows: scatter `xField` /
+  `yField`, line `dateField` / `valueField`, histogram `field` on x, bar `field`
+  on its band, heatmap `xField` on its buckets and `yField` on its rows, box
+  plot `xField` on its band and `yField` on its values, map `regionField` for
+  its regions (no channel shows it: a geometry says it with `categoryField`); a
+  count axis names none. A geometry handed to `locateInPlot` says it
   with `field` on a channel. The line's y says `valueField` though it draws
   the MEAN of that field per date: its units are the field's, so a value or a
   range of `valueField` is placed on that axis in the field's own units.
@@ -88,7 +92,13 @@ reason of eleven (`NoPlaceReason`) and a sentence naming what is missing:
 - **No place holds a number that is not finite.** A datum whose value is NaN or
   infinite is drawn at no place, so its mark is `not-drawn`. Every answer also
   leaves through one exit (`locatePort().locate`), which turns any place
-  holding NaN or an infinity into no place, whoever answered.
+  holding NaN or an infinity into no place, whoever answered, and an answer
+  that is no place at all (an answerer written before a kind of question
+  existed may hand back nothing for it) into `not-answered`.
+- **A mark's box is where a press acts.** A host presses the middle of the box
+  it is given. So a mark whose middle another mark covers, or lies off the mark
+  itself, is not answered: a network node a later node covers at its centre, a
+  map region whose box has its middle on the sea, a lake or a neighbour.
 - **Only what is on the page answers.** The answerer is taken when React
   commits a render, never while it renders: a render React throws away or holds
   back (a transition that suspends) is not on the page, so it does not answer.
@@ -113,13 +123,22 @@ reason of eleven (`NoPlaceReason`) and a sentence naming what is missing:
 | histogram | number (linear or log), or date edges; none when it holds no bin | count; none when it holds no bin | a bin, by `x0` or a row id; an overlaid (grouped) histogram answers no bin |
 | bar | band of categories | count | a bar, by category or a row id (in a grouped band, the one bar whose datum names the row); a grouped band, asked by category, is the box round its drawn bars |
 | table | none | none | a row, by its id field's value: the row element's own box |
+| heatmap | number (linear or log), or date edges; none when it holds no bucket | band of rows; none when it holds no row | a cell, by its bucket `[x0, x1]` and its row: the rect drawn for it, an empty cell too (a press there acts) |
+| box plot | band of categories; none when it holds no box | number or date; none when it holds no box | a box, by its category: the rect from its first quartile to its third |
+| network | none | none | a node, by its id (`{ by: 'row' }`): its circle |
+| map | none | none | a region, by its name (`{ by: 'category' }`): the box round its path |
+
+A heatmap cell is found by the bucket a press on it selects: a range that spans
+several buckets, or part of one, is `no-mark`, one outside the axis
+`outside-domain`, a bucket a logarithm could not place `not-drawn`, and a
+single value or a range of rows names no cell. A network's links take no press,
+so they are no mark; a node's or a region's position is a layout or a
+projection, not a scale the chart draws, so a value there is `no-scale`.
 
 A point past the slices drawn so far (`../markLayers`) is `not-drawn-yet`; a
 point a logarithm or a window left out is `not-drawn`. A chart refused for room
 has `no-plot`, and one that takes no room on the page is `not-laid-out`.
 
-The box plot, heatmap, map and network do not answer yet: their marks are not
-on the same two-scale geometry, so a port handed to them stays `not-mounted`.
 Through the renderer contract no first-party renderer passes a port on yet.
 
 ## Why it is built this way
@@ -129,7 +148,11 @@ Through the renderer contract no first-party renderer passes a port on yet.
   `plot.scale('x').apply(value)`: the chart's own scale applied to a data value,
   then carried to the page as a browser carries an SVG point
   (`getScreenCTM`). A band places a category at its slot, as a D3 band scale
-  does.
+  does. A heatmap cell is a band slot on each axis (D3's and Vega's heatmap:
+  a bucket column by a row band), a box plot's box the rect from its first
+  quartile to its third (visx's `BoxPlot`, Vega-Lite's `boxplot`), a region the
+  box round its path (D3's `path.bounds`), tested at its middle by the
+  even-odd ray crossing D3's `polygonContains` uses.
 - **The same prop pattern as hover.** A host makes one port and hands it to a
   chart (`locate={port}`), as it does `hover={hoverPort(…)}`. The chart
   attaches when it mounts and detaches when it unmounts; the last chart

@@ -49,7 +49,7 @@
  * First customers: `networkRenderer` (the first first-party renderer to
  * declare `canLayer`) and the CDC demo's disease network.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { WalkAsk } from 'vizfootprint/data';
 import type { RenderRow, RenderSelection } from '../contract/types.js';
@@ -57,6 +57,8 @@ import { linearScale, extent, domainOr, type ChartDomain } from '../primitives/s
 import { dimClass, useBrightPredicate, selectedSet, inSet, markClass } from '../primitives/useSelection.js';
 import { clickEmission, toggleInSetEmission, toggleWalkEmission, walkEmission } from '../primitives/pointSelect.js';
 import { isWalk, selfSelectedNeighbourhood, type SelfSelectedNeighbourhood } from '../contract/selection.js';
+import { circleBox, drawnBox, usePlotLocator, type MarkAnswer } from './locate/index.js';
+import type { LocatePort } from '../contract/locate.js';
 
 /** One node: its key, the position the layout act wrote, and the source row the clauses judge. */
 export interface NetworkNode {
@@ -201,6 +203,12 @@ export interface VizNetworkProps {
    * rather than half-honoured.
    */
   readonly domain?: ChartDomain;
+  /**
+   * The host's locate port (`../contract/locate.ts`): asked where a node is (by its id, as a row), the chart
+   * answers the circle drawn for it. A node draws no axis, so a value has no place here, and a link is not a mark
+   * a press acts on.
+   */
+  readonly locate?: LocatePort;
 }
 
 /** The whole frame is padding: a node-link has no axis to leave room for. */
@@ -385,6 +393,7 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
   const { viewId = 'network', nodes, edges, keyField, selection, edgeSelection, onEmit, walk, width = 420, height = 340 } = props;
   const question = walk?.question;
   const radius = radiusOf(props.nodeRadius);
+  const svgRef = useRef<SVGSVGElement | null>(null);
 
   // HOVER is local and unrecorded: it never leaves the component, so it needs
   // no capability and lands no commit (contract/types.ts, `RendererCallbacks.hover`).
@@ -531,6 +540,23 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
    * fold rather than remembering it: `pathFrom` is the live walk's own seed, so
    * the gesture after a seek asks about the walk the trace shows.
    */
+  // WHERE IS IT ON SCREEN (`./locate`): a node by its id, the circle drawn for it, read only when the host asks.
+  // The positions are the layout's, not a scale the chart draws, so a value or a range has no place here; a link
+  // takes no press, so it is no mark. A press lands where the node is drawn on top: a node a later one covers
+  // at its centre would hand that press to the other, so it is not answered.
+  usePlotLocator(props.locate, svgRef, () => ({
+    plot: { left: PAD.l, right: width - PAD.r, top: PAD.t, bottom: height - PAD.b },
+    mark: (name): MarkAnswer => {
+      if (name.by !== 'row') return { missing: 'not-answered' };
+      const at = nodes.findIndex((n) => n.id === name.id);
+      if (at < 0) return { missing: 'no-mark' };
+      const cx = frame.x(nodes[at]!.x);
+      const cy = frame.y(nodes[at]!.y);
+      const covered = nodes.slice(at + 1).some((n) => Math.hypot(frame.x(n.x) - cx, frame.y(n.y) - cy) <= radius);
+      return covered ? { missing: 'not-answered' } : drawnBox(circleBox(cx, cy, radius));
+    },
+  }));
+
   const act = (id: string, mod: { readonly altKey: boolean; readonly shiftKey: boolean; readonly metaKey: boolean; readonly ctrlKey: boolean }): void => {
     if (mod.altKey && walk !== undefined) {
       if (pathFrom !== null && pathFrom.label !== id) walk.emit(walkEmission(walk.field, pathFrom.seed, { derivation: 'path', to: id }));
@@ -540,6 +566,7 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
 
   return (
     <svg
+      ref={svgRef}
       className={`vzf-chart vzf-network${props.className ? ' ' + props.className : ''}`}
       viewBox={`0 0 ${width} ${height}`}
       role="group"

@@ -44,6 +44,7 @@
  * (`defaultCompat`), y to category/numeric columns (its own compat — a
  * boolean/unknown column has no honest row vocabulary).
  */
+import { useRef } from 'react';
 import type { CellSide } from 'vizfootprint/data';
 import type { TitledColumn } from 'vizfootprint/def';
 import type { ChartEmission } from 'vizfootprint/selection';
@@ -68,6 +69,8 @@ import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
+import { dateValue, drawnBox, rectBox, usePlotLocator, type MarkAnswer } from './locate/index.js';
+import type { LocatePort, LocateValue } from '../contract/locate.js';
 
 /** One HOST-computed cell: x bucket edges (numeric or ISO-date), the category row, its count. */
 export interface HeatmapCellDatum {
@@ -141,6 +144,12 @@ export interface VizHeatmapProps {
   readonly domain?: ChartDomain;
   /** Draw this chart's own baseline, edge ticks, row headers and axis labels. Default `true`; `false` while the FRAME draws one merged guide. */
   readonly axes?: boolean;
+  /**
+   * The host's locate port (`../contract/locate.ts`): asked where an x value or range, a row, a box or a CELL is
+   * on screen, the chart answers from its own scales. A cell is named by its bucket on x (`[x0, x1]`, as the
+   * chart was given it) and its row on y; its box is the rect drawn for it.
+   */
+  readonly locate?: LocatePort;
 }
 
 const PAD = { r: 16, t: 16, b: 64 };
@@ -201,6 +210,7 @@ function yCompat(channel: string, column: ColumnView): Compatibility {
 export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
   const view = useViewRoom();
+  const svgRef = useRef<SVGSVGElement | null>(null);
   const {
     viewId = 'heatmap',
     data,
@@ -284,6 +294,11 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   const plotH = plotBottom - top;
   const rowH = rows.length > 0 ? plotH / rows.length : plotH;
   const rowY = (label: string): number => top + rows.indexOf(label) * rowH;
+  /** The rect a cell is drawn as: 1 px inside its column and its row, at least 1 px each way. The one owner, read by the drawing and the locate port alike. */
+  const cellRect = (c: ColumnGeom, yLabel: string): { readonly x: number; readonly y: number; readonly width: number; readonly height: number } => {
+    const px0 = x(c.p0);
+    return { x: px0 + 1, y: rowY(yLabel) + 1, width: Math.max(1, x(c.p1) - px0 - 2), height: Math.max(1, rowH - 2) };
+  };
 
   const counts = new Map(data.map((c) => [`${c.x0}|${c.y}`, c.count]));
   const max = Math.max(0, ...data.map((c) => c.count));
@@ -339,6 +354,39 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
 
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);
 
+  // WHERE IS IT ON SCREEN (`./locate`): the bucket axis and the band of rows, read only when the host asks. A
+  // cell is the rect drawn for one column and one row, the two bands of D3's and Vega's heatmap; it is found by
+  // the bucket a press on it selects, so a range that spans several columns, or part of one, names no cell.
+  const isDate = cols.length > 0 && typeof cols[0]!.x0 === 'string';
+  const readX = (value: LocateValue): number | null => (isDate ? dateValue(value) : typeof value === 'number' ? value : null);
+  const cellAt = (xSide: LocateValue | readonly [LocateValue, LocateValue], ySide: LocateValue | readonly [LocateValue, LocateValue]): MarkAnswer => {
+    // a heatmap cell is one bucket by one row: one value on x, or a range of rows, is no cell of it
+    if (!Array.isArray(xSide) || Array.isArray(ySide)) return { missing: 'no-mark' };
+    const ends = xSide as readonly [LocateValue, LocateValue];
+    const a = readX(ends[0]);
+    const b = readX(ends[1]);
+    if (a === null || b === null || !Number.isFinite(a) || !Number.isFinite(b) || typeof ySide !== 'string') return { missing: 'not-placeable' };
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const col = cols.find((c) => c.p0 === lo && c.p1 === hi);
+    if (col === undefined) {
+      // a bucket the chart was given but could not place on its axis is held, not drawn
+      if (data.some((c) => edgePos(c.x0) === lo && edgePos(c.x1) === hi)) return { missing: 'not-drawn' };
+      const [low, high] = [Math.min(d0, d1), Math.max(d0, d1)];
+      return lo < low || hi > high ? { missing: 'outside-domain' } : { missing: 'no-mark' };
+    }
+    if (!seenRows.has(ySide)) return { missing: 'no-mark' };
+    const r = cellRect(col, ySide);
+    return drawnBox(rectBox(r.x, r.y, r.width, r.height));
+  };
+  usePlotLocator(props.locate, svgRef, () => ({
+    plot: { left: padL, right: width - PAD.r, top, bottom: plotBottom },
+    // with no column and no domain a frame declared, the chart draws no bucket and no edge: no scale on x
+    ...(cols.length > 0 || props.domain?.x !== undefined ? { x: { type: 'number' as const, scale: x, ...(xKind === undefined ? {} : { kind: xKind }), read: readX, field: xField } } : {}),
+    ...(rows.length > 0 ? { y: { type: 'band' as const, categories: rows, from: top, to: plotBottom, field: yField } } : {}),
+    mark: (name) => (name.by === 'cell' ? cellAt(name.x, name.y) : { missing: 'not-answered' }),
+  }));
+
   // x edge ticks, thinned by available pixels (`./edgeTicks.ts`, shared with the histogram)
   const edges = edgeTicks(cols, x, width - padL - PAD.r);
 
@@ -365,6 +413,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   return (
     <>
       <svg
+        ref={svgRef}
         className={`vzf-chart vzf-heatmap${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
@@ -377,17 +426,16 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
             const hasData = count > 0 && max > 0;
             const drawn = isDrawnInForce(c, yLabel);
             const clears = isSelected(c, yLabel);
-            const px0 = x(c.p0);
-            const px1 = x(c.p1);
+            const rect = cellRect(c, yLabel);
             const range = `${edgeLabel(c.x0)}–${edgeLabel(c.x1)}`;
             return (
               <rect
                 key={`${c.x0}|${yLabel}`}
                 className={`vzf-heatcell${hasData ? '' : ' vzf-heatcell-empty'}${drawn ? ' vzf-selected' : ''}`}
-                x={px0 + 1}
-                y={rowY(yLabel) + 1}
-                width={Math.max(1, px1 - px0 - 2)}
-                height={Math.max(1, rowH - 2)}
+                x={rect.x}
+                y={rect.y}
+                width={rect.width}
+                height={rect.height}
                 rx={2}
                 fill={hasData ? `var(--vzf-seq-${rampStep(count, max)})` : EMPTY_FILL}
                 role="button"

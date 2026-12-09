@@ -314,7 +314,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
       x: { type: 'band', categories: bands.map((b) => b.category), from: PAD.l, to: width - PAD.r, field },
       y: { type: 'number', scale: linearScale(0, max, axisY, top) },
       mark: (name) => {
-        if (name.by === 'bin') return { missing: 'not-answered' };
+        if (name.by === 'bin' || name.by === 'cell') return { missing: 'not-answered' };
         if (name.by === 'row') return rowBox(name.id);
         const i = bands.findIndex((b) => b.category === name.category);
         return i < 0 ? { missing: 'no-mark' } : bandBox(i);

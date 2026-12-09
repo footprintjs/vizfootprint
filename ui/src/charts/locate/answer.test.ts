@@ -16,6 +16,7 @@ const log: PlotGeometry = { plot, x: { type: 'number', scale: logScale(1, 1000, 
 // x: three slots of 100/3 px from 10 to 110
 const band: PlotGeometry = { plot, yAxis: 'right', x: { type: 'band', categories: ['a', 'b', 'c'], from: 10, to: 110 }, y: { type: 'number', scale: linearScale(0, 50, 220, 20) } };
 const named: PlotGeometry = { plot, x: { type: 'number', scale: linearScale(0, 100, 10, 110), field: 'price' } };
+const twoNamed: PlotGeometry = { plot, x: { type: 'number', scale: linearScale(0, 100, 10, 110), field: 'price' }, y: { type: 'number', scale: linearScale(0, 50, 220, 20), field: 'weight' } };
 const dated: PlotGeometry = { plot, x: { type: 'number', scale: linearScale(0, 1000, 10, 110), read: (v) => (typeof v === 'number' ? v : v === 'late' ? 500 : null) } };
 
 const value = (channel: 'x' | 'y', v: number | string): LocateQuestion => ({ kind: 'value', channel, value: v });
@@ -62,6 +63,11 @@ const CASES: readonly [string, PlotGeometry, LocateQuestion, SvgPlace][] = [
   ['a range of another field', named, { kind: 'range', channel: 'x', from: 20, to: 60, field: 'weight' }, none('other-field')],
   ['a band of another field', { ...band, x: { type: 'band', categories: ['a'], from: 10, to: 110, field: 'region' } }, { kind: 'value', channel: 'x', value: 'a', field: 'shop' }, none('other-field')],
   ['a question without a field is answered whatever the channel shows', named, { kind: 'value', channel: 'x', value: 25 }, at(35, 220)],
+  // a box names a field per channel
+  ['a box of the fields its channels show', twoNamed, { kind: 'box', x: [0, 50], y: [25, 50], xField: 'price', yField: 'weight' }, box(10, 20, 60, 120)],
+  ['a box naming only its x field', twoNamed, { kind: 'box', x: [0, 50], y: [25, 50], xField: 'price' }, box(10, 20, 60, 120)],
+  ['a box of another x field', twoNamed, { kind: 'box', x: [0, 50], y: [25, 50], xField: 'age', yField: 'weight' }, none('other-field')],
+  ['a box of another y field', twoNamed, { kind: 'box', x: [0, 50], y: [25, 50], xField: 'price', yField: 'age' }, none('other-field')],
 ];
 
 describe('answerIn', () => {
@@ -93,6 +99,28 @@ describe('answerIn', () => {
     // a chart that answers no such mark says that first; a number channel is not a band
     expect(answerIn(bars('region'), { kind: 'mark', mark: { by: 'bin', x0: 0 } })).toEqual(none('not-answered'));
     expect(answerIn({ ...linear, x: { type: 'number', scale: linearScale(0, 1, 0, 1), field: 'region' }, mark: () => rectBox(0, 0, 1, 1) }, category('region'))).toEqual(none('other-field'));
+  });
+
+  it('a category named with its field is found on a chart whose marks name that field off any band (a map)', () => {
+    const map = (categoryField?: string): PlotGeometry => ({ plot, ...(categoryField === undefined ? {} : { categoryField }), mark: () => rectBox(1, 2, 3, 4) });
+    expect(answerIn(map('state'), { kind: 'mark', mark: { by: 'category', category: 'a', field: 'state' } })).toEqual(box(1, 2, 4, 6));
+    expect(answerIn(map('state'), { kind: 'mark', mark: { by: 'category', category: 'a', field: 'county' } })).toEqual(none('other-field'));
+    expect(answerIn(map(), { kind: 'mark', mark: { by: 'category', category: 'a', field: 'state' } })).toEqual(none('other-field'));
+  });
+
+  it.each([
+    ['no field named', {}, true],
+    ['both fields its channels show', { xField: 'price', yField: 'region' }, true],
+    ['only the x field', { xField: 'price' }, true],
+    ['only the y field', { yField: 'region' }, true],
+    ['another x field', { xField: 'age', yField: 'region' }, false],
+    ['another y field', { xField: 'price', yField: 'shop' }, false],
+    ['the two fields swapped', { xField: 'region', yField: 'price' }, false],
+  ] as const)('a cell naming %s: found only where each channel shows its field', (_, fields, found) => {
+    const heat: PlotGeometry = { plot, x: { type: 'number', scale: linearScale(0, 100, 10, 110), field: 'price' }, y: { type: 'band', categories: ['a'], from: 20, to: 220, field: 'region' }, mark: (name) => (name.by === 'cell' ? rectBox(1, 2, 3, 4) : { missing: 'not-answered' }) };
+    expect(answerIn(heat, { kind: 'mark', mark: { by: 'cell', x: [0, 10], y: 'a', ...fields } })).toEqual(found ? box(1, 2, 4, 6) : none('other-field'));
+    // a chart that answers no cell says so before any field is read
+    expect(answerIn({ ...heat, mark: () => ({ missing: 'not-answered' }) }, { kind: 'mark', mark: { by: 'cell', x: [0, 10], y: 'a', xField: 'age' } })).toEqual(none('not-answered'));
   });
 });
 
