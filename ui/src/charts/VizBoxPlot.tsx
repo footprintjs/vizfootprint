@@ -46,7 +46,7 @@ import type { TitledColumn } from 'vizfootprint/def';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
@@ -65,6 +65,8 @@ import { EncodingPicker } from './EncodingPicker.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
+import { dateValue, drawnBox, rectBox, rectHolds, topmostAt, usePlotLocator } from './locate/index.js';
+import type { LocatePort } from '../contract/locate.js';
 
 /** One HOST-computed box-plot summary for a category (`src/data`'s `boxSummary` is the canonical source). */
 export interface BoxPlotDatum {
@@ -156,6 +158,8 @@ export interface VizBoxPlotProps {
   readonly domain?: ChartDomain;
   /** Draw this chart's own axes (lines, y ticks, category labels and the interactive axis labels). Default `true`; `false` while the FRAME draws one merged guide. */
   readonly axes?: boolean;
+  /** The host's locate port (`../contract/locate.ts`): asked where a category, a value, a range or a box (by its category) is on screen, the chart answers from its own scales. */
+  readonly locate?: LocatePort;
 }
 
 /**
@@ -253,6 +257,7 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
   const view = useViewRoom();
   const frameFormat = useFrameYFormat();
+  const svgRef = useRef<SVGSVGElement | null>(null);
   const {
     viewId = 'boxplot',
     data,
@@ -325,6 +330,11 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   const boxW = Math.max(0, Math.max(6, Math.min(band * 0.5, 64))); // a pushed-narrow cell never draws a negative width
   const capW = boxW * 0.6;
   const cx = (i: number): number => bandCentre(PAD.l, band, i);
+  /** The box a category is drawn as, from its first quartile to its third: the one owner, read by the drawing and the locate port alike. */
+  const boxRect = (g: BoxGeom, i: number): { readonly x: number; readonly y: number; readonly width: number; readonly height: number } => {
+    const boxTop = y(g.q3p);
+    return { x: cx(i) - boxW / 2, y: boxTop, width: boxW, height: Math.max(1, y(g.q1p) - boxTop) };
+  };
 
   // explicit `selected` wins; otherwise the outline derives from the fold's own point clause
   const selected = selectedValue(props.selected, selection);
@@ -362,6 +372,32 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   const yTicks = (): readonly RoundTick[] => yTicksOn(y);
 
   const target = drawYTarget(props.domain?.yTarget, y.domain, y, PAD.l, width - PAD.r, 4, undefined, frameFormat);
+  // WHERE IS IT ON SCREEN (`./locate`): the band of categories and the value axis, read only when the host asks.
+  // A category's mark is its box (first to third quartile), the rect drawn for it, as visx's and Vega-Lite's box
+  // plot draw it; a press in it lands on that category's column. With no box and no frame domain, no scale is drawn.
+  usePlotLocator(props.locate, svgRef, () => ({
+    plot: { left: PAD.l, right: width - PAD.r, top, bottom: height - PAD.b },
+    ...(geoms.length > 0 ? { x: { type: 'band' as const, categories: geoms.map((g) => g.category), from: PAD.l, to: width - PAD.r, field: xField } } : {}),
+    ...(geoms.length > 0 || props.domain?.y !== undefined ? { y: { type: 'number' as const, scale: y, ...(isDate ? { read: dateValue } : {}), field: yField } } : {}),
+    mark: (name) => {
+      if (name.by !== 'category') return { missing: 'not-answered' };
+      const i = geoms.findIndex((g) => g.category === name.category);
+      // a category the chart was given whose statistics it could not place is held, not drawn
+      if (i < 0) return data.some((d) => d.category === name.category) ? { missing: 'not-drawn' } : { missing: 'no-mark' };
+      const r = boxRect(geoms[i]!, i);
+      return drawnBox(rectBox(r.x, r.y, r.width, r.height));
+    },
+    // in a slot narrower than a box (6 px at the least) the next box is drawn over this one's column: a press
+    // lands on the last of each category's box and its hit column that holds the point, in the order drawn
+    onTop: (name, at) => {
+      const asked = geoms.findIndex((g) => g.category === (name as { readonly category: string }).category);
+      const drawn = geoms.flatMap((g, i) => {
+        const r = boxRect(g, i);
+        return [{ i, box: rectBox(r.x, r.y, r.width, r.height) }, { i, box: rectBox(PAD.l + band * i, top, band, height - top - PAD.b) }];
+      });
+      return drawn[topmostAt(drawn, at, (d, p) => rectHolds(d.box, p))]?.i === asked;
+    },
+  }));
   // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
   // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
   const cramped = plotRoomRefusal('box plot', { width, height }, {
@@ -375,6 +411,7 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   return (
     <>
       <svg
+        ref={svgRef}
         className={`vzf-chart vzf-boxplot${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
@@ -388,7 +425,8 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
         {/* boxes */}
         {geoms.map((g, i) => {
           const sel = selected === g.category;
-          const boxTop = y(g.q3p);
+          const box = boxRect(g, i);
+          const boxTop = box.y;
           const boxBottom = y(g.q1p);
           const range = `${edgeLabel(g.q1)} – ${edgeLabel(g.q3)}`;
           return (
@@ -401,10 +439,10 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
               {/* the box itself: q1..q3 */}
               <rect
                 className={`vzf-box${sel ? ' vzf-selected' : ''}`}
-                x={cx(i) - boxW / 2}
-                y={boxTop}
-                width={boxW}
-                height={Math.max(1, boxBottom - boxTop)}
+                x={box.x}
+                y={box.y}
+                width={box.width}
+                height={box.height}
                 aria-hidden="true"
               />
               <line

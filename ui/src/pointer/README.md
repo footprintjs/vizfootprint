@@ -132,15 +132,20 @@ listener meanwhile).
 
 `placementOf(act, views)` is pure (no DOM): it turns an act of the session's
 own vocabulary into a placement, given the host's lookup from a view id to the
-view on screen (`{ locate, element, shows, bands?, rowField? }`; `shows` names
-the field on each channel now, `bands` the channels drawn as a band of
-categories). With it a host shows any recorded step, whoever
+view on screen (`{ locate, element, shows, bands?, rowField?, categoryField? }`;
+`shows` names the field on each channel now, `bands` the channels drawn as a
+band of categories, `rowField` the field its rows or nodes are named by, and
+`categoryField` the field its marks are named by when no channel shows it, a
+map's `regionField`). With it a host shows any recorded step, whoever
 made it.
 
 | act | placement |
 |---|---|
 | `filter` with a closed range | a `drag` along the channel that shows its field now, asked with that `field`; an end that leaves its value out (`{ exclusive: v }`) is dragged to its value, and the act lands as recorded |
-| `select` of one value on the view's row field | a `press` on the row (`{ by: 'row' }`) |
+| `select` of one value on the view's row field | a `press` on the row (`{ by: 'row' }`): a table row, a network node |
+| `select` of one value on the view's category field | a `press` on the mark the chart draws it under (`{ by: 'category' }`, with its `field`): a map region |
+| `select` of a cell (`fields` + `values`) with a value on either side | a `press` on the cell (`{ by: 'cell' }`), each side on the channel that shows its field now and asked with it (`xField`, `yField`); a range side is its two ends, an end that leaves its value out stands at its value, and a value on a band is asked as the band names it. A heatmap's own cell (a bucket by a row) is one; the chart answers `no-mark` when no one drawn cell holds it |
+| `select` of a cell with a closed range on both sides | a `drag` across the box (`{ kind: 'box' }`, with `xField` and `yField`), corner to corner: a scatter's box brush |
 | `select` of one value of any kind on a channel drawn as a band (`bands`, a bar's `x`) | a `press` on the category the band draws it under, by the band's own rule (`slotName`, the cell as text: `true` under `"true"`, `false` under `"false"`, the number `2` and the text `"2"` both under `"2"`), with its `field`. A `value: null` is the act's word for a clear, so it is the chip's press below; a match of `[null]` is the null cell, drawn under `"null"` |
 | `select` of one text value on a shown field | a `press` on the category's mark, with its `field` |
 | `select` of one number on a shown field | a `press` at the value on that channel, with its `field` |
@@ -151,8 +156,8 @@ made it.
 No placement, with a reason and a sentence: `unknown-view` (not on screen),
 `field-not-shown` (the view shows the field on no channel now), `open-range`
 (no second edge to drag to), `many-values` (several values, or all but some),
-`not-a-value` (not a number or a text, on a channel that is not a band), `no-place-known` (a cell selection, a
-walk, and every verb not made at a place on screen).
+`not-a-value` (not a number or a text, on a channel that is not a band), `no-place-known` (a cell on one field
+twice, a walk, and every verb not made at a place on screen). A cell with a side open at one end is `open-range`.
 
 **A recorded place is true only on the view it was made on.** Every placement
 that names a channel or a category carries the act's field, and the chart

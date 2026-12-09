@@ -30,11 +30,14 @@
  * point split in src/data/types.ts), releasing the filter. Regions are
  * keyboard-focusable; Enter/Space selects; aria labels carry name + value.
  */
+import { useRef } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { RenderSelection } from '../contract/types.js';
 import { clickEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { inSet, markClass, selectedSet } from '../primitives/useSelection.js';
 import { EMPTY_FILL, rampStep, SEQ_RAMP_STEPS } from '../primitives/scales.js';
+import { boundsOf, drawnBox, ringsHold, topmostAt, usePlotLocator, type MarkAnswer } from './locate/index.js';
+import type { LocatePort } from '../contract/locate.js';
 
 /** A lon/lat ring: `[ [lon, lat], … ]`. */
 export type GeoRing = readonly (readonly [number, number])[];
@@ -90,6 +93,12 @@ export interface VizMapProps {
   readonly width?: number;
   readonly height?: number;
   readonly className?: string;
+  /**
+   * The host's locate port (`../contract/locate.ts`): asked where a region is (by its name, as a category of
+   * `regionField`), the chart answers the box round the path drawn for it, where a press in its middle lands on
+   * that region. A map draws no axis, so a value has no place here.
+   */
+  readonly locate?: LocatePort;
 }
 
 const PAD = { l: 12, r: 12, t: 12, b: 40 };
@@ -144,19 +153,21 @@ function fitProjection(geo: GeoFeatureCollection, plot: { x: number; y: number; 
   return ([lon, lat]) => [offX + (lon - minLon) * kx * scale, offY + (maxLat - lat) * scale];
 }
 
+/** A feature's rings as drawn: every position projected and rounded to the hundredth the path is written with. The one owner, read by the path and the locate port alike. */
+function drawnRings(f: GeoFeature, project: Projector): (readonly (readonly [number, number])[])[] {
+  const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+  return polys.flatMap((rings) => rings.map((ring) => ring.map((c) => project(c).map((n) => Math.round(n * 100) / 100) as unknown as readonly [number, number])));
+}
+
 /** One SVG path string per feature (rings joined; holes render via evenodd). */
 function featurePath(f: GeoFeature, project: Projector): string {
-  const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
   const parts: string[] = [];
-  for (const rings of polys) {
-    for (const ring of rings) {
-      const pts = ring.map((c) => project(c).map((n) => Math.round(n * 100) / 100).join(','));
-      /* v8 ignore next -- a zero-point ring is representable but not constructible from real
-         GeoJSON (a ring is a closed line of ≥4 positions); guarded so a malformed feature
-         degrades to an empty subpath instead of "M Z" garbage */
-      if (pts.length === 0) continue;
-      parts.push(`M${pts.join(' L')} Z`);
-    }
+  for (const ring of drawnRings(f, project)) {
+    /* v8 ignore next -- a zero-point ring is representable but not constructible from real
+       GeoJSON (a ring is a closed line of ≥4 positions); guarded so a malformed feature
+       degrades to an empty subpath instead of "M Z" garbage */
+    if (ring.length === 0) continue;
+    parts.push(`M${ring.map((p) => p.join(',')).join(' L')} Z`);
   }
   return parts.join(' ');
 }
@@ -181,6 +192,30 @@ export function VizMap(props: VizMapProps): JSX.Element {
   const values = new Map(data.map((d) => [d.region, d.value]));
   const max = Math.max(0, ...data.map((d) => d.value));
   const project = fitProjection(geo, { x: PAD.l, y: PAD.t, w: width - PAD.l - PAD.r, h: height - PAD.t - PAD.b }, props.coordinates === 'planar');
+  const nameOf = (f: GeoFeature, i: number): string => String(f.properties?.[nameProperty] ?? `region ${i + 1}`);
+
+  // WHERE IS IT ON SCREEN (`./locate`): a region by its name, read only when the host asks. Its box is the box
+  // round its drawn path (D3's `path.bounds`), answered only where a press in that box's middle lands on the
+  // region itself (`onTop`): on a crescent, an archipelago or a region with a lake at its middle the press would
+  // land on the sea or on a neighbour, so that region is not answered. A map draws no axis: a value has no place here.
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const regionBox = (name: string): MarkAnswer => {
+    const named = geo.features.flatMap((f, i) => (nameOf(f, i) === name ? [drawnRings(f, project)] : []));
+    if (named.length === 0) return { missing: 'no-mark' };
+    // bounded by a loop, never a spread: a region may hold any number of points
+    const box = boundsOf(named.flat(2));
+    return box === undefined ? { missing: 'not-drawn' } : drawnBox(box);
+  };
+  usePlotLocator(props.locate, svgRef, () => ({
+    plot: { left: PAD.l, right: width - PAD.r, top: PAD.t, bottom: height - PAD.b },
+    categoryField: regionField,
+    mark: (mark) => (mark.by === 'category' ? regionBox(mark.category) : { missing: 'not-answered' }),
+    // the region drawn on top at the point (the last path whose fill holds it) is the one a press there acts on
+    onTop: (mark, at) => {
+      const on = topmostAt(geo.features, at, (f, p) => ringsHold(drawnRings(f, project), p));
+      return on >= 0 && nameOf(geo.features[on]!, on) === (mark as { readonly category: string }).category;
+    },
+  }));
 
   const emit = (region: string, additive: boolean): void => {
     // plain click: the selected region again CLEARS the point (rawValue undefined —
@@ -195,13 +230,14 @@ export function VizMap(props: VizMapProps): JSX.Element {
 
   return (
     <svg
+      ref={svgRef}
       className={`vzf-chart vzf-map${props.className ? ' ' + props.className : ''}`}
       viewBox={`0 0 ${width} ${height}`}
       role="group"
       aria-label={props.ariaLabel ?? `${valueLabel} by ${regionField}`}
     >
       {geo.features.map((f, i) => {
-        const name = String(f.properties?.[nameProperty] ?? `region ${i + 1}`);
+        const name = nameOf(f, i);
         const value = values.get(name);
         const hasData = value !== undefined && value > 0 && max > 0;
         const isSel = inSet(name, set);

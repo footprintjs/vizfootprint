@@ -6,12 +6,14 @@
  * The view `scatter` shows `price` on x and `weight` on y; `bars` shows
  * `region` on its band (x), and `residues` the number field `resnum` on its
  * band (x, declared a band), and `stock` the boolean field `inStock` on its
- * band; `table` names its rows by `id`. `gone` is not on
- * screen.
+ * band; `table` names its rows by `id`. `heat` shows the bucketed `price`
+ * on x and the band of `category` on y, `grid` a band on each channel (`shop`
+ * on x, `region` on y); `map` names its regions by `state` on no channel, and
+ * `net` its nodes by `name`. `gone` is not on screen.
  */
 import { describe, expect, it } from 'vitest';
 import type { DispatchAction } from 'vizfootprint/session';
-import { locatePort, type LocateQuestion } from '../contract/locate.js';
+import { locatePort, type LocateQuestion, type LocateValue } from '../contract/locate.js';
 import { cssString, NO_PLACEMENT_REASONS, placementOf, type NoPlacementReason, type PlacementAnswer, type RecordedAct, type ViewOnScreen } from './index.js';
 
 const cause = { requestedBy: { actor: 'user' }, computedBy: { actor: 'user' } } as unknown as DispatchAction['cause'];
@@ -23,6 +25,10 @@ const VIEWS: Readonly<Record<string, ViewOnScreen>> = {
   residues: { locate: locatePort(), element: '#residues', shows: { x: 'resnum' }, bands: ['x'] },
   stock: { locate: locatePort(), element: '#stock', shows: { x: 'inStock' }, bands: ['x'] },
   table: { locate: locatePort(), element: '#table', shows: {}, rowField: 'id' },
+  heat: { locate: locatePort(), element: '#heat', shows: { x: 'price', y: 'category' }, bands: ['y'] },
+  grid: { locate: locatePort(), element: '#grid', shows: { x: 'shop', y: 'region' }, bands: ['x', 'y'] },
+  map: { locate: locatePort(), element: '#map', shows: {}, categoryField: 'state' },
+  net: { locate: locatePort(), element: '#net', shows: {}, rowField: 'name' },
 };
 const views = (id: string): ViewOnScreen | undefined => VIEWS[id];
 
@@ -32,6 +38,7 @@ const onChart = (view: string, question: LocateQuestion, gesture: 'press' | 'dra
 });
 const press = (selector: string): PlacementAnswer => ({ placed: true, placement: { target: { on: 'element', selector }, gesture: 'press' } });
 const chip = (view: string): PlacementAnswer => press(`[data-vzf="selection-chips"] [data-view="${view}"] [data-vzf="selection-clear"]`);
+const cell = (x: LocateValue | readonly [LocateValue, LocateValue], y: LocateValue | readonly [LocateValue, LocateValue], xField: string, yField: string): LocateQuestion => ({ kind: 'mark', mark: { by: 'cell', x, y, xField, yField } });
 const none = (reason: NoPlacementReason, because: string): PlacementAnswer => ({ placed: false, reason, words: `No placement: ${because}.` });
 
 const CASES: readonly (readonly [string, RecordedAct, PlacementAnswer])[] = [
@@ -72,6 +79,29 @@ const CASES: readonly (readonly [string, RecordedAct, PlacementAnswer])[] = [
   ['a pick of a row id that is an object', act({ verb: 'select', viewId: 'table', field: 'id', value: { id: 1 } }), none('not-a-value', 'the value picked on "id" is not a number or a text, so no chart places it')],
   ['a pick on a field the view does not show', act({ verb: 'select', viewId: 'bars', field: 'shop', value: 'A' }), none('field-not-shown', 'view "bars" shows "shop" on no channel now, so the act has no true place there')],
   ['a pick on a view not on screen', act({ verb: 'select', viewId: 'gone', field: 'id', value: 1 }), none('unknown-view', 'no view "gone" is on screen')],
+  // a region and a node: pressed, by the field the chart names its marks by
+  ['a pick of a region, by the field the map names them by', act({ verb: 'select', viewId: 'map', field: 'state', value: 'Ohio' }), onChart('map', { kind: 'mark', mark: { by: 'category', category: 'Ohio', field: 'state' } }, 'press')],
+  ['a region named by a number: the name the map draws it under', act({ verb: 'select', viewId: 'map', field: 'state', values: [39] }), onChart('map', { kind: 'mark', mark: { by: 'category', category: '39', field: 'state' } }, 'press')],
+  ['a pick of a node, by its key', act({ verb: 'select', viewId: 'net', field: 'name', value: 'n1' }), onChart('net', { kind: 'mark', mark: { by: 'row', id: 'n1' } }, 'press')],
+  // a cell: a value on either side is the drawn cell a press acts on; two closed ranges are the box a drag draws
+  ['a heatmap cell as the chart records it: its bucket, the top edge left out, by its row', act({ verb: 'select', viewId: 'heat', fields: ['price', 'category'], values: [[0, { exclusive: 50 }], 'Formal'] }), onChart('heat', cell([0, 50], 'Formal', 'price', 'category'), 'press')],
+  ['the last bucket keeps its top edge', act({ verb: 'select', viewId: 'heat', fields: ['price', 'category'], values: [[50, 100], 'Formal'] }), onChart('heat', cell([50, 100], 'Formal', 'price', 'category'), 'press')],
+  ['a cell recorded with its fields the other way round: each side on the channel that shows it', act({ verb: 'select', viewId: 'heat', fields: ['category', 'price'], values: ['Casual', [0, { exclusive: 50 }]] }), onChart('heat', cell([0, 50], 'Casual', 'price', 'category'), 'press')],
+  ['a bucket of dates', act({ verb: 'select', viewId: 'heat', fields: ['price', 'category'], values: [['2024-01-01', { exclusive: '2024-02-01' }], 'A'] }), onChart('heat', cell(['2024-01-01', '2024-02-01'], 'A', 'price', 'category'), 'press')],
+  ['a number on the band of rows: the row the band draws it under', act({ verb: 'select', viewId: 'heat', fields: ['price', 'category'], values: [[0, 10], 63] }), onChart('heat', cell([0, 10], '63', 'price', 'category'), 'press')],
+  ['true on the band of rows', act({ verb: 'select', viewId: 'heat', fields: ['price', 'category'], values: [[0, 10], true] }), onChart('heat', cell([0, 10], 'true', 'price', 'category'), 'press')],
+  ['two categories, one on each band', act({ verb: 'select', viewId: 'grid', fields: ['shop', 'region'], values: ['A', 'East'] }), onChart('grid', cell('A', 'East', 'shop', 'region'), 'press')],
+  ['two numbers, one on each channel', act({ verb: 'select', viewId: 'scatter', fields: ['price', 'weight'], values: [3, 9] }), onChart('scatter', cell(3, 9, 'price', 'weight'), 'press')],
+  ['two closed ranges: dragged across the box, each with its field', act({ verb: 'select', viewId: 'scatter', fields: ['price', 'weight'], values: [[1, 2], [3, 4]] }), onChart('scatter', { kind: 'box', x: [1, 2], y: [3, 4], xField: 'price', yField: 'weight' }, 'drag')],
+  ['two closed ranges recorded y first, ends left out', act({ verb: 'select', viewId: 'scatter', fields: ['weight', 'price'], values: [[{ exclusive: 3 }, 4], [1, { exclusive: 2 }]] }), onChart('scatter', { kind: 'box', x: [1, 2], y: [3, 4], xField: 'price', yField: 'weight' }, 'drag')],
+  ['a cell whose range is open at one end', act({ verb: 'select', viewId: 'scatter', fields: ['price', 'weight'], values: [[1, null], [3, 4]] }), none('open-range', 'the range on "price" is open at one end, so it has no second edge to drag to')],
+  ['a heatmap cell open below', act({ verb: 'select', viewId: 'heat', fields: ['price', 'category'], values: [[null, { exclusive: 50 }], 'Formal'] }), none('open-range', 'the range on "price" is open at one end, so it has no second edge to drag to')],
+  ['a cell on a field the view does not show', act({ verb: 'select', viewId: 'heat', fields: ['age', 'category'], values: [[0, 1], 'Formal'] }), none('field-not-shown', 'view "heat" shows "age" on no channel now, so the act has no true place there')],
+  ['a cell whose second field is not shown', act({ verb: 'select', viewId: 'heat', fields: ['price', 'shop'], values: [[0, 1], 'A'] }), none('field-not-shown', 'view "heat" shows "shop" on no channel now, so the act has no true place there')],
+  ['a cell on a view not on screen', act({ verb: 'select', viewId: 'gone', fields: ['a', 'b'], values: [1, 'x'] }), none('unknown-view', 'no view "gone" is on screen')],
+  ['a cell side that is not a number or a text', act({ verb: 'select', viewId: 'scatter', fields: ['price', 'weight'], values: [[1, 2], true] }), none('not-a-value', 'the value picked on "weight" is not a number or a text, so no chart places it')],
+  ['a null cell side on a number channel', act({ verb: 'select', viewId: 'scatter', fields: ['price', 'weight'], values: [null, 3] }), none('not-a-value', 'the value picked on "price" is not a number or a text, so no chart places it')],
+  ['a cell on one field twice', act({ verb: 'select', viewId: 'scatter', fields: ['price', 'price'], values: [[1, 2], 3] }), none('no-place-known', 'the library knows no place on screen where a cell on "price" twice is made')],
   // a clear: the remove button on the view's chip, whatever form the selection took
   ['a point cleared', act({ verb: 'select', viewId: 'bars', field: 'region', value: null }), chip('bars')],
   ['a match cleared', act({ verb: 'select', viewId: 'bars', field: 'region', values: null }), chip('bars')],
@@ -82,7 +112,6 @@ const CASES: readonly (readonly [string, RecordedAct, PlacementAnswer])[] = [
   ['a step forward', { step: 'forward' }, press('[data-step="forward"]')],
   ['a bookmark', act({ verb: 'bookmark', label: 'here' }), press('[data-vzf="bookmark-open"]')],
   // the acts the library knows no place for
-  ['a cell selection', act({ verb: 'select', viewId: 'heat', fields: ['a', 'b'], values: [1, 'x'] }), none('no-place-known', 'the library knows no place on screen where a cell selection is made')],
   ['a walk from a node', act({ verb: 'select', viewId: 'net', field: 'source', seed: 'n1' }), none('no-place-known', 'the library knows no place on screen where a walk from a node is made')],
   // the article by the written rule: "an" before a vowel letter
   ...([['annotate', 'an'], ['link', 'a'], ['describe', 'a'], ['navigate', 'a'], ['analyze', 'an'], ['fork', 'a'], ['reencode', 'a'], ['Edit', 'an']] as const).map(([verb, article]) => [`${article} ${verb} act`, act({ verb, viewId: 'scatter' }), none('no-place-known', `the library knows no place on screen where ${article} ${verb} act is made`)] as const),
@@ -104,6 +133,10 @@ describe('placementOf', () => {
       const { question } = answer.placement.target;
       if (question.kind === 'value' || question.kind === 'range') expect(question.field, name).toBeDefined();
       if (question.kind === 'mark' && question.mark.by === 'category') expect(question.mark.field, name).toBeDefined();
+      if (question.kind === 'box' || (question.kind === 'mark' && question.mark.by === 'cell')) {
+        const named = question.kind === 'box' ? question : (question.mark as Extract<typeof question.mark, { readonly by: 'cell' }>);
+        expect([named.xField, named.yField], name).toEqual([expect.any(String), expect.any(String)]);
+      }
     }
   });
 
