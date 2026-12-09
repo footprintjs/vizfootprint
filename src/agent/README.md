@@ -962,7 +962,9 @@ same way, and rebuilds only when the two names are equal.
   this, a caller holding the session's own object with `Infinity` in it would
   name it differently from the port, and a correct delta would be refused.
 - **Content is the whole answer without its delivery keys**: `since`,
-  `omitted` and `overviewCoverage` at the top, and `basis.readPosition`. Key
+  `omitted`, `overviewCoverage` and `attention` (where the person's pointer
+  was when the reply was made, on a port given `attention`) at the top, and
+  `basis.readPosition`. Key
   order does not matter. So three values always carry one name: the whole reply
   as a port served it (plain, with a read grant, with a byte budget), the base
   that port keeps for it, and an answer this door rebuilt from an earlier
@@ -1267,6 +1269,49 @@ a row to its meaning by the view id and kind, in the part `meanings`. Without
 the option every answer and the menu keep their bytes. See
 [declaredActs](./declaredActs/README.md).
 
+### Where the person's pointer is now
+
+A host can pass one function, `vizAsTools(session, { attention })`, that
+answers the rows under the person's pointer now: `{ hover: { table, ids } }`,
+or no `hover` when nothing is hovered. `viz.whats_here` then carries
+`attention` on every answer, the last key:
+
+```ts
+const port = vizAsTools(session, { attention: () => ({ hover: { table: 'films', ids: ['f12', 'f40'] } }) });
+(await port.call('viz.whats_here')).attention;
+// { hover: { table: 'films', rows: 2, ids: ['f12', 'f40'], more: 0 } }   nothing hovered: { hover: null }
+```
+
+- **What it is.** A fact about the moment the answer was made: what is under
+  the pointer, as the host reports it. `rows` counts the rows, `ids` lists at
+  most 20 of them and `more` counts the rest.
+- **What it is not.** It is not a decision: nothing is selected or filtered by
+  it. It says what is pointed at, never why. It may have moved since. It is
+  never recorded: no commit, gap row, path event or journal entry.
+- **Read at each call, kept nowhere.** The host is asked once for each answer.
+  The part is added after the overview reader made its reply, so no base a
+  `since` is made from holds it: a delta carries the fresh part every time,
+  and `applySurfaceDelta` rebuilds from a held answer that carries one (an
+  answer's name leaves the key out). `of` does not leave it out and cannot
+  name it; `{ of: [] }` answers the envelope and the pointer alone.
+- **The bound.** The answer is read as plain data, once, by the owner of tool
+  arguments (`toolArguments/`): no getter and no Proxy `get` hook runs. At
+  most `ATTENTION_READ_LIMIT` (10 000) ids are read. Past that nothing is
+  counted that was not read: `rows` and `more` say `"at least 10000"` and
+  `"at least 9980"`, in words.
+- **Three cases leave it out, and the call never fails.** `attention` is then
+  `{ unread, note }` with no `hover`: `reader-threw` (the host's function
+  threw), `malformed` (the answer is not that shape as plain data with string
+  ids) or `unknown-table` (a table the session does not hold). On a port with
+  `overviewMaxBytes` a reply never grows past the budget: the part, else the
+  short `over-budget` form, else no `attention`.
+
+This is the person's pointer read by the agent; the gesture tool `viz.hover`
+is the agent pointing. `whats_here` gains one group of sentences in the menu
+(`vizToolDescriptors({ attention: true })` describes the same menu). Without
+the option every answer and the menu keep their bytes. See
+[attention](./attention/README.md).
+
 ### Where the parts of `vizAsTools` live
 
 `vizAsTools.ts` is the facade: it builds one port from the files below and
@@ -1304,6 +1349,7 @@ each read by name (`toolCall/ownVerb.ts`).
 | Listed arguments only | `toolArguments/admit.ts` | `Refused`, `Admitted`, `walked`, `admit` |
 | Listed arguments only | `toolArguments/refusal.ts` | `refusalSentence` |
 | Listed arguments only | `toolArguments/admission.ts` | `ArgumentAdmission`, `argumentAdmission` |
+| A list of texts, read as data | `toolArguments/strings.ts` | `StringsRefused`, `AdmittedStrings`, `admitStrings` |
 | What `fork`, `bookmark` and `declare_analysis` hand to `dispatch` | `toolCall/ownVerb.ts` | `forkArguments`, `bookmarkArguments`, `analyzeArguments`, `AnalyzeDeclaration`, `analyzeDeclaration` |
 | The `why` target | `toolCall/whyTarget.ts` | `coerceWhyTarget` |
 | The `whats_here` arguments | `toolCall/lensArgs.ts` | `LensArgs`, `PART_LIST`, `readLensArgs` |
@@ -1315,6 +1361,9 @@ each read by name (`toolCall/ownVerb.ts`).
 | The app's meaning table: the checks at registration and the held table | `declaredActs/table.ts` | `ViewMeaning`, `DeclaredMeaningOfAct`, `DeclaredActs`, `declaredActs` |
 | `declared` on a landed selection | `declaredActs/answer.ts` | `withDeclared` |
 | The two menu sentences a table adds | `declaredActs/descriptions.ts` | `WHATS_HERE_MEANINGS_SENTENCE`, `DISPATCH_MEANINGS_SENTENCE`, `withMeaningsDescriptions` |
+| Where the person's pointer is now: asking the host and reading its answer | `attention/read.ts` | `ATTENTION_READ_LIMIT`, `ATTENTION_IDS_LISTED`, `ATTENTION_ID_CHARACTERS`, `VizAttentionReader`, `VizAttentionHover`, `VizAttentionUnread`, `VizAttention`, `unread`, `readAttention` |
+| `attention` on an answer of `whats_here` | `attention/answer.ts` | `attentionOn` |
+| The menu sentences the pointer adds | `attention/description.ts` | `WHATS_HERE_ATTENTION_SENTENCE`, `withAttentionDescription` |
 | Identity admission, the budgeted `whats_here`, routing | `vizAsTools.ts` | `vizAsTools`, holding `dispatchAct`, `landDispatch`, `preparedDispatch`, `callWhatsHere`, `budgetedWhatsHere`, `prepareNow` and `admittedThen`; the re-exports |
 
 `toolMenu/README.md`, `toolCall/README.md` and `toolArguments/README.md` say
@@ -1323,3 +1372,5 @@ what each file owns.
 A host can enable [chart discovery](./chartKinds/README.md) with `vizAsTools(session, { chartKinds: true })`. Call `viz.chart_kinds` with `{}` for the built-in list or with `{ kind: 'table' }` for one kind’s settings.
 
 A host can enable the [gesture tools](./gestures/README.md) with `vizAsTools(session, { gestures: ['step', 'clear_all', 'rows', 'open', 'hover'] })`, any of the five.
+
+A host can let the agent read [where the person's pointer is now](./attention/README.md) with `vizAsTools(session, { attention })`.

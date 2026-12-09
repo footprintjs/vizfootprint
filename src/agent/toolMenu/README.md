@@ -23,3 +23,5 @@ Passing `chartKinds: true` adds the read-only chart catalog to the selected menu
 Passing `gestures` (a list of names) adds those [gesture tools](../gestures/README.md) after it, in their fixed order. With neither option the menu keeps its bytes.
 
 Passing `meanings: true` appends one sentence to the `whats_here` and `dispatch` descriptions, the menu a port given `meanings` serves. The sentences live in [declaredActs](../declaredActs/README.md); every other descriptor keeps its bytes, the gesture tools' included: they come after, untouched.
+
+Passing `attention: true` appends one group of sentences to the `whats_here` description, after the meanings' sentence when both are asked for: the menu a port given an `attention` reader serves. The sentences live in [attention](../attention/README.md); every other descriptor keeps its bytes.

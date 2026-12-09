@@ -26,6 +26,7 @@ dropped in silence: the caller is told its argument had no effect.
 | `admit.ts` | `admit(schema, raw)`: the walker. It holds a value to the names a schema lists and hands back a new plain object, or says why not. |
 | `refusal.ts` | `refusalSentence(tool, refused)`: the words, and their two bounds. |
 | `admission.ts` | `argumentAdmission(served)`: one port's admission, built from the tool list that port's menu is cloned from. |
+| `strings.ts` | `admitStrings(value, most)`: a list of texts read as data, at most `most` of them. |
 
 ## The rule
 
@@ -74,6 +75,14 @@ dropped in silence: the caller is told its argument had no effect.
   `knownLimit.test.mjs` pins two such calls for the task that fixes them.
 - **Never throws.** A Proxy whose traps throw and a revoked Proxy are refused
   in words.
+- **A list of texts is read the same way, by `admitStrings`.** `admit` hands
+  a list under a listed name on as it received it. A reader that needs the
+  texts asks `admitStrings(value, most)`: the length and each index are read
+  once, from their own data descriptors, so no getter and no `get` trap runs;
+  a hole, a getter or an entry that is not a string refuses the list whole;
+  nothing past `most` is read, and `whole: false` says the list was longer.
+  The first reader of it is not a tool: the answer of a host's `attention`
+  function (`../attention/README.md`), read by `admit` and then this.
 
 ## The words
 

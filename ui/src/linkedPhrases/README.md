@@ -9,6 +9,7 @@ Pointing at a phrase lights the marks it is about on every chart, and pointing a
 | `savedRows.ts` | the rows each cited saved selection holds, asked of the session (`useSavedRows`, `usePhraseLinking`) and when to ask again (`savedRowsWhen`) |
 | `phraseRows.ts` | what one phrase lights and what it says (`phraseRows`, `drawnWords`, `filteredWords`, `pointedWords`) |
 | `useLinkedPhrases.ts` | one text's hover voice, look and words (`useLinkedPhrases`) |
+| `attention.ts` | the hover as an agent port reads it: the reader of `VizToolsOptions.attention` (`attentionOf`) |
 
 ## Where the hover is held
 
@@ -27,6 +28,26 @@ Before this folder no first-party host held a hover across a dashboard: each cha
 - **A phrase whose rows are read again stays drawn.** `useSavedRows` drops its answers when its `when` changes (the cursor moved), so for a moment the rows are not known. The phrase then answers `reading`: handlers that keep the pointer and focus it holds while saying nothing (`HoverVoice · pending`), so a phrase still focused or pointed at when its rows arrive is lit with them; no look, a pin whose press does nothing, and `aria-pressed` still true when the phrase holds this text's pin. A host keeps the same element mounted (focus does not drop), says so in words, and marks it `aria-disabled`. Within one moment the held focus or pointer is kept for the rows; when the text's moment ends (`active` true → false), the text lets its pin go and its voice forgets the pointer and focus it holds (`HoverVoice · forget`), so a phrase that kept focus after its moment ended (a mouse click leaves focus on it) is not lit again when later rows arrive; only a fresh pointer or focus lights it. The text whose moment begins forgets nothing: a focus a Tab put on its phrase, or a pointer resting on one, is lit when its rows arrive. The forget takes back a hover only while it is still the text's own (the dashboard's hover is what the text said): a chart that took the hover since keeps it. Its other take-backs (a leave, a blur, an undrawn phrase, an unmount) say `null` as every voice does, so a text lit by focus whose hover a chart replaced clears the chart's hover when that focus leaves — the hover owner's rule for any two voices, not a text's own. The rows of the moment left are never shown as current: a pin on the phrase is taken off the charts for the read and pinned again with the new rows when they arrive, unless another text pinned meanwhile. `PhraseLink` draws exactly what it drew before (`reading` adds no attribute).
 - **A page that reads no rows says so.** `usePhraseLinking` with no source hands `rowsOf: undefined`: nothing is read, so a saved phrase is never `reading`; `useLinkedPhrases` answers `undefined` for it and it is the words it always was. `rowsOf` is the one owner of that fact: a function reads (and answers `undefined` only while a read is pending), absent reads nothing.
 - **Hover is never recorded.** No commit, no act, no cursor move: the hover reaches the charts and the words and nothing else.
+
+## The hover, read by an agent
+
+A host whose agent shares the screen can let it read what the person points at now. `attentionOf(hover)` turns the dashboard's hover into the reader the agent port asks at each `viz.whats_here` (`VizToolsOptions.attention`, `src/agent/attention/README.md`):
+
+```ts
+import { vizAsTools } from 'vizfootprint/agent';
+import { attentionOf, createDashboardHover } from 'vizfootprint-ui';
+
+const hover = createDashboardHover(); // the one the charts and the texts already share
+const port = vizAsTools(session, { attention: attentionOf(hover) });
+// pointing at a bar that holds 3 books: (await port.call('viz.whats_here')).attention
+// → { hover: { table: 'books', rows: 3, ids: ['b2', 'b5', 'b9'], more: 0 } }; pointing at nothing → { hover: null }
+```
+
+- **What it reads.** What every view is drawn under now (`DashboardHover · get`): the mark or phrase under the person's pointer or keyboard focus, else the rows a press pinned (the pin is how a person points on touch, where no hover exists). Nothing hovered and nothing pinned answers no `hover`.
+- **Which rows.** The rows on the hover's own table, and of those only the ones hovered wholly (`hoverOn`, the rule for every reader that takes ids alone): a row hovered only in part is left out. The rows a relation carries to other tables (`related`) are not answered: the agent's part names one table.
+- **It only reads.** The store is asked at each call of the reader. Nothing is set, pinned, kept or recorded, and no listener is told.
+- **The other direction is not this.** `attentionOf` is the person's pointer read by the agent; `viz.hover` and `OnScreenOptions.hover` (`vizfootprint-ui/pointer`) are the agent pointing and the host lighting what it points at.
+- **The store does not say who lit its rows.** A host that lights the agent's looks through this same store (`OnScreenOptions.hover` handed `hover.set`) would hand the agent its own pointing back as the person's. A host that offers both keeps the agent's lighting in a state of its own, apart from this store.
 
 ## The accessible pattern
 
@@ -56,6 +77,7 @@ function Dashboard({ session, state, note, bars }) {
 
 ## Known limits
 
+- The hover has one transient layer for every voice. It cannot tell a person's pointer from rows a host set for an agent, so `attentionOf` cannot either (see "The hover, read by an agent").
 - The rows are read from an in-process session (`InteractionSession · savedRows`). A polled source has no endpoint for them yet, so a host on one passes no source and its words link by click only.
 - A saved selection on a layer that reads another table, or holding a walk, lights nothing and says so; a walk is asked again only when applied.
 - A CHART's hover lights only its own table: carrying rows across a relation is the session's read, asked for a saved selection, not on every pointer move. Only a direct relation carries; a table joined by two relations, or reached only through a third table, lights nothing.
