@@ -34,7 +34,7 @@ import type { ColumnView } from '../adapter/types.js';
 import { barRenderer, boxPlotRenderer, heatmapRenderer, histogramRenderer, layeredRenderer, lineRenderer, scatterRenderer } from './renderers.js';
 import { bindRenderer } from './bind.js';
 import { emptySelection } from './selection.js';
-import { RENDERER_PROTOCOL_VERSION, type Renderer, type RenderLayer, type RenderRow, type RenderState, type ResolvedChannel } from './types.js';
+import { RENDERER_PROTOCOL_VERSION, type Renderer, type RenderLayer, type RenderRow, type RenderState, type ResolvedChannel, type TitledColumn } from './types.js';
 
 afterEach(() => {
   cleanup();
@@ -48,7 +48,7 @@ const LONG = 'Average reported concentration across every sampling site and seas
 /** One chart kind: the chart mounted directly over fields (x, y), and the same view's rows and encodings for its contract renderer. */
 interface Kind {
   readonly name: string;
-  direct(x: string, y: string, columns: readonly ColumnView[]): ReactElement;
+  direct(x: string, y: string, columns: readonly ColumnView[], fieldLabels?: readonly TitledColumn[]): ReactElement;
   readonly renderer: () => Renderer;
   rows(x: string, y: string): readonly RenderRow[];
   encodings(x: string, y: string): Readonly<Record<string, string>>;
@@ -57,42 +57,42 @@ interface Kind {
 const KINDS: readonly Kind[] = [
   {
     name: 'scatter',
-    direct: (x, y, columns) => <VizScatter viewId="v" data={[{ id: 'a', x: 1, y: 2 }, { id: 'b', x: 3, y: 5 }]} xField={x} yField={y} columns={columns} width={SIZE.width} height={SIZE.height} />,
+    direct: (x, y, columns, fieldLabels) => <VizScatter viewId="v" data={[{ id: 'a', x: 1, y: 2 }, { id: 'b', x: 3, y: 5 }]} xField={x} yField={y} columns={columns} {...(fieldLabels === undefined ? {} : { fieldLabels })} width={SIZE.width} height={SIZE.height} />,
     renderer: () => scatterRenderer(),
     rows: (x, y) => [{ id: 'a', [x]: 1, [y]: 2 }, { id: 'b', [x]: 3, [y]: 5 }],
     encodings: (x, y) => ({ x, y }),
   },
   {
     name: 'line',
-    direct: (x, y, columns) => <VizLine viewId="v" data={[{ date: '2026-04-01', value: 1 }, { date: '2026-04-02', value: 2 }]} dateField={x} valueField={y} columns={columns} width={SIZE.width} height={SIZE.height} />,
+    direct: (x, y, columns, fieldLabels) => <VizLine viewId="v" data={[{ date: '2026-04-01', value: 1 }, { date: '2026-04-02', value: 2 }]} dateField={x} valueField={y} columns={columns} {...(fieldLabels === undefined ? {} : { fieldLabels })} width={SIZE.width} height={SIZE.height} />,
     renderer: () => lineRenderer(),
     rows: (x, y) => [{ [x]: '2026-04-01', [y]: 1 }, { [x]: '2026-04-02', [y]: 2 }],
     encodings: (x, y) => ({ x, y }),
   },
   {
     name: 'histogram',
-    direct: (x, _y, columns) => <VizHistogram viewId="v" data={[{ x0: 0, x1: 5, count: 2 }, { x0: 5, x1: 10, count: 3 }]} field={x} columns={columns} width={SIZE.width} height={SIZE.height} />,
+    direct: (x, _y, columns, fieldLabels) => <VizHistogram viewId="v" data={[{ x0: 0, x1: 5, count: 2 }, { x0: 5, x1: 10, count: 3 }]} field={x} columns={columns} {...(fieldLabels === undefined ? {} : { fieldLabels })} width={SIZE.width} height={SIZE.height} />,
     renderer: () => histogramRenderer(),
     rows: () => [{ x0: 0, x1: 5, count: 2 }, { x0: 5, x1: 10, count: 3 }],
     encodings: (x) => ({ x }),
   },
   {
     name: 'bar',
-    direct: (x, _y, columns) => <VizBar viewId="v" data={[{ category: 'a', count: 2 }, { category: 'b', count: 3 }]} field={x} columns={columns} width={SIZE.width} height={SIZE.height} />,
+    direct: (x, _y, columns, fieldLabels) => <VizBar viewId="v" data={[{ category: 'a', count: 2 }, { category: 'b', count: 3 }]} field={x} columns={columns} {...(fieldLabels === undefined ? {} : { fieldLabels })} width={SIZE.width} height={SIZE.height} />,
     renderer: () => barRenderer(),
     rows: (x) => [{ [x]: 'a', count: 2 }, { [x]: 'b', count: 3 }],
     encodings: (x) => ({ category: x }),
   },
   {
     name: 'box plot',
-    direct: (x, y, columns) => <VizBoxPlot viewId="v" data={[{ category: 'a', q1: 2, median: 3, q3: 4, whiskerLo: 1, whiskerHi: 5, count: 5, outliers: [] }]} xField={x} yField={y} columns={columns} width={SIZE.width} height={SIZE.height} />,
+    direct: (x, y, columns, fieldLabels) => <VizBoxPlot viewId="v" data={[{ category: 'a', q1: 2, median: 3, q3: 4, whiskerLo: 1, whiskerHi: 5, count: 5, outliers: [] }]} xField={x} yField={y} columns={columns} {...(fieldLabels === undefined ? {} : { fieldLabels })} width={SIZE.width} height={SIZE.height} />,
     renderer: () => boxPlotRenderer(),
     rows: () => [{ category: 'a', q1: 2, median: 3, q3: 4, whiskerLo: 1, whiskerHi: 5, count: 5, outliers: [] }],
     encodings: (x, y) => ({ x, y }),
   },
   {
     name: 'heatmap',
-    direct: (x, y, columns) => <VizHeatmap viewId="v" data={[{ x0: 0, x1: 5, y: 'a', count: 2 }]} xField={x} yField={y} columns={columns} width={SIZE.width} height={SIZE.height} />,
+    direct: (x, y, columns, fieldLabels) => <VizHeatmap viewId="v" data={[{ x0: 0, x1: 5, y: 'a', count: 2 }]} xField={x} yField={y} columns={columns} {...(fieldLabels === undefined ? {} : { fieldLabels })} width={SIZE.width} height={SIZE.height} />,
     renderer: () => heatmapRenderer(),
     rows: () => [{ x0: 0, x1: 5, y: 'a', count: 2 }],
     encodings: (x, y) => ({ x, y }),
@@ -164,8 +164,28 @@ describe('one view prints the same axis words mounted directly and drawn through
   });
 });
 
+describe('a chart handed both columns and fieldLabels resolves each field on its own', () => {
+  const COLUMNS: readonly ColumnView[] = [{ field: 'mass', type: 'number', label: 'Mass' }, { field: 'len', type: 'number', label: 'Height' }];
+  const twoAxes = (kind: Kind): boolean => kind.name !== 'bar' && kind.name !== 'histogram';
+  const shown = (el: Element): string[] => axisWords(el).map((words) => words.split(' | ')[0]!);
+  const table = KINDS.flatMap((kind) => [
+    { kind, label: `${kind.name}: fieldLabels names x only`, fieldLabels: [{ field: 'mass', label: 'M' }], expected: twoAxes(kind) ? ['M', 'Height'] : ['M'] },
+    { kind, label: `${kind.name}: fieldLabels names y only`, fieldLabels: [{ field: 'len', label: 'H' }], expected: twoAxes(kind) ? ['Mass', 'H'] : ['Mass'] },
+    { kind, label: `${kind.name}: fieldLabels names nothing drawn`, fieldLabels: [{ field: 'other', label: 'O' }], expected: twoAxes(kind) ? ['Mass', 'Height'] : ['Mass'] },
+  ]);
+
+  it.each(table)('$label', ({ kind, fieldLabels, expected }) => {
+    expect(shown(render(kind.direct('mass', 'len', COLUMNS, fieldLabels)).container)).toEqual(expected);
+  });
+
+  it('a caller\'s own words still win over both', () => {
+    const { container } = render(<VizScatter viewId="v" data={[{ id: 'a', x: 1, y: 2 }]} xField="mass" yField="len" columns={COLUMNS} fieldLabels={[{ field: 'mass', label: 'M' }, { field: 'len', label: 'H' }]} xLabel="mine" width={SIZE.width} height={SIZE.height} />);
+    expect(shown(container)).toEqual(['mine', 'H']);
+  });
+});
+
 describe('absent means absent (rule 3)', () => {
-  it.each(KINDS)('$name: nothing declared puts no key on the state, and the drawing is the one a 2.2 host drew', (kind) => {
+  it.each(KINDS)('$name: nothing declared puts no key on the state, and the drawing equals the same state built without the helper', (kind) => {
     const { el, state } = throughContract(kind, CASES[3]!);
     expect('fieldLabels' in state).toBe(false);
     const withLabels = el.innerHTML;
@@ -234,6 +254,23 @@ describe('a frame of layers: each layer is titled against its own table', () => 
 
   it('a caller\'s own words still win on the merged axis', () => {
     expect(frameWords(['a', 'b'], 'mine')).toEqual(['mine', 'len']);
+  });
+
+  it('a caller\'s own words and a field nobody declared words for are drawn whole on the merged axis, never cut', () => {
+    const long = 'q'.repeat(300);
+    const draw = (field: string, xLabel?: string): Element => {
+      const el = document.createElement('div');
+      document.body.appendChild(el);
+      const encodings = { x: field, y: 'len' };
+      const layers: RenderLayer[] = ['one', 'two'].map((layerId) => ({ layerId, table: 'a', rows: [{ [field]: 1, len: 2 }], encodings, ...renderFieldLabelsOn(COLUMNS, 'a', encodings) }));
+      layeredRenderer({ layers: { one: { kind: 'point' }, two: { kind: 'point' } }, ...(xLabel === undefined ? {} : { xLabel }) }).mount(el, HANDSHAKE).update({ rows: [], encodings: {}, selection: emptySelection('v'), hover: null, theme: {}, size: SIZE, layers, frame: FRAME });
+      return el.querySelector('.vzf-frame-axislabel')!;
+    };
+    // a caller's 300 characters over a declared field, and a 300-character field name with nothing declared
+    for (const x of [draw('mass', long), draw(long)]) {
+      expect(x.textContent).toBe(long);
+      expect(x.querySelector('title')).toBeNull();
+    }
   });
 
   it('a long declared title on the merged axis is cut to it, the whole kept in a <title>', () => {

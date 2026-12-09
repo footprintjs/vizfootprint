@@ -98,8 +98,10 @@ export interface VizHeatmapProps {
   readonly columns?: readonly ColumnView[];
   /**
    * The label and unit declared for the fields this chart draws, as a contract renderer is handed them
-   * (`RenderState.fieldLabels`, protocol 2.3). Read for the axis titles only, in place of `columns` (which
-   * also feeds the encoding picker). Absent = the titles are read off `columns`, as before.
+   * (`RenderState.fieldLabels`, protocol 2.3). Read for the axis titles only, per field: a field's entry
+   * here wins over its entry in `columns` (which also feeds the encoding picker), and a field it does not
+   * name is still titled from `columns`. A caller's own words win over both. Absent = the titles are read
+   * off `columns`, as before.
    */
   readonly fieldLabels?: readonly TitledColumn[];
   /** The encoding plane's verdicts per channel (`views[].fits` on the wire) — the built-in picker greys with the session's own sentences. */
@@ -210,8 +212,8 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   const xField = boundField(encoding, 'x', props.xField ?? 'value');
   const yField = boundField(encoding, 'y', props.yField ?? 'category');
   // a declared label and unit title the axes and the words ("Mass (kg)"); with none, the field as always
-  const xTitle = axisTitleOf(xField, props.fieldLabels ?? columns);
-  const yTitle = axisTitleOf(yField, props.fieldLabels ?? columns);
+  const xTitle = axisTitleOf(xField, columns, undefined, props.fieldLabels);
+  const yTitle = axisTitleOf(yField, columns, undefined, props.fieldLabels);
   const xName = xTitle.text;
   const yName = yTitle.text;
 

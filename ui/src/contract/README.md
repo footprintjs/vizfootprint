@@ -53,7 +53,10 @@ them, uncut. The definition door (`src/encoding/shape.ts` in the library:
 `validateColumnDecls`, and `landedColumnProblems` for a column an act lands)
 admits a label or a unit that is any string: it checks the type and nothing
 else, so there is no length limit, and a word may be blank or hold only
-characters nobody can see. A renderer cuts a title to its own axis. The
+characters nobody can see. They are text a person typed, unescaped: they may
+hold markup characters (`<`, `&`) and direction controls such as U+202E. A
+renderer writes them as text, never as markup, and isolates their direction
+from what it prints around them. A renderer cuts a title to its own axis. The
 first-party ones do it the way a slanted tick is cut (`clipToWidth`, the whole
 title kept in a `<title>`), and treat words nobody can see as no words
 (`columnTitle`), printing the field's name instead.

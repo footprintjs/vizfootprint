@@ -258,8 +258,10 @@ export interface VizLineProps extends LineDotOptions {
   readonly columns?: readonly ColumnView[];
   /**
    * The label and unit declared for the fields this chart draws, as a contract renderer is handed them
-   * (`RenderState.fieldLabels`, protocol 2.3). Read for the axis titles only, in place of `columns` (which
-   * also feeds the encoding picker). Absent = the titles are read off `columns`, as before.
+   * (`RenderState.fieldLabels`, protocol 2.3). Read for the axis titles only, per field: a field's entry
+   * here wins over its entry in `columns` (which also feeds the encoding picker), and a field it does not
+   * name is still titled from `columns`. A caller's own words win over both. Absent = the titles are read
+   * off `columns`, as before.
    */
   readonly fieldLabels?: readonly TitledColumn[];
   /** The encoding plane's verdicts per channel (`views[].fits` on the wire) — the built-in picker greys with the session's own sentences. */
@@ -613,8 +615,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const dateField = boundField(encoding, 'x', props.dateField ?? 'date');
   const valueField = boundField(encoding, 'y', props.valueField ?? 'value');
   // a declared label and unit title the axis ("Mass (kg)"); with none, the field as always
-  const xTitle = axisTitleOf(dateField, props.fieldLabels ?? columns, props.xLabel);
-  const yTitle = axisTitleOf(valueField, props.fieldLabels ?? columns, props.yLabel);
+  const xTitle = axisTitleOf(dateField, columns, props.xLabel, props.fieldLabels);
+  const yTitle = axisTitleOf(valueField, columns, props.yLabel, props.fieldLabels);
   const xLabel = xTitle.text;
   const yLabel = yTitle.text;
   const formatDate = props.formatDate ?? dayOf;

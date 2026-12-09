@@ -700,7 +700,10 @@ export interface RenderState {
    *
    * THE WORDS ARE THE DECLARATION, UNCUT: a string of any length, echoed
    * verbatim (the definition door checks only that it is a string), so it may
-   * be blank or hold characters nobody can see. The first-party renderers
+   * be blank or hold characters nobody can see. It is unescaped text: it may
+   * hold markup characters and direction controls (U+202E), so a renderer
+   * writes it as text, never as markup, and isolates its direction from what
+   * it prints around it. The first-party renderers
    * title a channel through the built-in charts' one owner (`axisTitleOf` →
    * `columnTitle`): "label (unit)", words nobody can see count as none, and a
    * declared title is cut to its axis with the whole kept in a `<title>`.

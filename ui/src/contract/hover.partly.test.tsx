@@ -76,7 +76,7 @@ describe('RenderState.hoverPartly — rows hovered in part, drawn `some`', () =>
     ]);
   });
 
-  it('the protocol is at least 2.2 within its major', () => {
-    expect(RENDERER_PROTOCOL_VERSION).toMatch(/^2\.([2-9]|\d\d+)$/);
+  it.each(['bars', 'scatter', 'line', 'hist'] as const)('%s: the renderer that draws hoverPartly says the protocol this build speaks', (kind) => {
+    expect(mount(RENDERERS[kind](), 'v', spies()).mounted.hello.protocolVersion).toBe(RENDERER_PROTOCOL_VERSION);
   });
 });
