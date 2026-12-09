@@ -79,7 +79,7 @@ import { boundField } from '../charts/binding.js';
 import type { MarkDraw } from './markDraw.js';
 import { cellOf, num, edge } from './rowValues.js';
 import { barMark, type BarRendererOptions } from './barMark.js';
-import { pointMark, type ScatterRendererOptions } from './pointMark.js';
+import { pointEmissionKinds, pointMark, type ScatterRendererOptions } from './pointMark.js';
 import { lineMark, type LineRendererOptions } from './lineMark.js';
 import { boxPlotMark, type BoxPlotRendererOptions } from './boxPlotMark.js';
 import { sharedOn, type SharedChannel } from './sharedChannel.js';
@@ -253,7 +253,7 @@ export function scatterRenderer(options: ScatterRendererOptions = {}): Renderer 
       canHighlight: true,
       canReencode: true,
       canPanZoom: false,
-      emissionKinds: ['interval'],
+      emissionKinds: pointEmissionKinds(options.brushAxis),
     },
     render(state, handshake) {
       return plainView(state, handshake, pointLayer, (draw) => pointMark(draw, options), options.warningPlacement);

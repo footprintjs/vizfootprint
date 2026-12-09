@@ -198,6 +198,14 @@ const DEFAULT_SLICES = evenSlices();
  */
 export const PAD = { l: 52, r: 18, t: 18, b: 44 };
 
+/**
+ * What a scatter's drag selects, the one reading of `brushAxis`: `'y'` and `'xy'` as given, anything else `'x'`.
+ * The renderer doors read their hello's emission kinds from it (`contract/pointMark.tsx` · `pointEmissionKinds`).
+ */
+export function scatterBrushMode(brushAxis: unknown): 'x' | 'y' | 'xy' {
+  return brushAxis === 'y' ? 'y' : brushAxis === 'xy' ? 'xy' : 'x';
+}
+
 export function VizScatter(props: VizScatterProps): JSX.Element {
   // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
   const view = useViewRoom();
@@ -303,7 +311,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // or both as a box. The brush primitive's completion discipline: a sub-4px release emits the CLEARED
   // selection; a drag records THE VALUE UNDER THE POINTER, as it is, and the axis's own end where the pointer
   // was held at an edge of the plot (`pointerValue`, the one owner of that rule)
-  const mode = props.brushAxis === 'y' ? 'y' : props.brushAxis === 'xy' ? 'xy' : 'x';
+  const mode = scatterBrushMode(props.brushAxis);
   // THE RANGE IN FORCE: this view's own clause (`selection`, under its own address), read onto the scales it
   // draws (`inForceOn`, the one owner) — a band on x, a band on y, or a box for a cell on both fields. The
   // band is a reading of the record at every render, so an act from anywhere is drawn, and a drag is drawn
