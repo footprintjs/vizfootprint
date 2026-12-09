@@ -172,9 +172,10 @@ describe('the D30 cell gesture — one click, one compound emission', () => {
     expect(JSON.stringify(onEmit.mock.calls[0]![0])).toBe('{"rawValue":[[50,100],"Casual"],"encoding":{"kind":"cell","fields":["price","category"]}}');
   });
 
-  it('a cell held as the old closed range is not the cell a press lands: it is not outlined, and a press lands the bucket, never a clear', () => {
+  it('a cell held as the old closed range is outlined, by position, but is not pressed: a press lands the bucket, never a clear', () => {
     const { container, onEmit } = renderHeatmap({ selection: ownSelection([[0, 50], 'Casual']) });
     const cell = container.querySelector('[data-cell="0|Casual"]')!;
+    expect(cell.getAttribute('class') ?? '').toContain('vzf-selected');
     expect(cell.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(cell);
     expect(onEmit.mock.calls[0]![0]).toEqual({ rawValue: [[0, { exclusive: 50 }], 'Casual'], encoding: { kind: 'cell', fields: ['price', 'category'] } });
@@ -182,7 +183,9 @@ describe('the D30 cell gesture — one click, one compound emission', () => {
 
   it('the same x side on another row is not this cell', () => {
     const { container } = renderHeatmap({ selection: ownSelection([[0, { exclusive: 50 }], 'Casual']) });
-    expect(container.querySelector('[data-cell="0|Formal"]')!.getAttribute('aria-pressed')).toBe('false');
+    const other = container.querySelector('[data-cell="0|Formal"]')!;
+    expect(other.getAttribute('class') ?? '').not.toContain('vzf-selected');
+    expect(other.getAttribute('aria-pressed')).toBe('false');
     expect(container.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
   });
 
