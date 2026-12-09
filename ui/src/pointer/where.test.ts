@@ -14,10 +14,12 @@
  * | a box, pressed                                | at its middle                                              |
  * | a drag along x / up y / across a box         | left → right at mid height; floor → top at mid width; corner to corner |
  * | a drag with one end covered                   | `not-seen`                                                 |
+ * | the locate question or the scroll throws       | the act rejects with that very error; nothing lands, nothing stays drawn, nothing listens |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { locatePort, noPlace, type LocateQuestion, type Place } from '../contract/locate.js';
-import { whereOnPage, type Placement } from './index.js';
+import { countingSignal, recordingStage } from './fakes.coverage.helpers.js';
+import { createPointer, whereOnPage, type Placement } from './index.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -146,5 +148,50 @@ describe('a chart, through its locate port', () => {
     expect(whereOnPage()(chart(RANGE_X, 'drag'), 'first')).toEqual({ found: false, status: 'not-seen', says: 'the x range 1 to 2 cannot be seen on screen, even brought into view: another element covers it.' });
     hit(() => mark);
     expect(whereOnPage()(chart(RANGE_X, 'drag'), 'again')).toMatchObject({ found: true });
+  });
+});
+
+describe('a host call of the page that throws ends the act', () => {
+  const error = new Error('the host could not answer');
+  const throwingLocate = (): Placement => {
+    element('<div id="chart"></div>');
+    const port = locatePort();
+    port.attach(() => {
+      throw error;
+    });
+    return { target: { on: 'chart', locate: port, question: { kind: 'value', channel: 'x', value: 3 }, element: '#chart' }, gesture: 'press' };
+  };
+  const throwingScroll = (): Placement => {
+    const b = element('<button id="b"></button>');
+    b.scrollIntoView = () => {
+      throw error;
+    };
+    hit(() => b);
+    return control('#b');
+  };
+
+  it.each([
+    ['the locate question', throwingLocate],
+    ['the scroll into view', throwingScroll],
+  ])('%s: play, wait and point reject with that very error; nothing lands, nothing stays drawn, nothing listens', async (_, placement) => {
+    const stage = recordingStage();
+    const pointer = createPointer({ stage, where: whereOnPage(document), frames: null });
+    const stop = countingSignal();
+    let lands = 0;
+    await expect(pointer.play(placement(), () => void (lands += 1), { signal: stop.signal })).rejects.toBe(error);
+    expect(lands).toBe(0);
+    expect(stop.listening()).toBe(0);
+    expect(stage.empty()).toBe(true);
+    document.body.innerHTML = '';
+    await expect(pointer.wait(placement(), 'wait')).rejects.toBe(error);
+    expect(stage.empty()).toBe(true);
+    document.body.innerHTML = '';
+    expect(() => pointer.point(placement(), 'look')).toThrow(error);
+    expect(stage.empty()).toBe(true);
+    // a clear and a dispose after it are harmless
+    pointer.clear();
+    pointer.dispose();
+    pointer.dispose();
+    expect(stage.empty()).toBe(true);
   });
 });

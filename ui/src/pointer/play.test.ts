@@ -15,6 +15,8 @@
  * | reduced motion, `instant`, no frames   | ask; a short highlight on the place                                | `shown`    | yes   |
  * | `landOn` leaves an end out             | as above                                                           | that end   | no    |
  * | disposed, during a play or before one  | nothing more is asked or drawn                                     | `stopped`  | never |
+ * | stopped inside the words' drawing      | the words are not announced                                        | `stopped`  | never |
+ * | a host port throws                     | the act rejects with that error; the stage is cleared              | rejects    | never |
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { ScreenBox, ScreenPoint } from '../contract/locate.js';
@@ -565,5 +567,165 @@ describe('a stop raised by the host inside its own port', () => {
     });
     expect(pointer.point(placement(), 'look')).toEqual({ status: 'overtaken', says: 'Another act took the pointer over before the control "#here" was highlighted: nothing more was drawn.' });
     expect(stage.drawn.highlight?.text).toBe('other');
+  });
+});
+
+describe('no words are announced for an act that ended', () => {
+  it.each([['label', 'play'], ['highlight', 'play'], ['label', 'wait'], ['highlight', 'point']] as const)('the stage\'s %s stops the %s: nothing is announced', async (drawing, act) => {
+    const stage = recordingStage();
+    const told: string[] = [];
+    const frames = handFrames();
+    const pointer = createPointer({ stage, where: () => PRESS, frames, speed: () => 'fast', reducedMotion: () => drawing === 'highlight' && act === 'play', announce: (words) => void told.push(words) });
+    const draw = stage[drawing].bind(stage) as (...args: unknown[]) => void;
+    stage[drawing] = ((...args: unknown[]) => {
+      draw(...args);
+      pointer.clear();
+    }) as never;
+    const acting = act === 'play' ? pointer.play(placement('press', 'look'), () => undefined) : act === 'wait' ? pointer.wait(placement(), 'look') : Promise.resolve(pointer.point(placement(), 'look'));
+    await runFrames(frames);
+    expect((await acting).status).toBe('stopped');
+    expect(told).toEqual([]);
+  });
+});
+
+describe('a host port that throws ends the act', () => {
+  it('a stage that throws inside a frame: the play rejects with its own error; nothing listens, no frame stays asked for, the stage is cleared', async () => {
+    const r = rig(DRAG);
+    const error = new Error('the band could not be drawn');
+    const band = r.stage.band.bind(r.stage);
+    r.stage.band = (box) => {
+      band(box);
+      throw error;
+    };
+    const stop = countingSignal();
+    let lands = 0;
+    const playing = r.pointer.play(placement('drag'), () => void (lands += 1), { signal: stop.signal });
+    const rejected = expect(playing).rejects.toBe(error);
+    await runFrames(r.frames);
+    await rejected;
+    expect(lands).toBe(0);
+    expect(stop.listening()).toBe(0);
+    expect(r.frames.armed()).toBe(0);
+    expect(r.stage.empty()).toBe(true);
+    r.pointer.clear();
+    r.pointer.dispose();
+    r.pointer.dispose();
+  });
+
+  it('a land that throws is called once; the stage is cleared; a clear that throws too is swallowed, and the first error wins', async () => {
+    const stage = recordingStage();
+    const error = new Error('the host could not land it');
+    const pointer = createPointer({ stage, where: () => PRESS, frames: null });
+    let lands = 0;
+    const clear = stage.clear.bind(stage);
+    let clears = 0;
+    stage.clear = () => {
+      clear();
+      // the play's own clear at its start is let through; the clear after the throw throws as well
+      if ((clears += 1) > 1) throw new Error('the clear failed too');
+    };
+    await expect(
+      pointer.play(placement(), () => {
+        lands += 1;
+        throw error;
+      }),
+    ).rejects.toBe(error);
+    expect(lands).toBe(1);
+    expect(clears).toBe(2);
+    expect(stage.empty()).toBe(true);
+  });
+
+  it.each([['a clear'], ['the signal'], ['a dispose'], ['a new act']] as const)('a frame cancel that throws when %s ends the play: the play rejects with its error, and the stage is cleared', async (by) => {
+    const inner = handFrames();
+    const error = new Error('the frame could not be let go');
+    const frames = {
+      now: () => inner.now(),
+      request: (run: (deadline: number) => void) => {
+        const cancel = inner.request(run);
+        return () => {
+          cancel();
+          throw error;
+        };
+      },
+    };
+    const stage = recordingStage();
+    const pointer = createPointer({ stage, where: () => PRESS, frames, speed: () => 'fast', reducedMotion: () => false });
+    const stop = new AbortController();
+    let lands = 0;
+    const playing = pointer.play(placement('press', 'look'), () => void (lands += 1), { signal: stop.signal });
+    const rejected = expect(playing).rejects.toBe(error);
+    inner.advance(50);
+    inner.runSlice();
+    if (by === 'a clear') pointer.clear();
+    else if (by === 'the signal') stop.abort();
+    else if (by === 'a dispose') pointer.dispose();
+    else pointer.point(placement(), 'other');
+    await rejected;
+    expect(lands).toBe(0);
+    if (by === 'a new act') expect(stage.drawn.highlight?.text).toBe('other');
+    else expect(stage.empty()).toBe(true);
+  });
+
+  it('a wait whose frame cancel throws when it is cleared rejects with that error', async () => {
+    const inner = handFrames();
+    const error = new Error('the frame could not be let go');
+    const stage = recordingStage();
+    const pointer = createPointer({
+      stage,
+      where: () => PRESS,
+      frames: {
+        now: () => inner.now(),
+        request: (run) => {
+          const cancel = inner.request(run);
+          return () => {
+            cancel();
+            throw error;
+          };
+        },
+      },
+      speed: () => 'fast',
+      reducedMotion: () => false,
+    });
+    const waiting = pointer.wait(placement(), 'look');
+    const rejected = expect(waiting).rejects.toBe(error);
+    inner.advance(50);
+    inner.runSlice();
+    pointer.clear();
+    await rejected;
+    expect(stage.empty()).toBe(true);
+  });
+
+  it('a point whose Where clears the pointer, on a stage whose clear then throws, throws that error', () => {
+    const stage = recordingStage();
+    const error = new Error('the stage could not be cleared');
+    let clears = 0;
+    stage.clear = () => {
+      // the point's own clear as it begins is let through; the clear its Where asks for throws
+      if ((clears += 1) > 1) throw error;
+    };
+    const pointer = createPointer({
+      stage,
+      where: () => {
+        pointer.clear();
+        return PRESS;
+      },
+    });
+    expect(() => pointer.point(placement(), 'look')).toThrow(error);
+    expect(stage.drawn.highlight).toBeNull();
+  });
+
+  it('wait and point reject with the error of the stage that threw', async () => {
+    const stage = recordingStage();
+    const error = new Error('no label');
+    stage.label = () => {
+      throw error;
+    };
+    stage.highlight = () => {
+      throw error;
+    };
+    const pointer = createPointer({ stage, where: () => PRESS, frames: null });
+    await expect(pointer.wait(placement(), 'look')).rejects.toBe(error);
+    expect(() => pointer.point(placement(), 'look')).toThrow(error);
+    expect(stage.empty()).toBe(true);
   });
 });

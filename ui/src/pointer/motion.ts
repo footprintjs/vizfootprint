@@ -23,7 +23,7 @@ export const TIMES: Readonly<Record<Speed, { readonly glide: number; readonly dr
 /** Cubic in-out over [0, 1], as `d3.easeCubicInOut`. */
 export const easeCubicInOut = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
-/** A move under way: `done` settles true when it arrived, false when it was cancelled first. */
+/** A move under way: `done` settles true when it arrived, false when it was cancelled first, and rejects with the very error a host call threw on a frame. */
 export interface Motion {
   readonly done: Promise<boolean>;
   cancel(): void;
@@ -34,37 +34,82 @@ export interface Motion {
  * with the eased share of the move done (0 to 1). The last frame is always
  * `step(1)`. A cancel stops it at once: no frame asked for before it draws,
  * even from a frame source that runs a frame whose request was cancelled.
+ *
+ * EVERY CALL INTO THE HOST MAY END THE MOVE: the clock (`now`), the request,
+ * and `step` (which draws). After each, the move asks whether it is still
+ * going (not cancelled, and `alive()`, the act's own liveness) before it calls
+ * anything more; when it is not, it stops there. A call that throws ends the
+ * move: its frame is let go and `done` rejects with that error, so a throw on
+ * a frame never escapes into the frame source.
  */
-export function animate(frames: FrameSource, ms: number, step: (share: number) => void): Motion {
-  const start = frames.now();
+export function animate(frames: FrameSource, ms: number, step: (share: number) => void, alive: () => boolean = () => true): Motion {
   let cancelFrame: (() => void) | undefined;
-  let settle!: (arrived: boolean) => void;
-  const done = new Promise<boolean>((resolve) => (settle = resolve));
+  let resolve!: (arrived: boolean) => void;
+  let reject!: (error: unknown) => void;
+  const done = new Promise<boolean>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
   let live = true;
-  const frame = (): void => {
-    // a cancelled move draws nothing, whatever the frame source does with the cancel
+  /** Stop here: the frame asked for is let go and `done` settles (false, or the error), once. */
+  const halt = (error?: { readonly thrown: unknown }): void => {
     if (!live) return;
+    live = false;
+    const cancel = cancelFrame;
     cancelFrame = undefined;
-    const t = ms > 0 ? Math.min(1, (frames.now() - start) / ms) : 1;
-    step(easeCubicInOut(t));
-    // the step itself may have cancelled the move: then no next frame is asked for
-    if (!live) return;
-    if (t < 1) cancelFrame = frames.request(frame);
-    else {
-      live = false;
-      settle(true);
+    try {
+      cancel?.();
+    } finally {
+      if (error === undefined) resolve(false);
+      else reject(error.thrown);
     }
   };
-  cancelFrame = frames.request(frame);
-  return {
-    done,
-    cancel() {
-      if (!live) return;
-      live = false;
-      cancelFrame?.();
-      settle(false);
-    },
+  /** Still going? A move whose act ended stops here. */
+  const going = (): boolean => {
+    if (live && !alive()) halt();
+    return live;
   };
+  /** A call into the host; a throw ends the move with that error (a throw while letting the frame go is the second, and the first wins). */
+  const guarded = (call: () => void): void => {
+    try {
+      call();
+    } catch (thrown) {
+      try {
+        halt({ thrown });
+      } catch {
+        // the first error wins
+      }
+    }
+  };
+  let start = 0;
+  const frame = (): void =>
+    guarded(() => {
+      // a cancelled move draws nothing, whatever the frame source does with the cancel
+      if (!going()) return;
+      cancelFrame = undefined;
+      const now = frames.now();
+      // the clock is the host's: reading it may have ended the move
+      if (!going()) return;
+      const t = ms > 0 ? Math.min(1, (now - start) / ms) : 1;
+      step(easeCubicInOut(t));
+      // the step itself may have ended the move: then no next frame is asked for
+      if (!going()) return;
+      if (t < 1) {
+        cancelFrame = frames.request(frame);
+        going();
+      } else {
+        live = false;
+        resolve(true);
+      }
+    });
+  guarded(() => {
+    start = frames.now();
+    if (!going()) return;
+    cancelFrame = frames.request(frame);
+    // the request may have ended the move: then the frame it asked for is let go
+    going();
+  });
+  return { done, cancel: () => halt() };
 }
 
 /** The host's animation frames on `performance.now`, or `null` where it has none. Each global is asked by `typeof`, never assumed. */

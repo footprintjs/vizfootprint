@@ -11,9 +11,11 @@
  * | a press                                | `data-pointer="pressed"`, `data-presses` counts; gone after `LINGER_MS` |
  * | a highlight                            | the box with a ring and its words; with no box, the words alone   |
  * | clear / remove                         | nothing shown / the layer off the page, back when it draws again  |
+ * | dispose after any interrupt            | no layer on the page, after one dispose and after a second        |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createPointer, domStage, LINGER_MS } from './index.js';
+import { countingSignal, flush, handFrames } from './fakes.coverage.helpers.js';
+import { createPointer, domStage, LINGER_MS, type Placement, type Spot } from './index.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -189,5 +191,114 @@ describe('a pointer with every default', () => {
     pointer.clear();
     pointer.dispose();
     expect(layerOf()).toBeNull();
+  });
+});
+
+describe('dispose after any interrupt, on the stage the pointer made', () => {
+  type Act = 'press' | 'drag' | 'wait' | 'point';
+  type Interrupt = 'abort' | 'clear' | 'dispose' | 'play' | 'wait' | 'point' | 'throws';
+  const SPOT: Spot = { found: true, box: { left: 10, top: 10, width: 20, height: 10 }, from: { x: 12, y: 14 }, to: { x: 26, y: 14 } };
+
+  /** One act on the pointer's own stage, with `interrupt` inside its `at`-th host call; answers whether that call was reached. */
+  async function interruptAndDispose(act: Act, at: number, interrupt: Interrupt): Promise<{ readonly reached: boolean; readonly ports: readonly string[] }> {
+    const frames = handFrames();
+    const stop = countingSignal();
+    const ports: string[] = [];
+    let calls = 0;
+    // every host call but the drawing (the stage is the pointer's own): each is counted, and the interrupt fires inside the `at`-th
+    const host = <A extends unknown[], R>(name: string, call: (...args: A) => R) => (...args: A): R => {
+      const out = call(...args);
+      ports.push(name);
+      if ((calls += 1) === at) fire();
+      return out;
+    };
+    const pointer = createPointer({
+      where: host('where', () => SPOT),
+      frames: { now: host('now', () => frames.now()), request: host('request', (run: (deadline: number) => void) => host('cancel', frames.request(run))) },
+      speed: host('speed', () => 'fast' as const),
+      reducedMotion: host('reducedMotion', () => false),
+      announce: host('announce', () => undefined),
+    });
+    const placement: Placement = { target: { on: 'element', selector: '#mine' }, gesture: act === 'drag' ? 'drag' : 'press', words: 'mine' };
+    const other: Placement = { target: { on: 'element', selector: '#other' }, gesture: 'press' };
+    // acts not yet answered: the scenario's, and any the interrupt begins
+    let open = 0;
+    const settle = (act: Promise<unknown>): void => {
+      open += 1;
+      void act.then(
+        () => void (open -= 1),
+        () => void (open -= 1),
+      );
+    };
+    function fire(): void {
+      if (interrupt === 'abort') stop.abort();
+      else if (interrupt === 'clear') pointer.clear();
+      else if (interrupt === 'dispose') pointer.dispose();
+      else if (interrupt === 'play') settle(pointer.play(other, () => undefined));
+      else if (interrupt === 'wait') settle(pointer.wait(other, 'other'));
+      else if (interrupt === 'point') pointer.point(other, 'other');
+      else throw new Error('a host call threw');
+    }
+    const acting: Promise<unknown> =
+      act === 'wait' ? pointer.wait(placement, 'mine') : act === 'point' ? new Promise((answer) => answer(pointer.point(placement, 'mine'))) : pointer.play(placement, host('land', () => undefined), { signal: stop.signal });
+    settle(acting);
+    // frames are turned until every act has answered and none is asked for
+    for (let i = 0; i < 400; i++) {
+      await flush(12);
+      if (frames.armed() > 0) {
+        frames.advance(50);
+        frames.runSlice();
+      } else if (open === 0) break;
+    }
+    expect(open).toBe(0);
+    pointer.dispose();
+    const once = document.querySelector('.vzf-pointer') === null;
+    pointer.dispose();
+    const twice = document.querySelector('.vzf-pointer') === null;
+    expect([once, twice]).toEqual([true, true]);
+    return { reached: calls >= at, ports };
+  }
+
+  it.each([['press'], ['drag'], ['wait'], ['point']] as const)('%s: an interrupt of each kind inside each host call, the clock and the cancel included, leaves no layer once disposed, twice', async (act) => {
+    const kinds: readonly Interrupt[] = act === 'press' || act === 'drag' ? ['abort', 'clear', 'dispose', 'play', 'wait', 'point', 'throws'] : ['clear', 'dispose', 'play', 'wait', 'point', 'throws'];
+    const swept = new Set<string>();
+    for (const interrupt of kinds) {
+      for (let at = 1; ; at++) {
+        const { reached, ports } = await interruptAndDispose(act, at, interrupt);
+        if (!reached) break;
+        swept.add(ports[at - 1]!);
+      }
+    }
+    // the clock is among the calls swept wherever the act glides
+    if (act !== 'point') expect(swept).toContain('now');
+    expect(document.querySelector('.vzf-pointer')).toBeNull();
+  });
+
+  it('a dispose inside the clock read leaves no layer', async () => {
+    const frames = handFrames();
+    let disposeNow = false;
+    const pointer = createPointer({
+      where: () => SPOT,
+      frames: {
+        now: () => {
+          if (disposeNow) pointer.dispose();
+          return frames.now();
+        },
+        request: (run) => frames.request(run),
+      },
+      speed: () => 'fast',
+      reducedMotion: () => false,
+      announce: () => undefined,
+    });
+    const playing = pointer.play({ target: { on: 'element', selector: '#mine' }, gesture: 'press', words: 'mine' }, () => undefined);
+    // the words are drawn: the layer is on the page
+    expect(document.querySelector('.vzf-pointer')).not.toBeNull();
+    disposeNow = true;
+    frames.advance(50);
+    frames.runSlice();
+    expect((await playing).status).toBe('stopped');
+    expect(document.querySelector('.vzf-pointer')).toBeNull();
+    pointer.dispose();
+    expect(document.querySelector('.vzf-pointer')).toBeNull();
   });
 });

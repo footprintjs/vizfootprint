@@ -5,12 +5,16 @@
  *
  * TWO SCHEDULES. (1) Random sequences of play, wait, point, stop, clear and
  * frames, with random microtask flushes between them. (2) THE INTERRUPT
- * SWEEP: for each scenario, an interrupt (a stop, a clear, a dispose, or a new
- * play, wait or point) at EVERY call the pointer makes into its ports (its
- * stage, its `Where`, its `announce`, its frame source, its speed and motion
- * questions), run right there inside the call or 1 to 5 microtasks after it,
- * so it lands between any two steps of a play, inside every await's gap, not
- * only between frames. Half the scenarios run on a frame source that ignores a
+ * SWEEP: for each scenario, an interrupt at EVERY call the pointer makes into
+ * a port: every function of the options it is handed (each stage method, the
+ * `Where`, the frame source's `now` and `request`, the cancel a request hands
+ * back, `speed`, `reducedMotion`, `announce`) and the act's `land`. The
+ * interrupt is a stop of the act's signal, `clear()`, `dispose()`, a new
+ * play, wait or point, run inside the call or 1 to 5 microtasks after it, or
+ * the call THROWING. The ports are wrapped by one generic wrapper, every
+ * function at any depth and every function a call hands back, so a call the
+ * pointer makes cannot go unwrapped; a census then asks that every port was
+ * called in the sweep. Four of the scenarios run on a frame source that ignores a
  * cancel.
  *
  * | law, for every sequence                                                       |
@@ -24,7 +28,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { countingSignal, flush, handFrames, recordingStage, runFrames } from './fakes.coverage.helpers.js';
-import { createPointer, type Placement, type PlayResult, type PointerStage, type PointResult, type Speed, type Spot, type WaitResult } from './index.js';
+import { createPointer, type FrameSource, type Placement, type PlayResult, type PointerOptions, type PointerStage, type PointResult, type Speed, type Spot, type WaitResult } from './index.js';
 
 const SEEDS = 300;
 
@@ -129,19 +133,42 @@ describe('the pointer over random sequences', () => {
 // ---------------------------------------------------------------------------------------------------------------
 // THE INTERRUPT SWEEP
 //
-// | law, for every scenario, port call and depth                                                         |
-// |------------------------------------------------------------------------------------------------------|
+// | law, for every scenario, port call and depth                                                              |
+// |-----------------------------------------------------------------------------------------------------------|
 // | the act's `land` is called at most once, never after the interrupt, and with nobody listening on its signal |
-// | `landed: true` exactly when `land` was called; `stopped`/`overtaken` exactly when it was not            |
-// | ended by a stop, a clear or a dispose: `stopped`; by a new act: `overtaken`                            |
-// | after a stop, a clear or a dispose nothing is asked or drawn (the stage is only cleared)               |
-// | after a new act, nothing is asked or drawn for the older one                                           |
-// | afterwards nothing listens on the signal, no frame is asked for, and a last clear leaves nothing drawn |
+// | `landed: true` exactly when `land` was called; `stopped`/`overtaken` exactly when it was not                 |
+// | ended by a stop, a clear or a dispose: `stopped`; by a new act: `overtaken`                                 |
+// | an interrupt inside any call of the act but `land` ends it (once it lands, a stop cannot un-land it)        |
+// | a port that throws: the act REJECTS with that very error, and its stage is cleared                         |
+// | after a stop, a clear, a dispose or a throw, no port is called (but the stage's clear and a frame's cancel) |
+// | after a new act, nothing is asked, drawn or announced for the older one                                     |
+// | afterwards nothing listens on the signal, no frame is asked for, a last clear leaves nothing drawn, and a   |
+// | clear and two disposes are harmless                                                                         |
 // ---------------------------------------------------------------------------------------------------------------
 
-type Interrupt = 'abort' | 'clear' | 'dispose' | 'play' | 'wait' | 'point';
-const INTERRUPTS: readonly Interrupt[] = ['abort', 'clear', 'dispose', 'play', 'wait', 'point'];
+type Interrupt = 'abort' | 'clear' | 'dispose' | 'play' | 'wait' | 'point' | 'throws';
+const INTERRUPTS: readonly Interrupt[] = ['abort', 'clear', 'dispose', 'play', 'wait', 'point', 'throws'];
 const DEPTHS = [0, 1, 2, 3, 4, 5];
+
+/** Every port call there is: the census the sweep must reach, by the wrapper's names. */
+const PORT_CALLS = [
+  'land',
+  'options.announce',
+  'options.frames.now',
+  'options.frames.request',
+  'options.frames.request()',
+  'options.reducedMotion',
+  'options.speed',
+  'options.stage.arrow',
+  'options.stage.band',
+  'options.stage.clear',
+  'options.stage.highlight',
+  'options.stage.label',
+  'options.stage.press',
+  'options.where',
+];
+/** The calls an ended act still makes on its way out: its stage cleared, its frame let go. */
+const ON_THE_WAY_OUT = new Set(['options.stage.clear', 'options.frames.request()']);
 
 interface Scenario {
   readonly name: string;
@@ -168,32 +195,92 @@ const SCENARIOS: readonly Scenario[] = [
   { name: 'a wait', act: 'wait', gesture: 'drag', first: DRAG_AT, frames: 'honest' },
   { name: 'a wait on a deaf frame source', act: 'wait', gesture: 'press', first: PRESS_AT, frames: 'deaf' },
   { name: 'a wait with no glide', act: 'wait', gesture: 'press', first: PRESS_AT, reduced: true, frames: 'honest' },
+  { name: 'a wait with no place', act: 'wait', gesture: 'press', first: SPOTS[4]!, frames: 'honest' },
   { name: 'a point for a person', act: 'point', gesture: 'press', first: PRESS_AT, frames: 'honest' },
+  { name: 'a point with no place', act: 'point', gesture: 'press', first: SPOTS[3]!, frames: 'honest' },
 ];
 
 const MINE: Placement = { target: { on: 'element', selector: '#mine' }, gesture: 'press', words: 'mine' };
 const OTHER: Placement = { target: { on: 'element', selector: '#other' }, gesture: 'press', words: 'other' };
 const OTHER_SPOT: Spot = { found: true, box: { left: 500, top: 500, width: 10, height: 10 }, from: { x: 505, y: 505 }, to: { x: 505, y: 505 } };
 
-/** One run: the scenario's act, with `interrupt` at the pointer's `at`-th port call, `depth` microtasks after it. Answers the faults found, and how many port calls the run made. */
-async function interruptRun(scenario: Scenario, at: number, depth: number, interrupt: Interrupt): Promise<{ readonly faults: string[]; readonly calls: number }> {
+interface Hook {
+  /** Before a port call: the call is checked against the laws. */
+  before(name: string, args: readonly unknown[]): void;
+  /** After it: counted, and the interrupt may fire inside it. */
+  after(name: string): void;
+}
+
+/** `value` with every function in it wrapped through `hook`, at any depth, and every function a call hands back as well. */
+function wired<T>(name: string, value: T, hook: Hook): T {
+  if (typeof value === 'function') {
+    const call = value as (...args: unknown[]) => unknown;
+    return ((...args: unknown[]) => {
+      hook.before(name, args);
+      const out = call(...args);
+      hook.after(name);
+      return typeof out === 'function' ? wired(`${name}()`, out, hook) : out;
+    }) as T;
+  }
+  if (value !== null && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, part]) => [key, wired(`${name}.${key}`, part, hook)])) as T;
+  return value;
+}
+
+const isMineText = (text: unknown): boolean => typeof text === 'string' && (text === 'mine' || text.includes('"#mine"'));
+const isMineBox = (box: unknown): boolean => box !== null && typeof box === 'object' && (box as { readonly left: number }).left < 400;
+const isMinePoint = (point: unknown): boolean => point !== null && typeof point === 'object' && (point as { readonly x: number }).x < 400;
+
+/** Whether a port call, by its name and arguments, is made for the older act (once a new one began). */
+function forTheOlderAct(name: string, args: readonly unknown[]): boolean {
+  switch (name) {
+    case 'options.where':
+      return (args[0] as Placement).target.on === 'element' && (args[0] as { target: { selector: string } }).target.selector === '#mine';
+    case 'options.stage.label':
+    case 'options.announce':
+      return isMineText(args[0]);
+    case 'options.stage.highlight':
+      return args[0] === null ? isMineText(args[1]) : isMineBox(args[0]);
+    case 'options.stage.band':
+      return isMineBox(args[0]);
+    case 'options.stage.press':
+      return isMinePoint(args[0]);
+    default:
+      return false;
+  }
+}
+
+interface Run {
+  readonly faults: string[];
+  readonly calls: number;
+  readonly names: ReadonlySet<string>;
+}
+
+/** One run: the scenario's act, with `interrupt` inside the pointer's `at`-th port call (or `depth` microtasks after it). */
+async function interruptRun(scenario: Scenario, at: number, depth: number, interrupt: Interrupt): Promise<Run> {
   const faults: string[] = [];
+  const names = new Set<string>();
   const source = handFrames(scenario.frames === 'deaf');
   const inner = recordingStage();
   const stop = countingSignal();
   const placement: Placement = { ...MINE, gesture: scenario.gesture };
+  const thrown = { thrown: 'by a port' };
   let calls = 0;
   let interrupted = false;
-  // after a stop, a clear or a dispose, nothing at all may be asked or drawn; after a new act, nothing of the older one
+  // the call the interrupt fired inside, when it fired inside one
+  let firedIn: string | undefined;
+  // after a stop, a clear, a dispose or a throw, no port may be called but on the way out; after a new act, nothing of the older one
   let quiet = false;
   let lands = 0;
-  let disposed = false;
+  let sweeping = true;
   // a new act the interrupt began, until it answers
   let later: Promise<unknown> | undefined;
   let laterDone = true;
   const track = (act: Promise<unknown>): void => {
     laterDone = false;
-    later = act.then(() => void (laterDone = true));
+    later = act.then(
+      () => void (laterDone = true),
+      () => void (laterDone = true),
+    );
   };
   const fault = (what: string): void => {
     if (!faults.includes(what)) faults.push(what);
@@ -211,7 +298,6 @@ async function interruptRun(scenario: Scenario, at: number, depth: number, inter
         break;
       case 'dispose':
         quiet = true;
-        disposed = true;
         pointer.dispose();
         break;
       case 'play':
@@ -223,165 +309,149 @@ async function interruptRun(scenario: Scenario, at: number, depth: number, inter
       case 'point':
         pointer.point(OTHER, 'other');
         break;
+      case 'throws':
+        quiet = true;
+        throw thrown;
     }
   };
-  /** Every call into a port: the `at`-th one fires the interrupt, there or `depth` microtasks later. */
-  let sweeping = true;
-  const tick = (): void => {
-    if (!sweeping) return;
-    calls += 1;
-    if (calls !== at) return;
-    if (depth === 0) return fire();
-    let run = fire;
-    for (let i = 1; i < depth; i++) {
-      const next = run;
-      run = () => queueMicrotask(next);
-    }
-    queueMicrotask(run);
-  };
-  /** A draw or an ask: refused while quiet, and refused for the older act once a new one began. */
-  const watch = (what: string, mine: boolean): void => {
-    if (quiet) fault(`${what} after the ${interrupt}`);
-    else if (interrupted && mine) fault(`${what} for the older act after the new ${interrupt}`);
-  };
-  const isMine = (point: { readonly x: number } | null): boolean => point !== null && point.x < 400;
-  // each call is checked as it begins, made, and only then may the interrupt fire inside it, as a host's own code reacting to it would
-  const stage: PointerStage = {
-    arrow(point) {
-      if (point !== null && quiet) fault('arrow after the stop');
-      inner.arrow(point);
-      tick();
+  const hook: Hook = {
+    before(name, args) {
+      if (!sweeping) return;
+      names.add(name);
+      if (name === 'land' && interrupted) fault('landed after the interrupt');
+      if (name === 'land' && stop.listening() !== 0) fault('a listener on the signal while it landed');
+      if (quiet && !ON_THE_WAY_OUT.has(name)) fault(`${name} after the ${interrupt}`);
+      else if (interrupted && !quiet && forTheOlderAct(name, args)) fault(`${name} for the older act after the new ${interrupt}`);
     },
-    label(text) {
-      if (text !== null) watch(`label ${text}`, text !== 'other');
-      inner.label(text);
-      tick();
-    },
-    band(box) {
-      if (box !== null) watch('band', box.left < 400);
-      inner.band(box);
-      tick();
-    },
-    press(point) {
-      watch('press', isMine(point));
-      inner.press(point);
-      tick();
-    },
-    highlight(box, text) {
-      watch(`highlight ${text}`, box === null ? text !== 'other' : box.left < 400);
-      inner.highlight(box, text);
-      tick();
-    },
-    clear() {
-      inner.clear();
-      tick();
+    after(name) {
+      if (!sweeping) return;
+      calls += 1;
+      if (calls !== at) return;
+      if (depth === 0) {
+        firedIn = name;
+        return fire();
+      }
+      let run = fire;
+      for (let i = 1; i < depth; i++) {
+        const next = run;
+        run = () => queueMicrotask(next);
+      }
+      queueMicrotask(run);
     },
   };
-  const frames =
-    scenario.frames === null
-      ? null
-      : {
-          now: () => source.now(),
-          request(run: (deadline: number) => void) {
-            if (quiet) fault('a frame asked for after the stop');
-            tick();
-            return source.request(run);
-          },
-        };
-  const pointer = createPointer({
-    stage,
-    where: (asked, ask) => {
-      const mine = asked.target.on === 'element' && asked.target.selector === '#mine';
-      watch(`where ${ask}`, mine);
-      tick();
-      return mine ? (ask === 'first' ? scenario.first : (scenario.again ?? scenario.first)) : OTHER_SPOT;
-    },
-    frames,
-    speed: () => {
-      tick();
-      return scenario.speed ?? 'fast';
-    },
-    reducedMotion: () => {
-      tick();
-      return scenario.reduced === true;
-    },
-    announce: () => tick(),
-    start: { x: 0, y: 0 },
-  });
+  // every option the pointer takes is handed in, so every port it can call is wrapped (`satisfies` keeps the list whole)
+  const options = wired(
+    'options',
+    {
+      stage: {
+        arrow: (point) => inner.arrow(point),
+        label: (text) => inner.label(text),
+        band: (box) => inner.band(box),
+        press: (point) => inner.press(point),
+        highlight: (box, text) => inner.highlight(box, text),
+        clear: () => inner.clear(),
+      } satisfies Required<PointerStage>,
+      where: (asked: Placement, ask: 'first' | 'again'): Spot => (asked.target.on === 'element' && asked.target.selector === '#mine' ? (ask === 'first' ? scenario.first : (scenario.again ?? scenario.first)) : OTHER_SPOT),
+      frames: scenario.frames === null ? null : ({ now: () => source.now(), request: (run: (deadline: number) => void) => source.request(run) } satisfies Required<FrameSource>),
+      speed: (): Speed => scenario.speed ?? 'fast',
+      reducedMotion: () => scenario.reduced === true,
+      announce: () => undefined,
+      start: { x: 0, y: 0 },
+    } satisfies Required<PointerOptions>,
+    hook,
+  );
+  const pointer = createPointer(options);
+  const land = wired('land', () => void (lands += 1), hook);
 
   let result: PlayResult | WaitResult | PointResult | undefined;
-  const acting =
+  let rejected: { readonly error: unknown } | undefined;
+  const acting: Promise<PlayResult | WaitResult | PointResult> =
     scenario.act === 'play'
-      ? pointer.play(
-          placement,
-          () => {
-            lands += 1;
-            if (interrupted) fault('landed after the interrupt');
-            if (stop.listening() !== 0) fault('a listener on the signal while it landed');
-            tick();
-          },
-          { signal: stop.signal },
-        )
+      ? pointer.play(placement, land, { signal: stop.signal })
       : scenario.act === 'wait'
         ? pointer.wait(placement, 'mine')
-        : Promise.resolve(pointer.point(placement, 'mine'));
-  void acting.then((r) => void (result = r));
+        : new Promise((answer) => answer(pointer.point(placement, 'mine')));
+  void acting.then(
+    (r) => void (result = r),
+    (error: unknown) => void (rejected = { error }),
+  );
   // frames are turned until both acts have answered and none is asked for (asked only after a flush: a next move asks in a microtask)
   for (let i = 0; i < 400; i++) {
     await flush(12);
     if (source.armed() > 0) {
       source.advance(50);
       source.runSlice();
-    } else if (result !== undefined && laterDone) break;
+    } else if ((result !== undefined || rejected !== undefined) && laterDone) break;
   }
   await later;
   await flush(12);
-  if (result === undefined) return { faults: [...faults, 'never answered'], calls };
-  const ended = result.status === 'stopped' || result.status === 'overtaken';
-  if (ended) {
-    const word = interrupt === 'abort' || interrupt === 'clear' || interrupt === 'dispose' ? 'stopped' : 'overtaken';
-    if (!interrupted) fault(`${result.status} with no interrupt`);
-    else if (result.status !== word) fault(`${result.status} after a ${interrupt}`);
+  if (rejected !== undefined) {
+    if (interrupt !== 'throws' || !interrupted) fault(`rejected with ${String(rejected.error)} where nothing threw`);
+    else if (rejected.error !== thrown) fault('rejected with another error than the one the port threw');
+    if (!inner.empty()) fault('something left drawn after the throw');
+  } else if (result === undefined) return { faults: [...faults, 'never answered'], calls, names };
+  else {
+    if (interrupt === 'throws' && interrupted) fault(`answered ${result.status} though a port threw`);
+    const ended = result.status === 'stopped' || result.status === 'overtaken';
+    if (firedIn !== undefined && firedIn !== 'land' && !ended) fault(`answered ${result.status} after a ${interrupt} inside ${firedIn}`);
+    if (ended) {
+      const word = interrupt === 'abort' || interrupt === 'clear' || interrupt === 'dispose' ? 'stopped' : 'overtaken';
+      if (!interrupted) fault(`${result.status} with no interrupt`);
+      else if (result.status !== word) fault(`${result.status} after a ${interrupt}`);
+    }
+    if ('landed' in result) {
+      if (result.landed !== (lands === 1)) fault(`answered landed: ${result.landed} after ${lands} lands`);
+      if (ended === result.landed) fault(`${result.status} with landed: ${result.landed}`);
+    }
   }
-  if ('landed' in result) {
-    if (lands > 1) fault(`landed ${lands} times`);
-    if (result.landed !== (lands === 1)) fault(`answered landed: ${result.landed} after ${lands} lands`);
-    if (ended === result.landed) fault(`${result.status} with landed: ${result.landed}`);
-  }
+  if (lands > 1) fault(`landed ${lands} times`);
   if (stop.listening() !== 0) fault('a listener left on the signal');
-  // the last clear is the test's own, and fires nothing
+  // the last clear and the disposes are the test's own, and fire nothing; after any end they are harmless
   sweeping = false;
-  quiet = false;
-  interrupted = false;
-  if (!disposed) pointer.clear();
-  await runFrames(source);
-  await flush(12);
-  if (!inner.empty()) fault('something drawn after the last clear');
-  if (source.armed() !== 0) fault('a frame still asked for');
-  return { faults, calls };
+  try {
+    pointer.clear();
+    await runFrames(source);
+    await flush(12);
+    if (!inner.empty()) fault('something drawn after the last clear');
+    if (source.armed() !== 0) fault('a frame still asked for');
+    pointer.dispose();
+    pointer.dispose();
+  } catch (error) {
+    fault(`the clean-up threw ${String(error)}`);
+  }
+  return { faults, calls, names };
 }
 
-describe('the interrupt sweep: a stop, a clear, a dispose or a new act at every port call, at every microtask depth', () => {
+describe('the interrupt sweep: a stop, a clear, a dispose, a new act or a throw inside every port call, at every microtask depth', () => {
+  const census = new Set<string>();
   for (const scenario of SCENARIOS) {
     it(scenario.name, async () => {
       // a run with no interrupt counts the calls the act makes, so every one of them is swept
-      const { faults: clean, calls } = await interruptRun(scenario, 0, 0, 'clear');
-      expect(clean.join('\n'), `${scenario.name}, no interrupt`).toBe('');
-      expect(calls).toBeGreaterThan(2);
+      const clean = await interruptRun(scenario, 0, 0, 'clear');
+      expect(clean.faults.join('\n'), `${scenario.name}, no interrupt`).toBe('');
+      expect(clean.calls).toBeGreaterThan(2);
       const found: string[] = [];
       let runs = 0;
-      for (let at = 1; at <= calls; at++) {
-        for (const depth of DEPTHS) {
-          for (const interrupt of INTERRUPTS) {
-            if (interrupt === 'abort' && scenario.act !== 'play') continue;
-            const { faults } = await interruptRun(scenario, at, depth, interrupt);
+      let expected = 0;
+      for (let at = 1; at <= clean.calls; at++) {
+        for (const interrupt of INTERRUPTS) {
+          if (interrupt === 'abort' && scenario.act !== 'play') continue;
+          // a throw is inside the call, or it is no throw of that call
+          for (const depth of interrupt === 'throws' ? [0] : DEPTHS) {
+            expected += 1;
+            const { faults, names } = await interruptRun(scenario, at, depth, interrupt);
             runs += 1;
+            for (const name of names) census.add(name);
             for (const f of faults) found.push(`${scenario.name}: ${interrupt} at call ${at}, depth ${depth}: ${f}`);
           }
         }
       }
       expect(found.slice(0, 10).join('\n')).toBe('');
-      expect(runs).toBe(calls * DEPTHS.length * (scenario.act === 'play' ? INTERRUPTS.length : INTERRUPTS.length - 1));
+      expect(runs).toBe(expected);
     }, 60_000);
   }
+
+  it('reached every port call there is, and no other', () => {
+    expect([...census].sort()).toEqual(PORT_CALLS);
+  });
 });

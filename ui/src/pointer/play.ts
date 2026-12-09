@@ -15,17 +15,23 @@
  *
  * THE LAW OF LIVENESS. An act is live until it is stopped (its signal,
  * `clear()`, `dispose()`) or overtaken (another act begins). After every await,
- * and after every call into the host that may end it (its stage, its `Where`,
- * its `announce`, its speed and motion questions), liveness is asked again
- * before anything more is asked, drawn or landed. An act's end cancels its
- * motion at once, and a cancelled motion's frame returns at its top
- * (`animate`), so no frame of an ended act draws. A stopped or overtaken act
- * never lands; every other end lands unless the host says otherwise (`landOn`).
- * The stop listener is removed on every way out, and before `land` is awaited:
- * a stop cannot un-land an act.
+ * and after every call into the host (its stage, its `Where`, its `announce`,
+ * its speed and reduced-motion questions, its frame source's clock and
+ * request), liveness is asked again before anything more is asked, drawn,
+ * announced or landed. An act's end cancels its motion at once, and a
+ * cancelled motion's frame returns at its top (`animate`), so no frame of an
+ * ended act draws. A stopped or overtaken act never lands; every other end
+ * lands unless the host says otherwise (`landOn`). The stop listener is
+ * removed on every way out, and before `land` is awaited: a stop cannot
+ * un-land an act.
+ *
+ * A HOST CALL THAT THROWS ENDS THE ACT (`failed`): nothing more is drawn or
+ * landed, the stage is cleared if it can be (a throw from that clear is let
+ * go: the first error wins), the listener and the motion's frame are let go,
+ * and the act answers by throwing the port's own error.
  */
 import type { ScreenBox, ScreenPoint } from '../contract/locate.js';
-import { ownStage, type DomStage } from './domStage.js';
+import { drawsNothing, ownStage, type DomStage } from './domStage.js';
 import { animate, hostFrames, hostReducedMotion, TIMES, type Motion } from './motion.js';
 import type { FrameSource, LandingStatus, Placement, PlayOptions, PlayResult, Pointer, PointerOptions, PointerStage, PointResult, Speed, Spot, WaitResult } from './types.js';
 import { whereOnPage } from './where.js';
@@ -55,14 +61,25 @@ function windowMiddle(): ScreenPoint | undefined {
   return typeof innerWidth === 'number' && typeof innerHeight === 'number' ? { x: innerWidth / 2, y: innerHeight / 2 } : undefined;
 }
 
-/** One act's hold on the pointer: open while `end` is unset, then how it ended. */
+/** One act's hold on the pointer: open while `end` is unset, then how it ended; `thrown` is the first error a host call made on its behalf. */
 interface Hold {
-  end?: 'stopped' | 'overtaken';
+  end?: 'stopped' | 'overtaken' | 'failed';
+  thrown?: { readonly error: unknown };
 }
 
+/** Run a host call whose throw is a second error: the first one wins, so this one is let go. */
+const quietly = (call: () => void): void => {
+  try {
+    call();
+  } catch {
+    // the first error wins
+  }
+};
+
 export function createPointer(options: PointerOptions = {}): Pointer {
-  // the page's defaults are made at first use, so a pointer can be made where there is no page
+  // the page's defaults are made at first use, so a pointer can be made where there is no page; a disposed pointer makes none
   let made: DomStage | undefined;
+  let disposed = false;
   const stage = (): PointerStage => options.stage ?? (made ??= ownStage());
   let pageWhere: ReturnType<typeof whereOnPage> | undefined;
   const where = (placement: Placement, ask: 'first' | 'again'): Spot => (options.where ?? (pageWhere ??= whereOnPage()))(placement, ask);
@@ -72,47 +89,71 @@ export function createPointer(options: PointerOptions = {}): Pointer {
   let here: ScreenPoint | undefined = options.start;
   let holding: Hold | undefined;
   let moving: Motion | undefined;
-  let disposed = false;
 
-  /** End an act as `why`, and stop its motion at once. An act not yet ended is the one holding the pointer (a new act ends the old one first). True when it was still live (the caller clears the stage). */
-  const end = (hold: Hold, why: 'stopped' | 'overtaken'): boolean => {
+  /**
+   * End an act as `why`, and stop its motion at once. An act not yet ended is the one holding the pointer (a new act ends
+   * the old one first; a finished act lets it go). True when it was still live (the caller clears the stage).
+   */
+  const end = (hold: Hold, why: 'stopped' | 'overtaken' | 'failed'): boolean => {
     if (hold.end !== undefined) return false;
     hold.end = why;
     holding = undefined;
-    moving?.cancel();
+    // taken first: the cancel is the host's, and a new act it begins keeps its own motion
+    const motion = moving;
     moving = undefined;
+    onBehalf(hold, () => motion?.cancel());
     return true;
   };
+  /**
+   * A host call made on behalf of an act that has already ended (its motion's cancel, the clear of its end): a throw is
+   * kept as the act's answer (the first one wins). Every caller has ended the act first and clears the stage itself.
+   */
+  const onBehalf = (hold: Hold, call: () => void): void => {
+    try {
+      call();
+    } catch (error) {
+      hold.thrown ??= { error };
+    }
+  };
+  /** An act's own host call threw: it ends with that error, the stage cleared if it still can be, and the error is its answer. */
+  const failed = (hold: Hold, error: unknown): never => {
+    hold.thrown ??= { error };
+    if (end(hold, 'failed')) quietly(() => stage().clear());
+    throw hold.thrown.error;
+  };
   /** Each play, wait and point takes the pointer over: the act holding it ends `overtaken`, and the stage is cleared. */
-  const begin = (): Hold => {
+  const begin = (hold: Hold): void => {
     if (holding !== undefined) end(holding, 'overtaken');
-    moving?.cancel();
-    moving = undefined;
-    const hold: Hold = {};
     holding = hold;
     stage().clear();
-    return hold;
+  };
+  /** A finished act lets the pointer go: nothing ends it any more. */
+  const release = (hold: Hold): void => {
+    if (holding === hold) holding = undefined;
   };
   /** The frames to glide on for this act, or `null` when nothing glides. */
   const glideOn = (speed: Speed): FrameSource | null => (frames !== null && TIMES[speed].glide > 0 && !reducedMotion() ? frames : null);
-  /** Words, drawn and told to the live region. */
-  const show = (box: ScreenBox | null, text: string): void => {
+  /** Words, drawn and then told to the live region, unless the drawing ended the act. */
+  const show = (box: ScreenBox | null, text: string, live: () => boolean): void => {
     stage().highlight(box, text);
-    announce(text);
+    if (live()) announce(text);
   };
 
-  /** Move the arrow to `to` over `ms`; for a drag, the band grows with it. The caller asks liveness once it settles. */
+  /** Move the arrow to `to` over `ms`; for a drag, the band grows with it. The move stops when the act ends; the caller asks liveness once it settles. */
   async function move(source: FrameSource, to: ScreenPoint, ms: number, live: () => boolean, band?: (at: ScreenPoint) => ScreenBox): Promise<void> {
     const from = here ?? windowMiddle() ?? to;
-    const motion = animate(source, ms, (share) => {
-      here = { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share };
-      stage().arrow(here);
-      // the arrow's own drawing may have ended the act: then the band is not drawn
-      if (band !== undefined && live()) stage().band(band(here));
-    });
+    const motion = animate(
+      source,
+      ms,
+      (share) => {
+        here = { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share };
+        stage().arrow(here);
+        // the arrow's own drawing may have ended the act: then the band is not drawn
+        if (band !== undefined && live()) stage().band(band(here));
+      },
+      live,
+    );
     moving = motion;
-    // the frame source's own request may have ended the act before the motion was its to cancel
-    if (!live()) motion.cancel();
     await motion.done;
   }
 
@@ -120,20 +161,21 @@ export function createPointer(options: PointerOptions = {}): Pointer {
     async play(placement: Placement, land, playOptions: PlayOptions = {}): Promise<PlayResult> {
       const { target } = placement;
       if (disposed) return { status: 'stopped', says: said.disposed(target), landed: false };
-      const hold = begin();
+      const hold: Hold = {};
       const { signal } = playOptions;
       const landOn = playOptions.landOn ?? LANDS_ON;
       // the stop is registered before any wait, so a stop at any moment is seen
       const onStop = (): void => {
         // a play another act took over draws nothing any more, so its stop leaves the newer act's drawing alone
-        if (end(hold, 'stopped')) stage().clear();
+        if (end(hold, 'stopped')) onBehalf(hold, () => stage().clear());
       };
       signal?.addEventListener('abort', onStop, { once: true });
       const unlisten = (): void => signal?.removeEventListener('abort', onStop);
-      // stopped before it began: the stage is already clear
-      if (signal?.aborted === true) end(hold, 'stopped');
       const live = (): boolean => hold.end === undefined;
-      const ended = (): PlayResult => ({ status: hold.end!, says: hold.end === 'stopped' ? said.stopped(target) : said.overtaken(target), landed: false });
+      const ended = (): PlayResult => {
+        if (hold.thrown !== undefined) throw hold.thrown.error;
+        return hold.end === 'stopped' ? { status: 'stopped', says: said.stopped(target), landed: false } : { status: 'overtaken', says: said.overtaken(target), landed: false };
+      };
       const finish = async (status: LandingStatus, says: string): Promise<PlayResult> => {
         if (!live()) return ended();
         if (!landOn.includes(status)) return { status, says, landed: false };
@@ -143,22 +185,28 @@ export function createPointer(options: PointerOptions = {}): Pointer {
         return { status, says, landed: true };
       };
       try {
+        begin(hold);
+        // stopped before it began: the stage is already clear
+        if (signal?.aborted === true) end(hold, 'stopped');
+        if (!live()) return ended();
         const speed = options.speed?.() ?? 'normal';
+        if (!live()) return ended();
         const source = glideOn(speed);
         if (!live()) return ended();
         const first = where(placement, 'first');
         if (!live()) return ended();
         if (!first.found) {
-          show(null, first.says);
+          show(null, first.says, live);
           return await finish(first.status, first.says);
         }
         if (source === null) {
           // no glide: a short highlight on the place, and the act lands
-          show(first.box, placement.words ?? said.shownInPlay(target));
+          show(first.box, placement.words ?? said.shownInPlay(target), live);
           return await finish('shown', said.shownInPlay(target));
         }
         if (placement.words !== undefined) {
           stage().label(placement.words);
+          if (!live()) return ended();
           announce(placement.words);
         }
         if (!live()) return ended();
@@ -173,78 +221,117 @@ export function createPointer(options: PointerOptions = {}): Pointer {
         if (!again.found || !near(again.from, first.from) || !near(again.to, first.to)) {
           stage().clear();
           if (!live()) return ended();
-          show(null, said.moved(target));
+          show(null, said.moved(target), live);
           return await finish('moved', said.moved(target));
         }
         if (placement.gesture === 'point') {
-          show(first.box, placement.words ?? said.shownInPlay(target));
+          show(first.box, placement.words ?? said.shownInPlay(target), live);
           return await finish('shown', said.shownInPlay(target));
         }
         stage().press(first.to);
         return await finish('pressed', said.pressed(target));
+      } catch (error) {
+        return failed(hold, error);
       } finally {
         unlisten();
+        release(hold);
       }
     },
 
     async wait(placement, words): Promise<WaitResult> {
       const { target } = placement;
       if (disposed) return { status: 'stopped', says: said.disposed(target) };
-      const hold = begin();
+      const hold: Hold = {};
       const live = (): boolean => hold.end === undefined;
-      const ended = (): WaitResult => (hold.end === 'stopped' ? { status: 'stopped', says: said.waitStopped(target) } : { status: 'overtaken', says: said.waitOvertaken(target) });
-      const speed = options.speed?.() ?? 'normal';
-      const source = glideOn(speed);
-      if (!live()) return ended();
-      const spot = where(placement, 'first');
-      if (!live()) return ended();
-      if (!spot.found) {
-        show(null, spot.says);
-        return { status: spot.status, says: spot.says };
+      const ended = (): WaitResult => {
+        if (hold.thrown !== undefined) throw hold.thrown.error;
+        return hold.end === 'stopped' ? { status: 'stopped', says: said.waitStopped(target) } : { status: 'overtaken', says: said.waitOvertaken(target) };
+      };
+      try {
+        begin(hold);
+        if (!live()) return ended();
+        const speed = options.speed?.() ?? 'normal';
+        if (!live()) return ended();
+        const source = glideOn(speed);
+        if (!live()) return ended();
+        const spot = where(placement, 'first');
+        if (!live()) return ended();
+        if (!spot.found) {
+          show(null, spot.says, live);
+          if (!live()) return ended();
+          return { status: spot.status, says: spot.says };
+        }
+        if (source !== null) await move(source, spot.from, TIMES[speed].glide, live);
+        else {
+          // with no glide the arrow is put at the place at once
+          here = spot.from;
+          stage().arrow(here);
+        }
+        if (!live()) return ended();
+        stage().label(words);
+        if (!live()) return ended();
+        announce(words);
+        if (!live()) return ended();
+        return { status: 'waiting', says: said.waiting(target) };
+      } catch (error) {
+        return failed(hold, error);
+      } finally {
+        release(hold);
       }
-      if (source !== null) await move(source, spot.from, TIMES[speed].glide, live);
-      else {
-        // with no glide the arrow is put at the place at once
-        here = spot.from;
-        stage().arrow(here);
-      }
-      if (!live()) return ended();
-      stage().label(words);
-      announce(words);
-      return { status: 'waiting', says: said.waiting(target) };
     },
 
     point(placement, words): PointResult {
       const { target } = placement;
       if (disposed) return { status: 'stopped', says: said.disposed(target) };
-      const hold = begin();
-      const ended = (): PointResult => (hold.end === 'stopped' ? { status: 'stopped', says: said.pointStopped(target) } : { status: 'overtaken', says: said.pointOvertaken(target) });
-      if (hold.end !== undefined) return ended();
-      const spot = where(placement, 'first');
-      if (hold.end !== undefined) return ended();
-      if (!spot.found) {
-        show(null, spot.says);
-        return { status: spot.status, says: spot.says };
+      const hold: Hold = {};
+      const live = (): boolean => hold.end === undefined;
+      const ended = (): PointResult => {
+        if (hold.thrown !== undefined) throw hold.thrown.error;
+        return hold.end === 'stopped' ? { status: 'stopped', says: said.pointStopped(target) } : { status: 'overtaken', says: said.pointOvertaken(target) };
+      };
+      try {
+        begin(hold);
+        if (!live()) return ended();
+        const spot = where(placement, 'first');
+        if (!live()) return ended();
+        if (!spot.found) {
+          show(null, spot.says, live);
+          if (!live()) return ended();
+          return { status: spot.status, says: spot.says };
+        }
+        show(spot.box, words, live);
+        if (!live()) return ended();
+        return { status: 'shown', says: said.shown(target) };
+      } catch (error) {
+        return failed(hold, error);
+      } finally {
+        release(hold);
       }
-      show(spot.box, words);
-      return { status: 'shown', says: said.shown(target) };
     },
 
     clear(): void {
       if (disposed) return;
-      if (holding !== undefined) end(holding, 'stopped');
+      const hold = holding;
       // nothing is made only to be cleared
-      (options.stage ?? made)?.clear();
+      const clearStage = (): void => (options.stage ?? made)?.clear();
+      if (hold === undefined) return clearStage();
+      end(hold, 'stopped');
+      onBehalf(hold, clearStage);
     },
 
     dispose(): void {
       if (disposed) return;
-      if (holding !== undefined) end(holding, 'stopped');
+      // marked first: nothing a host call below sets going can make a stage again
       disposed = true;
+      const hold = holding;
       // the stage the pointer made is taken off the page; a stage the host handed in is the host's, and is only cleared
-      if (made !== undefined) made.remove();
-      else options.stage?.clear();
-      made = undefined;
+      const own = made;
+      // from here the pointer's own stage is one that draws nothing, so nothing can put a layer on the page again
+      made = drawsNothing;
+      const takeAway = (): void => (own !== undefined ? own.remove() : options.stage?.clear());
+      if (hold === undefined) return takeAway();
+      end(hold, 'stopped');
+      onBehalf(hold, takeAway);
     },
   };
 }

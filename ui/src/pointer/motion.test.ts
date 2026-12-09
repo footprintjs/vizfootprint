@@ -104,6 +104,89 @@ describe('animate', () => {
     expect(frames.armed()).toBe(0);
     expect(await motion.done).toBe(false);
   });
+
+  // `now()` and `request()` are host calls like the step: whatever ends inside one is seen as it returns
+  it.each([
+    ['the first clock read', 'now', 1],
+    ['the first frame asked for', 'request', 1],
+    ['a frame clock read', 'now', 2],
+    ['a next frame asked for', 'request', 2],
+  ] as const)('a move whose act ends inside %s is let go at once: no frame stays asked for, nothing more is drawn', async (_, port, at) => {
+    const inner = handFrames();
+    let alive = true;
+    const calls = { now: 0, request: 0 };
+    const frames = {
+      now: () => {
+        const value = inner.now();
+        if ((calls.now += 1) === at && port === 'now') alive = false;
+        return value;
+      },
+      request: (run: (deadline: number) => void) => {
+        const cancel = inner.request(run);
+        if ((calls.request += 1) === at && port === 'request') alive = false;
+        return cancel;
+      },
+    };
+    const shares: number[] = [];
+    let settled = false;
+    const motion = animate(frames, 200, (share) => shares.push(share), () => alive);
+    void motion.done.then(() => void (settled = true));
+    if (at === 2) {
+      inner.advance(50);
+      inner.runSlice();
+    }
+    const drawn = shares.length;
+    await Promise.resolve();
+    expect(settled).toBe(true);
+    expect(inner.armed()).toBe(0);
+    expect(await motion.done).toBe(false);
+    inner.advance(50);
+    inner.runSlice();
+    expect(shares.length).toBe(drawn);
+  });
+
+  it.each([['now'], ['request'], ['step'], ['the cancel']] as const)('a host call that throws (%s) ends the move: its own error reaches the caller, and nothing more is drawn or asked for', async (port) => {
+    const inner = handFrames();
+    const error = new Error(port);
+    let armed = false;
+    const frames = {
+      now: () => {
+        if (port === 'now' && armed) throw error;
+        return inner.now();
+      },
+      request: (run: (deadline: number) => void) => {
+        const cancel = inner.request(run);
+        if (port === 'request' && armed) throw error;
+        return port === 'the cancel'
+          ? () => {
+              cancel();
+              throw error;
+            }
+          : cancel;
+      },
+    };
+    let steps = 0;
+    const motion = animate(frames, 200, () => {
+      steps += 1;
+      if (port === 'step') throw error;
+    });
+    armed = true;
+    if (port === 'the cancel') {
+      // the cancel is the caller's call: its error is thrown to the caller, and the move is over
+      expect(() => motion.cancel()).toThrow(error);
+      expect(await motion.done).toBe(false);
+    } else {
+      inner.advance(50);
+      inner.runSlice();
+      await expect(motion.done).rejects.toBe(error);
+    }
+    const drawn = steps;
+    // a frame the host armed before it threw is one it never handed a cancel for: when it runs, it draws nothing
+    inner.advance(50);
+    inner.runSlice();
+    expect(steps).toBe(drawn);
+    expect(inner.armed()).toBe(0);
+  });
 });
 
 describe('the host', () => {
