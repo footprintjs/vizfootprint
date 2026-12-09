@@ -101,7 +101,8 @@ import type { LinkGraph, TableReach } from '../links/index.js';
 import type { Bindings, EncodingProblem, Fit } from '../encoding/index.js';
 import { GapLedger, messageOf } from './gapLedger.js';
 import { PublicationScope } from './publicationScope.js';
-import { decideTaking, judgeSource, type NameWorld, type Taking } from './names/decide.js';
+import { decideTaking, judgeSource, refusalFor, type NameWorld, type Taking } from './names/decide.js';
+import { takeVouch } from './names/hostDoor.js';
 import { NameLedger } from './names/ledger.js';
 import { ReplayNames } from './names/replay.js';
 import { declarationSizeRefusal, pairsRefusal } from './names/bounds.js';
@@ -728,11 +729,14 @@ class InteractionSessionImpl implements InteractionSession {
   private readonly localDeclaredBy = new Map<string, string | null>();
 
   /**
-   * A person's or the host's act whose NEW declaration is in force while the
-   * act runs: who is declaring it, for the name rule's sentences only (the
-   * session answers `host` for it until its commit lands). Removed when the act ends.
+   * The act no agent made whose NEW declaration it registered at once: who
+   * brought it, and whether the act has ended. While its commit has not landed,
+   * `analysisDeclaredBy` answers from here (`unlanded`) — only while the
+   * module in force is still the one that act brought.
    */
-  private readonly declaringNow = new Map<string, { readonly module: RegisteredAnalysis; readonly actor: Actor }>();
+  private readonly broughtBy = new Map<string, { readonly module: RegisteredAnalysis; readonly actor: Actor; ended: boolean }>();
+  /** Did the host state the session's actor (`createSession({ as })`)? The name rule's refusals say how to when nothing did. */
+  private readonly actorStatedBySession: boolean;
   /** The names committed acts are still writing (`./names/ledger.ts`) — bookkeeping only an agent's judgement reads. */
   private readonly names = new NameLedger();
   private readonly activeFilters = new Map<string, PredicateClause>();
@@ -869,6 +873,7 @@ class InteractionSessionImpl implements InteractionSession {
     this.id = `${SESSION_ID_PREFIX}${runtime.sessionIds.minted}`;
     this.revision = runtime.revision;
     this.defaultActor = opts.as ?? 'agent';
+    this.actorStatedBySession = opts.as !== undefined;
     this.defaultTable = opts.defaultTable ?? runtime.defaultTable;
     this.position = new PositionJudgement(runtime, this.defaultTable, {
       pastCursor: () => this._cursor === this._head ? null : this._cursor,
@@ -5034,6 +5039,8 @@ class InteractionSessionImpl implements InteractionSession {
     agentCall?: AgentCallIdentity,
   ): Promise<DispatchResult> {
     const { analysisId, input, def, table, cause, correlationId } = action;
+    // a library door's vouch that it fixed this act's rows: membership of THIS object, spent here (`./names/hostDoor.ts`)
+    const rowsFixedByHostDoor = takeVouch(action);
     // An act may bring its own declaration — `declareAnalysis(id, def)` as a
     // dispatch, which is what lets a person add a formula column from a screen.
     // Building it is the FIRST thing, and it is built ONCE: a record that cannot
@@ -5060,7 +5067,7 @@ class InteractionSessionImpl implements InteractionSession {
       cause,
       ...(as !== undefined ? { as } : {}),
       ...(correlationId !== undefined ? { correlationId } : {}),
-    }, built);
+    }, built, rowsFixedByHostDoor);
     // An act that landed NO commit and filed a gap did not happen, and a
     // dispatch that answered `ok` for it would tell the caller the opposite of
     // the truth — the one thing law 1 is about. The gap is already on the
@@ -5156,10 +5163,7 @@ class InteractionSessionImpl implements InteractionSession {
     const landedBy = (commitId: string): string => recordById(this.log, commitId)!.viewId.slice(ANALYSIS_VIEW_PREFIX.length);
     const world: NameWorld = {
       declarations: () => this.analysisIds().map((id) => ({ id, record: this.analysis(id)!.record, declarer: world.declarerOf(id) })),
-      declarerOf: (id) => {
-        const now = this.declaringNow.get(id);
-        return now !== undefined && this.localAnalyses.get(id) === now.module && this.localDeclaredBy.get(id) === null ? { by: 'declaring', actor: now.actor } : this.analysisDeclaredBy(id);
-      },
+      declarerOf: (id) => this.analysisDeclaredBy(id),
       held: (kind, table) => {
         const landed = new Map<string, string>();
         if (kind === 'column') for (const [name, entry] of this.derivedAt(table)) landed.set(name, landedBy(entry.commitId));
@@ -5186,7 +5190,9 @@ class InteractionSessionImpl implements InteractionSession {
     if (this.localAnalyses.has(id)) {
       const commitId = this.localDeclaredBy.get(id);
       const record = commitId == null ? undefined : recordById(this.log, commitId);
-      return record === undefined ? { by: 'host' } : { by: 'act', commitId: record.id, actor: record.cause.requestedBy };
+      if (record !== undefined) return { by: 'act', commitId: record.id, actor: record.cause.requestedBy };
+      const brought = this.broughtBy.get(id);
+      return brought !== undefined && brought.module === this.localAnalyses.get(id) ? { by: 'unlanded', actor: brought.actor, ended: brought.ended } : { by: 'host' };
     }
     return this.runtime.analyses.has(id) ? { by: 'definition' } : undefined;
   }
@@ -5451,14 +5457,16 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   async declareAnalysis(id: string, opts: DeclareAnalysisOptions = {}): Promise<AnalysisCommit> {
-    return this.declareWith(id, opts, undefined);
+    return this.declareWith(id, opts, undefined, false);
   }
 
   /**
    * `declareAnalysis`, with the module `dispatch` already built from the act's
-   * `def` (`built`), so a declaration that came through `dispatch` is built once.
+   * `def` (`built`), so a declaration that came through `dispatch` is built
+   * once, and whether a library door vouched that it fixed the act's rows
+   * (`./names/hostDoor.ts` — never a caller's option).
    */
-  private declareWith(id: string, opts: DeclareAnalysisOptions, built: RegisteredAnalysis | undefined): Promise<AnalysisCommit> {
+  private declareWith(id: string, opts: DeclareAnalysisOptions, built: RegisteredAnalysis | undefined, rowsFixedByHostDoor: boolean): Promise<AnalysisCommit> {
     return this.withPublication('declareAnalysis', async (publication): Promise<AnalysisCommit> => {
       const identity = parseAgentCall(opts.agentCall, { optional: true });
       if (!identity.ok) {
@@ -5470,7 +5478,7 @@ class InteractionSessionImpl implements InteractionSession {
       // THE ACTOR DECIDES THE PATH. An act no agent made is performed exactly as
       // it always was; an agent's act is judged by the name rule (`./names/`)
       return this.isAgentAct(opts)
-        ? this.agentAct(id, opts, agentCall, publication, built)
+        ? this.agentAct(id, opts, agentCall, publication, built, rowsFixedByHostDoor)
         : this.otherAct(id, opts, agentCall, publication, built);
     });
   }
@@ -5521,11 +5529,11 @@ class InteractionSessionImpl implements InteractionSession {
       if (how === 'new') {
         this.localDeclaredBy.set(id, null);
         const actor = this.actorOf(opts);
-        if (actor !== undefined) this.declaringNow.set(id, { module, actor });
+        if (actor !== undefined) this.broughtBy.set(id, { module, actor, ended: false });
       }
     }
     const analysis = module ?? this.analysis(id);
-    const declaration = this.declarationOf(id, analysis, opts);
+    const declaration = this.declarationOf(id, analysis, opts, false);
     return this.performAnalysis(id, opts, agentCall, publication, analysis, {
       agent: false,
       admit: (lands) => {
@@ -5538,7 +5546,8 @@ class InteractionSessionImpl implements InteractionSession {
         if (how !== 'run' && how !== 'same' && this.localAnalyses.get(id) === module) this.localDeclaredBy.set(id, commitId);
       },
       ended: () => {
-        if (module !== undefined && this.declaringNow.get(id)?.module === module) this.declaringNow.delete(id);
+        const brought = this.broughtBy.get(id);
+        if (module !== undefined && brought?.module === module) brought.ended = true;
       },
     });
   }
@@ -5554,9 +5563,11 @@ class InteractionSessionImpl implements InteractionSession {
    * in words; against another agent's act, the later commit stands. On any
    * other way out — a refusal, a throw, an abort — nothing was registered.
    */
-  private agentAct(id: string, opts: DeclareAnalysisOptions, agentCall: AgentCallIdentity | undefined, publication: PublicationScope, built: RegisteredAnalysis | undefined): Promise<AnalysisCommit> {
+  private agentAct(id: string, opts: DeclareAnalysisOptions, agentCall: AgentCallIdentity | undefined, publication: PublicationScope, built: RegisteredAnalysis | undefined, rowsFixedByHostDoor: boolean): Promise<AnalysisCommit> {
     // the act's actor as its commit will name it: a cause the library cannot read throws here, before anything is done
     stampCause(opts.cause ?? { requestedBy: opts.as ?? this.defaultActor, computedBy: 'system' }, 'analyze', opts.as);
+    // every refusal of an agent's act says how to name the actor when nobody did (`decideTaking` adds it to its own)
+    const stated = this.actorStated(opts);
     const refuse = (kind: RegisteredAnalysis['kind'], detail: string): AnalysisCommit => ({
       analysisId: id,
       kind,
@@ -5567,13 +5578,13 @@ class InteractionSessionImpl implements InteractionSession {
     if (opts.def !== undefined) {
       module = built ?? registerAnalysisSlot(id, opts.def, this.builtinContext());
       const tooLarge = module.record === undefined ? undefined : declarationSizeRefusal(id, module.record);
-      if (tooLarge !== undefined) return Promise.resolve(refuse(module.kind, tooLarge));
+      if (tooLarge !== undefined) return Promise.resolve(refuse(module.kind, refusalFor(tooLarge, stated)));
     }
     /** What the act runs: its own new declaration, or the one in force (a plain run, or the same record brought again). */
     const inForce = this.analysis(id);
     const how: Declaring | 'run' = module === undefined ? 'run' : this.declaringHow(id, module, true);
     const analysis = how === 'new' ? module : inForce;
-    const declaration = this.declarationOf(id, analysis, opts);
+    const declaration = this.declarationOf(id, analysis, opts, rowsFixedByHostDoor);
     // an id nothing declares: the act throws where it always did, naming it
     if (analysis === undefined) return Promise.reject(unknownAnalysis(id));
     const early = decideTaking(this.nameWorld(), declaration(how === 'new' ? 'this act' : undefined), []);
@@ -5582,11 +5593,14 @@ class InteractionSessionImpl implements InteractionSession {
     let landing: Declaring | 'run' = how;
     return this.performAnalysis(id, opts, agentCall, publication, analysis, {
       agent: true,
-      rowsRead: (rows) => (opts.def !== undefined && module?.record !== undefined ? pairsRefusal(id, module.record, rows.length) : undefined),
+      rowsRead: (rows) => {
+        const tooMany = opts.def !== undefined && module?.record !== undefined ? pairsRefusal(id, module.record, rows.length) : undefined;
+        return tooMany === undefined ? undefined : refusalFor(tooMany, stated);
+      },
       admit: (lands) => {
         if (how === 'new') landing = this.sameDeclaration(id, module!) ? 'same' : 'new';
         // a run of the declaration in force lands only if it still is: its commit carries the record it ran
-        else if (this.analysis(id) !== inForce) return { refusal: `analysis "${id}" was declared again while this act ran — nothing landed; run it again to run the declaration now in force` };
+        else if (this.analysis(id) !== inForce) return { refusal: refusalFor(`analysis "${id}" was declared again while this act ran — nothing landed; run it again to run the declaration now in force`, stated) };
         const decided = decideTaking(this.nameWorld(), declaration(landing === 'new' ? 'this act' : undefined), lands);
         return 'refusal' in decided ? decided : { supersedes: decided.supersedes, adopts: false };
       },
@@ -5626,7 +5640,7 @@ class InteractionSessionImpl implements InteractionSession {
    * declaration in force, or `'this act'`), the record, and the rows it chose
    * — rows it handed the run, or the table it named.
    */
-  private declarationOf(id: string, analysis: RegisteredAnalysis | undefined, opts: DeclareAnalysisOptions): (declarer: 'this act' | undefined) => Taking {
+  private declarationOf(id: string, analysis: RegisteredAnalysis | undefined, opts: DeclareAnalysisOptions, rowsFixedByHostDoor: boolean): (declarer: 'this act' | undefined) => Taking {
     return (declarer) => ({
       analysisId: id,
       // asked when the act is judged: an unreadable cause has already thrown by then, where it always did
@@ -5634,8 +5648,14 @@ class InteractionSessionImpl implements InteractionSession {
       declarer: declarer ?? this.analysisDeclaredBy(id),
       record: analysis?.record,
       declares: declarer === 'this act',
-      rows: { input: opts.input !== undefined, table: opts.table, defaultTable: this.defaultTable },
+      rows: { input: opts.input !== undefined, table: opts.table, defaultTable: this.defaultTable, fixedByHostDoor: rowsFixedByHostDoor },
+      actorStated: this.actorStated(opts),
     });
+  }
+
+  /** Did anyone say who is acting: a `cause` or an `as` on the call, or an `as` when the session was opened? */
+  private actorStated(opts: DeclareAnalysisOptions): boolean {
+    return opts.cause !== undefined || opts.as !== undefined || this.actorStatedBySession;
   }
 
   /**

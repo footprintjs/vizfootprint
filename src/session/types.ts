@@ -1849,20 +1849,25 @@ export interface Overview {
 }
 
 /**
- * Who declared the analysis now in force under an id — read from the record,
- * so it answers the same after a replay from a log. `definition`: the
+ * Who declared the analysis now in force under an id. `definition`: the
  * dashboard's own definition declares it, and nothing session-local covers it.
  * `host`: the host called the session's own `registerAnalysis` for it, outside
  * any act — no commit stands behind it. `act`: the `analyze` commit that
  * brought the declaration, and the actor who asked for it (that commit's
- * `cause.requestedBy`). A declaration an act brings takes force only once that
- * act's commit lands, so it is always `act`, never `host`; a refused or failed
- * act leaves the previous answer exactly as it was.
+ * `cause.requestedBy`) — read from the record, so it answers the same after a
+ * replay from a log. `unlanded`: an act that is not an agent's brought it and
+ * its commit has not landed — the act is still running (`ended: false`), or it
+ * ended without landing (`ended: true`: refused or failed). Such an act's
+ * declaration is in force from the moment the act begins and stays in force
+ * however it ends, as it always has; no commit stands behind it, so a replay
+ * of the log does not bring it back. An agent's declaration takes force only
+ * once its act's commit lands, so it is always `act`.
  */
 export type AnalysisDeclarer =
   | { readonly by: 'definition' }
   | { readonly by: 'host' }
-  | { readonly by: 'act'; readonly commitId: string; readonly actor: Actor };
+  | { readonly by: 'act'; readonly commitId: string; readonly actor: Actor }
+  | { readonly by: 'unlanded'; readonly actor: Actor; readonly ended: boolean };
 
 /** Options for a direct `declareAnalysis` invocation. */
 export interface DeclareAnalysisOptions {

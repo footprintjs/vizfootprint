@@ -15,6 +15,7 @@ import type { BuiltinAnalysisDecl } from '../../def/builtinAnalyses.js';
 import { escapeQuote } from '../../name/quote.js';
 import { nameProblem, readsAs } from '../../name/visible.js';
 import {
+  fixedTableOf,
   isAgentDeclarer,
   type NameDeclarer,
   judgeName,
@@ -59,46 +60,77 @@ export interface Taking extends NameTaker {
   readonly declares: boolean;
   /**
    * The rows it runs over, as the act chose them: rows it handed the run
-   * (`input`), the table it named (`table`, absent when it named none), and
-   * the session's default table — what a run that names none reads.
+   * (`input`), the table it named (`table`, absent when it named none), the
+   * session's default table — what a run that names none reads — and whether
+   * a library door vouched that it fixed these rows itself
+   * (`fixedByHostDoor`, `./hostDoor.ts`; nothing outside the library can say so).
    */
-  readonly rows: { readonly input: boolean; readonly table: string | undefined; readonly defaultTable: string };
+  readonly rows: { readonly input: boolean; readonly table: string | undefined; readonly defaultTable: string; readonly fixedByHostDoor: boolean };
+  /**
+   * Did anyone say who is acting — a `cause` or an `as` on the call, or an
+   * `as` when the session was opened? When nothing did, the act is an
+   * agent's by the session's default, and a refusal says how to name the actor.
+   */
+  readonly actorStated: boolean;
 }
 
 /** The decision: the sentence that refuses the act, or the names it displaces from an agent's analysis. */
 export type TakingDecision = { readonly refusal: string } | { readonly supersedes: readonly SupersededName[] };
 
 /**
- * The table the act named, where a run with no options would read another —
- * `undefined` where it named none or named the default table. A run reads
- * `table ?? defaultTable` whatever its record says (the record's own `table`
- * says where its names LAND, not which rows a plain run reads), so the default
- * table is the one table that is not a choice: for every kind, a module
- * included, and known before any row is read.
+ * The table the act named that it CHOSE — `undefined` where it named none,
+ * the session's default table, or the table its record fixes
+ * ({@link fixedTableOf}). Each of those is fixed by the session or by the
+ * record, so the act chooses nothing; any other table is its choice. Known
+ * for every kind, a module included (a module fixes no table), before any row
+ * is read.
  */
 function chosenTable(taking: Taking): string | undefined {
   const named = taking.rows.table;
-  return named !== undefined && named !== taking.rows.defaultTable ? named : undefined;
+  if (named === undefined || named === taking.rows.defaultTable) return undefined;
+  return taking.record !== undefined && named === fixedTableOf(taking.record) ? undefined : named;
 }
 
 /**
- * Does the act choose its rows — run over rows other than the ones a run with
- * no options reads? It handed the run rows, or named a table other than the
- * session's default.
+ * Does the act choose its rows? It handed the run rows, or named a table that
+ * neither the session nor the record fixes — unless a library door vouched
+ * that it fixed the rows itself.
  */
 export function choseRows(taking: Taking): boolean {
+  if (taking.rows.fixedByHostDoor) return false;
   return taking.rows.input || chosenTable(taking) !== undefined;
 }
 
 function chosenRowsRefusal(taking: Taking, declarer: NameDeclarer | undefined): string {
-  const how = taking.rows.input ? 'it handed the run its own rows' : `it named table "${chosenTable(taking)!}", and a run that names no table reads table "${taking.rows.defaultTable}"`;
-  const by =
-    declarer === undefined ? 'this session does not know who declared it'
-    : declarer.by === 'definition' ? "the dashboard's definition declares it"
-    : declarer.by === 'host' ? 'the host registered it'
-    : declarer.by === 'declaring' ? `a ${declarer.actor}'s act is declaring it, its commit not landed yet`
-    : `a ${declarer.actor}'s act declared it (commit ${declarer.commitId})`;
-  return `analysis "${taking.analysisId}" was not declared by an agent's act (${by}): an agent runs that analysis as declared, or not at all — ${how}`;
+  const fixed = taking.record === undefined ? undefined : fixedTableOf(taking.record);
+  const may = fixed === undefined || fixed === taking.rows.defaultTable
+    ? `it may name only the session's default table "${taking.rows.defaultTable}"${fixed === undefined ? ', its record fixing no table' : ''}`
+    : `it may name only the session's default table "${taking.rows.defaultTable}" or the table its record fixes, "${fixed}"`;
+  const how = taking.rows.input ? 'it handed the run its own rows' : `it named table "${chosenTable(taking)!}", and ${may}`;
+  return `analysis "${taking.analysisId}" was not declared by an agent's act (${by(declarer)}): an agent runs that analysis as declared, or not at all — ${how}`;
+}
+
+/** Who declared it, as the clause a run's refusal gives. */
+function by(declarer: NameDeclarer | undefined): string {
+  if (declarer === undefined) return 'this session does not know who declared it';
+  switch (declarer.by) {
+    case 'definition': return "the dashboard's definition declares it";
+    case 'host': return 'the host registered it';
+    case 'act': return `a ${declarer.actor}'s act declared it (commit ${declarer.commitId})`;
+    case 'unlanded': return declarer.ended ? `a ${declarer.actor}'s act brought it, its commit did not land` : `a ${declarer.actor}'s act is declaring it, its commit not landed yet`;
+  }
+}
+
+/**
+ * The clause a refusal of an agent's act ends with when nobody said who is
+ * acting: the act counted as an agent's by the session's default.
+ */
+export const UNNAMED_ACTOR =
+  "this call named no actor, so it counts as an agent's; if a person or the host is acting, say so: `as` or `cause` on the call, or `as` when the session is opened";
+
+/** A refusal of an agent's act, with {@link UNNAMED_ACTOR} when no actor was stated. */
+export function refusalFor(refusal: string, actorStated: boolean): string {
+  return actorStated ? refusal : `${refusal} — ${UNNAMED_ACTOR}`;
 }
 
 /** Every reserved name: what a declaration in force that no agent made says its act will land. */
@@ -154,11 +186,21 @@ function readsLikeAnother(world: NameWorld, taker: string, name: LandedName): st
  * which landed names it displaces from an analysis an agent declared.
  */
 export function decideTaking(world: NameWorld, taking: Taking, landed: readonly LandedName[]): TakingDecision {
+  const decision = decide(world, taking, landed);
+  return 'refusal' in decision && taking.actor === 'agent' ? { refusal: refusalFor(decision.refusal, taking.actorStated) } : decision;
+}
+
+function decide(world: NameWorld, taking: Taking, landed: readonly LandedName[]): TakingDecision {
   const id = taking.analysisId;
   if (taking.actor === 'agent') {
     if (taking.declares) {
       const bad = badName(id, { kind: 'analysis', name: id });
       if (bad !== undefined) return { refusal: bad };
+      // a record carries the id it is declared under, and an agent's carries no other
+      const recordId = taking.record?.id;
+      if (recordId !== undefined && recordId !== id) {
+        return { refusal: `analysis "${id}": its record says it is analysis ${escapeQuote(recordId)} — an agent's record may carry only the id it is declared under` };
+      }
       const declarer = world.declarerOf(id);
       const verdict = judgeName({ kind: 'analysis', name: id }, declarer === undefined ? undefined : { by: 'analysis', analysisId: id, declarer, landed: true }, taking);
       if ('refusal' in verdict) return verdict;

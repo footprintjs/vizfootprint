@@ -4,7 +4,7 @@
  * the bookkeeping that holds a name from its commit on.
  */
 import { describe, expect, it } from 'vitest';
-import { choseRows, decideTaking, holdersOf, judgeSource, type DeclarationInForce, type NameWorld, type Taking } from './decide.js';
+import { choseRows, decideTaking, holdersOf, judgeSource, refusalFor, UNNAMED_ACTOR, type DeclarationInForce, type NameWorld, type Taking } from './decide.js';
 import { NameLedger } from './ledger.js';
 import { AGENT_DECLARATION_MAX_BYTES, declarationSizeRefusal, pairsRefusal } from './bounds.js';
 import type { AnalysisDeclarer } from '../types.js';
@@ -22,7 +22,7 @@ function world(declarations: DeclarationInForce[], landed: Record<string, Record
     held: (kind, table) => ledger.held(kind, table, new Map(Object.entries(landed[kind === 'table' ? '*' : table] ?? {}))),
   };
 }
-const taking = (over: Partial<Taking> = {}): Taking => ({ analysisId: 'x', actor: 'agent', declarer: 'this act', record: undefined, declares: true, rows: { input: false, table: undefined, defaultTable: 'cells' }, ...over });
+const taking = (over: Partial<Taking> = {}): Taking => ({ analysisId: 'x', actor: 'agent', declarer: 'this act', record: undefined, declares: true, rows: { input: false, table: undefined, defaultTable: 'cells', fixedByHostDoor: false }, actorStated: true, ...over });
 const column = (name: string, table = 'cells'): LandedName => ({ kind: 'column', name, table });
 const refusal = (decided: ReturnType<typeof decideTaking>): string | undefined => ('refusal' in decided ? decided.refusal : undefined);
 
@@ -48,34 +48,50 @@ describe('the id an agent declares', () => {
 });
 
 describe('the rows an act chose', () => {
-  const rows = (table: string | undefined, input = false) => ({ input, table, defaultTable: 'cells' });
+  const rows = (table: string | undefined, input = false, fixedByHostDoor = false) => ({ input, table, defaultTable: 'cells', fixedByHostDoor });
   const AGGREGATE_OPEN = { builtin: 'aggregate', name: 't', ops: 1, groupBy: ['g'], measures: [] } as never;
   it.each([
-    ['a formula naming its table', formula('d')],
     ['a formula naming none (it lands on data)', { builtin: 'formula', expression: 'a', name: 'd' } as never],
     ['an aggregate naming no table', AGGREGATE_OPEN],
     ['a correlation', { builtin: 'correlation', x: 'a', y: 'b' } as never],
     ['a module (no record)', undefined],
-  ])('%s: rows handed in, or any table but the default, are chosen; the default named aloud is not', (_label, record) => {
+  ])('%s fixes no table: rows handed in, or any table but the default, are chosen; the default named aloud is not', (_label, record) => {
     expect(choseRows(taking({ record, rows: rows(undefined, true) }))).toBe(true);
     expect(choseRows(taking({ record, rows: rows('other') }))).toBe(true);
     expect(choseRows(taking({ record, rows: rows('data') }))).toBe(true);
     expect(choseRows(taking({ record, rows: rows('cells') }))).toBe(false);
     expect(choseRows(taking({ record, rows: rows(undefined) }))).toBe(false);
   });
+  it.each([
+    ['a formula naming its table', formula('d', 'other'), 'other'],
+    ['a layout naming none', { builtin: 'layout', algo: 'stress' } as never, 'nodes'],
+    ['a bringOver naming none', { builtin: 'bringOver', from: 'nodes', columns: ['id'] } as never, 'edges'],
+  ])('%s fixes table %s: naming it is not a choice, a third table is', (_label, record, fixed) => {
+    expect(choseRows(taking({ record, rows: rows(fixed) }))).toBe(false);
+    expect(choseRows(taking({ record, rows: rows('third') }))).toBe(true);
+    expect(choseRows(taking({ record, rows: rows(fixed, true) }))).toBe(true);
+  });
+  it('rows a library door vouched it fixed are not the act\'s choice, whatever it named', () => {
+    expect(choseRows(taking({ rows: rows('third', false, true) }))).toBe(false);
+    expect(choseRows(taking({ rows: rows(undefined, true, true) }))).toBe(false);
+  });
   it('an agent may choose them only for an analysis an agent declared', () => {
     const w = world([]);
     const run = (declarer: AnalysisDeclarer | 'this act', actor: 'agent' | 'user' = 'agent') =>
-      refusal(decideTaking(w, taking({ analysisId: 'd', actor, declarer, declares: declarer === 'this act', record: formula('d'), rows: { input: false, table: 'other', defaultTable: 'cells' } }), []));
+      refusal(decideTaking(w, taking({ analysisId: 'd', actor, declarer, declares: declarer === 'this act', record: formula('d'), rows: { input: false, table: 'other', defaultTable: 'cells', fixedByHostDoor: false } }), []));
     expect(run({ by: 'definition' })).toBe(
-      'analysis "d" was not declared by an agent\'s act (the dashboard\'s definition declares it): an agent runs that analysis as declared, or not at all — it named table "other", and a run that names no table reads table "cells"',
+      'analysis "d" was not declared by an agent\'s act (the dashboard\'s definition declares it): an agent runs that analysis as declared, or not at all — it named table "other", and it may name only the session\'s default table "cells"',
     );
+    const fixing = (record: unknown) =>
+      refusal(decideTaking(w, taking({ analysisId: 'd', declarer: { by: 'definition' }, declares: false, record: record as never, rows: { input: false, table: 'third', defaultTable: 'cells', fixedByHostDoor: false } }), []));
+    expect(fixing(formula('d', 'other'))).toContain('it named table "third", and it may name only the session\'s default table "cells" or the table its record fixes, "other"');
+    expect(fixing({ builtin: 'correlation', x: 'a', y: 'b' })).toContain('it named table "third", and it may name only the session\'s default table "cells", its record fixing no table');
     expect(run({ by: 'host' })).toContain('(the host registered it)');
     expect(run(PERSON)).toContain("(a user's act declared it (commit s1))");
     expect(run(AGENT)).toBeUndefined();
     expect(run('this act')).toBeUndefined();
     expect(run({ by: 'definition' }, 'user')).toBeUndefined();
-    expect(refusal(decideTaking(w, taking({ analysisId: 'd', declarer: undefined, declares: false, rows: { input: true, table: undefined, defaultTable: 'cells' } }), []))).toContain(
+    expect(refusal(decideTaking(w, taking({ analysisId: 'd', declarer: undefined, declares: false, rows: { input: true, table: undefined, defaultTable: 'cells', fixedByHostDoor: false } }), []))).toContain(
       '(this session does not know who declared it): an agent runs that analysis as declared, or not at all — it handed the run its own rows',
     );
   });
@@ -185,11 +201,27 @@ describe('what bounds an agent\'s declaration', () => {
 });
 
 describe('what the rule says, case by case', () => {
-  it('a declaration a person\'s act is still declaring is named as such when an agent chooses its rows', () => {
-    const declaring = { by: 'declaring', actor: 'user' } as const;
-    expect(refusal(decideTaking(world([]), taking({ analysisId: 'd', declarer: declaring, declares: false, rows: { input: true, table: undefined, defaultTable: 'cells' } }), []))).toContain(
-      "(a user's act is declaring it, its commit not landed yet): an agent runs that analysis as declared, or not at all",
+  it('a declaration a person\'s act brought is named as such when an agent chooses its rows: still running, or ended without landing', () => {
+    const chose = (ended: boolean) =>
+      refusal(decideTaking(world([]), taking({ analysisId: 'd', declarer: { by: 'unlanded', actor: 'user', ended }, declares: false, rows: { input: true, table: undefined, defaultTable: 'cells', fixedByHostDoor: false } }), []));
+    expect(chose(false)).toContain("(a user's act is declaring it, its commit not landed yet): an agent runs that analysis as declared, or not at all");
+    expect(chose(true)).toContain("(a user's act brought it, its commit did not land): an agent runs that analysis as declared, or not at all");
+  });
+  it('an agent\'s record may carry only the id it is declared under; a person\'s is not asked', () => {
+    const foreign = { ...(formula('d') as object), id: 'hosted' } as never;
+    expect(refusal(decideTaking(world([]), taking({ analysisId: 'mine', record: foreign }), []))).toBe(
+      'analysis "mine": its record says it is analysis "hosted" — an agent\'s record may carry only the id it is declared under',
     );
+    expect(refusal(decideTaking(world([]), taking({ analysisId: 'mine', record: { ...(formula('d') as object), id: 'mine' } as never }), []))).toBeUndefined();
+    expect(decideTaking(world([]), taking({ analysisId: 'mine', actor: 'user', record: foreign }), [])).toEqual({ supersedes: [] });
+  });
+  it('a refusal of an agent\'s act says how to name the actor exactly when nobody stated one', () => {
+    const w = world([{ id: 'hosted', record: formula('h'), declarer: { by: 'definition' } }]);
+    const unstated = refusal(decideTaking(w, taking({ analysisId: 'hosted', actorStated: false }), []))!;
+    expect(unstated).toBe(`analysis "hosted" is the dashboard's own: its definition declares it, and an agent's act may not declare over it — choose another id — ${UNNAMED_ACTOR}`);
+    expect(refusal(decideTaking(w, taking({ analysisId: 'hosted' }), []))).not.toContain(UNNAMED_ACTOR);
+    expect(refusalFor('no', true)).toBe('no');
+    expect(refusalFor('no', false)).toBe(`no — ${UNNAMED_ACTOR}`);
   });
   it('a table name an agent introduces is a name too', () => {
     const record = { builtin: 'aggregate', name: 'by\u200bregion', ops: 1, groupBy: ['g'], measures: [] } as never;

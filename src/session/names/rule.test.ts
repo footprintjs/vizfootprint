@@ -2,7 +2,7 @@
  * WHO HOLDS A NAME — the rule for one name and one holder, every row of it.
  */
 import { describe, expect, it } from 'vitest';
-import { judgeName, whose, namesDeclaredBy, namesIntroducedBy, ownTableOf, takesAsAgent, type NameHolder, type NameTaker, type SessionName } from './rule.js';
+import { judgeName, whose, namesDeclaredBy, namesIntroducedBy, fixedTableOf, ownTableOf, takesAsAgent, type NameHolder, type NameTaker, type SessionName } from './rule.js';
 import type { AnalysisDeclarer } from '../types.js';
 
 const PERSON: AnalysisDeclarer = { by: 'act', actor: 'user', commitId: 's1' };
@@ -138,13 +138,15 @@ describe('what a record says about its names and its table', () => {
     [{ builtin: 'aggregate', name: 't', ops: 1, groupBy: ['g'], measures: [] }, 'data'],
     [{ builtin: 'aggregate', name: 't', ops: 1, groupBy: ['g'], measures: [], table: 'cells' }, 'cells'],
     [{ builtin: 'correlation', x: 'a', y: 'b' }, 'data'],
-  ] as const)('%j lands its declared names on %s', (record, own) => {
+  ] as const)('%j lands its declared names on %s, and fixes that table only when it names one or its builtin has one', (record, own) => {
     expect(ownTableOf(record as never)).toBe(own);
+    expect(fixedTableOf(record as never)).toBe(own === 'data' ? undefined : own);
   });
 });
 
 describe('who declared it, in a sentence', () => {
-  it('names an act whose declaration is in force while its commit has not landed', () => {
-    expect(whose({ by: 'declaring', actor: 'user' })).toBe("which a user's act is declaring (its commit has not landed yet)");
+  it('names an act whose declaration is in force while its commit has not landed, and one whose commit did not land', () => {
+    expect(whose({ by: 'unlanded', actor: 'user', ended: false })).toBe("which a user's act is declaring (its commit has not landed yet)");
+    expect(whose({ by: 'unlanded', actor: 'system', ended: true })).toBe("which a system's act brought, though its commit did not land");
   });
 });

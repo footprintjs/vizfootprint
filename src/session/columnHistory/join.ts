@@ -12,6 +12,7 @@ import type { OrdinaryApplication } from '../orderedHistory/reader.js';
 import { historyReaderKey } from '../orderedHistory/readerKey.js';
 import { ownContinuity, unavailable, type ColumnHistoryReader, type JoinCustody } from './continuity.js';
 import { joinProfile } from './joinProfile.js';
+import { vouchRowsFixed } from '../names/hostDoor.js';
 import { copyData, MAX_HISTORY, MAX_ROWS, requireProof } from './profile.js';
 
 export interface JoinHost extends ColumnHistoryReader, JoinCustody {}
@@ -23,7 +24,7 @@ export interface JoinExtension {
 }
 
 const user: Cause = Object.freeze({ requestedBy:'user', computedBy:'user' });
-const system: Cause = Object.freeze({ requestedBy:'system', computedBy:'system' });
+const agent: Cause = Object.freeze({ requestedBy:'agent', computedBy:'agent' });
 
 function ownJoin(profile: ReturnType<typeof joinProfile>, history: OrderedHistory, host: JoinHost,
   joined?: {readonly reader: JoinedReader; readonly isCurrent: () => boolean}) {
@@ -77,9 +78,10 @@ function ownJoin(profile: ReturnType<typeof joinProfile>, history: OrderedHistor
       return runNative(() => !addition ? session.forgetSaved(name) : unavailable);
     },
     analyze() {
-      return addition ? runCommit(() => session.dispatch({
-        verb:'analyze', analysisId:addition.analysisId, table:addition.table.table, cause:system,
-      })) : Promise.resolve(unavailable);
+      // the join profile fixed these rows, not the caller: the door vouches for them (rows only, `../names/hostDoor.ts`)
+      return addition ? runCommit(() => session.dispatch(vouchRowsFixed({
+        verb:'analyze', analysisId:addition.analysisId, table:addition.table.table, cause:agent,
+      }))) : Promise.resolve(unavailable);
     },
     brush(field: string, range: readonly [number, number]) {
       if (!addition || !addition.table.columns.includes(field)) return Promise.resolve(unavailable);

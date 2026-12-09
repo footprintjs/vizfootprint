@@ -21,7 +21,14 @@
  *   nothing holds or reserves, its own analysis's name, or a name an agent's
  *   analysis holds — and no other. An agent's act that runs a declaration no
  *   agent made runs it as declared, with that declaration's authority, or not
- *   at all (`./decide.ts`, chosen rows).
+ *   at all (`./decide.ts`, chosen rows): over no table it names, the
+ *   session's default table, or the table its record fixes ({@link fixedTableOf}),
+ *   and never over rows it hands the run;
+ * - a library door that FIXED the rows of the act it dispatches may vouch for
+ *   them (`./hostDoor.ts`): the rows are then not the act's choice. One door
+ *   does — the dashboard join's `analyze()` (`../columnHistory/join.ts`), whose
+ *   rows the host's join profile fixes. The vouch is about rows only: it never
+ *   lets an act take a name it could not take without it.
  *
  * Pure: it is handed the name, one holder, and the taker, and answers.
  * `./decide.ts` asks it for every holder of every name an act would take.
@@ -63,13 +70,8 @@ export type NameHolder =
   | { readonly by: 'source'; readonly as: string }
   | { readonly by: 'analysis'; readonly analysisId: string; readonly declarer: NameDeclarer | undefined; readonly landed: boolean };
 
-/**
- * Who declared an analysis, as the name rule speaks of it: the session's own
- * answer (`analysisDeclaredBy`), or a person's or the host's act whose new
- * declaration is in force while its commit has not landed yet (`declaring`) —
- * the session answers `host` for it until then, which is not who did it.
- */
-export type NameDeclarer = AnalysisDeclarer | { readonly by: 'declaring'; readonly actor: Actor };
+/** Who declared an analysis, as the name rule speaks of it: the session's own answer (`analysisDeclaredBy`). */
+export type NameDeclarer = AnalysisDeclarer;
 
 /** The act that would take a name: its analysis, its own actor, and the declaration it runs. */
 export interface NameTaker {
@@ -114,8 +116,10 @@ export function whose(declarer: NameDeclarer | undefined): string {
       return 'which the host registered';
     case 'act':
       return `which a ${declarer.actor}'s act declared (commit ${declarer.commitId})`;
-    case 'declaring':
-      return `which a ${declarer.actor}'s act is declaring (its commit has not landed yet)`;
+    case 'unlanded':
+      return declarer.ended
+        ? `which a ${declarer.actor}'s act brought, though its commit did not land`
+        : `which a ${declarer.actor}'s act is declaring (its commit has not landed yet)`;
   }
 }
 
@@ -128,8 +132,10 @@ function idRefusal(id: string, declarer: NameDeclarer | undefined): string {
       return `analysis "${id}" is the host's own: the host registered it on this session, and an agent's act may not declare over it — choose another id`;
     case 'act':
       return `analysis "${id}" was declared by a ${declarer.actor}'s act (commit ${declarer.commitId}), and an agent's act may not replace it — choose another id`;
-    case 'declaring':
-      return `analysis "${id}" is being declared by a ${declarer.actor}'s act whose commit has not landed yet, and an agent's act may not replace it — choose another id`;
+    case 'unlanded':
+      return declarer.ended
+        ? `analysis "${id}" was brought by a ${declarer.actor}'s act whose commit did not land, and an agent's act may not replace it — choose another id`
+        : `analysis "${id}" is being declared by a ${declarer.actor}'s act whose commit has not landed yet, and an agent's act may not replace it — choose another id`;
     default:
       return `analysis "${id}" is declared, and this session does not know by whom, so an agent's act may not declare over it — choose another id`;
   }
@@ -171,16 +177,27 @@ export function judgeName(name: SessionName, holder: NameHolder | undefined, tak
 export type DeclaredName = LandedName;
 
 /**
- * The table a builtin record's act lands its columns on and reads its rows
- * from by default: its own `table`, else the builtin's default (`nodes` for a
- * layout, `edges` for a bringOver, `data` for every other). The table a run
+ * The table a record FIXES: the one it names (`table`), else the one its
+ * builtin has of its own (`nodes` for a layout, `edges` for a bringOver).
+ * `undefined` for a record that names none and whose builtin has none — it
+ * fixes no table. An agent may run a declaration no agent made over this
+ * table (`./decide.ts`): the record chose it, not the act.
+ */
+export function fixedTableOf(record: BuiltinAnalysisDecl): string | undefined {
+  const table = 'table' in record ? record.table : undefined;
+  if (typeof table === 'string') return table;
+  return record.builtin === 'layout' ? 'nodes' : record.builtin === 'bringOver' ? 'edges' : undefined;
+}
+
+/**
+ * The table a builtin record's act lands its columns on: the table it fixes
+ * ({@link fixedTableOf}), else `data`, the builtins' own landing table for a
+ * record that fixes none (`../../def/builtinAnalyses.ts`). The table a run
  * READS may differ (`DeclareAnalysisOptions.table`); where the record's names
  * LAND does not move with it.
  */
 export function ownTableOf(record: BuiltinAnalysisDecl): string {
-  const table = 'table' in record ? record.table : undefined;
-  if (typeof table === 'string') return table;
-  return record.builtin === 'layout' ? 'nodes' : record.builtin === 'bringOver' ? 'edges' : 'data';
+  return fixedTableOf(record) ?? 'data';
 }
 
 /**

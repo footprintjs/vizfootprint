@@ -156,7 +156,8 @@ describe('a carried row is named as the row it replaces was', () => {
   it('a test whose analysis the log itself declares is named by that declaration, on a session that declares nothing', async () => {
     // the declaration rides on the test's own commit, so it must be registered BEFORE the budget is carried
     const source = fresh();
-    const made = await source.dispatch({ verb: 'analyze', analysisId: 'c1', def: { builtin: 'correlation', x: 'price', y: 'rating', id: 'named-by-its-record' }, cause });
+    // a person's act: a record carrying an id other than the one it is declared under is no agent's to bring (`./names/decide.ts`)
+    const made = await source.dispatch({ verb: 'analyze', analysisId: 'c1', def: { builtin: 'correlation', x: 'price', y: 'rating', id: 'named-by-its-record' }, cause: { requestedBy: 'user', computedBy: 'system' } });
     expect(made.ok).toBe(true);
     expect(source.ledger()[0]!.hypothesisId).toBe('named-by-its-record');
     const replayed = fresh(); // declares no `c1`

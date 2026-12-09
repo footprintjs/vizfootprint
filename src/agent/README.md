@@ -105,19 +105,34 @@ answers the same after a replay and on any branch — never by whoever ran it.
 | the table itself (a source column, a declared table) | not landed, for every actor (the source law) |
 
 A name an agent introduces — an id, a column, a measure, a table — is 1 to 128
-characters and holds no control, format, surrogate or line/paragraph
-separator character (`../name/visible.ts`).
+characters with at least one a reader can see. It holds no control, format or
+surrogate character, no line or paragraph separator, no character a renderer
+may draw as nothing (`Default_Ignorable_Code_Point`, the blank braille pattern
+U+2800), no white space but U+0020, never two spaces in a row, and no space at
+either end; one space between words stands (`unit price`), and so do combining
+marks. Names are compared after folding (NFKC, case, characters nobody sees,
+white space), so `host Score` reads like `hostScore`; an accent is part of the
+spelling, so `hostScoré` is another name. A known limit: letters of another
+script that look the same (a Cyrillic `о` for a Latin `o`) are not caught
+(`../name/visible.ts`). A record the agent brings may carry only the id it is
+declared under.
+
+**The port is an agent's door.** Every act `vizAsTools` and `mcpServer` make is
+an agent's (`requestedBy: 'agent'`) unless the host states another principal
+on the port itself (`vizAsTools(session, { as })`, the same option on
+`mcpServer`). The port never takes the session's default actor, and no tool
+argument can name an actor: `cause` and `as` are refused by name.
 
 **An agent runs an analysis as declared, or not at all.** A call without
 `def` runs a declaration that is in force. If no agent's act declared it, the
-call runs it over the rows a run with no options reads, or not at all: `input`
-rows, or any `table` other than the session's default table, is refused before
-any row is read (`an agent runs that analysis as declared, or not at all`).
-Naming the default table is the same call as naming none. This holds for every
-kind — a module, an aggregate whose record names no table, an analysis that
-fills a declared table — because a run reads `table ?? defaultTable` whatever
-its record says (a record's own `table` says where its names land). An
-analysis an agent declared, the agent may run over any rows. A `def` that is
+call may name no table, the session's default table, or the table its record
+FIXES — the one the record names, else the one its builtin has of its own
+(`nodes` for a layout, `edges` for a bringOver). Each is fixed by the session or
+by the record, so the call chooses nothing. Any other `table`, and any `input`
+rows, is refused before any row is read (`an agent runs that analysis as
+declared, or not at all`), for every kind alike; a record that names no table
+and whose builtin has none, and a module, fix no table. An analysis an agent
+declared, the agent may run over any rows. A `def` that is
 the very record already declared under that id is that declaration run again
 — not a refusal, and it changes nobody's declaration.
 

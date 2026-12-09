@@ -15,7 +15,8 @@ import { memoryProvider } from '../../data/index.js';
 import type { Cause } from '../../cause/index.js';
 import type { DataRow } from '../../analysis/index.js';
 import { vizAsTools } from '../../agent/vizAsTools.js';
-import { NAME_CHANNELS } from './rule.js';
+import { fixedTableOf, NAME_CHANNELS } from './rule.js';
+import { UNNAMED_ACTOR } from './decide.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const asAgent: Cause = { requestedBy: 'agent', computedBy: 'agent', intent: 'a test' };
@@ -254,7 +255,7 @@ describe('who chose the rows — every row of the README\'s table of runs', () =
 });
 
 describe('an agent\'s run of every kind of analysis — every row of the README\'s table of kinds', () => {
-  const rows = readmeTable("| the analysis | on another table | with rows the act hands it | on the default table, named | its own, on another table |");
+  const rows = readmeTable('| the analysis | the table its record fixes | on that table | on a third table | with rows the act hands it | on the default table, named | its own, on a third table |');
   const NODES = [{ id: 'n1' }, { id: 'n2' }, { id: 'n3' }];
   const EDGES = [{ id: 'e1', source: 'n1', target: 'n2' }, { id: 'e2', source: 'n2', target: 'n3' }];
   const schema = { source: { id: 'seed:cells', version: 'basis1' }, table: 'cells', grain: 'one row', columns: [
@@ -266,14 +267,14 @@ describe('an agent\'s run of every kind of analysis — every row of the README\
     groupBy: { builtin: 'groupBy', by: 'region', measure: 'cases' },
     correlation: { builtin: 'correlation', x: 'cases', y: 'population' },
     regression: { builtin: 'regression', x: 'cases', y: 'population' },
-    clustering: { builtin: 'clustering', column: 'cases', k: 2, table: 'cells' },
-    formula: { builtin: 'formula', expression: 'cases * 2', name: 'dbl', table: 'cells' },
+    clustering: { builtin: 'clustering', column: 'cases', k: 2, table: 'other' },
+    formula: { builtin: 'formula', expression: 'cases * 2', name: 'dbl', table: 'other' },
     layout: { builtin: 'layout', algo: 'stress', table: 'nodes', edges: 'edges' },
     bringOver: { builtin: 'bringOver', table: 'edges', from: 'nodes', columns: ['id'] },
-    derive: { builtin: 'derive', table: 'cells', name: 'rate', column: { ops: 1, kind: 'row', expr: { op: 'div', args: [{ col: 'cases' }, { col: 'population' }] } } },
+    derive: { builtin: 'derive', table: 'other', name: 'rate', column: { ops: 1, kind: 'row', expr: { op: 'div', args: [{ col: 'cases' }, { col: 'population' }] } } },
     aggregate: { builtin: 'aggregate', name: 'by_region', ops: 1, groupBy: ['region'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'cases' }] } }] },
     rank: { builtin: 'rank', schema, plan: { kind: 'rank', version: 1, ops: 1, source: schema.source, selectionRef: 'selection:current', keys: ['id'], metric: 'cases', direction: 'desc', limit: 2, missing: 'exclude', ties: 'keys-ascending' }, operationId: 'op:rank', resultRef: 'result:rank' },
-    keyedColumn: { builtin: 'keyedColumn', table: 'cells', name: 'kv', values: [['a', 1]] },
+    keyedColumn: { builtin: 'keyedColumn', table: 'other', name: 'kv', values: [['x', 1]] },
   };
   const CELL_ROWS = [
     { id: 'a', region: 'north', cases: 120, population: 1000 },
@@ -281,6 +282,9 @@ describe('an agent\'s run of every kind of analysis — every row of the README\
     { id: 'c', region: 'south', cases: 45, population: 900 },
   ];
   const HANDED = CELL_ROWS.map((r) => ({ ...r, cases: r.cases + 1 })) as unknown as DataRow[];
+  /** The rows of `other` and of `third`: every column a record here reads. */
+  const OTHER_FULL = (OTHER_ROWS as unknown as Record<string, unknown>[]).map((r, i): Record<string, unknown> => ({ ...r, population: 100 * (i + 1) }));
+  const THIRD_ROWS = OTHER_FULL.map((r) => ({ ...r, id: `t${String(r['id'])}` }));
 
   /** The world for one row: the analysis under id `k`, every provider counting its calls. */
   function worldOf(kind: string) {
@@ -303,7 +307,8 @@ describe('an agent\'s run of every kind of analysis — every row of the README\
     const def = {
       data: {
         cells: { rows: CELL_ROWS.map((r) => ({ ...r })), key: 'id' },
-        other: { rows: OTHER_ROWS.map((r) => ({ ...r })), key: 'id' },
+        other: { rows: OTHER_FULL.map((r) => ({ ...r })), key: 'id' },
+        third: { rows: THIRD_ROWS.map((r) => ({ ...r })), key: 'id' },
         nodes: { rows: NODES.map((r) => ({ ...r })), key: 'id' },
         edges: { rows: EDGES.map((r) => ({ ...r })), key: 'id' },
         ...(isFill ? { stats: { filledBy: 'k', columns: { region: { role: 'dimension' }, count: { role: 'measure' } } } } : {}),
@@ -313,7 +318,7 @@ describe('an agent\'s run of every kind of analysis — every row of the README\
       relations: [{ from: { table: 'edges', column: 'source' }, to: { table: 'nodes', column: 'id' } }],
       defaultTable: 'cells',
     } as unknown as DashboardDef;
-    const providers = { cells: counted('cells', CELL_ROWS), other: counted('other', OTHER_ROWS as never), nodes: counted('nodes', NODES), edges: counted('edges', EDGES) };
+    const providers = { cells: counted('cells', CELL_ROWS), other: counted('other', OTHER_FULL), third: counted('third', THIRD_ROWS), nodes: counted('nodes', NODES), edges: counted('edges', EDGES) };
     const session = (): Session => {
       const s = buildDashboard(def, { providers }).createSession();
       if (kind === 'a module') s.registerAnalysis('k', buildBuiltinAnalysis(RECORDS.formula as never));
@@ -323,14 +328,32 @@ describe('an agent\'s run of every kind of analysis — every row of the README\
   }
   /** An answer as bytes, without what differs between two acts of one build: ids and clocks. */
   const bytes = (res: unknown) => JSON.stringify(res, (key, value: unknown) => (key === 'ts' || key === 'timestamp' || key === 'elapsedMs' ? undefined : value));
+  /** The same, without the actor too. */
+  const actorless = (res: unknown) => JSON.stringify(res, (key, value: unknown) => (key === 'ts' || key === 'timestamp' || key === 'elapsedMs' || key === 'cause' || key === 'actorMeta' ? undefined : value));
 
   it('has a row for every builtin kind, a module and a filled table', () => {
     expect(rows.map((row) => row[0])).toEqual([...BUILTIN_ANALYSES, 'a module', "a filled table's analysis"]);
   });
 
-  for (const [kind, another, handed, named, own] of rows) {
-    it(`${kind!}: another table — ${another!}; rows handed in — ${handed!}`, async () => {
-      for (const [opts, outcome] of [[{ table: 'other' }, another], [{ input: HANDED }, handed]] as const) {
+  for (const [kind, fixes, onFixed, third, handed, named, own] of rows) {
+    it(`${kind!}: its record fixes ${fixes!}, as fixedTableOf says`, () => {
+      const record = worldOf(kind!).record;
+      expect(kind === 'a module' ? undefined : fixedTableOf(record as never)).toBe(fixes === 'none' ? undefined : fixes);
+    });
+
+    if (onFixed !== '—') {
+      it(`${kind!}: on the table its record fixes — ${onFixed!}`, async () => {
+        expect(onFixed).toBe("as a person's");
+        const agentRun = await worldOf(kind!).session().declareAnalysis('k', { cause: asAgent, table: fixes! });
+        const personRun = await worldOf(kind!).session().declareAnalysis('k', { cause, table: fixes! });
+        expect(agentRun.gap?.detail ?? '').not.toContain('as declared, or not at all');
+        expect(agentRun.commit?.cause.requestedBy).toBe('agent');
+        expect(actorless(agentRun)).toBe(actorless(personRun));
+      });
+    }
+
+    it(`${kind!}: a third table — ${third!}; rows handed in — ${handed!}`, async () => {
+      for (const [opts, outcome] of [[{ table: 'third' }, third], [{ input: HANDED }, handed], [{ input: HANDED, table: fixes === 'none' ? 'cells' : fixes }, handed]] as const) {
         expect(outcome).toBe('refused, no row read');
         const world = worldOf(kind!);
         const s = world.session();
@@ -339,6 +362,8 @@ describe('an agent\'s run of every kind of analysis — every row of the README\
         expect(world.calls).toEqual([]);
         expect(res.commit).toBeUndefined();
         expect(res.gap?.detail).toContain('an agent runs that analysis as declared, or not at all');
+        // the actor was stated: no clause on how to state it
+        expect(res.gap?.detail).not.toContain(UNNAMED_ACTOR);
         expect(s.log.records).toHaveLength(0);
       }
     });
@@ -353,17 +378,128 @@ describe('an agent\'s run of every kind of analysis — every row of the README\
     });
 
     if (own === '—') continue;
-    it(`${kind!}: an agent\'s own declaration on another table — ${own!}`, async () => {
+    it(`${kind!}: an agent\'s own declaration on a third table — ${own!}`, async () => {
       expect(own).toBe('not refused');
       const world = worldOf(kind!);
       const s = world.session();
-      const res = await s.declareAnalysis('mine', { def: world.record as never, cause: asAgent, table: 'other' });
+      const res = await s.declareAnalysis('mine', { def: world.record as never, cause: asAgent, table: 'third' });
       expect(res.gap?.detail ?? '').not.toContain('as declared, or not at all');
-      // and a person over another table is never refused for its rows
-      const person = await world.session().declareAnalysis('k', { cause, table: 'other' });
+      // and a person over a third table is never refused for its rows
+      const person = await world.session().declareAnalysis('k', { cause, table: 'third' });
       expect(person.gap?.detail ?? '').not.toContain('as declared, or not at all');
     });
   }
+});
+
+describe('an act that names no actor counts as an agent\'s, and its refusal says how to name one', () => {
+  const open = { def: withAnalyses({ g: fill }) };
+  const cases: readonly [string, (made: ReturnType<typeof buildDashboard>) => Session, Parameters<Session['declareAnalysis']>[1], boolean][] = [
+    ['no actor anywhere', (d) => d.createSession(), {}, false],
+    ['`as: agent` on the call', (d) => d.createSession(), { as: 'agent' }, true],
+    ['an agent\'s cause on the call', (d) => d.createSession(), { cause: asAgent }, true],
+    ['`as: agent` when the session was opened', (d) => d.createSession({ as: 'agent' }), {}, true],
+  ];
+  for (const [label, sessionOf, opts, stated] of cases) {
+    it(`${label}: the clause ${stated ? 'is absent' : 'ends the refusal'} — rows, id and bound alike`, async () => {
+      const made = buildDashboard(open.def);
+      const rowsRefused = await sessionOf(made).declareAnalysis('g', { ...opts, table: 'other' });
+      const idRefused = await sessionOf(made).declareAnalysis('hosted', { ...opts, def: keyed('mine', 1) as never });
+      const tooLarge = await sessionOf(made).declareAnalysis('big', { ...opts, def: { builtin: 'formula', expression: `cases${' + 0'.repeat(20_000)}`, name: 'big', table: 'cells' } as never });
+      for (const res of [rowsRefused, idRefused, tooLarge]) {
+        expect(res.commit).toBeUndefined();
+        expect(res.gap?.code).toBe('guard-failed');
+        expect(res.gap!.detail.endsWith(` — ${UNNAMED_ACTOR}`)).toBe(!stated);
+      }
+    });
+  }
+  it('a person or the host that says so runs it: `as` on the call, or `as` when the session was opened', async () => {
+    const made = buildDashboard(open.def);
+    expect((await made.createSession().declareAnalysis('g', { as: 'system', table: 'other' })).commit).toBeDefined();
+    expect((await made.createSession({ as: 'system' }).declareAnalysis('g', { table: 'other' })).commit).toBeDefined();
+  });
+});
+
+describe('the five names a review brought against the definition\'s `hostScore`, through an agent\'s act', () => {
+  it.each([
+    ['hostScore ', 'refused: it ends with a space', 'begins or ends with a space'],
+    ['host Score', 'refused: it reads like hostScore', 'which reads like column "hostScore"'],
+    ['hostScore\u2800', 'refused: the blank braille pattern draws as nothing', 'holds the character U+2800'],
+    ['h\u043estScore', 'lands: a Cyrillic о is not caught (a known limit)', undefined],
+    ['hostScore\u0301', 'lands: an accent is part of the spelling', undefined],
+  ])('%j — %s', async (name, _why, refusal) => {
+    const s = buildDashboard(DEF).createSession();
+    const res = await s.declareAnalysis('mine', { def: keyed(name, 1) as never, cause: asAgent });
+    if (refusal === undefined) {
+      expect(res.commit).toBeDefined();
+      expect(res.materialized).toEqual([name]);
+    } else {
+      expect(res.commit).toBeUndefined();
+      expect(res.gap?.detail).toContain(refusal);
+    }
+  });
+});
+
+describe('a declaration whose act did not land is named for that act, not for the host', () => {
+  const missing = { builtin: 'formula', expression: 'nothing_here * 2', name: 'bad', table: 'cells' } as const;
+  it('a person\'s refused declaration stays in force, as it always did, and is answered as that person\'s act whose commit did not land', async () => {
+    const s = buildDashboard(DEF).createSession();
+    const res = await s.declareAnalysis('bad', { def: missing as never, cause });
+    expect(res.commit).toBeUndefined();
+    expect(s.hasAnalysis('bad')).toBe(true);
+    expect(s.analysisDeclaredBy('bad')).toEqual({ by: 'unlanded', actor: 'user', ended: true });
+    const agent = await s.declareAnalysis('bad', { def: keyed('mine', 1) as never, cause: asAgent });
+    expect(agent.gap?.detail).toBe(`analysis "bad" was brought by a user's act whose commit did not land, and an agent's act may not replace it — choose another id`);
+    // the host registering it again makes it the host's
+    s.registerAnalysis('bad', keyed('hostOwn', 1));
+    expect(s.analysisDeclaredBy('bad')).toEqual({ by: 'host' });
+  });
+  it('while the act runs it is that act\'s, not landed yet; once it lands it is its commit\'s', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const provider = memoryProvider(ROWS.map((r) => ({ ...r })), { tableName: 'cells' });
+    const slow = new Proxy(provider, {
+      get(target, key) {
+        const value = Reflect.get(target, key, target) as unknown;
+        if (typeof value !== 'function') return value;
+        return async (...args: unknown[]) => (await gate, (value as (...a: unknown[]) => unknown).apply(target, args));
+      },
+    });
+    const s = buildDashboard(DEF, { providers: { cells: slow } }).createSession();
+    const running = s.declareAnalysis('p', { def: keyed('pScore', 1) as never, cause: asSystem });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(s.analysisDeclaredBy('p')).toEqual({ by: 'unlanded', actor: 'system', ended: false });
+    release();
+    const landed = await running;
+    expect(s.analysisDeclaredBy('p')).toEqual({ by: 'act', actor: 'system', commitId: landed.commit!.id });
+  });
+});
+
+describe('an agent\'s record carries only the id it is declared under', () => {
+  const foreign = { ...keyed('mine', 1), id: 'hosted' };
+  it('is refused in words, live, and leaves nothing in the log; a person\'s act is not asked', async () => {
+    const s = buildDashboard(DEF).createSession();
+    const res = await s.declareAnalysis('mine', { def: foreign as never, cause: asAgent });
+    expect(res.commit).toBeUndefined();
+    expect(res.gap?.detail).toBe('analysis "mine": its record says it is analysis "hosted" — an agent\'s record may carry only the id it is declared under');
+    expect(s.hasAnalysis('mine')).toBe(false);
+    expect(s.log.records).toEqual([]);
+    // the same record brought by the tool is refused the same way
+    const tool = await vizAsTools(s).call('viz.declare_analysis', { analysisId: 'mine', def: foreign });
+    expect(tool).toMatchObject({ ok: false });
+    expect(s.log.records).toEqual([]);
+    const person = await buildDashboard(DEF).createSession().declareAnalysis('mine', { def: foreign as never, cause });
+    expect(person.commit).toBeDefined();
+  });
+  it('is refused after a replay of the log the refused act never wrote', async () => {
+    const made = buildDashboard(DEF).createSession();
+    await made.declareAnalysis('own', { def: keyed('own', 1) as never, cause: asAgent });
+    expect((await made.declareAnalysis('mine', { def: foreign as never, cause: asAgent })).commit).toBeUndefined();
+    const s = await replayOf(made, DEF);
+    expect(s.log.records).toHaveLength(1);
+    const again = await s.declareAnalysis('mine', { def: foreign as never, cause: asAgent });
+    expect(again.gap?.detail).toContain('its record says it is analysis "hosted"');
+    expect(s.analysisDeclaredBy('hosted')).toEqual({ by: 'definition' });
+  });
 });
 
 describe('an agent\'s declaration is private until its commit, and judged again there', () => {

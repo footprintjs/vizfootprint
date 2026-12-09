@@ -68,9 +68,10 @@ export const DECLARE_ANALYSIS_DESCRIPTION =
   'their readiness. Pass def to declare the analysis as data first (a builtin record): it lands with your call identity ' +
   'like any other act, and a keyedColumn answers how your values met the rows (analysis.result.output.join). Your def takes only names ' +
   'nobody else holds or reads like: an id, a column or a table that an analysis declared by the dashboard, the host or a person ' +
-  'holds or will write is refused (gap guard-failed) — choose a new name; a name an agent\'s analysis holds you may take. Names are 1–128 visible ' +
-  'characters, and a def is at most 65,536 bytes as JSON. An analysis no agent declared runs as declared, or not at all: ' +
-  'any table but the default, or rows you hand it, is refused.';
+  'holds or will write is refused (gap guard-failed) — choose a new name; a name an agent\'s analysis holds you may take. Names are 1–128 characters ' +
+  'that a reader can see, with single spaces only between words; a def carries no id but its analysisId, and is at most ' +
+  '65,536 bytes as JSON. An analysis no agent declared runs as declared, or not at all: name no table, the default table ' +
+  'or the table its record fixes; any other table, or rows you hand it, is refused.';
 
 export const WHY_DESCRIPTION =
   'Ask why something is what it is: returns the MINIMAL cross-tier dependency set (declaring commit, ' +
