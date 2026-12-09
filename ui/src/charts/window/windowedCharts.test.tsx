@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { VizScatter, type ScatterDatum } from '../VizScatter.js';
 import { VizLine } from '../VizLine.js';
+import { withoutWindowKeys } from './windowKeys.coverage.helpers.js';
 import { lineRenderer, scatterRenderer } from '../../contract/renderers.js';
 import { emptySelection } from '../../contract/selection.js';
 import { RENDERER_PROTOCOL_VERSION, type RendererCallbacks, type RenderRow } from '../../contract/index.js';
@@ -103,12 +104,16 @@ describe('VizScatter draws a window, clipped, never filtered', () => {
     { id: 'c', x: 90, y: 3 },
   ];
 
-  it('with no window the markup is what it was: no clip, no note', () => {
+  it('with no window the markup is what it was: no clip, no note; a chart that can record one adds only its keyboard control', () => {
     const without = render(<VizScatter data={DATA} xField="x" yField="y" />).container.innerHTML;
     cleanup();
+    expect(render(<VizScatter data={DATA} xField="x" yField="y" window={undefined} />).container.innerHTML).toBe(without);
+    cleanup();
     const absent = render(<VizScatter data={DATA} xField="x" yField="y" window={undefined} onWindow={() => {}} />).container;
-    expect(absent.innerHTML).toBe(without);
     expect(absent.querySelector('.vzf-window-clip, .vzf-window-note')).toBeNull();
+    // the control is one more thing in the root, so the root is a group (an image's children are presentational)
+    expect(absent.querySelector('svg.vzf-scatter')!.getAttribute('role')).toBe('group');
+    expect(withoutWindowKeys(absent).innerHTML.replace('role="group"', 'role="img"')).toBe(without);
   });
 
   it('says the window in its own words and in its name, with a reset that records the whole range', () => {
