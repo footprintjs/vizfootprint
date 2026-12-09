@@ -176,6 +176,16 @@ describe('histogram', () => {
     });
   });
 
+  it('a dated axis reads an ISO edge where its bin begins', () => {
+    const port = locatePort();
+    const { container } = render(<VizHistogram data={dated} locate={port} />);
+    lay(container);
+    const second = drawnBox(container.querySelectorAll('rect.vzf-hist-hit')[1]!);
+    const at = port.locate({ kind: 'value', channel: 'x', value: '2024-02-01' });
+    expect(at.found && at.kind === 'position' && at.point.x).toBeCloseTo(second.left);
+    expect(port.locate({ kind: 'value', channel: 'x', value: 'soon' })).toMatchObject({ reason: 'not-placeable' });
+  });
+
   it('a range of edges spans the bins between them, floor to ceiling of the plot', () => {
     const port = locatePort();
     const { container } = render(<VizHistogram data={bins} locate={port} />);
