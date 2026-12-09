@@ -124,12 +124,14 @@ function hover(run: CaseRun): Verdict {
 }
 
 /**
- * An update's markup against a fresh mount's, up to the names of their ids (`readIdNames`): an id is a name,
- * and a layer that takes ids per instance (React's `useId`) names them otherwise in a second mount. Where the
- * names cannot be told from values (a declared id written in a place it does not rename), the check refuses,
- * which is a failure, in words.
+ * An update's markup against a fresh mount's. The same markup, character for character, is the same drawing,
+ * whatever its ids are and wherever they are written. Markup that differs is read up to the names of its ids
+ * (`readIdNames`): an id is a name, and a layer that takes ids per instance (React's `useId`) names them
+ * otherwise in a second mount. Where the names cannot be told from values (a declared id written in a place
+ * it does not rename), the check refuses, which is a failure, in words.
  */
 function sameDrawing(updated: string, fresh: string): string[] {
+  if (updated === fresh) return [];
   const refusal = (sentence: string): string[] => [`its markup could not be compared with a fresh mount's up to the names of its ids: ${sentence}`];
   const [a, b] = [readIdNames(updated), readIdNames(fresh)];
   if ('refused' in a) return refusal(a.refused);

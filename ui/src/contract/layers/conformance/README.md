@@ -40,7 +40,7 @@ The adapter's `check`, `facts` and `describe` are also asked directly (`prefligh
 
 ### Ids are compared as names
 
-Two mounts in one document may not share an id, so a layer may take its ids per instance, as React's `useId` does, and an update and a fresh mount then differ in those names alone. `lifecycle` compares the two markups through `readIdNames` (`../../../primitives/idNames.ts`), which fails closed:
+Two mounts in one document may not share an id, so a layer may take its ids per instance, as React's `useId` does, and an update and a fresh mount then differ in those names alone. Markup that is the same character for character is the same drawing, and nothing more is asked of it: a layer whose ids are the same on every draw passes as it always did, wherever it writes them. Only markup that differs is compared through `readIdNames` (`../../../primitives/idNames.ts`), which fails closed:
 
 - **Renamed, and nothing else:** each id where it is declared (`id="…"`), written as the order it is first declared in (`id-1`, `id-2`, …), and each reference to it in a form the check knows:
   - an id-reference attribute, token by token: `aria-activedescendant`, `aria-controls`, `aria-describedby`, `aria-details`, `aria-errormessage`, `aria-flowto`, `aria-labelledby`, `aria-owns`, `for`, `headers`, `list` and `form`;

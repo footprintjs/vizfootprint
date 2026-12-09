@@ -79,6 +79,20 @@ describe('an adapter that keeps every law', () => {
     expect(failing(report)).toEqual([]);
   });
 
+  it('writes the same id on every draw, also where the check renames nothing (a class, a data attribute): the same markup is the same drawing', async () => {
+    const report = await checkLayerAdapter(dots({
+      paint: (g) => {
+        const text = document.createElementNS(SVG, 'text');
+        text.setAttribute('id', 'tip');
+        const rect = document.createElementNS(SVG, 'rect');
+        rect.setAttribute('class', 'tip');
+        rect.setAttribute('data-for', 'tip');
+        g.append(text, rect);
+      },
+    }), CASES);
+    expect(failing(report)).toEqual([]);
+  });
+
   it('passes every step, in words that count what was judged', async () => {
     const report = await checkLayerAdapter(dots(), CASES);
     expect(failing(report)).toEqual([]);
