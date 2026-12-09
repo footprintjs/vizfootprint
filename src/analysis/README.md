@@ -9,7 +9,7 @@ Six of the seven are code a DEVELOPER wrote. The seventh is a sentence a PERSON 
 Every analysis finishes in one of three ways, and `AnalysisResult` (`types.ts`) says which without a reader guessing it from a field that happens to be missing:
 
 - **It landed** — `{ ok: true, output }`. An EMPTY output is this: a table of zero rows, a column of nothing but absences. Zero rows is an honest answer, never a failed one.
-- **It read the rows and found no honest fit** — `{ ok: false, reason: 'degenerate-fit', fitDegenerate: true, n }` (R14). The act ran, the rows were read, and the arithmetic would have had to fabricate a number: fewer than two nodes to lay out, a line through one point.
+- **It read the rows and has nothing honest to report as a fit or a test** — `{ ok: false, reason: 'degenerate-fit', fitDegenerate: true, n, missing? }` (R14). The act ran and the rows were read. `missing` says what is absent: `'fit'`, the arithmetic would have had to fabricate a number (fewer than two nodes to lay out, a line through one point, a column that never varies); `'p-value'`, the fit was computed (a correlation's r) but no p-value exists for it, so the pair is **not tested**. A result that does not say means the fit. (A reason of its own for "not tested" changes a public union and waits for the next major.)
 - **It could not read the rows at all** — `{ ok: false, reason: 'unavailable', rejection }`. The table's engine refused the read (a stub engine, a source that is not there), so nothing was computed and nothing lands. It carries the engine's own `DataProviderRejection` verbatim; the session files it as `derive-source-refused`.
 
 The third arm exists because the second was once made to stand in for it: a refused read reported as a degenerate fit with `n: 0` told a person their data had no fit when it had never been read. Code that branches on `ok` alone still holds; code that reads `n` or `fitDegenerate` narrows on `reason` first.
@@ -26,7 +26,7 @@ const result: AnalysisResult = {
 
 `correlationAnalysis` judges its r by default with `correlationPValue(r, n)` (`tdist.ts`): the exact two-sided p from Student's t on n − 2 degrees of freedom — ln Γ, the regularised incomplete beta by continued fraction, the tail. It is deterministic and has no dependency. It is valid from 3 rows; r = 0.9796 over 3 rows is p ≈ 0.129.
 
-Where no p exists it answers `undefined`, never a number standing in for one: fewer than three rows (two points always lie on a line), an r that is not finite, |r| above 1. The correlation is then **not tested**: the run returns `degenerate-fit` with its n, no `HypothesisRecord` is emitted, and the false-discovery procedure neither counts it nor rejects it. A caller's own judge may answer `undefined` the same way, which is how a host writes a minimum-rows policy:
+Where no p exists it answers `undefined`, never a number standing in for one: fewer than three rows (two points always lie on a line), an r that is not finite, |r| above 1. The correlation is then **not tested**: the run returns `degenerate-fit` with its n and `missing: 'p-value'` (a sentence for a person says "not tested: no p-value exists for this pair", never "no r computed"), no `HypothesisRecord` is emitted, and the false-discovery procedure neither counts it nor rejects it. A caller's own judge may answer `undefined` the same way, which is how a host writes a minimum-rows policy:
 
 ```ts
 const atLeast = (minRows: number) => (r: number, n: number) => (n < minRows ? undefined : correlationPValue(r, n));

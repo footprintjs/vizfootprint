@@ -64,7 +64,7 @@ import {
 import { causeClauseFromEmission, isRejection, type ActorMeta, type ClauseEmission, type RegisteredSource } from 'vizfootprint/selection';
 import type { Cause } from 'vizfootprint/cause';
 import { matchesClause, type PredicateClause } from 'vizfootprint/data';
-import { correlationAnalysis, clusteringAnalysis, regressionAnalysis, groupByAnalysis, REGRESSION_MIN_POINTS } from 'vizfootprint/analysis';
+import { correlationAnalysis, clusteringAnalysis, regressionAnalysis, groupByAnalysis, pearson, REGRESSION_MIN_POINTS } from 'vizfootprint/analysis';
 import { analysisOutcomeText as saidOf } from './analysisOutcome.js';
 import { formatPValue, type FdrStep } from 'vizfootprint/session';
 import type { CommitRecord } from 'vizfootprint/log';
@@ -293,9 +293,18 @@ export async function mountAnalyst(root: HTMLElement): Promise<void> {
      * 'correlation' id. */
     if (!commit) return;
     if (!commit.result.ok) {
+      // "no p" is not "no r": over the same rows the r exists and is shown, the pair is only not tested
+      const picked = await session.selectedRows();
+      const { r } = pearson(picked.map((row) => Number(row['price'])), picked.map((row) => Number(row['rating'])));
       showResult([
         el('div', { class: 'analysis-title', text: 'correlation (price × rating)' }),
-        el('div', { class: 'flag r14', text: saidOf(commit.result, (n) => `honest degenerate-fit flag (R14): n=${n}, no r computed, no FDR wealth spent`) }),
+        el('div', {
+          class: 'flag r14',
+          text: saidOf(commit.result, ({ n, missing }) =>
+            missing === 'p-value'
+              ? `not tested: no p-value exists for this pair (n=${n}, Pearson r = ${r.toFixed(4)}), no FDR wealth spent`
+              : `honest degenerate-fit flag (R14): n=${n}, no r computed, no FDR wealth spent`),
+        }),
       ]);
     } else {
       // `correlationAnalysis` (src/analysis/builtins.ts) hardcodes `as:'scalar'` on every `ok:true`
@@ -414,7 +423,7 @@ export async function mountAnalyst(root: HTMLElement): Promise<void> {
       showResult([
         el('div', { class: 'analysis-title', text: 'regression (price → rating)' }),
         // The floor is the library's own, quoted rather than retyped: move the default and this sentence moves.
-        el('div', { class: 'flag r14', text: saidOf(commit.result, (n) => `R14 honesty floor: only ${n} points (< ${REGRESSION_MIN_POINTS}) — no line fit`) }),
+        el('div', { class: 'flag r14', text: saidOf(commit.result, ({ n }) => `R14 honesty floor: only ${n} points (< ${REGRESSION_MIN_POINTS}) — no line fit`) }),
       ]);
       return;
     }

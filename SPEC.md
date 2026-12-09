@@ -359,7 +359,7 @@ type AnalysisOutput =
 const OUTPUT_CHANNELS = ['columns','geometry','scalar','table'] as const;   // types.ts:58
 
 // R14 honest result — a typed degenerate flag, never a fabricated fit.
-type DegenerateResult = { ok: false; reason: 'degenerate-fit'; n: number; fitDegenerate: true };  // types.ts:63
+type DegenerateResult = { ok: false; reason: 'degenerate-fit'; n: number; fitDegenerate: true; missing?: 'fit' | 'p-value' };  // types.ts — missing: no honest fit, or the fit with no p-value (not tested)
 type AnalysisResult<O> = { ok: true; output: O } | DegenerateResult;        // types.ts:76
 
 interface AnalysisDef<I, O extends AnalysisOutput> {                        // types.ts:125

@@ -71,6 +71,12 @@ f4,Work,40,3
 f5,Summer,50,3
 `;
 
+// two rows: r is ±1 by construction and t has no degree of freedom, so no p-value exists
+const TWO_ROW_CSV = `id,category,price,rating
+t1,Casual,10,2
+t2,Formal,20,4
+`;
+
 // r ≈ 0.618, n=15 → p ≈ 0.0046 (verified). LORD++'s own first threshold is
 // ≈0.000272 (w0=alpha/2=0.025, gamma(1)≈0.010928) — so this is significant
 // alone (p<=0.05) but NOT a discovery (p > threshold).
@@ -364,6 +370,15 @@ describe('declareCorrelation', () => {
     const flag = document.querySelector('.result-card .flag.r14')!;
     expect(flag.textContent).toContain('honest degenerate-fit flag (R14)');
     expect(flag.textContent).toContain('n=5');
+    expect(ledgerRowCount()).toBe(0);
+  });
+
+  it('two rows: not tested — the sentence says no p-value exists and still shows the r it computed', async () => {
+    await freshMount(TWO_ROW_CSV);
+    await declareViaButton('correlation');
+    const flag = document.querySelector('.result-card .flag.r14')!;
+    expect(flag.textContent).toBe('not tested: no p-value exists for this pair (n=2, Pearson r = 1.0000), no FDR wealth spent');
+    expect(flag.textContent).not.toContain('no r computed');
     expect(ledgerRowCount()).toBe(0);
   });
 

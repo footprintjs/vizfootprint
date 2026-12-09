@@ -27,7 +27,7 @@ describe('correlationAnalysis — the default judge is the exact t test on n −
   it('two rows have no p: the pair is not tested — the degenerate result with its n, no hypothesis, nothing in the sink', async () => {
     const captured: HypothesisRecord[] = [];
     const { result, hypothesis } = await correlationAnalysis({ x: 'x', y: 'y' }).run(rows([[1, 1], [2, 5]]), { sink: (h) => captured.push(h) });
-    expect(result).toEqual({ ok: false, reason: 'degenerate-fit', n: 2, fitDegenerate: true });
+    expect(result).toEqual({ ok: false, reason: 'degenerate-fit', n: 2, fitDegenerate: true, missing: 'p-value' });
     expect(hypothesis).toBeUndefined();
     expect(captured).toEqual([]);
   });
@@ -53,7 +53,7 @@ describe('correlationAnalysis — a caller-supplied judge', () => {
   it('may answer "no p" (undefined): the pair is then not tested, whatever its n', async () => {
     const captured: HypothesisRecord[] = [];
     const { result, hypothesis } = await correlationAnalysis({ x: 'x', y: 'y', pValue: () => undefined }).run(THREE, { sink: (h) => captured.push(h) });
-    expect(result).toEqual({ ok: false, reason: 'degenerate-fit', n: 3, fitDegenerate: true });
+    expect(result).toEqual({ ok: false, reason: 'degenerate-fit', n: 3, fitDegenerate: true, missing: 'p-value' });
     expect(hypothesis).toBeUndefined();
     expect(captured).toEqual([]);
   });
@@ -62,6 +62,21 @@ describe('correlationAnalysis — a caller-supplied judge', () => {
     const atLeast = (minRows: number) => (r: number, n: number) => (n < minRows ? undefined : correlationPValue(r, n));
     expect((await correlationAnalysis({ x: 'x', y: 'y', pValue: atLeast(10) }).run(THREE)).hypothesis).toBeUndefined();
     expect((await correlationAnalysis({ x: 'x', y: 'y', pValue: atLeast(3) }).run(THREE)).hypothesis).toBeDefined();
+  });
+
+  it('a minimum-rows judge refusing 50 rows with r = 0.9: the r was computed, only the p-value is missing — not a claim that no fit exists', async () => {
+    // 50 rows, y = x + a fixed wobble: r about 0.9 (checked below)
+    const fifty = rows(Array.from({ length: 50 }, (_, i) => [i, i + 10 * Math.sin(i * 7.3)] as const));
+    const r = (await correlationAnalysis({ x: 'x', y: 'y' }).run(fifty)).result;
+    expect(r.ok && (r.output.value as number)).toBeGreaterThan(0.85);
+    const { result, hypothesis } = await correlationAnalysis({ x: 'x', y: 'y', pValue: (rr, n) => (n < 100 ? undefined : correlationPValue(rr, n)) }).run(fifty);
+    expect(result).toEqual({ ok: false, reason: 'degenerate-fit', n: 50, fitDegenerate: true, missing: 'p-value' });
+    expect(hypothesis).toBeUndefined();
+  });
+
+  it('no finite r (a column that never varies): the fit itself is missing', async () => {
+    const { result } = await correlationAnalysis({ x: 'x', y: 'y' }).run(rows([[1, 3], [2, 3], [3, 3], [4, 3]]));
+    expect(result).toEqual({ ok: false, reason: 'degenerate-fit', n: 4, fitDegenerate: true, missing: 'fit' });
   });
 
   it('a snapshot its own run never accepted has no p: NaN, which defineAnalysis refuses by name', () => {

@@ -146,10 +146,10 @@ export function correlationAnalysis(opts: {
     readOutput: ({ snapshot }) => {
       const n = snapshot.sharedState.n as number;
       const output = readRecordedScalar(snapshot, 'r', `corr_${opts.x}_${opts.y}`);
-      const p = output === undefined || !Number.isFinite(output.value) ? undefined : judge(snapshot.sharedState.r as number, n);
-      if (output === undefined || p === undefined) {
-        return { ok: false, reason: 'degenerate-fit', n, fitDegenerate: true };
-      }
+      // no finite r: no fit came of the rows; an r the judge gives no p for: the pair is not tested
+      if (output === undefined || !Number.isFinite(output.value)) return { ok: false, reason: 'degenerate-fit', n, fitDegenerate: true, missing: 'fit' };
+      const p = judge(snapshot.sharedState.r as number, n);
+      if (p === undefined) return { ok: false, reason: 'degenerate-fit', n, fitDegenerate: true, missing: 'p-value' };
       judged.set(snapshot, p);
       return { ok: true, output };
     },
