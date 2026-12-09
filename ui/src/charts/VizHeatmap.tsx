@@ -27,9 +27,12 @@
  * bins COUNT it (`binRange`, the library's one owner, d3-array's rule): a
  * column leaves out its top edge, which the next column counts, and the last
  * column keeps it, `[x0, x1]`, so a press selects exactly the rows its cell
- * counts. Clicking the SELECTED cell again emits the CLEARED cell
- * (`rawValue: null`), releasing BOTH constraints — derived honestly from the
- * fold's own clause (`selfSelectedCell`), never local state. Cells are
+ * counts; which column is last is read off the edges. Every cell inside the
+ * cell in force is OUTLINED (by position, whatever range was recorded); a
+ * cell says "click to clear" and is `aria-pressed` only when its press lands
+ * the range in force, and that press emits the CLEARED cell (`rawValue:
+ * null`), releasing BOTH constraints — derived honestly from the fold's own
+ * clause (`selfSelectedCell`), never local state. Cells are
  * keyboard-focusable; Enter/Space selects.
  *
  * COLOR: the shared quantized five-step sequential ramp (`--vzf-seq-1..5`,
@@ -60,6 +63,7 @@ import { boundField } from './binding.js';
 import { defaultCompat, type Compatibility } from '../primitives/compat.js';
 import { EncodingPicker } from './EncodingPicker.js';
 import { inEdgeOrder, isRangeInForce, pressedRange } from './histogramBins.js';
+import { endValue, finiteBound } from '../primitives/rangeInForce.js';
 import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
@@ -297,16 +301,26 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   // chart draws, sorted by their edges above — every column leaves out its top edge, the last keeps it
   const bucketEdges = cols.map(edgesOf);
   const xSide = (c: ColumnGeom): readonly [unknown, unknown] => pressedRange(bucketEdges, cols.indexOf(c));
-  // the view's OWN live cell, from the addressable fold — outline + toggle
+  // the view's OWN live cell, from the addressable fold — the outline and the toggle both read it
   const own = selection ? selfSelectedCell(selection) : null;
-  // every row label in `rows` came from `data`, so the fold above has an answer for each one. The x
-  // side is a RANGE, compared end by end (`isRangeInForce` → `sameRange`: a carried copy of the pair is not the recorded
-  // object, and a left-out end must match a left-out end); the y side is one value.
-  const isSelected = (c: ColumnGeom, y: string): boolean => {
+  // every row label in `rows` came from `data`, so the fold above has an answer for each one
+  const onRow = (y: string): boolean => {
     const press = pressedY.get(y)!;
-    if (own === null || 'note' in press) return false;
-    return isRangeInForce(own.values[0], xSide(c)) && JSON.stringify(own.values[1]) === JSON.stringify(press.value);
+    return own !== null && !('note' in press) && JSON.stringify(own.values[1]) === JSON.stringify(press.value);
   };
+  // WHAT IS DRAWN (the histogram's rule): a cell is outlined when its row is the y value in force and its
+  // column lies inside the x range in force, by position — each end placed at its value (`endValue`, so a
+  // left-out end is placed where it is), a date by its epoch, a number only when finite. A cell in force is
+  // always shown, whatever range a press on it would land: an old closed range, an agent's, a wider one.
+  const xSideHeld = own !== null && Array.isArray(own.values[0]) ? (own.values[0] as readonly unknown[]) : null;
+  const placeBound = (bound: unknown): number | null => (typeof bound === 'string' ? edgePos(bound) : finiteBound(bound));
+  const heldLo = xSideHeld === null ? null : placeBound(endValue(xSideHeld[0]));
+  const heldHi = xSideHeld === null ? null : placeBound(endValue(xSideHeld[1]));
+  const isDrawnInForce = (c: ColumnGeom, y: string): boolean => heldLo !== null && heldHi !== null && c.p0 >= heldLo && c.p1 <= heldHi && onRow(y);
+  // WHAT A PRESS DOES: it clears only when the range it lands IS the range in force — compared end by end
+  // (`isRangeInForce` → `sameRange`: a carried copy of the pair is not the recorded object, and a left-out
+  // end must match a left-out end). Only then does the cell say "click to clear" and stand `aria-pressed`.
+  const isSelected = (c: ColumnGeom, y: string): boolean => onRow(y) && isRangeInForce(own!.values[0], xSide(c));
 
   const emitCell = (c: ColumnGeom, y: string): void => {
     if (isSelected(c, y)) {
@@ -361,14 +375,15 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
           cols.map((c) => {
             const count = counts.get(`${c.x0}|${yLabel}`) ?? 0;
             const hasData = count > 0 && max > 0;
-            const sel = isSelected(c, yLabel);
+            const drawn = isDrawnInForce(c, yLabel);
+            const clears = isSelected(c, yLabel);
             const px0 = x(c.p0);
             const px1 = x(c.p1);
             const range = `${edgeLabel(c.x0)}–${edgeLabel(c.x1)}`;
             return (
               <rect
                 key={`${c.x0}|${yLabel}`}
-                className={`vzf-heatcell${hasData ? '' : ' vzf-heatcell-empty'}${sel ? ' vzf-selected' : ''}`}
+                className={`vzf-heatcell${hasData ? '' : ' vzf-heatcell-empty'}${drawn ? ' vzf-selected' : ''}`}
                 x={px0 + 1}
                 y={rowY(yLabel) + 1}
                 width={Math.max(1, px1 - px0 - 2)}
@@ -377,7 +392,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
                 fill={hasData ? `var(--vzf-seq-${rampStep(count, max)})` : EMPTY_FILL}
                 role="button"
                 tabIndex={0}
-                aria-pressed={sel}
+                aria-pressed={clears}
                 aria-label={
                   hasData
                     ? `${xName} ${range} and ${yName} ${yLabel} · ${count} ${countLabel}`
@@ -389,7 +404,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
               >
                 <title>
                   {hasData
-                    ? `${range} × ${yLabel} · ${count} ${countLabel} · click to ${sel ? 'clear' : 'select'}`
+                    ? `${range} × ${yLabel} · ${count} ${countLabel} · click to ${clears ? 'clear' : 'select'}`
                     : `${range} × ${yLabel} · no ${countLabel} under the current selection`}
                 </title>
               </rect>

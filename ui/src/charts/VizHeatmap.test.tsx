@@ -350,3 +350,60 @@ describe('the last column is read off its edges, never off the host\'s order', (
     ]);
   });
 });
+
+describe('a cell in force is always drawn; only the cell its press would clear says so', () => {
+  const GRID: HeatmapCellDatum[] = [50, 100, 150].flatMap((x0) => (['p', 'q'] as const).map((y) => ({ x0, x1: x0 + 50, y, count: 2 })));
+  const held = (value: unknown) => render(
+    <VizHeatmap viewId="heatmap" data={GRID} xField="price" yField="category" onEmit={vi.fn()}
+      selection={selectionForView([{ viewId: 'heatmap', field: 'price × category', kind: 'cell', value, fields: ['price', 'category'] }], 'heatmap')} />,
+  );
+  const look = (container: HTMLElement, cell: string) => {
+    const el = container.querySelector(`[data-cell="${cell}"]`)!;
+    return { outlined: (el.getAttribute('class') ?? '').includes('vzf-selected'), pressed: el.getAttribute('aria-pressed'), says: el.querySelector('title')!.textContent!.split(' · ').at(-1) };
+  };
+
+  it('a closed range in force on a middle column (an old record, an agent\'s act): outlined, says select, and its press lands the bucket', () => {
+    const onEmit = vi.fn<(e: ChartEmission) => void>();
+    const { container } = render(
+      <VizHeatmap viewId="heatmap" data={GRID} xField="price" yField="category" onEmit={onEmit}
+        selection={selectionForView([{ viewId: 'heatmap', field: 'price × category', kind: 'cell', value: [[100, 150], 'q'], fields: ['price', 'category'] }], 'heatmap')} />,
+    );
+    expect(look(container, '100|q')).toEqual({ outlined: true, pressed: 'false', says: 'click to select' });
+    fireEvent.click(container.querySelector('[data-cell="100|q"]')!);
+    expect(onEmit).toHaveBeenCalledWith({ rawValue: [[100, { exclusive: 150 }], 'q'], encoding: { kind: 'cell', fields: ['price', 'category'] } });
+  });
+
+  it('the cell its press lands: outlined, says clear, and is pressed', () => {
+    const { container } = held([[100, { exclusive: 150 }], 'q']);
+    expect(look(container, '100|q')).toEqual({ outlined: true, pressed: 'true', says: 'click to clear' });
+    expect(look(container, '100|p')).toEqual({ outlined: false, pressed: 'false', says: 'click to select' });
+    expect(look(container, '150|q').outlined).toBe(false);
+  });
+
+  it('a range wider than one column: every covered cell of that row is outlined, none says clear', () => {
+    const { container } = held([[50, { exclusive: 200 }], 'q']);
+    for (const x0 of [50, 100, 150]) expect(look(container, `${x0}|q`)).toEqual({ outlined: true, pressed: 'false', says: 'click to select' });
+    for (const x0 of [50, 100, 150]) expect(look(container, `${x0}|p`).outlined).toBe(false);
+  });
+
+  it('a date range in force is placed by its days: the column it covers is outlined', () => {
+    const days: HeatmapCellDatum[] = [
+      { x0: '2026-05-01', x1: '2026-05-15', y: 'q', count: 2 },
+      { x0: '2026-05-15', x1: '2026-05-29', y: 'q', count: 3 },
+    ];
+    const { container } = render(
+      <VizHeatmap viewId="heatmap" data={days} xField="date" yField="category" onEmit={vi.fn()}
+        selection={selectionForView([{ viewId: 'heatmap', field: 'date × category', kind: 'cell', value: [['2026-05-01', { exclusive: '2026-05-15' }], 'q'], fields: ['date', 'category'] }], 'heatmap')} />,
+    );
+    expect(look(container, '2026-05-01|q')).toEqual({ outlined: true, pressed: 'true', says: 'click to clear' });
+    expect(look(container, '2026-05-15|q').outlined).toBe(false);
+  });
+
+  it('a range that cannot be placed, or a point on the x side, outlines nothing', () => {
+    for (const value of [[[100, null], 'q'], [[Number.NaN, 150], 'q'], [120, 'q']]) {
+      const { container } = held(value);
+      expect(container.querySelectorAll('.vzf-selected')).toHaveLength(0);
+      cleanup();
+    }
+  });
+});
