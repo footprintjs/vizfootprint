@@ -283,6 +283,24 @@ describe('a drag with Shift held pans', () => {
     expect(s.emitted).toEqual([]);
   });
 
+  it('a click with Shift held is the start of a pan, so it does not clear the brush; a plain click still does', () => {
+    const s = scatter();
+    fireEvent.pointerDown(s.svg(), { pointerId: 1, ...at(0.2, 0.5) });
+    fireEvent.pointerMove(s.svg(), { pointerId: 1, ...at(0.6, 0.5) });
+    fireEvent.pointerUp(s.svg(), { pointerId: 1, ...at(0.6, 0.5) });
+    expect(s.emitted).toHaveLength(1);
+    // Shift+click: a pan that went nowhere. Nothing is recorded, and the brush is not told
+    down(s.svg(), 0.8, 0.5);
+    up(s.svg(), 0.8, 0.5);
+    expect(s.emitted).toHaveLength(1);
+    expect(s.onWindow).not.toHaveBeenCalled();
+    // a plain click on the same spot clears, as it always did
+    fireEvent.pointerDown(s.svg(), { pointerId: 1, ...at(0.8, 0.5) });
+    fireEvent.pointerUp(s.svg(), { pointerId: 1, ...at(0.8, 0.5) });
+    expect(s.emitted).toHaveLength(2);
+    expect(s.emitted[1]!.rawValue).toBeNull();
+  });
+
   it('without Shift, with another button, or on an axis label, the press is the brush\'s as it was', () => {
     const s = scatter();
     // a plain drag is the brush: one interval on x
