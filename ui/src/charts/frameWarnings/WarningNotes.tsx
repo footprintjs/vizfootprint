@@ -15,7 +15,7 @@ export interface PlotBox { readonly left: number; readonly top: number; readonly
 
 /**
  * The collection in the place the host chose. Only `'badge'` selects the badge: any other value is
- * the default list, the rule a scatter's `brushAxis` follows (only `'y'` selects y).
+ * the default list, the rule a scatter's `brushAxis` follows (only `'y'` and `'xy'` select anything but x).
  */
 export function WarningNotes({ notes, placement, plot }: { readonly notes: readonly Note[]; readonly placement: WarningPlacement; readonly plot: PlotBox }) {
   return placement === 'badge' ? <WarningBadge notes={notes} plot={plot} /> : <WarningItems notes={notes} />;

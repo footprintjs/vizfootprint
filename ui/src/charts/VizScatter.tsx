@@ -1,6 +1,6 @@
 /**
  * `<VizScatter>` — a responsive SVG scatter (x × y, coloured by category) with a
- * one-axis brush (horizontal by default). It is a CONTROLLED component and a REFERENCE IMPLEMENTATION
+ * brush on one axis (horizontal by default) or on both (a box). It is a CONTROLLED component and a REFERENCE IMPLEMENTATION
  * of the renderer contract (RP-1): dimming comes from the clause-addressable
  * `selection` — the chart folds every OTHER view's clause over each datum's
  * source `row` (dim under everyone's brush but my own; the self clause is
@@ -19,7 +19,7 @@
  * convenience layer).
  *
  * Composed from the chart primitives (`../primitives`): scales +
- * `useAxisBrush` (the gesture machinery + completion
+ * `usePlaneBrush` (the gesture machinery + completion
  * discipline) + `useBrightPredicate`/`dimClass` (self-excluded dim-not-hide) +
  * `AxisLabel`/`useReencodePicker` (the re-encode seam).
  *
@@ -37,7 +37,7 @@ import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { DOT_RADIUS, labelTexts, scatterLabels } from './scatterLabels/index.js';
 import { DrawingNote, MarkSlices, drawingName, evenSlices, useDrawEnd, useMarkDraw, useSliceSelections, useSliceHovers, type MarkBuilder, type MarkDrawOptions } from './markLayers/index.js';
-import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
+import { axisNumberFormat, drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderRow, RenderSelection } from '../contract/types.js';
@@ -46,8 +46,10 @@ import { Axis, placeTicks } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf } from './axisTitle.js';
 import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
-import { BrushBand } from '../primitives/brushAxis.js';
-import { useAxisBrush } from '../primitives/brush.js';
+import { BrushBand, BrushBox } from '../primitives/brushAxis.js';
+import { inForceOn } from '../primitives/rangeInForce.js';
+import { usePlaneBrush, type PlaneAxis } from '../primitives/brush.js';
+import { valueOnScale } from '../primitives/brushKeys.js';
 import { useBrightPredicate, dimClass } from '../primitives/useSelection.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
@@ -89,8 +91,12 @@ export interface VizScatterProps {
   readonly yField?: string;
   /** Source row field for optional inline names. Crowded dots retain their accessible names. */
   readonly labelField?: string;
-  /** Axis used for interval gestures. Defaults to x. */
-  readonly brushAxis?: 'x' | 'y';
+  /**
+   * What a drag selects: `'x'` (the default) or `'y'`, one interval on that axis's field; or `'xy'`, a box,
+   * landed as ONE `cell` on the two fields `[x, y]`, the act an agent's `select` with both fields lands.
+   * Any other value is `'x'`.
+   */
+  readonly brushAxis?: 'x' | 'y' | 'xy';
   readonly xLabel?: string;
   readonly yLabel?: string;
   readonly colorOf?: (category: string | undefined) => string;
@@ -191,6 +197,14 @@ const DEFAULT_SLICES = evenSlices();
  * computed there can never drift from the box drawn here.
  */
 export const PAD = { l: 52, r: 18, t: 18, b: 44 };
+
+/**
+ * What a scatter's drag selects, the one reading of `brushAxis`: `'y'` and `'xy'` as given, anything else `'x'`.
+ * The renderer doors read their hello's emission kinds from it (`contract/pointMark.tsx` · `pointEmissionKinds`).
+ */
+export function scatterBrushMode(brushAxis: unknown): 'x' | 'y' | 'xy' {
+  return brushAxis === 'y' ? 'y' : brushAxis === 'xy' ? 'xy' : 'x';
+}
 
 export function VizScatter(props: VizScatterProps): JSX.Element {
   // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
@@ -293,16 +307,52 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // (a chart coloured by category keeps `colorOf`'s answer — identity is never colour-alone)
   const markInk = props.scaleHue ?? 'var(--vzf-brand)';
 
-  // Drag along the configured axis — the brush primitive's completion discipline (a sub-4px
-  // release emits the CLEARED interval); snap = this chart's own scale invert
-  // a drag records THE VALUE UNDER THE POINTER, as it is, and the axis's own end where the pointer was
-  // held at an edge of the plot (`pointerValue`, the one owner of that rule)
-  const axis = props.brushAxis ?? 'x';
-  const vertical = axis === 'y';
-  const { svgRef, range, handlers } = useAxisBrush({
-    axis, min: vertical ? pad.t : pad.l, max: vertical ? height - pad.b : width - pad.r, extent: vertical ? height : width,
-    field: vertical ? yField : xField,
-    snap: (lo, hi) => vertical ? [pointerValue(y, hi), pointerValue(y, lo)] : [pointerValue(x, lo), pointerValue(x, hi)],
+  // WHAT A DRAG SELECTS (d3-brush's brushX / brushY / brush; Vega-Lite's interval `encodings`): one axis,
+  // or both as a box. The brush primitive's completion discipline: a sub-4px release emits the CLEARED
+  // selection; a drag records THE VALUE UNDER THE POINTER, as it is, and the axis's own end where the pointer
+  // was held at an edge of the plot (`pointerValue`, the one owner of that rule)
+  const mode = scatterBrushMode(props.brushAxis);
+  // THE RANGE IN FORCE: this view's own clause (`selection`, under its own address), read onto the scales it
+  // draws (`inForceOn`, the one owner) — a band on x, a band on y, or a box for a cell on both fields. The
+  // band is a reading of the record at every render, so an act from anywhere is drawn, and a drag is drawn
+  // only while it lasts.
+  const inForce = inForceOn(selection, {
+    x: { scale: x, kind: xKind, field: xField, label: xLabel },
+    y: { scale: y, kind: yKind, field: yField, label: yLabel },
+  }, (field) => axisTitleOf(field, columns, undefined, props.fieldLabels).text);
+  // THE KEYBOARD PATH to the same act (`../primitives/brushKeys.tsx`) — only where a gesture can land one
+  // (`onEmit`): each brushed axis's two ends as a multi-thumb slider, named by its title, saying the bound
+  // in force in the axis's own number format, stepping a hundredth of the drawn axis, landed on Enter
+  // through the completion a release runs. A bound is said only once `inForceOn` placed it: a finite number.
+  const keysOn = (field: string, label: string, scale: typeof x, kind: typeof xKind, format: (value: number) => string, crossStart: number, crossSpan: number) => (onEmit === undefined ? {} : {
+    keys: { label, valueAt: valueOnScale(scale, kind, format), say: (b: unknown) => ({ now: b as number, text: format(b as number) }), crossStart, crossSpan },
+  });
+  const xFormat = axisNumberFormat([xlo, xhi], x, 5, 'width', xKind, [0, width]);
+  const yFormat = frameFormat ?? axisNumberFormat([ylo, yhi], y, 5, 'height', yKind);
+  const xAxis: PlaneAxis = {
+    axis: 'x', min: pad.l, max: width - pad.r, extent: width, held: inForce.held?.x ?? null,
+    ...keysOn(xField, xLabel, x, xKind, xFormat, pad.t, height - pad.t - pad.b),
+  };
+  const yAxis: PlaneAxis = {
+    axis: 'y', min: pad.t, max: height - pad.b, extent: height, held: inForce.held?.y ?? null,
+    ...keysOn(yField, yLabel, y, yKind, yFormat, pad.l, width - pad.r - pad.l),
+  };
+  // a span on y is drawn top-down: its larger svg position is its lower value
+  const onX = ([lo, hi]: readonly [number, number]): [number, number] => [pointerValue(x, lo), pointerValue(x, hi)];
+  const onY = ([lo, hi]: readonly [number, number]): [number, number] => [pointerValue(y, hi), pointerValue(y, lo)];
+  const { svgRef, preview, handlers, edges: brushEdges } = usePlaneBrush({
+    axes: mode === 'x' ? [xAxis] : mode === 'y' ? [yAxis] : [xAxis, yAxis],
+    holding: true,
+    reset: mode,
+    complete: ([first, second]): ChartEmission => mode === 'xy'
+      // a box is ONE act on both fields — the cell an agent's `select` with `fields: [x, y]` lands
+      ? { rawValue: [onX(first!), onY(second!)], encoding: { kind: 'cell', fields: [xField, yField] } }
+      : { rawValue: mode === 'y' ? onY(first!) : onX(first!), encoding: { kind: 'interval', field: mode === 'y' ? yField : xField } },
+    tap: () => onEmit?.(mode === 'xy'
+      ? { rawValue: null, encoding: { kind: 'cell', fields: [xField, yField] } }
+      : { rawValue: null, encoding: { kind: 'interval', field: mode === 'y' ? yField : xField } }),
+    // a cancelled pointer releases a horizontal drag (the brush's old rule) and drops any other
+    cancelReleases: mode === 'x',
     onEmit,
   });
 
@@ -452,8 +502,9 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         ref={svgRef}
         className={`vzf-chart vzf-scatter${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
-        role={labels ? 'group' : 'img'}
-        aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped].map((note) => ` — ${note}`).join('') + drawingName(draw) + target.words}
+        // a root that holds controls (label buttons, the brush's keys) is a group: an image's children are presentational
+        role={labels || brushEdges !== null ? 'group' : 'img'}
+        aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + target.words}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...handlers}
       >
@@ -490,9 +541,13 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
             x={caption.x} y={caption.y} textLength={caption.width} lengthAdjust="spacingAndGlyphs"
             style={{ pointerEvents: 'none' }} aria-hidden="true">{text}</text>
         ))}
-        {/* brush */}
-        <BrushBand axis={axis} range={range} crossStart={vertical ? pad.l : pad.t}
-          crossSpan={vertical ? width - pad.r - pad.l : height - pad.t - pad.b} />
+        {/* the brush: a drag while it lasts, else the range in force — a band on x, a band on y, or a box */}
+        {preview !== null ? (mode === 'xy' ? <BrushBox x={preview[0]!} y={preview[1]!} />
+          : <BrushBand axis={mode} range={preview[0]!} crossStart={mode === 'y' ? pad.l : pad.t} crossSpan={mode === 'y' ? width - pad.r - pad.l : height - pad.t - pad.b} />)
+          : inForce.x !== undefined && inForce.y !== undefined ? <BrushBox x={inForce.x} y={inForce.y} held />
+          : inForce.x !== undefined ? <BrushBand axis="x" range={inForce.x} crossStart={pad.t} crossSpan={height - pad.t - pad.b} held />
+          : inForce.y !== undefined ? <BrushBand axis="y" range={inForce.y} crossStart={pad.l} crossSpan={width - pad.r - pad.l} held /> : null}
+        {brushEdges}
         {/* interactive axis labels — the y label faces its edge: rotated to read upward on the left, downward on the right */}
         {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" onOpen={openPicker} {...(xTitle.declared ? { room: width - pad.l - pad.r } : {})} />}
         {drawY && <AxisLabel x={props.axisSide === 'right' ? width - 14 : 14} y={height / 2} text={yLabel} channel="y" anchor="middle" rotate={props.axisSide === 'right' ? 90 : -90} hue={props.scaleHue} onOpen={openPicker} {...(yTitle.declared ? { room: height - pad.t - pad.b } : {})} />}

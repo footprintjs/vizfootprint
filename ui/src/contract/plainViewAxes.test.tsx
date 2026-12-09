@@ -34,6 +34,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { boxPlotRenderer, barRenderer, histogramRenderer, layeredRenderer, lineRenderer, scatterRenderer } from './renderers.js';
 import { emptySelection } from './selection.js';
 import { RENDERER_PROTOCOL_VERSION, type Renderer, type RenderRow, type RenderState, type ResolvedChannel } from './types.js';
+import { idNames } from '../primitives/idNames.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -123,13 +124,13 @@ describe('a plain scatter', () => {
   it('ignores a key on a channel it does not bind', () => {
     const plain = draw(scatterRenderer(), POINTS, { x: 'x' }).innerHTML;
     document.body.innerHTML = '';
-    expect(draw(scatterRenderer(), POINTS, { x: 'x' }, { y: channel([-1, 2], { zeroGuide: true, transform: 'log', bounds: [0, 9] }) }).innerHTML).toBe(plain);
+    expect(idNames(draw(scatterRenderer(), POINTS, { x: 'x' }, { y: channel([-1, 2], { zeroGuide: true, transform: 'log', bounds: [0, 9] }) }).innerHTML)).toBe(idNames(plain));
   });
 
   it('an independent channel with no keys holds nothing to honour: the chart it always was', () => {
     const plain = draw(scatterRenderer(), POINTS, XY).innerHTML;
     document.body.innerHTML = '';
-    expect(draw(scatterRenderer(), POINTS, XY, { x: { mode: 'independent', guide: 'per-layer' } }).innerHTML).toBe(plain);
+    expect(idNames(draw(scatterRenderer(), POINTS, XY, { x: { mode: 'independent', guide: 'per-layer' } }).innerHTML)).toBe(idNames(plain));
   });
 
   it('…and one that declares a curve is drawn on it, on its own extent', () => {
@@ -140,7 +141,7 @@ describe('a plain scatter', () => {
   it('with no frame, or an empty one, is byte for byte the chart it was', () => {
     const plain = draw(scatterRenderer(), POINTS, XY).innerHTML;
     document.body.innerHTML = '';
-    expect(draw(scatterRenderer(), POINTS, XY, {}).innerHTML).toBe(plain);
+    expect(idNames(draw(scatterRenderer(), POINTS, XY, {}).innerHTML)).toBe(idNames(plain));
   });
 });
 

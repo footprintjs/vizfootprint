@@ -539,6 +539,23 @@ export function selfSelectedInterval(
   return own.value as readonly [number | string | null, number | string | null];
 }
 
+/** The consuming view's own live INTERVAL with the field it names. */
+export interface SelfSelectedRange {
+  readonly field: string;
+  readonly bounds: readonly [unknown, unknown];
+}
+
+/**
+ * The consuming view's own live interval AND its field — or null (no clause, a cleared clause, another
+ * kind). {@link selfSelectedInterval} with the field kept, for a chart that can hold a range on more than
+ * one axis (a scatter brushes x or y) or was re-encoded since: the field says which axis the range is on.
+ */
+export function selfSelectedRange(selection: RenderSelection): SelfSelectedRange | null {
+  const bounds = selfSelectedInterval(selection);
+  if (bounds === null) return null;
+  return { field: selection.clauses.get(selection.selfClauseId!)!.field, bounds };
+}
+
 /** The consuming view's own live CELL: its field pair + the two sides. */
 export interface SelfSelectedCell {
   readonly fields: readonly [string, string];

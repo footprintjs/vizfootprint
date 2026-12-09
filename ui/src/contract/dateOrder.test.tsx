@@ -58,7 +58,7 @@ describe('date-order words at the real and legacy doors',()=>{
   const liveState=await live(true);expect(liveState.frame.x).toMatchObject({dateOrder:{compared:3,conflicted:2}});
   const {el,handle,cb}=mount(lineRenderer(),state({frame:liveState.frame}));
   expect(visible(el)).toContain('2 of 3');expect(visible(el)).toContain("frame's inspected table");
-  expect(el.querySelector('[role="img"]')?.getAttribute('aria-label')).toContain(visible(el));
+  expect(el.querySelector('svg.vzf-chart')?.getAttribute('aria-label')).toContain(visible(el));
   handle.update(state({rows:[{d:'2026-04-01',v:1}],frame:folded(['2026-04-01'])}));
   expect(visible(el)).toBe('');expect(cb.emit).not.toHaveBeenCalled();
  });

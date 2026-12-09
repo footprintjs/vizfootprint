@@ -17,6 +17,7 @@ import { frameFor } from '../adapter/frame.js';
 import { layeredRenderer, lineRenderer } from './renderers.js';
 import { emptySelection } from './selection.js';
 import { RENDERER_PROTOCOL_VERSION, type RenderLayer, type RenderState, type ResolvedChannel } from './types.js';
+import { idNames } from '../primitives/idNames.js';
 const cb=()=>({emit:vi.fn(),hover:vi.fn(),navigate:vi.fn(),reencodeRequest:vi.fn()});
 const cleanups:(()=>void)[]=[];
 afterEach(()=>{cleanups.splice(0).forEach(f=>f());document.body.innerHTML='';});
@@ -126,7 +127,7 @@ describe('a stack never drops a bound shared declaration without a span',()=>{
   const l=layer();const frame=frameDomains([{layerId:'a',chartKind:'line',channels:{x:{type:'number',values:[1,2]},y:{type:'number',values:[2,5]}}}]);
   const {el,handle,state,callbacks}=draw(['line'],[l],frame);const before=el.innerHTML;
   handle.update({...state,frame:{...frame,y:unresolved({zeroGuide:false})}});expect(refusal(el)).toContain('no shared domain');
-  handle.update(state);expect(el.innerHTML).toBe(before);expect(callbacks.emit).not.toHaveBeenCalled();
+  handle.update(state);expect(idNames(el.innerHTML)).toBe(idNames(before));expect(callbacks.emit).not.toHaveBeenCalled();
  });
  it('real untyped source rows retain their normal fully folded stack',async()=>{
   const refs=['a','b'].map(layerId=>({layerId,table:'t',chartKind:'line',encodings:{x:'x',y:'y'}}));

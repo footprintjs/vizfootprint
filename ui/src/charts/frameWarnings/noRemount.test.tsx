@@ -6,12 +6,11 @@
  *
  * | view                          | none → some → none (a value moves past the axis's span and back)     |
  * |-------------------------------|----------------------------------------------------------------------|
- * | plain scatter, list           | same svg node, the focused x-axis control keeps focus               |
- * | plain scatter, badge          | same svg node, the focused x-axis control keeps focus               |
- * | layered frame, list           | same layer svg node, which keeps focus                               |
+ * | plain scatter, list           | same svg node, its focused first control (the brush's start) keeps focus |
+ * | plain scatter, badge          | same svg node, its focused first control (the brush's start) keeps focus |
+ * | layered frame, list           | same layer svg node, its focused brush start keeps focus             |
  *
- * A frame's layer has no control of its own to focus, so the test gives the layer's svg a `tabindex`
- * and focuses it: React leaves an attribute it does not manage alone, and a remounted node would not have it.
+ * A remounted node would lose the focus: the control focused is the first one in the chart's tab order.
  */
 import { afterEach, expect, it, vi } from 'vitest';
 import { layeredRenderer, scatterRenderer } from '../../contract/renderers.js';
@@ -48,9 +47,10 @@ it.each(CASES)('$view: the chart node and its focus survive none → some → no
   const { el, push } = mount(renderer(), layered);
   push(3);
   const svg = el.querySelector<SVGSVGElement>('svg.vzf-scatter')!;
-  const control = svg.querySelector<SVGElement>('[tabindex="0"]') ?? svg;
-  if (control === svg) svg.setAttribute('tabindex', '-1');
-  expect(layered).toBe(control === svg);
+  const control = svg.querySelector<SVGElement>('[tabindex="0"]')!;
+  // nothing in force: the brush's one control is the button that starts a range
+  expect(control.getAttribute('role')).toBe('button');
+  expect(control.getAttribute('class')).toBe('vzf-brush-start');
   control.focus();
   expect(document.activeElement).toBe(control);
   expect(el.querySelectorAll('ul.vzf-frame-warnings li')).toHaveLength(0);

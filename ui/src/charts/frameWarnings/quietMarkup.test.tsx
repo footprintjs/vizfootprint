@@ -9,21 +9,24 @@
  * | layered (a frame of one quiet layer) | 4.9.0's markup        | 4.9.0's markup             |
  *
  * The digests are SHA-256 of `innerHTML`, captured from 4.9.0 (commit 263745e) with this file's own
- * rows, options and size. A change to these charts' quiet markup must update them on purpose.
+ * rows, options and size. A change to these charts' quiet markup must update them on purpose. The keyboard
+ * brush edges a brushing chart draws since the keyboard path are removed before hashing (`withoutBrushEdges`);
+ * a root that holds those controls is a `group`, not an `img` (an image's children are presentational), so the scatter's and the line's fingerprints were taken again; with that one attribute put back to `img` they are the earlier ones.
  */
 import { createHash } from 'node:crypto';
+import { withoutBrushEdges } from '../../primitives/brushEdges.coverage.helpers.js';
 import { expect, it, vi } from 'vitest';
 import { barRenderer, boxPlotRenderer, histogramRenderer, layeredRenderer, lineRenderer, scatterRenderer } from '../../contract/renderers.js';
 import { emptySelection } from '../../contract/selection.js';
 import { RENDERER_PROTOCOL_VERSION, type Renderer, type RenderRow } from '../../contract/types.js';
 
 const RELEASED: Readonly<Record<string, string>> = {
-  'scatter': '24b0857e19c2c8a334a8e33abe33e845d148daea0182d553f3f5999a43645a8d',
-  'line': '5138206d977fde6488598af3f07cf0b60e00344c62f161e39cce46178651fa84',
+  'scatter': '384b83d533104054c97314037c7a0efd1cdec5657f1b3066fad459ce22f8d754',
+  'line': '967ed9513d388ec6ed877f33bae6c5269434f100367e21cd6ac30d2fd40ecd81',
   'bar': '54b3984ebf394a04b8fcf1ae159b1d70c6e8766fe8fbd5521294fc57e7f97723',
   'histogram': '0ae32315f36be22533516556448093a07615a21fd0ccea97e1e655133b6a8a87',
   'box plot': 'f217daadda375acbd940196a28693ce5864b2f218e2cf5e6d72a9fb0c12232da',
-  'layered': '82ebb2c4c602461cc9d68cedd2b67379dfdd07e5fc113b46cc4400dd8b4ced38',
+  'layered': '22e47ab7f542ec1f3f64ada08f797237957bd3f34c74227a06a7efea220fdfda',
 };
 
 /** Five plain views and one stack with nothing to say: small rows, no declared span. */
@@ -43,7 +46,7 @@ function quietMarkup(entry: (typeof QUIET)[number], options: object): string {
     callbacks: { emit: vi.fn(), hover: vi.fn(), navigate: vi.fn(), reencodeRequest: vi.fn() } });
   handle.update({ rows: entry.rows, encodings: entry.encodings, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 300, height: 200 },
     ...(entry.layers ? { layers: [{ layerId: 'dots', table: 't', rows: entry.rows, encodings: entry.encodings }] } : {}) });
-  const html = el.innerHTML;
+  const html = withoutBrushEdges(el);
   handle.unmount();
   el.remove();
   return html;

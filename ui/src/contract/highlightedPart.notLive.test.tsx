@@ -10,6 +10,7 @@ import { VizBar } from '../charts/VizBar.js';
 import { barRenderer, histogramRenderer, layeredRenderer } from './renderers.js';
 import { RENDERER_PROTOCOL_VERSION } from './types.js';
 import { ABSENT, CHARTS, DOORS, callbacks, state, draw, box, read, shareElements, labelsOf, reset, resetAfterEach, type Mark } from './highlightedPart.coverage.helpers.js';
+import { idNames } from '../primitives/idNames.js';
 
 resetAfterEach();
 
@@ -32,7 +33,7 @@ describe('NOT LIVE — no input, no share element, and the labels are the totals
       expect(ordinary.svg.getAttribute('aria-label')).toBe(chart === 'bar' ? 'count by category' : 'histogram of t');
       for (const marks of [plain, allNull]) {
         reset();
-        expect(draw(chart, door, marks).root.innerHTML, `${door}`).toBe(html);
+        expect(idNames(draw(chart, door, marks).root.innerHTML), `${door}`).toBe(idNames(html));
       }
       reset();
     }
@@ -56,7 +57,7 @@ describe('NOT LIVE — no input, no share element, and the labels are the totals
         const empty = draw(chart, door, plain, { field: '' });
         expect(empty.canHighlight, `${chart} ${door}`).toBe(door === 'frame' && chart === 'histogram' ? true : false); // the frame's second layer is a point, which dims
         expect(shareElements(empty.root)).toBe(0);
-        expect(empty.root.innerHTML).toBe(html);
+        expect(idNames(empty.root.innerHTML)).toBe(idNames(html));
         reset();
       }
     }

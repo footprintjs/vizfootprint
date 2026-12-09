@@ -120,6 +120,11 @@ export type { Compatibility } from './compat.js';
 
 export { useHorizontalBrush, BrushOverlay } from './brush.js';
 export type { BrushGeometry, BrushHandlers, BrushOverlayProps, HorizontalBrush, HorizontalBrushOptions } from './brush.js';
+// what `held` and `keys` take: the range in force in viewBox units, and the keyboard edges' words for one axis
+export type { BrushRange } from './brushAxis.js';
+export type { HeldRange, Continues } from './rangeInForce.js';
+export { valueOnScale } from './brushKeys.js';
+export type { BrushKeyOptions, Said } from './brushKeys.js';
 
 // point + SET-1 (`matchEmission`/`toggleInSetEmission`/`clickEmission`): the
 // whole click language the first-party charts speak. The SET-1 three were

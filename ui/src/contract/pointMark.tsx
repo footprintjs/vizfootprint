@@ -1,8 +1,9 @@
-import { VizScatter, type VizScatterProps } from '../charts/VizScatter.js';
+import { VizScatter, scatterBrushMode, type VizScatterProps } from '../charts/VizScatter.js';
 import { boundField } from '../charts/binding.js';
 import { hoverPort, rowIdOf } from '../charts/hover/index.js';
 import type { WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
 import type { MarkDraw } from './markDraw.js';
+import type { EmissionKind } from './types.js';
 import { perRows } from './rowData.js';
 import { cellOf, num } from './rowValues.js';
 
@@ -12,6 +13,14 @@ export interface ScatterRendererOptions extends Pick<VizScatterProps, 'brushAxis
   /** The row field carrying a stable point id. Default `'id'`. */
   readonly idField?: string;
   readonly colorOf?: (category: string | undefined) => string;
+}
+
+/**
+ * What a scatter can land, by its brush: a box (`brushAxis: 'xy'`) lands one `cell` on its two fields, any
+ * other mode one `interval`. Both doors declare it in their hello (`scatterRenderer`, `pointLayer`).
+ */
+export function pointEmissionKinds(brushAxis: unknown): readonly EmissionKind[] {
+  return scatterBrushMode(brushAxis) === 'xy' ? ['cell'] : ['interval'];
 }
 
 /** One layer (or one view) of points. */
