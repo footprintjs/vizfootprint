@@ -52,6 +52,7 @@ export type { VizAttention, VizAttentionHover, VizAttentionReader, VizAttentionU
 export type { SelectionHistoryGrant } from '../session/selectionHistoryReader.js';
 export type { SelectionHistoryTool } from './selectionChanges.js';
 export { whatLanded } from './landed.js';
+export { readLandOptions } from './prepared.js';
 export type { CompactAnalysisOptions, CompactAnalysisProjection, CompactAnalysisOutput, VizCompactAnalysisResult,
   AnalysisOutputDescriptor, AnalysisRetrievalReference } from './compactAnalysis.js';
 export type { VizLanded } from './landed.js';

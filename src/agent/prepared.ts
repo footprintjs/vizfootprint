@@ -122,6 +122,17 @@ function statedApproval(options: unknown): ReturnType<typeof parseApproval> {
   return parseApproval(property.value, { optional: true });
 }
 
+/**
+ * What a host stated at `land`, read once as plain data: the approval, or the refusal `land` answers when it cannot
+ * be read (`PAYLOAD_INVALID`, nothing done, the call still open). The one reader. The port's own `land` asks it, and
+ * so does a port that lands for it after showing the call (`vizfootprint-ui/pointer` · `onScreen`), so a statement
+ * that cannot be read is refused in the same words before anything is shown or landed.
+ */
+export function readLandOptions(options: unknown): { readonly ok: true; readonly approval: Approval | undefined } | { readonly ok: false; readonly refusal: VizHeldRefusal } {
+  const stated = statedApproval(options);
+  return stated.ok ? { ok: true, approval: stated.approval } : { ok: false, refusal: refusal('PAYLOAD_INVALID', stated.detail) };
+}
+
 const sameApproval = (a: Approval, b: Approval | undefined): boolean => b !== undefined && a.by === b.by && a.approver === b.approver;
 
 /**
@@ -147,8 +158,8 @@ export function readyCall(tool: string, perform: (approval?: Approval) => VizToo
     // `act` and `shows` are never set together: a tool that lands one dispatch says so with `act`
     ...(act === undefined && shows !== undefined ? { shows: heldCopy(shows, true) } : {}),
     land: (options?: unknown) => {
-      const stated = statedApproval(options);
-      if (!stated.ok) return Promise.resolve(refusal('PAYLOAD_INVALID', stated.detail));
+      const stated = readLandOptions(options);
+      if (!stated.ok) return Promise.resolve(stated.refusal);
       const approval = stated.approval;
       // an approval is never dropped without a word: a call with no place for one says so, and lands nothing
       if (approval !== undefined && nothing !== undefined) return Promise.resolve(refusal('NOTHING_TO_APPROVE', nothing));

@@ -1269,7 +1269,9 @@ to record the no through, and must not report it as recorded.
   model as the call's result. The reason is cut at 300 characters and
   quoted. A decline does not depend on the position. A call that is not one
   act is declined once, and its sentence says what was declined: the tool
-  and how many steps (`declined by user — clear_all, 2 steps`). A proposal
+  and how many steps (`declined by user — clear_all, 2 steps`). The history
+  the agent reads says the same words (`agent: was declined by user:
+  clear_all, 2 steps`): the declined act holds them as `what`. A proposal
   and an adopt are filed under the session door they land through
   (`proposeChart`, `adoptPath`) and the chart's id or the path's name.
 - **Once only.** After a decline, `land` answers the decline. A second
@@ -1293,7 +1295,11 @@ to record the no through, and must not report it as recorded.
   for its identity. `heldAnswer.test.ts` puts every tool on the menu in one
   of the two columns, each from a run.
 
-These refusals are `VizHeldRefusal`.
+These refusals are `VizHeldRefusal`. `readLandOptions(options)` is the one
+reader of what a host states at `land`: it answers the approval, or the
+`PAYLOAD_INVALID` refusal `land` gives for a statement it cannot read. A port
+that lands for this one after showing the call (`onScreen`) asks it first, so
+such a statement is refused in the same words before anything is shown.
 
 **The host's label never reaches the agent.** One rule, one owner
 (`toolCall/servedCommit.ts`): an answer the agent can read says who KIND

@@ -18,10 +18,10 @@
  * | any argument of any tool, and the host context       | never produces the field                                             |
  */
 import { describe, expect, it } from 'vitest';
-import { buildDashboard, vizAsTools } from './index.js';
+import { buildDashboard, readLandOptions, vizAsTools } from './index.js';
 import type { VizPrepared, VizToolResult } from './index.js';
 import { heldAt, readyCall } from './prepared.js';
-import { openHistoryReader, openOrderedHistory, type InteractionSession, type ReaderState, type ReaderStore } from '../session/index.js';
+import { actSentence, openHistoryReader, openOrderedHistory, type InteractionSession, type ReaderState, type ReaderStore } from '../session/index.js';
 import { SURFACE_PARTS } from './surfaceParts.js';
 import { declineAct } from '../session/approvedAct.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
@@ -223,6 +223,19 @@ describe('an approval that cannot be read', () => {
     expect(recorded(s)).toBe(before);
     expect(await prepared.land({ approval: yes })).toMatchObject({ ok: true });
     expect(s.log.records[0]!.approval).toEqual(yes);
+  });
+});
+
+describe('the one reader of what a host states at land', () => {
+  it('reads no approval, an approval, and the refusal `land` answers for what it cannot read', async () => {
+    expect(readLandOptions(undefined)).toEqual({ ok: true, approval: undefined });
+    expect(readLandOptions({ type: 'click' })).toEqual({ ok: true, approval: undefined });
+    expect(readLandOptions({ approval: yes })).toEqual({ ok: true, approval: yes });
+    const unread = readLandOptions({ approval: { by: 'nobody' } });
+    expect(unread).toEqual({ ok: false, refusal: { ok: false, reason: 'PAYLOAD_INVALID', detail: 'approval.by must be one of user|agent|system' } });
+    // the port's own `land` answers that refusal, word for word
+    const prepared = ready(await portOf(fresh()).prepare('viz.dispatch', FORMAL));
+    expect(await prepared.land({ approval: { by: 'nobody' } } as never)).toEqual(unread.ok ? undefined : unread.refusal);
   });
 });
 
@@ -509,6 +522,26 @@ describe('decline', () => {
       { code: 'declined', op: 'select', target: undefined, detail: 'declined by user ("reviewer-7") — clear_all, 2 steps: "not now"' },
       { code: 'declined', op: 'navigate', target: 'layout:dashboard', detail: 'declined by user — open, 2 steps' },
     ]);
+  });
+
+  it('the history the agent reads says what was declined in the gap row\'s own words: the tool and its steps', async () => {
+    const history = openOrderedHistory(fresh(), identity);
+    const s = history.session;
+    await twoInForce(s);
+    const port = portOf(s);
+    const acts = history.length;
+    ready(await port.prepare('viz.clear_all', {}, CALL)).decline({ by: 'user', reason: 'keep' });
+    ready(await port.prepare('viz.open', { viewId: 'scatter' }, CALL)).decline({ by: 'user' });
+    ready(await port.prepare('viz.dispatch', PARTY, CALL)).decline({ by: 'user', reason: 'keep' });
+    expect(s.gaps().map((gap) => gap.detail)).toEqual(['declined by user — clear_all, 2 steps: "keep"', 'declined by user — open, 2 steps', 'declined by user: "keep"']);
+    expect(history.at(acts)).toMatchObject({ kind: 'refused', op: 'select', code: 'declined', declinedBy: 'user', reason: 'keep', what: 'clear_all, 2 steps' });
+    expect([acts, acts + 1, acts + 2].map((at) => actSentence(history.at(at)!))).toEqual([
+      'agent: was declined by user: clear_all, 2 steps, because "keep"',
+      'agent: was declined by user: open, 2 steps',
+      // one act is named by its own verb and target, and carries no `what`
+      'agent: was declined by user: select on bar, because "keep"',
+    ]);
+    expect(history.at(acts + 2)).not.toHaveProperty('what');
   });
 
   it('a declared analysis is declined under its name', async () => {
