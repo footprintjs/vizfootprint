@@ -38,10 +38,8 @@ export { buildRefusals };
 export function openDesk(def: unknown): OpenedDesk {
   // A desk opens from DATA. The library's door also reads JSON text; a desk
   // never did, so text keeps the refusal the parse has always given it.
-  if (typeof def === 'string') {
-    const parsed = parseDashboardDef(def);
-    if (!parsed.ok) return { ok: false, refusals: parsed.problems };
-  }
+  // (a string is never a plain object, so the parse always refuses it)
+  if (typeof def === 'string') return { ok: false, refusals: (parseDashboardDef(def) as { readonly problems: readonly string[] }).problems };
   const opened = openSession(def);
   if (!opened.ok) return opened;
   const { dashboard: dash, session, def: built } = opened;
