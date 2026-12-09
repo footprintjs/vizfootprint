@@ -23,7 +23,7 @@ import { cellString } from './cellText.js';
 import { compareSortValues } from './compareSortValues.js';
 import { parseCSVTyped } from './csv.js';
 import { deltaByKey } from './delta.js';
-import { cellOf, cellReader, cellWriter, copyRow, nameRecord, rowFromEntries, setCell } from './rowRecord.js';
+import { cellOf, cellWriter, copyRow, nameRecord, rowFromEntries, setCell } from './rowRecord.js';
 import { clauseMatcher, resolvePredicateSQL } from './predicate.js';
 import { TypeTally, columnTypes, columnar, foldOnce } from './fold.js';
 import {
@@ -176,18 +176,35 @@ function rowAt(store: TableStore, i: number, projection?: readonly string[]): Ro
 
 /** The one field-value reader both layouts funnel through, by the reading law (./rowRecord.ts). */
 function fieldAt(store: TableStore, field: string, i: number): unknown {
-  return fieldReader(store, field)(i);
+  return store.layout === 'row' ? cellOf(store.rows[i]!, field) : store.columns[field]?.[i];
 }
 
-/** {@link fieldAt} for one field, decided once: what a walk over every row calls. */
-function fieldReader(store: TableStore, field: string): (i: number) => unknown {
+/**
+ * Does row `i` pass every clause? Decided once per walk: each clause's test
+ * (`clauseMatcher`, its readers chosen up front), and how a row is shown to
+ * it. The row layout shows its own stored row (every cell its own,
+ * `copyRow`); the column layout shows a probe holding the clauses' columns,
+ * each written as an own cell (`cellWriter`), so both layouts are judged by
+ * the one clause law.
+ */
+function rowJudge(store: TableStore, clauses: readonly PredicateClause[]): (i: number) => boolean {
+  const tests = clauses.map(clauseMatcher);
+  const passes = (row: Row): boolean => {
+    for (let t = 0; t < tests.length; t++) if (!tests[t]!(row)) return false;
+    return true;
+  };
   if (store.layout === 'row') {
     const { rows } = store;
-    const read = cellReader(field);
-    return (i) => read(rows[i]!);
+    return (i) => passes(rows[i]!);
   }
-  const column = store.columns[field];
-  return (i) => column?.[i];
+  const fields = [...new Set(clauses.flatMap((c) => clauseFields(c)))];
+  const columns = fields.map((f) => store.columns[f]);
+  const writers = fields.map((f) => cellWriter(f));
+  return (i) => {
+    const probe: Row = {};
+    for (let f = 0; f < fields.length; f++) writers[f]!(probe, columns[f]?.[i]);
+    return passes(probe);
+  };
 }
 
 /**
@@ -231,16 +248,11 @@ function collectMatches(store: TableStore, clauses: readonly PredicateClause[], 
   const n = storeRowCount(store);
   const indices: number[] = [];
   let count = 0;
-  const fields = [...new Set(clauses.flatMap((c) => clauseFields(c)))];
-  const readers = fields.map((f) => fieldReader(store, f));
-  const writers = fields.map((f) => cellWriter(f));
-  const tests = clauses.map(clauseMatcher);
+  const judge = rowJudge(store, clauses);
   for (let k = 0; k < n; k++) {
     const i = order === undefined ? k : order[k]!;
     if (extent !== undefined && i >= extent) continue;
-    const probe: Row = {};
-    for (let f = 0; f < fields.length; f++) writers[f]!(probe, readers[f]!(i));
-    if (!tests.every((test) => test(probe))) continue;
+    if (!judge(i)) continue;
     count++;
     if (need === undefined || indices.length < need) indices.push(i);
   }
@@ -267,10 +279,7 @@ function findInOrder(
   options: FindOptions,
 ): { readonly matches: number; readonly hit: { readonly position: number; readonly ordinal: number; readonly index: number } | null } {
   const n = storeRowCount(store);
-  const fields = [...new Set(clauses.flatMap((c) => clauseFields(c)))];
-  const readers = fields.map((f) => fieldReader(store, f));
-  const writers = fields.map((f) => cellWriter(f));
-  const tests = clauses.map(clauseMatcher);
+  const judge = rowJudge(store, clauses);
   // the needle is NOT trimmed: a space is a character a person may be looking for.
   // Only a search that is ENTIRELY whitespace is not a search, and `badFindReason`
   // has already refused that one.
@@ -280,9 +289,7 @@ function findInOrder(
   let hit: { readonly position: number; readonly ordinal: number; readonly index: number } | null = null;
   for (let k = 0; k < n; k++) {
     const i = order === undefined ? k : order[k]!;
-    const probe: Row = {};
-    for (let f = 0; f < fields.length; f++) writers[f]!(probe, readers[f]!(i));
-    if (!tests.every((test) => test(probe))) continue;
+    if (!judge(i)) continue;
     position += 1; // the view position: counted over the rows the filter KEPT, never over the table
     if (!options.columns.some((c) => cellString(fieldAt(store, c, i)).toLowerCase().includes(needle))) continue;
     matches += 1;

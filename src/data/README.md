@@ -714,7 +714,7 @@ The CSV parser, both memory layouts, the folds, the predicate (`clauseMatcher`, 
 
 Rows the library hands back are plain objects, as before; a `__proto__` column on one is an own cell. What the law cannot do: give back a cell a host's own plain object already lost. A host that set `row['__proto__'] = 5` on a plain object hands in a table without that column, and a condition on it is refused by name (`no column "__proto__" in table "t"`). JSON text keeps such a key as an own property, so rows parsed from JSON keep the column.
 
-Speed: an ordinary name costs what it did; a hot loop asks `cellReader` once per column, and the memory engine decides a filter's test once per walk (`clauseMatcher`), not once per row.
+Speed: an ordinary name costs what it did; a hot loop asks `cellReader` once per column, and the memory engine decides a filter's test once per walk (`clauseMatcher`), not once per row. The row layout judges its own stored rows (each a copy with its own cells); only the column layout builds a probe row, written through `cellWriter` (`memoryProvider.ts` · `rowJudge`).
 
 Tests: `rowRecord.test.ts` holds both laws one name at a time against a `Map`, a class row and a structured clone. `columnNames.test.ts` generates tables whose columns are all such names, with random cells, and walks them through every row source, both layouts, the wasm engine, a condition per column, the count and a derive, against an oracle that holds each row as a `Map`; it also asserts that `Object.prototype` is unchanged after hostile input.
 
