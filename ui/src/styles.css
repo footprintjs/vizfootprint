@@ -1433,6 +1433,11 @@
   outline: 2px solid var(--vzf-brand);
   outline-offset: -2px;
 }
+/* a hovered row wears the hover owner's outline (`.vzf-hovered`, solid for all, dashed for some), drawn
+   inside the row as the sheet's is, so the scroll box does not cut it */
+:where(.vzf) .vzf-table-row.vzf-hovered {
+  outline-offset: -2px;
+}
 
 /* axis label = an interactive affordance (opens the encoding picker); its hue is the scale's when
    the frame handed one (see `--vzf-scale-hue` above), and the HOVER rule below still wins — the
@@ -2698,6 +2703,17 @@
   align-items: center;
   gap: 6px;
   font-size: 0.85em;
+}
+/* the condition control beside the chips (panels/ColumnFilter.tsx): one line that wraps, its sentence soft */
+:where(.vzf) .vzf-colfilter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85em;
+}
+:where(.vzf) .vzf-colfilter-said {
+  color: var(--vzf-ink-soft);
 }
 :where(.vzf) .vzf-selchip {
   display: inline-flex;

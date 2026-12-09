@@ -34,10 +34,10 @@
  *     charts' built-in EncodingPicker never opens in contract mode). None of
  *     the nine pans or zooms, and each says so where it counts
  *     (`canPanZoom: false` — a host-driven navigate lands a typed gap
- *     instead of silently recording nothing). The scatter, line, bar and
- *     histogram speak `hover` both ways (`RenderState.hover` drawn as an
+ *     instead of silently recording nothing). The scatter, line, bar,
+ *     histogram and table speak `hover` both ways (`RenderState.hover` drawn as an
  *     outline, the `hover` verb on pointer and focus — `../charts/hover`, the
- *     one owner); the other five do not yet, and no capability says either BY
+ *     one owner); the other four do not yet, and no capability says either BY
  *     DESIGN: hover records nothing, so a host loses nothing by discovering
  *     the silence at runtime — see the note on `RendererCallbacks.hover` in types.ts.
  *   - Every capability here is a promise about the BOUND renderer, never
@@ -112,6 +112,7 @@ import type { WarningPlacement, WarningPlacementOption } from '../charts/frameWa
 import { VizFrame, framePlotBox, type FrameAxis, type VizFrameLayer } from '../charts/VizFrame.js';
 import { VizMap, type GeoFeatureCollection } from '../charts/VizMap.js';
 import { VizTable, type TableRow } from '../charts/VizTable.js';
+import { hoverPort } from '../charts/hover/index.js';
 import { VizHeatmap } from '../charts/VizHeatmap.js';
 import { VizNetwork, type NetworkEdge, type NetworkNode, type NetworkWalkQuestion, type VizNetworkProps } from '../charts/VizNetwork.js';
 
@@ -553,6 +554,8 @@ export function tableRenderer(options: TableRendererOptions): Renderer {
           idField={options.idField}
           labels={options.labels}
           selection={state.selection}
+          // the shared hover, both ways (`../charts/hover`): a row reads its id off `idField`, as a point does
+          hover={hoverPort(state.hover, handshake.callbacks.hover, state.hoverPartly)}
           width={state.size.width}
           height={state.size.height}
           onEmit={handshake.callbacks.emit}

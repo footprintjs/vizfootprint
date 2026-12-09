@@ -127,7 +127,10 @@ contract (protocol 2.2) a host pushes the WHOLLY hovered ids on
 to `hoverPort` and draw the row `some`. A 2.1 renderer reads `hover` alone, so
 it draws such a row unhovered, never as wholly hovered.
 
-The table and the words ask the same rule. The `Sheet` takes `hover` and reads
+The table and the words ask the same rule. `VizTable` takes the same port as the
+charts (the table renderer hands it the host's hover, both ways): a row is a mark
+of one row, read by its string id, wholly or in part, and it says its id on
+pointer and focus. The `Sheet` takes `hover` and reads
 it on its `table`: a row whose id is there wears the look and says `hovered` in
 its description (a row is one row, so it is all or nothing), and a grid with no
 `table` lights nothing. A text whose phrases cite saved selections is one voice

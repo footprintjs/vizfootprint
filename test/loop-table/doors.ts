@@ -15,7 +15,7 @@ const charts = (prop: string): string[] => ['VizBar', 'VizBoxPlot', 'VizHeatmap'
 export const DOORS: Readonly<Record<string, readonly string[]>> = {
   'select': [
     'store.emit', 'callback.emit', 'emission.point', 'act.select', 'viz.dispatch.verb.select', 'viz.dispatch.kind.point', 'session.dispatch', 'tool.viz.dispatch',
-    ...charts('onEmit'), 'prop.VizMapProps.onEmit', 'prop.VizTableProps.onEmit', 'prop.SheetProps.onSelect', 'prop.SheetRowProps.onPick', 'prop.HorizontalBrushOptions.onTap', 'prop.HorizontalBrushOptions.onMarkTap',
+    ...charts('onEmit'), 'prop.VizMapProps.onEmit', 'prop.VizTableProps.onEmit', 'prop.ColumnFilterProps.onEmit', 'prop.SheetProps.onSelect', 'prop.SheetRowProps.onPick', 'prop.HorizontalBrushOptions.onTap', 'prop.HorizontalBrushOptions.onMarkTap',
     // a bar's press (plain or grouped, `ui/src/charts/barMarks.tsx`) and an overlaid histogram column's key press
     'prop.BarHitProps.onPress', 'prop.BarButtonProps.onPress', 'prop.GroupedBandProps.onPress', 'prop.OverlaidBinsProps.onPress',
   ],

@@ -141,4 +141,8 @@ export { useReencodePicker } from './reencode.js';
 export type { ReencodePicker } from './reencode.js';
 
 export { announce } from './announce.js';
+
+// one tab stop for a list of items (the WAI-ARIA roving tabindex); the table's header and rows are two
+export { useRovingFocus, rovingTarget } from './rovingFocus.js';
+export type { RovingFocus, RovingFocusOptions, RovingItemProps, RovingKeyEvent } from './rovingFocus.js';
 export type { RoundTick, LabelEdges } from './scales.js';
