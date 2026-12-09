@@ -147,6 +147,32 @@ describe('nothing in force: one control starts a range', () => {
   });
 });
 
+describe('Enter, Enter shapes no range: a preview just started lands nothing until an end moves', () => {
+  it.each([
+    { name: 'one axis (a scatter on x)', draw: (onEmit: (e: ChartEmission) => void) => <VizScatter viewId="v" data={ROWS} width={W} height={H} onEmit={onEmit} />, kind: 'interval' },
+    { name: 'a box (a scatter in box mode)', draw: (onEmit: (e: ChartEmission) => void) => <VizScatter viewId="v" data={ROWS} brushAxis="xy" width={W} height={H} onEmit={onEmit} />, kind: 'cell' },
+    { name: 'one axis with stops (a histogram)', draw: (onEmit: (e: ChartEmission) => void) => <VizHistogram viewId="v" data={BINS} field="x" width={W} height={H} onEmit={onEmit} />, kind: 'interval' },
+  ])('$name: Enter, Enter lands nothing and keeps the preview; Enter, one arrow, Enter lands one act', ({ draw, kind }) => {
+    const onEmit = vi.fn();
+    const { container } = render(draw(onEmit));
+    begin(container);
+    press(edge(container, 'x-from'), 'Enter');
+    expect(onEmit).not.toHaveBeenCalled();
+    // the preview stays, to be shaped
+    expect(group(container).getAttribute('aria-label')).toMatch(/: a preview, not applied until Enter$/);
+    expect(document.activeElement).toBe(edge(container, 'x-from'));
+    // an end moved and moved back is no shaping either
+    press(edge(container, 'x-from'), 'ArrowRight');
+    press(edge(container, 'x-from'), 'ArrowLeft');
+    press(edge(container, 'x-from'), 'Enter');
+    expect(onEmit).not.toHaveBeenCalled();
+    press(edge(container, 'x-from'), 'ArrowRight');
+    press(edge(container, 'x-from'), 'Enter');
+    expect(onEmit).toHaveBeenCalledTimes(1);
+    expect(onEmit.mock.calls[0]![0].encoding.kind).toBe(kind);
+  });
+});
+
 describe('a range by keys is a range, even one narrower than a drag can make', () => {
   it('two steps (over 4 units): the keys and a drag land the same range; one step (under 4): the keys land a range, a drag clears; no width: nothing', () => {
     const land = (steps: number): { keys: ChartEmission[]; drag: ChartEmission[] } => {

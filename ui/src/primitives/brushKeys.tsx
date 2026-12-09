@@ -19,10 +19,13 @@
  * - Moving a thumb is a PREVIEW and records nothing; the group says so in its name. Enter lands the preview
  *   as ONE act through the chart's own completion (the one a release runs), and an end the person did not
  *   move keeps the bound the record holds, exactly. A preview equal to the range in force lands nothing,
- *   and so does a range of no width (a drag that short is a tap, which clears; a key never clears). Escape,
+ *   so does a preview just started where no end has been moved (Enter, Enter shapes no range, on one axis or
+ *   a box), and so does a range of no width (a drag that short is a tap, which clears; a key never clears). Escape,
  *   or leaving the brush, puts the range in force back.
  * - The instructions are hidden text the thumbs point at (`aria-describedby`); its id is React's `useId`,
- *   so two charts over one field, or two layers of one frame, never share it.
+ *   so it is unique among everything one copy of React draws on a page (two charts over one field, or two
+ *   layers of one frame, never share it). Two copies of React on one page each count from the start and can
+ *   repeat one: a known limit.
  * - NO POINTER TARGET. Every control here is a keyboard control: the start button covers the whole plot
  *   and a thumb a column of it, so each carries `pointer-events: none` as an INLINE style (`INERT`). A
  *   stylesheet rule of any order or specificity cannot give the pointer back (a frame's upper layer gives
@@ -194,6 +197,9 @@ export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: read
   // where each end stands: a moved end at its position, a kept end on the record's bound (±Infinity past the plot)
   const where = (at: number, ends: Ends): Span => ends.map((end, k) => (end === 'kept' ? lines[at]!.held![k]! : end)) as unknown as Span;
   const shown: readonly Ends[] | null = draft ?? (inForce ? lines.map((): Ends => ['kept', 'kept']) : null);
+  // where the start button's preview begins: an axis that holds a range from it, one that holds none at its ends
+  const started = (): readonly Ends[] => lines.map((line): Ends => (line.held !== null ? ['kept', 'kept'] : [lowest(line), highest(line)]));
+  const sameEnd = (a: End, b: End): boolean => (a === 'kept' || b === 'kept' ? a === b : Math.abs(a - b) < NEAR);
 
   const move = (at: number, k: 0 | 1, to: (t: number) => number): void => {
     const line = lines[at]!;
@@ -229,6 +235,8 @@ export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: read
         break;
       case 'Enter': {
         if (draft === null) return;
+        // a preview where no end has moved from where the start button put it is no range the person shaped: nothing lands, the preview stays
+        if (!inForce && started().every((ends, i) => sameEnd(ends[0], draft[i]![0]) && sameEnd(ends[1], draft[i]![1]))) break;
         const spans = draft.map((ends, i) => where(i, ends));
         // a range of no width selects nothing a drag could make: nothing is landed, and the preview stays to be widened
         if (spans.some(([t0, t1]) => Number.isFinite(t0) && Number.isFinite(t1) && t1 - t0 < NEAR)) break;
@@ -250,8 +258,7 @@ export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: read
   const onStartKey = (ev: ReactKeyboardEvent<SVGRectElement>): void => {
     if (ev.key !== 'Enter' && ev.key !== ' ') return;
     ev.preventDefault();
-    // an axis that holds a range starts from it; one that holds none starts at its ends
-    setDraft(lines.map((line): Ends => (line.held !== null ? ['kept', 'kept'] : [lowest(line), highest(line)])));
+    setDraft(started());
   };
   const onFocus = (): void => { inside.current = true; };
   const onBlur = (ev: ReactFocusEvent<SVGGElement>): void => {
