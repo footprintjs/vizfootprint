@@ -18,10 +18,13 @@
  * | the pointer is disposed                                | nothing                       | a placed act: NO; an act with no place: yes | `NOT_LANDED`, `stopped`   |
  * | `views` (or `placementOf`) throws                      | nothing                       | NO            | the call rejects; the next call goes on                 |
  * | args, context or the act edited after prepare          | the act as prepared           | the act as prepared | as the plain port answers the call as sent        |
+ * | `land({ approval })` of a prepared call                | the play                      | at the press, with the approval on the commit | the tool's result plus `shown` |
+ * | `land` with an approval that cannot be read            | the play                      | NO            | the port's `PAYLOAD_INVALID` plus `shown`               |
+ * | `decline(...)` and `stale()` of a prepared call        | nothing                       | no            | the port's own answers                                  |
  */
 import { describe, expect, it, vi } from 'vitest';
 import { afterEach } from 'vitest';
-import { buildDashboard, vizAsTools, type DashboardDef, type VizPrepare, type VizPrepared, type VizToolCallContext, type VizToolResult, type VizToolsPort } from 'vizfootprint/agent';
+import { buildDashboard, vizAsTools, type DashboardDef, type VizLandOptions, type VizPrepare, type VizPrepared, type VizToolCallContext, type VizToolResult, type VizToolsPort } from 'vizfootprint/agent';
 import { openHistoryReader, openOrderedHistory, type InteractionSession, type ReaderState, type ReaderStore } from 'vizfootprint/session';
 import { locatePort, type ScreenBox, type ScreenPoint } from '../contract/locate.js';
 import { handFrames, recordingStage, runFrames, scriptedWhere, type HandFrames } from './fakes.coverage.helpers.js';
@@ -76,7 +79,7 @@ function logged(port: Port, log: string[]): Port {
     async prepare(name: string, args?: unknown, context?: VizToolCallContext) {
       const prepared = await port.prepare(name, args, context);
       if (prepared.status !== 'ready') return prepared;
-      return { ...prepared, land: () => (log.push(`land ${prepared.tool}`), prepared.land()) };
+      return { ...prepared, land: (options?: VizLandOptions) => (log.push(`land ${prepared.tool}`), prepared.land(options)) };
     },
     call: (name: string, args?: unknown, context?: VizToolCallContext) => port.call(name, args, context),
   };
@@ -485,6 +488,66 @@ describe('one at a time', () => {
     expect(ready.land()).toBe(first);
     expect(await first).toMatchObject({ ok: true, shown: { status: 'shown' } });
     expect(r.session.commits('anywhere')).toHaveLength(1);
+  });
+});
+
+describe('what the host states at the land is handed on to the port', () => {
+  const yes = { by: 'user', approver: 'reviewer-7' } as const;
+  /** `onScreen` straight over the library's own port: nothing between them. */
+  function direct() {
+    const pointer = createPointer({ stage: recordingStage([]), where: scriptedWhere([], () => FOUND), frames: null, reducedMotion: () => false, start: { x: 0, y: 0 } });
+    const session = buildDashboard(DEF).createSession();
+    return { session, port: onScreen(vizAsTools(session, { gestures: ['clear_all'] }), { pointer, views: (id) => VIEWS[id] }) };
+  }
+  const held = (prepared: VizPrepared) => prepared as Extract<VizPrepared, { status: 'ready' }>;
+
+  it('an approval is recorded on the commit the shown act lands', async () => {
+    const { session, port } = direct();
+    const prepared = held(await port.prepare('viz.dispatch', PICK, { toolCallId: 'call-5' }));
+    const result = await prepared.land({ approval: yes });
+    expect(result).toMatchObject({ ok: true, shown: { status: 'shown' } });
+    expect(session.log.records).toHaveLength(1);
+    expect(session.log.records[0]).toMatchObject({ approval: yes, agentCall: { toolCallId: 'call-5' }, cause: { requestedBy: 'agent' } });
+    // the agent's answer says who KIND approved, never the host's label
+    expect((result as { commit: { approval: unknown } }).commit.approval).toEqual({ by: 'user' });
+    expect(JSON.stringify(result)).not.toContain('reviewer-7');
+  });
+
+  it('an approval that cannot be read is refused by the port, and nothing lands', async () => {
+    const { session, port } = direct();
+    const prepared = held(await port.prepare('viz.dispatch', PICK));
+    const result = await prepared.land({ approval: { by: 'nobody' } } as never);
+    expect(result).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID', detail: 'approval.by must be one of user|agent|system', shown: { status: 'shown' } });
+    expect(session.log.records).toEqual([]);
+    expect(session.gaps()).toEqual([]);
+  });
+
+  it('with no approval the land is the land it was: no approval anywhere in the record', async () => {
+    const { session, port } = direct();
+    expect(await held(await port.prepare('viz.dispatch', PICK)).land()).toMatchObject({ ok: true, shown: { status: 'shown' } });
+    expect(session.log.records).toHaveLength(1);
+    expect(JSON.stringify(session.log.records)).not.toContain('approval');
+  });
+
+  it('an approval of a group is recorded on every commit it lands, and one on a read is refused in the port\'s words', async () => {
+    const { session, port } = direct();
+    await port.call('viz.dispatch', PICK);
+    await port.call('viz.dispatch', BRUSH);
+    const cleared = held(await port.prepare('viz.clear_all', {}));
+    expect(await cleared.land({ approval: yes })).toMatchObject({ ok: true });
+    expect(session.log.records.slice(2).map((record) => record.approval)).toEqual([yes, yes]);
+    const read = held(await port.prepare('viz.whats_here', {}));
+    expect(await read.land({ approval: yes })).toMatchObject({ ok: false, reason: 'NOTHING_TO_APPROVE' });
+  });
+
+  it('`decline` and `stale` are the port\'s own: a decline is recorded, lands nothing, and the land then answers it', async () => {
+    const { session, port } = direct();
+    const prepared = held(await port.prepare('viz.dispatch', PICK));
+    expect(prepared.stale!()).toBe(false);
+    expect(prepared.decline!({ by: 'user', reason: 'not now' })).toMatchObject({ ok: false, reason: 'DECLINED' });
+    expect(session.gaps().map((gap) => [gap.code, gap.detail])).toEqual([['declined', 'declined by user: "not now"']]);
+    expect(await prepared.land({ approval: yes })).toMatchObject({ ok: false, reason: 'DECLINED', shown: { status: 'shown' } });
+    expect(session.log.records).toEqual([]);
   });
 });
 

@@ -16,7 +16,7 @@
  * stop and released after `revealWithin`, so a reveal that never settles (or
  * one that waits on this port, whose turn it holds) costs at most that wait.
  */
-import type { VizPrepare, VizPrepared, VizShowing, VizToolCallContext, VizToolResult, VizToolsPort } from 'vizfootprint/agent';
+import type { VizLandOptions, VizPrepare, VizPrepared, VizShowing, VizToolCallContext, VizToolResult, VizToolsPort } from 'vizfootprint/agent';
 import type { DispatchAction } from 'vizfootprint/session';
 import { oneAtATime } from './oneAtATime.js';
 import { placementOf, type NoPlacementReason, type RecordedAct, type ViewLookup } from './placementOf.js';
@@ -265,8 +265,14 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
       if (prepared.status !== 'ready') return prepared;
       let landed: Promise<VizToolResult> | undefined;
       const { act, shows } = prepared;
-      // a prepared call takes its turn when it is landed, and lands once; it is frozen, as the port's own is
-      return Object.freeze({ ...prepared, land: () => (landed ??= inTurn(() => landOnScreen(prepared, act, shows))) });
+      // a prepared call takes its turn when it is landed, and lands once; it is frozen, as the port's own is.
+      // What the host states at the land (who approved) is handed on to the port's own `land`, which reads it:
+      // a good approval is recorded there, and one that cannot be read is refused there and nothing lands.
+      // `stale` and `decline` are the port's own, handed on as they are.
+      return Object.freeze({
+        ...prepared,
+        land: (options?: VizLandOptions) => (landed ??= inTurn(() => landOnScreen(options === undefined ? prepared : { ...prepared, land: () => prepared.land(options) }, act, shows))),
+      });
     },
     // `call` is the same prepare and land, its turn taken when it arrives, so calls made together land in their order
     call(name: string, args?: unknown, context?: VizToolCallContext): Promise<VizToolResult> {
