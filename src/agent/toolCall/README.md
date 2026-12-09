@@ -6,8 +6,8 @@ answered. `../vizAsTools.ts` composes these and keeps the routing.
 
 | File | Owns |
 |---|---|
-| `shapes.ts` | The payload shape checks `buildAction` uses: a filter range (`filterRangeIssue`: each end a number, an ISO date string, `null`, or `{ "exclusive": v }` to leave `v` out; an end's own fault is the library's `endIssue`, and every refusal names what is wrong before the rule), a cell's fields and sides (the same range rule), a plain value, a walk. |
-| `action.ts` | `actionBuilder(source)`: holds `causeFor` and `buildAction`, which turns `dispatch` arguments into a `DispatchAction` or an error sentence. |
+| `shapes.ts` | The payload shape checks `buildAction` uses: a filter range (`filterRangeIssue`: each end a number, an ISO date string, `null`, or `{ "exclusive": v }` to leave `v` out; an end's own fault is the library's `endIssue`, and every refusal names what is wrong before the rule), a cell's fields and its sides (`cellValuesIssue`: an array side is the same range rule, `filterRangeIssue`, with the side named), a plain value, a walk. |
+| `action.ts` | `actionBuilder(source)`: holds `causeFor` and `buildAction`, which turns `dispatch` arguments into a `DispatchAction` or an error sentence. A refused `filter.range` or cell `values` says its fault first, then the rule (`FILTER_RANGE_RULE`, `CELL_VALUES_RULE`). |
 | `ownVerb.ts` | `forkArguments`, `bookmarkArguments`, `analyzeArguments`: what the `fork`, `bookmark` and `declare_analysis` tools hand to `dispatch`. Their own verb and the arguments they list, each read by name; the caller's arguments are never spread. `analyzeDeclaration`: the `def` (a builtin record, as data — anything else is refused in words) and `table` a `declare_analysis` call adds to its own `analyze` act; the `dispatch` tool's `analyze` verb reads neither. |
 | `whyTarget.ts` | `coerceWhyTarget`: the `why` tool's `target` as a `WhyTarget`, or an error sentence. |
 | `lensArgs.ts` | `readLensArgs`: the `of` and `since` arguments of `whats_here`. |

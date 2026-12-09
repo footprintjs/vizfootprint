@@ -17,7 +17,7 @@ import { DISPATCH_SCHEMA } from '../toolMenu/dispatchSchema.js';
 import { buildDashboard } from '../../def/index.js';
 import { makeDashboardDef } from '../../session/dashboard.fixture.js';
 import { vizAsTools } from '../vizAsTools.js';
-import { actionBuilder, FILTER_RANGE_RULE } from './action.js';
+import { actionBuilder, CELL_VALUES_RULE, FILTER_RANGE_RULE } from './action.js';
 
 type Arguments = Record<string, unknown>;
 
@@ -145,19 +145,54 @@ describe('the agent\'s filter range takes an end that leaves its value out', () 
     [150, 'it is not a pair of two ends'],
     [{ exclusive: 150 }, 'it is not a pair of two ends'],
   ])('%j is refused: %s', (range, issue) => {
-    expect(filter(range)).toEqual({ error: `${rule} — here ${issue}` });
+    expect(filter(range)).toEqual({ error: `filter.range refused — ${issue}. ${rule}` });
+  });
+
+  it('a refusal through viz.dispatch says the fault before the rule', async () => {
+    const session = buildDashboard(makeDashboardDef()).createSession();
+    const agent = vizAsTools(session, { as: 'agent' });
+    const refused = await agent.call('viz.dispatch', { verb: 'filter', viewId: 'scatter', field: 'price', range: [{ exclusive: 5, inclusive: true }, null] });
+    const said = JSON.stringify(refused);
+    const fault = said.indexOf('an end that leaves its value out is { exclusive: value } with no other key');
+    const ruleAt = said.indexOf('filter.range must be [lo, hi]');
+    expect(fault).toBeGreaterThan(-1);
+    expect(ruleAt).toBeGreaterThan(-1);
+    expect(fault).toBeLessThan(ruleAt);
   });
 
   it('a cell side holds the same range, one rule for both', () => {
     const cell = (side: unknown) => buildAction({ verb: 'select', viewId: 'bar', fields: ['price', 'category'], values: [side, 'Formal'] });
     expect(cell([20, { exclusive: 30 }])).toMatchObject({ values: [[20, { exclusive: 30 }], 'Formal'] });
-    for (const side of [[20, { exclusive: null }], [null, null], [1, { exclusive: '2026-01-01' }]]) {
-      expect(cell(side)).toEqual({
-        error:
-          'cell select requires values: the two sides matching fields — each a plain value or a [lo, hi] interval (one bound may be null, ' +
-          'never both; a bound may be {"exclusive": v} to leave v out) — or values: null to clear the cell',
-      });
-    }
+  });
+
+  // CHANGED ON PURPOSE: the cell refusal said only the rule, "(one bound may be null; never both)".
+  // It now names the side and its fault first, in the range rule's own words, then the rule.
+  const cellRule =
+    'cell select requires values: the two sides matching fields — each a plain value or a [lo, hi] interval (one bound may be null, ' +
+    'never both; a bound may be {"exclusive": v} to leave v out) — or values: null to clear the cell';
+  const cellValues = (values: unknown) => buildAction({ verb: 'select', viewId: 'bar', fields: ['price', 'category'], values });
+
+  it('the cell rule the model is told is the one exported sentence', () => {
+    expect(CELL_VALUES_RULE).toBe(cellRule);
+  });
+
+  it.each([
+    [[[20, { exclusive: null }], 'Formal'], 'the x side: the high end: an end that leaves its value out holds one value, never null — send null alone for no bound on that side'],
+    [[[null, null], 'Formal'], 'the x side: both ends are null'],
+    [[[1, { exclusive: '2026-01-01' }], 'Formal'], 'the x side: one end is a number and the other a date string'],
+    [[[true, null], 'Formal'], 'the x side: the low end holds true, which is neither a number nor an ISO date string'],
+    [[20, [5, 'a']], 'the y side: one end is a number and the other a date string'],
+    [[20, { at: 5 }], 'the y side is neither a plain value nor a [lo, hi] pair of range ends'],
+    [[20], 'values is not a pair of two sides'],
+    ['Formal', 'values is not a pair of two sides'],
+  ])('cell values %j are refused: %s', (values, issue) => {
+    expect(cellValues(values)).toEqual({ error: `cell select refused — ${issue}. ${cellRule}` });
+  });
+
+  it('a refused cell side says its fault before the rule', () => {
+    const said = (cellValues([[true, null], 'Formal']) as { error: string }).error;
+    expect(said.indexOf('the low end holds true')).toBeGreaterThan(-1);
+    expect(said.indexOf('the low end holds true')).toBeLessThan(said.indexOf('cell select requires values'));
   });
 });
 
