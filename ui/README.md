@@ -697,8 +697,18 @@ Dimming keeps every row addressable (still clickable, still sortable) while
 making "what's currently included" honest.
 
 Numeric cells render right-aligned in the shared monospace/tabular-nums
-style so digits line up in a column. Rows are keyboard-reachable (Tab to a
-row, Enter selects); an empty table says so plainly ("no rows to show")
+style so digits line up in a column. The table is ONE stop in the tab order,
+the WAI-ARIA grid's roving `tabindex` (`useRovingFocus`): Up and Down move
+between rows, Home and End go to the first and the last, Page Up and Page
+Down move ten, and Enter or Space selects, landing the same act as a click.
+A sortable header is a second list beside the rows: Up from the first row
+reaches it, Left and Right move along it, Enter or Space sorts, and Down goes
+back to the first row. The row or header cell that last held focus keeps the
+stop, so Tab passes the table in one press and comes back to the same row,
+even after a re-sort. Every row is still drawn. The table also takes the
+charts' `hover` port: a row whose id is hovered wears the hover look (wholly
+or in part, by the same rule as a bar) and says so in its name, and pointing
+at or focusing a row says its id. An empty table says so plainly ("no rows to show")
 rather than rendering a blank card. The consumer decides which columns to
 show (`columns`) — the chart never guesses a "sane" count from the data.
 
@@ -1108,6 +1118,7 @@ What each primitive is, and what contract behavior it guarantees:
 | `useHorizontalBrush` + `<BrushOverlay>` | The drag→interval gesture machinery (pointer capture, scale correction, clamping). | The completion discipline: a sub-4px release clears (or runs your tap); your `snap` returns real data bounds or `null` — an interval is **never fabricated**. |
 | `pointEmission` / `togglePointEmission` | The click→point language. | Click-again-clears emits the engine's real "cleared" state (`rawValue: undefined`), releasing the filter — not a fake empty filter. |
 | `keyActivates` | Enter/Space activation for clickable marks. | Every mouse gesture stays keyboard-reachable. |
+| `useRovingFocus` / `rovingTarget` | A list of items that is one tab stop: arrows, Home, End, Page Up and Page Down move inside it (the WAI-ARIA roving `tabindex`). | Tab passes the list in one press, and the item that last held focus keeps the stop, by key, so a re-sort or a narrowed list never loses the person's place. |
 | `useKeepPredicate` / `dimClass` | Consume the clause-addressable selection as one memoized keep-predicate. | Self-exclusion ("dim under everyone's brush but my own") and dim-not-hide — a filtered-out mark dims, it never disappears. |
 | `selectedValue` | The controlled-prop rule for a chart's own outline. | An explicit `selected` prop wins; otherwise the outline derives from the session fold — never from private chart state. |
 | `<Axis>` + `placeTicks` | One axis: the line a scale stands on, its tick marks and their labels, for the bottom, left or right of a plot. Ticks arrive already placed. | It draws every tick it is given and adds none. Given the drawing's edges (`labelBounds`), a centred bottom label is moved inside and a side label is squeezed, so all of it is drawn. A label the chart placed itself (anchored at its start or end, or slanted) is drawn as asked. |

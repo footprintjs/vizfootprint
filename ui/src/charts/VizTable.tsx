@@ -31,11 +31,26 @@
  * A standalone table keeps its sort locally. A host can pass the recorded
  * sort and listen to header changes. Restoring that sort only draws rows.
  *
+ * ONE TAB STOP FOR THE WHOLE TABLE (the WAI-ARIA grid's roving `tabindex`,
+ * `../primitives/rovingFocus.ts`). The rows are one list: Up and Down move
+ * between them, Home and End go to the first and the last, Page Up and Page
+ * Down move ten. A sortable header is a second list beside it: Left and Right
+ * move between its cells, Down goes to the first row, Up from the first row
+ * goes back to it. Exactly one row or header cell is in the tab order, the one
+ * that last held focus, so Tab passes the table in one press and comes back
+ * to where the person was. Enter and Space still select a row and sort a
+ * column. Every row is still drawn; only the tab order changed.
+ *
+ * THE SHARED HOVER (`hover`, the charts' own port, `./hover`): a row whose id
+ * is hovered wears the hover look and says so in its name, and pointing at a
+ * row or focusing it says its id on the `hover` verb. A row is one row, so it
+ * is hovered wholly, or only in part when the port says so.
+ *
  * The consumer supplies which fields to show (`columns`) — the chart never
  * guesses a "sane" column count; that restraint lives at the call site,
  * where the actual data shape is known.
  */
-import { useId, useMemo, useRef } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { RenderSelection } from '../contract/types.js';
@@ -47,6 +62,8 @@ import { useTableSort, type TableSortState } from './VizTable/useTableSort.js';
 import { cellOf } from '../contract/rowValues.js';
 import { useLocator } from './locate/index.js';
 import { noPlace, type LocatePort } from '../contract/locate.js';
+import { useRovingFocus } from '../primitives/rovingFocus.js';
+import { hoverAttrs, hoverClass, hoverWords, markHover, rowIdOf, useHoverVoice, type HoverPort } from './hover/index.js';
 
 export type { SortDirection, TableSortState } from './VizTable/useTableSort.js';
 
@@ -83,6 +100,12 @@ export interface VizTableProps {
   readonly sortNotice?: string;
   readonly onSortChange?: (sort: TableSortState | null) => void;
   readonly onEmit?: (emission: ChartEmission) => void;
+  /**
+   * The shared hover, as the charts take it (`hoverPort(keys, say, partly)`, `./hover`): rows by id, in
+   * and out. A row whose id is hovered wears the hover look; pointing at a row, or focusing it, says
+   * its id. Only a string id cell names a row (`rowIdOf`). Absent: the table neither shows nor says a hover.
+   */
+  readonly hover?: HoverPort;
   /** The host's locate port (`../contract/locate.ts`): asked where a row is (by its id field's value), the table answers with the row's box. A table has no scale, so a value, a range or a box has no place in it. */
   readonly locate?: LocatePort;
   readonly width?: number;
@@ -149,11 +172,41 @@ export function VizTable(props: VizTableProps): JSX.Element {
     const emission: ChartEmission = additive ? toggleInSetEmission(idField, value, set) : clickEmission(idField, value, set);
     onEmit?.(emission);
   };
+  // ONE TAB STOP: the rows are one roving list and a sortable header another; `zone` says which of the
+  // two holds the stop, and it is set by where focus last landed
+  const rowKeys = useMemo(() => sorted.map((row) => String(cellOf(row, idField))), [sorted, idField]);
+  const rows = useRovingFocus({ keys: rowKeys });
+  const head = useRovingFocus({ keys: columns, orientation: 'horizontal' });
+  const [zone, setZone] = useState<'rows' | 'head'>('rows');
+  const stopInHead = cycle !== undefined && zone === 'head';
+  const voice = useHoverVoice(props.hover);
+
   const onRowKey = (e: KeyboardEvent<HTMLTableRowElement>, id: string, key: unknown): void => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       emit(id, key, e.shiftKey || e.metaKey || e.ctrlKey);
+      return;
     }
+    // up from the first row is the header, when it is a row of controls
+    if (e.key === 'ArrowUp' && cycle !== undefined && id === rowKeys[0] && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      head.focusKey(head.active!);
+      return;
+    }
+    rows.onKeyDown(e);
+  };
+  const onHeadKey = (e: KeyboardEvent<HTMLTableCellElement>, field: string, sortBy: (field: string) => void): void => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      sortBy(field);
+      return;
+    }
+    if (e.key === 'ArrowDown' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      rows.focusKey(rowKeys[0]!);
+      return;
+    }
+    head.onKeyDown(e);
   };
 
   const ariaSortFor = (field: string): 'ascending' | 'descending' | 'none' => {
@@ -195,15 +248,15 @@ export function VizTable(props: VizTableProps): JSX.Element {
                       scope="col"
                       aria-sort={ariaSortFor(field)}
                       {...(cycle && {
-                        tabIndex: 0,
+                        ...head.itemProps(field),
+                        tabIndex: stopInHead && head.active === field ? 0 : -1,
                         'aria-label': `sort by ${labels?.[field] ?? field}`,
                         onClick: () => cycle(field),
-                        onKeyDown: (e: KeyboardEvent<HTMLTableCellElement>) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            cycle(field);
-                          }
+                        onFocus: () => {
+                          head.itemProps(field).onFocus();
+                          setZone('head');
                         },
+                        onKeyDown: (e: KeyboardEvent<HTMLTableCellElement>) => onHeadKey(e, field, cycle),
                       })}
                     >
                       {labels?.[field] ?? field}
@@ -224,15 +277,32 @@ export function VizTable(props: VizTableProps): JSX.Element {
                   const id = String(key);
                   const isSelected = inSet(id, set);
                   const isKept = keep ? keep(row) : true;
+                  // the hover owner's one question, for a mark of one row; a row id is a string cell (`rowIdOf`)
+                  const h = markHover(props.hover, [rowIdOf(key)]);
+                  const said = hoverWords(h);
+                  const roving = rows.itemProps(id);
+                  const heard = voice.both(h, id);
                   return (
                     <tr
                       key={id}
-                      className={`vzf-table-row${markClass(id, set)}${dimClass(isKept)}`}
-                      tabIndex={0}
+                      ref={roving.ref}
+                      className={`vzf-table-row${markClass(id, set)}${dimClass(isKept)}${hoverClass(h)}`}
+                      {...hoverAttrs(h)}
+                      tabIndex={!stopInHead && rows.active === id ? 0 : -1}
                       aria-selected={isSelected && !set.exclude}
-                      aria-label={`row ${id}${isSelected ? (set.exclude ? ' excluded' : ' selected') : ''}`}
+                      aria-label={`row ${id}${isSelected ? (set.exclude ? ' excluded' : ' selected') : ''}${said === undefined ? '' : ` — ${said}`}`}
                       onClick={(e) => emit(id, key, e.shiftKey || e.metaKey || e.ctrlKey)}
                       onKeyDown={(e) => onRowKey(e, id, key)}
+                      onKeyDownCapture={heard.onKeyDownCapture}
+                      onPointerEnter={heard.onPointerEnter}
+                      onPointerLeave={heard.onPointerLeave}
+                      onPointerDown={heard.onPointerDown}
+                      onBlur={heard.onBlur}
+                      onFocus={() => {
+                        roving.onFocus();
+                        setZone('rows');
+                        heard.onFocus?.();
+                      }}
                     >
                       {columns.map((field) => {
                         const value = cellOf(row, field);
