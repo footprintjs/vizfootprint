@@ -185,7 +185,7 @@ describe('date intervals — ISO-8601 STRING bounds (the time-series brush emiss
       '("date" BETWEEN "2026-04-01" AND "2026-04-30")', // the Mosaic column-ref rendering we deliberately do NOT copy
     );
     const sql = resolvePredicateSQL(clause);
-    expect(sql.startsWith(`((CASE WHEN regexp_full_match(CAST("date" AS VARCHAR), '`)).toBe(true);
+    expect(sql.startsWith(`((CASE typeof("date") WHEN 'VARCHAR' THEN (CASE WHEN regexp_full_match(CAST("date" AS VARCHAR), '`)).toBe(true);
     expect(sql.endsWith(` END) BETWEEN 1775001600000000 AND 1777507200000000)`)).toBe(true);
   });
 
@@ -226,7 +226,7 @@ describe('half-open intervals — one bound null (FILTER-1: "no upper/lower boun
   it('resolvePredicateSQL: a half-open DATE bound renders one comparison of moments, not a bare BETWEEN', () => {
     const clause: IntervalClause = { kind: 'interval', field: 'date', value: [null, '2026-05-31'] };
     const sql = resolvePredicateSQL(clause);
-    expect(sql.startsWith(`((CASE WHEN regexp_full_match(CAST("date" AS VARCHAR), '`)).toBe(true);
+    expect(sql.startsWith(`((CASE typeof("date") WHEN 'VARCHAR' THEN (CASE WHEN regexp_full_match(CAST("date" AS VARCHAR), '`)).toBe(true);
     expect(sql.endsWith(` END) <= 1780185600000000)`)).toBe(true);
     expect(sql).not.toContain('BETWEEN');
   });

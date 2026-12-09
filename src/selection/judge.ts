@@ -19,7 +19,7 @@
 
 import { validateCause, type Cause } from '../cause/index.js';
 import { isClearedSQL, mosaicDescriptorSQL, neighbourhoodFieldLabel, pointValueFromWire } from '../data/index.js';
-import { judgeRange } from '../data/rangeEnd.js';
+import { storedRangeIssue } from '../data/rangeEnd.js';
 import type { NeighbourhoodValue, NeighbourhoodValueBody } from '../data/index.js';
 import { RegisteredSource, reject, type CauseClauseSpec, type SelectionEngine, type SelectionRejection, type SelectionRejectionReason } from './types.js';
 
@@ -119,14 +119,16 @@ function judgeWalkQuestion(fields: readonly [string, string], value: Neighbourho
 }
 
 /**
- * A RANGE THE ONE RULE FOR TWO ENDS REFUSES (`../data/rangeEnd.ts`) is refused here too, in its words —
- * whichever door handed it in: a session's door has refused it already, and a saved log edited by hand, or
- * written before the rule, reaches a port only through this judge (a replay's dry run). A cleared range has
- * no ends.
+ * A RANGE NO DOOR COULD HAVE WRITTEN is refused here, in its words (`../data/rangeEnd.ts` ·
+ * `storedRangeIssue`): not a pair, a marker with another key, an end that is no plain value. Every
+ * other range is landed as it reads — a port lands what a record holds (a replay's dry run, `replayLog`,
+ * a checkpoint's restore), and a record keeps what an earlier door admitted. A NEW act is judged by
+ * the stricter rule at its own door (the session's, the agent's) before it reaches a port. A cleared
+ * range has no ends.
  */
 function judgeRangeEnds(subject: string, range: unknown): void {
   if (range === null) return;
-  const issue = judgeRange(range);
+  const issue = storedRangeIssue(range);
   if (issue !== null) refuse('unsupported-shape', `${subject}: ${issue}`);
 }
 

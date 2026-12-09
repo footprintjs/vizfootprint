@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { compareInstants, isoInstantOf, microsecondsOf } from '../derive/dates.js';
-import { compareRange, copyRange, endAsSaid, instantOfValue, judgeRange, rangeIssue, type EndNames } from './rangeEnd.js';
+import { copyCellValues, copyRange, endAsSaid, instantOfValue, judgeNewRange, newRangeIssue, readStoredRange, storedRangeIssue, type EndNames } from './rangeEnd.js';
 import { clauseMatcher, resolvePredicateSQL } from './predicate.js';
 import type { IntervalClause, Row } from './types.js';
 import { SourceRegistry, builtinSelection, isRejection } from '../selection/index.js';
@@ -56,28 +56,35 @@ describe('every refusal is a value with its sentence', () => {
   it.each([
     [150, 'it is not a pair of two ends'],
     [[1, 2, 3], 'it is not a pair of two ends'],
+    [[1], 'it is not a pair of two ends'],
     [[{ exclusive: 1, x: 2 }, 3], 'the low end: an end that leaves its value out is { exclusive: value } with no other key'],
-    [[1, [2]], 'the high end: each bound of a range is one plain value, null for no bound, or { exclusive: value } to leave that value out'],
+    [[1, [2]], 'the high end: each bound of a range is one plain value, null for no bound, or { exclusive: value } to leave that value out — got an array'],
+    [[undefined, 3], 'the low end: each bound of a range is one plain value, null for no bound, or { exclusive: value } to leave that value out — got nothing'],
+    [[{ exclusive: 1, x: 2 }, 3], 'with no other key — got a record'],
     [[true, null], 'the low end holds true, which is neither a number nor an ISO date string'],
     [[1, '2020-01-05'], 'one end is a number and the other a date string'],
     [[null, null], 'both ends are null'],
     [[Number.NaN, 3], 'the low end is not a number (NaN) — an end is a finite number, or null for no bound on that side'],
-    [[1, Number.POSITIVE_INFINITY], 'the high end is infinity — send null for no bound on that side: [1, null] reads "at least 1"'],
-    [[Number.NEGATIVE_INFINITY, { exclusive: 3 }], 'the low end is minus infinity — send null for no bound on that side: [null, { exclusive: 3 }] reads "less than 3"'],
-    [[{ exclusive: 1 }, Number.POSITIVE_INFINITY], 'the high end is infinity — send null for no bound on that side: [{ exclusive: 1 }, null] reads "more than 1"'],
-    [[null, Number.POSITIVE_INFINITY], 'the high end is infinity — send null for no bound on that side'],
+    [[1, Number.POSITIVE_INFINITY], 'the high end is infinite (Infinity) — a bound is a finite number, with null for no bound on that side: [1, null] reads "at least 1"'],
+    [[Number.NEGATIVE_INFINITY, { exclusive: 3 }], 'the low end is infinite (-Infinity) — a bound is a finite number, with null for no bound on that side: [null, { exclusive: 3 }] reads "less than 3"'],
+    [[{ exclusive: 1 }, Number.POSITIVE_INFINITY], 'the high end is infinite (Infinity) — a bound is a finite number, with null for no bound on that side: [{ exclusive: 1 }, null] reads "more than 1"'],
+    [[1e400, null], 'the low end is infinite (Infinity) — a bound is a finite number, with null for no bound on that side'],
     [['Jan 5 2020', null], 'the low end is "Jan 5 2020", which is not a date this library reads — write it in ISO 8601, for example "2020-01-05" or "2020-01-05T10:30:00Z"'],
     [[new Date(Date.UTC(10000, 0, 1)), null], 'the low end is a date outside the years 0001 to 9999'],
     [[5, 2], 'the low end (5) is above the high end (2) — a range runs from its low end up to its high end; swap them'],
     [['2020-01-05T01:00:00+02:00', '2020-01-04T22:00:00Z'], 'the low end ("2020-01-05T01:00:00+02:00") is above the high end ("2020-01-04T22:00:00Z")'],
     [[new Date(Date.UTC(2020, 0, 6)), new Date(Date.UTC(2020, 0, 5))], 'the low end (2020-01-06T00:00:00.000Z) is above the high end (2020-01-05T00:00:00.000Z)'],
   ])('%j: %s', (range, says) => {
-    expect(judgeRange(range)).toContain(says);
+    expect(judgeNewRange(range)).toContain(says);
+  });
+
+  it('a bigint end says what it is', () => {
+    expect(judgeNewRange([10n, 20n])).toBe('the low end: each bound of a range is one plain value, null for no bound, or { exclusive: value } to leave that value out — got a bigint');
   });
 
   it('a door names the ends in its own words; the rule is the same', () => {
-    expect(judgeRange([5, 2], session)).toBe('the low end of the range (5) is above the high end of the range (2) — a range runs from its low end up to its high end; swap them');
-    expect(rangeIssue([5, 2])).toBe(judgeRange([5, 2]));
+    expect(judgeNewRange([5, 2], session)).toBe('the low end of the range (5) is above the high end of the range (2) — a range runs from its low end up to its high end; swap them');
+    expect(newRangeIssue([5, 2])).toBe(judgeNewRange([5, 2]));
   });
 
   it.each([
@@ -88,7 +95,7 @@ describe('every refusal is a value with its sentence', () => {
     [[null, 3]],
     [[{ exclusive: new Date(0) }, null]],
   ])('%j is a range every door takes (equal ends keep their meaning)', (range) => {
-    expect(judgeRange(range)).toBeNull();
+    expect(judgeNewRange(range)).toBeNull();
   });
 });
 
@@ -110,18 +117,18 @@ describe('the caller\'s range is read once, as data, and copied', () => {
 
   it.each([
     ['a getter', Object.defineProperty([1, 2], 1, { get: () => 2 }), 'range[1] is a getter, not a value — it is read as data'],
-    ['a key that is not an end', Object.assign([1, 2], { extra: 3 }), 'the range holds "extra", which is not a end — it holds ends only'],
+    ['a key that is not an end', Object.assign([1, 2], { extra: 3 }), 'the range holds "extra", which is not an end — it holds ends only'],
     ['a trap that throws', new Proxy([1, 2], { getOwnPropertyDescriptor: () => { throw new Error('no'); } }), 'the range could not be read: reading it threw'],
-    ['a length that throws', new Proxy([1, 2], { get: (t, k) => { if (k === 'length') throw new Error('no'); return Reflect.get(t, k); } }), 'the range could not be read: reading it threw'],
     ['a length that moves', new Proxy([1, 2], { ownKeys: () => ['length'], getOwnPropertyDescriptor: (t, k) => (k === 'length' ? { value: 0, writable: true, enumerable: false, configurable: false } : Reflect.getOwnPropertyDescriptor(t, k)) }), 'it is not a pair of two ends'],
-    ['a length that grows', new Proxy([1, 2], { getOwnPropertyDescriptor: (t, k) => (k === 'length' ? { value: 3, writable: true, enumerable: false, configurable: false } : Reflect.getOwnPropertyDescriptor(t, k)) }), 'the range holds 3 ends — at most 2'],
+    ['a length that grows', new Proxy([1, 2], { getOwnPropertyDescriptor: (t, k) => (k === 'length' ? { value: 3, writable: true, enumerable: false, configurable: false } : Reflect.getOwnPropertyDescriptor(t, k)) }), 'it is not a pair of two ends'],
     ['a marker that is not one', [{ exclusive: 1, x: 1 }, 2], 'the low end: an end that leaves its value out is { exclusive: value } with no other key'],
     ['a value that is no end at all', [Symbol('x'), 2], 'the low end: each bound of a range is one plain value'],
+    ['a revoked Proxy', (() => { const r = Proxy.revocable([1, 2], {}); r.revoke(); return r.proxy; })(), 'the range could not be read: reading it threw'],
   ])('%s is a refusal, never a throw', (_, range, says) => {
     const copy = copyRange(range);
     expect(copy.ok).toBe(false);
     if (!copy.ok) expect(copy.issue).toContain(says);
-    expect(judgeRange(range)).toContain(says);
+    expect(judgeNewRange(range)).toContain(says);
   });
 });
 
@@ -133,11 +140,33 @@ describe('the engines read moments as moments', () => {
     expect(kept([null, { exclusive: '2020-01-05 06:00' }], rows)).toEqual(['2020-01-05']);
   });
 
-  it('a range the rule cannot compare keeps no row in memory and renders (FALSE)', () => {
-    for (const value of [[Number.NaN, 3], [null, null], ['x', 'y'], [1, '2020-01-05'], [true, false]]) {
-      expect(kept(value, [1, 2, 3, '2020-01-05', true])).toEqual([]);
+  it('a stored range is read as it was written: text as text, [null, null] as every row, anything else no row', () => {
+    const rows = [1, 2, 3, 'apple', 'banana', 'cherry', '2020-01-05', true, new Date(0)];
+    expect(kept(['apple', 'banana'], rows)).toEqual(['apple', 'banana']);
+    expect(kept([{ exclusive: 'apple' }, 'cherry'], rows)).toEqual(['banana', 'cherry']);
+    expect(kept(['Jan 5 2020', null], rows)).toEqual(['apple', 'banana', 'cherry']);
+    expect(kept([null, null], rows)).toEqual(rows);
+    expect(resolvePredicateSQL(interval([null, null]))).toBe('(TRUE)');
+    for (const value of [[Number.NaN, 3], [1, '2020-01-05'], [true, false], [false, true], [1, new Date(0)], [new Date(0), 'apple'], [{ exclusive: 1, x: 1 }, 2], [[1], 2], 'x']) {
+      expect(kept(value, rows)).toEqual([]);
       expect(resolvePredicateSQL(interval(value))).toBe('(FALSE)');
     }
+    expect(kept([3, 1], rows)).toEqual([]);
+    expect(resolvePredicateSQL(interval(['apple', 'banana']))).toBe(`((CASE WHEN typeof("v") = 'VARCHAR' THEN CAST("v" AS VARCHAR) END) BETWEEN 'apple' AND 'banana')`);
+    expect(resolvePredicateSQL(interval([{ exclusive: 'apple' }, null]))).toBe(`((CASE WHEN typeof("v") = 'VARCHAR' THEN CAST("v" AS VARCHAR) END) > 'apple')`);
+  });
+
+  it('what a stored range reads as, each end as read', () => {
+    expect(readStoredRange([1, { exclusive: 3 }])).toEqual({ reads: 'number', lo: { value: 1, exclusive: false, at: 1 }, hi: { value: 3, exclusive: true, at: 3 } });
+    expect(readStoredRange([null, '2020-01-05'])).toEqual({ reads: 'instant', lo: null, hi: { value: '2020-01-05', exclusive: false, at: { ms: at('2020-01-05'), us: 0 } } });
+    expect(readStoredRange(['Jan 5 2020', '2020-12-31'])).toEqual({ reads: 'text', lo: { value: 'Jan 5 2020', exclusive: false, at: 'Jan 5 2020' }, hi: { value: '2020-12-31', exclusive: false, at: '2020-12-31' } });
+    expect(readStoredRange([null, null])).toEqual({ reads: 'every' });
+    expect(readStoredRange([3, Number.POSITIVE_INFINITY])).toEqual({ reads: 'nothing' });
+    expect(readStoredRange('1..3')).toEqual({ reads: 'malformed', issue: 'it is not a pair of two ends' });
+    expect(readStoredRange([1, 2, 3])).toEqual({ reads: 'malformed', issue: 'it is not a pair of two ends' });
+    expect(storedRangeIssue([1, { exclusive: 3, extra: true }])).toMatch(/^the high end: .*no other key — got a record$/);
+    expect(storedRangeIssue([1, { exclusive: { exclusive: 3 } }])).toMatch(/^the high end: an end that leaves its value out holds one plain value .* — got a record$/);
+    for (const stored of [[3, 1], [null, null], ['apple', 'banana'], [true, false], [Number.NaN, 3]]) expect(storedRangeIssue(stored)).toBeNull();
   });
 
   it('the SQL of a range of moments: one comparison per end, BETWEEN for two kept ends, in whole microseconds', () => {
@@ -147,18 +176,26 @@ describe('the engines read moments as moments', () => {
     expect(hi).toBe('1578268800000001');
     expect(resolvePredicateSQL(interval(['2020-01-05', '2020-01-06T00:00:00.000001Z']))).toMatch(new RegExp(` END\\) BETWEEN ${lo} AND ${hi}\\)$`));
     expect(resolvePredicateSQL(interval([{ exclusive: '2020-01-05' }, '2020-01-06T00:00:00.000001Z']))).toMatch(new RegExp(` END\\) > ${lo}\\) AND \\(.* END\\) <= ${hi}\\)\\)$`));
-    expect(resolvePredicateSQL(interval([null, { exclusive: '2020-01-05' }]))).toMatch(new RegExp(`^\\(\\(CASE WHEN .* END\\) < ${lo}\\)$`));
+    expect(resolvePredicateSQL(interval([null, { exclusive: '2020-01-05' }]))).toMatch(new RegExp(`^\\(\\(CASE typeof\\("v"\\) WHEN 'VARCHAR' .* END\\) < ${lo}\\)$`));
   });
 });
 
-describe('a selection port judges a range by the same rule — a saved log edited by hand meets it at replay', () => {
+describe('a selection port lands every range a door could have written, and refuses only a malformed one, in words', () => {
   const reg = new SourceRegistry();
   const source = reg.register('A', { actor: 'user' });
   const cause = { requestedBy: 'user', computedBy: 'user' } as const;
   it.each([
-    [{ kind: 'interval', source, field: 'amount', value: [20, 10], cause }, 'an interval on "amount": the low end (20) is above the high end (10)'],
-    [{ kind: 'cell', source, fields: ['amount', 'kind'], value: ['A', [Number.NaN, 3]], cause }, 'the y side of a cell on "kind": the low end is not a number (NaN)'],
-    [{ kind: 'cell', source, fields: ['amount', 'kind'], value: [['Jan 5 2020', null], 'A'], cause }, 'the x side of a cell on "amount": the low end is "Jan 5 2020"'],
+    [{ kind: 'interval', source, field: 'amount', value: [20, 10], cause }],
+    [{ kind: 'interval', source, field: 'amount', value: [null, null], cause }],
+    [{ kind: 'interval', source, field: 'amount', value: ['apple', 'banana'], cause }],
+    [{ kind: 'cell', source, fields: ['amount', 'kind'], value: [['Jan 5 2020', null], 'A'], cause }],
+  ] as const)('%j lands, as a record holds it', (spec) => {
+    expect(isRejection(builtinSelection().clause(spec as never))).toBe(false);
+  });
+
+  it.each([
+    [{ kind: 'interval', source, field: 'amount', value: [1, { exclusive: 3, extra: true }], cause }, 'an interval on "amount": the high end: an end that leaves its value out is { exclusive: value } with no other key — got a record'],
+    [{ kind: 'cell', source, fields: ['amount', 'kind'], value: ['A', [1, { exclusive: { exclusive: 3 } }]], cause }, 'the y side of a cell on "kind": the high end: an end that leaves its value out holds one plain value'],
   ] as const)('%j is refused in words', (spec, says) => {
     const minted = builtinSelection().clause(spec as never);
     expect(isRejection(minted)).toBe(true);
@@ -191,15 +228,44 @@ describe('the words for a date-only end', () => {
   });
 });
 
-describe('compareRange answers what it compares as', () => {
-  it('numbers, or moments, each end as read', () => {
-    expect(compareRange([1, { exclusive: 3 }])).toEqual({ kind: 'number', lo: { value: 1, exclusive: false, at: 1 }, hi: { value: 3, exclusive: true, at: 3 } });
-    expect(compareRange([null, '2020-01-05'])).toEqual({ kind: 'instant', lo: null, hi: { value: '2020-01-05', exclusive: false, at: { ms: at('2020-01-05'), us: 0 } } });
+describe('the cell door reads its two sides once, as data', () => {
+  const names: EndNames = (k) => `${k === 0 ? 'the low end' : 'the high end'} of the range`;
+  it('each side is asked for once and copied; a range side is a range copy', () => {
+    const asked: PropertyKey[] = [];
+    const side = new Proxy([2, 4] as unknown[], { getOwnPropertyDescriptor: (t, k) => (asked.push(`side:${String(k)}`), Reflect.getOwnPropertyDescriptor(t, k)) });
+    const values = new Proxy([side, new Date(0)] as unknown[], { getOwnPropertyDescriptor: (t, k) => (asked.push(`values:${String(k)}`), Reflect.getOwnPropertyDescriptor(t, k)) });
+    const copy = copyCellValues(values, names);
+    expect(copy).toEqual({ ok: true, values: [[2, 4], new Date(0)] });
+    expect(asked.filter((k) => /:[01]$/.test(String(k)))).toEqual(['values:0', 'values:1', 'side:0', 'side:1']);
+    if (copy.ok) expect(copy.values[0]).not.toBe(side);
   });
-  it('a stored clause that is not a pair, or holds a malformed end, compares as nothing', () => {
-    expect(compareRange('1..3')).toEqual({ issue: 'it is not a pair of two ends' });
-    expect(compareRange([1, 2, 3])).toEqual({ issue: 'it is not a pair of two ends' });
-    const issue = compareRange([1, { exclusive: 3, extra: true }]);
-    expect('issue' in issue && issue.issue).toMatch(/^the high end: .*no other key/);
+
+  it('no trap but the ones that read data is ever asked: a throwing get or has changes nothing', () => {
+    const quiet = (trap: 'get' | 'has') => new Proxy([2, 3], { [trap]: () => { throw new Error('no'); } });
+    expect(copyCellValues([quiet('get'), quiet('has')], names)).toEqual({ ok: true, values: [[2, 3], [2, 3]] });
+    expect(copyRange(quiet('get'))).toEqual({ ok: true, range: [2, 3] });
+  });
+
+  const revoked = Proxy.revocable([1, 2], {});
+  revoked.revoke();
+  const throwing = (trap: keyof ProxyHandler<object>) => new Proxy([1, 2], { [trap]: () => { throw new Error('no'); } });
+  it.each([
+    ['a side that is a record', [{}, 1], 'each side of a cell is one plain value or a [low, high] pair of range ends — got a record'],
+    ['a side holding a bad end', [[1, {}], 1], 'each side of a cell is one plain value or a [low, high] pair of range ends — got an array'],
+    ['a side that is nothing', [1, undefined], 'each side of a cell is one plain value or a [low, high] pair of range ends — got nothing'],
+    ['a getter side', Object.defineProperty([1, 2], 1, { get: () => 2 }), 'values[1] is a getter, not a value — it is read as data'],
+    ['a getter end', [Object.defineProperty([2, 3], 1, { get: () => 4 }), 1], 'the x side: range[1] is a getter, not a value — it is read as data'],
+    ['one side', [1], "a cell's value is a pair, [x side, y side]"],
+    ['not a list', 'x', "the cell's value is not a list"],
+    ['a revoked values', revoked.proxy, "the cell's value could not be read: reading it threw"],
+    ['a revoked side', [revoked.proxy, 1], "the cell's value could not be read: reading it threw"],
+    ['a values trap: getOwnPropertyDescriptor', throwing('getOwnPropertyDescriptor'), "the cell's value could not be read: reading it threw"],
+    ['a values trap: ownKeys', throwing('ownKeys'), "the cell's value could not be read: reading it threw"],
+    ['a values trap: getPrototypeOf', throwing('getPrototypeOf'), "the cell's value could not be read: reading it threw"],
+    ['a side trap: getOwnPropertyDescriptor', [throwing('getOwnPropertyDescriptor'), 1], 'the x side: the range could not be read: reading it threw'],
+  ])('%s is a refusal, never a throw', (_, values, says) => {
+    const copy = copyCellValues(values, names);
+    expect(copy.ok).toBe(false);
+    if (!copy.ok) expect(copy.issue).toContain(says);
   });
 });

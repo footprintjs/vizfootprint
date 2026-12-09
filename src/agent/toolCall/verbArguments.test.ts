@@ -162,12 +162,13 @@ describe('the agent\'s filter range takes an end that leaves its value out', () 
 
   it.each([
     // the end's own faults are the library's door rule (`endIssue`), named by the end
-    [[20, { exclusive: 30, x: 1 }], 'the high end: an end that leaves its value out is { exclusive: value } with no other key'],
-    [[{ inclusive: 20 }, 30], 'the low end: each bound of a range is one plain value, null for no bound, or { exclusive: value } to leave that value out'],
-    [[{ exclusive: null }, 30], 'the low end: an end that leaves its value out holds one value, never null — send null alone for no bound on that side'],
-    [[20, { exclusive: { at: 30 } }], 'the high end: an end that leaves its value out holds one plain value (a string, number, boolean or date)'],
-    [[20, { exclusive: [30] }], 'the high end: an end that leaves its value out holds one plain value (a string, number, boolean or date)'],
-    [[[20], 30], 'the low end: each bound of a range is one plain value, null for no bound, or { exclusive: value } to leave that value out'],
+    // CHANGED ON PURPOSE (range-ends, fix 1): each end fault says what the end is instead (`— got …`), the one owner's wording (`endFault`)
+    [[20, { exclusive: 30, x: 1 }], 'the high end: an end that leaves its value out is { exclusive: value } with no other key — got a record'],
+    [[{ inclusive: 20 }, 30], 'the low end: each bound of a range is one plain value, null for no bound, or { exclusive: value } to leave that value out — got a record'],
+    [[{ exclusive: null }, 30], 'the low end: an end that leaves its value out holds one value, never null — send null alone for no bound on that side — got a record'],
+    [[20, { exclusive: { at: 30 } }], 'the high end: an end that leaves its value out holds one plain value (a string, number, boolean or date) — got a record'],
+    [[20, { exclusive: [30] }], 'the high end: an end that leaves its value out holds one plain value (a string, number, boolean or date) — got a record'],
+    [[[20], 30], 'the low end: each bound of a range is one plain value, null for no bound, or { exclusive: value } to leave that value out — got an array'],
     // the kinds a range holds: a number or a date string, one kind for both ends
     [[{ exclusive: true }, null], 'the low end holds true, which is neither a number nor an ISO date string'],
     [[null, false], 'the high end holds false, which is neither a number nor an ISO date string'],
@@ -175,7 +176,7 @@ describe('the agent\'s filter range takes an end that leaves its value out', () 
     [[null, { exclusive: new Date(0) }], 'the high end holds a date object, which is neither a number nor an ISO date string'],
     // the library's one rule for two ends (`src/data/rangeEnd.ts`): finite, documented, in order
     [[Number.NaN, 30], 'the low end is not a number (NaN) — an end is a finite number, or null for no bound on that side'],
-    [[20, Number.POSITIVE_INFINITY], 'the high end is infinity — send null for no bound on that side: [20, null] reads "at least 20"'],
+    [[20, Number.POSITIVE_INFINITY], 'the high end is infinite (Infinity) — a bound is a finite number, with null for no bound on that side: [20, null] reads "at least 20"'],
     [['Jan 5 2020', null], 'the low end is "Jan 5 2020", which is not a date this library reads — write it in ISO 8601, for example "2020-01-05" or "2020-01-05T10:30:00Z"'],
     [[30, 20], 'the low end (30) is above the high end (20) — a range runs from its low end up to its high end; swap them'],
     [[1, { exclusive: '2026-01-01' }], 'one end is a number and the other a date string'],
@@ -217,7 +218,7 @@ describe('the agent\'s filter range takes an end that leaves its value out', () 
   });
 
   it.each([
-    [[[20, { exclusive: null }], 'Formal'], 'the x side: the high end: an end that leaves its value out holds one value, never null — send null alone for no bound on that side'],
+    [[[20, { exclusive: null }], 'Formal'], 'the x side: the high end: an end that leaves its value out holds one value, never null — send null alone for no bound on that side — got a record'],
     [[[null, null], 'Formal'], 'the x side: both ends are null'],
     [[[1, { exclusive: '2026-01-01' }], 'Formal'], 'the x side: one end is a number and the other a date string'],
     [[[true, null], 'Formal'], 'the x side: the low end holds true, which is neither a number nor an ISO date string'],

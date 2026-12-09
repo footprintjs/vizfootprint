@@ -71,7 +71,7 @@ import { nearColumnsOf, relationEnds, sameRelation } from './projectedRelations.
 import { travelPositionKey } from './travelPosition.js';
 import { RowCounts, type RowCountReads } from './rowCount.js';
 import { keepsFragment, keepsOf, type KeepsPort } from './selectionKeeps.js';
-import { copyRange, rangeIssue, type EndNames } from '../data/rangeEnd.js';
+import { copyCellValues, copyRange, newRangeIssue, type EndNames } from '../data/rangeEnd.js';
 import { closestNames, withNearest } from './nearestNames.js';
 import { PositionJudgement } from './positionJudgement.js';
 import { travelFoldKey } from './travelFoldKey.js';
@@ -4079,10 +4079,11 @@ class InteractionSessionImpl implements InteractionSession {
         // `scale` is defined here by construction: `unaddressableClause` answers null for an unfolded one
         return this.reject(verb, intent, this.gapLedger.file('unaddressable-value', verb, unaddressableValueRefusal(`view "${viewId}"`, field, kind, scale!, unaddressable.delivered), field), as);
       }
-      // 3d. THE ONE RULE FOR TWO ENDS (`../data/rangeEnd.ts` · `rangeIssue`): finite numbers or documented
-      //     moments, one kind, the low end not above the high end — the rule the selection ports, a replay and the
-      //     agent's admission ask too. After 3c, so an end of the wrong kind for its column keeps that sentence.
-      const unruly = kind === 'interval' && value !== null ? rangeIssue(value, RANGE_END_NAMES) : null;
+      // 3d. THE RULE FOR A NEW ACT'S TWO ENDS (`../data/rangeEnd.ts` · `newRangeIssue`): finite numbers or
+      //     documented moments, one kind, the low end not above the high end — the rule the agent's admission
+      //     asks too. A STORED range (a replay, a restore) is never asked this; it is read as it was written
+      //     (`readStoredRange`). After 3c, so an end of the wrong kind for its column keeps that sentence.
+      const unruly = kind === 'interval' && value !== null ? newRangeIssue(value, RANGE_END_NAMES) : null;
       if (unruly !== null) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `${verb} on "${field}": ${unruly}`, field), as);
       // 3b. the clause TRAVELS the relations its edges carry, BEFORE the commit is written (`travelFor`): an engine
       //     read, like step 3's, that cannot fail the act — a refusal is filed beside it. Nothing to travel for a clear.
@@ -4170,14 +4171,18 @@ class InteractionSessionImpl implements InteractionSession {
           return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `field "${field}" is reserved by the session and cannot be selected on`, field), as);
         }
       }
-      // 2d. each side compares its column with one plain value, or a [low, high] pair of them (`doProbe`, 2c).
-      const unplain = notOnePlainValue('cell', values);
-      if (unplain !== null) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `select on "${cellFieldLabel(fields)}": ${unplain}`, fields[0]), as);
-      // 2e. a range side meets the one rule for two ends (`../data/rangeEnd.ts`) here, in words — the selection
-      //     port asks the same rule and would refuse it later, as a thrown rejection rather than a refusal
+      // 2d. THE CELL IS READ ONCE, AS DATA (`../data/rangeEnd.ts` · `copyCellValues`, the filter door's
+      //     `copyRange` for two sides): each side is one plain value or a [low, high] pair of ends, read once
+      //     into a plain COPY — what every later step judges, and what the record keeps. A getter, a Proxy
+      //     trap or a revoked Proxy is a refusal in words, never a rejected dispatch.
       if (values !== null) {
-        for (const [at, side] of values.entries()) {
-          const unruly = Array.isArray(side) ? rangeIssue(side, RANGE_END_NAMES) : null;
+        const copied = copyCellValues(values, RANGE_END_NAMES);
+        if (!copied.ok) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `select on "${cellFieldLabel(fields)}": ${copied.issue}`, fields[0]), as);
+        const sides = copied.values as NonNullable<CellValues>;
+        values = sides;
+        // 2e. a range side meets the rule for a NEW act's two ends (`newRangeIssue`) here, in words
+        for (const [at, side] of sides.entries()) {
+          const unruly = Array.isArray(side) ? newRangeIssue(side, RANGE_END_NAMES) : null;
           if (unruly !== null) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `select on "${cellFieldLabel(fields)}": the ${at === 0 ? 'x' : 'y'} side: ${unruly}`, fields[at]!), as);
         }
       }

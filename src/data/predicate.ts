@@ -53,8 +53,9 @@ import { neighbourhoodFieldLabel } from './types.js';
 import { cellSideClause } from './clauseFromWire.js';
 import { cellReader } from './rowRecord.js';
 // the ONE reader of a range end — kept, left out, or absent
-import { compareRange, endIssue, holdsExclusiveEnd, instantOfValue, readEnd, type ComparedEnd, type ComparedRange } from './rangeEnd.js';
+import { CELL_SIDE, endFault, endIssue, holdsExclusiveEnd, instantOfValue, readEnd, readStoredRange, textOrder, type ComparedEnd, type StoredRange } from './rangeEnd.js';
 // the library's one reader of a date string, and the one pattern its SQL twin is written with
+import { DATE_READ, gotWhat, isPlainDate, isPlainValue, timeOf } from './plainValue.js';
 import { compareInstants, ISO_INSTANT_PATTERN, microsecondsOf, type Instant } from '../derive/dates.js';
 
 /** The JS string Mosaic itself produces for a cleared/inactive clause: `String(null)`. */
@@ -75,39 +76,6 @@ const CLEARED_SQL = 'null';
  */
 export function isSQLNull(value: unknown): boolean {
   return value == null || (typeof value === 'number' && !Number.isFinite(value)) || (isPlainDate(value) && Number.isNaN(timeOf(value)));
-}
-
-/** The date's time, read by the LANGUAGE's own method: it throws for anything that is not a real Date, and nothing the value carries can answer in its place. */
-const timeOf = (value: unknown): number => DATE_READ.getTime.call(value);
-
-/** The language's own date readers, taken ONCE when this module loads: a method put on `Date.prototype` later is not what a date is read with. */
-const DATE_READ = {
-  getTime: Date.prototype.getTime,
-  getUTCFullYear: Date.prototype.getUTCFullYear,
-  getUTCMonth: Date.prototype.getUTCMonth,
-  getUTCDate: Date.prototype.getUTCDate,
-};
-
-/**
- * A REAL date, and nothing more: made by `Date` itself (it has the internal
- * time, so the built-in reader does not throw), straight off `Date.prototype`,
- * with nothing of its own on it.
- *
- * WHY so strict: `instanceof Date` is true of any object placed over
- * `Date.prototype`, and of a real date given its own `getUTCFullYear`. A date
- * is rendered from its parts, so an object that answers for those parts wrote
- * its own text into the SQL: `DATE '2020-01-01'::VARCHAR) OR (1=1) …`. A
- * subclass instance is refused for the same reason: its methods are its own.
- */
-export function isPlainDate(value: unknown): value is Date {
-  if (value === null || typeof value !== 'object' || Object.getPrototypeOf(value) !== Date.prototype) return false;
-  if (Reflect.ownKeys(value).length > 0) return false;
-  try {
-    timeOf(value);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -184,18 +152,8 @@ export function exactLiteralSQL(value: unknown): string {
   return typeof value === 'number' && Number.isFinite(value) && !Number.isInteger(value) ? value.toExponential() : literalToSQL(value);
 }
 
-/**
- * ONE PLAIN VALUE: what a selection may compare a column with. A string, a
- * number, a boolean, `null` or a real date ({@link isPlainDate}) — the values {@link literalToSQL}
- * writes as one quoted or numeric literal. An array, a record, a function, a
- * bigint or a symbol is not one.
- */
-export function isPlainValue(value: unknown): boolean {
-  return value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || isPlainDate(value);
-}
-
 const isPairOf = (value: unknown, each: (v: unknown) => boolean): boolean => Array.isArray(value) && value.length === 2 && value.every(each);
-const article = (value: unknown): string => (value instanceof Date || Object.prototype.toString.call(value) === '[object Date]' ? 'a date that is not a plain Date (one from another realm, a subclass, a wrapped one, or one with something of its own on it)' : Array.isArray(value) ? 'an array' : value === undefined ? 'nothing' : `a ${typeof value === 'object' ? 'record' : typeof value}`);
+
 
 /**
  * THE DOOR RULE for a selection's value, by kind: a sentence naming the first
@@ -216,17 +174,17 @@ export function notOnePlainValue(kind: 'point' | 'interval' | 'match' | 'cell' |
   const firstNot = (list: unknown, ok: (v: unknown) => boolean): string | null => {
     if (!Array.isArray(list)) return null;
     const at = list.findIndex((v) => !ok(v));
-    return at < 0 ? null : article(list[at]);
+    return at < 0 ? null : gotWhat(list[at]);
   };
   switch (kind) {
     case 'point':
       return isPlainValue(value)
         ? null
-        : `a point selects ONE plain value (a string, number, boolean or date) — got ${article(value)}; send several values as \`values\`, and a range as a filter`;
+        : `a point selects ONE plain value (a string, number, boolean or date) — got ${gotWhat(value)}; send several values as \`values\`, and a range as a filter`;
     case 'interval': {
       if (!Array.isArray(value)) return null;
       const at = value.findIndex((end) => endIssue(end) !== null);
-      return at < 0 ? null : `${['the low end', 'the high end'][at] ?? `end ${at + 1}`} of the range: ${endIssue(value[at])} — got ${article(value[at])}`;
+      return at < 0 ? null : `${['the low end', 'the high end'][at] ?? `end ${at + 1}`} of the range: ${endFault(value[at])}`;
     }
     case 'match': {
       const got = firstNot((value as { values?: unknown } | undefined)?.values, isPlainValue);
@@ -234,14 +192,14 @@ export function notOnePlainValue(kind: 'point' | 'interval' | 'match' | 'cell' |
     }
     case 'cell': {
       const got = firstNot(value, (side) => isPlainValue(side) || isPairOf(side, (end) => endIssue(end) === null));
-      return got === null ? null : `each side of a cell is one plain value or a [low, high] pair of range ends — got ${got}`;
+      return got === null ? null : `${CELL_SIDE} — got ${got}`;
     }
     case 'neighbourhood': {
       // the question (the node it starts from, the node a path runs to) and the answer (the walked ids):
       // each is a node's id, and a node's id is one plain value. A key the body does not carry is not judged.
       const body = (typeof value === 'object' ? value : {}) as { seed?: unknown; to?: unknown; ids?: unknown };
-      if (body.seed !== undefined && !isPlainValue(body.seed)) return `a walk starts from ONE plain value naming a node — got ${article(body.seed)}`;
-      if (body.to !== undefined && !isPlainValue(body.to)) return `a path runs to ONE plain value naming a node — got ${article(body.to)}`;
+      if (body.seed !== undefined && !isPlainValue(body.seed)) return `a walk starts from ONE plain value naming a node — got ${gotWhat(body.seed)}`;
+      if (body.to !== undefined && !isPlainValue(body.to)) return `a path runs to ONE plain value naming a node — got ${gotWhat(body.to)}`;
       const got = firstNot(body.ids, isPlainValue);
       return got === null ? null : `a node's id is one plain value, and the walk reached one that is not — got ${got}; a column holding lists or records cannot be an endpoint`;
     }
@@ -268,7 +226,8 @@ function resolvePointSQL(clause: PointClause, write: LiteralWriter): string {
  *
  * 1. DATE interval bounds (a documented ISO 8601 string or a `Date`) render
  *    as the MOMENT each one is, compared with the moment each cell is
- *    (`instantRangeSQL`, the one rule for two ends in `./rangeEnd.ts`), while
+ *    (`instantSQL`, read by the column's own type; `./rangeEnd.ts` ·
+ *    `readStoredRange` says what a stored range reads as), while
  *    real Mosaic's `isBetween` (operators.js:219-221) maps extents through
  *    `asNode` (ast.js:16-17: `isString(value) ? column(value) :
  *    asLiteral(value)`) and so renders a string extent as a quoted COLUMN
@@ -277,7 +236,9 @@ function resolvePointSQL(clause: PointClause, write: LiteralWriter): string {
  *    domain). Replicating that would fabricate non-executable SQL, so this
  *    seam stays honest instead (pinned in predicate.test.ts against the real
  *    factory's output). It used to render the string as a LITERAL and compare
- *    TEXT, which is chronological only for one uniform spelling.
+ *    TEXT, which is chronological only for one uniform spelling; a stored
+ *    range of strings that are not all moments still compares text
+ *    (`textSQL`), as it was written.
  *
  * 2. HALF-OPEN bounds (one side `null`) have no Mosaic analog at all — a real
  *    `clauseInterval` only ever builds `BETWEEN`. This is this layer's own
@@ -289,10 +250,12 @@ function resolvePointSQL(clause: PointClause, write: LiteralWriter): string {
 function resolveIntervalSQL(clause: IntervalClause, write: LiteralWriter): string {
   if (clause.value === null) return CLEARED_SQL; // clauseInterval: value==null -> no predicate
   const field = quoteIdent(clause.field);
-  // the one rule for two ends (`./rangeEnd.ts`): a range it refuses keeps no row, here as in memory
-  const compared = compareRange(clause.value);
-  if ('issue' in compared) return '(FALSE)';
-  if (compared.kind === 'instant') return instantRangeSQL(field, compared);
+  // the stored range as it reads (`./rangeEnd.ts` · `readStoredRange`), the reading the memory engine asks too
+  const read = readStoredRange(clause.value);
+  if (read.reads === 'every') return '(TRUE)';
+  if (read.reads === 'nothing' || read.reads === 'malformed') return '(FALSE)';
+  if (read.reads === 'instant') return comparedSQL(instantSQL(field), read, microsecondsOf);
+  if (read.reads === 'text') return comparedSQL(textSQL(field), read, write);
   // an end that leaves its value out: the comparisons Mosaic's own `and(gte|gt, lte|lt)` renders
   if (holdsExclusiveEnd(clause.value)) return comparedEndsSQL(field, clause.value, write);
   const [lo, hi] = clause.value;
@@ -304,31 +267,53 @@ function resolveIntervalSQL(clause: IntervalClause, write: LiteralWriter): strin
 /**
  * A CELL AS THE MOMENT IT IS, in SQL — the twin of `./rangeEnd.ts` ·
  * `instantOfValue`, which the memory engine asks per row: whole microseconds
- * since 1970-01-01 UTC, or NULL for a cell that is not one of the documented
- * spellings (`ISO_INSTANT_PATTERN`, the SAME pattern string, which DuckDB's
- * RE2 and JavaScript read alike). The cell is read as text, so a VARCHAR of
- * ISO strings and a TIMESTAMP (written `2020-01-05 10:00:00`) are read by one
- * rule. The zone is applied here and not by the cast: DuckDB's TIMESTAMP cast
- * drops an offset (measured: `'…T23:00:00-05:00'` casts to 23:00), so the
- * offset is cut off, the clock time cast, and the offset subtracted. A date
- * alone is the start of its day; a time with no zone is that clock time in
- * UTC. `TRY_CAST` answers NULL for a day its month does not have, as the
- * memory reader answers `null`.
+ * since 1970-01-01 UTC, or NULL for a cell that is not a moment. Decided by
+ * the COLUMN'S OWN TYPE (`typeof`, one answer per column), each arm a
+ * `TRY_CAST` so the statement binds whatever the column holds:
+ *
+ * - a native moment is its own moment, never taken through text: `DATE`
+ *   (the start of its day), `TIMESTAMP` at every precision (`_S`, `_MS`, µs,
+ *   `_NS`) as that clock time in UTC, `TIMESTAMP WITH TIME ZONE` as the
+ *   instant it holds, whatever the connection's zone. `epoch_us` counts whole
+ *   microseconds, so the digits of a `TIMESTAMP_NS` below a microsecond are
+ *   dropped, toward 1970 (measured on DuckDB 1.5.1:
+ *   `1969-12-31 23:59:59.999999999` reads 0). `infinity` reads NULL.
+ * - text is read by the documented spellings (`ISO_INSTANT_PATTERN`, the SAME
+ *   pattern string, which DuckDB's RE2 and JavaScript read alike). The zone is
+ *   applied here and not by the cast: DuckDB's TIMESTAMP cast drops an offset
+ *   (measured: `'…T23:00:00-05:00'` casts to 23:00), so the offset is cut
+ *   off, the clock time cast, and the offset subtracted. A date alone is the
+ *   start of its day; a time with no zone is that clock time in UTC.
+ *   `TRY_CAST` answers NULL for a day its month does not have, as the memory
+ *   reader answers `null`.
+ * - any other column (numbers, booleans, lists) holds no moment: NULL.
  */
 function instantSQL(field: string): string {
   const text = `CAST(${field} AS VARCHAR)`;
   const offset = `(CASE WHEN regexp_full_match(${text}, '.*[+-][0-9]{2}:[0-9]{2}') THEN (CASE WHEN substr(${text}, -6, 1) = '-' THEN -1 ELSE 1 END) * (CAST(substr(${text}, -5, 2) AS BIGINT) * 60 + CAST(substr(${text}, -2, 2) AS BIGINT)) * 60000000 ELSE 0 END)`;
-  return `(CASE WHEN regexp_full_match(${text}, '${ISO_INSTANT_PATTERN}') THEN epoch_us(TRY_CAST(regexp_replace(${text}, '(Z|[+-][0-9]{2}:[0-9]{2})$', '') AS TIMESTAMP)) - ${offset} END)`;
+  const fromText = `(CASE WHEN regexp_full_match(${text}, '${ISO_INSTANT_PATTERN}') THEN epoch_us(TRY_CAST(regexp_replace(${text}, '(Z|[+-][0-9]{2}:[0-9]{2})$', '') AS TIMESTAMP)) - ${offset} END)`;
+  return `(CASE typeof(${field}) WHEN 'VARCHAR' THEN ${fromText} WHEN 'TIMESTAMP WITH TIME ZONE' THEN epoch_us(TRY_CAST(${field} AS TIMESTAMPTZ)) WHEN 'DATE' THEN epoch_us(TRY_CAST(${field} AS TIMESTAMP)) WHEN 'TIMESTAMP' THEN epoch_us(TRY_CAST(${field} AS TIMESTAMP)) WHEN 'TIMESTAMP_S' THEN epoch_us(TRY_CAST(${field} AS TIMESTAMP)) WHEN 'TIMESTAMP_MS' THEN epoch_us(TRY_CAST(${field} AS TIMESTAMP)) WHEN 'TIMESTAMP_NS' THEN epoch_us(TRY_CAST(${field} AS TIMESTAMP)) END)`;
 }
 
-/** A range of moments: the cell's instant against each end's, in whole microseconds — `BETWEEN` for two kept ends, one comparison per end otherwise. */
-function instantRangeSQL(field: string, range: Extract<ComparedRange, { kind: 'instant' }>): string {
-  const at = instantSQL(field);
+/**
+ * A CELL AS TEXT, for a stored range of text (`./rangeEnd.ts` ·
+ * `readStoredRange`, ranges recorded before the rule for two ends): a text
+ * column's own text, NULL for any other column, as the memory engine keeps
+ * only string cells. Both compare text the way every earlier version did;
+ * DuckDB orders VARCHAR by bytes and JavaScript by UTF-16 units, which agree
+ * below U+E000 and for every ASCII range.
+ */
+function textSQL(field: string): string {
+  return `(CASE WHEN typeof(${field}) = 'VARCHAR' THEN CAST(${field} AS VARCHAR) END)`;
+}
+
+/** A stored range of moments or of text: the cell against each end — `BETWEEN` for two kept ends, one comparison per end otherwise. */
+function comparedSQL<T>(at: string, range: { readonly lo: ComparedEnd<T> | null; readonly hi: ComparedEnd<T> | null }, write: (bound: T) => string): string {
   const { lo, hi } = range;
-  if (lo !== null && hi !== null && !lo.exclusive && !hi.exclusive) return `(${at} BETWEEN ${microsecondsOf(lo.at)} AND ${microsecondsOf(hi.at)})`;
+  if (lo !== null && hi !== null && !lo.exclusive && !hi.exclusive) return `(${at} BETWEEN ${write(lo.at)} AND ${write(hi.at)})`;
   const arms = [
-    ...(lo === null ? [] : [`(${at} ${lo.exclusive ? '>' : '>='} ${microsecondsOf(lo.at)})`]),
-    ...(hi === null ? [] : [`(${at} ${hi.exclusive ? '<' : '<='} ${microsecondsOf(hi.at)})`]),
+    ...(lo === null ? [] : [`(${at} ${lo.exclusive ? '>' : '>='} ${write(lo.at)})`]),
+    ...(hi === null ? [] : [`(${at} ${hi.exclusive ? '<' : '<='} ${write(hi.at)})`]),
   ];
   return arms.length === 1 ? arms[0]! : `(${arms.join(' AND ')})`;
 }
@@ -771,12 +756,13 @@ export function membershipOf(list: readonly unknown[]): Membership {
  *     SQL NULL has no undefined/missing distinction);
  *   - point `IN (v)` uses strict JS equality — documented simplification: no
  *     SQL-style implicit type coercion between e.g. `"5"` and `5`;
- *   - an interval's two ends are read by the one rule (`./rangeEnd.ts` ·
- *     `compareRange`): a NUMBER range keeps only number rows; a range of
+ *   - an interval's two ends are read as the record holds them (`./rangeEnd.ts`
+ *     · `readStoredRange`): a NUMBER range keeps only number rows; a range of
  *     MOMENTS keeps a row whose value is a moment — a documented ISO date
  *     string or a real `Date` — compared as an instant, never as text, the
- *     same reading `instantSQL` renders. A range that rule refuses keeps no
- *     row, and its SQL is `(FALSE)`;
+ *     same reading `instantSQL` renders; a range of TEXT recorded before that
+ *     rule keeps string rows compared as text (`textSQL`); `[null, null]`
+ *     keeps every row, `(TRUE)`; any other shape keeps none, `(FALSE)`;
  *   - match `IN (...)` / `NOT IN (...)` is SQL's own three-valued answer over
  *     ONE set built per list ({@link membershipOf}, SameValueZero — DuckDB's
  *     equality on every value a list can carry, and no coercion either). The
@@ -827,21 +813,31 @@ export function clauseMatcher(clause: PredicateClause | null): (row: Row) => boo
     case 'interval': {
       const bounds = clause.value;
       if (bounds === null) return keepsEvery; // cleared
-      // the one rule for two ends (`./rangeEnd.ts`): a range it refuses keeps no row, here as in SQL
-      const compared = compareRange(bounds);
-      if ('issue' in compared) return keepsNone;
+      // the stored range as it reads (`./rangeEnd.ts` · `readStoredRange`), the reading the SQL asks too
+      const stored: StoredRange = readStoredRange(bounds);
+      if (stored.reads === 'every') return keepsEvery;
+      if (stored.reads === 'nothing' || stored.reads === 'malformed') return keepsNone;
       const read = cellReader(clause.field);
-      if (compared.kind === 'instant') {
+      if (stored.reads === 'instant') {
         // a moment against moments: the cell read by the same reader as the ends, a cell that is not one kept by no range
-        const above = endTest<Instant>(compared.lo, 'low', compareInstants) ?? keepsEvery;
-        const below = endTest<Instant>(compared.hi, 'high', compareInstants) ?? keepsEvery;
+        const above = endTest<Instant>(stored.lo, 'low', compareInstants) ?? keepsEvery;
+        const below = endTest<Instant>(stored.hi, 'high', compareInstants) ?? keepsEvery;
         return (row) => {
           const at = instantOfValue(read(row));
           return at !== null && above(at) && below(at);
         };
       }
-      const above = endTest(compared.lo, 'low', numberOrder) ?? keepsEvery;
-      const below = endTest(compared.hi, 'high', numberOrder) ?? keepsEvery;
+      if (stored.reads === 'text') {
+        // a range recorded before the rule for two ends: text against text, a cell that is not a string kept by no range
+        const above = endTest(stored.lo, 'low', textOrder) ?? keepsEvery;
+        const below = endTest(stored.hi, 'high', textOrder) ?? keepsEvery;
+        return (row) => {
+          const v = read(row);
+          return typeof v === 'string' && above(v) && below(v);
+        };
+      }
+      const above = endTest(stored.lo, 'low', numberOrder) ?? keepsEvery;
+      const below = endTest(stored.hi, 'high', numberOrder) ?? keepsEvery;
       return (row) => {
         const v = read(row);
         if (typeof v !== 'number' || Number.isNaN(v)) return false; // no cross-type coercion

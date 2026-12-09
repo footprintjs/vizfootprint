@@ -1,12 +1,12 @@
 import { isPlainDate } from '../../data/index.js';
-import { judgeRange } from '../../data/rangeEnd.js';
+import { copyRange, newRangeIssue } from '../../data/rangeEnd.js';
 
 /**
  * WHAT IS WRONG WITH A RAW `filter.range`, in words, or `null` when it is a
  * range the `FilterRange` shape holds, judged here at fire time since Mode B
  * cannot enforce per-verb shape ahead of the call. The rule is the library's
- * ONE rule for a range's two ends (`src/data/rangeEnd.ts` · `judgeRange`, the
- * rule the session's door and the selection ports ask too): exactly two ends;
+ * ONE rule for a NEW act's range (`src/data/rangeEnd.ts` · `newRangeIssue`, the
+ * rule the session's door asks too), asked of the copy `copyRange` reads once: exactly two ends;
  * each a finite number, a documented ISO 8601 date string, `null` (no bound on
  * that side) or `{ "exclusive": v }` (leave `v` itself out); not both null;
  * one kind for both; the low end not above the high end. What is this door's
@@ -14,9 +14,12 @@ import { judgeRange } from '../../data/rangeEnd.js';
  * model's end, and is named as one.
  */
 export function filterRangeIssue(range: unknown): string | null {
-  const issue = judgeRange(range);
+  const copy = copyRange(range);
+  if (!copy.ok) return copy.issue;
+  const issue = newRangeIssue(copy.range);
   if (issue !== null) return issue;
-  const at = (range as readonly unknown[]).findIndex((end) => isPlainDate(end) || (end !== null && typeof end === 'object' && isPlainDate((end as { exclusive?: unknown }).exclusive)));
+  // the copy, never the caller's range again: it holds the ends this door just judged
+  const at = copy.range.findIndex((end) => isPlainDate(end) || (end !== null && typeof end === 'object' && isPlainDate((end as { exclusive?: unknown }).exclusive)));
   return at < 0 ? null : `${at === 0 ? 'the low end' : 'the high end'} holds a date object, which is neither a number nor an ISO date string`;
 }
 

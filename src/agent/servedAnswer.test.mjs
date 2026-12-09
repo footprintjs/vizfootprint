@@ -70,7 +70,7 @@ const reencode = { scatter: { verb: 'reencode', viewId: 'scatter', channel: 'x',
 describe('1 and 2 · a range with a non-finite end never lands: no held answer can come from one', () => {
   for (const [port, { open }] of Object.entries(PORTS)) {
     it.each([
-      [[60, Number.POSITIVE_INFINITY], 'the high end is infinity — send null for no bound on that side: [60, null] reads \\"at least 60\\"'],
+      [[60, Number.POSITIVE_INFINITY], 'the high end is infinite (Infinity) — a bound is a finite number, with null for no bound on that side: [60, null] reads \\"at least 60\\"'],
       [[Number.NaN, 130], 'the low end is not a number (NaN)'],
     ])(`${port}: filter price %j is refused in words`, async (range, says) => {
       const session = buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });

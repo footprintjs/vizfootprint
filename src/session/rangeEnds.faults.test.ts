@@ -73,8 +73,8 @@ describe('fault 2: a low end above the high end is refused, not an empty selecti
 describe('fault 3: a number end is finite', () => {
   it.each([
     { range: [Number.NaN, 3], says: 'the low end of the range is not a number' },
-    { range: [1, Number.POSITIVE_INFINITY], says: 'send null for no bound on that side: [1, null] reads "at least 1"' },
-    { range: [Number.NEGATIVE_INFINITY, 3], says: 'send null for no bound on that side: [null, 3] reads "up to 3"' },
+    { range: [1, Number.POSITIVE_INFINITY], says: 'with null for no bound on that side: [1, null] reads "at least 1"' },
+    { range: [Number.NEGATIVE_INFINITY, 3], says: 'with null for no bound on that side: [null, 3] reads "up to 3"' },
   ])('$range is refused in words', async ({ range, says }) => {
     const s = fresh();
     const r = await filter(s, range, 'level');
@@ -106,21 +106,34 @@ describe('fault 4: the door reads the caller range once', () => {
   });
 });
 
-describe('fault 5: a saved log edited to hold a bad range is refused in words', () => {
+describe('fault 5: a stored range is read as it was written; only a malformed one is refused, in words', () => {
+  // CHANGED ON PURPOSE (range-ends, fix 1): a record keeps what an earlier door admitted, and a replay reads it,
+  // never refuses it. Only a clause no door could have written is refused. The bytes from 4.15.0 itself are pinned
+  // in `./rangeEnds.stored.test.ts`.
   it.each([
-    { edit: [3, 1], says: 'is above the high end' },
-    { edit: ['Jan 5 2020', '2020-01-06'], says: 'ISO 8601' },
-    { edit: [1, { exclusive: 3, extra: true }], says: 'no other key' },
-    { edit: [null, null], says: 'both ends are null' },
-  ])('$edit', async ({ edit, says }) => {
+    { edit: [3, 1], kept: [] },
+    { edit: ['Jan 5 2020', '2020-01-06'], kept: [] },
+    { edit: [null, null], kept: ['a', 'b', 'c', 'd', 'e'] },
+  ])('$edit lands and keeps $kept', async ({ edit, kept }) => {
     const s = fresh();
     expect((await filter(s, [1, 3], 'level')).ok).toBe(true);
     const saved = JSON.parse(serializeLog(s.log.records)) as { value: unknown }[];
     saved[0]!.value = edit;
     const t = fresh();
+    expect((await t.replay(JSON.stringify(saved))).ok).toBe(true);
+    expect(t.log.records).toHaveLength(1);
+    expect(await keptIds(t)).toEqual(kept);
+  });
+
+  it('a marker with another key is malformed: refused in words, never thrown', async () => {
+    const s = fresh();
+    expect((await filter(s, [1, 3], 'level')).ok).toBe(true);
+    const saved = JSON.parse(serializeLog(s.log.records)) as { value: unknown }[];
+    saved[0]!.value = [1, { exclusive: 3, extra: true }];
+    const t = fresh();
     const r = await t.replay(JSON.stringify(saved));
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.gap.detail).toContain(says);
+    if (!r.ok) expect(r.gap.detail).toContain('the high end: an end that leaves its value out is { exclusive: value } with no other key — got a record');
     expect(t.log.records).toHaveLength(0);
   });
 });
