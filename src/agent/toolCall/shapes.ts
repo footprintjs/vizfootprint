@@ -1,35 +1,26 @@
-import { endIssue, readEnd } from '../../data/index.js';
+import { isPlainDate } from '../../data/index.js';
+import { copyRange, newRangeIssue } from '../../data/rangeEnd.js';
 
 /**
  * WHAT IS WRONG WITH A RAW `filter.range`, in words, or `null` when it is a
- * range the `FilterRange` shape holds (`src/data`'s `IntervalBounds`, judged
- * here at fire time since Mode B cannot enforce per-verb shape ahead of the
- * call): exactly two ends; each a number, an ISO date string, `null` (no bound
- * on that side) or `{ "exclusive": v }` (leave `v` itself out) holding a
- * number or a string; not both null (that is not "open-ended both ways", it is
- * malformed — `range: null` on the whole call is how a model clears a filter);
- * and the ends that hold a value hold ONE kind — a number beside a date is
- * never a legal interval (see `IntervalClause` in `src/data/types.ts`).
- *
- * An end's own faults (a marker with another or an extra key, a marker holding
- * `null`, an object or an array) are the library's door rule, asked here
- * (`endIssue`) and read through its one reader (`readEnd`), never a second
- * reading of the marker.
+ * range the `FilterRange` shape holds, judged here at fire time since Mode B
+ * cannot enforce per-verb shape ahead of the call. The rule is the library's
+ * ONE rule for a NEW act's range (`src/data/rangeEnd.ts` · `newRangeIssue`, the
+ * rule the session's door asks too), asked of the copy `copyRange` reads once: exactly two ends;
+ * each a finite number, a documented ISO 8601 date string, `null` (no bound on
+ * that side) or `{ "exclusive": v }` (leave `v` itself out); not both null;
+ * one kind for both; the low end not above the high end. What is this door's
+ * alone is the wire: a call arrives as JSON, so a date OBJECT is never a
+ * model's end, and is named as one.
  */
 export function filterRangeIssue(range: unknown): string | null {
-  if (!Array.isArray(range) || range.length !== 2) return 'it is not a pair of two ends';
-  const kinds = new Set<string>();
-  for (const [at, end] of [range[0], range[1]].entries()) {
-    const name = at === 0 ? 'the low end' : 'the high end';
-    const issue = endIssue(end);
-    if (issue !== null) return `${name}: ${issue}`;
-    const value = readEnd(end)?.value;
-    if (value === undefined) continue;
-    if (typeof value !== 'number' && typeof value !== 'string') return `${name} holds ${typeof value === 'boolean' ? String(value) : 'a date object'}, which is neither a number nor an ISO date string`;
-    kinds.add(typeof value);
-  }
-  if (kinds.size === 0) return 'both ends are null';
-  return kinds.size === 2 ? 'one end is a number and the other a date string' : null;
+  const copy = copyRange(range);
+  if (!copy.ok) return copy.issue;
+  const issue = newRangeIssue(copy.range);
+  if (issue !== null) return issue;
+  // the copy, never the caller's range again: it holds the ends this door just judged
+  const at = copy.range.findIndex((end) => isPlainDate(end) || (end !== null && typeof end === 'object' && isPlainDate((end as { exclusive?: unknown }).exclusive)));
+  return at < 0 ? null : `${at === 0 ? 'the low end' : 'the high end'} holds a date object, which is neither a number nor an ISO date string`;
 }
 
 /**

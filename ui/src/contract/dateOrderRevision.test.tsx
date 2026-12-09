@@ -45,12 +45,13 @@ describe('D30 first source review regressions',()=>{
  it.each([
   {cells:['2026-01-15','04/02/2026','2026-06-01'],bounds:['2026-01-15','2026-06-01'],kept:['2026-01-15','2026-06-01']},
   {cells:['-000100-01-01','-000050-01-01','-000001-01-01'],bounds:['-000100-01-01','-000001-01-01'],kept:[]},
- ])('full brush keeps the existing text predicate and warns about any date: $cells',({cells,bounds,kept})=>{
+   // CHANGED ON PURPOSE (one rule for a range's two ends): the note said a range matched these dates by text; it reads them as moments now
+ ])('full brush keeps its predicate and says how a range reads any date: $cells',({cells,bounds,kept})=>{
   const rr=cells.map((d,i)=>({d,v:i+1}));const {el,cb}=mount(lineRenderer(),state({rows:rr}));
   drag(el.querySelector('svg.vzf-line')!);
   expect(cb.emit).toHaveBeenCalledTimes(1);expect(cb.emit.mock.calls[0]![0]).toEqual({rawValue:bounds,encoding:{kind:'interval',field:'d'}});
   expect(rr.filter(r=>matchesClause(r,{kind:'interval',field:'d',value:bounds as [string,string]})).map(r=>r.d)).toEqual(kept);
-  expect(words(el)).not.toContain('near its ends');expect(words(el)).toContain('any of these dates');
+  expect(words(el)).not.toContain('near its ends');expect(words(el)).toContain('reads each of these dates as the moment it is');
  });
  it.each(['table','rows'] as const)('labels repeated cells as %s-basis reads across binding layers',basis=>{
   const {el}=stack(dates,'line',2,undefined,basis);
@@ -75,7 +76,7 @@ describe('D30 first source review regressions',()=>{
   const {el}=mount(lineRenderer(),state({size})); // renderer uses original cells
   expect(el.querySelector('.vzf-date-order-refusal')).toBeNull();expect(el.querySelectorAll('.vzf-line-dot')).toHaveLength(3);
   expect(words(el)).toContain('2/3');expect(words(el)).toContain('text');expect(words(el)).toContain('time');
-  expect(el.querySelector('svg.vzf-chart')?.getAttribute('aria-label')).toContain('any of these dates');
+  expect(el.querySelector('svg.vzf-chart')?.getAttribute('aria-label')).toContain('reads each of these dates as the moment it is');
   expect(el.querySelectorAll('.vzf-date-order-note tspan')).toHaveLength(1);
  });
  it('two-line 300 x 200 stack uses compact words and retains all marks',()=>{

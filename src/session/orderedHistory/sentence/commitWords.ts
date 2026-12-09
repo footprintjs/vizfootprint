@@ -16,6 +16,7 @@
  * both doors, because they are text the chip never said before.
  */
 import { isPairKind, neighbourhoodValueFromWire, readEnd, type NeighbourhoodValueBody, type ReadEnd } from '../../../data/index.js';
+import { endAsSaid } from '../../../data/rangeEnd.js';
 import { verbOf } from '../../../branches/features.js';
 import { ANALYSIS_VIEW_PREFIX, LINK_VIEW_PREFIX } from '../../../branches/fold.js';
 import type { CommitRecord } from '../../../log/index.js';
@@ -113,7 +114,8 @@ export function rangeWords(bounds: unknown, say: (value: number | string) => str
   const hi = readEnd(bounds[1]);
   if ((lo === null && hi === null) || [lo, hi].some((end) => end !== null && !isSayable(end.value))) return undefined;
   const dated = typeof lo?.value === 'string' || typeof hi?.value === 'string';
-  const said = (end: ReadEnd): string => say(end.value as number | string);
+  // a date alone beside a time of day is said with its time (`endAsSaid`): the start of that day, never all of it
+  const said = (end: ReadEnd): string => say(endAsSaid(end.value as number | string, bounds));
   if (lo !== null && hi !== null && !lo.exclusive && !hi.exclusive) return `${said(lo)} – ${said(hi)}`;
   const low = lo === null ? [] : [`${lo.exclusive ? (dated ? 'after' : 'more than') : dated && hi !== null ? 'from' : 'at least'} ${said(lo)}`];
   const high = hi === null ? [] : [`${hi.exclusive ? (dated ? 'before' : 'less than') : 'up to'} ${said(hi)}`];
