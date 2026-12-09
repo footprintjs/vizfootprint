@@ -4,19 +4,18 @@
  *
  * - `labels`: the name a person knows a view by, per view id. The words name
  *   the chart an act was made on by it ("category = Formal on "Price by
- *   region""), quoted, escaped and cut by the one owner of caller text
- *   (`../../../prose/quoted.ts`). A view with no label is said as before.
+ *   region""), cut by the one bound and passed through the caller's text
+ *   strategy once (`./text.ts`). A layer address (`net~edges`) takes its
+ *   own label, else its view's. A view with no label is said as before.
  * - `listed`: how many values a list in a sentence names before it says how
- *   many more there are (`../../../prose/listed.ts`, default
- *   {@link LISTED_ITEMS}).
+ *   many more there are (`../../../prose/listed.ts`, default 5).
  *
  * The options are read as JSON from anywhere: anything that is not one of
  * these reads as absent, so a call with arbitrary options never throws.
  */
 import { ENCODING_VIEW_PREFIX, PROSE_VIEW_PREFIX } from '../../../branches/fold.js';
 import { verbOf } from '../../../branches/features.js';
-import { LISTED_ITEMS } from '../../../prose/listed.js';
-import { quoted } from '../../../prose/quoted.js';
+import { splitLayerAddress } from '../../../def/layerAddress.js';
 
 export interface WordsOptions {
   /**
@@ -27,18 +26,19 @@ export interface WordsOptions {
   readonly labels?: { readonly [viewId: string]: string };
   /**
    * How many values a list names before it says "and N more": a whole number
-   * of at least 1, or `Infinity` for every value. Default {@link LISTED_ITEMS} (5).
+   * of at least 1, or `Infinity` for every value; anything else is the default, 5.
    */
   readonly listed?: number;
 }
 
 /** The options as the words use them. */
 export interface ReadOptions {
-  /** The words that name the chart a commit with this view id was made on (` on "Price by region"`), or `''`. */
-  readonly onChart: (viewId: string) => string;
-  /** The host's label of this view, quoted, or `undefined`. */
+  /** The host's label of this view (or, for a layer address, of the view it belongs to), as given; `undefined` when it has none. */
   readonly labelOf: (viewId: string) => string | undefined;
-  readonly listed: number;
+  /** The host's label of the chart a commit with this view id was made on, as given; `undefined` when it has none. */
+  readonly chartLabelOf: (viewId: string) => string | undefined;
+  /** How many values a list names, as given; `listed` (`../../../prose/listed.ts`) judges it. */
+  readonly listed: unknown;
 }
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -63,16 +63,18 @@ function chartOf(viewId: string): string | undefined {
 export function readOptions(options: unknown): ReadOptions {
   const given = isRecord(options) ? options : {};
   const labels = isRecord(given.labels) ? given.labels : {};
-  const k = given.listed;
-  const listed = typeof k === 'number' && (k === Infinity || (Number.isInteger(k) && k >= 1)) ? k : LISTED_ITEMS;
+  const own = (id: string): string | undefined => {
+    const label = Object.hasOwn(labels, id) ? labels[id] : undefined;
+    return typeof label === 'string' && label !== '' ? label : undefined;
+  };
+  // a layer address (`net~edges`) is looked up whole first, then as the view it belongs to (the one owner of its grammar)
   const labelOf = (viewId: string): string | undefined => {
-    const label = Object.hasOwn(labels, viewId) ? labels[viewId] : undefined;
-    return typeof label === 'string' && label !== '' ? quoted(label) : undefined;
+    const parts = splitLayerAddress(viewId);
+    return own(viewId) ?? (parts.layerId === undefined ? undefined : own(parts.viewId));
   };
-  const onChart = (viewId: string): string => {
+  const chartLabelOf = (viewId: string): string | undefined => {
     const chart = chartOf(viewId);
-    const label = chart === undefined ? undefined : labelOf(chart);
-    return label === undefined ? '' : ` on ${label}`;
+    return chart === undefined ? undefined : labelOf(chart);
   };
-  return { onChart, labelOf, listed };
+  return { labelOf, chartLabelOf, listed: given.listed };
 }

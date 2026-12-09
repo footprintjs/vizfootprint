@@ -99,7 +99,7 @@ describe('the commit log and the history reader say every commit the same way', 
     ]);
   });
 
-  it('the same words, with outside text escaped and cut in the sentence and printed as given on the chip', async () => {
+  it('the same words, with outside text cut at 60 characters on both, escaped in the sentence and printed as given on the chip', async () => {
     const long = 'f'.repeat(100);
     const odd = 'a"b\nc\u202Ed';
     const session = buildDashboard({
@@ -121,8 +121,8 @@ describe('the commit log and the history reader say every commit the same way', 
     const { container } = render(<CommitLog commits={view.getState().commits} families={false} />);
     const chips = [...container.querySelectorAll('.vzf-chip-body')].map((chip) => chip.textContent!.trim());
     const acts = deliveredActs(history);
-    // the chip: as given, all 100 characters, and the quote, line break and direction mark themselves
-    expect(chips).toEqual([`${long} = v`, `category = ${odd}`]);
+    // the chip: as given (React escapes it), the quote, line break and direction mark themselves, cut by the same bound as the sentence
+    expect(chips).toEqual([`${'f'.repeat(60)} (the first 60 of 100 characters) = v`, `category = ${odd}`]);
     // the sentence: cut at 60 characters with the count said, and every outside character escaped
     expect(acts.map((act) => actSentence(act as never))).toEqual([
       `user: ${'f'.repeat(60)} (the first 60 of 100 characters) = v`,

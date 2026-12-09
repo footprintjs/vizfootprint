@@ -13,4 +13,8 @@ describe('listed — the one rule for a list in a sentence', () => {
     expect(listed(['a', 'b', 'c'], '; ', 1)).toBe('a; and 2 more');
     expect(listed(['a', 'b', 'c'], ', ', Infinity)).toBe('a, b, c');
   });
+  it('is total on its own: a count that is not a whole number of at least 1 names the default five', () => {
+    const items = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+    for (const shown of [0, -1, -3, 2.5, Number.NaN, -Infinity, '3', null, undefined]) expect(listed(items, ', ', shown)).toBe('a, b, c, d, e, and 2 more');
+  });
 });

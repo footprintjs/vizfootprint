@@ -124,6 +124,14 @@ describe('a view’s label, over random acts of every kind', () => {
     expect(labelled).toBeGreaterThan(1000); // six of the twenty kinds are made on a chart: 1,200 today
   });
 
+  it('a layer address takes its own label, else the label of the view it belongs to', () => {
+    const act: ActToSay = { kind: 'select', by: 'user', viewId: 'net~edges', field: 'source', value: 'a' };
+    expect(actSentence(act, { labels: { net: 'Network' } })).toBe('user: source = a on "Network"');
+    expect(actSentence(act, { labels: { net: 'Network', 'net~edges': 'Links' } })).toBe('user: source = a on "Links"');
+    expect(actSentence(act, { labels: { edges: 'Edges' } })).toBe('user: source = a');
+    expect(actSentence({ ...act, viewId: 'encoding:net~nodes', field: 'size', value: 'degree' }, { labels: { net: 'Network' } })).toBe('user: size = degree on "Network"');
+  });
+
   it('a label that is empty or not text, or labels that are not a record, are no label', () => {
     const act: ActToSay = { kind: 'select', by: 'user', viewId: 'bar', field: 'category', value: 'Formal' };
     for (const labels of [{ bar: '' }, { bar: 7 }, { bar: null }, ['bar'], 'bar', null, 5]) {

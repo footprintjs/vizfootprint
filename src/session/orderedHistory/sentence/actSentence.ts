@@ -14,7 +14,8 @@
  * names quoted, everything else escaped and cut.
  */
 import { quoted, unquoted } from '../../../prose/quoted.js';
-import { commitBody, analysisLaneWords, clearsOneColumn, type CommitWordsInput, type Text } from './commitWords.js';
+import { chartWords, commitBody, analysisLaneWords, clearsOneColumn, type CommitWordsInput, type Text } from './commitWords.js';
+import { wordsFor } from './text.js';
 import { readOptions, type ReadOptions, type WordsOptions } from './options.js';
 import { COMMIT_VERBS } from '../../../branches/features.js';
 import type { SIDE_ACT_KINDS } from '../types.js';
@@ -52,6 +53,8 @@ export interface ActToSay {
 }
 
 const text: Text = unquoted;
+/** The sentence's strategy, bounded, for the words a commit shares with its chip. */
+const sentenceText = wordsFor(unquoted);
 const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 /** A step id or other library id as a sentence prints it: escaped and cut, without quotation marks. */
 const step = (value: unknown): string => (typeof value === 'string' ? unquoted(value) : quoted(value));
@@ -129,16 +132,16 @@ function commitActWords(act: ActToSay, left: ReadonlySet<string>, options: ReadO
   const field = str(act.field);
   const viewId = str(act.viewId) ?? '';
   if (field === undefined) return `a ${text(act.kind)} act`;
-  if (left.has('value')) return `${analysisLaneWords(field, viewId, text) ?? text(field)}${options.onChart(viewId)}`;
+  if (left.has('value')) return `${analysisLaneWords(field, viewId, text) ?? text(field)}${chartWords(viewId, sentenceText, options)}`;
   if (act.fields === undefined) {
     const commit: CommitWordsInput = { viewId, kind: clauseKindOf(act), field, value: act.value };
     // only a selection act clears: a null value on any other act (its view id gone) is the blank value, as the record says it
-    const words = !SELECTION_ACTS.has(act.kind) && clearsOneColumn(commit) ? `${text(field)} = ∅` : commitBody(commit, viewId, text, options);
-    return `${words}${options.onChart(viewId)}`;
+    const said = !SELECTION_ACTS.has(act.kind) && clearsOneColumn(commit) ? `${text(field)} = ∅` : commitBody(commit, viewId, sentenceText, options);
+    return `${said}${chartWords(viewId, sentenceText, options)}`;
   }
   // a pair that is not two column names is not a cell to read: said in general words, never as "(cleared)"
   if (!Array.isArray(act.fields) || act.fields.length !== 2 || !act.fields.every((f) => typeof f === 'string')) return `a ${text(act.kind)} act`;
-  return `${commitBody({ viewId, kind: clauseKindOf(act), field, value: act.value, fields: act.fields }, viewId, text, options)}${options.onChart(viewId)}`;
+  return `${commitBody({ viewId, kind: clauseKindOf(act), field, value: act.value, fields: act.fields }, viewId, sentenceText, options)}${chartWords(viewId, sentenceText, options)}`;
 }
 
 /** Why an act that arrived as JSON cannot be said, or `undefined` when it can. */

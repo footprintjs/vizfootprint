@@ -6,6 +6,16 @@ const escaped = (text: string): string => escapeQuote(text.slice(0, QUOTED_CHARA
 const cutNote = (text: string): string =>
   (text.length > QUOTED_CHARACTERS ? ` (the first ${QUOTED_CHARACTERS} of ${text.length} characters)` : '');
 
+/**
+ * The bound on caller text, apart from how it is escaped: the first
+ * {@link QUOTED_CHARACTERS} units to show, and the note that says it was cut
+ * (`''` when nothing was). A caller that escapes text its own way (an act's
+ * words through a host's strategy) cuts it here first, so every door has one bound.
+ */
+export function clipped(text: string): { readonly shown: string; readonly note: string } {
+  return { shown: text.slice(0, QUOTED_CHARACTERS), note: cutNote(text) };
+}
+
 /** One value as a sentence may print it: a string quoted and cut, nothing as `none`, anything else named as not a string. */
 export function quoted(value: unknown): string {
   if (value === undefined) return 'none';

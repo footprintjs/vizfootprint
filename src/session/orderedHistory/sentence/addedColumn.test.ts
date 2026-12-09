@@ -46,6 +46,12 @@ describe('the act that lands a computed column', () => {
     expect(actWords(analysis('keyed:data:k', { builtin: 'keyedColumn', name: 'k', table: 'data', values: [], receipt: {} }))).toBe('added column k (its receipt is empty)');
   });
 
+  it('an empty name, formula or receipt name reads as the empty text, ""', () => {
+    expect(actWords(analysis('formula:e', { builtin: 'formula', name: '', expression: 'a' }))).toBe('added column "" = a');
+    expect(actWords(analysis('keyed:data:e', { builtin: 'keyedColumn', name: 'e', table: 'data', values: [], receipt: { '': '' } }))).toBe('added column e (its receipt: "" = "")');
+    expect(actWords(analysis('derive:data:e', { builtin: 'derive', name: 'e', column: { ops: 1, kind: 'row', expr: { col: '' } } }))).toBe('added column e from ""');
+  });
+
   it('text from outside is escaped and cut, as every other name in a sentence', () => {
     expect(actWords(analysis('formula:q', { builtin: 'formula', name: 'a"b', expression: 'x\ny' }))).toBe('added column a\\"b = x\\ny');
     expect(actWords(analysis('keyed:data:k', { builtin: 'keyedColumn', name: 'k', table: 'data', values: [], receipt: { ['n'.repeat(70)]: 'v' } })))
