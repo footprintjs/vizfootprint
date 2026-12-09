@@ -14,7 +14,7 @@
  */
 import type { LocateChannel, LocateQuestion, LocateValue, MarkName, NoPlaceReason } from '../../contract/locate.js';
 import { bandStart, bandWidth, placeable, type LinearScale, type ScaleKind } from '../../primitives/scales.js';
-import { insidePlot, middleOf, type SvgPoint } from './press.js';
+import { insidePlot, middleOf, rectHolds, type SvgPoint } from './press.js';
 
 /** A box in SVG user units. */
 export interface SvgBox {
@@ -52,6 +52,20 @@ export type ChannelGeometry = NumberChannel | BandChannel;
 /** Where a mark is, or why it has none. */
 export type MarkAnswer = SvgBox | { readonly missing: NoPlaceReason };
 
+/**
+ * A legend whose entries a press acts on (`../legend`): each entry picks one
+ * group of the field the chart shows as colour. Its entries stand outside the
+ * plot and never overlap, so a press at an entry's middle lands on it.
+ */
+export interface LegendGeometry {
+  /** The field whose values the entries name. */
+  readonly field: string;
+  /** An entry's box, by the group it picks; `not-drawn` for a group cut into the last entry. */
+  readonly entry: (category: string) => MarkAnswer;
+  /** The drawing the legend lies in (the SVG's own box): an entry whose middle lies outside it cannot be pressed. */
+  readonly drawing: SvgBox;
+}
+
 /** What a chart says about itself at the moment of asking. */
 export interface PlotGeometry {
   /** The plot area, inside the margins. */
@@ -70,6 +84,11 @@ export interface PlotGeometry {
    * (`./press.ts`). Absent = the chart's marks do not overlap.
    */
   readonly onTop?: (name: MarkName, at: SvgPoint) => boolean;
+  /**
+   * The chart's pressable legend, absent when it draws none or its entries take no press. A category its
+   * marks do not answer (`not-answered`) is answered by the legend entry that picks it.
+   */
+  readonly legend?: LegendGeometry;
 }
 
 /** The answer before it reaches the page. */
@@ -153,7 +172,7 @@ export function answerIn(geometry: PlotGeometry, question: LocateQuestion): SvgP
     case 'mark': {
       const { mark } = question;
       const answer = geometry.mark?.(mark) ?? { missing: 'not-answered' as const };
-      if ('missing' in answer && answer.missing === 'not-answered') return { found: false, reason: 'not-answered' };
+      if ('missing' in answer && answer.missing === 'not-answered') return mark.by === 'category' && geometry.legend !== undefined ? legendAnswer(geometry.legend, mark) : { found: false, reason: 'not-answered' };
       // a category named with its field is a category of that field only: a band that shows another (or does not say) holds no such bar
       if (mark.by === 'category' && mark.field !== undefined && geometry.categoryField !== mark.field && ![geometry.x, geometry.y].some((c) => c?.type === 'band' && c.field === mark.field)) return { found: false, reason: 'other-field' };
       // a cell named with its fields is a cell of those fields only, each on its own channel
@@ -167,6 +186,18 @@ export function answerIn(geometry: PlotGeometry, question: LocateQuestion): SvgP
       return { found: true, kind: 'box', box: answer };
     }
   }
+}
+
+/**
+ * A category as its legend entry: `other-field` when the question names a field the legend does not show,
+ * else the entry's box, kept only where a press at its middle lands inside the drawing (`./press.ts`).
+ */
+function legendAnswer(legend: LegendGeometry, mark: Extract<MarkName, { readonly by: 'category' }>): SvgPlace {
+  if (mark.field !== undefined && mark.field !== legend.field) return { found: false, reason: 'other-field' };
+  const box = legend.entry(mark.category);
+  if ('missing' in box) return { found: false, reason: box.missing };
+  if (!rectHolds(legend.drawing, middleOf(box))) return { found: false, reason: 'not-drawn' };
+  return { found: true, kind: 'box', box };
 }
 
 /**

@@ -418,7 +418,23 @@ export function keepPredicate(
  * consumer that predates links.
  */
 export function brightPredicate(selection: RenderSelection): (row: RenderRow) => boolean {
-  return foldPredicates(selection, (clause, viewId) => viewId !== selection.selfClauseId && (clause.response === undefined || clause.response === 'filter' || clause.response === 'highlight'));
+  return foldPredicates(selection, dimsHere(selection));
+}
+
+/** The clauses `brightPredicate` folds: another view's, reaching this one as a `filter` or a `highlight`. */
+const dimsHere = (selection: RenderSelection) => (clause: SelectionClauseView, viewId: string): boolean =>
+  viewId !== selection.selfClauseId && (clause.response === undefined || clause.response === 'filter' || clause.response === 'highlight');
+
+/**
+ * Whether a selection made ELSEWHERE reaches this view to dim it: one clause at least that
+ * `brightPredicate` folds. A view's own clause, a mirror or a navigate edge never does. A chart that
+ * counts the part a selection keeps (a legend's `n of m`) says a part only while this is true.
+ */
+export function selectedElsewhere(selection: RenderSelection | undefined): boolean {
+  if (selection === undefined) return false;
+  const take = dimsHere(selection);
+  for (const [viewId, clause] of selection.clauses) if (take(clause, viewId)) return true;
+  return false;
 }
 
 /**

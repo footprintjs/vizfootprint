@@ -1194,9 +1194,9 @@
   transition: opacity 0.15s ease;
 }
 :where(.vzf) .vzf-line-series[data-vzf-series],
-:where(.vzf) .vzf-line-legend [role="button"] { cursor: pointer; }
-:where(.vzf) .vzf-line-legend [role="button"]:focus-visible .vzf-line-key-hit,
-:where(.vzf) .vzf-line-legend [aria-pressed="true"] .vzf-line-key-hit { stroke: currentColor; }
+:where(.vzf) .vzf-legend [role="button"] { cursor: pointer; }
+:where(.vzf) .vzf-legend [role="button"]:focus-visible .vzf-key-hit,
+:where(.vzf) .vzf-legend [aria-pressed="true"] .vzf-key-hit { stroke: currentColor; }
 :where(.vzf) .vzf-series-selected .vzf-line-path,
 :where(.vzf) .vzf-line-series:focus-visible .vzf-line-path { stroke-width: 4; }
 :where(.vzf) .vzf-series-selected .vzf-line-dot,

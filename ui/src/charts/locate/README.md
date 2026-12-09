@@ -44,7 +44,7 @@ where.locate({ kind: 'value', channel: 'x', value: 1e9 });  // far past the data
 | `{ kind: 'value', channel, value, field? }` | a position: along the channel, the value's place (a band's slot middle); across it, the edge the axis is drawn on (the plot's floor for `x`, the y axis's side for `y`) |
 | `{ kind: 'range', channel, from, to, field? }` | a box: the range along the channel (whole slots on a band), the whole plot across it |
 | `{ kind: 'box', x, y, xField?, yField? }` | a box: one range on each channel |
-| `{ kind: 'mark', mark }` | the drawn mark's own box: by `row` id (the id the hover port speaks), by `category` (a bar, a box plot's box, a map's region; with an optional `field`), by `bin` (a histogram bin's `x0`), by `cell` (a heatmap's cell: `{ by: 'cell', x, y, xField?, yField? }`, each side one value or a range `[from, to]`) |
+| `{ kind: 'mark', mark }` | the drawn mark's own box: by `row` id (the id the hover port speaks), by `category` (a bar, a box plot's box, a map's region, a legend entry; with an optional `field`), by `bin` (a histogram bin's `x0`), by `cell` (a heatmap's cell: `{ by: 'cell', x, y, xField?, yField? }`, each side one value or a range `[from, to]`) |
 
 Every place is in viewport CSS pixels, the space `getBoundingClientRect` and
 `clientX`/`clientY` use, so a host needs no knowledge of the chart's SVG
@@ -108,6 +108,16 @@ reason of eleven (`NoPlaceReason`) and a sentence naming what is missing:
     dot, a heatmap bucket drawn under a later one, a box plot box under the next box in a slot narrower than a box, a
     network node under a later node, a map region whose middle is a lake, the
     sea or a neighbour.
+- **A legend entry is where a press on it acts** (`../legend`). A chart whose
+  legend takes a press (a scatter with `selectGroups`) hands its geometry a
+  `legend` (`LegendGeometry`: the colour field, each entry's box, the drawing's
+  box), and a category its marks do not answer is answered by the entry that
+  picks it: the entry's box, though it stands outside the plot, because entries
+  never overlap and a press at the middle lands on the entry. A question that
+  names another field is `other-field`; a group cut into "and N more" is
+  `not-drawn`, and so is an entry whose middle lies past the drawing's edge; a
+  group the chart does not hold is `no-mark`. A legend that takes no press is no
+  place: the chart answers `not-answered`, as before.
 - **Only what is on the page answers.** The answerer is taken when React
   commits a render, never while it renders: a render React throws away or holds
   back (a transition that suspends) is not on the page, so it does not answer.
@@ -127,7 +137,7 @@ reason of eleven (`NoPlaceReason`) and a sentence naming what is missing:
 
 | chart | x | y | marks |
 |---|---|---|---|
-| scatter | number (linear or log) | number (linear or log) | a point, by a row id in its `rowIds` |
+| scatter | number (linear or log) | number (linear or log) | a point, by a row id in its `rowIds`; a colour group, by category, at its legend entry when the legend takes a press (`selectGroups`) |
 | line | band, number (linear or log), or date (an ISO date that exists, or an epoch) | number (linear or log) | a point, by a row id it is taken over: its dot, or the vertex itself (a box of no size) where no dot is drawn |
 | histogram | number (linear or log), or date edges; none when it holds no bin | count; none when it holds no bin | a bin, by `x0` or a row id; an overlaid (grouped) histogram answers no bin |
 | bar | band of categories | count | a bar, by category or a row id (in a grouped band, the one bar whose datum names the row); a grouped band, asked by category, is the box round its drawn bars |

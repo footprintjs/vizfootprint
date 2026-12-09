@@ -137,12 +137,11 @@
  */
 import type { TitledColumn } from 'vizfootprint/def';
 import { FrameLegendActions, useSeriesControls } from './lineSelection/controls.js';
-import { LineLegendBand } from './lineLegend/LineLegendBand.js';
 import { forField } from './lineSelection/selection.js';
 import type { LineSeriesPoint } from './lineSelection/identity.js';
 import { LineEndLabels, lineEndLabels } from './lineEnds/labels.js';
 import { markerPoints, type LineDotOptions } from './lineDots/markers.js';
-import { layoutLegend } from './lineLegend/layout.js';
+import { LegendBand, layoutLegend } from './legend/index.js';
 import { legendNames, lineColor, type LineLegend } from './lineLegend/series.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
@@ -1253,8 +1252,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
           );
         })}
         {labels && <LineEndLabels labels={labels} plot={labelPlot} />}
-        {showLegend && <LineLegendBand names={names} items={legend.items} left={pad.l} top={pad.t}
-          seriesColor={seriesColor} actions={inlineActions} />}
+        {showLegend && <LegendBand className="vzf-line-legend" label="Series" layout={legend.items} left={pad.l} top={pad.t}
+          items={names.map((name) => ({ key: name ?? '__single__', text: name ?? 'all', ink: seriesColor(name), ...(name === undefined ? {} : { action: inlineActions?.get(name) }) }))} />}
         {/* the live drag rectangle — the SAME overlay on a run and on a band (law 13): what differs is the
             clause the release lands, never whether a reader can see the drag they are making */}
         {brush !== null ? <BrushOverlay brush={brush} y={top} height={height - top - pad.b} />

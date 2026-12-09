@@ -6,8 +6,9 @@ import type { MarkDraw } from './markDraw.js';
 import type { EmissionKind } from './types.js';
 import { perRows } from './rowData.js';
 import { cellOf, num } from './rowValues.js';
+import { slotName } from '../primitives/slotValues.js';
 
-export interface ScatterRendererOptions extends Pick<VizScatterProps, 'brushAxis'>, WarningPlacementOption {
+export interface ScatterRendererOptions extends Pick<VizScatterProps, 'brushAxis' | 'legend' | 'legendLimit' | 'selectGroups'>, WarningPlacementOption {
   /** Source field containing the optional visible and accessible point name. */
   readonly labelField?: string;
   /** The row field carrying a stable point id. Default `'id'`. */
@@ -19,8 +20,10 @@ export interface ScatterRendererOptions extends Pick<VizScatterProps, 'brushAxis
  * What a scatter can land, by its brush: a box (`brushAxis: 'xy'`) lands one `cell` on its two fields, any
  * other mode one `interval`. Both doors declare it in their hello (`scatterRenderer`, `pointLayer`).
  */
-export function pointEmissionKinds(brushAxis: unknown): readonly EmissionKind[] {
-  return scatterBrushMode(brushAxis) === 'xy' ? ['cell'] : ['interval'];
+export function pointEmissionKinds(brushAxis: unknown, selectGroups?: unknown): readonly EmissionKind[] {
+  const brush: EmissionKind = scatterBrushMode(brushAxis) === 'xy' ? 'cell' : 'interval';
+  // a legend press selects one group: the point a bar press lands (`selectGroups`)
+  return selectGroups === true ? [brush, 'point'] : [brush];
 }
 
 /** One layer (or one view) of points. */
@@ -37,7 +40,10 @@ export function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Ele
     id: String(cellOf(r, idField) ?? i),
     x: num(cellOf(r, x)),
     y: num(cellOf(r, y)),
-    category: color !== undefined ? String(cellOf(r, color)) : undefined,
+    // a group is named as a bar names its slot (`slotName`): a missing cell is the group "null" or "undefined"
+    category: color !== undefined ? slotName(cellOf(r, color)) : undefined,
+    // the colour cell as the row holds it: what a legend press lands (`VizScatter` · `categoryValue`)
+    ...(color === undefined ? {} : { categoryValue: cellOf(r, color) }),
     row: r,
     // the row's own id, never the index fallback above: an index is no row id a host holds (`../charts/hover`)
     rowIds: [rowIdOf(cellOf(r, idField))],
@@ -54,6 +60,10 @@ export function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Ele
       {...(d.fieldLabels === undefined ? {} : { fieldLabels: d.fieldLabels })}
       data={data}
       labelField={options.labelField} brushAxis={options.brushAxis}
+      {...(color === undefined ? {} : { colorField: color })}
+      {...(options.legend === undefined ? {} : { legend: options.legend })}
+      {...(options.legendLimit === undefined ? {} : { legendLimit: options.legendLimit })}
+      {...(options.selectGroups === undefined ? {} : { selectGroups: options.selectGroups })}
       xField={x}
       yField={y}
       selection={selection}

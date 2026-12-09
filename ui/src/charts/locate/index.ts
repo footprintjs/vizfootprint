@@ -1,6 +1,6 @@
 // the one door the charts import for the locate port's chart side
 export { answerIn, drawnBox, findMark, namesRow, circleBox, rectBox } from './answer.js';
-export type { BandChannel, ChannelGeometry, MarkAnswer, NumberChannel, PlotGeometry, SvgBox, SvgPlace } from './answer.js';
+export type { BandChannel, ChannelGeometry, LegendGeometry, MarkAnswer, NumberChannel, PlotGeometry, SvgBox, SvgPlace } from './answer.js';
 export { boundsOf, circleHolds, EDGE_REACH, insidePlot, middleOf, rectHolds, ringsHold, topmostAt } from './press.js';
 export type { SvgPoint } from './press.js';
 export { screenBoxOf, screenMapOf, toPage } from './viewport.js';
