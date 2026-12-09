@@ -1264,8 +1264,8 @@ to record the no through, and must not report it as recorded.
 
 These refusals are `VizHeldRefusal`. An agent reads a person's yes in the
 acts page (`approvedBy`) and, with `selectionActors`, on the active selection;
-it reads a no in the acts page (`declinedBy`, `reason`) and as the `declined`
-count of the `gaps` part.
+it reads a no in the acts page (`declinedBy`, `reason`) and as one more in
+the count the `gaps` part gives.
 
 ## Reading committed scalar selections
 

@@ -1165,7 +1165,8 @@ method reaches. It files one gap with the code `declined`, whose sentence says
 who declined, the host's label for them and the reason in quotes, and it
 writes one `refused` act in the ordered journal when a host opened one
 (`orderedHistory/README.md`). The reason is cut at 300 characters.
-`GAP_CODES` holds `declined`, so `gaps()` and the per-code counts list it.
+`GAP_CODES` holds `declined`, so the ledger's per-code counts
+(`GapLedger.byCode`) have a `declined` key, zero when nobody declined.
 
 `overview({ selectionActors: true })` adds `approvedBy` to an active
 selection whose landing commit holds an approval. It is absent otherwise.
