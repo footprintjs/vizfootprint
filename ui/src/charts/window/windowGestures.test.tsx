@@ -470,8 +470,9 @@ describe('the keys', () => {
     for (let i = 0; i < 30; i++) key(s.container, '+');
     settle();
     const sent = s.onWindow.mock.calls[0]![0];
-    expect((sent.x as number[])[1]! - (sent.x as number[])[0]!).toBeCloseTo(100 * MIN_WINDOW_SHARE, 9);
-    expect((sent.y as number[])[1]! - (sent.y as number[])[0]!).toBeCloseTo(10 * MIN_WINDOW_SHARE, 9);
+    const length = (bounds: unknown): number => (bounds as [number, number])[1] - (bounds as [number, number])[0];
+    expect(length(sent.x)).toBeCloseTo(100 * MIN_WINDOW_SHARE, 9);
+    expect(length(sent.y)).toBeCloseTo(10 * MIN_WINDOW_SHARE, 9);
   });
 
   it('on a logarithmic axis the zoom runs in decades', () => {
