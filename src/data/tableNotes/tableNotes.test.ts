@@ -176,7 +176,16 @@ describe('each kind, on a table made by hand', () => {
     const b = `1.${'0'.repeat(46)}e0`;
     const [sentence] = sentences([a, b].map((s) => ({ s })), 'two-spellings');
     expect(sentence).toBe(
-      '1 cells of "s" write a number differently from an earlier cell of it, such as "1.00000000000000000000000000000000000000"… (50 characters) and then "1.00000000000000000000000000000000000000"… (50 characters), which agree in their first 48 characters and differ from there: "00" against "e0"',
+      '1 cells of "s" write a number differently from an earlier cell of it, such as "1.00000000000000000000000000000000000000"… (50 characters) and then "1.00000000000000000000000000000000000000"… (50 characters), which agree in their first 48 characters; around where they differ: …"00000000000000" against …"000000000000e0"',
+    );
+  });
+
+  it('two spellings whose shown quotes agree and whose lengths differ are cut around where they differ', () => {
+    // 50 digits, then ".5" and ".50": the quotes show the same 40 characters, and only their lengths differ
+    const digits = '12345678901234567890123456789012345678901234567890';
+    const [sentence] = sentences([`${digits}.5`, `${digits}.50`].map((s) => ({ s })), 'two-spellings');
+    expect(sentence).toBe(
+      '1 cells of "s" write a number differently from an earlier cell of it, such as "1234567890123456789012345678901234567890"… (52 characters) and then "1234567890123456789012345678901234567890"… (53 characters), which agree in their first 52 characters; around where they differ: …"1234567890.5" against …"1234567890.50"',
     );
   });
 

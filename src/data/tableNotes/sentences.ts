@@ -6,19 +6,30 @@
  *
  * A sentence says what was counted, never what to do about it.
  */
-import { quote } from '../../name/quote.js';
+import { escapeQuote, quote, QUOTE_LIMIT } from '../../name/quote.js';
+
+/** How many characters a cut quote shows on each side of the first place two spellings differ. */
+const AROUND = 12;
+
+/** `text` cut to {@link AROUND} characters each side of `at`, each cut part marked with an ellipsis outside the quotes. */
+function around(text: string, at: number): string {
+  const start = Math.max(0, at - AROUND);
+  const end = Math.min(text.length, at + AROUND);
+  return `${start > 0 ? '…' : ''}${escapeQuote(text.slice(start, end))}${end < text.length ? '…' : ''}`;
+}
 
 /**
- * Two spellings whose quotes print the same (same first characters, same
- * length — a quote is cut) must still be told apart: the sentence says how far
- * they agree and quotes each from the first character where they differ. Empty
- * when the quotes already differ.
+ * Two spellings whose SHOWN quotes agree (a quote shows the first
+ * {@link QUOTE_LIMIT} characters, so two long spellings that differ further on
+ * print alike) must still be told apart: the sentence says how far they agree
+ * and quotes each cut around the first place they differ, the earlier part
+ * shortened with an ellipsis. Empty when the shown quotes already differ.
  */
 function whereTheyDiffer([a, b]: readonly [string, string]): string {
-  if (quote(a) !== quote(b)) return '';
+  if (a === b || a.slice(0, QUOTE_LIMIT) !== b.slice(0, QUOTE_LIMIT)) return '';
   let at = 0;
   while (a[at] === b[at]) at += 1;
-  return `, which agree in their first ${String(at)} characters and differ from there: ${quote(a.slice(at))} against ${quote(b.slice(at))}`;
+  return `, which agree in their first ${String(at)} characters; around where they differ: ${around(a, at)} against ${around(b, at)}`;
 }
 import type { ColumnFamily } from './families.js';
 import { NOTES_DISTINCT_CAP, type TableNoteKind } from './types.js';
