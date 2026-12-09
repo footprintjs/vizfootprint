@@ -104,7 +104,8 @@ function typeAt(node: unknown, types: Readonly<Record<string, ColumnType>>, dept
 /** A column read: the parent's own declaration, and nothing else. An undeclared column — or one declared `unknown` — is one this reader cannot use. */
 function declaredType(name: unknown, types: Readonly<Record<string, ColumnType>>): Read {
   if (typeof name !== 'string') return null;
-  const declared = types[name];
+  // an OWN key: a column named `constructor` that nobody declared has no type, not `Object`
+  const declared = Object.hasOwn(types, name) ? types[name] : undefined;
   return declared === undefined || declared === 'unknown' ? null : declared;
 }
 

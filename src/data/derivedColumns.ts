@@ -23,6 +23,7 @@
  * wrote, never by looking for the marker in the string.
  */
 
+import { rowFromEntries } from './rowRecord.js';
 import { isPairClause } from './types.js';
 import type { ColumnMeaning, PredicateClause, Row } from './types.js';
 
@@ -224,20 +225,20 @@ export function renameRowSlots(row: Row, back: ReadonlyMap<string, string>, slot
   // COLUMN, per row, to learn there is nothing to rename. Own-key, so a row's own `__proto__` counts.
   let touched = false;
   for (const slot of slots) {
-    if (Object.prototype.hasOwnProperty.call(row, slot)) {
+    if (Object.hasOwn(row, slot)) {
       touched = true;
       break;
     }
   }
   if (!touched) return row;
-  // WHY built through `fromEntries` and not assignment: assigning to the key `__proto__` runs
-  // Object.prototype's own setter instead of creating an own property — a column named that
-  // would vanish, or (with an object value) become the row's prototype
+  // WHY built as a row with no prototype (`./rowRecord.ts`): on a plain object, assigning to the key
+  // `__proto__` runs Object.prototype's own setter instead of creating an own property — a column
+  // named that would vanish, or (with an object value) become the row's prototype
   const kept: (readonly [string, unknown])[] = [];
   for (const [key, value] of Object.entries(row)) {
     const logical = back.get(key);
     if (logical !== undefined) kept.push([logical, value] as const);
     else if (!slots.has(key)) kept.push([key, value] as const);
   }
-  return Object.fromEntries(kept);
+  return rowFromEntries(kept);
 }

@@ -13,7 +13,12 @@
  * and a fresh instance per fold; the engine, the delta and the analyses are
  * the first customers, so a small table is walked once where it was walked
  * once per question before.
+ *
+ * A recorder reads a cell as the row's OWN property (`./rowRecord.ts` ·
+ * `cellOf`): a column named `constructor` that a row lacks is missing, never
+ * the `Object` function the row inherits.
  */
+import { cellOf, nameRecord, rowFromEntries } from './rowRecord.js';
 import type { ColumnType, Row } from './types.js';
 
 /** One question over a walk: see every row once, in order, then answer. */
@@ -60,7 +65,7 @@ export function total(field: string): RowRecorder<{ readonly total: number; read
   let skipped = 0;
   return {
     step: (row) => {
-      const v = row[field];
+      const v = cellOf(row, field);
       if (finite(v)) {
         acc += v;
         counted++;
@@ -77,7 +82,7 @@ export function extent(field: string): RowRecorder<readonly [number, number] | n
   let seen = false;
   return {
     step: (row) => {
-      const v = row[field];
+      const v = cellOf(row, field);
       if (!finite(v)) return;
       seen = true;
       if (v < lo) lo = v;
@@ -92,7 +97,7 @@ export function distinct(field: string): RowRecorder<{ readonly values: readonly
   const seen = new Map<unknown, true>();
   return {
     step: (row) => {
-      const v = row[field] ?? null;
+      const v = cellOf(row, field) ?? null;
       if (!seen.has(v)) seen.set(v, true);
     },
     result: () => {
@@ -107,7 +112,7 @@ export function groupCount(field: string): RowRecorder<ReadonlyMap<string, numbe
   const counts = new Map<string, number>();
   return {
     step: (row) => {
-      const k = String(row[field]);
+      const k = String(cellOf(row, field));
       counts.set(k, (counts.get(k) ?? 0) + 1);
     },
     result: () => counts,
@@ -127,7 +132,7 @@ export function numbers(field: string): RowRecorder<{ readonly values: readonly 
   let notNumbers = 0;
   return {
     step: (row) => {
-      const raw = row[field];
+      const raw = cellOf(row, field);
       if (!finite(raw)) notNumbers++;
       out.push(Number(raw));
     },
@@ -138,10 +143,11 @@ export function numbers(field: string): RowRecorder<{ readonly values: readonly 
 /** Each named column as an array in walk order — the columnar layout, built in one walk; a name given twice is one column. */
 export function columnar(names: readonly string[]): RowRecorder<Readonly<Record<string, readonly unknown[]>>> {
   const cols = [...new Set(names)];
-  const columns: Record<string, unknown[]> = Object.fromEntries(cols.map((n) => [n, []]));
+  const columns = nameRecord<unknown[]>();
+  for (const n of cols) columns[n] = [];
   return {
     step: (row) => {
-      for (const n of cols) columns[n]!.push(row[n]);
+      for (const n of cols) columns[n]!.push(cellOf(row, n));
     },
     result: () => columns,
   };
@@ -198,12 +204,12 @@ export function columnTypes(names: readonly string[] = []): RowRecorder<Readonly
     step:
       fixed.length > 0
         ? (row) => {
-            for (let j = 0; j < fixed.length; j++) tallies[j]!.see(row[fixed[j]!]);
+            for (let j = 0; j < fixed.length; j++) tallies[j]!.see(cellOf(row, fixed[j]!));
           }
         : (row) => {
             for (const name of Object.keys(row)) slot(name).see(row[name]);
           },
-    result: () => Object.fromEntries([...tally.entries()].map(([name, t]) => [name, t.type()])),
+    result: () => rowFromEntries([...tally.entries()].map(([name, t]) => [name, t.type()])) as Record<string, ColumnType>,
   };
 }
 
@@ -213,7 +219,7 @@ export function keyedIndex(field: string): RowRecorder<{ readonly map: ReadonlyM
   let unkeyed = 0;
   return {
     step: (row) => {
-      const k = row[field];
+      const k = cellOf(row, field);
       if (k === undefined || k === null || map.has(String(k))) unkeyed++;
       else map.set(String(k), row);
     },

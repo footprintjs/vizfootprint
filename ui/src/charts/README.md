@@ -42,3 +42,7 @@ Use `scatterRenderer({ brushAxis: 'y' })` when a drag should select a range on t
 The scatter and the line keep their marks in [three layers](markLayers/README.md): all the marks, the selection and the hover. A hover or a selection change writes only the marks whose look changed, and past 10,000 points the marks are drawn in slices over several frames while the chart says, in its name and in the picture, how many are drawn. Their optional `draw` prop sets the slice rule, the scheduler and the clock.
 
 The scatter, line, bar and histogram take part in the contract's coordinated hover through [one owner](hover/README.md). Give each datum its rows' ids in `rowIds`, one entry per row, and pass `hover={hoverPort(keys, onHover)}`: a mark whose rows the host is hovering wears an outline (dashed unless every one of its rows is hovered), and the pointer or keyboard focus on a mark calls `onHover` with its ids, then `null` when nothing is pointed at or focused.
+
+## A column name is any text
+
+The table reads a row's key and cells by own key (`../contract/rowValues.ts` · `cellOf`).

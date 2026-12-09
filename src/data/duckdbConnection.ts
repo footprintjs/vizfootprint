@@ -63,6 +63,7 @@ import { DuckDBStartupError } from './duckdbStartupError.js';
 import { loadTableSQL, type LoadingConnection, type SqlConnection, type TableData } from './sqlConnection.js';
 import { csvLandingOf, csvReaderSQL, rowsLandingOf, rowsReaderSQL } from './landing.js';
 import { literalToSQL } from './predicate.js';
+import { copyRow, rowFromEntries } from './rowRecord.js';
 
 // ── The data: the sliver of DuckDB-WASM this adapter actually touches. ───
 
@@ -252,17 +253,21 @@ export const NO_DUCKDB_HOST =
 // ── The adapters — every line of them runnable without a WASM bundle. ────
 
 /**
- * One Arrow row as a plain object.
+ * One Arrow row as a row with no prototype (`./rowRecord.ts`).
  *
- * WHY the two arms: `Table.toArray()` hands back `StructRowProxy` objects,
+ * WHY the three arms: `Table.toArray()` hands back `StructRowProxy` objects,
  * whose fields are reachable but whose OWN enumerable properties are not what
- * a spread would copy — `toJSON()` is Arrow's own way of asking for the plain
- * object. A handle that already answers plain objects (a fake, a future
- * non-Arrow driver) is copied as it is.
+ * a spread would copy. Such a row iterates its `[name, value]` pairs, which is
+ * read first: Arrow's own `toJSON()` assigns each field onto a plain `{}`, so a
+ * column named `__proto__` would vanish there, and reading the proxy by name
+ * answers the row class's own `constructor`. A row that only answers `toJSON()`
+ * (a fake, another driver) is asked for it; one that already is a plain object
+ * is copied as it is. Every arm copies only OWN cells.
  */
 export function rowOf(value: unknown): Record<string, unknown> {
-  const row = value as { toJSON?: () => Record<string, unknown> };
-  return typeof row.toJSON === 'function' ? row.toJSON() : { ...(value as Record<string, unknown>) };
+  const row = value as { toJSON?: () => Record<string, unknown>; [Symbol.iterator]?: unknown };
+  if (typeof row[Symbol.iterator] === 'function') return rowFromEntries(value as Iterable<readonly [string, unknown]>);
+  return copyRow(typeof row.toJSON === 'function' ? row.toJSON() : (value as Record<string, unknown>));
 }
 
 /** A whole result as the port's rows. */

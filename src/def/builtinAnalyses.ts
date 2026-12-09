@@ -38,6 +38,7 @@ import {
 } from '../analysis/index.js';
 import { rankAnalysis, normalizeRankAnalysisOptions, type RankAnalysisOptions } from '../analysis/rank.js';
 import { aggregateAnalysis, deriveAnalysis, resultTypeOf, type DerivedColumnDecl, type Expr, type Measure } from '../derive/index.js';
+import { nameRecord } from '../data/rowRecord.js';
 import type { ColumnInfo, ColumnType } from '../data/types.js';
 import { relationsFrom } from './relations.js';
 import type { AbsenceDecl, RelationEdge } from './types.js';
@@ -666,7 +667,8 @@ export function mintedColumnNames(table: MintedTable): readonly string[] {
 
 /** The types a def DECLARES for one table's columns, as a plain map. The only evidence a minted column's type is read from — a column the def does not declare is simply absent here. */
 function declaredTypesOf(def: Record<string, unknown>, table: string): Readonly<Record<string, ColumnType>> {
-  const types: Record<string, ColumnType> = {};
+  // no prototype: a column named `__proto__` or `constructor` is a key like any other (../data/rowRecord.ts)
+  const types = nameRecord<ColumnType>();
   const data = def['data'];
   const src = isObject(data) ? data[table] : undefined;
   const columns = isObject(src) ? src['columns'] : undefined;

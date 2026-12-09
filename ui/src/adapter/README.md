@@ -569,3 +569,7 @@ so it can be declined while the local override remains effective. Incompatible
 views, scale settings, and differing declared units also refuse the group.
 The helper never rereads session data. It checks the aggregate row limit
 before inspecting any cells.
+
+## A column name is any text
+
+A frame's domain cells are read by own key (`frame.ts` · `cellsFor`), so a column named like an inherited member folds its own cells.

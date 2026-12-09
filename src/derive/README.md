@@ -489,3 +489,7 @@ The same bench found `rowsOver` building a reader — and deciding every column'
 - **A published subpath of its own** — the folder RUNS as one act (`../def/builtinAnalyses.ts`), never op by op; what a def author must be able to write down (the declaration types and `OPS_VERSION`) already crosses into `vizfootprint/def`, and that is the whole public surface.
 - **The other eleven column slots** — `label`, `unit`, `format`, `aliases`, `parse`, `order`, … See Law 8: none is a computation, and this folder computes.
 - **A shape-only judge** — a tree is judged against a table, so a record whose tree names an op that does not exist is refused at declaration and nowhere else. A hand-built log that was never judged fails at re-performance instead, and the replay files that as an act it could not perform, naming the throw.
+
+## A column name is any text
+
+A tree reads a cell as the row's own property (`../data/rowRecord.ts` · `cellOf`), in the row door and the columnar walk alike, so a column named `constructor` or `__proto__` is read like any other, and a row without it reads it as absent. A derived column cannot be NAMED `__proto__`, `constructor` or `prototype`: the act's values come back as the run's state under the column's name, and that state refuses those keys. The landing refuses such an act by that name (`../encoding/shape.ts` · `landedColumnProblems`).

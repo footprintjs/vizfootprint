@@ -343,3 +343,7 @@ A row whose endpoint names nothing in the related table gets `null` — and is C
 A silent null is a lie about how many rows the answer really covers. An EMPTY related table is not a refusal but honest emptiness: every row skipped, nothing invented.
 
 **A key that names two rows names neither.** This is the door a derived column reaches a second table through — `../derive/` has no `lookup` op, and law 12 of [`../derive/README.md`](../derive/README.md) says why — so it owes the lookup's honesty. A repeated key is REFUSED at the door, before the commit, quoting the value that repeats: whichever row an engine returned first would be a number that is right by accident. (The pure fold `bringOverColumns` still breaks a tie first-row-wins, so a caller who assembled the work by hand gets a total function; the declared act cannot get there.) A related row whose key is ABSENT is not a repeat and is not refused — it names no identity, so it is honestly unreachable rather than ambiguous.
+
+## A column name is any text
+
+Every built-in reads a cell as the row's own property and builds the rows it lands with no prototype (`../data/rowRecord.ts`), so `formula`, `groupBy`, `bringOver`, `layout` and `rank` read and write a column named `__proto__` or `constructor` like any other.

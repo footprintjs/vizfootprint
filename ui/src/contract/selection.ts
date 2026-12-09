@@ -97,7 +97,7 @@
  * the interpreter was never meant to be asked.
  */
 
-import { cellSideClause, clauseFromWire, isSQLNull, membershipOf, neighbourhoodValueFromWire } from 'vizfootprint/data';
+import { cellOf, cellSideClause, clauseFromWire, isSQLNull, membershipOf, neighbourhoodValueFromWire } from 'vizfootprint/data';
 import type { IntervalBounds, NeighbourhoodValueBody, PredicateClause } from 'vizfootprint/data';
 import type { ClearedSelectionView, LinkGraphView, SelectionView } from '../adapter/types.js';
 import type { RenderRow, RenderSelection, SelectionClauseView, EmissionKind } from './types.js';
@@ -156,7 +156,7 @@ function intervalPredicate(field: string, iv: IntervalValue): (row: RenderRow) =
   const [lo, hi] = iv;
   if (typeof lo === 'string' || typeof hi === 'string') {
     return (row) => {
-      const v = row[field];
+      const v = cellOf(row, field);
       if (typeof v !== 'string') return false; // no cross-type coercion
       if (lo !== null && v < (lo as string)) return false;
       if (hi !== null && v > (hi as string)) return false;
@@ -164,7 +164,7 @@ function intervalPredicate(field: string, iv: IntervalValue): (row: RenderRow) =
     };
   }
   return (row) => {
-    const v = row[field];
+    const v = cellOf(row, field);
     if (typeof v !== 'number' || Number.isNaN(v)) return false;
     if (lo !== null && v < lo) return false;
     if (hi !== null && v > hi) return false;
@@ -192,8 +192,8 @@ function compileClause(clause: PredicateClause | null): (row: RenderRow) => bool
       if (value === undefined) return KEEP_ALL; // cleared
       // IS NULL — the key present, the value null (or undefined); a missing key
       // is the guard's to keep, not this test's, so the two are no longer conflated
-      if (value === null) return judgeable([field], (row) => row[field] == null);
-      return judgeable([field], (row) => row[field] === value);
+      if (value === null) return judgeable([field], (row) => cellOf(row, field) == null);
+      return judgeable([field], (row) => cellOf(row, field) === value);
     }
     case 'interval': {
       const iv = clause.value;
@@ -208,10 +208,10 @@ function compileClause(clause: PredicateClause | null): (row: RenderRow) => bool
       const { set, holdsNull } = membershipOf(values);
       // the guard sits OUTSIDE the polarity: an excluding match no longer keeps a
       // missing column by accident (`!hit`) — it keeps it by the law, like every arm
-      if (clause.exclude !== true) return judgeable([field], (row) => set.has(row[field]));
+      if (clause.exclude !== true) return judgeable([field], (row) => set.has(cellOf(row, field)));
       // NOT IN over a list holding a NULL is never TRUE — decided once, not per row
       if (holdsNull) return judgeable([field], () => false);
-      return judgeable([field], (row) => !isSQLNull(row[field]) && !set.has(row[field]));
+      return judgeable([field], (row) => !isSQLNull(cellOf(row, field)) && !set.has(cellOf(row, field)));
     }
     case 'cell': {
       const pair = clause.value;
@@ -237,7 +237,7 @@ function compileClause(clause: PredicateClause | null): (row: RenderRow) => bool
       // outside the subgraph.
       const [source, target] = clause.fields;
       const { set } = membershipOf(clause.ids);
-      return judgeable([source, target], (row) => set.has(row[source]) && set.has(row[target]));
+      return judgeable([source, target], (row) => set.has(cellOf(row, source)) && set.has(cellOf(row, target)));
     }
   }
 }

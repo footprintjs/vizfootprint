@@ -1,5 +1,6 @@
 import { memoryProvider } from '../memoryProvider.js';
 import { isRejection, type Row } from '../types.js';
+import { cellOf, rowFromEntries } from '../rowRecord.js';
 import { ProfileError } from '../profile/error.js';
 import { profileScan } from '../profile/scan.js';
 import { declaration, invalid, normalizePlan, positiveLimit, record, textId } from '../profile/validate.js';
@@ -79,8 +80,8 @@ export async function rankData(provider: RankProvider, input: RankPlan, options:
               sort: [{ field: plan.metric, dir: plan.direction, absent: 'last' }, ...plan.keys.map(field => ({ field, dir: 'asc' as const }))], limit: plan.limit,
             });
             if (isRejection(sorted)) throw new ProfileError('PROVIDER_FAILURE', sorted.detail ?? 'Rank sort was refused');
-            rows = (sorted.rows ?? []).map((row, index) => ({ position: index + 1, value: row[plan.metric] as number,
-              sourceRef: { source: schema.source, table: schema.table, keys: Object.fromEntries(plan.keys.map(key => [key, row[key]])) as RankRow['sourceRef']['keys'] } }));
+            rows = (sorted.rows ?? []).map((row, index) => ({ position: index + 1, value: cellOf(row, plan.metric) as number,
+              sourceRef: { source: schema.source, table: schema.table, keys: rowFromEntries(plan.keys.map(key => [key, cellOf(row, key)])) as RankRow['sourceRef']['keys'] } }));
           }
           return { rows, known: retained.length, missing };
         },

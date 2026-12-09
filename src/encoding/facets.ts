@@ -90,7 +90,9 @@ export function resolveFacet(col: ResolvedColumn, source: FacetSource = {}): Col
  * unchanged and un-branched.
  */
 function meaningOf(col: ResolvedColumn, source: FacetSource): ColumnDecl | undefined {
-  return col.landed ?? source.columns?.[col.name];
+  // an OWN key: a def that declares no column named `constructor` has not declared `Object` for it
+  const declared = source.columns;
+  return col.landed ?? (declared !== undefined && Object.hasOwn(declared, col.name) ? declared[col.name] : undefined);
 }
 
 /**

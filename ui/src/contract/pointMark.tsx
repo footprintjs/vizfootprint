@@ -4,7 +4,7 @@ import { hoverPort, rowIdOf } from '../charts/hover/index.js';
 import type { WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
 import type { MarkDraw } from './markDraw.js';
 import { perRows } from './rowData.js';
-import { num } from './rowValues.js';
+import { cellOf, num } from './rowValues.js';
 
 export interface ScatterRendererOptions extends Pick<VizScatterProps, 'brushAxis'>, WarningPlacementOption {
   /** Source field containing the optional visible and accessible point name. */
@@ -25,13 +25,13 @@ export function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Ele
   const fields = [idField, x, y, ...(color === undefined ? [] : [color]), ...(options.labelField === undefined ? [] : [options.labelField])];
   const reading = JSON.stringify([idField, x, y, color ?? null, options.labelField ?? null]);
   const data = perRows({ owner: d.callbacks, mark: `point ${d.layerId ?? ''}`, reading, rows: d.rows, fields }, () => d.rows.map((r, i) => ({
-    id: String(r[idField] ?? i),
-    x: num(r[x]),
-    y: num(r[y]),
-    category: color !== undefined ? String(r[color]) : undefined,
+    id: String(cellOf(r, idField) ?? i),
+    x: num(cellOf(r, x)),
+    y: num(cellOf(r, y)),
+    category: color !== undefined ? String(cellOf(r, color)) : undefined,
     row: r,
     // the row's own id, never the index fallback above: an index is no row id a host holds (`../charts/hover`)
-    rowIds: [rowIdOf(r[idField])],
+    rowIds: [rowIdOf(cellOf(r, idField))],
   })));
   // WHAT A SELECTION DIMS IS DECIDED AGAIN ON EVERY HOST UPDATE. A clause is judged against the row itself,
   // under a field the points may not be drawn from, so a cell edited where it stands is not in the reading

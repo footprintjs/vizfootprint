@@ -1033,3 +1033,7 @@ automatic y axis and keeps declared bounds fixed. See the UI contract's “A ref
 The definition and frame renderers use `yTargetOwner` to check a y target and
 choose the layer that paints it. For example, a shared target omits `layerId`;
 on independent y scales a target names the layer whose scale it uses.
+
+## A column name is any text
+
+The def's maps keyed by column names are read by own key: the types an aggregate's group columns keep (`builtinAnalyses.ts`), a landed column's def entry, a growing source's key cell (`growing.ts`). See `../data/README.md`, "A column name is any text".

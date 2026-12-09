@@ -22,7 +22,7 @@
  */
 import { useMemo, type ReactNode } from 'react';
 import { VizBar, VizLine, VizTable, keepPredicate, type BarDatum, type LinePoint } from 'vizfootprint-ui';
-import { parseCSVTyped, type Row } from 'vizfootprint/data';
+import { cellOf, parseCSVTyped, type Row } from 'vizfootprint/data';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { EmissionKind } from 'vizfootprint/def';
 import type { DashboardDef } from 'vizfootprint/def';
@@ -92,7 +92,7 @@ function bucketKey(value: unknown): string {
 function barData(rows: readonly Row[], field: string, keep: (row: Row) => boolean): readonly BarDatum[] {
   const counts = new Map<string, number>();
   for (const row of rows) {
-    const value = row[field];
+    const value = cellOf(row, field);
     if (value === null || value === undefined) continue; // a missing value is a silence, never a category called "null"
     if (!keep(row)) continue;
     const key = bucketKey(value);
@@ -124,8 +124,8 @@ function barData(rows: readonly Row[], field: string, keep: (row: Row) => boolea
 function lineData(rows: readonly Row[], x: string, y: string, keep: (row: Row) => boolean): readonly LinePoint[] {
   const sums = new Map<string, { readonly bucket: unknown; value: number }>();
   for (const row of rows) {
-    const bucket = row[x];
-    const value = row[y];
+    const bucket = cellOf(row, x);
+    const value = cellOf(row, y);
     if (bucket === null || bucket === undefined || typeof value !== 'number' || !Number.isFinite(value)) continue;
     if (!keep(row)) continue;
     const key = bucketKey(bucket);

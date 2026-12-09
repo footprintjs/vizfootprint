@@ -42,6 +42,7 @@
 
 import { flowChart } from 'footprintjs';
 import type { FlowChart } from 'footprintjs';
+import { cellOf } from '../data/rowRecord.js';
 import type { Row } from '../data/types.js';
 import { makeRng, type Rng } from '../fdr/rng.js';
 import { defineAnalysis } from './defineAnalysis.js';
@@ -160,7 +161,7 @@ export function adjacencyOf(nodes: readonly Row[], edges: readonly Row[], cols: 
   const at = new Map<string, number>();
   let i = 0;
   for (const node of nodes) {
-    const key = String(node[cols.key] ?? '');
+    const key = String(cellOf(node, cols.key) ?? '');
     keys[i] = key;
     // WHY first wins: two rows sharing one key are one node BY NAME, and an
     // edge can only ever reach the first of them. Said once, here.
@@ -171,8 +172,8 @@ export function adjacencyOf(nodes: readonly Row[], edges: readonly Row[], cols: 
   let used = 0;
   let dropped = 0;
   for (const edge of edges) {
-    const a = at.get(String(edge[cols.from] ?? ''));
-    const b = at.get(String(edge[cols.to] ?? ''));
+    const a = at.get(String(cellOf(edge, cols.from) ?? ''));
+    const b = at.get(String(cellOf(edge, cols.to) ?? ''));
     // A self-loop joins nothing and an unknown endpoint joins nothing: both are
     // rows this graph could not use, and both are counted as such.
     if (a === undefined || b === undefined || a === b) {
@@ -614,9 +615,9 @@ export function layoutAnalysis(opts: LayoutOptions = {}): AnalysisModule<readonl
     build: () => buildLayoutChart(xColumn, yColumn),
     toRunInput: (rows, related: RelatedRows) => {
       const nodes: ChartNode[] = rows.map((row) => ({
-        key: String(row[cols.key] ?? ''),
-        x: coordinateOf(row[xColumn]),
-        y: coordinateOf(row[yColumn]),
+        key: String(cellOf(row, cols.key) ?? ''),
+        x: coordinateOf(cellOf(row, xColumn)),
+        y: coordinateOf(cellOf(row, yColumn)),
       }));
       // WHY `?? []`: the key is here — `run` refuses an invocation that brought
       // no rows for a table this def declared (that is what `reads` is), and an
@@ -624,8 +625,8 @@ export function layoutAnalysis(opts: LayoutOptions = {}): AnalysisModule<readonl
       // edgeless graph is one case, not two, and the counters are where it shows.
       const ties = related[edgeTable] ?? [];
       const edges: ChartEdge[] = ties.map((tie) => ({
-        from: String(tie[cols.from] ?? ''),
-        to: String(tie[cols.to] ?? ''),
+        from: String(cellOf(tie, cols.from) ?? ''),
+        to: String(cellOf(tie, cols.to) ?? ''),
       }));
       return { [chartKeys(xColumn, yColumn).arg]: { nodes, edges, seed, iterations } satisfies LayoutChartInput };
     },

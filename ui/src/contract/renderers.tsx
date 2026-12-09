@@ -75,7 +75,7 @@ import {
 import { frameDomains, firstScaleTakenRefusal, intervalGestureRefusal, zeroGuideKindRefusal, boundsFitACount, countBoundsRefusal as countBoundsSentence, countOffAxisRefusal as countOffAxisSentence, scaleKindOf, needsANumberRefusal, type ResolvedChannel } from 'vizfootprint/def';
 import { boundField } from '../charts/binding.js';
 import type { MarkDraw } from './markDraw.js';
-import { num, edge } from './rowValues.js';
+import { cellOf, num, edge } from './rowValues.js';
 import { barMark, type BarRendererOptions } from './barMark.js';
 import { pointMark, type ScatterRendererOptions } from './pointMark.js';
 import { lineMark, type LineRendererOptions } from './lineMark.js';
@@ -355,7 +355,7 @@ export function mapRenderer(options: MapRendererOptions): Renderer {
     render(state, handshake) {
       const regionField = boundField(state.encodings, 'region', 'region');
       const valueField = options.valueField ?? 'value';
-      const data = state.rows.map((r) => ({ region: String(r[regionField]), value: num(r[valueField]) }));
+      const data = state.rows.map((r) => ({ region: String(cellOf(r, regionField)), value: num(cellOf(r, valueField)) }));
       return (
         <VizMap
           viewId={handshake.viewId}
@@ -455,14 +455,14 @@ export function heatmapRenderer(options: HeatmapRendererOptions = {}): Renderer 
       const yRowField = options.yRowField ?? 'y';
       const countField = options.countField ?? 'count';
       const data = state.rows.map((r) => ({
-        x0: edge(r[x0Field]),
-        x1: edge(r[x1Field]),
-        y: String(r[yRowField]),
+        x0: edge(cellOf(r, x0Field)),
+        x1: edge(cellOf(r, x1Field)),
+        y: String(cellOf(r, yRowField)),
         // the y side of a cell clause is a BAND, so the row's own cell rides beside the label it is
         // drawn under (`HeatmapCellDatum.yCell` — the `BarDatum.cell` law; the x side never needed one
         // because bucket EDGES already travel as the numbers or ISO strings they are)
-        yCell: rowCell(r[yRowField]),
-        count: num(r[countField]),
+        yCell: rowCell(cellOf(r, yRowField)),
+        count: num(cellOf(r, countField)),
       }));
       return (
         <VizHeatmap
@@ -631,10 +631,10 @@ function nodesOf(rows: readonly RenderRow[], encodings: RenderEncodings, keyFiel
   const yField = boundField(encodings, 'y', 'y');
   const colorField = encodings['color'];
   return rows.map((row) => ({
-    id: String(row[keyField]),
-    x: num(row[xField]),
-    y: num(row[yField]),
-    ...(colorField === undefined ? {} : { category: String(row[colorField]) }),
+    id: String(cellOf(row, keyField)),
+    x: num(cellOf(row, xField)),
+    y: num(cellOf(row, yField)),
+    ...(colorField === undefined ? {} : { category: String(cellOf(row, colorField)) }),
     row,
   }));
 }
@@ -647,7 +647,7 @@ function nodesOf(rows: readonly RenderRow[], encodings: RenderEncodings, keyFiel
  * stays an absence, the way a highlighted count no row carries does (`sentCount`, `../charts/share`).
  */
 function coordinateAt(row: RenderRow, field: string): number | null {
-  const value = row[field];
+  const value = cellOf(row, field);
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
@@ -676,7 +676,7 @@ function edgesOf(layer: RenderLayer, endpoints: EndpointFields): NetworkEdge[] {
     const tx = coordinateAt(row, endpoints.tx);
     const ty = coordinateAt(row, endpoints.ty);
     if (sx === null || sy === null || tx === null || ty === null) continue;
-    edges.push({ source: String(row[sourceField]), target: String(row[targetField]), sx, sy, tx, ty, row });
+    edges.push({ source: String(cellOf(row, sourceField)), target: String(cellOf(row, targetField)), sx, sy, tx, ty, row });
   }
   return edges;
 }
@@ -894,7 +894,7 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
       const first = rows[0];
       // a node id is the value a click emits AND the key the edges point at, so
       // an absent key column is refused rather than minted as "undefined"
-      if (first !== undefined && !rows.some((row) => row[keyField] !== undefined)) return keyRefusal(keyField, first);
+      if (first !== undefined && !rows.some((row) => cellOf(row, keyField) !== undefined)) return keyRefusal(keyField, first);
       // the LAYER speaks whenever it has a bundle: a node click lands under
       // `viewId~<its layer>`. With none — a 1.1 host, or a layerId the bind did
       // not mint — the view speaks and the ADDRESS is lost, not the gesture
@@ -1527,7 +1527,7 @@ function colouredLineRefusal(framed: readonly FramedLayer[]): string | null {
     if (!f.facts.legendInBox) continue;
     const field = f.layer.encodings['color'];
     if (field === undefined) continue;
-    const series = new Set(f.layer.rows.map((row) => String(row[field])));
+    const series = new Set(f.layer.rows.map((row) => String(cellOf(row, field))));
     if (series.size > 1) {
       return `layer "${f.layer.layerId}" is a ${f.kind} split into ${String(series.size)} series: its legend sits inside its own box and moves its plot top off the frame's. Draw one series per layer, or give it a frame of its own.`;
     }
@@ -1631,7 +1631,7 @@ function fullBandOrder(framed: readonly FramedLayer[], frame: Readonly<Record<st
     .filter((f) => bandX(f, frame))
     .reduce<readonly string[]>((union, f) => {
       const field = f.layer.encodings[f.facts.channels.x];
-      return field === undefined ? union : bandOrder(union, f.layer.rows.map((r) => String(r[field]))); // "this layer never declared that axis" — the same silence `layerDomain` keeps
+      return field === undefined ? union : bandOrder(union, f.layer.rows.map((r) => String(cellOf(r, field)))); // "this layer never declared that axis" — the same silence `layerDomain` keeps
     }, given);
 }
 
@@ -1761,7 +1761,7 @@ function groupsAcrossRefusal(framed: readonly FramedLayer[]): string | null {
   const fields = [...new Set(grouped.map((f) => groupFieldOf(f.layer.encodings)!))];
   if (fields.length > 1) return `${layers} group by different columns (${groupWords(fields.map((field) => `"${field}"`))}) — one frame draws one set of groups, one colour each. Bind group to one column on every layer, or give each a frame of its own.`;
   const field = fields[0]!;
-  const alike = alikeRefusal(readGroups(field, grouped.flatMap((f) => f.layer.rows.map((r) => r[field]))), 'frame');
+  const alike = alikeRefusal(readGroups(field, grouped.flatMap((f) => f.layer.rows.map((r) => cellOf(r, field)))), 'frame');
   return alike === undefined ? null : `across ${layers}: ${alike}`;
 }
 
@@ -1778,7 +1778,7 @@ function groupsAcrossRefusal(framed: readonly FramedLayer[]): string | null {
 function groupDomain(framed: readonly FramedLayer[], frame: Readonly<Record<string, ResolvedChannel>> | undefined): readonly string[] {
   const cells = framed.flatMap((f) => {
     const field = groupFieldOf(f.layer.encodings);
-    return field === undefined ? [] : f.layer.rows.map((r) => r[field]);
+    return field === undefined ? [] : f.layer.rows.map((r) => cellOf(r, field));
   });
   return groupOrder(bandsOf(sharedOn(frame, GROUP_CHANNEL)), cells);
 }

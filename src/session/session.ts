@@ -65,7 +65,7 @@ import { judgeAnalysisReads, neighbourhoodEndpoints, relationEdgeId } from '../d
 import { walkNeighbourhood, walkRefusal } from './neighbourhood.js';
 import { isPValue, isTestAnalogCommit, ledgerRowDifferences, ledgerRowToRecord, loggedTests, TEST_ANALOG_FIELD, type FdrStep, type HypothesisRecord, type LoggedTest, type TestAct, type UnreadableTest } from '../fdr/index.js';
 import { gateChartSpec } from '../renderer/index.js';
-import { canNameSlot, cellFieldLabel, clauseFields, derivedColumnName, isPairKind, isRejection, notOnePlainValue, mintDerivedTable, mintFilledTable, neighbourhoodFieldLabel, renameClauseFields, renameRowSlots, resolveDerived, type CellClause, type ColumnInfo, type ResolvedColumn, type DataProvider, type DerivedColumn, type DerivedTable, type EvaluateOptions, type FilledTable, type EvaluateResult, type DataProviderRejection, type MatchClause, type MatchValue, type NeighbourhoodClause, type NeighbourhoodValue, type NeighbourhoodValueBody, type FindOptions, type FindResult, type PredicateClause, type Row, type SortSpec } from '../data/index.js';
+import { canNameSlot, cellFieldLabel, clauseFields, derivedColumnName, isPairKind, isRejection, notOnePlainValue, mintDerivedTable, mintFilledTable, neighbourhoodFieldLabel, renameClauseFields, renameRowSlots, resolveDerived, cellOf, copyRow, type CellClause, type ColumnInfo, type ResolvedColumn, type DataProvider, type DerivedColumn, type DerivedTable, type EvaluateOptions, type FilledTable, type EvaluateResult, type DataProviderRejection, type MatchClause, type MatchValue, type NeighbourhoodClause, type NeighbourhoodValue, type NeighbourhoodValueBody, type FindOptions, type FindResult, type PredicateClause, type Row, type SortSpec } from '../data/index.js';
 import { isClearedSelection } from '../branches/fold.js';
 import { nearColumnsOf, relationEnds, sameRelation } from './projectedRelations.js';
 import { travelPositionKey } from './travelPosition.js';
@@ -2815,12 +2815,12 @@ class InteractionSessionImpl implements InteractionSession {
       /* v8 ignore next -- asked with `indices: true`, every shipped provider answers them (`../data/types.ts` · `EvaluateResult.indices`); without them the fold is the plain one, read whole at every position, never a throw */
       if (grow !== undefined && res.indices !== undefined) {
         const prev = grow.prev?.near.get(near);
-        out.set(near, foldGrown(prev === undefined || 'rejected' in prev ? undefined : prev, { at: res.indices, values: rows.map((r) => r[near]) }, grow.to, grow.marks));
+        out.set(near, foldGrown(prev === undefined || 'rejected' in prev ? undefined : prev, { at: res.indices, values: rows.map((r) => cellOf(r, near)) }, grow.to, grow.marks));
         continue;
       }
       const values = new Set<unknown>();
       for (const row of rows) {
-        const v = row[near];
+        const v = cellOf(row, near);
         if (v !== null && v !== undefined) values.add(v);
       }
       out.set(near, { values: [...values], rows: res.count });
@@ -3549,7 +3549,7 @@ class InteractionSessionImpl implements InteractionSession {
     if ('rejected' in rows) return rows;
     const beside = await this.resolveRelatedRows(reads);
     if ('rejected' in beside) return beside;
-    return { rows: rows.map((row) => ({ ...row })), related: beside.related };
+    return { rows: rows.map(copyRow), related: beside.related };
   }
 
   /**
@@ -3578,7 +3578,7 @@ class InteractionSessionImpl implements InteractionSession {
       // rejection is what tells UNAVAILABLE from a judge's answer, and it is not this
       // door's to drop just because it is quoting the read one table along
       if ('rejected' in rows) return { ...rows, rejected: `related table "${table}": ${rows.rejected}` };
-      related[table] = rows.map((row) => ({ ...row }));
+      related[table] = rows.map(copyRow);
     }
     return { related };
   }
@@ -5129,7 +5129,7 @@ class InteractionSessionImpl implements InteractionSession {
         // whether the def also claims this column. One owner per column and the act owns the one
         // it lands (`../encoding/facets.ts` · `meaningOf`), so two speakers is refused exactly as
         // the collision below is: named, filed, and this column alone does not land.
-        const problems = landedColumnProblems(out.columns[name], `analysis "${analysisId}" lands column "${name}" on table "${out.table}"`, name, defColumns?.[name]);
+        const problems = landedColumnProblems(out.columns[name], `analysis "${analysisId}" lands column "${name}" on table "${out.table}"`, name, defColumns !== undefined && Object.hasOwn(defColumns, name) ? defColumns[name] : undefined);
         if (problems.length > 0) {
           gap = this.gapLedger.file(this.gapCodeFor(analysisId, 'invalid'), op, problems.join(' '), name);
           continue;

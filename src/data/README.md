@@ -691,6 +691,28 @@ readsValueTestOf(own.silenceFor('demand')!)('final');    // true  — present-on
 
 The def door holds the list to **one column, one owner**: an entry must name what it `governs` (two entries each claiming "every other column" are two answers to one question), no two entries may govern the same column, `governs` may not name a column the table does not declare or the entry's own state column, and an empty list is refused. The port's own resolution order — a state column first, then the first entry naming the column, then the entry that names none — exists only so it is TOTAL, and every overlap that would make that order visible is already a sentence ([`../def/README.md`](../def/README.md)).
 
+## A column name is any text
+
+A file may name a column `__proto__`, `constructor` or `toString`. On a plain object those names are not keys: `row['__proto__'] = '5'` sets or ignores the prototype and the cell is gone, and `row['constructor']` on a row without that column reads `Object`. Either way a count over the column is wrong and nothing says so.
+
+So every row and every map keyed by column names that the library builds has no prototype, and every read of a cell is an own-property read. `rowRecord.ts` holds the rule in four functions, all exported from `vizfootprint/data`:
+
+```ts
+const row = rowFromEntries([['id', 'a'], ['__proto__', 5]]); // no prototype; '__proto__' is an own key
+cellOf(row, '__proto__');   // 5
+cellOf(row, 'constructor'); // undefined: a column the row lacks is missing, never an inherited member
+copyRow(hostRow);           // the host row's OWN cells, on a row with no prototype
+nameRecord<ColumnType>();   // an empty map keyed by column names
+```
+
+The CSV parser, both memory layouts, the folds, the derives, the analyses, the session's reads and the UI's marks call them. The wasm engine reads a returned Arrow row from its own `[name, value]` pairs (`duckdbConnection.ts` · `rowOf`), because Arrow's `toJSON()` assigns each field onto a plain `{}`.
+
+Rows the library hands back (`parseCSV`, `parseCSVTyped`, `evaluate`, `find`, the session's `viewQuery` and `selectedRows`) therefore have no prototype: read them with `Object.hasOwn(row, name)`, never `row.hasOwnProperty(name)`.
+
+What it cannot do: give back a cell a host's own plain object already lost. A host that set `row['__proto__'] = 5` on a plain object hands in a table without that column, and a condition on it is refused by name (`no column "__proto__" in table "t"`). JSON text keeps such a key as an own property, so rows parsed from JSON keep the column.
+
+Tests: `columnNames.test.ts` generates tables whose columns are all such names, with random cells, and walks them through every row source, both layouts, the wasm engine, a condition per column, the count and a derive, against an oracle that holds each row as a `Map`; it also asserts that `Object.prototype` is unchanged after hostile input.
+
 ## Where the code lives
 
 | file | one job |
@@ -703,6 +725,7 @@ The def door holds the list to **one column, one owner**: an entry must name wha
 | `absenceContradiction.ts` | the one sentence for a table whose state columns and value columns disagree — judged per governed column, against the port |
 | `describeTable.ts` | what is in a table before there is a dashboard — and, given a vocabulary, whether it keeps its word |
 | `fold.ts` | one pass, many recorders |
+| `rowRecord.ts` | a row is keyed by any text: rows and column maps with no prototype (`nameRecord`, `rowFromEntries`, `copyRow`) and the one own-property cell read (`cellOf`) |
 | `cellText.ts` | the TEXT FORM of a cell (`cellString`) — one owner, below every door that reads it: the export writes it into a field, a copy puts it on a clipboard, a FIND matches against it |
 | `predicate.ts` / `clauseFromWire.ts` | the clause shape this folder evaluates, and the one translation from a commit's wire triple |
 | `sqlWindow.ts` | the window AROUND the `WHERE` — one pure statement builder (projection, `ORDER BY` with its null placement and its `__row` tie-break, the `__row`-only order a paged unsorted window gets, `LIMIT`/`OFFSET`, the `__row` source-order column), the two statements a FIND runs (`findSQL` — the same order, rendered once, plus the ILIKE tests and their escaping), and the ONE way either is refused |

@@ -73,6 +73,7 @@
  */
 
 import { silenceTestOf, type TableSilence } from './silence.js';
+import { cellOf } from './rowRecord.js';
 import type { Row } from './types.js';
 
 /** The first row that says two things at once, and how many more do. */
@@ -125,14 +126,14 @@ function gatesOf(silence: TableSilence, values: readonly string[]): readonly Gat
 /** The first governed column of THIS row that is silent and holds a number anyway. */
 function brokenGateOf(row: Row, gates: readonly Gate[]): { readonly field: string; readonly said: string; readonly column: string; readonly value: number } | undefined {
   for (const gate of gates) {
-    const state = row[gate.field];
+    const state = cellOf(row, gate.field);
     // WHY the walker's own test and not the declared vocabulary: `../derive/walk.ts` reads a row as a
     // silence whenever its state is not `present` — so a word the vocabulary never declared blanks the
     // cell exactly as `unavailable` does. Judged by the declared list, those rows were the ONLY ones
     // whose numbers went quietly unseen, which is the thing this module exists to prevent. The one
     // word the DECLARATION gets is `carries`: a state named there holds a figure, so it is not silent.
     if (!gate.isSilence(state)) continue;
-    const value = row[gate.column];
+    const value = cellOf(row, gate.column);
     if (!holdsNumber(value)) continue;
     return { field: gate.field, said: saidAs(state), column: gate.column, value };
   }
