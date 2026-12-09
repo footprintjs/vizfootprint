@@ -15,14 +15,20 @@
  * the reader happened to open.
  *
  * The desk projects; the host derives — and here the "host" is this file. Every
- * fold below reads the field through `desk.bound(...)` and the rows through the
+ * view reads the field through `desk.bound(...)` and the rows through the
  * selection that reaches the view THROUGH THE LINK GRAPH, so a re-encode moves
  * the marks and the caption together and a link the person switched off does
- * not move anything.
+ * not move anything. The fold itself is the library's: the marks doors of
+ * `vizfootprint-ui` (`barMarks`, `lineMarks`, `tableMarks`), the same doors any
+ * host mounting a declared view calls. A made bar counts the rows per value of
+ * its category; a made line sums its y per bucket of its x, and a NUMERIC
+ * bucket stays a number (10 after 9, never a calendar year); a made table
+ * prints the kept rows. A missing value is a silence in all three, never a
+ * category called "null" and never a point at zero.
  */
 import { useMemo, type ReactNode } from 'react';
-import { VizBar, VizLine, VizTable, keepPredicate, type BarDatum, type LinePoint } from 'vizfootprint-ui';
-import { cellOf, parseCSVTyped, type Row } from 'vizfootprint/data';
+import { VizBar, VizLine, VizTable, barMarks, lineMarks, tableMarks, type BarDatum, type LinePoint } from 'vizfootprint-ui';
+import { parseCSVTyped, type Row } from 'vizfootprint/data';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { EmissionKind } from 'vizfootprint/def';
 import type { DashboardDef } from 'vizfootprint/def';
@@ -81,62 +87,6 @@ export function planFromDef(def: DashboardDef): MadePlan {
     };
   });
   return { def, table, rows, views, columns, idColumn: columns[0] ?? '' };
-}
-
-/** The value a chart keys a bucket by: a date reads as its ISO instant (lexicographic == chronological), everything else as its text. */
-function bucketKey(value: unknown): string {
-  return value instanceof Date ? value.toISOString() : String(value);
-}
-
-/** One bar per value of `field`, counting the rows in view. ONE pass, whatever the number of bars. */
-function barData(rows: readonly Row[], field: string, keep: (row: Row) => boolean): readonly BarDatum[] {
-  const counts = new Map<string, number>();
-  for (const row of rows) {
-    const value = cellOf(row, field);
-    if (value === null || value === undefined) continue; // a missing value is a silence, never a category called "null"
-    if (!keep(row)) continue;
-    const key = bucketKey(value);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  return [...counts.entries()].map(([category, count]) => ({ category, count }));
-}
-
-/** `y` summed per bucket of `x`, over the rows in view. A row whose y is not a number is not a zero — it is not a point. */
-/**
- * One point per bucket of `x`, summing `y` — AND THE BUCKET KEEPS ITS OWN
- * QUANTITY. A number stays a number (`NumericLinePoint`, so the chart draws a
- * run of numbers and its drag emits an interval of NUMBERS); everything else
- * keys by its text, as it always did.
- *
- * WHY: this used to hand `{ date: bucketKey(value) }` for every x, so a made
- * line over a NUMBER column — which this wizard's own door admits — drew its
- * buckets as calendar years through `Date.parse` (residue 13 could not be
- * parsed at all, residue 107 landed in 0107) and its drag landed date-shaped
- * strings a numeric column can never answer. The same defect the library's own
- * line carried (`vizfootprint-ui/README.md`, "A run over numbers emits
- * numbers"), in the one consumer path inside this repo.
- *
- * The ORDER goes with the quantity: numbers ascend numerically (10 after 9, not
- * before it — which is what a lexicographic sort of their text said), and text
- * buckets keep the lexicographic order that reads chronologically for an ISO
- * instant.
- */
-function lineData(rows: readonly Row[], x: string, y: string, keep: (row: Row) => boolean): readonly LinePoint[] {
-  const sums = new Map<string, { readonly bucket: unknown; value: number }>();
-  for (const row of rows) {
-    const bucket = cellOf(row, x);
-    const value = cellOf(row, y);
-    if (bucket === null || bucket === undefined || typeof value !== 'number' || !Number.isFinite(value)) continue;
-    if (!keep(row)) continue;
-    const key = bucketKey(bucket);
-    const held = sums.get(key);
-    if (held === undefined) sums.set(key, { bucket, value });
-    else held.value += value;
-  }
-  const ordered = [...sums.values()].sort((a, b) =>
-    typeof a.bucket === 'number' && typeof b.bucket === 'number' ? a.bucket - b.bucket : bucketKey(a.bucket) < bucketKey(b.bucket) ? -1 : 1,
-  );
-  return ordered.map(({ bucket, value }): LinePoint => (typeof bucket === 'number' ? { at: bucket, value } : { date: bucketKey(bucket), value }));
 }
 
 /** The tallest `cap` bars, and how many there were — a truncation this desk SAYS rather than performs quietly. */
@@ -198,19 +148,19 @@ export function useMadeCells(desk: DeskProjection, plan: MadePlan): readonly Des
   const drawn = useMemo<readonly Drawn[]>(
     () =>
       views.map((view): Drawn => {
-        const keep = keepPredicate(desk.selFor(view.id));
+        const selection = desk.selFor(view.id);
         const bound = (channel: string): string => desk.bound(view.id, channel, view.bindings[channel] ?? '');
         const empty = { bars: { shown: [], of: 0 }, points: [], rows: [], kept: 0, category: '', x: '', y: '' };
         if (view.chartKind === 'bar') {
           const category = bound('category');
-          return { ...empty, view, category, bars: tallest(barData(rows, category, keep), MAKE_BAR_CAP) };
+          return { ...empty, view, category, bars: tallest(barMarks({ rows, encodings: { category }, selection }).marks, MAKE_BAR_CAP) };
         }
         if (view.chartKind === 'line') {
           const x = bound('x');
           const y = bound('y');
-          return { ...empty, view, x, y, points: lineData(rows, x, y, keep) };
+          return { ...empty, view, x, y, points: lineMarks({ rows, encodings: { x, y }, selection, combine: 'sum' }).marks };
         }
-        const kept = rows.filter((r) => keep(r));
+        const kept = tableMarks({ rows, encodings: {}, selection }).marks.map((m) => m.row as Row);
         return { ...empty, view, rows: kept.slice(0, MAKE_TABLE_CAP), kept: kept.length };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `desk` is rebuilt every render; `desk.state` is the fact the folds read

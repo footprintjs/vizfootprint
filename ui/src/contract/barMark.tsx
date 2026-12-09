@@ -8,6 +8,10 @@ import { namedField, sentCount } from '../charts/share/index.js';
 import { hoverPort, rowIdsOf } from '../charts/hover/index.js';
 import { groupFieldOf } from '../charts/groups/groups.js';
 import type { WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
+import { barSlotChannel } from './barSlot.js';
+
+// the slot channel's one owner lives in a file with no React, so the headless marks door reads it too
+export { barSlotChannel } from './barSlot.js';
 
 export interface BarRendererOptions extends WarningPlacementOption {
   /** The row field carrying the HOST-aggregated count. Default `'count'`. */
@@ -36,17 +40,6 @@ export interface BarRendererOptions extends WarningPlacementOption {
    * nor says a hover.
    */
   readonly rowIdsField?: string;
-}
-
-/**
- * THE CHANNEL A BAR'S SLOTS ARE BOUND ON, one owner: `category`, as a bar is
- * declared, or `x` where the definition bound its x instead (a layer declared
- * `channels: ['x', 'y']`). The bar reads its slots from it, and its adapter's
- * facts name it as the bar's x, so the axis the frame draws is the column the
- * bars stand on.
- */
-export function barSlotChannel(encodings: Readonly<Record<string, string>>): 'category' | 'x' {
-  return encodings['category'] === undefined && encodings['x'] !== undefined ? 'x' : 'category';
 }
 
 /** A layer's rows as the bars the chart draws, one owner: the mark reads it, and so do its adapter's words (`./layers/bar.ts`). */

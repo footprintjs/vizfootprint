@@ -7,3 +7,9 @@ The [renderer wiring](../../contract/arrangement/README.md) shows how the host r
 A header uses the memory provider’s cell order. For example, after switching a numeric column to descending, its blank rows still come last. A table showing a saved order it cannot apply describes the reason alongside the rows and associates it with the table for screen readers.
 
 A saved sort may refer to a hidden column. The table still sorts if any supplied row carries that field, even when individual values are blank. An ID-only projection that omits the saved field from every row keeps its supplied order and explains why.
+
+## One tab stop
+
+The table is one stop in the tab order, the WAI-ARIA grid's roving `tabindex` ([`useRovingFocus`](../../primitives/rovingFocus.ts)). The rows are one list and a sortable header is a second: Up and Down, Home and End, and Page Up and Page Down move between rows; Up from the first row reaches the header, where Left, Right, Home and End move and Down returns to the first row. Enter and Space select a row and sort a column, as before. The row or header cell that last held focus keeps the stop, by its key, so a re-sort keeps it on the same row and a row that leaves hands it to the row now at its place. If that row held focus as it left, focus moves to the row that takes the stop (the Authoring Practices' rule); focus outside the table is never taken. Every row is still drawn, and exactly one row is the stop whatever the rows are.
+
+Unique row ids stay the caller's duty, as they are for React's keys, the selection and the hover: rows sharing an id are one stop, held by the first of them, and the arrows move past them as one row.

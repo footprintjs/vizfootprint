@@ -96,6 +96,32 @@ describe('the cells, drawn', () => {
     expect(desk.session.commits('anywhere')[0]?.cause.intent).toBe('pick Sales by region');
   });
 
+  it("a bar over a NUMBER category lands the column's own number, not its text", async () => {
+    // Behaviour change in the marks doors: the bar carries the cell it stands for, so the press
+    // lands 7, the value the rows hold, where the private fold landed the category's text, '7'.
+    const csv = 'region,size,sales\nNorth,7,10\nSouth,8,20\nEast,7,30\n';
+    const def = assembleDef(
+      salesDraft({
+        csv,
+        columns: [
+          { name: 'region', type: 'string', role: 'dimension' },
+          { name: 'size', type: 'number', role: 'dimension' },
+          { name: 'sales', type: 'number', role: 'measure' },
+        ],
+        absence: null,
+        views: [{ id: 'sizes', label: 'Sizes', chartKind: 'bar', bindings: { category: 'size' } }],
+      }),
+    );
+    const desk = mount(def);
+    await desk.view.refresh();
+    fireEvent.click(document.querySelectorAll('rect.vzf-barrect')[0]!);
+    await waitFor(() => {
+      expect(desk.session.commits('anywhere')).toHaveLength(1);
+    });
+    const landed = desk.session.commits('anywhere')[0]!;
+    expect([landed.viewId, landed.value]).toEqual(['sizes', 7]);
+  });
+
   it('a clause on ANOTHER view narrows what a cell counts — through the link graph, like everything else', async () => {
     const desk = mount(assembleDef(salesDraft()));
     await desk.view.refresh();
@@ -265,5 +291,82 @@ describe('the cells, drawn', () => {
     expect(screen.getByText(/v summed per when/)).toBeTruthy();
     // the half-wired chart names an empty y and draws no points — it never invents one
     expect(screen.getByText(/^summed per when/)).toBeTruthy();
+  });
+});
+
+/**
+ * THE SAME PICTURE BEFORE AND AFTER. The made cells used to fold the rows with
+ * a private copy of the bar and line folds; they now call the library's marks
+ * doors. The fold they had is kept below, as it was, as the oracle: over 200
+ * seeded tables (missing cells, text among numbers, numbers and dates on x) the
+ * doors draw the same bars and points, in the same order, with the same values.
+ */
+describe('the made cells draw what their own fold drew', () => {
+  type Row = Readonly<Record<string, unknown>>;
+  const bucketKey = (value: unknown): string => (value instanceof Date ? value.toISOString() : String(value));
+  /**
+   * The old fold's bars, with the cell each one now lands: the value its rows hold. The old
+   * fold landed the category's TEXT ('7' for 7) — the behaviour change this column pins.
+   */
+  function barBefore(rows: readonly Row[], field: string, keep: (row: Row) => boolean): { category: string; cell: unknown; count: number }[] {
+    const counts = new Map<string, { cell: unknown; count: number }>();
+    for (const row of rows) {
+      const value = row[field];
+      if (value === null || value === undefined) continue;
+      if (!keep(row)) continue;
+      const key = bucketKey(value);
+      const held = counts.get(key);
+      if (held === undefined) counts.set(key, { cell: value, count: 1 });
+      else held.count += 1;
+    }
+    return [...counts.entries()].map(([category, { cell, count }]) => ({ category, cell, count }));
+  }
+  function lineBefore(rows: readonly Row[], x: string, y: string, keep: (row: Row) => boolean): ({ at: number; value: number } | { date: string; value: number })[] {
+    const sums = new Map<string, { readonly bucket: unknown; value: number }>();
+    for (const row of rows) {
+      const bucket = row[x];
+      const value = row[y];
+      if (bucket === null || bucket === undefined || typeof value !== 'number' || !Number.isFinite(value)) continue;
+      if (!keep(row)) continue;
+      const key = bucketKey(bucket);
+      const held = sums.get(key);
+      if (held === undefined) sums.set(key, { bucket, value });
+      else held.value += value;
+    }
+    const ordered = [...sums.values()].sort((a, b) => (typeof a.bucket === 'number' && typeof b.bucket === 'number' ? a.bucket - b.bucket : bucketKey(a.bucket) < bucketKey(b.bucket) ? -1 : 1));
+    return ordered.map(({ bucket, value }) => (typeof bucket === 'number' ? { at: bucket, value } : { date: bucketKey(bucket), value }));
+  }
+  /** mulberry32, seeded so a failure names its table. */
+  function seeded(seed: number): () => number {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  it('bars and summed line points, over 200 seeded tables', async () => {
+    const { barMarks, lineMarks, selectionForView } = await import('vizfootprint-ui');
+    for (let seed = 1; seed <= 200; seed++) {
+      const rand = seeded(seed);
+      const dates = rand() < 0.5;
+      const rows: Row[] = Array.from({ length: Math.floor(rand() * 40) }, (_, i) => ({
+        id: `r${String(i)}`,
+        region: rand() < 0.1 ? null : ['North', 'South', 'East', 7][Math.floor(rand() * 4)],
+        // a run of numbers or of ISO days, some missing
+        at: rand() < 0.1 ? undefined : dates ? `2026-01-0${String(1 + Math.floor(rand() * 9))}` : Math.floor(rand() * 12),
+        sales: rand() < 0.1 ? 'n/a' : rand() < 0.1 ? Number.NaN : Math.round(rand() * 100),
+        keep: rand() < 0.7,
+      }));
+      const filtering = rand() < 0.5;
+      const selection = selectionForView(filtering ? [{ viewId: 'other', field: 'keep', kind: 'point', value: true }] : [], 'me');
+      const keep = (row: Row): boolean => !filtering || row['keep'] === true;
+      expect(barMarks({ rows, encodings: { category: 'region' }, selection }).marks.map(({ category, cell, count }) => ({ category, cell, count })), `seed ${String(seed)}`).toEqual(barBefore(rows, 'region', keep));
+      const drawn = lineMarks({ rows, encodings: { x: 'at', y: 'sales' }, selection, combine: 'sum' }).marks.map((p) => ('at' in p ? { at: p.at, value: p.value } : { date: 'date' in p ? p.date : '', value: p.value }));
+      expect(drawn, `seed ${String(seed)}`).toEqual(lineBefore(rows, 'at', 'sales', keep));
+    }
   });
 });

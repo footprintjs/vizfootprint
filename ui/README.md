@@ -697,8 +697,21 @@ Dimming keeps every row addressable (still clickable, still sortable) while
 making "what's currently included" honest.
 
 Numeric cells render right-aligned in the shared monospace/tabular-nums
-style so digits line up in a column. Rows are keyboard-reachable (Tab to a
-row, Enter selects); an empty table says so plainly ("no rows to show")
+style so digits line up in a column. The table is ONE stop in the tab order,
+the WAI-ARIA grid's roving `tabindex` (`useRovingFocus`): Up and Down move
+between rows, Home and End go to the first and the last, Page Up and Page
+Down move ten, and Enter or Space selects, landing the same act as a click.
+A sortable header is a second list beside the rows: Up from the first row
+reaches it, Left and Right move along it, Enter or Space sorts, and Down goes
+back to the first row. The row or header cell that last held focus keeps the
+stop, so Tab passes the table in one press and comes back to the same row,
+even after a re-sort. When the row holding focus leaves the data, focus moves
+to the row that takes the stop; focus outside the table is never taken. Every
+row is still drawn, and exactly one is the stop. Unique row ids stay the
+caller's duty: rows sharing an id are one stop, held by the first of them. The table also takes the
+charts' `hover` port: a row whose id is hovered wears the hover look (wholly
+or in part, by the same rule as a bar) and says so in its name, and pointing
+at or focusing a row says its id. An empty table says so plainly ("no rows to show")
 rather than rendering a blank card. The consumer decides which columns to
 show (`columns`) — the chart never guesses a "sane" count from the data.
 
@@ -753,6 +766,21 @@ onSetPolarity={(id, ex) => view.setPolarity(id, ex)} />` names every live
 clause in the commit log's own words, each removable, each flippable. Put it
 in the cockpit's `top` slot. A `CockpitChart` may also carry `active` +
 `onClear` for a ✕ pill on the chart itself.
+
+**A condition on any column:** `<ColumnFilter columns={state.columns[table]}
+onEmit={(e) => view.emit('conditions', e)} />` lets a person set what an
+agent can: at least, at most, between, equal to, not equal to, or one of, on
+any column of the table, whether or not a chart draws it. The condition is
+the emission a chart would emit, landed through the same door on a declared
+view address that draws no chart (`actors: { conditions: { actor: 'user' } }`
+with no encoding), so the session holds it as that address's selection: the
+chips show it and clear it, the commit log and the history reader say it, and
+it steps back and forward like any act. Each column is offered only what its
+declared type allows, named by its declared label, and a value it cannot hold
+is refused in a sentence before anything lands. A date bound is exactly a
+`YYYY-MM-DD` day that exists, compared as text: on a column holding times,
+"at most 2026-01-05" leaves out `2026-01-05T10:00Z`. "More than" and "less
+than" are not offered; they wait for an exact strict bound.
 
 Chart-side helpers for a consumer-built chart: `selectedSet` (the view's own
 set from the fold), `markClass` (`.vzf-selected` / `.vzf-excluded` / none),
@@ -1071,6 +1099,27 @@ in part is in `src/contract/layers/conformance/README.md`. The library's five
 kinds and the notes layer pass it, and so does the sequence-logo example in
 `examples/figure-adapters`, written only against this package's exports.
 
+## Prepared marks — one door per chart kind
+
+A declared view is mounted without writing a fold. `barMarks`, `histogramMarks`,
+`pointMarks`, `lineMarks` and `tableMarks` take a view's rows, the channels it
+draws with and the selection that reaches it, and give back the marks the
+chart takes as its data. Each mark lists the rows it stands for, so the shared
+hover and the locate port work from it, and every row that draws nothing is
+counted under its reason (`filtered`, `noValue`, `notANumber`, `outside`);
+`undrawnWords` says them, naming in its `notANumber` clause only the kinds
+the axis takes. The bin a value is counted in is the record library's
+(`binLocator`, d3-array's `[x0, x1)` rule with the last bin closed), so a
+bin's listed rows equal its count. A pressed bin does not select by that rule
+yet: it lands `[x0, x1]` with both ends kept, so a value on an inside edge is
+counted in the upper bin and selected by the lower one too (the known limit in
+the marks README). The doors reach no React. See [`src/contract/marks/`](src/contract/marks/README.md).
+
+```tsx
+const { marks, undrawn } = barMarks({ rows, encodings: { category: 'region' }, selection: selectionForView(state.selections, 'regions') });
+<VizBar data={marks} field="region" hover={hoverPort(hovered, setHover)} />
+```
+
 ## The chart-building primitives — build your own chart
 
 The five original charts were never five separate inventions: they share one
@@ -1091,6 +1140,7 @@ What each primitive is, and what contract behavior it guarantees:
 | `useHorizontalBrush` + `<BrushOverlay>` | The drag→interval gesture machinery (pointer capture, scale correction, clamping). | The completion discipline: a sub-4px release clears (or runs your tap); your `snap` returns real data bounds or `null` — an interval is **never fabricated**. |
 | `pointEmission` / `togglePointEmission` | The click→point language. | Click-again-clears emits the engine's real "cleared" state (`rawValue: undefined`), releasing the filter — not a fake empty filter. |
 | `keyActivates` | Enter/Space activation for clickable marks. | Every mouse gesture stays keyboard-reachable. |
+| `useRovingFocus` / `rovingTarget` | A list of items that is one tab stop: arrows, Home, End, Page Up and Page Down move inside it (the WAI-ARIA roving `tabindex`). | Tab passes the list in one press, and the item that last held focus keeps the stop, by key, so a re-sort or a narrowed list never loses the person's place. |
 | `useKeepPredicate` / `dimClass` | Consume the clause-addressable selection as one memoized keep-predicate. | Self-exclusion ("dim under everyone's brush but my own") and dim-not-hide — a filtered-out mark dims, it never disappears. |
 | `selectedValue` | The controlled-prop rule for a chart's own outline. | An explicit `selected` prop wins; otherwise the outline derives from the session fold — never from private chart state. |
 | `<Axis>` + `placeTicks` | One axis: the line a scale stands on, its tick marks and their labels, for the bottom, left or right of a plot. Ticks arrive already placed. | It draws every tick it is given and adds none. Given the drawing's edges (`labelBounds`), a centred bottom label is moved inside and a side label is squeezed, so all of it is drawn. A label the chart placed itself (anchored at its start or end, or slanted) is drawn as asked. |

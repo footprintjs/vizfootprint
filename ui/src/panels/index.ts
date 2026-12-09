@@ -9,6 +9,11 @@ export type { ReadinessPanelProps } from './ReadinessPanel.js';
 export { formatCommitValue } from './format.js';
 export { SelectionChips, chipWords, keptClauses, narrowedWords, travelledWords } from './SelectionChips.js';
 export type { SelectionChipsProps } from './SelectionChips.js';
+// a person's condition on any column, landed as the emission a chart would land for it
+export { ColumnFilter } from './ColumnFilter.js';
+export type { ColumnFilterProps, ColumnFilterOutcome } from './ColumnFilter.js';
+export { CONDITION_WORDS, conditionColumnName, conditionEmission, conditionsFor } from './columnCondition.js';
+export type { AskedCondition, ConditionAnswer, ConditionOperator } from './columnCondition.js';
 export { ProseText, pieces, marks, marksBetween, runs } from './ProseText.js';
 export type { ProseTextProps, Mark, Run } from './ProseText.js';
 export { PhraseLink } from './PhraseLink.js';

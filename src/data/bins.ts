@@ -21,8 +21,19 @@
  *     (`YYYY-MM-DD`) when the edge lands exactly on a UTC midnight (so edges
  *     compare lexicographically with date-only column values), full ISO
  *     otherwise;
- *   - counting is right-open `[x0, x1)` except the LAST bucket, which is
- *     closed `[x0, x1]` so the maximum lands in a bucket;
+ *   - THE EDGE RULE FOR A COUNT, stated once ({@link binLocator}) and asked
+ *     by every count in this module: a bin holds its lower edge
+ *     and not its upper one, `[x0, x1)`, except the LAST bin, which holds
+ *     both, `[x0, x1]`, so the maximum lands in a bin. This is d3-array's
+ *     `bin` convention. The edges are each bin's `x0` and the last bin's `x1`;
+ *     a value below the first or above the last falls in no bin;
+ *   - KNOWN LIMIT — what a pressed or brushed bin SELECTS is not this rule.
+ *     A chart lands a bin as the interval `[x0, x1]`, and the session keeps
+ *     both ends, so a value on a bin's upper inside edge is selected by a
+ *     press on that bin though the next bin counts it (rows `0, 5, 10` in two
+ *     bins: the first counts 1 row and its press selects 2). The heatmap cell
+ *     and the brush snap land the same closed interval. Closing it needs an
+ *     interval with an open end in the session;
  *   - unusable values (NaN, non-finite numbers, unparseable date strings)
  *     are SKIPPED, never guessed; mixing numbers and dates in one call is an
  *     error (bin one column at a time);
@@ -33,6 +44,52 @@
  *
  * Pure functions, no state, no imports.
  */
+
+/**
+ * WHICH BIN A VALUE FALLS IN, decided once for a set of bins and asked per
+ * value: the bin's index, or `null` when it falls in none. It is the edge rule
+ * above, and the one owner of which bin a value is COUNTED in:
+ * {@link equalWidthBins} and {@link recountBins} count through it, and a host
+ * that lists which rows each bin stands for asks the same function, so a
+ * bin's listed rows equal its count. The rows a pressed or brushed bin
+ * selects are not decided here (see the known limit in the header).
+ *
+ * A value falls in none when it is outside the edges, of the other domain's
+ * type (a number in a date domain, a string in a number domain: no
+ * cross-type coercion, the `matchesClause` rule), or unusable (NaN, a
+ * non-finite number, an unparseable date). Any other kind of value (a
+ * boolean, an object, `null`) falls in none too.
+ */
+export function binLocator(bins: Bins): (value: unknown) => number | null {
+  const n = bins.bins.length;
+  if (n === 0) return () => null;
+  const edges = bins.bins.map((b) => posOfEdge(bins.domain, b.x0));
+  const hi = posOfEdge(bins.domain, bins.bins[n - 1]!.x1);
+  return (value) => {
+    const p = typeof value === 'number' || typeof value === 'string' ? posOf(bins.domain, value) : null;
+    if (p === null || p < edges[0]! || p > hi) return null;
+    // the last lower edge at or below p (binary search over ascending edges): [x0, x1), and the last bin also holds hi
+    let lo = 0;
+    let top = n - 1;
+    while (lo < top) {
+      const mid = (lo + top + 1) >> 1;
+      if (edges[mid]! <= p) lo = mid;
+      else top = mid - 1;
+    }
+    return lo;
+  };
+}
+
+/** How many of `values` fall in each bin, by {@link binLocator}. */
+function countInto(bins: Bins, values: Iterable<unknown>): number[] {
+  const at = binLocator(bins);
+  const counts = new Array<number>(bins.bins.length).fill(0);
+  for (const v of values) {
+    const i = at(v);
+    if (i !== null) counts[i]! += 1;
+  }
+  return counts;
+}
 
 /** One equal-width bucket: edges (numeric, or ISO-date strings) + its count. */
 export interface Bin {
@@ -102,6 +159,22 @@ function toEdge(domain: 'number' | 'date', position: number): number | string {
 }
 
 /**
+ * The `i`-th of `n` equal steps from `lo` to `hi`. The ordinary form,
+ * `lo + (hi - lo) * i / n`, is kept wherever it is finite, so ordinary
+ * edges are exactly what they always were. Two finite values can be further
+ * apart than any number (`hi - lo` is Infinity for `-1e308` and `1e308`, and
+ * `(hi - lo) * i` for `0` and `1e308`); there the edge is weighed from both
+ * ends, `lo * (1 - t) + hi * t`, which stays finite for finite `lo` and `hi`.
+ */
+function edgeOf(lo: number, hi: number, n: number): (i: number) => number {
+  const span = hi - lo;
+  return (i) => {
+    const ordinary = lo + (span * i) / n;
+    return Number.isFinite(ordinary) ? ordinary : lo * (1 - i / n) + hi * (i / n);
+  };
+}
+
+/**
  * Equal-width buckets over the values' own [min, max], with counts. Empty
  * usable input → zero buckets; an all-equal input → ONE degenerate bucket
  * `[v, v]` holding everything (width zero, honestly).
@@ -121,19 +194,17 @@ export function equalWidthBins(values: readonly (number | string)[], options: Eq
     return { domain, bins: [{ x0: toEdge(domain, lo), x1: toEdge(domain, hi), count: positions.length }] };
   }
 
-  const span = hi - lo;
-  const counts = new Array<number>(buckets).fill(0);
-  for (const p of positions) {
-    // right-open buckets; the maximum folds into the last (closed) bucket
-    const idx = Math.min(buckets - 1, Math.floor(((p - lo) / span) * buckets));
-    counts[idx]! += 1;
-  }
-  const bins: Bin[] = counts.map((count, i) => ({
-    x0: toEdge(domain, lo + (span * i) / buckets),
+  const edgeAt = edgeOf(lo, hi, buckets);
+  const edges: Bin[] = Array.from({ length: buckets }, (_, i) => ({
+    x0: toEdge(domain, edgeAt(i)),
     // the last upper edge is EXACTLY the maximum (no floating drift)
-    x1: toEdge(domain, i === buckets - 1 ? hi : lo + (span * (i + 1)) / buckets),
-    count,
+    x1: toEdge(domain, i === buckets - 1 ? hi : edgeAt(i + 1)),
+    count: 0,
   }));
+  // counted by the edge rule over the edges as written, so a value printed on an edge is counted in the
+  // bin that edge opens — the same answer `recountBins` and `binLocator` give for it
+  const counts = countInto({ domain, bins: edges }, values);
+  const bins: Bin[] = edges.map((b, i) => ({ ...b, count: counts[i]! }));
   return { domain, bins };
 }
 
@@ -145,32 +216,15 @@ export function equalWidthBins(values: readonly (number | string)[], options: Eq
  * move).
  */
 export function recountBins(bins: Bins, values: readonly (number | string)[]): Bins {
-  if (bins.bins.length === 0) return { domain: bins.domain, bins: [] };
-  const edges = bins.bins.map((b) => posOfEdge(bins.domain, b.x0));
-  const last = bins.bins[bins.bins.length - 1]!;
-  const hi = posOfEdge(bins.domain, last.x1);
-  const counts = new Array<number>(bins.bins.length).fill(0);
-  for (const v of values) {
-    const p = posOf(bins.domain, v);
-    if (p === null) continue; // other-type or unusable — skipped, never coerced
-    if (p < edges[0]! || p > hi) continue; // outside the fixed edges — skipped
-    let idx = bins.bins.length - 1; // p ≥ the last lower edge (incl. p === hi: the closed last bucket)
-    for (let i = 1; i < edges.length; i++) {
-      if (p < edges[i]!) {
-        idx = i - 1;
-        break;
-      }
-    }
-    counts[idx]! += 1;
-  }
+  const counts = countInto(bins, values);
   return { domain: bins.domain, bins: bins.bins.map((b, i) => ({ x0: b.x0, x1: b.x1, count: counts[i]! })) };
 }
 
-/** A stored edge's numeric position. Edges are this module's own output, so they always parse. */
+/** A stored edge's numeric position: an edge that is not one refuses, rather than miscounting. */
 function posOfEdge(domain: 'number' | 'date', edge: number | string): number {
   const p = posOf(domain, edge);
-  /* v8 ignore next 2 -- edges arrive from equalWidthBins' own toEdge, so a numeric-domain edge is always a number and a date-domain edge always parses; the throw guards a hand-built Bins with corrupted edges rather than silently miscounting */
-  if (p === null) throw new TypeError(`recountBins: unusable ${domain} edge ${String(edge)}`);
+  /* v8 ignore next 2 -- equalWidthBins writes only edges that read back: finite numbers (`edgeOf` weighs from both ends when the span overflows) and ISO text of epochs between its own min and max. Only a hand-built Bins with an unusable edge reaches the throw */
+  if (p === null) throw new TypeError(`bins: unusable ${domain} edge ${String(edge)}`);
   return p;
 }
 
