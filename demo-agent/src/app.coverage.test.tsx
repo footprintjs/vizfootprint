@@ -406,6 +406,20 @@ describe('the map selection fold: present WITH a value renders the selected regi
   });
 });
 
+describe('a view’s window reaches its chart, and the reset records the whole range', () => {
+  it('the scatter draws the window the session served and says the note; the reset dispatches navigate with the whole range', async () => {
+    const views = STATE_A.views.map((v) => (v.viewId === 'scatter' ? { ...v, window: { x: [3, 4.5] }, windowNote: 'the y window was set on "rating"; y shows "price" now, so it is not applied' } : v));
+    await boot({ ...STATE_A, views });
+    const svg = document.querySelector('svg.vzf-scatter')!;
+    expect(svg.querySelector('.vzf-window-words')!.textContent).toBe('showing x 3 – 4.5; nothing is filtered; the y window was set on "rating"; y shows "price" now, so it is not applied');
+    // the line has no window: nothing said there
+    expect(document.querySelector('svg.vzf-line .vzf-window-words')).toBeNull();
+    await click(within(svg as HTMLElement).getByRole('button', { name: 'Reset the window: show the whole range' }));
+    const post = api.callsTo('/api/dispatch').at(-1);
+    expect(post?.body).toMatchObject({ verb: 'navigate', viewId: 'scatter', window: { x: null, y: null } });
+  });
+});
+
 describe('dashboard interactions — chart emit + reencode', () => {
   beforeEach(async () => {
     await boot(STATE_A);

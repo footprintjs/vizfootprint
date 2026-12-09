@@ -89,6 +89,7 @@ import { mapCompareResult, type RawCompareResult } from './compareView.js';
 import { mapServedRefs } from './proseRefs.js';
 import { activePath, pathToRoot } from './stepNav.js';
 import { own, reachesOf, releasedOf, rowCountOf } from './linkedView.js';
+import { windowAskOf, windowOf } from './viewWindow.js';
 import { guardReasonOf, notJudgedOf } from './notJudged.js';
 import type { NavigateViewState } from '../contract/types.js';
 // the sheet's arrangement grammar has ONE owner (`../sheet/README.md`); this door
@@ -557,6 +558,7 @@ function mapViews(views: readonly unknown[] | undefined): ViewView[] {
       ...(mapSilence(o.silent) !== undefined ? { silent: mapSilence(o.silent)! } : {}),
       mounted: o.mounted ?? true,
       ...rowCountOf(o), // the rows this chart keeps under the filters that reach it (`./linkedView.ts`)
+      ...windowOf(o), // the range of x / y it is asked to show, kept only as the session serves it (`./viewWindow.ts`)
       encoding: o.encodings ?? {},
       ...(o.fits !== undefined ? { fits: mapFits(o.fits) } : {}),
       ...(o.effective !== undefined ? { effective: mapEffective(o.effective) } : {}),
@@ -1547,9 +1549,12 @@ export interface SessionView {
   declineProposal(viewId: string, slot: ProseStatusView['slot'], proposal: string, reason: string, intent?: string): Promise<DescribeOutcome>;
   /**
    * RP-1: record a pan/zoom view state through the `navigate` dispatch verb.
-   * Deliberately NON-filtering — a viewport is not a data claim; the view
-   * state rides the cause's intent as INERT data. A navigate against an
-   * undeclared view files a typed `needs-view` gap at the session tier.
+   * Deliberately NON-filtering — a viewport is not a data claim. With a view
+   * state it is the whole window the view is asked to show next, landed as the view's
+   * window (`views[].window`; a position channel it does not name shows its
+   * whole range, and the session says in words why it refuses one); without
+   * one it lands nothing. A navigate against an undeclared view files a typed
+   * `needs-view` gap at the session tier.
    */
   navigate(viewId: string, viewState?: NavigateViewState): Promise<DescribeOutcome>;
   /**
@@ -2034,8 +2039,9 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
     },
 
     async navigate(viewId, viewState) {
-      // RP-1: the view state is serialized into the intent — INERT, human-readable,
-      // never parsed back. The verb itself is the record; navigate never filters.
+      // RP-1: the view state is also said in the intent, human-readable and never parsed back. With a
+      // state the record is the view's WINDOW (one layout note, `./viewWindow.ts`); without one nothing
+      // lands. Either way navigate never filters.
       const described = viewState
         ? ' ' +
           Object.entries(viewState)
@@ -2043,7 +2049,10 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
             .join(' ')
         : '';
       const intent = `navigate ${viewId}${described}`;
-      return dispatch({ verb: 'navigate', viewId, cause: cause(intent) }, { verb: 'navigate', viewId, intent });
+      if (viewState === undefined) return dispatch({ verb: 'navigate', viewId, cause: cause(intent) }, { verb: 'navigate', viewId, intent });
+      // a view state is the whole window the view is asked to show next: recorded as the view's window, filtering nothing (`./viewWindow.ts`)
+      const window = windowAskOf(viewState);
+      return dispatch({ verb: 'navigate', viewId, window, cause: cause(intent) }, { verb: 'navigate', viewId, window, intent });
     },
 
     async setLayoutNote(note) {

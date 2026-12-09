@@ -1,6 +1,6 @@
 import type { Actor, Cause } from '../../cause/index.js';
 import { DISPATCH_VERBS } from '../../def/index.js';
-import type { CellValues, DispatchAction, FilterRange, WalkAsk } from '../../session/index.js';
+import type { CellValues, DispatchAction, FilterRange, WalkAsk, WindowAsk } from '../../session/index.js';
 import { cellValuesIssue, filterRangeIssue, isScalarValue, isValidCellFields, walkPayloadError } from './shapes.js';
 
 /** What a `filter.range` is, said to a model whose range was refused: the rule, with one example of each form. */
@@ -121,11 +121,14 @@ export function actionBuilder(source: Actor) {
         // message) — no guard logic is duplicated here, just type narrowing.
         const field = typeof args['field'] === 'string' ? args['field'] : undefined;
         const value = typeof args['value'] === 'string' ? args['value'] : undefined;
+        // a view's window rides as sent: its shape and its bounds are the session's door to judge (`session/windowAsk.ts`)
+        const window = args['window'] as WindowAsk | undefined;
         return {
           verb: 'navigate',
           viewId: args['viewId'],
           ...(field !== undefined ? { field } : {}),
           ...(value !== undefined ? { value } : {}),
+          ...(window !== undefined ? { window } : {}),
           cause,
         };
       }

@@ -56,6 +56,7 @@ import type { ChartEmission } from 'vizfootprint/selection';
 // there is one shape and it cannot drift (the `ChartEmission` precedent above).
 // Through `/def` — the door that re-exports the encoding plane (PACKAGING.md, Law 1).
 import type { NoteDecl, ResolvedChannel, TitledColumn } from 'vizfootprint/def';
+import type { ViewWindow } from 'vizfootprint/session';
 
 /**
  * The protocol version this build of vizfootprint-ui speaks. 1.1 ADDED the
@@ -255,8 +256,14 @@ export interface RendererCapabilities {
   readonly canHighlight: boolean;
   /** Can surface a re-encode affordance (asks the host via `reencodeRequest`). */
   readonly canReencode: boolean;
-  /** Can pan/zoom its viewport (records via `navigate` — never a data claim). */
-  readonly canPanZoom: boolean;
+  /**
+   * Which position channels this renderer can draw a window on (records via `navigate` — never a data
+   * claim; `./panZoom.ts`): `true` for x and y, `{ x?, y? }` for the channels named true, `false` for
+   * none. A host's `navigate` naming a channel the renderer does not declare is refused at `bindRenderer`
+   * with the typed `navigate-unsupported` gap. The session does not read this: a window it accepts is the
+   * range the view was ASKED to show, and a chart that cannot draw it says so on screen.
+   */
+  readonly canPanZoom: boolean | { readonly x?: boolean; readonly y?: boolean };
   /** Can request a recorded layout change for this view through onArrange. */
   readonly canArrange?: boolean;
   /** Which R3 emission kinds this renderer produces. */
@@ -688,6 +695,17 @@ export interface RenderState {
    * byte-identically to a frame before notes existed.
    */
   readonly notes?: readonly NoteDecl[];
+  /**
+   * THE VIEW'S WINDOW: the range of x and / or y it is asked to show (`ViewInfo.window`, served by the session at
+   * the cursor; the adapter's `ViewView.window`). It filters nothing: `rows` stay whole and the marks
+   * outside it are clipped. The scatter draws it on x and y (number columns) and the line on x; each says
+   * on screen what it shows, that nothing is filtered, when no mark falls inside, and what it could not
+   * draw, with a reset control that records through `callbacks.navigate`. No gesture sets one in this
+   * version. Absent = the whole range, and the picture is byte-identical to a host that never sends one.
+   */
+  readonly window?: ViewWindow;
+  /** Why a recorded window is not applied (`ViewInfo.windowNote`, the adapter's `ViewView.windowNote`): the chart says it. Absent otherwise. */
+  readonly windowNote?: string;
   /**
    * Protocol 2.3: WHAT A PERSON DECLARED FOR THE FIELDS THIS VIEW DRAWS — one
    * entry per field its `encodings` name that has a declared label or unit,

@@ -86,3 +86,31 @@ describe('the projection answers at an ADDRESS', () => {
     expect(desk.fitsOf('nobody')).toBeUndefined();
   });
 });
+
+describe('the projection copies a view’s window across, as the session served it', () => {
+  it('`windowOf` answers the window and its note off the view row, and nothing for a view without one', async () => {
+    const view = createSessionView(sessionSource(buildDashboard({
+      meta: { title: 'a window' },
+      data: { data: { source: { format: 'rows', via: 'inline', at: [{ id: 'a', price: 10, rating: 1 }, { id: 'b', price: 30, rating: 2 }] } } },
+      actors: { dots: { actor: 'user', label: 'Dots' } },
+      encodings: [{ viewId: 'dots', chartKind: 'point', channels: ['x', 'y'], initial: { x: 'price', y: 'rating' } }],
+      defaultTable: 'data',
+    }).createSession()), { as: 'user' });
+    await act(async () => {
+      await view.navigate('dots', { x: [12, 28] });
+      await view.reencode('dots', 'y', 'price');
+      await view.navigate('dots', { x: [12, 28], y: [11, 20] });
+      await view.reencode('dots', 'y', 'rating');
+    });
+    let desk: DeskProjection | undefined;
+    function Probe(): null {
+      desk = useDeskProjection({ view, state: view.getState(), readOnly: true, acts: { openAside: () => undefined, editChart: () => undefined }, hover: createDashboardHover() }).desk;
+      return null;
+    }
+    await act(async () => {
+      render(<Probe />);
+    });
+    expect(desk!.windowOf('dots')).toEqual({ window: { x: [12, 28] }, windowNote: 'the y window was set on "price"; y shows "rating" now, so it is not applied' });
+    expect(desk!.windowOf('nobody')).toEqual({});
+  });
+});

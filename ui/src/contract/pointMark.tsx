@@ -6,6 +6,7 @@ import type { MarkDraw } from './markDraw.js';
 import type { EmissionKind } from './types.js';
 import { perRows } from './rowData.js';
 import { cellOf, num } from './rowValues.js';
+import { windowProps } from './windowProps.js';
 import { slotName } from '../primitives/slotValues.js';
 
 export interface ScatterRendererOptions extends Pick<VizScatterProps, 'brushAxis' | 'legend' | 'legendLimit' | 'selectGroups'>, WarningPlacementOption {
@@ -77,6 +78,7 @@ export function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Ele
       {...(d.scaleHue === undefined ? {} : { scaleHue: d.scaleHue })}
       onEmit={d.callbacks.emit}
       onReencodeRequest={d.callbacks.reencodeRequest}
+      {...windowProps(d)}
     />
   );
 }

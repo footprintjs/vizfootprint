@@ -94,6 +94,11 @@ export function useDeskProjection(input: {
   };
   const proseOf = (viewId: string): readonly ProseStatusView[] => state.views.find((v) => v.viewId === viewId)?.prose ?? [];
   const altShort = (viewId: string): string | undefined => proseOf(viewId).find((p) => p.slot === 'altShort')?.text;
+  // the view's window as the session served it, copied across (a projection, never re-derived)
+  const windowOf = (viewId: string): ReturnType<DeskProjection['windowOf']> => {
+    const v = state.views.find((x) => x.viewId === viewId);
+    return { ...(v?.window === undefined ? {} : { window: v.window }), ...(v?.windowNote === undefined ? {} : { windowNote: v.windowNote }) };
+  };
 
   /** The words a commit anchor shows on hover — the same sentence everywhere. */
   const describeCommit = (id: string): string | undefined => {
@@ -155,6 +160,7 @@ export function useDeskProjection(input: {
     words,
     proseOf,
     altShort,
+    windowOf,
     readOnly,
     say: setNotice,
     openAside: acts.openAside,
