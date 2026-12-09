@@ -32,7 +32,9 @@
  * literal (the rule the CSV reader types a column by); a true/false column
  * reads exactly `true` or `false`; a date bound is exactly `YYYY-MM-DD`, a day
  * that exists (`epochDayOf`, the library's calendar rule), with no time and no
- * offset; text stays the text it is. The value is then judged by the library's
+ * offset. Those three are read after trimming the spaces around them. A text
+ * value is exactly what was typed, spaces included, so a cell holding spaces
+ * can be selected; only the items of `one of` are trimmed around each comma. The value is then judged by the library's
  * own door rule for a selection's value (`unaddressableClause`, the session's
  * own step). A sentence that repeats what was typed quotes it through the
  * library's owner for caller text (`quote`: quoted, escaped, cut).
@@ -103,9 +105,14 @@ function numberOf(text: string): number | null {
 /** Exactly an ISO-8601 calendar date, `YYYY-MM-DD`, with no time and no offset: the spelling whose text order is its date order. */
 const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** One typed value as the column's own kind, or the sentence refusing it. */
-function valueOf(text: string, column: ColumnView): { readonly value: unknown } | { readonly sentence: string } {
-  const typed = text.trim();
+/**
+ * One typed value as the column's own kind, or the sentence refusing it. A number, a date and true/false
+ * are read after trimming the spaces around them; a text value is the text exactly as typed, spaces
+ * included, except an item of `one of` (`listItem`), which is trimmed around its commas.
+ */
+function valueOf(text: string, column: ColumnView, listItem = false): { readonly value: unknown } | { readonly sentence: string } {
+  const exact = !listItem && column.type !== 'number' && column.type !== 'date' && column.type !== 'boolean';
+  const typed = exact ? text : text.trim();
   const name = conditionColumnName(column);
   if (typed === '') return { sentence: `type a value for ${name}` };
   switch (column.type) {
@@ -129,7 +136,7 @@ function valueOf(text: string, column: ColumnView): { readonly value: unknown } 
 function valuesOf(text: string, column: ColumnView): { readonly values: readonly unknown[] } | { readonly sentence: string } {
   const values: unknown[] = [];
   for (const piece of text.split(',')) {
-    const one = valueOf(piece, column);
+    const one = valueOf(piece, column, true);
     if ('sentence' in one) return { sentence: `${one.sentence} (one of takes values separated by commas)` };
     values.push(one.value);
   }

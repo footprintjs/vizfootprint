@@ -269,6 +269,18 @@ describe('what is shown is what lands', () => {
     });
   });
 
+  it('a text value lands exactly as the box shows it, spaces included; a number is read trimmed', async () => {
+    const onEmit = vi.fn();
+    render(<ColumnFilter columns={COLUMNS} onEmit={onEmit} />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'value for Price (USD)' }), { target: { value: ' 5 ' } });
+    await press();
+    expect(onEmit).toHaveBeenLastCalledWith({ rawValue: [5, null], encoding: { kind: 'interval', field: 'price' } });
+    pick('column', 'kind');
+    fireEvent.change(screen.getByRole('textbox', { name: 'value for Kind' }), { target: { value: '  North  ' } });
+    await press();
+    expect(onEmit).toHaveBeenLastCalledWith({ rawValue: '  North  ', encoding: { kind: 'point', field: 'kind' } });
+  });
+
   it('a refusal about one column is not left standing beside another', async () => {
     render(<ColumnFilter columns={COLUMNS} onEmit={vi.fn()} />);
     await press();
