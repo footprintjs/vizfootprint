@@ -78,8 +78,8 @@ describe('what an NNDSS-shaped table is offered', () => {
       channels: { x: 'week', y: 'cases' },
       cost: 0,
       reasons: {
-        x: 'the x of a line takes a number, a date, a string or a boolean; "week" is a date and x is an ordered axis — time is the thing an axis reads best',
-        y: 'the y of a line takes a number; "cases" is a declared measure, and y carries a magnitude',
+        x: 'the x of a line takes a number, a date, a string or a boolean; "week" is a date and x is an ordered axis — time is the thing an axis reads best; how many rows have a value was not given, so coverage did not decide its place',
+        y: 'the y of a line takes a number; "cases" is a declared measure, and y carries a magnitude; how many rows have a value was not given, so coverage did not decide its place',
       },
     });
   });
@@ -87,7 +87,7 @@ describe('what an NNDSS-shaped table is offered', () => {
   it('a map of the jurisdiction, because somebody called the column that', () => {
     const map = proposals.find((p) => p.chartKind === 'map')!;
     expect(map.channels).toEqual({ region: 'jurisdiction' });
-    expect(map.reasons['region']).toBe('the region of a map takes a string; "jurisdiction" is named for the region channel — somebody called it that, which is the most specific thing anybody has said about it');
+    expect(map.reasons['region']).toBe('the region of a map takes a string; "jurisdiction" is named for the region channel — somebody called it that, which is the most specific thing anybody has said about it; how many rows have a value was not given, so coverage did not decide its place');
   });
 
   it('binds a line\'s x and y and not its colour — a line draws without one', () => {
@@ -114,11 +114,11 @@ describe('what an NNDSS-shaped table is offered', () => {
     expect(declared.proposals.map((p) => [p.chartKind, p.cost])).toEqual([['histogram', 0], ['bar', 0], ['boxplot', 0], ['map', 0], ['line', 1]]);
     const line = declared.proposals.find((p) => p.chartKind === 'line')!;
     expect(line.channels).toEqual({ x: 'region', y: 'sales' });
-    expect(line.reasons['x']).toBe('the x of a line takes a number, a date, a string or a boolean; no rule in this policy names "region" for x — it is offered among the columns no rule names, in the order the table lists them');
+    expect(line.reasons['x']).toBe('the x of a line takes a number, a date, a string or a boolean; no rule in this policy names "region" for x — it is offered among the columns no rule names, in the order the table lists them; how many rows have a value was not given, so coverage did not decide its place');
     const bare = proposeCharts({ columns: [{ name: 'region', type: 'string' }, { name: 'sales', type: 'number' }] });
     expect(bare.proposals.map((p) => [p.chartKind, p.cost])).toEqual([['histogram', 0], ['bar', 0], ['boxplot', 0], ['map', 0], ['line', 1]]);
     // the bar's x reason is untouched: a preference for the ordered column, never a demotion of the category
-    expect(bare.proposals.find((p) => p.chartKind === 'bar')!.reasons['x']).toBe('the x of a bar takes a discrete column; no rule in this policy names "region" for x — it is offered among the columns no rule names, in the order the table lists them');
+    expect(bare.proposals.find((p) => p.chartKind === 'bar')!.reasons['x']).toBe('the x of a bar takes a discrete column; no rule in this policy names "region" for x — it is offered among the columns no rule names, in the order the table lists them; how many rows have a value was not given, so coverage did not decide its place');
     // and a scatter is still not offered a category: its x stays a number or a date (the frame refuses a point on a band)
     expect(bare.proposals.some((p) => p.chartKind === 'scatter' || p.chartKind === 'point')).toBe(false);
   });
@@ -151,7 +151,7 @@ describe('the kinds, and the caller that can only draw some of them', () => {
       kinds: [{ chartKind: 'bar', channels: ['category'] }],
     });
     expect(proposals[0]!.channels).toEqual({ category: 'disease' });
-    expect(proposals[0]!.reasons['category']).toBe('the category of a bar takes a discrete column; "disease" is a declared dimension, and category carries a category');
+    expect(proposals[0]!.reasons['category']).toBe('the category of a bar takes a discrete column; "disease" is a declared dimension, and category carries a category; how many rows have a value was not given, so coverage did not decide its place');
     expect(proposals.every((p) => p.chartKind === 'bar')).toBe(true);
   });
 
@@ -169,7 +169,7 @@ describe('the kinds, and the caller that can only draw some of them', () => {
         chartKind: 'timeline',
         channels: { at: 'week' },
         cost: 0,
-        reasons: { at: 'the at of a timeline takes a date; no rule in this policy names "week" for at — it is offered among the columns no rule names, in the order the table lists them' },
+        reasons: { at: 'the at of a timeline takes a date; no rule in this policy names "week" for at — it is offered among the columns no rule names, in the order the table lists them; how many rows have a value was not given, so coverage did not decide its place' },
       },
     ]);
   });

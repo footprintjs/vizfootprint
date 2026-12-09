@@ -359,8 +359,8 @@ describe('the offer — step three proposes before it asks', () => {
       ['bar', { category: 'report_state' }],
     ]);
     expect(proposals[1]!.reasons).toEqual({
-      x: 'the x of a line takes a number or a date; "quarter" is a date and x is an ordered axis — time is the thing an axis reads best',
-      y: 'the y of a line takes a number; "sales" is a declared measure, and y carries a magnitude',
+      x: 'the x of a line takes a number or a date; "quarter" is a date and x is an ordered axis — time is the thing an axis reads best; how many rows have a value was not given, so coverage did not decide its place',
+      y: 'the y of a line takes a number; "sales" is a declared measure, and y carries a magnitude; how many rows have a value was not given, so coverage did not decide its place',
     });
     expect(notEnumerated).toEqual([]);
   });

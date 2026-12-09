@@ -19,9 +19,11 @@ export { compareSortValues } from './compareSortValues.js';
 export type {
   CellClause,
   CellSide,
+  ColumnBetter,
   ColumnFacet,
   ColumnInfo,
   ColumnMeaning,
+  ColumnOrigin,
   ColumnRole,
   ResolvedColumn,
   ColumnScale,

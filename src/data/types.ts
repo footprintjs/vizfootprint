@@ -59,6 +59,12 @@ export interface ColumnInfo {
   readonly cardinality?: number;
   /** How many cells hold a value, by the same rule as {@link cardinality}. Absent when nobody counted. */
   readonly nonMissing?: number;
+  /**
+   * How many rows the two counts above were taken over, so `nonMissing` can be
+   * read as a share ("10 of 315 rows have a value"). Absent when nobody said;
+   * a reader never fills it from another column's count.
+   */
+  readonly rows?: number;
 }
 
 // ── Column facets (the encoding plane's input; see src/encoding/README.md) ──
@@ -67,9 +73,17 @@ export interface ColumnInfo {
  * What a column IS to a chart, declared by the def (`DataSourceDef.columns`)
  * or derived: each of the table's declared STATE columns is `absence`; every other
  * role is stated, never guessed — a rule that needs a role simply does not
- * match a column that never declared one.
+ * match a column that never declared one. `note` is free text a person wrote
+ * beside the data (a comment, a description): the chart chooser never offers
+ * one (`../encoding/propose.ts`).
  */
-export type ColumnRole = 'identifier' | 'dimension' | 'measure' | 'absence';
+export type ColumnRole = 'identifier' | 'dimension' | 'measure' | 'absence' | 'note';
+
+/** Which way a column's values are better, when a person said so: a lower error, a higher score. */
+export type ColumnBetter = 'lower' | 'higher';
+
+/** Where a column's values come from, when a person said so: a measurement, a model's prediction, or a computation over other columns. */
+export type ColumnOrigin = 'measured' | 'predicted' | 'derived';
 
 /** Discrete (categories, ids, states) or continuous (magnitudes, time). Derived from the type when not declared. */
 export type ColumnScale = 'discrete' | 'continuous';
@@ -114,6 +128,16 @@ export interface ColumnMeaning {
    * {@link ColumnFacet.unit}).
    */
   readonly unit?: string;
+  /**
+   * Which way the values are better ('lower' for an error, 'higher' for a
+   * score). Declared, never guessed. No built-in rule reads it; it travels to
+   * the facet so a host's own ranking can.
+   */
+  readonly better?: ColumnBetter;
+  /** Where the values come from ('measured', 'predicted', 'derived'). Declared, never guessed; read only by a host's own ranking. */
+  readonly origin?: ColumnOrigin;
+  /** A group the column belongs to (the person's own word, echoed verbatim). Read only by a host's own ranking. */
+  readonly group?: string;
 }
 
 /**
@@ -183,6 +207,14 @@ export interface ColumnFacet {
    * rows or more cannot vary, while one row proves nothing.
    */
   readonly nonMissing?: number;
+  /** How many rows the counts were taken over ({@link ColumnInfo.rows}); absent when nobody said. */
+  readonly rows?: number;
+  /** Which way the values are better, when declared ({@link ColumnMeaning.better}). */
+  readonly better?: ColumnBetter;
+  /** Where the values come from, when declared ({@link ColumnMeaning.origin}). */
+  readonly origin?: ColumnOrigin;
+  /** The column's group, when declared ({@link ColumnMeaning.group}). */
+  readonly group?: string;
 }
 
 // ── The clause kinds this seam evaluates. ──────────────────────────────────

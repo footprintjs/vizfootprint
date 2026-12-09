@@ -32,6 +32,14 @@
  *   - **a chart kind that binds nothing is not proposed.** `table` names no
  *     channel, so there is nothing to bind, nothing to rank and nothing to give
  *     a reason for. It is offered by whoever draws the picker, not here.
+ *   - **a column with no value in any row is never proposed** (`nonMissing:
+ *     0`): every chart of it is empty. And **a column declared a `note`** —
+ *     free text a person wrote beside the data — is never proposed either.
+ *     Both hold under ANY recommender, because they are this file's and not
+ *     the ranking's, and each such column is named in
+ *     {@link ChartProposals.notEnumerated} with the reason. A column whose
+ *     count nobody gave is not assumed empty: it is proposed, and the default
+ *     ranking's reason says the count was not given.
  *
  * ## The caps, and saying when they bit
  *
@@ -75,6 +83,8 @@ export const OFFER_SENTENCES = Object.freeze({
   channelCapped: 'the {channel} of a {chart} had {n} columns that fit, and only the first {cap} were built into a proposal — the recommender’s own order decided which',
   bindingsCapped: 'a {chart} had more than {cap} bindings to try; the {cap} best-ranked were tried and the rest were not',
   limited: '{n} proposals were found and the first {limit} came back — ask for a larger limit to see the rest',
+  empty: '"{column}" has no value in any row, so no chart was proposed with it — every chart of it would be empty',
+  note: '"{column}" is a declared note, so no chart was proposed with it — a note is free text a chart does not read',
 });
 
 /** A chart kind and the channels a proposal of it must bind. */
@@ -105,7 +115,11 @@ export interface ChartProposal {
 /** The proposals, and what was left out of them. */
 export interface ChartProposals {
   readonly proposals: readonly ChartProposal[];
-  /** A sentence per cap that bit. Empty when everything was enumerated. */
+  /**
+   * A sentence per thing left out: each column never proposed (no value in any
+   * row, or a declared note), then each cap that bit. Empty when every column
+   * was offered and everything was enumerated.
+   */
   readonly notEnumerated: readonly string[];
   /**
    * The graph reading in force, when the caller stated a `graph` fact: which of
@@ -117,7 +131,13 @@ export interface ChartProposals {
 }
 
 export interface ProposeChartsInput {
-  /** The described table plus the person's declarations — `whatFits`'s own column shape. */
+  /**
+   * The described table plus the person's declarations — `whatFits`'s own
+   * column shape. Hand on the counts (`cardinality`, `nonMissing`, and the
+   * table's `rows`): a column with no value is never proposed, and the default
+   * ranking offers a sparse one last and says what it read. Without them
+   * nothing is assumed, and the reasons say the count was not given.
+   */
   readonly columns: readonly FitColumn[];
   /** The table's absence declaration, when it declared one — bare or a LIST, since silence belongs to a column (`../data/silence.ts`); handed straight to {@link resolveFacets}. */
   readonly absence?: AbsenceDecl | readonly AbsenceDecl[];
@@ -222,10 +242,17 @@ export function proposeCharts(input: ProposeChartsInput): ChartProposals {
   const ports: EncodingPorts = { ...input.ports, recommender: input.ports?.recommender ?? policyRecommender() };
   const kinds = input.kinds ?? proposableKinds(overrides);
   const notEnumerated: string[] = [];
+  const unoffered = new Set<string>();
+  for (const column of input.columns) {
+    const why = unofferedBecause(column);
+    if (why === undefined) continue;
+    unoffered.add(column.name);
+    notEnumerated.push(fill(why, { column: column.name }));
+  }
   const found: ChartProposal[] = [];
   for (const kind of kinds) {
     // a kind that binds nothing has nothing to propose — `table` is the one built-in
-    if (kind.channels.length > 0) found.push(...proposeKind(input, kind, ports, limit, notEnumerated));
+    if (kind.channels.length > 0) found.push(...proposeKind(input, kind, ports, limit, notEnumerated, unoffered));
   }
   const byCost = found.sort((a, b) => a.cost - b.cost);
   // the ruling is made on the FACTS, before anything is cut: a caller that
@@ -237,8 +264,20 @@ export function proposeCharts(input: ProposeChartsInput): ChartProposals {
   return { proposals: best.slice(0, limit), notEnumerated, ...(reading === undefined ? {} : { reading }) };
 }
 
+/**
+ * Why a column is never proposed, or undefined when it may be: no value in any
+ * row (a COUNT the host gave — an absent count is not zero), or a declared
+ * note. A declared absence column is the absence law's, and the law already
+ * keeps it off a magnitude; this asks only the two questions above.
+ */
+function unofferedBecause(column: FitColumn): string | undefined {
+  if (column.nonMissing === 0) return OFFER_SENTENCES.empty;
+  if (column.role === 'note') return OFFER_SENTENCES.note;
+  return undefined;
+}
+
 /** Every proposal of ONE chart kind, best first, capped — and each of them verified by `whatFits`. */
-function proposeKind(input: ProposeChartsInput, kind: ProposalKind, ports: EncodingPorts, limit: number, notEnumerated: string[]): ChartProposal[] {
+function proposeKind(input: ProposeChartsInput, kind: ProposalKind, ports: EncodingPorts, limit: number, notEnumerated: string[], unoffered: ReadonlySet<string>): ChartProposal[] {
   const { chartKind, channels } = kind;
   const overrides = input.rules?.channels;
   const asked = {
@@ -255,7 +294,7 @@ function proposeKind(input: ProposeChartsInput, kind: ProposalKind, ports: Encod
   const open = whatFits(asked);
   const candidates: Record<string, readonly Fit[]> = {};
   for (const channel of channels) {
-    const fitting = open[channel]!.filter((fit) => fit.ok);
+    const fitting = open[channel]!.filter((fit) => fit.ok && !unoffered.has(fit.field));
     if (fitting.length > PROPOSAL_CANDIDATES) {
       notEnumerated.push(fill(OFFER_SENTENCES.channelCapped, { channel, chart: chartKind, n: String(fitting.length), cap: String(PROPOSAL_CANDIDATES) }));
     }

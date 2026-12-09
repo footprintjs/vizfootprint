@@ -67,7 +67,7 @@ readOutput: () => ({
 });
 ```
 
-`type` stays required and is unchanged — the shape vocabulary (`OutputColumnType`) is not this question, and it is deliberately **not a facet**: the values have landed and the store has read them, so what a chart sees is the store's type. The four words that DO travel are `ColumnMeaning` (`../data/types.ts`), which is the same vocabulary a def states, by construction rather than by agreement — `ColumnDecl` and `OutputColumn` are both that interface plus a `type` field, and `type` is the one place they differ, because a def states a `ColumnType` and may omit it while an act states its own finer one and must.
+`type` stays required and is unchanged — the shape vocabulary (`OutputColumnType`) is not this question, and it is deliberately **not a facet**: the values have landed and the store has read them, so what a chart sees is the store's type. The words that DO travel are `ColumnMeaning` (`../data/types.ts`), which is the same vocabulary a def states, by construction rather than by agreement — `ColumnDecl` and `OutputColumn` are both that interface plus a `type` field, and `type` is the one place they differ, because a def states a `ColumnType` and may omit it while an act states its own finer one and must.
 
 **Everything but `type` is optional and ABSENT rather than defaulted.** An act that says nothing has claimed nothing, and is read exactly as it was before this existed — no registry row changes, no facet changes. A default here would be the library guessing, which is the thing the declaration exists to stop. And nothing new is inferred in either direction: a role is never derived from a type.
 
@@ -75,7 +75,7 @@ readOutput: () => ({
 
 A def can declare a column an act also lands — that is precisely what the three consumers did. One of them must own it, and the answer is a rule rather than a merge:
 
-**The act owns a column it lands.** When an act declares any of the four words, that declaration is the WHOLE declaration for that column: the def's `columns` entry for that name is not read for a role, a scale, a label, a unit or a type. You cannot take the role from the act and the label from the def. When the act says nothing, there is nothing to own and the def's entry applies exactly as it always did.
+**The act owns a column it lands.** When an act declares any of the vocabulary words, that declaration is the WHOLE declaration for that column: the def's `columns` entry for that name is not read for a role, a scale, a label, a unit or a type. You cannot take the role from the act and the label from the def. When the act says nothing, there is nothing to own and the def's entry applies exactly as it always did.
 
 Why the act. A def's `columns` map is what the caller states about the table's OWN columns — the map. A landed column is the TRACE: it exists only because an act made it, at a commit, on a branch ([`../data/README.md`](../data/README.md)). The landing door already rules the mirror half of this — *a computed column may not take a declared column's name*, because the map is not the trace's to edit — and this is the same law facing the other way. It is also the only rule that can be right per landing: two acts on two branches land one logical name with two meanings, and a def has one entry for that name, so a def that won would govern a branch it never saw.
 

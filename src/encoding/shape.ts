@@ -6,7 +6,7 @@
  * list. Meaning (does a rule name a real column, does a binding fit) is the
  * validator's job, not this.
  */
-import { CHANNEL_CLASSES, COLUMN_MEANING_KEYS, COLUMN_ROLES, COLUMN_SCALES, RULE_KINDS, RULE_SCOPES } from './types.js';
+import { CHANNEL_CLASSES, COLUMN_BETTER, COLUMN_MEANING_KEYS, COLUMN_ORIGINS, COLUMN_ROLES, COLUMN_SCALES, RULE_KINDS, RULE_SCOPES } from './types.js';
 
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -16,13 +16,13 @@ const isNameList = (v: unknown): v is readonly string[] => Array.isArray(v) && v
 const COLUMN_TYPES = new Set(['number', 'string', 'boolean', 'date', 'unknown']);
 const REQUIREMENT_KEYS = new Set(['channel', 'accepts', 'scale', 'roles', 'notRoles', 'optional', 'sentence']);
 const RULES_KEYS = new Set(['channels', 'rules', 'onInvalid', 'ruleScope']);
-/** The five keys a DEF's column declaration may carry: the four vocabulary words, plus the type it may override. */
+/** The keys a DEF's column declaration may carry: the vocabulary words, plus the type it may override. */
 const COLUMN_DECL_KEYS = new Set<string>(['type', ...COLUMN_MEANING_KEYS]);
-/** The four words alone — whether an ACT said any of them is what makes it the column's owner. */
+/** The vocabulary words alone — whether an ACT said any of them is what makes it the column's owner. */
 const MEANING_KEYS: readonly string[] = COLUMN_MEANING_KEYS;
 
 /**
- * `DataSourceDef.columns` — field → { type?, role?, scale?, label?, unit? }. A
+ * `DataSourceDef.columns` — field → { type?, role?, scale?, label?, unit?, better?, origin?, group? }. A
  * state column may not claim another role.
  *
  * `absenceFields` is PLURAL because silence belongs to a column: a list
@@ -31,7 +31,7 @@ const MEANING_KEYS: readonly string[] = COLUMN_MEANING_KEYS;
  */
 export function validateColumnDecls(raw: unknown, where: string, problems: string[], absenceFields: readonly string[] = []): void {
   if (!isObject(raw)) {
-    problems.push(`${where} must be an object mapping field -> { type?, role?, scale?, label?, unit? }`);
+    problems.push(`${where} must be an object mapping field -> { type?, role?, scale?, label?, unit?, better?, origin?, group? }`);
     return;
   }
   for (const [field, decl] of Object.entries(raw)) {
@@ -46,6 +46,9 @@ export function validateColumnDecls(raw: unknown, where: string, problems: strin
     if (decl.scale !== undefined && !COLUMN_SCALES.includes(decl.scale as never)) problems.push(`${at}.scale must be one of ${COLUMN_SCALES.join(', ')}`);
     if (decl.label !== undefined && typeof decl.label !== 'string') problems.push(`${at}.label must be a string`);
     if (decl.unit !== undefined && typeof decl.unit !== 'string') problems.push(`${at}.unit must be a string`);
+    if (decl.better !== undefined && !COLUMN_BETTER.includes(decl.better as never)) problems.push(`${at}.better must be one of ${COLUMN_BETTER.join(', ')}`);
+    if (decl.origin !== undefined && !COLUMN_ORIGINS.includes(decl.origin as never)) problems.push(`${at}.origin must be one of ${COLUMN_ORIGINS.join(', ')}`);
+    if (decl.group !== undefined && typeof decl.group !== 'string') problems.push(`${at}.group must be a string`);
     if (absenceFields.includes(field) && decl.role !== undefined && decl.role !== 'absence') {
       problems.push(`${at}.role is "${String(decl.role)}" but "${field}" is the table's declared absence column — its role is absence`);
     }
@@ -61,7 +64,7 @@ const LANDED_COLUMN_KEYS = COLUMN_DECL_KEYS;
  * def silent about that column?
  *
  * ── WHAT IS JUDGED, AND WHAT DELIBERATELY IS NOT ───────────────────────────
- * The four {@link ColumnMeaning} words and the keys. `type` is NOT judged: it
+ * The {@link ColumnMeaning} words and the keys. `type` is NOT judged: it
  * is the act's own shape vocabulary, it was always required, and every act
  * written before an act could speak carries it alone — judging it here would
  * move an output that has never moved. So an act that declares nothing beyond
@@ -88,13 +91,16 @@ const LANDED_COLUMN_KEYS = COLUMN_DECL_KEYS;
  */
 export function landedColumnProblems(raw: unknown, at: string, field: string, decl: unknown): string[] {
   const problems: string[] = [];
-  if (!isObject(raw)) return [`${at} must be an object { type, role?, scale?, label?, unit? }`];
+  if (!isObject(raw)) return [`${at} must be an object { type, role?, scale?, label?, unit?, better?, origin?, group? }`];
   for (const key of Object.keys(raw)) if (!LANDED_COLUMN_KEYS.has(key)) problems.push(`${at} carries "${key}", which is not a landed column key (${[...LANDED_COLUMN_KEYS].join(', ')})`);
   if (raw.role !== undefined && !COLUMN_ROLES.includes(raw.role as never)) problems.push(`${at} declares role "${String(raw.role)}" — a role is one of ${COLUMN_ROLES.join(', ')}`);
   if (raw.scale !== undefined && !COLUMN_SCALES.includes(raw.scale as never)) problems.push(`${at} declares scale "${String(raw.scale)}" — a scale is one of ${COLUMN_SCALES.join(', ')}`);
   if (raw.label !== undefined && typeof raw.label !== 'string') problems.push(`${at} declares a label that is not a string`);
   if (raw.unit !== undefined && typeof raw.unit !== 'string') problems.push(`${at} declares a unit that is not a string`);
-  // The act SPOKE only if it said one of the four words — `type` alone is the world as it was.
+  if (raw.better !== undefined && !COLUMN_BETTER.includes(raw.better as never)) problems.push(`${at} declares better "${String(raw.better)}" — better is one of ${COLUMN_BETTER.join(', ')}`);
+  if (raw.origin !== undefined && !COLUMN_ORIGINS.includes(raw.origin as never)) problems.push(`${at} declares origin "${String(raw.origin)}" — an origin is one of ${COLUMN_ORIGINS.join(', ')}`);
+  if (raw.group !== undefined && typeof raw.group !== 'string') problems.push(`${at} declares a group that is not a string`);
+  // The act SPOKE only if it said one of the vocabulary words — `type` alone is the world as it was.
   const spoke = MEANING_KEYS.some((key) => raw[key] !== undefined);
   if (spoke && isObject(decl)) {
     problems.push(

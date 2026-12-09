@@ -61,7 +61,7 @@ export function resolveFacet(col: ResolvedColumn, source: FacetSource = {}): Col
  * anything; otherwise the def.
  *
  * ── THE RULE, and it is a rule rather than a merge ─────────────────────────
- * When an act declared any of the four words for a column it landed, the act's
+ * When an act declared any of the vocabulary words for a column it landed, the act's
  * declaration is the WHOLE declaration for that column: the def's `columns`
  * entry for that name is not read for a role, a scale, a label or a unit. You
  * cannot take the role from the act and the label from the def. When the act
@@ -94,7 +94,7 @@ function meaningOf(col: ResolvedColumn, source: FacetSource): ColumnDecl | undef
 }
 
 /**
- * THE FOUR WORDS OFF AN ACT'S OUTPUT — {@link meaningOf}'s writing twin, spent
+ * THE VOCABULARY WORDS OFF AN ACT'S OUTPUT — {@link meaningOf}'s writing twin, spent
  * once at the landing door (`../session/session.ts` · `writeColumns`) and
  * stored beside the act (`DerivedColumn.landed`).
  *
@@ -110,6 +110,9 @@ export function landedMeaning(column: ColumnMeaning): ColumnMeaning | undefined 
     ...(column.scale !== undefined ? { scale: column.scale } : {}),
     ...(column.label !== undefined ? { label: column.label } : {}),
     ...(column.unit !== undefined ? { unit: column.unit } : {}),
+    ...(column.better !== undefined ? { better: column.better } : {}),
+    ...(column.origin !== undefined ? { origin: column.origin } : {}),
+    ...(column.group !== undefined ? { group: column.group } : {}),
   };
   return Object.keys(said).length === 0 ? undefined : said;
 }
@@ -133,8 +136,12 @@ function facetOf(col: ResolvedColumn, source: FacetSource, silence: TableSilence
     ...(vocabulary !== undefined ? { absence: vocabulary } : {}),
     ...(decl?.label !== undefined ? { label: decl.label } : {}),
     ...(decl?.unit !== undefined ? { unit: decl.unit } : {}),
+    ...(decl?.better !== undefined ? { better: decl.better } : {}),
+    ...(decl?.origin !== undefined ? { origin: decl.origin } : {}),
+    ...(decl?.group !== undefined ? { group: decl.group } : {}),
     // The counts are the READING's, like the type an act's word leaves alone: no declaration speaks for it.
     ...(col.cardinality !== undefined ? { cardinality: col.cardinality } : {}),
     ...(col.nonMissing !== undefined ? { nonMissing: col.nonMissing } : {}),
+    ...(col.rows !== undefined ? { rows: col.rows } : {}),
   };
 }

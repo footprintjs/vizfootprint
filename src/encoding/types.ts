@@ -13,7 +13,7 @@
  *   - a POLICY — what happens to an act that breaks a rule (refuse, or coerce
  *     through a named adapter) and how wide `never-together` reaches.
  */
-import type { ColumnFacet, ColumnMeaning, ColumnRole, ColumnScale, ColumnType } from '../data/types.js';
+import type { ColumnBetter, ColumnFacet, ColumnMeaning, ColumnOrigin, ColumnRole, ColumnScale, ColumnType } from '../data/types.js';
 
 // ── Channel classes ──────────────────────────────────────────────────────────
 
@@ -250,7 +250,7 @@ export type Bindings = Readonly<Record<string, string>>;
  * a scale, a label, a unit — plus a type it may omit.
  *
  * Its twin is `OutputColumn` (`../analysis/types.ts`), which an ACT says about
- * a column it lands. The two are the same four words by construction rather
+ * a column it lands. The two are the same words by construction rather
  * than by agreement, and they differ only in `type` for the reason
  * {@link ColumnMeaning} gives.
  */
@@ -260,13 +260,17 @@ export interface ColumnDecl extends ColumnMeaning {
 }
 
 /**
- * The four words of the one column vocabulary, as a VALUE — typed
+ * The words of the one column vocabulary, as a VALUE — typed
  * `keyof ColumnMeaning` so a word added to the interface and not to this list
  * does not compile. Read by both shape judges (`./shape.ts`): the def's, which
  * allows these plus `type`, and the ACT's, which allows the same five and asks
  * whether the act said any of these four at all.
  */
-export const COLUMN_MEANING_KEYS: readonly (keyof ColumnMeaning)[] = ['role', 'scale', 'label', 'unit'];
+export const COLUMN_MEANING_KEYS: readonly (keyof ColumnMeaning)[] = ['role', 'scale', 'label', 'unit', 'better', 'origin', 'group'];
 
-export const COLUMN_ROLES: readonly ColumnRole[] = ['identifier', 'dimension', 'measure', 'absence'];
+export const COLUMN_ROLES: readonly ColumnRole[] = ['identifier', 'dimension', 'measure', 'absence', 'note'];
+/** The two directions a column may declare as better ({@link ColumnMeaning.better}). */
+export const COLUMN_BETTER: readonly ColumnBetter[] = ['lower', 'higher'];
+/** Where a column's values may be declared to come from ({@link ColumnMeaning.origin}). */
+export const COLUMN_ORIGINS: readonly ColumnOrigin[] = ['measured', 'predicted', 'derived'];
 export const COLUMN_SCALES: readonly ColumnScale[] = ['discrete', 'continuous'];
