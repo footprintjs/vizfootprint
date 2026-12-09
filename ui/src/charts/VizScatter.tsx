@@ -317,7 +317,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // in force in the axis's own number format, stepping a hundredth of the drawn axis, landed on Enter
   // through the completion a release runs. A bound is said only once `inForceOn` placed it: a finite number.
   const keysOn = (field: string, label: string, scale: typeof x, kind: typeof xKind, format: (value: number) => string, crossStart: number, crossSpan: number) => (onEmit === undefined ? {} : {
-    keys: { label, id: `${viewId}-${field}`, valueAt: valueOnScale(scale, kind, format), say: (b: unknown) => ({ now: b as number, text: format(b as number) }), crossStart, crossSpan },
+    keys: { label, valueAt: valueOnScale(scale, kind, format), say: (b: unknown) => ({ now: b as number, text: format(b as number) }), crossStart, crossSpan },
   });
   const xFormat = axisNumberFormat([xlo, xhi], x, 5, 'width', xKind, [0, width]);
   const yFormat = frameFormat ?? axisNumberFormat([ylo, yhi], y, 5, 'height', yKind);

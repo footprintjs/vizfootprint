@@ -21,10 +21,15 @@
  *   move keeps the bound the record holds, exactly. A preview equal to the range in force lands nothing,
  *   and so does a range of no width (a drag that short is a tap, which clears; a key never clears). Escape,
  *   or leaving the brush, puts the range in force back.
- * - The instructions are hidden text the thumbs point at (`aria-describedby`); their id is the chart's
- *   (`BrushKeyOptions.id`), never a generated one, so a fresh mount and an update draw the same markup.
+ * - The instructions are hidden text the thumbs point at (`aria-describedby`); its id is React's `useId`,
+ *   so two charts over one field, or two layers of one frame, never share it.
+ * - NO POINTER TARGET. Every control here is a keyboard control: the start button covers the whole plot
+ *   and a thumb a column of it, so each carries `pointer-events: none` as an INLINE style (`INERT`). A
+ *   stylesheet rule of any order or specificity cannot give the pointer back (a frame's upper layer gives
+ *   its shapes `pointer-events: auto`), so a mark beneath is always the one pressed. A drag is the chart's
+ *   own brush, on its svg; no thumb is dragged.
  */
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FocusEvent as ReactFocusEvent, KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { BrushAxis } from './brushAxis.js';
 import type { HeldRange } from './rangeInForce.js';
@@ -40,8 +45,6 @@ export interface Said {
 export interface BrushKeyOptions {
   /** The axis's title — the field's declared label when there is one (the axis title's own owner). */
   readonly label: string;
-  /** Unique on the page: the hidden instructions take ids that start with it. A chart passes its view's id. */
-  readonly id: string;
   /** What a thumb at this svg position says, in the axis's own format. */
   valueAt(px: number): Said;
   /**
@@ -165,10 +168,13 @@ function toPlace(value: number, place: number): number {
 
 const MOVE_HELP = 'Tab moves between the ends. Arrow keys move an end one step; Page Up and Page Down, or Shift with an arrow, move it ten; Home and End move it to its limits. Moving an end is a preview: Enter applies it, Escape puts back the range in force.';
 const START_HELP = 'Enter or Space starts a preview at the ends of the axis; nothing is applied until Enter.';
+/** A keyboard control is never a pointer target: inline, so no stylesheet rule can undo it (see the header). */
+const INERT = { pointerEvents: 'none' } as const;
 
 export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: readonly Span[], kept: KeptEnds) => void): BrushKeys {
   // a preview belongs to the axes it was made on and to whether each held a range: when either changes, it is gone
   const [made, setMade] = useState<{ readonly on: string; readonly ends: readonly Ends[] } | null>(null);
+  const id = useId();
   const group = useRef<SVGGElement | null>(null);
   // focus that was inside the brush stays inside it when the control holding it goes (a start becomes thumbs)
   const inside = useRef(false);
@@ -259,7 +265,6 @@ export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: read
   };
 
   const first = axes[0]!;
-  const id = first.id.replace(/\s/g, '_');
   const name = axes.length === 1 ? `range of ${first.label}` : `box of ${axes.map((axis) => axis.label).join(' and ')}`;
   const state = shown === null ? 'none in force' : draft !== null ? 'a preview, not applied until Enter' : 'in force';
   const helpId = `${id}-brush-${shown === null ? 'start' : 'keys'}`;
@@ -283,6 +288,7 @@ export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: read
         tabIndex={0}
         aria-label={`Select a ${name}`}
         aria-describedby={helpId}
+        style={INERT}
         x={lines.find((l) => l.axis.axis === 'x')?.axis.min ?? first.crossStart}
         y={lines.find((l) => l.axis.axis === 'y')?.axis.min ?? first.crossStart}
         width={(() => { const x = lines.find((l) => l.axis.axis === 'x'); return x === undefined ? first.crossSpan : x.length; })()}
@@ -314,6 +320,7 @@ export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: read
             aria-valuetext={said[k]!.text}
             aria-describedby={helpId}
             data-edge={`${line.axis.axis}-${end}`}
+            style={INERT}
             x={vertical ? line.axis.crossStart : px - HANDLE / 2}
             y={vertical ? px - HANDLE / 2 : line.axis.crossStart}
             width={vertical ? line.axis.crossSpan : HANDLE}

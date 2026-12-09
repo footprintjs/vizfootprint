@@ -57,6 +57,11 @@ const begin = (svg: Element, key = 'Enter'): void => {
   fireEvent.keyDown(button, { key });
 };
 const group = (svg: Element): Element => svg.querySelector('.vzf-brush-keys')!;
+/** The group's markup with its generated id (React's `useId`, which differs from mount to mount) written as ID. */
+const markup = (svg: Element): string => {
+  const g = group(svg);
+  return g.outerHTML.replaceAll(g.querySelector('.vzf-brush-help')!.id, 'ID');
+};
 const own = (field: string, value: unknown): RenderSelection => selectionForView([{ viewId: 'v', field, kind: 'interval', value } as never], 'v');
 
 interface Brushing {
@@ -114,7 +119,7 @@ describe('nothing in force: one control starts a range', () => {
     const button = startButton(container)!;
     expect(button.getAttribute('role')).toBe('button');
     expect(button.getAttribute('aria-label')).toBe('Select a range of Mass (kg)');
-    expect(container.querySelector(`#${button.getAttribute('aria-describedby')!}`)!.textContent).toContain('nothing is applied until Enter');
+    expect(document.getElementById(button.getAttribute('aria-describedby')!)!.textContent).toContain('nothing is applied until Enter');
     expect(group(container).getAttribute('aria-label')).toBe('range of Mass (kg): none in force');
     expect(container.querySelectorAll('[aria-description]')).toHaveLength(0);
     // another key is the host's
@@ -478,14 +483,59 @@ describe('the tab order, the roles and who has a path', () => {
   });
 });
 
+describe('no pointer target, and ids of its own', () => {
+  /** Every control of the keyboard brush, and whether a pointer could hit it. */
+  const targets = (root: Element): string[] => [...root.querySelectorAll('.vzf-brush-keys [tabindex]')].map((el) => getComputedStyle(el).pointerEvents);
+  it.each(CHARTS)('$name: the start button and every thumb are no pointer target, inline, so a frame’s rule cannot give it back', ({ draw }) => {
+    // the rule a frame's upper layer carries (styles.css · THE POINTER LAW OF A STACK)
+    const rule = document.createElement('style');
+    rule.textContent = '.vzf-frame-layer.vzf-frame-over rect { pointer-events: auto; }';
+    document.head.append(rule);
+    try {
+      const { container } = render(<div className="vzf-frame-layer vzf-frame-over"><svg><rect data-probe="" /></svg>{draw(vi.fn())}</div>);
+      // the rule is in force here: a plain shape of the layer takes the pointer
+      expect(getComputedStyle(container.querySelector('[data-probe]')!).pointerEvents).toBe('auto');
+      expect(targets(container)).toEqual(['none']);
+      begin(container);
+      const thumbs = targets(container);
+      expect(thumbs.length).toBeGreaterThanOrEqual(2);
+      expect(thumbs.every((value) => value === 'none')).toBe(true);
+    } finally {
+      rule.remove();
+    }
+  });
+  it('a scatter’s box: its four thumbs are no pointer target either', () => {
+    const { container } = render(<VizScatter data={ROWS} width={W} height={H} brushAxis="xy" onEmit={vi.fn()} />);
+    expect(targets(container)).toEqual(['none']);
+    begin(container);
+    expect(targets(container)).toEqual(['none', 'none', 'none', 'none']);
+  });
+  it('two charts over the same field, in one document, share no id, and each points at its own instructions', () => {
+    const { container } = render(<div>
+      <VizScatter viewId="v" data={ROWS} width={W} height={H} onEmit={vi.fn()} />
+      <VizScatter viewId="v" data={ROWS} width={W} height={H} onEmit={vi.fn()} selection={own('x', [20, 30])} />
+      <VizHistogram viewId="v" field="x" data={BINS} width={W} height={H} onEmit={vi.fn()} />
+      <VizHistogram viewId="v" field="x" data={BINS} width={W} height={H} onEmit={vi.fn()} />
+    </div>);
+    const ids = [...container.querySelectorAll('[id]')].map((el) => el.id);
+    expect(ids).toHaveLength(4);
+    expect(new Set(ids).size).toBe(4);
+    for (const keys of container.querySelectorAll('.vzf-brush-keys')) {
+      for (const control of keys.querySelectorAll('[aria-describedby]')) {
+        expect(keys.querySelector('.vzf-brush-help')!.id).toBe(control.getAttribute('aria-describedby'));
+      }
+    }
+  });
+});
+
 describe('the markup of the keyboard brush (the part the chart markup pins leave out)', () => {
   it('nothing in force, a range in force, and a preview', () => {
     const { container, rerender } = render(<VizScatter viewId="v" data={ROWS} width={W} height={H} onEmit={vi.fn()} />);
-    expect(group(container).outerHTML).toMatchInlineSnapshot(`"<g class="vzf-brush-keys" role="group" aria-label="range of x: none in force"><text id="v-x-brush-start" class="vzf-brush-help" display="none">Enter or Space starts a preview at the ends of the axis; nothing is applied until Enter.</text><rect class="vzf-brush-start" role="button" tabindex="0" aria-label="Select a range of x" aria-describedby="v-x-brush-start" x="52" y="18" width="330" height="238"></rect></g>"`);
+    expect(markup(container)).toMatchInlineSnapshot(`"<g class="vzf-brush-keys" role="group" aria-label="range of x: none in force"><text id="ID" class="vzf-brush-help" display="none">Enter or Space starts a preview at the ends of the axis; nothing is applied until Enter.</text><rect class="vzf-brush-start" role="button" tabindex="0" aria-label="Select a range of x" aria-describedby="ID" style="pointer-events: none;" x="52" y="18" width="330" height="238"></rect></g>"`);
     rerender(<VizScatter viewId="v" data={ROWS} width={W} height={H} onEmit={vi.fn()} selection={own('x', [-50, 25])} />);
-    expect(group(container).outerHTML).toMatchInlineSnapshot(`"<g class="vzf-brush-keys" role="group" aria-label="range of x: in force"><text id="v-x-brush-keys" class="vzf-brush-help" display="none">Tab moves between the ends. Arrow keys move an end one step; Page Up and Page Down, or Shift with an arrow, move it ten; Home and End move it to its limits. Moving an end is a preview: Enter applies it, Escape puts back the range in force.</text><rect class="vzf-brush-edge" role="slider" tabindex="0" aria-label="x, from" aria-orientation="horizontal" aria-valuemin="-50" aria-valuemax="25" aria-valuenow="-50" aria-valuetext="-50, beyond the drawn axis" aria-describedby="v-x-brush-keys" data-edge="x-from" x="49" y="18" width="6" height="238"></rect><rect class="vzf-brush-edge" role="slider" tabindex="0" aria-label="x, to" aria-orientation="horizontal" aria-valuemin="-50" aria-valuemax="41.5" aria-valuenow="25" aria-valuetext="25" aria-describedby="v-x-brush-keys" data-edge="x-to" x="214" y="18" width="6" height="238"></rect></g>"`);
+    expect(markup(container)).toMatchInlineSnapshot(`"<g class="vzf-brush-keys" role="group" aria-label="range of x: in force"><text id="ID" class="vzf-brush-help" display="none">Tab moves between the ends. Arrow keys move an end one step; Page Up and Page Down, or Shift with an arrow, move it ten; Home and End move it to its limits. Moving an end is a preview: Enter applies it, Escape puts back the range in force.</text><rect class="vzf-brush-edge" role="slider" tabindex="0" aria-label="x, from" aria-orientation="horizontal" aria-valuemin="-50" aria-valuemax="25" aria-valuenow="-50" aria-valuetext="-50, beyond the drawn axis" aria-describedby="ID" data-edge="x-from" style="pointer-events: none;" x="49" y="18" width="6" height="238"></rect><rect class="vzf-brush-edge" role="slider" tabindex="0" aria-label="x, to" aria-orientation="horizontal" aria-valuemin="-50" aria-valuemax="41.5" aria-valuenow="25" aria-valuetext="25" aria-describedby="ID" data-edge="x-to" style="pointer-events: none;" x="214" y="18" width="6" height="238"></rect></g>"`);
     press(edge(container, 'x-to'), 'ArrowRight');
-    expect(group(container).outerHTML).toMatchInlineSnapshot(`"<g class="vzf-brush-keys" role="group" aria-label="range of x: a preview, not applied until Enter"><text id="v-x-brush-keys" class="vzf-brush-help" display="none">Tab moves between the ends. Arrow keys move an end one step; Page Up and Page Down, or Shift with an arrow, move it ten; Home and End move it to its limits. Moving an end is a preview: Enter applies it, Escape puts back the range in force.</text><rect class="vzf-brush-edge" role="slider" tabindex="0" aria-label="x, from" aria-orientation="horizontal" aria-valuemin="-50" aria-valuemax="25.3" aria-valuenow="-50" aria-valuetext="-50, beyond the drawn axis" aria-describedby="v-x-brush-keys" data-edge="x-from" x="49" y="18" width="6" height="238"></rect><rect class="vzf-brush-edge" role="slider" tabindex="0" aria-label="x, to" aria-orientation="horizontal" aria-valuemin="-50" aria-valuemax="41.5" aria-valuenow="25.3" aria-valuetext="25.3" aria-describedby="v-x-brush-keys" data-edge="x-to" x="217.3" y="18" width="6" height="238"></rect></g>"`);
+    expect(markup(container)).toMatchInlineSnapshot(`"<g class="vzf-brush-keys" role="group" aria-label="range of x: a preview, not applied until Enter"><text id="ID" class="vzf-brush-help" display="none">Tab moves between the ends. Arrow keys move an end one step; Page Up and Page Down, or Shift with an arrow, move it ten; Home and End move it to its limits. Moving an end is a preview: Enter applies it, Escape puts back the range in force.</text><rect class="vzf-brush-edge" role="slider" tabindex="0" aria-label="x, from" aria-orientation="horizontal" aria-valuemin="-50" aria-valuemax="25.3" aria-valuenow="-50" aria-valuetext="-50, beyond the drawn axis" aria-describedby="ID" data-edge="x-from" style="pointer-events: none;" x="49" y="18" width="6" height="238"></rect><rect class="vzf-brush-edge" role="slider" tabindex="0" aria-label="x, to" aria-orientation="horizontal" aria-valuemin="-50" aria-valuemax="41.5" aria-valuenow="25.3" aria-valuetext="25.3" aria-describedby="ID" data-edge="x-to" style="pointer-events: none;" x="217.3" y="18" width="6" height="238"></rect></g>"`);
   });
 });
 
@@ -495,15 +545,14 @@ describe('the public horizontal brush', () => {
       plotLeft: 0, plotRight: 100, width: 100, field: 'price', snap: (lo, hi) => [lo, hi], onEmit,
       ...(nothing ? { select: () => null } : {}),
       ...(held === undefined ? {} : { held }),
-      ...(keyed ? { keys: { label: 'price', id: 'probe price', valueAt: (px: number) => ({ now: px, text: String(px) }), crossStart: 0, crossSpan: 50, ...(say === undefined ? {} : { say }) } } : {}),
+      ...(keyed ? { keys: { label: 'price', valueAt: (px: number) => ({ now: px, text: String(px) }), crossStart: 0, crossSpan: 50, ...(say === undefined ? {} : { say }) } } : {}),
     });
     return <svg ref={svgRef} {...handlers}><BrushOverlay brush={brush} y={0} height={50} />{edges}</svg>;
   }
   it('without `held`, a range landed by keys stays drawn, as a landed drag does, and its thumbs stand on it', () => {
     const onEmit = vi.fn();
     const { container } = render(<Probe onEmit={onEmit} />);
-    // an id with a space is made one token
-    expect(startButton(container)!.getAttribute('aria-describedby')).toBe('probe_price-brush-start');
+    expect(document.getElementById(startButton(container)!.getAttribute('aria-describedby')!)!.textContent).toContain('nothing is applied until Enter');
     begin(container);
     press(edge(container, 'x-from'), 'ArrowRight', 20);
     press(edge(container, 'x-from'), 'Enter');

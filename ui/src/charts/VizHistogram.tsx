@@ -292,7 +292,6 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     // only where a gesture can land an act (`onEmit`)
     ...(onEmit === undefined ? {} : { keys: {
       label,
-      id: `${viewId}-${field}`,
       stops,
       // a thumb rests on a bucket edge and says that edge; between edges (never reached by a key), the value there
       valueAt: (px: number) => {

@@ -16,6 +16,7 @@
  * | Enter on a series                      | one selection is emitted for it                                                        |
  * | focus held while the chart draws       | the focused element is the same node through every slice, and each slice arrives lit   |
  * | reduced motion                         | the draw is the same; nothing animates in either setting                               |
+ * | the line's brush button under the pointer | computed `pointer-events: none`; the point at a dot inside its box is the dot        |
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -220,6 +221,30 @@ describe.skipIf(chrome !== undefined && !existsSync(chrome))('a chart that draws
       });
       // one word said, at the focus: no slice said anything
       expect(end).toEqual({ held: true, lit: 3000, other: 0, dots: 6000, said: 1 });
+    } finally { await page.close(); }
+  });
+
+  it('the line’s brush button is a keyboard control and never a pointer target: the point at a dot under it is the dot', async () => {
+    const page = await open();
+    try {
+      await page.evaluate(() => charts.mount(60));
+      await page.locator(`${LINE}:not([aria-busy])`).waitFor();
+      const seen = await page.evaluate(() => {
+        const start = document.querySelector('svg.vzf-line .vzf-brush-start')!;
+        const box = start.getBoundingClientRect();
+        // a dot of the second series, halfway along: inside the button's box
+        const dot = document.querySelectorAll('svg.vzf-line circle.vzf-line-dot')[90]!;
+        const r = dot.getBoundingClientRect();
+        const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+        const hit = document.elementFromPoint(x, y);
+        return {
+          name: start.getAttribute('aria-label'),
+          pointer: getComputedStyle(start).pointerEvents,
+          under: x > box.left && x < box.right && y > box.top && y < box.bottom,
+          hit: hit === dot,
+        };
+      });
+      expect(seen).toEqual({ name: 'Select a range of at', pointer: 'none', under: true, hit: true });
     } finally { await page.close(); }
   });
 

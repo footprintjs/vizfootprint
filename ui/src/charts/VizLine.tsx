@@ -907,7 +907,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // Only where a gesture can land an act (`onEmit`). A thumb says what the ticks say: a number as written
   // (the run's ticks are its own values), a date by `formatDate`, a slot by its name. A bound is said only once
   // the chart's own reading (`inForceOn` above) placed it, so it is a finite number or a date string here.
-  const across = { label: xLabel, id: `${viewId}-${dateField}`, crossStart: top, crossSpan: height - top - pad.b };
+  const across = { label: xLabel, crossStart: top, crossSpan: height - top - pad.b };
   const keyAxis: BrushKeyOptions = band !== undefined
     ? { ...across, stops: Array.from({ length: band.length + 1 }, (_, at) => pad.l + at * slot), valueAt: (px) => { const at = Math.max(0, slotAt(pad.l, width - pad.r, band.length, px)); return { now: at, text: band[at] ?? '' }; } }
     : kind === 'numbers'

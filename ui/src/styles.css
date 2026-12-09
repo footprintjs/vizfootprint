@@ -1096,11 +1096,12 @@
   stroke-width: 2;
   stroke-dasharray: 3 3;
 }
-/* the keyboard edges of a brush: unseen and out of the pointer's way until focused */
+/* the keyboard controls of a brush: unseen until focused. They are never a pointer target, and that is
+   not a rule here: each carries `pointer-events: none` inline (`brushKeys.tsx` · INERT), which no rule
+   for a frame's upper layer can undo */
 :where(.vzf) .vzf-brush-edge,
 :where(.vzf) .vzf-brush-start {
   fill: transparent;
-  pointer-events: none;
   outline: none;
 }
 :where(.vzf) .vzf-brush-start:focus-visible {
