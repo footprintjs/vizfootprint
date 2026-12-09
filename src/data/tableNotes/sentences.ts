@@ -7,6 +7,19 @@
  * A sentence says what was counted, never what to do about it.
  */
 import { quote } from '../../name/quote.js';
+
+/**
+ * Two spellings whose quotes print the same (same first characters, same
+ * length — a quote is cut) must still be told apart: the sentence says how far
+ * they agree and quotes each from the first character where they differ. Empty
+ * when the quotes already differ.
+ */
+function whereTheyDiffer([a, b]: readonly [string, string]): string {
+  if (quote(a) !== quote(b)) return '';
+  let at = 0;
+  while (a[at] === b[at]) at += 1;
+  return `, which agree in their first ${String(at)} characters and differ from there: ${quote(a.slice(at))} against ${quote(b.slice(at))}`;
+}
 import type { ColumnFamily } from './families.js';
 import { NOTES_DISTINCT_CAP, type TableNoteKind } from './types.js';
 
@@ -40,7 +53,7 @@ export const NOTE_SENTENCES = {
   joinedCells: (column: string, count: number, nonMissing: number, separator: string): string =>
     `${String(count)} of the ${String(nonMissing)} cells of ${quote(column)} that hold a value hold several values joined by ${quote(separator)}`,
   twoSpellings: (column: string, count: number, spellings: readonly [string, string]): string =>
-    `${String(count)} cells of ${quote(column)} write a number differently from an earlier cell of it, such as ${quote(spellings[0])} and then ${quote(spellings[1])}`,
+    `${String(count)} cells of ${quote(column)} write a number differently from an earlier cell of it, such as ${quote(spellings[0])} and then ${quote(spellings[1])}${whereTheyDiffer(spellings)}`,
   columnFamily: (family: ColumnFamily): string =>
     `${String(family.columns.length)} columns are named ${quote(family.family)}, differing only by ${family.by === 'number' ? 'a number' : 'a short last part'}: ${names(family.columns)}`,
   omitted: (kind: TableNoteKind, count: number, cap: number): string =>

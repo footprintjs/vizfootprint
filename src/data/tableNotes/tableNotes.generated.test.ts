@@ -168,9 +168,11 @@ function oracle({ rows, names, families }: Generated): string[] {
     const nested = held.filter(isJsonContainer).length;
     if (nested > 0) add('nested-cells', [name], nested, held.length);
     for (const separator of [';', '|']) {
-      const lists = texts.filter((t) => t.split(separator).length > 1 && t.split(separator).every((part) => part.trim() !== '')).map((t) => [...new Set(t.split(separator).map((part) => part.trim()))]);
-      const cellsHolding = (piece: string): number => lists.filter((pieces) => pieces.includes(piece)).length;
-      const recurring = lists.some((pieces) => pieces.some((piece) => cellsHolding(piece) >= 2));
+      const joined = texts.filter((t) => t.split(separator).length > 1 && t.split(separator).every((part) => part.trim() !== '')).map((t) => t.split(separator).map((part) => part.trim()));
+      const lists = joined.map((parts) => [...new Set(parts)]);
+      // a piece recurs when cells that differ AS WHOLES hold it: the same cell twice is one value repeated
+      const wholesHolding = (piece: string): number => new Set(joined.filter((parts) => parts.includes(piece)).map((parts) => parts.join(separator))).size;
+      const recurring = lists.some((pieces) => pieces.some((piece) => wholesHolding(piece) >= 2));
       const tokens = lists.every((pieces) => pieces.every((piece) => !/\s/.test(piece)));
       if (lists.length >= 2 && (recurring || tokens)) add('joined-cells', [name], lists.length, held.length, separator);
     }

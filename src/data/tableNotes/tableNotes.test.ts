@@ -128,6 +128,9 @@ describe('each kind, on a table made by hand', () => {
     ['an empty piece is not a list', ['red;', ';green', 'a;;b'], false],
     ['a comma is not a separator', ['one, two', 'three, four'], false],
     ['a pipe between tokens', ['a|b', 'c|d|e'], true],
+    ['the same prose cell twice is one value repeated', ['yes; I agree', 'yes; I agree', 'plain'], false],
+    ['the same prose cell twice, spaced differently', ['yes; I agree', ' yes ;I agree ', 'plain'], false],
+    ['a piece shared by two different prose cells', ['yes; I agree', 'yes; I do not', 'yes; I agree'], true],
   ] as const)('%s', (_case, cells, noted) => {
     expect(sentences(cells.map((t) => ({ t })), 'joined-cells').length > 0).toBe(noted);
   });
@@ -165,6 +168,16 @@ describe('each kind, on a table made by hand', () => {
         sentence: '2 cells of "s" write a number differently from an earlier cell of it, such as "0" and then "0.0"',
       },
     ]);
+  });
+
+  it('two spellings whose quotes would print the same say where they differ', () => {
+    // same value, same length, the same first 40 characters: a cut quote cannot tell them apart
+    const a = `1.${'0'.repeat(48)}`;
+    const b = `1.${'0'.repeat(46)}e0`;
+    const [sentence] = sentences([a, b].map((s) => ({ s })), 'two-spellings');
+    expect(sentence).toBe(
+      '1 cells of "s" write a number differently from an earlier cell of it, such as "1.00000000000000000000000000000000000000"… (50 characters) and then "1.00000000000000000000000000000000000000"… (50 characters), which agree in their first 48 characters and differ from there: "00" against "e0"',
+    );
   });
 
   it('a CSV number column keeps no text, so it has no two spellings', () => {

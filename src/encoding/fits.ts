@@ -5,6 +5,7 @@
  * it asks. A recommender port, when passed at build, ranks the columns that
  * fit; it never sees the refused ones.
  */
+import { nameRecord } from '../data/rowRecord.js';
 import type { ColumnFacet } from '../data/types.js';
 import { requirementFor } from './requirements.js';
 import { refuses, validateBindings } from './validate.js';
@@ -22,7 +23,7 @@ export interface FitsInput {
 
 /** channel → the fit of every column, fitting ones first (ranked when a recommender is present), refused ones after with their sentence. */
 export function fitsFor(input: FitsInput): Readonly<Record<string, readonly Fit[]>> {
-  const out: Record<string, readonly Fit[]> = {};
+  const out = nameRecord<readonly Fit[]>();
   for (const channel of input.view.channels) {
     const judged: Fit[] = input.facets.map((facet) => {
       const problems = validateBindings({
@@ -48,7 +49,7 @@ export function fitsFor(input: FitsInput): Readonly<Record<string, readonly Fit[
 
 /** The names that fit, per channel — the token-lean projection `whats_here` serves. */
 export function acceptsOf(fits: Readonly<Record<string, readonly Fit[]>>): Readonly<Record<string, readonly string[]>> {
-  const out: Record<string, readonly string[]> = {};
+  const out = nameRecord<readonly string[]>();
   for (const [channel, list] of Object.entries(fits)) out[channel] = list.filter((f) => f.ok).map((f) => f.field);
   return out;
 }
