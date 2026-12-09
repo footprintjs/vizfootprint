@@ -41,7 +41,7 @@
  * (`defaultCompat`), y to category/numeric columns (its own compat — a
  * boolean/unknown column has no honest row vocabulary).
  */
-import { binRange, sameRange, type CellSide } from 'vizfootprint/data';
+import type { CellSide } from 'vizfootprint/data';
 import type { TitledColumn } from 'vizfootprint/def';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
@@ -59,6 +59,7 @@ import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { defaultCompat, type Compatibility } from '../primitives/compat.js';
 import { EncodingPicker } from './EncodingPicker.js';
+import { isRangeInForce, pressedRange } from './histogramBins.js';
 import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
@@ -288,20 +289,19 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   const ySlotRows = data.map((c) => ({ name: c.y, cell: c.yCell }));
   const pressedY = new Map(rows.map((y) => [y, slotPress(y, ySlotRows)] as const));
   // WHAT A PRESS ON EACH COLUMN SELECTS on the x side: the bucket as the bins count it, through the
-  // library's one owner (`binRange`) over the columns this chart draws, in edge order — every column
-  // leaves out its top edge, the last keeps it (the histogram's press, one dimension up)
+  // histogram's own press (`pressedRange` → the library's one owner, `binRange`) over the columns this
+  // chart draws, in edge order — every column leaves out its top edge, the last keeps it
   const bucketEdges = cols.map(edgesOf);
-  // `edgesOf` keeps both edges of a column of one kind, so the range is a side the cell rail holds
-  const xSide = (c: ColumnGeom): CellSide => binRange(bucketEdges, cols.indexOf(c)) as CellSide;
+  const xSide = (c: ColumnGeom): readonly [unknown, unknown] => pressedRange(bucketEdges, cols.indexOf(c));
   // the view's OWN live cell, from the addressable fold — outline + toggle
   const own = selection ? selfSelectedCell(selection) : null;
   // every row label in `rows` came from `data`, so the fold above has an answer for each one. The x
-  // side is a RANGE, compared end by end (`sameRange`: a carried copy of the pair is not the recorded
+  // side is a RANGE, compared end by end (`isRangeInForce` → `sameRange`: a carried copy of the pair is not the recorded
   // object, and a left-out end must match a left-out end); the y side is one value.
   const isSelected = (c: ColumnGeom, y: string): boolean => {
     const press = pressedY.get(y)!;
     if (own === null || 'note' in press) return false;
-    return sameRange(own.values[0], xSide(c)) && JSON.stringify(own.values[1]) === JSON.stringify(press.value);
+    return isRangeInForce(own.values[0], xSide(c)) && JSON.stringify(own.values[1]) === JSON.stringify(press.value);
   };
 
   const emitCell = (c: ColumnGeom, y: string): void => {
@@ -315,7 +315,8 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
       announce(press.note);
       return;
     }
-    onEmit?.({ rawValue: [xSide(c), press.value], encoding: { kind: 'cell', fields: [xField, yField] } });
+    // `edgesOf` keeps both edges of a column of one kind, so the range is a side the cell rail holds
+    onEmit?.({ rawValue: [xSide(c) as CellSide, press.value], encoding: { kind: 'cell', fields: [xField, yField] } });
   };
 
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);

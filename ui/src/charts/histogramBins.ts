@@ -1,7 +1,9 @@
 /**
  * THE BINS A HISTOGRAM IS HANDED, and where each one stands: the host's datum,
  * an edge's position and label, and the bins a scale can place. Read by
- * `VizHistogram`, which draws them and never bins or counts.
+ * `VizHistogram`, which draws them and never bins or counts. What a press on a
+ * bucket lands ({@link pressedRange}, {@link isRangeInForce}) is read by
+ * `VizHeatmap` too, for the binned side of a cell.
  */
 import { binRange, sameRange } from 'vizfootprint/data';
 import { epochOf, dayOf, placeable, type ScaleKind } from '../primitives/scales.js';
@@ -16,8 +18,8 @@ export function pressedRange(buckets: readonly { readonly x0: number | string; r
   return binRange(buckets, first, last);
 }
 
-/** Is the range in force the range a press lands? Structural, end by end (`sameRange`): a press on its own range clears it. */
-export const isRangeInForce = (own: readonly [unknown, unknown] | null, pressed: readonly [unknown, unknown]): boolean => sameRange(own, pressed);
+/** Is the range in force the range a press lands? Structural, end by end (`sameRange`; anything that is not a pair is not): a press on its own range clears it. */
+export const isRangeInForce = (own: unknown, pressed: readonly [unknown, unknown]): boolean => sameRange(own, pressed);
 
 /** One HOST-computed bucket: edges (numeric, or ISO-date strings) + its count. */
 export interface HistogramBinDatum extends HoverRows {
