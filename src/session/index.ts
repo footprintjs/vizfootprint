@@ -33,6 +33,7 @@ export type {
   ViewAdapter,
   AdapterCapabilities,
   SessionOptions,
+  AnalysisDeclarer,
   DeclareAnalysisOptions,
   Overview,
   OverviewOptions,

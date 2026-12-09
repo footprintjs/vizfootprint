@@ -37,14 +37,15 @@ import {
   type OutputChannel,
 } from '../analysis/index.js';
 import { rankAnalysis, normalizeRankAnalysisOptions, type RankAnalysisOptions } from '../analysis/rank.js';
-import { aggregateAnalysis, deriveAnalysis, resultTypeOf, type DerivedColumnDecl, type Expr, type Measure } from '../derive/index.js';
-import { nameRecord } from '../data/rowRecord.js';
+import { aggregateAnalysis, deriveAnalysis, judgeKeyedValues, keyedColumnAnalysis, resultTypeOf, type DerivedColumnDecl, type Expr, type KeyedPair, type Measure } from '../derive/index.js';
+import { cellOf, nameRecord, setCell } from '../data/rowRecord.js';
 import type { ColumnInfo, ColumnType } from '../data/types.js';
+import { judgeReceipt, type Receipt } from './receipt.js';
 import { relationsFrom } from './relations.js';
 import type { AbsenceDecl, RelationEdge } from './types.js';
 
 /** The builtin analyses a def may name. */
-export const BUILTIN_ANALYSES = ['groupBy', 'correlation', 'regression', 'clustering', 'formula', 'layout', 'bringOver', 'derive', 'aggregate', 'rank'] as const;
+export const BUILTIN_ANALYSES = ['groupBy', 'correlation', 'regression', 'clustering', 'formula', 'layout', 'bringOver', 'derive', 'aggregate', 'rank', 'keyedColumn'] as const;
 export type BuiltinAnalysisName = (typeof BUILTIN_ANALYSES)[number];
 
 /** A group-by summary as a new queryable table (`groupByAnalysis`). */
@@ -218,6 +219,44 @@ export interface DeriveDecl {
   readonly table?: string;
   /** Default `derive:<table>:<name>` — TABLE-SCOPED, so two tables deriving `rate` are two acts and not one. */
   readonly id?: string;
+  /**
+   * How the column was made, as a small free-form record (formula name,
+   * parameters, digests of the inputs) — stored with the declaration, so it
+   * rides the commit and is served back unchanged. Judged as data and bounded
+   * at the door (`./receipt.ts`); never interpreted.
+   */
+  readonly receipt?: Receipt;
+}
+
+/**
+ * A KEYED column — values a host computed, one per key, landed as a real
+ * column joined on the table's DECLARED key (`../derive/keyed.ts`).
+ *
+ * The derive record's twin for a column the grammar cannot compute from the
+ * row: a score, a rank or a cluster made outside this library. The pairs are
+ * DATA on the record, so the commit carries them and a replay lands the same
+ * column from the log alone. The record names no key, for the reason
+ * `bringOver` names no join: the key is the def's (`data[table].key`), handed
+ * in beside the record. The join's counts (rows matched, rows missing, pairs
+ * whose key no row holds, and the first of those keys) ride on the act's
+ * output.
+ */
+export interface KeyedColumnDecl {
+  readonly builtin: 'keyedColumn';
+  /** The column it writes. It may never take a source column's name — the session judges that. */
+  readonly name: string;
+  /** The `(key → value)` pairs: distinct keys (text or finite numbers), values all of one kind (finite numbers, text or true/false). */
+  readonly values: readonly KeyedPair[];
+  /**
+   * The table the column is written into, and whose declared key it is joined
+   * on. Required: a key is declared per table, and a record that left its
+   * table to whichever session reads it could join on another table's key.
+   */
+  readonly table: string;
+  /** Default `keyed:<table>:<name>`. */
+  readonly id?: string;
+  /** How the values were made — see {@link DeriveDecl.receipt}. */
+  readonly receipt?: Receipt;
 }
 
 /**
@@ -267,7 +306,8 @@ export type BuiltinAnalysisDecl =
   | BringOverDecl
   | DeriveDecl
   | AggregateDecl
-  | RankDecl;
+  | RankDecl
+  | KeyedColumnDecl;
 
 /** Thrown when a builtin record is malformed. Carries every problem at once. */
 export class BuiltinAnalysisError extends Error {
@@ -279,8 +319,8 @@ export class BuiltinAnalysisError extends Error {
   }
 }
 
-/** What an option must be. Ten kinds is all nine builtins need. */
-type OptionType = 'string' | 'count' | 'whole' | 'columnType' | 'algorithm' | 'names' | 'tree' | 'node' | 'groupBy' | 'measures';
+/** What an option must be. Twelve kinds is all the builtins need. */
+type OptionType = 'string' | 'count' | 'whole' | 'columnType' | 'algorithm' | 'names' | 'tree' | 'node' | 'groupBy' | 'measures' | 'pairs' | 'receipt';
 
 /** The values a `columnType` option may take — the columns channel's own vocabulary, narrowed to what arithmetic produces. */
 const COLUMN_TYPES = new Set(['int', 'float']);
@@ -367,7 +407,16 @@ const SPECS: Readonly<Record<BuiltinAnalysisName, BuiltinSpec>> = Object.freeze(
     // of what a column IS, not a second option beside it.
     channel: 'columns',
     required: { name: 'string', column: 'tree' },
-    optional: { table: 'string', id: 'string' },
+    optional: { table: 'string', id: 'string', receipt: 'receipt' },
+  },
+  keyedColumn: {
+    // The derive record's twin, and it names no key for `bringOver`'s reason: the
+    // join column is the def's to declare (`data[table].key`). The pairs are judged
+    // whole here, as data — they need no table to be judged. The table is
+    // REQUIRED: the key is declared per table, so the record names which.
+    channel: 'columns',
+    required: { name: 'string', values: 'pairs', table: 'string' },
+    optional: { id: 'string', receipt: 'receipt' },
   },
   aggregate: {
     // The derive record's twin, and it names no absence and no relation for the
@@ -428,8 +477,28 @@ function holds(value: unknown, type: OptionType): boolean {
       // `{ as, expr }` with a name and a node, and no two under one name — the
       // derived table holds one column per name.
       return Array.isArray(value) && value.length > 0 && value.every(isMeasure) && new Set(value.map((m) => (m as Measure).as)).size === value.length;
+    case 'pairs':
+      // The SHAPE only; the pairs are judged one by one, with the sentence naming the first problem, by {@link DEEP}.
+      return Array.isArray(value) && value.length > 0;
+    case 'receipt':
+      // The SHAPE only; what it holds and how big it is are judged by {@link DEEP}.
+      return isObject(value);
   }
 }
+
+/**
+ * The option kinds whose value is judged past its shape, with a sentence that
+ * names the first problem — run only once the shape holds, so one problem is
+ * never two sentences.
+ */
+const DEEP: Partial<Record<OptionType, (value: unknown, where: string, problems: string[]) => void>> = {
+  pairs: (value, where, problems) => {
+    // run once the shape holds (a non-empty list), so the problem is always a pair's, spelled from its index
+    const problem = judgeKeyedValues(value);
+    if (problem !== undefined) problems.push(`${where}${problem}`);
+  },
+  receipt: judgeReceipt,
+};
 
 /** Distinct, non-empty column names — the shape `names` and `groupBy` share. */
 function holdsNames(value: readonly unknown[]): boolean {
@@ -463,6 +532,10 @@ function mustBe(type: OptionType): string {
       return 'must be an array of distinct, non-empty column names — [] means the whole table';
     case 'measures':
       return 'must be a non-empty array of measures — { as, expr }, each under its own name';
+    case 'pairs':
+      return 'must be a non-empty list of [key, value] pairs';
+    case 'receipt':
+      return 'must be a record of named values (formula, parameters, digests)';
   }
 }
 
@@ -471,10 +544,15 @@ function optionNamesOf(spec: BuiltinSpec): string {
   return [...Object.keys(spec.required), ...Object.keys(spec.optional)].join(', ');
 }
 
-/** Every key but `builtin` — which is exactly the factory's own options. */
-function optionsOf<T extends { readonly builtin: string }>(decl: T): Omit<T, 'builtin'> {
-  const { builtin, ...options } = decl;
+/**
+ * Every key but `builtin` and `receipt` — which is exactly the factory's own
+ * options. A receipt is a fact about the RECORD (it rides the commit with it),
+ * never an option of the thing the record builds.
+ */
+function optionsOf<T extends { readonly builtin: string; readonly receipt?: Receipt }>(decl: T): Omit<T, 'builtin' | 'receipt'> {
+  const { builtin, receipt, ...options } = decl;
   void builtin;
+  void receipt;
   return options;
 }
 
@@ -514,9 +592,12 @@ export function validateBuiltinAnalysis(decl: unknown, where: string, problems: 
   }
   for (const [key, type] of Object.entries(spec.required)) {
     if (!holds(decl[key], type)) problems.push(`${where}.${key} ${mustBe(type)} (the "${name}" analysis needs it)`);
+    else DEEP[type]?.(decl[key], `${where}.${key}`, problems);
   }
   for (const [key, type] of Object.entries(spec.optional)) {
-    if (decl[key] !== undefined && !holds(decl[key], type)) problems.push(`${where}.${key}, if present, ${mustBe(type)}`);
+    if (decl[key] === undefined) continue;
+    if (!holds(decl[key], type)) problems.push(`${where}.${key}, if present, ${mustBe(type)}`);
+    else DEEP[type]?.(decl[key], `${where}.${key}`, problems);
   }
   spec.judge?.(decl, where, problems);
 }
@@ -547,6 +628,15 @@ export interface BuiltinAnalysisContext {
    * (`../data/silence.ts` · `silenceOfDecl`).
    */
   readonly absence?: Readonly<Record<string, AbsenceDecl | readonly AbsenceDecl[]>>;
+  /**
+   * Each table's declared row key, by table name — the def's `data[<table>].key`.
+   *
+   * A keyed column joins the host's values on it, and the key is the DEF's to
+   * declare: a record that could name its own join column could name one nobody
+   * declared. A table with no entry declares no key, and the keyed column is
+   * refused at the door in a sentence.
+   */
+  readonly keys?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -572,6 +662,23 @@ export function absenceByTable(data: Readonly<Record<string, { readonly absence?
   const out: Record<string, AbsenceDecl | readonly AbsenceDecl[]> = {};
   for (const [table, decl] of Object.entries(data)) {
     if (decl.absence !== undefined) out[table] = decl.absence;
+  }
+  return out;
+}
+
+/**
+ * Each table's declared row key, by table name — the context field
+ * {@link BuiltinAnalysisContext.keys} wants, read off the def's own `data`.
+ * A map with no prototype (`nameRecord`), so a table of any name is a key.
+ *
+ * ```ts
+ * keysByTable({ cells: { key: 'id' }, pop: {} }); // { cells: 'id' }
+ * ```
+ */
+export function keysByTable(data: Readonly<Record<string, { readonly key?: string }>>): Record<string, string> {
+  const out = nameRecord<string>();
+  for (const [table, decl] of Object.entries(data)) {
+    if (decl.key !== undefined) setCell(out, table, decl.key);
   }
   return out;
 }
@@ -777,5 +884,11 @@ export function buildBuiltinAnalysis(decl: BuiltinAnalysisDecl, context: Builtin
     // itself makes, in a sentence, when the act is declared.
     case 'bringOver':
       return bringOverAnalysis({ ...optionsOf(decl), joins: joinsFor(decl, context.relations ?? []) });
+    // The third: the join column is the def's declared key. A table that declares
+    // none passes none, and the act refuses in a sentence when it is declared.
+    case 'keyedColumn': {
+      const key = context.keys === undefined ? undefined : (cellOf(context.keys, decl.table) as string | undefined);
+      return keyedColumnAnalysis({ ...optionsOf(decl), ...(key !== undefined ? { key } : {}) });
+    }
   }
 }

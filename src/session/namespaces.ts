@@ -27,6 +27,7 @@ import { TEST_ANALOG_FIELD } from '../fdr/index.js';
 // TYPE only: the act's declaration is the def layer's shape, and naming it here
 // adds no value edge between the two layers (see `../def/register.ts`).
 import type { BuiltinAnalysisDecl } from '../def/builtinAnalyses.js';
+import type { SupersededName } from './declarationOwnership.js';
 import { CHART_VIEW_PREFIX, ENCODING_VIEW_PREFIX, LINK_VIEW_PREFIX } from '../branches/index.js';
 import { LAYER_MARKER } from '../def/layerAddress.js';
 
@@ -87,6 +88,22 @@ export interface AnalysisAct {
    * judged it at declaration, never interpreted here.
    */
   readonly def?: BuiltinAnalysisDecl;
+  /**
+   * The names this act took from an analysis an agent declared — present only
+   * when it took one, so every act that took none is the bytes it always was.
+   * A declaration that is not an agent's may take a name an agent's holds
+   * (`./declarationOwnership.ts`); the record says which analysis held it
+   * before, so the swap under every chart that reads the name is never silent.
+   */
+  readonly supersedes?: readonly SupersededName[];
+  /**
+   * `true` when a person's, the system's or the host's act declared again the
+   * very record an agent's act declared: from this act on the declaration is
+   * its actor's (`./declarationOwnership.ts`). Present only then — a re-run, or
+   * a re-declaration that changes nobody's declaration, carries the record
+   * alone, and every act written before it is the bytes it always was.
+   */
+  readonly adopts?: true;
 }
 
 /**
@@ -98,14 +115,14 @@ export interface AnalysisAct {
  */
 export function analysisActOf(value: unknown): AnalysisAct | undefined {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
-  const { id, table, def } = value as { id?: unknown; table?: unknown; def?: unknown };
+  const { id, table, def, supersedes, adopts } = value as { id?: unknown; table?: unknown; def?: unknown; supersedes?: unknown; adopts?: unknown };
   if (typeof id !== 'string' || id.length === 0) return undefined;
   if (typeof table !== 'string' || table.length === 0) return undefined;
   // The declaration is read back as SHAPE only — an object, or nothing. What it
   // declares is judged where it is used, by the validator that judged it when
   // it was written; a reader that guessed here would be a second judge.
   const declared = def !== null && typeof def === 'object' && !Array.isArray(def);
-  return { id, table, ...(declared ? { def: def as BuiltinAnalysisDecl } : {}) };
+  return { id, table, ...(declared ? { def: def as BuiltinAnalysisDecl } : {}), ...(Array.isArray(supersedes) ? { supersedes: supersedes as readonly SupersededName[] } : {}), ...(adopts === true ? { adopts } : {}) };
 }
 
 /**

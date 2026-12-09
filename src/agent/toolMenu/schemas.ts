@@ -7,7 +7,15 @@ export const OPTIONAL_INTENT = {
 export const DECLARE_ANALYSIS_SCHEMA = {
   type: 'object',
   properties: {
-    analysisId: { type: 'string', description: 'A declared analysis id.' },
+    analysisId: { type: 'string', description: 'A declared analysis id, or the id to declare def under.' },
+    def: {
+      type: 'object',
+      description:
+        'Optional: declare the analysis as data under analysisId, then run it — a builtin record { builtin, … } (for example ' +
+        '{ builtin: "keyedColumn", name, values: [[key, value], …], receipt? } to land values you computed as a column joined on the ' +
+        'table\'s declared key, or { builtin: "derive", name, column, receipt? }). Judged by the library\'s own validator; a malformed record lands nothing.',
+    },
+    table: { type: 'string', description: 'Optional: the table the analysis reads. Default: the session\'s default table.' },
     ...OPTIONAL_INTENT,
   },
   required: ['analysisId'],

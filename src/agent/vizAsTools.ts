@@ -48,7 +48,7 @@ import { actionBuilder } from './toolCall/action.js';
 import type { VizServedDispatchResult } from './toolCall/results.js';
 import { dispatchProjector } from './toolCall/project.js';
 import { proposeChartCall } from './toolCall/proposeChart.js';
-import { analyzeArguments, bookmarkArguments, forkArguments } from './toolCall/ownVerb.js';
+import { analyzeArguments, analyzeDeclaration, bookmarkArguments, forkArguments, type AnalyzeDeclaration } from './toolCall/ownVerb.js';
 import { argumentAdmission } from './toolArguments/admission.js';
 export type { VizAnalysisResult, VizDispatchOk, VizDispatchRefusal, VizDispatchResult, VizProposeChartResult, VizServedAnalysisResult, VizServedDispatchResult } from './toolCall/results.js';
 export { vizToolDescriptors, vizToolNames } from './toolMenu/catalog.js';
@@ -82,10 +82,12 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
 
   const projectDispatch = dispatchProjector(projectAnalysisResult);
 
-  async function callDispatch(args: Record<string, unknown>, agentCall?: AgentCallIdentity, correlationId?: string): Promise<VizServedDispatchResult | VizPortRefusal> {
-    const action = buildAction(args);
+  async function callDispatch(args: Record<string, unknown>, agentCall?: AgentCallIdentity, correlationId?: string, declared?: AnalyzeDeclaration): Promise<VizServedDispatchResult | VizPortRefusal> {
+    const built = buildAction(args);
 
-    if ('error' in action) return { ok: false, reason: 'PAYLOAD_INVALID', detail: action.error };
+    if ('error' in built) return { ok: false, reason: 'PAYLOAD_INVALID', detail: built.error };
+    // what `declare_analysis` declares rides onto its own `analyze` act, judged by the session's validator
+    const action: DispatchAction = built.verb === 'analyze' && declared !== undefined ? { ...built, ...declared } : built;
     // layer 4: the offer an act answers rides through untouched — the session judges it
     const offered: DispatchAction = (action.verb === 'select' || action.verb === 'filter') && typeof args['asOf'] === 'string' ? { ...action, asOf: args['asOf'] } : action;
     const correlated = correlationId === undefined ? offered : { ...offered, correlationId };
@@ -162,10 +164,14 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
         case 'dispatch':
           return callDispatch(args, agentCall, context?.correlationId);
         case 'declare_analysis': {
-          if (typeof args['analysisId'] !== 'string') {
+          const analysisId = args['analysisId'];
+          if (typeof analysisId !== 'string') {
             return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'declare_analysis requires a string analysisId' };
           }
-          return callDispatch(analyzeArguments(args), agentCall, context?.correlationId);
+          const declared = analyzeDeclaration(args);
+          if ('error' in declared) return { ok: false, reason: 'PAYLOAD_INVALID', detail: declared.error };
+          // who may declare under a name is the session's rule, judged when the declaration would take force
+          return callDispatch(analyzeArguments(args), agentCall, context?.correlationId, declared);
         }
         case 'why': {
           const target = coerceWhyTarget(args['target']);

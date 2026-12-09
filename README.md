@@ -171,7 +171,7 @@ By default an agent gets a fixed list of nine tools. The *host* is your app: the
 |---|---|
 | `viz.whats_here` | describes the current position (the commit the dashboard stands on): its charts, selections, analyses and paths. `since` returns only the parts that moved. |
 | `viz.dispatch` | performs one act, for example a select or a filter |
-| `viz.declare_analysis` | runs a declared analysis over the current selection |
+| `viz.declare_analysis` | runs a declared analysis over the current selection, or declares one as data first (`def`) |
 | `viz.why` | lists the commits and inputs that a result, a selection or a chart depends on |
 | `viz.fork` | goes back to an earlier commit; the next act starts a new path |
 | `viz.bookmark` | names the current position |
@@ -233,7 +233,7 @@ await session.dispatch({ verb: 'analyze', analysisId: 'revenue', cause: person('
 (await session.selectedRows()).map((row) => [row.units, row.revenue]); // → [[22, 132], [25, 150]]
 ```
 
-Ten kinds of analysis can be declared by name. [`src/def/README.md`](src/def/README.md) lists them, from `groupBy` and `regression` to `formula` and `rank`. A `formula` is arithmetic a person types, such as `units * price`. A `derive` column is the same idea written as a tree of named operations. A tree can also hold comparisons, conditions, text and dates.
+Eleven kinds of analysis can be declared by name. [`src/def/README.md`](src/def/README.md) lists them, from `groupBy` and `regression` to `formula` and `rank`. A `formula` is arithmetic a person types, such as `units * price`. A `derive` column is the same idea written as a tree of named operations. A tree can also hold comparisons, conditions, text and dates. A `keyedColumn` lands values a host computed (a score, a rank, a cluster) as a real column, joined on the table's declared key, and says how many rows got a value and which keys no row holds. A `derive` or `keyedColumn` record may carry a small receipt of how its values were made, which rides the commit and is served back unchanged.
 
 Details: [`src/analysis/README.md`](src/analysis/README.md) (analyses and the formula), [`src/derive/README.md`](src/derive/README.md) (the operations) and [`src/encoding/README.md`](src/encoding/README.md) (which column fits which axis).
 

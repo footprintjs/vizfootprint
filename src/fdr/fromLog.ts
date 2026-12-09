@@ -85,6 +85,10 @@ export interface TestAct {
    * this lane used to carry.
    */
   readonly def?: unknown;
+  /** The names the act took from an analysis an agent declared — the `AnalysisAct` field of the same name, `unknown` here for the reason `def` is. */
+  readonly supersedes?: unknown;
+  /** That the act adopted an agent's declaration as its actor's — the `AnalysisAct` field of the same name. */
+  readonly adopts?: unknown;
   /** The p-value the test produced. A finite number in [0,1]; an untested visual claim enters at 1. */
   readonly pValue: number;
   /**

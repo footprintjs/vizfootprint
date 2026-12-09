@@ -76,7 +76,7 @@ import { extentsInForce, foldGrown, growStep, nearAt, type NearFold, type Select
 import { applyLinkOverrides, columnStanding, edgeId, impliedKinds, unmappedColumnWords, validateLinks, type LinkDecl, type ReachRelation } from '../links/index.js';
 
 import type { ActorMeta, CauseClause } from '../selection/index.js';
-import { absenceByTable, mintedTables, type AggregateDecl, type BuiltinAnalysisContext } from '../def/builtinAnalyses.js';
+import { absenceByTable, keysByTable, mintedTables, type AggregateDecl, type BuiltinAnalysisContext } from '../def/builtinAnalyses.js';
 // The OTHER door to a computed table: which DECLARED table an act fills, and the sentence a read
 // of one gets before the act runs (`../def/actFilled.ts` — the ONE owner of both).
 import { tableFilledBy } from '../def/actFilled.js';
@@ -101,6 +101,7 @@ import type { LinkGraph, TableReach } from '../links/index.js';
 import type { Bindings, EncodingProblem, Fit } from '../encoding/index.js';
 import { GapLedger, messageOf } from './gapLedger.js';
 import { PublicationScope } from './publicationScope.js';
+import { inFlightRefusal, isAgentDeclarer, judgeName, landingRefusal, namesDeclaredBy, type LandedName, type NameChooser, type NameHolder, type NameTaker, type SupersededName } from './declarationOwnership.js';
 import { liveWalkQuestion, registerWalkSession, settleWalk } from './walkSelection/source.js';
 import { clausesReaching, mappingsInto, narrowedByDef, narrowToJudgeable, unjudgeableColumn } from './clausesReaching.js';
 import { definitionOrder, noteHow, reachesBySource, type ReachesBySource, type ReachesFragment, type ReachHows } from './reaches.js';
@@ -147,6 +148,7 @@ import type {
   BookmarkView,
   ColumnFacet,
   CompareResult,
+  AnalysisDeclarer,
   DeclareAnalysisOptions,
   DiscardResult,
   DispatchAction,
@@ -418,6 +420,13 @@ export interface InteractionSession {
   registerAnalysis(id: string, slot: AnalysisSlot): void;
   hasAnalysis(id: string): boolean;
   analysisIds(): string[];
+  /**
+   * Who declared the analysis now in force under `id`, or `undefined` for an id
+   * the session does not know. Read-only, and read from the record: the act's
+   * own commit names its actor, so the answer survives a replay. The agent door
+   * asks it before an agent's declaration may take an id.
+   */
+  analysisDeclaredBy(id: string): AnalysisDeclarer | undefined;
 
   /**
    * The L6 cross-tier `why(target)` — the MINIMAL commit set the target depends
@@ -624,6 +633,14 @@ const EMPTY_SLOTS: ReadonlyMap<string, string> = new Map();
 /** Source address → consumer address → the clause as it travelled there: what `clausesReaching` reads (`travelledSets`). */
 type TravelledSets = ReadonlyMap<string, Readonly<Record<string, TravelledClause>>>;
 
+/** How a declaring act stands to the declaration in force under its id (`declaringFor`). */
+type Declaring = 'new' | 'same' | 'adopts';
+
+/** The source law's sentence for a name the table itself carries — the one rule's, asked of the `source` holder, which refuses every actor. */
+function sourceRefusal(name: LandedName, as: string, analysisId: string): string {
+  return (judgeName(name, { by: 'source', as }, { analysisId, actor: 'system', declarer: undefined }, 'act') as { readonly refusal: string }).refusal;
+}
+
 /** Nothing travels — the shared answer on a dashboard that declares no relation (`travelledSets`). */
 const NO_TRAVEL: TravelledSets = new Map();
 
@@ -664,6 +681,17 @@ class InteractionSessionImpl implements InteractionSession {
   private readonly runtime: DashboardRuntime;
   private readonly adapters = new Map<string, ViewAdapter>();
   private readonly localAnalyses = new Map<string, RegisteredAnalysis>();
+  /**
+   * id → the commit whose act brought the session-local declaration now in
+   * force, or `null` when the host's own `registerAnalysis` put it there (no
+   * act, no commit). Kept beside `localAnalyses` and written wherever it is: a
+   * replay rebuilds both from the log, so the answer never lives only here.
+   */
+  private readonly localDeclaredBy = new Map<string, string | null>();
+  /** The ids a declaring act holds while it runs — one at a time per id (see `declaringFor`). */
+  private readonly declaring = new Set<string>();
+  /** The names acts' outputs are landing, while they land them → the analysis landing each, and how many of its acts are (see `claimNames`). */
+  private readonly landing = new Map<string, { readonly analysisId: string; acts: number }>();
   private readonly activeFilters = new Map<string, PredicateClause>();
   /** viewId → the latest still-active select/filter commit id (the L6 input-selection provenance). */
   private readonly activeFilterCommits = new Map<string, string>();
@@ -1092,7 +1120,7 @@ class InteractionSessionImpl implements InteractionSession {
     /** commit id → the table its act read, and the module ITS commit declared, for exactly the acts this replay must re-perform. */
     const acts = new Map<string, { readonly table: string; readonly module?: RegisteredAnalysis; readonly aggregate?: AggregateDecl }>();
     /** analysis id → the module its own commit declared, for the acts that brought one. */
-    const declared = new Map<string, RegisteredAnalysis>();
+    const declared: { readonly module: RegisteredAnalysis; readonly commitId: string; readonly adopts: boolean }[] = [];
     for (const [index, rec] of records.entries()) {
       const input = inputs[index]!;
       try {
@@ -1118,7 +1146,7 @@ class InteractionSessionImpl implements InteractionSession {
       // A later act declaring the same id supersedes an earlier one AT THE TIP,
       // exactly as a re-registration does on a walk — the log is read in order,
       // so the last word is the last word for what this session declares.
-      if (act.module !== undefined) declared.set(act.module.id, act.module);
+      if (act.module !== undefined) declared.push({ module: act.module, commitId: rec.id, adopts: analysisActOf(rec.value)?.adopts === true });
     }
     const gapsBefore = this.gapLedger.size;
 
@@ -1149,7 +1177,8 @@ class InteractionSessionImpl implements InteractionSession {
       // log holding record-declared analyses therefore needs nothing registered
       // on this session first; one holding module-declared ones still does, and
       // says so in the gap below.
-      for (const [analysisId, module] of declared) this.localAnalyses.set(analysisId, module);
+      // in log order, by the same rule a live act's commit follows (`adoptDeclaration`)
+      for (const { module, commitId, adopts } of declared) this.adoptDeclaration(module.id, module, commitId, adopts);
       // THE ERROR BUDGET COMES WITH THE LOG. Every test the log holds was made,
       // and each one spent budget where it was made. No test is run again here
       // and nothing new is spent: the recorded results are fed through this
@@ -4946,17 +4975,17 @@ class InteractionSessionImpl implements InteractionSession {
     const { analysisId, input, def, table, cause, correlationId } = action;
     // An act may bring its own declaration — `declareAnalysis(id, def)` as a
     // dispatch, which is what lets a person add a formula column from a screen.
-    // Registering is the FIRST thing and it is all-or-nothing: the map is
-    // written only once the slot has been built and judged, so a malformed
-    // record leaves this session exactly as it was and reads as a sentence.
+    // Judging it is the FIRST thing: a record that cannot be built reads as a
+    // sentence and touches nothing. It is not registered here — it takes force
+    // only once the act's commit lands (`declaringFor`), so a refused act
+    // leaves this session exactly as it was.
     if (def !== undefined) {
       try {
-        this.registerAnalysis(analysisId, def);
+        registerAnalysisSlot(analysisId, def, this.builtinContext());
       } catch (error) {
         return this.reject('analyze', intent, this.gapLedger.file('guard-failed', 'analyze', `analysis "${analysisId}" could not be declared: ${messageOf(error)}`, analysisId), as);
       }
-    }
-    if (!this.hasAnalysis(analysisId)) {
+    } else if (!this.hasAnalysis(analysisId)) {
       return this.reject('analyze', intent, this.gapLedger.file('needs-analysis-kind', 'analyze', `no declared analysis "${analysisId}"`, analysisId), as);
     }
     const analysis = await this.declareAnalysis(analysisId, {
@@ -5039,7 +5068,7 @@ class InteractionSessionImpl implements InteractionSession {
    * permitted, or read a silence it never declared.
    */
   private builtinContext(): BuiltinAnalysisContext {
-    return { relations: this.runtime.relations, absence: absenceByTable(this.runtime.def.data) };
+    return { relations: this.runtime.relations, absence: absenceByTable(this.runtime.def.data), keys: keysByTable(this.runtime.def.data) };
   }
 
   /**
@@ -5052,14 +5081,92 @@ class InteractionSessionImpl implements InteractionSession {
    * repair from a source it cannot reach; everything else answers in the
    * general two, exactly as it always has.
    */
-  private gapCodeFor(analysisId: string, when: 'invalid' | 'source'): GapCode {
-    const derived = this.analysis(analysisId)?.def.refusalTaxonomy === 'derive';
+  /**
+   * Who holds a name an act would land, as the rule reads it (`./declarationOwnership.ts`):
+   * the analysis whose act landed it, at the cursor, with that analysis's
+   * declarer — a plain run never changes who holds a name — and every
+   * declaration in force that says its act will land it, run or not. The
+   * table's own columns and the definition's tables are judged where they are
+   * written (`writeColumns`, `writeTable`), by the same rule.
+   */
+  private holdersOf(name: LandedName): NameHolder[] {
+    const holders: NameHolder[] = [];
+    const landedBy = (commitId: string): NameHolder => {
+      // a derived column or table resolves only along the cursor's branch path, whose commits are all in the log
+      const analysisId = recordById(this.log, commitId)!.viewId.slice(ANALYSIS_VIEW_PREFIX.length);
+      return { by: 'analysis', analysisId, declarer: this.analysisDeclaredBy(analysisId), landed: true };
+    };
+    if (name.kind === 'column') {
+      const entry = this.derivedAt(name.table).get(name.name);
+      if (entry !== undefined) holders.push(landedBy(entry.commitId));
+    } else {
+      const minted = this.derivedTablesAt().get(name.name);
+      if (minted !== undefined) holders.push(landedBy(minted.commitId));
+    }
+    for (const id of this.analysisIds()) {
+      const record = this.analysis(id)!.record;
+      if (record === undefined) continue;
+      const declares = namesDeclaredBy(record).some((d) => d.kind === name.kind && d.name === name.name && (name.kind === 'table' || d.table === undefined || d.table === name.table));
+      if (declares) holders.push({ by: 'analysis', analysisId: id, declarer: this.analysisDeclaredBy(id), landed: false });
+    }
+    return holders;
+  }
+
+  /**
+   * CLAIM the names an act's output would land, judged and held in one
+   * synchronous step: the rule is asked of every holder, and the names are
+   * held for the rest of the act, so no other act can land one between the
+   * judgement and the write (the writes await a provider). A second act that
+   * would land a held name is refused at once — unless it is another run of
+   * the analysis landing it, whose names the rule answers for alike. Answers the keys to release
+   * and the names this act takes from an analysis an agent declared — which
+   * its commit records — or the sentence that refuses the act.
+   */
+  private claimNames(names: readonly LandedName[], taker: NameTaker, chosenBy: (name: LandedName) => NameChooser): { refusal: string } | { keys: string[]; supersedes: SupersededName[] } {
+    const keyOf = (name: LandedName): string => `${name.kind}\u0000${name.table}\u0000${name.name}`;
+    const supersedes: SupersededName[] = [];
+    for (const name of names) {
+      // two runs of ONE analysis land under one holder, so the rule's answer cannot differ between them
+      const inFlight = this.landing.get(keyOf(name));
+      if (inFlight !== undefined && inFlight.analysisId !== taker.analysisId) return { refusal: landingRefusal(taker.analysisId, name, inFlight.analysisId) };
+      for (const holder of this.holdersOf(name)) {
+        const verdict = judgeName(name, holder, taker, chosenBy(name));
+        if ('refusal' in verdict) return verdict;
+        // a verdict supersedes only an analysis's name
+        const heldBy = (holder as Extract<NameHolder, { by: 'analysis' }>).analysisId;
+        if (verdict.supersedes && !supersedes.some((s) => s.kind === name.kind && s.name === name.name && s.heldBy === heldBy)) supersedes.push({ ...name, heldBy });
+      }
+    }
+    const keys = [...new Set(names.map(keyOf))];
+    for (const key of keys) {
+      const held = this.landing.get(key);
+      if (held === undefined) this.landing.set(key, { analysisId: taker.analysisId, acts: 1 });
+      else held.acts += 1;
+    }
+    return { keys, supersedes };
+  }
+
+  private gapCodeFor(analysisId: string, when: 'invalid' | 'source', analysis: RegisteredAnalysis | undefined = this.analysis(analysisId)): GapCode {
+    const derived = analysis?.def.refusalTaxonomy === 'derive';
     if (when === 'invalid') return derived ? 'derive-invalid' : 'guard-failed';
     return derived ? 'derive-source-refused' : 'needs-backend-data';
   }
 
   registerAnalysis(id: string, slot: AnalysisSlot): void {
+    // an act holding the id judged who declared it; a registration under it now would be overwritten unseen at its commit
+    if (this.declaring.has(id)) throw new Error(`vizfootprint: ${inFlightRefusal(id)}`);
     this.localAnalyses.set(id, registerAnalysisSlot(id, slot, this.builtinContext()));
+    // until an act's commit lands for it, the declaration in force is nobody's act
+    this.localDeclaredBy.set(id, null);
+  }
+
+  analysisDeclaredBy(id: string): AnalysisDeclarer | undefined {
+    if (this.localAnalyses.has(id)) {
+      const commitId = this.localDeclaredBy.get(id);
+      const record = commitId == null ? undefined : recordById(this.log, commitId);
+      return record === undefined ? { by: 'host' } : { by: 'act', commitId: record.id, actor: record.cause.requestedBy };
+    }
+    return this.runtime.analyses.has(id) ? { by: 'definition' } : undefined;
   }
 
   hasAnalysis(id: string): boolean {
@@ -5097,6 +5204,7 @@ class InteractionSessionImpl implements InteractionSession {
     snapshot: RuntimeSnapshot | undefined,
     commitId: string,
     op: 'declareAnalysis' | 'replay',
+    analysis: RegisteredAnalysis | undefined = this.analysis(analysisId),
   ): Promise<{ materialized: string[]; slots: ReadonlyMap<string, string>; gap?: GapRow }> {
     const materialized: string[] = [];
     const slots = new Map<string, string>();
@@ -5110,7 +5218,7 @@ class InteractionSessionImpl implements InteractionSession {
     if (!provider) {
       // a source refusal in the analysis's own taxonomy: no view is involved, and a declared column's
       // agent must be able to tell a source it cannot reach from a tree it can repair
-      gap = this.gapLedger.file(this.gapCodeFor(analysisId, 'source'), op, `no provider for table "${out.table}"`, out.table);
+      gap = this.gapLedger.file(this.gapCodeFor(analysisId, 'source', analysis), op, `no provider for table "${out.table}"`, out.table);
     } else if (!canNameSlot(commitId)) {
       // an id a replayed log brought in, carrying the slot grammar's own reserved marker: two
       // acts could not be told apart in the store, so nothing is written (`../data/derivedColumns.ts`)
@@ -5118,7 +5226,7 @@ class InteractionSessionImpl implements InteractionSession {
     } else if ('rejected' in declared) {
       // the engine could not say which columns are the map's, so nothing may
       // be written over them — refusing is the only honest direction
-      gap = this.gapLedger.file(this.gapCodeFor(analysisId, 'source'), op, `analysis "${analysisId}" produced columns, but table "${out.table}" could not say which columns are its own: ${declared.rejected}`, out.table);
+      gap = this.gapLedger.file(this.gapCodeFor(analysisId, 'source', analysis), op, `analysis "${analysisId}" produced columns, but table "${out.table}" could not say which columns are its own: ${declared.rejected}`, out.table);
     } else {
       // What the def says about the columns of the table being landed on — the OTHER speaker, read
       // once for the whole output. Undefined for a table with no `columns` map, and for a derived
@@ -5131,7 +5239,7 @@ class InteractionSessionImpl implements InteractionSession {
         // the collision below is: named, filed, and this column alone does not land.
         const problems = landedColumnProblems(out.columns[name], `analysis "${analysisId}" lands column "${name}" on table "${out.table}"`, name, defColumns === undefined ? undefined : (cellOf(defColumns, name) as (typeof defColumns)[string] | undefined));
         if (problems.length > 0) {
-          gap = this.gapLedger.file(this.gapCodeFor(analysisId, 'invalid'), op, problems.join(' '), name);
+          gap = this.gapLedger.file(this.gapCodeFor(analysisId, 'invalid', analysis), op, problems.join(' '), name);
           continue;
         }
         const values = snapshot?.sharedState[name];
@@ -5147,7 +5255,7 @@ class InteractionSessionImpl implements InteractionSession {
         const slot = derivedColumnName(name, commitId);
         const collision = declared.has(name) ? name : declared.has(slot) ? slot : undefined;
         if (collision !== undefined) {
-          gap = this.gapLedger.file(this.gapCodeFor(analysisId, 'invalid'), op, `analysis "${analysisId}" would write column "${name}" over the declared source column "${collision}" of table "${out.table}" — a computed column may not take a source column's name`, name);
+          gap = this.gapLedger.file(this.gapCodeFor(analysisId, 'invalid', analysis), op, sourceRefusal({ kind: 'column', name, table: out.table }, collision, analysisId), name);
           continue;
         }
         // OUTBOUND, and after the declaring commit already landed: writing a
@@ -5212,13 +5320,14 @@ class InteractionSessionImpl implements InteractionSession {
     parent: string,
     commitId: string,
     op: 'declareAnalysis' | 'replay',
+    analysis: RegisteredAnalysis | undefined = this.analysis(analysisId),
   ): GapRow | undefined {
     // A DERIVED table may never take a DECLARED table's name — the law
     // `writeColumns` keeps for a column, said one level out. Both lists are
     // asked: `tables` is what resolved a provider, `data` is what the def
     // declared, and a name in either is the map's.
     if (this.runtime.tables.includes(out.name) || Object.prototype.hasOwnProperty.call(this.runtime.def.data, out.name)) {
-      return this.gapLedger.file(this.gapCodeFor(analysisId, 'invalid'), op, `analysis "${analysisId}" would land the derived table "${out.name}" over the declared table "${out.name}" — a computed table may not take a declared table's name`, out.name);
+      return this.gapLedger.file(this.gapCodeFor(analysisId, 'invalid', analysis), op, sourceRefusal({ kind: 'table', name: out.name, table: out.name }, out.name, analysisId), out.name);
     }
     if (!canNameSlot(commitId)) {
       // the slot grammar's own reserved marker, arriving on a replayed id: two acts'
@@ -5271,13 +5380,13 @@ class InteractionSessionImpl implements InteractionSession {
    * That is also what lets an analysis written for nobody in particular fill a
    * table it has never heard of.
    */
-  private writeFilledTable(analysisId: string, out: TableOutput, name: string, parent: string, commitId: string, op: 'declareAnalysis' | 'replay'): GapRow | undefined {
+  private writeFilledTable(analysisId: string, out: TableOutput, name: string, parent: string, commitId: string, op: 'declareAnalysis' | 'replay', analysis: RegisteredAnalysis | undefined = this.analysis(analysisId)): GapRow | undefined {
     if (!canNameSlot(commitId)) {
       return this.gapLedger.file('guard-failed', op, `analysis "${analysisId}" ran at commit "${commitId}", whose id cannot name a table slot — its rows were not landed`, name);
     }
     const notThisTable = notTheDeclaredTable(name, this.runtime.def.data[name]!, out.rows);
     if (notThisTable !== undefined) {
-      return this.gapLedger.file(this.gapCodeFor(analysisId, 'invalid'), op, `data["${name}"]: ${notThisTable}`, name);
+      return this.gapLedger.file(this.gapCodeFor(analysisId, 'invalid', analysis), op, `data["${name}"]: ${notThisTable}`, name);
     }
     const version = this.dataVersionOf(parent);
     this.runtime.landFilledTable(mintFilledTable({ name, analysisId, commitId, of: parent, ...(version === undefined ? {} : { dataVersion: version }) }), out.rows);
@@ -5323,266 +5432,434 @@ class InteractionSessionImpl implements InteractionSession {
         return { analysisId: id, kind, result: { ok: false, reason: 'guard-failed', detail: identity.detail }, gap: this.gapLedger.file('guard-failed', 'declareAnalysis', identity.detail, id) };
       }
       const agentCall = identity.identity;
-      if (opts.def) this.registerAnalysis(id, opts.def);
-      const analysis = this.analysis(id);
-      if (!analysis) throw new Error(`vizfootprint: unknown analysis "${id}" — declare it in the def or pass { def }`);
-
-      const table = opts.table ?? this.defaultTable;
-      /** Nothing happened, and here is the sentence — the shape every refusal below answers with. */
-      const refused = (gap: GapRow): AnalysisCommit => ({
-        analysisId: id,
-        kind: analysis.kind,
-        result: { ok: false, reason: 'degenerate-fit', n: 0, fitDegenerate: true },
-        gap,
-      });
-      /**
-       * The rows could not be READ. When an ENGINE refused them the act was never
-       * performed and nothing is known about the data — that is UNAVAILABLE, a
-       * third outcome, and calling it a degenerate fit was a claim about rows
-       * nobody ever saw. With no engine to refuse (no provider at all) there is
-       * nothing to say about the data, and the judge's shape is the honest one.
-       */
-      const couldNotRead = (read: ReadRefusal, code: GapCode): AnalysisCommit => {
-        const gap = this.gapLedger.file(code, 'declareAnalysis', read.rejected, id);
-        return read.rejection === undefined
-          ? refused(gap)
-          : { analysisId: id, kind: analysis.kind, result: { ok: false, reason: 'unavailable', rejection: read.rejection }, gap };
-      };
-      // THE PERMISSION, FIRST OF ALL (./README.md, law 1; ../def/README.md law 6).
-      // An analysis that reads a table BESIDE the one it runs over may do so only
-      // where a declared relation joins the two. This is the cheapest judge on the
-      // door — declaration against declaration, no row and no backend — so it is
-      // asked before the columns are even fetched.
-      const reads = analysis.def.reads ?? [];
-      // AT THE CURSOR: a table an act cut is a table, and the edge it minted back
-      // to its parent is a permission — on the branch that cut it, and nowhere else.
-      const notPermitted = judgeAnalysisReads(id, table, reads, this.tablesAt(), this.relationsAt());
-      if (notPermitted.length > 0) {
-        return refused(this.gapLedger.file('guard-failed', 'declareAnalysis', notPermitted.join('; '), id));
-      }
-      // JUDGE NEXT (./README.md, law 1). An analysis that wants to be judged
-      // against the table it reads is asked here, before a row is touched and
-      // before a commit exists: the columns visible AT THE CURSOR, so a formula
-      // over a column an earlier act derived is judged against what that act
-      // actually left there (law 5). Almost every analysis declines this hook
-      // and pays nothing for it.
-      if (analysis.def.judgeTable) {
-        const columns = await this.effectiveColumnsOf(table);
-        if ('rejected' in columns) {
-          return couldNotRead({ ...columns, rejected: `analysis "${id}" could not be judged against table "${table}": ${columns.rejected}` }, this.gapCodeFor(id, 'source'));
-        }
-        const problems = analysis.def.judgeTable(table, columns);
-        if (problems.length > 0) {
-          return refused(this.gapLedger.file(this.gapCodeFor(id, 'invalid'), 'declareAnalysis', problems.join('; '), id));
-        }
-      }
-      // Resolve input (R11 / the demo's own split: columns-channel over the full
-      // table, everything else over the selection). A backend rejection is filed
-      // as a typed gap and short-circuits — never silently masked as empty (R14).
-      let input: readonly Row[];
-      let related: RelatedRows = NO_RELATED_ROWS;
-      if (opts.input !== undefined) {
-        if (analysis.def.requiresCompleteInput) return refused(this.gapLedger.file('guard-failed', 'declareAnalysis', 'This analysis requires the complete native selection; explicit input cannot vouch for it', id));
-        input = opts.input;
-        // WHY the related tables are still read: `reads` is a promise about the
-        // ACT, not about where the own rows came from. A caller that brings its
-        // own rows has not said the edges do not exist — and an analysis handed
-        // `{}` for a table it declared would lay out an edgeless graph and call
-        // it a success. Half an input is not an input (R14).
-        const beside = await this.resolveRelatedRows(reads);
-        if ('rejected' in beside) return couldNotRead(beside, 'needs-backend-data');
-        related = beside.related;
-      } else {
-        const resolved = await this.resolveAnalysisInput(analysis.def.produces === 'columns', table, reads, analysis.def.requiresCompleteInput);
-        if ('rejected' in resolved) return couldNotRead(resolved, this.gapCodeFor(id, 'source'));
-        input = resolved.rows;
-        related = resolved.related;
-      }
-
-      const baseCause: Cause = opts.cause ?? { requestedBy: opts.as ?? this.defaultActor, computedBy: 'system' };
-      const stamped = stampCause(baseCause, 'analyze', opts.as); // computedBy FORCED to 'system' (R1)
-
-      /** The declaration a derived TABLE is minted from — present exactly for an aggregate ({@link aggregateOf}). */
-      const aggregate = this.aggregateOf(analysis);
-      /** …and the DECLARED table this act fills, when the def says it fills one ({@link writeFilledTable}). */
-      const fills = tableFilledBy(this.runtime.def, id);
-      let hypothesis: AnalysisCommit['hypothesis'];
-      let fdrStep: FdrStep | undefined;
-      /** The row as the test's own commit will carry it; empty until a test has been stepped. */
-      let rowOnTheCommit: { readonly ledgerRow?: FdrStep } = {};
-      // THE SINK JUDGES AND HOLDS; THE BUDGET IS SPENT AFTER THE RUN.
-      //
-      // The sink is called from inside the analysis, while code this library did
-      // not write is still running. It used to step the error budget right there,
-      // so anything that happened next was too late to matter: a module that
-      // reported a result and then threw had spent a step with no commit behind
-      // it, and one that reported twice had spent two steps for one commit.
-      //
-      // So the sink only judges what it is handed and keeps ONE result:
-      //  - a value that is not a p-value is refused (`defineAnalysis` already
-      //    refuses its own judge's; a hand-written module is not built by it,
-      //    and a `NaN` would spend budget on a number that can never reject);
-      //  - a second result is refused — one declared test, one result.
-      // A refusal is thrown from the sink and thrown again after the run, so a
-      // module that swallows it cannot land the act as an ordinary analysis. The
-      // stepper is stepped once, below, only when the run came back with a result.
-      let sinkRefusal: Error | undefined;
-      const refuse = (why: string): never => {
-        sinkRefusal ??= new Error(`vizfootprint: analysis "${id}" ${why}`);
-        throw sinkRefusal;
-      };
-      const run = await analysis.run(input, {
-        related,
-        timestamp: ++this.testClock,
-        sink: (h) => {
-          // only a declared test lands a test commit; a result from anything else would spend a
-          // step the log has no record of, and a replay of that log would stand looser than this session
-          if (analysis.kind !== 'test') refuse(`reported a test result, but is declared as "${analysis.kind}", not as a test`);
-          if (hypothesis !== undefined) refuse('reported a second test result — one declared test has one result');
-          if (!isPValue(h.pValue)) refuse(`reported the p-value ${String(h.pValue)} — a p-value is a finite number in [0,1]`);
-          hypothesis = h;
-        },
-      });
-      if (sinkRefusal !== undefined) throw sinkRefusal;
-
-      // R14: a degenerate result lands NOTHING (no commit) and spends NO wealth
-      // (the sink never fired) — the honest flag is the whole answer.
-      if (!run.result.ok) {
-        return { analysisId: id, kind: analysis.kind, result: run.result };
-      }
-
-      // the test produced a result and nothing refused it: spend the budget now, exactly once
-      if (hypothesis !== undefined) {
-        fdrStep = this.fdrStepper.step(hypothesis);
-        // frozen where it LANDS, like a commit and like a gap row: an audit row
-        // is finished the moment it is written, and `ledger()` copies the list
-        // but shares the rows
-        this._ledger.push(deepFreeze(fdrStep));
-        rowOnTheCommit = ledgerRowToRecord(fdrStep);
-      }
-
-      // Land ONE cause-tagged provenance commit for the invocation.
-      const analysisViewId = `${ANALYSIS_VIEW_PREFIX}${id}`; // single-sourced wire prefix (BR-1)
-      let landField = ANALYSIS_FIELD;
-      // THE ACT, in enough detail to perform it again: the id, the TABLE IT READ,
-      // and — when the analysis is one that CAN be written down — its own
-      // declaration. The slot used to carry the id alone, which the `viewId`
-      // already said; then the table, without which a replay had to guess which
-      // rows an act ran over. The declaration is the last piece: an analysis
-      // built from a builtin record is data all the way down, so a log holding
-      // one is enough to perform it again with nothing registered first. A module
-      // carries none, because a function cannot ride. See {@link AnalysisAct}.
-      const declaration = analysis.record !== undefined ? { def: analysis.record } : {};
-      const dataStamp = this.dataStampFor(table);
-      let landValue: unknown = { id, table, ...declaration } satisfies AnalysisAct;
-      if (analysis.kind === 'test' && hypothesis) {
-        // The L1-native test emission: a point commit on the reserved 'pValue'
-        // field (fromLog re-derives it; R6 holds — brushes never land here). The
-        // slot carries the ACT and the p-value together: this lane's value used
-        // to be the bare number, which named neither the analysis nor the table
-        // it read — so a test that ALSO writes columns could not be replayed.
-        landField = TEST_ANALOG_FIELD;
-        // …and the ROW IT GOT, computed just above: the one thing a replay cannot
-        // otherwise know is what this test was judged against where it was made.
-        landValue = { id, table, ...declaration, pValue: hypothesis.pValue, ...rowOnTheCommit } satisfies TestAct;
-      }
-      const { record } = publication.commit({
-        ...(agentCall !== undefined ? { agentCall } : {}),
-        id: this.nextId(),
-        parent: this._cursor, // R8 branch-on-act: declaring from a past cursor branches first, then lands
-        ...(opts.correlationId !== undefined ? { correlationId: opts.correlationId } : {}),
-        // WHICH DATA THIS ACT WAS TRUE OF — the table it READ, when that is not the
-        // session's default. The session's own hook answers for the default table,
-        // which is a different table's version for an act over another one; an
-        // aggregate stamped that way would claim a version its rows never came from.
-        ...(dataStamp === undefined ? {} : { data: dataStamp }),
-        viewId: analysisViewId,
-        actorMeta: { actor: 'system' },
-        kind: 'point',
-        field: landField,
-        value: landValue,
-        cause: stamped,
-      });
-      this.landed(record);
-
-      // R11: a columns-channel output materializes back into the data space so it
-      // re-enters as ordinary, filterable columns.
-      let materialized: string[] | undefined;
-      /** logical name → the store slot this act landed it in, for the provenance keys below. */
-      let slots: ReadonlyMap<string, string> = EMPTY_SLOTS;
-      let gap: AnalysisCommit['gap'];
-      if (run.result.output.as === 'columns') {
-        const written = await this.writeColumns(id, run.result.output, run.snapshot, record.id, 'declareAnalysis');
-        materialized = written.materialized;
-        slots = written.slots;
-        gap = written.gap;
-      } else if (run.result.output.as === 'table' && aggregate !== undefined) {
-        // …and a table-channel output lands the same way, one level out: an
-        // aggregate re-enters the data space as an ordinary, readable table.
-        gap = this.writeTable(id, run.result.output, aggregate, table, record.id, 'declareAnalysis');
-      } else if (run.result.output.as === 'table' && fills !== undefined) {
-        // …or into the DECLARED table the def says this act fills, which re-enters
-        // nothing: it was already a table, with its own columns, key and relations.
-        // The aggregate is asked FIRST and keeps precedence — its record rides the
-        // commit and mints its own table, which is what a replay rebuilds from. A
-        // def can never reach this line with both (the def door refuses an
-        // aggregate in `filledBy`); a session-local override that registers one
-        // lands what its own record says, exactly as it always did.
-        gap = this.writeFilledTable(id, run.result.output, fills, table, record.id, 'declareAnalysis');
-      }
-
-      // ── L6 provenance capture (collect during the run, never post-process) ──────
-      // A full-table columns transform has NO selection dependency (its input is
-      // the whole table, not the selection) — record an EMPTY input-selection set
-      // so `why()` honestly excludes an active-but-unused filter (minimality). Any
-      // other channel ran over the selection, so the active filter commits ARE the
-      // causal input.
-      //
-      // A RELATED table is the exception, and it is not an exception to the rule
-      // but the rule applied honestly: the own table was read whole, but a table
-      // read BESIDE it was read under its own clauses, so the brush that shaped
-      // it really is a causal input — and `why()` must say so or it lies.
-      const relatedCommitIds = this.relatedSelectionCommitIds(related);
-      const inputSelectionCommitIds =
-        analysis.def.produces === 'columns' && opts.input === undefined
-          ? relatedCommitIds
-          : [...new Set([...this.activeFilterCommits.values(), ...relatedCommitIds])];
-      const baseProv: WhyProvenance = {
-        analysisId: id,
-        declaringCommitId: record.id,
-        inputSelectionCommitIds,
-        ...(run.snapshot ? { snapshot: run.snapshot } : {}),
-        ...(opts.correlationId !== undefined ? { correlationId: opts.correlationId } : {}),
-        ...(fdrStep ? { fdrStep } : {}),
-      };
-      const output = run.result.output;
-      if (output.as === 'columns') {
-        this.noteColumnProvenance(slots, baseProv);
-        // A `kind:'test'` analysis is a HYPOTHESIS whichever channel it produced
-        // on. `why({kind:'hypothesis'})` names it by its analysis id, and the
-        // columns channel must not be the reason that question has no answer —
-        // the test really ran, and its ledger row is right there in `baseProv`.
-        if (analysis.kind === 'test') this.noteAnalysisProvenance(id, baseProv);
-      } else if (output.as === 'scalar') {
-        const kernelKey = recordedScalarKey(run.snapshot, output);
-        this.noteAnalysisProvenance(id, { ...baseProv, ...(kernelKey !== undefined ? { kernelKey } : {}) });
-      } else {
-        // table / geometry — indexed for `why({kind:'hypothesis'})`; no scalar key
-        // (kernel tier reports `kernel-key-unresolved`, honestly).
-        this.noteAnalysisProvenance(id, baseProv);
-      }
-
-      return {
-        analysisId: id,
-        kind: analysis.kind,
-        result: run.result,
-        commit: record,
-        ...(hypothesis ? { hypothesis } : {}),
-        ...(fdrStep ? { fdrStep } : {}),
-        ...(materialized ? { materialized } : {}),
-        ...(gap ? { gap } : {}),
-      };
+      // a declaration the act brings takes force only once the act's commit lands (see declaringFor)
+      if (opts.def === undefined) return this.runningDeclared(id, () => this.performAnalysis(id, opts, agentCall, publication, this.analysis(id), 'run'));
+      return this.declaringFor(id, opts, opts.def, (module, how, confirm) => this.performAnalysis(id, opts, agentCall, publication, module, how, confirm));
     });
+  }
+
+  /**
+   * THE ONE RULE for a commit that carries a declaration, live and on replay:
+   * the declaration it carries takes force, and its commit is who declared it —
+   * unless it is the declaration already in force (the same record, carried
+   * again by a plain run of it, or re-declared unchanged), whose declarer
+   * stands. So a plain run never changes who declared a name, a definition's
+   * own analysis stays the definition's, and a replay of the log, read in
+   * order, answers what the live session answered.
+   */
+  private adoptDeclaration(id: string, module: RegisteredAnalysis, commitId: string, adopts: boolean): void {
+    if (!adopts && this.sameDeclaration(id, module)) return;
+    this.localAnalyses.set(id, module);
+    this.localDeclaredBy.set(id, commitId);
+  }
+
+  /**
+   * A plain run of an analysis whose commit carries its declaration holds the
+   * id like a declaring act does: its commit is a declaration on replay, so one
+   * landing after another act re-declared the id would carry a superseded
+   * record as the log's last word. A module (code) carries none and is not held.
+   */
+  private async runningDeclared(id: string, run: () => Promise<AnalysisCommit>): Promise<AnalysisCommit> {
+    const analysis = this.analysis(id);
+    if (analysis?.record === undefined) return run();
+    if (this.declaring.has(id)) {
+      const detail = inFlightRefusal(id);
+      return { analysisId: id, kind: analysis.kind, result: { ok: false, reason: 'guard-failed', detail }, gap: this.gapLedger.file('guard-failed', 'declareAnalysis', detail, id) };
+    }
+    this.declaring.add(id);
+    try {
+      return await run();
+    } finally {
+      this.declaring.delete(id);
+    }
+  }
+
+  /**
+   * THE ONE OWNER of a declaration an act brings. The record is the source of
+   * truth: the declaration takes force only when its act's commit lands.
+   *
+   * - ONE declaring act per id at a time. Acts are NOT serialised by the
+   *   session (a publication scope owns one invocation's records, and another
+   *   may start across its awaits), so a second declaring act on an id whose
+   *   first has not settled is refused at once, in words, registering nothing:
+   *   it was judged against a state that may not hold when it would land.
+   * - The ownership rule (`./declarationOwnership.ts`) is judged HERE, from the
+   *   act's own actor, while this act holds the id — so no other act can change
+   *   who declared it between the judgement and the commit.
+   * - Nothing is registered until the commit lands: the act runs the module it
+   *   was handed (`performAnalysis`), and `confirm` registers it and records
+   *   its declarer from that commit. A refusal, an early return, a throw or an
+   *   abort leaves the maps untouched, so there is nothing to restore — and a
+   *   plain run of the same id meanwhile reads the committed declaration.
+   */
+  private async declaringFor(
+    id: string,
+    opts: DeclareAnalysisOptions,
+    slot: AnalysisSlot,
+    act: (module: RegisteredAnalysis, how: Declaring, confirm: (commitId: string) => void) => Promise<AnalysisCommit>,
+  ): Promise<AnalysisCommit> {
+    const refuse = (module: RegisteredAnalysis | undefined, detail: string): AnalysisCommit => ({
+      analysisId: id,
+      kind: module?.kind ?? this.analysis(id)?.kind ?? 'unknown',
+      result: { ok: false, reason: 'guard-failed', detail },
+      gap: this.gapLedger.file('guard-failed', 'declareAnalysis', detail, id),
+    });
+    if (this.declaring.has(id)) return refuse(undefined, inFlightRefusal(id));
+    const module = registerAnalysisSlot(id, slot, this.builtinContext());
+    // the act's actor, exactly as its commit will name it (a cause the library cannot read throws here, in its own words)
+    const actor = stampCause(opts.cause ?? { requestedBy: opts.as ?? this.defaultActor, computedBy: 'system' }, 'analyze', opts.as).requestedBy;
+    const declarer = this.analysisDeclaredBy(id);
+    // the declaration already in force, brought again, is that declaration — not a new one under its id
+    const how: Declaring = !this.sameDeclaration(id, module) ? 'new' : isAgentDeclarer(declarer) && actor !== 'agent' ? 'adopts' : 'same';
+    if (how === 'new') {
+      const verdict = judgeName({ kind: 'analysis', name: id }, declarer === undefined ? undefined : { by: 'analysis', analysisId: id, declarer, landed: true }, { analysisId: id, actor, declarer: 'this act' }, 'act');
+      if ('refusal' in verdict) return refuse(module, verdict.refusal);
+    }
+    this.declaring.add(id);
+    try {
+      return await act(module, how, (commitId) => this.adoptDeclaration(id, module, commitId, how === 'adopts'));
+    } finally {
+      this.declaring.delete(id);
+    }
+  }
+
+  /**
+   * The act itself, over the analysis now registered under `id`; `confirm` is
+   * told the commit that landed it. The names its output claims are held until
+   * it settles, however it settles (`claimNames`).
+   */
+  private async performAnalysis(
+    id: string,
+    opts: DeclareAnalysisOptions,
+    agentCall: AgentCallIdentity | undefined,
+    publication: PublicationScope,
+    analysis: RegisteredAnalysis | undefined,
+    how: Declaring | 'run',
+    confirm?: (commitId: string) => void,
+  ): Promise<AnalysisCommit> {
+    const held: string[] = [];
+    try {
+      return await this.performHeld(id, opts, agentCall, publication, analysis, how, confirm, held);
+    } finally {
+      for (const key of held) {
+        const landing = this.landing.get(key)!;
+        if (--landing.acts === 0) this.landing.delete(key);
+      }
+    }
+  }
+
+  /** Is `module` the declaration already in force under `id` — the same record, brought again? */
+  private sameDeclaration(id: string, module: RegisteredAnalysis): boolean {
+    const inForce = this.analysis(id)?.record;
+    return inForce !== undefined && JSON.stringify(inForce) === JSON.stringify(module.record);
+  }
+
+  /**
+   * WHO TAKES the names an act lands, and WHO CHOSE each (`./declarationOwnership.ts`,
+   * whose `judgeName` decides with them). The act runs a declaration: its own new
+   * one (`new`: its commit becomes the declarer, and it chose every name), an
+   * agent's it adopts as its actor's (`adopts`), or the one in force (`same`,
+   * `run`), whose declarer stands. A name a declaration in force fixes is that
+   * declaration's choice — unless the act's own input moved it: the act read a
+   * table other than the one the declaration fixes (its record's `table`, else
+   * the session's default table), or handed it rows (`input`). Those are the only
+   * inputs of a run that can (`../session/README.md`, *Who chose a name*).
+   */
+  private takingOf(id: string, analysis: RegisteredAnalysis, how: Declaring | 'run', actor: Actor, opts: DeclareAnalysisOptions, read: string): { readonly taker: NameTaker; readonly chosenBy: (name: LandedName) => NameChooser } {
+    const declarer = how === 'new' || how === 'adopts' ? 'this act' : this.analysisDeclaredBy(id);
+    const record = analysis.record;
+    const fixed = (record !== undefined && 'table' in record ? record.table : undefined) ?? this.defaultTable;
+    const moved = how === 'new' || opts.input !== undefined || read !== fixed;
+    return { taker: { analysisId: id, actor, declarer }, chosenBy: () => (moved ? 'act' : 'declaration') };
+  }
+
+  private async performHeld(
+    id: string,
+    opts: DeclareAnalysisOptions,
+    agentCall: AgentCallIdentity | undefined,
+    publication: PublicationScope,
+    analysis: RegisteredAnalysis | undefined,
+    how: Declaring | 'run',
+    confirm: ((commitId: string) => void) | undefined,
+    held: string[],
+  ): Promise<AnalysisCommit> {
+    if (!analysis) throw new Error(`vizfootprint: unknown analysis "${id}" — declare it in the def or pass { def }`);
+
+    const table = opts.table ?? this.defaultTable;
+    /** Nothing happened, and here is the sentence — the shape every refusal below answers with. */
+    const refused = (gap: GapRow): AnalysisCommit => ({
+      analysisId: id,
+      kind: analysis.kind,
+      result: { ok: false, reason: 'degenerate-fit', n: 0, fitDegenerate: true },
+      gap,
+    });
+    /**
+     * The rows could not be READ. When an ENGINE refused them the act was never
+     * performed and nothing is known about the data — that is UNAVAILABLE, a
+     * third outcome, and calling it a degenerate fit was a claim about rows
+     * nobody ever saw. With no engine to refuse (no provider at all) there is
+     * nothing to say about the data, and the judge's shape is the honest one.
+     */
+    const couldNotRead = (read: ReadRefusal, code: GapCode): AnalysisCommit => {
+      const gap = this.gapLedger.file(code, 'declareAnalysis', read.rejected, id);
+      return read.rejection === undefined
+        ? refused(gap)
+        : { analysisId: id, kind: analysis.kind, result: { ok: false, reason: 'unavailable', rejection: read.rejection }, gap };
+    };
+    // THE PERMISSION, FIRST OF ALL (./README.md, law 1; ../def/README.md law 6).
+    // An analysis that reads a table BESIDE the one it runs over may do so only
+    // where a declared relation joins the two. This is the cheapest judge on the
+    // door — declaration against declaration, no row and no backend — so it is
+    // asked before the columns are even fetched.
+    const reads = analysis.def.reads ?? [];
+    // AT THE CURSOR: a table an act cut is a table, and the edge it minted back
+    // to its parent is a permission — on the branch that cut it, and nowhere else.
+    const notPermitted = judgeAnalysisReads(id, table, reads, this.tablesAt(), this.relationsAt());
+    if (notPermitted.length > 0) {
+      return refused(this.gapLedger.file('guard-failed', 'declareAnalysis', notPermitted.join('; '), id));
+    }
+    // JUDGE NEXT (./README.md, law 1). An analysis that wants to be judged
+    // against the table it reads is asked here, before a row is touched and
+    // before a commit exists: the columns visible AT THE CURSOR, so a formula
+    // over a column an earlier act derived is judged against what that act
+    // actually left there (law 5). Almost every analysis declines this hook
+    // and pays nothing for it.
+    if (analysis.def.judgeTable) {
+      const columns = await this.effectiveColumnsOf(table);
+      if ('rejected' in columns) {
+        return couldNotRead({ ...columns, rejected: `analysis "${id}" could not be judged against table "${table}": ${columns.rejected}` }, this.gapCodeFor(id, 'source', analysis));
+      }
+      const problems = analysis.def.judgeTable(table, columns);
+      if (problems.length > 0) {
+        return refused(this.gapLedger.file(this.gapCodeFor(id, 'invalid', analysis), 'declareAnalysis', problems.join('; '), id));
+      }
+    }
+    // Resolve input (R11 / the demo's own split: columns-channel over the full
+    // table, everything else over the selection). A backend rejection is filed
+    // as a typed gap and short-circuits — never silently masked as empty (R14).
+    let input: readonly Row[];
+    let related: RelatedRows = NO_RELATED_ROWS;
+    if (opts.input !== undefined) {
+      if (analysis.def.requiresCompleteInput) return refused(this.gapLedger.file('guard-failed', 'declareAnalysis', 'This analysis requires the complete native selection; explicit input cannot vouch for it', id));
+      input = opts.input;
+      // WHY the related tables are still read: `reads` is a promise about the
+      // ACT, not about where the own rows came from. A caller that brings its
+      // own rows has not said the edges do not exist — and an analysis handed
+      // `{}` for a table it declared would lay out an edgeless graph and call
+      // it a success. Half an input is not an input (R14).
+      const beside = await this.resolveRelatedRows(reads);
+      if ('rejected' in beside) return couldNotRead(beside, 'needs-backend-data');
+      related = beside.related;
+    } else {
+      const resolved = await this.resolveAnalysisInput(analysis.def.produces === 'columns', table, reads, analysis.def.requiresCompleteInput);
+      if ('rejected' in resolved) return couldNotRead(resolved, this.gapCodeFor(id, 'source', analysis));
+      input = resolved.rows;
+      related = resolved.related;
+    }
+
+    const baseCause: Cause = opts.cause ?? { requestedBy: opts.as ?? this.defaultActor, computedBy: 'system' };
+    const stamped = stampCause(baseCause, 'analyze', opts.as); // computedBy FORCED to 'system' (R1)
+
+    /** The declaration a derived TABLE is minted from — present exactly for an aggregate ({@link aggregateOf}). */
+    const aggregate = this.aggregateOf(analysis);
+    /** …and the DECLARED table this act fills, when the def says it fills one ({@link writeFilledTable}). */
+    const fills = tableFilledBy(this.runtime.def, id);
+    let hypothesis: AnalysisCommit['hypothesis'];
+    let fdrStep: FdrStep | undefined;
+    /** The row as the test's own commit will carry it; empty until a test has been stepped. */
+    let rowOnTheCommit: { readonly ledgerRow?: FdrStep } = {};
+    // THE SINK JUDGES AND HOLDS; THE BUDGET IS SPENT AFTER THE RUN.
+    //
+    // The sink is called from inside the analysis, while code this library did
+    // not write is still running. It used to step the error budget right there,
+    // so anything that happened next was too late to matter: a module that
+    // reported a result and then threw had spent a step with no commit behind
+    // it, and one that reported twice had spent two steps for one commit.
+    //
+    // So the sink only judges what it is handed and keeps ONE result:
+    //  - a value that is not a p-value is refused (`defineAnalysis` already
+    //    refuses its own judge's; a hand-written module is not built by it,
+    //    and a `NaN` would spend budget on a number that can never reject);
+    //  - a second result is refused — one declared test, one result.
+    // A refusal is thrown from the sink and thrown again after the run, so a
+    // module that swallows it cannot land the act as an ordinary analysis. The
+    // stepper is stepped once, below, only when the run came back with a result.
+    let sinkRefusal: Error | undefined;
+    const refuse = (why: string): never => {
+      sinkRefusal ??= new Error(`vizfootprint: analysis "${id}" ${why}`);
+      throw sinkRefusal;
+    };
+    const run = await analysis.run(input, {
+      related,
+      timestamp: ++this.testClock,
+      sink: (h) => {
+        // only a declared test lands a test commit; a result from anything else would spend a
+        // step the log has no record of, and a replay of that log would stand looser than this session
+        if (analysis.kind !== 'test') refuse(`reported a test result, but is declared as "${analysis.kind}", not as a test`);
+        if (hypothesis !== undefined) refuse('reported a second test result — one declared test has one result');
+        if (!isPValue(h.pValue)) refuse(`reported the p-value ${String(h.pValue)} — a p-value is a finite number in [0,1]`);
+        hypothesis = h;
+      },
+    });
+    if (sinkRefusal !== undefined) throw sinkRefusal;
+
+    // R14: a degenerate result lands NOTHING (no commit) and spends NO wealth
+    // (the sink never fired) — the honest flag is the whole answer.
+    if (!run.result.ok) {
+      return { analysisId: id, kind: analysis.kind, result: run.result };
+    }
+    // WHO HOLDS EACH NAME this act would land (`./declarationOwnership.ts`): judged on the names
+    // the run produced, before the commit, and held — with no await between — until the act settles
+    const output = run.result.output;
+    const lands: LandedName[] =
+      output.as === 'columns'
+        ? Object.keys(output.columns).map((name) => ({ kind: 'column', name, table: output.table }))
+        : output.as === 'table' && aggregate !== undefined
+          ? [{ kind: 'table', name: output.name, table: output.name }]
+          : output.as === 'table' && fills !== undefined
+            ? [{ kind: 'table', name: fills, table: fills }]
+            : [];
+    const taking = this.takingOf(id, analysis, how, stamped.requestedBy, opts, table);
+    const claim = this.claimNames(lands, taking.taker, taking.chosenBy);
+    if ('refusal' in claim) return refused(this.gapLedger.file('guard-failed', 'declareAnalysis', claim.refusal, id));
+    held.push(...claim.keys);
+
+    // the test produced a result and nothing refused it: spend the budget now, exactly once
+    if (hypothesis !== undefined) {
+      fdrStep = this.fdrStepper.step(hypothesis);
+      // frozen where it LANDS, like a commit and like a gap row: an audit row
+      // is finished the moment it is written, and `ledger()` copies the list
+      // but shares the rows
+      this._ledger.push(deepFreeze(fdrStep));
+      rowOnTheCommit = ledgerRowToRecord(fdrStep);
+    }
+
+    // Land ONE cause-tagged provenance commit for the invocation.
+    const analysisViewId = `${ANALYSIS_VIEW_PREFIX}${id}`; // single-sourced wire prefix (BR-1)
+    let landField = ANALYSIS_FIELD;
+    // THE ACT, in enough detail to perform it again: the id, the TABLE IT READ,
+    // and — when the analysis is one that CAN be written down — its own
+    // declaration. The slot used to carry the id alone, which the `viewId`
+    // already said; then the table, without which a replay had to guess which
+    // rows an act ran over. The declaration is the last piece: an analysis
+    // built from a builtin record is data all the way down, so a log holding
+    // one is enough to perform it again with nothing registered first. A module
+    // carries none, because a function cannot ride. See {@link AnalysisAct}.
+    const declaration = {
+      ...(analysis.record !== undefined ? { def: analysis.record } : {}),
+      ...(how === 'adopts' ? { adopts: true as const } : {}),
+      ...(claim.supersedes.length > 0 ? { supersedes: claim.supersedes } : {}),
+    };
+    const dataStamp = this.dataStampFor(table);
+    let landValue: unknown = { id, table, ...declaration } satisfies AnalysisAct;
+    if (analysis.kind === 'test' && hypothesis) {
+      // The L1-native test emission: a point commit on the reserved 'pValue'
+      // field (fromLog re-derives it; R6 holds — brushes never land here). The
+      // slot carries the ACT and the p-value together: this lane's value used
+      // to be the bare number, which named neither the analysis nor the table
+      // it read — so a test that ALSO writes columns could not be replayed.
+      landField = TEST_ANALOG_FIELD;
+      // …and the ROW IT GOT, computed just above: the one thing a replay cannot
+      // otherwise know is what this test was judged against where it was made.
+      landValue = { id, table, ...declaration, pValue: hypothesis.pValue, ...rowOnTheCommit } satisfies TestAct;
+    }
+    const { record } = publication.commit({
+      ...(agentCall !== undefined ? { agentCall } : {}),
+      id: this.nextId(),
+      parent: this._cursor, // R8 branch-on-act: declaring from a past cursor branches first, then lands
+      ...(opts.correlationId !== undefined ? { correlationId: opts.correlationId } : {}),
+      // WHICH DATA THIS ACT WAS TRUE OF — the table it READ, when that is not the
+      // session's default. The session's own hook answers for the default table,
+      // which is a different table's version for an act over another one; an
+      // aggregate stamped that way would claim a version its rows never came from.
+      ...(dataStamp === undefined ? {} : { data: dataStamp }),
+      viewId: analysisViewId,
+      actorMeta: { actor: 'system' },
+      kind: 'point',
+      field: landField,
+      value: landValue,
+      cause: stamped,
+    });
+    // the act brought its own declaration: it takes force now that its commit landed, before anything is told
+    confirm?.(record.id);
+    this.landed(record);
+
+    // R11: a columns-channel output materializes back into the data space so it
+    // re-enters as ordinary, filterable columns.
+    let materialized: string[] | undefined;
+    /** logical name → the store slot this act landed it in, for the provenance keys below. */
+    let slots: ReadonlyMap<string, string> = EMPTY_SLOTS;
+    let gap: AnalysisCommit['gap'];
+    if (run.result.output.as === 'columns') {
+      const written = await this.writeColumns(id, run.result.output, run.snapshot, record.id, 'declareAnalysis', analysis);
+      materialized = written.materialized;
+      slots = written.slots;
+      gap = written.gap;
+    } else if (run.result.output.as === 'table' && aggregate !== undefined) {
+      // …and a table-channel output lands the same way, one level out: an
+      // aggregate re-enters the data space as an ordinary, readable table.
+      gap = this.writeTable(id, run.result.output, aggregate, table, record.id, 'declareAnalysis', analysis);
+    } else if (run.result.output.as === 'table' && fills !== undefined) {
+      // …or into the DECLARED table the def says this act fills, which re-enters
+      // nothing: it was already a table, with its own columns, key and relations.
+      // The aggregate is asked FIRST and keeps precedence — its record rides the
+      // commit and mints its own table, which is what a replay rebuilds from. A
+      // def can never reach this line with both (the def door refuses an
+      // aggregate in `filledBy`); a session-local override that registers one
+      // lands what its own record says, exactly as it always did.
+      gap = this.writeFilledTable(id, run.result.output, fills, table, record.id, 'declareAnalysis', analysis);
+    }
+
+    // ── L6 provenance capture (collect during the run, never post-process) ──────
+    // A full-table columns transform has NO selection dependency (its input is
+    // the whole table, not the selection) — record an EMPTY input-selection set
+    // so `why()` honestly excludes an active-but-unused filter (minimality). Any
+    // other channel ran over the selection, so the active filter commits ARE the
+    // causal input.
+    //
+    // A RELATED table is the exception, and it is not an exception to the rule
+    // but the rule applied honestly: the own table was read whole, but a table
+    // read BESIDE it was read under its own clauses, so the brush that shaped
+    // it really is a causal input — and `why()` must say so or it lies.
+    const relatedCommitIds = this.relatedSelectionCommitIds(related);
+    const inputSelectionCommitIds =
+      analysis.def.produces === 'columns' && opts.input === undefined
+        ? relatedCommitIds
+        : [...new Set([...this.activeFilterCommits.values(), ...relatedCommitIds])];
+    const baseProv: WhyProvenance = {
+      analysisId: id,
+      declaringCommitId: record.id,
+      inputSelectionCommitIds,
+      ...(run.snapshot ? { snapshot: run.snapshot } : {}),
+      ...(opts.correlationId !== undefined ? { correlationId: opts.correlationId } : {}),
+      ...(fdrStep ? { fdrStep } : {}),
+    };
+    if (output.as === 'columns') {
+      this.noteColumnProvenance(slots, baseProv);
+      // A `kind:'test'` analysis is a HYPOTHESIS whichever channel it produced
+      // on. `why({kind:'hypothesis'})` names it by its analysis id, and the
+      // columns channel must not be the reason that question has no answer —
+      // the test really ran, and its ledger row is right there in `baseProv`.
+      if (analysis.kind === 'test') this.noteAnalysisProvenance(id, baseProv);
+    } else if (output.as === 'scalar') {
+      const kernelKey = recordedScalarKey(run.snapshot, output);
+      this.noteAnalysisProvenance(id, { ...baseProv, ...(kernelKey !== undefined ? { kernelKey } : {}) });
+    } else {
+      // table / geometry — indexed for `why({kind:'hypothesis'})`; no scalar key
+      // (kernel tier reports `kernel-key-unresolved`, honestly).
+      this.noteAnalysisProvenance(id, baseProv);
+    }
+
+    return {
+      analysisId: id,
+      kind: analysis.kind,
+      result: run.result,
+      commit: record,
+      ...(hypothesis ? { hypothesis } : {}),
+      ...(fdrStep ? { fdrStep } : {}),
+      ...(materialized ? { materialized } : {}),
+      ...(gap ? { gap } : {}),
+    };
   }
 
   /** File one invocation's provenance under its analysis id, appended — a re-run never erases the run before it (they may be on different branches). */

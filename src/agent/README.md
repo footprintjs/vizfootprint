@@ -56,6 +56,77 @@ projection did not carry does not exist as far as the model is concerned, and
 it does not fail loudly: the answer still parses, still reads confident, and is
 simply missing the thing that would have changed what the model did next.
 
+### Declaring an analysis as data
+
+`viz.declare_analysis` also takes `def`: a builtin record, as data, declared
+under `analysisId` and run in the same call (and `table`, the table it reads).
+So an agent that computed a value per row lands it as a real column, and the
+commit carries the call's identity like any other act:
+
+```ts
+await port.call('viz.declare_analysis', {
+  analysisId: 'score', table: 'cells',
+  def: { builtin: 'keyedColumn', table: 'cells', name: 'score', values: [['a', 0.9], ['b', 0.4]],
+         receipt: { formula: 'zscore', inputs: { cells: 'sha256:9f2c…' } } },
+}, { toolCallId: 'call-7', runId: 'run-1' });
+// answer.analysis.result.output.join: { key: 'id', rows, matched, missing, values, unmatched, unmatchedKeys }
+```
+
+A `def` that is not a builtin record is refused before anything runs
+(`declare_analysis.def, if given, must be a builtin record { builtin, … } — a
+declaration as data`); the session's own validator judges the record. The
+`dispatch` tool's `analyze` verb still reads only `analysisId`.
+
+**An agent's declaration takes only a name nobody else holds.** Every chart
+and reader bound to an analysis id, a column or a table shows what is under
+that name, so an agent that could put its own computation under a name the
+dashboard, the host or a person declared would show it where a person trusts
+the name. This door does not decide it: the SESSION does, with one rule for
+every name an act can land (`../session/declarationOwnership.ts`; the full
+table, one row per channel and case, is in `../session/README.md`, *Who holds
+a name*). A name is held by the DECLARER of the analysis that holds it — read
+from the record through `analysisDeclaredBy`, so it answers the same after a
+replay and on any branch — never by whoever ran it. So the rule holds for every
+door an agent's act arrives through: this tool, the `dispatch` tool, a host
+that hands the session an action as an agent. This door carries the session's
+refusal back in the session's words:
+`{ ok: false, verb: 'analyze', gap: { code: 'guard-failed', detail } }`.
+
+| the name (an id, a column, a derived table) is held by | an agent's declaration taking it |
+|---|---|
+| nothing | allowed |
+| the same analysis (its own name, re-landed) | allowed |
+| an analysis an agent's act declared, run or not | allowed: the agent's supersedes it |
+| an analysis the definition declares, run or not — by anyone | refused |
+| an analysis the host registered (`session.registerAnalysis`) | refused |
+| an analysis a person's act declared | refused |
+| the table itself (a source column, a declared table) | not landed, for every actor (the source law) |
+
+A refusal registers nothing and lands nothing; the analysis under that name
+answers exactly as before. A call without `def` (run a declared analysis) takes
+names with the authority of whoever CHOSE them: run as declared, they are the
+declaration's, so an agent running the definition's analysis lands its names
+as the definition's, exactly as before; run on a `table` the call chose, or
+handed `input` rows, they are the agent's choice and meet the table above. A
+`def` that is the very record already declared under that id is that
+declaration run again — not a refusal, and it changes nobody's declaration. Any act is refused, in words, while
+another act that declares under the same id, or lands the same name, is still
+running. A person's and the host's own declarations may take any name an
+agent's holds; their commit records which analysis held it before
+(`supersedes`). A person who declares an agent's very record again adopts
+it: it is the person's from then on (`adopts` on that act).
+
+**What bounds an agent's declaration.** Its NAMES pass the port's admission
+(`toolArguments/`): `declare_analysis` takes `analysisId`, `intent`, `def` and
+`table`, and nothing else. `def` is an open object there, so its value reaches
+the tool as it was sent; the session's validator then judges it whole before
+anything registers. The `receipt` is bounded (4,096 bytes as JSON, 16 levels,
+counted before it is expanded, `../def/receipt.ts`). The `(key → value)` pairs
+are the table's data, one per row, so the core sets no fixed cap on them: they
+are judged in one linear walk and joined in another. The door itself sets NO
+overall size bound on a call's arguments today — a host that serves this port
+to a model bounds the bytes it accepts in its own transport.
+
 ### Optional compact analysis output
 
 Full native analysis output remains the default. A host that needs a bounded
@@ -1008,7 +1079,7 @@ each read by name (`toolCall/ownVerb.ts`).
 | Listed arguments only | `toolArguments/admit.ts` | `Refused`, `Admitted`, `walked`, `admit` |
 | Listed arguments only | `toolArguments/refusal.ts` | `refusalSentence` |
 | Listed arguments only | `toolArguments/admission.ts` | `ArgumentAdmission`, `argumentAdmission` |
-| What `fork`, `bookmark` and `declare_analysis` hand to `dispatch` | `toolCall/ownVerb.ts` | `forkArguments`, `bookmarkArguments`, `analyzeArguments` |
+| What `fork`, `bookmark` and `declare_analysis` hand to `dispatch` | `toolCall/ownVerb.ts` | `forkArguments`, `bookmarkArguments`, `analyzeArguments`, `AnalyzeDeclaration`, `analyzeDeclaration` |
 | The `why` target | `toolCall/whyTarget.ts` | `coerceWhyTarget` |
 | The `whats_here` arguments | `toolCall/lensArgs.ts` | `LensArgs`, `PART_LIST`, `readLensArgs` |
 | Result projection | `toolCall/project.ts` | `dispatchProjector`, holding `projectDispatch` and `projectAnalysis` |

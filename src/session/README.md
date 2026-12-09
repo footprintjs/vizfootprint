@@ -40,6 +40,7 @@ each file's own header carries the reasoning:
 | `neighbourhood.ts` | the three walks — one adjacency map, `egoIds` / `pathIds` / `componentIds`, and the `walkNeighbourhood` door (with the id ceiling) a `neighbourhood` select records with its question |
 | `namespaces.ts` | the names a session-authored commit lands under: the reserved fields and the synthetic `encoding:` / `link:` / `chart:` / `layout:` identities |
 | `stampCause.ts` | the cause a commit carries, validated and R1-forced rather than believed |
+| `declarationOwnership.ts` | who holds a name — an analysis id, a column, a derived or filled table: the one rule (`judgeName`), the names a declaration says it will land, and the sentences (see *Who holds a name*) |
 | `tablesInfo.ts` | the Sources rows — one of the two parts of `overview()` that project the MAP and not the trace; the other is `overview().relations` (`runtime.relations` echoed by reference, resolved once at build — [`../def/README.md`](../def/README.md), "Relations") |
 | `gapLedger.ts` | the R14 ledger, and `messageOf`, which turns whatever third-party code threw into a sentence a gap can carry |
 | `claims/` | the reader of a ref's claim: the `check` every read derives on each ref of a record that carries one, read at the cited position through a port that can count and cannot move or land anything, at most 16 claims a read, the rest named (its own [README](claims/README.md)) |
@@ -2009,6 +2010,171 @@ registers the last word. And a carried declaration whose analysis made no
 column is registered too, with nothing re-run and no gap filed: the log does
 declare it, so `hasAnalysis` says yes afterwards and a later `declareAnalysis`
 finds it.
+
+**Who declared it is read from the record too.** `analysisDeclaredBy(id)`
+answers for the declaration now in force under an id: `{ by: 'definition' }`
+when only the dashboard's definition declares it, `{ by: 'host' }` when the
+host's `registerAnalysis` put it there outside any act (no commit stands behind
+it), and `{ by: 'act', commitId, actor }` when an act brought it — the commit
+is that act's own, and the actor is its `cause.requestedBy`, looked up in the
+log when asked.
+
+**A declaration takes force only when its act commits** (`declaringFor`, the
+one owner). Nothing is registered while the act runs: it runs the module it
+was handed, and its commit registers it. A refusal, an early return, a throw
+or an abort therefore leaves `hasAnalysis`, `analysisIds`, the analysis under
+that id and `analysisDeclaredBy` as they were — there is nothing to restore.
+One rule adopts a carried declaration, live and on replay
+(`adoptDeclaration`): it takes force and its commit is who declared it, unless
+it is the declaration already in force (the same record, carried again by a
+plain run or re-declared unchanged), whose declarer stands. One exception: a
+person, the system or the host declaring again the very record an agent's act
+declared ADOPTS it — from that act on the declaration is theirs (the host's
+`registerAnalysis` always was), and the act records it (`adopts: true`, absent
+on every other act) so a replay adopts at the same commit. The reverse is not
+an adoption and not a refusal: an agent declaring again the very record a
+person, the system, the host or the definition declared brings the same
+declaration, and changes nothing. So a plain run never changes who declared a
+name, a definition's own analysis stays the definition's, and a replay of the
+log, read in order, answers what the live session answered. A seek or a branch does not change it: the declaration in
+force is the session's, not a branch's.
+
+**One act per declared id at a time.** The session does not run acts one at a
+time: a publication scope owns one invocation's records, and another
+invocation may start across its awaits. So an act that brings a declaration,
+or runs one whose commit will carry its record, holds the id until it settles;
+another such act on that id meanwhile is refused at once, in words ("another
+declaration of that name is still being judged"), registering nothing — it
+was judged against a state that may not hold when it would land. The host's
+`registerAnalysis` throws for an id an act holds. A module written in code
+carries no record, and its runs are not held.
+
+**Who holds a name** (`declarationOwnership.ts` · `judgeName`, the one
+function every channel asks). Every name an analysis's act can put into the
+session — its id, a column on a table, a derived table (its measures are that
+table's columns and ride with it), a declared table it fills — is HELD by the
+DECLARER of the analysis that holds it, never by whoever ran it: a plain run
+never changes who holds a name. An analysis holds a name when its act landed
+it (at the cursor) or when its declaration says its act will land it, whether
+or not it has run (`namesDeclaredBy`: a formula's, derive's or keyed column's
+`name`, on its `table` or on any table when it names none; a clustering's
+`outColumn` and a layout's `xColumn`/`yColumn` when the record names them; an
+aggregate's table `name`). A name a declaration leaves to the analysis's own
+default, a column a `bringOver` brings, and anything a module produces are
+known only once the act runs: for those the rule holds for landed names only.
+
+**Who chose a name** decides whose authority TAKES it (`session.ts` ·
+`takingOf`, handed to `judgeName`, which alone decides what it means). A name
+the declaration fixes, landing where the declaration fixes, is the declarer's
+choice and is judged as the declarer — so a run of a declaration as declared
+is what it always was, whoever runs it. A name the act's own input chose is
+the actor's choice and is judged as the actor. The inputs of a run
+(`DeclareAnalysisOptions`) that can decide a landed name or where it lands:
+
+- `def` — the act brings its own declaration, so it chose every name (unless
+  it is the record already in force: then it runs that declaration);
+- `table` — the table the run reads. For a builtin record it never moves a
+  column's name or the table the column lands on (both come from the record
+  and its defaults), but it decides the rows behind the name: the values a
+  column lands, the table an aggregate is cut from, the table a fill is filled
+  from. So a run that reads a table other than the one the declaration fixes
+  (its record's `table`, else the session's default table) chose its names;
+- `input` — rows the caller hands the run; for a module they can decide its
+  names too. A run handed rows chose its names.
+
+No parameter of a run sets or renames an output name; `cause`, `as`,
+`correlationId` and `agentCall` decide none.
+
+The id is judged when the declaration would take force, while the act holds
+the id (`declaringFor`). The names an act's output lands are judged and
+claimed in one synchronous step after the run and before the commit
+(`claimNames`), and held until the act settles: a second act that would land a
+held name meanwhile is refused at once ("is landing in an act still running"),
+so of two overlapping acts of different analyses exactly one lands it (two runs
+of ONE analysis land under one holder, so the rule cannot answer them
+differently, and both land, each in its own slot). The table's own columns and
+the definition's tables are refused where they are written (`writeColumns`,
+`writeTable`), for every actor, by the same function.
+
+A taking that is not an agent's may take a name an agent's declaration holds,
+and SUPERSEDES it visibly: its commit's act carries
+`supersedes: [{ kind, name, table, heldBy }]` — which analysis held the name
+before; the act's own `id` is which holds it now. The field is absent whenever
+nothing was superseded, so every log written before it, and every act that
+took nothing, is byte for byte what it was. For an id, the superseding
+declaration's own commit is the record (`analysisDeclaredBy` names it).
+
+The tests are generated from the two tables below, live and after a replay
+(`declarationOwnership.session.test.ts`), and a channel in
+`NAME_CHANNELS` with no row here fails them. First, an act that brings a
+declaration:
+
+| channel | the name is held by | an agent's declaration | any other declaration |
+|---|---|---|---|
+| analysis id | nothing | takes it | takes it |
+| analysis id | an analysis an agent's act declared | takes it | takes it |
+| analysis id | an analysis an agent's act declared, the same record again | takes it, as the same declaration | takes it, adopting it |
+| analysis id | an analysis the definition declares | refused | takes it |
+| analysis id | an analysis the definition declares, the same record again | takes it, as the same declaration | takes it, as the same declaration |
+| analysis id | an analysis the host registered | refused | takes it |
+| analysis id | an analysis the host registered, the same record again | takes it, as the same declaration | takes it, as the same declaration |
+| analysis id | an analysis a person's act declared | refused | takes it |
+| analysis id | an analysis a person's act declared, the same record again | takes it, as the same declaration | takes it, as the same declaration |
+| column | nothing | takes it | takes it |
+| column | the same analysis | takes it | takes it |
+| column | an analysis an agent's act declared | takes it | takes it, superseding it |
+| column | an analysis an agent's act declared, not yet run | takes it | takes it, superseding it |
+| column | an analysis an agent's act declared, adopted by a person | refused | takes it |
+| column | an analysis the definition declares | refused | takes it |
+| column | an analysis the definition declares, not yet run | refused | takes it |
+| column | an analysis the host registered | refused | takes it |
+| column | an analysis a person's act declared | refused | takes it |
+| column | the table itself | not landed | not landed |
+| derived table | nothing | takes it | takes it |
+| derived table | the same analysis | takes it | takes it |
+| derived table | an analysis an agent's act declared | takes it | takes it, superseding it |
+| derived table | an analysis the definition declares | refused | takes it |
+| derived table | an analysis the definition declares, not yet run | refused | takes it |
+| derived table | an analysis the host registered | refused | takes it |
+| derived table | an analysis a person's act declared | refused | takes it |
+| derived table | the table itself | not landed | not landed |
+| filled table | the definition | refused | takes it |
+| filled table | the definition, the same record again | takes it, as the same declaration | takes it, as the same declaration |
+
+Second, a run of a declaration in force — here the definition's clustering,
+which lands the column `cluster_id` on `cells` (a default name, so an agent's
+analysis can hold it before the clustering runs; a name a declaration in force
+names is refused to an agent's analysis from the start). The same rows hold
+for every channel, since who chose a name does not depend on its kind; "the
+host" is an act whose actor is the system:
+
+| the run | the name is held by | an agent | a person | the host |
+|---|---|---|---|---|
+| as declared | nothing | takes it | takes it | takes it |
+| as declared | the same analysis | takes it | takes it | takes it |
+| as declared | an analysis an agent's act declared | takes it, superseding it | takes it, superseding it | takes it, superseding it |
+| as declared | an analysis a person's act declared | takes it | takes it | takes it |
+| as declared | an analysis the host registered | takes it | takes it | takes it |
+| on a table the run chose | nothing | takes it | takes it | takes it |
+| on a table the run chose | the same analysis | takes it | takes it | takes it |
+| on a table the run chose | an analysis an agent's act declared | takes it | takes it, superseding it | takes it, superseding it |
+| on a table the run chose | an analysis a person's act declared | refused | takes it | takes it |
+| on a table the run chose | an analysis the host registered | refused | takes it | takes it |
+
+*refused*: nothing is committed, and the gap (`guard-failed`) names the name
+and the analysis that holds it. *not landed*: the act commits, and the gap
+names the source column or the declared table it would have covered (the
+source law, for every actor). *the same analysis*: re-landing its own name.
+*as the same declaration*: the act runs the declaration in force, whose
+declarer stands. *adopting it*: the act's actor declares it from now on
+(`adopts: true` on its act), and the names it holds are judged as theirs.
+*filled table*: the definition names the analysis that fills each declared
+table, and the def door refuses any filler that is not one of its own
+analyses — so an agent's declaration of another record under that id is
+refused by the id rule before it could fill anything, and a run of it, by
+anyone, fills it as the definition's. `__proto__`, `constructor` and
+`prototype` are refused as column names by the state-name law before this
+rule is asked.
 
 Present for a record, absent for a module or a raw def — an asymmetry that is
 not a policy but a fact about functions. `registerAnalysisSlot` keeps the record

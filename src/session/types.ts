@@ -1848,6 +1848,22 @@ export interface Overview {
   readonly links: LinkGraph;
 }
 
+/**
+ * Who declared the analysis now in force under an id — read from the record,
+ * so it answers the same after a replay from a log. `definition`: the
+ * dashboard's own definition declares it, and nothing session-local covers it.
+ * `host`: the host called the session's own `registerAnalysis` for it, outside
+ * any act — no commit stands behind it. `act`: the `analyze` commit that
+ * brought the declaration, and the actor who asked for it (that commit's
+ * `cause.requestedBy`). A declaration an act brings takes force only once that
+ * act's commit lands, so it is always `act`, never `host`; a refused or failed
+ * act leaves the previous answer exactly as it was.
+ */
+export type AnalysisDeclarer =
+  | { readonly by: 'definition' }
+  | { readonly by: 'host' }
+  | { readonly by: 'act'; readonly commitId: string; readonly actor: Actor };
+
 /** Options for a direct `declareAnalysis` invocation. */
 export interface DeclareAnalysisOptions {
   /** Host-runtime execution identity, separate from the batch correlation. */
