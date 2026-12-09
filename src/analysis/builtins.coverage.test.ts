@@ -43,7 +43,7 @@ describe('correlationAnalysis — a zero-variance x is an honest degenerate fit,
     const captured: HypothesisRecord[] = [];
     const mod = correlationAnalysis({ x: 'amount', y: 'size' });
     const { result, hypothesis } = await mod.run(degenerate, { sink: (h) => captured.push(h) });
-    expect(result).toEqual({ ok: false, reason: 'degenerate-fit', n: 3, fitDegenerate: true });
+    expect(result).toEqual({ ok: false, reason: 'degenerate-fit', n: 3, fitDegenerate: true, missing: 'fit' });
     expect(hypothesis).toBeUndefined();
     expect(captured).toHaveLength(0);
   });

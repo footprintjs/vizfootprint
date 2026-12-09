@@ -26,6 +26,7 @@
  * digest is what decides.
  */
 import { contentName } from '../name/index.js';
+import { cellOf } from '../data/rowRecord.js';
 import type { Row } from '../data/types.js';
 
 /** One landed row, as the next reading will be judged against it: what it is called, and what it was. */
@@ -43,7 +44,7 @@ export function digestOf(row: Row): string {
 
 /** What a reading leaves behind for the next one to be judged against. */
 export function prefixOf(rows: readonly Row[], key: string): readonly LandedPrefix[] {
-  return rows.map((row) => ({ key: String(row[key]), digest: digestOf(row) }));
+  return rows.map((row) => ({ key: String(cellOf(row, key)), digest: digestOf(row) }));
 }
 
 /**

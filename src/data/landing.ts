@@ -92,6 +92,7 @@
 import { TypeTally } from './fold.js';
 import { cellString } from './cellText.js';
 import { parseCSVTyped } from './csv.js';
+import { cellOf } from './rowRecord.js';
 import { literalToSQL } from './predicate.js';
 import type { Row } from './types.js';
 
@@ -232,7 +233,7 @@ export function landedTypeOf(values: readonly unknown[]): LandedType {
 /** Every named column's landed type, in ONE pass over the rows — the law both kinds of landing share. */
 export function landedColumnsOf(names: readonly string[], rows: readonly Row[]): readonly LandedColumn[] {
   const tallies = names.map(() => new LandedTally());
-  for (const row of rows) for (let j = 0; j < names.length; j++) tallies[j]!.see(row[names[j]!]);
+  for (const row of rows) for (let j = 0; j < names.length; j++) tallies[j]!.see(cellOf(row, names[j]!));
   return names.map((name, j) => ({ name, type: tallies[j]!.type() }));
 }
 
@@ -322,7 +323,7 @@ export function rowsLandingOf(rows: readonly Row[], chunkChars: number = LANDING
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]!;
     const fields = new Array<string>(names.length);
-    for (let j = 0; j < names.length; j++) fields[j] = writers[j]!(row[names[j]!]);
+    for (let j = 0; j < names.length; j++) fields[j] = writers[j]!(cellOf(row, names[j]!));
     const line = fields.join(',');
     lines.push(line);
     chars += line.length + 1;

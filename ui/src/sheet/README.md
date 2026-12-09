@@ -339,3 +339,7 @@ Behind the head, where a table the window reads (its own, or one a filter travel
 - **`firstRow`** — the last of the arrangement props, and the one to think twice about. `sort`, `hidden`, `order` and `frozen` all land (see "The sort is an act" and the section after it); a scroll position is a READ by this folder's own law, and it would be here only as a place to RESUME, never as a claim about an order.
 - **A profile per column** — the quality bar, the distribution mini-bar, the distinct count, the absence tally. They come from ONE fold per (table, version, visible overlay set), which does not exist yet; a header that guessed them from the rendered window would be lying about 90,300 rows while showing 30.
 - **The formula bar**, the why panel, cell edits, and the AG Grid adapter — each is its own packet. (Derived columns arrived: see "Add a column" above; copy and export arrived: see "Copy and export are reads"; find arrived: see "Find (Ctrl+F) is a read too".)
+
+## A column name is any text
+
+The sheet reads a cell by the library's reading law (`cellOf` from `vizfootprint/data`): the cell it draws, the focused cell and the key a row selects.

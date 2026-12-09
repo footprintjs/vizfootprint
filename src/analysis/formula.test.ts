@@ -169,6 +169,36 @@ describe('what it refuses, and where', () => {
   });
 });
 
+describe('a name an object inherits is a column, never a function of the formula language', () => {
+  const INHERITED = ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__'] as const;
+
+  it.each(INHERITED)('"%s * 2" is a column reference like any other, and doubles that column', (name) => {
+    const parsed = parseFormula(`${name} * 2`);
+    expect(parsed.ok && parsed.columns).toEqual([name]);
+    const row = JSON.parse(`{"${name}": 3, "other": 1}`) as DataRow; // an own key, `__proto__` included
+    expect(on(`${name} * 2`, row)).toBe(6);
+    expect(on(`"${name}" * 2`, row)).toBe(6);
+  });
+
+  it.each(['toString(cases)', 'constructor(cases)', 'valueOf(cases, cases)', 'hasOwnProperty(cases)', '__proto__(cases)'])('"%s" is refused with a true sentence: no such function', (expression) => {
+    const name = expression.slice(0, expression.indexOf('('));
+    expect(problem(expression)).toBe(`there is no function named "${name}" at position 1 — the formula knows ${FORMULA_FUNCTIONS.join(', ')}`);
+  });
+
+  it('a tree built by hand that calls an unknown function is refused by name, never an uncaught TypeError', () => {
+    const node: FormulaNode = { kind: 'call', name: 'toString', args: [{ kind: 'number', value: 1 }] };
+    expect(() => evaluateFormula(node, ROW)).toThrow(FormulaError);
+    expect(() => evaluateFormula(node, ROW)).toThrow(`there is no function named "toString" — the formula knows ${FORMULA_FUNCTIONS.join(', ')}`);
+  });
+
+  it('formulaAnalysis over a column named constructor lands its values', async () => {
+    const rows = [{ constructor: 2 }, { constructor: 5 }] as unknown as DataRow[];
+    const run = await formulaAnalysis({ expression: 'constructor * 2', name: 'twice' }).run(rows);
+    expect(run.result.ok).toBe(true);
+    expect(run.snapshot?.sharedState['twice']).toEqual([4, 10]);
+  });
+});
+
 describe('a silence stays a silence', () => {
   it('divides by zero into null, never Infinity', () => {
     expect(on('cases / zero', ROW)).toBeNull();

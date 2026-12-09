@@ -13,6 +13,7 @@
  *   analysis   → "test ran (p = 0.004)" / "ran"
  */
 
+import { formatPValue } from 'vizfootprint/session';
 import type { CompareChangeView, CompareEntryView, CompareView } from './types.js';
 
 /** The `src/branches` FoldEntry wire shape (duck-typed — this also arrives as poll JSON). */
@@ -123,11 +124,11 @@ export function entryDetail(e: RawFoldEntry): string {
   }
   // analysis: a declared-test entry lands under the pValue analog, whose value
   // is the ACT — `{ id, table, pValue }` — so a replay can re-perform it. Surface
-  // the p when it is there, rounded to 2 significant digits (plain words, not a
-  // float dump); the id and the table are the entry's own label already.
+  // the p when it is there, in the library's one p formatter (a bound below
+  // 0.0001, never "p = 0"); the id and the table are the entry's own label already.
   if (e.field === 'pValue') {
     const p = (e.value as { pValue?: unknown } | null | undefined)?.pValue;
-    if (typeof p === 'number') return `test ran (p = ${Number(p.toPrecision(2))})`;
+    if (typeof p === 'number') return `test ran (${formatPValue(p)})`;
   }
   return 'ran';
 }
