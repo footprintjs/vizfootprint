@@ -6,7 +6,7 @@
  */
 export { barMarks, barRows } from './bar.js';
 export type { BarMarksInput } from './bar.js';
-export { histogramMarks } from './histogram.js';
+export { histogramMarks, histogramRows } from './histogram.js';
 export type { HistogramMarksInput } from './histogram.js';
 export { pointMarks } from './point.js';
 export { lineMarks } from './line.js';

@@ -19,6 +19,7 @@
 import { binLocator, equalWidthBins, type Bins } from 'vizfootprint/data';
 import type { HistogramBinDatum } from '../../charts/histogramBins.js';
 import { boundField } from '../../charts/binding.js';
+import type { RenderRow } from '../types.js';
 import type { MarksInput, PreparedMarks } from './types.js';
 import { isFiniteNumber, isNoValue, readerOf, tally, walkOf, type Read } from './walk.js';
 
@@ -75,4 +76,13 @@ export function histogramMarks(input: HistogramMarksInput): PreparedMarks<Histog
   }
   const marks = bins.bins.map((b, i): HistogramBinDatum => ({ x0: b.x0, x1: b.x1, count: members[i]!.length, rowIds: members[i]! }));
   return { marks, drawn: count.drawn(), undrawn: count.undrawn() };
+}
+
+/**
+ * The bins as the histogram RENDERER takes its rows (`histogramRenderer`):
+ * each bin already carries `x0`, `x1`, `count` and `rowIds`, the renderer's
+ * default fields, so this is the same bins typed as rows.
+ */
+export function histogramRows(marks: readonly HistogramBinDatum[]): RenderRow[] {
+  return marks.map((m) => ({ ...m }));
 }

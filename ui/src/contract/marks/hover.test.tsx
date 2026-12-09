@@ -10,7 +10,7 @@ import { VizBar, VizHistogram, VizScatter, hoverPort } from '../../charts/index.
 import { barRenderer, histogramRenderer } from '../renderers.js';
 import { polyfillPointerEvent } from '../pointerEvent.coverage.helpers.js';
 import { mount, spies, stateOf } from '../hover.coverage.helpers.js';
-import { barMarks, barRows, histogramMarks, pointMarks } from './index.js';
+import { barMarks, barRows, histogramMarks, histogramRows, pointMarks } from './index.js';
 
 polyfillPointerEvent();
 afterEach(() => {
@@ -43,11 +43,11 @@ describe('hover from the rows each mark lists', () => {
     expect(callbacks.hover.mock.calls.at(-1)).toEqual([['a', 'c']]);
   });
 
-  it('a histogram’s marks are its renderer’s rows as they are', () => {
+  it('a histogram’s bins, typed as rows, are its renderer’s rows', () => {
     const callbacks = spies();
     const { el, mounted } = mount(histogramRenderer(), 'v', callbacks);
     const encodings = { x: 'w' };
-    mounted.update(stateOf('v', histogramMarks({ rows: ROWS, encodings, buckets: 2 }).marks, encodings, ['c']));
+    mounted.update(stateOf('v', histogramRows(histogramMarks({ rows: ROWS, encodings, buckets: 2 }).marks), encodings, ['c']));
     expect([...el.querySelectorAll('.vzf-histbar')].map((b) => b.getAttribute('data-hovered'))).toEqual([null, 'all']);
     const direct = render(<VizHistogram data={histogramMarks({ rows: ROWS, encodings, buckets: 2 }).marks} field="w" hover={hoverPort(['a'])} />);
     expect([...direct.container.querySelectorAll('.vzf-histbar')].map((b) => b.getAttribute('data-hovered'))).toEqual(['some', null]);

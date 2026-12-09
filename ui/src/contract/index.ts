@@ -72,7 +72,7 @@ export type { LocateChannel, LocatePort, LocateQuestion, LocateValue, Locator, M
 // THE MARKS DOORS — a declared view's rows and the selection that reaches it, folded into what each
 // built-in kind draws: the marks, each listing its rows, and every row that draws nothing counted by
 // reason. Pure (no React), beside the renderers that receive prepared rows (`./marks/README.md`).
-export { barMarks, barRows, histogramMarks, pointMarks, lineMarks, tableMarks, undrawnWords } from './marks/index.js';
+export { barMarks, barRows, histogramMarks, histogramRows, pointMarks, lineMarks, tableMarks, undrawnWords } from './marks/index.js';
 export type { BarMarksInput, HistogramMarksInput, LineMarksInput, MarksInput, PreparedMarks, TableMark, UndrawnReason, UndrawnRows } from './marks/index.js';
 
 export { bindRenderer } from './bind.js';

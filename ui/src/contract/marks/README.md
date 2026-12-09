@@ -25,7 +25,7 @@ undrawnWords(undrawn, ['filtered']); // → "3 rows draw nothing: 2 have no valu
 | door | marks | what a mark stands for |
 |---|---|---|
 | `barMarks` | `BarDatum` (`VizBar`'s data); `barRows` turns them into the bar renderer's rows | the kept rows holding one category |
-| `histogramMarks` | `HistogramBinDatum` (`VizHistogram`'s data, and the histogram renderer's rows as they are) | the kept rows whose value falls in the bin |
+| `histogramMarks` | `HistogramBinDatum` (`VizHistogram`'s data); `histogramRows` types them as the histogram renderer's rows | the kept rows whose value falls in the bin |
 | `pointMarks` | `ScatterDatum` (`VizScatter`'s data) | one kept row with a number on x and on y |
 | `lineMarks` | `LinePoint` (`VizLine`'s data) | one kept row, or with `combine: 'sum'` every kept row in one bucket of x (and series) |
 | `tableMarks` | `TableMark` (`{ row, rowIds }`) | one kept row |

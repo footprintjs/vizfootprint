@@ -169,8 +169,8 @@ describe('tableMarks — the kept rows', () => {
 
 describe('a column named like an inherited member', () => {
   const rows = [
-    rowFromEntries([['id', 'a'], ['constructor', 1], ['__proto__', 'p'], ['toString', 4]]),
-    rowFromEntries([['id', 'b'], ['constructor', 3], ['__proto__', 'q'], ['toString', 5]]),
+    rowFromEntries<unknown>([['id', 'a'], ['constructor', 1], ['__proto__', 'p'], ['toString', 4]]),
+    rowFromEntries<unknown>([['id', 'b'], ['constructor', 3], ['__proto__', 'q'], ['toString', 5]]),
     { id: 'c' },
   ];
   it('is read as a cell where the row owns it, and as no value where it does not', () => {
