@@ -4,6 +4,7 @@ import type { Actor } from '../../../cause/index.js';
 import type { AgentCallIdentity } from '../../../log/agentCall.js';
 import type { InteractionSession } from '../../session.js';
 import { side } from '../recording.js';
+import { rememberMoveCall } from '../moveCalls.js';
 import type { OriginPairs } from './pairs.js';
 import { pathRecorder } from './state.js';
 
@@ -18,8 +19,9 @@ export function seekMove(session: InteractionSession, refs: BranchRefs, before: 
   place: (id: string) => void, agentCall?: AgentCallIdentity) {
   return move(session, before, (at, pairs) => {
     if (!session.log.records.some(record => record.id === id)) return { ok: false } as const;
-    // the caller's identity rides the row only when given, so a move without one is stored as it always was
-    const row = side(session, actor, { kind: 'seek', to: id, ...(agentCall !== undefined ? { agentCall } : {}) }, at);
+    const row = side(session, actor, { kind: 'seek', to: id }, at);
+    // the caller's identity is kept beside the row, never on it (`../moveCalls.ts`)
+    if (row && agentCall !== undefined) rememberMoveCall(session, row.id, agentCall);
     place(id);
     const event = refs[detachEvent](id);
     pairs?.bind(row, event, before);

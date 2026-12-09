@@ -264,10 +264,11 @@ export interface InteractionSession {
    * dispatch/declareAnalysis from a past cursor branches (see the file header).
    *
    * `opts.agentCall` is the caller's own identity for the move (`toolCallId`,
-   * optional `runId`), checked and kept the way a dispatch keeps it: an ordered
-   * history records it on the move's row, and a move made without one records
-   * none (an existing history's bytes are unchanged). One that is not an
-   * identity is refused before the cursor moves. Which commit back and forward
+   * optional `runId`), checked the way a dispatch checks it. An ordered history
+   * keeps it BESIDE the move's row, keyed by the row's id, in one optional
+   * checkpoint part (`moveCalls`); the row itself is unchanged, and a history
+   * whose moves name no caller writes no part. `history.at()` and the readers
+   * never give it. One that is not an identity is refused before the cursor moves. Which commit back and forward
    * lead to is `stepBackTarget` / `stepForwardTarget` (`./stepTargets.ts`).
    */
   seek(commitId: string, actor?: Actor, opts?: { readonly agentCall?: AgentCallIdentity }): SeekResult;

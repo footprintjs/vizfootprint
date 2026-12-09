@@ -292,12 +292,9 @@ describe('authorized reader delivery', () => {
         application={id,body};
         expect(reader.accept(id)).toBe('accepted');
       } else {
-        // A value the receiver cannot decode is left out and named; the act is still delivered and accepted.
-        const body=reader.page(id);
-        const {value:_, ...rest}=row;
-        expect(JSON.parse(body).acts).toEqual([{...rest,omitted:{value:'unsupported-value'}}]);
-        application={id,body};
-        expect(reader.accept(id)).toBe('accepted');
+        // A version-1 receiver is refused as version 1 was: nothing it cannot decode is handed to it.
+        expect(page(reader,id)).toEqual({status:'unavailable',reason:'unsupported-value'});
+        expect(reader.accept(id)).toBe('unavailable');
       }
     }
   });

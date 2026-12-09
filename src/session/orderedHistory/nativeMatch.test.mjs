@@ -102,7 +102,7 @@ describe('native match selections through the ordered-history public reader', ()
     ]);
   });
 
-  it('admits exactly 8192 UTF-8 bytes; one extra byte delivers the act with its parts named as omitted', async () => {
+  it('admits exactly 8192 UTF-8 bytes and refuses one extra byte without consuming the unread act', async () => {
     async function firstMatch(text) {
       const host = consumer();
       await host.select({values:[text]});
@@ -120,28 +120,26 @@ describe('native match selections through the ordered-history public reader', ()
     at.host.apply(at.body);
     expect(at.reader.accept(at.id)).toBe('accepted');
     const over = await firstMatch(exact+'x');
-    // The act alone does not fit a page: its largest part is left out and named, the rest delivered.
-    expect(JSON.parse(over.body).acts).toEqual([{id:'s1',at:'s1',kind:'select',viewId:'bar',field:'category',by:'user',computedBy:'user',
-      omitted:{value:'too-large'}}]);
+    expect(JSON.parse(over.body)).toEqual({status:'unavailable',reason:'entry-too-large'});
     await over.host.brush();
     expect(over.reader.page(over.id)).toBe(over.body);
-    over.host.apply(over.body);
-    expect(over.reader.accept(over.id)).toBe('accepted');
-    expect(over.host.position()).toBe(1);
+    expect(over.reader.accept(over.id)).toBe('unavailable');
+    expect(over.host.position()).toBe(0);
   });
 
-  it('delivers a too-large match in place with its value named as omitted, and the acts after it', async () => {
+  it('delivers a fitting prefix and leaves a too-large match at its original position', async () => {
     const host = consumer();
     const one = await host.select({value:'Formal'});
-    const big = await host.select({values:['x'.repeat(8200)]});
-    const brush = await host.brush();
+    await host.select({values:['x'.repeat(8200)]});
+    await host.brush();
     const {reader,call} = host.open();
     const id = issue(reader);
-    expect(await call(id)).toMatchObject({status:'ready',boundary:'done',acts:[{id:one.id},
-      {id:big.id,kind:'select',omitted:{value:'too-large'}},{id:brush.id,kind:'filter'}]});
-    expect((await call(id)).acts[1]).not.toHaveProperty('value');
+    expect(await call(id)).toMatchObject({status:'ready',boundary:'open',acts:[{id:one.id}]});
     host.apply(reader.page(id));
     expect(reader.accept(id)).toBe('accepted');
-    expect(host.position()).toBe(3);
+    const next = reader.issue();
+    expect(await call(next)).toEqual({status:'unavailable',reason:'entry-too-large'});
+    expect(reader.accept(next)).toBe('unavailable');
+    expect(host.position()).toBe(1);
   });
 });
