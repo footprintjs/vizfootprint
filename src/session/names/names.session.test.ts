@@ -602,6 +602,44 @@ describe('the cases a review proved, each by name', () => {
   });
 });
 
+describe('the id rule at the session\'s own door, whichever door an agent\'s act came through', () => {
+  it('an agent\'s act over the definition\'s id is refused through declareAnalysis, dispatch and the agent tool alike', async () => {
+    const s = buildDashboard(DEF).createSession();
+    const words = 'analysis "hosted" is the dashboard\'s own: its definition declares it, and an agent\'s act may not declare over it — choose another id';
+    expect((await s.declareAnalysis('hosted', { def: keyed('x', 1), cause: asAgent })).gap?.detail).toBe(words);
+    expect(await s.dispatch({ verb: 'analyze', analysisId: 'hosted', def: keyed('x', 1), cause }, { as: 'agent' })).toMatchObject({ ok: false, rejection: { code: 'guard-failed', detail: words } });
+    expect(await vizAsTools(s).call('viz.declare_analysis', { analysisId: 'hosted', def: keyed('x', 1) })).toMatchObject({ ok: false, gap: { detail: words } });
+    expect(s.log.records).toHaveLength(0);
+    expect(s.analysisDeclaredBy('hosted')).toEqual({ by: 'definition' });
+  });
+
+  it('the same refusal after a seek onto another branch, where the definition still declares it', async () => {
+    const s = buildDashboard(DEF).createSession();
+    const first = await s.declareAnalysis('mine', { def: keyed('m', 1), cause });
+    await s.declareAnalysis('mine2', { def: keyed('m2', 1), cause });
+    await s.seek(first.commit!.id);
+    expect((await s.declareAnalysis('hosted', { def: keyed('x', 1), cause: asAgent })).gap?.detail).toContain("is the dashboard's own");
+  });
+
+  it('an agent\'s act that throws registers nothing and leaves the id free', async () => {
+    const provider = memoryProvider([...ROWS], { tableName: 'cells' });
+    const columns = provider.columns.bind(provider);
+    let fail = true;
+    provider.columns = async (table) => {
+      if (fail) throw new Error('the engine went away');
+      return columns(table);
+    };
+    const s = buildDashboard(DEF, { providers: { cells: provider } }).createSession();
+    const settled = await s.declareAnalysis('mine', { def: keyed('m', 1), cause: asAgent }).then((res) => res, (error: unknown) => error);
+    expect(settled instanceof Error ? settled.message : JSON.stringify(settled)).toContain('the engine went away');
+    expect(s.hasAnalysis('mine')).toBe(false);
+    expect(s.analysisIds()).toEqual(['hosted']);
+    fail = false;
+    expect((await s.declareAnalysis('mine', { def: keyed('m', 1), cause: asAgent })).commit).toBeDefined();
+    expect(s.analysisDeclaredBy('mine')).toMatchObject({ by: 'act', actor: 'agent' });
+  });
+});
+
 describe('the table itself and the state-name law refuse every actor', () => {
   it('a column named constructor is refused for every actor by the state-name law, before the name rule is asked', async () => {
     for (const actor of [cause, asAgent]) {
