@@ -53,7 +53,9 @@ import { neighbourhoodFieldLabel } from './types.js';
 import { cellSideClause } from './clauseFromWire.js';
 import { cellReader } from './rowRecord.js';
 // the ONE reader of a range end — kept, left out, or absent
-import { endIssue, holdsExclusiveEnd, readEnd, type ReadEnd } from './rangeEnd.js';
+import { compareRange, endIssue, holdsExclusiveEnd, instantOfValue, readEnd, type ComparedEnd, type ComparedRange } from './rangeEnd.js';
+// the library's one reader of a date string, and the one pattern its SQL twin is written with
+import { compareInstants, ISO_INSTANT_PATTERN, microsecondsOf, type Instant } from '../derive/dates.js';
 
 /** The JS string Mosaic itself produces for a cleared/inactive clause: `String(null)`. */
 const CLEARED_SQL = 'null';
@@ -264,15 +266,18 @@ function resolvePointSQL(clause: PointClause, write: LiteralWriter): string {
 /**
  * TWO documented divergences from the byte-parity contract in the file header:
  *
- * 1. STRING interval bounds (ISO-8601 dates) render as SQL string LITERALS
- *    here, while real Mosaic's `isBetween` (operators.js:219-221) maps
- *    extents through `asNode` (ast.js:16-17: `isString(value) ?
- *    column(value) : asLiteral(value)`) and so renders a string extent as a
- *    quoted COLUMN IDENTIFIER — a reference to a nonexistent column
- *    (Mosaic's interval extents are meant to be numbers/Dates; strings fall
- *    outside its input domain). Replicating that would fabricate
- *    non-executable SQL, so this seam stays honest instead (pinned in
- *    predicate.test.ts against the real factory's output).
+ * 1. DATE interval bounds (a documented ISO 8601 string or a `Date`) render
+ *    as the MOMENT each one is, compared with the moment each cell is
+ *    (`instantRangeSQL`, the one rule for two ends in `./rangeEnd.ts`), while
+ *    real Mosaic's `isBetween` (operators.js:219-221) maps extents through
+ *    `asNode` (ast.js:16-17: `isString(value) ? column(value) :
+ *    asLiteral(value)`) and so renders a string extent as a quoted COLUMN
+ *    IDENTIFIER — a reference to a nonexistent column (Mosaic's interval
+ *    extents are meant to be numbers/Dates; strings fall outside its input
+ *    domain). Replicating that would fabricate non-executable SQL, so this
+ *    seam stays honest instead (pinned in predicate.test.ts against the real
+ *    factory's output). It used to render the string as a LITERAL and compare
+ *    TEXT, which is chronological only for one uniform spelling.
  *
  * 2. HALF-OPEN bounds (one side `null`) have no Mosaic analog at all — a real
  *    `clauseInterval` only ever builds `BETWEEN`. This is this layer's own
@@ -284,12 +289,48 @@ function resolvePointSQL(clause: PointClause, write: LiteralWriter): string {
 function resolveIntervalSQL(clause: IntervalClause, write: LiteralWriter): string {
   if (clause.value === null) return CLEARED_SQL; // clauseInterval: value==null -> no predicate
   const field = quoteIdent(clause.field);
+  // the one rule for two ends (`./rangeEnd.ts`): a range it refuses keeps no row, here as in memory
+  const compared = compareRange(clause.value);
+  if ('issue' in compared) return '(FALSE)';
+  if (compared.kind === 'instant') return instantRangeSQL(field, compared);
   // an end that leaves its value out: the comparisons Mosaic's own `and(gte|gt, lte|lt)` renders
   if (holdsExclusiveEnd(clause.value)) return comparedEndsSQL(field, clause.value, write);
   const [lo, hi] = clause.value;
   if (lo === null) return `(${field} <= ${write(hi)})`;
   if (hi === null) return `(${field} >= ${write(lo)})`;
   return `(${field} BETWEEN ${write(lo)} AND ${write(hi)})`;
+}
+
+/**
+ * A CELL AS THE MOMENT IT IS, in SQL — the twin of `./rangeEnd.ts` ·
+ * `instantOfValue`, which the memory engine asks per row: whole microseconds
+ * since 1970-01-01 UTC, or NULL for a cell that is not one of the documented
+ * spellings (`ISO_INSTANT_PATTERN`, the SAME pattern string, which DuckDB's
+ * RE2 and JavaScript read alike). The cell is read as text, so a VARCHAR of
+ * ISO strings and a TIMESTAMP (written `2020-01-05 10:00:00`) are read by one
+ * rule. The zone is applied here and not by the cast: DuckDB's TIMESTAMP cast
+ * drops an offset (measured: `'…T23:00:00-05:00'` casts to 23:00), so the
+ * offset is cut off, the clock time cast, and the offset subtracted. A date
+ * alone is the start of its day; a time with no zone is that clock time in
+ * UTC. `TRY_CAST` answers NULL for a day its month does not have, as the
+ * memory reader answers `null`.
+ */
+function instantSQL(field: string): string {
+  const text = `CAST(${field} AS VARCHAR)`;
+  const offset = `(CASE WHEN regexp_full_match(${text}, '.*[+-][0-9]{2}:[0-9]{2}') THEN (CASE WHEN substr(${text}, -6, 1) = '-' THEN -1 ELSE 1 END) * (CAST(substr(${text}, -5, 2) AS BIGINT) * 60 + CAST(substr(${text}, -2, 2) AS BIGINT)) * 60000000 ELSE 0 END)`;
+  return `(CASE WHEN regexp_full_match(${text}, '${ISO_INSTANT_PATTERN}') THEN epoch_us(TRY_CAST(regexp_replace(${text}, '(Z|[+-][0-9]{2}:[0-9]{2})$', '') AS TIMESTAMP)) - ${offset} END)`;
+}
+
+/** A range of moments: the cell's instant against each end's, in whole microseconds — `BETWEEN` for two kept ends, one comparison per end otherwise. */
+function instantRangeSQL(field: string, range: Extract<ComparedRange, { kind: 'instant' }>): string {
+  const at = instantSQL(field);
+  const { lo, hi } = range;
+  if (lo !== null && hi !== null && !lo.exclusive && !hi.exclusive) return `(${at} BETWEEN ${microsecondsOf(lo.at)} AND ${microsecondsOf(hi.at)})`;
+  const arms = [
+    ...(lo === null ? [] : [`(${at} ${lo.exclusive ? '>' : '>='} ${microsecondsOf(lo.at)})`]),
+    ...(hi === null ? [] : [`(${at} ${hi.exclusive ? '<' : '<='} ${microsecondsOf(hi.at)})`]),
+  ];
+  return arms.length === 1 ? arms[0]! : `(${arms.join(' AND ')})`;
 }
 
 /**
@@ -642,30 +683,20 @@ export function mosaicDescriptorSQL(
 }
 
 /**
- * An interval's (non-null) bounds are either all numbers or all strings (see
- * `IntervalClause` in types.ts — the two never mix), and at least one side is
- * non-null (`IntervalBounds` forbids `[null, null]`), so checking EITHER
- * end's value for `'string'` decides the pair — whichever side is the null one
- * carries no type information, but the other side always does. String bounds
- * are ISO-8601 dates: SQL `BETWEEN`/`>=`/`<=` over strings is lexicographic,
- * and for uniform ISO-8601 lexicographic IS chronological — the resolved SQL
- * and this in-process filter agree.
- */
-function isStringBounds(lo: ReadEnd | null, hi: ReadEnd | null): boolean {
-  return typeof lo?.value === 'string' || typeof hi?.value === 'string';
-}
-
-/**
  * One end's test, decided once: absent tests nothing; kept is "not past it"
  * (`!(v < lo)`, the form every end was tested by before the marker); left out
- * is "strictly inside it" (`v > lo`).
+ * is "strictly inside it" (`v > lo`). `order` places a row's value against the
+ * end's: subtraction for numbers, {@link compareInstants} for moments.
  */
-function endTest(end: ReadEnd | null, side: 'low' | 'high'): ((v: number | string) => boolean) | null {
+function endTest<T>(end: ComparedEnd<T> | null, side: 'low' | 'high', order: (v: T, bound: T) => number): ((v: T) => boolean) | null {
   if (end === null) return null;
-  const bound = end.value as number | string;
-  if (side === 'low') return end.exclusive ? (v) => v > bound : (v) => !(v < bound);
-  return end.exclusive ? (v) => v < bound : (v) => !(v > bound);
+  const bound = end.at;
+  if (side === 'low') return end.exclusive ? (v) => order(v, bound) > 0 : (v) => !(order(v, bound) < 0);
+  return end.exclusive ? (v) => order(v, bound) < 0 : (v) => !(order(v, bound) > 0);
 }
+
+const numberOrder = (v: number, bound: number): number => v - bound;
+const keepsNone = (): boolean => false;
 
 /**
  * THE MEMBERSHIP OF ONE IN-LIST — the set the memory engine asks per row, in
@@ -738,11 +769,14 @@ export function membershipOf(list: readonly unknown[]): Membership {
  *     clears it) matches every row;
  *   - point `IS NULL` matches `row[field] == null` (null OR undefined —
  *     SQL NULL has no undefined/missing distinction);
- *   - point `IN (v)` / interval `BETWEEN` use strict JS equality / numeric
- *     comparison — documented simplification: no SQL-style implicit type
- *     coercion between e.g. `"5"` and `5`. A string interval (ISO-8601 date
- *     bounds) therefore only ever matches STRING row values, and a numeric
- *     interval only numeric ones — never across.
+ *   - point `IN (v)` uses strict JS equality — documented simplification: no
+ *     SQL-style implicit type coercion between e.g. `"5"` and `5`;
+ *   - an interval's two ends are read by the one rule (`./rangeEnd.ts` ·
+ *     `compareRange`): a NUMBER range keeps only number rows; a range of
+ *     MOMENTS keeps a row whose value is a moment — a documented ISO date
+ *     string or a real `Date` — compared as an instant, never as text, the
+ *     same reading `instantSQL` renders. A range that rule refuses keeps no
+ *     row, and its SQL is `(FALSE)`;
  *   - match `IN (...)` / `NOT IN (...)` is SQL's own three-valued answer over
  *     ONE set built per list ({@link membershipOf}, SameValueZero — DuckDB's
  *     equality on every value a list can carry, and no coercion either). The
@@ -793,21 +827,24 @@ export function clauseMatcher(clause: PredicateClause | null): (row: Row) => boo
     case 'interval': {
       const bounds = clause.value;
       if (bounds === null) return keepsEvery; // cleared
+      // the one rule for two ends (`./rangeEnd.ts`): a range it refuses keeps no row, here as in SQL
+      const compared = compareRange(bounds);
+      if ('issue' in compared) return keepsNone;
       const read = cellReader(clause.field);
-      const lo = readEnd(bounds[0]);
-      const hi = readEnd(bounds[1]);
-      const above = endTest(lo, 'low') ?? keepsEvery;
-      const below = endTest(hi, 'high') ?? keepsEvery;
-      if (isStringBounds(lo, hi)) {
+      if (compared.kind === 'instant') {
+        // a moment against moments: the cell read by the same reader as the ends, a cell that is not one kept by no range
+        const above = endTest<Instant>(compared.lo, 'low', compareInstants) ?? keepsEvery;
+        const below = endTest<Instant>(compared.hi, 'high', compareInstants) ?? keepsEvery;
         return (row) => {
-          const v = read(row);
-          if (typeof v !== 'string') return false; // no cross-type coercion
-          return above(v) && below(v);
+          const at = instantOfValue(read(row));
+          return at !== null && above(at) && below(at);
         };
       }
+      const above = endTest(compared.lo, 'low', numberOrder) ?? keepsEvery;
+      const below = endTest(compared.hi, 'high', numberOrder) ?? keepsEvery;
       return (row) => {
         const v = read(row);
-        if (typeof v !== 'number' || Number.isNaN(v)) return false;
+        if (typeof v !== 'number' || Number.isNaN(v)) return false; // no cross-type coercion
         return above(v) && below(v);
       };
     }

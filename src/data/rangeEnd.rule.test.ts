@@ -1,0 +1,198 @@
+/**
+ * THE ONE RULE FOR A RANGE'S TWO ENDS (`./rangeEnd.ts`): every refusal as a
+ * value with its sentence, the one read of a caller's range, the comparison of
+ * moments, both engines' arms over it, the port's judge, and the words for a
+ * date-only end. Oracles are written out by hand.
+ */
+import { describe, expect, it } from 'vitest';
+import { compareInstants, isoInstantOf, microsecondsOf } from '../derive/dates.js';
+import { compareRange, copyRange, endAsSaid, instantOfValue, judgeRange, rangeIssue, type EndNames } from './rangeEnd.js';
+import { clauseMatcher, resolvePredicateSQL } from './predicate.js';
+import type { IntervalClause, Row } from './types.js';
+import { SourceRegistry, builtinSelection, isRejection } from '../selection/index.js';
+import { rangeWords } from '../session/orderedHistory/sentence/commitWords.js';
+
+const interval = (value: unknown): IntervalClause => ({ kind: 'interval', field: 'v', value: value as IntervalClause['value'] });
+const kept = (value: unknown, rows: readonly unknown[]): unknown[] => rows.filter((v) => clauseMatcher(interval(value))({ v } as Row));
+const at = (iso: string): number => Date.parse(iso);
+
+describe('a moment, read by the documented spellings only', () => {
+  it.each([
+    ['2020-01-05', at('2020-01-05T00:00:00Z'), 0],
+    ['2020-01-05T10:30', at('2020-01-05T10:30:00Z'), 0],
+    ['2020-01-05 10:30:15', at('2020-01-05T10:30:15Z'), 0],
+    ['2020-01-05T10:30:15.5Z', at('2020-01-05T10:30:15.500Z'), 0],
+    ['2020-01-05T10:30:15.123456+05:30', at('2020-01-05T05:00:15.123Z'), 456],
+    ['2020-01-05T10:30-01:15', at('2020-01-05T11:45:00Z'), 0],
+    ['2024-02-29', at('2024-02-29T00:00:00Z'), 0],
+    ['0001-01-01', at('0001-01-01T00:00:00Z'), 0],
+  ])('%s is the instant it names', (text, ms, us) => {
+    expect(isoInstantOf(text)).toEqual({ ms, us });
+  });
+
+  it.each(['1', '0', 'Jan 5 2020', '2020-1-5', '2020/01/05', '2020-02-30', '2023-02-29', '0000-01-01', '2020-01-05T24:00', '2020-01-05T10:60', '2020-01-05t10:00', '2020-01-05Z', '2020-01-05T10:00:00.1234567', '2020-01-05T10:00+24:00', ' 2020-01-05', '+002020-01-05'])('%j is not one', (text) => {
+    expect(isoInstantOf(text)).toBeNull();
+  });
+
+  it('two moments compare by milliseconds, then by the microseconds past them; a SQL literal is exact at any year', () => {
+    expect(compareInstants({ ms: 1, us: 999 }, { ms: 2, us: 0 })).toBeLessThan(0);
+    expect(compareInstants({ ms: 2, us: 1 }, { ms: 2, us: 0 })).toBeGreaterThan(0);
+    expect(compareInstants({ ms: 2, us: 1 }, { ms: 2, us: 1 })).toBe(0);
+    expect(microsecondsOf({ ms: 253402300799999, us: 999 })).toBe('253402300799999999');
+    expect(microsecondsOf({ ms: -62135596800000, us: 0 })).toBe('-62135596800000000');
+  });
+
+  it('a value is a moment when it is a documented string or a real date inside the years one spells', () => {
+    expect(instantOfValue('2020-01-05')).toEqual({ ms: at('2020-01-05'), us: 0 });
+    expect(instantOfValue(new Date(at('2020-01-05T10:00:00Z')))).toEqual({ ms: at('2020-01-05T10:00:00Z'), us: 0 });
+    expect(instantOfValue(new Date(Number.NaN))).toBeNull();
+    expect(instantOfValue(new Date(Date.UTC(10000, 0, 1)))).toBeNull();
+    expect(instantOfValue(20200105)).toBeNull();
+  });
+});
+
+describe('every refusal is a value with its sentence', () => {
+  const session: EndNames = (k) => `${k === 0 ? 'the low end' : 'the high end'} of the range`;
+  it.each([
+    [150, 'it is not a pair of two ends'],
+    [[1, 2, 3], 'it is not a pair of two ends'],
+    [[{ exclusive: 1, x: 2 }, 3], 'the low end: an end that leaves its value out is { exclusive: value } with no other key'],
+    [[1, [2]], 'the high end: each bound of a range is one plain value, null for no bound, or { exclusive: value } to leave that value out'],
+    [[true, null], 'the low end holds true, which is neither a number nor an ISO date string'],
+    [[1, '2020-01-05'], 'one end is a number and the other a date string'],
+    [[null, null], 'both ends are null'],
+    [[Number.NaN, 3], 'the low end is not a number (NaN) — an end is a finite number, or null for no bound on that side'],
+    [[1, Number.POSITIVE_INFINITY], 'the high end is infinity — send null for no bound on that side: [1, null] reads "at least 1"'],
+    [[Number.NEGATIVE_INFINITY, { exclusive: 3 }], 'the low end is minus infinity — send null for no bound on that side: [null, 3] reads "up to 3"'],
+    [[null, Number.POSITIVE_INFINITY], 'the high end is infinity — send null for no bound on that side'],
+    [['Jan 5 2020', null], 'the low end is "Jan 5 2020", which is not a date this library reads — write it in ISO 8601, for example "2020-01-05" or "2020-01-05T10:30:00Z"'],
+    [[new Date(Date.UTC(10000, 0, 1)), null], 'the low end is a date outside the years 0001 to 9999'],
+    [[5, 2], 'the low end (5) is above the high end (2) — a range runs from its low end up to its high end; swap them'],
+    [['2020-01-05T01:00:00+02:00', '2020-01-04T22:00:00Z'], 'the low end ("2020-01-05T01:00:00+02:00") is above the high end ("2020-01-04T22:00:00Z")'],
+    [[new Date(Date.UTC(2020, 0, 6)), new Date(Date.UTC(2020, 0, 5))], 'the low end (2020-01-06T00:00:00.000Z) is above the high end (2020-01-05T00:00:00.000Z)'],
+  ])('%j: %s', (range, says) => {
+    expect(judgeRange(range)).toContain(says);
+  });
+
+  it('a door names the ends in its own words; the rule is the same', () => {
+    expect(judgeRange([5, 2], session)).toBe('the low end of the range (5) is above the high end of the range (2) — a range runs from its low end up to its high end; swap them');
+    expect(rangeIssue([5, 2])).toBe(judgeRange([5, 2]));
+  });
+
+  it.each([
+    [[3, 3]],
+    [[3, { exclusive: 3 }]],
+    [['2020-01-05', '2020-01-05T00:00:00Z']],
+    [['2020-01-05T00:30:00+01:00', '2020-01-05']],
+    [[null, 3]],
+    [[{ exclusive: new Date(0) }, null]],
+  ])('%j is a range every door takes (equal ends keep their meaning)', (range) => {
+    expect(judgeRange(range)).toBeNull();
+  });
+});
+
+describe('the caller\'s range is read once, as data, and copied', () => {
+  it('each slot is asked for once; the copy holds nothing of the caller\'s', () => {
+    const asked: PropertyKey[] = [];
+    const marker = { exclusive: new Date(0) };
+    const range = new Proxy([1, marker] as unknown[], {
+      getOwnPropertyDescriptor: (target, key) => (asked.push(key), Reflect.getOwnPropertyDescriptor(target, key)),
+    });
+    const copy = copyRange(range);
+    expect(asked.filter((k) => k === '0' || k === '1')).toEqual(['0', '1']);
+    expect(copy).toEqual({ ok: true, range: [1, { exclusive: new Date(0) }] });
+    if (!copy.ok) return;
+    expect(copy.range[1]).not.toBe(marker);
+    expect((copy.range[1] as { exclusive: Date }).exclusive).not.toBe(marker.exclusive);
+    expect(copyRange(['2020-01-05', null])).toEqual({ ok: true, range: ['2020-01-05', null] });
+  });
+
+  it.each([
+    ['a getter', Object.defineProperty([1, 2], 1, { get: () => 2 }), 'range[1] is a getter, not a value — it is read as data'],
+    ['a key that is not an end', Object.assign([1, 2], { extra: 3 }), 'the range holds "extra", which is not a end — it holds ends only'],
+    ['a trap that throws', new Proxy([1, 2], { getOwnPropertyDescriptor: () => { throw new Error('no'); } }), 'the range could not be read: reading it threw'],
+    ['a length that throws', new Proxy([1, 2], { get: (t, k) => { if (k === 'length') throw new Error('no'); return Reflect.get(t, k); } }), 'the range could not be read: reading it threw'],
+    ['a length that moves', new Proxy([1, 2], { ownKeys: () => ['length'], getOwnPropertyDescriptor: (t, k) => (k === 'length' ? { value: 0, writable: true, enumerable: false, configurable: false } : Reflect.getOwnPropertyDescriptor(t, k)) }), 'it is not a pair of two ends'],
+    ['a length that grows', new Proxy([1, 2], { getOwnPropertyDescriptor: (t, k) => (k === 'length' ? { value: 3, writable: true, enumerable: false, configurable: false } : Reflect.getOwnPropertyDescriptor(t, k)) }), 'the range holds 3 ends — at most 2'],
+    ['a marker that is not one', [{ exclusive: 1, x: 1 }, 2], 'the low end: an end that leaves its value out is { exclusive: value } with no other key'],
+    ['a value that is no end at all', [Symbol('x'), 2], 'the low end: each bound of a range is one plain value'],
+  ])('%s is a refusal, never a throw', (_, range, says) => {
+    const copy = copyRange(range);
+    expect(copy.ok).toBe(false);
+    if (!copy.ok) expect(copy.issue).toContain(says);
+    expect(judgeRange(range)).toContain(says);
+  });
+});
+
+describe('the engines read moments as moments', () => {
+  it('a range of moments keeps the rows whose moment lies inside it, whatever their spelling, and a real date too', () => {
+    const rows = ['2020-01-05', '2020-01-05 06:00', '2020-01-05T20:00:00-05:00', '2020-01-06T00:30:00+01:00', new Date(at('2020-01-05T12:00:00Z')), 'Jan 5 2020', 7];
+    expect(kept(['2020-01-05T06:00:00Z', '2020-01-05T23:30:00Z'], rows)).toEqual(['2020-01-05 06:00', '2020-01-06T00:30:00+01:00', rows[4]]);
+    expect(kept([{ exclusive: '2020-01-05' }, null], rows)).toEqual(['2020-01-05 06:00', '2020-01-05T20:00:00-05:00', '2020-01-06T00:30:00+01:00', rows[4]]);
+    expect(kept([null, { exclusive: '2020-01-05 06:00' }], rows)).toEqual(['2020-01-05']);
+  });
+
+  it('a range the rule cannot compare keeps no row in memory and renders (FALSE)', () => {
+    for (const value of [[Number.NaN, 3], [null, null], ['x', 'y'], [1, '2020-01-05'], [true, false]]) {
+      expect(kept(value, [1, 2, 3, '2020-01-05', true])).toEqual([]);
+      expect(resolvePredicateSQL(interval(value))).toBe('(FALSE)');
+    }
+  });
+
+  it('the SQL of a range of moments: one comparison per end, BETWEEN for two kept ends, in whole microseconds', () => {
+    const lo = microsecondsOf(isoInstantOf('2020-01-05')!);
+    const hi = microsecondsOf(isoInstantOf('2020-01-06T00:00:00.000001Z')!);
+    expect(lo).toBe('1578182400000000');
+    expect(hi).toBe('1578268800000001');
+    expect(resolvePredicateSQL(interval(['2020-01-05', '2020-01-06T00:00:00.000001Z']))).toMatch(new RegExp(` END\\) BETWEEN ${lo} AND ${hi}\\)$`));
+    expect(resolvePredicateSQL(interval([{ exclusive: '2020-01-05' }, '2020-01-06T00:00:00.000001Z']))).toMatch(new RegExp(` END\\) > ${lo}\\) AND \\(.* END\\) <= ${hi}\\)\\)$`));
+    expect(resolvePredicateSQL(interval([null, { exclusive: '2020-01-05' }]))).toMatch(new RegExp(`^\\(\\(CASE WHEN .* END\\) < ${lo}\\)$`));
+  });
+});
+
+describe('a selection port judges a range by the same rule — a saved log edited by hand meets it at replay', () => {
+  const reg = new SourceRegistry();
+  const source = reg.register('A', { actor: 'user' });
+  const cause = { requestedBy: 'user', computedBy: 'user' } as const;
+  it.each([
+    [{ kind: 'interval', source, field: 'amount', value: [20, 10], cause }, 'an interval on "amount": the low end (20) is above the high end (10)'],
+    [{ kind: 'cell', source, fields: ['amount', 'kind'], value: ['A', [Number.NaN, 3]], cause }, 'the y side of a cell on "kind": the low end is not a number (NaN)'],
+    [{ kind: 'cell', source, fields: ['amount', 'kind'], value: [['Jan 5 2020', null], 'A'], cause }, 'the x side of a cell on "amount": the low end is "Jan 5 2020"'],
+  ] as const)('%j is refused in words', (spec, says) => {
+    const minted = builtinSelection().clause(spec as never);
+    expect(isRejection(minted)).toBe(true);
+    if (isRejection(minted)) expect(minted).toMatchObject({ reason: 'unsupported-shape' });
+    if (isRejection(minted)) expect(minted.detail).toContain(says);
+  });
+
+  it('a cleared range and a cleared cell have no ends to judge', () => {
+    expect(isRejection(builtinSelection().clause({ kind: 'interval', source, field: 'amount', value: null, cause }))).toBe(false);
+    expect(isRejection(builtinSelection().clause({ kind: 'cell', source, fields: ['amount', 'kind'], value: null, cause }))).toBe(false);
+  });
+});
+
+describe('the words for a date-only end', () => {
+  it('beside a time of day it is said with the time it stands for; elsewhere as it is', () => {
+    expect(endAsSaid('2020-01-05', ['2020-01-04T18:00:00Z', '2020-01-05'])).toBe('2020-01-05 00:00');
+    expect(endAsSaid('2020-01-05', [{ exclusive: '2020-01-04 18:00' }, '2020-01-05'])).toBe('2020-01-05 00:00');
+    expect(endAsSaid('2020-01-05', ['2020-01-01', '2020-01-05'])).toBe('2020-01-05');
+    expect(endAsSaid('2020-01-05', [null, '2020-01-05'])).toBe('2020-01-05');
+    expect(endAsSaid('2020-01-04T18:00:00Z', ['2020-01-04T18:00:00Z', '2020-01-05'])).toBe('2020-01-04T18:00:00Z');
+    expect(endAsSaid('2020-02-30', ['2020-01-04T18:00:00Z', '2020-02-30'])).toBe('2020-02-30');
+    expect(endAsSaid(20, [10, 20])).toBe(20);
+    expect(endAsSaid('Jan 5 2020', ['2020-01-04T18:00:00Z', 'x'])).toBe('Jan 5 2020');
+  });
+
+  it('a range\'s words say it, so "up to the 5th" cannot be read as the whole of the 5th', () => {
+    expect(rangeWords(['2020-01-04T18:00:00Z', '2020-01-05'], String)).toBe('2020-01-04T18:00:00Z – 2020-01-05 00:00');
+    expect(rangeWords(['2020-01-04 18:00', { exclusive: '2020-01-06' }], String)).toBe('from 2020-01-04 18:00, before 2020-01-06 00:00');
+    expect(rangeWords(['2020-01-01', '2020-01-05'], String)).toBe('2020-01-01 – 2020-01-05');
+  });
+});
+
+describe('compareRange answers what it compares as', () => {
+  it('numbers, or moments, each end as read', () => {
+    expect(compareRange([1, { exclusive: 3 }])).toEqual({ kind: 'number', lo: { value: 1, exclusive: false, at: 1 }, hi: { value: 3, exclusive: true, at: 3 } });
+    expect(compareRange([null, '2020-01-05'])).toEqual({ kind: 'instant', lo: null, hi: { value: '2020-01-05', exclusive: false, at: { ms: at('2020-01-05'), us: 0 } } });
+  });
+});

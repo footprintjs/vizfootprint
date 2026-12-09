@@ -290,6 +290,16 @@ mosaicDescriptorSQL('interval', 'v', [{ exclusive: 25 }, null]);                
 
 `clauseMatcher` is the one row test for it (a kept end `!(v < low)`, a left-out end `v > low`, mirrored at the top), and the memory engine and DuckDB keep the same rows (`engineInvariant.test.ts`). `[5, { exclusive: 5 }]` is a valid range that keeps nothing. A pressed histogram bar lands one through `binRange` (below). A version-1 receiver cannot carry the marker and refuses such an act (`unsupported-value`); it is never handed the range with the marker dropped.
 
+### One rule for a range's two ends
+
+`rangeEnd.ts` also owns what a valid end is and how two ends compare, and every door asks it: the session's filter door, the selection ports' judge (so a replay of a saved log meets it), the agent's admission, and both engines (`clauseMatcher`, `resolvePredicateSQL`).
+
+- An end is a finite NUMBER or a MOMENT, and both ends are the same kind. A moment is a real `Date`, or a string in one of the documented ISO 8601 spellings (`../derive/dates.ts` · `ISO_INSTANT_PATTERN`, RFC 3339's profile): `YYYY-MM-DD`, then optionally `T` or a space and `HH:MM`, `:SS` and 1 to 6 fraction digits, then `Z`, `±HH:MM` or nothing. A string only `Date.parse`'s leniency reads (`"1"`, `"Jan 5 2020"`, `"2020-1-5"`) is refused with a sentence that shows a correct form.
+- Moments compare as INSTANTS, never as text, in memory and in SQL alike. A date alone is the start of that day in UTC, and a time with no zone is that clock time in UTC — the reading SQL's `TIMESTAMP`, D3's `isoParse` of a date and Plotly give, and the same on every machine. The SQL reads each cell as text, applies its zone and compares whole microseconds (`instantSQL`; DuckDB's own cast drops an offset). A cell that is not a moment is kept by no range of moments.
+- The low end is not above the high end. Equal ends keep their meaning: one value, or nothing when an end leaves it out.
+- A caller's range is read ONCE (`copyRange`, through the meaning door's `readList`): no getter runs, a trap that throws is a sentence, and the plain copy is what is judged and recorded.
+- A range the rule refuses keeps no row on either engine (`(FALSE)`); every door refuses it in words, never with a thrown error. `rangeEnd.oracle.test.ts` draws instants and spellings and checks memory, a real DuckDB and a replay against the instants it drew.
+
 ### A value is one plain value, or it is refused
 
 Mosaic's last rendering rule is string coercion, and for most values that is the value's own text written into the SQL with no quoting. Measured on the installed engine (`predicate.test.ts` pins each line):

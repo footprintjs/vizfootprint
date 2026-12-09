@@ -134,3 +134,18 @@ describe('fault 6: a date end is written in a documented form', () => {
     expect(s.log.records).toHaveLength(0);
   });
 });
+
+describe('twin check: a refused range changes nothing but the refusal it files', () => {
+  it.each([[[5, 2], 'level'], [[Number.NaN, 3], 'level'], [['Jan 5 2020', null], 'when'], [[1, { exclusive: 3, x: 1 }], 'level']])('%j on %s', async (range, field) => {
+    const s = fresh();
+    expect((await filter(s, [1, 3], 'level')).ok).toBe(true);
+    const [records, revision, gaps] = [[...s.log.records], s.revision, s.gaps()];
+    const r = await filter(s, range, field as string);
+    expect(r.ok).toBe(false);
+    expect(s.log.records).toEqual(records);
+    expect(s.revision).toBe(revision);
+    expect(s.gaps().slice(0, gaps.length)).toEqual(gaps);
+    expect(s.gaps().slice(gaps.length)).toEqual([expect.objectContaining({ code: 'guard-failed', op: 'filter', detail: (r as { rejection: { detail: string } }).rejection.detail })]);
+    expect(await keptIds(s)).toEqual(['a', 'b', 'c']);
+  });
+});

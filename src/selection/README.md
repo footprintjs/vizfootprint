@@ -97,7 +97,7 @@ const clause = causeClauseFromEmission(emission, { source, cause }, session.log.
 | file | one job |
 |---|---|
 | `types.ts` | the data: `SelectionEngine`, `RegisteredSource` + `SourceRegistry` (the identity law), `CauseClause`, `CauseClauseSpec`, `SelectionCapabilities`, `SelectionRejection` + `reject()`, `isRejection` (re-exported from `src/data` — one guard for the package), `SelectionPortError`, `NativeSelection`, `SelectionPort` |
-| `judge.ts` | the one verdict per spec: cause gate, identity gate over source + clients, shape verdict, the byte (`mosaicDescriptorSQL`); `rejectionOf(engine, error)` — the one catch every port's door uses. Not on the barrel |
+| `judge.ts` | the one verdict per spec: cause gate, identity gate over source + clients, shape verdict (a range, or a cell's range side, by the one rule for two ends, `src/data/rangeEnd.ts` · `judgeRange` — so a replayed log holding a bad range is refused in words), the byte (`mosaicDescriptorSQL`); `rejectionOf(engine, error)` — the one catch every port's door uses. Not on the barrel |
 | `builtinSelection.ts` | the engine-free port: Mosaic's `resolve`/`skip` transcribed, a port-private client set per clause |
 | `emission.ts` | the chart contract: `ChartEmission` + encodings, `causeClauseSpecFromEmission`, `causeClauseFromEmission(emission, ctx, port)` |
 | `index.ts` | the `vizfootprint/selection` door |

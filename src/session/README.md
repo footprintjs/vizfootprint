@@ -162,6 +162,13 @@ Not covered — these say a view or a column does not exist and carry no
   sort), and definition and analysis errors (`buildDashboard`, a bring-over,
   a formula, a table's absence law).
 
+**A filter's range is read once and judged by the one rule for two ends.** The door copies the caller's
+`range` into plain data first (`../data/rangeEnd.ts` · `copyRange`: no getter runs, a trap that throws is a
+refusal), and every later step, the record included, reads the copy. After the column's own checks it asks the
+rule (`rangeIssue`): finite numbers or documented ISO moments, one kind, the low end not above the high end. A
+refusal is `guard-failed` with the sentence (`filter on "when": the low end of the range (5) is above the high
+end of the range (2) — …`); the log and the revision do not move.
+
 ### 2. THE APPLY PHASE MAY NOT FAIL PARTWAY
 
 Judging first is only half of it. Once judging is done, the steps that actually

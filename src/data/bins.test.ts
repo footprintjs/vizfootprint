@@ -360,28 +360,27 @@ describe('binRange — a press on bins selects exactly the rows those bins count
     expect(() => binRange(bins, 0.5)).toThrow(RangeError);
   });
 
-  it('KNOWN LIMIT: date text whose order is not its instants\' order — a bin counts by instant, a range selects by text', () => {
-    // `2026-04-01T23:00:00-05:00` is the instant 2026-04-02T04:00Z, so the bins count it in the upper bin; as text it
-    // sorts before `2026-04-02…`, so the upper bin's range does not select it. Bins are not changed here.
+  // CHANGED ON PURPOSE (one rule for a range's two ends): these two were KNOWN LIMITS — a bin counted by instant
+  // and its range selected by text. A range compares moments now, so a bin's range selects exactly what it counts.
+  it('date text whose order is not its instants\' order — a bin and its range both read the instant', () => {
+    // `2026-04-01T23:00:00-05:00` is the instant 2026-04-02T04:00Z: the bins count it in the upper bin, and the upper bin's range selects it
     const given = ['2026-04-02T00:00:00.000Z', '2026-04-01T23:00:00-05:00', '2026-04-02T08:00:00.000Z'];
     const bins = equalWidthBins(given, { buckets: 2 });
     expect(bins.bins.map((b) => b.count)).toEqual([1, 2]);
     const upper = clauseMatcher({ kind: 'interval', field: 'v', value: binRange(bins.bins, 1) as IntervalClause['value'] });
-    expect(given.filter((v) => upper({ v }))).toEqual(['2026-04-02T08:00:00.000Z']);
+    expect(given.filter((v) => upper({ v }))).toEqual(['2026-04-01T23:00:00-05:00', '2026-04-02T08:00:00.000Z']);
   });
 
-  it('KNOWN LIMIT: UTC text spelled otherwise than the edges are written — a maximum on midnight, or no milliseconds', () => {
-    // an edge is written as `toISOString()` writes it, or as the bare day on a UTC midnight. A maximum ON midnight
-    // makes the last edge `2026-01-03`, and its full text sorts after that day; an instant written without
-    // milliseconds (`…08:00:00Z`) sorts after the edge `…08:00:00.000Z` that is the same instant
+  it('UTC text spelled otherwise than the edges are written — a maximum on midnight, or no milliseconds — is the same moment', () => {
+    // an edge is written as `toISOString()` writes it, or as the bare day on a UTC midnight; the cell is read as the moment it is
     const midnight = ['2026-01-01T00:00:00.000Z', '2026-01-03T00:00:00.000Z'];
     const byDay = equalWidthBins(midnight, { buckets: 2 });
     expect(byDay.bins.map((b) => [b.x0, b.x1, b.count])).toEqual([['2026-01-01', '2026-01-02', 1], ['2026-01-02', '2026-01-03', 1]]);
     const last = clauseMatcher({ kind: 'interval', field: 'v', value: binRange(byDay.bins, 1) as IntervalClause['value'] });
-    expect(midnight.filter((v) => last({ v }))).toEqual([]);
+    expect(midnight.filter((v) => last({ v }))).toEqual(['2026-01-03T00:00:00.000Z']);
     const short = ['2026-04-02T00:00:00Z', '2026-04-02T08:00:00Z'];
     const top = clauseMatcher({ kind: 'interval', field: 'v', value: binRange(equalWidthBins(short, { buckets: 1 }).bins, 0) as IntervalClause['value'] });
-    expect(short.filter((v) => top({ v }))).toEqual(['2026-04-02T00:00:00Z']);
+    expect(short.filter((v) => top({ v }))).toEqual(short);
   });
 
 });

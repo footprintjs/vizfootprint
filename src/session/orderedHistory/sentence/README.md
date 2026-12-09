@@ -31,7 +31,7 @@ One owner of the words for every act the ordered history records, below the Reac
 | Act | Words |
 |---|---|
 | point select | `category = Formal` |
-| interval (filter) | `price = 100 – 150`, `price = at least 150`, `price = at least 20, less than 30`, `price = more than 150` (one owner, `rangeWords`) |
+| interval (filter) | `price = 100 – 150`, `price = at least 150`, `price = at least 20, less than 30`, `price = more than 150` (one owner, `rangeWords`); a date-only end beside an end with a time of day says the time it stands for, `when = 2020-01-04T18:00:00Z – 2020-01-05 00:00` (`src/data/rangeEnd.ts` · `endAsSaid`) |
 | match | `category in {A, B}`, `category not in {A}` |
 | cell | `price 100 – 150 and category = Formal` |
 | neighbourhood | `a and its 2 neighbours (ego, 1 hop)` |

@@ -19,6 +19,7 @@
 
 import { validateCause, type Cause } from '../cause/index.js';
 import { isClearedSQL, mosaicDescriptorSQL, neighbourhoodFieldLabel, pointValueFromWire } from '../data/index.js';
+import { judgeRange } from '../data/rangeEnd.js';
 import type { NeighbourhoodValue, NeighbourhoodValueBody } from '../data/index.js';
 import { RegisteredSource, reject, type CauseClauseSpec, type SelectionEngine, type SelectionRejection, type SelectionRejectionReason } from './types.js';
 
@@ -117,6 +118,18 @@ function judgeWalkQuestion(fields: readonly [string, string], value: Neighbourho
   }
 }
 
+/**
+ * A RANGE THE ONE RULE FOR TWO ENDS REFUSES (`../data/rangeEnd.ts`) is refused here too, in its words —
+ * whichever door handed it in: a session's door has refused it already, and a saved log edited by hand, or
+ * written before the rule, reaches a port only through this judge (a replay's dry run). A cleared range has
+ * no ends.
+ */
+function judgeRangeEnds(subject: string, range: unknown): void {
+  if (range === null) return;
+  const issue = judgeRange(range);
+  if (issue !== null) refuse('unsupported-shape', `${subject}: ${issue}`);
+}
+
 /** The byte, by the engine's own rules (`mosaicDescriptorSQL`), or a refusal for a shape no engine renders. */
 function descriptorOf(spec: CauseClauseSpec): string {
   switch (spec.kind) {
@@ -124,10 +137,17 @@ function descriptorOf(spec: CauseClauseSpec): string {
       // WHY through `pointValueFromWire`: the one-translation law (src/data/clauseFromWire.ts) — the
       // wire's `null` clears, and the clause and the record this act also lands must not disagree about that
       return mosaicDescriptorSQL('point', spec.field, pointValueFromWire(spec.value));
-    case 'interval':
-      return mosaicDescriptorSQL('interval', spec.field, spec.value);
-    case 'cell':
-      return mosaicDescriptorSQL('cell', spec.fields, spec.value);
+    case 'interval': {
+      // the byte first (it names a shape no engine renders), then the one rule for two ends
+      const byte = mosaicDescriptorSQL('interval', spec.field, spec.value);
+      judgeRangeEnds(`an interval on "${spec.field}"`, spec.value);
+      return byte;
+    }
+    case 'cell': {
+      const byte = mosaicDescriptorSQL('cell', spec.fields, spec.value);
+      if (spec.value !== null) spec.value.forEach((side, at) => Array.isArray(side) && judgeRangeEnds(`the ${at === 0 ? 'x' : 'y'} side of a cell on "${spec.fields[at]}"`, side));
+      return byte;
+    }
     case 'match':
       return mosaicDescriptorSQL('match', spec.field, spec.value);
     case 'neighbourhood': {

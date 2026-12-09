@@ -71,6 +71,7 @@ import { nearColumnsOf, relationEnds, sameRelation } from './projectedRelations.
 import { travelPositionKey } from './travelPosition.js';
 import { RowCounts, type RowCountReads } from './rowCount.js';
 import { keepsFragment, keepsOf, type KeepsPort } from './selectionKeeps.js';
+import { copyRange, rangeIssue, type EndNames } from '../data/rangeEnd.js';
 import { closestNames, withNearest } from './nearestNames.js';
 import { PositionJudgement } from './positionJudgement.js';
 import { travelFoldKey } from './travelFoldKey.js';
@@ -713,6 +714,10 @@ interface ProseWorldNow {
   readonly columns: Set<string>;
   readonly analyses: Set<string>;
 }
+
+
+/** How the session's door names a range's ends in a refusal: `the low end of the range`, as its end rule always has. */
+const RANGE_END_NAMES: EndNames = (at) => `${at === 0 ? 'the low end' : 'the high end'} of the range`;
 
 class InteractionSessionImpl implements InteractionSession {
   readonly log: CauseSelectionSession;
@@ -3916,13 +3921,15 @@ class InteractionSessionImpl implements InteractionSession {
         // The point form's law, for the interval: `undefined` is the one value the selection port
         // (which mints it as CLEARED) and the fold (which keeps it as LIVE) disagree about, and a live
         // clause with no bounds breaks every read after it — so it reaches neither.
-        if (action.range === undefined) {
+        // the caller's range is read ONCE, here; the door judges and records a plain copy of it (`#doProbe`)
+        const range: unknown = action.range;
+        if (range === undefined) {
           return this.reject('filter', intent, this.gapLedger.file('guard-failed', 'filter', 'filter.range is missing — an interval names its bounds, or `null` to clear it (the one spelling of cleared; `undefined` does not survive JSON)', action.field), as);
         }
         return this.#doProbe(
           action.viewId,
           action.field,
-          action.range,
+          range,
           'interval',
           action.cause,
           as,
@@ -4026,6 +4033,15 @@ class InteractionSessionImpl implements InteractionSession {
       if (RESERVED_PROBE_FIELDS.has(field)) {
         return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `field "${field}" is reserved by the session and cannot be selected on`, field), as);
       }
+      // 2b'. A RANGE IS READ ONCE, AS DATA (`../data/rangeEnd.ts` · `copyRange`): every later step reads the
+      //      plain COPY, and the copy is what the record keeps — a Proxy or a getter cannot be judged as one
+      //      range and kept as another, and a getter that throws is a refusal, never a rejected dispatch. Its
+      //      ends are judged by the one rule for two ends at 3d, once the column has had its say.
+      if (kind === 'interval' && value !== null) {
+        const copied = copyRange(value, RANGE_END_NAMES);
+        if (!copied.ok) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `${verb} on "${field}": ${copied.issue}`, field), as);
+        value = copied.range;
+      }
       // 2c. what the clause compares the column with is ONE PLAIN VALUE each. Anything else — an array
       //     as a point's value above all — has no single literal: the recorded SQL used to carry its
       //     text unquoted, and the rows it kept were not the rows that SQL names.
@@ -4063,6 +4079,11 @@ class InteractionSessionImpl implements InteractionSession {
         // `scale` is defined here by construction: `unaddressableClause` answers null for an unfolded one
         return this.reject(verb, intent, this.gapLedger.file('unaddressable-value', verb, unaddressableValueRefusal(`view "${viewId}"`, field, kind, scale!, unaddressable.delivered), field), as);
       }
+      // 3d. THE ONE RULE FOR TWO ENDS (`../data/rangeEnd.ts` · `rangeIssue`): finite numbers or documented
+      //     moments, one kind, the low end not above the high end — the rule the selection ports, a replay and the
+      //     agent's admission ask too. After 3c, so an end of the wrong kind for its column keeps that sentence.
+      const unruly = kind === 'interval' && value !== null ? rangeIssue(value, RANGE_END_NAMES) : null;
+      if (unruly !== null) return this.reject(verb, intent, this.gapLedger.file('guard-failed', verb, `${verb} on "${field}": ${unruly}`, field), as);
       // 3b. the clause TRAVELS the relations its edges carry, BEFORE the commit is written (`travelFor`): an engine
       //     read, like step 3's, that cannot fail the act — a refusal is filed beside it. Nothing to travel for a clear.
       const landing = isClearedSelection({ kind, value }) ? null : await this.travelFor(viewId, probeClause(kind, field, value), verb);

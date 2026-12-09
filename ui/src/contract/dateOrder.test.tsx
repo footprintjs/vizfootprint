@@ -130,7 +130,7 @@ describe('date-order words at the real and legacy doors',()=>{
   expect(visible(el)).toBe('');
  });
 
- it('a warning changes no emitted text bounds, memory predicate or SQL/Mosaic descriptor',()=>{
+ it('a warning changes no emitted text bounds or Mosaic descriptor; the predicate reads moments',()=>{
   if (typeof window.PointerEvent==='undefined') {
    class PE extends MouseEvent { pointerId:number; constructor(type:string,params:PointerEventInit={}) {super(type,params);this.pointerId=params.pointerId??1;} }
    (window as unknown as {PointerEvent:typeof PE}).PointerEvent=PE;
@@ -140,9 +140,10 @@ describe('date-order words at the real and legacy doors',()=>{
   expect(cb.emit).toHaveBeenCalledTimes(1);
   expect(JSON.stringify(cb.emit.mock.calls[0]![0])).toBe(JSON.stringify({rawValue:[dates[1],dates[2]],encoding:{kind:'interval',field:'d'}}));
   const clause={kind:'interval' as const,field:'d',value:[dates[1]!,dates[2]!] as [string,string]};
-  expect(rows.filter(row=>matchesClause(row,clause)).map(row=>row.d)).toEqual([dates[1],dates[2]]);
-  const sql='("d" BETWEEN \'2026-04-02T01:00:00Z\' AND \'2026-04-02T05:00:00Z\')';
-  expect(resolvePredicateSQL(clause)).toBe(sql);
+  // CHANGED ON PURPOSE (one rule for a range's two ends): the predicate compared TEXT and left out dates[0], which is
+  // 04:00Z, inside the range; it compares moments now. The emitted bounds are untouched.
+  expect(rows.filter(row=>matchesClause(row,clause)).map(row=>row.d)).toEqual([dates[0],dates[1],dates[2]]);
+  expect(resolvePredicateSQL(clause).endsWith(' BETWEEN 1775091600000000 AND 1775106000000000)')).toBe(true);
   // Mosaic's descriptor deliberately uses JSON-quoted text; it is not executable SQL.
   expect(mosaicDescriptorSQL('interval','d',clause.value)).toBe('("d" BETWEEN "2026-04-02T01:00:00Z" AND "2026-04-02T05:00:00Z")');
  });

@@ -172,6 +172,12 @@ describe('the agent\'s filter range takes an end that leaves its value out', () 
     [[{ exclusive: true }, null], 'the low end holds true, which is neither a number nor an ISO date string'],
     [[null, false], 'the high end holds false, which is neither a number nor an ISO date string'],
     [[new Date(0), null], 'the low end holds a date object, which is neither a number nor an ISO date string'],
+    [[null, { exclusive: new Date(0) }], 'the high end holds a date object, which is neither a number nor an ISO date string'],
+    // the library's one rule for two ends (`src/data/rangeEnd.ts`): finite, documented, in order
+    [[Number.NaN, 30], 'the low end is not a number (NaN) — an end is a finite number, or null for no bound on that side'],
+    [[20, Number.POSITIVE_INFINITY], 'the high end is infinity — send null for no bound on that side: [20, null] reads "at least 20"'],
+    [['Jan 5 2020', null], 'the low end is "Jan 5 2020", which is not a date this library reads — write it in ISO 8601, for example "2020-01-05" or "2020-01-05T10:30:00Z"'],
+    [[30, 20], 'the low end (30) is above the high end (20) — a range runs from its low end up to its high end; swap them'],
     [[1, { exclusive: '2026-01-01' }], 'one end is a number and the other a date string'],
     [[1, '2026-01-01'], 'one end is a number and the other a date string'],
     [[null, null], 'both ends are null'],

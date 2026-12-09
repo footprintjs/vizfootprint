@@ -30,7 +30,7 @@ export function dateOrderNote(reading: DateOrderReading | undefined | false, cha
   const { compared, conflicted } = reading.witness;
   const fact = `${channel}: ${conflicted} of ${compared} inspected date strings in the ${reading.scope} have text order that differs from time order.`;
   return {
-    full: fact + (selectable ? ' A selected date range is matched by text, so it may keep or leave out any of these dates.' : ''),
+    full: fact + (selectable ? ' A selected date range reads each of these dates as the moment it is, not by its text.' : ''),
     short: `${channel}: ${conflicted}/${compared} text ≠ time order`,
   };
 }
