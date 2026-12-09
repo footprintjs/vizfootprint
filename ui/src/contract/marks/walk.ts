@@ -10,6 +10,7 @@
 import { cellReader } from 'vizfootprint/data';
 import { keepPredicate } from '../selection.js';
 import { rowIdOf } from '../../charts/hover/rowIds.js';
+import { dateValue } from '../../charts/locate/dateValue.js';
 import type { RenderRow } from '../types.js';
 import type { MarksInput, UndrawnReason, UndrawnRows } from './types.js';
 
@@ -24,6 +25,13 @@ export const isNoValue = (cell: unknown): boolean => cell === null || cell === u
 
 /** A finite number, the only cell a numeric position takes (no coercion: `'5'` is not 5, the `matchesClause` rule). */
 export const isFiniteNumber = (cell: unknown): cell is number => typeof cell === 'number' && Number.isFinite(cell);
+
+/**
+ * A date, the only text a date position takes: an ISO date that exists, read by the library's one
+ * reader of what a date is, and placed at the instant the charts place it by (`dateValue`, the locate
+ * port's own rule: `epochDayOf`, then `epochOf`). `'5'`, `'2026-02-30'` and `'hello 5'` are not dates.
+ */
+export const isDateCell = (cell: unknown): cell is string => typeof cell === 'string' && dateValue(cell) !== null;
 
 /** The running count of one door's rows. */
 export interface Tally {

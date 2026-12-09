@@ -13,6 +13,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { equalWidthBins, rowFromEntries } from 'vizfootprint/data';
+import { epochDayOf } from 'vizfootprint/def';
+import { epochOf } from '../../primitives/scales.js';
 import { selectionForView } from '../selection.js';
 import type { RenderRow } from '../types.js';
 import { barMarks, histogramMarks, lineMarks, pointMarks, tableMarks, undrawnWords, type PreparedMarks, type UndrawnRows } from './index.js';
@@ -174,6 +176,35 @@ describe('lineMarks — points on a run or a band', () => {
   });
 });
 
+describe('a date is an ISO date that exists', () => {
+  const NUMBERS_AS_TEXT = ['1', '5', '12', '13', '3'].map((t, i) => ({ id: `r${String(i)}`, t, v: 1 }));
+
+  it('numbers held as text are not a date column: every row is counted as not placeable', () => {
+    const hist = histogramMarks({ rows: NUMBERS_AS_TEXT, encodings: { x: 't' } });
+    expect(hist.marks).toEqual([]);
+    expect(hist.undrawn).toEqual({ ...NONE, notANumber: 5 });
+    const line = lineMarks({ rows: NUMBERS_AS_TEXT, encodings: { x: 't', y: 'v' } });
+    expect(line.marks).toEqual([]);
+    expect(line.undrawn).toEqual({ ...NONE, notANumber: 5 });
+  });
+
+  it('a day that does not exist and text a date reader would guess at are not placed; a real ISO day is', () => {
+    const rows = [
+      { id: 'a', t: '2026-02-30', v: 1 },
+      { id: 'b', t: 'hello 5', v: 1 },
+      { id: 'c', t: '-3', v: 1 },
+      { id: 'd', t: '2026-01-05', v: 1 },
+      { id: 'e', t: '2026-01-07T12:00Z', v: 1 },
+    ];
+    const hist = histogramMarks({ rows, encodings: { x: 't' }, buckets: 1 });
+    expect(hist.marks.map((m) => [m.x0, m.x1, m.rowIds])).toEqual([['2026-01-05', '2026-01-07T12:00:00.000Z', ['d', 'e']]]);
+    expect(hist.undrawn).toEqual({ ...NONE, notANumber: 3 });
+    const line = lineMarks({ rows, encodings: { x: 't', y: 'v' } });
+    expect(line.marks.map((m) => ('date' in m ? m.date : null))).toEqual(['2026-01-05', '2026-01-07T12:00Z']);
+    expect(line.undrawn).toEqual({ ...NONE, notANumber: 3 });
+  });
+});
+
 describe('tableMarks — the kept rows', () => {
   it('every kept row is a mark; a filtered one is counted', () => {
     const selection = selectionForView([{ viewId: 'other', field: 'kind', kind: 'point', value: 'dog' }], 'table');
@@ -222,8 +253,13 @@ describe('every row is in exactly one mark or exactly one reason (400 seeded tab
     if (r < 0.75) return 'word';
     if (r < 0.8) return Number.NaN;
     if (r < 0.85) return String(Math.floor(rand() * 3));
+    // text that is a date, a day that does not exist, and numbers held as text that are not dates
+    if (r < 0.9) return ['2026-01-05', '2026-02-28T12:00Z', '2026-02-30', '13', '-3', 'hello 5'][Math.floor(rand() * 6)];
     return Math.floor(rand() * 3);
   }
+
+  /** The library's date rule, read independently of the doors: an ISO date that exists, at the instant the charts place it. */
+  const isDate = (cell: unknown): cell is string => typeof cell === 'string' && epochDayOf(cell) !== null && epochOf(cell) !== null;
 
   /** Why a row draws nothing on a numeric channel, by the oracle's own reading; null when it draws. */
   const numberReason = (cell: unknown): keyof UndrawnRows | null => (cell === null || cell === undefined ? 'noValue' : typeof cell === 'number' && Number.isFinite(cell) ? null : 'notANumber');
@@ -277,21 +313,21 @@ describe('every row is in exactly one mark or exactly one reason (400 seeded tab
           const cx = own(row, x);
           const cy = own(row, y);
           if (cx == null || cy == null) return 'noValue';
-          const placed = (typeof cx === 'number' && Number.isFinite(cx)) || (typeof cx === 'string' && !Number.isNaN(Date.parse(cx)));
+          const placed = (typeof cx === 'number' && Number.isFinite(cx)) || isDate(cx);
           return placed && typeof cy === 'number' && Number.isFinite(cy) ? null : 'notANumber';
         }, kept);
       }
       // the histogram: a number column (some cell is a finite number) or else a date column; the edges over every row
       const hist = histogramMarks({ ...base, encodings: { x }, buckets: 1 + Math.floor(rand() * 6) });
       const numeric = rows.some((row) => typeof own(row, x) === 'number' && Number.isFinite(own(row, x)));
-      const placeable = (cell: unknown): boolean => (numeric ? typeof cell === 'number' && Number.isFinite(cell) : typeof cell === 'string' && !Number.isNaN(Date.parse(cell)));
+      const placeable = (cell: unknown): boolean => (numeric ? typeof cell === 'number' && Number.isFinite(cell) : isDate(cell));
       expectAccounted(seed, rows, hist, (row, k) => (!k ? 'filtered' : own(row, x) == null ? 'noValue' : placeable(own(row, x)) ? null : 'notANumber'), kept);
       // and each listed row is in the bin whose edges hold it (the oracle's loop over the edges as written)
       const n = hist.marks.length;
       hist.marks.forEach((bin, i) => {
         for (const id of bin.rowIds ?? []) {
           const v = own(rows.find((r) => r['id'] === id)!, x) as number | string;
-          const pos = (e: number | string): number => (typeof e === 'number' ? e : Date.parse(e));
+          const pos = (e: number | string): number => (typeof e === 'number' ? e : epochOf(e)!);
           const p = pos(v);
           expect(p >= pos(bin.x0) && (p < pos(bin.x1) || (i === n - 1 && p <= pos(bin.x1))), `seed ${seed}: ${String(v)} in [${String(bin.x0)}, ${String(bin.x1)}]`).toBe(true);
         }

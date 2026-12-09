@@ -3,7 +3,7 @@
  * summing y (`combine: 'sum'`).
  *
  * WHERE A POINT STANDS is the line's own three arms (`LinePoint`): on a RUN, a
- * number stays a number (`at`) and a date is its ISO text (`date`); on a BAND
+ * number stays a number (`at`) and an ISO date that exists is its text (`date`, `isDateCell`); on a BAND
  * (`x: 'band'`), the point sits in its cell's slot (`category`, named by
  * `slotName`, with the cell beside it). On a run, a cell that is neither a
  * finite number nor a date cannot be placed, and is counted, never drawn at
@@ -19,7 +19,7 @@ import type { LinePoint } from '../../charts/VizLine.js';
 import { boundField } from '../../charts/binding.js';
 import { slotName } from '../../primitives/slotValues.js';
 import type { MarksInput, PreparedMarks } from './types.js';
-import { isFiniteNumber, isNoValue, readerOf, tally, walkOf } from './walk.js';
+import { isDateCell, isFiniteNumber, isNoValue, readerOf, tally, walkOf } from './walk.js';
 
 export interface LineMarksInput extends MarksInput {
   /** How x is placed: on a run of numbers or dates (the default), or on a band of categories. */
@@ -35,7 +35,7 @@ function placeX(cell: unknown, band: boolean): XPart | null {
   if (band) return { category: slotName(cell), cell };
   if (isFiniteNumber(cell)) return { at: cell };
   if (cell instanceof Date) return Number.isNaN(cell.getTime()) ? null : { date: cell.toISOString(), cell };
-  if (typeof cell === 'string' && !Number.isNaN(Date.parse(cell))) return { date: cell };
+  if (isDateCell(cell)) return { date: cell };
   return null;
 }
 

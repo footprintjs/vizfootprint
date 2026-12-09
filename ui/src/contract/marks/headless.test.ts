@@ -63,8 +63,8 @@ describe('the marks doors reach no React', () => {
     const { files, modules } = reach(sources);
     expect([...files].filter((f) => f.endsWith('.tsx')).map((f) => path.relative(HERE, f))).toEqual([]);
     expect([...modules].filter((m) => m === 'react' || m.startsWith('react/') || m.startsWith('react-dom'))).toEqual([]);
-    // it does reach the library's own owners (the bins and the cell law), and nothing else outside the package
-    expect([...modules].sort()).toEqual(['vizfootprint/data']);
+    // it does reach the library's own owners (the bins and the cell law, and the one reader of what a date is), and nothing else outside the package
+    expect([...modules].sort()).toEqual(['vizfootprint/data', 'vizfootprint/def']);
   });
 
   it('the walk sees a value import, and skips a type-only one (a check on the check)', () => {
