@@ -196,15 +196,17 @@ describe('focus memory', () => {
     expect(document.activeElement).toBe(getByText('before'));
   });
 
-  it('a blur delivered in the same turn as the removal, before the effect runs, still lets focus follow the stop', () => {
+  it('a host that removes the item from its own blur handler: focus went to the page, and is not taken back', () => {
     const { container, rerender } = render(<List keys={KEYS} />);
     focusOn(item(container, 'c'));
     act(() => {
-      // the browser's blur on removal: the item is gone from the page when the blur settles
-      fireEvent.blur(item(container, 'c'));
+      // a delivered blur is focus really leaving: the item is blurred to the page, then removed in
+      // the same turn, before the effect runs
+      item(container, 'c').blur();
       rerender(<List keys={['a', 'b', 'd']} />);
     });
-    expect(document.activeElement).toBe(item(container, 'd'));
+    expect(document.activeElement).toBe(document.body);
+    expect(stops(container)).toEqual(['d']);
   });
 
   it('a blur the removal itself fires (as some browsers do) does not stop focus following the stop', async () => {
