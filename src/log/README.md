@@ -141,6 +141,20 @@ work, returning typed guard gaps rather than discovering a bad identity after
 FDR budget was spent. A bare low-level log still throws a malformed identity,
 but does so before source registration or clause creation.
 
+`approval` is the second optional key of that kind: who approved the act, as
+the HOST stated it beside the act. Its shape is `{ by, approver? }`: `by` is
+one of the library's actor words, `approver` is the host's own label of 1 to
+256 characters. The library verifies nobody, so the record says only that the
+host stated it. `approval.ts` owns the one rule that reads it, for the host
+doors and for import: plain own data, each key read once from its descriptor
+(no getter runs), and a key it does not know is refused. A record nobody
+approved has no `approval` key and keeps the bytes it always had
+(`approval.test.ts` pins them). A rebuild of the same log keeps the approval
+(`replayInput.ts`). A new act that replays an old one carries none: the
+approver approved the original act, not the replay. The format number is not
+raised, as it was not for `agentCall`: the key is optional, and an older
+release refuses a log that holds one, since it refuses a key it does not know.
+
 `deserializeLog` used to check `Array.isArray` and hand the result back cast as
 history. It now runs `parseCommitLog`, which judges five things in order and
 stops at the **first bad record**, so the refusal is a sentence about one commit

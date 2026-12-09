@@ -43,6 +43,7 @@ each file's own header carries the reasoning:
 | `stampCause.ts` | the cause a commit carries, validated and R1-forced rather than believed |
 | `names/` | who holds a name — an analysis id, a column, a derived or filled table: held and reserved names, the one deciding function (`decideTaking`), supersession, names that read alike, an agent declaration's bounds and what a replay checks (its own [README](names/README.md); see *Who holds a name*) |
 | `tablesInfo.ts` | the Sources rows — one of the two parts of `overview()` that project the MAP and not the trace; the other is `overview().relations` (`runtime.relations` echoed by reference, resolved once at build — [`../def/README.md`](../def/README.md), "Relations") |
+| `approvedAct.ts` | a person's yes or no on an act, as the host states it: the approval read once as plain data (`readApproved`), which acts land no commit to approve (`commitFree`), a decline read the same way with its reason cut at 300 characters (`readDecline`), the one sentence a decline is filed under (`declinedDetail`), and the symbol door a prepared call declines through (`declineAct`) |
 | `gapLedger.ts` | the R14 ledger, and `messageOf`, which turns whatever third-party code threw into a sentence a gap can carry |
 | `viewWindow.ts` | a view's window (the range of x / y it is asked to show; a view that cannot draw a channel's range says so): the scope it lands under and the one codec for its stored value ("A view's window", below) |
 | `windowAsk.ts` | THE ONE JUDGE of a window, on both sides of the record: the ask read once as data (`../meaning/readData.ts`), the rules (channels, column types, the zero-anchored refusal, the bounds) each refusal a sentence; `windowOfView`, the one projection onto `ViewInfo.window`, which runs the same rules; and `askOfRecorded`, a recorded window asked again through the door for a bring-over |
@@ -1131,6 +1132,43 @@ navigate. An act that names no
 `asOf` is not judged by position, as before. The agent's `clear_all` and
 `open` send each step with the position it expects, so the session is the one
 that refuses a step the record moved under.
+
+## A person's yes or no on an act (`dispatch` options, `approvedAct.ts`)
+
+`session.dispatch(action, { as, agentCall, approval })` takes an approval
+beside the act: `{ by, approver?, asOf? }`. It says that the HOST stated this
+actor approved the act. The library verifies nobody. The approval never comes
+from the act itself: a key named `approval` inside an action or its cause is
+not read as one.
+
+- **It is recorded on every commit the act lands**, as `approval: { by,
+  approver? }` (`../log/README.md`). With no approval, every commit, answer
+  and checkpoint keeps the bytes it had.
+- **A malformed approval is a refusal value**, `guard-failed`, filed before
+  anything is judged or moved. The door does not throw.
+- **`approval.asOf` is the position the approver was shown.** The session
+  judges it as it judges an act's own `asOf`: at the door, and again just
+  before each commit is written. A moved position is refused as
+  `stale-offer`, and nothing lands. It is judged and never recorded. In a
+  session that requires an offer it also stands as the act's offer when the
+  act names none; in any other session it does not, so an approved act on a
+  view that does not exist is still refused for the view.
+- **An act that lands no commit has nothing to approve.** A fork, a bookmark,
+  a navigate to a view, and a window reset that changes nothing are refused
+  (`guard-failed`) when an approval is stated, and land as before without one.
+- **A replay carries none.** A step brought over or an adopted path is a new
+  act; the approval of the original stays on the original.
+
+A person's no lands no commit. The agent port's prepared call declines
+through a symbol door (`declineAct`), which no tool argument and no public
+method reaches. It files one gap with the code `declined`, whose sentence says
+who declined, the host's label for them and the reason in quotes, and it
+writes one `refused` act in the ordered journal when a host opened one
+(`orderedHistory/README.md`). The reason is cut at 300 characters.
+`GAP_CODES` holds `declined`, so `gaps()` and the per-code counts list it.
+
+`overview({ selectionActors: true })` adds `approvedBy` to an active
+selection whose landing commit holds an approval. It is absent otherwise.
 
 ## Clearing every selection (`clearAllActions`)
 

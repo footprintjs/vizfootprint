@@ -588,7 +588,8 @@ A host can set `vizAsTools(session, { selectionActors: true })` to include actor
 in the ordinary `activeSelections` and `clearedSelections` parts of
 `whats_here`. Active rows take `requestedBy` and `computedBy` from their
 landing commit. Cleared rows keep `clearedBy` as the clearing commit ID and
-add its requester as `clearedByActor`. If the corresponding commit is
+add its requester as `clearedByActor`. An active row whose landing commit
+holds an approval also says `approvedBy`. If the corresponding commit is
 unavailable, its actor fields are absent. Hosts reading the session directly can
 use `session.overview({ selectionActors: true })`.
 
@@ -1129,13 +1130,15 @@ that builds its own port object, or hands one to `registerVizFrontendTools`
 
 `port.prepare(name, args, context)` reads a call and has no effect at all. It
 answers `{ status: 'refused', result }`, the refusal `call` would return, or
-`{ status: 'ready', tool, act?, land() }`. `tool` is the bare tool name
+`{ status: 'ready', tool, act?, shows?, land(options?), stale(), decline(options) }`. `tool` is the bare tool name
 (`dispatch`), whatever the namespace or name style. `act` is present when
 landing hands the session one `DispatchAction` (`dispatch`, `declare_analysis`,
 `fork`, `bookmark`), and it equals what the session receives. A read, a `paths`
 change, a proposal and `selection_changes` have no `act`: their `land` performs
 them. `land()` runs once; a second call answers the first one's promise. Treat a
-status you do not know as "not landed".
+status you do not know as "not landed". `land`, `stale` and `decline` are the
+host's own doors on a held call; "A person's yes or no on a held call" below
+says what the last two and `land({ approval })` do.
 
 ```ts
 const prepared = await port.prepare('viz.dispatch', args, context);
@@ -1204,6 +1207,59 @@ the position it expects and the session refuses a stale one at the commit; a
 relative `step` checks its position and target right before its synchronous
 `seek`. A moved position answers `POSITION_MOVED`, with only what the call's
 own steps landed.
+
+### A person's yes or no on a held call
+
+A host that holds a call can show it to a person and record their answer.
+The approval is the HOST's statement about that person. The library verifies
+nobody, and no tool argument can state one: an `approval` among a tool's
+arguments or in its context never reaches the record (`heldAnswer.test.ts`
+tries every tool on the menu).
+
+```ts
+const prepared = await port.prepare('viz.dispatch', args, context);
+if (prepared.status === 'ready') {
+  const answer = await askThePerson(prepared.act);
+  if (prepared.stale()) { /* the session moved: prepare again and ask again */ }
+  else if (answer.yes) await prepared.land({ approval: { by: 'user', approver: answer.who } });
+  else prepared.decline({ by: 'user', approver: answer.who, reason: answer.why });
+}
+```
+
+- **`land({ approval })`** lands the call with `approval: { by, approver? }`
+  on every commit it writes (`VizLandOptions`). The call then lands only
+  where the session stood at `prepare`. The session judges that, at its door
+  and again just before each commit; a moved position lands nothing and
+  answers `POSITION_MOVED`, the answer the gesture tools give
+  (`gestures/position.ts` owns it). A malformed approval answers
+  `PAYLOAD_INVALID` and lands nothing; the call can still be landed. `land()`
+  with no options is unchanged, byte for byte.
+- **`stale()`** is true when the session stands elsewhere than at `prepare`,
+  or when a relative `step` would now go to another commit. It reads only.
+- **`decline({ by, approver?, reason? })`** records the no and lands nothing
+  (`VizDeclineOptions`). The session files one `declined` gap and, when a
+  host opened the ordered journal, one `refused` act that says who asked, who
+  declined and why (`../session/README.md`). The answer is `{ ok: false,
+  reason: 'DECLINED', detail, declined: { by, reason? } }`: hand it to the
+  model as the call's result. The reason is cut at 300 characters and
+  quoted. The host's label for the approver is kept on the gap row and is not
+  in the answer. A decline does not depend on the position.
+- **Once only.** After a decline, `land` answers the decline. After a land,
+  `decline` answers `ALREADY_LANDED`. A second `decline` answers the first.
+  A second `land` answers the first one's promise when it states no approval
+  or the same one, and `ALREADY_LANDED` when it states another.
+- **Nothing to approve.** An approval or a decline is recorded only for a
+  call that lands a commit through the act door: `dispatch`,
+  `declare_analysis`, a `clear_all` with clears to make and an `open` with
+  notes to land. Every other call (a read, `step`, `paths`, `propose_chart`,
+  `fork`, `bookmark`, a navigate that lands no commit, a call refused for its
+  identity) answers `NOTHING_TO_APPROVE` to both, records nothing and can
+  still be landed with no approval.
+
+These refusals are `VizHeldRefusal`. An agent reads a person's yes in the
+acts page (`approvedBy`) and, with `selectionActors`, on the active selection;
+it reads a no in the acts page (`declinedBy`, `reason`) and as the `declined`
+count of the `gaps` part.
 
 ## Reading committed scalar selections
 
@@ -1310,7 +1366,7 @@ each read by name (`toolCall/ownVerb.ts`).
 | Result projection | `toolCall/project.ts` | `dispatchProjector`, holding `projectDispatch` and `projectAnalysis` |
 | The `propose_chart` route | `toolCall/proposeChart.ts` | `proposeChartCall`, holding `callProposeChart` |
 | Public result types | `toolCall/results.ts` | `VizDispatchOk`, `VizDispatchRefusal`, `VizDispatchResult`, `VizAnalysisResult`, `VizServedAnalysisResult`, `VizServedDispatchResult`, `VizProposeChartResult` |
-| Prepare, then land | `prepared.ts` | `refusedCall`, `readyCall`, `landPrepared` |
+| Prepare, then land; a person's yes or no on a held call | `prepared.ts` | `refusedCall`, `readyCall`, `landPrepared`, `Held`, `heldAt` |
 | What prepare read, held | `heldCopy.ts` | `heldCopy`: a copy of a call's containers, every one new, read once from their own data, a getter kept and run at most once, frozen on request; never throws |
 | The app's meaning table: the checks at registration and the held table | `declaredActs/table.ts` | `ViewMeaning`, `DeclaredMeaningOfAct`, `DeclaredActs`, `declaredActs` |
 | `declared` on a landed selection | `declaredActs/answer.ts` | `withDeclared` |
