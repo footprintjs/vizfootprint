@@ -285,12 +285,12 @@ export type IntervalBounds<T> = readonly [T | ExclusiveEnd<T>, RangeEnd<T>] | re
  * `[{ exclusive: 150 }, null]` is "more than 150" — this layer's own
  * extensions (see {@link IntervalBounds}); at least one side must be non-null.
  *
- * A string-bounded pair is a DATE interval: the bounds are ISO-8601 date
- * strings (the format a time-series chart's brush emits, or an agent's
- * `filter` tool call), compared lexicographically — for uniform ISO-8601
- * that IS chronological order, exactly what SQL `BETWEEN` does over string
- * operands. The two bound types never mix: one interval is either numeric or
- * string on both (non-null) ends.
+ * A string-bounded pair is a DATE interval: the bounds are ISO 8601 date
+ * strings in the documented spellings (the format a time-series chart's
+ * brush emits, or an agent's `filter` tool call), compared as the MOMENTS
+ * they are with the moment each cell is — never as text (`./rangeEnd.ts`,
+ * the one rule for a range's two ends). The two bound types never mix: one
+ * interval is either numeric or string on both (non-null) ends.
  */
 export interface IntervalClause {
   readonly kind: 'interval';

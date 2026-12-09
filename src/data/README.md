@@ -290,6 +290,30 @@ mosaicDescriptorSQL('interval', 'v', [{ exclusive: 25 }, null]);                
 
 `clauseMatcher` is the one row test for it (a kept end `!(v < low)`, a left-out end `v > low`, mirrored at the top), and the memory engine and DuckDB keep the same rows (`engineInvariant.test.ts`). `[5, { exclusive: 5 }]` is a valid range that keeps nothing. A pressed histogram bar lands one through `binRange` (below). A version-1 receiver cannot carry the marker and refuses such an act (`unsupported-value`); it is never handed the range with the marker dropped.
 
+### One rule for a range's two ends
+
+`rangeEnd.ts` also owns a range's two ends, and it answers two questions with two functions that cannot be mixed up. **May a NEW act land this range?** `newRangeIssue` (and `judgeNewRange`, copy then rule), asked by the session's filter and cell doors and the agent's admission. **How is a STORED range read?** `readStoredRange`, asked by both engines (`clauseMatcher`, `resolvePredicateSQL`) and the selection ports' judge, so by `replay`, `replayLog` and a checkpoint's restore. The rule for a new act:
+
+- An end is a finite NUMBER or a MOMENT, and both ends are the same kind. A moment is a real `Date`, or a string in one of the documented ISO 8601 spellings (`../derive/dates.ts` · `ISO_INSTANT_PATTERN`, RFC 3339's profile): `YYYY-MM-DD`, then optionally `T` or a space and `HH:MM`, `:SS` and 1 to 6 fraction digits, then `Z`, `±HH:MM` or nothing. A string only `Date.parse`'s leniency reads (`"1"`, `"Jan 5 2020"`, `"2020-1-5"`) is refused with a sentence that shows a correct form.
+- Moments compare as INSTANTS, never as text, in memory and in SQL alike. A date alone is the start of that day in UTC, and a time with no zone is that clock time in UTC — the reading SQL's `TIMESTAMP`, D3's `isoParse` of a date and Plotly give, and the same on every machine. The SQL reads each cell as text, applies its zone and compares whole microseconds (`instantSQL`; DuckDB's own cast drops an offset). A cell that is not a moment is kept by no range of moments.
+- The low end is not above the high end. Equal ends keep their meaning: one value, or nothing when an end leaves it out.
+- A caller's range is read ONCE (`copyRange`, through the meaning door's `readList`): no getter runs, a trap that throws is a sentence, and the plain copy is what is judged and recorded.
+- A range the rule refuses is refused in words at the act door, never with a thrown error; the sentence says what an end is instead (`— got a bigint`, `endFault`). A cell's two sides are read once too (`copyCellValues`).
+- `rangeEnd.oracle.test.ts` draws instants and spellings and checks memory, a real DuckDB (text cells and native `DATE`, `TIMESTAMP` at every precision and `TIMESTAMPTZ` columns) and a replay against the instants it drew.
+
+A RECORD IS READ AS IT WAS WRITTEN (`readStoredRange`). An earlier door admitted ranges the rule above refuses, and a saved session must always reopen:
+
+| stored range | reads as | memory and SQL keep |
+|---|---|---|
+| moments (documented strings or real dates, one end may be `null`) | `instant` | the rows whose moment lies inside, in both engines |
+| finite numbers | `number` | number rows inside (a low end above the high end: none) |
+| strings that are not all documented moments | `text` | string rows inside, compared as text (`textSQL`: a VARCHAR column's own text). Only ranges recorded before the rule hold one; no new act can make one |
+| `[null, null]` | `every` | every row (`(TRUE)`) |
+| a boolean end, a number beside a string or a date, a number that is not finite | `nothing` | no row (`(FALSE)`) |
+| not a pair, a marker with another key, an end that is no plain value | `malformed` | no row; the ports' judge refuses it in words (`storedRangeIssue`), so `replay` refuses and restore fails with the sentence |
+
+THE SQL FOR A MOMENT reads the column by its own type (`instantSQL`): a native `DATE`, `TIMESTAMP`, `TIMESTAMP_S`, `TIMESTAMP_MS`, `TIMESTAMP_NS` or `TIMESTAMPTZ` is its own moment, never its text, at microsecond resolution (a `TIMESTAMP_NS` loses the digits below a microsecond, toward 1970); a VARCHAR goes through the documented pattern; any other column holds no moment.
+
 ### A value is one plain value, or it is refused
 
 Mosaic's last rendering rule is string coercion, and for most values that is the value's own text written into the SQL with no quoting. Measured on the installed engine (`predicate.test.ts` pins each line):
@@ -767,6 +791,7 @@ Tests: `rowRecord.test.ts` holds both laws one name at a time against a `Map`, a
 | `rowRecord.ts` | a row is keyed by any text: the reading law (`cellOf`, `hasCell`, `cellReader`, `isInheritedName`) and the writing law (`setCell`, `cellWriter`, `rowFromEntries`, `copyRow`, and `nameRecord` for maps with no prototype) |
 | `cellText.ts` | the TEXT FORM of a cell (`cellString`) — one owner, below every door that reads it: the export writes it into a field, a copy puts it on a clipboard, a FIND matches against it |
 | `predicate.ts` / `clauseFromWire.ts` | the clause shape this folder evaluates, and the one translation from a commit's wire triple |
+| `rangeEnd.ts` / `plainValue.ts` | a range's two ends — the rule a new act meets (`newRangeIssue`, `copyRange`, `copyCellValues`) and how a stored range is read (`readStoredRange`); and the leaf both it and `predicate.ts` import for what a plain value is (`isPlainValue`, `isPlainDate`, `gotWhat`), so `rangeEnd.ts` no longer imports `predicate.ts` (the cycle is gone) |
 | `sqlWindow.ts` | the window AROUND the `WHERE` — one pure statement builder (projection, `ORDER BY` with its null placement and its `__row` tie-break, the `__row`-only order a paged unsorted window gets, `LIMIT`/`OFFSET`, the `__row` source-order column), the two statements a FIND runs (`findSQL` — the same order, rendered once, plus the ILIKE tests and their escaping), and the ONE way either is refused |
 | `delta.ts` / `sqlReland.ts` | the answer a reland owes (`RefreshDelta`, and `deltaByKey` — the memory engine's strategy; `vizfootprint/source` still names both), and the statements the wasm engine asks it with (`relandSQL`: the two first-row-per-key CTEs, the five counts, the three samples, the atomic replace that copies `__row`, the drop; `emptyStagingSQL` for zero rows) — pinned byte for byte |
 | `memoryProvider.ts` / `wasmProvider.ts` / `serverProvider.ts` / `stubEngines.ts` | the engine that answers in this process, the engine that answers over a SQL connection (its tables' bytes are landed by `../def/wasmBackend.ts`), the one that names its tables and refuses the rest, and the sentence it refuses in |

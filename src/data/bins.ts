@@ -30,15 +30,15 @@
  *   - WHAT A PRESSED OR BRUSHED BIN SELECTS is the same rule, as a range
  *     ({@link binRange}, the one owner beside the count): every bin but the
  *     last lands `[x0, { exclusive: x1 }]`, the last `[x0, x1]`, so a press
- *     selects exactly the rows the bin counts. For dates this holds when the
- *     column's text orders as its instants and is spelled as the edges are
- *     (all `YYYY-MM-DD`, or all UTC instants as `toISOString()` writes them):
- *     a bin COUNTS a date by its instant and a range SELECTS it by its text.
- *     KNOWN LIMITS, pinned in `bins.test.ts`: a column mixing offsets or local
- *     times; a UTC instant written without milliseconds; and a column of full
- *     instants whose maximum is a UTC midnight (the last edge is then written
- *     as the day, which its own full text sorts after). A histogram's bar and
- *     a heatmap cell's binned side both land it;
+ *     selects exactly the rows the bin counts. For dates both read the
+ *     INSTANT (a range by the one rule for its ends, `./rangeEnd.ts`), so a
+ *     column mixing offsets, a UTC instant written without milliseconds and a
+ *     maximum on a UTC midnight are selected as they are counted (pinned in
+ *     `bins.test.ts`). The KNOWN LIMIT left: a bin reads a cell with
+ *     `Date.parse`, a range with the documented ISO spellings only, so a cell
+ *     only `Date.parse` reads is counted and never selected, and a date-time
+ *     with no zone is counted in the host's zone and selected as UTC. A
+ *     histogram's bar and a heatmap cell's binned side both land it;
  *   - unusable values (NaN, non-finite numbers, unparseable date strings)
  *     are SKIPPED, never guessed; mixing numbers and dates in one call is an
  *     error (bin one column at a time);

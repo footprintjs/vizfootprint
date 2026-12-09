@@ -157,7 +157,13 @@ async function restore(create: () => InteractionSession, identity: StreamIdentit
   if (!(hydrateNavigation in session) || session.log.records.length || session.gaps().length || session.bookmarks().length ||
       session.revision !== (successor?.dashboardRevision ?? data.dashboardRevision)) throw new Error('checkpoint needs a fresh matching dashboard');
   const replay = await session.replay(records);
-  if (!replay.ok || session.gaps().length) throw new Error('native replay could not restore this checkpoint');
+  if (!replay.ok || session.gaps().length) {
+    // the replay's own sentence rides with the refusal, in the message and as its `cause` — read off what
+    // the session answered, which a host's own session shapes (a refusal it gave no words has none to carry)
+    const said: unknown = !replay.ok ? (replay as { readonly gap?: { readonly detail?: unknown } }).gap?.detail : session.gaps()[0]?.detail;
+    const why = typeof said === 'string' ? said : undefined;
+    throw new Error(`native replay could not restore this checkpoint${why === undefined ? '' : `: ${why}`}`, why === undefined ? undefined : { cause: why });
+  }
   const native = session as InteractionSession & NativeNavigation;
   native[hydrateNavigation](nav.refs, nav.head, nav.cursor, counter);
   for (const gap of data.gaps) session.gapLedger.file(gap.code, gap.op, gap.detail, gap.target);

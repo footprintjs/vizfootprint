@@ -148,9 +148,12 @@ const SESSION_LOG: CommitInput[] = [
  * divergence is ASSERTED on both sides, never skipped; every other commit's
  * seam SQL is the persisted byte itself.
  */
+/** The cell `date` as the moment it is, in the SQL every engine runs — written out here, never built by the code under test. CHANGED ON PURPOSE (range-ends, fix 1): read by the column's own type, so a native DATE or TIMESTAMP column is its own moment, never its text. */
+const DATE_AS_INSTANT = "(CASE typeof(\"date\") WHEN 'VARCHAR' THEN (CASE WHEN regexp_full_match(CAST(\"date\" AS VARCHAR), '^(000[1-9]|00[1-9][0-9]|0[1-9][0-9]{2}|[1-9][0-9]{3})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(?:[T ]([01][0-9]|2[0-3]):([0-5][0-9])(?::([0-5][0-9])(?:[.]([0-9]{1,6}))?)?(Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])?)?$') THEN epoch_us(TRY_CAST(regexp_replace(CAST(\"date\" AS VARCHAR), '(Z|[+-][0-9]{2}:[0-9]{2})$', '') AS TIMESTAMP)) - (CASE WHEN regexp_full_match(CAST(\"date\" AS VARCHAR), '.*[+-][0-9]{2}:[0-9]{2}') THEN (CASE WHEN substr(CAST(\"date\" AS VARCHAR), -6, 1) = '-' THEN -1 ELSE 1 END) * (CAST(substr(CAST(\"date\" AS VARCHAR), -5, 2) AS BIGINT) * 60 + CAST(substr(CAST(\"date\" AS VARCHAR), -2, 2) AS BIGINT)) * 60000000 ELSE 0 END) END) WHEN 'TIMESTAMP WITH TIME ZONE' THEN epoch_us(TRY_CAST(\"date\" AS TIMESTAMPTZ)) WHEN 'DATE' THEN epoch_us(TRY_CAST(\"date\" AS TIMESTAMP)) WHEN 'TIMESTAMP' THEN epoch_us(TRY_CAST(\"date\" AS TIMESTAMP)) WHEN 'TIMESTAMP_S' THEN epoch_us(TRY_CAST(\"date\" AS TIMESTAMP)) WHEN 'TIMESTAMP_MS' THEN epoch_us(TRY_CAST(\"date\" AS TIMESTAMP)) WHEN 'TIMESTAMP_NS' THEN epoch_us(TRY_CAST(\"date\" AS TIMESTAMP)) END)";
 const DATA_SEAM_SQL: Readonly<Record<string, string>> = {
   c6: '("amount" >= 20)',
-  c7: `("date" BETWEEN '2026-04-01' AND '2026-04-30')`,
+  // a range of moments compares each cell's instant (whole microseconds, its zone applied) with each end's — never the text
+  c7: `(${DATE_AS_INSTANT} BETWEEN 1775001600000000 AND 1777507200000000)`,
 };
 const seamSQLOf = (record: CommitRecord): string => DATA_SEAM_SQL[record.id] ?? record.predicateSQL;
 
