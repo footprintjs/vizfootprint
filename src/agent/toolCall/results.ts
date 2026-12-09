@@ -2,7 +2,11 @@ import type { AnalysisCommit, DispatchResult, ProposeChartResult } from '../../s
 import type { VizCompactAnalysisResult } from '../compactAnalysis.js';
 
 /** The successful arm of a dispatch, as the port projects it: every decision the session made, with `analysis` projected and absent keys OMITTED (never `undefined` on the wire). */
-export type VizDispatchOk = Omit<Extract<DispatchResult, { ok: true }>, 'analysis'> & { readonly analysis?: VizAnalysisResult };
+export type VizDispatchOk = Omit<Extract<DispatchResult, { ok: true }>, 'analysis'> & { readonly analysis?: VizAnalysisResult }
+  & {
+    /** On a port given `meanings`: the app's meaning of the selection just landed, labelled as the app's; absent when it declared none. */
+    readonly declared?: { readonly means: string; readonly from: 'app' };
+  };
 
 /** The refused arm: the session's typed gap, under the name the served answer uses for every refusal (`gap`, not `rejection`). */
 export type VizDispatchRefusal = Omit<Extract<DispatchResult, { ok: false }>, 'rejection'> & { readonly gap: Extract<DispatchResult, { ok: false }>['rejection'] };

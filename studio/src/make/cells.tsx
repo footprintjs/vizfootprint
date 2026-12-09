@@ -27,7 +27,8 @@
  * category called "null" and never a point at zero.
  */
 import { useMemo, type ReactNode } from 'react';
-import { VizBar, VizLine, VizTable, barMarks, lineMarks, tableMarks, type BarDatum, type LinePoint } from 'vizfootprint-ui';
+import { VizBar, VizLine, VizTable, barMarks, lineMarks, tableMarks, type BarDatum, type LinePoint, type NavigateViewState } from 'vizfootprint-ui';
+import type { ViewWindow } from 'vizfootprint/session';
 import { parseCSVTyped, type Row } from 'vizfootprint/data';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { EmissionKind } from 'vizfootprint/def';
@@ -197,7 +198,8 @@ export function useMadeCells(desk: DeskProjection, plan: MadePlan): readonly Des
           </>
         ),
         render: ({ width, height }): ReactNode => (
-          <VizLine {...common} data={d.points} dateField={d.x} valueField={d.y} ariaLabel={desk.altShort(view.id)} width={width} height={height} />
+          <VizLine {...common} data={d.points} dateField={d.x} valueField={d.y} ariaLabel={desk.altShort(view.id)} width={width} height={height}
+            {...desk.windowOf(view.id)} {...(desk.readOnly ? {} : { onWindow: (w: ViewWindow) => void desk.view.navigate(view.id, { ...w } as NavigateViewState) })} />
         ),
       };
     }

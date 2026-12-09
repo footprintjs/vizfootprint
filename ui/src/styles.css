@@ -1483,6 +1483,21 @@
   opacity: 1;
 }
 
+/* a zoomed chart says so (`charts/window`): its words over the marks with a halo, and a reset control always outlined */
+:where(.vzf) .vzf-window-words {
+  font-size: 11px;
+  fill: var(--vzf-ink);
+  paint-order: stroke;
+  stroke: var(--vzf-surface);
+  stroke-width: 3px;
+  pointer-events: none;
+}
+:where(.vzf) .vzf-window-reset .vzf-axis-affordance {
+  opacity: 1;
+  fill: var(--vzf-surface);
+  stroke-dasharray: none;
+}
+
 /* ── VizModal — the ONE modal system (frosted glass) ────────── */
 @keyframes vzf-modal-fade {
   from {

@@ -1,5 +1,5 @@
 import { listed, quoted } from '../quoted.js';
-import { SURFACE_PARTS } from '../surfaceParts.js';
+import { partNamesOf } from '../surfaceParts.js';
 
 /**
  * WHY A BUDGETED OVERVIEW, A PAGING OVERVIEW OR A PATH-EVENT PAGE WAS REFUSED.
@@ -27,9 +27,10 @@ export type Cause =
   | { readonly why: 'unlisted'; readonly keys: readonly (string | symbol)[]; readonly takes: readonly string[] }
   /** `since` is not a plain string, or is longer than every position (`./position.ts`). */
   | { readonly why: 'since'; readonly maxLength: number }
-  | { readonly why: 'of' }
+  /** `added`: the parts this port adds (`meanings`), named after the table's. */
+  | { readonly why: 'of'; readonly added?: ReadonlySet<string> }
   /** A string in `of` that is not a part name. `sent` is the caller's own text. */
-  | { readonly why: 'part'; readonly sent: string }
+  | { readonly why: 'part'; readonly sent: string; readonly added?: ReadonlySet<string> }
   /** No reply to this request fits: not with every part it may leave out named in `omitted` either. */
   | { readonly why: 'budget'; readonly maxBytes: number }
   /**
@@ -55,7 +56,6 @@ export interface Refused {
   readonly refused: Cause;
 }
 
-const PARTS = SURFACE_PARTS.map((row) => row.part).join(', ');
 const BUDGET_ADVICE =
   'A reply names in `omitted` every part it does not carry, each part that `of` does not ask for too, and each name costs bytes, ' +
   'so asking for fewer parts can make a reply larger: a request without `of` can carry a small part in place of naming it. ' +
@@ -80,9 +80,9 @@ export function refusalSentence(cause: Cause): string {
       return `The argument \`since\` must be a plain string of at most ${cause.maxLength} UTF-16 code units: no position an overview of this library issues (\`basis.readPosition\`) is longer, ` +
         'so a longer string names no answer this port holds. Send it again with such a string, or without `since`.';
     case 'of':
-      return `The argument \`of\` must be a plain list of part names. The parts are: ${PARTS}.`;
+      return `The argument \`of\` must be a plain list of part names. The parts are: ${partNamesOf(cause.added)}.`;
     case 'part':
-      return `The argument \`of\` names ${quoted(cause.sent)}, which is not a part. The parts are: ${PARTS}.`;
+      return `The argument \`of\` names ${quoted(cause.sent)}, which is not a part. The parts are: ${partNamesOf(cause.added)}.`;
     case 'budget':
       return `No reply to this request fits this port's reply budget of ${cause.maxBytes} bytes. ${BUDGET_ADVICE}`;
     case 'budget-reference':

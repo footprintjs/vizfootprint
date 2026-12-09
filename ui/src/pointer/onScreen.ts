@@ -16,12 +16,12 @@
  * stop and released after `revealWithin`, so a reveal that never settles (or
  * one that waits on this port, whose turn it holds) costs at most that wait.
  */
-import type { VizPrepare, VizPrepared, VizToolCallContext, VizToolResult, VizToolsPort } from 'vizfootprint/agent';
+import type { VizPrepare, VizPrepared, VizShowing, VizToolCallContext, VizToolResult, VizToolsPort } from 'vizfootprint/agent';
 import type { DispatchAction } from 'vizfootprint/session';
 import { oneAtATime } from './oneAtATime.js';
-import { placementOf, type NoPlacementReason, type ViewLookup } from './placementOf.js';
+import { placementOf, type NoPlacementReason, type RecordedAct, type ViewLookup } from './placementOf.js';
 import { LANDS_ON } from './play.js';
-import type { LandingStatus, PlayStatus, Pointer } from './types.js';
+import type { LandingStatus, PlayStatus, Pointer, PointerTarget } from './types.js';
 import { notLandedDetail, said } from './words.js';
 
 export interface OnScreenOptions {
@@ -41,13 +41,24 @@ export interface OnScreenOptions {
   readonly landOn?: readonly LandingStatus[];
   /** The host's stop, asked once per call that makes an act. */
   readonly signal?: () => AbortSignal | undefined;
+  /**
+   * Light the rows a look points at on the host's other charts. Called for a look only when the tool call itself
+   * named row ids (its field is the table's key), with those ids; with `null` when a later look names none, or the
+   * pointing ends. Never called otherwise: a hover's answer counts rows, it does not list their ids.
+   */
+  readonly hover?: (state: { readonly table: string; readonly ids: readonly string[] } | null) => void;
 }
 
-/** How an act was shown, as a tool result carries it under `shown`. `reason` is present when the act had no placement. */
+/**
+ * How an act was shown, as a tool result carries it under `shown`. `reason` is present when the act had no placement.
+ * `items` is present when a call showed more than one item (`VizPrepared.shows`): what happened to each, in order;
+ * `status` and `says` stay the call's own end.
+ */
 export interface ShownOnScreen {
   readonly status: PlayStatus;
   readonly says: string;
   readonly reason?: NoPlacementReason;
+  readonly items?: readonly ShownOnScreen[];
 }
 
 type Ready = Extract<VizPrepared, { readonly status: 'ready' }>;
@@ -63,7 +74,32 @@ function viewOf(act: DispatchAction): string | undefined {
   return typeof viewId === 'string' ? viewId : undefined;
 }
 
-const notLanded = (shown: ShownOnScreen): VizToolResult => ({ ok: false, reason: 'NOT_LANDED', detail: notLandedDetail(shown.status), shown });
+/** How a look's play ended, in a look's own words where the pointer's sentence names an act that lands; any other sentence (a dispose, no place) is already true of a look. */
+function lookSays(says: string, target: PointerTarget): string {
+  if (says === said.stopped(target)) return said.lookStopped(target);
+  if (says === said.overtaken(target)) return said.lookOvertaken(target);
+  return says;
+}
+
+/** The view a shown item brings on screen: the view an act or a look names (for the focus note of an arrangement, the view it brings to the front); none for a step. */
+function viewToReveal(item: VizShowing): string | undefined {
+  if (item.kind === 'look') return item.viewId;
+  if (item.kind === 'step') return undefined;
+  const viewId = viewOf(item.act);
+  if (viewId === undefined || !viewId.startsWith('layout:')) return viewId;
+  const note = item.act as { readonly field?: unknown; readonly value?: unknown };
+  return note.field === 'focus' && typeof note.value === 'string' ? note.value : undefined;
+}
+
+/** A shown item as the pointer places it. */
+function recordedOf(item: VizShowing): RecordedAct {
+  if (item.kind === 'act') return item.act;
+  if (item.kind === 'look') return { look: { viewId: item.viewId, field: item.field, value: item.value } };
+  return item.direction === 'to' ? { seek: item.to } : { step: item.direction };
+}
+
+/** A call that did not land; a look's `detail` names a look, as its `says` does. */
+const notLanded = (shown: ShownOnScreen, look = false): VizToolResult => ({ ok: false, reason: 'NOT_LANDED', detail: notLandedDetail(shown.status, look), shown });
 
 /**
  * Bring a view on screen, best effort: `true` when the call was stopped first. The reveal is released when it
@@ -96,30 +132,128 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
   const revealWithin = options.revealWithin ?? REVEAL_WITHIN;
   const inTurn = oneAtATime();
 
-  /** Show the act, and land it at the press. `act` is the frozen copy the port handed out at prepare. */
-  async function show(ready: Ready, act: DispatchAction): Promise<VizToolResult> {
-    const signal = options.signal?.();
-    const viewId = viewOf(act);
+  /** Bring a view on screen first, best effort: `true` when the call was stopped meanwhile. A call already stopped is not revealed. */
+  const revealed = async (viewId: string | undefined, signal: AbortSignal | undefined): Promise<boolean> =>
+    viewId !== undefined && options.reveal !== undefined && signal?.aborted !== true && await bringOnScreen(options.reveal, viewId, signal, revealWithin);
+
+  /**
+   * Show the act, and land it at the press. `act` is the frozen copy the port handed out at prepare. A look is a
+   * look in every sentence: its stop names the look, not an act.
+   */
+  async function show(ready: Ready, act: RecordedAct, viewId: string | undefined, signal: AbortSignal | undefined, look = false): Promise<VizToolResult> {
     // a call stopped before it began is not revealed: the play below says it was stopped, at its place or with none
-    if (viewId !== undefined && options.reveal !== undefined && signal?.aborted !== true && await bringOnScreen(options.reveal, viewId, signal, revealWithin)) {
-      return notLanded({ status: 'stopped', says: said.stoppedRevealing(viewId) });
-    }
+    if (await revealed(viewId, signal)) return notLanded({ status: 'stopped', says: said.stoppedRevealing(viewId!) }, look);
     const place = placementOf(act, views);
     if (!place.placed) {
       // nothing is drawn: the pointer shows an act at a place, and this act has none; the sentence rides in the result
-      if (signal?.aborted === true) return notLanded({ status: 'stopped', says: said.stoppedWithNoPlace() });
-      const shown: ShownOnScreen = { status: 'no-place', reason: place.reason, says: place.words };
-      if (!landOn.includes('no-place')) return notLanded(shown);
-      return { ...(await ready.land()), shown };
+      if (signal?.aborted === true) return notLanded({ status: 'stopped', says: look ? said.lookStoppedWithNoPlace() : said.stoppedWithNoPlace() }, look);
+      return unplaced(ready, { status: 'no-place', reason: place.reason, says: place.words }, look);
     }
     const played = await pointer.play(place.placement, () => ready.land(), { ...(signal !== undefined ? { signal } : {}), landOn });
-    const shown: ShownOnScreen = { status: played.status, says: played.says };
+    const shown: ShownOnScreen = { status: played.status, says: look ? lookSays(played.says, place.placement.target) : played.says };
     // `answer` is what `ready.land()` answered: present, as `landed` is true
-    return played.landed ? { ...(played.answer as VizToolResult), shown } : notLanded(shown);
+    return played.landed ? { ...(played.answer as VizToolResult), shown } : notLanded(shown, look);
   }
 
-  /** A read lands as it is; an act is shown first. The act is read once, here, from what prepare handed out. */
-  const landOnScreen = (ready: Ready, act: DispatchAction | undefined): Promise<VizToolResult> => (act === undefined ? ready.land() : show(ready, act));
+  /** An item that is not drawn lands as an act with no place does: when `landOn` holds `no-place`. */
+  async function unplaced(ready: Ready, shown: ShownOnScreen, look = false): Promise<VizToolResult> {
+    if (!landOn.includes('no-place')) return notLanded(shown, look);
+    return { ...(await ready.land()), shown };
+  }
+
+  /** Whether the host's other charts are lit for a look's rows, so every later path that does not light them turns them off. */
+  let lit = false;
+  /** Ask the host's `hover`, contained: `false` when it threw. */
+  function hoverSafely(state: { readonly table: string; readonly ids: readonly string[] } | null): boolean {
+    try {
+      options.hover?.(state);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  /** Light the rows a look names: `false` when the host's `hover` threw, and the look is then not shown. */
+  function light(rows: { readonly table: string; readonly ids: readonly string[] }): boolean {
+    // lit is set first: a `hover` that threw half way may have lit something, so the next path turns it off
+    lit = true;
+    return hoverSafely({ table: rows.table, ids: rows.ids });
+  }
+  /** Turn lit rows off, once. */
+  function unlight(): void {
+    if (!lit) return;
+    lit = false;
+    hoverSafely(null);
+  }
+
+  /**
+   * Play what a tool that is not one dispatch shows, in order: each item but the last is pointed at, and nothing
+   * lands with it; the last is played with the land, as an act is. A stop or a takeover before the last lands nothing.
+   * With more than one item, `shown.items` says what happened to each, in order.
+   */
+  async function showAll(ready: Ready, shows: readonly VizShowing[]): Promise<VizToolResult> {
+    const signal = options.signal?.();
+    const items: ShownOnScreen[] = [];
+    const each = (result: VizToolResult): VizToolResult => {
+      const shown = result['shown'] as ShownOnScreen;
+      // the items not reached: the call ended before them, and nothing was drawn for them
+      while (items.length < shows.length) items.push({ status: shown.status, says: said.notReached() });
+      return shows.length > 1 ? { ...result, shown: { ...shown, items } } : result;
+    };
+    for (const item of shows.slice(0, -1)) {
+      const viewId = viewToReveal(item);
+      if (await revealed(viewId, signal)) {
+        const stopped: ShownOnScreen = { status: 'stopped', says: said.stoppedRevealing(viewId!) };
+        items.push(stopped);
+        return each(notLanded(stopped));
+      }
+      const place = placementOf(recordedOf(item), views);
+      // an item with no place is not drawn, and says so: the next one is pointed at
+      if (!place.placed) {
+        items.push({ status: 'no-place', reason: place.reason, says: place.words });
+        continue;
+      }
+      const played = await pointer.play({ ...place.placement, gesture: 'point' }, () => undefined, { ...(signal !== undefined ? { signal } : {}), landOn: LANDS_ON });
+      const target = place.placement.target;
+      if (played.status === 'stopped' || played.status === 'overtaken') {
+        const ended: ShownOnScreen = { status: played.status, says: played.status === 'stopped' ? said.pointStopped(target) : said.pointOvertaken(target) };
+        items.push(ended);
+        return each(notLanded(ended));
+      }
+      items.push({ status: played.status, says: played.says });
+    }
+    const last = shows[shows.length - 1]!;
+    const rows = last.kind === 'look' ? last.rows : undefined;
+    let result: VizToolResult;
+    // a call already stopped lights nothing: it would only flash, then go dark with the stop
+    if (rows !== undefined && signal?.aborted !== true && !light(rows)) {
+      // the host could not light the rows: the look is not shown, and the call goes on as an item with no place does
+      result = await unplaced(ready, { status: 'no-place', says: said.notLit() }, true);
+    } else {
+      if (rows === undefined) unlight();
+      result = await show(ready, recordedOf(last), viewToReveal(last), signal, last.kind === 'look');
+    }
+    items.push(result['shown'] as ShownOnScreen);
+    return each(result);
+  }
+
+  /** A read lands as it is; an act is shown first, and so is what a tool that is not one dispatch shows. Each is read once, here, from what prepare handed out. */
+  async function landOnScreen(ready: Ready, act: DispatchAction | undefined, shows: readonly VizShowing[] | undefined): Promise<VizToolResult> {
+    if (act !== undefined) return show(ready, act, viewOf(act), options.signal?.());
+    if (shows === undefined || shows.length === 0) {
+      // the end of a pointing turns the host's lit rows off
+      if (ready.tool === 'hover') unlight();
+      return ready.land();
+    }
+    try {
+      const result = await showAll(ready, shows);
+      // a look whose land did not answer ok (not landed, or a refusal the land answered) leaves nothing lit
+      if (result['ok'] !== true) unlight();
+      return result;
+    } catch (error) {
+      unlight();
+      throw error;
+    }
+  }
 
   return {
     ...(port.selectionHistory !== undefined ? { selectionHistory: port.selectionHistory } : {}),
@@ -130,15 +264,15 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
       // a refusal (or a status this version does not know) is handed on as it is
       if (prepared.status !== 'ready') return prepared;
       let landed: Promise<VizToolResult> | undefined;
-      const act = prepared.act;
+      const { act, shows } = prepared;
       // a prepared call takes its turn when it is landed, and lands once; it is frozen, as the port's own is
-      return Object.freeze({ ...prepared, land: () => (landed ??= inTurn(() => landOnScreen(prepared, act))) });
+      return Object.freeze({ ...prepared, land: () => (landed ??= inTurn(() => landOnScreen(prepared, act, shows))) });
     },
     // `call` is the same prepare and land, its turn taken when it arrives, so calls made together land in their order
     call(name: string, args?: unknown, context?: VizToolCallContext): Promise<VizToolResult> {
       return inTurn(async () => {
         const prepared = await port.prepare(name, args, context);
-        if (prepared.status === 'ready') return landOnScreen(prepared, prepared.act);
+        if (prepared.status === 'ready') return landOnScreen(prepared, prepared.act, prepared.shows);
         if (prepared.status === 'refused') return prepared.result;
         // a status this version does not know is not landed
         return { ok: false, reason: 'NOT_LANDED', detail: notLandedDetail(undefined) };

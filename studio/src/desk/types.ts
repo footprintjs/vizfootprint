@@ -39,6 +39,7 @@ import type {
   SheetColumn,
   SheetData,
 } from 'vizfootprint-ui';
+import type { ViewWindow } from 'vizfootprint/session';
 import type { DeskTokens } from './tokens.js';
 
 // ── what the desk hands the host ───────────────────────────────────────────
@@ -94,6 +95,12 @@ export interface DeskProjection {
   proseOf(viewId: string): readonly ProseStatusView[];
   /** The accessible name a view's prose declares (`altShort`), or undefined — the chart then names itself. */
   altShort(viewId: string): string | undefined;
+  /**
+   * A view's WINDOW at the cursor, as the session serves it (`views[].window`, the range of x / y the
+   * view was asked to show; `windowNote` when a recorded one is not applied) — handed to its chart as is,
+   * so an agent's window is seen here. `{}` for a view showing its whole range.
+   */
+  windowOf(viewId: string): { readonly window?: ViewWindow; readonly windowNote?: string };
   /** True in Present mode: nothing may be authored. */
   readonly readOnly: boolean;
   /** Say something went wrong, in the words the host was given — shown in the desk's notice line. `null` clears it. */

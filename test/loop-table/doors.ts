@@ -33,7 +33,8 @@ export const DOORS: Readonly<Record<string, readonly string[]>> = {
   'select-neighbourhood': ['emission.neighbourhood', 'prop.VizNetworkProps.onEmit'],
   'clear': ['store.clear', 'act.clear', 'prop.SelectionChipsProps.onClear', 'prop.CockpitChart.onClear'],
   'clear-all': ['store.clearAll', 'prop.SelectionChipsProps.onClearAll'],
-  'zoom-pan': ['callback.navigate'],
+  // the chart's own door to its window (the reset records `{}`), which the renderer wires to `callback.navigate`
+  'zoom-pan': ['callback.navigate', 'prop.VizLineProps.onWindow', 'prop.VizScatterProps.onWindow', 'prop.WindowNoteProps.onReset'],
   'zoom-pan-host': ['store.navigate', 'viz.dispatch.verb.navigate'],
   'hover': ['callback.hover'],
   'export-rows': ['prop.ExportRowsProps.onDeliver'],
@@ -109,7 +110,7 @@ export const NOT_ACTS: readonly Aside[] = [
       'session.log', 'session.id', 'session.revision', 'session.defaultTable', 'session.defaultActor', 'session.head', 'session.cursor', 'session.branches', 'session.paths',
       'session.compare', 'session.charts', 'session.hasAnalysis', 'session.analysisDeclaredBy', 'session.analysisIds', 'session.why', 'session.commits', 'session.gaps', 'session.gapLedger', 'session.ledger',
       'session.bookmarkViews', 'session.selectedRows', 'session.clausesFor', 'session.viewQuery', 'session.findInView', 'session.tablesAt', 'session.saved', 'session.savedRows', 'session.bookmarks',
-      'session.viewEncodings', 'session.overview',
+      'session.viewEncodings', 'session.overview', 'session.countMark',
       'tool.viz.whats_here', 'tool.viz.why', 'tool.viz.compare', 'tool.viz.selection_changes', 'tool.viz.recent_acts',
       'viz.paths.action.list', 'viz.selection_changes.mode.changes', 'viz.selection_changes.mode.rebaseline',
       'prop.CompareModalProps.onCompare', 'prop.BranchMapProps.onCompare',

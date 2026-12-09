@@ -1,6 +1,6 @@
 import type { Actor, Cause } from '../../cause/index.js';
 import { DISPATCH_VERBS } from '../../def/index.js';
-import type { CellValues, DispatchAction, FilterRange, WalkAsk } from '../../session/index.js';
+import type { CellValues, DispatchAction, FilterRange, WalkAsk, WindowAsk } from '../../session/index.js';
 import { cellValuesIssue, filterRangeIssue, isScalarValue, isValidCellFields, walkPayloadError } from './shapes.js';
 
 /** What a `filter.range` is, said to a model whose range was refused: the rule, with one example of each form. */
@@ -22,10 +22,15 @@ function refused(what: string, fault: string, rule: string): { error: string } {
   return { error: `${what} refused — ${fault}. ${rule}` };
 }
 
+/** The words a call gives for its act: its `intent` when that is a text; anything else is no words at all. The one rule every tool reads `intent` by. */
+export function statedIntent(args: Record<string, unknown>): string | undefined {
+  return typeof args['intent'] === 'string' ? args['intent'] : undefined;
+}
+
 export function actionBuilder(source: Actor) {
   /** Build the two-slot cause from the port's principal + an inert intent (Q8: intent is data). */
   function causeFor(args: Record<string, unknown>): Cause {
-    const intent = typeof args['intent'] === 'string' ? args['intent'] : undefined;
+    const intent = statedIntent(args);
     return { requestedBy: source, computedBy: source, ...(intent !== undefined ? { intent } : {}) };
   }
 
@@ -116,11 +121,14 @@ export function actionBuilder(source: Actor) {
         // message) — no guard logic is duplicated here, just type narrowing.
         const field = typeof args['field'] === 'string' ? args['field'] : undefined;
         const value = typeof args['value'] === 'string' ? args['value'] : undefined;
+        // a view's window rides as sent: its shape and its bounds are the session's door to judge (`session/windowAsk.ts`)
+        const window = args['window'] as WindowAsk | undefined;
         return {
           verb: 'navigate',
           viewId: args['viewId'],
           ...(field !== undefined ? { field } : {}),
           ...(value !== undefined ? { value } : {}),
+          ...(window !== undefined ? { window } : {}),
           cause,
         };
       }

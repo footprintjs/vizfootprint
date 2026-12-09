@@ -4,7 +4,7 @@
  */
 import type { DispatchAction } from '../session/index.js';
 import { heldCopy } from './heldCopy.js';
-import type { VizPrepared, VizToolResult } from './port.js';
+import type { VizPrepared, VizShowing, VizToolResult } from './port.js';
 
 /** A call the port refuses before anything lands. */
 export const refusedCall = (result: VizToolResult): VizPrepared => Object.freeze({ status: 'refused', result });
@@ -16,12 +16,14 @@ export const refusedCall = (result: VizToolResult): VizPrepared => Object.freeze
  * `prepare` held, so nothing a host does to either changes what lands.
  * The prepared object is frozen too.
  */
-export function readyCall(tool: string, perform: () => VizToolResult | Promise<VizToolResult>, act?: DispatchAction): VizPrepared {
+export function readyCall(tool: string, perform: () => VizToolResult | Promise<VizToolResult>, act?: DispatchAction, shows?: readonly VizShowing[]): VizPrepared {
   let landed: Promise<VizToolResult> | undefined;
   return Object.freeze({
     status: 'ready',
     tool,
     ...(act !== undefined ? { act: heldCopy(act, true) } : {}),
+    // `act` and `shows` are never set together: a tool that lands one dispatch says so with `act`
+    ...(act === undefined && shows !== undefined ? { shows: heldCopy(shows, true) } : {}),
     // an async step, so a throw in `perform` is a rejection, as it was from `call`; it runs at once, up to its first await
     land: () => (landed ??= (async () => perform())()),
   });

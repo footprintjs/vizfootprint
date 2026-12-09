@@ -122,6 +122,21 @@ const CASES: readonly (readonly [string, RecordedAct, PlacementAnswer])[] = [
   ['a step back', { step: 'back' }, press('[data-step="back"]')],
   ['a step forward', { step: 'forward' }, press('[data-step="forward"]')],
   ['a bookmark', act({ verb: 'bookmark', label: 'here' }), press('[data-vzf="bookmark-open"]')],
+  // a move to one commit: its chip on the commit rail
+  ['a move to a commit', { seek: 'c-7' }, press('[data-commit="c-7"]')],
+  // the arrangement's notes: a preset by its option, the focused view by its thumbnail; any other note has no place
+  ['an arrangement preset', act({ verb: 'navigate', viewId: 'layout:dashboard', field: 'preset', value: 'focus' }), press('[data-preset-option="focus"]')],
+  ['an arrangement focus', act({ verb: 'navigate', viewId: 'layout:dashboard', field: 'focus', value: 'scatter' }), press('[data-chart="scatter"] [data-vzf="focus-thumb"]')],
+  ['an arrangement order', act({ verb: 'navigate', viewId: 'layout:dashboard', field: 'order', value: 'a,b' }), none('no-place-known', 'the library knows no place on screen where an order note of the arrangement is made')],
+  ['an arrangement preset with no value', act({ verb: 'navigate', viewId: 'layout:dashboard', field: 'preset' }), none('no-place-known', 'the library knows no place on screen where a preset note of the arrangement is made')],
+  ['an arrangement focus on a value that is not a text', act({ verb: 'navigate', viewId: 'layout:dashboard', field: 'focus', value: 3 }), none('no-place-known', 'the library knows no place on screen where a focus note of the arrangement is made')],
+  ['an arrangement note with no field', act({ verb: 'navigate', viewId: 'layout:dashboard' }), none('no-place-known', 'the library knows no place on screen where a layout note of the arrangement is made')],
+  ['a navigate act on another view', act({ verb: 'navigate', viewId: 'layout:other', field: 'focus', value: 'scatter' }), none('no-place-known', 'the library knows no place on screen where a navigate act is made')],
+  // a look: pointed at where a pick of the mark is pressed, with its own words; its misses are the pick's
+  ['a look at a bar', { look: { viewId: 'bars', field: 'region', value: 'East' } }, { placed: true, placement: { ...(onChart('bars', { kind: 'mark', mark: { by: 'category', category: 'East', field: 'region' } }, 'press') as { placement: object }).placement, gesture: 'point', words: 'pointing at "East" on "region"' } } as PlacementAnswer],
+  ['a look at a row by a number', { look: { viewId: 'table', field: 'id', value: 7 } }, { placed: true, placement: { ...(onChart('table', { kind: 'mark', mark: { by: 'row', id: '7' } }, 'press') as { placement: object }).placement, gesture: 'point', words: 'pointing at 7 on "id"' } } as PlacementAnswer],
+  ['a look on a view not on screen', { look: { viewId: 'gone', field: 'region', value: 'East' } }, none('unknown-view', 'no view "gone" is on screen')],
+  ['a look at a row by a value no chart places', { look: { viewId: 'table', field: 'id', value: true } }, none('not-a-value', 'the value picked on "id" is not a number or a text, so no chart places it')],
   // the acts the library knows no place for
   ['a walk from a node', act({ verb: 'select', viewId: 'net', field: 'source', seed: 'n1' }), none('no-place-known', 'the library knows no place on screen where a walk from a node is made')],
   // the article by the written rule: "an" before a vowel letter

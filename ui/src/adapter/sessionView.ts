@@ -41,7 +41,7 @@ import type {
   ApplySavedOptions,
   ApplySavedResult,
 } from 'vizfootprint/session';
-import { analysisLaneWords, stepBackTarget, stepForwardTarget } from 'vizfootprint/session';
+import { analysisLaneWords, clearAllActions, stepBackTarget, stepForwardTarget } from 'vizfootprint/session';
 import type { ChannelResolution, NoteDecl, OpName, SavedSelection } from 'vizfootprint/def';
 // the op-vocabulary version a declaration is written against — read from the
 // library and never restated, so a build that moved on refuses this act by name;
@@ -89,6 +89,7 @@ import { mapCompareResult, type RawCompareResult } from './compareView.js';
 import { mapServedRefs } from './proseRefs.js';
 import { activePath, pathToRoot } from './stepNav.js';
 import { own, reachesOf, releasedOf, rowCountOf } from './linkedView.js';
+import { windowAskOf, windowOf } from './viewWindow.js';
 import { guardReasonOf, notJudgedOf } from './notJudged.js';
 import type { NavigateViewState } from '../contract/types.js';
 // the sheet's arrangement grammar has ONE owner (`../sheet/README.md`); this door
@@ -557,6 +558,7 @@ function mapViews(views: readonly unknown[] | undefined): ViewView[] {
       ...(mapSilence(o.silent) !== undefined ? { silent: mapSilence(o.silent)! } : {}),
       mounted: o.mounted ?? true,
       ...rowCountOf(o), // the rows this chart keeps under the filters that reach it (`./linkedView.ts`)
+      ...windowOf(o), // the range of x / y it is asked to show, kept only as the session serves it (`./viewWindow.ts`)
       encoding: o.encodings ?? {},
       ...(o.fits !== undefined ? { fits: mapFits(o.fits) } : {}),
       ...(o.effective !== undefined ? { effective: mapEffective(o.effective) } : {}),
@@ -1448,6 +1450,15 @@ function newGestureId(): string {
 }
 
 /**
+ * A clear act as the wire's dispatch door reads it: the act's own fields in its order, its words as `intent`
+ * (the door builds the cause), and its group id last.
+ */
+function clearBody(act: DispatchAction, label: string): Record<string, unknown> {
+  const { cause: _cause, correlationId, ...rest } = act as DispatchAction & { readonly correlationId?: string };
+  return { ...rest, intent: label, ...(correlationId !== undefined ? { correlationId } : {}) };
+}
+
+/**
  * What applying a saved picture did. `ok: true` may STILL carry refusals — an
  * apply is honest per condition, and a picture that half-lands says which half
  * did not and why. A surface that shows only the failure arm hides that.
@@ -1538,9 +1549,12 @@ export interface SessionView {
   declineProposal(viewId: string, slot: ProseStatusView['slot'], proposal: string, reason: string, intent?: string): Promise<DescribeOutcome>;
   /**
    * RP-1: record a pan/zoom view state through the `navigate` dispatch verb.
-   * Deliberately NON-filtering — a viewport is not a data claim; the view
-   * state rides the cause's intent as INERT data. A navigate against an
-   * undeclared view files a typed `needs-view` gap at the session tier.
+   * Deliberately NON-filtering — a viewport is not a data claim. With a view
+   * state it is the whole window the view is asked to show next, landed as the view's
+   * window (`views[].window`; a position channel it does not name shows its
+   * whole range, and the session says in words why it refuses one); without
+   * one it lands nothing. A navigate against an undeclared view files a typed
+   * `needs-view` gap at the session tier.
    */
   navigate(viewId: string, viewState?: NavigateViewState): Promise<DescribeOutcome>;
   /**
@@ -1858,35 +1872,18 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
   }
 
   /**
-   * Clear one view's live selection kind-faithfully — `view.clear`, and each
-   * step of `clearAll`, which hands every step the same `gesture` id.
+   * Land the clears the session's one rule makes (`clearAllActions`, `vizfootprint/session`: which clears, in
+   * which order, one group when more than one) — for `view.clear`, one view's, and for `clearAll`, every one.
+   * Every one is still landed whatever any of them answers; the answer is the FIRST refusal. Nothing in force is
+   * the documented no-op: nothing was asked of the session, so nothing was refused — see NOTHING_REFUSED.
    */
-  async function clearOne(viewId: string, intent: string | undefined, gesture?: string): Promise<DescribeOutcome> {
-    const own = state.selections.find((s) => s.viewId === viewId);
-    // no live clause on that view: the documented no-op. Nothing was asked of
-    // the session, so nothing was refused — see NOTHING_REFUSED.
-    if (own === undefined) return NOTHING_REFUSED;
-    const label = intent ?? `clear ${viewId}`;
-    // the step's gesture id rides the act and its wire body only when there is one
-    const step = gesture !== undefined ? { correlationId: gesture } : {};
-    if (own.kind === 'cell') {
-      const fields = own.fields as readonly [string, string];
-      return dispatch({ verb: 'select', viewId, fields, values: null, cause: cause(label), ...step }, { verb: 'select', viewId, fields, values: null, intent: label, ...step });
-    } else if (own.kind === 'neighbourhood') {
-      // the library's own rule (src/session/wire.ts, `clearAction`): a walk clears by naming
-      // its FIRST endpoint with a null seed — either end re-resolves the same pair, and a
-      // clear reads no rows, so there is nothing to walk
-      const fields = own.fields as readonly [string, string];
-      return dispatch({ verb: 'select', viewId, field: fields[0], seed: null, cause: cause(label), ...step }, { verb: 'select', viewId, field: fields[0], seed: null, intent: label, ...step });
-    } else if (own.kind === 'interval') {
-      return dispatch({ verb: 'filter', viewId, field: own.field, range: null, cause: cause(label), ...step }, { verb: 'filter', viewId, field: own.field, range: null, intent: label, ...step });
-    } else if (own.kind === 'match') {
-      return dispatch({ verb: 'select', viewId, field: own.field, values: null, cause: cause(label), ...step }, { verb: 'select', viewId, field: own.field, values: null, intent: label, ...step });
-    } else {
-      // a point clears with `null`, exactly like every other kind — one spelling, and the only one
-      // that survives the wire this same call serializes over (src/session/README.md, beside law 6)
-      return dispatch({ verb: 'select', viewId, field: own.field, value: null, cause: cause(label), ...step }, { verb: 'select', viewId, field: own.field, value: null, intent: label, ...step });
+  async function landClears(selections: readonly SelectionView[], label: string): Promise<DescribeOutcome> {
+    let answer: DescribeOutcome = NOTHING_REFUSED;
+    for (const act of clearAllActions(selections, cause(label), newGestureId)) {
+      const one = await dispatch(act, clearBody(act, label));
+      if (!one.ok && answer.ok) answer = one;
     }
+    return answer;
   }
 
   const view: SessionView = {
@@ -1957,25 +1954,14 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
     },
 
     clear(viewId, intent) {
-      return clearOne(viewId, intent);
+      return landClears(state.selections.filter((s) => s.viewId === viewId).slice(0, 1), intent ?? `clear ${viewId}`);
     },
 
     async clearAll(intent) {
-      // EVERY selection is still cleared, whatever any one of them answers —
-      // this is a return type and not a new rule. The answer is the FIRST
-      // refusal; a shape saying WHICH of them would be a second way to read one.
-      // The clears are ONE gesture: each step carries the same id as the
-      // record's `correlationId`, so a reader says them together
-      // ("cleared 3 selections", `groupedSentences`). One selection is one step,
-      // and is stored exactly as a single clear is.
-      const live = [...state.selections];
-      const gesture = live.length > 1 ? newGestureId() : undefined;
-      let answer: DescribeOutcome = NOTHING_REFUSED;
-      for (const s of live) {
-        const one = await clearOne(s.viewId, intent ?? 'clear all', gesture);
-        if (!one.ok && answer.ok) answer = one;
-      }
-      return answer;
+      // the clears are ONE gesture: each step carries the same id as the record's `correlationId`, so a reader
+      // says them together ("cleared 3 selections", `groupedSentences`). One selection is one step, and is stored
+      // exactly as a single clear is. The rule is the session's (`clearAllActions`); this lands it.
+      return landClears([...state.selections], intent ?? 'clear all');
     },
 
     async link(edge, intent) {
@@ -2053,8 +2039,9 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
     },
 
     async navigate(viewId, viewState) {
-      // RP-1: the view state is serialized into the intent — INERT, human-readable,
-      // never parsed back. The verb itself is the record; navigate never filters.
+      // RP-1: the view state is also said in the intent, human-readable and never parsed back. With a
+      // state the record is the view's WINDOW (one layout note, `./viewWindow.ts`); without one nothing
+      // lands. Either way navigate never filters.
       const described = viewState
         ? ' ' +
           Object.entries(viewState)
@@ -2062,7 +2049,10 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
             .join(' ')
         : '';
       const intent = `navigate ${viewId}${described}`;
-      return dispatch({ verb: 'navigate', viewId, cause: cause(intent) }, { verb: 'navigate', viewId, intent });
+      if (viewState === undefined) return dispatch({ verb: 'navigate', viewId, cause: cause(intent) }, { verb: 'navigate', viewId, intent });
+      // a view state is the whole window the view is asked to show next: recorded as the view's window, filtering nothing (`./viewWindow.ts`)
+      const window = windowAskOf(viewState);
+      return dispatch({ verb: 'navigate', viewId, window, cause: cause(intent) }, { verb: 'navigate', viewId, window, intent });
     },
 
     async setLayoutNote(note) {

@@ -44,6 +44,8 @@ each file's own header carries the reasoning:
 | `names/` | who holds a name — an analysis id, a column, a derived or filled table: held and reserved names, the one deciding function (`decideTaking`), supersession, names that read alike, an agent declaration's bounds and what a replay checks (its own [README](names/README.md); see *Who holds a name*) |
 | `tablesInfo.ts` | the Sources rows — one of the two parts of `overview()` that project the MAP and not the trace; the other is `overview().relations` (`runtime.relations` echoed by reference, resolved once at build — [`../def/README.md`](../def/README.md), "Relations") |
 | `gapLedger.ts` | the R14 ledger, and `messageOf`, which turns whatever third-party code threw into a sentence a gap can carry |
+| `viewWindow.ts` | a view's window (the range of x / y it is asked to show; a view that cannot draw a channel's range says so): the scope it lands under and the one codec for its stored value ("A view's window", below) |
+| `windowAsk.ts` | THE ONE JUDGE of a window, on both sides of the record: the ask read once as data (`../meaning/readData.ts`), the rules (channels, column types, the zero-anchored refusal, the bounds) each refusal a sentence; `windowOfView`, the one projection onto `ViewInfo.window`, which runs the same rules; and `askOfRecorded`, a recorded window asked again through the door for a bring-over |
 | `nearestNames.ts` | the closest real names to a view or column that does not exist (`RefusalGap.nearest`, on the answer only), one pure bounded function (Law 1, "A refusal for a name that does not exist names the closest real ones") |
 | `claims/` | the reader of a ref's claim: the `check` every read derives on each ref of a record that carries one, read at the cited position through a port that can count and cannot move or land anything, at most 16 claims a read, the rest named (its own [README](claims/README.md)) |
 | `orderedHistory/sentence/` | the words of one commit and one act (`commitWords`, `actSentence`, `groupedSentences`): one owner for a person's log and an agent's read. A host may hand them a view's label (the chart an act was made on is named by it) and how many values a list names before it says how many more (`WordsOptions`); an act that adds a computed column says the column and what its record holds about how it was made. See [`orderedHistory/sentence/README.md`](orderedHistory/sentence/README.md) |
@@ -1100,6 +1102,58 @@ await session.findInView({ text: 'form', from: 0, direction: 'forward' });   // 
 
 **An engine that cannot answer it is refused in words.** Only an engine can say where the next match is without walking the table, so the session never scans rows on a provider's behalf: a provider without `find`/`canFind` (the stub engines) is `{ ok: false, reason: 'unsupported-find', rejected: 'the server engine cannot find — filter instead' }`. Everything else is the window's own vocabulary, plus the engine's `bad-find` for a malformed ask (`src/data/README.md`, "A find is a READ, and it is a TEXT question"). The version is read beside the provider and re-checked after the answer, exactly as a window's is: a refresh in between is `version-moved`.
 
+## Counting the rows under one mark (`countMark`)
+
+`countMark({ viewId, field, value })` answers how many rows of the view's table
+have `field` equal to `value`, under the selections that reach the view, and of
+how many: `{ ok: true, viewId, table, rows, of }`. It is a read, like
+`findInView`: no commit, no cursor move, no gap. It uses the same private
+`viewClauses` helper, so it counts what the view sees. It asks the engine twice
+(with the mark's `match` clause and without it), and checks the version as a
+window does: a refresh in between is `version-moved`. An engine that refuses a
+count answers `notJudged: 'count-refused'`; a view not judged at the cursor
+answers its `notJudged` list. The agent's `hover` tool is built on it.
+
+It refuses, and never throws. The query is read as plain own data, each field
+once, and no getter is run (`markQuery.ts`): anything else is `bad-query`. The
+value must be a text, a finite number or true/false (`null`, `NaN`, a record
+or a list is `not-a-value`). An unknown view or field is refused with the
+closest names under `nearest`, and a value of the wrong type for the column is
+`unaddressable-value`, in the words `dispatch` files for the same value.
+
+```ts
+await session.countMark({ viewId: 'bar', field: 'category', value: 'B' });
+// → { ok: true, viewId: 'bar', table: 'data', rows: 4, of: 12 }
+```
+
+## An act that names `asOf` lands only at that position
+
+`asOf` (the stamp `whats_here` serves) is judged at the act door, and judged
+again just before the commit is written. Each probe door (point, match,
+interval, cell, neighbourhood) reads the engine between the two, so another act
+can land meanwhile; the second judgement, with nothing awaited before the
+commit, refuses it as `stale-offer`, in the same words. So two acts naming one
+stamp can never both land (`offerAtCommit.test.ts`). A `navigate` may name
+`asOf` too, and is judged the same way: a layout note's door is synchronous,
+and a navigate with a `window` reads the engine first, so it is judged again
+before its commit. A session that requires an offer never requires one of a
+navigate. An act that names no
+`asOf` is not judged by position, as before. The agent's `clear_all` and
+`open` send each step with the position it expects, so the session is the one
+that refuses a step the record moved under.
+
+## Clearing every selection (`clearAllActions`)
+
+`clearAllActions(selections, cause, group?)` builds one clear act per
+selection, by the same per-kind rule a single clear uses (`clearAction` in
+`wire.ts`): a range clears with `range: null`, a point with `value: null`, a
+cell with `values: null`, a walk with `seed: null`. It lands nothing; the
+caller dispatches the list. `group` is a function asked once, only when there
+is more than one selection: every act carries the id it answers, so the clears
+read as one group in the log, and the id is made when the caller lands, not
+before. The agent's `clear_all` tool and the ui adapter's `clear`/`clearAll`
+are built on it.
+
 ## Export is a read that carries its address (`exportFromSession`, `exportWindows`)
 
 Two laws, and neither of them is about files.
@@ -1286,6 +1340,24 @@ That inertness is now **checkable as well as true**. `../branches/fold.ts` expor
 **The doors.** `SessionView.setLayout` serves the cockpit's three props and `setSheetArrangement` a sheet's four; a scope this library never heard of goes through **`setLayoutNote({ scope, prop, value, words })`**, which the other two are wrappers over. Three things it gets right that the fixed-prop doors did not: the HOST owns the words that reach the rail (a machine list is not a sentence a reader can account for); it HANDS BACK its refusal (`Promise<DescribeOutcome>`, so a host learns its act did not land without re-reading the fold) in the session's own words, judging only the one thing the session cannot see — that the act has words at all; and the one list codec it offers (`ui/src/layout/arrangement.ts` · `cellOrderToLayoutValue`) is the same one the cockpit's own order rides, so one prop never grows two grammars.
 
 The session judges four things and files a typed `guard-failed` gap for each, never a silent drop: a bare `layout:` scope, a missing or blank prop, a value that is not a plain string, and a value over `LAYOUT_VALUE_MAX`. It does NOT judge scope or prop MEMBERSHIP — a layout vocabulary is the host's, which is exactly what lets a third-party desk have one.
+
+## A view's window is a layout note (`navigate` with `window`)
+
+A person zooms a chart to look closer. That is attention, not a decision, so the record keeps it the way it keeps an arrangement: `navigate` on a declared view with `window: { x?: [lo, hi] | null, y?: [lo, hi] | null }` lands ONE layout note under `layout:window:<viewId>`, prop `window`, through the layout's own landing (`landLayoutNote`). No commit shape, verb or checkpoint part was added, and a session that sets no window writes the bytes it always wrote. Without `window`, a `navigate` on a declared view lands nothing, as before.
+
+```ts
+await s.dispatch({ verb: 'navigate', viewId: 'trend', window: { x: ['2020-01-05', '2020-01-15'] }, cause });
+(await s.overview()).views.find((v) => v.viewId === 'trend')!.window; // { x: ['2020-01-05', '2020-01-15'] }
+await s.dispatch({ verb: 'navigate', viewId: 'trend', window: { x: null }, cause }); // the whole x range again
+```
+
+- **It filters nothing.** The note's key is inert in the fold, like every layout note: twin sessions, one with random windows set, agree on every count, `keeps`, `selectedRowCount` and selection (`viewWindow.session.test.ts`, generated).
+- **A channel left out keeps its window; `null` removes it.** The stored value is the whole window after the act, so the layout fold's last-wins rule gives the window at any cursor: a seek restores the earlier one and each branch keeps its own. An `undo` of a window act is refused like any layout note's (`planUndo`, "not-undoable"); stepping back is a seek.
+- **One door and one judge.** The plain layout door refuses the `window:` scope (`guard-failed`, naming the window door), so a window lands only through `navigate` with `window`. The ask is read ONCE into plain data by the library's reader for caller input (`../meaning/readData.ts`: own data properties only, a getter is refused and never called, a throwing Proxy is a sentence), and that copy is what is judged and stored. A bring-over or an adopted path re-lands a recorded window through the same door (`askOfRecorded`): a channel the record set on another column than the target shows is refused. A reset (`null`) of channels holding no window lands nothing, the answer of a `navigate` without one; a reset on a view that can have no window on either channel is refused as a set is (a host sends the whole window, `null` where it shows none, so a histogram's count axis is never a refusal on its own).
+- **Judged at the door** (`windowAsk.ts`), each refusal a `guard-failed` sentence, an unknown view a `needs-view` with `nearest`: the view is declared and is not drawn in layers; the channel is `x` or `y` and the view shows a column there; that column's `ColumnFacet.type` is `'number'` (two finite numbers) or `'date'` (two ISO-8601 strings, the instants a `filter` range takes); low end strictly first. A bar's, a box plot's and a histogram's extent is read from zero (`ZERO_ANCHORED_KINDS`, asked through `zeroAnchorsChannel`), so a window on that axis is refused with that reason; a histogram's bin axis is a position and may take one. A column whose cells are ISO strings is typed `'string'` and is refused as a category axis.
+- **Served as a projection of the one fold, by the same judge** (`windowOfView`): `ViewInfo.window`, absent when no window is asked for. A record can come from a replay or another writer, so each stored channel is judged again before it is served: while the channel shows another column than the one the window was set on, or the rules refuse it (a y window on a bar, numbers on a date column), it is not applied and `ViewInfo.windowNote` says why. A value the codec cannot read is served as no window plus a `windowNote`, never as a guessed range. `overview().layouts` does not carry the `window:` scope: the typed `window` on the view is the one place.
+- **What the session does not know.** Which channels the chart on screen can draw is the renderer's (`canPanZoom`), and no route carries it to the session today; `ViewInfo.window` is the range the view was ASKED to show, and a chart that cannot draw it says so on screen.
+- **A window act moves the position.** It lands a commit, so in a session that requires an offer an act prepared before it is refused as stale (`viewWindow.session.test.ts`, V5).
 
 ## Law 2 — a fold result is DETACHED (`overview`, `viewEncodings`, `ledger`, `gaps`, `links`)
 
@@ -1769,7 +1841,7 @@ with what a person would see if a row were missing:
 | the `why` provenance maps (`whyByColumn`, `whyByAnalysisId`) | **not rebuilt — resolved, like the derived registry** | keyed by SLOT and by analysis id, and read through `slotForColumn` / `provenanceForAnalysis`, which resolve at a position. `whyByAnalysisId` used to be a last-wins slot, which is the bug this law names: run `correlation` on two branches and both branches answered with whichever ran last, ledger row and all. It is a list now, and the resolver applies the law `slotForColumn` already stated — the run on your branch, else the only run there has ever been, else no answer. |
 | `_head` | **not rebuilt, on purpose** | HEAD is where the walker stands, not what the fold says. `seek` is navigation, not mutation. |
 | `refs` / `BranchRefs` | **not rebuilt, on purpose** | refs live beside the log; `seek` detaches HEAD rather than moving a ref. |
-| `_currentView` | **not rebuilt, and not derived** | a navigate on a declared view lands no commit at all (pan/zoom is never a data claim), so there is nothing on the trace to rebuild it from. |
+| `_currentView` | **not rebuilt, and not derived** | a navigate on a declared view with no `window` lands no commit at all, so there is nothing on the trace to rebuild it from (a window act lands a layout note, and the window is what is rebuilt from it, not the focus). |
 
 **The expiry condition under Law 1 still stands.** Two places there are sound
 only because `rebuildFold` cannot throw over records this session's own doors
@@ -2704,3 +2776,14 @@ Historical row counts and claims that depend on a 3.x HTTP version report `versi
 ## A column name is any text
 
 The rows the session hands out (`viewQuery`, `selectedRows`, an analysis's related rows) are plain copies that keep every own cell, `__proto__` included, and every cell the session reads (a row id, a near fold, a saved selection, an export field) is read by the reading law: a name `Object.prototype` also carries is a cell only when the row owns it (`../data/rowRecord.ts`).
+
+## What each view offers, read without waiting
+
+`overview().views[].selectionKinds` and `canProbe` come from one private owner
+(`voiceFacts`). The same two facts are offered synchronously, off the public
+interface, through the symbol `viewActsNow` (`./viewActs.ts`), the way
+`pathEventOverview` is: the agent port reads them when it is made, to check an
+app's meaning table against this session's views (`../agent/declaredActs/README.md`).
+With them comes `frame`, present only for a view drawn as layers: the layer
+addresses its acts land on, from `frameOf`, the same owner the act door asks,
+so the port knows which views an app's row cannot name.

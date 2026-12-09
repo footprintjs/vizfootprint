@@ -62,12 +62,12 @@ Three things the measurement leaves out on purpose, so that they are not mistake
 
 | | yes | no | not applicable |
 |---|---|---|---|
-| recorded | 47 | 16 | 2 |
-| reaches the agent | 58 | 5 | 2 |
-| the agent can do it | 46 | 17 | 2 |
-| shows on screen | 45 | 17 | 3 |
+| recorded | 48 | 15 | 2 |
+| reaches the agent | 59 | 4 | 2 |
+| the agent can do it | 48 | 15 | 2 |
+| shows on screen | 46 | 16 | 3 |
 
-Gaps by card: L2 0, L3 24, L4 0, new 31.
+Gaps by card: L2 0, L3 19, L4 0, new 31.
 
 | row | what a person does | recorded | reaches the agent | the agent can do it | shows on screen |
 |---|---|---|---|---|---|
@@ -80,8 +80,8 @@ Gaps by card: L2 0, L3 24, L4 0, new 31.
 | `clear` | Clear one chart's selection | yes | yes | yes | yes |
 | `clear-all` | Clear every selection | yes | yes | yes | yes |
 | `vertical-drag` | Drag down a scatter plot set to brush y | yes | yes | yes | yes |
-| `zoom-pan` | Zoom or pan, asked of the chart | **no** (L3) | **no** (L3) | **no** (L3) | **no** (L3) |
-| `zoom-pan-host` | Zoom or pan, asked of the store by a host with its own zoom control | **no** (L3) | **no** (L3) | **no** (L3) | **no** (L3) |
+| `zoom-pan` | Zoom or pan, asked of the chart | **no** (L3) | **no** (L3) | yes | **no** (L3) |
+| `zoom-pan-host` | Zoom or pan, asked of the store by a host with its own zoom control | yes | yes | yes | yes |
 | `legend-click` | Click a legend entry | **no** (L3) | **no** (L3) | **no** (L3) | **no** (L3) |
 | `table-sort` | Click a column header of the table chart | yes | yes | yes | yes |
 | `hover` | Point at a mark | not applicable | not applicable | not applicable | not applicable |
@@ -204,17 +204,17 @@ Gaps by card: L2 0, L3 24, L4 0, new 31.
 
 **`zoom-pan`** Zoom or pan, asked of the chart
 
-- recorded: **no**, gap L3. nothing in the log, the stores or the path events; the reason an agent's call gives is not kept; opt-in journal: nothing
+- recorded: **no**, gap L3. nothing in the log, the stores or the path events; opt-in journal: nothing
 - reaches the agent: **no**, gap L3. acts page: no new act; recent acts: no new act; selection changes: none; since: nothing moved; not told: [10,20]
-- the agent can do it: **no**, gap L3. neither the person's gesture nor 1 call (viz.dispatch navigate) leaves [10,20]
-- shows on screen: **no**, gap L3. no part the gesture changed says: 10 – 20 (changed: time bar); the chart refuses to zoom (navigate-unsupported)
+- the agent can do it: yes. the person's gesture does not leave [10,20], and 1 call (viz.dispatch navigate) does; every entry it added names agent
+- shows on screen: **no**, gap L3. no part the gesture changed says: 10 – 20 (changed: time bar); the chart has no zoom gesture: a wheel over it emits nothing and changes nothing
 
 **`zoom-pan-host`** Zoom or pan, asked of the store by a host with its own zoom control
 
-- recorded: **no**, gap L3. nothing in the log, the stores or the path events; the reason an agent's call gives is not kept; opt-in journal: nothing
-- reaches the agent: **no**, gap L3. acts page: no new act; recent acts: no new act; selection changes: none; since: currentView moved; not told: [10,20]
-- the agent can do it: **no**, gap L3. neither the person's gesture nor 1 call (viz.dispatch navigate) leaves [10,20]
-- shows on screen: **no**, gap L3. the part the gesture is about does not change: chart sizes (changed: time bar)
+- recorded: yes. 1 commit by user, with the reason; opt-in journal: navigate by user
+- reaches the agent: yes. acts page: navigate by user; recent acts: navigate by user; selection changes: none; since: views, currentView, time, paths moved
+- the agent can do it: yes. 1 call (viz.dispatch navigate) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 4 parts change: chart sizes, commit log, time bar, branch map; chart sizes says what was done
 
 **`legend-click`** Click a legend entry
 
@@ -599,10 +599,10 @@ Gaps by card: L2 0, L3 24, L4 0, new 31.
 | registry | where it is | members | in a row | not an act | not measured |
 |---|---|---|---|---|---|
 | store: the screen store's doors: what a panel or a chart can ask of the session for a person | `ui/src/adapter/sessionView.ts · interface SessionView` | 41 | 36 | 5 | 0 |
-| session: the session's own doors | `src/session/session.ts · interface InteractionSession` | 56 | 21 | 35 | 0 |
+| session: the session's own doors | `src/session/session.ts · interface InteractionSession` | 57 | 21 | 36 | 0 |
 | callback: what a renderer can say to its host | `ui/src/contract/types.ts · interface RendererCallbacks` | 5 | 5 | 0 | 0 |
 | emission: the kinds of selection a renderer can emit | `ui/src/contract/types.ts · type EmissionKind` | 5 | 5 | 0 | 0 |
-| prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker` | 131 | 101 | 28 | 2 |
+| prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker` | 134 | 104 | 28 | 2 |
 | tool: the agent's tools | `vizfootprint/agent · vizToolDescriptors({ selectionHistory: true }) and openRecentActs(...).descriptor()` | 11 | 6 | 5 | 0 |
 | enum: every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...) | `the same descriptors · every `enum` of every tool's inputSchema` | 39 | 31 | 3 | 5 |
 | act: the kinds of act the ordered journal names | `vizfootprint/session · ORDERED_ACT_KINDS` | 20 | 19 | 1 | 0 |
@@ -611,7 +611,7 @@ Rows with no registry member filed under them (see "Parts with no registry"): `v
 
 ### Registry members that are not an act
 
-- a read: it answers and changes nothing: `store.getState`, `store.subscribe`, `store.refresh`, `store.compare`, `store.dispose`, `session.log`, `session.id`, `session.revision`, `session.defaultTable`, `session.defaultActor`, `session.head`, `session.cursor`, `session.branches`, `session.paths`, `session.compare`, `session.charts`, `session.hasAnalysis`, `session.analysisDeclaredBy`, `session.analysisIds`, `session.why`, `session.commits`, `session.gaps`, `session.gapLedger`, `session.ledger`, `session.bookmarkViews`, `session.selectedRows`, `session.clausesFor`, `session.viewQuery`, `session.findInView`, `session.tablesAt`, `session.saved`, `session.savedRows`, `session.bookmarks`, `session.viewEncodings`, `session.overview`, `tool.viz.whats_here`, `tool.viz.why`, `tool.viz.compare`, `tool.viz.selection_changes`, `tool.viz.recent_acts`, `viz.paths.action.list`, `viz.selection_changes.mode.changes`, `viz.selection_changes.mode.rebaseline`, `prop.CompareModalProps.onCompare`, `prop.BranchMapProps.onCompare`
+- a read: it answers and changes nothing: `store.getState`, `store.subscribe`, `store.refresh`, `store.compare`, `store.dispose`, `session.log`, `session.id`, `session.revision`, `session.defaultTable`, `session.defaultActor`, `session.head`, `session.cursor`, `session.branches`, `session.paths`, `session.compare`, `session.charts`, `session.hasAnalysis`, `session.analysisDeclaredBy`, `session.analysisIds`, `session.why`, `session.commits`, `session.gaps`, `session.gapLedger`, `session.ledger`, `session.bookmarkViews`, `session.selectedRows`, `session.clausesFor`, `session.viewQuery`, `session.findInView`, `session.tablesAt`, `session.saved`, `session.savedRows`, `session.bookmarks`, `session.viewEncodings`, `session.overview`, `session.countMark`, `tool.viz.whats_here`, `tool.viz.why`, `tool.viz.compare`, `tool.viz.selection_changes`, `tool.viz.recent_acts`, `viz.paths.action.list`, `viz.selection_changes.mode.changes`, `viz.selection_changes.mode.rebaseline`, `prop.CompareModalProps.onCompare`, `prop.BranchMapProps.onCompare`
 - a host's set-up, made before anybody acts: restoring what was stored, declaring an analysis in code, telling the session a chart is on the screen: `session.replay`, `session.restoreSaved`, `session.restoreBookmarks`, `session.registerAnalysis`, `session.mountView`
 - it opens, closes or folds a surface of the screen and touches neither the data, a selection, a chart nor the record: `prop.AdoptToastProps.onDismiss`, `prop.BranchPillProps.onClick`, `prop.CompareModalProps.onClose`, `prop.DiscardModalProps.onClose`, `prop.ForkToastProps.onOpenPaths`, `prop.PathsModalProps.onClose`, `prop.EncodingPickerProps.onClose`, `prop.EditorDrawerProps.onClose`, `prop.CockpitChart.onEdit`, `prop.CockpitMenuItem.onSelect`, `prop.CockpitAside.onClose`, `prop.VizModalProps.onClose`, `prop.VizPanelProps.onToggle`, `prop.AxisLabelProps.onOpen`, `prop.HeaderCellProps.onMenu`, `prop.BookmarkModalProps.onClose`, `prop.MenuItem.onPick`
 - a mode of the screen the host keeps (explore or present, read-only, a slide show and its place): the session moves only through the going back the host makes for it, which is the row go-back: `prop.TimeTravelBarProps.onModeChange`, `prop.TimeTravelBarProps.onReadOnlyChange`, `prop.TimeTravelBarProps.onPlay`, `prop.PresentBodyProps.onPlay`, `prop.CockpitSlideshow.onPrev`, `prop.CockpitSlideshow.onNext`, `prop.CockpitSlideshow.onExit`

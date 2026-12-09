@@ -136,6 +136,9 @@ async function renderStateOf(world: World, state: SessionViewState, viewId: stri
     theme: {},
     size: SIZE,
     ...(Object.keys(frame).length > 0 ? { frame } : {}),
+    // the range the view shows, as the session serves it (a host hands it on; the chart draws it)
+    ...(view?.window !== undefined ? { window: view.window } : {}),
+    ...(view?.windowNote !== undefined ? { windowNote: view.windowNote } : {}),
   };
 }
 

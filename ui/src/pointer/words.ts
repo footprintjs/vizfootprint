@@ -27,6 +27,11 @@ export function withArticle(word: string): string {
   return `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word}`;
 }
 
+/** The words a look at a mark shows beside the arrow: `pointing at "Party" on "category"`. */
+export function lookWords(field: string, value: unknown): string {
+  return `pointing at ${typeof value === 'string' ? quote(value) : String(value)} on ${quote(field)}`;
+}
+
 export const said = {
   pressed: (target: PointerTarget): string => `The arrow performed the act on ${targetWords(target)} at its place on screen.`,
   shownInPlay: (target: PointerTarget): string => `${targetWords(target)} was highlighted at its place on screen, with no gesture.`,
@@ -47,6 +52,11 @@ export const said = {
   shown: (target: PointerTarget): string => `${targetWords(target)} is highlighted at its place on screen.`,
   pointStopped: (target: PointerTarget): string => `Stopped before ${targetWords(target)} was highlighted: nothing more was drawn.`,
   pointOvertaken: (target: PointerTarget): string => `Another act took the pointer over before ${targetWords(target)} was highlighted: nothing more was drawn.`,
+  lookStopped: (target: PointerTarget): string => `Stopped before the look at ${targetWords(target)} was shown: nothing was shown.`,
+  lookOvertaken: (target: PointerTarget): string => `Another act took the pointer over before the look at ${targetWords(target)} was shown: nothing was shown.`,
+  lookStoppedWithNoPlace: (): string => 'Stopped before the look was shown: it had no place on screen, and nothing was shown.',
+  notReached: (): string => 'Not shown: the call ended before this item.',
+  notLit: (): string => 'Not shown: the host could not light the rows this look points at.',
 };
 
 /**
@@ -63,6 +73,18 @@ const NOT_LANDED_DETAIL: Readonly<Record<PlayStatus, string>> = {
   overtaken: 'Another act took the pointer over before this act landed: nothing was changed.',
 };
 
-export function notLandedDetail(status: PlayStatus | undefined): string {
-  return status === undefined ? 'The port answered in a way this version does not know, so nothing landed: nothing was changed.' : NOT_LANDED_DETAIL[status];
+/** The same ends for a look, which points at a mark and lands no act of its own: each names the look. */
+const LOOK_NOT_LANDED_DETAIL: Readonly<Record<PlayStatus, string>> = {
+  pressed: 'The look was shown at its place, but this host does not land a call shown that way: nothing was changed.',
+  shown: 'The look was shown at its place, but this host does not land a call shown that way: nothing was changed.',
+  'no-place': 'The look was not shown at a place on screen, and this host lands only what is shown at its place: nothing was changed.',
+  'not-seen': 'The look\'s place could not be seen on screen, and this host does not land a call there: nothing was changed.',
+  moved: 'The look\'s place moved before it was shown, and this host does not land a call then: nothing was changed.',
+  stopped: 'The call was stopped before the look was shown: nothing was changed.',
+  overtaken: 'Another act took the pointer over before this look was shown: nothing was changed.',
+};
+
+export function notLandedDetail(status: PlayStatus | undefined, look = false): string {
+  if (status === undefined) return 'The port answered in a way this version does not know, so nothing landed: nothing was changed.';
+  return (look ? LOOK_NOT_LANDED_DETAIL : NOT_LANDED_DETAIL)[status];
 }

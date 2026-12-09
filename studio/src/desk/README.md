@@ -7,7 +7,7 @@ map of the files, for whoever is about to change one.
 |---|---|
 | `types.ts` | THE CONTRACT — `DeskProps`, `DeskProjection`, `DeskChart`, and the law they encode. Read this first; every other file here is an implementation of a line in it. |
 | `Desk.tsx` | the shell: the session's lifetime, the top strip, the band, the aside, the menu, the reports, present mode. The only file that knows the whole. |
-| `projection.tsx` | the session → `DeskProjection`. Every field is a projection or an act, except the dashboard's hover (`hover`, `setHover`, and `hoverPortOf(address)`, a chart's port on the table that address draws), which is neither because it is never recorded; nothing here re-derives a fact from the log. |
+| `projection.tsx` | the session → `DeskProjection`. Every field is a projection or an act, except the dashboard's hover (`hover`, `setHover`, and `hoverPortOf(address)`, a chart's port on the table that address draws), which is neither because it is never recorded; nothing here re-derives a fact from the log. A view's window (`windowOf`: `views[].window` and `windowNote`, as the session served them) is copied across, so a made line draws the window an agent set and its reset records the whole range (`../make/cells.tsx`). |
 | `linking.ts` | which saved selections the notes cite, handed to the library's `usePhraseLinking` with the desk's hover, so a note's phrase and the charts light each other. |
 | `prose.tsx` | the words plane, drawn: a view's slots with their author and staleness, the dashboard summary, the drafts. |
 | `notes.tsx` | the Text tool: notes as cells, opened-not-committed. |

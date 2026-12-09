@@ -160,3 +160,26 @@ export const SURFACE_PARTS: readonly SurfacePart[] = Object.freeze([
 
 /** Every part name, for the refusal sentence and the `of` check. Insertion-ordered, like the table. */
 export const SURFACE_PART_NAMES: ReadonlySet<string> = new Set(SURFACE_PARTS.map((p) => p.part));
+
+/**
+ * The part a port given `meanings` adds (`./declaredActs/README.md`): the app's
+ * declared meaning of each act, held by the port from registration. It is the
+ * LAST part, so a byte budget drops it first and the option never costs a
+ * reader its `views`. Not in {@link SURFACE_PARTS}: without the option the
+ * table keeps its bytes. Its policy is `views`'s: the meanings are held from
+ * registration, but the entries list each view's kinds as the view offers them
+ * at the answer, so a view mounted again with other encodings changes them.
+ */
+export const MEANINGS_PART: SurfacePart = row('meanings', 'turn', 'volatile');
+
+/** The table a port given `meanings` serves: {@link SURFACE_PARTS}, then {@link MEANINGS_PART}. */
+export const PARTS_WITH_MEANINGS: readonly SurfacePart[] = Object.freeze([...SURFACE_PARTS, MEANINGS_PART]);
+
+/**
+ * The part names a refusal lists, in the table's order, then the parts this
+ * port adds (`meanings`), last: one list for every route that refuses a part
+ * name (`./toolCall/lensArgs.ts`, `./overviewBudget/refusal.ts`).
+ */
+export function partNamesOf(added?: ReadonlySet<string>): string {
+  return [...SURFACE_PART_NAMES, ...(added ?? [])].join(', ');
+}

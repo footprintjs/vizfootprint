@@ -71,6 +71,7 @@ import { clickEmission } from '../primitives/pointSelect.js';
 import { slotName, slotPress } from '../primitives/slotValues.js';
 import { announce } from '../primitives/announce.js';
 import type { LocatePort } from '../contract/locate.js';
+import { WindowClip, WindowNote, windowShownWords, windowSpan, type ChartWindow, type ShownChannel, type WindowShown } from './window/index.js';
 
 export interface ScatterDatum extends HoverRows {
   readonly id: string;
@@ -222,6 +223,18 @@ export interface VizScatterProps {
    * first slice.
    */
   readonly draw?: MarkDrawOptions;
+  /**
+   * THE WINDOW: the range of x and / or y to show (`ViewInfo.window`, `./window`), on a number axis — a
+   * scatter places numbers only, so a window of dates is said as not drawn. Marks outside it are clipped
+   * at the plot's edge, never dropped: `data` stays whole. While one is drawn the chart says what it
+   * shows (and when no mark falls inside), with a reset control when `onWindow` is given. Absent = the
+   * whole range, byte-identical.
+   */
+  readonly window?: ChartWindow;
+  /** Why a recorded window is not applied (`ViewInfo.windowNote`): said on screen beside the window's words. */
+  readonly windowNote?: string;
+  /** Record a window: the whole window the chart should show next (`{}` = the whole range). The host lands it (`navigate`). */
+  readonly onWindow?: (window: ChartWindow) => void;
 }
 
 /** The slices a chart is drawn in when it is told nothing else. */
@@ -304,8 +317,11 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   const sided = padOnSide(PAD, props.axisSide);
   const ownX = useMemo(() => roomyExtent(drawable, (d) => d.x, xKind), [drawable, xKind]);
   const ownY = useMemo(() => roomyExtent(drawable, (d) => d.y, yKind), [drawable, yKind]);
-  const [xlo, xhi] = domainOr(props.domain?.x, ownX, xKind);
-  const [ylo, yhi] = domainOr(props.domain?.y, withYTarget(ownY, props.domain?.yTarget, yKind), yKind);
+  // THE WINDOW, when one is given and this axis can draw it (`./window`): it replaces the span the axis is drawn on
+  const windowX = windowSpan(props.window?.x, 'numbers', xKind);
+  const windowY = windowSpan(props.window?.y, 'numbers', yKind);
+  const [xlo, xhi] = windowX ?? domainOr(props.domain?.x, ownX, xKind);
+  const [ylo, yhi] = windowY ?? domainOr(props.domain?.y, withYTarget(ownY, props.domain?.yTarget, yKind), yKind);
   // THE NOTES THIS CHART MAY DRAW ITSELF, decided before its plot is laid out — by the data and the spans
   // it was given, never by a pixel — so the top margin can make room for them on the first render.
   // A zero guide asked for and refused (`zeroGuideRefusals`, the one owner of its words; the guide itself
@@ -616,6 +632,21 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     } } : {}),
   }));
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
+  // WHAT A CHART WITH A WINDOW SAYS (`./window`, the core's words): the windows drawn, the ones it could not draw,
+  // whether any mark falls inside, and the view's note
+  const shownWindows: ShownChannel[] = [
+    ...(windowX === undefined ? [] : [{ channel: 'x' as const, lo: windowX[0], hi: windowX[1] }]),
+    ...(windowY === undefined ? [] : [{ channel: 'y' as const, lo: windowY[0], hi: windowY[1] }]),
+  ];
+  const inWindow = (v: number, span: readonly [number, number] | undefined) => span === undefined || (v >= span[0] && v <= span[1]);
+  const windowAt: WindowShown = {
+    shown: shownWindows,
+    undrawn: (['x', 'y'] as const).filter((c) => props.window?.[c] !== undefined && (c === 'x' ? windowX : windowY) === undefined),
+    empty: shownWindows.length > 0 && !drawable.some((d) => inWindow(d.x, windowX) && inWindow(d.y, windowY)),
+    ...(props.windowNote === undefined ? {} : { note: props.windowNote }),
+  };
+  const windowWords = windowShownWords(windowAt);
+  const onWindow = props.onWindow;
 
   return (
     <>
@@ -625,7 +656,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         // a root that holds controls (label buttons, the brush's keys) is a group: an image's children are presentational
         role={labels || brushEdges !== null || legendOn ? 'group' : 'img'}
-        aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped, ...inForce.notes, ...sharedInk].map((note) => ` — ${note}`).join('') + drawingName(draw) + target.words}
+        aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped, ...inForce.notes, ...sharedInk].map((note) => ` — ${note}`).join('') + drawingName(draw) + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...handlers}
       >
@@ -642,6 +673,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         {zeroY !== undefined && 'at' in zeroY && <line className="vzf-zero" x1={pad.l} y1={zeroY.at} x2={width - pad.r} y2={zeroY.at} />}
         {/* regression overlay — drawn only where the transform can place both of its ends: a
             least-squares line is a LINEAR statement, and an end with no position would draw at NaN */}
+        <WindowClip on={shownWindows.length > 0} left={pad.l} top={pad.t} right={width - pad.r} bottom={height - pad.b}>
         {regression && placeable(xKind, regression.domain[0]) && placeable(xKind, regression.domain[1])
           && placeable(yKind, regression.slope * regression.domain[0] + regression.intercept)
           && placeable(yKind, regression.slope * regression.domain[1] + regression.intercept) && (
@@ -662,6 +694,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
             x={caption.x} y={caption.y} textLength={caption.width} lengthAdjust="spacingAndGlyphs"
             style={{ pointerEvents: 'none' }} aria-hidden="true">{text}</text>
         ))}
+        </WindowClip>
         {/* the brush: a drag while it lasts, else the range in force — a band on x, a band on y, or a box */}
         {preview !== null ? (mode === 'xy' ? <BrushBox x={preview[0]!} y={preview[1]!} />
           : <BrushBand axis={mode} range={preview[0]!} crossStart={mode === 'y' ? pad.l : pad.t} crossSpan={mode === 'y' ? width - pad.r - pad.l : height - pad.t - pad.b} />)
@@ -682,6 +715,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         {/* how far the draw has come, for as long as it draws: on the notes' first line, at the plot's other edge */}
         <DrawingNote draw={draw} x={width - sided.r} y={sided.t - 6} />
         {target.mark}
+        <WindowNote {...windowAt} right={width - pad.r} top={pad.t} {...(onWindow === undefined ? {} : { onReset: () => onWindow({}) })} />
         {report}
       </svg>
       <EncodingPicker

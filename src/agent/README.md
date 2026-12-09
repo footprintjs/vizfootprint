@@ -605,6 +605,10 @@ changed comes back whole, kind included), `applySurfaceDelta` in both forms,
 and a byte budget, which drops it only with `views` and names that part on
 `omitted` (`chartKind.agent.test.ts`).
 
+### What range each chart is asked to show
+
+`viz.dispatch` `navigate` takes `window` on a declared view: `{ x?, y?: [lo, hi] or null }`, the range of a position channel the view is asked to show (`null` asks for the whole range again). A view that cannot draw a channel's range says so, and it filters nothing; the session judges it (`../session/README.md`, "A view's window is a layout note"). `viz.whats_here` serves it on the view as `window` (the range the view was ASKED to show: the session does not know what the chart on screen can draw, and a chart that cannot draw it says so), absent when the view shows its whole range, with `windowNote` when a recorded window is not applied; `layouts` never carries the `window:` scope. The plain `layout:<scope>` navigate refuses that scope, so a window has one door. `prepare` holds it like any other argument (`window.agent.test.ts`).
+
 ### Which charts a selection reaches
 
 Each `activeSelections` row lists `reaches`: the charts its links reach, with
@@ -1168,7 +1172,8 @@ session reached with that Proxy would throw.
 
 `call` is `prepare`, then `land` (or the refusal), with no wait between them,
 so an act reaches the session within `call`, and `call` answers every input as
-it did before. Nothing happens at `prepare`: the log, cursor, bookmarks, paths,
+it did before. The optional gesture tools are the exception, said below: their
+prepare may wait on a read of the session. Nothing happens at `prepare`: the log, cursor, bookmarks, paths,
 ledger and gap ledger stay as they were, and the selection history, the acts
 reader and the read-position grant are not asked. A refusal that records
 something is `ready`, with no `act`: a malformed execution identity files its
@@ -1186,6 +1191,19 @@ The approval port (`openPointApproval`) prepares the same way: its `dispatch`
 makes the ask at the land and hands no `act`, because what lands is a request
 to a person. `vizfootprint-ui/pointer`'s `onScreen(port, …)` is built on
 `prepare`: it shows each act where a person would make it, then lands it.
+
+A tool that is not one dispatch (the optional [gesture tools](./gestures/README.md))
+hands `shows` instead of `act`: a frozen list of acts, steps and looks, in the
+order they are shown. A prepared call never carries both. Their `call` is
+prepare then land too, with no wait between the two, but `clear_all`, `open`,
+`rows` and `hover` read the session asynchronously at prepare (`overview()` or
+a count; the session has no synchronous read of what they need), so their
+`call` waits for that read before it lands, and the session may move during
+that wait. That is why the land of `clear_all` and `open` sends each step with
+the position it expects and the session refuses a stale one at the commit; a
+relative `step` checks its position and target right before its synchronous
+`seek`. A moved position answers `POSITION_MOVED`, with only what the call's
+own steps landed.
 
 ## Reading committed scalar selections
 
@@ -1229,6 +1247,25 @@ A host can call `vizToolDescriptors()` from `vizfootprint/agent` before a dashbo
 
 Use `names: 'api-safe'` on discovery and on `vizAsTools` to serve the same provider-compatible spelling. Names fit the 64-character provider limit or construction throws. The default Viz namespace uses bare tool names in this mode. Custom namespaces preserve punctuation and Unicode identities in the encoding. A host converting a dotted source name can use `vizToolNames({ namespace, style: 'api-safe' })`. Its `encode` method accepts a canonical name such as `viz.whats_here`. Its `decode` method returns the canonical name for a member of that menu and `undefined` for other names. Hosts still enforce their read or write policy at dispatch.
 
+
+### What the app declares each act means
+
+A host can pass the app's meaning table (`readMeanings`, `vizfootprint/meaning`)
+as `vizAsTools(session, { meanings })`; only a table `readMeanings` served is
+taken. The port checks it against the session's own views when it is made and
+throws a `TypeError` naming the differences when it was read against other
+views, or when it declares a meaning for a view whose acts land on its layers.
+`viz.whats_here` then answers a part `meanings`, the last part: one entry per
+(view that can be acted on, kind), `{ viewId, kind, means, phrases?, from:
+'app' }` or `{ viewId, kind, declared: false }`; a selection that lands through
+`viz.dispatch` answers `declared: { means, from: 'app' }` beside its facts; and
+`whats_here` and `dispatch` gain one sentence each in the menu
+(`vizToolDescriptors({ meanings: true })` describes the same menu). A meaning is
+the app's statement of what an act does to the data, never a reason a person
+had. Acts pages and selection-changes pages carry no meaning text: a model joins
+a row to its meaning by the view id and kind, in the part `meanings`. Without
+the option every answer and the menu keep their bytes. See
+[declaredActs](./declaredActs/README.md).
 
 ### Where the parts of `vizAsTools` live
 
@@ -1275,9 +1312,14 @@ each read by name (`toolCall/ownVerb.ts`).
 | Public result types | `toolCall/results.ts` | `VizDispatchOk`, `VizDispatchRefusal`, `VizDispatchResult`, `VizAnalysisResult`, `VizServedAnalysisResult`, `VizServedDispatchResult`, `VizProposeChartResult` |
 | Prepare, then land | `prepared.ts` | `refusedCall`, `readyCall`, `landPrepared` |
 | What prepare read, held | `heldCopy.ts` | `heldCopy`: a copy of a call's containers, every one new, read once from their own data, a getter kept and run at most once, frozen on request; never throws |
+| The app's meaning table: the checks at registration and the held table | `declaredActs/table.ts` | `ViewMeaning`, `DeclaredMeaningOfAct`, `DeclaredActs`, `declaredActs` |
+| `declared` on a landed selection | `declaredActs/answer.ts` | `withDeclared` |
+| The two menu sentences a table adds | `declaredActs/descriptions.ts` | `WHATS_HERE_MEANINGS_SENTENCE`, `DISPATCH_MEANINGS_SENTENCE`, `withMeaningsDescriptions` |
 | Identity admission, the budgeted `whats_here`, routing | `vizAsTools.ts` | `vizAsTools`, holding `dispatchAct`, `landDispatch`, `preparedDispatch`, `callWhatsHere`, `budgetedWhatsHere`, `prepareNow` and `admittedThen`; the re-exports |
 
 `toolMenu/README.md`, `toolCall/README.md` and `toolArguments/README.md` say
 what each file owns.
 
 A host can enable [chart discovery](./chartKinds/README.md) with `vizAsTools(session, { chartKinds: true })`. Call `viz.chart_kinds` with `{}` for the built-in list or with `{ kind: 'table' }` for one kind’s settings.
+
+A host can enable the [gesture tools](./gestures/README.md) with `vizAsTools(session, { gestures: ['step', 'clear_all', 'rows', 'open', 'hover'] })`, any of the five.

@@ -6,7 +6,7 @@ import type { InteractionSession, LayerInfo } from '../session/index.js';
 import { answerName } from './answerName.js';
 import { basisOf, type AnswerBasis } from './basis.js';
 import { asServed, type ServedAnswer } from './servedAnswer.js';
-import { SURFACE_PARTS } from './surfaceParts.js';
+import { PARTS_WITH_MEANINGS, SURFACE_PARTS } from './surfaceParts.js';
 import { narrowParts, type OverviewPositionDisclosure } from './narrow.js';
 import { countsWanted, withoutCounts } from './overviewCounts.js';
 import type { OverviewReadGrant } from './port.js';
@@ -15,6 +15,7 @@ import { newPosition } from './overviewBudget/position.js';
 import { refusalSentence, type Cause } from './overviewBudget/refusal.js';
 import type { OverviewAsk, OverviewRequest } from './overviewBudget/request.js';
 import { MIN_OVERVIEW_BYTES, overviewRefusal, withDetail } from './overviewBudget/wire.js';
+import type { DeclaredActs } from './declaredActs/table.js';
 
 export const LENS_MEMO_DEPTH = 4;
 export type FullOverview = Record<string, unknown> & { asOf: string; basis: AnswerBasis };
@@ -37,13 +38,13 @@ function leanLayer(layer: LayerInfo): Record<string, unknown> {
  * The agent is the reader `views[].rowCount` and `activeSelections[].keeps` are for, so this door
  * asks for both — the selection counts only when the reply can carry them (`./overviewCounts.ts`).
  */
-async function fullAnswer(session: InteractionSession, actors: boolean, of: ReadonlySet<string> | undefined): Promise<FullOverview> {
+async function fullAnswer(session: InteractionSession, actors: boolean, of: ReadonlySet<string> | undefined, acts?: DeclaredActs): Promise<FullOverview> {
   return shapeOverview(session, await session.overview({
     ...(actors ? { selectionActors: true } : {}), rowCounts: true, ...(countsWanted(of) ? { selectionCounts: true } : {}),
-  }));
+  }), acts);
 }
 
-export function shapeOverview(session: InteractionSession, o: OverviewProjection): FullOverview {
+export function shapeOverview(session: InteractionSession, o: OverviewProjection, acts?: DeclaredActs): FullOverview {
   // `effective.bindings` already rides as `effectiveEncodings`; per view only what FOLLOWS and what was REFUSED stay
   return {
     ok: true,
@@ -57,7 +58,9 @@ export function shapeOverview(session: InteractionSession, o: OverviewProjection
       ...(effective === undefined ? {} : { effective: { followed: effective.followed, refused: effective.refused } }),
     })),
     // policy as data: what a reader may keep, and for how long (byte-stable, so a delta pays nothing for it)
-    parts: SURFACE_PARTS,
+    parts: acts === undefined ? SURFACE_PARTS : PARTS_WITH_MEANINGS,
+    // the app's meaning of each act, the last part (`./declaredActs/README.md`): only on a port given `meanings`
+    ...(acts === undefined ? {} : { meanings: acts.meaningsOf(o.views) }),
     // and what all of it was true as of — never omitted, because narrowing is when it matters most
     basis: basisOf({ asOf: o.asOf, revision: session.revision, session: session.id, sources: o.sources }),
   };
@@ -208,11 +211,11 @@ type Served = Promise<Record<string, unknown>>;
  * when the sentence fits the budget (`./overviewBudget/refusal.ts`).
  */
 export function overviewReader(session: InteractionSession, allowActors: boolean,
-  current: (() => OverviewReadGrant | undefined) | undefined, maxBytes: number, origins?: boolean): (ask: OverviewAsk) => Served;
+  current: (() => OverviewReadGrant | undefined) | undefined, maxBytes: number, origins?: boolean, acts?: DeclaredActs): (ask: OverviewAsk) => Served;
 export function overviewReader(session: InteractionSession, allowActors: boolean,
-  current: (() => OverviewReadGrant | undefined) | undefined, maxBytes?: undefined, origins?: boolean): (asked: OverviewRequest) => Served;
+  current: (() => OverviewReadGrant | undefined) | undefined, maxBytes?: undefined, origins?: boolean, acts?: DeclaredActs): (asked: OverviewRequest) => Served;
 export function overviewReader(session: InteractionSession, allowActors: boolean,
-  current: (() => OverviewReadGrant | undefined) | undefined, maxBytes?: number, origins = false) {
+  current: (() => OverviewReadGrant | undefined) | undefined, maxBytes?: number, origins = false, acts?: DeclaredActs) {
   if (origins && !current) throw new Error('path origins require an exact-position reader');
   if (maxBytes !== undefined) {
     if (!current || !Number.isSafeInteger(maxBytes) || maxBytes < MIN_OVERVIEW_BYTES) {
@@ -228,7 +231,7 @@ export function overviewReader(session: InteractionSession, allowActors: boolean
       const asked = ask();
       if ('refused' in asked) return why(asked.refused);
       try {
-        const raw = await fullAnswer(session, initial.memo.selectionActors, asked.of);
+        const raw = await fullAnswer(session, initial.memo.selectionActors, asked.of, acts);
         if (!stillAuthorized()) return overviewRefusal();
         const full = origins ? withOrigins(raw, initial.origins) : raw;
         const pending = initial.memo.prepareBudgeted(full, asked, maxBytes);
@@ -243,7 +246,7 @@ export function overviewReader(session: InteractionSession, allowActors: boolean
   }
   if (!current) {
     const ordinary = new OverviewMemo(false, allowActors);
-    return async (asked: OverviewRequest) => ordinary.serve(asServed(await fullAnswer(session, allowActors, asked.of)), asked);
+    return async (asked: OverviewRequest) => ordinary.serve(asServed(await fullAnswer(session, allowActors, asked.of, acts)), asked);
   }
   const authorized = scopedMemo(session, current, allowActors, origins);
   return async (asked: OverviewRequest) => {
@@ -251,7 +254,7 @@ export function overviewReader(session: InteractionSession, allowActors: boolean
     if (!initial) return unavailable();
     if (origins) {
       if (!canReadOrigins(session, initial.origins)) return unavailable();
-      const full = await fullAnswer(session, initial.memo.selectionActors, asked.of);
+      const full = await fullAnswer(session, initial.memo.selectionActors, asked.of, acts);
       if (authorized() !== initial || !canReadOrigins(session, initial.origins)) return unavailable();
       const proposed = initial.memo.fork();
       const reply = proposed.serve(asServed(withOrigins(full, initial.origins)), asked);
@@ -260,11 +263,11 @@ export function overviewReader(session: InteractionSession, allowActors: boolean
       return reply;
     }
     // Each registration captures the reader ID by value, even when the host reuses a grant object.
-    let full = await fullAnswer(session, initial.memo.selectionActors, asked.of);
+    let full = await fullAnswer(session, initial.memo.selectionActors, asked.of, acts);
     const latest = authorized();
     if (!latest || latest.reader !== initial.reader) return unavailable();
     if (latest !== initial) {
-      full = await fullAnswer(session, latest.memo.selectionActors, asked.of);
+      full = await fullAnswer(session, latest.memo.selectionActors, asked.of, acts);
       if (authorized() !== latest) return unavailable();
     }
     return latest.memo.serve(asServed(full), asked);

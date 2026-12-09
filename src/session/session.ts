@@ -49,6 +49,7 @@ import { dispatchNativeUndo, takeNativeUndo, type UndoOperation } from './ordere
 import { rowIdOf } from './rowIdentity.js';
 import { readSavedRows, type SavedRowsPlace, type SavedRowsResult } from './savedRows.js';
 import { capturePathEventOverview, pathEventOverview, projectPaths, type OverviewProjection } from './pathEventOverview.js';
+import { viewActsNow, type ViewActsNow } from './viewActs.js';
 import { listSessionPaths, pathToRewind } from './pathQueries.js';
 import { recordById, replayInput } from '../log/log.js';
 import { NO_RELATED_ROWS, type AnalysisRunInput, type ColumnsOutput, type RelatedRows, type TableOutput } from '../analysis/index.js';
@@ -73,6 +74,7 @@ import { RowCounts, type RowCountReads } from './rowCount.js';
 import { keepsFragment, keepsOf, type KeepsPort } from './selectionKeeps.js';
 import { copyCellValues, copyRange, newRangeIssue, type EndNames } from '../data/rangeEnd.js';
 import { closestNames, withNearest } from './nearestNames.js';
+import { markQueryOf } from './markQuery.js';
 import { PositionJudgement } from './positionJudgement.js';
 import { travelFoldKey } from './travelFoldKey.js';
 import { extentsInForce, foldGrown, growStep, nearAt, type NearFold, type SelectionStep } from './nearFold.js';
@@ -120,6 +122,8 @@ import { computeEffectiveEncodings, fitsWithFollows, followSentence } from './ef
 import { isEarlierOfferStamp, offerStampOf, offersOf } from './offers.js';
 import { branchPathOf, commitsElsewhereThan, stepsSinceAncestor } from './branchPath.js';
 import { clauseOfLive, clearAction, copyClause, kindOfAct, probeClause, recordClause, selectionAction, selectionInfoOf, walkAsked } from './wire.js';
+import { WINDOW_FIELD, encodeWindow, mergeWindow, parseWindow, windowLayoutId, windowScope } from './viewWindow.js';
+import { askOfRecorded, judgeWindowAsk, windowOfView, type WindowContext } from './windowAsk.js';
 import { ANALYSIS_FIELD, ANNOTATION_FIELD, CHART_FIELD, DASHBOARD_ACTOR_META, LAYOUT_SOURCE_META, LAYOUT_VALUE_MAX, NOTE_ACTOR_META, RESERVED_PROBE_FIELDS, analysisActOf, chartViewId, encodingViewId, linkViewId, type AnalysisAct } from './namespaces.js';
 import { why } from '../why/index.js';
 import { bindPointAppend, registerPointSession } from './pointApproval/native.js';
@@ -163,6 +167,8 @@ import type {
   DispatchResult,
   FindQuery,
   FindInViewResult,
+  MarkQuery,
+  MarkCountResult,
   GapCode,
   GapOp,
   NearestView,
@@ -545,6 +551,15 @@ export interface InteractionSession {
    * walked over row by row here.
    */
   findInView(query: FindQuery): Promise<FindInViewResult>;
+
+  /**
+   * HOW MANY ROWS ONE MARK HOLDS — a pointer at a mark, counted: the rows of
+   * `value` on `field` under the clauses that reach the view, of the rows the
+   * view keeps under them. Two engine counts, read at the call, never kept.
+   * A read only: nothing lands, no gap is filed, and the answer is the same
+   * however often it is asked.
+   */
+  countMark(query: MarkQuery): Promise<MarkCountResult>;
 
   /**
    * Every table name readable AT THE CURSOR: the declared ones, then the
@@ -1475,8 +1490,19 @@ class InteractionSessionImpl implements InteractionSession {
     }
     if (!voiced) return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, `asOf ${asOf} names view "${viewId}" ${kind} — view "${viewId}" has no ${kind} voice`, viewId), actor);
     if (isEarlierOfferStamp(asOf)) return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, 'This offer uses the 3.x stamp. Read whats_here again and use its asOf for this position.', viewId), actor);
-    if (asOf !== current) return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, `asOf ${asOf} is stale — the position moved since whats_here answered; the current position is ${current}`, viewId), actor);
-    return null;
+    return this.positionGuard(verb, viewId, asOf, intent, actor);
+  }
+
+  /**
+   * The position half of the offer: an act that names `asOf` lands only where the session stands at that stamp.
+   * Judged at the door AND again just before the commit is written (the probe doors read the engine in between,
+   * so another act can commit meanwhile): nothing slips between the judgement and the commit. An act that names
+   * no `asOf` is not judged here.
+   */
+  private positionGuard(verb: DispatchVerb, viewId: string, asOf: string | undefined, intent: DispatchResult['intent'], actor?: Actor): DispatchResult | null {
+    const current = this.offerStamp();
+    if (asOf === undefined || asOf === current) return null;
+    return this.reject(verb, intent, this.gapLedger.file('stale-offer', verb, `asOf ${asOf} is stale — the position moved since whats_here answered; the current position is ${current}`, viewId), actor);
   }
 
   /** A clear remembers what it cleared (only a live clause can be cleared; clearing nothing notes nothing). */
@@ -1946,7 +1972,7 @@ class InteractionSessionImpl implements InteractionSession {
       ...bookmark,
       ...(plan.conflicts.length > 0 ? { conflicts: plan.conflicts } : {}),
     };
-    const action = this.#actionForRecipe(plan.recipe, cause, op);
+    const action = await this.#actionForRecipe(plan.recipe, cause, op);
     if ('gap' in action) return { ok: false, gap: action.gap };
     // a replay (undo, bring-over, adopt) answers the current offer for its node when the session requires one —
     // the person chose the step; the offer is the position's stamp, not a second choice. A step whose view has
@@ -1977,7 +2003,7 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /** Map a plan recipe onto the ordinary dispatch action that lands it. */
-  #actionForRecipe(recipe: PlanRecipe, cause: Cause, op: 'bringOver' | 'undo' | 'adoptPath'): DispatchAction | { gap: GapRow } {
+  async #actionForRecipe(recipe: PlanRecipe, cause: Cause, op: 'bringOver' | 'undo' | 'adoptPath'): Promise<DispatchAction | { gap: GapRow }> {
     switch (recipe.apply) {
       case 'selection':
       case 'clear-selection':
@@ -2031,9 +2057,20 @@ class InteractionSessionImpl implements InteractionSession {
         const link = recipe.link as LinkDecl;
         return { verb: 'link', source: link.source, kind: link.kind, target: link.target, response: null, cause };
       }
-      case 'layout':
+      case 'layout': {
         // LY-1: re-land the arrangement prop here through the navigate verb.
-        return { verb: 'navigate', viewId: `${LAYOUT_VIEW_PREFIX}${recipe.scope}`, field: recipe.prop, value: recipe.value, cause };
+        if (!recipe.scope.startsWith(windowScope(''))) {
+          return { verb: 'navigate', viewId: `${LAYOUT_VIEW_PREFIX}${recipe.scope}`, field: recipe.prop, value: recipe.value, cause };
+        }
+        // a window re-lands through its own door and judge (`./windowAsk.ts`), never the plain layout door, which refuses its scope
+        const viewId = recipe.scope.slice(windowScope('').length);
+        const cols = await this.effectiveColumnsOf(this.defaultTable);
+        if ('rejected' in cols) return { gap: this.gapLedger.file('needs-backend-data', op, cols.rejected, viewId) };
+        const bindings = this.windowBindings(viewId, this.runtime.encoding.facetsOf(this.defaultTable, cols));
+        const asked = askOfRecorded(recipe.value, this.activeLayouts.get(recipe.scope)?.[WINDOW_FIELD], bindings);
+        if ('refusal' in asked) return { gap: this.gapLedger.file('guard-failed', op, asked.refusal, asked.target) };
+        return asked.ask === undefined ? { verb: 'navigate', viewId, cause } : { verb: 'navigate', viewId, window: asked.ask, cause };
+      }
     }
   }
 
@@ -3224,6 +3261,43 @@ class InteractionSessionImpl implements InteractionSession {
     return { ok: true, columns, rows, rowIds, positional: key === undefined, ...(key !== undefined ? { key } : {}), count: res.count, start: res.start ?? 0, version, cursor, clauses, ...(unread.length > 0 ? { notJudged: unread } : {}) };
   }
 
+  async countMark(query: MarkQuery): Promise<MarkCountResult> {
+    // the caller's object is read as plain own data, each field once: a getter is not run, and a throw is a refusal
+    const asked = markQueryOf(query);
+    if ('rejected' in asked) return { ok: false, reason: asked.reason, rejected: asked.rejected };
+    const { viewId, field, value } = asked;
+    if (!this.holdsView(viewId)) {
+      const nearest = this.nearestViews(viewId);
+      return { ok: false, reason: 'unknown-view', rejected: `no declared view "${viewId}"`, ...(nearest.length > 0 ? { nearest } : {}) };
+    }
+    const reach = await this.viewClauses({ viewId });
+    if (!reach.ok) return { ok: false, reason: reach.reason, rejected: reach.rejected };
+    const { table, provider, version, clauses, filters, columns } = reach;
+    // a column the table does not have is said, with the closest ones — never counted as a clause nothing answers
+    const column = 'rejected' in columns ? undefined : columns.find((c) => c.name === field);
+    if (!('rejected' in columns) && column === undefined) {
+      const nearest = this.nearestColumns(field, table, columns);
+      return { ok: false, reason: 'unknown-field', rejected: `no column "${field}" in table "${table}"`, ...(nearest.length > 0 ? { nearest } : {}) };
+    }
+    // a value the column cannot hold is refused in the words a select of it is refused in (one owner, `../encoding/frame.ts`)
+    const scale = column === undefined ? undefined : frameScaleOf(column.type);
+    const unaddressable = unaddressableClause('point', value, scale);
+    if (unaddressable !== null) return { ok: false, reason: 'unaddressable-value', rejected: unaddressableValueRefusal(`view "${viewId}"`, field, 'point', scale!, unaddressable.delivered) };
+    const base = { ok: true as const, viewId, table };
+    // behind the head over replaced rows, a count would be today's rows under that position's clauses: said, never served
+    const unread = this.position.unreadBy(table, clauses);
+    if (unread.length > 0) return { ...base, notJudged: unread };
+    const mark: PredicateClause = { kind: 'match', field, values: [value] };
+    const [rows, of] = await Promise.all([
+      this.ask(table, provider, [...filters, mark], { mode: 'count' }),
+      this.ask(table, provider, filters, { mode: 'count' }),
+    ]);
+    // the version law of every window: a refresh while the counts were out makes them counts of rows that are gone
+    if (this.sourceVersion(table) !== version) return { ok: false, reason: 'version-moved', rejected: `table "${table}" was refreshed while the mark was counted — ask again` };
+    if (isRejection(rows) || isRejection(of)) return { ...base, notJudged: 'count-refused' };
+    return { ...base, rows: rows.count, of: of.count };
+  }
+
   async findInView(query: FindQuery): Promise<FindInViewResult> {
     const reach = await this.viewClauses(query);
     if (!reach.ok) return reach;
@@ -3890,10 +3964,10 @@ class InteractionSessionImpl implements InteractionSession {
           if (action.seed === undefined) {
             return this.reject('select', intent, this.gapLedger.file('guard-failed', 'select', 'select.seed is missing — a neighbourhood names the node it walks from, or `null` to clear it (the one spelling of cleared; `undefined` does not survive JSON)', action.field), as);
           }
-          return this.doNeighbourhoodProbe(action.viewId, action.field, action.seed, action.walk, action.cause, as, intent, action.correlationId, agentCall);
+          return this.doNeighbourhoodProbe(action.viewId, action.field, action.seed, action.walk, action.cause, as, intent, action.correlationId, agentCall, action.asOf);
         }
         if ('fields' in action) {
-          return this.doCellProbe(action.viewId, action.fields, action.values, action.cause, as, intent, action.correlationId, agentCall);
+          return this.doCellProbe(action.viewId, action.fields, action.values, action.cause, as, intent, action.correlationId, agentCall, action.asOf);
         }
         if ('values' in action) {
           // SET-1: the MATCH form — many values on one field, optional exclude; `values: null` clears.
@@ -3902,7 +3976,7 @@ class InteractionSessionImpl implements InteractionSession {
             return this.reject('select', intent, this.gapLedger.file('guard-failed', 'select', 'select.values must be an array of values, or null to clear the match', action.field), as);
           }
           const value: MatchValue = action.values === null ? null : { values: action.values, ...(action.exclude === true ? { exclude: true } : {}) };
-          return this.#doProbe(action.viewId, action.field, value, 'match', action.cause, as, intent, action.correlationId, agentCall);
+          return this.#doProbe(action.viewId, action.field, value, 'match', action.cause, as, intent, action.correlationId, agentCall, undefined, action.asOf);
         }
         // The POINT form. Cleared is `null` — the one spelling every kind uses,
         // because it is the only one that survives JSON (README, law 6). Every
@@ -3913,7 +3987,7 @@ class InteractionSessionImpl implements InteractionSession {
         if (action.value === undefined) {
           return this.reject('select', intent, this.gapLedger.file('guard-failed', 'select', 'select.value is missing — a point names the value it selects, or `null` to clear it (the one spelling of cleared; `undefined` does not survive JSON)', action.field), as);
         }
-        return this.#doProbe(action.viewId, action.field, action.value, 'point', action.cause, as, intent, action.correlationId, agentCall);
+        return this.#doProbe(action.viewId, action.field, action.value, 'point', action.cause, as, intent, action.correlationId, agentCall, undefined, action.asOf);
       }
       case 'filter': {
         const stale = this.offerGuard('filter', action.viewId, 'interval', action.asOf, intent, as);
@@ -3937,6 +4011,7 @@ class InteractionSessionImpl implements InteractionSession {
           action.correlationId,
           agentCall,
           takeNativeUndo(this, action),
+          action.asOf,
         );
       }
       case 'annotate':
@@ -3949,8 +4024,14 @@ class InteractionSessionImpl implements InteractionSession {
         if ('decline' in action) return this.doDecline(action.viewId, action.slot, action.decline, action.cause, as, intent, action.correlationId, agentCall);
         if (action.proposal === true) return this.doPropose(action.viewId, action.slot, action.record, action.cause, as, intent, action.correlationId, agentCall);
         return this.doDescribe(action.viewId, action.slot, action.record, action.cause, as, intent, action.correlationId, agentCall);
-      case 'navigate':
+      case 'navigate': {
+        // a navigate that names `asOf` lands only at that position. A layout note's door is synchronous (judged once
+        // is judged at the commit); a window's door reads the engine first, so it judges again before its commit
+        const moved = this.positionGuard('navigate', action.viewId, action.asOf, intent, as);
+        if (moved !== null) return moved;
+        if (action.window !== undefined) return this.doWindow(action.viewId, action.window, action.cause, as, intent, action.correlationId, agentCall, action.asOf);
         return this.doNavigate(action.viewId, action.field, action.value, action.cause, as, intent, action.correlationId, agentCall);
+      }
       case 'analyze':
         return this.doAnalyze(action, as, intent, agentCall);
       case 'fork':
@@ -3996,9 +4077,13 @@ class InteractionSessionImpl implements InteractionSession {
    * included) as data. `cols` is the branch-scoped reading the guard just judged against.
    */
   private missingColumn(op: GapOp, field: string, table: string, cols: readonly ResolvedColumn[]): RefusalGap {
+    return withNearest(this.gapLedger.file('needs-column', op, `no column "${field}" in table "${table}"`, field), this.nearestColumns(field, table, cols));
+  }
+
+  /** The columns `whats_here` lists for a table (`columns[table]`, labels included) closest to `asked`. */
+  private nearestColumns(asked: string, table: string, cols: readonly ResolvedColumn[]): NearestColumn[] {
     const known = this.runtime.encoding.facetsOf(table, cols).map((f) => ({ name: f.field, ...(f.label !== undefined ? { label: f.label } : {}) }));
-    const nearest: NearestColumn[] = closestNames(field, known).map(({ name, label }) => ({ field: name, ...(label !== undefined ? { label } : {}) }));
-    return withNearest(this.gapLedger.file('needs-column', op, `no column "${field}" in table "${table}"`, field), nearest);
+    return closestNames(asked, known).map(({ name, label }) => ({ field: name, ...(label !== undefined ? { label } : {}) }));
   }
 
   private reject(verb: DispatchVerb, intent: DispatchResult['intent'], gap: RefusalGap, actor: Actor | undefined): DispatchResult {
@@ -4017,6 +4102,7 @@ class InteractionSessionImpl implements InteractionSession {
     correlationId: string | undefined,
     agentCall?: AgentCallIdentity,
     undo?: UndoOperation,
+    asOf?: string,
   ): Promise<DispatchResult> {
     return this.withPublication(kind === 'interval' ? 'filter' : 'select', async (publication) => {
       const verb: DispatchVerb = kind === 'interval' ? 'filter' : 'select';
@@ -4089,7 +4175,10 @@ class InteractionSessionImpl implements InteractionSession {
       //     read, like step 3's, that cannot fail the act — a refusal is filed beside it. Nothing to travel for a clear.
       const landing = isClearedSelection({ kind, value }) ? null : await this.travelFor(viewId, probeClause(kind, field, value), verb);
       // 4. land the cause-tagged clause commit (commit-on-intent) + update the active filter set.
-      //    Parent is the CURSOR: a probe from a past cursor branches (R8 branch-on-act).
+      //    Parent is the CURSOR: a probe from a past cursor branches (R8 branch-on-act). A named position is
+      //    judged again here, with nothing awaited before the commit: the reads above may have let another act land.
+      const moved = this.positionGuard(verb, viewId, asOf, intent, as);
+      if (moved !== null) return moved;
       const stamped = stampCause(cause, verb, as);
       const { record, clause } = publication.commit(bindPointAppend(this, cause, {
         ...(agentCall !== undefined ? { agentCall } : {}),
@@ -4148,6 +4237,7 @@ class InteractionSessionImpl implements InteractionSession {
     intent: DispatchResult['intent'],
     correlationId: string | undefined,
     agentCall?: AgentCallIdentity,
+    asOf?: string,
   ): Promise<DispatchResult> {
     return this.withPublication('select', async (publication) => {
       const verb: DispatchVerb = 'select';
@@ -4201,7 +4291,10 @@ class InteractionSessionImpl implements InteractionSession {
       // 3b. the cell TRAVELS the relations its edges carry, before the commit — the point door's step, the same law
       const landing = values === null ? null : await this.travelFor(viewId, { kind: 'cell', fields: [fields[0], fields[1]], value: values } satisfies CellClause, verb);
       // 4. land ONE cause-tagged compound commit (commit-on-intent). Parent is
-      //    the CURSOR: a cell select from a past cursor branches (R8), like doProbe.
+      //    the CURSOR: a cell select from a past cursor branches (R8), like doProbe. A named position is judged
+      //    again here, as doProbe judges it.
+      const moved = this.positionGuard(verb, viewId, asOf, intent, as);
+      if (moved !== null) return moved;
       const stamped = stampCause(cause, verb, as);
       const { record, clause } = publication.commit({
         ...(agentCall !== undefined ? { agentCall } : {}),
@@ -4266,6 +4359,7 @@ class InteractionSessionImpl implements InteractionSession {
     intent: DispatchResult['intent'],
     correlationId: string | undefined,
     agentCall?: AgentCallIdentity,
+    asOf?: string,
   ): Promise<DispatchResult> {
     const result = await this.withPublication('select', async (publication): Promise<DispatchResult> => {
       const verb: DispatchVerb = 'select';
@@ -4353,7 +4447,10 @@ class InteractionSessionImpl implements InteractionSession {
       // 5b. the walk's clause TRAVELS the relations its edges carry, before the commit — the point door's step, the same law
       const landing = value === null ? null : await this.travelFor(viewId, probeClause('neighbourhood', neighbourhoodFieldLabel(fields), value, fields), verb);
       // 6. land ONE cause-tagged commit (commit-on-intent), parented at the CURSOR
-      //    (R8 branch-on-act) — the question and its answer in one value.
+      //    (R8 branch-on-act) — the question and its answer in one value. A named position is judged again
+      //    here, as doProbe judges it.
+      const moved = this.positionGuard(verb, viewId, asOf, intent, as);
+      if (moved !== null) return moved;
       const stamped = stampCause(cause, verb, as);
       const { record, clause } = publication.commit({
         ...(agentCall !== undefined ? { agentCall } : {}),
@@ -5059,6 +5156,66 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /**
+   * A view's WINDOW (`./viewWindow.ts`): judge the ask (`./windowAsk.ts`) against
+   * what the view shows now, lay it over the stored window, and land the result
+   * as the view's layout note through {@link landLayoutNote} — the layout's own
+   * landing, so the record, the fold and the branch rule are the layout's. It
+   * filters nothing (the layout key is inert in the fold).
+   */
+  private async doWindow(
+    viewId: string,
+    ask: unknown,
+    cause: Cause,
+    as: Actor | undefined,
+    intent: DispatchResult['intent'],
+    correlationId: string | undefined,
+    agentCall?: AgentCallIdentity,
+    asOf?: string,
+  ): Promise<DispatchResult> {
+    const refuse = (detail: string, target: string): DispatchResult => this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', detail, target), as);
+    if (viewId.startsWith(LAYOUT_VIEW_PREFIX)) return refuse(`a window belongs to a declared view; "${viewId}" is a layout scope`, viewId);
+    if (!this.holdsView(viewId)) return this.reject('navigate', intent, this.missingView('navigate', viewId), as);
+    if (this.runtime.views.get(viewId) === undefined) return refuse(`a window belongs to a view, not to the layer "${viewId}"`, viewId);
+    const cols = await this.effectiveColumnsOf(this.defaultTable);
+    if ('rejected' in cols) return this.reject('navigate', intent, this.gapLedger.file('needs-backend-data', 'navigate', cols.rejected, viewId), as);
+    const judged = judgeWindowAsk(ask, this.windowContextOf(viewId, this.runtime.encoding.facetsOf(this.defaultTable, cols)));
+    if ('refusal' in judged) return refuse(judged.refusal, judged.target);
+    // a named position is judged again here, with nothing awaited before the commit, as doProbe judges it
+    const moved = this.positionGuard('navigate', viewId, asOf, intent, as);
+    if (moved !== null) return moved;
+    // read the stored window only now, after the last await, so the merge is over the fold the commit lands on
+    const stored = this.activeLayouts.get(windowScope(viewId))?.[WINDOW_FIELD];
+    const before = encodeWindow((stored === undefined ? undefined : parseWindow(stored)) ?? {});
+    const encoded = encodeWindow(mergeWindow((stored === undefined ? undefined : parseWindow(stored)) ?? {}, judged.set));
+    // a reset of channels that hold no window changes nothing, so it lands nothing — the answer of a navigate without a window
+    if (encoded === before && Object.values(judged.set).every((entry) => entry === null)) {
+      this._currentView = viewId;
+      return { ok: true, verb: 'navigate', intent, navigatedTo: viewId };
+    }
+    if (encoded.length > LAYOUT_VALUE_MAX) return refuse(`this window is too long to record (more than ${LAYOUT_VALUE_MAX} characters with its column names)`, viewId);
+    const landed = this.withPublication('navigate', (publication) => this.landLayoutNote(publication, windowLayoutId(viewId), windowScope(viewId), WINDOW_FIELD, encoded, cause, as, intent, correlationId, agentCall));
+    this._currentView = viewId;
+    return { ...landed, navigatedTo: viewId };
+  }
+
+  /** What the window judge is told about a view (`./windowAsk.ts`): its kind, whether it is layered, what it shows, and its columns' types. */
+  private windowContextOf(viewId: string, facets: readonly ColumnFacet[]): WindowContext {
+    const view = this.runtime.views.get(viewId);
+    return {
+      viewId,
+      ...(view?.encoding !== undefined ? { chartKind: view.encoding.chartKind } : {}),
+      ...(view?.layers !== undefined ? { layered: true } : {}),
+      bindings: this.windowBindings(viewId, facets),
+      typeOf: (field) => facets.find((f) => f.field === field)?.type,
+    };
+  }
+
+  /** What a view shows on each channel now — the bindings a window is judged and served against. */
+  private windowBindings(viewId: string, facets: readonly ColumnFacet[]): Readonly<Record<string, string>> {
+    return this.runtime.views.get(viewId)?.encoding !== undefined ? this.effectiveEncodings(facets).get(viewId)!.bindings : this.viewEncodings(viewId);
+  }
+
+  /**
    * LY-1 — land ONE cause-tagged layout commit under `layout:${scope}`.
    * `field` = the arrangement prop (`preset`/`order`/`focus`), `value` = its
    * plain-string value; both are INERT display state (R12 — recorded, folded,
@@ -5083,6 +5240,11 @@ class InteractionSessionImpl implements InteractionSession {
       if (scope.length === 0) {
         return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', 'a layout navigate needs a scope — use "layout:dashboard", not bare "layout:"', viewId), as);
       }
+      // the window scope is reserved: a window has ONE door and ONE judge (`doWindow`, `./windowAsk.ts`)
+      if (scope.startsWith(windowScope(''))) {
+        const named = scope.slice(windowScope('').length);
+        return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `the "${windowScope('')}" layout scope is reserved for a view's window: set it with navigate on the view ("${named}") with window: { x?, y? }`, viewId), as);
+      }
       if (typeof field !== 'string' || field.trim().length === 0) {
         return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `a layout navigate on "${viewId}" needs a field naming the arrangement prop (e.g. preset / order / focus)`, viewId), as);
       }
@@ -5092,26 +5254,42 @@ class InteractionSessionImpl implements InteractionSession {
       if (value.length > LAYOUT_VALUE_MAX) {
         return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `layout value too long (max ${LAYOUT_VALUE_MAX} chars)`, field), as);
       }
-      const stamped = stampCause(cause, 'navigate', as);
-      const { record } = publication.commit({
-        ...(agentCall !== undefined ? { agentCall } : {}),
-        id: this.nextId(),
-        parent: this._cursor, // R8 branch-on-act: a layout set from a past cursor branches too
-        ...(correlationId !== undefined ? { correlationId } : {}),
-        viewId,
-        actorMeta: LAYOUT_SOURCE_META, // constant per source — WHO acted lives in the cause
-        kind: 'point',
-        field,
-        value,
-        cause: stamped,
-      });
-      this.landed(record);
-      const current = this.activeLayouts.get(scope) ?? {};
-      this.activeLayouts.set(scope, Object.freeze({ ...current, [field]: value }));
-      this.noteFoldCommits(this.activeLayoutCommits, scope, [field], record.id); // R4
-
-      return { ok: true, verb: 'navigate', intent, navigatedTo: viewId, commit: record };
+      return this.landLayoutNote(publication, viewId, scope, field, value, cause, as, intent, correlationId, agentCall);
     });
+  }
+
+  /** Land one judged layout note and fold it live — the half of {@link doLayoutNote} after its guards, shared with {@link doWindow}. */
+  private landLayoutNote(
+    publication: PublicationScope,
+    viewId: string,
+    scope: string,
+    field: string,
+    value: string,
+    cause: Cause,
+    as: Actor | undefined,
+    intent: DispatchResult['intent'],
+    correlationId: string | undefined,
+    agentCall?: AgentCallIdentity,
+  ): Extract<DispatchResult, { ok: true }> {
+    const stamped = stampCause(cause, 'navigate', as);
+    const { record } = publication.commit({
+      ...(agentCall !== undefined ? { agentCall } : {}),
+      id: this.nextId(),
+      parent: this._cursor, // R8 branch-on-act: a layout set from a past cursor branches too
+      ...(correlationId !== undefined ? { correlationId } : {}),
+      viewId,
+      actorMeta: LAYOUT_SOURCE_META, // constant per source — WHO acted lives in the cause
+      kind: 'point',
+      field,
+      value,
+      cause: stamped,
+    });
+    this.landed(record);
+    const current = this.activeLayouts.get(scope) ?? {};
+    this.activeLayouts.set(scope, Object.freeze({ ...current, [field]: value }));
+    this.noteFoldCommits(this.activeLayoutCommits, scope, [field], record.id); // R4
+
+    return { ok: true, verb: 'navigate', intent, navigatedTo: viewId, commit: record };
   }
 
   private async doAnalyze(
@@ -6715,6 +6893,22 @@ class InteractionSessionImpl implements InteractionSession {
       readPaths => this.buildOverview({ selectionActors: actors, rowCounts: true, selectionCounts: true }, readPaths), includePaths, authorized, () => !pathMoveInProgress(this));
   }
 
+  [viewActsNow](): readonly ViewActsNow[] {
+    return [...this.runtime.views.values()].map((view) => {
+      const frame = this.frameOf(view.viewId); // where its gestures land, the act door's own answer
+      return { viewId: view.viewId, ...this.voiceFacts(this.probeCapability(view.viewId), view.picture !== undefined), ...(frame === undefined ? {} : { frame }) };
+    });
+  }
+
+  /** What a view offers to be acted on, the one answer `overview().views` and `viewActsNow` give. */
+  private voiceFacts(cap: ReturnType<InteractionSessionImpl['probeCapability']>, picture: boolean): { selectionKinds: EmissionKind[]; canProbe: boolean } {
+    return {
+      // the same voice the act door and the offers use — never a second answer to "what can this view emit"
+      selectionKinds: voiceOf(cap, { picture }).filter((k): k is EmissionKind => k !== ENCODING_KIND),
+      canProbe: !picture && (cap?.canProbe ?? true),
+    };
+  }
+
   private buildOverview(options?: OverviewOptions): Promise<Overview>;
   private buildOverview(options: OverviewOptions, readPaths: () => PathsState | undefined): Promise<OverviewProjection>;
   private async buildOverview(options?: OverviewOptions, readPaths?: () => PathsState | undefined): Promise<OverviewProjection> {
@@ -6767,9 +6961,7 @@ class InteractionSessionImpl implements InteractionSession {
         ...(view.meta.does !== undefined ? { does: view.meta.does } : {}),
         // the kind the definition declares, verbatim; absent with no encoding — never guessed from the channels
         ...(view.encoding !== undefined ? { chartKind: view.encoding.chartKind } : {}),
-        // the same voice the act door and the offers use — never a second answer to "what can this view emit"
-        selectionKinds: voiceOf(cap, { picture }).filter((k): k is EmissionKind => k !== ENCODING_KIND),
-        canProbe: !picture && (cap?.canProbe ?? true),
+        ...this.voiceFacts(cap, picture),
         // OMIT-NEVER-DENY: the library knows a view is outside the grammar, so it SAYS so
         ...(silent !== undefined ? { silent } : {}),
         mounted: this.adapters.has(view.viewId),
@@ -6802,6 +6994,8 @@ class InteractionSessionImpl implements InteractionSession {
         // the NOTES, projected verbatim off the view's encoding, the way the frame is: the host hands them to
         // the renderer on `RenderState.notes`, so a def's notes reach every host with no hand wiring (src/def/notes.ts)
         ...(view.encoding?.notes !== undefined ? { notes: view.encoding.notes } : {}),
+        // the WINDOW: the one layout fold, projected against the columns the view holds now (`./viewWindow.ts`); absent when none is set
+        ...windowOfView(this.activeLayouts.get(windowScope(view.viewId))?.[WINDOW_FIELD], this.windowContextOf(view.viewId, defaultFacets)),
       };
     });
     // ONE ENTRY PER ADDRESS, in map order (`./layers.ts` · `addressesOf`): each
@@ -6974,7 +7168,8 @@ class InteractionSessionImpl implements InteractionSession {
       effectiveEncodings,
       // LY-1: the layout fold (scope → prop → value), branch-scoped at the
       // cursor like `encodings` — cloned so a caller can never mutate the fold.
-      layouts: Object.fromEntries([...this.activeLayouts.entries()].map(([scope, props]) => [scope, { ...props }])),
+      // a view's window is served typed, on the view (`views[].window`), never also as its raw layout string
+      layouts: Object.fromEntries([...this.activeLayouts.entries()].filter(([scope]) => !scope.startsWith(windowScope(''))).map(([scope, props]) => [scope, { ...props }])),
       gaps: this.gapLedger.size,
       currentView: this._currentView,
       engines: this.runtime.engines,

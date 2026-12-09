@@ -23,6 +23,7 @@ import type { CellClause, ColumnFacet, ColumnType, Engine, IntervalClause, Match
 import type { EncodingProblem, Fit, RuleLine, RuleScope } from '../encoding/index.js';
 import type { ProseRecord, ProseSlot, ProseStatus, ProposalStatus } from '../prose/index.js';
 import type { DataReason } from './positionRows.js';
+import type { ViewWindow, WindowAsk } from './viewWindow.js';
 import type { ChannelResolution, DispatchVerb, IntentClass, SeriesGrain, SavedClause, SavedSelection, Bookmark, RelationEdge } from '../def/types.js';
 import type { RefreshRecord } from '../def/buildDashboard.js';
 import type { NoteDecl } from '../def/notes.js';
@@ -375,8 +376,15 @@ export type DispatchAction =
    *     `order` / `focus`), `value` its plain-string value, and ONE
    *     cause-tagged commit LANDS so the session fold carries the arrangement
    *     through seek / switchPath / fork (time-travel restores the layout).
+   *   • a declared view WITH `window` (what range of x / y it is asked to show;
+   *     `null` on a channel asks for its whole range again): ONE commit lands as the view's
+   *     layout note (`./viewWindow.ts`), filters nothing, and is served back
+   *     on `ViewInfo.window`; a reset of channels that hold no window lands
+   *     nothing. Without `window` the act is the first shape. The plain
+   *     layout door refuses the `window:` scope: a window has one door.
    */
-  | { readonly verb: 'navigate'; readonly viewId: string; readonly field?: string; readonly value?: string; readonly cause: Cause; readonly correlationId?: string }
+  /** `asOf`, when named, is judged as a select's is: the navigate lands only at that position (never required). */
+  | { readonly verb: 'navigate'; readonly viewId: string; readonly field?: string; readonly value?: string; readonly window?: WindowAsk; readonly cause: Cause; readonly correlationId?: string; readonly asOf?: string }
   | {
       readonly verb: 'analyze';
       readonly analysisId: string;
@@ -1101,6 +1109,20 @@ export interface ViewInfo {
    * its layers. Absent on a view that declares none.
    */
   readonly notes?: readonly NoteDecl[];
+  /**
+   * THE WINDOW: the range of x and / or y the view was ASKED to show, set by a
+   * `navigate` with `window` and folded at the cursor like a layout (seek and
+   * a branch each restore their own). It filters nothing: every count is the
+   * whole one. Absent when the view shows its whole range on both channels.
+   * A channel's window is served only while the channel shows the column it
+   * was set on and the window's rules accept it (`./windowAsk.ts` ·
+   * `windowOfView`). The session does not know which channels the chart on
+   * screen can draw (that is the renderer's `canPanZoom`): a chart that cannot
+   * draw a window says so on screen.
+   */
+  readonly window?: ViewWindow;
+  /** Why a recorded window is not applied: it cannot be read, its channel shows another column now, or the window's rules refuse it. Absent otherwise. */
+  readonly windowNote?: string;
 }
 
 /** One layer of a view as the overview projects it: its address parts, its table, its encoding surface and the plane's verdicts for it. */
@@ -1634,6 +1656,39 @@ export type ViewQueryResult =
       readonly notJudged?: readonly NotJudged[];
     }
   | { readonly ok: false; readonly reason: ViewQueryRefusal; readonly engineReason?: string; readonly rejected: string };
+
+/**
+ * ONE MARK OF ONE VIEW, COUNTED — what a pointer at a mark (a hover) reads:
+ * the rows whose `field` holds `value`, under the clauses that reach the view
+ * (the window's "whose eyes", its own clause excluded), of the rows the view
+ * keeps under those clauses. A read: nothing lands, and no gap is filed.
+ */
+export interface MarkQuery {
+  /** The view (or `viewId~layerId` layer address) the mark is on. */
+  readonly viewId: string;
+  readonly field: string;
+  /** The mark's value: a text, a finite number or a boolean, compared as a match of this one value. */
+  readonly value: string | number | boolean;
+}
+
+/**
+ * Why a mark was not counted — the window door's codes, and four of its own: `bad-query` (not a plain object of
+ * plain data), `not-a-value` (a value that is not a text, a finite number or a boolean), `unknown-field` (no such
+ * column, with `nearest`) and `unaddressable-value` (a value of a kind the column cannot hold, in the words a select
+ * of it is refused in). `unknown-view` carries `nearest` too.
+ */
+export type MarkCountRefusal = ViewQueryRefusal | 'bad-query' | 'not-a-value' | 'unknown-field' | 'unaddressable-value';
+
+/**
+ * The count of one mark, or why there is none: `notJudged` behind the head over
+ * rows that are not the rows the position saw (as a window says it), or
+ * `count-refused` when the engine could not count. A refusal is a value, never
+ * a throw, and files nothing.
+ */
+export type MarkCountResult =
+  | { readonly ok: true; readonly viewId: string; readonly table: string; readonly rows: number; readonly of: number }
+  | { readonly ok: true; readonly viewId: string; readonly table: string; readonly notJudged: readonly NotJudged[] | 'count-refused' }
+  | { readonly ok: false; readonly reason: MarkCountRefusal; readonly rejected: string; readonly nearest?: readonly NearestView[] | readonly NearestColumn[] };
 
 // ── The find port: where the next match is, in the order this view is in. ──
 

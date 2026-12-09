@@ -161,6 +161,7 @@ import { axisTitleOf } from './axisTitle.js';
 import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { BrushBand } from '../primitives/brushAxis.js';
+import { WindowClip, WindowNote, windowShownWords, windowSpan, type ChartWindow, type WindowShown } from './window/index.js';
 import { inForceOn, finiteBound, positionTest, type InForce } from '../primitives/rangeInForce.js';
 import { valueOnScale, type BrushKeyOptions } from '../primitives/brushKeys.js';
 import { matchEmission, clickEmission } from '../primitives/pointSelect.js';
@@ -383,6 +384,18 @@ export interface VizLineProps extends LineDotOptions {
    * picture: a new one is a new picture, drawn again from its first slice.
    */
   readonly draw?: MarkDrawOptions;
+  /**
+   * THE WINDOW: the range of x to show on a run of numbers or dates (`ViewInfo.window`, `./window`). The
+   * lines and dots outside it are clipped at the plot's edge, never dropped, and the value axis keeps its
+   * span (a window on y is said as not drawn). While one is drawn the chart says what it shows (and when
+   * no point falls inside), with a reset control when `onWindow` is given. A band has no window. Absent =
+   * the whole range, byte-identical. (`xDomain` above is older: it DROPS the points outside it.)
+   */
+  readonly window?: ChartWindow;
+  /** Why a recorded window is not applied (`ViewInfo.windowNote`): said on screen beside the window's words. */
+  readonly windowNote?: string;
+  /** Record a window: the whole window the chart should show next (`{}` = the whole range). The host lands it (`navigate`). */
+  readonly onWindow?: (window: ChartWindow) => void;
 }
 
 /** The slices a chart is drawn in when it is told nothing else. */
@@ -745,7 +758,9 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const { margin, legend, dateLayout, pad, top, padB } = layoutAt(width, height, noteRoom(groups), slot);
   // the frame's domain when a frame gave one, this chart's own extent otherwise (../primitives/scales.ts)
   const ownX = useMemo(() => extentFor(positions, (d) => d.at, 0, xKind), [positions, xKind]);
-  const [elo, ehi] = domainOr(props.domain?.x, ownX, xKind);
+  // THE WINDOW, when one is given and this run can draw it (`./window`): it replaces the span x is drawn on
+  const windowX = band === undefined ? windowSpan(props.window?.x, kind === 'numbers' ? 'numbers' : 'dates', xKind) : undefined;
+  const [elo, ehi] = windowX ?? domainOr(props.domain?.x, ownX, xKind);
   // a run of numbers is placed on the curve the frame declared (`scaleFor`, the one owner of the
   // logarithmic clamp); dates and an undeclared x are linear, as they always were
   const x = scaleFor(xKind)(elo, ehi, pad.l, width - pad.r);
@@ -937,18 +952,20 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // viewBox units, which a number's own text never exceeds, so the fit test is conservative for it.
   const TICK_LABEL_W = 62;
   const tickSpecs: { key: string; at: number; anchor: 'start' | 'middle' | 'end' }[] = [];
-  if (band === undefined && positions.length > 0) {
-    const first = positions[0]!;
-    const last = positions[positions.length - 1]!;
-    tickSpecs.push({ ...first, anchor: positions.length === 1 ? 'middle' : 'start' });
-    if (positions.length > 2) {
-      const mid = positions[Math.round((positions.length - 1) / 2)]!;
+  // a window ticks the positions it shows (the marks outside it are clipped, so a tick there would stand off the plot)
+  const tickPositions = windowX === undefined ? positions : positions.filter((p) => p.at >= windowX[0] && p.at <= windowX[1]);
+  if (band === undefined && tickPositions.length > 0) {
+    const first = tickPositions[0]!;
+    const last = tickPositions[tickPositions.length - 1]!;
+    tickSpecs.push({ ...first, anchor: tickPositions.length === 1 ? 'middle' : 'start' });
+    if (tickPositions.length > 2) {
+      const mid = tickPositions[Math.round((tickPositions.length - 1) / 2)]!;
       const fits =
         x(mid.at) - TICK_LABEL_W / 2 > x(first.at) + TICK_LABEL_W + 8 &&
         x(mid.at) + TICK_LABEL_W / 2 < x(last.at) - TICK_LABEL_W - 8;
       if (fits) tickSpecs.push({ ...mid, anchor: 'middle' });
     }
-    if (positions.length > 1) tickSpecs.push({ ...last, anchor: 'end' });
+    if (tickPositions.length > 1) tickSpecs.push({ ...last, anchor: 'end' });
   }
   /**
    * What a point is called in its tick and its tooltip: its day on a run of dates, and its own literal
@@ -1207,6 +1224,17 @@ export function VizLine(props: VizLineProps): JSX.Element {
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   const target = drawYTarget(props.domain?.yTarget, y.domain, y, pad.l, width - pad.r, 4, yKind, frameFormat);
+  // WHAT A CHART WITH A WINDOW SAYS (`./window`, the core's words): the window drawn as it was given (a date as
+  // written, time and all), or that it could not be drawn — a line draws no y window (its value axis keeps its
+  // span), so one recorded on y is said, never hidden — whether any point falls inside, and the view's note
+  const windowAt: WindowShown = {
+    shown: windowX === undefined || props.window?.x === undefined ? [] : [{ channel: 'x', lo: props.window.x[0], hi: props.window.x[1] }],
+    undrawn: (['x', 'y'] as const).filter((c) => props.window?.[c] !== undefined && (c === 'y' || windowX === undefined)),
+    empty: windowX !== undefined && tickPositions.length === 0,
+    ...(props.windowNote === undefined ? {} : { note: props.windowNote }),
+  };
+  const windowWords = windowShownWords(windowAt);
+  const onWindow = props.onWindow;
 
   return (
     <>
@@ -1217,7 +1245,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         // a root that holds controls (the series buttons, the brush's keys) is a group: an image's children are presentational
         role={brushEdges !== null || (seriesField !== undefined && onEmit) ? 'group' : 'img'}
-        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words}
+        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...handlers}
       >
@@ -1240,6 +1268,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         {zeroY !== undefined && 'at' in zeroY && <line className="vzf-zero" x1={pad.l} y1={zeroY.at} x2={width - pad.r} y2={zeroY.at} />}
         {/* each series, as far as the draw has come: its paths under its dots, the view's own outline and
             the hover laid on them (`./markLayers`) */}
+        <WindowClip on={windowAt.shown.length > 0} left={pad.l} top={top} right={width - pad.r} bottom={bottom}>
         {seriesRuns.map((s, run) => {
           // the series' rows as it draws them, under the host's hover (`./hover`, the one rule)
           const line = lines[run]!;
@@ -1251,6 +1280,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
             </g>
           );
         })}
+        </WindowClip>
         {labels && <LineEndLabels labels={labels} plot={labelPlot} />}
         {showLegend && <LegendBand className="vzf-line-legend" label="Series" layout={legend.items} left={pad.l} top={pad.t}
           items={names.map((name) => ({ key: name ?? '__single__', text: name ?? 'all', ink: seriesColor(name), ...(name === undefined ? {} : { action: inlineActions?.get(name) }) }))} />}
@@ -1272,6 +1302,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         {/* how far the draw has come, for as long as it draws: on the notes' first line, at the plot's other edge */}
         <DrawingNote draw={draw} x={width - sided.r} y={sided.t - 6} />
         {target.mark}
+        <WindowNote {...windowAt} right={width - pad.r} top={top} {...(onWindow === undefined ? {} : { onReset: () => onWindow({}) })} />
         {report}
       </svg>
       <EncodingPicker
