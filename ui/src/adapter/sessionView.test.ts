@@ -607,7 +607,7 @@ describe('createSessionView — paths actions over a POLL source (the BR-3 endpo
     expect(calls.find((c) => c.url === '/api/compare')?.body).toEqual({ a: 'main', b: 'premium' });
     expect(diff.ok).toBe(true);
     if (diff.ok) {
-      expect(diff.onlyB[0]).toEqual({ key: 'selection|scatter', kind: 'selection', label: 'scatter', detail: 'price between 120 and 220' });
+      expect(diff.onlyB[0]).toEqual({ key: 'selection|scatter', kind: 'selection', label: 'scatter', detail: 'price 120 – 220' });
     }
     view.dispose();
   });

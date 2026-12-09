@@ -6,14 +6,16 @@
  * per-side row counts. Components never read FoldEntry — this module turns
  * each entry into words a non-developer can read:
  *
- *   selection  → "price between 30 and 210" / "category is Formal"
- *              → "price at least 150" / "date up to 2026-05-31" (FILTER-1:
- *                a half-open interval bound)
+ *   selection  → "price 30 – 210" / "category is Formal"
+ *              → "price at least 150" / "date up to 2026-05-31" /
+ *                "price at least 20, less than 30" (a range is said by the
+ *                library's one owner of range words, `rangeWords`)
  *   encoding   → "x axis shows price"
  *   analysis   → "test ran (p = 0.004)" / "ran"
  */
 
-import { formatPValue } from 'vizfootprint/session';
+import { readEnd } from 'vizfootprint/data';
+import { formatPValue, rangeWords } from 'vizfootprint/session';
 import type { CompareChangeView, CompareEntryView, CompareView } from './types.js';
 
 /** The `src/branches` FoldEntry wire shape (duck-typed — this also arrives as poll JSON). */
@@ -67,16 +69,18 @@ export function entryLabel(e: RawFoldEntry): string {
   return e.viewId ?? 'view';
 }
 
-/** One cell side in plain words ("price between 100 and 150" / "category is Formal") — D30. */
+/**
+ * A range in plain words, by the library's one owner (`rangeWords`): "30 – 210", "at least 150",
+ * "at least 20, less than 30". An end it cannot say (no number or text, or no end at all) is said end by
+ * end in this module's safe words, never dumped.
+ */
+function rangeText(range: readonly unknown[]): string {
+  return rangeWords(range, String) ?? `${word(readEnd(range[0])?.value)} – ${word(readEnd(range[1])?.value)}`;
+}
+
+/** One cell side in plain words ("price 100 – 150" / "category is Formal") — D30. */
 function cellSideWords(field: string, side: unknown): string {
-  if (Array.isArray(side)) {
-    const lo: unknown = side[0];
-    const hi: unknown = side[1];
-    if (lo === null || lo === undefined) return `${field} up to ${word(hi)}`;
-    if (hi === null || hi === undefined) return `${field} at least ${word(lo)}`;
-    return `${field} between ${word(lo)} and ${word(hi)}`;
-  }
-  return `${field} is ${word(side)}`;
+  return Array.isArray(side) ? `${field} ${rangeText(side)}` : `${field} is ${word(side)}`;
 }
 
 /** The entry's value in plain words. */
@@ -99,16 +103,7 @@ export function entryDetail(e: RawFoldEntry): string {
       return `${c.field} ${v.exclude === true ? 'not in' : 'in'} {${(v.values ?? []).map(word).join(', ')}}`;
     }
     if (c.value === null) return `${c.field} filter cleared`;
-    const range = c.value as readonly [unknown, unknown];
-    const [lo, hi] = range;
-    // FILTER-1: a half-open bound (lo or hi absent) reads as "at least"/"up
-    // to", never the generic "between — and X" — both wire-absence spellings
-    // (a real bound is `null`; `undefined` guards a stray poll shape).
-    const loOpen = lo === null || lo === undefined;
-    const hiOpen = hi === null || hi === undefined;
-    if (loOpen && !hiOpen) return `${c.field} up to ${word(hi)}`;
-    if (hiOpen && !loOpen) return `${c.field} at least ${word(lo)}`;
-    return `${c.field} between ${word(lo)} and ${word(hi)}`;
+    return `${c.field} ${rangeText(c.value as readonly unknown[])}`;
   }
   if (e.kind === 'encoding') return `${e.channel ?? '?'} axis shows ${word(e.value)}`;
   if (e.kind === 'prose') {
