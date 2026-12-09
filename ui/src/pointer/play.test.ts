@@ -6,18 +6,20 @@
  * |----------------------------------------|--------------------------------------------------------------------|------------|-------|
  * | a press                                | ask, glide to the spot, rest, ask again, press, land at the press  | `pressed`  | yes   |
  * | a drag                                 | ask, glide to its start, drag (the band grows), ask again, press   | `pressed`  | yes   |
- * | a point (no gesture)                   | ask, glide, rest, ask again, highlight; no press                   | `pressed`  | yes   |
+ * | a point (no gesture)                   | ask, glide, rest, ask again, highlight; no press                   | `shown`    | yes   |
  * | no place                               | ask; the sentence alone                                            | `no-place` | yes   |
  * | a place not seen                       | ask; the sentence alone                                            | `not-seen` | yes   |
  * | moved, gone or covered at the press    | … ask again; nothing pressed; the sentence alone                   | `moved`    | yes   |
- * | stopped before it began, or mid-glide  | nothing more is drawn                                              | `stopped`  | never |
- * | taken over by a clear or another act   | nothing more is drawn                                              | `stopped`  | never |
- * | reduced motion, `instant`, no frames   | ask; a short highlight on the place                                | `pressed`  | yes   |
+ * | stopped (signal, clear) at any moment  | nothing more is asked or drawn                                     | `stopped`  | never |
+ * | another act begins                     | nothing more is asked or drawn                                     | `overtaken`| never |
+ * | reduced motion, `instant`, no frames   | ask; a short highlight on the place                                | `shown`    | yes   |
  * | `landOn` leaves an end out             | as above                                                           | that end   | no    |
+ * | disposed, during a play or before one  | nothing more is asked or drawn                                     | `stopped`  | never |
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { ScreenBox, ScreenPoint } from '../contract/locate.js';
-import { flush, handFrames, recordingStage, runFrames, scriptedWhere } from './fakes.coverage.helpers.js';
+import { countingSignal, flush, handFrames, recordingStage, runFrames, scriptedWhere } from './fakes.coverage.helpers.js';
+import { said, withArticle } from './words.js';
 import { createPointer, LANDS_ON, SAME_PLACE, SPEEDS, TIMES, type Placement, type Shown, type Speed, type Spot } from './index.js';
 
 const BOX: ScreenBox = { left: 30, top: 30, width: 20, height: 20 };
@@ -26,7 +28,8 @@ const RANGE: ScreenBox = { left: 10, top: 0, width: 80, height: 100 };
 const PRESS: Spot = { found: true, box: BOX, from: AT, to: AT };
 const DRAG: Spot = { found: true, box: RANGE, from: { x: 10, y: 50 }, to: { x: 90, y: 50 } };
 const placement = (gesture: Placement['gesture'] = 'press', words?: string): Placement => ({ target: { on: 'element', selector: '#here' }, gesture, ...(words === undefined ? {} : { words }) });
-const SAID = 'the control "#here" was shown at its place on screen.';
+const SAID = 'The arrow performed the act on the control "#here" at its place on screen.';
+const SHOWN = 'the control "#here" was highlighted at its place on screen, with no gesture.';
 
 interface Rig {
   readonly log: string[];
@@ -118,8 +121,8 @@ describe('the order of play', () => {
     const r = rig(PRESS);
     const playing = r.pointer.play(placement('point', 'see'), r.land);
     await runFrames(r.frames);
-    expect(await playing).toMatchObject({ status: 'pressed', landed: true });
-    expect(r.log.slice(-3)).toEqual(['where again', 'highlight 30,30,20,20: see', `land pressed @${TIMES.normal.glide + TIMES.normal.hold}`]);
+    expect(await playing).toEqual({ status: 'shown', says: SHOWN, landed: true });
+    expect(r.log.slice(-3)).toEqual(['where again', 'highlight 30,30,20,20: see', `land shown @${TIMES.normal.glide + TIMES.normal.hold}`]);
     expect(r.log.some((line) => line.startsWith('press'))).toBe(false);
   });
 
@@ -171,7 +174,7 @@ describe('each end of a play', () => {
     const r = rig(NO_PLACE);
     expect(await r.pointer.play(placement(), r.land, { landOn: ['pressed'] })).toEqual({ status: 'no-place', says: NO_PLACE.says, landed: false });
     expect(r.log.some((line) => line.startsWith('land'))).toBe(false);
-    expect(LANDS_ON).toEqual(['pressed', 'no-place', 'not-seen', 'moved']);
+    expect(LANDS_ON).toEqual(['pressed', 'shown', 'no-place', 'not-seen', 'moved']);
   });
 
   it('land is awaited: the play answers once the host has landed the act', async () => {
@@ -187,8 +190,8 @@ describe('each end of a play', () => {
 });
 
 describe('a stop is a stop', () => {
-  const STOPPED = 'Stopped before the press: the control "#here" was not pressed, and nothing landed.';
-  const OVERTAKEN = 'Another act took the pointer over before the press: the control "#here" was not pressed, and nothing landed.';
+  const STOPPED = 'Stopped before the act on the control "#here" landed: nothing landed.';
+  const OVERTAKEN = 'Another act took the pointer over before the act on the control "#here" landed: nothing landed.';
 
   it('a signal stopped before the play: nothing is asked, drawn or landed', async () => {
     const r = rig(PRESS);
@@ -227,14 +230,14 @@ describe('a stop is a stop', () => {
     expect(await playing).toMatchObject({ status: 'pressed', landed: true });
   });
 
-  it('a clear takes the pointer over: the play ends stopped, nothing more is drawn, land is never called', async () => {
+  it('a clear stops the play: it ends stopped, nothing more is drawn, land is never called', async () => {
     const r = rig(PRESS);
     const playing = r.pointer.play(placement(), r.land);
     r.frames.advance(50);
     r.frames.runSlice();
     r.pointer.clear();
     expect(r.stage.empty()).toBe(true);
-    expect(await playing).toEqual({ status: 'stopped', says: OVERTAKEN, landed: false });
+    expect(await playing).toEqual({ status: 'stopped', says: STOPPED, landed: false });
     await runFrames(r.frames);
     expect(r.stage.empty()).toBe(true);
     expect(r.log.some((line) => line.startsWith('land'))).toBe(false);
@@ -247,7 +250,7 @@ describe('a stop is a stop', () => {
     r.frames.advance(50);
     r.frames.runSlice();
     const newer = r.pointer.play(placement(), r.land);
-    expect(await older).toMatchObject({ status: 'stopped', says: OVERTAKEN });
+    expect(await older).toEqual({ status: 'overtaken', says: OVERTAKEN, landed: false });
     r.frames.advance(50);
     r.frames.runSlice();
     stop.abort();
@@ -263,10 +266,10 @@ describe('no glide', () => {
     ['reduced motion', { reducedMotion: true }],
     ['the instant speed', { speed: 'instant' }],
     ['no frame source', { frames: null }],
-  ] as const)('%s: a short highlight on the place with the words, and the act lands; no frame is asked for', async (_, options) => {
+  ] as const)('%s: a short highlight on the place with the words, and the act lands as shown; no frame is asked for', async (_, options) => {
     const r = rig(PRESS, PRESS, options);
-    expect(await r.pointer.play(placement('press', 'here'), r.land)).toEqual({ status: 'pressed', says: SAID, landed: true });
-    expect(r.log).toEqual(['clear', 'where first', 'highlight 30,30,20,20: here', 'land pressed @0']);
+    expect(await r.pointer.play(placement('press', 'here'), r.land)).toEqual({ status: 'shown', says: SHOWN, landed: true });
+    expect(r.log).toEqual(['clear', 'where first', 'highlight 30,30,20,20: here', 'land shown @0']);
     expect(r.frames.armed()).toBe(0);
     expect(r.told).toEqual(['here']);
   });
@@ -274,7 +277,7 @@ describe('no glide', () => {
   it('with no words of its own, the highlight says what was shown', async () => {
     const r = rig(PRESS, PRESS, { speed: 'instant' });
     await r.pointer.play(placement(), r.land);
-    expect(r.log[2]).toBe(`highlight 30,30,20,20: ${SAID}`);
+    expect(r.log[2]).toBe(`highlight 30,30,20,20: ${SHOWN}`);
   });
 
   it('the speed is asked once, at the start of each act', async () => {
@@ -296,15 +299,26 @@ describe('a waiting act', () => {
     expect(r.told).toEqual(['waiting for you']);
   });
 
-  it('overtaken on the way, it draws nothing when it arrives', async () => {
+  it('stopped by a clear on the way, it draws nothing more', async () => {
     const r = rig(PRESS);
     const waiting = r.pointer.wait(placement(), 'late');
     r.frames.advance(50);
     r.frames.runSlice();
     r.pointer.clear();
-    expect(await waiting).toEqual({ status: 'overtaken', says: 'Another act took the pointer over on the way to the control "#here": nothing was drawn.' });
+    expect(await waiting).toEqual({ status: 'stopped', says: 'Stopped on the way to the control "#here": nothing more was drawn.' });
     await runFrames(r.frames);
     expect(r.stage.empty()).toBe(true);
+    expect(r.log).not.toContain('label late');
+  });
+
+  it('overtaken by another act on the way, it draws nothing more', async () => {
+    const r = rig(PRESS);
+    const waiting = r.pointer.wait(placement(), 'late');
+    r.frames.advance(50);
+    r.frames.runSlice();
+    r.pointer.point(placement(), 'look');
+    expect(await waiting).toEqual({ status: 'overtaken', says: 'Another act took the pointer over on the way to the control "#here": nothing more was drawn.' });
+    await runFrames(r.frames);
     expect(r.log).not.toContain('label late');
   });
 
@@ -351,7 +365,7 @@ describe('point, for a person', () => {
     r.frames.advance(50);
     r.frames.runSlice();
     r.pointer.point(placement(), 'look');
-    expect(await playing).toMatchObject({ status: 'stopped', landed: false });
+    expect(await playing).toMatchObject({ status: 'overtaken', landed: false });
     expect(r.frames.armed()).toBe(0);
   });
 });
@@ -390,5 +404,166 @@ describe('the frame scheduler\'s own frames fit the port as they are', () => {
       await flush();
     }
     expect(await playing).toMatchObject({ status: 'pressed' });
+  });
+});
+
+describe('every result, its one sentence', () => {
+  const target = { on: 'element', selector: '#here' } as const;
+  it.each([
+    ['pressed', said.pressed(target), 'The arrow performed the act on the control "#here" at its place on screen.'],
+    ['shown', said.shownInPlay(target), 'the control "#here" was highlighted at its place on screen, with no gesture.'],
+    ['no-place, no element', said.noElement(target), 'the control "#here" has no place on screen: no element matches it.'],
+    ['no-place, no room', said.noRoom(target), 'the control "#here" has no place on screen: its element takes no room on the page.'],
+    ['no-place, no page', said.noPage(target), 'the control "#here" has no place on screen: there is no page to show it on.'],
+    ['not-seen', said.unseen(target, 'covered'), 'the control "#here" cannot be seen on screen, even brought into view: another element covers it.'],
+    ['moved', said.moved(target), 'the control "#here" moved, went or was covered before the press, so nothing was pressed.'],
+    ['stopped', said.stopped(target), 'Stopped before the act on the control "#here" landed: nothing landed.'],
+    ['overtaken', said.overtaken(target), 'Another act took the pointer over before the act on the control "#here" landed: nothing landed.'],
+    ['stopped, disposed', said.disposed(target), 'The pointer is disposed: nothing was shown for the control "#here", and nothing landed.'],
+  ] as const)('%s', (_, sentence, expected) => {
+    expect(sentence).toBe(expected);
+  });
+
+  it('the article goes by the written rule', () => {
+    expect(['annotate', 'link', 'Edit', 'undo', 'zoom'].map(withArticle)).toEqual(['an annotate', 'a link', 'an Edit', 'an undo', 'a zoom']);
+  });
+});
+
+describe('stopped and overtaken never land, whatever landOn says', () => {
+  const anything = ['pressed', 'stopped', 'overtaken'] as never;
+
+  it('a stop mid-glide does not land, though landOn names it', async () => {
+    const r = rig(PRESS);
+    const stop = new AbortController();
+    const playing = r.pointer.play(placement(), r.land, { signal: stop.signal, landOn: anything });
+    r.frames.advance(50);
+    r.frames.runSlice();
+    stop.abort();
+    expect(await playing).toMatchObject({ status: 'stopped', landed: false });
+  });
+
+  it('an overtaken play does not land, though landOn names it', async () => {
+    const r = rig(PRESS);
+    const older = r.pointer.play(placement(), r.land, { landOn: anything });
+    r.pointer.point(placement(), 'look');
+    expect(await older).toMatchObject({ status: 'overtaken', landed: false });
+    expect(r.log.some((line) => line.startsWith('land'))).toBe(false);
+  });
+});
+
+describe('no listener is left on a signal', () => {
+  const ends: readonly (readonly [string, Spot, Spot, (r: Rig, stop: ReturnType<typeof countingSignal>) => void | Promise<void>])[] = [
+    ['pressed', PRESS, PRESS, () => undefined],
+    ['no place', { found: false, status: 'no-place', says: 'none' }, PRESS, () => undefined],
+    ['moved', PRESS, { found: false, status: 'no-place', says: 'gone' }, () => undefined],
+    ['stopped mid-glide', PRESS, PRESS, (_r, stop) => stop.abort()],
+    ['overtaken mid-glide', PRESS, PRESS, (r) => void r.pointer.point(placement(), 'look')],
+    ['cleared mid-glide', PRESS, PRESS, (r) => r.pointer.clear()],
+    ['disposed mid-glide', PRESS, PRESS, (r) => r.pointer.dispose()],
+  ];
+  it.each(ends)('%s: one added, none left, and none while it lands', async (_, first, again, during) => {
+    const r = rig(first, again);
+    const stop = countingSignal();
+    let listeningAtLand: number | undefined;
+    const playing = r.pointer.play(placement(), () => void (listeningAtLand = stop.listening()), { signal: stop.signal });
+    r.frames.advance(50);
+    r.frames.runSlice();
+    await during(r, stop);
+    await runFrames(r.frames);
+    const result = await playing;
+    expect(stop.added()).toBe(1);
+    expect(stop.listening()).toBe(0);
+    if (result.landed) expect(listeningAtLand).toBe(0);
+  });
+
+  it('an end landOn leaves out, a signal stopped before the play, and a land that throws leave none either', async () => {
+    const left = countingSignal();
+    expect(await rig({ found: false, status: 'no-place', says: 'none' }).pointer.play(placement(), () => undefined, { signal: left.signal, landOn: ['pressed'] })).toMatchObject({ landed: false });
+    expect(left.listening()).toBe(0);
+
+    const early = countingSignal();
+    early.abort();
+    expect(await rig(PRESS).pointer.play(placement(), () => undefined, { signal: early.signal })).toMatchObject({ status: 'stopped' });
+    expect(early.listening()).toBe(0);
+
+    const throws = countingSignal();
+    await expect(rig({ found: false, status: 'no-place', says: 'none' }).pointer.play(placement(), () => {
+      throw new Error('the host could not land it');
+    }, { signal: throws.signal })).rejects.toThrow('the host could not land it');
+    expect(throws.listening()).toBe(0);
+  });
+});
+
+describe('dispose', () => {
+  it('ends the play under way as stopped and clears the host\'s stage, which it leaves to the host', async () => {
+    const r = rig(PRESS);
+    const playing = r.pointer.play(placement('press', 'here'), r.land);
+    r.frames.advance(50);
+    r.frames.runSlice();
+    r.pointer.dispose();
+    expect(r.stage.empty()).toBe(true);
+    expect(await playing).toEqual({ status: 'stopped', says: 'Stopped before the act on the control "#here" landed: nothing landed.', landed: false });
+    await runFrames(r.frames);
+    expect(r.stage.empty()).toBe(true);
+    expect(r.log.some((line) => line.startsWith('land'))).toBe(false);
+  });
+
+  it('afterwards every call answers stopped and nothing is asked or drawn', async () => {
+    const r = rig(PRESS);
+    r.pointer.dispose();
+    r.log.length = 0;
+    const DISPOSED = 'The pointer is disposed: nothing was shown for the control "#here", and nothing landed.';
+    expect(await r.pointer.play(placement(), r.land)).toEqual({ status: 'stopped', says: DISPOSED, landed: false });
+    expect(await r.pointer.wait(placement(), 'w')).toEqual({ status: 'stopped', says: DISPOSED });
+    expect(r.pointer.point(placement(), 'w')).toEqual({ status: 'stopped', says: DISPOSED });
+    r.pointer.clear();
+    r.pointer.dispose();
+    expect(r.log).toEqual([]);
+  });
+});
+
+describe('a stop raised by the host inside its own port', () => {
+  it('a stage whose press stops the play: nothing lands', async () => {
+    const r = rig(PRESS);
+    const stop = new AbortController();
+    const press = r.stage.press.bind(r.stage);
+    r.stage.press = (at) => {
+      press(at);
+      stop.abort();
+    };
+    const playing = r.pointer.play(placement(), r.land, { signal: stop.signal });
+    await runFrames(r.frames);
+    expect(await playing).toMatchObject({ status: 'stopped', landed: false });
+    expect(r.stage.empty()).toBe(true);
+  });
+
+  it('a point whose Where clears the pointer draws nothing', () => {
+    const stage = recordingStage();
+    const pointer = createPointer({
+      stage,
+      where: () => {
+        pointer.clear();
+        return PRESS;
+      },
+    });
+    expect(pointer.point(placement(), 'look')).toEqual({ status: 'stopped', says: 'Stopped before the control "#here" was highlighted: nothing more was drawn.' });
+    expect(stage.empty()).toBe(true);
+  });
+
+  it('a point whose Where begins another act is overtaken', () => {
+    const stage = recordingStage();
+    let inner = true;
+    const pointer = createPointer({
+      stage,
+      where: () => {
+        if (inner) {
+          inner = false;
+          pointer.point(placement(), 'other');
+        }
+        return PRESS;
+      },
+    });
+    expect(pointer.point(placement(), 'look')).toEqual({ status: 'overtaken', says: 'Another act took the pointer over before the control "#here" was highlighted: nothing more was drawn.' });
+    expect(stage.drawn.highlight?.text).toBe('other');
   });
 });

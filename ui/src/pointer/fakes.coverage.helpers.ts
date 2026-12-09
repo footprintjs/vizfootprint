@@ -1,7 +1,8 @@
 /**
  * Test fakes for the pointer's ports: a stage that records what it is told
- * (and what is on it now), a `Where` that answers from a script, and frames
- * turned by hand until nothing moves.
+ * (and what is on it now), a `Where` that answers from a script, frames
+ * turned by hand until nothing moves (or a source that ignores a cancel), and
+ * a signal that counts who listens to it.
  */
 import type { ScreenBox, ScreenPoint } from '../contract/locate.js';
 import type { FrameSource, Placement, PointerStage, Spot, Where } from './types.js';
@@ -95,7 +96,8 @@ export interface HandFrames extends FrameSource {
   armed(): number;
 }
 
-export function handFrames(): HandFrames {
+/** Hand frames; `deaf` ones ignore a cancel and run the frame anyway, as a careless frame source would. */
+export function handFrames(deaf = false): HandFrames {
   let clock = 0;
   const queue: { readonly run: (deadline: number) => void }[] = [];
   return {
@@ -105,7 +107,7 @@ export function handFrames(): HandFrames {
       queue.push(entry);
       return () => {
         const at = queue.indexOf(entry);
-        if (at >= 0) queue.splice(at, 1);
+        if (at >= 0 && !deaf) queue.splice(at, 1);
       };
     },
     advance: (ms) => void (clock += ms),
@@ -130,4 +132,45 @@ export async function runFrames(source: HandFrames, step = 50, limit = 10_000): 
     source.runSlice();
   }
   throw new Error('frames never stopped');
+}
+
+/** A signal that counts its listeners: `abort()` calls each once (as `{ once: true }` asks) and drops it. */
+export interface CountingSignal {
+  readonly signal: AbortSignal;
+  abort(): void;
+  /** How many listeners are on it now. */
+  listening(): number;
+  /** How many were ever added. */
+  added(): number;
+}
+
+export function countingSignal(): CountingSignal {
+  const listeners = new Set<() => void>();
+  let aborted = false;
+  let added = 0;
+  const signal = {
+    get aborted() {
+      return aborted;
+    },
+    addEventListener(_type: string, listener: () => void) {
+      added += 1;
+      listeners.add(listener);
+    },
+    removeEventListener(_type: string, listener: () => void) {
+      listeners.delete(listener);
+    },
+  } as unknown as AbortSignal;
+  return {
+    signal,
+    abort() {
+      if (aborted) return;
+      aborted = true;
+      for (const listener of [...listeners]) {
+        listeners.delete(listener);
+        listener();
+      }
+    },
+    listening: () => listeners.size,
+    added: () => added,
+  };
 }

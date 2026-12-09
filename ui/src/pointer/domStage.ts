@@ -173,3 +173,13 @@ export function domStage(options: DomStageOptions = {}): DomStage {
     },
   };
 }
+
+const nothing = (): void => undefined;
+
+/** The stage of a pointer with no page to draw on: it draws nothing. */
+const NO_PAGE: DomStage = { arrow: nothing, label: nothing, band: nothing, press: nothing, highlight: nothing, clear: nothing, remove: nothing };
+
+/** The stage a pointer makes for itself, at first use: a `domStage()` on the global document, or, where there is none, one that draws nothing. */
+export function ownStage(): DomStage {
+  return typeof document === 'undefined' ? NO_PAGE : domStage();
+}

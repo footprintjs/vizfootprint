@@ -9,12 +9,14 @@
  * | a slow frame                          | skips ahead by the clock: a 300 ms gap ends a 200 ms move   |
  * | a move of 0 ms                        | one frame at share 1                                       |
  * | a cancel                              | no frame asked for draws; `done` is false; twice is once     |
+ * | a frame source that ignores a cancel  | the frame it runs anyway draws nothing                      |
+ * | a step that cancels its own move      | no next frame is asked for                                 |
  * | the host's frames                     | `requestAnimationFrame` on `performance.now`, else `Date.now`; none = `null` |
  * | reduced motion                        | the media query's answer; false with no `matchMedia`        |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { handFrames } from './fakes.coverage.helpers.js';
-import { animate, easeCubicInOut, hostFrames, hostReducedMotion } from './motion.js';
+import { animate, easeCubicInOut, hostFrames, hostReducedMotion, type Motion } from './motion.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -74,6 +76,33 @@ describe('animate', () => {
     frames.runSlice();
     ended.cancel();
     expect(await ended.done).toBe(true);
+  });
+
+  it('a frame source that ignores the cancel runs the frame anyway: it draws nothing and asks for none', async () => {
+    const deaf = handFrames(true);
+    const shares: number[] = [];
+    const motion = animate(deaf, 200, (share) => shares.push(share));
+    motion.cancel();
+    expect(deaf.armed()).toBe(1);
+    deaf.advance(50);
+    deaf.runSlice();
+    expect(shares).toEqual([]);
+    expect(deaf.armed()).toBe(0);
+    expect(await motion.done).toBe(false);
+  });
+
+  it('a step that cancels its own move asks for no next frame', async () => {
+    const frames = handFrames();
+    const shares: number[] = [];
+    const motion: Motion = animate(frames, 200, (share) => {
+      shares.push(share);
+      motion.cancel();
+    });
+    frames.advance(50);
+    frames.runSlice();
+    expect(shares).toEqual([0.0625]);
+    expect(frames.armed()).toBe(0);
+    expect(await motion.done).toBe(false);
   });
 });
 

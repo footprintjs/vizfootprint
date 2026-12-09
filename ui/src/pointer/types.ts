@@ -58,18 +58,23 @@ export type Where = (placement: Placement, ask: 'first' | 'again') => Spot;
 export type Speed = 'slow' | 'normal' | 'fast' | 'instant';
 
 /**
- * How a play ended:
- * - `pressed` — the place was found, seen, and unmoved at the press (or, with no glide, highlighted); the act lands there.
- * - `no-place` — the target has no place on screen (the port's own reason, or no element matches the hook).
+ * How a play ended. Each has one sentence (`says`), pinned in `words.ts`:
+ * - `pressed` — the arrow performed the press or the drag at the place, found, seen and unmoved; `land` was called at that moment.
+ * - `shown` — the place was highlighted with no gesture: nothing glides (reduced motion, `instant`, no frame source) or the gesture is `point`; `land` was called at the highlight.
+ * - `no-place` — the target has no place on screen (the port's own reason, no element matches the hook, or there is no page).
  * - `not-seen` — it has a place, but after it was brought into view a press there would not reach it (outside the window, or covered).
  * - `moved` — it was there when the arrow set off and is not at the press (moved, gone, or covered); nothing is pressed.
- * - `stopped` — the host's signal stopped it, or another play, wait, point or clear took the pointer over; it never lands.
+ * - `stopped` — the host's signal, `clear()` or `dispose()` ended it; it never lands.
+ * - `overtaken` — another play, wait or point began on the same pointer; it never lands.
  */
-export type PlayStatus = 'pressed' | 'no-place' | 'not-seen' | 'moved' | 'stopped';
+export type PlayStatus = 'pressed' | 'shown' | 'no-place' | 'not-seen' | 'moved' | 'stopped' | 'overtaken';
+
+/** The ends after which an act may land: every end but `stopped` and `overtaken`, which never land. */
+export type LandingStatus = Exclude<PlayStatus, 'stopped' | 'overtaken'>;
 
 /** What `land` is told: how the play went, in a plain sentence. */
 export interface Shown {
-  readonly status: Exclude<PlayStatus, 'stopped'>;
+  readonly status: LandingStatus;
   readonly says: string;
 }
 
@@ -80,23 +85,23 @@ export interface PlayResult {
   readonly landed: boolean;
 }
 
-/** How a waiting act ended: at its place, with no place, not seen there, or overtaken on the way (it drew nothing). */
+/** How a waiting act ended: at its place, with no place, not seen there, stopped (`clear()`, `dispose()`) or overtaken by another act on the way (either way it drew nothing more). */
 export interface WaitResult {
-  readonly status: 'waiting' | 'no-place' | 'not-seen' | 'overtaken';
+  readonly status: 'waiting' | 'no-place' | 'not-seen' | 'stopped' | 'overtaken';
   readonly says: string;
 }
 
-/** Whether a pointed place was shown. */
+/** Whether a pointed place was shown; `stopped` once the pointer is disposed (or when the host's `Where` stopped it while it was asked), `overtaken` when another act began while it was asked. */
 export interface PointResult {
-  readonly status: 'shown' | 'no-place' | 'not-seen';
+  readonly status: 'shown' | 'no-place' | 'not-seen' | 'stopped' | 'overtaken';
   readonly says: string;
 }
 
 export interface PlayOptions {
   /** A stop at any moment ends the play; a stopped play never lands. */
   readonly signal?: AbortSignal;
-  /** The ends after which the act still lands. Default: every end but `stopped`, which never lands. */
-  readonly landOn?: readonly Exclude<PlayStatus, 'stopped'>[];
+  /** The ends after which the act still lands. Default: all of them (`LANDS_ON`). `stopped` and `overtaken` never land, whatever this says. A host whose act cannot be undone passes `['pressed']`. */
+  readonly landOn?: readonly LandingStatus[];
 }
 
 /**
@@ -132,7 +137,7 @@ export interface FrameSource {
 }
 
 export interface PointerOptions {
-  /** What draws. Default: `domStage()`. */
+  /** What draws. Default: a `domStage()` the pointer makes at first use and removes on `dispose()` (where there is no document, one that draws nothing). A stage handed in is the host's: `dispose()` clears it and leaves it be. */
   readonly stage?: PointerStage;
   /** Where a placement is. Default: `whereOnPage()`, over the document. */
   readonly where?: Where;
@@ -155,6 +160,8 @@ export interface Pointer {
   wait(placement: Placement, words: string): Promise<WaitResult>;
   /** Highlight the place with the words: no glide, no press, nothing lands. */
   point(placement: Placement, words: string): PointResult;
-  /** Take everything away; a play still running ends `stopped`. */
+  /** Take everything away; a play or wait still running ends `stopped`. */
   clear(): void;
+  /** End what is playing (`stopped`) and remove the stage the pointer made itself. Afterwards every call answers `stopped` and draws nothing. */
+  dispose(): void;
 }

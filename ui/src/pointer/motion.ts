@@ -32,7 +32,8 @@ export interface Motion {
 /**
  * Run `step` on every frame for `ms` milliseconds by the frame source's clock,
  * with the eased share of the move done (0 to 1). The last frame is always
- * `step(1)`. A cancel stops it at once: no frame asked for before it draws.
+ * `step(1)`. A cancel stops it at once: no frame asked for before it draws,
+ * even from a frame source that runs a frame whose request was cancelled.
  */
 export function animate(frames: FrameSource, ms: number, step: (share: number) => void): Motion {
   const start = frames.now();
@@ -41,9 +42,13 @@ export function animate(frames: FrameSource, ms: number, step: (share: number) =
   const done = new Promise<boolean>((resolve) => (settle = resolve));
   let live = true;
   const frame = (): void => {
+    // a cancelled move draws nothing, whatever the frame source does with the cancel
+    if (!live) return;
     cancelFrame = undefined;
     const t = ms > 0 ? Math.min(1, (frames.now() - start) / ms) : 1;
     step(easeCubicInOut(t));
+    // the step itself may have cancelled the move: then no next frame is asked for
+    if (!live) return;
     if (t < 1) cancelFrame = frames.request(frame);
     else {
       live = false;

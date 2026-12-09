@@ -153,10 +153,41 @@ describe('a pointer with every default', () => {
     document.body.append(button);
     document.elementFromPoint = () => button;
     const landed: string[] = [];
-    const result = await createPointer().play({ target: { on: 'element', selector: '[data-step="back"]' }, gesture: 'press', words: 'step back' }, (shown) => void landed.push(shown.status));
-    expect(result.status).toBe('pressed');
-    expect(landed).toEqual(['pressed']);
+    const pointer = createPointer();
+    // nothing is put on the page until the pointer first draws
+    expect(layerOf()).toBeNull();
+    const result = await pointer.play({ target: { on: 'element', selector: '[data-step="back"]' }, gesture: 'press', words: 'step back' }, (shown) => void landed.push(shown.status));
+    expect(result.status).toBe('shown');
+    expect(landed).toEqual(['shown']);
     expect(part('note').textContent).toBe('step back');
+    // dispose takes the layer it made off the page; afterwards every call answers stopped and draws nothing
+    pointer.dispose();
+    expect(layerOf()).toBeNull();
+    expect(await pointer.play({ target: { on: 'element', selector: '[data-step="back"]' }, gesture: 'press' }, () => void landed.push('late'))).toEqual({ status: 'stopped', says: 'The pointer is disposed: nothing was shown for the control "[data-step=\\"back\\"]", and nothing landed.', landed: false });
+    expect(pointer.point({ target: { on: 'element', selector: '[data-step="back"]' }, gesture: 'press' }, 'look').status).toBe('stopped');
+    expect((await pointer.wait({ target: { on: 'element', selector: '[data-step="back"]' }, gesture: 'press' }, 'wait')).status).toBe('stopped');
+    pointer.clear();
+    pointer.dispose();
+    expect(layerOf()).toBeNull();
+    expect(landed).toEqual(['shown']);
     delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+    vi.unstubAllGlobals();
+  });
+
+  it('a stage the host hands in is the host\'s: dispose clears it and leaves it on the page', () => {
+    const stage = domStage();
+    const pointer = createPointer({ stage, where: () => ({ found: true, box: { left: 1, top: 1, width: 4, height: 4 }, from: { x: 3, y: 3 }, to: { x: 3, y: 3 } }) });
+    pointer.point({ target: { on: 'element', selector: '#x' }, gesture: 'press' }, 'look');
+    expect(layerOf()?.dataset['pointer']).toBe('highlighted');
+    pointer.dispose();
+    expect(layerOf()?.dataset['pointer']).toBe('idle');
+    stage.remove();
+  });
+
+  it('a pointer whose stage was never made makes none to clear or dispose', () => {
+    const pointer = createPointer({ where: () => ({ found: false, status: 'no-place', says: 'none' }) });
+    pointer.clear();
+    pointer.dispose();
+    expect(layerOf()).toBeNull();
   });
 });

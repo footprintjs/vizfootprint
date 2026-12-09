@@ -49,12 +49,13 @@ describe('a control, by its hook', () => {
     expect(whereOnPage()(control('#b'), 'first')).toMatchObject({ status: 'no-place', says: 'the control "#b" has no place on screen: its element takes no room on the page.' });
   });
 
-  it('seen at its middle: its box, pressed there; brought into view on the first ask only', () => {
+  it('seen at its middle: its box, pressed there; brought into view at once, on the first ask only', () => {
     const b = element('<button id="b"></button>');
     hit(() => b);
     const where = whereOnPage(document);
     expect(where(control('#b'), 'first')).toEqual({ found: true, box: { left: 100, top: 100, width: 40, height: 20 }, from: { x: 120, y: 110 }, to: { x: 120, y: 110 } });
-    expect(b.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+    // at once, never smoothly: a page with `scroll-behavior: smooth` would be measured before its scroll ends
+    expect(b.scrollIntoView).toHaveBeenCalledWith({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
     where(control('#b'), 'again');
     expect(b.scrollIntoView).toHaveBeenCalledTimes(1);
   });
