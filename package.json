@@ -52,6 +52,10 @@
       "types": "./dist/cause/index.d.ts",
       "default": "./dist/cause/index.js"
     },
+    "./meaning": {
+      "types": "./dist/meaning/index.d.ts",
+      "default": "./dist/meaning/index.js"
+    },
     "./selection": {
       "types": "./dist/selection/index.d.ts",
       "default": "./dist/selection/index.js"
