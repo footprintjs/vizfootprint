@@ -14,7 +14,7 @@
  * names quoted, everything else escaped and cut.
  */
 import { quoted, unquoted } from '../../../prose/quoted.js';
-import { commitWords, analysisLaneWords, type CommitWordsInput, type Text } from './commitWords.js';
+import { commitWords, analysisLaneWords, clearsOneColumn, type CommitWordsInput, type Text } from './commitWords.js';
 import { COMMIT_VERBS } from '../../../branches/features.js';
 import type { SIDE_ACT_KINDS } from '../types.js';
 
@@ -58,8 +58,10 @@ const step = (value: unknown): string => (typeof value === 'string' ? unquoted(v
 /** Who did it, as recorded: `user`, `agent`, `system`, or `an unknown actor`; and who computed it when that differs. */
 export function whoWords(act: Pick<ActToSay, 'by' | 'computedBy'>): string {
   const name = (by: unknown): string => (by === 'user' || by === 'agent' || by === 'system' ? by : 'an unknown actor');
-  const by = name(act.by);
-  return act.computedBy === undefined || act.computedBy === act.by ? by : `${by} (computed by ${name(act.computedBy)})`;
+  // a value that is not an object records no actor
+  const { by: recorded, computedBy } = act !== null && typeof act === 'object' ? act : {} as Pick<ActToSay, 'by' | 'computedBy'>;
+  const by = name(recorded);
+  return computedBy === undefined || computedBy === recorded ? by : `${by} (computed by ${name(computedBy)})`;
 }
 
 const REASON_WORDS: Readonly<Record<OmissionReason, string>> = {
@@ -97,10 +99,12 @@ const SIDE_WORDS: Readonly<Record<SideKind, (act: ActToSay) => string>> = {
       default: return `changed bookmark ${quoted(act.name)}`;
     }
   },
-  refused: (act) => `was refused: ${text(String(act.op))} (${text(String(act.code))})${act.target === undefined ? '' : ` on ${step(act.target)}`}`,
+  refused: (act) => `was refused: ${step(act.op)} (${step(act.code)})${act.target === undefined ? '' : ` on ${step(act.target)}`}`,
 };
 
 const COMMIT_KINDS: ReadonlySet<string> = new Set<string>([...COMMIT_VERBS, 'clear', 'commit']);
+/** The act kinds a `null` value can clear: the two selection verbs, and `clear`, which the ordered history projects them as. */
+const SELECTION_ACTS: ReadonlySet<string> = new Set<string>(['select', 'filter', 'clear']);
 
 /** A plain object that may hold a match body (`{ values: [...] }`). */
 const isMatchBody = (value: unknown): boolean =>
@@ -124,7 +128,11 @@ function commitActWords(act: ActToSay, left: ReadonlySet<string>): string {
   const viewId = str(act.viewId) ?? '';
   if (field === undefined) return `a ${text(act.kind)} act`;
   if (left.has('value')) return analysisLaneWords(field, viewId, text) ?? text(field);
-  if (act.fields === undefined) return commitWords({ viewId, kind: clauseKindOf(act), field, value: act.value }, text);
+  if (act.fields === undefined) {
+    const commit: CommitWordsInput = { viewId, kind: clauseKindOf(act), field, value: act.value };
+    // only a selection act clears: a null value on any other act (its view id gone) is the blank value, as the record says it
+    return !SELECTION_ACTS.has(act.kind) && clearsOneColumn(commit) ? `${text(field)} = ∅` : commitWords(commit, text);
+  }
   // a pair that is not two column names is not a cell to read: said in general words, never as "(cleared)"
   if (!Array.isArray(act.fields) || act.fields.length !== 2 || !act.fields.every((f) => typeof f === 'string')) return `a ${text(act.kind)} act`;
   return commitWords({ viewId, kind: clauseKindOf(act), field, value: act.value, fields: act.fields as [string, string] }, text);
@@ -171,8 +179,10 @@ const labelOf = (act: ActToSay): string | undefined => (unsayable(act) === undef
  * "clear all", a host's batch, or every call of one agent turn. Grouping is by
  * position only — steps another act came between are said apart — so a caller
  * handing acts page by page keeps them together by handing the pages together.
+ * A value that is not a list is said as acts that cannot be said.
  */
 export function groupedSentences(acts: readonly ActToSay[]): string[] {
+  if (!Array.isArray(acts)) return ['acts that cannot be said: they are not a list'];
   const said: string[] = [];
   for (let i = 0; i < acts.length; ) {
     const first = acts[i]!;
@@ -188,7 +198,10 @@ export function groupedSentences(acts: readonly ActToSay[]): string[] {
   return said;
 }
 
+/** The record's clear, as the ordered history projects it: an act of kind `clear` whose value is `null`, nothing left out. */
+const isClear = (act: ActToSay): boolean => act.kind === 'clear' && act.value === null && act.omitted === undefined;
+
 function togetherWords(steps: readonly ActToSay[]): string {
-  if (steps.every((act) => act.kind === 'clear')) return `cleared ${steps.length} selections`;
+  if (steps.every(isClear)) return `cleared ${steps.length} selections`;
   return `${steps.length} acts together: ${steps.map(actWords).join('; ')}`;
 }
