@@ -4149,10 +4149,15 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /** The journal's record of something not done: the one writer of a `refused` side act, for a refusal and for a decline. */
-  private noteRefused(actor: Actor | undefined, gap: GapRow, declined?: Pick<DeclinedAct, 'by' | 'reason'>) {
+  private noteRefused(actor: Actor | undefined, gap: GapRow, declined?: Pick<DeclinedAct, 'by' | 'reason' | 'what'>) {
     return side(this, actor, {
       kind: 'refused', op: gap.op, code: gap.code, target: gap.target,
-      ...(declined === undefined ? {} : { declinedBy: declined.by, ...(declined.reason !== undefined ? { reason: declined.reason } : {}) }),
+      ...(declined === undefined ? {} : {
+        declinedBy: declined.by,
+        ...(declined.reason !== undefined ? { reason: declined.reason } : {}),
+        // what was declined when it was not one act, in the words the gap's sentence says it in (`declinedCall`)
+        ...(declined.what !== undefined ? { what: declined.what } : {}),
+      }),
     });
   }
 

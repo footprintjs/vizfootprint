@@ -52,6 +52,7 @@ One owner of the words for every act the ordered history records, below the Reac
 | refusal | `was refused: seek (no-such-target) on s9` |
 | an approved act | `agent, approved by user: category = Formal`; steps of one approved request: `agent, approved by user: cleared 2 selections` |
 | a declined act | `agent: was declined by user: select on bar`, `agent: was declined by user: select on bar, because "not this one"` (the reason quoted, escaped and cut at 300 characters) |
+| a declined call that was not one act | `agent: was declined by user: clear_all, 2 steps, because "keep"`: the tool and its steps, as the gap row says them (the act's `what`), in place of the verb of its first step |
 | a view's window | `asked scatter to show x (price) from 60 to 80; nothing is filtered`, `asked scatter to show its whole range again; nothing is filtered`; with `labels: { scatter: 'Price × rating' }`, `asked "Price × rating" to show …`; a chart: `showing x 60 – 80; nothing is filtered; no mark falls inside this window` |
 
 ## Known limits

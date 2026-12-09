@@ -6,7 +6,8 @@
  * | a commit with an approval                         | `history.at()` and the ordinary reader say `approvedBy`; nothing else   |
  * | a commit with none                                | the act is what it always was                                           |
  * | a declined act                                    | a `refused` act with `declinedBy` (and `reason`), `by` still who asked  |
- * | a version-1 receiver                              | handed neither `approvedBy`, `declinedBy` nor `reason`                  |
+ * | a declined call that was not one act              | `what` says the tool and its steps, and the sentence says it            |
+ * | a version-1 receiver                              | handed none of `approvedBy`, `declinedBy`, `reason` and `what`          |
  * | a declined act that named its call                | the row is unchanged; the checkpoint's `declinedCalls` part keys the identity by row id |
  * | no declined act named a call                      | no part at all                                                          |
  * | a checkpoint with the part                        | restores, and checkpoints again to the same bytes (the log aside)       |
@@ -83,6 +84,29 @@ describe('a declined act, in the history', () => {
     }
   });
 
+  it('a declined call that was not one act says what was declined, in the words of its gap row', async () => {
+    const history = openOrderedHistory(create(), identity);
+    const { session } = history;
+    const gap = session[declineAct]({ op: 'select', asked: 'agent', by: 'user', approver: 'reviewer-7', reason: 'keep', what: 'clear_all, 2 steps' });
+    expect(gap.detail).toBe('declined by user ("reviewer-7") — clear_all, 2 steps: "keep"');
+    const act = history.at(0);
+    expect(act).toMatchObject({ kind: 'refused', op: 'select', code: 'declined', by: 'agent', declinedBy: 'user', reason: 'keep', what: 'clear_all, 2 steps' });
+    expect(Object.keys(act).sort()).toEqual(['at', 'by', 'code', 'declinedBy', 'id', 'kind', 'op', 'reason', 'target', 'what']);
+    expect(act.target).toBeUndefined();
+    expect(actSentence(act)).toBe('agent: was declined by user: clear_all, 2 steps, because "keep"');
+    // the ordinary reader delivers it, and the sentence of the delivered act is the same
+    const grant = { session, reader: 'reader', revision: 'policy', allows: () => true };
+    const reader = openHistoryReader(history, memoryStore(), () => grant);
+    expect(reader.qualify()).toBe('ready');
+    const [delivered] = JSON.parse(reader.page(reader.issue())).acts;
+    expect(delivered).toMatchObject({ declinedBy: 'user', what: 'clear_all, 2 steps' });
+    expect(actSentence(delivered)).toBe('agent: was declined by user: clear_all, 2 steps, because "keep"');
+    // a checkpoint keeps it, and a restore says the same sentence
+    const { body, sha256 } = await history.checkpoint();
+    const restored = await restoreOrderedHistory(create, identity, body, sha256);
+    expect(actSentence(restored.at(0))).toBe('agent: was declined by user: clear_all, 2 steps, because "keep"');
+  });
+
   it('the ordinary reader delivers both, with nothing named as omitted', async () => {
     const history = await written();
     const grant = { session: history.session, reader: 'reader', revision: 'policy', allows: () => true };
@@ -103,7 +127,7 @@ describe('a declined act, in the history', () => {
     const history = openOrderedHistory(create(), identity, format === 'native-undo' ? { nativeUndo: true } : undefined);
     const { session } = history;
     await select(session, 'Work', { approval: yes });
-    session[declineAct]({ op: 'select', target: 'bar', asked: 'agent', by: 'user', reason: 'not this one' });
+    session[declineAct]({ op: 'select', target: 'bar', asked: 'agent', by: 'user', reason: 'not this one', what: 'clear_all, 1 step' });
     const endpoint = {};
     const inbox = new Map();
     const consumer = { format, version: 1, receiver: endpoint, currentReceiver: () => endpoint, hasApplied: (id, body) => inbox.get(id) === body, openPartition: (oldKey, key) => oldKey !== key,
@@ -117,7 +141,7 @@ describe('a declined act, in the history', () => {
     const page = JSON.parse(reader.page(reader.issue()));
     expect(page.status).toBe('ready');
     expect(page.acts.map((act) => act.kind)).toEqual(['select', 'refused']);
-    for (const act of page.acts) for (const key of ['approvedBy', 'declinedBy', 'reason', 'omitted']) expect(act).not.toHaveProperty(key);
+    for (const act of page.acts) for (const key of ['approvedBy', 'declinedBy', 'reason', 'what', 'omitted']) expect(act).not.toHaveProperty(key);
     // the refused act is the shape version 1 gave a refusal
     expect(Object.keys(page.acts[1]).sort()).toEqual(['at', 'by', 'code', 'id', 'kind', 'op', 'target']);
   });

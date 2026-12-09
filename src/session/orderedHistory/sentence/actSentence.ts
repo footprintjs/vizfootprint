@@ -47,6 +47,8 @@ export interface ActToSay {
   readonly declinedBy?: unknown;
   /** Why it was declined, in the decliner's words: outside text, quoted and cut where it is said. */
   readonly reason?: unknown;
+  /** What was declined when it was not one act: the tool and its steps, as the gap's sentence says it (`clear_all, 2 steps`). */
+  readonly what?: unknown;
   readonly viewId?: unknown;
   readonly field?: unknown;
   readonly value?: unknown;
@@ -124,8 +126,11 @@ const SIDE_WORDS: Readonly<Record<SideKind, (act: ActToSay) => string>> = {
   refused: (act) => {
     const what = `${step(act.op)}${act.declinedBy === undefined ? ` (${step(act.code)})` : ''}${act.target === undefined ? '' : ` on ${step(act.target)}`}`;
     if (act.declinedBy === undefined) return `was refused: ${what}`;
-    // not done because someone declined it: who asked is the sentence's who, then who declined, what, and why in their words
-    return `was declined by ${actorName(act.declinedBy)}: ${what}${typeof act.reason === 'string' ? `, because ${appWords(act.reason)}` : ''}`;
+    // not done because someone declined it: who asked is the sentence's who, then who declined, what, and why in their
+    // words. A call that was not one act is said as the gap row says it, by the tool and its steps: its `op` is only
+    // the verb of its first step
+    const declined = act.what === undefined ? what : step(act.what);
+    return `was declined by ${actorName(act.declinedBy)}: ${declined}${typeof act.reason === 'string' ? `, because ${appWords(act.reason)}` : ''}`;
   },
 };
 

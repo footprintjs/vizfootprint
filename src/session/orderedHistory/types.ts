@@ -27,9 +27,10 @@ export type SideAct =
   /**
    * Something not done. `declinedBy` and `reason` are there only when it was not done because someone declined it
    * (code `declined`): who declined, as the host stated it, and why in their words (inert text, at most 300
-   * characters). `by` on the row is, as on every refusal, who asked.
+   * characters). `by` on the row is, as on every refusal, who asked. `what` is there only for a declined call that
+   * was not one act: the tool and its steps, in the words of the gap's sentence (`clear_all, 2 steps`).
    */
-  | { kind: typeof sideKinds.refused; op: GapOp; code: GapCode; target?: string; declinedBy?: Actor; reason?: string };
+  | { kind: typeof sideKinds.refused; op: GapOp; code: GapCode; target?: string; declinedBy?: Actor; reason?: string; what?: string };
 
 export type UndoWitness = Readonly<{ target: string; targetWitness: string; ref: string }>;
 

@@ -9,7 +9,7 @@
  * A receiver gets only the shapes the release that introduced these formats
  * could give it: the same fields, value kinds and reason words. The fields
  * `history.at()` has gained since (`fields`, `correlationId`, `approvedBy`,
- * and a declined act's `declinedBy` and `reason`) are not handed out; nothing
+ * and a declined act's `declinedBy`, `reason` and `what`) are not handed out; nothing
  * is named in `omitted`. An act version 1 has no shape for is
  * refused with the same body and reason as then (`unsupported-value`,
  * `entry-too-large`).
@@ -23,8 +23,8 @@ const refusal = (issue: Issue): string => issue === 'too-large' ? tooLarge : uns
 
 /** The act as version 1 knew it: the fields `history.at()` added later are not part of it. */
 function asReleased(given: Act): Act {
-  const { fields: _pair, correlationId: _label, approvedBy: _approver, declinedBy: _decliner, reason: _why, ...act } =
-    given as Act & { fields?: unknown; correlationId?: unknown; approvedBy?: unknown; declinedBy?: unknown; reason?: unknown };
+  const { fields: _pair, correlationId: _label, approvedBy: _approver, declinedBy: _decliner, reason: _why, what: _declined, ...act } =
+    given as Act & { fields?: unknown; correlationId?: unknown; approvedBy?: unknown; declinedBy?: unknown; reason?: unknown; what?: unknown };
   return act as Act;
 }
 
@@ -60,7 +60,7 @@ export function projectVersionOne(history: OrderedHistory, position: number, giv
 }
 
 /** What the ordinary reader carries and version 1 never did. */
-const LATER_KEYS: ReadonlySet<string> = new Set(['omitted', 'fields', 'correlationId', 'approvedBy', 'declinedBy', 'reason']);
+const LATER_KEYS: ReadonlySet<string> = new Set(['omitted', 'fields', 'correlationId', 'approvedBy', 'declinedBy', 'reason', 'what']);
 
 const plainObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);

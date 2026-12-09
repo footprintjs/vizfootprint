@@ -11,4 +11,4 @@
 
 `versionOne.differential.test.mjs` drains generated histories (a cell, a walk, an analysis, too-large values, a match, labelled commits, approved commits, moves that name their caller) with a receiver of each format, on this build and on the previous release (`VIZ_PREVIOUS_SESSION_ENTRY`, `VIZ_PREVIOUS_DEF_ENTRY`, as `../nativeMatchUpgrade.test.mjs` takes them), and holds every page equal byte for byte.
 
-A person's yes or no (`approvedBy` on a commit; `declinedBy` and `reason` on a declined act) rides the ordinary projection as flat keys. Version 1 never held them, so `versionOne.ts` leaves them out of what a version-1 receiver is handed, and `versionOneHolds` reads a stored page that holds one as later than version 1.
+A person's yes or no (`approvedBy` on a commit; `declinedBy`, `reason` and `what` on a declined act) rides the ordinary projection as flat keys. Version 1 never held them, so `versionOne.ts` leaves them out of what a version-1 receiver is handed, and `versionOneHolds` reads a stored page that holds one as later than version 1.

@@ -1195,7 +1195,9 @@ who declined, the host's label for them, what was declined when it was not
 one act (the tool and its steps: `declined by user ("reviewer-7") —
 clear_all, 2 steps: "not now"`) and the reason in quotes, and it
 writes one `refused` act in the ordered journal when a host opened one
-(`orderedHistory/README.md`). The reason is cut at 300 characters. The gap
+(`orderedHistory/README.md`). That act holds the same words for what was
+declined (`what`), and its sentence says them: `agent: was declined by user:
+clear_all, 2 steps, because "not now"`. The reason is cut at 300 characters. The gap
 row is the host's to read: the agent's port gives a count of gaps, never
 their sentences (`../agent/README.md`).
 `GAP_CODES` holds `declined`, so the ledger's per-code counts
