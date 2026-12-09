@@ -5,7 +5,8 @@
  *
  * The view `scatter` shows `price` on x and `weight` on y; `bars` shows
  * `region` on its band (x), and `residues` the number field `resnum` on its
- * band (x, declared a band); `table` names its rows by `id`. `gone` is not on
+ * band (x, declared a band), and `stock` the boolean field `inStock` on its
+ * band; `table` names its rows by `id`. `gone` is not on
  * screen.
  */
 import { describe, expect, it } from 'vitest';
@@ -20,6 +21,7 @@ const VIEWS: Readonly<Record<string, ViewOnScreen>> = {
   scatter: { locate: locatePort(), element: '[data-view-chart="scatter"]', shows: { x: 'price', y: 'weight' } },
   bars: { locate: locatePort(), element: '#bars', shows: { x: 'region' } },
   residues: { locate: locatePort(), element: '#residues', shows: { x: 'resnum' }, bands: ['x'] },
+  stock: { locate: locatePort(), element: '#stock', shows: { x: 'inStock' }, bands: ['x'] },
   table: { locate: locatePort(), element: '#table', shows: {}, rowField: 'id' },
 };
 const views = (id: string): ViewOnScreen | undefined => VIEWS[id];
@@ -48,7 +50,15 @@ const CASES: readonly (readonly [string, RecordedAct, PlacementAnswer])[] = [
   ['a pick of a number on a band: the category the band draws it under, with its field', act({ verb: 'select', viewId: 'residues', field: 'resnum', value: 2 }), onChart('residues', { kind: 'mark', mark: { by: 'category', category: '2', field: 'resnum' } }, 'press')],
   ['one number in a match on a band', act({ verb: 'select', viewId: 'residues', field: 'resnum', values: [31.5] }), onChart('residues', { kind: 'mark', mark: { by: 'category', category: '31.5', field: 'resnum' } }, 'press')],
   ['a text on a band', act({ verb: 'select', viewId: 'residues', field: 'resnum', value: '7' }), onChart('residues', { kind: 'mark', mark: { by: 'category', category: '7', field: 'resnum' } }, 'press')],
-  ['a pick on a band that is not a number or a text', act({ verb: 'select', viewId: 'residues', field: 'resnum', value: Number.POSITIVE_INFINITY }), none('not-a-value', 'the value picked on "resnum" is not a number or a text, so no chart places it')],
+  // on a band the band's own slot rule names every value: what the chart draws a cell under is what it is asked by
+  ['true on a band', act({ verb: 'select', viewId: 'stock', field: 'inStock', value: true }), onChart('stock', { kind: 'mark', mark: { by: 'category', category: 'true', field: 'inStock' } }, 'press')],
+  ['false on a band', act({ verb: 'select', viewId: 'stock', field: 'inStock', value: false }), onChart('stock', { kind: 'mark', mark: { by: 'category', category: 'false', field: 'inStock' } }, 'press')],
+  ['a numeric text on a band', act({ verb: 'select', viewId: 'residues', field: 'resnum', value: '2' }), onChart('residues', { kind: 'mark', mark: { by: 'category', category: '2', field: 'resnum' } }, 'press')],
+  ['a number that is not finite on a band: the slot the band draws it under', act({ verb: 'select', viewId: 'residues', field: 'resnum', value: Number.POSITIVE_INFINITY }), onChart('residues', { kind: 'mark', mark: { by: 'category', category: 'Infinity', field: 'resnum' } }, 'press')],
+  // null: `value: null` is the act's own word for a clear (the chip), so it never reaches the band; a match of [null] is
+  // the null cell, which a band draws under the slot "null"
+  ['null as a pick on a band: a clear', act({ verb: 'select', viewId: 'stock', field: 'inStock', value: null }), chip('stock')],
+  ['null as the one value of a match on a band: the slot a null cell is drawn under', act({ verb: 'select', viewId: 'stock', field: 'inStock', values: [null] }), onChart('stock', { kind: 'mark', mark: { by: 'category', category: 'null', field: 'inStock' } }, 'press')],
   ['a pick of a number on a channel', act({ verb: 'select', viewId: 'scatter', field: 'price', value: 12 }), onChart('scatter', { kind: 'value', channel: 'x', value: 12, field: 'price' }, 'press')],
   ['a pick of one value in a match', act({ verb: 'select', viewId: 'bars', field: 'region', values: ['West'] }), onChart('bars', { kind: 'mark', mark: { by: 'category', category: 'West', field: 'region' } }, 'press')],
   ['a pick of several values', act({ verb: 'select', viewId: 'bars', field: 'region', values: ['West', 'East', 'North'] }), none('many-values', 'the pick names 3 values, so it has no one place to press')],

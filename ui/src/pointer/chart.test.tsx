@@ -95,3 +95,31 @@ describe('a pick the bar chart recorded on a number field', () => {
     expect(await pointer.play(asValue.placement, () => undefined)).toMatchObject({ status: 'no-place' });
   });
 });
+
+describe('a pick the bar chart recorded on a boolean field', () => {
+  it.each([[0, true], [1, false]] as const)('bar %i: the chart records %s, draws it under its slot name, and the pointer presses that bar', async (index, cell) => {
+    const port = locatePort();
+    const rows = [{ inStock: true, n: 3 }, { inStock: false, n: 2 }];
+    const emitted: { readonly rawValue: unknown }[] = [];
+    const view = render(<div data-chart="stock"><VizBar viewId="stock" data={barData(rows, { category: 'inStock' }, { countField: 'n' })} field="inStock" locate={port} onEmit={(e) => void emitted.push(e as { readonly rawValue: unknown })} /></div>);
+    const svg = view.container.querySelector('svg')!;
+    const [, , w, h] = svg.getAttribute('viewBox')!.split(' ').map(Number) as [number, number, number, number];
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: w, height: h }) as DOMRect;
+    document.elementFromPoint = () => svg;
+
+    fireEvent.click(view.container.querySelectorAll('rect.vzf-mark-hit')[index]!);
+    // the chart records the boolean the column holds, not its spelling
+    expect(emitted).toEqual([expect.objectContaining({ rawValue: cell })]);
+    const pick = { verb: 'select', viewId: 'stock', field: 'inStock', value: emitted[0]!.rawValue, cause: {} } as unknown as DispatchAction;
+    const answer = placementOf(pick, () => ({ locate: port, element: '[data-chart="stock"]', shows: { x: 'inStock' }, bands: ['x'] }));
+    expect(answer).toMatchObject({ placed: true, placement: { target: { question: { kind: 'mark', mark: { by: 'category', category: String(cell), field: 'inStock' } } } } });
+    if (!answer.placed) return;
+    const frames = handFrames();
+    const stage = recordingStage();
+    const playing = createPointer({ stage, frames, reducedMotion: () => false, speed: () => 'fast' }).play(answer.placement, () => undefined);
+    await runFrames(frames);
+    expect(await playing).toMatchObject({ status: 'pressed', landed: true });
+    const bar = view.container.querySelectorAll('rect.vzf-barrect')[index]!;
+    expect(stage.drawn.pressed?.x).toBeCloseTo(Number(bar.getAttribute('x')) + Number(bar.getAttribute('width')) / 2);
+  });
+});

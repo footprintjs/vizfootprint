@@ -53,7 +53,7 @@ export type ViewLookup = (viewId: string) => ViewOnScreen | undefined;
  * - `field-not-shown` — the view shows the act's field on no channel now (and it is not its row field).
  * - `open-range` — the range is open at one end: there is no second edge to drag to.
  * - `many-values` — the pick names several values, or all but some: there is no one place to press.
- * - `not-a-value` — the picked value is not a number or a text, so no chart places it.
+ * - `not-a-value` — the picked value is not a number or a text, so no chart places it (on a band every value is asked by the band's own slot rule, so a band never answers this).
  * - `no-place-known` — the library knows no place on screen where this kind of act is made.
  */
 export type NoPlacementReason = 'unknown-view' | 'field-not-shown' | 'open-range' | 'many-values' | 'not-a-value' | 'no-place-known';
@@ -86,7 +86,7 @@ const channelOf = (view: ViewOnScreen, field: string): LocateChannel | undefined
 const notShown = (viewId: string, field: string): PlacementAnswer => none('field-not-shown', `view ${quote(viewId)} shows ${quote(field)} on no channel now, so the act has no true place there`);
 const unknownView = (viewId: string): PlacementAnswer => none('unknown-view', `no view ${quote(viewId)} is on screen`);
 
-/** One picked value on one field: a row by its id, a value on a band by the category it is drawn under, a text by its category, a number at its place on the channel. */
+/** One picked value on one field: a row by its id, a value of any kind on a band by the category it is drawn under, a text by its category, a number at its place on the channel. */
 function pick(viewId: string, field: string, value: unknown, views: ViewLookup): PlacementAnswer {
   const view = views(viewId);
   if (view === undefined) return unknownView(viewId);
@@ -94,8 +94,9 @@ function pick(viewId: string, field: string, value: unknown, views: ViewLookup):
   if (view.rowField === field) return placeable ? onChart(view, { kind: 'mark', mark: { by: 'row', id: String(value) } }, 'press') : notAValue(field);
   const channel = channelOf(view, field);
   if (channel === undefined) return notShown(viewId, field);
-  // on a band the value is asked as the band names it (a bar of a number field draws 2 under "2"), by the band's own rule
-  if (placeable && view.bands?.includes(channel) === true) return onChart(view, { kind: 'mark', mark: { by: 'category', category: slotName(value), field } }, 'press');
+  // on a band the value is asked as the band names it, whatever its kind (2 under "2", true under "true", a null cell
+  // under "null"): the band's own rule decides, not this file's idea of a value
+  if (view.bands?.includes(channel) === true) return onChart(view, { kind: 'mark', mark: { by: 'category', category: slotName(value), field } }, 'press');
   if (typeof value === 'string') return onChart(view, { kind: 'mark', mark: { by: 'category', category: value, field } }, 'press');
   if (typeof value === 'number' && Number.isFinite(value)) return onChart(view, { kind: 'value', channel, value, field }, 'press');
   return notAValue(field);
