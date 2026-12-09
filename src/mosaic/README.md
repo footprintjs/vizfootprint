@@ -96,7 +96,7 @@ port.native().selection.addEventListener('value', mosaicClientRefresh);   // the
 |---|---|
 | `mosaicSelection.ts` | the adapter: `MosaicRegisteredSource` (the wrapper), `mosaicSelection(selection?, { clientFor? })`, `MosaicSelectionPort` (`native().selection`, `client`, `foreign`), `causeOf(native)` |
 | `mosaicSelection.test.ts` | the adapter against the REAL package: byte parity, identity, `clientFor`, the idempotent door, foreign clauses, `canSkip`, listeners, refusals, the session door |
-| `momentRange.test.ts` | a range of dates on a live `Selection`: a real `Coordinator` over a real DuckDB, beside the SQL provider, the memory engine and an oracle |
+| `momentRange.test.ts` | a range of dates on a live `Selection`: a real `Coordinator` over a real DuckDB, beside the SQL provider, the memory engine and an oracle; two views on one crossfilter (the range one sets filters the other), with pre-aggregation off and on |
 | `index.ts` | the `vizfootprint/mosaic` door — the adapter alone |
 | `../selection/judge.ts` | the one verdict per spec both ports mint from |
 | `../selection/` | the port, the clause, the registry, the built-in, `SelectionPortError`, the chart emission contract |

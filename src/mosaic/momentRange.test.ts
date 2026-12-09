@@ -15,10 +15,17 @@
  * SQL provider (`wasmProvider` over the same connection), the memory engine,
  * and THE ORACLE: each row's moment written here as a number (`Date.UTC`),
  * compared with the ends' numbers by plain arithmetic.
+ *
+ * TWO VIEWS ON ONE CROSSFILTER: the brushing view's own client and another
+ * view's client (and a third that asks an aggregate) share one `Selection`.
+ * The range the first sets filters the others and never itself. Run with
+ * Mosaic's pre-aggregation off and on; a control shows pre-aggregation is
+ * live in the harness (it answers a point clause from a table it built) and
+ * answers no date range, whose `meta` names no scales to pre-aggregate over.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Coordinator, MosaicClient, type Selection } from '@uwdata/mosaic-core';
-import { Query, type FilterExpr } from '@uwdata/mosaic-sql';
+import { Coordinator, MosaicClient, Selection } from '@uwdata/mosaic-core';
+import { Query, count, type FilterExpr } from '@uwdata/mosaic-sql';
 import type { Cause } from '../cause/index.js';
 import { clauseMatcher, executablePredicateSQL, isRejection, wasmProvider } from '../data/index.js';
 import { duckdbConnection } from '../data/duckdbConnection.js';
@@ -94,6 +101,35 @@ class Ids extends MosaicClient {
     this.failure = error;
     return this;
   }
+}
+
+/** A Mosaic client that asks for a count per kind: an aggregate over the filtered rows, as a bar chart of a linked view asks. */
+class Counts extends MosaicClient {
+  counts: Record<string, number> | undefined;
+  failure: Error | undefined;
+  constructor(selection: Selection, private readonly table: string) {
+    super(selection);
+  }
+  override query(filter: FilterExpr = []): Query {
+    return Query.from(this.table).select({ kind: 'kind', n: count() }).groupby('kind').where(filter);
+  }
+  override queryResult(data: unknown): this {
+    this.failure = undefined;
+    this.counts = Object.fromEntries((data as readonly Record<string, unknown>[]).map((row) => [String(row['kind']), Number(row['n'])]));
+    return this;
+  }
+  override queryError(error: Error): this {
+    this.counts = undefined;
+    this.failure = error;
+    return this;
+  }
+}
+
+/** The count per kind of these rows, by the rows' own `kind`. */
+function countsOf(ids: readonly string[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const row of ROWS) if (ids.includes(row.id)) counts[row.kind] = (counts[row.kind] ?? 0) + 1;
+  return counts;
 }
 
 describe('a date range on a live Mosaic Selection, on a real coordinator and a real DuckDB', () => {
@@ -175,6 +211,89 @@ describe('a date range on a live Mosaic Selection, on a real coordinator and a r
       expect(ran.recorded).toBe(ran.builtin);
       expect(ran.meta).toEqual({ type: 'cell', cause });
     });
+  });
+
+  /**
+   * TWO CLIENTS ON ONE CROSSFILTER `Selection`, as two linked views are: the brushing view's own client (handed to
+   * the port by `clientFor`, so Mosaic knows whose clause it is) and another view's client. `counted` is a third
+   * client that asks an aggregate (a count per kind), the query shape Mosaic's pre-aggregation looks at.
+   */
+  async function twoViews(range: IntervalClause['value'], table: string, preagg: boolean) {
+    const requests: string[] = [];
+    const coordinator = new Coordinator({ query: async (request: { sql: string }) => { requests.push(request.sql); return connection.query(request.sql); } } as never, { cache: false, consolidate: false, logger: null, preagg: { enabled: preagg } });
+    const source = new SourceRegistry().register('brush', { actor: 'user' });
+    const selection = Selection.crossfilter();
+    const brush = new Ids(selection, table);
+    const other = new Ids(selection, table);
+    const counted = new Counts(selection, table);
+    const port = mosaicSelection(selection, { clientFor: (asked) => (asked === source ? brush : undefined) });
+    for (const client of [brush, other, counted]) coordinator.connect(client);
+    await Promise.all([brush.pending, other.pending, counted.pending]);
+    const before = { brush: brush.ids, other: other.ids, counted: counted.counts };
+    const clause = port.clause({ kind: 'interval', source, field: 'when', value: range, cause });
+    if (isPortRejection(clause)) throw new Error(clause.detail);
+    const asked = requests.length;
+    port.update(clause);
+    await Promise.all([brush.pending, other.pending, counted.pending]);
+    return { before, brush, other, counted, ran: requests.slice(asked) };
+  }
+
+  describe.each([{ preagg: false }, { preagg: true }])('two views on one crossfilter Selection (pre-aggregation enabled: $preagg)', ({ preagg }) => {
+    it.each(['as_text', 'as_native'].flatMap((table) => [CASES[0]!, CASES[2]!, CASES[5]!].map((test) => ({ table, test, name: `${table}, ${test.name}` }))))('$name: the range the brushing view sets filters the other view, and never the brushing view itself', async ({ table, test }) => {
+      const every = ROWS.map((row) => row.id).sort();
+      const run = await twoViews(test.range as IntervalClause['value'], table, preagg);
+      expect(run.before).toEqual({ brush: every, other: every, counted: countsOf(every) });
+      const expected = oracle(test);
+      expect(expected.length).toBeGreaterThan(0);
+      expect(expected.length).toBeLessThan(every.length);
+      for (const client of [run.brush, run.other, run.counted]) expect(client.failure).toBeUndefined();
+      // the other view, and the aggregate, are filtered by the rule's one comparison
+      expect(run.other.ids).toEqual(expected);
+      expect(run.counted.counts).toEqual(countsOf(expected));
+      expect(run.other.sql).toContain(executablePredicateSQL({ kind: 'interval', field: 'when', value: test.range as IntervalClause['value'] }));
+      // the brushing view is not filtered by its own range (a crossfilter): it still holds every row
+      expect(run.brush.ids).toEqual(every);
+      expect(run.brush.sql).not.toContain('epoch_us');
+      // every statement the coordinator ran after the range was set reads the base table: no pre-aggregated table
+      // was built or read for this clause, enabled or not (its `meta` names no scales to pre-aggregate over)
+      expect(run.ran.length).toBeGreaterThan(0);
+      for (const sql of run.ran) {
+        expect(sql).toContain(`FROM "${table}"`);
+        expect(sql).not.toMatch(/CREATE|preagg/i);
+      }
+      // and the SQL provider keeps the same rows for the same clause
+      expect(await provided(table, { kind: 'interval', field: 'when', value: test.range as IntervalClause['value'] })).toEqual(expected);
+    });
+  });
+
+  // THE CONTROL for the runs above with pre-aggregation enabled: in this same harness Mosaic's pre-aggregation is
+  // live. It answers a POINT clause's aggregate from a table it built, and a date range's from the base table.
+  it('the control: with pre-aggregation enabled, a point clause is answered from a pre-aggregated table here, a date range never', async () => {
+    const run = async (spec: (source: ReturnType<SourceRegistry['register']>) => CauseClauseSpec) => {
+      const requests: string[] = [];
+      const coordinator = new Coordinator({ query: async (request: { sql: string }) => { requests.push(request.sql); return connection.query(request.sql); } } as never, { cache: false, consolidate: false, logger: null, preagg: { enabled: true } });
+      const source = new SourceRegistry().register('brush', { actor: 'user' });
+      const selection = Selection.crossfilter();
+      const brush = new Ids(selection, 'as_text');
+      const counted = new Counts(selection, 'as_text');
+      const port = mosaicSelection(selection, { clientFor: (asked) => (asked === source ? brush : undefined) });
+      for (const client of [brush, counted]) coordinator.connect(client);
+      await Promise.all([brush.pending, counted.pending]);
+      const clause = port.clause(spec(source));
+      if (isPortRejection(clause)) throw new Error(clause.detail);
+      const asked = requests.length;
+      port.update(clause);
+      await Promise.all([brush.pending, counted.pending]);
+      expect(counted.failure).toBeUndefined();
+      return { counts: counted.counts, ran: requests.slice(asked) };
+    };
+    const point = await run((source) => ({ kind: 'point', source, field: 'kind', value: 'a', cause }));
+    expect(point.counts).toEqual(countsOf(ROWS.filter((row) => row.kind === 'a').map((row) => row.id)));
+    expect(point.ran.some((sql) => /FROM "mosaic"\."preagg_/.test(sql))).toBe(true);
+    const range = await run((source) => ({ kind: 'interval', source, field: 'when', value: ['2026-01-01', '2026-02-01'], cause }));
+    expect(range.counts).toEqual(countsOf(oracle(CASES[0]!)));
+    expect(range.ran.some((sql) => /preagg/.test(sql))).toBe(false);
+    expect(range.ran.every((sql) => sql.includes('FROM "as_text"'))).toBe(true);
   });
 
   it('a range of numbers is still Mosaic\'s own clauseInterval, with the metadata its factory writes', async () => {
