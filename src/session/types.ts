@@ -23,6 +23,7 @@ import type { CellClause, ColumnFacet, ColumnType, Engine, IntervalClause, Match
 import type { EncodingProblem, Fit, RuleLine, RuleScope } from '../encoding/index.js';
 import type { ProseRecord, ProseSlot, ProseStatus, ProposalStatus } from '../prose/index.js';
 import type { DataReason } from './positionRows.js';
+import type { ViewWindow, WindowAsk } from './viewWindow.js';
 import type { ChannelResolution, DispatchVerb, IntentClass, SeriesGrain, SavedClause, SavedSelection, Bookmark, RelationEdge } from '../def/types.js';
 import type { RefreshRecord } from '../def/buildDashboard.js';
 import type { NoteDecl } from '../def/notes.js';
@@ -375,8 +376,12 @@ export type DispatchAction =
    *     `order` / `focus`), `value` its plain-string value, and ONE
    *     cause-tagged commit LANDS so the session fold carries the arrangement
    *     through seek / switchPath / fork (time-travel restores the layout).
+   *   • a declared view WITH `window` (what range of x / y it shows; `null` on
+   *     a channel shows its whole range again): ONE commit lands as the view's
+   *     layout note (`./viewWindow.ts`), filters nothing, and is served back
+   *     on `ViewInfo.window`. Without `window` the act is the first shape.
    */
-  | { readonly verb: 'navigate'; readonly viewId: string; readonly field?: string; readonly value?: string; readonly cause: Cause; readonly correlationId?: string }
+  | { readonly verb: 'navigate'; readonly viewId: string; readonly field?: string; readonly value?: string; readonly window?: WindowAsk; readonly cause: Cause; readonly correlationId?: string }
   | {
       readonly verb: 'analyze';
       readonly analysisId: string;
@@ -1101,6 +1106,17 @@ export interface ViewInfo {
    * its layers. Absent on a view that declares none.
    */
   readonly notes?: readonly NoteDecl[];
+  /**
+   * THE WINDOW: the range of x and / or y the view shows, set by a `navigate`
+   * with `window` and folded at the cursor like a layout (undo, seek and a
+   * branch each restore their own). It filters nothing: every count is the
+   * whole one. Absent when the view shows its whole range on both channels.
+   * A channel's window applies only while the channel shows the column it was
+   * set on (`./viewWindow.ts`).
+   */
+  readonly window?: ViewWindow;
+  /** Why a recorded window is not applied: it cannot be read, or its channel shows another column now. Absent otherwise. */
+  readonly windowNote?: string;
 }
 
 /** One layer of a view as the overview projects it: its address parts, its table, its encoding surface and the plane's verdicts for it. */

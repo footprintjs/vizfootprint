@@ -138,6 +138,13 @@ async function buildFixture(): Promise<{ view: SessionView }> {
   return { view };
 }
 
+/**
+ * The window the line runs navigate to. The fixture's `date` is a column of ISO strings, which the session
+ * types `string` (a category axis, no window — the def would declare it `type: 'date'`), so the line's
+ * window is asked on its y, `price`: a line is not read from zero, so its y may zoom.
+ */
+const LINE_WINDOW = { y: [60, 200] } as const;
+
 function mountEl(): HTMLElement {
   const el = document.createElement('div');
   document.body.appendChild(el);
@@ -332,10 +339,10 @@ describe('conformance — all eight first-party charts pass (the reference claim
     expect(report.steps.find((s) => s.step === 'layers')!.detail).toBe('the renderer declares no canLayer — the layers arm is honestly skipped');
     expect(report.emissions[0]!.encoding.kind).toBe('interval');
     expect(report.reencodeRequests).toEqual(['y']); // the host owns the picker — the request was surfaced, not swallowed
-    // the five are canPanZoom:false — the ONLY contract gap is the navigate one, typed
-    // the TWO honest contract gaps of a renderer that declares neither camera capability: the
-    // host-driven navigate, and the 1.11 framing ask — each refused BY NAME rather than no-oped
-    expect(report.gaps.map((g) => g.code)).toEqual(['navigate-unsupported', 'bring-into-view-unsupported']);
+    // a scatter is canPanZoom since the window packet: its navigate lands one window commit (the kit's
+    // default `{ x: [0, 1] }`, on price) — so the ONE contract gap left is the 1.11 framing ask, refused by name
+    expect(report.steps.find((s) => s.step === 'navigate')!.detail).toContain('one window commit');
+    expect(report.gaps.map((g) => g.code)).toEqual(['bring-into-view-unsupported']);
   });
 
   it('VizScatter in box mode declares and lands a cell: a drag and the keys (one arrow and Enter) are declared emissions', async () => {
@@ -367,7 +374,7 @@ describe('conformance — all eight first-party charts pass (the reference claim
     // law 13: a line declares BOTH kinds at mount (its x may be a run or a band) and this state is a
     // RUN — so the plan names what this picture delivers, and the match arm skips honestly instead of
     // demanding a gesture no dated line has
-    const report = await runFor(lineRenderer(), 'line', { gesture: brushGesture('svg.vzf-line'), stateKinds: ['interval'] });
+    const report = await runFor(lineRenderer(), 'line', { gesture: brushGesture('svg.vzf-line'), stateKinds: ['interval'], navigateState: LINE_WINDOW });
     expect(report.ok, explain(report)).toBe(true);
     const [emission] = report.emissions;
     expect(emission!.encoding).toEqual({ kind: 'interval', field: 'date' });
@@ -386,6 +393,7 @@ describe('conformance — all eight first-party charts pass (the reference claim
     const report = await runConformance({
       renderer: lineRenderer(),
       viewId: 'line',
+      navigateState: LINE_WINDOW,
       el: mountEl(),
       view,
       buildState: bandLineState,
@@ -416,6 +424,7 @@ describe('conformance — all eight first-party charts pass (the reference claim
     const report = await runConformance({
       renderer: lineRenderer(),
       viewId: 'line',
+      navigateState: LINE_WINDOW,
       el: mountEl(),
       view,
       buildState: bandLineState,
@@ -440,6 +449,7 @@ describe('conformance — all eight first-party charts pass (the reference claim
     const report = await runConformance({
       renderer: lineRenderer(),
       viewId: 'line',
+      navigateState: LINE_WINDOW,
       el: mountEl(),
       view,
       buildState: numericLineState,
@@ -461,8 +471,8 @@ describe('conformance — all eight first-party charts pass (the reference claim
     expect(range[1]).toBeCloseTo(3.2044, 3);
     // …AND THE SESSION ACCEPTED IT: the landed clause is this interval, on this field, as an interval
     // commit — not a gap. Asserting the ACCEPTED CLAUSE, never merely that something was emitted.
-    const commits = view.getState().commits;
-    const landed = commits[commits.length - 1]!;
+    // the gesture's commit is the view's last: the run's navigate lands after it, on `layout:window:line`
+    const landed = view.getState().commits.filter((c) => c.viewId === 'line').at(-1)!;
     expect([landed.viewId, landed.kind, landed.field]).toEqual(['line', 'interval', 'rating']);
     expect(landed.value).toEqual(range);
     // the SESSION's own ledger stayed empty — no refusal, which is the other half of the defect's
@@ -470,7 +480,7 @@ describe('conformance — all eight first-party charts pass (the reference claim
     // quantity costs a reader their gesture and nothing anywhere says so (see the FINDING in the
     // report, and `declared-delivered`'s own arm below, which is where that fence now lives)
     expect(view.getState().gaps.map((g) => g.code)).toEqual([]);
-    expect(report.gaps.map((g) => g.code)).toEqual(['navigate-unsupported', 'bring-into-view-unsupported']); // the two honest CONTRACT gaps of a renderer that declares neither camera capability
+    expect(report.gaps.map((g) => g.code)).toEqual(['bring-into-view-unsupported']); // the one honest CONTRACT gap: a line pans and zooms, and declares no framing
     expect(report.steps.find((s) => s.step === 'declared-delivered')!.detail).toBe('every declared kind this state can deliver was delivered: interval (of interval+match+point, this state delivers interval)');
   });
 
@@ -485,6 +495,7 @@ describe('conformance — all eight first-party charts pass (the reference claim
     const report = await runConformance({
       renderer: lineRenderer(),
       viewId: 'line',
+      navigateState: LINE_WINDOW,
       el: mountEl(),
       view,
       buildState: numericBandLineState,
@@ -501,8 +512,8 @@ describe('conformance — all eight first-party charts pass (the reference claim
       { rawValue: { values: [2, 3] }, encoding: { kind: 'match', field: 'rating' } },
     ]);
     // …AND THE SESSION ACCEPTED IT: the landed clause is this match, on this field, with no gap filed
-    const commits = view.getState().commits;
-    const landed = commits[commits.length - 1]!;
+    // the gesture's commit is the view's last: the run's navigate lands after it, on `layout:window:line`
+    const landed = view.getState().commits.filter((c) => c.viewId === 'line').at(-1)!;
     expect([landed.viewId, landed.kind, landed.field]).toEqual(['line', 'match', 'rating']);
     expect(landed.value).toEqual({ values: [2, 3] });
     expect(view.getState().gaps.map((g) => g.code)).toEqual([]);
@@ -511,7 +522,7 @@ describe('conformance — all eight first-party charts pass (the reference claim
     const kept = ROWS.filter(keepPredicate(selectionForView(view.getState().selections, 'other')));
     expect(kept.map((r) => r['rating'])).toEqual(ROWS.filter((r) => r['rating'] === 2 || r['rating'] === 3).map((r) => r['rating']));
     expect(kept).toHaveLength(5);
-    expect(report.gaps.map((g) => g.code)).toEqual(['navigate-unsupported', 'bring-into-view-unsupported']);
+    expect(report.gaps.map((g) => g.code)).toEqual(['bring-into-view-unsupported']); // a line pans and zooms; the one contract gap left is the framing ask
   });
 
   it('VizBar (point select on the category)', async () => {
@@ -729,8 +740,8 @@ describe('conformance — the synthetic canPanZoom renderer (framework-agnostic,
   it('a canPanZoom renderer passes: navigate is recorded and deliberately non-filtering', async () => {
     const report = await runFor(
       stubRenderer({ capabilities: { canPanZoom: true }, emission: { rawValue: 120, encoding: { kind: 'point', field: 'price' } } }),
-      'zoomy',
-      { gesture: clickProbe, navigateState: { x: [10, 20], y: ['2026-05-01', '2026-06-01'] } },
+      'scatter',
+      { gesture: clickProbe, navigateState: { x: [80, 200], y: [1, 3] } },
     );
     expect(report.ok, explain(report)).toBe(true);
     // navigate was capable — so the navigate arm files nothing. The 1.11 framing ask is
@@ -741,6 +752,17 @@ describe('conformance — the synthetic canPanZoom renderer (framework-agnostic,
     const nav = report.steps.find((s) => s.step === 'navigate')!;
     expect(nav.detail).toContain('non-filtering');
     expect(report.hovers).toEqual([['probe'], null]); // hover recorded, never committed
+  });
+
+  it('a canPanZoom renderer on a view with no position column fails the arm: the session refuses the window, and the kit says so', async () => {
+    const report = await runFor(
+      stubRenderer({ capabilities: { canPanZoom: true }, emission: { rawValue: 120, encoding: { kind: 'point', field: 'price' } } }),
+      'zoomy',
+      { gesture: clickProbe, navigateState: { x: [10, 20] } },
+    );
+    const nav = report.steps.find((s) => s.step === 'navigate')!;
+    expect(nav.ok).toBe(false);
+    expect(nav.detail).toBe('navigate on a canPanZoom view misbehaved: accepted · recorded · non-filtering · 0 commits · gap-filed');
   });
 });
 

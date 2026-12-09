@@ -56,6 +56,7 @@ import type { ChartEmission } from 'vizfootprint/selection';
 // there is one shape and it cannot drift (the `ChartEmission` precedent above).
 // Through `/def` — the door that re-exports the encoding plane (PACKAGING.md, Law 1).
 import type { NoteDecl, ResolvedChannel, TitledColumn } from 'vizfootprint/def';
+import type { ViewWindow } from 'vizfootprint/session';
 
 /**
  * The protocol version this build of vizfootprint-ui speaks. 1.1 ADDED the
@@ -688,6 +689,14 @@ export interface RenderState {
    * byte-identically to a frame before notes existed.
    */
   readonly notes?: readonly NoteDecl[];
+  /**
+   * THE VIEW'S WINDOW: the range of x and / or y it shows (`ViewInfo.window`, served by the session at
+   * the cursor; the adapter's `ViewView.window`). It filters nothing: `rows` stay whole and the marks
+   * outside it are clipped. The scatter draws it on x and y and the line on x; each says on screen that
+   * it is zoomed, with a reset control. A gesture records the next window through `callbacks.navigate`.
+   * Absent = the whole range, and the picture is byte-identical to a host that never sends one.
+   */
+  readonly window?: ViewWindow;
   /**
    * Protocol 2.3: WHAT A PERSON DECLARED FOR THE FIELDS THIS VIEW DRAWS — one
    * entry per field its `encodings` name that has a declared label or unit,

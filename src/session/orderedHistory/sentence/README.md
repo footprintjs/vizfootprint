@@ -5,6 +5,7 @@ One owner of the words for every act the ordered history records, below the Reac
 | File | Its one job |
 |---|---|
 | `commitWords.ts` | the words of one commit, as its chip in the commit log reads them (`commitWords`, `commitValueWords`, `analysisLaneWords`, `isSelfDescribingKind`) |
+| `windowWords.ts` | a view's window act (`navigate` with `window`): what the view shows and that nothing is filtered (`windowWords`, with the views' labels when the caller holds them); `commitWords` says it for every window commit |
 | `actSentence.ts` | one act in one line, `who: what` (`actSentence`, `actWords`, `whoWords`), the steps of one request together (`groupedSentences`), and the reasons an act's part can be named as omitted (`OMISSION_REASONS`) |
 | `options.ts` | what a host may add to the words, one shape for every function here (`WordsOptions`: `labels`, `listed`), read as JSON |
 | `addedColumn.ts` | the words of an analysis act that adds one named column: its name and what its record holds about how it was made |
@@ -47,6 +48,7 @@ One owner of the words for every act the ordered history records, below the Reac
 | path acts | `switched to path "main" at step s4`, `made path "try" at step s2`, `renamed path "try" to "kept"`, `archived path "old"`, `restored path "old"`, `moved path "main" back to step s2 and kept the rest as archived path "main-rest"` |
 | bookmark | `bookmarked "Big week"`, `renamed bookmark b1 to "Big week"`, `described bookmark "Big week"`, `forgot bookmark "Big week"` |
 | refusal | `was refused: seek (no-such-target) on s9` |
+| a view's window | `showing x (price) from 60 to 80 on scatter; nothing is filtered`, `showing the whole range of scatter again; nothing is filtered`; with `labels: { scatter: 'Price × rating' }`, `… on "Price × rating"; nothing is filtered` |
 
 ## Known limits
 

@@ -60,8 +60,9 @@
  *                             still cannot see is a kind NO state ever
  *                             delivers: one run is one state, so that takes a
  *                             second run over the other one
- *  12. navigate             — a canPanZoom renderer's navigate is recorded and
- *                             NON-FILTERING; a non-capable one lands the typed
+ *  12. navigate             — a canPanZoom renderer's navigate is recorded as
+ *                             ONE window commit (the view's layout note) and
+ *                             is NON-FILTERING; a non-capable one lands the typed
  *                             `navigate-unsupported` gap and records nothing
  *  13. bring-into-view      — protocol 1.11: a renderer DECLARING
  *                             `canBringIntoView` is asked to frame the plan's
@@ -202,7 +203,7 @@ export interface ConformancePlan {
   verifyUpdate?(el: HTMLElement): boolean;
   /** Protocol 1.2: the layers arm. REQUIRED when the renderer declares `canLayer`; ignored otherwise. */
   readonly layers?: ConformanceLayersPlan;
-  /** The view state for the navigate step. Default `{ x: [0, 1] }`. */
+  /** The view state for the navigate step: a window the view's x / y can take (the session judges it). Default `{ x: [0, 1] }`. */
   readonly navigateState?: NavigateViewState;
   /** The actor expected on the landed commit's cause. Default `'user'` (the store's default principal). */
   readonly expectedActor?: string;
@@ -712,12 +713,12 @@ export async function runConformance(plan: ConformancePlan): Promise<Conformance
             flag(outcome.ok, 'accepted', 'refused'),
             flag(navigations.length > 0, 'recorded', 'unrecorded'),
             flag(JSON.stringify(st.selections) === selectionsBefore, 'non-filtering', 'FILTERED'),
-            flag(st.commits.length === commitsBeforeNav, 'no-commit', 'committed'),
+            flag(st.commits.length === commitsBeforeNav + 1, 'one-commit', `${st.commits.length - commitsBeforeNav} commits`),
             flag(st.gaps.length === sessionGapsBefore, 'no-gap', 'gap-filed'),
           ].join(' · ');
           return check(
-            descriptor === 'accepted · recorded · non-filtering · no-commit · no-gap',
-            'navigate was recorded and is deliberately non-filtering (no selection change, no commit, no gap)',
+            descriptor === 'accepted · recorded · non-filtering · one-commit · no-gap',
+            'navigate was recorded as one window commit and is deliberately non-filtering (no selection change, no gap)',
             `navigate on a canPanZoom view misbehaved: ${descriptor}`,
           );
         }

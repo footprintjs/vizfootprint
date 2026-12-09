@@ -44,6 +44,8 @@ each file's own header carries the reasoning:
 | `names/` | who holds a name — an analysis id, a column, a derived or filled table: held and reserved names, the one deciding function (`decideTaking`), supersession, names that read alike, an agent declaration's bounds and what a replay checks (its own [README](names/README.md); see *Who holds a name*) |
 | `tablesInfo.ts` | the Sources rows — one of the two parts of `overview()` that project the MAP and not the trace; the other is `overview().relations` (`runtime.relations` echoed by reference, resolved once at build — [`../def/README.md`](../def/README.md), "Relations") |
 | `gapLedger.ts` | the R14 ledger, and `messageOf`, which turns whatever third-party code threw into a sentence a gap can carry |
+| `viewWindow.ts` | a view's window (the range of x / y it shows): the scope it lands under, the one codec for its stored value, and `windowOfView`, the one projection onto `ViewInfo.window` ("A view's window", below) |
+| `windowAsk.ts` | the door's rules for a window, one pure function: which channels, which column types, the zero-anchored refusal and the bounds, each refusal a sentence |
 | `nearestNames.ts` | the closest real names to a view or column that does not exist (`RefusalGap.nearest`, on the answer only), one pure bounded function (Law 1, "A refusal for a name that does not exist names the closest real ones") |
 | `claims/` | the reader of a ref's claim: the `check` every read derives on each ref of a record that carries one, read at the cited position through a port that can count and cannot move or land anything, at most 16 claims a read, the rest named (its own [README](claims/README.md)) |
 | `orderedHistory/sentence/` | the words of one commit and one act (`commitWords`, `actSentence`, `groupedSentences`): one owner for a person's log and an agent's read. A host may hand them a view's label (the chart an act was made on is named by it) and how many values a list names before it says how many more (`WordsOptions`); an act that adds a computed column says the column and what its record holds about how it was made. See [`orderedHistory/sentence/README.md`](orderedHistory/sentence/README.md) |
@@ -1277,6 +1279,21 @@ That inertness is now **checkable as well as true**. `../branches/fold.ts` expor
 
 The session judges four things and files a typed `guard-failed` gap for each, never a silent drop: a bare `layout:` scope, a missing or blank prop, a value that is not a plain string, and a value over `LAYOUT_VALUE_MAX`. It does NOT judge scope or prop MEMBERSHIP — a layout vocabulary is the host's, which is exactly what lets a third-party desk have one.
 
+## A view's window is a layout note (`navigate` with `window`)
+
+A person zooms a chart to look closer. That is attention, not a decision, so the record keeps it the way it keeps an arrangement: `navigate` on a declared view with `window: { x?: [lo, hi] | null, y?: [lo, hi] | null }` lands ONE layout note under `layout:window:<viewId>`, prop `window`, through the layout's own landing (`landLayoutNote`). No commit shape, verb or checkpoint part was added, and a session that sets no window writes the bytes it always wrote. Without `window`, a `navigate` on a declared view lands nothing, as before.
+
+```ts
+await s.dispatch({ verb: 'navigate', viewId: 'trend', window: { x: ['2020-01-05', '2020-01-15'] }, cause });
+(await s.overview()).views.find((v) => v.viewId === 'trend')!.window; // { x: ['2020-01-05', '2020-01-15'] }
+await s.dispatch({ verb: 'navigate', viewId: 'trend', window: { x: null }, cause }); // the whole x range again
+```
+
+- **It filters nothing.** The note's key is inert in the fold, like every layout note: twin sessions, one with random windows set, agree on every count, `keeps`, `selectedRowCount` and selection (`viewWindow.session.test.ts`, generated).
+- **A channel left out keeps its window; `null` removes it.** The stored value is the whole window after the act, so the layout fold's last-wins rule gives the window at any cursor: a seek restores the earlier one and each branch keeps its own. An `undo` of a window act is refused like any layout note's (`planUndo`, "not-undoable"); stepping back is a seek.
+- **Judged at the door** (`windowAsk.ts`), each refusal a `guard-failed` sentence, an unknown view a `needs-view` with `nearest`: the view is declared and is not drawn in layers; the channel is `x` or `y` and the view shows a column there; that column's `ColumnFacet.type` is `'number'` (two finite numbers) or `'date'` (two ISO-8601 strings, the instants a `filter` range takes); low end strictly first. A bar's, a box plot's and a histogram's extent is read from zero (`ZERO_ANCHORED_KINDS`, asked through `zeroAnchorsChannel`), so a window on that axis is refused with that reason; a histogram's bin axis is a position and may take one. A column whose cells are ISO strings is typed `'string'` and is refused as a category axis.
+- **Served as a projection of the one fold** (`windowOfView`): `ViewInfo.window`, absent when the view shows its whole range. The stored value names the column each channel showed when the window was set; while the channel shows another column the window is not applied and `ViewInfo.windowNote` says so. A value the codec cannot read (a host wrote the layout string by hand) is served as no window plus a `windowNote`, never as a guessed range.
+
 ## Law 2 — a fold result is DETACHED (`overview`, `viewEncodings`, `ledger`, `gaps`, `links`)
 
 The FOLD derives what may responsibly be claimed now; a LENS serves a bounded
@@ -1759,7 +1776,7 @@ with what a person would see if a row were missing:
 | the `why` provenance maps (`whyByColumn`, `whyByAnalysisId`) | **not rebuilt — resolved, like the derived registry** | keyed by SLOT and by analysis id, and read through `slotForColumn` / `provenanceForAnalysis`, which resolve at a position. `whyByAnalysisId` used to be a last-wins slot, which is the bug this law names: run `correlation` on two branches and both branches answered with whichever ran last, ledger row and all. It is a list now, and the resolver applies the law `slotForColumn` already stated — the run on your branch, else the only run there has ever been, else no answer. |
 | `_head` | **not rebuilt, on purpose** | HEAD is where the walker stands, not what the fold says. `seek` is navigation, not mutation. |
 | `refs` / `BranchRefs` | **not rebuilt, on purpose** | refs live beside the log; `seek` detaches HEAD rather than moving a ref. |
-| `_currentView` | **not rebuilt, and not derived** | a navigate on a declared view lands no commit at all (pan/zoom is never a data claim), so there is nothing on the trace to rebuild it from. |
+| `_currentView` | **not rebuilt, and not derived** | a navigate on a declared view with no `window` lands no commit at all, so there is nothing on the trace to rebuild it from (a window act lands a layout note, and the window is what is rebuilt from it, not the focus). |
 
 **The expiry condition under Law 1 still stands.** Two places there are sound
 only because `rebuildFold` cannot throw over records this session's own doors

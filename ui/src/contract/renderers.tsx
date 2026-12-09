@@ -176,6 +176,7 @@ function viewDraw(state: RenderState, handshake: HostHandshake, domain: ChartDom
     axes: true,
     frame: state.frame,
     ...labelsOf(state.fieldLabels),
+    ...(state.window === undefined ? {} : { window: state.window }),
   };
 }
 
@@ -263,7 +264,7 @@ export function scatterRenderer(options: ScatterRendererOptions = {}): Renderer 
       canPointSelect: options.selectGroups === true,
       canHighlight: true,
       canReencode: true,
-      canPanZoom: false,
+      canPanZoom: true, // a window on x and y (`../charts/window`)
       emissionKinds: pointEmissionKinds(options.brushAxis, options.selectGroups),
     },
     render(state, handshake) {
@@ -302,7 +303,7 @@ export function lineRenderer(options: LineRendererOptions = {}): Renderer {
       canPointSelect: true, // on a BAND: a tap selects the slot under the pointer (the reachability law)
       canHighlight: options.selectSeries === true,
       canReencode: true,
-      canPanZoom: false,
+      canPanZoom: true, // a window on x (`../charts/window`)
       emissionKinds: ['interval', 'match', 'point'],
     },
     render(state, handshake) {

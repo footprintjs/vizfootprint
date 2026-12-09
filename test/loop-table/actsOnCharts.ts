@@ -131,7 +131,7 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     givesReason: true,
     tells: ['[10,20]'],
     holds: ['[10,20]'],
-    agent: (w, why) => dispatch(w, { verb: 'navigate', viewId: 'sizes', intent: why }),
+    agent: (w, why) => dispatch(w, { verb: 'navigate', viewId: 'sizes', window: { x: [10, 20] }, intent: why }),
   },
   'zoom-pan-host': {
     person: async (w) => void (await w.store.navigate('sizes', { x: [10, 20] })),
@@ -139,7 +139,7 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     tells: ['[10,20]'],
     holds: ['[10,20]'],
     shows: { 'chart sizes': [] },
-    agent: (w, why) => dispatch(w, { verb: 'navigate', viewId: 'sizes', intent: why }),
+    agent: (w, why) => dispatch(w, { verb: 'navigate', viewId: 'sizes', window: { x: [10, 20] }, intent: why }),
   },
   'legend-click': {
     person: async (_w, s) => {

@@ -1,5 +1,6 @@
 import type { RenderRow, RenderEncodings, RenderSelection, RendererCallbacks, ResolvedChannel, TitledColumn } from './types.js';
 import type { ChartDomain, AxisSide } from '../primitives/scales.js';
+import type { ViewWindow } from 'vizfootprint/session';
 
 /**
  * WHAT ONE MARK IS DRAWN FROM. A plain view's mark reads the view's own rows
@@ -58,5 +59,7 @@ export interface MarkDraw {
    * them through its one owner (`../charts/axisTitle.ts` · `axisTitleOf`). Absent = nothing declared.
    */
   readonly fieldLabels?: readonly TitledColumn[];
+  /** The view's window (`RenderState.window`): a plain view's only, never a layer's. Absent = the whole range. */
+  readonly window?: ViewWindow;
 }
 

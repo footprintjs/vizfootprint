@@ -605,6 +605,10 @@ changed comes back whole, kind included), `applySurfaceDelta` in both forms,
 and a byte budget, which drops it only with `views` and names that part on
 `omitted` (`chartKind.agent.test.ts`).
 
+### What range each chart shows
+
+`viz.dispatch` `navigate` takes `window` on a declared view: `{ x?, y?: [lo, hi] or null }`, the range of a position channel the view shows (`null` shows the whole range again). It changes what is shown and filters nothing; the session judges it (`../session/README.md`, "A view's window is a layout note"). `viz.whats_here` serves it on the view as `window`, absent when the view shows its whole range, with `windowNote` when a recorded window is not applied. `prepare` holds it like any other argument (`window.agent.test.ts`).
+
 ### Which charts a selection reaches
 
 Each `activeSelections` row lists `reaches`: the charts its links reach, with

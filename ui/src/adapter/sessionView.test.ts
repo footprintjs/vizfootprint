@@ -249,6 +249,8 @@ describe('createSessionView — poll source with injected fetch', () => {
     const nav = calls.find((c) => c.url === '/api/dispatch' && (c.body as { verb?: string })?.verb === 'navigate');
     expect(nav?.body).toMatchObject({ verb: 'navigate', viewId: 'scatter' });
     expect((nav?.body as { intent?: string }).intent).toBe('navigate scatter x:[0, 100] y:[2026-05-01, 2026-06-30]');
+    // the view state is the whole window the view shows next: it rides as `window`, the session's own ask
+    expect((nav?.body as { window?: unknown }).window).toEqual({ x: [0, 100], y: ['2026-05-01', '2026-06-30'] });
     view.dispose();
   });
 
@@ -455,6 +457,9 @@ describe('createSessionView — in-process session source', () => {
       cause: { requestedBy: 'user', intent: 'navigate scatter x:[0, 100]' },
     });
     expect(session.dispatched[1]).toMatchObject({ verb: 'navigate', viewId: 'map', cause: { intent: 'navigate map' } });
+    // with a view state, a window ask (a channel left out is `null`: its whole range); without one, no window at all
+    expect((session.dispatched[0] as { window?: unknown }).window).toEqual({ x: [0, 100], y: null });
+    expect('window' in (session.dispatched[1] as object)).toBe(false);
     view.dispose();
   });
 

@@ -41,6 +41,9 @@ scatterRenderer({ selectGroups: true, legendLimit: 10 });
   rule: a point a logarithm leaves out, or one whose x or y is `NaN` or an
   infinity, is not counted. A scatter counts points (`1 point`, `2 points`); in
   a view each point is one row.
+  A window (`../window`) changes no count: a point outside it is painted and
+  clipped at the plot's edge, not left out, so the counts stay those of the
+  data the chart shows under its own selection state.
 - **A point with no group is a group of its own.** Where any point has a
   group, the points without one are an entry named as a bar names a missing
   cell (`slotName`: `undefined`, or `null` from a row whose colour cell is

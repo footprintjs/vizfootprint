@@ -273,10 +273,10 @@ That is exactly one verb today. `navigate` is the only act a host pushes INTO a
 view, so a non-capable view must refuse audibly:
 
 ```ts
-const bound = bindRenderer(scatterRenderer(), el, { viewId: 'scatter', callbacks });
+const bound = bindRenderer(barRenderer(), el, { viewId: 'bar', callbacks });
 bound.view.navigate({ x: [0, 100] });
 // { ok: false, gap: { code: 'navigate-unsupported', op: 'navigate',
-//   detail: 'view "scatter" declares canPanZoom: false — the navigate request was not recorded' } }
+//   detail: 'view "bar" declares canPanZoom: false — the navigate request was not recorded' } }
 ```
 
 The other flags need no guard, and adding one would be theatre. `canBrush` and
