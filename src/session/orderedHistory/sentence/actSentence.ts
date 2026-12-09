@@ -17,6 +17,7 @@ import { quoted, unquoted } from '../../../prose/quoted.js';
 import { chartWords, commitBody, analysisLaneWords, clearsOneColumn, type CommitWordsInput, type Text } from './commitWords.js';
 import { wordsFor } from './text.js';
 import { readOptions, type ReadOptions, type WordsOptions } from './options.js';
+import { declaredAfterWords, keepsPlainly } from './declared.js';
 import { COMMIT_VERBS } from '../../../branches/features.js';
 import type { SIDE_ACT_KINDS } from '../types.js';
 
@@ -182,7 +183,23 @@ export function actSentence(act: ActToSay, options?: WordsOptions): string {
 
 function sentenceOf(act: ActToSay, options: ReadOptions): string {
   if (unsayable(act) === 'it is not an object') return wordsOf(act, options);
-  return `${whoWords(act)}: ${wordsOf(act, options)}`;
+  return `${whoWords(act)}: ${saidWithMeaning(act, options)}`;
+}
+
+/**
+ * An act's words, followed right after by the app's meaning of it when the
+ * record holds a selection whole (a `select` or `filter` with a value, a
+ * column and a view, nothing left out) in its plain keeping form
+ * (`keepsPlainly`). The meaning is looked up at the exact address the act
+ * landed on, under the kind this folder reads off the act ({@link clauseKindOf}).
+ */
+function saidWithMeaning(act: ActToSay, options: ReadOptions): string {
+  const words = wordsOf(act, options);
+  if (unsayable(act) !== undefined || (act.kind !== 'select' && act.kind !== 'filter') || act.value === null || act.value === undefined ||
+    act.omitted !== undefined || typeof act.field !== 'string' || typeof act.viewId !== 'string') return words;
+  const kind = clauseKindOf(act);
+  if (!keepsPlainly(kind, act.value)) return words;
+  return `${words}${declaredAfterWords(words, options.meaningOf(act.viewId, kind))}`;
 }
 
 /** The record's label on an act that can be said, when it is text. */
@@ -223,5 +240,5 @@ const isClear = (act: ActToSay): boolean => act.kind === 'clear' && act.value ==
 
 function togetherWords(steps: readonly ActToSay[], options: ReadOptions): string {
   if (steps.every(isClear)) return `cleared ${steps.length} selections`;
-  return `${steps.length} acts together: ${steps.map((step) => wordsOf(step, options)).join('; ')}`;
+  return `${steps.length} acts together: ${steps.map((step) => saidWithMeaning(step, options)).join('; ')}`;
 }

@@ -94,6 +94,12 @@ read.meanings.undeclared(); // [{ viewId: 'genres', kind: 'match' }, …] what t
    over their arguments.
 10. **Bounded work.** One call is linear in the size of the table and the
    views; see "Cost" below.
+11. **A served table is known by where it came from.** `isServedMeanings(value)`
+   is true only for a table `readMeanings` served: the reader adds each one to
+   a module-private `WeakSet`, and the check asks that set and nothing else,
+   so no code of the value runs. A Proxy of a served table, an
+   `Object.create` of one, a copy and a hand-built `{ all, undeclared }` are
+   not served tables. The agent port takes only a served table.
 
 ## Bounds
 
@@ -144,13 +150,16 @@ one prefix, 1,000 near-miss rows), never the time.
 | `readData.ts` | reading a list and an object as plain data: no getter called, no caller code run |
 | `nearest.ts` | the closeness rule for view ids a refusal names |
 | `readMeanings.ts` | the door: read, check, serve or refuse |
-| `serve.ts` | the frozen answers, in view and kind order |
+| `serve.ts` | the frozen answers, in view and kind order; `isServedMeanings` |
 | `words.ts` | `meaningWords`, the one wording of the label |
 
 ## What this does not do yet
 
-- It is not yet read by the agent tools or by the sentences an act is told
-  in. A later piece wires it in.
+- The agent port reads it (`vizAsTools(session, { meanings })`,
+  `../agent/declaredActs/README.md`), and so do the sentences an act is told
+  in (`WordsOptions.meanings`, `../session/orderedHistory/sentence/README.md`).
+- A row names a view, never a layer address (`net~edges`): the port refuses a
+  row for a view whose acts land on its layers.
 - Only the selection kinds a view declares have rows. Hover, zoom and opening
   a view will join the same table when those acts have names.
 - It does not match a person's words to a row. `all()` hands every row, with

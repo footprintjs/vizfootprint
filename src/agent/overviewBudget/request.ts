@@ -19,7 +19,7 @@ const refused = (cause: Cause): Refused => ({ refused: cause });
  * (`./refusal.ts` prints it). A `since` is at most as long as a position
  * (`./position.ts`): a reply repeats it, and a longer one names no answer.
  */
-export function readBudgetRequest(args: object): OverviewRequest | Refused {
+export function readBudgetRequest(args: object, added?: ReadonlySet<string>): OverviewRequest | Refused {
   try {
     const proto = Object.getPrototypeOf(args);
     if (proto !== Object.prototype && proto !== null) return refused({ why: 'arguments' });
@@ -38,7 +38,7 @@ export function readBudgetRequest(args: object): OverviewRequest | Refused {
     for (let index = 0; index < length; index++) {
       const part = Object.getOwnPropertyDescriptor(of.value, index);
       if (!part || !('value' in part) || typeof part.value !== 'string') return refused({ why: 'of' });
-      if (!SURFACE_PART_NAMES.has(part.value)) return refused({ why: 'part', sent: part.value });
+      if (!SURFACE_PART_NAMES.has(part.value) && added?.has(part.value) !== true) return refused({ why: 'part', sent: part.value });
       names.add(part.value);
     }
     return { of: names, ...(since && { since: since.value }) };

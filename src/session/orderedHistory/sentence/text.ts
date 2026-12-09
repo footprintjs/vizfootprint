@@ -17,6 +17,8 @@
  * note is the library's own words and is never escaped.
  */
 import { clipped } from '../../../prose/quoted.js';
+import { quote } from '../../../name/quote.js';
+import { MEANING_MAX_CHARACTERS } from '../../../meaning/bounds.js';
 import type { Text } from './commitWords.js';
 
 export interface Words {
@@ -26,6 +28,19 @@ export interface Words {
   readonly bounded: Text;
   /** A view's label: cut, through the strategy, and quoted — `"Price by region"`. */
   readonly name: Text;
+}
+
+/**
+ * The app's declared meaning of an act (`./declared.ts`): cut at the meaning
+ * table's own bound (`MEANING_MAX_CHARACTERS` characters, counted as the table
+ * counts them, in code points), then escaped once and quoted by the library's
+ * one `quote`, which also says how long a cut text was. A host lookup that
+ * hands back a longer text still makes a bounded sentence.
+ */
+export function appWords(text: string): string {
+  // the first MEANING_MAX_CHARACTERS code points span at most twice as many UTF-16 units
+  const units = [...text.slice(0, 2 * MEANING_MAX_CHARACTERS)].slice(0, MEANING_MAX_CHARACTERS).join('').length;
+  return quote(text, units);
 }
 
 /** The words of outside text under one strategy. */

@@ -12,7 +12,10 @@ const PART_LIST = SURFACE_PARTS.map((p) => p.part).join(', ');
  * parts that exist, so the refusal is also the answer to the question they
  * were really asking.
  */
-export function readLensArgs(args: Record<string, unknown>): LensArgs {
+export function readLensArgs(args: Record<string, unknown>, added?: ReadonlySet<string>): LensArgs {
+  // a part this port adds (`meanings`) is a part here too, named last
+  const partList = added === undefined ? PART_LIST : [PART_LIST, ...added].join(', ');
+  const isPart = (name: string): boolean => SURFACE_PART_NAMES.has(name) || added?.has(name) === true;
   const of = args['of'];
   const since = args['since'];
   if (since !== undefined && typeof since !== 'string') {
@@ -20,11 +23,11 @@ export function readLensArgs(args: Record<string, unknown>): LensArgs {
   }
   if (of === undefined) return since === undefined ? {} : { since };
   if (!Array.isArray(of) || !of.every((name) => typeof name === 'string')) {
-    return { error: `whats_here \`of\` must be an array of part names — the parts are ${PART_LIST}` };
+    return { error: `whats_here \`of\` must be an array of part names — the parts are ${partList}` };
   }
-  const unknown = of.find((name) => !SURFACE_PART_NAMES.has(name as string));
+  const unknown = of.find((name) => !isPart(name as string));
   if (unknown !== undefined) {
-    return { error: `whats_here \`of\` names "${String(unknown)}", which is not a part of this answer — the parts are ${PART_LIST}` };
+    return { error: `whats_here \`of\` names "${String(unknown)}", which is not a part of this answer — the parts are ${partList}` };
   }
   return { of: new Set(of as string[]), ...(since === undefined ? {} : { since }) };
 }

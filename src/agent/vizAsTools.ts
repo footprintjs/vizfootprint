@@ -52,6 +52,9 @@ import { dispatchProjector } from './toolCall/project.js';
 import { proposeChartCall } from './toolCall/proposeChart.js';
 import { analyzeArguments, analyzeDeclaration, bookmarkArguments, forkArguments, type AnalyzeDeclaration } from './toolCall/ownVerb.js';
 import { argumentAdmission } from './toolArguments/admission.js';
+import { declaredActs } from './declaredActs/table.js';
+import { MEANINGS_PART } from './surfaceParts.js';
+import { withDeclared } from './declaredActs/answer.js';
 export type { VizAnalysisResult, VizDispatchOk, VizDispatchRefusal, VizDispatchResult, VizProposeChartResult, VizServedAnalysisResult, VizServedDispatchResult } from './toolCall/results.js';
 export { vizToolDescriptors, vizToolNames } from './toolMenu/catalog.js';
 export type { VizDescriptorOptions } from './toolMenu/catalog.js';
@@ -74,10 +77,14 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   const ns = opts?.namespace ?? 'viz';
   // an agent's door: its acts are an agent's unless the HOST states another principal on the port itself, never the session's default
   const source: Actor = opts?.as ?? 'agent';
+  // the app's meaning table, checked against this session's own views now, once, and held
+  const acts = opts?.meanings === undefined ? undefined : declaredActs(session, opts.meanings);
+  // the part it adds to `whats_here`, which `of` may then name
+  const addedParts: ReadonlySet<string> | undefined = acts === undefined ? undefined : new Set([MEANINGS_PART.part]);
 
   const { names, served: staticTools } = catalog({
     namespace: ns, names: opts?.names, chartKinds: opts?.chartKinds,
-    selectionHistory: Boolean(opts?.selectionHistory),
+    selectionHistory: Boolean(opts?.selectionHistory), meanings: acts !== undefined,
   });
   const historyDoor = opts?.selectionHistory && selectionHistoryDoor(session, source, names.encode(ns + '.selection_changes'), opts.selectionHistory);
   const history = historyDoor && historyDoor.tool;
@@ -103,7 +110,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
 
   async function landDispatch(action: DispatchAction, agentCall?: AgentCallIdentity): Promise<VizServedDispatchResult> {
     const result = await session.dispatch(action, { as: source, ...(agentCall !== undefined ? { agentCall } : {}) });
-    return projectDispatch(result);
+    return withDeclared(projectDispatch(result), acts);
   }
 
   /** A dispatch-shaped call prepared: refused by the port, or ready with the one act it lands. */
@@ -116,20 +123,20 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   const callProposeChart = proposeChartCall(session, source);
 
   const overviewMaxBytes = opts?.overviewMaxBytes;
-  const pathPaging = opts?.pathEventPaging && openPathEventPager(session, opts.readPosition, overviewMaxBytes, selectionActors, names.encode(ns + '.whats_here'));
+  const pathPaging = opts?.pathEventPaging && openPathEventPager(session, opts.readPosition, overviewMaxBytes, selectionActors, names.encode(ns + '.whats_here'), acts);
   const servedTools = pathPaging ? staticTools.map(tool =>
     tool.name === names.encode(ns + '.paths') ? pathEventDescriptor(tool) : tool) : staticTools;
   const admitArguments = argumentAdmission(servedTools);
   // A port has one overview reader. With a byte budget it reads its grant before it judges the request.
   const budgeted = overviewMaxBytes === undefined ? undefined : {
     overview: pathPaging ? pathPaging.overview
-      : overviewReader(session, selectionActors, opts?.readPosition, overviewMaxBytes, opts?.pathEventOrigins),
+      : overviewReader(session, selectionActors, opts?.readPosition, overviewMaxBytes, opts?.pathEventOrigins, acts),
   };
   const ordinaryOverview = budgeted ? undefined
-    : overviewReader(session, selectionActors, opts?.readPosition, undefined, opts?.pathEventOrigins);
+    : overviewReader(session, selectionActors, opts?.readPosition, undefined, opts?.pathEventOrigins, acts);
 
   function callWhatsHere(args: Record<string, unknown>) {
-    const asked = readLensArgs(args);
+    const asked = readLensArgs(args, addedParts);
     if ('error' in asked) return { ok: false, reason: 'PAYLOAD_INVALID', detail: asked.error };
     return ordinaryOverview!(asked); // a budgeted port answers `whats_here` before the routing switch
   }
@@ -152,7 +159,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     });
     if (historyPage !== undefined) return historyPage;
     if (!identity.ok) return refuse('context');
-    return overview(() => readBudgetRequest(args));
+    return overview(() => readBudgetRequest(args, addedParts));
   }
 
   /**

@@ -16,6 +16,7 @@
 import { ENCODING_VIEW_PREFIX, PROSE_VIEW_PREFIX } from '../../../branches/fold.js';
 import { verbOf } from '../../../branches/features.js';
 import { splitLayerAddress } from '../../../def/layerAddress.js';
+import { readMeaningLookup, type MeaningLookup } from './declared.js';
 
 export interface WordsOptions {
   /**
@@ -29,6 +30,12 @@ export interface WordsOptions {
    * of at least 1, or `Infinity` for every value; anything else is the default, 5.
    */
   readonly listed?: number;
+  /**
+   * The app's meaning table (`readMeanings`, `vizfootprint/meaning`), or any
+   * lookup with its `of`: a selection act's words are followed by the app's
+   * meaning of it, as its own sentence (`./declared.ts`).
+   */
+  readonly meanings?: MeaningLookup;
 }
 
 /** The options as the words use them. */
@@ -39,6 +46,8 @@ export interface ReadOptions {
   readonly chartLabelOf: (viewId: string) => string | undefined;
   /** How many values a list names, as given; `listed` (`../../../prose/listed.ts`) judges it. */
   readonly listed: unknown;
+  /** The app's words for a kind of act on a view address, as given; `undefined` when it declared none or there is no lookup. */
+  readonly meaningOf: (viewId: string, kind: string) => string | undefined;
 }
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -76,5 +85,5 @@ export function readOptions(options: unknown): ReadOptions {
     const chart = chartOf(viewId);
     return chart === undefined ? undefined : labelOf(chart);
   };
-  return { labelOf, chartLabelOf, listed: given.listed };
+  return { labelOf, chartLabelOf, listed: given.listed, meaningOf: readMeaningLookup(given.meanings) };
 }
