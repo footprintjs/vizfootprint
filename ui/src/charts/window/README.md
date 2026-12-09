@@ -166,6 +166,15 @@ about eight parts in 10^9: there the tolerance is 1024 float steps of the
 range's larger end. The generated round trips miss zero times
 (`gestureSpan.test.ts`, and through the charts in `windowGestures.test.tsx`).
 
+**The limit this leaves.** That floor is wider than a small move once a range
+is a hundred million times further from zero than it is long. On a whole
+range of 100 000 000 to 100 000 001, zoomed to the narrowest window, a pan of
+one pixel is taken as no move; on 1 000 000 000 to 1 000 000 001 so is an
+arrow key: the picture moves while the gesture lasts, nothing is sent, and
+the record is drawn again. At 1 000 000 to 1 000 001 no move is taken for
+nothing. A host with data like that hands the chart values measured from an
+origin near them.
+
 **After the act.** If `onWindow` answers nothing, the chart draws the record
 again at once (the brush's rule: a chart draws the range in force). If it
 answers a promise, the chart holds the gesture's picture until the promise
