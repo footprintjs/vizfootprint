@@ -199,7 +199,7 @@ export function useMadeCells(desk: DeskProjection, plan: MadePlan): readonly Des
         ),
         render: ({ width, height }): ReactNode => (
           <VizLine {...common} data={d.points} dateField={d.x} valueField={d.y} ariaLabel={desk.altShort(view.id)} width={width} height={height}
-            {...desk.windowOf(view.id)} {...(desk.readOnly ? {} : { onWindow: (w: ViewWindow) => void desk.view.navigate(view.id, { ...w } as NavigateViewState) })} />
+            {...desk.windowOf(view.id)} {...(desk.readOnly ? {} : { onWindow: (w: ViewWindow) => desk.view.navigate(view.id, { ...w } as NavigateViewState) })} />
         ),
       };
     }

@@ -354,8 +354,14 @@ export interface RendererCallbacks {
   hover(keys: readonly string[] | null): void;
   /** Ask the host to re-encode a visual channel — the HOST owns the picker + the verb. */
   reencodeRequest(channel: string): void;
-  /** Record a pan/zoom view state (the `navigate` verb — non-filtering by design). */
-  navigate(viewState: NavigateViewState): void;
+  /**
+   * Record a pan/zoom view state (the `navigate` verb — non-filtering by design). A first-party scatter or
+   * line calls it ONCE per gesture, when the gesture ends, with the whole window to show next. A host may
+   * answer a promise that settles once the record has the act (or has refused it): the chart holds the
+   * picture of the gesture until then, and draws what `RenderState.window` says after. A host that answers
+   * nothing gets the recorded window drawn at once.
+   */
+  navigate(viewState: NavigateViewState): unknown;
 }
 
 /**
@@ -700,8 +706,8 @@ export interface RenderState {
    * the cursor; the adapter's `ViewView.window`). It filters nothing: `rows` stay whole and the marks
    * outside it are clipped. The scatter draws it on x and y (number columns) and the line on x; each says
    * on screen what it shows, that nothing is filtered, when no mark falls inside, and what it could not
-   * draw, with a reset control that records through `callbacks.navigate`. No gesture sets one in this
-   * version. Absent = the whole range, and the picture is byte-identical to a host that never sends one.
+   * draw, with a reset control that records through `callbacks.navigate`. A person's zoom on either (`charts/window`,
+   * "Gestures") records through the same callback, once per gesture. Absent = the whole range.
    */
   readonly window?: ViewWindow;
   /** Why a recorded window is not applied (`ViewInfo.windowNote`, the adapter's `ViewView.windowNote`): the chart says it. Absent otherwise. */

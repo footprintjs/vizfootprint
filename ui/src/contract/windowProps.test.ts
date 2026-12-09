@@ -27,6 +27,13 @@ describe('windowProps', () => {
     expect(navigate.mock.calls).toEqual([[{ y: [3, 4] }], [{}]]);
   });
 
+  it('what the host\'s navigate answers goes back to the chart, so a promise can hold a gesture\'s picture', () => {
+    const { d, navigate } = draw({});
+    const answer = Promise.resolve({ ok: true });
+    navigate.mockReturnValue(answer);
+    expect(windowProps(d).onWindow!({ x: [1, 2] })).toBe(answer);
+  });
+
   it('a plain view with no window gets no window key, and can still record one', () => {
     const props = windowProps(draw({}).d);
     expect('window' in props).toBe(false);

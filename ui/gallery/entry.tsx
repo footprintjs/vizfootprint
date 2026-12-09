@@ -100,13 +100,14 @@ function App(props: { view: SessionView; rows: readonly GalleryRow[] }): JSX.Ele
   // one clause-addressable selection per view (self named for exclusion) — RP-1
   const selFor = (self: string | null) => selectionForView(state.selections, self);
   // a view's window as the session served it (`views[].window`, `windowNote`), handed to its chart as is, and the
-  // chart's reset recorded through the same navigate (`vizfootprint-ui` · `charts/window`)
+  // chart's zoom and its reset recorded through the same navigate (`vizfootprint-ui` · `charts/window`). The promise
+  // is handed back, so the chart holds the picture of a gesture until the record has it
   const windowFor = (viewId: string) => {
     const v = state.views.find((x) => x.viewId === viewId);
     return {
       ...(v?.window === undefined ? {} : { window: v.window }),
       ...(v?.windowNote === undefined ? {} : { windowNote: v.windowNote }),
-      onWindow: (w: NonNullable<ViewView['window']>) => void view.navigate(viewId, { ...w } as NavigateViewState),
+      onWindow: (w: NonNullable<ViewView['window']>) => view.navigate(viewId, { ...w } as NavigateViewState),
     };
   };
 
