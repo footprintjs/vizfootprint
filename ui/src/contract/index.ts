@@ -61,6 +61,11 @@ export {
   brightPredicate, navigateDomain } from './selection.js';
 export type { SelfSelectedCell, SelfSelectedSet, SelfSelectedNeighbourhood } from './selection.js';
 
+// THE LOCATE PORT — a host asks a drawn chart where a value, a range, a box or a mark is on screen, in
+// viewport CSS pixels, and the chart answers from its own scales or says why there is no place
+export { locatePort, noPlace, questionWords, NO_PLACE_REASONS } from './locate.js';
+export type { LocateChannel, LocatePort, LocateQuestion, LocateValue, Locator, MarkName, NoPlaceReason, Place, ScreenBox, ScreenPoint } from './locate.js';
+
 export { bindRenderer } from './bind.js';
 // protocol 1.11: the framing ask's outcome — exported in the SAME change as the
 // call that answers it, the habit this folder's README calls "the derivation

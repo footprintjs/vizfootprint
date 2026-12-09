@@ -7,6 +7,7 @@ import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
 import type { ChartDomain } from '../primitives/scales.js';
 import type { HoverPort, HoverRows } from './hover/index.js';
+import type { LocatePort } from '../contract/locate.js';
 
 export interface BarDatum extends HoverRows {
   readonly category: string;
@@ -55,6 +56,8 @@ export interface VizBarProps {
   readonly selection?: RenderSelection;
   /** The host's hover and the `hover` verb (`./hover`): a bar any of whose rows is hovered wears the outline (dashed when only some are) and says how many in its name; the pointer over a bar, or focus on it, says the bar's row ids. */
   readonly hover?: HoverPort;
+  /** The host's locate port (`../contract/locate.ts`): asked where a category, a count, a range, a box or a bar (by its category or a row id in its `rowIds`) is on screen, the chart answers from its own scales. */
+  readonly locate?: LocatePort;
   readonly columns?: readonly ColumnView[];
   /** The encoding plane's verdicts per channel (`views[].fits` on the wire) — the built-in picker greys with the session's own sentences. */
   readonly fits?: Readonly<Record<string, readonly FitView[]>>;

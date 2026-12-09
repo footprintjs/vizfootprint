@@ -2,7 +2,8 @@
  * THE FOUR LAYERS, CHECKED.
  *
  * theme → components ← door ← data logic. This file parses the source with the
- * TypeScript compiler and fails when a file crosses a layer in a way it can see:
+ * TypeScript compiler and fails when a file crosses a layer in a way it can see
+ * (rule 4, below the first three, fences the locate port from the page):
  *
  *  1. DATA LOGIC (a file named `model.ts`) reaches no React, no component and
  *     no stylesheet — directly, or through any file it imports.
@@ -232,6 +233,39 @@ describe('rule 3 — a component chooses no colour, and no number in an inline s
 
   it('only the listed files still write a number in an inline style, and every listed file still does', () => {
     expect(verdict(COMPONENTS.flatMap(inlineStyleNumbers), NOT_YET)).toEqual(CLEAN);
+  });
+});
+
+// ── rule 4 ─────────────────────────────────────────────────────────────────────
+
+/** Every file a source file names, resolved, value or type. */
+const targetsOf = (file: Source, files: readonly Source[]): string[] => importsOf(file).map((i) => resolve(file, i.from, files)?.name ?? i.from);
+
+/** The locate port's chart side reads the port's types, the scales and React — nothing a pointer, a tour or an agent would bring. */
+const LOCATE_MAY_READ = /^(charts\/locate\/|contract\/locate\.ts$|primitives\/scales\.ts$|react$)/;
+
+describe('rule 4 — the charts answer "where", the page answers "seen"', () => {
+  it('no chart imports the on-screen folder, by value or by type', () => {
+    const charts = FILES.filter((f) => f.name.startsWith('charts/'));
+    expect(charts.length).toBeGreaterThan(0);
+    expect(charts.flatMap((f) => targetsOf(f, FILES).filter((t) => t.startsWith('onScreen/')).map((t) => `${f.name} → ${t}`))).toEqual([]);
+  });
+
+  it('the on-screen folder imports nothing from the library', () => {
+    const page = FILES.filter((f) => f.name.startsWith('onScreen/'));
+    expect(page.length).toBeGreaterThan(0);
+    expect(page.flatMap((f) => targetsOf(f, FILES).filter((t) => !t.startsWith('onScreen/')))).toEqual([]);
+  });
+
+  it("the locate port's chart side and the port itself reach only the port, the scales and React", () => {
+    const locate = FILES.filter((f) => f.name.startsWith('charts/locate/') || f.name === 'contract/locate.ts');
+    expect(locate.length).toBeGreaterThan(1);
+    expect(locate.flatMap((f) => targetsOf(f, FILES).filter((t) => !LOCATE_MAY_READ.test(t)).map((t) => `${f.name} → ${t}`))).toEqual([]);
+  });
+
+  it('a chart reaching the on-screen folder is seen, by any import form', () => {
+    const files = [parse('onScreen/index.ts', ''), parse('onScreen/seenAt.ts', ''), parse('charts/A.tsx', "import type { SeenAt } from '../onScreen/seenAt.js'; export { seenAt } from '../onScreen/index.js';")];
+    expect(targetsOf(files[2]!, files)).toEqual(['onScreen/seenAt.ts', 'onScreen/index.ts']);
   });
 });
 

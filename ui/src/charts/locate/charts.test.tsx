@@ -1,0 +1,294 @@
+// @vitest-environment jsdom
+/**
+ * THE ROUND TRIP, PER CHART: what a chart answers for a mark is the box of the
+ * element it drew for that mark, on the page. The oracle reads the drawn
+ * element's own attributes (`cx`/`cy`/`r`, `x`/`y`/`width`/`height`) and lays
+ * them on the page by hand; the chart answers from its scales. jsdom lays out
+ * nothing, so each test places the chart's SVG on the page (`lay`).
+ *
+ * | chart     | scales asked                     | marks asked                          |
+ * |-----------|----------------------------------|--------------------------------------|
+ * | scatter   | linear x/y, log x                | every point by a row id              |
+ * | line      | numbers, dates, band, log y      | every point by a row id; dots off    |
+ * | histogram | linear, log, dated edges         | every bin by `x0` and by a row id    |
+ * | bar       | band x, linear counts            | every bar by category and row id; grouped |
+ * | table     | none                             | every row by its id                  |
+ */
+import { describe, expect, it, afterEach } from 'vitest';
+import { act, cleanup, render } from '@testing-library/react';
+import { locatePort, type LocatePort, type Place, type ScreenBox } from '../../contract/locate.js';
+import { createScheduler, manual } from '../../scheduler/index.js';
+import { evenSlices } from '../markLayers/index.js';
+import { VizScatter, PAD as SCATTER_PAD } from '../VizScatter.js';
+import { VizLine } from '../VizLine.js';
+import { VizHistogram } from '../VizHistogram.js';
+import { VizBar } from '../VizBar.js';
+import { VizTable } from '../VizTable.js';
+
+afterEach(cleanup);
+
+const LEFT = 100;
+const TOP = 50;
+const SCALE = 2;
+
+/** Put the chart's SVG on the page at (LEFT, TOP), drawn at SCALE times its viewBox. */
+function lay(container: HTMLElement, selector = 'svg'): SVGSVGElement {
+  const svg = container.querySelector<SVGSVGElement>(selector)!;
+  const [, , w, h] = svg.getAttribute('viewBox')!.split(' ').map(Number) as [number, number, number, number];
+  svg.getBoundingClientRect = () => ({ left: LEFT, top: TOP, width: w * SCALE, height: h * SCALE }) as DOMRect;
+  return svg;
+}
+
+/** The oracle: a drawn element's own box, laid on the page by hand. */
+function drawnBox(el: Element): ScreenBox {
+  const n = (name: string): number => Number(el.getAttribute(name));
+  const [x, y, w, h] = el.tagName === 'circle' ? [n('cx') - n('r'), n('cy') - n('r'), 2 * n('r'), 2 * n('r')] : [n('x'), n('y'), n('width'), n('height')];
+  return { left: LEFT + x * SCALE, top: TOP + y * SCALE, width: w * SCALE, height: h * SCALE };
+}
+
+function expectBox(place: Place, box: ScreenBox): void {
+  if (!place.found || place.kind !== 'box') throw new Error(`expected a box, got ${JSON.stringify(place)}`);
+  for (const side of ['left', 'top', 'width', 'height'] as const) expect(place.box[side]).toBeCloseTo(box[side], 6);
+}
+
+const row = (port: LocatePort, id: string): Place => port.locate({ kind: 'mark', mark: { by: 'row', id } });
+
+describe('scatter', () => {
+  const data = [1, 3, 7, 20, 55].map((v, i) => ({ id: `p${i}`, x: v, y: 10 - i, rowIds: [`r${i}`] }));
+
+  it.each([['linear', undefined], ['log', { transform: { x: 'log' as const } }]])('every point by a row id is its dot (%s x)', (_, domain) => {
+    const port = locatePort();
+    const { container } = render(<VizScatter data={data} locate={port} {...(domain === undefined ? {} : { domain })} />);
+    lay(container);
+    const dots = [...container.querySelectorAll('circle.vzf-dot')];
+    expect(dots).toHaveLength(5);
+    dots.forEach((dot, i) => expectBox(row(port, `r${i}`), drawnBox(dot)));
+  });
+
+  it('a value stands on its axis: x on the plot floor, y on the axis edge (left, or right)', () => {
+    const port = locatePort();
+    const view = render(<VizScatter data={data} locate={port} width={500} height={300} />);
+    lay(view.container);
+    const at = (p: Place) => (p.found && p.kind === 'position' ? p.point : undefined);
+    const x = at(port.locate({ kind: 'value', channel: 'x', value: 20 }))!;
+    expect(x.y).toBeCloseTo(TOP + (300 - SCATTER_PAD.b) * SCALE);
+    expect(at(port.locate({ kind: 'value', channel: 'y', value: 8 }))!.x).toBeCloseTo(LEFT + SCATTER_PAD.l * SCALE);
+    // the point's own centre is where its x value and its y value meet
+    const dot = drawnBox(view.container.querySelectorAll('circle.vzf-dot')[3]!);
+    expect(x.x).toBeCloseTo(dot.left + dot.width / 2);
+    expect(at(port.locate({ kind: 'value', channel: 'y', value: 7 }))!.y).toBeCloseTo(dot.top + dot.height / 2);
+    view.rerender(<VizScatter data={data} locate={port} width={500} height={300} axisSide="right" />);
+    expect(at(port.locate({ kind: 'value', channel: 'y', value: 8 }))!.x).toBeCloseTo(LEFT + (500 - SCATTER_PAD.l) * SCALE);
+  });
+
+  it('a point a logarithm cannot place is held but not drawn; a point past the drawn slices is not drawn yet', async () => {
+    const port = locatePort();
+    const logged = render(<VizScatter data={[...data, { id: 'z', x: 0, y: 1, rowIds: ['zero'] }]} domain={{ transform: { x: 'log' } }} locate={port} />);
+    lay(logged.container);
+    expect(row(port, 'zero')).toMatchObject({ found: false, reason: 'not-drawn' });
+    expect(row(port, 'nobody')).toMatchObject({ found: false, reason: 'no-mark' });
+    expect(port.locate({ kind: 'mark', mark: { by: 'category', category: 'A' } })).toMatchObject({ found: false, reason: 'not-answered' });
+    logged.unmount();
+
+    const frames = manual();
+    const scheduler = createScheduler({ frames });
+    const many = Array.from({ length: 7 }, (_, i) => ({ id: `q${i}`, x: i, y: i, rowIds: [`q${i}`] }));
+    const sliced = render(<VizScatter data={many} locate={port} draw={{ slices: evenSlices({ whole: 4, size: 2 }), scheduler: () => scheduler, now: () => frames.now() }} />);
+    lay(sliced.container);
+    expect(row(port, 'q1').found).toBe(true);
+    expect(row(port, 'q6')).toMatchObject({ found: false, reason: 'not-drawn-yet', words: 'the row "q6" has no place on screen: the mark is not drawn yet.' });
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
+    for (let frame = 0; frame < 4; frame++) await act(async () => { frames.runSlice(); await Promise.resolve(); await Promise.resolve(); });
+    expectBox(row(port, 'q6'), drawnBox(sliced.container.querySelectorAll('circle.vzf-dot')[6]!));
+  });
+
+  it('a chart refused for room draws no plot, and a chart of no size is not laid out', () => {
+    const port = locatePort();
+    const tiny = render(<VizScatter data={data} locate={port} width={60} height={40} />);
+    expect(tiny.container.querySelector('svg.vzf-scatter')).toBeNull();
+    expect(row(port, 'r0')).toMatchObject({ found: false, reason: 'no-plot' });
+    tiny.unmount();
+    render(<VizScatter data={data} locate={port} />);
+    expect(row(port, 'r0')).toMatchObject({ found: false, reason: 'not-laid-out' });
+  });
+});
+
+describe('line', () => {
+  const ids = (i: number) => [`r${i}`];
+  const numbers = [1, 2, 4, 8].map((at, i) => ({ at, value: 10 + i * i, rowIds: ids(i) }));
+  const dates = ['2024-01-01', '2024-02-01', '2024-03-01'].map((date, i) => ({ date, value: i + 1, rowIds: ids(i) }));
+  const bands = ['a', 'b', 'c'].map((category, i) => ({ category, value: i + 2, rowIds: ids(i) }));
+
+  it.each([
+    ['numbers', numbers, undefined],
+    ['dates', dates, undefined],
+    ['band', bands, undefined],
+    ['log y', numbers, { transform: { y: 'log' as const } }],
+  ])('every point by a row id is its dot (%s)', (_, data, domain) => {
+    const port = locatePort();
+    const { container } = render(<VizLine data={data} locate={port} {...(domain === undefined ? {} : { domain })} />);
+    lay(container);
+    const dots = [...container.querySelectorAll('circle.vzf-line-dot')];
+    expect(dots).toHaveLength(data.length);
+    dots.forEach((dot, i) => expectBox(row(port, `r${i}`), drawnBox(dot)));
+  });
+
+  it('reads a date as its ISO string or its epoch, a slot by its name, and refuses the wrong type', () => {
+    const port = locatePort();
+    const view = render(<VizLine data={dates} locate={port} />);
+    lay(view.container);
+    const iso = port.locate({ kind: 'value', channel: 'x', value: '2024-02-01' });
+    expect(iso).toEqual(port.locate({ kind: 'value', channel: 'x', value: Date.parse('2024-02-01') }));
+    expect(port.locate({ kind: 'value', channel: 'x', value: 'not a date' })).toMatchObject({ reason: 'not-placeable' });
+    view.rerender(<VizLine data={bands} locate={port} />);
+    expect(port.locate({ kind: 'value', channel: 'x', value: 'b' }).found).toBe(true);
+    expect(port.locate({ kind: 'value', channel: 'x', value: 'z' })).toMatchObject({ reason: 'outside-domain' });
+    expect(port.locate({ kind: 'value', channel: 'x', value: 1 })).toMatchObject({ reason: 'not-placeable' });
+    expect(port.locate({ kind: 'mark', mark: { by: 'bin', x0: 1 } })).toMatchObject({ reason: 'not-answered' });
+  });
+
+  it('a point with no dot drawn answers the vertex itself; a point a window left out is not drawn', () => {
+    const port = locatePort();
+    const view = render(<VizLine data={numbers} dots="none" locate={port} />);
+    lay(view.container);
+    const p = row(port, 'r2');
+    expect(p).toMatchObject({ found: true, kind: 'box', box: { width: 0, height: 0 } });
+    view.rerender(<VizLine data={numbers} xDomain={[1, 2]} locate={port} />);
+    expect(row(port, 'r3')).toMatchObject({ reason: 'not-drawn' });
+    expect(row(port, 'nobody')).toMatchObject({ reason: 'no-mark' });
+  });
+});
+
+describe('histogram', () => {
+  const bins = [[0, 10, 4], [10, 20, 9], [20, 40, 2]].map(([x0, x1, count], i) => ({ x0: x0!, x1: x1!, count: count!, rowIds: [`r${i}`] }));
+  const logBins = [[1, 10, 3], [10, 100, 5], [100, 1000, 1]].map(([x0, x1, count], i) => ({ x0: x0!, x1: x1!, count: count!, rowIds: [`r${i}`] }));
+  const dated = [['2024-01-01', '2024-02-01', 2], ['2024-02-01', '2024-03-01', 6]].map(([x0, x1, count], i) => ({ x0: x0 as string, x1: x1 as string, count: count as number, rowIds: [`r${i}`] }));
+
+  it.each([['linear', bins, undefined], ['log', logBins, { transform: { x: 'log' as const } }], ['dated', dated, undefined]])('every bin by its x0 and by a row id is its bar (%s)', (_, data, domain) => {
+    const port = locatePort();
+    const { container } = render(<VizHistogram data={data} locate={port} {...(domain === undefined ? {} : { domain })} />);
+    lay(container);
+    const bars = [...container.querySelectorAll('rect.vzf-histbar')];
+    expect(bars).toHaveLength(data.length);
+    bars.forEach((bar, i) => {
+      expectBox(port.locate({ kind: 'mark', mark: { by: 'bin', x0: data[i]!.x0 } }), drawnBox(bar));
+      expectBox(row(port, `r${i}`), drawnBox(bar));
+    });
+  });
+
+  it('a range of edges spans the bins between them, floor to ceiling of the plot', () => {
+    const port = locatePort();
+    const { container } = render(<VizHistogram data={bins} locate={port} />);
+    lay(container);
+    const hits = [...container.querySelectorAll('rect.vzf-hist-hit')].map(drawnBox);
+    expectBox(port.locate({ kind: 'range', channel: 'x', from: 10, to: 40 }), { left: hits[1]!.left, top: hits[1]!.top, width: hits[2]!.left + hits[2]!.width - hits[1]!.left, height: hits[1]!.height });
+    expect(port.locate({ kind: 'range', channel: 'x', from: 10, to: 41 })).toMatchObject({ reason: 'outside-domain' });
+  });
+
+  it('a bin a logarithm cannot place is not drawn; overlaid groups answer no bin', () => {
+    const port = locatePort();
+    const view = render(<VizHistogram data={[{ x0: 0, x1: 1, count: 1, rowIds: ['zero'] }, ...logBins]} domain={{ transform: { x: 'log' } }} locate={port} />);
+    lay(view.container);
+    expect(port.locate({ kind: 'mark', mark: { by: 'bin', x0: 0 } })).toMatchObject({ reason: 'not-drawn' });
+    expect(port.locate({ kind: 'mark', mark: { by: 'category', category: 'a' } })).toMatchObject({ reason: 'not-answered' });
+    view.rerender(<VizHistogram data={bins.flatMap((b) => [{ ...b, group: 'g' }, { ...b, group: 'h' }])} groupField="g" locate={port} />);
+    expect(port.locate({ kind: 'mark', mark: { by: 'bin', x0: 0 } })).toMatchObject({ reason: 'not-answered' });
+  });
+});
+
+describe('bar', () => {
+  const data = [['East', 3], ['West', 9], ['North', 5]].map(([category, count], i) => ({ category: category as string, count: count as number, rowIds: [`r${i}`] }));
+
+  it('every bar by its category and by a row id is its rect; a category is its band', () => {
+    const port = locatePort();
+    const { container } = render(<VizBar data={data} locate={port} />);
+    lay(container);
+    const bars = [...container.querySelectorAll('rect.vzf-barrect')];
+    expect(bars).toHaveLength(3);
+    bars.forEach((bar, i) => {
+      expectBox(port.locate({ kind: 'mark', mark: { by: 'category', category: data[i]!.category } }), drawnBox(bar));
+      expectBox(row(port, `r${i}`), drawnBox(bar));
+      const middle = port.locate({ kind: 'value', channel: 'x', value: data[i]!.category });
+      const box = drawnBox(bar);
+      expect(middle.found && middle.kind === 'position' && middle.point.x).toBeCloseTo(box.left + box.width / 2);
+      // a count is placed where the bar's top is
+      const count = port.locate({ kind: 'value', channel: 'y', value: data[i]!.count });
+      expect(count.found && count.kind === 'position' && count.point.y).toBeCloseTo(box.top);
+    });
+  });
+
+  it('an empty band draws no bar; a bin is not a bar question', () => {
+    const port = locatePort();
+    const { container } = render(<VizBar data={data} domain={{ categories: ['East', 'South', 'West', 'North'] }} locate={port} />);
+    lay(container);
+    expect(port.locate({ kind: 'mark', mark: { by: 'category', category: 'South' } })).toMatchObject({ reason: 'no-mark' });
+    expect(port.locate({ kind: 'mark', mark: { by: 'category', category: 'Nowhere' } })).toMatchObject({ reason: 'no-mark' });
+    expect(port.locate({ kind: 'mark', mark: { by: 'bin', x0: 0 } })).toMatchObject({ reason: 'not-answered' });
+    expect(port.locate({ kind: 'value', channel: 'y', value: 1000 })).toMatchObject({ reason: 'outside-domain' });
+  });
+
+  it('a grouped band is the box round its drawn bars', () => {
+    const port = locatePort();
+    const grouped = [{ category: 'East', count: 2, group: 'a' }, { category: 'East', count: 6, group: 'b' }, { category: 'West', count: 4, group: 'a' }];
+    const { container } = render(<VizBar data={grouped} groupField="g" locate={port} />);
+    lay(container);
+    const east = [...container.querySelectorAll('rect.vzf-barrect')].slice(0, 2).map(drawnBox);
+    const right = Math.max(...east.map((b) => b.left + b.width));
+    const bottom = Math.max(...east.map((b) => b.top + b.height));
+    const top = Math.min(...east.map((b) => b.top));
+    expectBox(port.locate({ kind: 'mark', mark: { by: 'category', category: 'East' } }), { left: east[0]!.left, top, width: right - east[0]!.left, height: bottom - top });
+    cleanup();
+    const withEmpty = locatePort();
+    lay(render(<VizBar data={grouped} groupField="g" domain={{ categories: ['East', 'South', 'West'] }} locate={withEmpty} />).container);
+    expect(withEmpty.locate({ kind: 'mark', mark: { by: 'category', category: 'South' } })).toMatchObject({ reason: 'no-mark' });
+  });
+});
+
+describe('table', () => {
+  const data = [{ id: 'a', n: 1 }, { id: 'b', n: 2 }];
+
+  it('a row is the box of its row element, in the order drawn; a table has no scale', () => {
+    const port = locatePort();
+    const { container } = render(<VizTable data={data} columns={['id', 'n']} sort={{ field: 'n', dir: 'desc' }} locate={port} />);
+    const rows = [...container.querySelectorAll('tbody tr')];
+    rows.forEach((tr, i) => { tr.getBoundingClientRect = () => ({ left: 10, top: 20 + i * 30, width: 200, height: 30 }) as DOMRect; });
+    // sorted descending: the first drawn row is `b`
+    expect(row(port, 'b')).toEqual({ found: true, kind: 'box', box: { left: 10, top: 20, width: 200, height: 30 } });
+    expect(row(port, 'a')).toEqual({ found: true, kind: 'box', box: { left: 10, top: 50, width: 200, height: 30 } });
+    expect(row(port, 'z')).toMatchObject({ reason: 'no-mark' });
+    expect(port.locate({ kind: 'value', channel: 'x', value: 1 })).toMatchObject({ reason: 'no-scale' });
+    expect(port.locate({ kind: 'mark', mark: { by: 'category', category: 'a' } })).toMatchObject({ reason: 'not-answered' });
+  });
+
+  it('a row that takes no room is not laid out; an empty table holds no row', () => {
+    const port = locatePort();
+    const view = render(<VizTable data={data} columns={['id']} locate={port} />);
+    expect(row(port, 'a')).toMatchObject({ reason: 'not-laid-out' });
+    view.rerender(<VizTable data={[]} columns={['id']} locate={port} />);
+    expect(row(port, 'a')).toMatchObject({ reason: 'no-mark' });
+  });
+});
+
+describe('a chart given no port', () => {
+  it('renders the same markup as with one, and attaches nothing; with one, it detaches on unmount', () => {
+    const port = locatePort();
+    const attached: number[] = [];
+    const counted: LocatePort = { locate: port.locate, attach: (l) => { attached.push(1); return port.attach(l); } };
+    const charts = [
+      (p?: LocatePort) => <VizScatter data={[{ id: 'a', x: 1, y: 2, rowIds: ['a'] }]} locate={p} />,
+      (p?: LocatePort) => <VizLine data={[{ at: 1, value: 2 }, { at: 2, value: 3 }]} locate={p} />,
+      (p?: LocatePort) => <VizHistogram data={[{ x0: 0, x1: 1, count: 2 }]} locate={p} />,
+      (p?: LocatePort) => <VizBar data={[{ category: 'a', count: 2 }]} locate={p} />,
+      (p?: LocatePort) => <VizTable data={[{ id: 'a' }]} columns={['id']} locate={p} />,
+    ];
+    for (const chart of charts) {
+      const without = render(chart()).container.innerHTML;
+      cleanup();
+      const withPort = render(chart(counted));
+      expect(withPort.container.innerHTML).toBe(without);
+      withPort.unmount();
+      expect(port.locate({ kind: 'value', channel: 'x', value: 1 })).toMatchObject({ reason: 'not-mounted' });
+    }
+    expect(attached).toHaveLength(charts.length);
+  });
+});

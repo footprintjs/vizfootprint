@@ -1,0 +1,171 @@
+/**
+ * THE LOCATE PORT — a host asks a drawn chart where something is on screen,
+ * and the chart answers from its own scales.
+ *
+ * Who asks: a guided tour, an annotation a host places, a replay or an
+ * on-screen pointer that shows an act where it happens, a test. Before this
+ * port each chart's scales were private, so such a host could only read the
+ * drawn marks back out of the page and guess the scale from them.
+ *
+ * THE CONVENTION. A question is answered the way ECharts answers
+ * `chart.convertToPixel({ xAxisIndex: 0 }, value)` and Observable Plot answers
+ * `plot.scale('x').apply(value)`: the chart's own scale is applied to a data
+ * value at the moment of asking. Nothing is computed ahead of the question and
+ * nothing is kept for it, so a chart that is never asked does no work for it.
+ *
+ * HOW A HOST REACHES A CHART. The same prop pattern as the hover port: the host
+ * makes one port (`locatePort()`), hands it to a chart (`locate={port}`), and
+ * asks it (`port.locate(question)`). The drawn chart attaches its answerer when
+ * it mounts and detaches it when it unmounts. A renderer or layer adapter that
+ * draws its own marks may answer through the same port with `attach`.
+ *
+ * COORDINATES. Every place is in VIEWPORT CSS PIXELS, the space
+ * `Element.getBoundingClientRect()` and `MouseEvent.clientX`/`clientY` use:
+ * the origin is the top-left corner of the browser window, x grows rightwards
+ * and y downwards. A host needs no knowledge of the chart's SVG offset, its
+ * viewBox or its scroll position. A place is read when it is asked: after the
+ * page scrolls or the chart resizes, ask again.
+ *
+ * NEVER A GUESS. When the chart cannot answer exactly, the answer is "no place"
+ * with a reason from {@link NoPlaceReason} and a sentence that names what is
+ * missing. A value outside the scale's domain is not clamped to its edge, and a
+ * mark that is not drawn (left out, or in a slice not drawn yet) has no box.
+ *
+ * WHAT IT DOES NOT ANSWER. Whether the place can be SEEN (inside the window,
+ * not covered by another element) is not the chart's question: ask
+ * `seenAt(element, point)` (`../onScreen`).
+ */
+
+/** The two position channels on screen: `x` runs across, `y` runs down the page. */
+export type LocateChannel = 'x' | 'y';
+
+/**
+ * A data value as the chart's scale holds it: a number on a numeric axis, an
+ * ISO date string or an epoch in milliseconds on a date axis, a category's name
+ * on a band.
+ */
+export type LocateValue = number | string;
+
+/** A mark, named the way the chart names it. */
+export type MarkName =
+  /** The first drawn mark that stands for this row id (the id the hover port speaks: a datum's `rowIds`, a table row's id field). */
+  | { readonly by: 'row'; readonly id: string }
+  /** A bar's band, by its category. */
+  | { readonly by: 'category'; readonly category: string }
+  /** A histogram bin, by its lower edge `x0` as the chart was given it. */
+  | { readonly by: 'bin'; readonly x0: number | string };
+
+/** What a host may ask. One closed union: a chart answers each kind or says it does not. */
+export type LocateQuestion =
+  /** A value on one channel → a position. */
+  | { readonly kind: 'value'; readonly channel: LocateChannel; readonly value: LocateValue }
+  /** A range on one channel → a box spanning the range along the channel and the whole plot across it. */
+  | { readonly kind: 'range'; readonly channel: LocateChannel; readonly from: LocateValue; readonly to: LocateValue }
+  /** A range on each channel → the box they make. */
+  | { readonly kind: 'box'; readonly x: readonly [LocateValue, LocateValue]; readonly y: readonly [LocateValue, LocateValue] }
+  /** A mark → its own box. */
+  | { readonly kind: 'mark'; readonly mark: MarkName };
+
+/** A point in viewport CSS pixels. */
+export interface ScreenPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** An axis-aligned box in viewport CSS pixels, as `getBoundingClientRect` gives one. */
+export interface ScreenBox {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * Why there is no place. A small closed set of plain names:
+ *
+ * - `not-mounted` — no chart is answering this port (none was given it, or it unmounted).
+ * - `no-plot` — the chart is mounted but draws no plot (it was refused, for room or otherwise).
+ * - `not-laid-out` — the chart takes no room on the page (hidden, detached, or of no size).
+ * - `not-answered` — this chart does not answer that kind of question.
+ * - `no-scale` — this chart draws no scale on that channel.
+ * - `not-placeable` — the scale cannot place that value (the wrong type, not a finite number, or not above zero on a logarithmic axis).
+ * - `outside-domain` — the value lies outside the scale's domain, or the category is not on the band.
+ * - `no-mark` — this chart holds no such mark.
+ * - `not-drawn` — this chart holds the mark but did not draw it (its axis could not place it, or a window left it out).
+ * - `not-drawn-yet` — the mark is in a slice that is not drawn yet.
+ */
+export type NoPlaceReason = 'not-mounted' | 'no-plot' | 'not-laid-out' | 'not-answered' | 'no-scale' | 'not-placeable' | 'outside-domain' | 'no-mark' | 'not-drawn' | 'not-drawn-yet';
+
+/** Every reason, in the order the type lists them. */
+export const NO_PLACE_REASONS: readonly NoPlaceReason[] = ['not-mounted', 'no-plot', 'not-laid-out', 'not-answered', 'no-scale', 'not-placeable', 'outside-domain', 'no-mark', 'not-drawn', 'not-drawn-yet'];
+
+/** The answer. */
+export type Place =
+  | { readonly found: true; readonly kind: 'position'; readonly point: ScreenPoint }
+  | { readonly found: true; readonly kind: 'box'; readonly box: ScreenBox }
+  | { readonly found: false; readonly reason: NoPlaceReason; readonly words: string };
+
+/** A chart's answerer: one question in, one place out. */
+export type Locator = (question: LocateQuestion) => Place;
+
+/** The port a host hands a chart (`locate={port}`) and asks. */
+export interface LocatePort {
+  /** Where is this on screen? Answered by the chart attached now; `not-mounted` when none is. */
+  locate(question: LocateQuestion): Place;
+  /**
+   * The chart's side: attach an answerer and get back the function that
+   * detaches it. The last one attached answers; detaching an answerer that a
+   * later one replaced changes nothing.
+   */
+  attach(locator: Locator): () => void;
+}
+
+/** A new port, answered by no chart until one attaches. */
+export function locatePort(): LocatePort {
+  let current: Locator | undefined;
+  return {
+    locate: (question) => (current === undefined ? noPlace(question, 'not-mounted') : current(question)),
+    attach: (locator) => {
+      current = locator;
+      return () => {
+        if (current === locator) current = undefined;
+      };
+    },
+  };
+}
+
+const BECAUSE: Readonly<Record<NoPlaceReason, string>> = {
+  'not-mounted': 'no chart is answering this port',
+  'no-plot': 'the chart draws no plot',
+  'not-laid-out': 'the chart takes no room on the page',
+  'not-answered': 'this chart does not answer that question',
+  'no-scale': 'this chart draws no scale on that channel',
+  'not-placeable': 'the scale cannot place that value',
+  'outside-domain': "the value lies outside the scale's domain",
+  'no-mark': 'this chart holds no such mark',
+  'not-drawn': 'this chart holds the mark but did not draw it',
+  'not-drawn-yet': 'the mark is not drawn yet',
+};
+
+const said = (value: LocateValue): string => (typeof value === 'string' ? JSON.stringify(value) : String(value));
+
+/** The asked thing, in words: `the x value 3`, `the row "r7"`. */
+export function questionWords(question: LocateQuestion): string {
+  switch (question.kind) {
+    case 'value':
+      return `the ${question.channel} value ${said(question.value)}`;
+    case 'range':
+      return `the ${question.channel} range ${said(question.from)} to ${said(question.to)}`;
+    case 'box':
+      return `the box x ${said(question.x[0])} to ${said(question.x[1])}, y ${said(question.y[0])} to ${said(question.y[1])}`;
+    case 'mark': {
+      const { mark } = question;
+      return mark.by === 'row' ? `the row ${said(mark.id)}` : mark.by === 'category' ? `the category ${said(mark.category)}` : `the bin from ${said(mark.x0)}`;
+    }
+  }
+}
+
+/** "No place", with the sentence that names what is missing. */
+export function noPlace(question: LocateQuestion, reason: NoPlaceReason): Place {
+  return { found: false, reason, words: `${questionWords(question)} has no place on screen: ${BECAUSE[reason]}.` };
+}

@@ -34,7 +34,7 @@ import { useRef } from 'react';
 import { TICK_ANGLE, VALUE_CHAR_PX, fitTick, fitsBand } from './tickFit.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
-import { bandOrder, bandWidth, bandStart, bandCentre, countSpan, type OutsideAsk, labelsFit, roundTicksThatFit, slotAt, pointerTargetWidth, crowdedMarksNote } from '../primitives/scales.js';
+import { bandOrder, bandWidth, bandStart, bandCentre, countSpan, linearScale, type OutsideAsk, labelsFit, roundTicksThatFit, slotAt, pointerTargetWidth, crowdedMarksNote } from '../primitives/scales.js';
 import { clickEmission, matchEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { slotValues, slotPress } from '../primitives/slotValues.js';
 import { announce } from '../primitives/announce.js';
@@ -54,6 +54,7 @@ import { useViewRoom } from './refusal/viewRoom.js';
 import { groupInk, groupOf, groupedName } from './groups/groups.js';
 import { groupedBars } from './groups/plan.js';
 import type { VizBarProps } from './barProps.js';
+import { namesRow, rectBox, usePlotLocator } from './locate/index.js';
 
 export type { BarDatum, VizBarProps } from './barProps.js';
 
@@ -277,6 +278,31 @@ export function VizBar(props: VizBarProps): JSX.Element {
         {category}
       </text>
     );
+  // WHERE IS IT ON SCREEN (`./locate`): the bands and the count axis above, read only when the host asks.
+  // A bar's box is the rect it is drawn as; a grouped band's is the box round its drawn bars.
+  usePlotLocator(props.locate, svgRef, () => {
+    const barTop = (count: number): number => axisY - (count / max) * plot;
+    const bandBox = (i: number): ReturnType<typeof rectBox> | undefined => {
+      const drawn = slots?.[i]!.filter((slot) => slot.datum !== undefined);
+      if (drawn === undefined) {
+        const d = bands[i]!.datum;
+        return d === undefined ? undefined : rectBox(bandStart(PAD.l, band, i) + band * 0.12, barTop(d.count), band * 0.76, (d.count / max) * plot);
+      }
+      if (drawn.length === 0) return undefined;
+      return { left: drawn[0]!.x, right: drawn[drawn.length - 1]!.x + drawn[drawn.length - 1]!.width, top: Math.min(...drawn.map((slot) => barTop(slot.datum!.count))), bottom: axisY };
+    };
+    return {
+      plot: { left: PAD.l, right: width - PAD.r, top, bottom: axisY },
+      x: { type: 'band', categories: bands.map((b) => b.category), from: PAD.l, to: width - PAD.r },
+      y: { type: 'number', scale: linearScale(0, max, axisY, top) },
+      mark: (name) => {
+        if (name.by === 'bin') return { missing: 'not-answered' };
+        const i = bands.findIndex((b) => (name.by === 'category' ? b.category === name.category : data.some((d) => d.category === b.category && namesRow(d.rowIds, name.id))));
+        // an empty band draws no bar, so it is no mark
+        return (i < 0 ? undefined : bandBox(i)) ?? { missing: 'no-mark' };
+      },
+    };
+  });
   // groups a reader could not tell apart (more than the palette holds, or two values that print alike): the
   // chart is refused in words, never truncated and never merged
   if (grouping?.refused !== undefined) return <ChartRefusal sentence={grouping.refused} />;

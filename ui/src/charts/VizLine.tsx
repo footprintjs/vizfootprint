@@ -147,6 +147,8 @@ import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useCallback, useContext, useMemo, useRef } from 'react';
+import { circleBox, findMark, namesRow, usePlotLocator } from './locate/index.js';
+import type { LocatePort } from '../contract/locate.js';
 import { DrawingNote, MarkSlices, PathSlices, drawingName, evenSlices, pathPieces, useDrawEnd, useMarkDraw, useSliceHovers, useSliceSelections, type MarkBuilder, type MarkDrawOptions, type PathBuilder } from './markLayers/index.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
@@ -284,6 +286,8 @@ export interface VizLineProps extends LineDotOptions {
   readonly selection?: RenderSelection;
   /** The host's hover and the `hover` verb (`./hover`): a point any of whose rows is hovered wears the outline, and a series' path is widened when any of its rows is; the pointer over a point says its rows, over a path (or focus on a series) the series' rows. */
   readonly hover?: HoverPort;
+  /** The host's locate port (`../contract/locate.ts`): asked where an x or y value, a range, a box or a point (by a row id it is taken over) is on screen, the chart answers from its own scales. */
+  readonly locate?: LocatePort;
   /**
    * Columns the x picker may treat as date-capable even when their REPORTED
    * type is not `'date'` (providers type ISO-8601 strings as `'string'` —
@@ -1148,6 +1152,21 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // a series is named at its end once its end is drawn: the labels come with the last slice, never before it
   const labels = draw.status === 'whole' ? everyLabel : undefined;
   const endDescription = labels?.length ? `Named line series: ${labels.map(label => label.name).join(', ')}` : undefined;
+  // WHERE IS IT ON SCREEN (`./locate`): the x (a band, a run of numbers or a run of dates) and the value
+  // axis above, read only when the host asks. A point's box is its dot, or the vertex itself where no dot is drawn.
+  usePlotLocator(props.locate, svgRef, () => ({
+    plot: { left, right, top, bottom },
+    yAxis: props.axisSide ?? 'left',
+    x: band !== undefined ? { type: 'band', categories: band, from: left, to: right }
+      : kind === 'numbers' ? { type: 'number', scale: x, kind: xKind }
+      : { type: 'number', scale: x, read: (value) => (typeof value === 'number' ? value : epochOf(value)) },
+    y: { type: 'number', scale: y, kind: yKind },
+    mark: (name) => {
+      if (name.by !== 'row') return { missing: 'not-answered' };
+      const points = placed.flatMap((s, run) => s.points.map((p) => ({ p, run })));
+      return findMark(points, draw.marks, ({ p }) => namesRow(p.ids, name.id), ({ p, run }) => circleBox(place.x(p.at), place.y(p.mean), layer[run]!.marked(p) ? 3.5 : 0), () => data.some((p) => namesRow(p.rowIds, name.id)));
+    },
+  }));
   if (noPlot) return <DateOrderRefusal words={[dateWords]} />;
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
