@@ -570,6 +570,36 @@ describe('a stop raised by the host inside its own port', () => {
   });
 });
 
+describe('a newer act begun inside the older act\'s first clock read keeps its own motion', () => {
+  it('stopping the newer act lets its frame go and settles it at once, with no frame turned', async () => {
+    const log: string[] = [];
+    const source = handFrames();
+    let begun: Promise<unknown> | undefined;
+    let reads = 0;
+    // the host's clock begins another play the first time a move reads it: the older act is overtaken inside its own `animate`
+    const frames = {
+      ...source,
+      now: (): number => {
+        reads += 1;
+        if (reads === 1) begun = pointer.play(placement(), () => void log.push('land newer'));
+        return source.now();
+      },
+    };
+    const pointer = createPointer({ stage: recordingStage(log), where: scriptedWhere(log, () => PRESS), frames, speed: () => 'normal', reducedMotion: () => false, start: { x: 0, y: 0 } });
+    const older = pointer.play(placement(), () => void log.push('land older'));
+    await flush();
+    expect(begun).toBeDefined();
+    // the newer act is gliding: one frame is asked for, and it is the newer act's
+    expect(source.armed()).toBe(1);
+    pointer.clear();
+    // its motion was cancelled with it: no frame stays asked for, and both plays settle without a frame being turned
+    expect(source.armed()).toBe(0);
+    expect(await older).toMatchObject({ status: 'overtaken', landed: false });
+    expect(await begun).toMatchObject({ status: 'stopped', landed: false });
+    expect(log.filter((line) => line.startsWith('land'))).toEqual([]);
+  });
+});
+
 describe('no words are announced for an act that ended', () => {
   it.each([['label', 'play'], ['highlight', 'play'], ['label', 'wait'], ['highlight', 'point']] as const)('the stage\'s %s stops the %s: nothing is announced', async (drawing, act) => {
     const stage = recordingStage();

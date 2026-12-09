@@ -153,7 +153,9 @@ export function createPointer(options: PointerOptions = {}): Pointer {
       },
       live,
     );
-    moving = motion;
+    // the first clock read or frame request is the host's and may have ended this act (and begun another, which now
+    // has its own motion): only a live act's motion is the one a stop must cancel, and an ended act's has halted itself
+    if (live()) moving = motion;
     await motion.done;
   }
 
