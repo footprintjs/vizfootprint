@@ -274,7 +274,7 @@ than one item, `shown.items` says what happened to each, in order (shown, no
 place, stopped, overtaken, or not reached because the call ended before it);
 `shown.status` and `shown.says` stay the call's own end. A look is named as a
 look in every sentence: a stopped look says no look was shown, not that an
-act did not land.
+act did not land, in `shown.says` and in the `NOT_LANDED` `detail`.
 
 **"In front" is the record's note, and the host's tab.** `viz.open` lands the
 layout notes; the cockpit draws them. A host whose views live in its own tabs
@@ -287,8 +287,9 @@ being shown, so its play may end `no-place` and land by the default `landOn`.
 **`hover(state)`**, when given, lights rows on the host's other charts. It is
 called with `{ table, ids }` for a look whose call named row ids (its field is
 the table's key), with `null` when a later look names none, a `hover` call
-ends the pointing, or the call that lit the rows did not land (a stop, a
-takeover, a disposed pointer, or a land that threw), and never otherwise. A
+ends the pointing, or the look's land did not answer ok (a stop, a takeover,
+a disposed pointer, a land that threw, or a refusal the land answered), and
+never otherwise. A call whose signal is already stopped lights nothing. A
 pointer disposed between calls is not seen here: lit rows then stay until the
 next call. A `hover` that throws is contained: that look is reported not shown
 (`no-place`, `said.notLit`), and the call goes on as an item with no place

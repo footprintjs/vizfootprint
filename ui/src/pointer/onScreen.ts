@@ -98,7 +98,8 @@ function recordedOf(item: VizShowing): RecordedAct {
   return item.direction === 'to' ? { seek: item.to } : { step: item.direction };
 }
 
-const notLanded = (shown: ShownOnScreen): VizToolResult => ({ ok: false, reason: 'NOT_LANDED', detail: notLandedDetail(shown.status), shown });
+/** A call that did not land; a look's `detail` names a look, as its `says` does. */
+const notLanded = (shown: ShownOnScreen, look = false): VizToolResult => ({ ok: false, reason: 'NOT_LANDED', detail: notLandedDetail(shown.status, look), shown });
 
 /**
  * Bring a view on screen, best effort: `true` when the call was stopped first. The reveal is released when it
@@ -141,22 +142,22 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
    */
   async function show(ready: Ready, act: RecordedAct, viewId: string | undefined, signal: AbortSignal | undefined, look = false): Promise<VizToolResult> {
     // a call stopped before it began is not revealed: the play below says it was stopped, at its place or with none
-    if (await revealed(viewId, signal)) return notLanded({ status: 'stopped', says: said.stoppedRevealing(viewId!) });
+    if (await revealed(viewId, signal)) return notLanded({ status: 'stopped', says: said.stoppedRevealing(viewId!) }, look);
     const place = placementOf(act, views);
     if (!place.placed) {
       // nothing is drawn: the pointer shows an act at a place, and this act has none; the sentence rides in the result
-      if (signal?.aborted === true) return notLanded({ status: 'stopped', says: look ? said.lookStoppedWithNoPlace() : said.stoppedWithNoPlace() });
-      return unplaced(ready, { status: 'no-place', reason: place.reason, says: place.words });
+      if (signal?.aborted === true) return notLanded({ status: 'stopped', says: look ? said.lookStoppedWithNoPlace() : said.stoppedWithNoPlace() }, look);
+      return unplaced(ready, { status: 'no-place', reason: place.reason, says: place.words }, look);
     }
     const played = await pointer.play(place.placement, () => ready.land(), { ...(signal !== undefined ? { signal } : {}), landOn });
     const shown: ShownOnScreen = { status: played.status, says: look ? lookSays(played.says, place.placement.target) : played.says };
     // `answer` is what `ready.land()` answered: present, as `landed` is true
-    return played.landed ? { ...(played.answer as VizToolResult), shown } : notLanded(shown);
+    return played.landed ? { ...(played.answer as VizToolResult), shown } : notLanded(shown, look);
   }
 
   /** An item that is not drawn lands as an act with no place does: when `landOn` holds `no-place`. */
-  async function unplaced(ready: Ready, shown: ShownOnScreen): Promise<VizToolResult> {
-    if (!landOn.includes('no-place')) return notLanded(shown);
+  async function unplaced(ready: Ready, shown: ShownOnScreen, look = false): Promise<VizToolResult> {
+    if (!landOn.includes('no-place')) return notLanded(shown, look);
     return { ...(await ready.land()), shown };
   }
 
@@ -223,9 +224,10 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
     const last = shows[shows.length - 1]!;
     const rows = last.kind === 'look' ? last.rows : undefined;
     let result: VizToolResult;
-    if (rows !== undefined && !light(rows)) {
+    // a call already stopped lights nothing: it would only flash, then go dark with the stop
+    if (rows !== undefined && signal?.aborted !== true && !light(rows)) {
       // the host could not light the rows: the look is not shown, and the call goes on as an item with no place does
-      result = await unplaced(ready, { status: 'no-place', says: said.notLit() });
+      result = await unplaced(ready, { status: 'no-place', says: said.notLit() }, true);
     } else {
       if (rows === undefined) unlight();
       result = await show(ready, recordedOf(last), viewToReveal(last), signal, last.kind === 'look');
@@ -244,8 +246,8 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
     }
     try {
       const result = await showAll(ready, shows);
-      // a call that did not land leaves nothing lit
-      if (result['reason'] === 'NOT_LANDED') unlight();
+      // a look whose land did not answer ok (not landed, or a refusal the land answered) leaves nothing lit
+      if (result['ok'] !== true) unlight();
       return result;
     } catch (error) {
       unlight();

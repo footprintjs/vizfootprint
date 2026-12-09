@@ -13,7 +13,8 @@
  * | `hover` given                                             | called with a look's row ids; `null` when a later look has none, or the pointing ends; never otherwise | |
  * | more than one item                                        | `shown.items`: each item's end, in order; an item never reached says so | |
  * | a look stopped or overtaken                               | its sentence names a look               | NO                       |
- * | lit rows, then a stop, a takeover, a dispose or a land that throws | `hover(null)`                  | NO                       |
+ * | lit rows, then a stop, a takeover, a dispose, a land that throws or answers a refusal | `hover(null)` | NO               |
+ * | a call whose signal is already stopped                    | lights nothing                          | NO                       |
  * | a `hover` option that throws                              | the look is not shown (`notLit`)        | as an item with no place |
  * | a real `viz.step`, `viz.clear_all`, `viz.hover` call       | as above                                | as the plain port lands it |
  */
@@ -299,7 +300,8 @@ describe('a look is named as a look, and lit rows never outlive the call that li
     const hover = vi.fn();
     const r = rig((log) => handPort(log, () => [LOOK_ROWS], 'hover'), { hover, glide: true, signal: () => stop.signal, where: (ask) => (ask === 'first' && stop.abort(), FOUND) });
     const result = await settled(r.frames, r.port.call('viz.hover'));
-    expect(result).toEqual({ ok: false, reason: 'NOT_LANDED', detail: expect.any(String), shown: { status: 'stopped', says: said.lookStopped(at(LOOK_ROWS).target) } });
+    // the detail names a look too, as `says` does
+    expect(result).toEqual({ ok: false, reason: 'NOT_LANDED', detail: 'The call was stopped before the look was shown: nothing was changed.', shown: { status: 'stopped', says: said.lookStopped(at(LOOK_ROWS).target) } });
     expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }], [null]]);
     expect(r.log.filter((line) => line.startsWith('land'))).toEqual([]);
   });
@@ -310,7 +312,7 @@ describe('a look is named as a look, and lit rows never outlive the call that li
     const call = r.port.call('viz.hover');
     await vi.waitFor(() => expect(r.frames.armed()).toBeGreaterThan(0));
     r.pointer.point(at(LOOK), 'look here');
-    expect(await call).toMatchObject({ ok: false, reason: 'NOT_LANDED', shown: { status: 'overtaken', says: said.lookOvertaken(at(LOOK_ROWS).target) } });
+    expect(await call).toMatchObject({ ok: false, reason: 'NOT_LANDED', detail: 'Another act took the pointer over before this look was shown: nothing was changed.', shown: { status: 'overtaken', says: said.lookOvertaken(at(LOOK_ROWS).target) } });
     expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }], [null]]);
   });
 
@@ -318,7 +320,7 @@ describe('a look is named as a look, and lit rows never outlive the call that li
     const stop = new AbortController();
     stop.abort();
     const look = rig((log) => handPort(log, () => [LOOK_NOWHERE], 'hover'), { signal: () => stop.signal });
-    expect(await look.port.call('viz.hover')).toMatchObject({ ok: false, reason: 'NOT_LANDED', shown: { status: 'stopped', says: said.lookStoppedWithNoPlace() } });
+    expect(await look.port.call('viz.hover')).toMatchObject({ ok: false, reason: 'NOT_LANDED', detail: 'The call was stopped before the look was shown: nothing was changed.', shown: { status: 'stopped', says: said.lookStoppedWithNoPlace() } });
   });
 
   it('a pointer disposed while a look is pointed at: the dispose\'s own words, nothing lands, and the rows are turned off', async () => {
@@ -327,6 +329,36 @@ describe('a look is named as a look, and lit rows never outlive the call that li
     const result = await settled(r.frames, r.port.call('viz.hover'));
     expect(result).toMatchObject({ ok: false, reason: 'NOT_LANDED', shown: { status: 'stopped' } });
     expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }], [null]]);
+  });
+
+  it('a look whose land answers a refusal (not only NOT_LANDED) turns its rows off, and the refusal is the answer', async () => {
+    const hover = vi.fn();
+    const refusal = { ok: false, reason: 'UNREADABLE', detail: 'the table was refreshed' };
+    const port = {
+      tools: () => [],
+      prepare: async () => ({ status: 'ready', tool: 'hover', shows: [LOOK_ROWS], land: async () => refusal }) as unknown as VizPrepared,
+      call: async () => ({ ok: true }),
+    } as unknown as Port;
+    const r = rig(() => port, { hover });
+    expect(await r.port.call('viz.hover')).toMatchObject({ ...refusal, shown: { status: 'shown' } });
+    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }], [null]]);
+  });
+
+  it('a call whose signal is already stopped lights nothing, and turns off what an earlier look lit', async () => {
+    const stop = new AbortController();
+    const hover = vi.fn();
+    let stopped = false;
+    const r = rig((log) => handPort(log, () => [LOOK_ROWS], 'hover'), { hover, signal: () => (stopped ? stop.signal : undefined) });
+    await r.port.call('viz.hover');
+    stop.abort();
+    stopped = true;
+    expect(await r.port.call('viz.hover')).toMatchObject({ ok: false, reason: 'NOT_LANDED', shown: { status: 'stopped' } });
+    // lit once by the first call, turned off by the second, never lit again
+    expect(hover.mock.calls).toEqual([[{ table: 'data', ids: ['d2'] }], [null]]);
+    const fresh = vi.fn();
+    const already = rig((log) => handPort(log, () => [LOOK_ROWS], 'hover'), { hover: fresh, signal: () => stop.signal });
+    await already.port.call('viz.hover');
+    expect(fresh).not.toHaveBeenCalled();
   });
 
   it('a land that throws turns the rows off, and the call rejects with what it threw', async () => {
@@ -359,7 +391,7 @@ describe('a look is named as a look, and lit rows never outlive the call that li
       throw new Error('host cannot light');
     });
     const r = rig((log) => handPort(log, () => [LOOK_ROWS], 'hover'), { hover, landOn: ['shown', 'pressed'] });
-    expect(await r.port.call('viz.hover')).toMatchObject({ ok: false, reason: 'NOT_LANDED', shown: { status: 'no-place', says: said.notLit() } });
+    expect(await r.port.call('viz.hover')).toMatchObject({ ok: false, reason: 'NOT_LANDED', detail: 'The look was not shown at a place on screen, and this host lands only what is shown at its place: nothing was changed.', shown: { status: 'no-place', says: said.notLit() } });
     expect(r.log.filter((line) => line.startsWith('land'))).toEqual([]);
   });
 });
