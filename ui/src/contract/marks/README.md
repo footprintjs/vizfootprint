@@ -64,13 +64,13 @@ undrawnWords(undrawn, { without: ['filtered'], takes: 'number' }); // → "3 row
    leaves the axis. The domain is numbers when the column holds a finite
    number anywhere, else dates when it holds a date (a valid `Date`, or an ISO
    date that exists), else numbers.
-   **Known limit: what a pressed or brushed bin selects is not that rule.** The
-   chart lands a bin as `[x0, x1]` and the session keeps both ends, so a row on
-   the bin's upper inside edge is selected by a press on that bin though the
-   next bin counts it. Rows `0, 5, 10` in two bins: the first bar counts 1 row,
-   hovering it lights 1 row, pressing it selects 2. The heatmap cell and the
-   brush snap land the same closed interval. Closing it needs an interval with
-   an open end in the session (`limits.test.tsx` pins today's answer).
+   **A pressed or brushed bin selects by that rule too.** The chart lands a
+   bin as `[x0, { exclusive: x1 }]`, leaving out the top edge the next bin
+   counts, and the last bin as `[x0, x1]` (`binRange` in the data library).
+   Rows `0, 5, 10` in two bins: the first bar counts 1 row, hovering it lights
+   1 row, pressing it selects 1 (`limits.test.tsx`, with a generated check
+   that each bar's rows are the rows its press keeps). The heatmap cell still
+   lands a closed range: a cell press is not changed here.
    **A date is an ISO date that exists**, by the library's one reader of what a
    date is (`epochDayOf`), placed at the instant the charts place it by
    (`epochOf`): the locate port's own rule (`../../charts/locate/dateValue.ts`).
@@ -110,8 +110,8 @@ d3-array's `bin` also returns each bin as the array of the input elements that
 fall in it, with `x0` and `x1` on that array, so a bin's members and its count
 are one thing. A mark here keeps that: it lists its members, as row ids
 because a hover names rows by id, and its count is their number. Vega-Lite
-reads a binned field's range as right-exclusive too; the selection a pressed
-bin lands does not follow it yet (the known limit in 4).
+reads a binned field's range as right-exclusive too, with the last bin
+closed, and so does the selection a pressed bin lands (4).
 
 ## Not in this folder yet
 

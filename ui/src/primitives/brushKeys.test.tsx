@@ -269,7 +269,7 @@ describe('the thumbs say the record’s bounds, and an end not moved keeps its b
     const onEmit = vi.fn();
     const data = ['2024-01-01', '2024-02-01', '2024-03-01'].map((date, i) => ({ date, value: i }));
     const { container } = render(<VizLine viewId="v" data={data} width={W} height={H} onEmit={onEmit} selection={own('date', ['2023-01-01', '2023-02-01'])} />);
-    expect(container.querySelector('svg')!.getAttribute('aria-label')).toContain('the selected range of date, 2023-01-01 to 2023-02-01, lies outside the drawn axis');
+    expect(container.querySelector('svg')!.getAttribute('aria-label')).toContain('the selected range of date, 2023-01-01 – 2023-02-01, lies outside the drawn axis');
     expect(said(edge(container, 'x-from'))[1]).toBe('2023-01-01; the selected range lies outside the drawn axis');
     expect(said(edge(container, 'x-to'))[1]).toBe('2023-02-01; the selected range lies outside the drawn axis');
     // "from" cannot come in past "to", which is outside below it
@@ -385,7 +385,7 @@ describe('the steps', () => {
     expect(said(edge(container, 'x-to'))[1]).toBe('25');
     press(high, 'ArrowLeft');
     press(high, 'Enter');
-    expect(onEmit).toHaveBeenCalledWith({ rawValue: [11, 24], encoding: { kind: 'interval', field: 'x' } });
+    expect(onEmit).toHaveBeenCalledWith({ rawValue: [11, { exclusive: 24 }], encoding: { kind: 'interval', field: 'x' } });
   });
 
   it('a histogram bound the record holds between edges is said and kept as recorded', () => {
@@ -395,6 +395,23 @@ describe('the steps', () => {
     press(edge(container, 'x-to'), 'ArrowRight');
     press(edge(container, 'x-to'), 'Enter');
     expect(onEmit).toHaveBeenCalledWith({ rawValue: [15, 40], encoding: { kind: 'interval', field: 'x' } });
+  });
+
+  it('a bar pressed, then its kept end moved by key: the end that leaves its value out stays left out', () => {
+    const onEmit = vi.fn();
+    const { container } = render(<VizHistogram viewId="v" data={BINS} field="x" width={W} height={H} onEmit={onEmit} selection={own('x', [20, { exclusive: 30 }])} />);
+    // the thumb on the left-out end says it in its own words
+    expect(said(edge(container, 'x-to'))).toEqual([30, 'less than 30']);
+    expect(said(edge(container, 'x-from'))).toEqual([20, '20']);
+    press(edge(container, 'x-from'), 'ArrowLeft');
+    press(edge(container, 'x-from'), 'Enter');
+    expect(onEmit).toHaveBeenLastCalledWith({ rawValue: [10, { exclusive: 30 }], encoding: { kind: 'interval', field: 'x' } });
+  });
+
+  it('a low end that leaves its value out is said as "more than"', () => {
+    const { container } = render(<VizHistogram viewId="v" data={BINS} field="x" width={W} height={H} onEmit={vi.fn()} selection={own('x', [{ exclusive: 20 }, 40])} />);
+    expect(said(edge(container, 'x-from'))).toEqual([20, 'more than 20']);
+    expect(said(edge(container, 'x-to'))).toEqual([40, '40']);
   });
 
   it('a histogram over dates says its edges as days', () => {

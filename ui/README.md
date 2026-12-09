@@ -1110,10 +1110,9 @@ counted under its reason (`filtered`, `noValue`, `notANumber`, `outside`);
 `undrawnWords` says them, naming in its `notANumber` clause only the kinds
 the axis takes. The bin a value is counted in is the record library's
 (`binLocator`, d3-array's `[x0, x1)` rule with the last bin closed), so a
-bin's listed rows equal its count. A pressed bin does not select by that rule
-yet: it lands `[x0, x1]` with both ends kept, so a value on an inside edge is
-counted in the upper bin and selected by the lower one too (the known limit in
-the marks README). The doors reach no React. See [`src/contract/marks/`](src/contract/marks/README.md).
+bin's listed rows equal its count. A pressed or brushed bin selects by the same
+rule: it lands `[x0, { exclusive: x1 }]`, the last bin `[x0, x1]`
+(`binRange`), so the rows it selects are the rows it counts. The doors reach no React. See [`src/contract/marks/`](src/contract/marks/README.md).
 
 ```tsx
 const { marks, undrawn } = barMarks({ rows, encodings: { category: 'region' }, selection: selectionForView(state.selections, 'regions') });

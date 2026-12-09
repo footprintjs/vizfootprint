@@ -21,20 +21,34 @@ export function brushPosition(axis: BrushAxis, event: PointerEvent<SVGSVGElement
   return (event.clientY - rect.top) * (extent / (rect.height || extent));
 }
 
-/** A drawn range on one axis; `continues` names the end (in data terms) that goes on past the plot. */
+/**
+ * A drawn range on one axis; `continues` names the end (in data terms) that goes on past the plot, and
+ * `excludes` the end that leaves its value out (drawn hollow).
+ */
 export interface BandRange extends BrushRange {
   readonly continues?: Continues;
+  readonly excludes?: Continues;
 }
 
 /**
- * Where a cut range's dashed edges stand, in svg units along its axis. The low-value end of an x axis
+ * Where the named ends of a range stand, in svg units along its axis. The low-value end of an x axis
  * is its left edge; the low-value end of a y axis is its bottom edge (a y axis is drawn bottom-up).
  */
-function cutEdges(axis: BrushAxis, range: BandRange): readonly number[] {
-  const { continues } = range;
-  if (continues === undefined) return [];
+function edgesAt(axis: BrushAxis, range: BandRange, which: Continues | undefined): readonly number[] {
+  if (which === undefined) return [];
   const [lowEdge, highEdge] = axis === 'x' ? [range.start, range.start + range.span] : [range.start + range.span, range.start];
-  return continues === 'both' ? [lowEdge, highEdge] : continues === 'low' ? [lowEdge] : [highEdge];
+  return which === 'both' ? [lowEdge, highEdge] : which === 'low' ? [lowEdge] : [highEdge];
+}
+const cutEdges = (axis: BrushAxis, range: BandRange): readonly number[] => edgesAt(axis, range, range.continues);
+
+/**
+ * A HOLLOW END: the range leaves this end's value out. The number line's open circle, drawn on the edge
+ * where the band meets the plot's cross start, so a reader sees which edge is not in the range.
+ */
+function Hollow({ axis, at, crossStart }: { axis: BrushAxis; at: number; crossStart: number }): JSX.Element {
+  return axis === 'x'
+    ? <circle className="vzf-brush-excluded" cx={at} cy={crossStart} r={4} aria-hidden="true" />
+    : <circle className="vzf-brush-excluded" cx={crossStart} cy={at} r={4} aria-hidden="true" />;
 }
 
 /** A dashed line on a cut edge: the range goes on past the plot there. */
@@ -58,6 +72,7 @@ export function BrushBand({ axis, range, crossStart, crossSpan, held = false }: 
     className: 'vzf-brush',
     ...(held ? { 'data-brush': 'in-force' } : {}),
     ...(range.continues === undefined ? {} : { 'data-continues': range.continues }),
+    ...(range.excludes === undefined ? {} : { 'data-excludes': range.excludes }),
   };
   const end = crossStart + crossSpan;
   return (
@@ -67,6 +82,7 @@ export function BrushBand({ axis, range, crossStart, crossSpan, held = false }: 
         : <rect {...marks} x={vertical ? crossStart : range.start} y={vertical ? range.start : crossStart}
           width={vertical ? crossSpan : range.span} height={vertical ? range.span : crossSpan} rx={2} />}
       {cutEdges(axis, range).map((at) => <Cut key={at} axis={axis} at={at} crossStart={crossStart} crossSpan={crossSpan} />)}
+      {edgesAt(axis, range, range.excludes).map((at) => <Hollow key={`excluded-${at}`} axis={axis} at={at} crossStart={crossStart} />)}
     </>
   );
 }
@@ -81,6 +97,8 @@ export function BrushBox({ x, y, held = false }: { x: BandRange; y: BandRange; h
         x={x.start} y={y.start} width={x.span} height={y.span} rx={2} />
       {cutEdges('x', x).map((at) => <Cut key={`x${at}`} axis="x" at={at} crossStart={y.start} crossSpan={y.span} />)}
       {cutEdges('y', y).map((at) => <Cut key={`y${at}`} axis="y" at={at} crossStart={x.start} crossSpan={x.span} />)}
+      {edgesAt('x', x, x.excludes).map((at) => <Hollow key={`xe${at}`} axis="x" at={at} crossStart={y.start} />)}
+      {edgesAt('y', y, y.excludes).map((at) => <Hollow key={`ye${at}`} axis="y" at={at} crossStart={x.start} />)}
     </>
   );
 }

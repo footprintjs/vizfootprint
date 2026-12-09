@@ -184,7 +184,7 @@ describe.each(CHARTS.flatMap((chart) => (['component', 'contract'] as const).map
       await m.store.refresh();
       svg = m.draw();
       expect(held(svg)).toBeNull();
-      expect(svg.getAttribute('aria-label')).toContain('the selected range of units, 800 to 900, lies outside the drawn axis');
+      expect(svg.getAttribute('aria-label')).toContain('the selected range of units, 800 – 900, lies outside the drawn axis');
     } finally { await m.close(); }
   });
 });
@@ -198,7 +198,7 @@ it('a line over dates draws its own date range, placed by the date and said as i
   cleanup();
   const far = selectionForView([{ viewId: 'line', field: 'date', kind: 'interval', value: ['2027-01-01', '2027-02-01'] }], 'line');
   const after = render(<VizLine viewId="line" data={dated} selection={far} width={WIDTH} height={HEIGHT} onEmit={vi.fn()} />);
-  expect(after.container.querySelector('svg')!.getAttribute('aria-label')).toContain('the selected range of date, 2027-01-01 to 2027-02-01, lies outside the drawn axis');
+  expect(after.container.querySelector('svg')!.getAttribute('aria-label')).toContain('the selected range of date, 2027-01-01 – 2027-02-01, lies outside the drawn axis');
 });
 
 it('a line over a band holds a match, not a range: its outlined slots are its reading and no band is kept after a drag', () => {
@@ -218,12 +218,12 @@ describe('a bound a chart cannot place is said, never drawn', () => {
   const own = (field: string, value: readonly [unknown, unknown]) => selectionForView([{ viewId: 'v', field, kind: 'interval', value } as never], 'v');
   const said = (container: HTMLElement): string => container.querySelector('svg')!.getAttribute('aria-label')!;
   it.each([
-    { name: 'a histogram handed a boolean bound', chart: (s: RenderSelection) => <VizHistogram viewId="v" field="units" data={BINS} selection={s} width={WIDTH} height={HEIGHT} />, bounds: [true, 30], want: 'the selected range of units, true to 30, cannot be placed on this axis' },
-    { name: 'a line over numbers handed a date', chart: (s: RenderSelection) => <VizLine viewId="v" dateField="units" data={ROWS.map((r) => ({ at: r.units, value: r.price }))} selection={s} width={WIDTH} height={HEIGHT} />, bounds: ['2026-01-01', 30], want: 'the selected range of units, 2026-01-01 to 30, cannot be placed on this axis' },
-    { name: 'a line over dates handed a number', chart: (s: RenderSelection) => <VizLine viewId="v" dateField="units" data={[{ date: '2026-04-01', value: 1 }, { date: '2026-04-08', value: 2 }]} selection={s} width={WIDTH} height={HEIGHT} />, bounds: [3, '2026-04-08'], want: 'the selected range of units, 3 to 2026-04-08, cannot be placed on this axis' },
+    { name: 'a histogram handed a boolean bound', chart: (s: RenderSelection) => <VizHistogram viewId="v" field="units" data={BINS} selection={s} width={WIDTH} height={HEIGHT} />, bounds: [true, 30], want: 'the selected range of units, true – 30, cannot be placed on this axis' },
+    { name: 'a line over numbers handed a date', chart: (s: RenderSelection) => <VizLine viewId="v" dateField="units" data={ROWS.map((r) => ({ at: r.units, value: r.price }))} selection={s} width={WIDTH} height={HEIGHT} />, bounds: ['2026-01-01', 30], want: 'the selected range of units, 2026-01-01 – 30, cannot be placed on this axis' },
+    { name: 'a line over dates handed a number', chart: (s: RenderSelection) => <VizLine viewId="v" dateField="units" data={[{ date: '2026-04-01', value: 1 }, { date: '2026-04-08', value: 2 }]} selection={s} width={WIDTH} height={HEIGHT} />, bounds: [3, '2026-04-08'], want: 'the selected range of units, 3 – 2026-04-08, cannot be placed on this axis' },
     // a date that is no time: said as recorded, never handed to the caller's date formatter (which here throws on one)
-    { name: 'a line over dates handed a date that is no time, with a strict date formatter', chart: (s: RenderSelection) => <VizLine viewId="v" dateField="units" onEmit={() => {}} formatDate={(iso) => new Date(iso).toISOString().slice(0, 10)} data={[{ date: '2026-04-01', value: 1 }, { date: '2026-04-08', value: 2 }]} selection={s} width={WIDTH} height={HEIGHT} />, bounds: ['2026-13-45', '2026-04-08'], want: 'the selected range of units, 2026-13-45 to 2026-04-08, cannot be placed on this axis' },
-    { name: 'a histogram over dates handed a date that is no time', chart: (s: RenderSelection) => <VizHistogram viewId="v" field="units" onEmit={() => {}} data={[{ x0: '2026-04-01', x1: '2026-04-08', count: 1 }]} selection={s} width={WIDTH} height={HEIGHT} />, bounds: ['not a day', '2026-04-08'], want: 'the selected range of units, not a day to 2026-04-08, cannot be placed on this axis' },
+    { name: 'a line over dates handed a date that is no time, with a strict date formatter', chart: (s: RenderSelection) => <VizLine viewId="v" dateField="units" onEmit={() => {}} formatDate={(iso) => new Date(iso).toISOString().slice(0, 10)} data={[{ date: '2026-04-01', value: 1 }, { date: '2026-04-08', value: 2 }]} selection={s} width={WIDTH} height={HEIGHT} />, bounds: ['2026-13-45', '2026-04-08'], want: 'the selected range of units, 2026-13-45 – 2026-04-08, cannot be placed on this axis' },
+    { name: 'a histogram over dates handed a date that is no time', chart: (s: RenderSelection) => <VizHistogram viewId="v" field="units" onEmit={() => {}} data={[{ x0: '2026-04-01', x1: '2026-04-08', count: 1 }]} selection={s} width={WIDTH} height={HEIGHT} />, bounds: ['not a day', '2026-04-08'], want: 'the selected range of units, not a day – 2026-04-08, cannot be placed on this axis' },
   ])('$name', ({ chart, bounds, want }) => {
     const { container } = render(chart(own('units', bounds as unknown as readonly [unknown, unknown])));
     expect(container.querySelector('.vzf-brush')).toBeNull();
@@ -248,7 +248,7 @@ describe('a bound that is not a finite number is said as one that cannot be plac
     // no drawn or spoken attribute carries the number: only the accessible name's sentence names the bound, as recorded
     const attributes = [...container.querySelectorAll('*')].flatMap((element) => [...element.attributes].filter((attribute) => !(element === svg && attribute.name === 'aria-label')).map((attribute) => attribute.value));
     expect(attributes.filter((value) => /NaN|Infinity/.test(value))).toEqual([]);
-    expect(svg.getAttribute('aria-label')).toContain(`the selected range of units, ${bounds[0]} to ${bounds[1]}, cannot be placed on this axis`);
+    expect(svg.getAttribute('aria-label')).toContain(`the selected range of units, ${bounds[0]} – ${bounds[1]}, cannot be placed on this axis`);
     // a histogram outlines no bin for it
     expect(svg.querySelectorAll('.vzf-histbar.vzf-selected')).toHaveLength(0);
   });
@@ -269,7 +269,7 @@ describe('a date histogram says a bound recorded as an epoch number as a date, i
   });
   it('a range of epochs wholly past the axis is said in days in the accessible name', () => {
     const { container } = render(<VizHistogram viewId="v" field="units" data={MONTHS} selection={own([Date.parse('2025-01-01'), Date.parse('2025-02-01')])} onEmit={vi.fn()} width={WIDTH} height={HEIGHT} />);
-    expect(container.querySelector('svg')!.getAttribute('aria-label')).toContain('the selected range of units, 2025-01-01 to 2025-02-01, lies outside the drawn axis');
+    expect(container.querySelector('svg')!.getAttribute('aria-label')).toContain('the selected range of units, 2025-01-01 – 2025-02-01, lies outside the drawn axis');
     expect(thumbs(container)).toEqual(['2025-01-01; the selected range lies outside the drawn axis', '2025-02-01; the selected range lies outside the drawn axis']);
   });
   it('a histogram over numbers still says a number as its ticks do', () => {

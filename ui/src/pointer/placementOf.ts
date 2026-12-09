@@ -118,6 +118,15 @@ function select(act: SelectAct, views: ViewLookup): PlacementAnswer {
   return act.value === null ? clearOf(act.viewId) : pick(act.viewId, act.field, act.value, views);
 }
 
+/**
+ * A range end's value: the value itself for a kept end, the value inside `{ exclusive: v }` for an end that leaves
+ * it out. The pointer reads only the session's types (rule 5 of `../layers.test.ts`), and a recorded end passed the
+ * library's door, so a marker here is a well-formed one; an end that leaves its value out still stands at it.
+ */
+function endValue(end: number | string | { readonly exclusive: number | string }): number | string {
+  return typeof end === 'object' ? end.exclusive : end;
+}
+
 /** Where a recorded act is shown, or why it cannot be. */
 export function placementOf(act: RecordedAct, views: ViewLookup): PlacementAnswer {
   if ('step' in act) return press(`[data-step="${act.step}"]`);
@@ -130,7 +139,8 @@ export function placementOf(act: RecordedAct, views: ViewLookup): PlacementAnswe
       if (channel === undefined) return notShown(act.viewId, act.field);
       const [from, to] = act.range;
       if (from === null || to === null) return none('open-range', `the range on ${quote(act.field)} is open at one end, so it has no second edge to drag to`);
-      return onChart(view, { kind: 'range', channel, from, to, field: act.field }, 'drag');
+      // the drag runs between the two values: the pointer only shows, and the act the host lands is the recorded one, its marker included
+      return onChart(view, { kind: 'range', channel, from: endValue(from), to: endValue(to), field: act.field }, 'drag');
     }
     case 'select':
       return select(act, views);

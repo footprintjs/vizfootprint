@@ -137,7 +137,7 @@ describe.each([
   it('a press on a column by key selects the bin\'s interval', () => {
     const { el, voice } = draw(BINS);
     fireEvent.keyDown(columns(el)[1]!, { key: 'Enter' });
-    expect(voice.emit).toHaveBeenLastCalledWith({ rawValue: [10, 20], encoding: { kind: 'interval', field: 'value' } });
+    expect(voice.emit).toHaveBeenLastCalledWith({ rawValue: [10, { exclusive: 20 }], encoding: { kind: 'interval', field: 'value' } });
   });
 });
 

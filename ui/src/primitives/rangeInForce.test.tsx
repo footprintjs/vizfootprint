@@ -15,7 +15,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { linearScale, scaleFor } from './scales.js';
-import { drawnSpan, inForceOn, rangeNote, spanOnAxis, undrawnRangeNote, type DrawnAxis } from './rangeInForce.js';
+import { drawnSpan, endSaid, endValue, inForceOn, positionTest, rangeNote, spanOnAxis, undrawnRangeNote, type DrawnAxis } from './rangeInForce.js';
 import { BrushBand, BrushBox } from './brushAxis.js';
 import { selectionForView } from '../contract/selection.js';
 
@@ -96,10 +96,10 @@ describe('spanOnAxis — a range in force read onto one drawn axis', () => {
 
 describe('the words for a range in force that is not drawn', () => {
   it.each([
-    { missing: 'outside', bounds: [800, 900], want: 'the selected range of units, 800 to 900, lies outside the drawn axis' },
+    { missing: 'outside', bounds: [800, 900], want: 'the selected range of units, 800 – 900, lies outside the drawn axis' },
     { missing: 'outside', bounds: [null, -2], want: 'the selected range of units, up to -2, lies outside the drawn axis' },
-    { missing: 'unplaced', bounds: ['x', null], want: 'the selected range of units, from x, cannot be placed on this axis' },
-    { missing: 'empty', bounds: [9, 3], want: 'the selected range of units, 9 to 3, holds no value' },
+    { missing: 'unplaced', bounds: ['x', null], want: 'the selected range of units, at least x, cannot be placed on this axis' },
+    { missing: 'empty', bounds: [9, 3], want: 'the selected range of units, 9 – 3, holds no value' },
   ] as const)('$want', ({ missing, bounds, want }) => {
     expect(rangeNote(missing, 'units', bounds)).toBe(want);
   });
@@ -117,12 +117,12 @@ describe('inForceOn — the chart’s own clause, as it draws it', () => {
     { name: 'a point is not a range', selection: own({ field: 'units', kind: 'point', value: 4 }), want: { notes: [] } },
     { name: 'an interval on x', selection: own({ field: 'units', kind: 'interval', value: [25, 75] }), want: { x: { start: 150, span: 200 }, notes: [] } },
     { name: 'an interval on y', selection: own({ field: 'price', kind: 'interval', value: [2, 5] }), want: { y: { start: 160, span: 84 }, notes: [] } },
-    { name: 'an interval outside', selection: own({ field: 'price', kind: 'interval', value: [20, 30] }), want: { notes: ['the selected range of Price (€), 20 to 30, lies outside the drawn axis'] } },
+    { name: 'an interval outside', selection: own({ field: 'price', kind: 'interval', value: [20, 30] }), want: { notes: ['the selected range of Price (€), 20 – 30, lies outside the drawn axis'] } },
     { name: 'an interval on a field no axis draws', selection: own({ field: 'weight', kind: 'interval', value: [1, 2] }), want: { notes: ['the selected range is on weight, which no axis here draws'] } },
     { name: 'a cell is a box', selection: own({ field: 'units × price', fields: ['units', 'price'], kind: 'cell', value: [[25, 75], [2, 5]] }), want: { x: { start: 150, span: 200 }, y: { start: 160, span: 84 }, notes: [] } },
     { name: 'a cell named y first is the same box', selection: own({ field: 'price × units', fields: ['price', 'units'], kind: 'cell', value: [[2, 5], [25, 75]] }), want: { x: { start: 150, span: 200 }, y: { start: 160, span: 84 }, notes: [] } },
     { name: 'a cell side of one value', selection: own({ field: 'units × price', fields: ['units', 'price'], kind: 'cell', value: [50, [2, 5]] }), want: { x: { start: 250, span: 0 }, y: { start: 160, span: 84 }, notes: [] } },
-    { name: 'a cell with a side outside is not drawn, and says that side', selection: own({ field: 'units × price', fields: ['units', 'price'], kind: 'cell', value: [[25, 75], [20, 30]] }), want: { notes: ['the selected range of Price (€), 20 to 30, lies outside the drawn axis'] } },
+    { name: 'a cell with a side outside is not drawn, and says that side', selection: own({ field: 'units × price', fields: ['units', 'price'], kind: 'cell', value: [[25, 75], [20, 30]] }), want: { notes: ['the selected range of Price (€), 20 – 30, lies outside the drawn axis'] } },
     { name: 'a cell with an empty side', selection: own({ field: 'units × price', fields: ['units', 'price'], kind: 'cell', value: [null, [2, 5]] }), want: { notes: ['the selected Units is an empty value, which has no place on this axis'] } },
     { name: 'a cell on a field no axis draws', selection: own({ field: 'units × weight', fields: ['units', 'weight'], kind: 'cell', value: [[1, 2], [3, 4]] }), want: { notes: ['the selected range is on units and weight, which no axis here draws'] } },
   ])('$name', ({ selection, want }) => {
@@ -197,5 +197,75 @@ describe('the band and the box as drawn', () => {
     cleanup();
     const preview = render(<svg><BrushBox x={{ start: 10, span: 40 }} y={{ start: 20, span: 30 }} /></svg>);
     expect(preview.container.querySelector('rect.vzf-brush')!.hasAttribute('data-brush')).toBe(false);
+  });
+});
+
+describe('an end that leaves its value out, in force', () => {
+  it.each([
+    { bounds: [25, { exclusive: 75 }], want: { start: 150, span: 200, excludes: 'high' } },
+    { bounds: [{ exclusive: 25 }, 75], want: { start: 150, span: 200, excludes: 'low' } },
+    { bounds: [{ exclusive: 25 }, { exclusive: 75 }], want: { start: 150, span: 200, excludes: 'both' } },
+    // a cut end goes on past the plot: it is dashed, never hollow
+    { bounds: [{ exclusive: -50 }, { exclusive: 75 }], want: { start: 50, span: 300, continues: 'low', excludes: 'high' } },
+    { bounds: [{ exclusive: 25 }, null], want: { start: 150, span: 300, continues: 'high', excludes: 'low' } },
+    { bounds: [{ exclusive: -50 }, { exclusive: 150 }], want: { start: 50, span: 400, continues: 'both' } },
+  ] as const)('$bounds is drawn at its values, the left-out end named', ({ bounds, want }) => {
+    expect(spanOnAxis(bounds, X)).toEqual({ drawn: want });
+  });
+
+  it('one value an end leaves out holds no value, and says so', () => {
+    for (const bounds of [[25, { exclusive: 25 }], [{ exclusive: 25 }, { exclusive: 25 }], [{ exclusive: 25 }, 25]] as const) {
+      expect(spanOnAxis(bounds, X)).toEqual({ missing: 'empty' });
+    }
+    expect(spanOnAxis([25, 25], X)).toEqual({ drawn: { start: 150, span: 0 } });
+    expect(rangeNote('empty', 'units', [25, { exclusive: 25 }])).toBe('the selected range of units, at least 25, less than 25, holds no value');
+  });
+
+  it('the words are the library\'s: "at least 20, less than 30", and each end by the chart\'s own format', () => {
+    expect(rangeNote('outside', 'units', [800, { exclusive: 900 }])).toBe('the selected range of units, at least 800, less than 900, lies outside the drawn axis');
+    expect(rangeNote('outside', 'units', [{ exclusive: 800 }, null])).toBe('the selected range of units, more than 800, lies outside the drawn axis');
+    // an end of no kind a range holds is said end by end, by the format
+    expect(rangeNote('unplaced', 'units', [true, null])).toBe('the selected range of units, true – no upper limit, cannot be placed on this axis');
+    expect(rangeNote('unplaced', 'units', [null, true])).toBe('the selected range of units, no lower limit – true, cannot be placed on this axis');
+  });
+
+  it('positionTest keeps what the range keeps; endValue reads through the marker; endSaid says a left-out end', () => {
+    const inside = positionTest([20, { exclusive: 30 }]);
+    expect([19, 20, 29.9, 30].map(inside)).toEqual([false, true, true, false]);
+    expect([0, 1e9].map(positionTest([{ exclusive: 0 }, null]))).toEqual([false, true]);
+    expect([endValue({ exclusive: 30 }), endValue(30), endValue(null)]).toEqual([30, 30, null]);
+    expect(endSaid(null, 0)).toBeNull();
+    expect(endSaid(30, 1)!.words('30')).toBe('30');
+    expect(endSaid({ exclusive: 30 }, 1)).toMatchObject({ value: 30 });
+    expect(endSaid({ exclusive: 30 }, 1)!.words('30.0')).toBe('less than 30.0');
+    expect(endSaid({ exclusive: 20 }, 0)!.words('20')).toBe('more than 20');
+    expect(endSaid({ exclusive: '2026-01-01' }, 0)!.words('1 Jan')).toBe('after 1 Jan');
+    // an end of no kind a range holds has no range words: the chart's own words stand
+    expect(endSaid({ exclusive: true }, 1)!.words('yes')).toBe('yes');
+  });
+
+  it('the band draws a hollow end on each edge that leaves its value out, on either axis and in a box', () => {
+    const x = render(<svg><BrushBand axis="x" range={{ start: 10, span: 40, excludes: 'high' }} crossStart={5} crossSpan={50} held /></svg>);
+    expect(x.container.querySelector('rect.vzf-brush')!.getAttribute('data-excludes')).toBe('high');
+    expect([...x.container.querySelectorAll('circle.vzf-brush-excluded')].map((c) => [c.getAttribute('cx'), c.getAttribute('cy')])).toEqual([['50', '5']]);
+    cleanup();
+    // on y the low-value end is the bottom edge
+    const y = render(<svg><BrushBand axis="y" range={{ start: 10, span: 40, excludes: 'both' }} crossStart={5} crossSpan={50} held /></svg>);
+    expect([...y.container.querySelectorAll('circle.vzf-brush-excluded')].map((c) => [c.getAttribute('cx'), c.getAttribute('cy')])).toEqual([['5', '50'], ['5', '10']]);
+    cleanup();
+    const box = render(<svg><BrushBox x={{ start: 10, span: 40, excludes: 'low' }} y={{ start: 20, span: 30, excludes: 'high' }} held /></svg>);
+    expect([...box.container.querySelectorAll('circle.vzf-brush-excluded')].map((c) => [c.getAttribute('cx'), c.getAttribute('cy')])).toEqual([['10', '20'], ['10', '20']]);
+    cleanup();
+    const kept = render(<svg><BrushBand axis="x" range={{ start: 10, span: 40 }} crossStart={5} crossSpan={50} held /></svg>);
+    expect(kept.container.querySelector('circle.vzf-brush-excluded')).toBeNull();
+    expect(kept.container.querySelector('rect.vzf-brush')!.hasAttribute('data-excludes')).toBe(false);
+  });
+
+  it('inForceOn hands the chart the left-out end with the range', () => {
+    const axes: { x: DrawnAxis } = { x: { ...X, field: 'units', label: 'Units' } };
+    const own = selectionForView([{ viewId: 'v', field: 'units', kind: 'interval', value: [25, { exclusive: 75 }] } as never], 'v');
+    const got = inForceOn(own, axes);
+    expect(got.x).toEqual({ start: 150, span: 200, excludes: 'high' });
+    expect(got.held!.x!.bounds).toEqual([25, { exclusive: 75 }]);
   });
 });
