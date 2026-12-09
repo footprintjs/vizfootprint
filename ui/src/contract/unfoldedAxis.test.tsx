@@ -29,6 +29,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { barRenderer, layeredRenderer, lineRenderer, scatterRenderer } from './renderers.js';
 import { emptySelection } from './selection.js';
 import { RENDERER_PROTOCOL_VERSION, type Renderer, type RenderLayer, type RenderRow, type ResolvedChannel } from './types.js';
+import { idNames } from '../primitives/idNames.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -91,12 +92,12 @@ describe('a plain view', () => {
     // the column is still a category, so the line is still on bands: the kind is the column's, span or no span
     const el = drawn(lineRenderer(), bands, { x: 'k', y: 'v' }, { x: unfolded('categorical', { zeroGuide: false }) });
     expect(el.querySelectorAll('circle.vzf-line-dot')).toHaveLength(2);
-    expect(el.innerHTML).toBe(own);
+    expect(idNames(el.innerHTML)).toBe(idNames(own));
     document.body.innerHTML = '';
     const days = [{ d: '2026-01-01', v: 1 }, { d: '2026-01-02', v: 2 }];
     const plain = drawn(lineRenderer(), days, { x: 'd', y: 'v' }).innerHTML;
     document.body.innerHTML = '';
-    expect(drawn(lineRenderer(), days, { x: 'd', y: 'v' }, { x: unfolded('temporal', { transform: 'linear' }) }).innerHTML).toBe(plain);
+    expect(idNames(drawn(lineRenderer(), days, { x: 'd', y: 'v' }, { x: unfolded('temporal', { transform: 'linear' }) }).innerHTML)).toBe(idNames(plain));
     // bounds are numbers: on a date axis they are refused, folded or not, and never made into a span of dates
     document.body.innerHTML = '';
     expect(refusal(drawn(lineRenderer(), days, { x: 'd', y: 'v' }, { x: unfolded('temporal', { bounds: [0, 100] }) }))).toBe('bounds needs a number — view "v" binds x to "d", on an axis the frame folded as a date. Drop it, or bind x to a number.');

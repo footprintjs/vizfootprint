@@ -8,7 +8,7 @@
  * |----------------------------------------|----------------------------------------------------------------------------------------|
  * | the first frame of a big draw          | the first slice, `aria-busy`, and the progress in the name and in the picture          |
  * | the last slice                         | every point; no `aria-busy`, no note; the live region says all points are drawn        |
- * | the focus order                        | before → series a → series b → the charts' axis labels → after: no point is a tab stop |
+ * | the focus order                        | before → series a → series b → the line's brush (one "Select a range of at" button: it can emit, and nothing is in force) → the charts' axis labels → after: no point is a tab stop, and the scatter, which cannot emit, has no brush |
  * | focus on a series                      | the chart says the series' rows; the host shows them: its dots and its path are lit, and its name says `all 60 rows hovered` |
  * | the arrow keys                         | move no focus, say nothing and select nothing: these charts have no arrow-key path     |
  * | the pointer on a dot of the OTHER series, focus held | the dot's row is said and lit; the focused series is not lit           |
@@ -16,6 +16,7 @@
  * | Enter on a series                      | one selection is emitted for it                                                        |
  * | focus held while the chart draws       | the focused element is the same node through every slice, and each slice arrives lit   |
  * | reduced motion                         | the draw is the same; nothing animates in either setting                               |
+ * | the line's brush button under the pointer | computed `pointer-events: none`; the point at a dot inside its box is the dot        |
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -111,18 +112,20 @@ describe.skipIf(chrome !== undefined && !existsSync(chrome))('a chart that draws
 
       // THE FOCUS ORDER: no point is a tab stop, in either chart
       const order: string[] = [];
-      for (let stop = 0; stop < 7; stop++) {
+      for (let stop = 0; stop < 8; stop++) {
         await page.keyboard.press('Tab');
         order.push(await focused(page));
       }
       // (a focused series is hovered by the host's echo, and its name says so: that is what a screen reader reads at the stop)
       expect(order).toEqual([
         'Select series a — all 60 rows hovered', 'Select series b — all 60 rows hovered',
+        // the line's keyboard brush: with nothing in force, one control that starts a range
+        'Select a range of at',
         'Encode the x axis (currently at)', 'Encode the y axis (currently value)',
         'Encode the x axis (currently x)', 'Encode the y axis (currently y)',
         'after',
       ]);
-      for (let stop = 0; stop < 6; stop++) await page.keyboard.press('Shift+Tab');
+      for (let stop = 0; stop < 7; stop++) await page.keyboard.press('Shift+Tab');
       expect(await focused(page)).toBe(HELD);
 
       // FOCUS ON A SERIES says its rows, and the host shows them: the series' dots and its path are lit
@@ -218,6 +221,30 @@ describe.skipIf(chrome !== undefined && !existsSync(chrome))('a chart that draws
       });
       // one word said, at the focus: no slice said anything
       expect(end).toEqual({ held: true, lit: 3000, other: 0, dots: 6000, said: 1 });
+    } finally { await page.close(); }
+  });
+
+  it('the line’s brush button is a keyboard control and never a pointer target: the point at a dot under it is the dot', async () => {
+    const page = await open();
+    try {
+      await page.evaluate(() => charts.mount(60));
+      await page.locator(`${LINE}:not([aria-busy])`).waitFor();
+      const seen = await page.evaluate(() => {
+        const start = document.querySelector('svg.vzf-line .vzf-brush-start')!;
+        const box = start.getBoundingClientRect();
+        // a dot of the second series, halfway along: inside the button's box
+        const dot = document.querySelectorAll('svg.vzf-line circle.vzf-line-dot')[90]!;
+        const r = dot.getBoundingClientRect();
+        const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+        const hit = document.elementFromPoint(x, y);
+        return {
+          name: start.getAttribute('aria-label'),
+          pointer: getComputedStyle(start).pointerEvents,
+          under: x > box.left && x < box.right && y > box.top && y < box.bottom,
+          hit: hit === dot,
+        };
+      });
+      expect(seen).toEqual({ name: 'Select a range of at', pointer: 'none', under: true, hit: true });
     } finally { await page.close(); }
   });
 

@@ -25,6 +25,7 @@ import { COUNT_MARKS } from 'vizfootprint/def';
 import { COUNT_KINDS } from '../charts/VizFrame.js';
 import { layeredRenderer, RENDERER_PROTOCOL_VERSION, type RenderLayer, type RendererCallbacks, type ResolvedChannel } from './index.js';
 import { emptySelection } from './selection.js';
+import { idNames } from '../primitives/idNames.js';
 
 const callbacks = (): RendererCallbacks => ({ emit: vi.fn(), hover: vi.fn(), reencodeRequest: vi.fn(), navigate: vi.fn() });
 const shared = (scale: 'quantitative' | 'categorical', domain: unknown, more: Partial<ResolvedChannel> = {}): ResolvedChannel =>
@@ -61,7 +62,7 @@ describe('a count and a line on one shared y', () => {
     expect(refusalOf(narrow)).toBe('');
     expect(yTicks(narrow)).toEqual(['0', '20', '40', '60', '80', '100']);
     expect(lineOf(narrow)).not.toBe('');
-    expect(narrow.innerHTML).toBe(whole.innerHTML);
+    expect(idNames(narrow.innerHTML)).toBe(idNames(whole.innerHTML));
     // the line's 40 stands at the guide's 40, not on the floor where the guide says 0
     const tick40 = [...narrow.querySelectorAll('.vzf-frame-guide [data-axis-orient="left"] text')].find((t) => t.textContent === '40')!;
     const lineStartY = Number(/^M[\d.]+,([\d.]+)/.exec(lineOf(narrow))![1]);
@@ -71,7 +72,7 @@ describe('a count and a line on one shared y', () => {
   });
 
   it('with a ceiling below one, both stand on the count’s 0…1', () => {
-    expect(barLine([0, 0.5]).innerHTML).toBe(barLine([0, 1]).innerHTML);
+    expect(idNames(barLine([0, 0.5]).innerHTML)).toBe(idNames(barLine([0, 1]).innerHTML));
   });
 
   it('reaching below zero is refused in words, naming both layers and the low end', () => {
@@ -92,7 +93,7 @@ describe('a count and a line on one shared y', () => {
     expect(refusalOf(bounded([100, 0]))).toBe('');
     // bounds that ARE the count's span draw, on those bounds, whatever the rows reach
     expect(refusalOf(bounded([0, 100]))).toBe('');
-    expect(bounded([0, 100]).innerHTML).toBe(barLine([0, 100]).innerHTML);
+    expect(idNames(bounded([0, 100]).innerHTML)).toBe(idNames(barLine([0, 100]).innerHTML));
     expect(yTicks(bounded([0, 200]))).toContain('200');
   });
 
@@ -114,7 +115,7 @@ describe('a count and a line on one shared y', () => {
     expect(refusalOf(stack({ mode: 'independent', guide: 'per-layer', scale: 'quantitative' } as unknown as ResolvedChannel))).toContain('histogram with a y of its own');
     // and at or above zero the histogram and the line stand on one span
     expect(refusalOf(stack(shared('quantitative', [40, 100])))).toBe('');
-    expect(stack(shared('quantitative', [40, 100])).innerHTML).toBe(stack(shared('quantitative', [0, 100])).innerHTML);
+    expect(idNames(stack(shared('quantitative', [40, 100])).innerHTML)).toBe(idNames(stack(shared('quantitative', [0, 100])).innerHTML));
   });
 
   describe('three or more layers', () => {

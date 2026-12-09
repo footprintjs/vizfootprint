@@ -161,6 +161,9 @@ import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf } from './axisTitle.js';
 import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
+import { BrushBand } from '../primitives/brushAxis.js';
+import { inForceOn, finiteBound, type InForce } from '../primitives/rangeInForce.js';
+import { valueOnScale, type BrushKeyOptions } from '../primitives/brushKeys.js';
 import { matchEmission, clickEmission } from '../primitives/pointSelect.js';
 import { slotValues, slotPress, noSlotValuesNote, type SlotRow } from '../primitives/slotValues.js';
 import { selfSelectedInterval } from '../contract/selection.js';
@@ -888,7 +891,31 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // (`numericSpan`), and on a run of dates snap-to-data = the nearest DISTINCT
   // data date per endpoint, so the emitted bounds are actual column values (or
   // nothing). One `snap` slot, the kind picks the arm.
-  const { svgRef, brush, handlers } = useHorizontalBrush({
+  // THE RANGE IN FORCE on a run: the view's own interval on its x field (`inForceOn`, the one owner), placed
+  // as the points are — a date by its epoch, a number as itself — and said as the ticks say it. Read at every
+  // render, so an act from anywhere is drawn and a drag is drawn only while it lasts. A BAND holds a match, not
+  // a range: its outlined slots are its reading, and a drag over it is drawn only while it lasts.
+  const inForce: InForce = band !== undefined ? { notes: [] } : inForceOn(xSelection, { x: {
+    scale: x, kind: xKind, field: dateField, label: xLabel,
+    read: (b) => (kind === 'numbers' ? finiteBound(b) : typeof b === 'string' ? epochOf(b) : null),
+    // a date the axis cannot read is said as it was recorded: a caller's date formatter is never handed a non-date
+    format: (b) => (kind === 'dates' && typeof b === 'string' && epochOf(b) !== null ? formatDate(b) : String(b)),
+  } }, (field) => axisTitleOf(field, columns, undefined, props.fieldLabels).text);
+  // THE KEYBOARD PATH to the same act (`../primitives/brushKeys.tsx`), stepping as the drag lands: a hundredth
+  // of the drawn axis on a run of numbers (its bounds are the axis's, never snapped), one DATE on a run of dates
+  // (a drag snaps to the data's own dates), one SLOT on a band (a drag selects the slots it crosses)
+  // Only where a gesture can land an act (`onEmit`). A thumb says what the ticks say: a number as written
+  // (the run's ticks are its own values), a date by `formatDate`, a slot by its name. A bound is said only once
+  // the chart's own reading (`inForceOn` above) placed it, so it is a finite number or a date string here.
+  const across = { label: xLabel, crossStart: top, crossSpan: height - top - pad.b };
+  const keyAxis: BrushKeyOptions = band !== undefined
+    ? { ...across, stops: Array.from({ length: band.length + 1 }, (_, at) => pad.l + at * slot), valueAt: (px) => { const at = Math.max(0, slotAt(pad.l, width - pad.r, band.length, px)); return { now: at, text: band[at] ?? '' }; } }
+    : kind === 'numbers'
+      ? { ...across, valueAt: valueOnScale(x, xKind), say: (b) => ({ now: b as number, text: String(b) }) }
+      : { ...across, stops: positions.map((p) => x(p.at)), valueAt: (px) => { const near = snapToDate(x.invert(px)); return near === null ? { now: x.invert(px), text: '' } : { now: near.at, text: formatDate(near.key) }; }, say: (b) => ({ now: epochOf(b as string)!, text: formatDate(b as string) }) };
+  const { svgRef, brush, handlers, edges: brushEdges } = useHorizontalBrush({
+    held: inForce.held?.x ?? null,
+    ...(onEmit === undefined ? {} : { keys: keyAxis }),
     onMarkTap: seriesField === undefined ? undefined : controls.tap,
     plotLeft: pad.l,
     plotRight: width - pad.r,
@@ -1192,8 +1219,9 @@ export function VizLine(props: VizLineProps): JSX.Element {
         aria-description={[legendDescription, endDescription].filter(Boolean).join('. ') || undefined}
         className={`vzf-chart vzf-line${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
-        role={seriesField === undefined || !onEmit ? 'img' : 'group'}
-        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words}
+        // a root that holds controls (the series buttons, the brush's keys) is a group: an image's children are presentational
+        role={brushEdges !== null || (seriesField !== undefined && onEmit) ? 'group' : 'img'}
+        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...handlers}
       >
@@ -1232,7 +1260,9 @@ export function VizLine(props: VizLineProps): JSX.Element {
           seriesColor={seriesColor} actions={inlineActions} />}
         {/* the live drag rectangle — the SAME overlay on a run and on a band (law 13): what differs is the
             clause the release lands, never whether a reader can see the drag they are making */}
-        <BrushOverlay brush={brush} y={top} height={height - top - pad.b} />
+        {brush !== null ? <BrushOverlay brush={brush} y={top} height={height - top - pad.b} />
+          : <BrushBand axis="x" range={inForce.x ?? null} crossStart={top} crossSpan={height - top - pad.b} held />}
+        {brushEdges}
         {/* interactive axis labels — the re-encode affordance rides the guide, so the frame owns both or neither;
             the y label faces its edge: rotated to read upward on the left, downward on the right */}
         {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" onOpen={openPicker} {...(xTitle.declared ? { room: width - pad.l - pad.r } : {})} />}

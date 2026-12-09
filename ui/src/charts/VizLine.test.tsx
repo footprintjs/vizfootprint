@@ -28,6 +28,8 @@ import { noSlotsCoveredNote, noValuesCoveredNote } from '../primitives/scales.js
 import { noSlotValuesNote, ambiguousSlotNote } from '../primitives/slotValues.js';
 import { selectionForView, clausePredicate } from '../contract/selection.js';
 import type { ColumnView } from '../adapter/types.js';
+import { withoutBrushEdges } from '../primitives/brushEdges.coverage.helpers.js';
+import { idNames } from '../primitives/idNames.js';
 
 afterEach(cleanup);
 
@@ -854,7 +856,7 @@ describe('VizLine — a band is a range too: the band brush (law 13)', () => {
     // which names no point to outline (`markClass` is a band's, and a run reads nothing from the prop)
     const selection = selectionForView([{ viewId: 'line', field: 'date', kind: 'match', value: { values: ['2026-04-01'] } }], 'line');
     const withIt = render(<VizLine viewId="line" data={dated} width={520} selection={selection} onEmit={vi.fn()} />);
-    expect(withIt.container.innerHTML).toBe(withoutSelection);
+    expect(idNames(withIt.container.innerHTML)).toBe(idNames(withoutSelection));
   });
 });
 
@@ -1029,18 +1031,22 @@ describe('VizLine — a run over NUMBERS emits numbers: the numeric brush', () =
     expect(onEmit.mock.calls[0]![0].encoding.kind).toBe('match');
   });
 
-  it('BYTE IDENTITY, THE DATE ARM: a run of dates handed its OWN live interval draws exactly the markup it draws with none — the read-back is the numeric arm’s alone', () => {
+  it('THE DATE ARM: a run of dates handed its OWN live interval outlines no point — the outline is the numeric arm’s alone — and draws only the range in force beside the markup it draws with none', () => {
     const dated = [
       { date: '2026-04-01', value: 1 },
       { date: '2026-04-08', value: 2 },
       { date: '2026-04-15', value: 3 },
     ];
     const bare = render(<VizLine viewId="line" data={dated} width={520} onEmit={vi.fn()} />);
-    const withoutSelection = bare.container.innerHTML;
+    const withoutSelection = withoutBrushEdges(bare.container);
     cleanup();
     const own = selectionForView([{ viewId: 'line', field: 'date', kind: 'interval', value: ['2026-04-01', '2026-04-08'] }], 'line');
     const withIt = render(<VizLine viewId="line" data={dated} width={520} selection={own} onEmit={vi.fn()} />);
-    expect(withIt.container.innerHTML).toBe(withoutSelection);
+    const band = withIt.container.querySelector('rect.vzf-brush[data-brush="in-force"]')!;
+    expect(band).not.toBeNull();
+    band.remove();
+    // the keyboard edges stand on the range in force too, so they are compared without it
+    expect(withoutBrushEdges(withIt.container)).toBe(withoutSelection);
   });
 
   it('BYTE IDENTITY, THE BAND ARM: an INTERVAL landed on a band’s field outlines nothing — a band reads its match, and the numeric read-back cannot leak into it', () => {

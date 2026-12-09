@@ -58,6 +58,8 @@ import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf } from './axisTitle.js';
 import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
+import { BrushBand } from '../primitives/brushAxis.js';
+import { inForceOn, finiteBound } from '../primitives/rangeInForce.js';
 import { keyActivates } from '../primitives/pointSelect.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
@@ -251,8 +253,11 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // the view's OWN live interval, from the addressable fold — the outline and
   // the click-again-clear comparison both ride it (never local state)
   const own = selection ? selfSelectedInterval(selection) : null;
-  const ownLo = own && own[0] !== null ? edgePos(own[0]) : null;
-  const ownHi = own && own[1] !== null ? edgePos(own[1]) : null;
+  // a bound is placed as every chart places one: an ISO date by its epoch, a number only when it is finite
+  // (`finiteBound`), so a clause that cannot be placed outlines no bin
+  const placeBound = (bound: unknown): number | null => (typeof bound === 'string' ? edgePos(bound) : finiteBound(bound));
+  const ownLo = own ? placeBound(own[0]) : null;
+  const ownHi = own ? placeBound(own[1]) : null;
   const isSelected = (g: BinGeom): boolean => ownLo !== null && ownHi !== null && g.p0 >= ownLo && g.p1 <= ownHi;
 
   const clearedEmission = (): ChartEmission => ({ rawValue: null, encoding: { kind: 'interval', field } });
@@ -268,9 +273,45 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     onEmit?.({ rawValue: [g.x0, g.x1] as unknown as [number, number], encoding: { kind: 'interval', field } });
   };
 
+  // THE RANGE IN FORCE, drawn from the view's own clause at every render (`inForceOn`, the one owner): an
+  // act from anywhere is drawn, a cleared or stepped-back one is not, and a drag is drawn only while it lasts.
+  // A BUCKET EDGE AS THE AXIS SAYS IT (`edgeLabel`, the ticks' words), kept only where it reads back as the
+  // edge itself; a finer edge is said in full, so two neighbouring edges never read alike. On a date axis a
+  // bound recorded as an epoch number is said as a date (`dateOfEpoch`, the words a thumb between edges says),
+  // never as the number.
+  const edgeWords = (edge: number | string): string => {
+    if (typeof edge === 'string') return edgeLabel(edge);
+    if (dated) return dateOfEpoch(edge);
+    const words = edgeLabel(edge);
+    return Number(words) === edge ? words : String(edge);
+  };
+  // A bucket edge is placed as the outline above places it (`placeBound`) and said as the ticks say it (`edgeWords`).
+  const inForce = inForceOn(selection, { x: { scale: x, kind: xKind, field, label, read: placeBound, format: (b) => (typeof b === 'number' || typeof b === 'string' ? edgeWords(b) : String(b)) } }, (other) => axisTitleOf(other, columns, undefined, props.fieldLabels).text);
+
   // ONE gesture surface — the shared brush primitive; its sub-4px tap arm IS
   // the bar click (no competing per-bar click handlers, no double emissions)
-  const { svgRef, brush, handlers } = useHorizontalBrush({
+  // THE KEYBOARD PATH to the same act (`../primitives/brushKeys.tsx`): one step is one BUCKET EDGE, because a
+  // drag snaps to the edges (`snap` below) and a smaller step would preview a range the record would not hold
+  const bucketEdges = spans.length === 0 ? [] : [...spans.map((g) => g.x0), spans[spans.length - 1]!.x1];
+  const stops = spans.length === 0 ? [] : [...spans.map((g) => x(g.p0)), x(spans[spans.length - 1]!.p1)];
+  const { svgRef, brush, handlers, edges: brushEdges } = useHorizontalBrush({
+    held: inForce.held?.x ?? null,
+    // only where a gesture can land an act (`onEmit`)
+    ...(onEmit === undefined ? {} : { keys: {
+      label,
+      stops,
+      // a thumb rests on a bucket edge and says that edge; between edges (never reached by a key), the value there
+      valueAt: (px: number) => {
+        const at = stops.findIndex((stop) => Math.abs(stop - px) < 1e-6);
+        if (at >= 0) return { now: edgePos(bucketEdges[at]!)!, text: edgeWords(bucketEdges[at]!) };
+        const now = pointerValue(x, px);
+        return { now, text: dated ? dateOfEpoch(now) : String(now) };
+      },
+      // a bound is said only once the chart's own reading (`inForceOn` above) placed it: an edge position exists
+      say: (bound: unknown) => ({ now: edgePos(bound as number | string)!, text: edgeWords(bound as number | string) }),
+      crossStart: top,
+      crossSpan: plot,
+    } }),
     plotLeft: PAD.l,
     plotRight: width - PAD.r,
     width,
@@ -342,7 +383,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         className={`vzf-chart vzf-histogram${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + (groupRead === undefined ? '' : groupedName(groupRead)) + excludedNote(unheld) + named.map((note) => ` — ${note}`).join('') + target.words}
+        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + (groupRead === undefined ? '' : groupedName(groupRead)) + excludedNote(unheld) + [...named, ...inForce.notes].map((note) => ` — ${note}`).join('') + target.words}
         {...handlers}
       >
         {/* baseline */}
@@ -415,8 +456,9 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
             </text>
           </g>
         ))}
-        {/* brush */}
-        <BrushOverlay brush={brush} y={top} height={plot} />
+        {/* the brush: a drag while it lasts, else the range in force */}
+        {brush !== null ? <BrushOverlay brush={brush} y={top} height={plot} /> : <BrushBand axis="x" range={inForce.x ?? null} crossStart={top} crossSpan={plot} held />}
+        {brushEdges}
         {/* the interactive x axis label — the re-encode affordance */}
         {axes && <AxisLabel x={(PAD.l + width - PAD.r) / 2} y={height - 8} text={label} channel="x" onOpen={openPicker} {...(title.declared ? { room: width - PAD.l - PAD.r } : {})} />}
         {/* the notes no warning collection holds (static markup, or this chart used by itself): one stack

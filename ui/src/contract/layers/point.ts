@@ -1,5 +1,5 @@
 import { FRAME_PADS } from '../../charts/VizFrame.js';
-import { pointMark } from '../pointMark.js';
+import { pointEmissionKinds, pointMark } from '../pointMark.js';
 import { reactLayer } from './bridge.js';
 import { acceptAsGiven, brushScalesOf, countWords, zeroGuideChannelsOf } from './laws.js';
 import type { LayeredLayerSpec } from './spec.js';
@@ -15,7 +15,7 @@ const CHANNELS = Object.freeze({ x: 'x', y: 'y' });
 export const pointLayer = reactLayer<LayeredLayerSpec>({
   kind: 'point',
   check: acceptAsGiven,
-  facts: () => ({
+  facts: (spec) => ({
     channels: CHANNELS,
     x: 'column',
     countY: false,
@@ -23,7 +23,7 @@ export const pointLayer = reactLayer<LayeredLayerSpec>({
     brush: true,
     point: false,
     highlight: true,
-    emissionKinds: ['interval'],
+    emissionKinds: pointEmissionKinds(spec.brushAxis),
     ySide: 'either',
     brushScales: brushScalesOf('point'),
     zeroGuideChannels: zeroGuideChannelsOf('point', CHANNELS),

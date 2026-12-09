@@ -38,6 +38,7 @@ import {
   type RenderSelection,
   type RenderState,
 } from './types.js';
+import { idNames } from '../primitives/idNames.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -567,7 +568,7 @@ describe('bringing rows into view is a promise about the BOUND renderer (protoco
       res.view.unmount();
       return html;
     };
-    expect(draw(true)).toBe(draw(false));
+    expect(idNames(draw(true))).toBe(idNames(draw(false)));
   });
 
   it('a renderer that DECLARES it delivers it: the ask arrives with the host\'s rows, again on a repeat, and no outbound verb is spoken', () => {

@@ -14,6 +14,11 @@
  *     pixels, across two charts with different margins of their own;
  *   - a click on the SECOND layer lands a real commit through that layer's own
  *     callback bundle;
+ *   - the keyboard brush of an UPPER layer (a line that can emit) is no pointer
+ *     target: its "Select a range" button, as large as the plot, computes
+ *     `pointer-events: none` though the frame gives an upper layer's shapes the
+ *     pointer, and the point at a bar beneath it is the bar; each figure has one
+ *     such stop per line layer, by name;
  *
  * and, on the page's SECOND figure, the two-axis frame: two y axes, one at
  * each edge, x drawn once, the frame's own sentence naming both fields — the
@@ -145,6 +150,38 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('three layers on on
     expect(await page.locator(`${ONE} [data-layer="good"] path.vzf-line-path`).count()).toBeGreaterThanOrEqual(1);
     // the words say what a line on a band claims — and does not
     expect(await page.locator('.vzf-frame-words').innerText()).toContain('on a band there is no between');
+  });
+
+  it('an upper layer’s brush button is no pointer target: the point at a bar beneath it is the bar, and each line layer has one keyboard stop', async () => {
+    const seen = await page.evaluate(([one, two, three]) => {
+      const beneath = (figure: string, upper: string, lower: string) => {
+        const start = document.querySelector(`${figure} [data-layer="${upper}"] .vzf-brush-start`)!;
+        const bar = document.querySelector(`${figure} [data-layer="${lower}"] rect.vzf-barrect`)!;
+        // `elementFromPoint` answers only inside the viewport, and a figure further down the page is outside it
+        bar.scrollIntoView({ block: 'center' });
+        const box = start.getBoundingClientRect();
+        const r = bar.getBoundingClientRect();
+        const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+        return {
+          upperLayer: start.closest('[data-layer]')!.classList.contains('vzf-frame-over'),
+          pointer: getComputedStyle(start).pointerEvents,
+          under: x > box.left && x < box.right && y > box.top && y < box.bottom,
+          hit: document.elementFromPoint(x, y) === bar,
+        };
+      };
+      const stops = (figure: string) => [...document.querySelectorAll(`${figure} .vzf-brush-start`)].map((el) => `${el.closest('[data-layer]')!.getAttribute('data-layer')!}: ${el.getAttribute('aria-label')!}`);
+      return { one: beneath(one!, 'good', 'top'), three: beneath(three!, 'rating', 'count'), stops: [stops(one!), stops(two!), stops(three!)] };
+    }, [ONE, TWO, THREE]);
+    const clear = { upperLayer: true, pointer: 'none', under: true, hit: true };
+    expect(seen.one).toEqual(clear);
+    expect(seen.three).toEqual(clear);
+    // a KNOWN FAULT, pinned so a change to it is seen: the two-scale figure's two lines each have a stop of one
+    // name, and they act on different layers
+    expect(seen.stops).toEqual([
+      ['good: Select a range of category'],
+      ['price: Select a range of date', 'rating: Select a range of date'],
+      ['rating: Select a range of category'],
+    ]);
   });
 
   it('a click on the SECOND layer lands a real commit through that layer’s own bundle', async () => {

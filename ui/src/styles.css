@@ -1090,6 +1090,33 @@
   stroke: var(--vzf-brand);
   stroke-width: 1;
 }
+/* a range in force that goes on past the plot: its cut end is dashed */
+:where(.vzf) .vzf-brush-cut {
+  stroke: var(--vzf-brand);
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+}
+/* the keyboard controls of a brush: unseen until focused. They are never a pointer target, and that is
+   not a rule here: each carries `pointer-events: none` inline (`brushKeys.tsx` · INERT), which no rule
+   for a frame's upper layer can undo */
+:where(.vzf) .vzf-brush-edge,
+:where(.vzf) .vzf-brush-start {
+  fill: transparent;
+  outline: none;
+}
+:where(.vzf) .vzf-brush-start:focus-visible {
+  fill: var(--vzf-brand);
+  fill-opacity: 0.08;
+  stroke: var(--vzf-ink);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+:where(.vzf) .vzf-brush-edge:focus-visible {
+  fill: var(--vzf-brand);
+  fill-opacity: 0.6;
+  stroke: var(--vzf-ink);
+  stroke-width: 1;
+}
 :where(.vzf) .vzf-barrect {
   transition: opacity 0.15s ease;
 }
