@@ -279,7 +279,8 @@ describe('the cell door reads its two sides once, into a plain copy; hostile inp
     expect(asked.filter((k) => /\.get:/.test(k))).toEqual([]);
     for (const slot of ['values:0', 'values:1', 'side:0', 'side:1', 'marker:exclusive']) expect(asked.filter((k) => k === slot)).toHaveLength(1);
     if (!r.ok) return;
-    const stored = r.commit.value as readonly unknown[];
+    expect(r.commit).toBeDefined();
+    const stored = r.commit!.value as readonly unknown[];
     expect(stored).toEqual([[2, { exclusive: 4 }], 'c']);
     expect(stored[0]).not.toBe(side);
     expect((stored[0] as unknown[])[1]).not.toBe(marker);
@@ -291,6 +292,6 @@ describe('the cell door reads its two sides once, into a plain copy; hostile inp
     const quiet = new Proxy([2, 4], { get: () => { throw new Error('no'); }, has: () => { throw new Error('no'); } });
     const r = await select(s, [quiet, 'c']);
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.commit.value).toEqual([[2, 4], 'c']);
+    if (r.ok) expect(r.commit?.value).toEqual([[2, 4], 'c']);
   });
 });
