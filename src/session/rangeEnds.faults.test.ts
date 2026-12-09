@@ -1,0 +1,136 @@
+/**
+ * THE SIX FAULTS OF A RANGE'S TWO ENDS, reproduced at the session's door on
+ * the memory engine (made-up rows). Each was a review's finding; each case
+ * says what the door does now.
+ */
+import { describe, expect, it } from 'vitest';
+import { buildDashboard } from '../def/index.js';
+import { serializeLog } from '../log/index.js';
+import type { Cause } from '../cause/index.js';
+import type { FilterRange } from './types.js';
+
+const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a range' };
+
+/** Five readings, each spelled its own way; `at` is the instant each one is. */
+const READINGS = [
+  { id: 'a', when: '2020-01-05', at: Date.UTC(2020, 0, 5) },
+  { id: 'b', when: '2020-01-05T06:00:00Z', at: Date.UTC(2020, 0, 5, 6) },
+  { id: 'c', when: '2020-01-05 12:00:00', at: Date.UTC(2020, 0, 5, 12) },
+  { id: 'd', when: '2020-01-05T20:00:00-05:00', at: Date.UTC(2020, 0, 6, 1) },
+  { id: 'e', when: '2020-01-06T00:30:00+01:00', at: Date.UTC(2020, 0, 5, 23, 30) },
+];
+const ROWS = READINGS.map(({ id, when }, i) => ({ id, when, level: i + 1 }));
+
+const fresh = () =>
+  buildDashboard({
+    meta: { title: 'readings' },
+    data: { t: { key: 'id', rows: ROWS, columns: { id: { role: 'identifier' }, when: { type: 'date', role: 'dimension' } } } },
+    actors: { view: { actor: 'user' } },
+    defaultTable: 't',
+  }).createSession();
+
+const filter = (s: ReturnType<typeof fresh>, range: unknown, field = 'when') =>
+  s.dispatch({ verb: 'filter', viewId: 'view', field, range: range as FilterRange, cause });
+const keptIds = async (s: ReturnType<typeof fresh>) => (await s.selectedRows()).map((r) => r['id']).sort();
+
+describe('fault 1: a date end is a moment, never its spelling', () => {
+  it.each([
+    { range: ['2020-01-05T06:00:00Z', '2020-01-05T23:30:00Z'], from: Date.UTC(2020, 0, 5, 6), to: Date.UTC(2020, 0, 5, 23, 30) },
+    { range: ['2020-01-05T12:00:00Z', null], from: Date.UTC(2020, 0, 5, 12), to: Infinity },
+    { range: [null, '2020-01-05'], from: -Infinity, to: Date.UTC(2020, 0, 5) },
+    { range: ['2020-01-05 06:00', '2020-01-06T02:00:00+01:00'], from: Date.UTC(2020, 0, 5, 6), to: Date.UTC(2020, 0, 6, 1) },
+  ])('$range keeps the rows whose instant lies inside it', async ({ range, from, to }) => {
+    const s = fresh();
+    expect((await filter(s, range)).ok).toBe(true);
+    expect(await keptIds(s)).toEqual(READINGS.filter((r) => r.at >= from && r.at <= to).map((r) => r.id));
+  });
+});
+
+describe('fault 2: a low end above the high end is refused, not an empty selection', () => {
+  it.each([
+    { range: [5, 2], field: 'level' },
+    { range: [{ exclusive: 5 }, 2], field: 'level' },
+    { range: ['2020-01-06', '2020-01-05'], field: 'when' },
+    { range: ['2020-01-05T01:00:00+02:00', '2020-01-04T22:00:00Z'], field: 'when' },
+  ])('$range on $field', async ({ range, field }) => {
+    const s = fresh();
+    const r = await filter(s, range, field);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.rejection.detail).toMatch(/the low end .* is above the high end/);
+    expect(s.log.records).toHaveLength(0);
+  });
+
+  it('equal ends keep their meaning: one value, or nothing when an end leaves it out', async () => {
+    const s = fresh();
+    expect((await filter(s, [3, 3], 'level')).ok).toBe(true);
+    expect(await keptIds(s)).toEqual(['c']);
+    const t = fresh();
+    expect((await filter(t, [3, { exclusive: 3 }], 'level')).ok).toBe(true);
+    expect(await keptIds(t)).toEqual([]);
+  });
+});
+
+describe('fault 3: a number end is finite', () => {
+  it.each([
+    { range: [Number.NaN, 3], says: 'the low end of the range is not a number' },
+    { range: [1, Number.POSITIVE_INFINITY], says: 'send null for no bound on that side: [1, null] reads "at least 1"' },
+    { range: [Number.NEGATIVE_INFINITY, 3], says: 'send null for no bound on that side: [null, 3] reads "up to 3"' },
+  ])('$range is refused in words', async ({ range, says }) => {
+    const s = fresh();
+    const r = await filter(s, range, 'level');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.rejection.detail).toContain(says);
+    expect(s.log.records).toHaveLength(0);
+  });
+});
+
+describe('fault 4: the door reads the caller range once', () => {
+  it('a Proxy that answers differently each time is judged and stored as ONE range', async () => {
+    let reads = 0;
+    const range = new Proxy([1, 3], { get: (target, key, receiver) => (key === '1' && reads++ > 0 ? 99 : Reflect.get(target, key, receiver)), getOwnPropertyDescriptor: (target, key) => (key === '1' && reads++ > 0 ? { value: 99, writable: true, enumerable: true, configurable: true } : Reflect.getOwnPropertyDescriptor(target, key)) });
+    const s = fresh();
+    const r = await filter(s, range, 'level');
+    expect(r.ok).toBe(true);
+    expect(s.log.records.at(-1)!.value).toEqual([1, 3]);
+    expect(await keptIds(s)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('a throwing getter is a refusal, never a rejected dispatch', async () => {
+    const range = [1, 3];
+    Object.defineProperty(range, 1, { get: () => { throw new Error('boom'); } });
+    const s = fresh();
+    const r = await filter(s, range, 'level');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.rejection.detail).toContain('getter');
+    expect(s.log.records).toHaveLength(0);
+  });
+});
+
+describe('fault 5: a saved log edited to hold a bad range is refused in words', () => {
+  it.each([
+    { edit: [3, 1], says: 'is above the high end' },
+    { edit: ['Jan 5 2020', '2020-01-06'], says: 'ISO 8601' },
+    { edit: [1, { exclusive: 3, extra: true }], says: 'no other key' },
+    { edit: [null, null], says: 'both ends are null' },
+  ])('$edit', async ({ edit, says }) => {
+    const s = fresh();
+    expect((await filter(s, [1, 3], 'level')).ok).toBe(true);
+    const saved = JSON.parse(serializeLog(s.log.records)) as { value: unknown }[];
+    saved[0]!.value = edit;
+    const t = fresh();
+    const r = await t.replay(JSON.stringify(saved));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.gap.detail).toContain(says);
+    expect(t.log.records).toHaveLength(0);
+  });
+});
+
+describe('fault 6: a date end is written in a documented form', () => {
+  it.each(['1', '0', 'Jan 5 2020', '2020-1-5', '2020/01/05', '2020-02-30'])('%s is refused with a sentence that shows a correct form', async (end) => {
+    const s = fresh();
+    const r = await filter(s, [end, '2020-12-31']);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.rejection.detail).toContain('for example "2020-01-05" or "2020-01-05T10:30:00Z"');
+    expect(s.log.records).toHaveLength(0);
+  });
+});
