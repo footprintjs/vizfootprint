@@ -303,7 +303,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     plot: { left: PAD.l, right: width - PAD.r, top, bottom: plotBottom },
     // with no bins and no domain a frame declared, the chart draws nothing on either scale (no edge ticks, no bar):
     // the fallback span it sizes itself by is not a scale, so a value asked there has no place
-    ...(spans.length > 0 || props.domain?.x !== undefined ? { x: { type: 'number', scale: x, kind: xKind, read: dateValue } } : {}),
+    ...(spans.length > 0 || props.domain?.x !== undefined ? { x: { type: 'number', scale: x, kind: xKind, read: dateValue, field } } : {}),
     ...(spans.length > 0 || props.domain?.y !== undefined ? { y: { type: 'number', scale: linearScale(0, max, plotBottom, top) } } : {}),
     mark: (name) => {
       if (name.by === 'category' || groupRead !== undefined) return { missing: 'not-answered' };

@@ -15,6 +15,7 @@ const linear: PlotGeometry = { plot, x: { type: 'number', scale: linearScale(0, 
 const log: PlotGeometry = { plot, x: { type: 'number', scale: logScale(1, 1000, 10, 310), kind: 'log' } };
 // x: three slots of 100/3 px from 10 to 110
 const band: PlotGeometry = { plot, yAxis: 'right', x: { type: 'band', categories: ['a', 'b', 'c'], from: 10, to: 110 }, y: { type: 'number', scale: linearScale(0, 50, 220, 20) } };
+const named: PlotGeometry = { plot, x: { type: 'number', scale: linearScale(0, 100, 10, 110), field: 'price' } };
 const dated: PlotGeometry = { plot, x: { type: 'number', scale: linearScale(0, 1000, 10, 110), read: (v) => (typeof v === 'number' ? v : v === 'late' ? 500 : null) } };
 
 const value = (channel: 'x' | 'y', v: number | string): LocateQuestion => ({ kind: 'value', channel, value: v });
@@ -51,6 +52,16 @@ const CASES: readonly [string, PlotGeometry, LocateQuestion, SvgPlace][] = [
   ['a range whose first end cannot be placed', linear, { kind: 'range', channel: 'x', from: 'a', to: 1 }, none('not-placeable')],
   ['a box whose y is outside', linear, { kind: 'box', x: [0, 1], y: [0, 51] }, none('outside-domain')],
   ['a mark on a chart that names none', linear, { kind: 'mark', mark: { by: 'row', id: 'r' } }, none('not-answered')],
+  // a question that names its field is answered only where the channel shows that field
+  ['a value of the field the channel shows', named, { kind: 'value', channel: 'x', value: 25, field: 'price' }, at(35, 220)],
+  ['a value of another field', named, { kind: 'value', channel: 'x', value: 25, field: 'weight' }, none('other-field')],
+  ['a value of a field, on a channel that does not say which it shows', linear, { kind: 'value', channel: 'x', value: 25, field: 'price' }, none('other-field')],
+  ['the field is asked before the value: a value of another field outside the domain', named, { kind: 'value', channel: 'x', value: 1e9, field: 'weight' }, none('other-field')],
+  ['no scale comes before the field', named, { kind: 'value', channel: 'y', value: 1, field: 'price' }, none('no-scale')],
+  ['a range of the field the channel shows', named, { kind: 'range', channel: 'x', from: 20, to: 60, field: 'price' }, box(30, 20, 70, 220)],
+  ['a range of another field', named, { kind: 'range', channel: 'x', from: 20, to: 60, field: 'weight' }, none('other-field')],
+  ['a band of another field', { ...band, x: { type: 'band', categories: ['a'], from: 10, to: 110, field: 'region' } }, { kind: 'value', channel: 'x', value: 'a', field: 'shop' }, none('other-field')],
+  ['a question without a field is answered whatever the channel shows', named, { kind: 'value', channel: 'x', value: 25 }, at(35, 220)],
 ];
 
 describe('answerIn', () => {
@@ -70,6 +81,18 @@ describe('answerIn', () => {
     const marked: PlotGeometry = { plot, mark: (name) => (name.by === 'row' ? rectBox(1, 2, 3, 4) : { missing: 'no-mark' }) };
     expect(answerIn(marked, { kind: 'mark', mark: { by: 'row', id: 'r' } })).toEqual(box(1, 2, 4, 6));
     expect(answerIn(marked, { kind: 'mark', mark: { by: 'bin', x0: 0 } })).toEqual(none('no-mark'));
+  });
+
+  it('a category named with its field is found only on a band that shows that field', () => {
+    const bars = (field?: string): PlotGeometry => ({ plot, y: { type: 'band', categories: ['a'], from: 10, to: 110, ...(field === undefined ? {} : { field }) }, mark: (name) => (name.by === 'category' ? rectBox(1, 2, 3, 4) : { missing: 'not-answered' }) });
+    const category = (field?: string): LocateQuestion => ({ kind: 'mark', mark: { by: 'category', category: 'a', ...(field === undefined ? {} : { field }) } });
+    expect(answerIn(bars('region'), category('region'))).toEqual(box(1, 2, 4, 6));
+    expect(answerIn(bars('region'), category('shop'))).toEqual(none('other-field'));
+    expect(answerIn(bars(), category('region'))).toEqual(none('other-field'));
+    expect(answerIn(bars('region'), category())).toEqual(box(1, 2, 4, 6));
+    // a chart that answers no such mark says that first; a number channel is not a band
+    expect(answerIn(bars('region'), { kind: 'mark', mark: { by: 'bin', x0: 0 } })).toEqual(none('not-answered'));
+    expect(answerIn({ ...linear, x: { type: 'number', scale: linearScale(0, 1, 0, 1), field: 'region' }, mark: () => rectBox(0, 0, 1, 1) }, category('region'))).toEqual(none('other-field'));
   });
 });
 

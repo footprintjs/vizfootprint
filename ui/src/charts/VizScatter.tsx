@@ -426,8 +426,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   usePlotLocator(props.locate, svgRef, () => ({
     plot: { left, right, top, bottom },
     yAxis: props.axisSide ?? 'left',
-    x: { type: 'number', scale: x, kind: xKind },
-    y: { type: 'number', scale: y, kind: yKind },
+    x: { type: 'number', scale: x, kind: xKind, field: xField },
+    y: { type: 'number', scale: y, kind: yKind, field: yField },
     mark: (name) => name.by !== 'row' ? { missing: 'not-answered' }
       : findMark(drawable, drawnMarks.current, (d) => namesRow(d.rowIds, name.id), (d) => circleBox(x(d.x), y(d.y), DOT_RADIUS), () => data.some((d) => namesRow(d.rowIds, name.id))),
   }));

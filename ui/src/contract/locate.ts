@@ -51,17 +51,26 @@ export type LocateValue = number | string;
 export type MarkName =
   /** The first drawn mark that stands for this row id (the id the hover port speaks: a datum's `rowIds`, a table row's id field). */
   | { readonly by: 'row'; readonly id: string }
-  /** A bar's band, by its category. */
-  | { readonly by: 'category'; readonly category: string }
+  /** A bar's band, by its category; with `field`, only on a chart whose band shows that field. */
+  | { readonly by: 'category'; readonly category: string; readonly field?: string }
   /** A histogram bin, by its lower edge `x0` as the chart was given it. */
   | { readonly by: 'bin'; readonly x0: number | string };
 
-/** What a host may ask. One closed union: a chart answers each kind or says it does not. */
+/**
+ * What a host may ask. One closed union: a chart answers each kind or says it does not.
+ *
+ * A RECORDED PLACE IS TRUE ONLY ON THE VIEW IT WAS MADE ON. A range brushed on
+ * `x` while `x` showed `price` means nothing once `x` shows `weight`: the same
+ * numbers would be found where the act never was. So a value or a range may
+ * name the `field` it is a value of, and a chart whose channel shows another
+ * field (or does not say which it shows) answers `other-field`. A question
+ * without `field` is answered from the channel, whatever it shows.
+ */
 export type LocateQuestion =
   /** A value on one channel → a position. */
-  | { readonly kind: 'value'; readonly channel: LocateChannel; readonly value: LocateValue }
+  | { readonly kind: 'value'; readonly channel: LocateChannel; readonly value: LocateValue; readonly field?: string }
   /** A range on one channel → a box spanning the range along the channel and the whole plot across it. */
-  | { readonly kind: 'range'; readonly channel: LocateChannel; readonly from: LocateValue; readonly to: LocateValue }
+  | { readonly kind: 'range'; readonly channel: LocateChannel; readonly from: LocateValue; readonly to: LocateValue; readonly field?: string }
   /** A range on each channel → the box they make. */
   | { readonly kind: 'box'; readonly x: readonly [LocateValue, LocateValue]; readonly y: readonly [LocateValue, LocateValue] }
   /** A mark → its own box. */
@@ -94,11 +103,12 @@ export interface ScreenBox {
  * - `no-mark` — this chart holds no such mark.
  * - `not-drawn` — this chart holds the mark but did not draw it (its axis could not place it, or a window left it out).
  * - `not-drawn-yet` — the mark is in a slice that is not drawn yet.
+ * - `other-field` — the question names a field, and the channel (or the band) shows another one, or does not say which it shows.
  */
-export type NoPlaceReason = 'not-mounted' | 'no-plot' | 'not-laid-out' | 'not-answered' | 'no-scale' | 'not-placeable' | 'outside-domain' | 'no-mark' | 'not-drawn' | 'not-drawn-yet';
+export type NoPlaceReason = 'not-mounted' | 'no-plot' | 'not-laid-out' | 'not-answered' | 'no-scale' | 'not-placeable' | 'outside-domain' | 'no-mark' | 'not-drawn' | 'not-drawn-yet' | 'other-field';
 
 /** Every reason, in the order the type lists them. */
-export const NO_PLACE_REASONS: readonly NoPlaceReason[] = ['not-mounted', 'no-plot', 'not-laid-out', 'not-answered', 'no-scale', 'not-placeable', 'outside-domain', 'no-mark', 'not-drawn', 'not-drawn-yet'];
+export const NO_PLACE_REASONS: readonly NoPlaceReason[] = ['not-mounted', 'no-plot', 'not-laid-out', 'not-answered', 'no-scale', 'not-placeable', 'outside-domain', 'no-mark', 'not-drawn', 'not-drawn-yet', 'other-field'];
 
 /** The answer. */
 export type Place =
@@ -160,23 +170,27 @@ const BECAUSE: Readonly<Record<NoPlaceReason, string>> = {
   'no-mark': 'this chart holds no such mark',
   'not-drawn': 'this chart holds the mark but did not draw it',
   'not-drawn-yet': 'the mark is not drawn yet',
+  'other-field': 'the chart does not show that field there',
 };
 
 /** A value as a sentence prints it: a number as it is, outside text quoted by the library's one rule (`quote`: invisible and direction characters escaped, a long text cut with its length said). */
 const said = (value: LocateValue): string => (typeof value === 'string' ? quote(value) : String(value));
 
-/** The asked thing, in words: `the x value 3`, `the row "r7"`. */
+/** ` of "price"` for a question that names its field, nothing for one that does not. */
+const ofField = (field: string | undefined): string => (field === undefined ? '' : ` of ${quote(field)}`);
+
+/** The asked thing, in words: `the x value 3`, `the x range 1 to 2 of "price"`, `the row "r7"`. */
 export function questionWords(question: LocateQuestion): string {
   switch (question.kind) {
     case 'value':
-      return `the ${question.channel} value ${said(question.value)}`;
+      return `the ${question.channel} value ${said(question.value)}${ofField(question.field)}`;
     case 'range':
-      return `the ${question.channel} range ${said(question.from)} to ${said(question.to)}`;
+      return `the ${question.channel} range ${said(question.from)} to ${said(question.to)}${ofField(question.field)}`;
     case 'box':
       return `the box x ${said(question.x[0])} to ${said(question.x[1])}, y ${said(question.y[0])} to ${said(question.y[1])}`;
     case 'mark': {
       const { mark } = question;
-      return mark.by === 'row' ? `the row ${said(mark.id)}` : mark.by === 'category' ? `the category ${said(mark.category)}` : `the bin from ${said(mark.x0)}`;
+      return mark.by === 'row' ? `the row ${said(mark.id)}` : mark.by === 'category' ? `the category ${said(mark.category)}${ofField(mark.field)}` : `the bin from ${said(mark.x0)}`;
     }
   }
 }

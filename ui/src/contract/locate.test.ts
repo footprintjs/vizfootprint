@@ -43,6 +43,9 @@ describe('the words', () => {
     [{ kind: 'mark', mark: { by: 'row', id: 'r1' } }, 'the row "r1"'],
     [{ kind: 'mark', mark: { by: 'category', category: 'East' } }, 'the category "East"'],
     [{ kind: 'mark', mark: { by: 'bin', x0: 10 } }, 'the bin from 10'],
+    [{ kind: 'value', channel: 'x', value: 3, field: 'price' }, 'the x value 3 of "price"'],
+    [{ kind: 'range', channel: 'y', from: 1, to: 2, field: 'weight' }, 'the y range 1 to 2 of "weight"'],
+    [{ kind: 'mark', mark: { by: 'category', category: 'East', field: 'region' } }, 'the category "East" of "region"'],
   ] as const)('%j is "%s"', (question, words) => {
     expect(questionWords(question as LocateQuestion)).toBe(words);
   });
@@ -58,6 +61,7 @@ describe('the words', () => {
     'no-mark': 'this chart holds no such mark',
     'not-drawn': 'this chart holds the mark but did not draw it',
     'not-drawn-yet': 'the mark is not drawn yet',
+    'other-field': 'the chart does not show that field there',
   };
 
   it('outside text is quoted by the library\'s one rule: invisible and direction characters escaped, a long text cut with its length', () => {
@@ -65,6 +69,7 @@ describe('the words', () => {
     const long = 'r'.repeat(10_000);
     expect(noPlace({ kind: 'mark', mark: { by: 'row', id: long } }, 'no-mark')).toHaveProperty('words', `the row "${'r'.repeat(40)}"… (10000 characters) has no place on screen: this chart holds no such mark.`);
     expect(questionWords({ kind: 'value', channel: 'x', value: 'B\u0007' })).toBe('the x value "B\\u0007"');
+    expect(questionWords({ kind: 'value', channel: 'x', value: 1, field: 'p\u202Ex' })).toBe('the x value 1 of "p\\u202ex"');
   });
 
   it('every reason is listed once and has its own sentence', () => {

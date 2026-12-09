@@ -1157,10 +1157,10 @@ export function VizLine(props: VizLineProps): JSX.Element {
   usePlotLocator(props.locate, svgRef, () => ({
     plot: { left, right, top, bottom },
     yAxis: props.axisSide ?? 'left',
-    x: band !== undefined ? { type: 'band', categories: band, from: left, to: right }
-      : kind === 'numbers' ? { type: 'number', scale: x, kind: xKind }
-      : { type: 'number', scale: x, read: dateValue },
-    y: { type: 'number', scale: y, kind: yKind },
+    x: band !== undefined ? { type: 'band', categories: band, from: left, to: right, field: dateField }
+      : kind === 'numbers' ? { type: 'number', scale: x, kind: xKind, field: dateField }
+      : { type: 'number', scale: x, read: dateValue, field: dateField },
+    y: { type: 'number', scale: y, kind: yKind, field: valueField },
     mark: (name) => {
       if (name.by !== 'row') return { missing: 'not-answered' };
       const points = placed.flatMap((s, run) => s.points.map((p) => ({ p, run })));

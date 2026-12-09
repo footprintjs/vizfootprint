@@ -40,10 +40,10 @@ where.locate({ kind: 'value', channel: 'x', value: 1e9 });  // far past the data
 
 | question | answer |
 |---|---|
-| `{ kind: 'value', channel, value }` | a position: along the channel, the value's place (a band's slot middle); across it, the edge the axis is drawn on (the plot's floor for `x`, the y axis's side for `y`) |
-| `{ kind: 'range', channel, from, to }` | a box: the range along the channel (whole slots on a band), the whole plot across it |
+| `{ kind: 'value', channel, value, field? }` | a position: along the channel, the value's place (a band's slot middle); across it, the edge the axis is drawn on (the plot's floor for `x`, the y axis's side for `y`) |
+| `{ kind: 'range', channel, from, to, field? }` | a box: the range along the channel (whole slots on a band), the whole plot across it |
 | `{ kind: 'box', x, y }` | a box: one range on each channel |
-| `{ kind: 'mark', mark }` | the drawn mark's own box: by `row` id (the id the hover port speaks), by `category` (a bar), by `bin` (a histogram bin's `x0`) |
+| `{ kind: 'mark', mark }` | the drawn mark's own box: by `row` id (the id the hover port speaks), by `category` (a bar; with an optional `field`), by `bin` (a histogram bin's `x0`) |
 
 Every place is in viewport CSS pixels, the space `getBoundingClientRect` and
 `clientX`/`clientY` use, so a host needs no knowledge of the chart's SVG
@@ -52,9 +52,36 @@ again.
 
 **Never a guess.** A value outside the domain is not clamped to the edge, and a
 mark that is not drawn has no box. The answer is then `found: false` with one
-reason of ten (`NoPlaceReason`) and a sentence naming what is missing:
+reason of eleven (`NoPlaceReason`) and a sentence naming what is missing:
 `not-mounted`, `no-plot`, `not-laid-out`, `not-answered`, `no-scale`,
-`not-placeable`, `outside-domain`, `no-mark`, `not-drawn`, `not-drawn-yet`.
+`not-placeable`, `outside-domain`, `no-mark`, `not-drawn`, `not-drawn-yet`,
+`other-field`.
+
+| reason | sentence after "… has no place on screen:" |
+|---|---|
+| `not-mounted` | no chart is answering this port |
+| `no-plot` | the chart draws no plot |
+| `not-laid-out` | the chart takes no room on the page |
+| `not-answered` | this chart does not answer that question |
+| `no-scale` | this chart draws no scale on that channel |
+| `not-placeable` | the scale cannot place that value |
+| `outside-domain` | the value lies outside the scale's domain |
+| `no-mark` | this chart holds no such mark |
+| `not-drawn` | this chart holds the mark but did not draw it |
+| `not-drawn-yet` | the mark is not drawn yet |
+| `other-field` | the chart does not show that field there |
+
+- **A recorded place is true only on the view it was made on.** A range
+  brushed on `x` while `x` showed `price` means nothing once `x` shows
+  `weight`: the same numbers would be found where the act never was. So a
+  value, a range or a category may name its `field`, and the chart answers it
+  only where the channel (or the band) shows that field; elsewhere, or on a
+  channel that shows no field (a count axis), the answer is `other-field`,
+  before the value is read. A question without `field` is answered as before.
+  Each chart says which field each channel shows: scatter `xField` / `yField`,
+  line `dateField` / `valueField`, histogram `field` on x, bar `field` on its
+  band; a count axis names none. A geometry handed to `locateInPlot` says it
+  with `field` on a channel.
 
 - **No place holds a number that is not finite.** A datum whose value is NaN or
   infinite is drawn at no place, so its mark is `not-drawn`. Every answer also
