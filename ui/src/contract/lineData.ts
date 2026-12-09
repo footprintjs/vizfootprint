@@ -8,7 +8,7 @@ import { num } from './rowValues.js';
 import { rowIdOf } from '../charts/hover/index.js';
 
 /** `idField`: the row field carrying a row's id, so a point can take part in the contract's `hover` (`../charts/hover`); a row without one names no row. */
-export function lineData(d: Pick<MarkDraw, 'rows' | 'encodings' | 'domain'>, scale: ReturnType<typeof scaleKindOf> | undefined, idField = 'id') {
+export function lineData(d: Pick<MarkDraw, 'rows' | 'encodings' | 'domain' | 'callbacks' | 'layerId'>, scale: ReturnType<typeof scaleKindOf> | undefined, idField = 'id') {
   const dateField = boundField(d.encodings, 'x', 'date');
   const valueField = boundField(d.encodings, 'y', 'value');
   const seriesField = d.encodings['color'];
@@ -30,9 +30,11 @@ export function lineData(d: Pick<MarkDraw, 'rows' | 'encodings' | 'domain'>, sca
     if (onBand) return { category: String(v), cell: v };
     return onNumber(v) ? { at: lineNumberOf(v) } : { date: String(v), cell: v };
   };
-  // one point a row, read once per rows array and binding (`perRows`): an update that brings the same rows
-  // (a hover, a selection) hands the chart the same data, so it keeps the marks it drew
-  const data = perRows(d.rows, JSON.stringify(['line', dateField, valueField, seriesField ?? null, onBand, scale ?? null, idField]), () => d.rows.map((r) => {
+  // one point a row, derived again only when the rows read differently (`perRows`): a host update that brings
+  // the same rows (a hover, a selection) hands the chart the same data, so it keeps the marks it drew
+  const fields = [dateField, valueField, idField, ...(seriesField === undefined ? [] : [seriesField])];
+  const reading = JSON.stringify([dateField, valueField, idField, seriesField ?? null, onBand, scale ?? null]);
+  const data = perRows({ owner: d.callbacks, mark: `line ${d.layerId ?? ''}`, reading, rows: d.rows, fields }, () => d.rows.map((r) => {
     // one row, listed even when it has no id: a row with none still counts, so its point is never "all hovered"
     const point = { ...xOf(r), value: num(r[valueField]), rowIds: [rowIdOf(r[idField])] };
     if (seriesField === undefined) return { ...point, series: undefined };

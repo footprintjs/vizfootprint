@@ -33,6 +33,12 @@
  * | a held mark the render did not note, with a lookup | the lookup's answer: its ids now, pending, or not drawn |
  * | a lookup that answers the very list the mark held  | nothing is said, however long the list                  |
  * | a held mark the render did note                    | the lookup is not asked for it                          |
+ * | a mark that is ASKED FOR, while the chart renders   | the lookup is not asked: nothing is listed              |
+ * | the pointer enters it / focus lands on it           | the lookup's answer, asked then                         |
+ * | the lookup has no answer for it (not drawn, pending, no row) | nothing; it is not held, and its leave or blur says nothing |
+ * | it is held through a render                         | asked again: new ids are said, the same list says nothing |
+ * | a touch pointer on it, a touch tap's focus          | nothing, and the lookup is not asked                    |
+ * | asked for with no voice, or with no lookup          | no handlers / nothing                                   |
  */
 import { useRef, type JSX } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -397,5 +403,113 @@ describe('useHoverVoice — a chart that does not note every mark on every rende
     view.rerender(<Kept port={port} drawn={drawn} noted={['r7']} />);
     expect(drawn).not.toHaveBeenCalled();
     expect(say.mock.calls.at(-1)).toEqual([['r7']]);
+  });
+});
+
+describe('useHoverVoice: a mark that is asked for (`pointerAsked`, `focusAsked`)', () => {
+  type Answer = readonly string[] | null | undefined;
+  /** A chart with one mark it notes (`b`, focusable) and one it only answers for when asked (`asked`: an element for the pointer, one for the focus). */
+  function Asked({ port, drawn }: { port: HoverPort; drawn?: (mark: string) => Answer }) {
+    const voice = useHoverVoice(port, drawn);
+    return (
+      <div>
+        <button data-testid="b" {...voice.both(markHover(port, ['b']), 'b')}>b</button>
+        <span data-testid="path" {...voice.pointerAsked('asked')} />
+        <button data-testid="group" {...voice.focusAsked('asked')}>asked</button>
+      </div>
+    );
+  }
+  function asked(answer: () => Answer) {
+    const say = vi.fn();
+    const drawn = vi.fn((_mark: string) => answer());
+    const port = hoverPort(null, say);
+    const view = render(<Asked port={port} drawn={drawn} />);
+    return { say, drawn, at: (id: string) => view.getByTestId(id), again: () => view.rerender(<Asked port={port} drawn={drawn} />) };
+  }
+
+  it('asks nothing while the chart renders; the pointer entering it says the answer, and its leave null', () => {
+    const chart = asked(() => ['r1', 'r2']);
+    chart.again();
+    expect(chart.drawn).not.toHaveBeenCalled();
+    fireEvent.pointerEnter(chart.at('path'), { pointerType: 'mouse' });
+    expect(chart.drawn.mock.calls).toEqual([['asked']]);
+    expect(chart.say.mock.calls).toEqual([[['r1', 'r2']]]);
+    fireEvent.pointerLeave(chart.at('path'), { pointerType: 'mouse' });
+    expect(chart.say.mock.calls.at(-1)).toEqual([null]);
+  });
+
+  it('focus on it says the answer and its blur null; a touch tap\'s focus says nothing, and the next focus speaks', () => {
+    const chart = asked(() => ['r1']);
+    fireEvent.focus(chart.at('group'));
+    expect(chart.say.mock.calls).toEqual([[['r1']]]);
+    fireEvent.blur(chart.at('group'));
+    expect(chart.say.mock.calls.at(-1)).toEqual([null]);
+    chart.drawn.mockClear();
+    fireEvent.pointerDown(chart.at('group'), { pointerType: 'touch' });
+    fireEvent.focus(chart.at('group'));
+    fireEvent.blur(chart.at('group'));
+    expect(chart.drawn).not.toHaveBeenCalled();
+    expect(chart.say).toHaveBeenCalledTimes(2);
+    fireEvent.focus(chart.at('group'));
+    expect(chart.say.mock.calls.at(-1)).toEqual([['r1']]);
+    // a key pressed after a tap is the keyboard's: the focus after it speaks
+    fireEvent.blur(chart.at('group'));
+    fireEvent.pointerDown(chart.at('group'), { pointerType: 'touch' });
+    fireEvent.keyDown(chart.at('group'), { key: 'Tab' });
+    fireEvent.focus(chart.at('group'));
+    expect(chart.say.mock.calls.at(-1)).toEqual([['r1']]);
+  });
+
+  it('a touch pointer on it says nothing and asks nothing', () => {
+    const chart = asked(() => ['r1']);
+    fireEvent.pointerEnter(chart.at('path'), { pointerType: 'touch' });
+    fireEvent.pointerLeave(chart.at('path'), { pointerType: 'touch' });
+    expect(chart.drawn).not.toHaveBeenCalled();
+    expect(chart.say).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Answer]>([['not drawn', undefined], ['pending', null]])('a mark the lookup answers %s for says nothing, is not held, and takes nothing back', (_what, answer) => {
+    const chart = asked(() => answer);
+    fireEvent.focus(chart.at('b'));
+    expect(chart.say.mock.calls).toEqual([[['b']]]);
+    fireEvent.pointerEnter(chart.at('path'), { pointerType: 'mouse' });
+    fireEvent.pointerLeave(chart.at('path'), { pointerType: 'mouse' });
+    // the focused mark's hover stands, and is not said again
+    expect(chart.say).toHaveBeenCalledTimes(1);
+    fireEvent.blur(chart.at('b'));
+    fireEvent.focus(chart.at('group'));
+    fireEvent.blur(chart.at('group'));
+    expect(chart.say.mock.calls).toEqual([[['b']], [null]]);
+  });
+
+  it('is asked again after a render while it is held: new ids are said, the same list nothing, and gone is taken back', () => {
+    let answer: Answer = ['r1'];
+    const chart = asked(() => answer);
+    fireEvent.pointerEnter(chart.at('path'), { pointerType: 'mouse' });
+    chart.again();
+    expect(chart.say).toHaveBeenCalledTimes(1);
+    answer = ['r1', 'r9'];
+    chart.again();
+    expect(chart.say.mock.calls.at(-1)).toEqual([['r1', 'r9']]);
+    answer = undefined;
+    chart.again();
+    expect(chart.say.mock.calls.at(-1)).toEqual([null]);
+    // gone, it is no longer held: the leave after says nothing
+    fireEvent.pointerLeave(chart.at('path'), { pointerType: 'mouse' });
+    expect(chart.say).toHaveBeenCalledTimes(3);
+  });
+
+  it('has no handlers with no voice, and says nothing with no lookup', () => {
+    const silent = render(<Asked port={hoverPort(null)} drawn={() => ['r1']} />);
+    fireEvent.pointerEnter(silent.getByTestId('path'), { pointerType: 'mouse' });
+    fireEvent.focus(silent.getByTestId('group'));
+    silent.unmount();
+    const say = vi.fn();
+    const bare = render(<Asked port={hoverPort(null, say)} />);
+    fireEvent.pointerEnter(bare.getByTestId('path'), { pointerType: 'mouse' });
+    fireEvent.pointerLeave(bare.getByTestId('path'), { pointerType: 'mouse' });
+    fireEvent.focus(bare.getByTestId('group'));
+    fireEvent.blur(bare.getByTestId('group'));
+    expect(say).not.toHaveBeenCalled();
   });
 });

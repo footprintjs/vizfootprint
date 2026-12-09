@@ -58,8 +58,9 @@ export function tableOf(r: Results): string {
   out.push('');
   out.push(`- machine: ${m.cpu}, ${String(m.cores)} cores, ${mib(m.memoryBytes)} MiB memory, ${m.platform} ${m.release} (${m.arch})`);
   out.push(`- browser: headless Chromium ${m.chromium} through playwright-core ${m.playwrightCore}; Node ${m.node}`);
-  out.push(`- page: ${String(s.viewport.width)} × ${String(s.viewport.height)} viewport at device scale ${String(s.viewport.deviceScaleFactor)}; each chart ${String(s.chart.width)} × ${String(s.chart.height)} px; React production build`);
-  out.push(`- data: seed ${String(s.seed)}; histogram ${String(s.buckets)} buckets; plan ${s.plan.map((p) => `${p.rows.toLocaleString('en-US')} rows × ${String(p.runs)} runs`).join(', ')}; each run a fresh page; timeout ${String(Math.round(s.timeoutMs / 1000))} s per run`);
+  out.push(`- mount: each chart through its contract renderer (\`mount\`, then \`update\` for every change), with a host's voice on the \`hover\` verb
+- page: ${String(s.viewport.width)} × ${String(s.viewport.height)} viewport at device scale ${String(s.viewport.deviceScaleFactor)}; each chart ${String(s.chart.width)} × ${String(s.chart.height)} px; React production build`);
+  out.push(`- data: seed ${String(s.seed)}; histogram ${String(s.buckets)} buckets; line-series ${s.series.toLocaleString('en-US')} series; plan ${s.plan.map((p) => `${p.rows.toLocaleString('en-US')} rows × ${String(p.runs)} runs`).join(', ')}; each run a fresh page; timeout ${String(Math.round(s.timeoutMs / 1000))} s per run`);
   out.push(`- generated ${r.generatedAt}`);
   out.push('');
   const c = r.detectorControl;
@@ -67,12 +68,12 @@ export function tableOf(r: Results): string {
     ? `Long-task detector control: a deliberate 80 ms block was reported (${String(c.longTasks)} long task, ${ms(c.maxDurationMs)} ms). The long-task column is readable.`
     : `**Long-task detector control FAILED: a deliberate 80 ms block was not reported. The long-task column below is void.**`);
   out.push('');
-  out.push('Times in ms, as median (min–max) over the runs that drew. "First frame" = to the first task after the next animation frame. "All marks", and every hover and selection time = to the first task after the frame in which the chart no longer says it is drawing, so a chart that draws in slices is timed to its last one. A hover, a hover move and a selection are one change each on a settled chart. A longest task is the longest one from the change until it settled.');
+  out.push('Times in ms, as median (min–max) over the runs that drew. "First frame" = to the first task after the next animation frame. "All marks", and every hover and selection time = to the first task after the frame in which the chart no longer says it is drawing, so a chart that draws in slices is timed to its last one. A hover, a hover move and a selection are one change each on a settled chart. "Same rows again" = the host pushes the same rows and the same everything once more, timed until the update returns: what a push that changes nothing costs. A longest task is the longest one from the change until it settled.');
   out.push('');
-  out.push('| chart | rows | runs | first draw: first frame | first draw: all marks | first draw: longest task | hover | hover: longest task | hover move | selection | selection: longest task | JS heap after draw (MiB) | elements |');
-  out.push('|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
+  out.push('| chart | rows | runs | first draw: first frame | first draw: all marks | first draw: longest task | hover | hover: longest task | hover move | same rows again | selection | selection: longest task | JS heap after draw (MiB) | elements |');
+  out.push('|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
   for (const p of r.points) {
-    out.push(`| ${p.chart} | ${p.rows.toLocaleString('en-US')} | ${outcomeText(p)} | ${spreadText(p.firstDrawPaint)} | ${spreadText(p.firstDrawSettled)} | ${longTaskText(p)} | ${spreadText(p.hoverPaint)} | ${longTaskText(p, p.hoverLongestTask)} | ${spreadText(p.hoverMovePaint)} | ${spreadText(p.selectionPaint)} | ${longTaskText(p, p.selectionLongestTask)} | ${spreadText(p.heapBytes, mib)} | ${spreadText(p.domNodes, count)} |`);
+    out.push(`| ${p.chart} | ${p.rows.toLocaleString('en-US')} | ${outcomeText(p)} | ${spreadText(p.firstDrawPaint)} | ${spreadText(p.firstDrawSettled)} | ${longTaskText(p)} | ${spreadText(p.hoverPaint)} | ${longTaskText(p, p.hoverLongestTask)} | ${spreadText(p.hoverMovePaint)} | ${spreadText(p.againDom)} | ${spreadText(p.selectionPaint)} | ${longTaskText(p, p.selectionLongestTask)} | ${spreadText(p.heapBytes, mib)} | ${spreadText(p.domNodes, count)} |`);
   }
   const noted = r.points.filter((p) => p.notes.length > 0);
   if (noted.length > 0) {

@@ -7,8 +7,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { equalWidthBins } from '../../src/data/bins.js';
-import { binned, CATEGORIES, histogramData, lineData, mulberry32, rowId, scatterData } from './gen.js';
-import { chartsOf, DEFAULT_PLAN, longTasksOf, median, noteOf, planOf, skipReason, spreadOf, summarize } from './stats.js';
+import { binned, CATEGORIES, histogramData, lineData, mulberry32, rowId, scatterData, seriesData, seriesName } from './gen.js';
+import { chartsOf, DEFAULT_CHARTS, DEFAULT_PLAN, longTasksOf, median, noteOf, planOf, skipReason, spreadOf, summarize } from './stats.js';
 import { longTaskText, ms, outcomeText, spreadText, tableOf } from './table.js';
 import type { Phase, PointSummary, Results, RunRecord } from './types.js';
 
@@ -41,6 +41,17 @@ describe('the seeded data', () => {
     expect(line.every((p, i) => p.rowIds.length === 1 && p.rowIds[0] === rowId(i) && Number.isFinite(p.value))).toBe(true);
   });
 
+  it('deals the same count of points over many short series, a point each in turn', () => {
+    const points = seriesData(10, 42, 4);
+    expect(points).toEqual(seriesData(10, 42, 4));
+    expect(points.map((p) => p.series)).toEqual(['s0', 's1', 's2', 's3', 's0', 's1', 's2', 's3', 's0', 's1']);
+    expect(points.map((p) => p.at)).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 2, 2]);
+    expect(points.every((p, i) => p.rowIds.length === 1 && p.rowIds[0] === rowId(i) && Number.isFinite(p.value))).toBe(true);
+    expect(seriesName(7)).toBe('s7');
+    expect(() => seriesData(10, 1, 0)).toThrow(/series must be a whole number from 1 up, not 0/);
+    expect(() => seriesData(10, 1, 1.5)).toThrow(/not 1.5/);
+  });
+
   it('bins exactly as the library counts: the same edges and counts as equalWidthBins, every row listed once', () => {
     const n = 5_000;
     const ours = histogramData(n, 42, 40);
@@ -65,7 +76,7 @@ describe('the seeded data', () => {
 
 describe('the plan and the arithmetic', () => {
   it('reads a plan in order, and refuses one it cannot read in words', () => {
-    expect(planOf(DEFAULT_PLAN)).toEqual([{ rows: 10_000, runs: 5 }, { rows: 100_000, runs: 5 }, { rows: 1_000_000, runs: 3 }]);
+    expect(planOf(DEFAULT_PLAN)).toEqual([{ rows: 10_000, runs: 5 }, { rows: 12_000, runs: 5 }, { rows: 100_000, runs: 5 }, { rows: 1_000_000, runs: 3 }]);
     expect(planOf(' 10:2 , 5:1 ,')).toEqual([{ rows: 10, runs: 2 }, { rows: 5, runs: 1 }]);
     expect(() => planOf('')).toThrow(/the plan is empty/);
     expect(() => planOf('10000')).toThrow(/"10000" is not rows:runs/);
@@ -75,6 +86,7 @@ describe('the plan and the arithmetic', () => {
 
   it('reads a chart list and refuses a name it does not draw', () => {
     expect(chartsOf('scatter, histogram')).toEqual(['scatter', 'histogram']);
+    expect(chartsOf(DEFAULT_CHARTS)).toEqual(['scatter', 'line', 'line-series', 'histogram']);
     expect(() => chartsOf(' , ')).toThrow(/no chart named/);
     expect(() => chartsOf('scatter,pie')).toThrow(/"pie" is not a chart this bench draws/);
   });
@@ -94,7 +106,7 @@ describe('the plan and the arithmetic', () => {
 /** A phase that settled `frames` frames in: one frame is a chart that drew in one pass, more is one that drew in slices. */
 const phase = (paintMs: number, longestTaskMs: number | null = null, frames = 1): Phase => ({ domMs: paintMs / 2, paintMs, settledMs: paintMs * frames, frames, longestTaskMs, longTasks: longestTaskMs === null ? 0 : 1, marks: 1 });
 const drawn = (chart: RunRecord['chart'], rows: number, rep: number, paint: number, longest: number | null, heap: number | null = 10_485_760): RunRecord => ({
-  chart, rows, rep, outcome: 'drawn', prepareMs: 1, firstDraw: phase(paint, longest, 2), hover: phase(paint / 4), hoverMove: phase(paint / 5), selection: phase(paint / 3, longest === null ? null : longest * 2), domNodes: rows * 2, heapBytes: heap,
+  chart, rows, rep, outcome: 'drawn', prepareMs: 1, firstDraw: phase(paint, longest, 2), hover: phase(paint / 4), hoverMove: phase(paint / 5), again: phase(paint / 10), selection: phase(paint / 3, longest === null ? null : longest * 2), domNodes: rows * 2, heapBytes: heap,
 });
 
 describe('a point\'s summary', () => {
@@ -118,6 +130,8 @@ describe('a point\'s summary', () => {
     expect(p.hoverPaint?.median).toBe(50);
     expect(p.hoverLongestTask).toEqual({ longest: null, runs: 0 });
     expect(p.hoverMovePaint?.median).toBe(40);
+    // the same rows pushed again: until the update returned
+    expect(p.againDom).toEqual({ n: 2, median: 10, min: 5, max: 15 });
     expect(p.selectionPaint?.n).toBe(2);
     expect(p.selectionLongestTask).toEqual({ longest: { n: 1, median: 120, min: 120, max: 120 }, runs: 1 });
     expect(p.domNodes?.median).toBe(20);
@@ -162,7 +176,7 @@ describe('the table', () => {
   const point = (over: Partial<PointSummary>): PointSummary => ({
     chart: 'scatter', rows: 10, planned: 3, outcomes: { drawn: 3 }, notes: [],
     firstDrawDom: null, firstDrawPaint: null, firstDrawSettled: null, longestTask: none,
-    hoverPaint: null, hoverLongestTask: none, hoverMovePaint: null, selectionPaint: null, selectionLongestTask: none, heapBytes: null, domNodes: null, ...over,
+    hoverPaint: null, hoverLongestTask: none, hoverMovePaint: null, againDom: null, selectionPaint: null, selectionLongestTask: none, heapBytes: null, domNodes: null, ...over,
   });
 
   it('says what the runs ended as', () => {
@@ -186,7 +200,7 @@ describe('the table', () => {
   const results = (live: boolean, runs: RunRecord[], points: PointSummary[]): Results => ({
     generatedAt: '2026-12-08T10:00:00.000Z',
     machine: { cpu: 'Test CPU', cores: 8, memoryBytes: 17_179_869_184, platform: 'darwin', release: '25.0.0', arch: 'arm64', node: 'v24.0.0', chromium: '149.0.0.0', playwrightCore: '1.61.1' },
-    settings: { seed: 42, plan: [{ rows: 10, runs: 3 }], charts: ['scatter'], timeoutMs: 300_000, chart: { width: 800, height: 500 }, viewport: { width: 1200, height: 800, deviceScaleFactor: 1 }, buckets: 40 },
+    settings: { seed: 42, plan: [{ rows: 10, runs: 3 }], charts: ['scatter'], timeoutMs: 300_000, chart: { width: 800, height: 500 }, viewport: { width: 1200, height: 800, deviceScaleFactor: 1 }, buckets: 40, series: 2_000 },
     detectorControl: live ? { longTasks: 1, maxDurationMs: 81, live: true } : { longTasks: 0, maxDurationMs: 0, live: false },
     runs,
     points,
@@ -201,9 +215,11 @@ describe('the table', () => {
     expect(md).toContain('headless Chromium 149.0.0.0 through playwright-core 1.61.1; Node v24.0.0');
     expect(md).toContain('10 rows × 3 runs');
     expect(md).toContain('timeout 300 s per run');
+    expect(md).toContain('line-series 2,000 series');
+    expect(md).toContain('each chart through its contract renderer');
     expect(md).toContain('The long-task column is readable.');
-    expect(md).toContain('| chart | rows | runs | first draw: first frame | first draw: all marks | first draw: longest task | hover | hover: longest task | hover move | selection | selection: longest task |');
-    expect(md).toContain('| scatter | 10 | 3 of 3 drawn | 120 (100–140) | 240 (200–280) | 70 (60–80) | 30 (25–35) | none ≥ 50 | 24 (20–28) | 40 (33–47) | 140 (120–160) | 10 | 20 |');
+    expect(md).toContain('| chart | rows | runs | first draw: first frame | first draw: all marks | first draw: longest task | hover | hover: longest task | hover move | same rows again | selection | selection: longest task |');
+    expect(md).toContain('| scatter | 10 | 3 of 3 drawn | 120 (100–140) | 240 (200–280) | 70 (60–80) | 30 (25–35) | none ≥ 50 | 24 (20–28) | 6.0 (5.0–7.0) | 40 (33–47) | 140 (120–160) | 10 | 20 |');
     expect(md).not.toContain('Runs that did not draw');
   });
 
@@ -214,7 +230,7 @@ describe('the table', () => {
     ];
     const md = tableOf(results(false, runs, [summarize('scatter', 10, 3, runs)]));
     expect(md).toContain('Long-task detector control FAILED');
-    expect(md).toContain('| scatter | 10 | 1 timed out, 1 not attempted | — | — | — | — | — | — | — | — | — | — |');
+    expect(md).toContain('| scatter | 10 | 1 timed out, 1 not attempted | — | — | — | — | — | — | — | — | — | — | — |');
     expect(md).toContain('## Runs that did not draw');
     expect(md).toContain('- scatter at 10 rows — timed out: no answer within 300 s');
     expect(md).toContain('- scatter at 10 rows — not attempted: an earlier scatter run at 10 rows timed out');

@@ -8,7 +8,8 @@
  * | a plan in one pass                               | whole from its first render               | nothing; no scheduler is asked for                   |
  * | a sliced plan of one slice                       | whole from its first render               | nothing                                              |
  * | a sliced plan                                    | its first slice, then more each frame     | `drawing N points` once; whole only with the last slice, then `all N points are drawn` |
- * | a frame's deadline                               | as many slices as fit before it, one at least | —                                                |
+ * | a frame's deadline                               | as many batches as fit before it, one at least | —                                               |
+ * | many short runs                                  | a batch of their slices a commit          | —                                                    |
  * | a new picture mid-draw (other data)              | the new picture's first slice, in the same render; no slice of the old one after | nothing: the old job is cancelled by its owner |
  * | a new plan mid-draw (a resize)                   | the same                                  | the same                                             |
  * | the chart is refused mid-draw (`null`)           | no marks, no draw                         | nothing; the job is cancelled                        |
@@ -130,6 +131,22 @@ describe('useMarkDraw — a sliced plan', () => {
     expect(announced()).toBe('all 7 points are drawn');
     expect(chart.scheduler.pending()).toBe(0);
     expect(chart.seen.words).toBeUndefined();
+  });
+
+  it('adds a batch of slices a commit: many short runs are not a commit each', async () => {
+    // six runs of two marks in batches of four: slices 2+2 | 2+2 | 2+2
+    const plan = evenSlices({ whole: 0, size: 4 }).plan([2, 2, 2, 2, 2, 2]);
+    expect(plan.slices).toHaveLength(6);
+    const chart = mount(plan, { cost: 5 });
+    expect(chart.seen.draw).toEqual({ slices: 2, marks: 4, total: 12, status: 'drawing' });
+    await chart.settle();
+    const renders = chart.seen.renders;
+    await chart.frame();
+    expect(chart.seen.draw).toEqual({ slices: 4, marks: 8, total: 12, status: 'drawing' });
+    // one commit for the two slices
+    expect(chart.seen.renders).toBe(renders + 1);
+    await chart.frame();
+    expect(chart.seen.draw).toEqual({ slices: 6, marks: 12, total: 12, status: 'whole' });
   });
 
   it('draws in a frame only the slices that fit before its deadline', async () => {

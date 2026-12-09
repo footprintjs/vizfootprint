@@ -5,8 +5,15 @@
  */
 import { CHART_KINDS, type ChartKind, type LongTasks, type Phase, type PlanStep, type PointSummary, type RunOutcome, type RunRecord, type Spread } from './types.js';
 
-/** The default plan: fewer runs at a million rows, where one run can take minutes. */
-export const DEFAULT_PLAN = '10000:5,100000:5,1000000:3';
+/**
+ * The default plan: fewer runs at a million rows, where one run can take minutes. 12,000 rows is
+ * the first size past the 10,000 marks a chart draws in one pass, where a draw in slices costs the
+ * most against the pass it replaced.
+ */
+export const DEFAULT_PLAN = '10000:5,12000:5,100000:5,1000000:3';
+
+/** The charts a run draws when none are named: all of them. */
+export const DEFAULT_CHARTS = CHART_KINDS.join(',');
 
 /**
  * Read a plan, `rows:runs,rows:runs,…` (for example `10000:5,100000:3`). Sizes run
@@ -90,6 +97,7 @@ export function summarize(chart: ChartKind, rows: number, planned: number, all: 
     hoverPaint: spreadOf(drawn.map((r) => r.hover.settledMs)),
     hoverLongestTask: longTasksOf(drawn.map((r) => r.hover)),
     hoverMovePaint: spreadOf(drawn.map((r) => r.hoverMove.settledMs)),
+    againDom: spreadOf(drawn.map((r) => r.again.domMs)),
     selectionPaint: spreadOf(drawn.map((r) => r.selection.settledMs)),
     selectionLongestTask: longTasksOf(drawn.map((r) => r.selection)),
     heapBytes: spreadOf(heaps),

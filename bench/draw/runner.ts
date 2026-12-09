@@ -3,8 +3,8 @@
  * through playwright-core, runs the plan, and writes the dated results.
  *
  * `run.mjs` bundles this file for Node and calls `main()`. Knobs (environment):
- *   DRAW_BENCH_PLAN        `rows:runs,…`            default `10000:5,100000:5,1000000:3`
- *   DRAW_BENCH_CHARTS      `scatter,line,histogram` default all three
+ *   DRAW_BENCH_PLAN        `rows:runs,…`            default `10000:5,12000:5,100000:5,1000000:3`
+ *   DRAW_BENCH_CHARTS      `scatter,line,line-series,histogram` default all four
  *   DRAW_BENCH_TIMEOUT_MS  one run's whole budget   default 300000 (five minutes)
  *   DRAW_BENCH_SEED        the data seed            default 42
  *   DRAW_BENCH_OUT         where the results go     default bench/draw/results
@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import esbuild from 'esbuild';
 import { chromium, type Browser, type BrowserServer, type Page } from 'playwright-core';
 import type * as PageEntry from './page-entry.js';
-import { chartsOf, DEFAULT_PLAN, planOf, skipReason, summarize } from './stats.js';
+import { chartsOf, DEFAULT_CHARTS, DEFAULT_PLAN, planOf, skipReason, summarize } from './stats.js';
 import { tableOf } from './table.js';
 import type { DetectorControl, HostRun, Machine, PageRun, Results, RunRecord, Settings } from './types.js';
 
@@ -62,6 +62,8 @@ async function launch(): Promise<Owned> {
 
 const VIEWPORT = { width: 1200, height: 800, deviceScaleFactor: 1 };
 const CHART = { width: 800, height: 500 };
+/** The series `line-series` deals its points over: enough that a chart drawing a series a frame would take that many frames. */
+const SERIES = 2_000;
 
 /** One fresh page with the stylesheet and the bench script loaded. */
 async function openPage(owned: Owned, script: string, css: string): Promise<Page> {
@@ -113,12 +115,12 @@ const say = (line: string): void => { process.stdout.write(line + '\n'); };
 export async function main(): Promise<void> {
   const env = process.env;
   const plan = planOf(env['DRAW_BENCH_PLAN'] ?? DEFAULT_PLAN);
-  const charts = chartsOf(env['DRAW_BENCH_CHARTS'] ?? 'scatter,line,histogram');
+  const charts = chartsOf(env['DRAW_BENCH_CHARTS'] ?? DEFAULT_CHARTS);
   const timeoutMs = Number(env['DRAW_BENCH_TIMEOUT_MS'] ?? 300_000);
   const seed = Number(env['DRAW_BENCH_SEED'] ?? 42);
   const outDir = env['DRAW_BENCH_OUT'] ?? path.join(HERE, 'results');
   if (!(timeoutMs > 0) || !Number.isInteger(seed)) throw new Error('DRAW_BENCH_TIMEOUT_MS must be a number above 0 and DRAW_BENCH_SEED a whole number');
-  const settings: Settings = { seed, plan, charts, timeoutMs, chart: CHART, viewport: VIEWPORT, buckets: 40 };
+  const settings: Settings = { seed, plan, charts, timeoutMs, chart: CHART, viewport: VIEWPORT, buckets: 40, series: SERIES };
 
   const script = await pageScript();
   const css = readFileSync(path.join(ROOT, 'ui', 'src', 'styles.css'), 'utf8');
@@ -145,9 +147,9 @@ export async function main(): Promise<void> {
             say(`${chart} ${String(step.rows)} rep ${String(rep)}: not attempted — ${skip}`);
             continue;
           }
-          const result = await oneRun(owned, script, css, { chart, rows: step.rows, seed, ...CHART, buckets: settings.buckets }, timeoutMs);
+          const result = await oneRun(owned, script, css, { chart, rows: step.rows, seed, ...CHART, buckets: settings.buckets, series: settings.series }, timeoutMs);
           runs.push({ chart, rows: step.rows, rep, ...result });
-          say(`${chart} ${String(step.rows)} rep ${String(rep)}: ${result.outcome}${result.outcome === 'drawn' ? ` — first draw ${result.firstDraw.paintMs.toFixed(0)} ms to its first frame, ${result.firstDraw.settledMs.toFixed(0)} ms to all marks (${String(result.firstDraw.frames)} frames); hover ${result.hover.settledMs.toFixed(0)} ms; hover move ${result.hoverMove.settledMs.toFixed(0)} ms; selection ${result.selection.settledMs.toFixed(0)} ms` : ''}`);
+          say(`${chart} ${String(step.rows)} rep ${String(rep)}: ${result.outcome}${result.outcome === 'drawn' ? ` — first draw ${result.firstDraw.paintMs.toFixed(0)} ms to its first frame, ${result.firstDraw.settledMs.toFixed(0)} ms to all marks (${String(result.firstDraw.frames)} frames); hover ${result.hover.settledMs.toFixed(0)} ms; hover move ${result.hoverMove.settledMs.toFixed(0)} ms; same rows again ${result.again.domMs.toFixed(1)} ms; selection ${result.selection.settledMs.toFixed(0)} ms` : ''}`);
           if (result.outcome === 'timed-out' || result.outcome === 'crashed') {
             // the browser may be wedged: end it and start a clean one for the next run
             await owned.server.kill();

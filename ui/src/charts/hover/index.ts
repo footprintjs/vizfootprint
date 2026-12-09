@@ -4,7 +4,7 @@
  * (`rowIds.ts`) and what a chart says on pointer and focus (`voice.ts`).
  * See README.md.
  */
-export { hoverPort, markHover, joinedHover, hoverClass, hoverAttrs, hoverWords, namedWithHover } from './markHover.js';
+export { hoverPort, markHover, joinedHover, wholeHover, hoverClass, hoverAttrs, hoverWords, namedWithHover } from './markHover.js';
 export type { HoverPort, HoverRows, MarkHover } from './markHover.js';
 export { rowIdOf, rowIdsOf, distinctIds } from './rowIds.js';
 export { useHoverVoice } from './voice.js';

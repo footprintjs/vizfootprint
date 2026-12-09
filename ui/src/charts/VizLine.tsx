@@ -165,7 +165,7 @@ import { announce } from '../primitives/announce.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { EncodingPicker } from './EncodingPicker.js';
-import { distinctIds, hoverAttrs, hoverClass, hoverWords, joinedHover, markHover, namedWithHover, useHoverVoice, type DrawnMarks, type HoverPort, type HoverRows, type MarkHover } from './hover/index.js';
+import { distinctIds, hoverAttrs, hoverClass, hoverWords, joinedHover, markHover, namedWithHover, useHoverVoice, wholeHover, type DrawnMarks, type HoverPort, type HoverRows, type MarkHover } from './hover/index.js';
 import { lineCompat } from './lineCompat.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
@@ -785,10 +785,12 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // With no `selection` it is the empty keep-set, so `markClass` returns '' and a run is untouched.
   const seriesField = props.selectSeries ? encoding.color : undefined;
   const controls = useSeriesControls(seriesField, data, props.selection, onEmit);
-  // THE VOICE. The dots are not all drawn by every render (`./markLayers`), so the voice is told how to
-  // ask for a dot it holds (`DrawnMarks`); the answer is set below, once the points and the draw are known.
-  const drawnDot = useRef<DrawnMarks | undefined>(undefined);
-  const voice = useHoverVoice(props.hover, (mark) => drawnDot.current?.(mark));
+  // THE VOICE. The dots are not all drawn by every render (`./markLayers`), and a series' ids are listed
+  // only when it has to say them, so the voice is told how to ask for a mark (`DrawnMarks`): a dot it
+  // holds, or a series the pointer or the focus lands on. The answer is set below, once the points and
+  // the draw are known.
+  const drawnMark = useRef<DrawnMarks | undefined>(undefined);
+  const voice = useHoverVoice(props.hover, (mark) => drawnMark.current?.(mark));
   const frameLegend = useContext(FrameLegendActions);
   const inlineActions = props.selectSeries && names.length > 0 ? controls.legendActions(names) : undefined;
   const keyActions = frameLegend ?? inlineActions;
@@ -994,20 +996,29 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const rowIdsOf = useCallback((mark: number) => allMeans[mark]!.ids, [allMeans]);
   const rowsOf = useCallback((mark: number) => allMeans[mark]!.n, [allMeans]);
   const { hovers } = useSliceHovers(plan, props.hover, rowIdsOf, rowsOf);
-  // … and each SERIES' hover, which is the sum of its hovered points' (`joinedHover`): what the series
-  // holds as a whole (its ids, its row count) is read once per data and only when it is first needed — by
-  // a hover on it, or by a voice that has to say its ids. A series nobody hovers keeps the hover it had,
-  // so its paths are left alone.
+  // … and each SERIES' hover, which is the sum of its hovered points' (`joinedHover`). What the series
+  // holds as a whole is read once per data and only when it is first needed: its row count by the first
+  // hover on it, and its ids (`wholeHover`: the costly list) only when it has to SAY them, to a pointer
+  // or a focus on it. A series nobody hovers keeps the hover it had, so its paths are left alone.
   const voiced = props.hover?.say !== undefined;
   const wholeOf = useMemo(() => {
-    const kept: (MarkHover | undefined)[] = [];
-    return (run: number): MarkHover => (kept[run] ??= markHover(undefined, placed[run]!.points.flatMap((p) => p.ids), placed[run]!.points.reduce((n, p) => n + p.n, 0)));
+    const kept: (Pick<MarkHover, 'ids' | 'rows' | 'listed'> | undefined)[] = [];
+    return (run: number): Pick<MarkHover, 'ids' | 'rows' | 'listed'> => (kept[run] ??= (() => {
+      const { points } = placed[run]!;
+      let listed = 0;
+      let rows = 0;
+      for (const p of points) {
+        listed += p.ids.length;
+        rows += p.n;
+      }
+      return wholeHover(() => points.flatMap((p) => p.ids), listed, rows);
+    })());
   }, [placed]);
   const lines = useMemo(() => {
     const parts = placed.map((): MarkHover[] => []);
     for (const [slice, marks] of hovers) parts[plan.slices[slice]!.run]!.push(...marks.values());
-    return parts.map((hovered, run) => (hovered.length > 0 ? joinedHover(wholeOf(run), hovered) : voiced ? wholeOf(run) : UNHOVERED));
-  }, [hovers, plan, placed, wholeOf, voiced]);
+    return parts.map((hovered, run) => (hovered.length > 0 ? joinedHover(wholeOf(run), hovered) : UNHOVERED));
+  }, [hovers, plan, placed, wholeOf]);
   // a handler the voice gave out stays good across renders, so the marks keep theirs; they are made again
   // only when the port gains or loses its voice
   const speak = useRef(voice);
@@ -1047,7 +1058,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
           key={`seg${s.points[piece.from]!.key}`}
           className={`vzf-line-path${hoverClass(line)}`}
           {...hoverAttrs(line)}
-          {...speak.current.pointer(line, seriesMark)}
+          {...speak.current.pointerAsked(seriesMark)}
           d={spelled[at]}
           stroke={stroke}
         >{lineSaid === undefined ? null : <title>{`${s.name ?? yLabel} · ${lineSaid}`}</title>}</path>
@@ -1068,16 +1079,18 @@ export function VizLine(props: VizLineProps): JSX.Element {
     return { paths, dot, marked, visible: s.runs.some((joined) => joined.length > 1) || (dots !== 'none' && count > 0) };
     // (`nameOf` is `kind` and `formatDate`)
   }), [seriesRuns, bases, dots, strokes, place, yLabel, kind, formatDate, voiced]);
-  /** A dot's place among the points, by its series and its key: read once per data, a series at a time, when the voice first asks. */
-  const dotAt = useMemo(() => {
+  /** A series' place by its name, and a dot's among its points by its key: read once per data, a series at a time, when the voice first asks. */
+  const { runOf, dotAt } = useMemo(() => {
     let runs: Map<string | null, number> | undefined;
     const keys: (Map<string, number> | undefined)[] = [];
-    return (name: string | null, key: string): { readonly run: number; readonly at: number } | undefined => {
-      const run = (runs ??= new Map(placed.map((s, r) => [s.name ?? null, r]))).get(name);
+    const runOf = (name: string | null): number | undefined => (runs ??= new Map(placed.map((s, r) => [s.name ?? null, r]))).get(name);
+    const dotAt = (name: string | null, key: string): { readonly run: number; readonly at: number } | undefined => {
+      const run = runOf(name);
       if (run === undefined) return undefined;
       const at = (keys[run] ??= new Map(placed[run]!.points.map((p, i) => [p.key, i]))).get(key);
       return at === undefined ? undefined : { run, at };
     };
+    return { runOf, dotAt };
   }, [placed]);
   const labelPlot = useMemo(() => ({ left, right, top, bottom }), [left, right, top, bottom]);
   const endLabels = props.endLabels;
@@ -1113,9 +1126,19 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // THE DRAW: whole in one pass up to `WHOLE_DRAW_MARKS` points, in slices past it. A chart refused for
   // room draws no point, so it has no draw (`null`): a draw still running for its old size is cancelled.
   const draw = useMarkDraw(noPlot || cramped !== undefined ? null : plan, layer, drawEnd, { ...props.draw, scope: svgRef });
-  drawnDot.current = (mark) => {
-    const [what, name, key] = JSON.parse(mark) as readonly [string, string | null, string?];
-    const found = what === 'dot' && key !== undefined ? dotAt(name, key) : undefined;
+  drawnMark.current = (mark) => {
+    // the chart's two names: `['series', name]` and `['dot', name, key]`
+    const [what, name, key] = JSON.parse(mark) as readonly [string, string | null, string];
+    if (what === 'series') {
+      // a series says its ids only when it is asked (`pointerAsked`, `focusAsked`): they are listed here, the first time
+      const run = runOf(name);
+      // not a series of this data. One the draw has not reached is said all the same: its group is
+      // there to take the focus from the first frame, as it always was
+      if (run === undefined) return undefined;
+      const { ids } = wholeOf(run);
+      return ids.length === 0 ? undefined : ids;
+    }
+    const found = dotAt(name, key);
     // not a dot of this data, or a dot the draw has not reached
     if (found === undefined || bases[found.run]! + found.at >= draw.marks) return undefined;
     const p = placed[found.run]!.points[found.at]!;
@@ -1166,7 +1189,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
           const line = lines[run]!;
           const { paths, dot, visible } = layer[run]!;
           return (
-            <g key={s.name ?? '__single__'} className="vzf-line-series" {...namedWithHover(controls.group(s.name, visible, keyActions), line)} {...voice.focus(line, JSON.stringify(['series', s.name ?? null]))}>
+            <g key={s.name ?? '__single__'} className="vzf-line-series" {...namedWithHover(controls.group(s.name, visible, keyActions), line)} {...voice.focusAsked(JSON.stringify(['series', s.name ?? null]))}>
               <PathSlices plan={plan} run={run} drawn={draw.slices} build={paths} hover={line} />
               <MarkSlices plan={plan} run={run} drawn={draw.slices} build={dot} selections={selections} hovers={hovers} />
             </g>

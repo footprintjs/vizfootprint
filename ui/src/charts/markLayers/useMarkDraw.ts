@@ -2,15 +2,16 @@
  * THE DRAW OF ONE CHART'S MARKS. A chart hands it the plan for its marks
  * (`SlicePlan`) and the picture those marks belong to; it answers how many
  * slices are in the picture now. A plan in one pass is whole from its first
- * render. A sliced plan starts with its first slice and adds the rest a few
- * a frame, as a `draw` job on the frame scheduler, each slice its own commit.
+ * render. A sliced plan starts with its first batch of slices and adds the
+ * rest a batch or two a frame, as a `draw` job on the frame scheduler, each
+ * batch its own commit (`SlicePlan.batches`).
  *
  * ITS LAWS (`useMarkDraw.test.tsx`, one case per row of its table):
  *   - a new picture (other data, encoding or size) starts a new draw in the
  *     very render that brings it, so no mark of the old picture is drawn
  *     under the new one; the old draw's job is cancelled through its owner
  *     signal;
- *   - it is `whole` only in the commit that holds its last slice, never
+ *   - it is `whole` only in the commit that holds its last batch, never
  *     before;
  *   - a draw that fails, or is cancelled by anyone but its own chart, stops
  *     where it is and says so (`DrawEnd`), and the sentence stays until a
@@ -25,7 +26,7 @@ import { flushSync } from 'react-dom';
 import { thrownWords } from '../../contract/layers/failure.js';
 import { announce } from '../../primitives/announce.js';
 import { sharedScheduler, type DrawScheduler } from './drawScheduler.js';
-import { marksIn, type SlicePlan, type SliceRule } from './slices.js';
+import { marksIn, nextBatch, type SlicePlan, type SliceRule } from './slices.js';
 import { finishedWords, startedWords, stoppedWords, type DrawStop, type MarkNoun } from './words.js';
 
 /** How a chart's marks are drawn when there are many (`VizScatterProps.draw`, `VizLineProps.draw`). Every part has a default. */
@@ -77,10 +78,10 @@ const subscribe = (): (() => void) => () => {};
 const inBrowser = (): boolean => true;
 const onServer = (): boolean => false;
 
-/** Where a draw of this picture starts: whole in one pass or with no browser, else with its first slice. */
+/** Where a draw of this picture starts: whole in one pass or with no browser, else with its first batch of slices. */
 function begin(picture: unknown, plan: SlicePlan | null, browser: boolean): State {
   if (plan === null) return { picture, plan, slices: 0, status: 'whole' };
-  const slices = plan.sliced && browser ? Math.min(1, plan.slices.length) : plan.slices.length;
+  const slices = plan.sliced && browser ? nextBatch(plan, 0) : plan.slices.length;
   return { picture, plan, slices, status: slices >= plan.slices.length ? 'whole' : 'drawing' };
 }
 
@@ -131,15 +132,19 @@ export function useMarkDraw(plan: SlicePlan | null, picture: unknown, end: DrawE
       said.current.say(stoppedWords(how, marksIn(drawn, live.current.slices), drawn.marks, why, set.current.noun));
       setHeld({ ...live.current, status: how });
     };
-    /** One step of the job: slices, each its own commit, until the deadline leaves no room for another. */
+    /** One step of the job: batches of slices, each its own commit, until the deadline leaves no room for another. */
     const step = (deadline: number): number => {
       let cost = 0;
       for (;;) {
         const before = now();
         const had = live.current.slices;
         flushSync(() => {
-          setHeld((s) => (mine(s) ? { ...s, slices: s.slices + 1, status: s.slices + 1 >= total ? 'whole' : 'drawing' } : s));
-          if (had + 1 >= total) said.current.say(undefined);
+          setHeld((s) => {
+            if (!mine(s)) return s;
+            const slices = nextBatch(drawn, s.slices);
+            return { ...s, slices, status: slices >= total ? 'whole' : 'drawing' };
+          });
+          if (nextBatch(drawn, had) >= total) said.current.say(undefined);
         });
         const has = live.current.slices;
         if (has >= total) return 1;

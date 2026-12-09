@@ -1,9 +1,18 @@
 /**
- * HOW A CHART'S MARKS ARE CUT INTO SLICES. A slice is a run of marks drawn in
- * one commit; a draw past a stated size is done a few slices a frame, so no
- * frame is held by it. Which marks share a slice is a real choice (even runs
- * here; a host may want its own, such as one slice per screen tile), so it is
- * a port, `SliceRule`, with one adapter, `evenSlices`.
+ * HOW A CHART'S MARKS ARE CUT, AND IN WHAT ORDER THEY ARE DRAWN. Two words:
+ *
+ *   - a SLICE is a run of marks inside one series, drawn and kept as one group
+ *     (a mark's element lives inside its series' group, so a slice never
+ *     crosses from one series into the next);
+ *   - a BATCH is what one commit adds to the picture: one slice of a long
+ *     series, or the slices of many whole short series. A draw past a stated
+ *     size is done a batch or two a frame, so no frame is held by it.
+ *
+ * The number of BATCHES is what a draw costs in frames, so it is the number
+ * the rule bounds, whatever the shape of the data: a line of 2,000 series of
+ * 6 points is 2,000 slices in 12 batches. Which marks share a batch is a real
+ * choice (even runs here; a host may want its own, such as one batch per
+ * screen tile), so it is a port, `SliceRule`, with one adapter, `evenSlices`.
  */
 
 /** The marks `from` (included) to `to` (not included), counted over all the chart's marks; `run` is the series they belong to. */
@@ -28,17 +37,25 @@ export interface SlicePlan {
   readonly runs: readonly RunSlices[];
   /** How many marks there are, over all runs. */
   readonly marks: number;
+  /**
+   * The draw's batches: how many slices are in the picture after its first
+   * commit, its second, and so on, the last entry being every slice. A plan
+   * in one pass has one batch, and a plan with no mark has none.
+   */
+  readonly batches: readonly number[];
 }
 
 /**
- * PORT: HOW THE MARKS ARE CUT INTO SLICES. `runs` is how many marks each run
- * holds: a run is a group of marks that stay together in the picture (a
- * line's series; a scatter has one run), so a slice never crosses from one
- * run into the next.
+ * PORT: HOW THE MARKS ARE CUT INTO SLICES AND BATCHES. `runs` is how many
+ * marks each run holds: a run is a group of marks that stay together in the
+ * picture (a line's series; a scatter has one run), so a slice never crosses
+ * from one run into the next.
  *
  * Laws (`slices.test.ts` checks ours): the slices cover every mark exactly
  * once, in order, each inside one run; a run with no mark has no slice; an
- * unsliced plan has one slice per run that has marks.
+ * unsliced plan has one slice per run that has marks, in one batch; the
+ * batches rise to the number of slices, and how many there are does not grow
+ * with the number of runs.
  */
 export interface SliceRule {
   /** A plain name, for a sentence. */
@@ -56,46 +73,47 @@ export interface SliceRule {
 export const WHOLE_DRAW_MARKS = 10_000;
 
 /**
- * How many marks one slice holds, at least. 1,000 because one slice is the
- * least a frame can do: at the bench machine's 3 to 6 µs a point that is 3 to
- * 6 ms, inside the scheduler's 8 ms budget, so a frame draws one or two
- * slices and still answers a pointer.
+ * How many marks one batch holds, at least. 1,000 because that is the least a
+ * frame can do: at the bench machine's 3 to 6 µs a point that is 3 to 6 ms,
+ * inside the scheduler's 8 ms budget, so a frame draws one or two batches and
+ * still answers a pointer.
  */
-export const SLICE_MARKS = 1_000;
+export const BATCH_MARKS = 1_000;
 
 /**
- * The most slices one draw is cut into; past `MOST_SLICES` × `SLICE_MARKS`
- * marks the slices grow instead of their number. A frame that adds marks to
+ * The most batches one draw is cut into; past `MOST_BATCHES` × `BATCH_MARKS`
+ * marks the batches grow instead of their number. A frame that adds marks to
  * an SVG costs the browser time for every mark ALREADY in it (it paints the
  * plot again), so a draw's cost grows with frames × marks: on the bench
- * machine a million points in slices of 1,000 took 76 s (scatter) and 140 s
+ * machine a million points in batches of 1,000 took 76 s (scatter) and 140 s
  * (line) to finish, where one pass took 4.5 s and 7.6 s
  * (`bench/draw/results/2026-12-08-layers-slices-of-1000.md`, `…-one-pass.md`).
- * With 32 slices they take 6.8 s and 11.9 s (`…-layers.md`). The price is
- * said, not hidden: from about 80,000 marks one slice is longer than the
- * scheduler's budget, and the scheduler's log has an `overrun` line for it.
+ * The price is said, not hidden: from about 80,000 marks one batch is longer
+ * than the scheduler's budget, the page is held for that batch, and the
+ * scheduler's log has an `overrun` line for it.
  */
-export const MOST_SLICES = 32;
+export const MOST_BATCHES = 32;
 
 export interface EvenSlicesOptions {
   /** The most marks drawn in one pass. Default `WHOLE_DRAW_MARKS`. */
   readonly whole?: number;
-  /** The marks in one slice, at least. Default `SLICE_MARKS`. */
+  /** The marks in one batch, at least. Default `BATCH_MARKS`. */
   readonly size?: number;
-  /** The most slices the marks are cut into, when every run is cut evenly; a slice holds more than `size` marks to keep to it. Default `MOST_SLICES`. */
+  /** The most batches the marks are cut into; a batch holds more than `size` marks to keep to it. Default `MOST_BATCHES`. */
   readonly most?: number;
 }
 
 /**
- * Our adapter: up to `whole` marks are one pass; more are cut into slices of
- * `size` marks, or of as many as it takes to need no more than `most` slices,
- * run by run. A slice never crosses runs, so a plan can hold up to one slice
- * a run more than `most`.
+ * Our adapter: up to `whole` marks are one pass. More are cut evenly, over
+ * ALL the marks, into batches of `size` marks, or of as many as it takes to
+ * need no more than `most` batches; a slice ends where its batch does and
+ * where its run does. So the batches number `most` at most for any runs:
+ * many short runs share a batch, and a long run is one slice a batch.
  */
 export function evenSlices(options: EvenSlicesOptions = {}): SliceRule {
   const whole = options.whole ?? WHOLE_DRAW_MARKS;
-  const size = options.size ?? SLICE_MARKS;
-  const most = options.most ?? MOST_SLICES;
+  const size = options.size ?? BATCH_MARKS;
+  const most = options.most ?? MOST_BATCHES;
   if (!Number.isInteger(whole) || whole < 0) throw new RangeError(`evenSlices: whole must be a whole number from 0 up, not ${String(whole)}`);
   if (!Number.isInteger(size) || size < 1) throw new RangeError(`evenSlices: size must be a whole number from 1 up, not ${String(size)}`);
   if (!Number.isInteger(most) || most < 1) throw new RangeError(`evenSlices: most must be a whole number from 1 up, not ${String(most)}`);
@@ -104,20 +122,34 @@ export function evenSlices(options: EvenSlicesOptions = {}): SliceRule {
     plan(runs) {
       const marks = runs.reduce((sum, n) => sum + n, 0);
       const sliced = marks > whole;
-      const each = Math.max(size, Math.ceil(marks / most));
+      // the marks of one batch: a plan in one pass is one batch of them all
+      const each = sliced ? Math.max(size, Math.ceil(marks / most)) : marks;
       const slices: MarkSlice[] = [];
       const places: RunSlices[] = [];
+      const batches: number[] = [];
       let from = 0;
       runs.forEach((count, run) => {
         const first = slices.length;
-        const step = sliced ? each : count;
-        for (let at = 0; at < count; at += step) slices.push({ from: from + at, to: from + Math.min(count, at + step), run });
+        const end = from + count;
+        for (let at = from; at < end;) {
+          // a slice ends where its batch does, or its run
+          const to = Math.min(end, (Math.floor(at / each) + 1) * each);
+          slices.push({ from: at, to, run });
+          if (to % each === 0 || to === marks) batches.push(slices.length);
+          at = to;
+        }
         places.push({ first, count: slices.length - first });
-        from += count;
+        from = end;
       });
-      return { sliced, slices, runs: places, marks };
+      return { sliced, slices, runs: places, marks, batches };
     },
   };
+}
+
+/** How many slices are in the picture after the batch that follows `slices` of them: the plan's next batch, or every slice past its last. */
+export function nextBatch(plan: SlicePlan, slices: number): number {
+  for (const batch of plan.batches) if (batch > slices) return batch;
+  return plan.slices.length;
 }
 
 /** The plan's slice that holds mark `mark`, or -1 when no slice does. The slices are in mark order, so this halves its way there. */

@@ -14,6 +14,7 @@
  * | `dots: 'none'` / `'ends'`      | no dot / the ends of each run                | —                             | the series' path still lights           | —                                       |
  * | up to 10,000 points            | one pass                                     | —                             | —                                       | no scheduler asked for                  |
  * | 10,001 points                  | 1,000, then slices                           | —                             | —                                       | `drawing: 1,000 of 10,001 points`       |
+ * | many short series              | a batch of whole series a commit: the commits do not grow with the series | — | — | still drawing until the last batch |
  * | drawing                        | series after series; each slice a group of dots and a group of the path that reaches them, with no gap | from ALL points: a later slice arrives outlined | from ALL points: a later slice arrives lit, and a series' path lights for a row not drawn yet | name + note say how far; `aria-busy`; end labels only with the last slice |
  * | selection changes mid-draw     | the draw goes on from where it is            | drawn dots take it            | —                                       | still drawing                           |
  * | data changes mid-draw          | starts again with the new data; no old mark  | —                             | —                                       | counts of the new data                  |
@@ -271,8 +272,9 @@ describe('VizLine layers — in slices', () => {
     }
     expect(seen).toEqual([
       'a 3 dots 1 paths, b 0 dots 0 paths, busy true, labels 0',
-      'a 5 dots 2 paths, b 0 dots 0 paths, busy true, labels 0',
-      'a 5 dots 2 paths, b 3 dots 1 paths, busy true, labels 0',
+      // the second batch ends series a and starts series b: one point of b has a dot and no path yet
+      'a 5 dots 2 paths, b 1 dots 0 paths, busy true, labels 0',
+      'a 5 dots 2 paths, b 4 dots 1 paths, busy true, labels 0',
       'a 5 dots 2 paths, b 5 dots 2 paths, busy null, labels 2',
     ]);
     expect(chart.svg().getAttribute('aria-label')).toBe('value over date');
@@ -287,8 +289,41 @@ describe('VizLine layers — in slices', () => {
     const one = document.createElement('div');
     one.innerHTML = whole;
     expect([...first!, ...second!.slice(1)]).toEqual(vertices(one.querySelector('path.vzf-line-path')!));
+    // series b, begun by a single point at the end of a batch, is the whole line too
+    const [, b] = chart.series();
+    const [third, fourth] = [...b!.querySelectorAll('path')].map(vertices);
+    expect(fourth![0]).toBe(third!.at(-1));
+    expect([...third!, ...fourth!.slice(1)]).toEqual(vertices(one.querySelectorAll('path.vzf-line-path')[1]!));
     // and the dots are the dots of one pass
     expect(chart.dots().map((dot) => dot.outerHTML)).toEqual([...one.querySelectorAll('circle.vzf-line-dot')].map((dot) => dot.outerHTML));
+  });
+
+  it('draws many short series a batch of series at a time, not a series a frame', async () => {
+    // eight series of two points, four points a batch: four batches, where a slice a commit took eight
+    const frames = manual();
+    const scheduler = createScheduler({ frames });
+    let reads = 0;
+    const now = (): number => { if (++reads % 2 === 0) frames.advance(5); return frames.now(); };
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const data = dated(2, names);
+    const chart = show({ data, draw: { slices: evenSlices({ whole: 4, size: 4 }), scheduler: () => scheduler, now } });
+    const drawn = (): string => chart.series().map((series) => String(series.querySelectorAll('circle').length)).join('');
+    const seen = [drawn()];
+    expect(chart.svg().getAttribute('aria-label')).toBe('value over date — drawing: 4 of 16 points');
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
+    for (let frame = 0; frame < 3; frame++) {
+      await act(async () => { frames.runSlice(); await Promise.resolve(); await Promise.resolve(); });
+      seen.push(`${drawn()} ${String(chart.svg().getAttribute('aria-busy'))}`);
+    }
+    // two whole series a frame (a slice of 5 ms in a frame of 8: one batch a frame), and whole with the fourth batch
+    expect(seen).toEqual(['22000000', '22220000 true', '22222200 true', '22222222 null']);
+    expect(scheduler.pending()).toBe(0);
+    // every series has its path, and the marks are the marks of one pass
+    expect(chart.paths()).toHaveLength(8);
+    const one = document.createElement('div');
+    one.innerHTML = renderToStaticMarkup(<VizLine data={data} />);
+    expect(chart.dots().map((dot) => dot.outerHTML)).toEqual([...one.querySelectorAll('circle.vzf-line-dot')].map((dot) => dot.outerHTML));
+    expect(chart.paths().map((path) => path.getAttribute('d'))).toEqual([...one.querySelectorAll('path.vzf-line-path')].map((path) => path.getAttribute('d')));
   });
 
   it('decides the outline and the hover from ALL points: a later slice arrives outlined and lit', async () => {
@@ -500,6 +535,43 @@ describe('VizLine layers — the voice', () => {
     fireEvent.focus(chart.series()[0]!);
     chart.again({ data: dated(3, ['z']), hover: voiced(say) });
     expect(say.mock.calls).toEqual([[['a0', 'a1', 'a2']], [null]]);
+  });
+
+  it('holds a pointed series through updates: the same rows say nothing more, new rows are said', () => {
+    const say = vi.fn();
+    const data = dated(3, ['a']);
+    const chart = show({ data, hover: voiced(say) });
+    fireEvent.pointerEnter(chart.paths()[0]!, { pointerType: 'mouse' });
+    expect(say.mock.calls).toEqual([[['a0', 'a1', 'a2']]]);
+    // the same picture again, and the host showing that hover: the path is asked for, and says nothing more
+    chart.again({ data, hover: voiced(say) });
+    chart.again({ data, hover: voiced(say, ['a0', 'a1', 'a2']) });
+    expect(say).toHaveBeenCalledTimes(1);
+    chart.again({ data: data.map((p, at) => (at === 1 ? { ...p, rowIds: ['other row'] } : p)), hover: voiced(say) });
+    expect(say.mock.calls.at(-1)).toEqual([['a0', 'other row', 'a2']]);
+    fireEvent.pointerLeave(chart.paths()[0]!, { pointerType: 'mouse' });
+    expect(say.mock.calls.at(-1)).toEqual([null]);
+  });
+
+  it('says nothing for a series whose rows carry no id, pointed at or focused', () => {
+    const say = vi.fn();
+    const chart = show({ data: dated(3, ['a']).map((p) => ({ ...p, rowIds: [] })), hover: voiced(say) });
+    fireEvent.pointerEnter(chart.paths()[0]!, { pointerType: 'mouse' });
+    fireEvent.pointerLeave(chart.paths()[0]!, { pointerType: 'mouse' });
+    fireEvent.focus(chart.series()[0]!);
+    fireEvent.blur(chart.series()[0]!);
+    expect(say).not.toHaveBeenCalled();
+  });
+
+  it('says a focused series the draw has not reached', async () => {
+    const run = sliced();
+    const say = vi.fn();
+    const chart = show({ data: dated(3, ['a', 'b']), draw: run.draw, hover: voiced(say) });
+    await run.settle();
+    // series b has no mark yet: its group is there, and takes the focus
+    expect(chart.series()[1]!.querySelectorAll('circle, path')).toHaveLength(0);
+    fireEvent.focus(chart.series()[1]!);
+    expect(say.mock.calls).toEqual([[['b0', 'b1', 'b2']]]);
   });
 
   it('does not hold a dot the draw has not reached again', async () => {

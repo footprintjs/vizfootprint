@@ -20,9 +20,11 @@ export function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Ele
   const y = boundField(d.encodings, 'y', 'y');
   const color = d.encodings['color'];
   const idField = options.idField ?? 'id';
-  // one datum a row, read once per rows array and binding (`perRows`): an update that brings the same rows
-  // (a hover, a selection) hands the chart the same data, so it keeps the points it drew
-  const data = perRows(d.rows, JSON.stringify(['point', x, y, color ?? null, idField]), () => d.rows.map((r, i) => ({
+  // one datum a row, derived again only when the rows read differently (`perRows`): a host update that brings
+  // the same rows (a hover, a selection) hands the chart the same data, so it keeps the points it drew
+  const fields = [idField, x, y, ...(color === undefined ? [] : [color]), ...(options.labelField === undefined ? [] : [options.labelField])];
+  const reading = JSON.stringify([idField, x, y, color ?? null, options.labelField ?? null]);
+  const data = perRows({ owner: d.callbacks, mark: `point ${d.layerId ?? ''}`, reading, rows: d.rows, fields }, () => d.rows.map((r, i) => ({
     id: String(r[idField] ?? i),
     x: num(r[x]),
     y: num(r[y]),
@@ -31,6 +33,11 @@ export function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Ele
     // the row's own id, never the index fallback above: an index is no row id a host holds (`../charts/hover`)
     rowIds: [rowIdOf(r[idField])],
   })));
+  // WHAT A SELECTION DIMS IS DECIDED AGAIN ON EVERY HOST UPDATE. A clause is judged against the row itself,
+  // under a field the points may not be drawn from, so a cell edited where it stands is not in the reading
+  // above. A selection that is a new object makes the chart ask each row again (`VizScatter` · `keep`); the
+  // points whose answer did not change are not built again (`../charts/markLayers`). No clause, nothing to ask.
+  const selection = d.selection.clauses.size > 0 ? { ...d.selection } : d.selection;
   return (
     <VizScatter
       viewId={d.viewId}
@@ -38,7 +45,7 @@ export function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Ele
       labelField={options.labelField} brushAxis={options.brushAxis}
       xField={x}
       yField={y}
-      selection={d.selection}
+      selection={selection}
       hover={hoverPort(d.hover, d.callbacks.hover, d.hoverPartly)}
       colorOf={options.colorOf}
       width={d.width}

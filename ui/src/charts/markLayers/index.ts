@@ -3,7 +3,7 @@
  * sliced past a stated count), the selection laid on them, and the hover laid
  * on them from an index of row ids. See README.md.
  */
-export { evenSlices, sliceOf, marksIn, drawnOf, runSlices, WHOLE_DRAW_MARKS, SLICE_MARKS, MOST_SLICES } from './slices.js';
+export { evenSlices, sliceOf, marksIn, drawnOf, runSlices, nextBatch, WHOLE_DRAW_MARKS, BATCH_MARKS, MOST_BATCHES } from './slices.js';
 export type { SliceRule, SlicePlan, MarkSlice, RunSlices, EvenSlicesOptions } from './slices.js';
 export { MarkSlices, PLAIN, SLICE_CLASS } from './MarkSlices.js';
 export type { MarkBuilder, MarkLook, MarkSlicesProps, SliceSelections } from './MarkSlices.js';

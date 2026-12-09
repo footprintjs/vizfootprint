@@ -19,7 +19,7 @@
  * | which ids a table's hover lights | whole ids (`hoverOn`) apart from the ids lit in part (`partlyOn`); the port carries both; a host's `RenderState` gets `hover` + `hoverPartly` (`renderHoverOn`) |
  */
 import { describe, expect, it, vi } from 'vitest';
-import { distinctIds, hoverAttrs, hoverClass, hoverOn, hoverPort, hoverPortOn, hoverWords, joinedHover, markHover, namedWithHover, partlyOn, renderHoverOn, rowIdOf, rowIdsOf } from './index.js';
+import { distinctIds, hoverAttrs, hoverClass, hoverOn, hoverPort, hoverPortOn, hoverWords, joinedHover, markHover, namedWithHover, partlyOn, renderHoverOn, rowIdOf, rowIdsOf, wholeHover } from './index.js';
 
 describe('row ids', () => {
   it.each([
@@ -175,5 +175,33 @@ describe("a mark whose rows are other marks' rows — `joinedHover`", () => {
   it('keeps the whole mark\'s ids, rows and listing, and is not hovered with no part', () => {
     const whole = markHover(undefined, all, rows);
     expect(joinedHover(whole, [])).toEqual({ ids: ['a', 'b', 'c', 'd'], hovered: 0, rows: 6, listed: false });
+  });
+
+  it.each<[string, readonly (string | undefined)[], number]>([
+    ['every row listed', ['a', 'b', 'a', undefined], 4],
+    ['more rows than are listed', ['a', 'b'], 5],
+    ['fewer rows counted than are listed', ['a', 'b', 'c'], 1],
+    ['no count', ['a'], Number.NaN],
+    ['a count below zero', ['a', 'b'], -3],
+    ['no row', [], 0],
+  ])('`wholeHover` answers what `markHover` does of the whole mark: %s', (_what, ids, count) => {
+    const { hovered: _none, ...whole } = markHover(undefined, ids, count);
+    expect(wholeHover(() => ids, ids.length, count)).toEqual(whole);
+    // and with no count given, the list alone
+    expect(wholeHover(() => ids, ids.length).rows).toBe(ids.length);
+  });
+
+  it('`wholeHover` lists the ids the first time they are asked for, once, and `joinedHover` does not ask', () => {
+    const rowIds = vi.fn(() => all);
+    const whole = wholeHover(rowIds, all.length, rows);
+    const parts = [markHover(hoverPort(['b']), points[0]!.ids, points[0]!.n)];
+    const joined = joinedHover(whole, parts);
+    // the look reads the counts: nothing is listed for it
+    expect([joined.hovered, joined.rows, joined.listed, whole.rows, whole.listed]).toEqual([1, 6, false, 6, false]);
+    expect(rowIds).not.toHaveBeenCalled();
+    // the voice reads the ids: listed then, and kept
+    expect(joined.ids).toEqual(['a', 'b', 'c', 'd']);
+    expect(joined.ids).toBe(whole.ids);
+    expect(rowIds).toHaveBeenCalledTimes(1);
   });
 });

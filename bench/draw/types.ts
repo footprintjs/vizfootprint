@@ -6,12 +6,16 @@
  * said as what it is and never folded into a number.
  */
 
-/** The three first-party charts the bench draws: two big-mark kinds and the binned control. */
-export type ChartKind = 'scatter' | 'line' | 'histogram';
+/**
+ * The charts the bench draws: two big-mark kinds, the line again as MANY SHORT
+ * series (`line-series`: the same count of points dealt over `Settings.series`
+ * series), and the binned control.
+ */
+export type ChartKind = 'scatter' | 'line' | 'line-series' | 'histogram';
 
-export const CHART_KINDS: readonly ChartKind[] = ['scatter', 'line', 'histogram'];
+export const CHART_KINDS: readonly ChartKind[] = ['scatter', 'line', 'line-series', 'histogram'];
 
-/** One timed phase: a mount, a hover or a selection change. */
+/** One timed phase: a mount, a hover, the same rows pushed again, or a selection change. */
 export interface Phase {
   /** From the state change to React's first commit returning (ms). A chart that draws in one pass has every mark in the DOM here; one that draws in slices has its first. */
   readonly domMs: number;
@@ -44,6 +48,8 @@ export type PageRun =
       readonly hover: Phase;
       /** The hover moved to another row: one mark loses the look and one gains it. */
       readonly hoverMove: Phase;
+      /** The same rows and the same everything pushed once more: a host update that changes nothing. */
+      readonly again: Phase;
       /** One selection clause handed to the chart, the hover still standing. */
       readonly selection: Phase;
       /** Elements in the document after the first draw. */
@@ -93,6 +99,8 @@ export interface Settings {
   readonly chart: { readonly width: number; readonly height: number };
   readonly viewport: { readonly width: number; readonly height: number; readonly deviceScaleFactor: number };
   readonly buckets: number;
+  /** How many series `line-series` deals its points over. */
+  readonly series: number;
 }
 
 export interface PlanStep {
@@ -132,6 +140,8 @@ export interface PointSummary {
   readonly hoverPaint: Spread | null;
   readonly hoverLongestTask: LongTasks;
   readonly hoverMovePaint: Spread | null;
+  /** The same rows pushed again: until the update returned (`domMs`), which is the work the push itself costs. */
+  readonly againDom: Spread | null;
   readonly selectionPaint: Spread | null;
   readonly selectionLongestTask: LongTasks;
   readonly heapBytes: Spread | null;

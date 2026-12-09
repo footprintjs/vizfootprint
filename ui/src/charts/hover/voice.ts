@@ -37,6 +37,12 @@
  * not drawn. The voice asks it only for the mark under the pointer and the
  * mark with focus, so it costs nothing per mark.
  *
+ * A MARK WHOSE IDS ARE COSTLY TO LIST (a line's series of a million points)
+ * is ASKED FOR (`pointerAsked`, `focusAsked`): the chart does not note it and
+ * lists nothing while it draws; the voice asks the same lookup for its ids
+ * when the pointer enters it or focus lands on it, and again after a render
+ * while it is held.
+ *
  * A TOUCH pointer says nothing, on enter, on leave or on the focus its tap
  * lands: on a touch screen the tap that enters a mark is the press that selects
  * it, so a hover there would only echo the selection. A mark that names no row
@@ -80,6 +86,14 @@ export interface HoverVoice {
   readonly both: (h: MarkHover, mark: string) => PointerHover & FocusHover;
   /** Both, for a mark drawn with no rows known yet: it keeps the pointer and focus it holds and says nothing, until it is drawn with rows. */
   readonly pending: (mark: string) => PointerHover & FocusHover;
+  /**
+   * For the element that takes the pointer, of a mark whose ids are costly to list: the mark is not
+   * noted, and the chart's lookup (`DrawnMarks`) is asked for its ids when the pointer enters it. A
+   * mark the lookup does not answer for (not drawn, pending, no row) says nothing and is not held.
+   */
+  readonly pointerAsked: (mark: string) => PointerHover;
+  /** The same for the element that takes focus. */
+  readonly focusAsked: (mark: string) => FocusHover;
   /**
    * Lets go of the pointer and focus the voice holds: a later render does not re-light them, only a
    * fresh enter or focus does. A hover it still has standing is taken back (`null`, once) — unless the
@@ -204,6 +218,52 @@ function focusOf(s: VoiceState, ids: Ids | null, mark: string): FocusHover {
   };
 }
 
+/** The pointer's handlers of a mark that is asked for (`HoverVoice.pointerAsked`). */
+function askedPointerOf(s: VoiceState, mark: string): PointerHover {
+  return {
+    onPointerEnter: (e) => {
+      if (e.pointerType === 'touch') return;
+      const ids = s.lookup?.(mark);
+      if (ids == null) return;
+      s.pointed = { mark, ids };
+      speak(s, ids);
+    },
+    onPointerLeave: (e) => {
+      // a mark that said nothing on enter holds nothing, and its leave takes nothing back
+      if (e.pointerType === 'touch' || s.pointed?.mark !== mark) return;
+      s.pointed = null;
+      settle(s);
+    },
+  };
+}
+
+/** The focus handlers of a mark that is asked for (`HoverVoice.focusAsked`): the touch rule is `focusOf`'s. */
+function askedFocusOf(s: VoiceState, mark: string): FocusHover {
+  return {
+    onPointerDown: (e) => {
+      s.lastPointer = e.pointerType;
+    },
+    onKeyDownCapture: () => {
+      s.lastPointer = null;
+    },
+    onFocus: () => {
+      if (s.lastPointer === 'touch') {
+        s.lastPointer = null;
+        return;
+      }
+      const ids = s.lookup?.(mark);
+      if (ids == null) return;
+      s.focused = { mark, ids };
+      speak(s, ids);
+    },
+    onBlur: () => {
+      if (s.focused?.mark !== mark) return;
+      s.focused = null;
+      settle(s);
+    },
+  };
+}
+
 /**
  * The chart's one voice, from its port: call it once per render, before the marks are drawn.
  * `drawn` is for a chart whose marks are not all drawn by every render (`DrawnMarks`): the
@@ -241,6 +301,8 @@ export function useHoverVoice(port: HoverPort | undefined, drawn?: DrawnMarks): 
     focus: (h, mark) => (live(h, mark) ? focusOf(s, h.ids, mark) : {}),
     both: (h, mark) => (live(h, mark) ? { ...pointerOf(s, h.ids, mark), ...focusOf(s, h.ids, mark) } : {}),
     pending: (mark) => (waiting(mark) ? { ...pointerOf(s, null, mark), ...focusOf(s, null, mark) } : {}),
+    pointerAsked: (mark) => (s.say === undefined ? {} : askedPointerOf(s, mark)),
+    focusAsked: (mark) => (s.say === undefined ? {} : askedFocusOf(s, mark)),
     forget: (takeBack = true) => {
       s.pointed = null;
       s.focused = null;
