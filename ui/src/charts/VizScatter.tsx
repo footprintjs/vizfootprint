@@ -71,7 +71,7 @@ import { clickEmission } from '../primitives/pointSelect.js';
 import { slotName, slotPress } from '../primitives/slotValues.js';
 import { announce } from '../primitives/announce.js';
 import type { LocatePort } from '../contract/locate.js';
-import { WindowClip, WindowKeys, WindowNote, useWindowGestures, windowShownWords, windowSpan, zoomable, type ChartWindow, type ShownChannel, type WindowShown } from './window/index.js';
+import { WindowClip, WindowKeys, WindowNote, useWindowGestures, windowSpan, windowWordsNow, zoomable, type ChartWindow, type ShownChannel, type WindowShown } from './window/index.js';
 
 export interface ScatterDatum extends HoverRows {
   readonly id: string;
@@ -236,8 +236,9 @@ export interface VizScatterProps {
   /**
    * Record a window: the whole window the chart should show next (`{}` = the whole range). The host lands it
    * (`navigate`). Given, the chart takes a person's zoom (`./window`, "Gestures": Ctrl or ⌘ with the wheel, a pinch,
-   * a drag with Shift held, a double-click, keys) and calls this ONCE per gesture, when it ends. A promise it returns
-   * is awaited: the gesture's picture stays until it settles, then the record is drawn.
+   * a drag with Shift held, keys) and calls this ONCE per gesture, when it ends. A promise it returns
+   * is awaited: the gesture's picture stays until it settles, and the chart says meanwhile that the window is not
+   * recorded yet; then the record is drawn.
    */
   readonly onWindow?: (window: ChartWindow) => unknown;
 }
@@ -660,7 +661,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     empty: shownWindows.length > 0 && !drawable.some((d) => inWindow(d.x, windowX) && inWindow(d.y, windowY)),
     ...(props.windowNote === undefined ? {} : { note: props.windowNote }),
   };
-  const windowWords = windowShownWords(windowAt);
+  const windowWords = windowWordsNow(windowAt, gestures.waiting);
   const onWindow = props.onWindow;
 
   return (
@@ -731,8 +732,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         <DrawingNote draw={draw} x={width - sided.r} y={sided.t - 6} />
         {target.mark}
         {/* the window's keys, one tab stop over the plot, only where a person's zoom can be recorded */}
-        {gestures.on && <WindowKeys channels={zoomed.map((c) => ({ channel: c.channel, label: c.channel === 'x' ? xLabel : yLabel }))} words={windowWords} left={pad.l} top={pad.t} right={width - pad.r} bottom={height - pad.b} onKeyDown={gestures.onKeyDown} />}
-        <WindowNote {...windowAt} right={width - pad.r} top={pad.t} {...(onWindow === undefined ? {} : { onReset: gestures.reset })} />
+        {gestures.on && <WindowKeys channels={zoomed.map((c) => ({ channel: c.channel, label: c.channel === 'x' ? xLabel : yLabel }))} words={windowWords} left={pad.l} top={pad.t} right={width - pad.r} bottom={height - pad.b} waiting={gestures.waiting} onKeyDown={gestures.onKeyDown} />}
+        <WindowNote {...windowAt} right={width - pad.r} top={pad.t} waiting={gestures.waiting} {...(onWindow === undefined ? {} : { onReset: gestures.reset })} />
         {report}
       </svg>
       <EncodingPicker

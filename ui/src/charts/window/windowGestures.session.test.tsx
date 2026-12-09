@@ -7,7 +7,8 @@
  * |-----------------------------------------------|--------------------------------------------------------------------------------|
  * | a wheel burst, keys, a pan, a pinch, a reset  | each lands ONE commit; the view then serves the window the chart drew          |
  * | the same window sent by an agent              | a twin session serves the same window: one door, one record                    |
- * | the picture while the act is on its way       | held: the chart never draws the old window between the gesture and the record  |
+ * | the picture while the act is on its way       | held: the chart never draws the old window between the gesture and the record, and says meanwhile that the window is not recorded yet |
+ * | a zoom in and back out                        | in one gesture no commit lands; in two the second commit leaves NO window (the whole range, not a window a few last bits short of it) |
  * | a window the session refuses                  | nothing lands, the adapter files the sentence, the chart draws the record again |
  * | generated gestures between generated acts     | no count moves: a twin session that saw no gesture agrees on every count, and every row is still drawn |
  */
@@ -151,8 +152,8 @@ const GESTURES: Readonly<Record<string, (m: Mounted, n: () => number) => void>> 
     fireEvent.pointerUp(m.svg(), { ...m.at(0.5 + spread, 0.5), pointerId: 2, pointerType: 'touch' });
     fireEvent.pointerUp(m.svg(), { ...m.at(0.45, 0.5), pointerId: 1, pointerType: 'touch' });
   },
-  'a double-click': (m) => {
-    fireEvent.doubleClick(m.svg(), m.at(0.5, 0.5));
+  'the 0 key': (m) => {
+    fireEvent.keyDown(m.keys(), { key: '0' });
   },
 };
 
@@ -195,8 +196,8 @@ describe('a gesture on a chart bound to a session', () => {
       await other.store.refresh();
       expect(other.served().window).toEqual(window);
 
-      // the way back: a double-click lands one more commit, and the whole range is drawn again
-      GESTURES['a double-click']!(m, () => 0);
+      // the way back: the 0 key lands one more commit, and the whole range is drawn again
+      GESTURES['the 0 key']!(m, () => 0);
       await m.rest();
       expect(m.sent).toHaveLength(2);
       expect(m.store.getState().commits.length).toBe(commits + 2);
@@ -217,11 +218,51 @@ describe('a gesture on a chart bound to a session', () => {
       const seen: Span[] = [];
       const watch = new MutationObserver(() => { seen.push(m.drawn().x); });
       watch.observe(m.el, { subtree: true, attributes: true, childList: true });
+      // the keys rest and the act is sent: until the session answers, the chart says the window is not recorded yet
+      act(() => { vi.advanceTimersByTime(WINDOW_SETTLE_MS); });
+      expect(m.sent).toHaveLength(1);
+      expect(m.el.querySelector('.vzf-window-words')!.textContent).toMatch(/; nothing is filtered; not recorded yet$/);
+      expect(m.el.querySelector('[data-vzf="window-waiting"]')).toBe(m.keys());
       await m.rest();
       watch.disconnect();
+      // answered: the words are the record's
+      expect(m.el.querySelector('.vzf-window-words')!.textContent).toMatch(/; nothing is filtered$/);
+      expect(m.el.querySelector('[data-vzf="window-waiting"]')).toBeNull();
       // every change of the markup on the way is read (a host that hands no promise back shows the old window here)
       for (const x of seen) close(x, live.x);
       close(m.drawn().x, live.x);
+    } finally {
+      await m.close();
+    }
+  });
+
+  it('a zoom in and back out: in one gesture no commit lands; in two, the second commit leaves no window and the chart says none', async () => {
+    const m = await mounted();
+    try {
+      const commits = m.store.getState().commits.length;
+      const whole = m.drawn();
+      const where = m.at(0.3, 0.6);
+      const turn = (deltaY: number, times: number): void => { for (let i = 0; i < times; i++) fireEvent.wheel(m.svg(), { deltaY, ctrlKey: true, ...where }); };
+      // one gesture: three notches in, three out, at one point
+      turn(-100, 3);
+      expect(m.drawn().x[1] - m.drawn().x[0]).toBeLessThan((whole.x[1] - whole.x[0]) / 2);
+      turn(100, 3);
+      await m.rest();
+      expect(m.sent).toHaveLength(0);
+      expect(m.store.getState().commits.length).toBe(commits);
+      // two gestures: in (one commit, a window), then out (one more commit, and no window is left)
+      turn(-100, 3);
+      await m.rest();
+      expect(m.served().window).toBeDefined();
+      turn(100, 3);
+      await m.rest();
+      expect(m.sent.map((s) => s.state)).toEqual([expect.objectContaining({ x: expect.any(Array) }), {}]);
+      expect(m.store.getState().commits.length).toBe(commits + 2);
+      expect(m.served().window).toBeUndefined();
+      expect(m.el.querySelector('.vzf-window-words')).toBeNull();
+      expect(m.el.querySelector('.vzf-window-reset')).toBeNull();
+      close(m.drawn().x, whole.x);
+      close(m.drawn().y, whole.y);
     } finally {
       await m.close();
     }

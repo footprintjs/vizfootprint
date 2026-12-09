@@ -1,7 +1,7 @@
 /**
  * THE PLOT'S KEYBOARD CONTROL FOR ITS WINDOW: one tab stop over the plot, so a
  * person without a pointer zooms, moves and resets the window as a wheel, a pan
- * and a double-click do (`./useWindowGestures.ts` · `onKeyDown`).
+ * and the reset control do (`./useWindowGestures.ts` · `onKeyDown`).
  *
  * The keys are a web map's (Leaflet's keyboard handler): `+` or `=`
  * zooms in and `-` zooms out, each by half or double the span about the middle
@@ -16,6 +16,10 @@
  * NO POINTER TARGET, as the brush's keyboard controls are not: it covers the
  * whole plot, so it carries `pointer-events: none` inline and a mark beneath is
  * always the one pressed.
+ *
+ * IT IS THE PLOT'S BOX, so it carries the plot's one marker of a window that
+ * waits for its record: `data-vzf="window-waiting"` between a person's act
+ * being sent and the host's answer, for a host to style.
  */
 import { useId } from 'react';
 import type { KeyboardEvent } from 'react';
@@ -40,6 +44,8 @@ export interface WindowKeysProps {
   readonly top: number;
   readonly right: number;
   readonly bottom: number;
+  /** A window a person made is sent and its record has not answered (`useWindowGestures` · `waiting`). */
+  readonly waiting?: boolean;
   onKeyDown(ev: KeyboardEvent<SVGElement>): void;
 }
 
@@ -51,6 +57,7 @@ export function WindowKeys(props: WindowKeysProps): JSX.Element {
       <text id={helpId} className="vzf-window-help" display="none">{windowKeysHelp(channels.map((c) => c.channel))}</text>
       <rect
         className="vzf-window-keys"
+        data-vzf={props.waiting === true ? 'window-waiting' : undefined}
         role="application"
         tabIndex={0}
         aria-label={`Window of ${channels.map((c) => c.label).join(' and ')}: ${words === '' ? 'the whole range is shown' : words}`}

@@ -10,9 +10,12 @@
  * | a wheel over a chart that cannot zoom     | not taken (no `onWindow`, a run of dates, a band, a bar)                          |
  * | a drag with Shift held                    | a pan: ONE act at the release; a cancel records nothing; the brush lands nothing  |
  * | two fingers                               | a pinch about their middle: ONE act when a finger lifts; the first finger's drag is dropped |
- * | a double-click, the `0` key, the reset    | the whole range: one act when a window is recorded, nothing when none is          |
+ * | the `0` key, the reset control            | the whole range: one act when a window is recorded, nothing when none is          |
+ * | a double-click                            | no reset: two clicks, as on a chart that takes no zoom                            |
  * | `+` `=` `-` `_`, the arrow keys           | drawn live, ONE act when the keys rest; a key with Ctrl is the browser's          |
- * | a gesture that ends where it began        | nothing recorded                                                                  |
+ * | a gesture that ends where it began        | nothing recorded: the reviewer's wheel in and out, and 150 generated round trips through the chart (wheel, keys, arrows; fractions, negative ends, a logarithmic axis) with none missed; across two gestures the second act is `{}` |
+ * | a key or a wheel in the middle of a pan or a pinch | part of that gesture: no act while the pointer is down, the drag goes on, ONE act at the release (or when the keys have rested) |
+ * | a window waiting for its record           | the words end "not recorded yet" and the plot carries `data-vzf="window-waiting"`, for as long as the host's promise is unsettled |
  * | the whole range, the narrowest window     | never left; never narrower than a thousandth of it                                |
  * | the end of a gesture                      | the record is drawn again at once, or when the host's promise settles             |
  * | the record moving under a gesture         | another's act drops the gesture; the chart's own act landing lets it go on        |
@@ -300,7 +303,6 @@ describe('a drag with Shift held pans', () => {
     fireEvent.pointerDown(label, { shiftKey: true, pointerId: 1, ...at(0.5, 0.5) });
     move(s.svg(), 0.9, 0.5);
     up(s.svg(), 0.9, 0.5);
-    fireEvent.doubleClick(label);
     expectSpan(drawn(s.svg()).x, [0, 100]);
     expect(s.onWindow).not.toHaveBeenCalled();
   });
@@ -376,38 +378,44 @@ describe('two fingers pinch', () => {
 });
 
 describe('the whole range again', () => {
-  it('a double-click records the whole range when a window is recorded, and nothing when none is', () => {
-    const s = scatter({ window: { x: [20, 60] } });
-    fireEvent.doubleClick(s.svg());
-    expect(s.onWindow).toHaveBeenCalledTimes(1);
-    expect(s.onWindow).toHaveBeenCalledWith({});
-    s.rerender({ window: undefined });
-    fireEvent.doubleClick(s.svg());
-    expect(s.onWindow).toHaveBeenCalledTimes(1);
+  it('a double-click is not a reset: it is two clicks, as on a chart that takes no zoom, and records no window', () => {
+    /** A press and a release on one spot, twice, then the double-click the browser sends after them. */
+    const doubleClick = (svg: Element): void => {
+      for (let i = 0; i < 2; i++) {
+        fireEvent.pointerDown(svg, { pointerId: 1, ...at(0.5, 0.5) });
+        fireEvent.pointerUp(svg, { pointerId: 1, ...at(0.5, 0.5) });
+        fireEvent.click(svg, at(0.5, 0.5));
+      }
+      fireEvent.doubleClick(svg, at(0.5, 0.5));
+    };
+    const zooming = scatter({ window: { x: [20, 60] } });
+    doubleClick(zooming.svg());
+    expect(zooming.onWindow).not.toHaveBeenCalled();
+    expectSpan(drawn(zooming.svg()).x, [20, 60]);
+    // what the brush makes of the two clicks is what it makes of them on a chart with no `onWindow`
+    const plain = scatter({ window: { x: [20, 60] } }, null);
+    doubleClick(plain.svg());
+    expect(zooming.emitted).toEqual(plain.emitted);
   });
 
-  it('a double-click on a control is two presses of that control, never a reset by the plot', () => {
-    const coloured = DATA.map((d, i) => ({ ...d, category: i === 1 ? 'West' : 'East', row: { id: d.id, group: i === 1 ? 'West' : 'East' }, rowIds: [d.id] }));
-    const s = scatter({ viewId: 'dots', window: { x: [20, 60] }, data: coloured, colorField: 'group', selectGroups: true });
-    const entry = s.container.querySelector('.vzf-scatter-legend [role="button"]')!;
-    fireEvent.doubleClick(entry);
-    fireEvent.doubleClick(s.container.querySelector('.vzf-window-reset')!);
-    fireEvent.doubleClick(s.container.querySelector('.vzf-axis-group')!);
-    expect(s.onWindow).not.toHaveBeenCalled();
-    expectSpan(drawn(s.svg()).x, [20, 60]);
-  });
-
-  it('the 0 key is the same reset; a reset while a gesture runs on a whole chart drops the gesture and records nothing', () => {
+  it('the 0 key and the reset control record the whole range when a window is recorded, and nothing when none is; a reset while a gesture runs on a whole chart drops the gesture', () => {
     const s = scatter({ window: { y: [2, 6] } });
     expect(key(s.container, '0')).toBe(true);
+    expect(s.onWindow).toHaveBeenCalledTimes(1);
     expect(s.onWindow).toHaveBeenCalledWith({});
+    fireEvent.click(s.container.querySelector('.vzf-window-reset')!);
+    expect(s.onWindow).toHaveBeenCalledTimes(2);
+    expect(s.onWindow).toHaveBeenLastCalledWith({});
     s.rerender({ window: undefined });
+    // the whole range is recorded and drawn: 0 is still the chart's key, and there is nothing to record
+    expect(key(s.container, '0')).toBe(true);
+    expect(s.onWindow).toHaveBeenCalledTimes(2);
     wheel(s.svg(), { deltaY: -100, ctrlKey: true, ...at(0.5, 0.5) });
     expect(words(s.container)).toContain('showing x');
     fireEvent.click(s.container.querySelector('.vzf-window-reset')!);
     expectSpan(drawn(s.svg()).x, [0, 100]);
     settle();
-    expect(s.onWindow).toHaveBeenCalledTimes(1);
+    expect(s.onWindow).toHaveBeenCalledTimes(2);
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -418,7 +426,7 @@ describe('the whole range again', () => {
     settle();
     expect(onWindow).toHaveBeenCalledTimes(1);
     expectSpan(drawn(s.svg()).x, [25, 75]); // held: the record has not answered
-    fireEvent.doubleClick(s.svg());
+    key(s.container, '0');
     expect(onWindow.mock.calls.map(([window]) => window)).toEqual([{ x: [25, 75], y: [2.5, 7.5] }, {}]);
     expectSpan(drawn(s.svg()).x, [0, 100]);
   });
@@ -430,7 +438,7 @@ describe('the whole range again', () => {
     expect(words(s.container)).toContain('showing x 25 – 75 and y 2.5 – 7.5; nothing is filtered');
     settle();
     expect(s.onWindow).toHaveBeenLastCalledWith({ x: [25, 75], y: [2.5, 7.5] });
-    fireEvent.doubleClick(s.svg());
+    key(s.container, '0');
     expect(s.onWindow).toHaveBeenLastCalledWith({});
   });
 });
@@ -636,6 +644,342 @@ describe('the end of a gesture, and the record', () => {
   });
 });
 
+describe('a gesture that ends where it began records nothing', () => {
+  it('one notch of the wheel in and one out at the same point, then 150 ms: no act, and the whole range is drawn as the whole range', () => {
+    const s = scatter();
+    expect(wheel(s.svg(), { deltaY: -100, ctrlKey: true, ...at(0.3, 0.6) })).toBe(true);
+    expect(wheel(s.svg(), { deltaY: 100, ctrlKey: true, ...at(0.3, 0.6) })).toBe(true);
+    // back on the whole range while the gesture still runs: no window is said, and no reset is drawn
+    expect(words(s.container)).toBeUndefined();
+    expect(s.container.querySelector('.vzf-window-reset')).toBeNull();
+    settle();
+    expect(s.onWindow).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('across two gestures the second act is the whole range, said as `{}`, and the chart then says no window', () => {
+    const s = scatter();
+    wheel(s.svg(), { deltaY: -100, ctrlKey: true, ...at(0.3, 0.6) });
+    settle();
+    expect(s.onWindow).toHaveBeenCalledTimes(1);
+    s.rerender({ window: s.onWindow.mock.calls[0]![0] });
+    wheel(s.svg(), { deltaY: 100, ctrlKey: true, ...at(0.3, 0.6) });
+    settle();
+    expect(s.onWindow).toHaveBeenCalledTimes(2);
+    expect(s.onWindow.mock.calls[1]![0]).toEqual({});
+    s.rerender({ window: undefined });
+    expect(words(s.container)).toBeUndefined();
+    expect(s.container.querySelector('.vzf-window-reset')).toBeNull();
+  });
+
+  /** A small seeded generator (mulberry32), so a failing case names its seed. */
+  function rng(seed: number): () => number {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const cents = (v: number): number => Math.round(v * 100) / 100;
+
+  it('150 generated round trips through the chart (in N and out N by the wheel and by the keys, the arrows there and back; ranges with fractions and negative ends, a logarithmic axis): none records an act, and from the whole range the way back in a second gesture is `{}`', () => {
+    const missed: string[] = [];
+    const made = new Set<string>();
+    for (let seed = 1; seed <= 150; seed++) {
+      const r = rng(seed);
+      const log = seed % 5 === 0;
+      // two-decimal ends, a negative low end every other time; decades on the logarithmic axis
+      const xlo = log ? cents(0.01 + r() * 5) : cents(r() * 400 - (seed % 2 === 0 ? 300 : 0));
+      const x: [number, number] = [xlo, log ? cents(xlo * 10 ** (1 + r() * 3)) : cents(xlo + 0.5 + r() * 300)];
+      const ylo = cents(r() * 40 - 20);
+      const y: [number, number] = [ylo, cents(ylo + 0.5 + r() * 90)];
+      const trip = (['wheel', 'keys', 'arrows'] as const)[seed % 3]!;
+      const n = 1 + Math.floor(r() * (trip === 'wheel' ? 12 : 5));
+      const point = at(r(), r());
+      const onWindow = vi.fn();
+      // the arrows need room to come back from: they begin on a window in the middle of the range
+      const middle = (lo: number, hi: number): [number, number] => (log ? [lo * (hi / lo) ** 0.4, lo * (hi / lo) ** 0.6] : [lo + 0.4 * (hi - lo), lo + 0.6 * (hi - lo)]);
+      const recorded = trip === 'arrows' ? { x: middle(x[0], x[1]), y: [y[0] + 0.4 * (y[1] - y[0]), y[0] + 0.6 * (y[1] - y[0])] as [number, number] } : undefined;
+      const chart = (window: ChartWindow | undefined): JSX.Element => (
+        <VizScatter data={[{ id: 'a', x: x[0], y: y[0] }, { id: 'b', x: x[1], y: y[1] }]} domain={{ x, y, ...(log ? { transform: { x: 'log' as const } } : {}) }} onWindow={onWindow} {...(window === undefined ? {} : { window })} />
+      );
+      const view = render(chart(recorded));
+      const svg = view.container.querySelector('svg.vzf-scatter')!;
+      const there = (): void => { for (let i = 0; i < n; i++) if (trip === 'wheel') wheel(svg, { deltaY: -100, ctrlKey: true, ...point }); else key(view.container, trip === 'keys' ? '+' : i % 2 === 0 ? 'ArrowRight' : 'ArrowUp'); };
+      const back = (): void => { for (let i = 0; i < n; i++) if (trip === 'wheel') wheel(svg, { deltaY: 100, ctrlKey: true, ...point }); else key(view.container, trip === 'keys' ? '-' : i % 2 === 0 ? 'ArrowLeft' : 'ArrowDown'); };
+      const label = `seed ${seed} ${trip} ×${n} ${JSON.stringify({ x, y, log })}`;
+      made.add(`${trip} ${log ? 'log' : 'linear'}`);
+      // there and back in ONE gesture: it ended where it began
+      there();
+      back();
+      settle();
+      if (onWindow.mock.calls.length > 0) missed.push(`${label} one gesture → ${JSON.stringify(onWindow.mock.calls[0]![0])}`);
+      onWindow.mockClear();
+      // there, recorded and handed back in; then back in a SECOND gesture: from the whole range that act is `{}`
+      if (trip !== 'arrows') {
+        there();
+        settle();
+        const sent = onWindow.mock.calls[0]![0] as ChartWindow;
+        view.rerender(chart(sent));
+        back();
+        settle();
+        if (onWindow.mock.calls.length !== 2 || JSON.stringify(onWindow.mock.calls[1]![0]) !== '{}') missed.push(`${label} two gestures → ${JSON.stringify(onWindow.mock.calls[1]?.[0])}`);
+      }
+      cleanup();
+    }
+    expect([...made].sort()).toEqual(['arrows linear', 'arrows log', 'keys linear', 'keys log', 'wheel linear', 'wheel log']);
+    // pinned from the run: zero
+    expect(missed).toEqual([]);
+  });
+
+  it('a trip that really ended elsewhere is still recorded: one step short of the way back', () => {
+    const s = scatter();
+    for (let i = 0; i < 3; i++) key(s.container, '+');
+    for (let i = 0; i < 2; i++) key(s.container, '-');
+    settle();
+    expect(s.onWindow).toHaveBeenCalledTimes(1);
+    expect(s.onWindow).toHaveBeenCalledWith({ x: [25, 75], y: [2.5, 7.5] });
+  });
+});
+
+describe('one gesture while a button or a finger is down', () => {
+  const down = (svg: Element, fx: number, fy: number): void => { fireEvent.pointerDown(svg, { shiftKey: true, pointerId: 1, ...at(fx, fy) }); };
+  const move = (svg: Element, fx: number, fy: number): void => { fireEvent.pointerMove(svg, { pointerId: 1, ...at(fx, fy) }); };
+  const up = (svg: Element, fx: number, fy: number): void => { fireEvent.pointerUp(svg, { pointerId: 1, ...at(fx, fy) }); };
+  const finger = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', svg: Element, id: number, fx: number, fy: number): void => {
+    fireEvent[type](svg, { pointerType: 'touch', pointerId: id, ...at(fx, fy) });
+  };
+
+  it('Shift+down, move, +, 150 ms, keep dragging, release: no act while the pointer is down, the drag goes on from the key\'s picture, ONE act at the release', () => {
+    const s = scatter({ window: { x: [20, 60] } });
+    down(s.svg(), 0.5, 0.5);
+    move(s.svg(), 0.6, 0.5);
+    expectSpan(drawn(s.svg()).x, [16, 56]);
+    expect(key(s.container, '+')).toBe(true);
+    expectSpan(drawn(s.svg()).x, [26, 46]);
+    expectSpan(drawn(s.svg()).y, [2.5, 7.5]);
+    // no timer was armed, so none fires
+    expect(vi.getTimerCount()).toBe(0);
+    settle();
+    expect(s.onWindow).not.toHaveBeenCalled();
+    // the rest of the drag is drawn: a tenth of the plot is a tenth of the span the key left, from where the pointer stood
+    move(s.svg(), 0.7, 0.5);
+    expectSpan(drawn(s.svg()).x, [24, 44]);
+    expectSpan(drawn(s.svg()).y, [2.5, 7.5]);
+    move(s.svg(), 0.8, 0.6);
+    expectSpan(drawn(s.svg()).x, [22, 42]);
+    expectSpan(drawn(s.svg()).y, [2, 7]);
+    expect(s.onWindow).not.toHaveBeenCalled();
+    up(s.svg(), 0.8, 0.6);
+    expect(s.onWindow).toHaveBeenCalledTimes(1);
+    const sent = s.onWindow.mock.calls[0]![0];
+    expectSpan(sent.x as [number, number], [22, 42]);
+    expectSpan(sent.y as [number, number], [2, 7]);
+    settle(1000);
+    expect(s.onWindow).toHaveBeenCalledTimes(1);
+    expect(s.emitted).toEqual([]);
+  });
+
+  it('a release before the keys have rested: the one act is sent when they have, 150 ms after the last key', () => {
+    const s = scatter({ window: { x: [20, 60] } });
+    down(s.svg(), 0.5, 0.5);
+    move(s.svg(), 0.6, 0.5);
+    key(s.container, '+');
+    settle(50);
+    up(s.svg(), 0.6, 0.5);
+    expect(s.onWindow).not.toHaveBeenCalled();
+    // a key after the release, inside the wait, is still the same gesture
+    settle(99);
+    expect(s.onWindow).not.toHaveBeenCalled();
+    key(s.container, 'ArrowRight');
+    settle(WINDOW_SETTLE_MS - 1);
+    expect(s.onWindow).not.toHaveBeenCalled();
+    settle(1);
+    expect(s.onWindow).toHaveBeenCalledTimes(1);
+    expectSpan(s.onWindow.mock.calls[0]![0].x as [number, number], [28, 48]);
+  });
+
+  it('a release right at the rest, or after a clock that jumped back, never waits longer than the settle time', () => {
+    const s = scatter({ window: { x: [20, 60] } });
+    down(s.svg(), 0.5, 0.5);
+    key(s.container, '+');
+    // the clock is set back an hour while the button is down
+    vi.setSystemTime(Date.now() - 3_600_000);
+    up(s.svg(), 0.5, 0.5);
+    expect(s.onWindow).not.toHaveBeenCalled();
+    settle(WINDOW_SETTLE_MS - 1);
+    expect(s.onWindow).not.toHaveBeenCalled();
+    settle(1);
+    expect(s.onWindow).toHaveBeenCalledTimes(1);
+  });
+
+  it('a wheel in the middle of a pan is part of it: the zoom is about the pointer, the drag goes on, ONE act at the release', () => {
+    const s = scatter({ window: { x: [20, 60] } });
+    down(s.svg(), 0.5, 0.5);
+    move(s.svg(), 0.6, 0.5);
+    expect(wheel(s.svg(), { deltaY: -100, ctrlKey: true, ...at(0.6, 0.5) })).toBe(true);
+    const zoomed = about([16, 56], 0.6, Math.SQRT2);
+    expectSpan(drawn(s.svg()).x, zoomed);
+    settle();
+    expect(s.onWindow).not.toHaveBeenCalled();
+    // the value under the pointer still follows it: back to the middle of the plot, a tenth of the span the wheel left
+    move(s.svg(), 0.5, 0.5);
+    const length = zoomed[1] - zoomed[0];
+    expectSpan(drawn(s.svg()).x, [zoomed[0] + 0.1 * length, zoomed[1] + 0.1 * length]);
+    up(s.svg(), 0.5, 0.5);
+    expect(s.onWindow).toHaveBeenCalledTimes(1);
+    expectSpan(s.onWindow.mock.calls[0]![0].x as [number, number], [zoomed[0] + 0.1 * length, zoomed[1] + 0.1 * length]);
+    settle(1000);
+    expect(s.onWindow).toHaveBeenCalledTimes(1);
+  });
+
+  it('a wheel just before the press is one gesture with the pan: its timer does not fire while the button is down', () => {
+    const s = scatter({ window: { x: [20, 60] } });
+    wheel(s.svg(), { deltaY: -100, ctrlKey: true, ...at(0.5, 0.5) });
+    settle(100);
+    down(s.svg(), 0.5, 0.5);
+    expect(vi.getTimerCount()).toBe(0);
+    settle(1000);
+    expect(s.onWindow).not.toHaveBeenCalled();
+    up(s.svg(), 0.5, 0.5);
+    expect(s.onWindow).toHaveBeenCalledTimes(1);
+    expectSpan(s.onWindow.mock.calls[0]![0].x as [number, number], about([20, 60], 0.5, Math.SQRT2));
+  });
+
+  it('0 in the middle of a pan shows the whole range as part of the gesture: nothing is sent until the release, then one act', () => {
+    const s = scatter({ window: { x: [20, 60] } });
+    down(s.svg(), 0.5, 0.5);
+    move(s.svg(), 0.6, 0.5);
+    expect(key(s.container, '0')).toBe(true);
+    expectSpan(drawn(s.svg()).x, [0, 100]);
+    expect(s.onWindow).not.toHaveBeenCalled();
+    // the whole range has nowhere to move to
+    move(s.svg(), 0.9, 0.5);
+    expectSpan(drawn(s.svg()).x, [0, 100]);
+    settle();
+    up(s.svg(), 0.9, 0.5);
+    expect(s.onWindow).toHaveBeenCalledTimes(1);
+    expect(s.onWindow).toHaveBeenCalledWith({});
+  });
+
+  it('a key in the middle of a pinch is part of it: no act while the fingers are down, the pinch goes on, ONE act when a finger lifts', () => {
+    const s = scatter({ window: { x: [20, 60] } });
+    finger('pointerDown', s.svg(), 1, 0.4, 0.5);
+    finger('pointerDown', s.svg(), 2, 0.6, 0.5);
+    // the fingers part to twice the distance about the middle: the span halves
+    finger('pointerMove', s.svg(), 1, 0.3, 0.5);
+    finger('pointerMove', s.svg(), 2, 0.7, 0.5);
+    expectSpan(drawn(s.svg()).x, [30, 50]);
+    expect(key(s.container, '-')).toBe(true);
+    expectSpan(drawn(s.svg()).x, [20, 60]);
+    expect(vi.getTimerCount()).toBe(0);
+    settle();
+    expect(s.onWindow).not.toHaveBeenCalled();
+    // the pinch goes on from the key's picture and from where the fingers stand now: they close to half their distance
+    finger('pointerMove', s.svg(), 1, 0.4, 0.5);
+    finger('pointerMove', s.svg(), 2, 0.6, 0.5);
+    expectSpan(drawn(s.svg()).x, [0, 80]);
+    finger('pointerUp', s.svg(), 2, 0.6, 0.5);
+    expect(s.onWindow).toHaveBeenCalledTimes(1);
+    expectSpan(s.onWindow.mock.calls[0]![0].x as [number, number], [0, 80]);
+    finger('pointerUp', s.svg(), 1, 0.4, 0.5);
+    settle(1000);
+    expect(s.onWindow).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a window waiting for its record says so', () => {
+  const WAITING = '[data-vzf="window-waiting"]';
+
+  it('a host promise that never settles: the words say "not recorded yet" and the plot carries the marker, for as long as it waits; the record arriving ends it', () => {
+    const onWindow: Recorded = vi.fn(() => new Promise<void>(() => {}));
+    const s = scatter({ window: { x: [20, 60] }, ariaLabel: 'dots' }, onWindow);
+    key(s.container, '+');
+    // while the gesture runs the picture is the gesture's, and nothing is sent yet
+    expect(words(s.container)).toBe('showing x 30 – 50 and y 2.5 – 7.5; nothing is filtered');
+    expect(s.container.querySelector(WAITING)).toBeNull();
+    settle();
+    expect(onWindow).toHaveBeenCalledTimes(1);
+    const waiting = 'showing x 30 – 50 and y 2.5 – 7.5; nothing is filtered; not recorded yet';
+    expect(words(s.container)).toBe(waiting);
+    expect(s.container.querySelector(WAITING)).toBe(keys(s.container));
+    expect(keys(s.container).getAttribute('aria-label')).toBe(`Window of x and y: ${waiting}`);
+    expect(s.svg().getAttribute('aria-label')).toBe(`dots — ${waiting}`);
+    // a minute on, nothing has answered: it still says so, and the way back is still there
+    settle(60_000);
+    expect(words(s.container)).toBe(waiting);
+    expect(s.container.querySelector(WAITING)).not.toBeNull();
+    expect(s.container.querySelector('.vzf-window-reset')).not.toBeNull();
+    // the record takes the window: the words are the record's
+    s.rerender({ window: { x: [30, 50], y: [2.5, 7.5] }, ariaLabel: 'dots' });
+    expect(words(s.container)).toBe('showing x 30 – 50 and y 2.5 – 7.5; nothing is filtered');
+    expect(s.container.querySelector(WAITING)).toBeNull();
+  });
+
+  it('when the answer comes the words are the record\'s: a promise kept, and a promise refused (the record is restored)', async () => {
+    for (const settleWith of ['resolve', 'reject'] as const) {
+      let answer!: { resolve(): void; reject(e: unknown): void };
+      const onWindow: Recorded = vi.fn(() => new Promise<void>((resolve, reject) => { answer = { resolve, reject }; }));
+      const s = scatter({ window: { x: [20, 60] } }, onWindow);
+      key(s.container, '+');
+      settle();
+      expect(words(s.container)).toMatch(/; not recorded yet$/);
+      expect(s.container.querySelector(WAITING)).not.toBeNull();
+      await act(async () => { if (settleWith === 'resolve') answer.resolve(); else answer.reject(new Error('refused')); });
+      expectSpan(drawn(s.svg()).x, [20, 60]);
+      expect(words(s.container)).toBe('showing x 20 – 60; nothing is filtered');
+      expect(s.container.querySelector(WAITING)).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('a whole range that waits for its record says that too, and offers no reset', () => {
+    const onWindow: Recorded = vi.fn(() => new Promise<void>(() => {}));
+    const s = scatter({ window: { x: [25, 75], y: [2.5, 7.5] } }, onWindow);
+    key(s.container, '-');
+    settle();
+    expect(onWindow).toHaveBeenCalledWith({});
+    expect(words(s.container)).toBe('the whole range is shown; not recorded yet');
+    expect(keys(s.container).getAttribute('aria-label')).toBe('Window of x and y: the whole range is shown; not recorded yet');
+    expect(s.container.querySelector(WAITING)).not.toBeNull();
+    expect(s.container.querySelector('.vzf-window-reset')).toBeNull();
+  });
+
+  it('an answer that comes while the next gesture runs ends the wait: the running gesture\'s picture is said as any gesture\'s is', async () => {
+    let resolve!: () => void;
+    const onWindow: Recorded = vi.fn(() => new Promise<void>((done) => { resolve = done; }));
+    const s = scatter({ window: { x: [20, 60] } }, onWindow);
+    key(s.container, '+');
+    settle();
+    key(s.container, 'ArrowRight');
+    expect(words(s.container)).toMatch(/^showing x 32 – 52 .*; not recorded yet$/);
+    await act(async () => { resolve(); });
+    expect(words(s.container)).toBe('showing x 32 – 52 and y 2.5 – 7.5; nothing is filtered');
+    expect(s.container.querySelector(WAITING)).toBeNull();
+  });
+
+  it('a host that answers nothing never waits', () => {
+    const s = scatter({ window: { x: [20, 60] } });
+    key(s.container, '+');
+    settle();
+    expect(s.onWindow).toHaveBeenCalledTimes(1);
+    expect(words(s.container)).toBe('showing x 20 – 60; nothing is filtered');
+    expect(s.container.querySelector(WAITING)).toBeNull();
+  });
+
+  it('the line says it too', () => {
+    const onWindow = vi.fn(() => new Promise<void>(() => {}));
+    const { container } = render(<VizLine data={[{ at: 0, value: 1 }, { at: 50, value: 5 }, { at: 100, value: 3 }]} dateField="step" onWindow={onWindow} />);
+    key(container, '+');
+    settle();
+    expect(words(container)).toBe('showing x 25 – 75; nothing is filtered; not recorded yet');
+    expect(container.querySelector(WAITING)).toBe(keys(container));
+  });
+});
+
 describe('the line', () => {
   const POINTS = [{ at: 0, value: 1 }, { at: 50, value: 5 }, { at: 100, value: 3 }];
   /** The x span a numeric line is drawn on, read from where its dots for 0 and 100 stand and the keyboard control's box. */
@@ -683,7 +1027,7 @@ describe('the line', () => {
     const { container } = render(<VizLine data={dated} window={{ x: ['2026-04-05', '2026-04-15'] }} onWindow={onWindow} />);
     expect(words(container)).toBe('showing x 2026-04-05 – 2026-04-15; nothing is filtered');
     expect(container.querySelector('.vzf-window-keys')).toBeNull();
-    fireEvent.doubleClick(container.querySelector('svg.vzf-line')!);
+    expect(wheel(container.querySelector('svg.vzf-line')!, { deltaY: -100, ctrlKey: true, clientX: 200, clientY: 100 })).toBe(false);
     expect(onWindow).not.toHaveBeenCalled();
     fireEvent.click(container.querySelector('.vzf-window-reset')!);
     expect(onWindow).toHaveBeenCalledWith({});

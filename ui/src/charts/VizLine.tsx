@@ -161,7 +161,7 @@ import { axisTitleOf } from './axisTitle.js';
 import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { BrushBand } from '../primitives/brushAxis.js';
-import { WindowClip, WindowKeys, WindowNote, useWindowGestures, windowShownWords, windowSpan, zoomable, type ChartWindow, type WindowShown } from './window/index.js';
+import { WindowClip, WindowKeys, WindowNote, useWindowGestures, windowSpan, windowWordsNow, zoomable, type ChartWindow, type WindowShown } from './window/index.js';
 import { inForceOn, finiteBound, positionTest, type InForce } from '../primitives/rangeInForce.js';
 import { valueOnScale, type BrushKeyOptions } from '../primitives/brushKeys.js';
 import { matchEmission, clickEmission } from '../primitives/pointSelect.js';
@@ -397,9 +397,9 @@ export interface VizLineProps extends LineDotOptions {
   /**
    * Record a window: the whole window the chart should show next (`{}` = the whole range). The host lands it
    * (`navigate`). Given, a run of NUMBERS takes a person's zoom on x (`./window`, "Gestures": Ctrl or ⌘ with the
-   * wheel, a pinch, a drag with Shift held, a double-click, keys) and calls this ONCE per gesture, when it ends; a
+   * wheel, a pinch, a drag with Shift held, keys) and calls this ONCE per gesture, when it ends; a
    * run of dates and a band take none. A promise it returns is awaited: the gesture's picture stays until it
-   * settles, then the record is drawn.
+   * settles, and the chart says meanwhile that the window is not recorded yet; then the record is drawn.
    */
   readonly onWindow?: (window: ChartWindow) => unknown;
 }
@@ -1249,7 +1249,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
     empty: windowX !== undefined && tickPositions.length === 0,
     ...(props.windowNote === undefined ? {} : { note: props.windowNote }),
   };
-  const windowWords = windowShownWords(windowAt);
+  const windowWords = windowWordsNow(windowAt, gestures.waiting);
   const onWindow = props.onWindow;
 
   return (
@@ -1319,8 +1319,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
         <DrawingNote draw={draw} x={width - sided.r} y={sided.t - 6} />
         {target.mark}
         {/* the window's keys, one tab stop over the plot, only where a person's zoom can be recorded */}
-        {gestures.on && <WindowKeys channels={[{ channel: 'x', label: xLabel }]} words={windowWords} left={pad.l} top={top} right={width - pad.r} bottom={bottom} onKeyDown={gestures.onKeyDown} />}
-        <WindowNote {...windowAt} right={width - pad.r} top={top} {...(onWindow === undefined ? {} : { onReset: gestures.reset })} />
+        {gestures.on && <WindowKeys channels={[{ channel: 'x', label: xLabel }]} words={windowWords} left={pad.l} top={top} right={width - pad.r} bottom={bottom} waiting={gestures.waiting} onKeyDown={gestures.onKeyDown} />}
+        <WindowNote {...windowAt} right={width - pad.r} top={top} waiting={gestures.waiting} {...(onWindow === undefined ? {} : { onReset: gestures.reset })} />
         {report}
       </svg>
       <EncodingPicker

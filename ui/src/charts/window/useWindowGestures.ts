@@ -8,15 +8,22 @@
  * door the reset already uses. From then on the chart draws the record again:
  * at once when `onWindow` answers nothing, or when its promise settles when it
  * answers one (so a host that awaits its session shows no step back in
- * between). A window the record did not take is therefore put back by the
- * chart itself. A gesture that ends where it began records nothing.
+ * between; until then the chart says the window is not recorded yet,
+ * `waiting`). A window the record did not take is therefore put back by the
+ * chart itself. A gesture that ends where it began records nothing: the same
+ * two ends within the tolerance (`./gestureSpan.ts` · `sameSpan`), because a
+ * zoom in and back out differs from its start in the last bits of a float.
  *
  * WHEN A GESTURE ENDS:
  *   - a wheel or a pinch on a trackpad, and a run of keys: {@link WINDOW_SETTLE_MS}
  *     after the last one (d3-zoom's `wheelDelay`, the same 150 ms);
  *   - a pan and a pinch of two fingers: when the pointer is released (a
  *     cancelled pointer records nothing);
- *   - a double-click and the `0` key: at once (they show the whole range).
+ *   - the `0` key and the reset control: at once (they show the whole range).
+ * WHILE A BUTTON OR A FINGER IS DOWN IT IS ONE GESTURE. A key or a wheel in
+ * the middle of a pan or a pinch is part of it: no timer is armed and none
+ * fires, the drag goes on from the picture the key left, and the one act is
+ * sent at the release, or once the keys have rested if that is later.
  *
  * THE DRAG STAYS THE BRUSH. This hook stands in front of the brush's pointer
  * handlers and takes only what the brush never used: a drag with Shift held
@@ -29,7 +36,7 @@
  * listens passively; a chart that takes no gesture has no listener at all.
  */
 import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, RefObject } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import type { BrushHandlers } from '../../primitives/brush.js';
 import { brushPosition, type OnSvg } from '../../primitives/brushAxis.js';
 import { logDomain, type ScaleKind } from '../../primitives/scales.js';
@@ -87,11 +94,6 @@ export interface WindowGestureOptions {
   readonly onWindow: ((window: ChartWindow) => unknown) | undefined;
 }
 
-/** The svg's handlers with the gestures in front of the brush's. */
-export interface GestureHandlers extends BrushHandlers {
-  onDoubleClick?(ev: ReactMouseEvent<SVGSVGElement>): void;
-}
-
 export interface WindowGestures {
   /** Does this chart take gestures now? */
   readonly on: boolean;
@@ -100,11 +102,13 @@ export interface WindowGestures {
   /** Tell the hook where the plot is (every render, before the handlers can run). */
   place(svg: RefObject<SVGSVGElement | null>, box: PlotBox): void;
   /** The brush's handlers with the gestures in front; `dropBrush` drops its drag in progress (a second finger made it a pinch). */
-  over(brush: BrushHandlers, dropBrush: () => void): GestureHandlers;
+  over(brush: BrushHandlers, dropBrush: () => void): BrushHandlers;
   /** The keys of the plot's keyboard control (`./WindowKeys.tsx`). */
   onKeyDown(ev: ReactKeyboardEvent<SVGElement>): void;
   /** Show the whole range again: one act when the record holds a window or an act of this chart's is still on its way, nothing otherwise. */
   reset(): void;
+  /** Is a window this chart sent still waiting for its answer? The picture is then that window, and no record holds it yet. */
+  readonly waiting: boolean;
 }
 
 type Spans = Readonly<Partial<Record<WindowChannelName, Span>>>;
@@ -121,7 +125,10 @@ interface Running {
   acts: number;
   running: boolean;
   timer: ReturnType<typeof setTimeout> | undefined;
-  pan: { readonly pointerId: number; readonly at: Point; readonly from: Spans } | null;
+  /** When the keys and the wheel will have rested, by the clock: read at the release of a pan or a pinch they came in the middle of. */
+  restsAt: number;
+  /** A pan: the place its pointer stood at (`at`) on the picture `from`, and where it stands now. */
+  pan: { readonly pointerId: number; readonly at: Point; readonly now: Point; readonly from: Spans } | null;
   pinch: { readonly ids: readonly [number, number]; readonly middle: Point; readonly apart: number; readonly from: Spans } | null;
   readonly touches: Map<number, Point>;
   place: { readonly svg: RefObject<SVGSVGElement | null>; readonly box: PlotBox };
@@ -129,9 +136,6 @@ interface Running {
   /** The record the picture was last read against (the channels, their whole ranges and their recorded windows). */
   record: string;
 }
-
-/** Spans made over the same channels, in their order: the same when they spell the same. */
-const sameSpans = (a: Spans, b: Spans | null): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** A control in the chart's own markup (an axis label, the reset): a press there is that control's, never a gesture's. */
 const onAxisControl = (target: EventTarget): boolean => (target as Element).closest('.vzf-axis-group') !== null;
@@ -142,9 +146,16 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
   const { channels, windowed, onWindow } = options;
   const on = onWindow !== undefined && channels.length > 0;
   const [, redraw] = useState(0);
-  const g = useRef<Running>({ live: null, start: null, sent: null, awaiting: 0, acts: 0, running: false, timer: undefined, pan: null, pinch: null, touches: new Map(), place: NOWHERE, wheelOn: null, record: '' }).current;
+  const g = useRef<Running>({ live: null, start: null, sent: null, awaiting: 0, acts: 0, running: false, timer: undefined, restsAt: 0, pan: null, pinch: null, touches: new Map(), place: NOWHERE, wheelOn: null, record: '' }).current;
 
   const recordedSpans = (): Spans => Object.fromEntries(channels.map((c) => [c.channel, c.recorded ?? c.full]));
+  /** Spans over the same channels, each the same two ends within the tolerance (`sameSpan`, the one rule). */
+  const sameSpans = (a: Spans, b: Spans | null): boolean =>
+    b !== null && Object.keys(a).join() === Object.keys(b).join() && channels.every((c) => sameSpan(a[c.channel]!, b[c.channel]!, c.full, c.kind));
+  /** Does a span show its channel's whole range? */
+  const whole = (c: GestureChannel, span: Span): boolean => sameSpan(span, c.full, c.full, c.kind);
+  /** Is a button or a finger down in a pan or a pinch? The gesture cannot end before it is released. */
+  const held = (): boolean => g.pan !== null || g.pinch !== null;
   const show = (next: Spans | null): void => {
     g.live = next;
     redraw((n) => n + 1);
@@ -153,6 +164,7 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
   const forget = (): void => {
     clearTimeout(g.timer);
     g.timer = undefined;
+    g.restsAt = 0;
     g.pan = null;
     g.pinch = null;
     g.live = null;
@@ -193,13 +205,12 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     })));
   };
   /** The whole window the chart should show next: a channel on its whole range is left out. */
-  const windowOf = (spans: Spans): ChartWindow => Object.fromEntries(channels.flatMap((c) => (sameSpan(spans[c.channel]!, c.full) ? [] : [[c.channel, spans[c.channel]!]])));
+  const windowOf = (spans: Spans): ChartWindow => Object.fromEntries(channels.flatMap((c) => (whole(c, spans[c.channel]!) ? [] : [[c.channel, spans[c.channel]!]])));
   /** The gesture ends: one act when it ended somewhere else than it began, and the record is drawn again. */
   const end = (): void => {
     clearTimeout(g.timer);
     g.timer = undefined;
-    g.pan = null;
-    g.pinch = null;
+    g.restsAt = 0;
     g.running = false;
     const next = g.live!;
     if (sameSpans(next, g.start)) {
@@ -216,16 +227,42 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     }
     const act = ++g.acts;
     g.awaiting = act;
+    // the picture stays, and the chart says it is not recorded yet
+    redraw((n) => n + 1);
     const answered = (): void => {
       if (g.awaiting !== act) return;
       g.awaiting = 0;
-      if (!g.running) drop();
+      // a gesture that began on the held picture goes on; its words no longer wait for this answer
+      if (g.running) redraw((n) => n + 1);
+      else drop();
     };
     answer.then(answered, answered);
   };
+  const pinchOf = (ids: readonly [number, number]): { readonly middle: Point; readonly apart: number } => {
+    const [a, b] = [g.touches.get(ids[0])!, g.touches.get(ids[1])!];
+    return { middle: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, apart: Math.hypot(b.x - a.x, b.y - a.y) };
+  };
+  const endAfter = (ms: number): void => {
+    g.timer = setTimeout(() => api.current.end(), ms);
+  };
+  /** A key or a wheel event came: the gesture ends when they have rested, and never while a button or a finger is down. */
   const settle = (): void => {
     clearTimeout(g.timer);
-    g.timer = setTimeout(() => api.current.end(), WINDOW_SETTLE_MS);
+    g.timer = undefined;
+    g.restsAt = Date.now() + WINDOW_SETTLE_MS;
+    if (!held()) return endAfter(WINDOW_SETTLE_MS);
+    // in the middle of a pan or a pinch: the drag goes on from the picture this key or wheel left, under the place the pointer stands at now
+    if (g.pan !== null) g.pan = { ...g.pan, at: g.pan.now, from: g.live! };
+    if (g.pinch !== null) g.pinch = { ids: g.pinch.ids, ...pinchOf(g.pinch.ids), from: g.live! };
+  };
+  /** The button or the finger of a pan or a pinch is released: the gesture ends now, or once the keys and the wheel in its middle have rested. */
+  const release = (): void => {
+    g.pan = null;
+    g.pinch = null;
+    // (never longer than the settle time, whatever the clock did in between)
+    const wait = Math.min(g.restsAt - Date.now(), WINDOW_SETTLE_MS);
+    if (wait > 0) endAfter(wait);
+    else end();
   };
   const reset = (): void => {
     // an act still on its way may land a window after this: the reset is then sent too, and lands nothing if it did not
@@ -274,12 +311,7 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     clearTimeout(g.timer);
   }, []);
 
-  const pinchOf = (ids: readonly [number, number]): { readonly middle: Point; readonly apart: number } => {
-    const [a, b] = [g.touches.get(ids[0])!, g.touches.get(ids[1])!];
-    return { middle: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, apart: Math.hypot(b.x - a.x, b.y - a.y) };
-  };
-
-  const over = (brush: BrushHandlers, dropBrush: () => void): GestureHandlers => (!on ? brush : {
+  const over = (brush: BrushHandlers, dropBrush: () => void): BrushHandlers => (!on ? brush : {
     onPointerDown(ev) {
       if (onAxisControl(ev.target)) return brush.onPointerDown(ev);
       if (ev.pointerType === 'touch') {
@@ -290,12 +322,15 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
           const ids = [...g.touches.keys()] as [number, number];
           g.pinch = { ids, ...pinchOf(ids), from: begin() };
           clearTimeout(g.timer);
+          g.timer = undefined;
         }
         // a finger past the first belongs to the pinch, or to nothing
         if (g.touches.size > 1) return;
       } else if (ev.shiftKey && ev.button === 0) {
-        g.pan = { pointerId: ev.pointerId, at: pointOf(ev), from: begin() };
+        const at = pointOf(ev);
+        g.pan = { pointerId: ev.pointerId, at, now: at, from: begin() };
         clearTimeout(g.timer);
+        g.timer = undefined;
         ev.currentTarget.setPointerCapture?.(ev.pointerId);
         return;
       }
@@ -305,6 +340,7 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
       if (g.pan !== null && ev.pointerId === g.pan.pointerId) {
         const { at, from } = g.pan;
         const now = pointOf(ev);
+        g.pan = { ...g.pan, now };
         return move(from, (c) => ({ from: shareOf(c, at), to: shareOf(c, now), k: 1 }));
       }
       if (g.touches.has(ev.pointerId)) g.touches.set(ev.pointerId, pointOf(ev));
@@ -319,7 +355,7 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     },
     onPointerUp(ev) {
       g.touches.delete(ev.pointerId);
-      if ((g.pan !== null && ev.pointerId === g.pan.pointerId) || (g.pinch !== null && g.pinch.ids.includes(ev.pointerId))) return end();
+      if ((g.pan !== null && ev.pointerId === g.pan.pointerId) || (g.pinch !== null && g.pinch.ids.includes(ev.pointerId))) return release();
       brush.onPointerUp(ev);
     },
     onPointerCancel(ev) {
@@ -327,10 +363,6 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
       // a cancelled pan or pinch records nothing, and the record is drawn again
       if ((g.pan !== null && ev.pointerId === g.pan.pointerId) || (g.pinch !== null && g.pinch.ids.includes(ev.pointerId))) return drop();
       brush.onPointerCancel(ev);
-    },
-    onDoubleClick(ev) {
-      // on a control (an axis label, the reset, a legend entry, a mark that is a button) it is two presses of that control
-      if ((ev.target as Element).closest('.vzf-axis-group, [role="button"]') === null) reset();
     },
   });
 
@@ -342,7 +374,10 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     if (ev.currentTarget.getAttribute('aria-disabled') === 'true') return;
     if (ev.key === '0') {
       ev.preventDefault();
-      return reset();
+      if (!held()) return reset();
+      // in the middle of a pan or a pinch it is part of that gesture: the whole range is shown, and the drag goes on from it
+      show(Object.fromEntries(channels.map((c) => [c.channel, c.full])));
+      return settle();
     }
     const zoom = ev.key === '+' || ev.key === '=' ? KEY_ZOOM : ev.key === '-' || ev.key === '_' ? 1 / KEY_ZOOM : undefined;
     const pan: readonly [WindowChannelName, number] | undefined = ev.key === 'ArrowRight' ? ['x', KEY_PAN] : ev.key === 'ArrowLeft' ? ['x', -KEY_PAN] : ev.key === 'ArrowUp' ? ['y', KEY_PAN] : ev.key === 'ArrowDown' ? ['y', -KEY_PAN] : undefined;
@@ -358,11 +393,12 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     span: (channel, recorded) => {
       const live = g.live?.[channel];
       if (live === undefined) return recorded;
-      return sameSpan(live, channels.find((c) => c.channel === channel)!.full) ? undefined : live;
+      return whole(channels.find((c) => c.channel === channel)!, live) ? undefined : live;
     },
     place: (svg, box) => { g.place = { svg, box }; },
     over,
     onKeyDown,
     reset,
+    waiting: g.awaiting !== 0,
   };
 }
