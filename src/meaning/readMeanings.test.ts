@@ -14,6 +14,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   DECLARED_BY_THE_APP,
+  HINTED_ROWS,
+  MEANINGS_MAX_PROBLEMS,
   MEANING_MAX_CHARACTERS,
   MEANINGS_MAX_ROWS,
   PHRASE_MAX_CHARACTERS,
@@ -191,10 +193,79 @@ describe('M1 · M2 — every refusal is a sentence that names its row', () => {
     expect(result).not.toHaveProperty('meanings');
   });
 
-  it('refuses a view id named twice in the views', () => {
-    expect(problemsOf(readMeanings([], [...VIEWS, { viewId: 'genres', selectionKinds: ['interval'] }]))).toEqual([
-      'views[5] repeats the view id "genres" — each view is named once',
+  it.each<[string, unknown, readonly string[]]>([
+    ['no views at all', undefined, ['views is not a list (it is undefined)']],
+    ['views that are null', null, ['views is not a list (it is null)']],
+    ['a view that is null', [null], ['views[0] is not a plain object (it is null)']],
+    ['a view that is a class instance', [new Map()], ['views[0] is not a plain object (its prototype is not Object.prototype)']],
+    ['a view id named twice', [...VIEWS, { viewId: 'genres', selectionKinds: ['interval'] }], ['views[5] repeats the view id "genres" — each view is named once']],
+    ['a view with no id', [{ selectionKinds: ['point'] }], ['views[0].viewId is missing — a view names its id']],
+    ['a view id that is a number', [{ viewId: 7, selectionKinds: ['point'] }], ['views[0].viewId is not text (it is a number)']],
+    ['a view with no kinds', [{ viewId: 'genres' }], ['views[0].selectionKinds is missing — a view lists the kinds of act it can make']],
+    ['kinds that are text', [{ viewId: 'genres', selectionKinds: 'point' }], ['views[0].selectionKinds is not a list (it is text)']],
+    [
+      'kinds that are not text',
+      [{ viewId: 'genres', selectionKinds: ['point', 3, null] }],
+      ['views[0].selectionKinds[1] is not text (it is a number)', 'views[0].selectionKinds[2] is not text (it is null)'],
+    ],
+    ['a kind written twice', [{ viewId: 'genres', selectionKinds: ['point', 'match', 'point'] }], ['views[0].selectionKinds[2] repeats views[0].selectionKinds[0] — each kind is written once']],
+    ['canProbe that is text', [{ viewId: 'genres', selectionKinds: ['point'], canProbe: 'yes' }], ['views[0].canProbe is not true or false (it is text)']],
+  ])('refuses %s, naming the view by its place', (_what, views, expected) => {
+    expect(problemsOf(readMeanings([], views as readonly ViewActs[]))).toEqual(expected);
+  });
+
+  it('a row about a view with a problem of its own is not judged against it: the view’s problem is named once', () => {
+    const views = [{ viewId: 'genres', selectionKinds: ['point', 'point'] }];
+    expect(problemsOf(readMeanings([{ ...GENRE, kind: 'interval' }], views))).toEqual(['views[0].selectionKinds[1] repeats views[0].selectionKinds[0] — each kind is written once']);
+  });
+
+  it('a view’s other keys are never asked for, so a ViewInfo with many keys (or a getter on one) is read as it is', () => {
+    let calls = 0;
+    const view = Object.defineProperty({ viewId: 'genres', actor: 'user', mounted: true, selectionKinds: ['point'], canProbe: true }, 'rowCount', {
+      get: () => ++calls,
+      enumerable: true,
+    });
+    const result = readMeanings([GENRE], [view]);
+    expect(result.ok && result.meanings.all()).toEqual([{ ...GENRE, from: 'app' }]);
+    expect(calls).toBe(0);
+  });
+
+  it('a getter on a field the check reads is refused and never called; a throwing Proxy view is a sentence', () => {
+    let calls = 0;
+    const view = Object.defineProperty({ viewId: 'genres', selectionKinds: ['point'] }, 'canProbe', { get: () => (calls++, true), enumerable: true });
+    const kinds = Object.defineProperty({ viewId: 'years' }, 'selectionKinds', { get: () => (calls++, ['interval']), enumerable: true });
+    const thrower = new Proxy({}, { getPrototypeOf: () => { throw new Error('no'); } });
+    expect(problemsOf(readMeanings([], [view, kinds, thrower] as unknown as readonly ViewActs[]))).toEqual([
+      'views[0].canProbe is a getter, not a value — it is read as data',
+      'views[1].selectionKinds is a getter, not a value — it is read as data',
+      'views[2] could not be read: reading it threw',
     ]);
+    expect(calls).toBe(0);
+  });
+
+  it('a refusal names at most five of the kinds a view declares, and counts the rest', () => {
+    const kinds = Array.from({ length: 100_000 }, (_, i) => `kind-${String(i)}`);
+    expect(problemsOf(readMeanings([{ ...GENRE, kind: 'zoom' }], [{ viewId: 'genres', selectionKinds: kinds }]))).toEqual([
+      'table[0] gives "zoom" a meaning on "genres", which declares only "kind-0", "kind-1", "kind-2", "kind-3", "kind-4" and 99995 more',
+    ]);
+  });
+
+  it(`works out the nearest ids for the first ${String(HINTED_ROWS)} unknown-view rows only`, () => {
+    const table = Array.from({ length: HINTED_ROWS + 2 }, (_, i) => ({ ...GENRE, kind: `k${String(i)}`, viewId: 'Genres' }));
+    const problems = problemsOf(readMeanings(table, VIEWS));
+    expect(problems).toHaveLength(HINTED_ROWS + 2);
+    expect(problems[HINTED_ROWS - 1]).toBe(`table[${String(HINTED_ROWS - 1)}] names the view "Genres", which the dashboard does not have — nearest: "genres"`);
+    expect(problems[HINTED_ROWS]).toBe(`table[${String(HINTED_ROWS)}] names the view "Genres", which the dashboard does not have`);
+  });
+
+  it(`lists at most ${String(MEANINGS_MAX_PROBLEMS)} problems, then one sentence that counts them all`, () => {
+    const table = Array.from({ length: MEANINGS_MAX_ROWS }, (_, i) => ({ viewId: 'genres', kind: `kind-${String(i)}`, means: '' }));
+    const problems = problemsOf(readMeanings(table, VIEWS));
+    expect(problems).toHaveLength(MEANINGS_MAX_PROBLEMS + 1);
+    expect(problems[0]).toBe('table[0].means is blank');
+    expect(problems.at(-1)).toBe(`and ${String(2 * MEANINGS_MAX_ROWS - MEANINGS_MAX_PROBLEMS)} more problems, not listed (${String(2 * MEANINGS_MAX_ROWS)} in all)`);
+    const exactly = Array.from({ length: MEANINGS_MAX_PROBLEMS }, (_, i) => ({ ...GENRE, viewId: `film-${String(i)}` }));
+    expect(problemsOf(readMeanings(exactly, VIEWS))).toHaveLength(MEANINGS_MAX_PROBLEMS);
   });
 
   it('names every problem at once, row by row, in the order of the rows', () => {
@@ -267,10 +338,6 @@ describe('M4 — missing is shown as missing', () => {
     expect((meanings.forView as (...args: unknown[]) => unknown)(42)).toEqual([]);
   });
 
-  it('a kind a view lists twice is offered once', () => {
-    const meanings = served([], [{ viewId: 'genres', selectionKinds: ['point', 'point', 'match'] }]);
-    expect(meanings.forView('genres').map((entry) => entry.kind)).toEqual(['point', 'match']);
-  });
 });
 
 describe('M5 — the label', () => {

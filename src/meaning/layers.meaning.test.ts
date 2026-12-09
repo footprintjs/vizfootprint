@@ -6,8 +6,9 @@
  * import alike.
  *
  * `ViewInfo` (`vizfootprint/session`) satisfies `ViewActs`, so a host hands
- * `overview().views` straight in: pinned here at the type level, by a
- * type-only import that the compiler erases.
+ * `overview().views` straight in: pinned here at the type level, and at run
+ * time with a real session's overview (this test file reaches the agent's
+ * entry; the shipping files never do).
  */
 import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
@@ -15,7 +16,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import type { ViewInfo } from '../session/types.js';
-import type { ViewActs } from './index.js';
+import { buildDashboard } from '../agent/index.js';
+import { readMeanings, type ViewActs } from './index.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ALLOWED_OUTSIDE = new Set(['../name/visible.js', '../name/quote.js']);
@@ -41,7 +43,7 @@ const shipping = readdirSync(here).filter((name) => name.endsWith('.ts') && !/\.
 
 describe('src/meaning is free of the session', () => {
   it('reads every shipping file of the folder', () => {
-    expect(shipping.sort()).toEqual(['bounds.ts', 'index.ts', 'nearest.ts', 'readData.ts', 'readMeanings.ts', 'serve.ts', 'types.ts', 'words.ts']);
+    expect(shipping.sort()).toEqual(['bounds.ts', 'index.ts', 'nearest.ts', 'problems.ts', 'readData.ts', 'readMeanings.ts', 'serve.ts', 'types.ts', 'words.ts']);
   });
 
   it.each(shipping)('%s imports only its own folder and the two name leaves', (name) => {
@@ -49,8 +51,16 @@ describe('src/meaning is free of the session', () => {
     expect(outside).toEqual([]);
   });
 
-  it('ViewInfo satisfies ViewActs', () => {
+  it('ViewInfo satisfies ViewActs, and a real overview’s views are read as they are', async () => {
     const fits = (views: readonly ViewInfo[]): readonly ViewActs[] => views;
-    expect(fits([])).toEqual([]);
+    const session = buildDashboard({
+      data: { films: { rows: [{ genre: 'Drama' }, { genre: 'Comedy' }] } },
+      defaultTable: 'films',
+      actors: { genres: { actor: 'user', label: 'Films by genre' } },
+    }).createSession();
+    const views = fits((await session.overview()).views);
+    const result = readMeanings([], views);
+    expect(result.ok && result.meanings.undeclared()).toEqual(views.flatMap((view) => (view.canProbe === false ? [] : view.selectionKinds.map((kind) => ({ viewId: view.viewId, kind })))));
+    expect(views.length).toBeGreaterThan(0);
   });
 });

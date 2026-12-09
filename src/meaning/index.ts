@@ -9,6 +9,8 @@
 export { readMeanings } from './readMeanings.js';
 export { meaningWords, DECLARED_BY_THE_APP } from './words.js';
 export { MEANING_MAX_CHARACTERS, MEANINGS_MAX_ROWS, PHRASE_MAX_CHARACTERS, PHRASES_MAX } from './bounds.js';
+export { MEANINGS_MAX_PROBLEMS } from './problems.js';
+export { HINTED_ROWS } from './nearest.js';
 export type {
   ActMeaning,
   DeclaredMeaning,
