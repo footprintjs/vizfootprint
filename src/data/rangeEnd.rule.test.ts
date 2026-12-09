@@ -196,4 +196,10 @@ describe('compareRange answers what it compares as', () => {
     expect(compareRange([1, { exclusive: 3 }])).toEqual({ kind: 'number', lo: { value: 1, exclusive: false, at: 1 }, hi: { value: 3, exclusive: true, at: 3 } });
     expect(compareRange([null, '2020-01-05'])).toEqual({ kind: 'instant', lo: null, hi: { value: '2020-01-05', exclusive: false, at: { ms: at('2020-01-05'), us: 0 } } });
   });
+  it('a stored clause that is not a pair, or holds a malformed end, compares as nothing', () => {
+    expect(compareRange('1..3')).toEqual({ issue: 'it is not a pair of two ends' });
+    expect(compareRange([1, 2, 3])).toEqual({ issue: 'it is not a pair of two ends' });
+    const issue = compareRange([1, { exclusive: 3, extra: true }]);
+    expect('issue' in issue && issue.issue).toMatch(/^the high end: .*no other key/);
+  });
 });
