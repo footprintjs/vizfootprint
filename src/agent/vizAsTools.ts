@@ -70,7 +70,8 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   const projectAnalysisResult = analysisResultProjector(session.id, opts?.analysisResults);
   const selectionActors = opts?.selectionActors === true;
   const ns = opts?.namespace ?? 'viz';
-  const source: Actor = opts?.as ?? session.defaultActor;
+  // an agent's door: its acts are an agent's unless the HOST states another principal on the port itself, never the session's default
+  const source: Actor = opts?.as ?? 'agent';
 
   const { names, served: staticTools } = catalog({
     namespace: ns, names: opts?.names, chartKinds: opts?.chartKinds,
