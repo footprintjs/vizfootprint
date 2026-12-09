@@ -3965,9 +3965,12 @@ class InteractionSessionImpl implements InteractionSession {
     const shown = approved?.asOf;
     const elsewhere = this.positionGuard(verb, actTarget(action), shown, intent, as);
     if (elsewhere !== null) return elsewhere;
+    // in a session that requires an offer, that position stands as the offer of an act that names none; in any
+    // other session an act that names no offer is judged as one always was
+    const offered = this.requireOffer ? shown : undefined;
     switch (action.verb) {
       case 'select': {
-        const stale = this.offerGuard('select', action.viewId, kindOfAct(action), action.asOf ?? shown, intent, as);
+        const stale = this.offerGuard('select', action.viewId, kindOfAct(action), action.asOf ?? offered, intent, as);
         if (stale !== null) return stale;
         // D30: the cell form of `select` (fields+values) is the compound-cell
         // gesture — one gesture, ONE commit; the plain form stays the point probe.
@@ -4005,7 +4008,7 @@ class InteractionSessionImpl implements InteractionSession {
         return this.#doProbe(action.viewId, action.field, action.value, 'point', action.cause, as, intent, action.correlationId, agentCall, undefined, action.asOf ?? shown, approved);
       }
       case 'filter': {
-        const stale = this.offerGuard('filter', action.viewId, 'interval', action.asOf ?? shown, intent, as);
+        const stale = this.offerGuard('filter', action.viewId, 'interval', action.asOf ?? offered, intent, as);
         if (stale !== null) return stale;
         // The point form's law, for the interval: `undefined` is the one value the selection port
         // (which mints it as CLEARED) and the fold (which keeps it as LIVE) disagree about, and a live

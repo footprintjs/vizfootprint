@@ -323,6 +323,17 @@ describe('an approval that names the position its approver was shown', () => {
     }
   });
 
+  it('in a session that requires no offer, an approved act that names none is refused as it always was', async () => {
+    const s = dresses();
+    const asOf = (await s.overview()).asOf;
+    const nowhere: DispatchAction = { verb: 'select', viewId: 'nowhere', field: 'category', value: 'Formal', cause };
+    const plain = await s.dispatch(nowhere);
+    const approved = await s.dispatch(nowhere, { approval: { ...yes, asOf } });
+    expect(plain).toMatchObject({ ok: false, rejection: { code: 'needs-view' } });
+    expect(approved).toMatchObject({ ok: false, rejection: { code: 'needs-view' } });
+    if (!plain.ok && !approved.ok) expect(approved.rejection.detail).toBe(plain.rejection.detail);
+  });
+
   it('stands as the act\'s offer in a session that requires one, and the act\'s own offer is still judged', async () => {
     const s = dresses({ requireOffer: true });
     // no offer, no approval: refused, as before
