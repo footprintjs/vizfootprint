@@ -92,12 +92,12 @@
  * narrows such a clause away against the table's column list before
  * `matchesClause` ever runs, and reports it (`ReachingClause.narrowed`). This
  * tier folds over ROWS with no column list in hand, so the same law is applied
- * per row, on the KEY (`field in row`) and never the value. The delegation
+ * per row, on the KEY (`hasCell`) and never the value. The delegation
  * check holds on every row that carries the column; on a row that does not,
  * the interpreter was never meant to be asked.
  */
 
-import { cellSideClause, clauseFromWire, isSQLNull, membershipOf, neighbourhoodValueFromWire } from 'vizfootprint/data';
+import { cellReader, cellSideClause, hasCell, clauseFromWire, isSQLNull, membershipOf, neighbourhoodValueFromWire } from 'vizfootprint/data';
 import type { IntervalBounds, NeighbourhoodValueBody, PredicateClause } from 'vizfootprint/data';
 import type { ClearedSelectionView, LinkGraphView, SelectionView } from '../adapter/types.js';
 import type { RenderRow, RenderSelection, SelectionClauseView, EmissionKind } from './types.js';
@@ -119,14 +119,17 @@ const KEEP_ALL = (): boolean => true;
  * deliberately parts from `matchesClause`, which never meets such a row because
  * the door narrowed the clause away before it ran.
  *
- * THE EVIDENCE IS THE KEY, NOT THE VALUE. `field in row` is the test. A row
+ * THE EVIDENCE IS THE KEY, NOT THE VALUE. `hasCell` is the test. A row
  * that HAS the column holding `null` is judgeable and its answer does not
  * change: an IS-NULL point still matches it, a walk still keeps no null
  * endpoint (SQL's `IN (NULL)` is never true). Only a MISSING key is
- * unjudgeable. `in` rather than `Object.hasOwn`: a row may carry a column on
- * its prototype (a class-instance projection) and that column is still its own
- * to answer — and `in` is the check the demo's bridge (`judgedHere`) proved
- * before this tier learned the law.
+ * unjudgeable. `hasCell` is `field in row` with the library's reading law
+ * (`vizfootprint/data` · `rowRecord.ts`): a row may carry a column on its
+ * prototype (a class-instance projection) and that column is still its own to
+ * answer, as the demo's bridge (`judgedHere`) proved before this tier learned
+ * the law; only a name `Object.prototype` also carries (`constructor`,
+ * `toString`, …) must be the row's own, so a row without such a column is
+ * kept like a row without any other.
  *
  * WHY a wrapper over the compiled test, not a pre-check inside each arm: every
  * arm returns a closure and the guard composes over any of them, so the kinds
@@ -146,17 +149,18 @@ function judgeable(columns: readonly string[], test: (row: RenderRow) => boolean
   // decided once, closed over — the hot loop is one key check per column and the test
   if (columns.length === 1) {
     const column = columns[0]!;
-    return (row) => !(column in row) || test(row);
+    return (row) => !hasCell(row, column) || test(row);
   }
-  return (row) => !columns.every((column) => column in row) || test(row);
+  return (row) => !columns.every((column) => hasCell(row, column)) || test(row);
 }
 
 /** The interval evaluator, shared by the plain interval arm and a cell's interval side. */
 function intervalPredicate(field: string, iv: IntervalValue): (row: RenderRow) => boolean {
   const [lo, hi] = iv;
+  const read = cellReader(field);
   if (typeof lo === 'string' || typeof hi === 'string') {
     return (row) => {
-      const v = row[field];
+      const v = read(row);
       if (typeof v !== 'string') return false; // no cross-type coercion
       if (lo !== null && v < (lo as string)) return false;
       if (hi !== null && v > (hi as string)) return false;
@@ -164,7 +168,7 @@ function intervalPredicate(field: string, iv: IntervalValue): (row: RenderRow) =
     };
   }
   return (row) => {
-    const v = row[field];
+    const v = read(row);
     if (typeof v !== 'number' || Number.isNaN(v)) return false;
     if (lo !== null && v < lo) return false;
     if (hi !== null && v > hi) return false;
@@ -190,10 +194,11 @@ function compileClause(clause: PredicateClause | null): (row: RenderRow) => bool
     case 'point': {
       const { field, value } = clause;
       if (value === undefined) return KEEP_ALL; // cleared
+      const read = cellReader(field);
       // IS NULL — the key present, the value null (or undefined); a missing key
       // is the guard's to keep, not this test's, so the two are no longer conflated
-      if (value === null) return judgeable([field], (row) => row[field] == null);
-      return judgeable([field], (row) => row[field] === value);
+      if (value === null) return judgeable([field], (row) => read(row) == null);
+      return judgeable([field], (row) => read(row) === value);
     }
     case 'interval': {
       const iv = clause.value;
@@ -206,12 +211,16 @@ function compileClause(clause: PredicateClause | null): (row: RenderRow) => bool
       // the library's ONE membership per list — built once, before a row is seen, so the hot loop is
       // a Set lookup and no scan of the list; the answer is `matchesClause`'s, three-valued logic included
       const { set, holdsNull } = membershipOf(values);
+      const read = cellReader(field);
       // the guard sits OUTSIDE the polarity: an excluding match no longer keeps a
       // missing column by accident (`!hit`) — it keeps it by the law, like every arm
-      if (clause.exclude !== true) return judgeable([field], (row) => set.has(row[field]));
+      if (clause.exclude !== true) return judgeable([field], (row) => set.has(read(row)));
       // NOT IN over a list holding a NULL is never TRUE — decided once, not per row
       if (holdsNull) return judgeable([field], () => false);
-      return judgeable([field], (row) => !isSQLNull(row[field]) && !set.has(row[field]));
+      return judgeable([field], (row) => {
+        const v = read(row);
+        return !isSQLNull(v) && !set.has(v);
+      });
     }
     case 'cell': {
       const pair = clause.value;
@@ -237,7 +246,9 @@ function compileClause(clause: PredicateClause | null): (row: RenderRow) => bool
       // outside the subgraph.
       const [source, target] = clause.fields;
       const { set } = membershipOf(clause.ids);
-      return judgeable([source, target], (row) => set.has(row[source]) && set.has(row[target]));
+      const from = cellReader(source);
+      const to = cellReader(target);
+      return judgeable([source, target], (row) => set.has(from(row)) && set.has(to(row)));
     }
   }
 }

@@ -37,7 +37,7 @@ describe('FdrLedger — headline variants', () => {
       steps: [{ step: 1, hypothesisId: 'h1', pValue: 0.001, alphaThreshold: 0.02, reject: true, wealthAfter: 0.03 }],
     });
     const { container } = render(<FdrLedger ledger={ledger} />);
-    expect(container.querySelector('.vzf-headline')?.textContent).toBe('Test #1: p=0.0010 — DISCOVERY (p ≤ threshold 0.02000).');
+    expect(container.querySelector('.vzf-headline')?.textContent).toBe('Test #1: p = 0.0010 — DISCOVERY (p ≤ threshold 0.02000).');
   });
 
   it('reads "significant alone, NOT a discovery" when p ≤ alpha but the step did not reject', () => {
@@ -48,8 +48,26 @@ describe('FdrLedger — headline variants', () => {
     });
     const { container } = render(<FdrLedger ledger={ledger} />);
     expect(container.querySelector('.vzf-headline')?.textContent).toBe(
-      'Test #2: p=0.0300 — significant alone, NOT a discovery at your current test count (threshold 0.01000).',
+      'Test #2: p = 0.0300 — significant alone, NOT a discovery at your current test count (threshold 0.01000).',
     );
+  });
+});
+
+describe('FdrLedger — a p below 0.0001 is a bound, never "0.0000"', () => {
+  it('prints "p < 0.0001" in the row and in the headline for a p of 0 and for a tiny p', () => {
+    const ledger = baseLedger({
+      tests: 2,
+      discoveries: 2,
+      steps: [
+        { step: 1, hypothesisId: 'h1', pValue: 0.00002, alphaThreshold: 0.02, reject: true, wealthAfter: 0.03 },
+        { step: 2, hypothesisId: 'h2', pValue: 0, alphaThreshold: 0.02, reject: true, wealthAfter: 0.04 },
+      ],
+    });
+    const { container } = render(<FdrLedger ledger={ledger} />);
+    const cells = [...container.querySelectorAll('tbody tr')].map((tr) => tr.querySelectorAll('td')[2]!.textContent);
+    expect(cells).toEqual(['p < 0.0001', 'p < 0.0001']);
+    expect(container.querySelector('.vzf-headline')?.textContent).toBe('Test #2: p < 0.0001 — DISCOVERY (p ≤ threshold 0.02000).');
+    expect(container.querySelector('tbody')!.textContent).not.toContain('0.0000');
   });
 });
 

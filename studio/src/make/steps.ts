@@ -27,7 +27,7 @@
  * to ask "would this be refused" is to make the thing and ask.
  */
 import { BUILTIN_ANALYSES, parseDashboardDef, proposeCharts, whatFits, type BuiltinAnalysisDecl, type BuiltinAnalysisName, type ChartProposal, type ChartProposals, type DashboardDef, type EncodingRules, type Fit, type FitColumn, type ProposalKind } from 'vizfootprint/def';
-import { describeTable, parseCSV } from 'vizfootprint/data';
+import { describeTable, nameRecord, parseCSV } from 'vizfootprint/data';
 import type { MakeAbsence, MakeAnalysis, MakeChartKind, MakeColumn, MakeDraft, MakeReading, MakeStepId, MakeView, StepVerdict } from './types.js';
 
 /**
@@ -271,9 +271,13 @@ export function analysisOf(kind: string, options: Readonly<Record<string, string
 
 // ── the assembler ───────────────────────────────────────────────────────────
 
-/** The column declarations a def carries: the absence column is left out, because its role is DERIVED from the vocabulary. */
+/**
+ * The column declarations a def carries: the absence column is left out, because its role is DERIVED from the vocabulary.
+ * Keyed by column name in a record with no prototype (`vizfootprint/data` · `nameRecord`), so a column named
+ * `__proto__` keeps its declaration as an ordinary key.
+ */
 function columnDecls(draft: MakeDraft): Record<string, Record<string, string>> {
-  const out: Record<string, Record<string, string>> = {};
+  const out = nameRecord<Record<string, string>>();
   for (const column of draft.columns) {
     if (draft.absence !== null && draft.absence.field === column.name) continue;
     const decl: Record<string, string> = {};

@@ -83,6 +83,7 @@
  */
 
 import { readsValueTestOf, silenceOfNothing, type TableSilence } from '../data/silence.js';
+import { cellOf } from '../data/rowRecord.js';
 import type { Row } from '../data/types.js';
 import { ABSENCE_PRESENT } from '../def/types.js';
 import { epochDayOf, isoOfMoment } from './dates.js';
@@ -404,7 +405,7 @@ export function readerOver(read: CellReader, silence: TableSilence = silenceOfNo
  * day somebody edited one of them.
  */
 export function readerFor(row: Row, silence?: TableSilence): CellReader {
-  return readerOver((column) => row[column], silence);
+  return readerOver((column) => cellOf(row, column), silence);
 }
 
 /** One ROW through the tree, absence law and all — the shortest door there is, and a thin one over {@link compile} like {@link evaluate}. */
