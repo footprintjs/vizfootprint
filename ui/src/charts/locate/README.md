@@ -13,9 +13,10 @@ charts' side of it.
 
 | file | owns |
 |---|---|
-| `answer.ts` | the answer in the chart's own SVG units: a chart describes its scales and marks as drawn (`PlotGeometry`), and `answerIn` applies them to a question; `findMark` is the usual mark lookup (drawn, not drawn yet, not drawn, no such mark) |
+| `answer.ts` | the answer in the chart's own SVG units: a chart describes its scales and marks as drawn (`PlotGeometry`), and `answerIn` applies them to a question; `findMark` is the usual mark lookup (drawn, not drawn yet, not drawn, no such mark), and `drawnBox` says a box with a side that is not finite is not drawn |
+| `dateValue.ts` | a value asked on a date axis: a number is an epoch; a string only when it is an ISO date that exists (`epochDayOf`, the library's one reader of what a date is), at the instant the chart's own reader gives (`epochOf`) |
 | `viewport.ts` | from SVG units to viewport CSS pixels: the element's screen matrix (`getScreenCTM`) where there is one, otherwise its box, `viewBox` and `preserveAspectRatio` by the SVG rule; an element of no size has no map |
-| `useLocate.ts` | the chart's side of the port: `useLocator` attaches an answerer while the chart is mounted with a port; `usePlotLocator` is the same for a chart drawn in SVG |
+| `useLocate.ts` | the chart's side of the port: `useLocator` attaches an answerer while the chart is mounted with a port and answers from its last COMMITTED render; `usePlotLocator` is the same for a chart drawn in SVG |
 | `index.ts` | the one door the charts import |
 
 ## Example
@@ -55,14 +56,33 @@ reason of ten (`NoPlaceReason`) and a sentence naming what is missing:
 `not-mounted`, `no-plot`, `not-laid-out`, `not-answered`, `no-scale`,
 `not-placeable`, `outside-domain`, `no-mark`, `not-drawn`, `not-drawn-yet`.
 
+- **No place holds a number that is not finite.** A datum whose value is NaN or
+  infinite is drawn at no place, so its mark is `not-drawn`. Every answer also
+  leaves through one exit (`locatePort().locate`), which turns any place
+  holding NaN or an infinity into no place, whoever answered.
+- **Only what is on the page answers.** The answerer is taken when React
+  commits a render, never while it renders: a render React throws away or holds
+  back (a transition that suspends) is not on the page, so it does not answer.
+  `port.locate` does not throw for a built-in chart.
+- **A scale the chart did not draw is not a scale.** An empty histogram draws no
+  bin and no edge, so both its channels answer `no-scale` (unless a frame
+  declared the domain).
+- **A date is placed only when it is a date.** On a date axis, `2024-02-30`,
+  `March 3, 2024` and `2024` are `not-placeable`: the chart's own reader
+  (`Date.parse`) would roll the first to 1 March and read the others wherever
+  the engine reads them.
+- **Outside text is quoted by the library's one rule** (`quote`,
+  `vizfootprint/def`): in a sentence, invisible and direction characters are
+  escaped and a long id is cut at 40 characters with its length said.
+
 ## Which chart answers what
 
 | chart | x | y | marks |
 |---|---|---|---|
 | scatter | number (linear or log) | number (linear or log) | a point, by a row id in its `rowIds` |
-| line | band, number (linear or log), or date (ISO string or epoch) | number (linear or log) | a point, by a row id it is taken over: its dot, or the vertex itself (a box of no size) where no dot is drawn |
-| histogram | number (linear or log), or date edges | count | a bin, by `x0` or a row id; an overlaid (grouped) histogram answers no bin |
-| bar | band of categories | count | a bar, by category or a row id; a grouped band is the box round its drawn bars |
+| line | band, number (linear or log), or date (an ISO date that exists, or an epoch) | number (linear or log) | a point, by a row id it is taken over: its dot, or the vertex itself (a box of no size) where no dot is drawn |
+| histogram | number (linear or log), or date edges; none when it holds no bin | count; none when it holds no bin | a bin, by `x0` or a row id; an overlaid (grouped) histogram answers no bin |
+| bar | band of categories | count | a bar, by category or a row id (in a grouped band, the one bar whose datum names the row); a grouped band, asked by category, is the box round its drawn bars |
 | table | none | none | a row, by its id field's value: the row element's own box |
 
 A point past the slices drawn so far (`../markLayers`) is `not-drawn-yet`; a
@@ -93,7 +113,8 @@ Through the renderer contract no first-party renderer passes a port on yet.
 - **"Can it be seen there?" is not the chart's question.** Inside the window,
   not covered by another element: ask `seenAt(element, point)`
   ([`../../onScreen`](../../onScreen/README.md)). No chart imports that folder,
-  and this folder imports nothing but the port, the scales and React
+  and this folder imports nothing but the port, the scales, React and two named
+  rules of the definition door, `quote` and `epochDayOf`
   (`../../layers.test.ts`, rule 4).
 
 ## Desk controls a host may point at

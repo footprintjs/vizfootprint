@@ -15,6 +15,7 @@
  * | table     | none                             | every row by its id                  |
  */
 import { describe, expect, it, afterEach } from 'vitest';
+import { Suspense, startTransition, useState } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
 import { locatePort, type LocatePort, type Place, type ScreenBox } from '../../contract/locate.js';
 import { createScheduler, manual } from '../../scheduler/index.js';
@@ -300,5 +301,119 @@ describe('a chart given no port', () => {
       expect(port.locate({ kind: 'value', channel: 'x', value: 1 })).toMatchObject({ reason: 'not-mounted' });
     }
     expect(attached).toHaveLength(charts.length);
+  });
+});
+
+// ── the review's cases, each kept as a regression test ─────────────────────────
+
+describe('only the committed render answers', () => {
+  it('a transition React holds back (a sibling suspends) leaves the chart on the page answering; dropping the port there does not throw', async () => {
+    const port = locatePort();
+    const one = [{ category: 'A', count: 3 }];
+    const three = [{ category: 'A', count: 3 }, { category: 'B', count: 5 }, { category: 'C', count: 2 }];
+    const never = new Promise<never>(() => undefined);
+    function Stall({ on }: { readonly on: boolean }): null {
+      if (on) throw never;
+      return null;
+    }
+    type State = { readonly data: typeof three; readonly locate?: LocatePort; readonly stall: boolean };
+    let show: (next: State) => void = () => undefined;
+    function Host() {
+      const [state, set] = useState<State>({ data: one, locate: port, stall: false });
+      show = set;
+      return <Suspense fallback={<p>waiting</p>}><VizBar data={state.data} locate={state.locate} /><Stall on={state.stall} /></Suspense>;
+    }
+    const { container } = render(<Host />);
+    lay(container);
+    const a = { kind: 'mark', mark: { by: 'category', category: 'A' } } as const;
+    const before = port.locate(a);
+    expectBox(before, drawnBox(container.querySelector('rect.vzf-barrect')!));
+
+    await act(async () => { startTransition(() => show({ data: three, locate: port, stall: true })); });
+    // the page still shows the one-band chart, and so does the answer
+    expect(container.querySelectorAll('rect.vzf-barrect')).toHaveLength(1);
+    expect(port.locate(a)).toEqual(before);
+    expect(port.locate({ kind: 'mark', mark: { by: 'category', category: 'C' } })).toMatchObject({ found: false, reason: 'no-mark' });
+
+    await act(async () => { startTransition(() => show({ data: three, stall: true })); });
+    expect(port.locate(a)).toEqual(before);
+  });
+});
+
+describe('no place ever holds a number that is not finite', () => {
+  it('a scatter point at x NaN or Infinity is drawn at no place, so it has none', () => {
+    const port = locatePort();
+    const data = [{ id: 'a', x: 1, y: 2, rowIds: ['a'] }, { id: 'b', x: 3, y: 4, rowIds: ['b'] }, { id: 'n', x: Number.NaN, y: 2, rowIds: ['nan'] }, { id: 'i', x: Number.POSITIVE_INFINITY, y: 2, rowIds: ['inf'] }];
+    lay(render(<VizScatter data={data} locate={port} />).container);
+    expect(row(port, 'nan')).toMatchObject({ found: false, reason: 'not-drawn' });
+    expect(row(port, 'inf')).toMatchObject({ found: false, reason: 'not-drawn' });
+    expect(row(port, 'a').found).toBe(true);
+  });
+
+  it('a line point whose value is NaN is drawn at no place, so it has none', () => {
+    const port = locatePort();
+    lay(render(<VizLine data={[{ at: 1, value: 1, rowIds: ['a'] }, { at: 2, value: Number.NaN, rowIds: ['nan'] }, { at: 3, value: 2, rowIds: ['b'] }]} locate={port} />).container);
+    expect(row(port, 'nan')).toMatchObject({ found: false, reason: 'not-drawn' });
+    expect(row(port, 'b').found).toBe(true);
+  });
+});
+
+describe('a grouped bar asked by a row id answers that row\'s own bar', () => {
+  it('each row is the rect drawn for its datum, never the band around them', () => {
+    const port = locatePort();
+    const grouped = [{ category: 'East', count: 2, group: 'a', rowIds: ['ea'] }, { category: 'East', count: 6, group: 'b', rowIds: ['eb'] }, { category: 'West', count: 4, group: 'a', rowIds: ['wa'] }];
+    const { container } = render(<VizBar data={grouped} groupField="g" locate={port} />);
+    lay(container);
+    const rects = [...container.querySelectorAll('rect.vzf-barrect')];
+    expect(rects).toHaveLength(3);
+    ['ea', 'eb', 'wa'].forEach((id, i) => expectBox(row(port, id), drawnBox(rects[i]!)));
+    expect(row(port, 'nobody')).toMatchObject({ reason: 'no-mark' });
+  });
+
+  it('a row the chart holds but drew no bar for is not drawn; a row beside an empty band is still found', () => {
+    const port = locatePort();
+    const twice = [{ category: 'East', count: 3, rowIds: ['e1'] }, { category: 'East', count: 4, rowIds: ['e2'] }, { category: 'West', count: 1, rowIds: ['w'] }];
+    const { container } = render(<VizBar data={twice} domain={{ categories: ['South', 'East', 'West'] }} locate={port} />);
+    lay(container);
+    expect(row(port, 'e2')).toMatchObject({ reason: 'not-drawn' });
+    expect(row(port, 'w').found).toBe(true);
+  });
+});
+
+describe('a scale the chart did not draw is not a scale', () => {
+  it('an empty histogram draws no bin and no edge: x and y have no scale, unless a frame declared the domain', () => {
+    const port = locatePort();
+    const view = render(<VizHistogram data={[]} locate={port} />);
+    lay(view.container);
+    expect(view.container.querySelectorAll('text.vzf-tick')).toHaveLength(0);
+    expect(port.locate({ kind: 'value', channel: 'x', value: 0.5 })).toMatchObject({ found: false, reason: 'no-scale' });
+    expect(port.locate({ kind: 'value', channel: 'y', value: 0 })).toMatchObject({ found: false, reason: 'no-scale' });
+    view.rerender(<VizHistogram data={[]} domain={{ x: [0, 10], y: [0, 5] }} locate={port} />);
+    expect(port.locate({ kind: 'value', channel: 'x', value: 5 }).found).toBe(true);
+    expect(port.locate({ kind: 'value', channel: 'y', value: 1 }).found).toBe(true);
+  });
+});
+
+describe('a date is placed only when it is a date', () => {
+  const dates = ['2024-01-01', '2024-02-01', '2024-03-31'].map((date, i) => ({ date, value: i + 1 }));
+
+  it.each(['2024-02-30', '2024-02-31', '2023-02-29', 'March 3, 2024', '2024', '2024-13-01', '2024-01-01T25:00'])('%s is not placeable on a dated line', (value) => {
+    const port = locatePort();
+    lay(render(<VizLine data={dates} locate={port} />).container);
+    expect(port.locate({ kind: 'value', channel: 'x', value })).toMatchObject({ found: false, reason: 'not-placeable' });
+  });
+
+  it('a day that exists is placed where its epoch is: a leap day, and a date with a time', () => {
+    const port = locatePort();
+    lay(render(<VizLine data={dates} locate={port} />).container);
+    expect(port.locate({ kind: 'value', channel: 'x', value: '2024-02-29' })).toEqual(port.locate({ kind: 'value', channel: 'x', value: Date.UTC(2024, 1, 29) }));
+    expect(port.locate({ kind: 'value', channel: 'x', value: '2024-03-01T12:00Z' })).toEqual(port.locate({ kind: 'value', channel: 'x', value: Date.UTC(2024, 2, 1, 12) }));
+  });
+
+  it('a dated histogram refuses a day that does not exist', () => {
+    const port = locatePort();
+    lay(render(<VizHistogram data={[{ x0: '2024-02-01', x1: '2024-03-15', count: 2 }]} locate={port} />).container);
+    expect(port.locate({ kind: 'value', channel: 'x', value: '2024-02-30' })).toMatchObject({ reason: 'not-placeable' });
+    expect(port.locate({ kind: 'value', channel: 'x', value: '2024-03-01' }).found).toBe(true);
   });
 });

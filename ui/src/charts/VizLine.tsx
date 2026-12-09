@@ -147,7 +147,7 @@ import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useCallback, useContext, useMemo, useRef } from 'react';
-import { circleBox, findMark, namesRow, usePlotLocator } from './locate/index.js';
+import { circleBox, dateValue, findMark, namesRow, usePlotLocator } from './locate/index.js';
 import type { LocatePort } from '../contract/locate.js';
 import { DrawingNote, MarkSlices, PathSlices, drawingName, evenSlices, pathPieces, useDrawEnd, useMarkDraw, useSliceHovers, useSliceSelections, type MarkBuilder, type MarkDrawOptions, type PathBuilder } from './markLayers/index.js';
 import type { ChartEmission } from 'vizfootprint/selection';
@@ -1159,7 +1159,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
     yAxis: props.axisSide ?? 'left',
     x: band !== undefined ? { type: 'band', categories: band, from: left, to: right }
       : kind === 'numbers' ? { type: 'number', scale: x, kind: xKind }
-      : { type: 'number', scale: x, read: (value) => (typeof value === 'number' ? value : epochOf(value)) },
+      : { type: 'number', scale: x, read: dateValue },
     y: { type: 'number', scale: y, kind: yKind },
     mark: (name) => {
       if (name.by !== 'row') return { missing: 'not-answered' };

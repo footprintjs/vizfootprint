@@ -244,6 +244,31 @@ const targetsOf = (file: Source, files: readonly Source[]): string[] => importsO
 /** The locate port's chart side reads the port's types, the scales and React — nothing a pointer, a tour or an agent would bring. */
 const LOCATE_MAY_READ = /^(charts\/locate\/|contract\/locate\.ts$|primitives\/scales\.ts$|react$)/;
 
+/**
+ * And from the definition door, exactly two names, each the library's one owner of a rule a sentence or a
+ * place must obey: `quote` (outside text in a sentence) and `epochDayOf` (what a date is). Named imports only.
+ */
+const LOCATE_MAY_TAKE_FROM_DEF: ReadonlySet<string> = new Set(['quote', 'epochDayOf']);
+const DEF = 'vizfootprint/def';
+
+/** What a file takes from the definition door that the locate port may not: any other name, or any form that is not a list of named imports. */
+function defOverreach(file: Source): string[] {
+  const found: string[] = [];
+  walk(file.tree, (node) => {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === DEF) {
+      const clause = node.importClause;
+      const named = clause?.namedBindings !== undefined && ts.isNamedImports(clause.namedBindings) ? clause.namedBindings.elements : undefined;
+      if (clause === undefined || clause.name !== undefined || named === undefined) found.push(`${file.name} → ${DEF} (not a list of named imports)`);
+      for (const n of named ?? []) if (!LOCATE_MAY_TAKE_FROM_DEF.has((n.propertyName ?? n.name).text)) found.push(`${file.name} → ${DEF} · ${(n.propertyName ?? n.name).text}`);
+    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === DEF) {
+      found.push(`${file.name} → ${DEF} (re-exported)`);
+    } else if (ts.isCallExpression(node) && node.arguments[0] !== undefined && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text === DEF) {
+      found.push(`${file.name} → ${DEF} (loaded whole)`);
+    }
+  });
+  return found;
+}
+
 describe('rule 4 — the charts answer "where", the page answers "seen"', () => {
   it('no chart imports the on-screen folder, by value or by type', () => {
     const charts = FILES.filter((f) => f.name.startsWith('charts/'));
@@ -257,10 +282,38 @@ describe('rule 4 — the charts answer "where", the page answers "seen"', () => 
     expect(page.flatMap((f) => targetsOf(f, FILES).filter((t) => !t.startsWith('onScreen/')))).toEqual([]);
   });
 
-  it("the locate port's chart side and the port itself reach only the port, the scales and React", () => {
+  it("the locate port's chart side and the port itself reach only the port, the scales, React and two named rules of the definition door", () => {
     const locate = FILES.filter((f) => f.name.startsWith('charts/locate/') || f.name === 'contract/locate.ts');
     expect(locate.length).toBeGreaterThan(1);
-    expect(locate.flatMap((f) => targetsOf(f, FILES).filter((t) => !LOCATE_MAY_READ.test(t)).map((t) => `${f.name} → ${t}`))).toEqual([]);
+    expect(locate.flatMap((f) => targetsOf(f, FILES).filter((t) => !LOCATE_MAY_READ.test(t) && t !== DEF).map((t) => `${f.name} → ${t}`))).toEqual([]);
+    expect(locate.flatMap(defOverreach)).toEqual([]);
+    // both names are in use, so neither stands on the list for nothing
+    const taken = locate.flatMap((f) => importsOf(f).filter((i) => i.from === DEF).map(() => f.name));
+    expect(taken.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('the definition-door check sees every name and form past the two allowed', () => {
+    const file = parse(
+      'charts/locate/x.ts',
+      [
+        "import { quote, epochDayOf as day } from 'vizfootprint/def';",
+        "import { buildDashboard } from 'vizfootprint/def';",
+        "import * as def from 'vizfootprint/def';",
+        "import def2 from 'vizfootprint/def';",
+        "import 'vizfootprint/def';",
+        "export { quote } from 'vizfootprint/def';",
+        "const lazy = await import('vizfootprint/def');",
+        "import { epochOf } from '../../primitives/scales.js';",
+      ].join('\n'),
+    );
+    expect(defOverreach(file)).toEqual([
+      'charts/locate/x.ts → vizfootprint/def · buildDashboard',
+      'charts/locate/x.ts → vizfootprint/def (not a list of named imports)',
+      'charts/locate/x.ts → vizfootprint/def (not a list of named imports)',
+      'charts/locate/x.ts → vizfootprint/def (not a list of named imports)',
+      'charts/locate/x.ts → vizfootprint/def (re-exported)',
+      'charts/locate/x.ts → vizfootprint/def (loaded whole)',
+    ]);
   });
 
   it('a chart reaching the on-screen folder is seen, by any import form', () => {

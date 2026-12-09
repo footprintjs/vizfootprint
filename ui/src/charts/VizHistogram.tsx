@@ -49,7 +49,7 @@ import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
 import { selfSelectedInterval } from '../contract/selection.js';
-import { findMark, namesRow, rectBox, usePlotLocator } from './locate/index.js';
+import { dateValue, findMark, namesRow, rectBox, usePlotLocator } from './locate/index.js';
 import type { LocatePort } from '../contract/locate.js';
 import { pointerValue, dateOfEpoch, domainOr, countSpan, linearScale, scaleFor, excludedNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
 import { edgePos, edgeLabel, toGeoms, type BinGeom, type HistogramBinDatum } from './histogramBins.js';
@@ -301,8 +301,10 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // A bin's box is the bar it is drawn as; an overlaid group's outlines answer no bin.
   usePlotLocator(props.locate, svgRef, () => ({
     plot: { left: PAD.l, right: width - PAD.r, top, bottom: plotBottom },
-    x: { type: 'number', scale: x, kind: xKind, read: (value) => (typeof value === 'number' ? value : edgePos(value)) },
-    y: { type: 'number', scale: linearScale(0, max, plotBottom, top) },
+    // with no bins and no domain a frame declared, the chart draws nothing on either scale (no edge ticks, no bar):
+    // the fallback span it sizes itself by is not a scale, so a value asked there has no place
+    ...(spans.length > 0 || props.domain?.x !== undefined ? { x: { type: 'number', scale: x, kind: xKind, read: dateValue } } : {}),
+    ...(spans.length > 0 || props.domain?.y !== undefined ? { y: { type: 'number', scale: linearScale(0, max, plotBottom, top) } } : {}),
     mark: (name) => {
       if (name.by === 'category' || groupRead !== undefined) return { missing: 'not-answered' };
       const matches = (g: { readonly x0: number | string; readonly rowIds?: readonly (string | undefined)[] }): boolean => (name.by === 'bin' ? g.x0 === name.x0 : namesRow(g.rowIds, name.id));

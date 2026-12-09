@@ -133,14 +133,21 @@ export function answerIn(geometry: PlotGeometry, question: LocateQuestion): SvgP
 }
 
 /**
+ * A mark's box, or `not-drawn` when a side is not a finite number: a datum
+ * whose value is NaN or infinite is drawn at no place (`cx="NaN"` paints
+ * nothing), so it has no box.
+ */
+export const drawnBox = (box: SvgBox): MarkAnswer => ([box.left, box.top, box.right, box.bottom].every(Number.isFinite) ? box : { missing: 'not-drawn' });
+
+/**
  * The usual mark lookup over a chart's drawn marks: the first mark the name
  * finds among those drawn; `not-drawn-yet` when it lies past the slices drawn;
- * `not-drawn` when the chart was given it but did not draw it; `no-mark` when
- * the chart holds no such mark at all.
+ * `not-drawn` when the chart was given it but did not draw it, or drew it at
+ * no place; `no-mark` when the chart holds no such mark at all.
  */
 export function findMark<M>(marks: readonly M[], drawn: number, matches: (mark: M) => boolean, boxOfMark: (mark: M, at: number) => SvgBox, given?: () => boolean): MarkAnswer {
   const at = marks.findIndex(matches);
-  if (at >= 0) return at < drawn ? boxOfMark(marks[at]!, at) : { missing: 'not-drawn-yet' };
+  if (at >= 0) return at < drawn ? drawnBox(boxOfMark(marks[at]!, at)) : { missing: 'not-drawn-yet' };
   return given?.() === true ? { missing: 'not-drawn' } : { missing: 'no-mark' };
 }
 

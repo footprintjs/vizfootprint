@@ -19,11 +19,17 @@ if (place.found && place.kind === 'box') {
 
 | answer | when |
 |---|---|
-| `{ seen: 'yes' }` | the point is inside the window and the topmost element there (`document.elementFromPoint`) is the element or inside it |
+| `{ seen: 'yes' }` | the point is inside the window and the topmost element there (`document.elementFromPoint`, then down through each open shadow root) is the element or inside it |
 | `{ seen: 'no', reason: 'outside-window' }` | the point is outside the window (or the document has none) |
 | `{ seen: 'no', reason: 'covered', by }` | another element is on top there; `by` names it |
 | `{ seen: 'no', reason: 'not-in-page' }` | the element is not in the page |
 | `{ seen: 'unknown', reason: 'no-hit-test' }` | the page cannot hit-test (no layout), so it is not said to be seen |
+| `{ seen: 'unknown', reason: 'closed-shadow-root' }` | the hit stops at a host whose closed shadow root holds the element: the page cannot see inside, so it is neither seen nor covered |
 
 The point is in viewport CSS pixels, as a located place is. An element with
 `pointer-events: none` is skipped by the browser's hit test, and so by this.
+
+Shadow DOM: the document's hit test answers the shadow host for a point inside
+its shadow tree. So the test goes on down through every open shadow root
+(`ShadowRoot.elementFromPoint`) to the deepest element at the point, and an
+element inside a shadow tree counts as inside its host.

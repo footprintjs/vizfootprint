@@ -20,6 +20,18 @@ describe('locatePort', () => {
     first();
     expect(port.locate(ASK)).toMatchObject({ reason: 'not-drawn' });
   });
+
+  it.each([
+    ['a box with NaN', ASK, { found: true, kind: 'box', box: { left: Number.NaN, top: 1, width: 2, height: 3 } }, 'not-drawn'],
+    ['a box with an infinite height', ASK, { found: true, kind: 'box', box: { left: 0, top: 1, width: 2, height: Number.POSITIVE_INFINITY } }, 'not-drawn'],
+    ['a point with NaN', { kind: 'value', channel: 'x', value: 1 }, { found: true, kind: 'position', point: { x: Number.NaN, y: 0 } }, 'not-placeable'],
+    ['a point with -Infinity', { kind: 'value', channel: 'y', value: 1 }, { found: true, kind: 'position', point: { x: 0, y: Number.NEGATIVE_INFINITY } }, 'not-placeable'],
+    ['a range box with NaN', { kind: 'range', channel: 'x', from: 0, to: 1 }, { found: true, kind: 'box', box: { left: 0, top: Number.NaN, width: 1, height: 1 } }, 'not-placeable'],
+  ] as const)('the one exit: an answerer handing back %s gives no place', (_, question, place, reason) => {
+    const port = locatePort();
+    port.attach(() => place);
+    expect(port.locate(question)).toEqual(noPlace(question, reason));
+  });
 });
 
 describe('the words', () => {
@@ -47,6 +59,13 @@ describe('the words', () => {
     'not-drawn': 'this chart holds the mark but did not draw it',
     'not-drawn-yet': 'the mark is not drawn yet',
   };
+
+  it('outside text is quoted by the library\'s one rule: invisible and direction characters escaped, a long text cut with its length', () => {
+    expect(questionWords({ kind: 'mark', mark: { by: 'category', category: 'A\u202Eevil\u2028x' } })).toBe('the category "A\\u202eevil\\u2028x"');
+    const long = 'r'.repeat(10_000);
+    expect(noPlace({ kind: 'mark', mark: { by: 'row', id: long } }, 'no-mark')).toHaveProperty('words', `the row "${'r'.repeat(40)}"… (10000 characters) has no place on screen: this chart holds no such mark.`);
+    expect(questionWords({ kind: 'value', channel: 'x', value: 'B\u0007' })).toBe('the x value "B\\u0007"');
+  });
 
   it('every reason is listed once and has its own sentence', () => {
     expect([...NO_PLACE_REASONS].sort()).toEqual(Object.keys(BECAUSE).sort());

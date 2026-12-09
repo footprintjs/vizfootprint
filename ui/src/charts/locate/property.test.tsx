@@ -9,10 +9,11 @@
  */
 import { describe, expect, it, afterEach } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
-import { locatePort, type Place } from '../../contract/locate.js';
+import { locatePort, type LocatePort, type LocateQuestion, type Place } from '../../contract/locate.js';
 import { VizScatter, PAD as SCATTER_PAD } from '../VizScatter.js';
 import { VizHistogram, PAD as HIST_PAD } from '../VizHistogram.js';
 import { VizBar, PAD as BAR_PAD } from '../VizBar.js';
+import { VizLine } from '../VizLine.js';
 
 afterEach(cleanup);
 
@@ -115,5 +116,100 @@ describe('every drawn mark answers its own box, inside the plot', () => {
       const plot = { left: BAR_PAD.l, right: width - BAR_PAD.r, top: Math.min(...bars.map((b) => Number(b.getAttribute('y')))), bottom: Number(axis.getAttribute('y1')) };
       bars.forEach((bar, i) => check(port.locate({ kind: 'mark', mark: { by: 'category', category: data[i]!.category } }), bar, plot));
     }
+  });
+});
+
+/** A found place's numbers, every one. */
+const numbersOf = (place: Place): number[] => (!place.found ? [] : place.kind === 'position' ? [place.point.x, place.point.y] : [place.box.left, place.box.top, place.box.width, place.box.height]);
+
+/** Ask a spread of questions on both channels and check that nothing found holds a number that is not finite. */
+function askAround(port: LocatePort, random: () => number, seed: number, extra: readonly LocateQuestion[]): void {
+  const value = (): number => (random() - 0.5) * 2e4;
+  const questions: LocateQuestion[] = [
+    ...extra,
+    ...(['x', 'y'] as const).flatMap((channel): LocateQuestion[] => [{ kind: 'value', channel, value: value() }, { kind: 'range', channel, from: value(), to: value() }]),
+    { kind: 'box', x: [value(), value()], y: [value(), value()] },
+  ];
+  for (const q of questions) expect(numbersOf(port.locate(q)).every(Number.isFinite), `seed ${seed}: ${JSON.stringify(q)}`).toBe(true);
+}
+
+describe('GENERATED: data with NaN, infinities and nulls mixed in never gives a place that is not finite', () => {
+  /** A value from a pool where one in three is not a finite number (NaN, +∞, −∞ or null). */
+  const messy = (random: () => number, int: (lo: number, hi: number) => number, lo: number, hi: number): number => {
+    const pick = random();
+    return pick < 0.08 ? Number.NaN : pick < 0.16 ? Number.POSITIVE_INFINITY : pick < 0.24 ? Number.NEGATIVE_INFINITY : pick < 0.33 ? (null as unknown as number) : int(lo, hi);
+  };
+  const finite = (v: number): boolean => v === null || Number.isFinite(v);
+
+  it('scatter and line: a mark whose value is NaN or infinite has no place; every place found is finite', () => {
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      cleanup();
+      const { random, int, width, height } = caseOf(seed);
+      const points = Array.from({ length: int(1, 20) }, (_, i) => ({ id: `p${i}`, x: messy(random, int, -500, 500), y: messy(random, int, -500, 500), rowIds: [`r${i}`] }));
+      const scatter = locatePort();
+      const a = render(<VizScatter data={points} width={width} height={height} locate={scatter} />);
+      if (layAtOrigin(a.container) !== undefined) {
+        points.forEach((p, i) => {
+          const place = scatter.locate({ kind: 'mark', mark: { by: 'row', id: `r${i}` } });
+          if (!finite(p.x) || !finite(p.y)) expect(place.found, `seed ${seed}: ${JSON.stringify(p)}`).toBe(false);
+        });
+        askAround(scatter, random, seed, points.map((_, i) => ({ kind: 'mark', mark: { by: 'row', id: `r${i}` } })));
+      }
+      cleanup();
+      const line = locatePort();
+      const run = points.map((p, i) => ({ at: i, value: p.y, rowIds: [`r${i}`] }));
+      const b = render(<VizLine data={run} width={width} height={height} locate={line} />);
+      if (layAtOrigin(b.container) === undefined) continue;
+      run.forEach((p, i) => {
+        const place = line.locate({ kind: 'mark', mark: { by: 'row', id: `r${i}` } });
+        if (!finite(p.value)) expect(place.found, `seed ${seed}: line ${JSON.stringify(p)}`).toBe(false);
+      });
+      askAround(line, random, seed, run.map((_, i) => ({ kind: 'mark', mark: { by: 'row', id: `r${i}` } })));
+    }
+  });
+
+  it('bar and histogram: counts that are not finite give no place that is not finite', () => {
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      cleanup();
+      const { random, int, width, height } = caseOf(seed);
+      const bars = Array.from({ length: int(1, 10) }, (_, i) => ({ category: `c${i}`, count: messy(random, int, 0, 90), rowIds: [`r${i}`] }));
+      const bar = locatePort();
+      const a = render(<VizBar data={bars} width={width} height={height} locate={bar} />);
+      if (layAtOrigin(a.container) !== undefined) askAround(bar, random, seed, bars.flatMap((b, i): LocateQuestion[] => [{ kind: 'mark', mark: { by: 'row', id: `r${i}` } }, { kind: 'mark', mark: { by: 'category', category: b.category } }]));
+      cleanup();
+      let edge = 0;
+      const bins = Array.from({ length: int(1, 10) }, (_, i) => { const x0 = edge; edge += int(1, 40); return { x0, x1: edge, count: messy(random, int, 0, 90), rowIds: [`r${i}`] }; });
+      const histogram = locatePort();
+      const b = render(<VizHistogram data={bins} width={width} height={height} locate={histogram} />);
+      if (layAtOrigin(b.container) === undefined) continue;
+      askAround(histogram, random, seed, bins.flatMap((g, i): LocateQuestion[] => [{ kind: 'mark', mark: { by: 'row', id: `r${i}` } }, { kind: 'mark', mark: { by: 'bin', x0: g.x0 } }]));
+    }
+  });
+});
+
+describe('GENERATED: a date string is placed exactly when the day exists', () => {
+  it('on a dated line: an existing day lands where its epoch does, an impossible one is not placeable', () => {
+    const port = locatePort();
+    const { container } = render(<VizLine data={[{ date: '1999-12-01', value: 1 }, { date: '2031-01-31', value: 2 }]} locate={port} />);
+    layAtOrigin(container);
+    const random = mulberry32(7);
+    const int = (lo: number, hi: number): number => lo + Math.floor(random() * (hi - lo + 1));
+    const two = (n: number): string => String(n).padStart(2, '0');
+    let valid = 0;
+    for (let k = 0; k < 400; k++) {
+      const [y, m, d] = [int(2000, 2030), int(0, 13), int(0, 32)];
+      // the oracle: the calendar as the Date object counts it — day 0 of the next month is this month's last day
+      const exists = m >= 1 && m <= 12 && d >= 1 && d <= new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const iso = `${y}-${two(m)}-${two(d)}`;
+      const place = port.locate({ kind: 'value', channel: 'x', value: iso });
+      if (exists) {
+        valid++;
+        expect(place, iso).toEqual(port.locate({ kind: 'value', channel: 'x', value: Date.UTC(y, m - 1, d) }));
+        expect(place.found, iso).toBe(true);
+      } else expect(place, iso).toMatchObject({ found: false, reason: 'not-placeable' });
+    }
+    // both kinds were asked
+    expect(valid).toBeGreaterThan(50);
+    expect(valid).toBeLessThan(350);
   });
 });

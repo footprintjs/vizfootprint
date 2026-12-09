@@ -53,8 +53,8 @@ import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
 import { groupInk, groupOf, groupedName } from './groups/groups.js';
 import { groupedBars } from './groups/plan.js';
-import type { VizBarProps } from './barProps.js';
-import { namesRow, rectBox, usePlotLocator } from './locate/index.js';
+import type { BarDatum, VizBarProps } from './barProps.js';
+import { drawnBox, namesRow, rectBox, usePlotLocator, type MarkAnswer, type SvgBox } from './locate/index.js';
 
 export type { BarDatum, VizBarProps } from './barProps.js';
 
@@ -279,17 +279,31 @@ export function VizBar(props: VizBarProps): JSX.Element {
       </text>
     );
   // WHERE IS IT ON SCREEN (`./locate`): the bands and the count axis above, read only when the host asks.
-  // A bar's box is the rect it is drawn as; a grouped band's is the box round its drawn bars.
+  // A bar's box is the rect it is drawn as; a grouped band's is the box round its drawn bars, and a row's
+  // is the one bar whose datum names it.
   usePlotLocator(props.locate, svgRef, () => {
-    const barTop = (count: number): number => axisY - (count / max) * plot;
-    const bandBox = (i: number): ReturnType<typeof rectBox> | undefined => {
+    const barBox = (left: number, width: number, count: number): SvgBox => rectBox(left, axisY - (count / max) * plot, width, (count / max) * plot);
+    const plainBar = (i: number, d: BarDatum): SvgBox => barBox(bandStart(PAD.l, band, i) + band * 0.12, band * 0.76, d.count);
+    const bandBox = (i: number): MarkAnswer => {
       const drawn = slots?.[i]!.filter((slot) => slot.datum !== undefined);
       if (drawn === undefined) {
         const d = bands[i]!.datum;
-        return d === undefined ? undefined : rectBox(bandStart(PAD.l, band, i) + band * 0.12, barTop(d.count), band * 0.76, (d.count / max) * plot);
+        return d === undefined ? { missing: 'no-mark' } : drawnBox(plainBar(i, d));
       }
-      if (drawn.length === 0) return undefined;
-      return { left: drawn[0]!.x, right: drawn[drawn.length - 1]!.x + drawn[drawn.length - 1]!.width, top: Math.min(...drawn.map((slot) => barTop(slot.datum!.count))), bottom: axisY };
+      // an empty band draws no bar, so it is no mark
+      if (drawn.length === 0) return { missing: 'no-mark' };
+      const boxes = drawn.map((slot) => barBox(slot.x, slot.width, slot.datum!.count));
+      return drawnBox({ left: boxes[0]!.left, right: boxes[boxes.length - 1]!.right, top: Math.min(...boxes.map((b) => b.top)), bottom: axisY });
+    };
+    const rowBox = (id: string): MarkAnswer => {
+      for (let i = 0; i < bands.length; i++) {
+        const slot = slots?.[i]!.find((s) => namesRow(s.datum?.rowIds, id));
+        if (slot !== undefined) return drawnBox(barBox(slot.x, slot.width, slot.datum!.count));
+        const d = bands[i]!.datum;
+        if (slots === undefined && d !== undefined && namesRow(d.rowIds, id)) return drawnBox(plainBar(i, d));
+      }
+      // a row the chart was handed but drew no bar for (a second datum for one category) is held, not drawn
+      return data.some((d) => namesRow(d.rowIds, id)) ? { missing: 'not-drawn' } : { missing: 'no-mark' };
     };
     return {
       plot: { left: PAD.l, right: width - PAD.r, top, bottom: axisY },
@@ -297,9 +311,9 @@ export function VizBar(props: VizBarProps): JSX.Element {
       y: { type: 'number', scale: linearScale(0, max, axisY, top) },
       mark: (name) => {
         if (name.by === 'bin') return { missing: 'not-answered' };
-        const i = bands.findIndex((b) => (name.by === 'category' ? b.category === name.category : data.some((d) => d.category === b.category && namesRow(d.rowIds, name.id))));
-        // an empty band draws no bar, so it is no mark
-        return (i < 0 ? undefined : bandBox(i)) ?? { missing: 'no-mark' };
+        if (name.by === 'row') return rowBox(name.id);
+        const i = bands.findIndex((b) => b.category === name.category);
+        return i < 0 ? { missing: 'no-mark' } : bandBox(i);
       },
     };
   });

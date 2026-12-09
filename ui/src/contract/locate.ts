@@ -35,6 +35,7 @@
  * not covered by another element) is not the chart's question: ask
  * `seenAt(element, point)` (`../onScreen`).
  */
+import { quote } from 'vizfootprint/def';
 
 /** The two position channels on screen: `x` runs across, `y` runs down the page. */
 export type LocateChannel = 'x' | 'y';
@@ -110,7 +111,7 @@ export type Locator = (question: LocateQuestion) => Place;
 
 /** The port a host hands a chart (`locate={port}`) and asks. */
 export interface LocatePort {
-  /** Where is this on screen? Answered by the chart attached now; `not-mounted` when none is. */
+  /** Where is this on screen? Answered by the chart attached now; `not-mounted` when none is. A place found never holds a number that is not finite. */
   locate(question: LocateQuestion): Place;
   /**
    * The chart's side: attach an answerer and get back the function that
@@ -120,11 +121,25 @@ export interface LocatePort {
   attach(locator: Locator): () => void;
 }
 
+/** Whether every number in a found place is finite. */
+const finite = (place: Place): boolean =>
+  !place.found || (place.kind === 'position' ? [place.point.x, place.point.y] : [place.box.left, place.box.top, place.box.width, place.box.height]).every(Number.isFinite);
+
+/**
+ * THE ONE EXIT. Every answer leaves through here, so no answerer (a built-in
+ * chart, a layer adapter, a custom renderer) can hand a host a place holding
+ * NaN or an infinity: such a place is no place. A mark is then `not-drawn`
+ * (it was drawn at no place); a value is `not-placeable`.
+ */
+function served(question: LocateQuestion, place: Place): Place {
+  return finite(place) ? place : noPlace(question, question.kind === 'mark' ? 'not-drawn' : 'not-placeable');
+}
+
 /** A new port, answered by no chart until one attaches. */
 export function locatePort(): LocatePort {
   let current: Locator | undefined;
   return {
-    locate: (question) => (current === undefined ? noPlace(question, 'not-mounted') : current(question)),
+    locate: (question) => (current === undefined ? noPlace(question, 'not-mounted') : served(question, current(question))),
     attach: (locator) => {
       current = locator;
       return () => {
@@ -147,7 +162,8 @@ const BECAUSE: Readonly<Record<NoPlaceReason, string>> = {
   'not-drawn-yet': 'the mark is not drawn yet',
 };
 
-const said = (value: LocateValue): string => (typeof value === 'string' ? JSON.stringify(value) : String(value));
+/** A value as a sentence prints it: a number as it is, outside text quoted by the library's one rule (`quote`: invisible and direction characters escaped, a long text cut with its length said). */
+const said = (value: LocateValue): string => (typeof value === 'string' ? quote(value) : String(value));
 
 /** The asked thing, in words: `the x value 3`, `the row "r7"`. */
 export function questionWords(question: LocateQuestion): string {
