@@ -100,7 +100,7 @@ describe('an analysis reads the table its relation names', () => {
       doubled: { builtin: 'formula', expression: 'weight * 2', name: 'weight2', table: 'edges' },
       pull: pullAnalysis({ id: 'pull', weight: 'weight2' }),
     }));
-    const first = await s.declareAnalysis('doubled', { table: 'edges' });
+    const first = await s.declareAnalysis('doubled', { table: 'edges', as: 'system' });
     expect(first.materialized).toEqual(['weight2']);
     const out = await s.declareAnalysis('pull');
     expect(out.materialized).toEqual(['pull']);
@@ -217,7 +217,7 @@ describe('why() names the selection that shaped the related table', () => {
       doubled: { builtin: 'formula', expression: 'weight * 2', name: 'weight2', table: 'edges' },
     }));
     await s.dispatch({ verb: 'select', viewId: EDGES_ADDRESS, field: 'weight', value: 5, cause });
-    await s.declareAnalysis('doubled', { table: 'edges' });
+    await s.declareAnalysis('doubled', { table: 'edges', as: 'system' });
     const why = s.why({ kind: 'column', column: 'weight2' });
     expect(why.ok).toBe(true);
     if (why.ok) expect(why.commits.filter((c) => c.kind === 'input-selection')).toEqual([]);

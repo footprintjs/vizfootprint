@@ -540,7 +540,7 @@ describe('an analysis commit records the table it read', () => {
   it('…and the table a caller NAMED, not the default one', async () => {
     const def = twoTableDef({ onOther: columnAnalysis({ id: 'onOther', from: 'price', k: 4, out: 'risk', table: 'other' }) });
     const s = buildDashboard(def).createSession();
-    const made = await s.declareAnalysis('onOther', { table: 'other' });
+    const made = await s.declareAnalysis('onOther', { table: 'other', as: 'system' });
     expect(made.commit!.value).toEqual({ id: 'onOther', table: 'other' });
   });
 
@@ -550,7 +550,7 @@ describe('an analysis commit records the table it read', () => {
       onData: columnAnalysis({ id: 'onData', from: 'price', k: 4, out: 'risk' }),
     });
     const source = buildDashboard(def).createSession();
-    const made = await source.declareAnalysis('onOther', { table: 'other' });
+    const made = await source.declareAnalysis('onOther', { table: 'other', as: 'system' });
     expect(made.materialized).toEqual(['risk']);
     const walked = await columnAt(source, 'risk', 'other');
 
@@ -574,7 +574,7 @@ describe('a record whose act cannot be performed again is refused at judge time'
     const def = twoTableDef({ onOther: columnAnalysis({ id: 'onOther', from: 'price', k: 4, out: 'risk', table: 'other' }) });
     const source = buildDashboard(def).createSession();
     await source.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause });
-    await source.declareAnalysis('onOther', { table: 'other' });
+    await source.declareAnalysis('onOther', { table: 'other', as: 'system' });
 
     // the same def, minus the table the act read
     const narrower = defWith({ onOther: columnAnalysis({ id: 'onOther', from: 'price', k: 4, out: 'risk', table: 'other' }) });
@@ -615,7 +615,7 @@ describe('a record whose act cannot be performed again is refused at judge time'
     // the line: an act nobody will perform cannot be performed WRONGLY
     const def = twoTableDef({ onOther: columnAnalysis({ id: 'onOther', from: 'price', k: 4, out: 'risk', table: 'other' }) });
     const source = buildDashboard(def).createSession();
-    await source.declareAnalysis('onOther', { table: 'other' });
+    await source.declareAnalysis('onOther', { table: 'other', as: 'system' });
 
     const s = buildDashboard(twoTableDef({})).createSession(); // the module is gone
     const res = await s.replay(source.log.records);
@@ -666,7 +666,7 @@ describe('a test analysis that also writes columns is replayed like any other ac
     // would land visibly different numbers under this act's own commit id
     const def = twoTableDef({ tested: testColumnAnalysis({ id: 'tested', from: 'price', k: 4, out: 'risk', table: 'other', p: 0.01 }) });
     const source = buildDashboard(def).createSession();
-    const made = await source.declareAnalysis('tested', { table: 'other' });
+    const made = await source.declareAnalysis('tested', { table: 'other', as: 'system' });
 
     // the RECORD: the act, and the p it made — on the lane that used to carry only the p
     expect(made.commit!.field).toBe('pValue');
@@ -712,7 +712,7 @@ describe('a test analysis that also writes columns is replayed like any other ac
     // the widened lane does not soften the judge: it makes the judge POSSIBLE
     const def = twoTableDef({ tested: testColumnAnalysis({ id: 'tested', from: 'price', k: 4, out: 'risk', table: 'other', p: 0.01 }) });
     const source = buildDashboard(def).createSession();
-    await source.declareAnalysis('tested', { table: 'other' });
+    await source.declareAnalysis('tested', { table: 'other', as: 'system' });
 
     const narrower = defWith({ tested: testColumnAnalysis({ id: 'tested', from: 'price', k: 4, out: 'risk', table: 'other', p: 0.01 }) });
     const res = await buildDashboard(narrower).createSession().replay(source.log.records);

@@ -50,7 +50,7 @@ async function nodesOn(s: Session): Promise<Record<string, unknown>[]> {
 async function placeThenCarry(s: Session): Promise<void> {
   const laid = await s.declareAnalysis('map');
   expect(laid.gap).toBeUndefined();
-  const carried = await s.declareAnalysis('ends', { table: 'edges' });
+  const carried = await s.declareAnalysis('ends', { table: 'edges', as: 'system' });
   expect(carried.gap).toBeUndefined();
   expect(carried.materialized).toEqual(['source_x', 'source_y', 'target_x', 'target_y']);
 }
@@ -89,7 +89,7 @@ describe('a layout and a bringOver put the whole picture on the trace', () => {
       relations: RELATIONS,
       analyses: { ends: { ...ENDS } },
     });
-    const out = await s.declareAnalysis('ends', { table: 'edges' });
+    const out = await s.declareAnalysis('ends', { table: 'edges', as: 'system' });
     expect(out.gap).toBeUndefined();
     const res = await s.viewQuery({ table: 'edges', columns: ['source_x', 'source_y', 'target_x', 'target_y'], limit: 5 });
     expect(res.ok && res.rows[0]).toEqual({ source_x: 1, source_y: 2, target_x: null, target_y: null });
@@ -123,7 +123,7 @@ describe('the log alone rebuilds both acts', () => {
     expect(await nodesOn(s)).toEqual(before);
 
     // and carrying them over again reaches the same numbers, from the newest act's columns
-    const carriedAgain = await s.declareAnalysis('ends', { table: 'edges' });
+    const carriedAgain = await s.declareAnalysis('ends', { table: 'edges', as: 'system' });
     expect(carriedAgain.gap).toBeUndefined();
     expect(await edgesOn(s)).toEqual(carried);
   });
@@ -132,7 +132,7 @@ describe('the log alone rebuilds both acts', () => {
 describe('the refusals — a bringOver that cannot be honest does not happen', () => {
   it('no relation points that way: the sentence names both tables and what to declare', async () => {
     const s = sessionOn(netWith({ analyses: { ends: { ...ENDS } } })); // no relations at all
-    const out = await s.declareAnalysis('ends', { table: 'edges' });
+    const out = await s.declareAnalysis('ends', { table: 'edges', as: 'system' });
     expect(out.commit).toBeUndefined();
     // law 6 answers first: the PERMISSION is the cheapest judge on the door
     expect(out.gap!.detail).toBe('analysis "ends" reads table "nodes", which no declared relation joins to "edges" — declare the relation first');
@@ -143,7 +143,7 @@ describe('the refusals — a bringOver that cannot be honest does not happen', (
     const backwards: readonly RelationDecl[] = [{ from: { table: 'edges', column: 'source' }, to: { table: 'nodes', column: 'id' } }];
     // read from nodes' side: nodes may READ edges (either direction), but nothing points from nodes AT edges
     const s = sessionOn(netWith({ relations: backwards, analyses: { back: { builtin: 'bringOver', table: 'nodes', from: 'edges', columns: ['weight'] } } }));
-    const out = await s.declareAnalysis('back', { table: 'nodes' });
+    const out = await s.declareAnalysis('back', { table: 'nodes', as: 'system' });
     expect(out.commit).toBeUndefined();
     expect(out.gap!.detail).toBe('analysis "back" brings weight over from "edges", but no declared relation points from "nodes" at "edges" — declare the relation first');
   });
@@ -164,7 +164,7 @@ describe('the refusals — a bringOver that cannot be honest does not happen', (
   it('the related table has no such column: the act throws rather than landing a column of nulls', async () => {
     const s = sessionOn(wired());
     // no layout act has run, so `nodes` has no `x` yet
-    await expect(s.declareAnalysis('ends', { table: 'edges' })).rejects.toThrow(
+    await expect(s.declareAnalysis('ends', { table: 'edges', as: 'system' })).rejects.toThrow(
       'analysis "ends" brings x, y over from "nodes", which has no such column — compute it there first',
     );
     expect(s.log.records).toHaveLength(0);
@@ -187,7 +187,7 @@ describe('the refusals — a bringOver that cannot be honest does not happen', (
       relations: [{ from: { table: 'edges', column: 'source' }, to: { table: 'nodes', column: 'id' } }],
       analyses: { clash: { builtin: 'bringOver', table: 'edges', from: 'nodes', columns: ['tag'] } },
     });
-    const out = await s.declareAnalysis('clash', { table: 'edges' });
+    const out = await s.declareAnalysis('clash', { table: 'edges', as: 'system' });
     expect(out.materialized).toEqual([]);
     expect(out.gap!.detail).toBe(
       `analysis "clash" would write column "source_tag" over the declared source column "source_tag" of table "edges" — a computed column may not take a source column's name`,

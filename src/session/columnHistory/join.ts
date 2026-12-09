@@ -23,7 +23,7 @@ export interface JoinExtension {
 }
 
 const user: Cause = Object.freeze({ requestedBy:'user', computedBy:'user' });
-const agent: Cause = Object.freeze({ requestedBy:'agent', computedBy:'agent' });
+const system: Cause = Object.freeze({ requestedBy:'system', computedBy:'system' });
 
 function ownJoin(profile: ReturnType<typeof joinProfile>, history: OrderedHistory, host: JoinHost,
   joined?: {readonly reader: JoinedReader; readonly isCurrent: () => boolean}) {
@@ -78,7 +78,7 @@ function ownJoin(profile: ReturnType<typeof joinProfile>, history: OrderedHistor
     },
     analyze() {
       return addition ? runCommit(() => session.dispatch({
-        verb:'analyze', analysisId:addition.analysisId, table:addition.table.table, cause:agent,
+        verb:'analyze', analysisId:addition.analysisId, table:addition.table.table, cause:system,
       })) : Promise.resolve(unavailable);
     },
     brush(field: string, range: readonly [number, number]) {
