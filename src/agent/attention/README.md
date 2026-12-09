@@ -21,7 +21,9 @@ screen code: the reader is the host's function.
 
 This is the person's pointer, read by the agent. `viz.hover` (a gesture tool)
 and `OnScreenOptions.hover` (`vizfootprint-ui/pointer`) go the other way: the
-agent points at a mark, and the host lights the rows it points at.
+agent points at a mark, and the host lights the rows it points at. The ui's
+hover store keeps the two apart: it holds one transient hover per actor, and
+`attentionOf` answers the person's own (`ui/src/linkedPhrases/README.md`).
 
 ## What it is, and what it is not
 
