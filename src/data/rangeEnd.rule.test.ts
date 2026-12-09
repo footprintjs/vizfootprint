@@ -5,7 +5,7 @@
  * date-only end. Oracles are written out by hand.
  */
 import { describe, expect, it } from 'vitest';
-import { compareInstants, isoInstantOf, microsecondsOf } from '../derive/dates.js';
+import { compareInstants, isoInstantOf, microsecondsOf, nanosecondsOf } from '../derive/dates.js';
 import { copyCellValues, copyRange, endAsSaid, instantOfValue, judgeNewRange, newRangeIssue, readStoredRange, storedRangeIssue, type EndNames } from './rangeEnd.js';
 import { clauseMatcher, resolvePredicateSQL } from './predicate.js';
 import type { IntervalClause, Row } from './types.js';
@@ -187,9 +187,17 @@ describe('the engines read moments as moments', () => {
     const hi = microsecondsOf(isoInstantOf('2020-01-06T00:00:00.000001Z')!);
     expect(lo).toBe('1578182400000000');
     expect(hi).toBe('1578268800000001');
-    expect(resolvePredicateSQL(interval(['2020-01-05', '2020-01-06T00:00:00.000001Z']))).toMatch(new RegExp(` END\\) BETWEEN ${lo} AND ${hi}\\)$`));
-    expect(resolvePredicateSQL(interval([{ exclusive: '2020-01-05' }, '2020-01-06T00:00:00.000001Z']))).toMatch(new RegExp(` END\\) > ${lo}\\) AND \\(.* END\\) <= ${hi}\\)\\)$`));
-    expect(resolvePredicateSQL(interval([null, { exclusive: '2020-01-05' }]))).toMatch(new RegExp(`^\\(\\(CASE typeof\\("v"\\) WHEN 'VARCHAR' .* END\\) < ${lo}\\)$`));
+    // every column but a TIMESTAMP_NS one, in whole microseconds
+    expect(resolvePredicateSQL(interval(['2020-01-05', '2020-01-06T00:00:00.000001Z']))).toMatch(new RegExp(` END\\) BETWEEN ${lo} AND ${hi}\\) END\\)$`));
+    expect(resolvePredicateSQL(interval([{ exclusive: '2020-01-05' }, '2020-01-06T00:00:00.000001Z']))).toMatch(new RegExp(` END\\) > ${lo}\\) AND \\(.* END\\) <= ${hi}\\)\\) END\\)$`));
+    expect(resolvePredicateSQL(interval([null, { exclusive: '2020-01-05' }]))).toMatch(new RegExp(` ELSE \\(\\(CASE typeof\\("v"\\) WHEN 'VARCHAR' .* END\\) < ${lo}\\) END\\)$`));
+    // a TIMESTAMP_NS column, the same ends in nanoseconds: the same digits and three zeros
+    expect(nanosecondsOf(isoInstantOf('2020-01-05')!)).toBe(`${lo}000`);
+    expect(nanosecondsOf(isoInstantOf('1969-12-31T23:59:59.999999Z')!)).toBe('-1000');
+    expect(nanosecondsOf(isoInstantOf('1970-01-01')!)).toBe('0');
+    expect(nanosecondsOf(isoInstantOf('9999-12-31T23:59:59.999999Z')!)).toBe('253402300799999999000');
+    expect(resolvePredicateSQL(interval(['2020-01-05', '2020-01-06T00:00:00.000001Z']))).toMatch(new RegExp(`^\\(CASE typeof\\("v"\\) WHEN 'TIMESTAMP_NS' THEN \\(epoch_ns\\(TRY_CAST\\("v" AS TIMESTAMP_NS\\)\\) BETWEEN ${lo}000 AND ${hi}000\\) ELSE `));
+    expect(resolvePredicateSQL(interval([null, { exclusive: '2020-01-05' }]))).toMatch(new RegExp(`^\\(CASE typeof\\("v"\\) WHEN 'TIMESTAMP_NS' THEN \\(epoch_ns\\(TRY_CAST\\("v" AS TIMESTAMP_NS\\)\\) < ${lo}000\\) ELSE `));
   });
 });
 

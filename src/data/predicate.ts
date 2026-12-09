@@ -56,7 +56,7 @@ import { cellReader } from './rowRecord.js';
 import { CELL_SIDE, endFault, endIssue, holdsExclusiveEnd, instantOfValue, readEnd, readStoredRange, textOrder, type ComparedEnd, type StoredRange } from './rangeEnd.js';
 // the library's one reader of a date string, and the one pattern its SQL twin is written with
 import { DATE_READ, gotWhat, isPlainDate, isPlainValue, timeOf } from './plainValue.js';
-import { compareInstants, ISO_INSTANT_PATTERN, microsecondsOf, type Instant } from '../derive/dates.js';
+import { compareInstants, ISO_INSTANT_PATTERN, microsecondsOf, nanosecondsOf, type Instant } from '../derive/dates.js';
 
 /** The JS string Mosaic itself produces for a cleared/inactive clause: `String(null)`. */
 const CLEARED_SQL = 'null';
@@ -226,8 +226,9 @@ function resolvePointSQL(clause: PointClause, write: LiteralWriter): string {
  *
  * 1. DATE interval bounds (a documented ISO 8601 string or a `Date`) render
  *    as the MOMENT each one is, compared with the moment each cell is
- *    (`instantSQL`, read by the column's own type; `./rangeEnd.ts` ·
- *    `readStoredRange` says what a stored range reads as), while
+ *    (`momentRangeSQL`, read by the column's own type and at its own
+ *    precision; `./rangeEnd.ts` · `readStoredRange` says what a stored range
+ *    reads as), while
  *    real Mosaic's `isBetween` (operators.js:219-221) maps extents through
  *    `asNode` (ast.js:16-17: `isString(value) ? column(value) :
  *    asLiteral(value)`) and so renders a string extent as a quoted COLUMN
@@ -254,7 +255,7 @@ function resolveIntervalSQL(clause: IntervalClause, write: LiteralWriter): strin
   const read = readStoredRange(clause.value);
   if (read.reads === 'every') return '(TRUE)';
   if (read.reads === 'nothing' || read.reads === 'malformed') return '(FALSE)';
-  if (read.reads === 'instant') return comparedSQL(instantSQL(field), read, microsecondsOf);
+  if (read.reads === 'instant') return momentRangeSQL(field, read);
   if (read.reads === 'text') return comparedSQL(textSQL(field), read, write);
   // an end that leaves its value out: the comparisons Mosaic's own `and(gte|gt, lte|lt)` renders
   if (holdsExclusiveEnd(clause.value)) return comparedEndsSQL(field, clause.value, write);
@@ -265,6 +266,31 @@ function resolveIntervalSQL(clause: IntervalClause, write: LiteralWriter): strin
 }
 
 /**
+ * A RANGE OF MOMENTS, in SQL: each cell against each end, AT THE PRECISION THE
+ * COLUMN HOLDS. An end is a whole number of microseconds (its spelling holds
+ * six fraction digits at most), and so is every cell but one kind: a
+ * `TIMESTAMP_NS` cell holds nanoseconds. Counted in microseconds it lost the
+ * digits below one, toward 1970, and landed on the wrong side of an end it
+ * was within a microsecond of (measured on DuckDB 1.5.1, ends at 1970-01-01:
+ * `[end, end]` kept the cells 1 ns before, at and 1 ns after it;
+ * `[null, { exclusive: end }]` left out the cell 1 ns before it). So that one
+ * column type is compared in its own unit — `epoch_ns` against the end in
+ * nanoseconds ({@link nanosecondsOf}) — and every other in microseconds
+ * ({@link instantSQL}). No cell is kept or left out against its true moment.
+ *
+ * The column's type decides (`typeof`, one answer per column), so only the
+ * arm of that type runs: the other one's cast is never asked of a cell it
+ * could fail on (measured: `TRY_CAST` of a `TIMESTAMP` in year 9999 to
+ * `TIMESTAMP_NS` throws when it runs, and inside the arm not taken it does
+ * not run). An end past what 64 bits of nanoseconds hold (before 1677, after
+ * 2262) is a wider integer literal, which the engine compares exactly.
+ */
+function momentRangeSQL(field: string, range: { readonly lo: ComparedEnd<Instant> | null; readonly hi: ComparedEnd<Instant> | null }): string {
+  const nanoseconds = comparedSQL(`epoch_ns(TRY_CAST(${field} AS TIMESTAMP_NS))`, range, nanosecondsOf);
+  return `(CASE typeof(${field}) WHEN 'TIMESTAMP_NS' THEN ${nanoseconds} ELSE ${comparedSQL(instantSQL(field), range, microsecondsOf)} END)`;
+}
+
+/**
  * A CELL AS THE MOMENT IT IS, in SQL — the twin of `./rangeEnd.ts` ·
  * `instantOfValue`, which the memory engine asks per row: whole microseconds
  * since 1970-01-01 UTC, or NULL for a cell that is not a moment. Decided by
@@ -272,12 +298,11 @@ function resolveIntervalSQL(clause: IntervalClause, write: LiteralWriter): strin
  * `TRY_CAST` so the statement binds whatever the column holds:
  *
  * - a native moment is its own moment, never taken through text: `DATE`
- *   (the start of its day), `TIMESTAMP` at every precision (`_S`, `_MS`, µs,
- *   `_NS`) as that clock time in UTC, `TIMESTAMP WITH TIME ZONE` as the
- *   instant it holds, whatever the connection's zone. `epoch_us` counts whole
- *   microseconds, so the digits of a `TIMESTAMP_NS` below a microsecond are
- *   dropped, toward 1970 (measured on DuckDB 1.5.1:
- *   `1969-12-31 23:59:59.999999999` reads 0). `infinity` reads NULL.
+ *   (the start of its day), `TIMESTAMP` at the precisions a microsecond holds
+ *   whole (`_S`, `_MS`, µs) as that clock time in UTC, `TIMESTAMP WITH TIME
+ *   ZONE` as the instant it holds, whatever the connection's zone. `infinity`
+ *   reads NULL. A `TIMESTAMP_NS` column is not read here: a microsecond does
+ *   not hold it, so {@link momentRangeSQL} compares it in nanoseconds.
  * - text is read by the documented spellings (`ISO_INSTANT_PATTERN`, the SAME
  *   pattern string, which DuckDB's RE2 and JavaScript read alike). The zone is
  *   applied here and not by the cast: DuckDB's TIMESTAMP cast drops an offset
@@ -292,7 +317,7 @@ function instantSQL(field: string): string {
   const text = `CAST(${field} AS VARCHAR)`;
   const offset = `(CASE WHEN regexp_full_match(${text}, '.*[+-][0-9]{2}:[0-9]{2}') THEN (CASE WHEN substr(${text}, -6, 1) = '-' THEN -1 ELSE 1 END) * (CAST(substr(${text}, -5, 2) AS BIGINT) * 60 + CAST(substr(${text}, -2, 2) AS BIGINT)) * 60000000 ELSE 0 END)`;
   const fromText = `(CASE WHEN regexp_full_match(${text}, '${ISO_INSTANT_PATTERN}') THEN epoch_us(TRY_CAST(regexp_replace(${text}, '(Z|[+-][0-9]{2}:[0-9]{2})$', '') AS TIMESTAMP)) - ${offset} END)`;
-  return `(CASE typeof(${field}) WHEN 'VARCHAR' THEN ${fromText} WHEN 'TIMESTAMP WITH TIME ZONE' THEN epoch_us(TRY_CAST(${field} AS TIMESTAMPTZ)) WHEN 'DATE' THEN epoch_us(TRY_CAST(${field} AS TIMESTAMP)) WHEN 'TIMESTAMP' THEN epoch_us(TRY_CAST(${field} AS TIMESTAMP)) WHEN 'TIMESTAMP_S' THEN epoch_us(TRY_CAST(${field} AS TIMESTAMP)) WHEN 'TIMESTAMP_MS' THEN epoch_us(TRY_CAST(${field} AS TIMESTAMP)) WHEN 'TIMESTAMP_NS' THEN epoch_us(TRY_CAST(${field} AS TIMESTAMP)) END)`;
+  return `(CASE typeof(${field}) WHEN 'VARCHAR' THEN ${fromText} WHEN 'TIMESTAMP WITH TIME ZONE' THEN epoch_us(TRY_CAST(${field} AS TIMESTAMPTZ)) WHEN 'DATE' THEN epoch_us(TRY_CAST(${field} AS TIMESTAMP)) WHEN 'TIMESTAMP' THEN epoch_us(TRY_CAST(${field} AS TIMESTAMP)) WHEN 'TIMESTAMP_S' THEN epoch_us(TRY_CAST(${field} AS TIMESTAMP)) WHEN 'TIMESTAMP_MS' THEN epoch_us(TRY_CAST(${field} AS TIMESTAMP)) END)`;
 }
 
 /**
@@ -760,7 +785,7 @@ export function membershipOf(list: readonly unknown[]): Membership {
  *     · `readStoredRange`): a NUMBER range keeps only number rows; a range of
  *     MOMENTS keeps a row whose value is a moment — a documented ISO date
  *     string or a real `Date` — compared as an instant, never as text, the
- *     same reading `instantSQL` renders; a range of TEXT recorded before that
+ *     same reading `momentRangeSQL` renders; a range of TEXT recorded before that
  *     rule keeps string rows compared as text (`textSQL`); `[null, null]`
  *     keeps every row, `(TRUE)`; any other shape keeps none, `(FALSE)`;
  *   - match `IN (...)` / `NOT IN (...)` is SQL's own three-valued answer over
