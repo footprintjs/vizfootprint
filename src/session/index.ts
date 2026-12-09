@@ -136,9 +136,11 @@ export type { OrderedHistory, OrderedActKind, Checkpoint, OrderedHistoryOptions,
 export type { EarlierReaderRecords, EarlierReaderRecordsStatement } from './orderedHistory/readerRecords.js';
 export { openHistoryReader, openValueOmissionReader } from './orderedHistory/reader.js';
 // One act of the ordered history in one plain sentence, and the words of one commit that its chip and that sentence share.
-export { actSentence, actWords, whoWords, gestureSentences, OMISSION_REASONS } from './orderedHistory/sentence/actSentence.js';
+export { actSentence, actWords, whoWords, groupedSentences, OMISSION_REASONS } from './orderedHistory/sentence/actSentence.js';
 // which step back and forward lead to — the one rule, handed to `seek`; the screen's adapter calls it
 export { stepBackTarget, stepForwardTarget } from './stepTargets.js';
+// the root→position chain over parent pointers (cycle-guarded): the one walk the rule and the screen's branch map use
+export { branchPathOf } from './branchPath.js';
 export type { StepNode } from './stepTargets.js';
 export type { ActToSay, OmissionReason } from './orderedHistory/sentence/actSentence.js';
 export { commitWords, commitValueWords, isSelfDescribingKind, analysisLaneWords } from './orderedHistory/sentence/commitWords.js';

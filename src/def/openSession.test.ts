@@ -153,14 +153,52 @@ describe('openSession — what only the build refuses', () => {
   });
 });
 
-describe('openSession — never throws for a bad definition', () => {
-  const odd: readonly unknown[] = [undefined, Symbol('def'), () => books(), new Map(), new Date(0), Object.create(null), { data: null, actors: null }, { data: { books: null }, actors: {} }, '', ' ', '{}'];
+describe('openSession — never throws', () => {
+  const throwingGetter = { get data(): never { throw new Error('getter boom'); }, actors: {} };
+  const throwingTraps = new Proxy({}, {
+    ownKeys() { throw new Error('keys boom'); },
+    get() { throw new Error('get boom'); },
+    has() { throw new Error('has boom'); },
+    getOwnPropertyDescriptor() { throw new Error('descriptor boom'); },
+    getPrototypeOf() { throw new Error('prototype boom'); },
+  });
+  const odd: readonly unknown[] = [undefined, Symbol('def'), () => books(), new Map(), new Date(0), Object.create(null), { data: null, actors: null }, { data: { books: null }, actors: {} }, '', ' ', '{}',
+    throwingGetter, throwingTraps];
   it.each(odd.map((value, i) => [i, value] as const))('odd input #%i is refused, not thrown', (_i, value) => {
     const opened = openSession(value);
     expect(opened.ok).toBe(false);
     if (opened.ok) return;
     expect(opened.refusals.length).toBeGreaterThan(0);
     for (const sentence of opened.refusals) expect(typeof sentence).toBe('string');
+  });
+
+  it('says what a throwing getter or a throwing Proxy threw, in one sentence, quoted', () => {
+    expect(openSession(throwingGetter)).toEqual({ ok: false, refusals: ['the definition could not be read: reading it threw "getter boom"'] });
+    const opened = openSession(throwingTraps);
+    expect(opened.ok).toBe(false);
+    if (opened.ok) return;
+    expect(opened.refusals).toHaveLength(1);
+    expect(opened.refusals[0]).toMatch(/^the definition could not be read: reading it threw "[a-z]+ boom"$/);
+  });
+
+  it('says a thrown value with no readable message without throwing in turn', () => {
+    const noMessage = { get data(): never { throw { code: 1 }; }, actors: {} };
+    const unreadable = { get data(): never { throw new Proxy({}, { get() { throw new Error('again'); } }); }, actors: {} };
+    const primitive = { get data(): never { throw 'x'.repeat(70); }, actors: {} };
+    const fn = { get data(): never { throw () => 1; }, actors: {} };
+    const nothing = { get data(): never { throw null; }, actors: {} };
+    expect(openSession(fn)).toEqual({ ok: false, refusals: ['the definition could not be read: reading it threw "a thrown function with no message"'] });
+    expect(openSession(nothing)).toEqual({ ok: false, refusals: ['the definition could not be read: reading it threw "null"'] });
+    expect(openSession(noMessage)).toEqual({ ok: false, refusals: ['the definition could not be read: reading it threw "a thrown object with no message"'] });
+    expect(openSession(unreadable)).toEqual({ ok: false, refusals: ['the definition could not be read: reading it threw "a thrown value whose message could not be read"'] });
+    expect(openSession(primitive)).toEqual({ ok: false, refusals: [`the definition could not be read: reading it threw "${'x'.repeat(60)}" (the first 60 of 70 characters)`] });
+  });
+
+  it('a build or a session that throws something odd is said, not thrown', () => {
+    const prototypeless = new Proxy({}, { getPrototypeOf() { throw new Error('no prototype'); }, get: (_t, key) => (key === 'message' ? 'odd build' : undefined) });
+    expect(buildRefusals(prototypeless)).toEqual(['odd build']);
+    const opened = openSession(books(), { session: new Proxy({}, { get() { throw new Error('session options boom'); }, has() { throw new Error('session options boom'); } }) as never });
+    expect(opened).toEqual({ ok: false, refusals: ['session options boom'] });
   });
 });
 

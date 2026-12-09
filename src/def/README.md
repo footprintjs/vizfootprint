@@ -243,9 +243,14 @@ opened.session.dispatch(...);                     // opened.dashboard, opened.de
   `parseDashboardDef`'s `problems`, word for word; what only the real columns can
   prove is what `buildDashboard` threw, as sentences (`buildRefusals`: a
   `DashboardDefError`'s own list, anything else in its own words). Each names
-  the path it is about. The door adds no sentence of its own beyond the JSON one.
-- **It never throws for a bad definition.** The host's own options are passed
-  to `buildDashboard` and `createSession` as given.
+  the path it is about. The door adds no sentence of its own beyond the JSON one
+  and the one below.
+- **It never throws.** A definition whose reading throws (a getter, a Proxy
+  whose traps throw) is refused in one sentence, `the definition could not be
+  read: reading it threw "…"`, quoting what was thrown, escaped and cut; a
+  thrown value with no readable message is said as such. The host's own options
+  are passed to `buildDashboard` and `createSession` as given, and what either
+  throws is said through `buildRefusals`.
 - **No screen.** Nothing it imports, at any depth, names React, a component file,
   `window` or `document` (`openSession.test.ts` reads the import graph with the
   TypeScript parser and runs the door with both globals undefined).

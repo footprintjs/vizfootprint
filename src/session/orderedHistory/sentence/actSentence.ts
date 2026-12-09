@@ -25,7 +25,9 @@ export type OmissionReason = (typeof OMISSION_REASONS)[number];
 /**
  * An act as `history.at()` projects it or a history reader delivers it. Every
  * field but `kind` is optional and read as `unknown`, because a delivered act
- * arrives as JSON from another process and a sentence never throws on it.
+ * arrives as JSON from another process. A sentence never throws on any JSON:
+ * `null`, a number, an array or an act whose `kind` is not text is said as an
+ * act that cannot be said, with the reason.
  */
 export interface ActToSay {
   readonly kind: string;
@@ -44,8 +46,8 @@ export interface ActToSay {
   readonly code?: unknown;
   readonly target?: unknown;
   readonly omitted?: unknown;
-  /** The gesture this act is one step of — the same id on every step (`gestureSentences`). */
-  readonly gesture?: unknown;
+  /** The record's label for the larger request this act is one step of — the same on every step (`groupedSentences`). */
+  readonly correlationId?: unknown;
 }
 
 const text: Text = unquoted;
@@ -128,8 +130,17 @@ function commitActWords(act: ActToSay, left: ReadonlySet<string>): string {
   return commitWords({ viewId, kind: clauseKindOf(act), field, value: act.value, fields: act.fields as [string, string] }, text);
 }
 
+/** Why an act that arrived as JSON cannot be said, or `undefined` when it can. */
+function unsayable(act: unknown): string | undefined {
+  if (act === null || typeof act !== 'object' || Array.isArray(act)) return 'it is not an object';
+  if (typeof (act as { kind?: unknown }).kind !== 'string') return 'its kind is not text';
+  return undefined;
+}
+
 /** What the act did, without who: a commit's chip words, or a side act's own phrase. */
 export function actWords(act: ActToSay): string {
+  const cannot = unsayable(act);
+  if (cannot !== undefined) return `an act that cannot be said: ${cannot}`;
   const notShown = omissions(act);
   const left = new Set(notShown.map(([key]) => key));
   let words: string;
@@ -140,38 +151,44 @@ export function actWords(act: ActToSay): string {
   return words;
 }
 
-/** One act in one sentence: `who: what` — "user: price = 100", "agent: moved to step c3". */
+/** One act in one sentence: `who: what` — "user: price = 100", "agent: moved to step c3". An act that is not an
+ * object has no who to read: its sentence is only why it cannot be said. */
 export function actSentence(act: ActToSay): string {
+  if (unsayable(act) === 'it is not an object') return actWords(act);
   return `${whoWords(act)}: ${actWords(act)}`;
 }
 
+/** The record's label on an act that can be said, when it is text. */
+const labelOf = (act: ActToSay): string | undefined => (unsayable(act) === undefined ? str(act.correlationId) : undefined);
+
 /**
- * ONE GESTURE, ONE SENTENCE. Acts in history order, said as a person would:
- * consecutive acts that carry the same `gesture` and the same actor are one
- * act ("user: cleared 3 selections"); every other act is its own sentence
- * (`actSentence`). A gesture of clears says how many selections it cleared;
- * any other gesture says its steps in order, one clause each. Grouping is by
- * position only — steps another act came between are said as two gestures —
- * so a caller handing acts page by page keeps a gesture whole by handing the
- * pages together.
+ * STEPS OF ONE REQUEST, ONE SENTENCE. Acts in history order, said as a person
+ * would: consecutive acts that carry the same `correlationId` and the same
+ * actor are one sentence ("user: cleared 3 selections"); every other act is its
+ * own sentence (`actSentence`). Steps that are all clears say how many
+ * selections they cleared; any others say their steps in order, one clause
+ * each ("agent: 2 acts together: …"). The label is the record's: a screen's
+ * "clear all", a host's batch, or every call of one agent turn. Grouping is by
+ * position only — steps another act came between are said apart — so a caller
+ * handing acts page by page keeps them together by handing the pages together.
  */
-export function gestureSentences(acts: readonly ActToSay[]): string[] {
+export function groupedSentences(acts: readonly ActToSay[]): string[] {
   const said: string[] = [];
   for (let i = 0; i < acts.length; ) {
     const first = acts[i]!;
     let end = i + 1;
-    const gesture = str(first.gesture);
-    if (gesture !== undefined) {
-      while (end < acts.length && acts[end]!.gesture === gesture && whoWords(acts[end]!) === whoWords(first)) end++;
+    const label = labelOf(first);
+    if (label !== undefined) {
+      while (end < acts.length && labelOf(acts[end]!) === label && whoWords(acts[end]!) === whoWords(first)) end++;
     }
     const steps = acts.slice(i, end);
-    said.push(steps.length === 1 ? actSentence(first) : `${whoWords(first)}: ${gestureWords(steps)}`);
+    said.push(steps.length === 1 ? actSentence(first) : `${whoWords(first)}: ${togetherWords(steps)}`);
     i = end;
   }
   return said;
 }
 
-function gestureWords(steps: readonly ActToSay[]): string {
+function togetherWords(steps: readonly ActToSay[]): string {
   if (steps.every((act) => act.kind === 'clear')) return `cleared ${steps.length} selections`;
-  return `${steps.length} acts in one gesture: ${steps.map(actWords).join('; ')}`;
+  return `${steps.length} acts together: ${steps.map(actWords).join('; ')}`;
 }

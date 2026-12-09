@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { ORDERED_ACT_KINDS } from '../journal.js';
-import { actSentence, actWords, gestureSentences, whoWords, type ActToSay } from './actSentence.js';
+import { actSentence, actWords, groupedSentences, whoWords, type ActToSay } from './actSentence.js';
 
 const commit = (kind: string, extra: Partial<ActToSay>): ActToSay => ({ kind, by: 'user', computedBy: 'user', viewId: 'bar', field: 'category', ...extra });
 
@@ -108,32 +108,94 @@ describe('side acts', () => {
   });
 });
 
-describe('gestureSentences — one gesture, one sentence', () => {
-  const clear = (viewId: string, gesture?: unknown, by = 'user'): ActToSay => commit('clear', { viewId, value: null, by, computedBy: by, ...(gesture !== undefined ? { gesture } : {}) });
+describe('groupedSentences — the steps of one request, one sentence', () => {
+  const clear = (viewId: string, label?: unknown, by = 'user'): ActToSay => commit('clear', { viewId, value: null, by, computedBy: by, ...(label !== undefined ? { correlationId: label } : {}) });
 
-  it('says consecutive steps of one gesture by one actor as one act', () => {
-    expect(gestureSentences([clear('bar', 'g1'), clear('scatter', 'g1'), clear('map', 'g1')])).toEqual(['user: cleared 3 selections']);
+  it('says consecutive steps with one correlationId by one actor as one act', () => {
+    expect(groupedSentences([clear('bar', 'g1'), clear('scatter', 'g1'), clear('map', 'g1')])).toEqual(['user: cleared 3 selections']);
   });
 
-  it('says a gesture of other steps in order, one clause each', () => {
-    const acts = [commit('select', { value: 'Work', gesture: 'g2', by: 'agent', computedBy: 'agent' }), commit('filter', { field: 'price', value: [1, 2], gesture: 'g2', by: 'agent', computedBy: 'agent' })];
-    expect(gestureSentences(acts)).toEqual(['agent: 2 acts in one gesture: category = Work; price = 1 – 2']);
+  it('says other steps together in order, one clause each', () => {
+    const acts = [commit('select', { value: 'Work', correlationId: 'g2', by: 'agent', computedBy: 'agent' }), commit('filter', { field: 'price', value: [1, 2], correlationId: 'g2', by: 'agent', computedBy: 'agent' })];
+    expect(groupedSentences(acts)).toEqual(['agent: 2 acts together: category = Work; price = 1 – 2']);
   });
 
-  it('says every act without a gesture, a gesture of one, and a gesture id that is not text, on its own', () => {
-    expect(gestureSentences([clear('bar'), clear('scatter', 'g3'), clear('map', 7), clear('line', 7), { kind: 'seek', by: 'user', to: 's1' }])).toEqual([
+  it('says every act without a label, a label on one act, and a label that is not text, on its own', () => {
+    expect(groupedSentences([clear('bar'), clear('scatter', 'g3'), clear('map', 7), clear('line', 7), { kind: 'seek', by: 'user', to: 's1' }])).toEqual([
       'user: category (cleared)', 'user: category (cleared)', 'user: category (cleared)', 'user: category (cleared)', 'user: moved to step s1',
     ]);
   });
 
-  it('splits a gesture another act came between, or another actor joined', () => {
-    expect(gestureSentences([clear('bar', 'g4'), { kind: 'seek', by: 'user', to: 's1' }, clear('map', 'g4'), clear('line', 'g4')])).toEqual([
+  it('splits steps another act came between, or another actor joined', () => {
+    expect(groupedSentences([clear('bar', 'g4'), { kind: 'seek', by: 'user', to: 's1' }, clear('map', 'g4'), clear('line', 'g4')])).toEqual([
       'user: category (cleared)', 'user: moved to step s1', 'user: cleared 2 selections',
     ]);
-    expect(gestureSentences([clear('bar', 'g5'), clear('map', 'g5', 'agent')])).toEqual(['user: category (cleared)', 'agent: category (cleared)']);
+    expect(groupedSentences([clear('bar', 'g5'), clear('map', 'g5', 'agent')])).toEqual(['user: category (cleared)', 'agent: category (cleared)']);
   });
 
   it('says nothing for no acts', () => {
-    expect(gestureSentences([])).toEqual([]);
+    expect(groupedSentences([])).toEqual([]);
+  });
+});
+
+describe('a sentence for any JSON', () => {
+  const said = (value: unknown) => actSentence(value as ActToSay);
+
+  it('says why an act that is not an object, or whose kind is not text, cannot be said', () => {
+    expect(said(null)).toBe('an act that cannot be said: it is not an object');
+    expect(said(5)).toBe('an act that cannot be said: it is not an object');
+    expect(said([{ kind: 'seek' }])).toBe('an act that cannot be said: it is not an object');
+    expect(said({ kind: 5, by: 'user' })).toBe('user: an act that cannot be said: its kind is not text');
+    expect(actWords(null as never)).toBe('an act that cannot be said: it is not an object');
+    expect(groupedSentences([null, { kind: 5, correlationId: 'g' }, { kind: 5, correlationId: 'g' }, 'x'] as never)).toEqual([
+      'an act that cannot be said: it is not an object',
+      'an unknown actor: an act that cannot be said: its kind is not text',
+      'an unknown actor: an act that cannot be said: its kind is not text',
+      'an act that cannot be said: it is not an object',
+    ]);
+  });
+
+  /** A small seeded generator of arbitrary JSON (mulberry32), biased towards the keys an act has. */
+  function generator(seed: number) {
+    let t = seed;
+    const next = () => {
+      t = (t + 0x6d2b79f5) | 0;
+      let r = Math.imul(t ^ (t >>> 15), 1 | t);
+      r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+      return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+    };
+    const pick = <T,>(items: readonly T[]): T => items[Math.floor(next() * items.length)]!;
+    const KEYS = ['kind', 'by', 'computedBy', 'viewId', 'field', 'value', 'fields', 'to', 'name', 'from', 'kept', 'op', 'bookmark', 'code', 'target', 'omitted', 'correlationId', 'x'];
+    const KINDS = [...ORDERED_ACT_KINDS, 'teleport', '__proto__', ''];
+    const TEXT = ['', 'a', 'Formal', 'q"\nr\u202e', 'x'.repeat(70), 'too-large', 'unsupported-value', 'user', 'agent'];
+    const json = (depth: number): unknown => {
+      const roll = next();
+      if (depth > 2 || roll < 0.45) return pick<unknown>([null, true, false, 0, -1, 1.5, 1e21, ...TEXT]);
+      if (roll < 0.65) return Array.from({ length: Math.floor(next() * 4) }, () => json(depth + 1));
+      const out: Record<string, unknown> = {};
+      for (let i = Math.floor(next() * 6); i > 0; i--) {
+        const key = pick(KEYS);
+        out[key] = key === 'kind' && next() < 0.8 ? pick(KINDS) : json(depth + 1);
+      }
+      return out;
+    };
+    return () => (next() < 0.15 ? json(3) : json(0));
+  }
+
+  it('never throws, over 3,000 generated values, and says a value that is not an act only as one that cannot be said', () => {
+    const arbitrary = generator(20261209);
+    const values = Array.from({ length: 3000 }, arbitrary);
+    for (const value of values) {
+      const objectWithText = value !== null && typeof value === 'object' && !Array.isArray(value) && typeof (value as { kind?: unknown }).kind === 'string';
+      const sentence = said(value);
+      // the oracle: an independent reading of what the value is
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) expect(sentence).toBe('an act that cannot be said: it is not an object');
+      else if (!objectWithText) expect(sentence).toMatch(/: an act that cannot be said: its kind is not text$/);
+      else expect(sentence).not.toContain('cannot be said');
+      // outside text is escaped: no raw line break reaches a sentence
+      expect(sentence).not.toMatch(/[\n\r\u202e]/);
+      expect(typeof actWords(value as ActToSay)).toBe('string');
+    }
+    expect(groupedSentences(values as ActToSay[]).length).toBeGreaterThan(0);
   });
 });

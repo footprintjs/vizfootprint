@@ -4,38 +4,25 @@
  * is a TREE: acting from a past cursor branches, so back/forward get an
  * explicit rule, not slider math.
  *
- * Which step back and forward lead to is the LIBRARY'S rule now
+ * Which step back and forward lead to is the LIBRARY'S rule
  * (`vizfootprint/session` · `stepBackTarget` / `stepForwardTarget`, beside
- * `seek`), so a caller with no screen moves exactly as these buttons do; this
- * file passes those two on and keeps only what drawing needs.
+ * `seek`), so a caller with no screen moves exactly as these buttons do; and
+ * the walk under it and under the branch map below is the library's one walk
+ * (`branchPathOf`), with its node shape (`StepNode`). This file passes those on
+ * under the names the adapter has always exported and keeps only what drawing
+ * needs.
  */
-export { stepBackTarget, stepForwardTarget } from 'vizfootprint/session';
+import { branchPathOf, type StepNode } from 'vizfootprint/session';
 
-/** The minimal shape tree-walking needs from a commit record. */
-export interface StepNode {
-  readonly id: string;
-  readonly parent: string | null;
-}
+export { stepBackTarget, stepForwardTarget } from 'vizfootprint/session';
+export type { StepNode } from 'vizfootprint/session';
 
 /**
- * The root→`id` ancestor chain (a branch path), cycle-guarded. `records` must be
- * in append order (a parent precedes its children — true of every log here).
+ * The root→`id` ancestor chain (a branch path), cycle-guarded: the library's
+ * walk. `records` must be in append order (a parent precedes its children —
+ * true of every log here).
  */
-export function pathToRoot<T extends StepNode>(records: readonly T[], id: string | null): T[] {
-  if (!id) return [];
-  const byId = new Map(records.map((r) => [r.id, r]));
-  const chain: T[] = [];
-  const seen = new Set<string>();
-  let cur: string | null = id;
-  while (cur && !seen.has(cur)) {
-    seen.add(cur);
-    const rec = byId.get(cur);
-    if (!rec) break;
-    chain.push(rec);
-    cur = rec.parent;
-  }
-  return chain.reverse();
-}
+export const pathToRoot: <T extends StepNode>(records: readonly T[], id: string | null) => T[] = branchPathOf;
 
 /** The set of ids on the active (root→head) path. */
 export function activePath<T extends StepNode>(records: readonly T[], head: string | null): Set<string> {

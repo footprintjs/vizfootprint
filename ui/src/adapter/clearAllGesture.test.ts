@@ -5,15 +5,16 @@
  * | case                               | what holds                                                                  |
  * |------------------------------------|-----------------------------------------------------------------------------|
  * | three live selections, clear all   | three clear commits, as before, each with the same `correlationId`          |
- * | the history reader                 | delivers the three, each marked with that id as `gesture`                   |
- * | the sentence owner                 | "user: cleared 3 selections" — one sentence for the gesture                 |
+ * | the history reader                 | delivers the three, each with that `correlationId`                          |
+ * | the sentence owner                 | "user: cleared 3 selections" — one sentence for the three                   |
+ * | two live selections, clear all     | two clears with one `correlationId`: "user: cleared 2 selections"           |
  * | one live selection, clear all      | one clear, stored exactly as a single clear (no `correlationId`)            |
  * | two clear-alls                     | two different ids: two gestures, never one                                  |
- * | a host with no `crypto.randomUUID` | still one id per gesture                                                    |
+ * | a host with no `crypto.randomUUID` | still one id per gesture, with a random part                                |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildDashboard } from 'vizfootprint/def';
-import { gestureSentences, openHistoryReader, openOrderedHistory } from 'vizfootprint/session';
+import { groupedSentences, openHistoryReader, openOrderedHistory } from 'vizfootprint/session';
 import { makeDashboardDef } from '../../../src/session/dashboard.fixture.js';
 import { createSessionView, sessionSource } from './sessionView.js';
 
@@ -62,15 +63,36 @@ describe('clear all', () => {
     const reader = openHistoryReader(history, memoryStore() as never, () => grant);
     expect(reader.qualify()).toBe('ready');
     const acts = JSON.parse(reader.page(reader.issue()!)).acts as Record<string, unknown>[];
-    expect(acts.slice(3).map((act) => [act['kind'], act['gesture']])).toEqual([['clear', gesture], ['clear', gesture], ['clear', gesture]]);
-    expect(acts.slice(0, 3).every((act) => !('gesture' in act))).toBe(true);
-    expect(gestureSentences(acts as never)).toEqual([
+    expect(acts.slice(3).map((act) => [act['kind'], act['correlationId']])).toEqual([['clear', gesture], ['clear', gesture], ['clear', gesture]]);
+    expect(acts.slice(0, 3).every((act) => !('correlationId' in act))).toBe(true);
+    expect(groupedSentences(acts as never)).toEqual([
       'user: category = Work',
       'user: price = 60 – 90',
       // an ordinary reader names a match's value as omitted (a native-match receiver carries it)
       'user: category (its value is not shown: a kind of value this reader does not carry)',
       'user: cleared 3 selections',
     ]);
+    view.dispose();
+  });
+
+  it('two selections are two steps with one id, said together', async () => {
+    const history = openOrderedHistory(buildDashboard(makeDashboardDef()).createSession(), identity);
+    const { session } = history;
+    await session.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Work', cause }, { as: 'user' });
+    await session.dispatch({ verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 90], cause }, { as: 'user' });
+    const view = createSessionView(sessionSource(session), { as: 'user' });
+    await view.refresh();
+    expect(view.getState().selections).toHaveLength(2);
+    expect((await view.clearAll()).ok).toBe(true);
+    const clears = session.commits('anywhere').slice(2);
+    expect(clears).toHaveLength(2);
+    expect(clears[0]!.correlationId).toMatch(/^gesture:/);
+    expect(clears[1]!.correlationId).toBe(clears[0]!.correlationId);
+    const grant = { session, reader: 'reader', revision: 'policy', allows: () => true };
+    const reader = openHistoryReader(history, memoryStore() as never, () => grant);
+    expect(reader.qualify()).toBe('ready');
+    const acts = JSON.parse(reader.page(reader.issue()!)).acts;
+    expect(groupedSentences(acts)).toEqual(['user: category = Work', 'user: price = 60 – 90', 'user: cleared 2 selections']);
     view.dispose();
   });
 
@@ -99,8 +121,10 @@ describe('clear all', () => {
         await view.clearAll();
         ids.push(session.commits('anywhere').at(-1)!.correlationId);
       }
-      expect(ids[0]).toMatch(/^gesture:/);
-      expect(ids[1]).toMatch(/^gesture:/);
+      // with no randomUUID: the time, a count on this page and a random part
+      const shape = host === 'with' ? /^gesture:[0-9a-f-]{36}$/ : /^gesture:\d+-\d+-[0-9a-z]+$/;
+      expect(ids[0]).toMatch(shape);
+      expect(ids[1]).toMatch(shape);
       expect(ids[0]).not.toBe(ids[1]);
       view.dispose();
       vi.unstubAllGlobals();

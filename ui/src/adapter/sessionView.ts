@@ -1435,13 +1435,15 @@ const NOTHING_REFUSED: DescribeOutcome = { ok: true };
 
 let gesturesMinted = 0;
 /**
- * A fresh id for one gesture's steps. A random id where the host has one, so
- * two views on one session never hand out the same id; else a count on this
- * page with the time, which is unique for one page.
+ * A fresh id for one gesture's steps (the record's `correlationId`). A random
+ * id where the host has one, so two views on one session never hand out the
+ * same id; else the time, a count on this page and a random part, so two tabs
+ * that mint one in the same millisecond still differ.
  */
 function newGestureId(): string {
   gesturesMinted += 1;
-  const random = typeof globalThis.crypto?.randomUUID === 'function' ? globalThis.crypto.randomUUID() : `${Date.now()}-${gesturesMinted}`;
+  const random = typeof globalThis.crypto?.randomUUID === 'function' ? globalThis.crypto.randomUUID()
+    : `${Date.now()}-${gesturesMinted}-${Math.random().toString(36).slice(2, 12)}`;
   return `gesture:${random}`;
 }
 
@@ -1962,9 +1964,9 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
       // EVERY selection is still cleared, whatever any one of them answers —
       // this is a return type and not a new rule. The answer is the FIRST
       // refusal; a shape saying WHICH of them would be a second way to read one.
-      // The clears are ONE gesture: each step carries the same gesture id (the
-      // record's `correlationId`), so a reader says them as one act
-      // ("cleared 3 selections", `gestureSentences`). One selection is one step,
+      // The clears are ONE gesture: each step carries the same id as the
+      // record's `correlationId`, so a reader says them together
+      // ("cleared 3 selections", `groupedSentences`). One selection is one step,
       // and is stored exactly as a single clear is.
       const live = [...state.selections];
       const gesture = live.length > 1 ? newGestureId() : undefined;
