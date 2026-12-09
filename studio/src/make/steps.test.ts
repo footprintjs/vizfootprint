@@ -327,8 +327,15 @@ describe('the assembler — what comes out is a DEFINITION, and it is data', () 
     expect(session.commits('anywhere')).toHaveLength(1);
   });
 
-  it('the columns the encoding plane holds are the person\'s declarations, name and all', () => {
-    expect(fitColumns(salesDraft())[0]).toEqual({ name: 'region', type: 'string', role: 'dimension', label: 'the region' });
+  it('the columns the encoding plane holds are the person\'s declarations, name and all, with what the table counted', () => {
+    expect(fitColumns(salesDraft())[0]).toEqual({ name: 'region', type: 'string', role: 'dimension', label: 'the region', nonMissing: 6, rows: 6, cardinality: 3 });
+    // a column with gaps hands its count of the cells that hold a value
+    expect(fitColumns(salesDraft())[2]).toMatchObject({ name: 'sales', nonMissing: 4, rows: 6 });
+  });
+
+  it('a declared column the CSV does not hold is handed over as declared, with no count', () => {
+    const draft = salesDraft({ columns: [{ name: 'elsewhere', type: 'string' }] });
+    expect(fitColumns(draft)).toEqual([{ name: 'elsewhere', type: 'string' }]);
   });
 });
 
@@ -359,8 +366,8 @@ describe('the offer — step three proposes before it asks', () => {
       ['bar', { category: 'report_state' }],
     ]);
     expect(proposals[1]!.reasons).toEqual({
-      x: 'the x of a line takes a number or a date; "quarter" is a date and x is an ordered axis — time is the thing an axis reads best; how many rows have a value was not given, so coverage did not decide its place',
-      y: 'the y of a line takes a number; "sales" is a declared measure, and y carries a magnitude; how many rows have a value was not given, so coverage did not decide its place',
+      x: 'the x of a line takes a number or a date; "quarter" is a date and x is an ordered axis — time is the thing an axis reads best',
+      y: 'the y of a line takes a number; "sales" is a declared measure, and y carries a magnitude',
     });
     expect(notEnumerated).toEqual([]);
   });
