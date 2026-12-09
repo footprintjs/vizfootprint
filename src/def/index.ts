@@ -230,6 +230,7 @@ export type {
   Explainer,
   Fit,
   Recommender,
+  RankContext,
   EncodingPorts,
   EncodingSurface,
   Bindings,

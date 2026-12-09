@@ -220,9 +220,20 @@ export interface Fit {
   readonly reason?: string;
 }
 
+/**
+ * Where a channel is being ranked: the chart kind, and what that kind's
+ * channel needs (the requirement in force, `requirementFor`). A ranking rule
+ * reads it to tell a category channel (one whose requirement is
+ * `scale: 'discrete'`) from a channel that takes anything.
+ */
+export interface RankContext {
+  readonly chartKind: string;
+  readonly requirement?: ChannelRequirement;
+}
+
 /** Ranks the columns that FIT a channel (soft preferences). Never sees the refused ones. */
 export interface Recommender {
-  rank(channel: string, fits: readonly Fit[], facets: readonly ColumnFacet[]): readonly Fit[];
+  rank(channel: string, fits: readonly Fit[], facets: readonly ColumnFacet[], context?: RankContext): readonly Fit[];
 }
 
 export interface EncodingPorts {

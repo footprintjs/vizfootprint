@@ -16,7 +16,7 @@
  * | a text placeholder such as "NA" among the 0s | — | a value (the sniffer reads the column as text): two values, not demoted |
  * | `cardinality` 1 but nobody counted the cells (no `nonMissing`) | — | not demoted — no evidence that more than one row holds it |
  * | which columns FIT, and the sentences refusing the rest, on every channel of every kind | — | identical with and without the count (the recommender's law) |
- * | `proposeCharts` over a table with a constant column | proposals bind the constant column at cost 1 | the varying columns take those slots; the constant one only where nothing else fits |
+ * | `proposeCharts` over a table with a constant column | proposals bind the constant column at cost 1 | the varying columns take those slots; the constant one only beside a column that varies — a chart of nothing but constant columns is not proposed (`propose.ts`, not this rule) |
  * | a host's own rule about its own tag (a column it marks as a placeholder) | — | the host's data, slotted into the list it passes (`policyRecommender(mine)`); the library ships no such tag |
  *
  * Every row goes through the real door a wizard walks: `describeTable` on untyped rows or CSV text,
@@ -61,8 +61,7 @@ describe('a column of one value is offered last, through the wizard\'s door', ()
     ['heatmap', 'color', ['dG', 'code', 'spread']],
   ])('%s %s: the spread comes after every column that varies', (kind, channel, expected) => {
     expect(order(ranked(columns, kind, channel))).toEqual(expected);
-    // the rule's sentence, then what coverage read: `describeTable` counts the cells, and the row count is the table's, not given here
-    expect(ranked(columns, kind, channel).find((f) => f.field === 'spread')!.reason).toBe(`${ONE_VALUE_REASON('spread')}; 3 rows have a value; how many rows there are was not given, so coverage did not decide its place`);
+    expect(ranked(columns, kind, channel).find((f) => f.field === 'spread')!.reason).toBe(ONE_VALUE_REASON('spread'));
   });
 
   it('without the count it was offered among the first — the order the rule changes', () => {
@@ -79,9 +78,11 @@ describe('a column of one value is offered last, through the wizard\'s door', ()
     expect(before.filter((p) => Object.values(p.channels).includes('spread'))).toHaveLength(4);
   });
 
-  it('a constant column is still proposed where nothing else fits — order, never membership', () => {
+  it('a chart made of nothing but a constant column is not proposed, and the offer says why — the ranking still only orders', () => {
     const only = described([{ spread: 0 }, { spread: 0 }]);
-    expect(proposeCharts({ columns: only }).proposals.map((p) => [p.chartKind, p.channels])).toEqual([['histogram', { x: 'spread' }]]);
+    const { proposals, notEnumerated } = proposeCharts({ columns: only });
+    expect(proposals).toEqual([]);
+    expect(notEnumerated).toContain('no histogram was proposed of only "spread": every column it would bind holds one value in every row that has one, so the picture would show no difference');
   });
 });
 
@@ -184,8 +185,8 @@ describe('a host\'s own tag stays the host\'s rule', () => {
     ];
     const fits = whatFits({ columns, chartKind: 'line', channels: ['x', 'y'], ports: { recommender: policyRecommender(mine) } })['y']!.filter((f) => f.ok);
     expect(fits.map((f) => [f.field, f.reason])).toEqual([
-      ['dG', '"dG" is continuous — it carries an order of its own, and y is an ordered axis; a category has no order to read along one; 40 rows have a value; how many rows there are was not given, so coverage did not decide its place'],
-      ['pending', '"pending" is marked as a placeholder by this host; 12 rows have a value; how many rows there are was not given, so coverage did not decide its place'],
+      ['dG', '"dG" is continuous — it carries an order of its own, and y is an ordered axis; a category has no order to read along one'],
+      ['pending', '"pending" is marked as a placeholder by this host'],
     ]);
   });
 });

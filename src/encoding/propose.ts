@@ -24,7 +24,7 @@
  * arithmetic, not law) and it ORDERS (which is the `Recommender` port, and the
  * default policy is `./recommend.ts`, data a host can read and replace).
  *
- * Two enumeration choices are stated here because they are not the plane's:
+ * Four enumeration choices are stated here because they are not the plane's:
  *
  *   - **one column never sits on two channels of one chart.** The plane would
  *     allow it — nothing about `x = cases, y = cases` breaks a requirement —
@@ -38,8 +38,12 @@
  *     Both hold under ANY recommender, because they are this file's and not
  *     the ranking's, and each such column is named in
  *     {@link ChartProposals.notEnumerated} with the reason. A column whose
- *     count nobody gave is not assumed empty: it is proposed, and the default
- *     ranking's reason says the count was not given.
+ *     count nobody gave is not assumed empty: it is proposed.
+ *   - **a picture that shows nothing is not proposed**: a binding whose every
+ *     column holds one value in two cells or more (the host's `cardinality`
+ *     and `nonMissing`, read as `one-value-last` reads them). Each such
+ *     binding is named in `notEnumerated` with the reason. A one-value column
+ *     beside one that varies is still offered (after the others).
  *
  * ## The caps, and saying when they bit
  *
@@ -85,6 +89,7 @@ export const OFFER_SENTENCES = Object.freeze({
   limited: '{n} proposals were found and the first {limit} came back — ask for a larger limit to see the rest',
   empty: '"{column}" has no value in any row, so no chart was proposed with it — every chart of it would be empty',
   note: '"{column}" is a declared note, so no chart was proposed with it — a note is free text a chart does not read',
+  oneValue: 'no {chart} was proposed of only {columns}: every column it would bind holds one value in every row that has one, so the picture would show no difference',
 });
 
 /** A chart kind and the channels a proposal of it must bind. */
@@ -276,6 +281,11 @@ function unofferedBecause(column: FitColumn): string | undefined {
   return undefined;
 }
 
+/** True when the host's counts say the column holds one value in two cells or more — `one-value-last`'s own test. An absent count says nothing. */
+function holdsOneValue(column: FitColumn): boolean {
+  return column.cardinality === 1 && (column.nonMissing ?? 0) >= 2;
+}
+
 /** Every proposal of ONE chart kind, best first, capped — and each of them verified by `whatFits`. */
 function proposeKind(input: ProposeChartsInput, kind: ProposalKind, ports: EncodingPorts, limit: number, notEnumerated: string[], unoffered: ReadonlySet<string>): ChartProposal[] {
   const { chartKind, channels } = kind;
@@ -288,6 +298,7 @@ function proposeKind(input: ProposeChartsInput, kind: ProposalKind, ports: Encod
     channels,
     ports,
   };
+  const oneValue = new Set(input.columns.filter(holdsOneValue).map((column) => column.name));
   // The OPEN pass: every column judged alone on every channel, ranked. It is
   // where the candidates and their reasons come from — and where a channel
   // nothing fits ends the kind.
@@ -324,6 +335,14 @@ function proposeKind(input: ProposeChartsInput, kind: ProposalKind, ports: Encod
   for (const combination of combinations.sort((a, b) => a.cost - b.cost)) {
     // more than the caller asked for, from one kind, is work nobody reads
     if (kept.length === limit) break;
+    // A PICTURE THAT SHOWS NOTHING is not offered: every column it binds holds one value (the default
+    // ranking's own `one-value-last` test, so the two agree), under any recommender. Said once per binding.
+    const fields = Object.values(combination.bindings);
+    if (fields.every((field) => oneValue.has(field))) {
+      const said = fill(OFFER_SENTENCES.oneValue, { chart: chartKind, columns: fields.map((field) => `"${field}"`).join(', ') });
+      if (!notEnumerated.includes(said)) notEnumerated.push(said);
+      continue;
+    }
     // THE VERIFICATION: the whole binding judged at once, because a rule about
     // two columns (`never-together`, `only-with`) cannot fire while each column
     // is judged alone. Every proposal that survives is one `whatFits` accepts.

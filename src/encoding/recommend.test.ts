@@ -132,9 +132,9 @@ describe('the port', () => {
     const ranked = policyRecommender().rank('color', facets.map((f) => ({ field: f.field, ok: true })), facets);
     expect(ranked.map((f) => f.field)).toEqual(['disease', 'report_state', 'jurisdiction']);
     expect(ranked.map((f) => f.reason)).toEqual([
-      '"disease" is a declared dimension, and color carries a category; how many rows have a value was not given, so coverage did not decide its place',
-      DEFAULT_RANKING_REASON.replace('{column}', 'report_state').replace('{channel}', 'color') + '; how many rows have a value was not given, so coverage did not decide its place',
-      '"jurisdiction" is a declared identifier, and one mark per row is a list rather than a chart — it is offered after every column that names something shared; how many rows have a value was not given, so coverage did not decide its place',
+      '"disease" is a declared dimension, and color carries a category',
+      DEFAULT_RANKING_REASON.replace('{column}', 'report_state').replace('{channel}', 'color'),
+      '"jurisdiction" is a declared identifier, and one mark per row is a list rather than a chart — it is offered after every column that names something shared',
     ]);
   });
 
@@ -142,7 +142,7 @@ describe('the port', () => {
     // the port is a public shape: a caller may hand it a fit for a column it
     // described nothing about, and no rule can name a column nobody described
     const ranked = policyRecommender().rank('y', [{ field: 'ghost', ok: true }], []);
-    expect(ranked).toEqual([{ field: 'ghost', ok: true, reason: `${DEFAULT_RANKING_REASON.replace('{column}', 'ghost').replace('{channel}', 'y')}; how many rows have a value was not given, so coverage did not decide its place` }]);
+    expect(ranked).toEqual([{ field: 'ghost', ok: true, reason: DEFAULT_RANKING_REASON.replace('{column}', 'ghost').replace('{channel}', 'y') }]);
   });
 
   it('keeps the table\'s own order among columns it has nothing to say about', () => {

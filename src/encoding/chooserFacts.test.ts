@@ -5,10 +5,11 @@
  * |---|---|---|
  * | a column with no value in any row (`nonMissing: 0`) | a bar was built on it: an empty chart | never proposed, under any recommender; `notEnumerated` names it |
  * | a column with a value in 10 of 315 rows, beside full columns | a scatter and a histogram were built on it first | offered after every column that covers the rows; the reason says "only 10 of 315 rows have a value" |
- * | text whose values are nearly all different (a note per row) | a bar of it first: one bar per row, labels nobody reads | offered at the end on every channel, with the count in the reason |
+ * | text whose values are nearly all different (a note per row) | a bar of it first: one bar per row, labels nobody reads | offered at the end on a category channel (one that needs a discrete column), with the count in the reason; a map's region keeps a unique `state` |
  * | a number column declared a `dimension` (a cluster id) | refused by every channel that needs a discrete column | accepted there, and not called "continuous" in a reason |
  * | a column declared a `note` | proposed like any string | never proposed; `notEnumerated` names it |
- * | a host hands no counts | silent about coverage | proposed as before, and the reason says the count was not given |
+ * | a host hands no counts | silent about coverage | proposed as before, with the same reasons: a fact nobody gave decided nothing |
+ * | every column it could bind holds one value (a map of a one-value column) | proposed | not proposed; `notEnumerated` says why |
  * | a host's own ranking (prefer a measured value over a predicted one) | the facet carried no `origin` to rank by | the declared `origin` reaches the facet, the host's rule ranks by it, and its sentence is the reason |
  *
  * Generated cases below draw random tables with a seeded generator and check
@@ -66,7 +67,8 @@ describe('the four faults, each on a small table', () => {
     const histogram = proposeCharts({ columns, kinds: [HOST_KINDS[1]!] }).proposals;
     expect(histogram.map((p) => p.channels['x'])).toEqual(['mass', 'length', 'rare_score']);
     expect(histogram[2]!.reasons['x']).toContain('only 10 of 315 rows have a value, fewer than half, so "rare_score" is offered after every column that covers the rows');
-    expect(histogram[0]!.reasons['x']).toContain('315 of 315 rows have a value');
+    // a full column was placed by its rule, not by coverage — so its reason says nothing about coverage
+    expect(histogram[0]!.reasons['x']).not.toContain('rows have a value');
   });
 
   it('text that is nearly all different is not the bar\'s first category — the column that repeats is', () => {
@@ -118,20 +120,89 @@ describe('the role for free text, and the declared facts', () => {
 describe('coverage, read and said', () => {
   const at = (over: Partial<ColumnFacet>): ColumnFacet => ({ field: 'v', type: 'number', ...over });
   it.each([
-    ['nothing given', {}, false, fill(COVERAGE_SENTENCES.notGiven, { column: 'v' })],
-    ['cells counted, rows not given', { nonMissing: 7 }, false, fill(COVERAGE_SENTENCES.noRows, { nonMissing: '7' })],
-    ['no value, rows not given', { nonMissing: 0 }, true, fill(COVERAGE_SENTENCES.empty, { column: 'v' })],
-    ['no value in 9 rows', { nonMissing: 0, rows: 9 }, true, fill(COVERAGE_SENTENCES.empty, { column: 'v' })],
-    ['10 of 315', { nonMissing: 10, rows: 315 }, true, fill(COVERAGE_SENTENCES.sparse, { nonMissing: '10', rows: '315', column: 'v' })],
-    ['exactly half', { nonMissing: 5, rows: 10 }, false, fill(COVERAGE_SENTENCES.covers, { nonMissing: '5', rows: '10' })],
-    ['every row', { nonMissing: 315, rows: 315 }, false, fill(COVERAGE_SENTENCES.covers, { nonMissing: '315', rows: '315' })],
-  ] as const)('%s', (_name, over, after, clause) => {
-    expect(coverageOf(at(over))).toEqual({ after, clause });
+    ['nothing given', {}, { after: false }],
+    ['cells counted, rows not given', { nonMissing: 7 }, { after: false }],
+    ['no value, rows not given', { nonMissing: 0 }, { after: true, clause: fill(COVERAGE_SENTENCES.empty, { column: 'v' }) }],
+    ['no value in 9 rows', { nonMissing: 0, rows: 9 }, { after: true, clause: fill(COVERAGE_SENTENCES.empty, { column: 'v' }) }],
+    ['10 of 315', { nonMissing: 10, rows: 315 }, { after: true, clause: fill(COVERAGE_SENTENCES.sparse, { nonMissing: '10', rows: '315', column: 'v' }) }],
+    ['exactly half', { nonMissing: 5, rows: 10 }, { after: false }],
+    ['every row', { nonMissing: 315, rows: 315 }, { after: false }],
+  ] as const)('%s', (_name, over, expected) => {
+    expect(coverageOf(at(over))).toEqual(expected);
   });
 
-  it('every reason the default gives ends with what coverage read', () => {
-    const fits = whatFits({ columns: [full('a', 'number', 9), { name: 'b', type: 'number' }], chartKind: 'histogram', channels: ['x'], ports: { recommender: policyRecommender() } })['x']!;
-    expect(fits.map((f) => f.reason!.split('; ').at(-1))).toEqual(['315 of 315 rows have a value', COVERAGE_SENTENCES.notGiven]);
+  it('a reason names coverage only where coverage moved the column', () => {
+    const columns = [full('a', 'number', 9), { name: 'b', type: 'number' as const }, { name: 'c', type: 'number' as const, nonMissing: 3, rows: ROWS, cardinality: 3 }];
+    const fits = whatFits({ columns, chartKind: 'histogram', channels: ['x'], ports: { recommender: policyRecommender() } })['x']!;
+    expect(fits.map((f) => f.field)).toEqual(['a', 'b', 'c']);
+    expect(fits.map((f) => f.reason!.includes('rows have a value'))).toEqual([false, false, true]);
+  });
+});
+
+describe('a category channel, and the channels that are not one', () => {
+  const states: FitColumn[] = [
+    { name: 'name', type: 'string', cardinality: 50, nonMissing: 50 },
+    { name: 'state', type: 'string', cardinality: 50, nonMissing: 50 },
+    { name: 'cases', type: 'number', cardinality: 50, nonMissing: 50 },
+  ];
+  it('one row per region: a map keeps the column named for its region', () => {
+    for (const columns of [states, states.map((c) => ({ ...c, rows: 50 }))]) {
+      const map = proposeCharts({ columns, kinds: [{ chartKind: 'map', channels: ['region'] }] }).proposals[0]!;
+      expect(map.channels).toEqual({ region: 'state' });
+      expect(map.reasons['region']).toContain('named for the region channel');
+    }
+  });
+
+  it('a unique text column is offered last where a category is needed, and keeps its place where it is not', () => {
+    const columns: FitColumn[] = [states[0]!, { name: 'tier', type: 'string', cardinality: 3, nonMissing: 50 }];
+    const ranked = (chartKind: string, channel: string) =>
+      whatFits({ columns, chartKind, channels: [channel], ports: { recommender: policyRecommender() } })[channel]!.filter((f) => f.ok).map((f) => f.field);
+    expect(ranked('bar', 'x')).toEqual(['tier', 'name']);
+    expect(ranked('heatmap', 'y')).toEqual(['tier', 'name']);
+    expect(ranked('line', 'color')).toEqual(['tier', 'name']);
+    expect(ranked('line', 'x')).toEqual(['name', 'tier']);
+    expect(ranked('map', 'region')).toEqual(['name', 'tier']);
+  });
+
+  it('with no requirement handed in, the rule does not speak', () => {
+    const facet: ColumnFacet = { field: 'name', type: 'string', scale: 'discrete', cardinality: 50, nonMissing: 50 };
+    const rule = RANKING_POLICY.find((r) => r.id === 'nearly-all-different-last')!;
+    expect(rule.when(facet, 'x')).toBe(false);
+    expect(rule.when(facet, 'x', { chartKind: 'bar', requirement: { channel: 'x', scale: 'discrete' } })).toBe(true);
+  });
+});
+
+describe('a picture that shows nothing', () => {
+  it('when every column is bad, nothing is proposed, and each reason is said', () => {
+    const columns: FitColumn[] = [
+      { name: 'e', type: 'string', nonMissing: 0, cardinality: 0 },
+      { name: 'n', type: 'string', role: 'note' },
+      { name: 'k', type: 'string', cardinality: 1, nonMissing: 9 },
+    ];
+    const { proposals, notEnumerated } = proposeCharts({ columns });
+    expect(proposals).toEqual([]);
+    expect(notEnumerated).toContain(fill(OFFER_SENTENCES.oneValue, { chart: 'map', columns: '"k"' }));
+    expect(notEnumerated).toContain(fill(OFFER_SENTENCES.empty, { column: 'e' }));
+    expect(notEnumerated).toContain(fill(OFFER_SENTENCES.note, { column: 'n' }));
+  });
+
+  it('a one-value column beside one that varies is still offered, after the others; one cell proves nothing', () => {
+    const one: FitColumn = { name: 'k', type: 'number', cardinality: 1, nonMissing: 9 };
+    const varies: FitColumn = { name: 'v', type: 'number', cardinality: 9, nonMissing: 9 };
+    const scatter = proposeCharts({ columns: [one, varies], kinds: [{ chartKind: 'scatter', channels: ['x', 'y'] }] });
+    expect(scatter.proposals.map((p) => p.channels)).toEqual([{ x: 'v', y: 'k' }, { x: 'k', y: 'v' }]);
+    // a single cell is not evidence that a column holds one value
+    const single = proposeCharts({ columns: [{ name: 'k', type: 'string', cardinality: 1, nonMissing: 1 }], kinds: [{ chartKind: 'map', channels: ['region'] }] });
+    expect(single.proposals).toHaveLength(1);
+    // nor is a distinct count with no count of cells: an absent count says nothing
+    const uncounted = proposeCharts({ columns: [{ name: 'k', type: 'string', cardinality: 1 }], kinds: [{ chartKind: 'map', channels: ['region'] }] });
+    expect(uncounted.proposals).toHaveLength(1);
+  });
+
+  it('the same binding is said once', () => {
+    const columns: FitColumn[] = [{ name: 'k', type: 'string', cardinality: 1, nonMissing: 9 }];
+    const { notEnumerated } = proposeCharts({ columns, kinds: [{ chartKind: 'map', channels: ['region'] }, { chartKind: 'map', channels: ['region'] }] });
+    expect(notEnumerated).toEqual([fill(OFFER_SENTENCES.oneValue, { chart: 'map', columns: '"k"' })]);
   });
 });
 
