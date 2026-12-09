@@ -1707,7 +1707,7 @@ class InteractionSessionImpl implements InteractionSession {
   // ── the trail lifecycle (TL-1: refs move, commits are forever) ─────────────
 
   /** An approval names a position the session no longer stands at: the one refusal of a moved position (`stale-offer`), for a door that is not `dispatch`. */
-  private refusedElsewhere(op: GapOp, asOf: string, target: string, actor: Actor | undefined): { ok: false; gap: GapRow } {
+  private refusedElsewhere(op: GapOp, asOf: string, target: string, actor: Actor): { ok: false; gap: GapRow } {
     const gap = this.gapLedger.file('stale-offer', op, this.movedSince(asOf), target);
     this.noteRefused(actor, gap);
     return { ok: false, gap };
@@ -1763,16 +1763,17 @@ class InteractionSessionImpl implements InteractionSession {
 
   async adoptPath(name: string, opts: { as?: Actor; agentCall?: AgentCallIdentity; correlationId?: string; approval?: StatedApproval } = {}): Promise<AdoptPathResult> {
     const identity = parseAgentCall(opts.agentCall, { optional: true });
-    if (!identity.ok) return this.lifecycleGap('adoptPath', identity.detail, name, opts.as ?? this.defaultActor);
+    const refusedFor = opts.as ?? this.defaultActor;
+    if (!identity.ok) return this.lifecycleGap('adoptPath', identity.detail, name, refusedFor);
     // who approved the adopt, as the host states it beside it (`./approvedAct.ts`): recorded on every commit the adopt
     // lands. The approval of an adopted step's ORIGINAL stays on the original; this one is of the adopt itself.
     const stated = readApproved(opts.approval);
-    if (!stated.ok) return this.lifecycleGap('adoptPath', stated.detail, name, opts.as ?? this.defaultActor);
+    if (!stated.ok) return this.lifecycleGap('adoptPath', stated.detail, name, refusedFor);
     const approved = stated.approved;
     // a position the approver was shown: the adopt starts only there, and each step lands only where the adopt's
     // own last step left the session (the act door judges each, at its door and again at its commit)
     let expected = approved?.asOf;
-    if (expected !== undefined && expected !== this.offerStamp()) return this.refusedElsewhere('adoptPath', expected, name, opts.as ?? this.defaultActor);
+    if (expected !== undefined && expected !== this.offerStamp()) return this.refusedElsewhere('adoptPath', expected, name, refusedFor);
     opts = { as: opts.as, agentCall: identity.identity, correlationId: opts.correlationId };
     const sourceTip = this.refs.tipOf(name); // archived paths answer too — adopting from one is fair
     if (sourceTip === undefined) return this.lifecycleGap('adoptPath', `no path named "${name}"`, name, opts.as ?? this.defaultActor);

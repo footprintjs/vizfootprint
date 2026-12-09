@@ -8,11 +8,12 @@
  * | an approval with the host's label   | a copy: `approval` is `{ by }`, every other key and their order kept |
  */
 import { describe, expect, it } from 'vitest';
+import type { Approval } from '../../log/index.js';
 import { servedCommit } from './servedCommit.js';
 
 describe('a commit as the agent reads it', () => {
   it('a commit nobody approved, or approved under no label, is handed on as it is', () => {
-    const plain = Object.freeze({ id: 's1', parent: null });
+    const plain: { readonly id: string; readonly parent: null; readonly approval?: Approval } = Object.freeze({ id: 's1', parent: null });
     const kind = Object.freeze({ id: 's1', parent: null, approval: Object.freeze({ by: 'user' as const }) });
     expect(servedCommit(plain)).toBe(plain);
     expect(servedCommit(kind)).toBe(kind);
