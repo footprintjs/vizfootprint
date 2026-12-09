@@ -188,9 +188,12 @@ export function conditionEmission(asked: AskedCondition): ConditionAnswer {
   const kind = emission.encoding.kind as 'point' | 'interval' | 'match';
   const scale = frameScaleOf(asked.column.type as ColumnType);
   const wrong = unaddressableClause(kind, emission.rawValue, scale);
-  // No typed value reaches a refusal here today: each declared type's text is read above into the
-  // kind its scale takes. The session asks the same rule at its door, so this keeps the control from
-  // landing what the session would refuse if a type or a comparison is added without its reading.
-  // `scale` is defined whenever the door rule refuses: it answers null for a type nothing folds from
-  return wrong === null ? answer : refuse(unaddressableValueRefusal(`the condition on ${name}`, asked.column.field, kind, scale!, wrong.delivered));
+  // The session asks the same rule at its door; asking it here keeps the control from landing what
+  // the session would refuse if a type or a comparison is added without its reading.
+  /* v8 ignore next 2 -- no typed value reaches a refusal today: each offered type's text is read above into the kind its scale takes */
+  if (wrong !== null) {
+    // `scale` is defined whenever the door rule refuses: it answers null for a type nothing folds from
+    return refuse(unaddressableValueRefusal(`the condition on ${name}`, asked.column.field, kind, scale!, wrong.delivered));
+  }
+  return answer;
 }
