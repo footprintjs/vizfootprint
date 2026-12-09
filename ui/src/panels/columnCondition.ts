@@ -192,11 +192,12 @@ function emissionOf(asked: AskedCondition): ConditionAnswer {
     const h = high.value;
     const leavesOut = asked.leavesOutLow === true || asked.leavesOutHigh === true;
     // both ends are the column's one kind: two numbers, or two ISO days, whose text order is their date order
-    if (leavesOut && !((v as number | string) < (h as number | string))) {
-      return refuse(`the low end ${String(v)} is not below the high end ${String(h)}: a range that leaves out an end must have room between its ends`);
-    }
+    // ORDER first: reversed ends are that fault whatever is left out; only equal ends that leave one out lack room
     if ((v as number | string) > (h as number | string)) {
       return refuse(`the low end ${String(v)} is above the high end ${String(h)}: between keeps both ends, low first`);
+    }
+    if (leavesOut && v === h) {
+      return refuse(`the low end ${String(v)} is not below the high end ${String(h)}: a range that leaves out an end must have room between its ends`);
     }
     // an end left out is the marker; an end kept is the plain value, so a between that leaves none out is today's pair
     range = [asked.leavesOutLow === true ? { exclusive: v } : v, asked.leavesOutHigh === true ? { exclusive: h } : h];
@@ -216,7 +217,7 @@ function emissionOf(asked: AskedCondition): ConditionAnswer {
  * or the sentence refusing it before anything lands: a comparison the column's
  * type is not offered, a value missing or one the column's type cannot read
  * (a number, exactly true or false, a `YYYY-MM-DD` day that exists), a
- * between whose low end is above its high end (or not below it, when an end
+ * between whose low end is above its high end (or equal to it, when an end
  * is left out), or a value the library's door
  * rule refuses (in its own words, `unaddressableValueRefusal`).
  */
