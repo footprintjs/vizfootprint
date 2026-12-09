@@ -696,7 +696,7 @@ export interface RenderState {
    */
   readonly notes?: readonly NoteDecl[];
   /**
-   * THE VIEW'S WINDOW: the range of x and / or y it shows (`ViewInfo.window`, served by the session at
+   * THE VIEW'S WINDOW: the range of x and / or y it is asked to show (`ViewInfo.window`, served by the session at
    * the cursor; the adapter's `ViewView.window`). It filters nothing: `rows` stay whole and the marks
    * outside it are clipped. The scatter draws it on x and y (number columns) and the line on x; each says
    * on screen what it shows, that nothing is filtered, when no mark falls inside, and what it could not

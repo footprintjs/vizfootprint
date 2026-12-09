@@ -1,5 +1,6 @@
 /**
- * A VIEW'S WINDOW: the range of a position channel (`x`, `y`) the view shows.
+ * A VIEW'S WINDOW: the range of a position channel (`x`, `y`) the view is
+ * asked to show (a chart that cannot draw a channel's range says so).
  *
  * A person zooms a chart to look closer. That is attention, not a decision:
  * nothing is filtered, every count stays what it was. The window is recorded so

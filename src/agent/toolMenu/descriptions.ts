@@ -43,7 +43,7 @@ export const DISPATCH_DESCRIPTION =
   'interval [lo, hi] on a field, or null to clear — see the range parameter for the full shape, ' +
   'including open-ended, left-out ("more than 150") and date ranges), annotate (an inert note), navigate (move view state — a ' +
   'declared viewId focuses/pans it, field and value are ignored; with window {x?, y?: [lo, hi] or null} it sets the range ' +
-  'the view shows — this changes what is shown and filters nothing; OR the "layout:<scope>" identity, ' +
+  'the view is asked to show — a view that cannot draw a channel\'s range says so — and filters nothing; OR the "layout:<scope>" identity, ' +
   'e.g. "layout:dashboard", rearranges the cockpit — field names the arrangement prop (preset|order|' +
   'focus) and value is its new plain-string value, and this lands a real commit), ' +
   'analyze (run a declared analysis over the current selection), fork (travel the cursor back to a ' +

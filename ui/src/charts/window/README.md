@@ -45,8 +45,8 @@ A host drawing the charts itself hands them `window`, `windowNote` and
 - **A chart with a window says so, and never says "zoomed in"** (a window
   wider than the data is not a zoom). At the plot's top right: `showing x
   60 – 80; nothing is filtered`, the bounds as the core says them (two bounds
-  are never one number, d3-format's `precisionRound`; a date as written, time
-  and all). When no mark falls inside the window: `…; no mark falls inside this
+  are never one number, d3-format's `precisionRound`; a rounded bound carries
+  `about`, `about 1.23457 – 100`; a date as written, time and all). When no mark falls inside the window: `…; no mark falls inside this
   window`. A window the chart cannot draw (dates on a number axis, a y on a
   line, an x on a band, a low end at or below zero on a log axis) is said, not
   hidden: `a window on y could not be drawn, so the whole range is shown`. The

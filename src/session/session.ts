@@ -6859,7 +6859,7 @@ class InteractionSessionImpl implements InteractionSession {
         // the NOTES, projected verbatim off the view's encoding, the way the frame is: the host hands them to
         // the renderer on `RenderState.notes`, so a def's notes reach every host with no hand wiring (src/def/notes.ts)
         ...(view.encoding?.notes !== undefined ? { notes: view.encoding.notes } : {}),
-        // the WINDOW: the one layout fold, projected against what the view shows now (`./viewWindow.ts`); absent when none is set
+        // the WINDOW: the one layout fold, projected against the columns the view holds now (`./viewWindow.ts`); absent when none is set
         ...windowOfView(this.activeLayouts.get(windowScope(view.viewId))?.[WINDOW_FIELD], this.windowContextOf(view.viewId, defaultFacets)),
       };
     });

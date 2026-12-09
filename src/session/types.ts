@@ -376,8 +376,8 @@ export type DispatchAction =
    *     `order` / `focus`), `value` its plain-string value, and ONE
    *     cause-tagged commit LANDS so the session fold carries the arrangement
    *     through seek / switchPath / fork (time-travel restores the layout).
-   *   • a declared view WITH `window` (what range of x / y it shows; `null` on
-   *     a channel shows its whole range again): ONE commit lands as the view's
+   *   • a declared view WITH `window` (what range of x / y it is asked to show;
+   *     `null` on a channel asks for its whole range again): ONE commit lands as the view's
    *     layout note (`./viewWindow.ts`), filters nothing, and is served back
    *     on `ViewInfo.window`; a reset of channels that hold no window lands
    *     nothing. Without `window` the act is the first shape. The plain

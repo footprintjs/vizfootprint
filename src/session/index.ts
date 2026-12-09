@@ -97,7 +97,7 @@ export type {
   ChartView,
   ChartInfo,
 } from './types.js';
-// a view's window: the range of x / y it shows (`navigate` with `window`, served on `ViewInfo.window`)
+// a view's window: the range of x / y it is asked to show (`navigate` with `window`, served on `ViewInfo.window`)
 export type { ViewWindow, WindowAsk, WindowBounds } from './viewWindow.js';
 
 // L6 `why(target)` result types (promoted P3-L6; owned by `../why`).

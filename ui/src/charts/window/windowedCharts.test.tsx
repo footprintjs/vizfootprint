@@ -10,6 +10,7 @@
  * | VizScatter | a window that cannot be drawn             | said, and the whole range drawn                                       |
  * | VizScatter | a legend under a window                   | the counts are the counts without one: a clipped point is painted     |
  * | VizLine    | a window on a run of dates                | every dot drawn, the clip, ticks only inside, the day in the words    |
+ * | VizLine    | date and value fields declared            | every dot drawn; marks inside said as shown, none inside said so      |
  * | VizLine    | a window on y, or on a band               | said as not drawn; no clip                                            |
  * | renderer   | `RenderState.window` on a scatter / line  | drawn, and the reset is `callbacks.navigate({})`                      |
  */
@@ -169,6 +170,31 @@ describe('VizLine draws a window on its x', () => {
     const { container } = render(<VizLine data={DATA} width={520} height={340} window={window} />);
     expect(container.querySelectorAll('circle.vzf-line-dot')).toHaveLength(4);
     expect(container.querySelector('.vzf-window-words')!.textContent).toBe(words);
+  });
+
+  it('with its date and value fields declared: marks inside are shown, and a window with none inside says so', () => {
+    // the chart's points are always `{ date, value }` (`LinePoint`): the declared fields name the columns they came
+    // from, so the declared set-up is the renderer's — rows keyed by those columns, the encodings naming them
+    const rows: RenderRow[] = [
+      { id: 'a', day: '2026-04-01', visits: 10 },
+      { id: 'b', day: '2026-04-10', visits: 40 },
+      { id: 'c', day: '2026-04-20', visits: 50 },
+      { id: 'd', day: '2026-04-30', visits: 15 },
+    ];
+    const drawn = (window: { readonly x: readonly [string, string] }): HTMLElement => {
+      const root = document.createElement('div');
+      document.body.appendChild(root);
+      const callbacks: RendererCallbacks = { emit: vi.fn(), hover: vi.fn(), reencodeRequest: vi.fn(), navigate: vi.fn() };
+      const mounted = lineRenderer().mount(root, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'visits', callbacks });
+      mounted.update({ rows, encodings: { x: 'day', y: 'visits' }, selection: emptySelection('visits'), hover: null, theme: {}, size: { width: 520, height: 340 }, window: { x: [...window.x] } });
+      return root;
+    };
+    const inside = drawn({ x: ['2026-04-05', '2026-04-25'] });
+    expect(inside.querySelectorAll('svg.vzf-window-clip circle.vzf-line-dot')).toHaveLength(4);
+    expect(inside.querySelector('.vzf-window-words')!.textContent).toBe('showing x 2026-04-05 – 2026-04-25; nothing is filtered');
+    const none = drawn({ x: ['2026-05-01', '2026-05-09'] });
+    expect(none.querySelectorAll('svg.vzf-window-clip circle.vzf-line-dot')).toHaveLength(4);
+    expect(none.querySelector('.vzf-window-words')!.textContent).toBe('showing x 2026-05-01 – 2026-05-09; nothing is filtered; no mark falls inside this window');
   });
 
   it('a window on y is said and not drawn: the value axis keeps its span', () => {

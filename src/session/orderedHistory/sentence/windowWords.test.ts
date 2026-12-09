@@ -89,18 +89,26 @@ describe('windowWords', () => {
   });
 });
 
+/** The number a bound's words name, `about` or not. */
+const numberOf = (words: string): number => Number(words.replace(/^about /, ''));
+
 describe('windowBoundWords — two bounds are never one number (d3-format precisionRound)', () => {
   it('says any two different finite bounds as two different words, low first (generated, 3000 seeds)', () => {
     for (let seed = 1; seed <= 3000; seed++) {
       const [lo, hi] = randomBounds(rng(seed));
-      const [from, to] = windowBoundWords(lo, hi);
+      const [fromWords, toWords] = windowBoundWords(lo, hi);
+      const from = numberOf(fromWords);
+      const to = numberOf(toWords);
       expect(from, `seed ${seed}: ${lo} – ${hi}`).not.toBe(to);
-      expect(Number(from), `seed ${seed}: ${lo} – ${hi}`).toBeLessThan(Number(to));
+      expect(from, `seed ${seed}: ${lo} – ${hi}`).toBeLessThan(to);
+      // a bound is bare exactly when its words read back to it, and said with `about` otherwise
+      expect(fromWords.startsWith('about '), `seed ${seed}: ${lo} -> ${fromWords}`).toBe(from !== lo);
+      expect(toWords.startsWith('about '), `seed ${seed}: ${hi} -> ${toWords}`).toBe(to !== hi);
       // and each word is its bound, off by at most half the step (never a whole part rounded away)
       const half = (hi - lo) / 2;
       if (Number.isFinite(half)) {
-        expect(Math.abs(Number(from) - lo), `seed ${seed}: ${lo} -> ${from}`).toBeLessThanOrEqual(half);
-        expect(Math.abs(Number(to) - hi), `seed ${seed}: ${hi} -> ${to}`).toBeLessThanOrEqual(half);
+        expect(Math.abs(from - lo), `seed ${seed}: ${lo} -> ${fromWords}`).toBeLessThanOrEqual(half);
+        expect(Math.abs(to - hi), `seed ${seed}: ${hi} -> ${toWords}`).toBeLessThanOrEqual(half);
       }
     }
   });
@@ -108,19 +116,29 @@ describe('windowBoundWords — two bounds are never one number (d3-format precis
     [60, 80, '60', '80'],
     [0, 1, '0', '1'],
     [1000.5, 1000.6, '1000.5', '1000.6'],
-    [0.1 + 0.2, 0.4, '0.3', '0.4'],
+    [0.1 + 0.2, 0.4, 'about 0.3', '0.4'],
     [-5e-9, 5e-9, '-5e-9', '5e-9'],
     [123456.7, 123456.8, '123456.7', '123456.8'],
     [8, 12, '8', '12'],
     [8.3, 12.7, '8.3', '12.7'],
     [3, 4.5, '3', '4.5'],
-    [1 / 3, 2 / 3, '0.333333', '0.666667'],
-    [0.123456789, 9.87654321, '0.123457', '9.87654'],
+    [1 / 3, 2 / 3, 'about 0.333333', 'about 0.666667'],
+    [0.123456789, 9.87654321, 'about 0.123457', 'about 9.87654'],
+    // a rounded bound is never said as exact: `about` before it, and only before it
+    [1.2345678, 100, 'about 1.23457', '100'],
+    [99999.95, 100000.05, 'about 99999.9', 'about 100000'],
+    [10, 12.3456789, '10', 'about 12.3457'],
+    [2.5, 7.25, '2.5', '7.25'],
     [0, 99, '0', '99'],
     [-1.5e308, 1.5e308, '-1.5e+308', '1.5e+308'],
     [-Number.MAX_VALUE, Number.MAX_VALUE, '-1.7976931348623157e+308', '1.7976931348623157e+308'],
   ])('%s – %s reads %s – %s', (lo, hi, from, to) => {
     expect(windowBoundWords(lo, hi)).toEqual([from, to]);
+  });
+  it('says `about` in the act’s words and the chart’s words alike, from the one owner', () => {
+    expect(windowShownWords({ shown: [{ channel: 'x', lo: 1.2345678, hi: 100 }] })).toBe('showing x about 1.23457 – 100; nothing is filtered');
+    const value = JSON.stringify({ x: { field: 'price', lo: 1.2345678, hi: 100 } });
+    expect(windowWords({ viewId: 'layout:window:scatter', field: 'window', value })).toBe('asked scatter to show x (price) from about 1.23457 to 100; nothing is filtered');
   });
   it('says a bound of another kind as it is (the codec never stores a mixed pair)', () => {
     expect(windowBoundWords(1, '2024-01-01')).toEqual(['1', '2024-01-01']);

@@ -249,7 +249,7 @@ describe('createSessionView — poll source with injected fetch', () => {
     const nav = calls.find((c) => c.url === '/api/dispatch' && (c.body as { verb?: string })?.verb === 'navigate');
     expect(nav?.body).toMatchObject({ verb: 'navigate', viewId: 'scatter' });
     expect((nav?.body as { intent?: string }).intent).toBe('navigate scatter x:[0, 100] y:[2026-05-01, 2026-06-30]');
-    // the view state is the whole window the view shows next: it rides as `window`, the session's own ask
+    // the view state is the whole window the view is asked to show next: it rides as `window`, the session's own ask
     expect((nav?.body as { window?: unknown }).window).toEqual({ x: [0, 100], y: ['2026-05-01', '2026-06-30'] });
     view.dispose();
   });

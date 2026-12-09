@@ -290,7 +290,7 @@ export function commitBody(commit: Readonly<Record<string, unknown>>, viewId: st
   const say = words.say;
   const lane = typeof commit.field === 'string' ? laneWords(commit.field, viewId, say) : undefined;
   if (lane !== undefined) return (commit.field === ANALYSIS_FIELD ? addedColumnWords(commit.value, words.bounded, options.listed) : undefined) ?? lane;
-  // a view's window: what it shows, and that nothing is filtered (`./windowWords.ts`); a labelled view is named as a chart is
+  // a view's window: what the view was asked to show, and that nothing is filtered (`./windowWords.ts`); a labelled view is named as a chart is
   const shown = windowSentence(commit, say, (view) => {
     const label = options.chartLabelOf(view);
     return label === undefined ? say(view) : words.name(label);

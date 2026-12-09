@@ -19,12 +19,14 @@ const windowOn = async (port: ReturnType<typeof vizAsTools>, viewId: string): Pr
   (((await port.call('viz.whats_here')) as Answer)['views'] as View[]).find((v) => v.viewId === viewId)!.window;
 
 describe('the dispatch tool offers a window', () => {
-  it('declares `window` and says in one sentence that it filters nothing', () => {
+  it('declares `window` and says it is the range the view is asked to show and filters nothing', () => {
     const tool = vizAsTools(fresh()).tools().find((t) => t.name === 'viz.dispatch')!;
     const properties = (tool.inputSchema as { properties: Record<string, { description: string }> }).properties;
     expect(properties['window']).toEqual(expect.objectContaining({ type: 'object', additionalProperties: false }));
     expect(properties['window']!.description).toContain('filters nothing');
-    expect(tool.description).toContain('this changes what is shown and filters nothing');
+    expect(properties['window']!.description).toContain('the view is ASKED to show');
+    expect(properties['window']!.description).not.toContain('changes what is shown');
+    expect(tool.description).toContain('the view is asked to show — a view that cannot draw a channel\'s range says so — and filters nothing');
     const here = vizAsTools(fresh()).tools().find((t) => t.name === 'viz.whats_here')!;
     expect(here.description).toContain('its `window`');
   });

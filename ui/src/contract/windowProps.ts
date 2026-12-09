@@ -12,7 +12,7 @@ export function windowProps(d: MarkDraw): { readonly window?: ChartWindow; reado
   return {
     ...(d.window === undefined ? {} : { window: d.window }),
     ...(d.windowNote === undefined ? {} : { windowNote: d.windowNote }),
-    // the whole window the view shows next, one entry per channel that has one: a channel left out shows its whole range
+    // the whole window the view is asked to show next, one entry per channel that has one: a channel left out shows its whole range
     onWindow: (window) => d.callbacks.navigate({ ...window } as NavigateViewState),
   };
 }

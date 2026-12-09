@@ -165,9 +165,9 @@ export interface ViewView {
    */
   readonly notes?: readonly NoteDecl[];
   /**
-   * THE WINDOW: the range of x and / or y the view shows (`views[].window`), set by a person's zoom or an
+   * THE WINDOW: the range of x and / or y the view is asked to show (`views[].window`), set by a person's zoom or an
    * agent's `navigate`; it filters nothing. A host hands it to the renderer on `RenderState.window`. Absent
-   * when the view shows its whole range, and on an older wire.
+   * when no window is asked for, and on an older wire.
    */
   readonly window?: ViewWindow;
   /** Why a recorded window is not applied (`views[].windowNote`). Absent otherwise. */

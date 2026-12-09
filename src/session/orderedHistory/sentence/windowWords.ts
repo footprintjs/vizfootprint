@@ -59,6 +59,11 @@ function digitsOf(x: number): number {
   return x.toExponential().split('e')[0]!.replace(/[-.]/g, '').length;
 }
 
+/** A bound's words, with `about` before them when they do not read back to exactly the bound. */
+function exactOr(value: number, words: string): string {
+  return Number(words) === value ? words : `about ${words}`;
+}
+
 /**
  * The two bounds of a window in words, never one word for two values.
  *
@@ -72,6 +77,13 @@ function digitsOf(x: number): number {
  * step. Rounding can still meet at a tie, so the digits grow until the two
  * words differ.
  * Trailing zeros are dropped (d3-format's trim option). Dates are said as written.
+ *
+ * A ROUNDED BOUND IS NEVER SAID AS EXACT: a number whose words do not read
+ * back to exactly its value (`Number(words) !== value`) is said with `about`
+ * before it — [1.2345678, 100] is "about 1.23457" and "100" — so a mark at
+ * 1.23457 is not read as inside a window that starts above it. A bound that
+ * reads back exactly stays bare. The act's words and the chart's words both
+ * take the bounds from here.
  */
 export function windowBoundWords(lo: number | string, hi: number | string, text: Text = asGiven): readonly [string, string] {
   if (typeof lo !== 'number' || typeof hi !== 'number') {
@@ -93,7 +105,7 @@ export function windowBoundWords(lo: number | string, hi: number | string, text:
   // as a loop rather than trusted to that proof: never one word for two values
   /* v8 ignore next */
   while (digits < MOST_DIGITS && say(lo, digits) === say(hi, digits)) digits++;
-  return [say(lo, digits), say(hi, digits)];
+  return [exactOr(lo, say(lo, digits)), exactOr(hi, say(hi, digits))];
 }
 
 /** One channel's window as a chart shows it: `x 60 – 80`. */
