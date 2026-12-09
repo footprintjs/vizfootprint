@@ -194,7 +194,8 @@ function emissionOf(asked: AskedCondition): ConditionAnswer {
     // both ends are the column's one kind: two numbers, or two ISO days, whose text order is their date order
     // ORDER first: reversed ends are that fault whatever is left out; only equal ends that leave one out lack room
     if ((v as number | string) > (h as number | string)) {
-      return refuse(`the low end ${String(v)} is above the high end ${String(h)}: between keeps both ends, low first`);
+      // the sentence a between has always given when it keeps both ends; one that leaves an end out does not say it keeps both
+      return refuse(`the low end ${String(v)} is above the high end ${String(h)}: between ${leavesOut ? 'takes its ends' : 'keeps both ends,'} low first`);
     }
     if (leavesOut && v === h) {
       return refuse(`the low end ${String(v)} is not below the high end ${String(h)}: a range that leaves out an end must have room between its ends`);

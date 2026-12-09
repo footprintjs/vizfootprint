@@ -113,9 +113,9 @@ describe('between keeps both ends unless it is asked to leave one out', () => {
     [PRICE, '5', '5', { leavesOutHigh: true }, 'the low end 5 is not below the high end 5: a range that leaves out an end must have room between its ends'],
     [PRICE, '5', '5', { leavesOutLow: true }, 'the low end 5 is not below the high end 5: a range that leaves out an end must have room between its ends'],
     // reversed ends are an ORDER fault, whatever is left out: the order sentence comes first, the room one only for equal ends
-    [PRICE, '9', '1', { leavesOutLow: true, leavesOutHigh: true }, 'the low end 9 is above the high end 1: between keeps both ends, low first'],
-    [PRICE, '6', '5', { leavesOutLow: true }, 'the low end 6 is above the high end 5: between keeps both ends, low first'],
-    [DAY, '2026-02-01', '2026-01-01', { leavesOutHigh: true }, 'the low end 2026-02-01 is above the high end 2026-01-01: between keeps both ends, low first'],
+    [PRICE, '9', '1', { leavesOutLow: true, leavesOutHigh: true }, 'the low end 9 is above the high end 1: between takes its ends low first'],
+    [PRICE, '6', '5', { leavesOutLow: true }, 'the low end 6 is above the high end 5: between takes its ends low first'],
+    [DAY, '2026-02-01', '2026-01-01', { leavesOutHigh: true }, 'the low end 2026-02-01 is above the high end 2026-01-01: between takes its ends low first'],
     [DAY, '2026-01-05', '2026-01-05', { leavesOutHigh: true }, 'the low end 2026-01-05 is not below the high end 2026-01-05: a range that leaves out an end must have room between its ends'],
     // both ends kept: today's rule and today's sentence
     [PRICE, '9', '1', {}, 'the low end 9 is above the high end 1: between keeps both ends, low first'],
