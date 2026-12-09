@@ -1,6 +1,7 @@
 /**
  * A refusal for a view or a column that does not exist carries the closest real names as data
- * (`GapRow.nearest`, and `nearest` on a `why` miss), beside the sentence it always had.
+ * (`RefusalGap.nearest`, and `nearest` on a `why` miss), beside the sentence it always had. It is
+ * part of the ANSWER only: the gap ledger's row, `gaps()` and a checkpoint keep the bytes they had.
  *
  * | door                                        | asked wrong | `nearest` from                    |
  * |---------------------------------------------|-------------|-----------------------------------|
@@ -24,7 +25,8 @@ import type { DashboardDef } from '../def/index.js';
 import { makeNetworkDef, NETWORK_RELATIONS } from '../def/network.fixture.js';
 import { mulberry32 } from '../fdr/rng.js';
 import { makeDashboardDef } from './dashboard.fixture.js';
-import type { DispatchAction, DispatchResult, GapRow, InteractionSession } from './index.js';
+import type { DispatchAction, DispatchResult, InteractionSession, RefusalGap } from './index.js';
+import { openOrderedHistory, restoreOrderedHistory } from './orderedHistory/journal.js';
 
 const cause = { requestedBy: 'user' as const, computedBy: 'user' as const };
 const heatmapDef = (): DashboardDef => {
@@ -36,7 +38,7 @@ const heatmapDef = (): DashboardDef => {
   };
 };
 const networkDef = (): DashboardDef => makeNetworkDef(undefined, { relations: NETWORK_RELATIONS, capabilities: [{ viewId: 'net', canProbe: true, encodings: ['point', 'neighbourhood'] }] });
-const gapOf = (res: DispatchResult): GapRow => {
+const gapOf = (res: DispatchResult): RefusalGap => {
   if (res.ok) throw new Error('expected a refusal');
   return res.rejection;
 };
@@ -79,11 +81,26 @@ describe('every door that refuses a missing view or column says the closest name
     expect(gap.nearest).toEqual([{ field: 'weight' }]);
   });
 
-  it('mountView, and the gap ledger keeps the same row', () => {
+  it('mountView answers `nearest`; the gap ledger files the row it always filed, without it', () => {
     const s = buildDashboard(heatmapDef()).createSession();
     const res = s.mountView('barr', { capabilities: { canProbe: true } });
     expect(res).toMatchObject({ ok: false, gap: { code: 'needs-view', nearest: [{ viewId: 'bar', label: 'Category' }] } });
-    expect(s.gaps().at(-1)).toBe((res as { gap: GapRow }).gap);
+    const { nearest: _answerOnly, ...row } = (res as { gap: RefusalGap }).gap;
+    expect(s.gaps()).toEqual([row]);
+    expect(s.gaps()[0]).not.toHaveProperty('nearest');
+  });
+
+  it('a view with no label is named by its address alone; a column with a declared label carries it', async () => {
+    const base = makeDashboardDef();
+    const def: DashboardDef = {
+      ...base,
+      data: { data: { ...base.data['data']!, columns: { price: { label: 'Price in dollars' } } } },
+      actors: { ...base.actors, plain: { actor: 'user' } },
+    };
+    const s = buildDashboard(def).createSession();
+    expect(gapOf(await s.dispatch({ verb: 'navigate', viewId: 'plian', cause } as DispatchAction)).nearest).toEqual([{ viewId: 'plain' }]);
+    expect(gapOf(await s.dispatch({ verb: 'select', viewId: 'scatter', field: 'prise', value: 1, cause })).nearest)
+      .toEqual([{ field: 'price', label: 'Price in dollars' }]);
   });
 
   it('why on a view no address answers to: the miss carries the closest addresses; a real view keeps its miss as it was', () => {
@@ -97,10 +114,33 @@ describe('every door that refuses a missing view or column says the closest name
     expect(s.why({ kind: 'chart', viewId: 'qwzxkvbnmplh' })).not.toHaveProperty('nearest');
   });
 
-  it('nothing close: no `nearest` key, on the gap and in the ledger', async () => {
+  it('nothing close: no `nearest` key, and the answer is the ledger\'s own row', async () => {
     const s = buildDashboard(heatmapDef()).createSession();
     const gap = gapOf(await s.dispatch({ verb: 'select', viewId: 'qwzxkvbnmplh', field: 'price', value: 1, cause }));
     expect('nearest' in gap).toBe(false);
+    expect(s.gaps().at(-1)).toBe(gap);
+  });
+});
+
+describe('`nearest` is never stored', () => {
+  const identity = { stream: 'visits', generation: 'one', dataRevision: 'rows' };
+  const create = (): InteractionSession => buildDashboard(heatmapDef()).createSession();
+  // The ledger row as the 4.14.0 ledger files it (`gapLedger.ts` · `file`: code, op, detail, target, ts),
+  // so the checkpoint's `gaps` are the bytes the base release writes for the same acts.
+  const BASE_GAPS = '"gaps":[{"code":"needs-view","op":"select","detail":"no declared view \\"scater\\"","target":"scater","ts":0},'
+    + '{"code":"needs-column","op":"filter","detail":"no column \\"prise\\" in table \\"data\\"","target":"prise","ts":1}]';
+
+  it('a checkpoint after such refusals holds the base release\'s gap bytes; checkpoint, restore, checkpoint gives the same body', async () => {
+    const h = openOrderedHistory(create(), identity);
+    expect(gapOf(await h.session.dispatch({ verb: 'select', viewId: 'scater', field: 'price', value: 1, cause })).nearest).toEqual([{ viewId: 'scatter', label: 'Price × rating' }]);
+    expect(gapOf(await h.session.dispatch({ verb: 'filter', viewId: 'scatter', field: 'prise', range: [1, 2], cause })).nearest).toEqual([{ field: 'price' }]);
+    const first = await h.checkpoint();
+    expect(first.body).toContain(BASE_GAPS);
+    expect(first.body).not.toContain('nearest');
+    const cold = await restoreOrderedHistory(create, identity, first.body, first.sha256);
+    const second = await cold.checkpoint();
+    expect(second.body).toBe(first.body);
+    expect(second.sha256).toBe(first.sha256);
   });
 });
 
@@ -154,7 +194,8 @@ describe('generated: one character off finds the real name first; twelve random 
     for (let round = 0; round < 25; round++) {
       for (const viewId of views) {
         const wrong = oneChange(viewId, r);
-        if (real.has(wrong.toLowerCase())) continue; // a change that spells another real name is not a miss
+        // a change that spells another real name is not a miss; one character is the one-character rule's (nearestNames.test.ts)
+        if (real.has(wrong.toLowerCase()) || [...wrong].length < 2) continue;
         const gap = gapOf(await s.dispatch({ verb: 'navigate', viewId: wrong, cause } as DispatchAction));
         expect(gap.code, wrong).toBe('needs-view');
         expect((gap.nearest as { viewId: string }[] | undefined)?.[0]?.viewId, `${viewId} → ${wrong}`).toBe(viewId);
@@ -162,7 +203,7 @@ describe('generated: one character off finds the real name first; twelve random 
       }
       for (const { viewId, field } of columns) {
         const wrong = oneChange(field, r);
-        if (real.has(wrong.toLowerCase())) continue;
+        if (real.has(wrong.toLowerCase()) || [...wrong].length < 2) continue;
         const gap = gapOf(await s.dispatch({ verb: 'select', viewId, field: wrong, value: 0, cause }));
         expect(gap.code, wrong).toBe('needs-column');
         expect((gap.nearest as { field: string }[] | undefined)?.[0]?.field, `${field} → ${wrong}`).toBe(field);

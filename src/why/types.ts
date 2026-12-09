@@ -417,7 +417,7 @@ export interface WhyTargetMiss {
    * On a `no-such-target` miss of a view-shaped target (`selection`, `chart`, `prose`) whose
    * `viewId` no view or layer answers to: the closest addresses the overview lists, closest
    * first, at most 5, each with its declared label — the same answer a `needs-view` refusal
-   * carries (`GapRow.nearest`). Absent when nothing is close, and on every other miss.
+   * carries (`RefusalGap.nearest`). Absent when nothing is close, and on every other miss.
    */
   readonly nearest?: readonly { readonly viewId: string; readonly label?: string }[];
 }

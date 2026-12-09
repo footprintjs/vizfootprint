@@ -28,17 +28,13 @@ export class GapLedger {
   private readonly _rows: GapRow[] = [];
   private clock = 0;
 
-  /**
-   * File one gap. Returns the frozen row that was appended. `nearest` (the closest real names to
-   * a view or column that does not exist, `./nearestNames.ts`) rides only when it names one.
-   */
-  file(code: GapCode, op: GapOp, detail: string, target?: string, nearest?: GapRow['nearest']): GapRow {
+  /** File one gap. Returns the frozen row that was appended. */
+  file(code: GapCode, op: GapOp, detail: string, target?: string): GapRow {
     const row: GapRow = {
       code,
       op,
       detail,
       ...(target !== undefined ? { target } : {}),
-      ...(nearest !== undefined && nearest.length > 0 ? { nearest: Object.freeze(nearest.map((n) => Object.freeze({ ...n }))) as GapRow['nearest'] } : {}),
       ts: this.clock++,
     };
     Object.freeze(row);

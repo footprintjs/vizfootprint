@@ -22,7 +22,10 @@
  *     saw (`./positionRows.ts`), so the engine is not asked;
  *   - `count-refused` — the engine could not count (no engine for the table
  *     here, or it refused the read, as it does for a clause on a column the
- *     table no longer has).
+ *     table no longer has);
+ *   - `changed-while-counted` — the selection at this address was made,
+ *     changed or replaced while the counts were out, so no count is for the
+ *     clause now in force (the next read counts it).
  *
  * COST. One count per active selection, and one count of the whole table per
  * table those selections draw, per overview that asks. Nothing is kept
@@ -79,15 +82,15 @@ export async function keepsOf(selections: Iterable<readonly [string, PredicateCl
   return out;
 }
 
-/** No count was asked for: no selection carries either key. */
-export const NO_KEEPS: ReadonlyMap<string, CountedSelection> = new Map();
-
 /**
- * The keys one `activeSelections` row carries: its answer, when it was counted
- * for this very clause; nothing when no count was asked, or when the selection
- * at this address moved while the counts were out (the next read counts it).
+ * The keys one `activeSelections` row carries. `undefined` counts (none was
+ * asked for): neither key. Its answer when it was counted for this very
+ * clause; else `changed-while-counted`, because the selection at this
+ * address moved while the counts were out — so a row that was asked for
+ * always carries exactly one of the two keys.
  */
-export function keepsFragment(counted: ReadonlyMap<string, CountedSelection>, viewId: string, clause: PredicateClause): KeepsAnswer | Record<string, never> {
+export function keepsFragment(counted: ReadonlyMap<string, CountedSelection> | undefined, viewId: string, clause: PredicateClause): KeepsAnswer | Record<string, never> {
+  if (counted === undefined) return {};
   const entry = counted.get(viewId);
-  return entry !== undefined && entry.clause === clause ? entry.answer : {};
+  return entry !== undefined && entry.clause === clause ? entry.answer : { keepsNotJudged: 'changed-while-counted' };
 }

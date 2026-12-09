@@ -44,7 +44,7 @@ each file's own header carries the reasoning:
 | `names/` | who holds a name — an analysis id, a column, a derived or filled table: held and reserved names, the one deciding function (`decideTaking`), supersession, names that read alike, an agent declaration's bounds and what a replay checks (its own [README](names/README.md); see *Who holds a name*) |
 | `tablesInfo.ts` | the Sources rows — one of the two parts of `overview()` that project the MAP and not the trace; the other is `overview().relations` (`runtime.relations` echoed by reference, resolved once at build — [`../def/README.md`](../def/README.md), "Relations") |
 | `gapLedger.ts` | the R14 ledger, and `messageOf`, which turns whatever third-party code threw into a sentence a gap can carry |
-| `nearestNames.ts` | the closest real names to a view or column that does not exist (`GapRow.nearest`), one pure function (Law 1, "A refusal for a name that does not exist names the closest real ones") |
+| `nearestNames.ts` | the closest real names to a view or column that does not exist (`RefusalGap.nearest`, on the answer only), one pure bounded function (Law 1, "A refusal for a name that does not exist names the closest real ones") |
 | `claims/` | the reader of a ref's claim: the `check` every read derives on each ref of a record that carries one, read at the cited position through a port that can count and cannot move or land anything, at most 16 claims a read, the rest named (its own [README](claims/README.md)) |
 | `publicationScope.ts` | one invocation's exact landed records and queued effects; its shared synchronous/asynchronous finalizer attempts cleanup and publishes those records once on every exit, preserving the original completion error. It owns no cursor, fold, refs or session state |
 
@@ -105,30 +105,61 @@ be a change to the dashboard nobody asked for.
 
 #### A refusal for a name that does not exist names the closest real ones
 
-A `needs-view` or `needs-column` gap for a name nothing answers to carries
-`nearest`: the closest real view addresses (`{ viewId, label? }`, layer
-addresses included) or the closest columns of the table the act was gated on
-(`{ field, label? }`), closest first, at most 5. The sentence (`detail`) does
-not change. The key is absent when nothing is close. The rule is one pure
-function, `nearestNames.ts` · `closestNames`, the "did you mean" rule of the
-Rust compiler (`find_best_match_for_name`) and the TypeScript checker
-(`getSpellingSuggestion`): case ignored; close when the edit distance is at
-most a third of the asked name's length (at least 1), or when a name starts
-with an asked name of 3 characters or more; a name is also found by its label
-and by each word of either. Every door that takes a view or a column refuses
-through the same helpers (`missingView`, `missingColumn`), so `select`,
-`filter`, `cell`, `neighbourhood`, `reencode`, `navigate`, `describe` and
+A `needs-view` or `needs-column` refusal for a name nothing answers to is
+answered with `nearest` (`RefusalGap`): the closest real view addresses
+(`{ viewId, label? }`, layer addresses included) or the closest columns of the
+table the act was gated on (`{ field, label? }`), closest first, at most 5. The
+sentence (`detail`) does not change, and the key is absent when nothing is
+close.
+
+`nearest` is part of the ANSWER only. The gap ledger files the row it always
+filed (`gapLedger.ts` is unchanged), and `nearestNames.ts` · `withNearest`
+hands the caller a frozen copy of that row with `nearest` on it. So
+`gaps()`, an ordered-history checkpoint and the log hold the bytes they held
+before, and a checkpoint restored and written again is the same body.
+
+The rule is one pure function, `nearestNames.ts` · `closestNames`, the "did
+you mean" rule of the Rust compiler (`find_best_match_for_name`) and the
+TypeScript checker (`getSpellingSuggestion`): case ignored; close when the edit
+distance is at most a third of the asked name's length (at least 1), or when a
+name starts with an asked name of 3 characters or more; a name is also found by
+its label and by each word of either.
+
+Its bounds. An empty asked name matches nothing. An asked name of one
+character matches only a name (never a label or a word) that is that character
+or starts with it. An edit distance is worked out only when both texts are at
+most 128 characters (`FUZZY_MAX_CHARACTERS`); a longer asked or known text can
+match only by prefix. One comparison therefore costs at most 128 × 128 steps,
+once per text a name can be found by (`closenessOf` reports the steps it took).
+
+Every door that takes a view or a column refuses through the same helpers
+(`missingView`, `missingColumn`), so `select` (a point, a match, an interval, a
+cell, a neighbourhood), `filter`, `reencode`, `navigate`, `describe` and
 `mountView` all carry it. `why()` misses for a chart, a selection or prose on a
 view no address answers to carry the same `nearest` (`WhyTargetMiss`).
 
 ```ts
 const r = await s.dispatch({ verb: 'filter', viewId: 'scatter', field: 'prise', range: [60, 80], cause });
-r.gap; // { code: 'needs-column', detail: 'no column "prise" in table "data"', target: 'prise', nearest: [{ field: 'price' }], … }
+r.rejection; // { code: 'needs-column', op: 'filter', detail: 'no column "prise" in table "data"', target: 'prise', ts: 0, nearest: [{ field: 'price' }] }
+s.gaps()[0]; // the same row without `nearest`
 ```
 
-Not covered: a link's own `guard-failed` refusal, the missing columns of a
-proposed chart, a `stale-offer` refusal judged before the view is looked up,
-and a `why()` column target.
+Not covered — these say a view or a column does not exist and carry no
+`nearest`:
+
+- the row window and find at an unknown view (`viewClauses`,
+  `reason: 'unknown-view'`) and `saveSelection` naming an unknown view
+  (`gatherConditions`); both sentences already list every view;
+- a saved picture whose view or column is no longer here (`applySaved`,
+  `savedRows.ts`): a stored record, not a typo;
+- a link's own refusal (`../links/reach.ts`, and a link's column map when a
+  window reads through it);
+- the missing columns of a proposed chart;
+- a `stale-offer` refusal, judged before the view is looked up;
+- a `why()` column target;
+- a column an engine refuses (`unknown-column` from a find, a window or a
+  sort), and definition and analysis errors (`buildDashboard`, a bring-over,
+  a formula, a table's absence law).
 
 ### 2. THE APPLY PHASE MAY NOT FAIL PARTWAY
 
@@ -1008,13 +1039,17 @@ Absent, never guessed: behind the head over rows that are not the commit's,
 `keepsNotJudged` is `data-replaced`, `version-unknown` or
 `version-incomparable` and the engine is not asked; where the engine could not
 count (no engine here, or it refused the read, as it does for a clause on a
-column the table no longer has) it is `count-refused`. A selection that moved
-while the counts were out carries neither key (the next read counts it). A
+column the table no longer has) it is `count-refused`; a selection made,
+changed or replaced while the counts were out is `changed-while-counted` (no
+count is for the clause now in force; the next read counts it). So a row of an
+overview that asked carries exactly one of the two keys. A
 cleared selection is not in `activeSelections` and carries neither key on
 `clearedSelections`.
 
 **Who pays.** Only an overview that asks (`selectionCounts: true`; the agent's
-`viz.whats_here` always asks, the screen's adapter does not): one engine count
+`viz.whats_here` asks unless its `of` leaves `activeSelections` out — see
+`../agent/README.md`, "How many rows each selection keeps" — and the screen's
+adapter does not): one engine count
 per live selection and one of the whole table per table they draw, on every
 read, nothing kept between reads. Measured with the memory engine, three live
 selections on one table, mean of five reads: the overview took 1.4 ms at

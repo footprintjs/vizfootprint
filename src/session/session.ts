@@ -70,8 +70,8 @@ import { isClearedSelection } from '../branches/fold.js';
 import { nearColumnsOf, relationEnds, sameRelation } from './projectedRelations.js';
 import { travelPositionKey } from './travelPosition.js';
 import { RowCounts, type RowCountReads } from './rowCount.js';
-import { keepsFragment, keepsOf, NO_KEEPS, type KeepsPort } from './selectionKeeps.js';
-import { closestNames } from './nearestNames.js';
+import { keepsFragment, keepsOf, type KeepsPort } from './selectionKeeps.js';
+import { closestNames, withNearest } from './nearestNames.js';
 import { PositionJudgement } from './positionJudgement.js';
 import { travelFoldKey } from './travelFoldKey.js';
 import { extentsInForce, foldGrown, growStep, nearAt, type NearFold, type SelectionStep } from './nearFold.js';
@@ -165,6 +165,8 @@ import type {
   GapCode,
   GapOp,
   NearestView,
+  NearestColumn,
+  RefusalGap,
   GapRow,
   LayerInfo,
   NewPathResult,
@@ -417,7 +419,7 @@ export interface InteractionSession {
   adoptPath(name: string, opts?: { as?: Actor; agentCall?: AgentCallIdentity; correlationId?: string }): Promise<AdoptPathResult>;
 
   /** Register a view adapter under a declared view identity (R3). */
-  mountView(viewId: string, adapter: ViewAdapter): { ok: true } | { ok: false; gap: GapRow };
+  mountView(viewId: string, adapter: ViewAdapter): { ok: true } | { ok: false; gap: RefusalGap };
 
   /** THE single semantic entry point (R4). */
   dispatch(action: DispatchAction, opts?: { as?: Actor; agentCall?: AgentCallIdentity }): Promise<DispatchResult>;
@@ -3853,7 +3855,7 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   // ── mountView (R3) ───────────────────────────────────────────────────────────
-  mountView(viewId: string, adapter: ViewAdapter): { ok: true } | { ok: false; gap: GapRow } {
+  mountView(viewId: string, adapter: ViewAdapter): { ok: true } | { ok: false; gap: RefusalGap } {
     if (!this.holdsView(viewId)) {
       return { ok: false, gap: this.missingView('mountView', viewId) };
     }
@@ -3958,10 +3960,12 @@ class InteractionSessionImpl implements InteractionSession {
   /**
    * The ONE refusal of an address no view or layer answers to (R14: needs-view), with the
    * closest addresses `whats_here` lists as data (`./nearestNames.ts`): the sentence stays as it
-   * was, `nearest` is absent when nothing is close.
+   * was, `nearest` is absent when nothing is close. The ledger files the row as it always did;
+   * `nearest` rides only on the answer (`withNearest`), so `gaps()`, a checkpoint and the log
+   * keep their bytes.
    */
-  private missingView(op: GapOp, viewId: string, detail = `no declared view "${viewId}"`): GapRow {
-    return this.gapLedger.file('needs-view', op, detail, viewId, this.nearestViews(viewId));
+  private missingView(op: GapOp, viewId: string, detail = `no declared view "${viewId}"`): RefusalGap {
+    return withNearest(this.gapLedger.file('needs-view', op, detail, viewId), this.nearestViews(viewId));
   }
 
   /** The addresses `whats_here` lists (each view, then its layers) closest to `asked`, with their declared labels. */
@@ -3984,13 +3988,13 @@ class InteractionSessionImpl implements InteractionSession {
    * closest columns `whats_here` lists for that table (`columns[table]`, the same facets, labels
    * included) as data. `cols` is the branch-scoped reading the guard just judged against.
    */
-  private missingColumn(op: GapOp, field: string, table: string, cols: readonly ResolvedColumn[]): GapRow {
+  private missingColumn(op: GapOp, field: string, table: string, cols: readonly ResolvedColumn[]): RefusalGap {
     const known = this.runtime.encoding.facetsOf(table, cols).map((f) => ({ name: f.field, ...(f.label !== undefined ? { label: f.label } : {}) }));
-    const nearest = closestNames(field, known).map(({ name, label }) => ({ field: name, ...(label !== undefined ? { label } : {}) }));
-    return this.gapLedger.file('needs-column', op, `no column "${field}" in table "${table}"`, field, nearest);
+    const nearest: NearestColumn[] = closestNames(field, known).map(({ name, label }) => ({ field: name, ...(label !== undefined ? { label } : {}) }));
+    return withNearest(this.gapLedger.file('needs-column', op, `no column "${field}" in table "${table}"`, field), nearest);
   }
 
-  private reject(verb: DispatchVerb, intent: DispatchResult['intent'], gap: GapRow, actor: Actor | undefined): DispatchResult {
+  private reject(verb: DispatchVerb, intent: DispatchResult['intent'], gap: RefusalGap, actor: Actor | undefined): DispatchResult {
     side(this, actor, { kind: 'refused', op: gap.op, code: gap.code, target: gap.target });
     return { ok: false, verb, intent, rejection: gap };
   }
@@ -4367,7 +4371,7 @@ class InteractionSessionImpl implements InteractionSession {
    * surface, channels it declares, columns visible on this branch. Returns the
    * branch-scoped columns (the validator's facets come from them) or the gap.
    */
-  private async reencodeGuards(viewId: string, pairs: readonly (readonly [string, string])[]): Promise<{ readonly cols: readonly ResolvedColumn[] } | { readonly gap: GapRow }> {
+  private async reencodeGuards(viewId: string, pairs: readonly (readonly [string, string])[]): Promise<{ readonly cols: readonly ResolvedColumn[] } | { readonly gap: RefusalGap }> {
     // 1. the view must be declared (R14: needs-view).
     if (!this.holdsView(viewId)) {
       return { gap: this.missingView('reencode', viewId) };
@@ -4539,7 +4543,7 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /** The guards a propose / accept / decline share: a declared view and a real slot. */
-  private proseGuards(viewId: string, slot: ProseSlot, op: 'describe'): GapRow | null {
+  private proseGuards(viewId: string, slot: ProseSlot, op: 'describe'): RefusalGap | null {
     if (viewId !== DASHBOARD_PROSE_ID && !isNoteSubject(viewId) && !this.holdsView(viewId)) return this.missingView(op, viewId, `no declared view "${viewId}" — the prose subjects are a declared view, "dashboard", or a note ("note:<id>")`);
     if (!(PROSE_SLOTS as readonly string[]).includes(slot)) return this.gapLedger.file('guard-failed', op, `"${String(slot)}" is not a prose slot — the slots are ${PROSE_SLOTS.join(', ')}`, String(slot));
     if (isNoteSubject(viewId) && slot !== 'title' && slot !== 'caption') return this.gapLedger.file('guard-failed', op, `a note carries a title and a caption — "${slot}" is not a note slot`, slot);
@@ -6716,7 +6720,7 @@ class InteractionSessionImpl implements InteractionSession {
     const counting = options?.rowCounts === true ? this.rowCounts.rowCountsHere(this.runtime.views.keys(), this.countReads) : undefined; // a promise only where a filter reaches
     const rowCounts = counting === undefined ? NO_ROW_COUNTS : await counting;
     // `activeSelections[].keeps` only when the caller asks (`./selectionKeeps.ts`): each live selection's own count, of its table's rows
-    const keeps = options?.selectionCounts === true ? await keepsOf(this.activeFilters, this.keepsPort) : NO_KEEPS;
+    const keeps = options?.selectionCounts === true ? await keepsOf(this.activeFilters, this.keepsPort) : undefined;
 
     const views = [...this.runtime.views.values()].map((view) => {
       const cap = this.probeCapability(view.viewId);

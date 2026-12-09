@@ -11,9 +11,11 @@
  * | several close                                          | closest first, ties in the given order  |
  * | more than the limit close                              | the limit, closest first                |
  * | nothing close, an empty ask, a limit below 1           | empty                                   |
+ * | one character asked                                    | only names that are it or start with it |
+ * | an asked or known text past 128 characters             | the prefix rule only; no edit distance  |
  */
 import { describe, expect, it } from 'vitest';
-import { closestNames, type KnownName } from './nearestNames.js';
+import { closenessOf, closestNames, FUZZY_MAX_CHARACTERS, type KnownName } from './nearestNames.js';
 
 const names = (asked: string, known: readonly KnownName[], limit?: number) => closestNames(asked, known, limit).map((k) => k.name);
 const KNOWN: KnownName[] = [
@@ -53,7 +55,7 @@ describe('closestNames', () => {
     const known = [{ name: 'abcdefghi' }];
     expect(names('abcdefxyz', known)).toEqual(['abcdefghi']); // 9 characters: three edits
     expect(names('abcdewxyz', known)).toEqual([]); // four
-    expect(names('x', [{ name: 'y' }])).toEqual(['y']); // one character: one edit
+    expect(names('xy', [{ name: 'xz' }])).toEqual(['xz']); // two characters: one edit
   });
 
   it('closest first, ties in the order given, at most the limit; a limit below 1 answers nothing', () => {
@@ -74,6 +76,29 @@ describe('closestNames', () => {
     // `ratings` is the second name itself (0) and a prefix of its label (2): the name, read first, decides,
     // so it comes before `q`, whose only close text is its label (1).
     expect(closestNames('ratings', [{ name: 'q', label: 'ratingss' }, { name: 'ratings', label: 'ratingsss' }]).map((k) => k.name)).toEqual(['ratings', 'q']);
+  });
+
+  it('one character asked: only a name that is it or starts with it — never a label, a word, or an edit', () => {
+    const known = [{ name: 'y' }, { name: 'Xylo' }, { name: 'q', label: 'x' }, { name: 'a', label: 'x ray' }, { name: 'x' }];
+    expect(names('x', known)).toEqual(['x', 'Xylo']);
+    expect(names('𝒳', [{ name: '𝒳z' }, { name: 'z' }])).toEqual(['𝒳z']);
+  });
+
+  it('past 128 characters no edit distance is worked out: zero steps, and only the prefix rule matches', () => {
+    expect(FUZZY_MAX_CHARACTERS).toBe(128);
+    const long = 'x'.repeat(6000);
+    // one edit apart, and the edit distance would say so: the bound keeps it out
+    expect(closenessOf(long, 'x'.repeat(5999) + 'y')).toEqual({ steps: 0 });
+    expect(closenessOf('x'.repeat(5000), long)).toEqual({ score: 1000, steps: 0 }); // the prefix rule, linear
+    expect(closenessOf('abcd', 'abce' + 'z'.repeat(FUZZY_MAX_CHARACTERS))).toEqual({ steps: 0 });
+    expect(names(long.slice(1) + 'y', [{ name: long }])).toEqual([]);
+    // at the limit the work is at most limit × limit steps, and the rule still answers
+    const at = 'a'.repeat(FUZZY_MAX_CHARACTERS);
+    expect(closenessOf(at, at.slice(1) + 'b')).toEqual({ score: 1, steps: FUZZY_MAX_CHARACTERS * FUZZY_MAX_CHARACTERS });
+    expect(closenessOf('ab', 'ax')).toEqual({ score: 1, steps: 4 });
+    expect(closenessOf('abcdef', 'uvwxyz')).toEqual({ steps: 36 });
+    expect(closenessOf('abc', 'abcdefgh')).toEqual({ score: 5, steps: 0 });
+    expect(closenessOf('ab', 'abcdefgh')).toEqual({ steps: 0 }); // too short for a prefix, too far for an edit
   });
 
   it('characters are counted as code points', () => {

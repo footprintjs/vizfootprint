@@ -206,24 +206,29 @@ export interface GapRow {
   readonly detail: string;
   /** The data-space target the request named (viewId / field / analysisId). */
   readonly target?: string;
-  /**
-   * On a `needs-view` or `needs-column` gap only: the closest real names to the one asked for,
-   * closest first, at most 5 — views (and layer addresses) for a view, the table's columns for a
-   * column, only names `whats_here` lists. Absent when nothing is close. The `detail` sentence is
-   * unchanged. See `./nearestNames.ts` for the rule.
-   */
-  readonly nearest?: readonly NearestView[] | readonly NearestColumn[];
   /** Logical arrival time (monotone within a session). */
   readonly ts: number;
 }
 
-/** A view (or a layer, by its address) close to the name a refusal was asked for ({@link GapRow.nearest}). */
+/**
+ * A refusal as the caller is ANSWERED: the filed gap row, and on a `needs-view` or `needs-column`
+ * refusal the closest real names to the one asked for (`nearest`), closest first, at most 5 —
+ * views (and layer addresses) for a view, the table's columns for a column, only names
+ * `whats_here` lists. Absent when nothing is close; the `detail` sentence is unchanged. `nearest`
+ * is part of the answer only: the ledger row (`gaps()`), a checkpoint and the log never hold it.
+ * See `./nearestNames.ts` for the rule.
+ */
+export interface RefusalGap extends GapRow {
+  readonly nearest?: readonly NearestView[] | readonly NearestColumn[];
+}
+
+/** A view (or a layer, by its address) close to the name a refusal was asked for ({@link RefusalGap.nearest}). */
 export interface NearestView {
   readonly viewId: string;
   readonly label?: string;
 }
 
-/** A column of the table close to the name a refusal was asked for ({@link GapRow.nearest}). */
+/** A column of the table close to the name a refusal was asked for ({@link RefusalGap.nearest}). */
 export interface NearestColumn {
   readonly field: string;
   readonly label?: string;
@@ -883,7 +888,7 @@ export type DispatchResult =
       readonly ok: false;
       readonly verb: DispatchVerb;
       readonly intent: IntentClass;
-      readonly rejection: GapRow;
+      readonly rejection: RefusalGap;
     };
 
 // ── The R3 symmetric view adapter (over L2's emission types). ──────────────────
@@ -1322,7 +1327,9 @@ export interface SelectionInfo {
    * `data-replaced` / `version-unknown` / `version-incomparable` (the table's
    * rows here are not the rows this position's commit saw,
    * `TimeState.notJudged`) or `count-refused` (the engine could not count) —
-   * the words `AnalysisReadiness.guardNotJudged` uses.
+   * the words `AnalysisReadiness.guardNotJudged` uses — or
+   * `changed-while-counted` (this selection was made, changed or replaced
+   * while the counts were out, so no count is for the clause in force).
    */
   readonly keepsNotJudged?: KeepsNotJudged;
 }
@@ -1335,7 +1342,7 @@ export interface SelectionKeeps {
 }
 
 /** Why a selection carries no {@link SelectionKeeps} ({@link SelectionInfo.keepsNotJudged}). */
-export type KeepsNotJudged = DataReason | 'count-refused';
+export type KeepsNotJudged = DataReason | 'count-refused' | 'changed-while-counted';
 
 /**
  * One chart a selection reaches ({@link SelectionInfo.reaches}): what the

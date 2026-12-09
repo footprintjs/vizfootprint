@@ -66,7 +66,8 @@ export type {
   // …and how many rows it keeps on its own, or why that is not judged (`SelectionInfo.keeps`, `keepsNotJudged`)
   SelectionKeeps,
   KeepsNotJudged,
-  // the closest real names a needs-view / needs-column refusal carries (`GapRow.nearest`)
+  // the closest real names a needs-view / needs-column refusal carries (`RefusalGap.nearest`)
+  RefusalGap,
   NearestView,
   NearestColumn,
   Offer,

@@ -14,6 +14,7 @@
  * | behind the head, the rows of the same version            | the rows that position saw                      |
  * | behind the head over replaced data                       | absent; `keepsNotJudged` says why               |
  * | the engine cannot count                                  | absent; `keepsNotJudged: 'count-refused'`       |
+ * | made, changed or replaced while the counts were out      | absent; `keepsNotJudged: 'changed-while-counted'` |
  * | a cleared selection                                      | not listed                                      |
  * | an overview that does not ask (`selectionCounts: true`)  | neither key                                     |
  *
@@ -224,6 +225,40 @@ describe('when there is no count, and where it is not listed', () => {
       refuses = which;
       expect(await keepsAt(s), which).toEqual({ bars: { keepsNotJudged: 'count-refused' } });
     }
+  });
+});
+
+describe('a selection that moves while its count is out', () => {
+  it('says `changed-while-counted`, forced by holding the engine\'s whole-table count until the move has landed', async () => {
+    const real = memoryProvider(items() as unknown as Row[], { tableName: 'items' });
+    let hold = false;
+    const held: (() => void)[] = [];
+    const provider: DataProvider = {
+      ...real,
+      evaluate: async (table, clause, options) => {
+        // only the whole-table count, which only the keeps ask for here: the overview's other reads run first
+        if (hold && options?.mode === 'count' && clause === null) await new Promise<void>((release) => held.push(release));
+        return real.evaluate(table, clause, options);
+      },
+    };
+    const s = buildDashboard(itemsDef([]), { providers: { items: provider } }).createSession();
+    await land(s, pick('bars', 'cat', 'red'));
+    await land(s, pick('hist', 'n', 3));
+    hold = true;
+    const reading = s.overview({ selectionCounts: true });
+    while (held.length === 0) await new Promise((tick) => setTimeout(tick, 0));
+    hold = false; // the move's own reads run; the overview's counts stay held
+    await land(s, pick('bars', 'cat', 'green')); // changed
+    await land(s, range('days', 'd', ['2024-01-03', null])); // made
+    for (const release of held.splice(0)) release();
+    const o = await reading;
+    const rows = Object.fromEntries(o.activeSelections.map((a) => [a.viewId, { keeps: a.keeps, keepsNotJudged: a.keepsNotJudged }]));
+    expect(rows['bars']).toEqual({ keeps: undefined, keepsNotJudged: 'changed-while-counted' });
+    expect(rows['days']).toEqual({ keeps: undefined, keepsNotJudged: 'changed-while-counted' });
+    expect(rows['hist']).toEqual({ keeps: { table: 'items', rows: items().filter((r) => r.n === 3).length, of: 60 }, keepsNotJudged: undefined });
+    // the next read counts the clauses now in force
+    const next = await keepsAt(s);
+    expect(next['bars']).toEqual({ keeps: { table: 'items', rows: items().filter((r) => r.cat === 'green').length, of: 60 } });
   });
 });
 
