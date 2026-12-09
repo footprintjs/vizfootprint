@@ -12,6 +12,8 @@ import type { ChartDomain, AxisSide } from '../primitives/scales.js';
  */
 export interface MarkDraw {
   readonly viewId: string;
+  /** The layer this mark is, when it is a layer of a frame; absent for a plain view. Two layers of a frame may speak with one bundle (`callbacks`), and this tells them apart (`rowData.ts`). */
+  readonly layerId?: string;
   readonly rows: readonly RenderRow[];
   readonly encodings: RenderEncodings;
   readonly selection: RenderSelection;

@@ -1,6 +1,6 @@
 # `ui/src/scheduler` — the frame scheduler
 
-One job: run long work in **slices**, so drawing a big chart never holds the page. A chart hands the scheduler a job whose step works until a deadline and says how far it has come; the scheduler runs the steps across frames, the most urgent job first, and says how every job ended.
+One job: run long work in **slices**, so a big chart is drawn over several frames and the page gets its turn between them, instead of being held for the whole draw. The scheduler yields between slices and logs every overrun; a step that cannot be cut smaller than the budget still holds the page for that step (see [what it does not do](#what-it-does-not-do)). A chart hands the scheduler a job whose step works until a deadline and says how far it has come; the scheduler runs the steps across frames, the most urgent job first, and says how every job ended.
 
 It is framework-free (no React, no DOM) and has one door, `index.ts`, which is also the package door `vizfootprint-ui/scheduler`. Nothing else in the package imports it statically (`door.test.ts` fails if something does), so a chart loads it with a dynamic `import()` the first time it has a big draw, and an app whose charts are small never bundles it.
 
@@ -52,6 +52,11 @@ When a slice runs and how long it may take are two ports, each passed to `create
 
 Every adapter takes an optional clock (`now`, default `performance.now`, else `Date.now`). No adapter names `window`: each reads the one global it needs from `globalThis` after asking `typeof` (`frames/host.ts`), so the same code runs in a page, a worker and Node, and a test stubs the global. An adapter refuses, in a sentence at creation, a host that lacks what it needs and an option out of range. The `FrameSource` laws: `now` is finite and never goes back; a request is answered by exactly one run, later, never inside `request`; the deadline handed to `run` is no earlier than the clock when it runs, or `Infinity`; a cancelled request never runs, and cancelling twice or after the run does nothing. A source that can lose a slice it was asked for calls `fail(reason)` in place of `run`; ours do (`postTask`, `idle`), and with no `fail` to call they leave the failure loud (an unhandled rejection, a throw from the host callback).
 
+Two things a frame source can do that the scheduler cannot see or undo:
+
+- **A source whose `request` never calls back** (neither `run` nor `fail`) leaves its job pending for good, and after the job's own `start` line the log says nothing about it. No slice ever runs, and every later line (`progress`, `overrun`, `waiting`, a `port` line about a slice) is written from inside a slice or a report; the scheduler has no timer of its own to notice the silence. `requestAnimationFrame` in a page the browser is not showing is the everyday case: the job waits until the page is shown again. A caller that must not wait aborts the job's owner.
+- **A source that calls `fail` and also keeps its request** leaves that request uncancelled. The scheduler takes `fail` as the request's end: it fails the waiting jobs and lets go of the request's cancel without calling it. If the source later runs that request after all, the run is ignored and a `port` line says so (a slice `that was cancelled or had already run`).
+
 ## The conformance check (`conformance/`)
 
 `checkSchedulerAdapter(adapter, cases)` checks a host's `FrameSource` against those laws, the way `checkLayerAdapter` checks a layer adapter: one step per law, each `ok` with a sentence naming every case that broke it, and it never throws for its inputs (the adapter and the cases are read once, guarded; a throw from the adapter or a case's turn is a sentence).
@@ -75,7 +80,8 @@ What it cannot see: a run that comes after the check finished (a source slower t
 - **It is not the record.** Nothing it does lands a commit, and its log is a report. Counts, words and selection come from all the data, never from the marks drawn so far: that is the chart's law, not the scheduler's.
 - **It does not age priorities.** Priority is strict, by the owner's ruling: a `draw` waits for as long as `hover` or `selection` jobs take every slice, however long that is. It is said (`waiting`, every `WAITING_LINE_SLICES` slices), not prevented. A hover job must keep to its deadline for the draws behind it to move.
 - **It does not share time fairly between jobs of one priority.** The older job takes the slices until it ends; the next waits, and says so the same way. A layer's newer draw replaces its older one instead of queueing behind it.
-- It is not wired into any chart yet: the three layers per big chart come next.
+- **It does not cut a step short.** It can only choose when the next step starts. A step that runs past its deadline is not stopped: it is logged (`overrun`, law 5) and counted in the job's end, and the page is held for as long as that step takes. So a job is only as kind to the page as its smallest step. A job whose one step cannot fit the budget overruns on every slice, and each is logged.
+- **It does not know what a chart is.** Its first user is `../charts/markLayers`: past 10,000 points `VizScatter` and `VizLine` draw in batches of marks, each chart one `draw` job whose step commits batches until the deadline and always commits one. Past about 80,000 points one batch takes longer than the 8 ms budget to commit, so most steps of such a draw overrun, every one logged; the chart's own README gives the measured times. The words a chart says while it draws, and when a draw stops short, are the chart's.
 
 ## Lessons taken
 

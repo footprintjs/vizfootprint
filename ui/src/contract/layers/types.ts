@@ -102,7 +102,7 @@ export interface LayerMount {
 }
 
 /** What a series key is built from: the layer's rows and bindings, the scales it is drawn on, its fold and its voice. */
-export type LayerKeyDraw = Pick<MarkDraw, 'rows' | 'encodings' | 'domain' | 'selection' | 'callbacks' | 'frame'>;
+export type LayerKeyDraw = Pick<MarkDraw, 'layerId' | 'rows' | 'encodings' | 'domain' | 'selection' | 'callbacks' | 'frame'>;
 
 /**
  * ONE MARK KIND OF A FRAME, as an adapter: the port a frame layer is drawn

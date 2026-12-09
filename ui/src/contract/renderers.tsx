@@ -1964,7 +1964,7 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
             // the fold of what THIS layer binds: the key and the marks read the same one
             const fold = boundFold(f, frame);
             // the names and swatches beside the plot, where the layer's kind has a key (a line's legend)
-            const key = attempt(f.layer.layerId, f.kind, 'seriesKey', () => f.adapter.seriesKey?.(f.spec, { rows: f.layer.rows, encodings: f.layer.encodings, domain, selection, callbacks, ...fold }));
+            const key = attempt(f.layer.layerId, f.kind, 'seriesKey', () => f.adapter.seriesKey?.(f.spec, { layerId: f.layer.layerId, rows: f.layer.rows, encodings: f.layer.encodings, domain, selection, callbacks, ...fold }));
             if ('failed' in key) return failedSlot({ ...f, failed: key.failed });
             return {
               seriesKey: key.value,
@@ -1979,6 +1979,7 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
               render: (draw) =>
                 layerElement(f.adapter, f.spec, {
                   viewId: handshake.viewId,
+                  layerId: f.layer.layerId,
                   rows: f.layer.rows,
                   encodings: f.layer.encodings,
                   // the fold at THIS layer's address (1.8); the frame's one fold where the host pushed none (1.7)

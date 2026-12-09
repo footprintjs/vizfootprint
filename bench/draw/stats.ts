@@ -3,10 +3,17 @@
  * readings, and the summary of one chart at one size. Pure, so `draw.test.ts`
  * checks every arm in milliseconds; the runner and the table only call it.
  */
-import { CHART_KINDS, type ChartKind, type PlanStep, type PointSummary, type RunOutcome, type RunRecord, type Spread } from './types.js';
+import { CHART_KINDS, type ChartKind, type LongTasks, type Phase, type PlanStep, type PointSummary, type RunOutcome, type RunRecord, type Spread } from './types.js';
 
-/** The default plan: fewer runs at a million rows, where one run can take minutes. */
-export const DEFAULT_PLAN = '10000:5,100000:5,1000000:3';
+/**
+ * The default plan: fewer runs at a million rows, where one run can take minutes. 12,000 rows is
+ * the first size past the 10,000 marks a chart draws in one pass, where a draw in slices costs the
+ * most against the pass it replaced.
+ */
+export const DEFAULT_PLAN = '10000:5,12000:5,100000:5,1000000:3';
+
+/** The charts a run draws when none are named: all of them. */
+export const DEFAULT_CHARTS = CHART_KINDS.join(',');
 
 /**
  * Read a plan, `rows:runs,rows:runs,…` (for example `10000:5,100000:3`). Sizes run
@@ -63,6 +70,12 @@ export function noteOf(run: RunRecord): string | null {
   }
 }
 
+/** The longest long task of one phase over the runs that saw one, and how many did. */
+export function longTasksOf(phases: readonly Phase[]): LongTasks {
+  const longest = phases.flatMap((p) => (p.longestTaskMs === null ? [] : [p.longestTaskMs]));
+  return { longest: spreadOf(longest), runs: longest.length };
+}
+
 /** One chart at one size: what every run ended as, and the spreads of the runs that drew. */
 export function summarize(chart: ChartKind, rows: number, planned: number, all: readonly RunRecord[]): PointSummary {
   const runs = all.filter((r) => r.chart === chart && r.rows === rows);
@@ -70,7 +83,6 @@ export function summarize(chart: ChartKind, rows: number, planned: number, all: 
   for (const r of runs) outcomes[r.outcome] = (outcomes[r.outcome] ?? 0) + 1;
   const notes = [...new Set(runs.map(noteOf).filter((n): n is string => n !== null))];
   const drawn = runs.flatMap((r) => (r.outcome === 'drawn' ? [r] : []));
-  const longest = drawn.flatMap((r) => (r.firstDraw.longestTaskMs === null ? [] : [r.firstDraw.longestTaskMs]));
   const heaps = drawn.flatMap((r) => (r.heapBytes === null ? [] : [r.heapBytes]));
   return {
     chart,
@@ -80,10 +92,14 @@ export function summarize(chart: ChartKind, rows: number, planned: number, all: 
     notes,
     firstDrawDom: spreadOf(drawn.map((r) => r.firstDraw.domMs)),
     firstDrawPaint: spreadOf(drawn.map((r) => r.firstDraw.paintMs)),
-    longestTask: spreadOf(longest),
-    withLongTask: longest.length,
-    hoverPaint: spreadOf(drawn.map((r) => r.hover.paintMs)),
-    selectionPaint: spreadOf(drawn.map((r) => r.selection.paintMs)),
+    firstDrawSettled: spreadOf(drawn.map((r) => r.firstDraw.settledMs)),
+    longestTask: longTasksOf(drawn.map((r) => r.firstDraw)),
+    hoverPaint: spreadOf(drawn.map((r) => r.hover.settledMs)),
+    hoverLongestTask: longTasksOf(drawn.map((r) => r.hover)),
+    hoverMovePaint: spreadOf(drawn.map((r) => r.hoverMove.settledMs)),
+    againDom: spreadOf(drawn.map((r) => r.again.domMs)),
+    selectionPaint: spreadOf(drawn.map((r) => r.selection.settledMs)),
+    selectionLongestTask: longTasksOf(drawn.map((r) => r.selection)),
     heapBytes: spreadOf(heaps),
     domNodes: spreadOf(drawn.map((r) => r.domNodes)),
   };

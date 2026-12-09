@@ -125,6 +125,15 @@
  * TILE the plot, so the slot IS the target and two targets can never overlap.
  * What a narrow slot cannot promise is WHICH slot a press lands in, and that
  * the chart says out loud (`crowdedMarksNote`) instead of pretending.
+ *
+ * ITS POINTS ARE THREE DRAWINGS (`./markLayers`): all the points (each
+ * series' path and its dots), memoised on the data, the encoding and the
+ * plot's size; the view's own selection laid on the dots, decided again only
+ * when the selection changes; and the hover laid on the dots and on each
+ * series' path from an index of row ids. Past `WHOLE_DRAW_MARKS` points the
+ * first drawing is done in slices through the frame scheduler, series by
+ * series: each slice adds its dots and the stretch of path that reaches them,
+ * and the chart says how far it has come until its last point is in.
  */
 import { FrameLegendActions, useSeriesControls } from './lineSelection/controls.js';
 import { LineLegendBand } from './lineLegend/LineLegendBand.js';
@@ -137,7 +146,8 @@ import { legendNames, lineColor, type LineLegend } from './lineLegend/series.js'
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
-import { useContext, useMemo } from 'react';
+import { useCallback, useContext, useMemo, useRef } from 'react';
+import { DrawingNote, MarkSlices, PathSlices, drawingName, evenSlices, pathPieces, useDrawEnd, useMarkDraw, useSliceHovers, useSliceSelections, type MarkBuilder, type MarkDrawOptions, type PathBuilder } from './markLayers/index.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
@@ -155,7 +165,7 @@ import { announce } from '../primitives/announce.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { EncodingPicker } from './EncodingPicker.js';
-import { hoverAttrs, hoverClass, hoverWords, markHover, namedWithHover, useHoverVoice, type HoverPort, type HoverRows } from './hover/index.js';
+import { distinctIds, hoverAttrs, hoverClass, hoverWords, joinedHover, markHover, namedWithHover, useHoverVoice, wholeHover, type DrawnMarks, type HoverPort, type HoverRows, type MarkHover } from './hover/index.js';
 import { lineCompat } from './lineCompat.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
@@ -347,7 +357,24 @@ export interface VizLineProps extends LineDotOptions {
    * `var(--vzf-brand)`, byte-identical to this chart before the prop existed.
    */
   readonly scaleHue?: string;
+  /**
+   * How the points are drawn when there are many (`./markLayers`): past
+   * `WHOLE_DRAW_MARKS` points they are drawn in slices through the frame
+   * scheduler, and the chart says how far it has come. Absent = the defaults.
+   * The points are memoised on `data`, the bound fields and labels, the size,
+   * `domain`, `dots`, `formatDate` and the colours `colorOf` answers, so hand
+   * the same `data` array and the same `formatDate` function for the same
+   * picture: a new one is a new picture, drawn again from its first slice.
+   */
+  readonly draw?: MarkDrawOptions;
 }
+
+/** The slices a chart is drawn in when it is told nothing else. */
+const DEFAULT_SLICES = evenSlices();
+/** What the view's own clause lays on a point, by its code (`MarkLook.selection`): nothing, the outline of a kept value, the outline of an excluded one (`markClass`). */
+const OUTLINES = ['', ' vzf-selected', ' vzf-excluded'];
+/** The hover of a series nobody hovers and nobody listens to: it says and shows nothing. */
+const UNHOVERED = markHover(undefined);
 
 /** A band point carries a category, a dated one a date — the discriminant is what the point was given, never a prop. */
 function isBandPoint(p: LinePoint): p is BandLinePoint {
@@ -614,8 +641,10 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // a point whose x the transform cannot place has NO position: it is left out of the picture AND out of
   // the extent, and counted with the means a logarithmic y cannot place (`excludedNote`, below).
   // Guarded on a logarithm, so a linear x filters nothing and keeps the arrays it was given.
-  const series = xKind === 'log' ? everySeries.map((s) => ({ ...s, points: s.points.filter((p) => placeable(xKind, p.at)) })) : everySeries;
-  const positions = xKind === 'log' ? everyPosition.filter((p) => placeable(xKind, p.at)) : everyPosition;
+  // (EVERYTHING HERE THAT WALKS THE DATA IS KEPT PER DATA, `useMemo`: a hover or a selection change
+  // re-renders this chart, and a walk of a million points on each would be the redraw the layers exist to avoid)
+  const series = useMemo(() => (xKind === 'log' ? everySeries.map((s) => ({ ...s, points: s.points.filter((p) => placeable(xKind, p.at)) })) : everySeries), [everySeries, xKind]);
+  const positions = useMemo(() => (xKind === 'log' ? everyPosition.filter((p) => placeable(xKind, p.at)) : everyPosition), [everyPosition, xKind]);
   const compat = useMemo(() => lineCompat(dateFields ?? [dateField]), [dateFields, dateField]);
 
   // THE MARGIN THIS INSTANCE DRAWS INSIDE: `PAD` with its y-axis room on the side the axis stands
@@ -639,13 +668,14 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // GUARDED ON A LOGARITHM and not on the key's presence: `'linear'` is the axis this chart already drew
   // (`ChartDomain.transform`'s own law), so a def that declares it out loud must filter nothing — and the
   // sentence this count is said in names a logarithm, so nothing else may be counted into it.
-  const placed = yKind === 'log' ? series.map((s) => ({ ...s, points: s.points.filter((p) => placeable(yKind, p.mean)) })) : series;
-  const allMeans = placed.flatMap((s) => s.points);
+  const placed = useMemo(() => (yKind === 'log' ? series.map((s) => ({ ...s, points: s.points.filter((p) => placeable(yKind, p.mean)) })) : series), [series, yKind]);
+  const allMeans = useMemo(() => placed.flatMap((s) => s.points), [placed]);
   // counted off EVERY point the chart was given, so one a logarithmic x left out is in the count too
   const excluded = everySeries.reduce((n, s) => n + s.points.length, 0) - allMeans.length;
   // the chart's own room at each end is a share of the data's span (`roomyExtent`), which a LOGARITHMIC
   // axis takes none of; that helper is also log-aware about a chart with nothing placeable
-  const [vlo, vhi] = domainOr(props.domain?.y, withYTarget(roomyExtent(allMeans, (p) => p.mean, yKind), props.domain?.yTarget, yKind), yKind);
+  const ownY = useMemo(() => roomyExtent(allMeans, (p) => p.mean, yKind), [allMeans, yKind]);
+  const [vlo, vhi] = domainOr(props.domain?.y, withYTarget(ownY, props.domain?.yTarget, yKind), yKind);
   // THE NOTES THIS CHART MAY DRAW ITSELF, decided before its plot is laid out — by the data and the spans
   // it was given, never by a pixel — so the top margin can make room for them on the first render. A zero
   // guide asked for and refused (`zeroGuideRefusals`; the guide itself is placed below, once the scale exists)
@@ -654,15 +684,23 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // …and the words for a mean outside the extent the value axis was DECLARED on (`outsideNotes`, the one
   // owner) — counted off the means this chart PLACED, so one a logarithm already excluded is not said twice
   // …and for a position outside the span the x axis was given (a run of numbers or dates; a band has no span)
-  const outsideAxes: OutsideAsk[] = [
+  // (the asks are kept while the data and the spans they are judged against are the same, so what stands
+  // outside is counted once per data and not on every hover — `useMarkWarnings` keeps the count per ask)
+  const [givenX0, givenX1] = props.domain?.x ?? [];
+  const [givenY0, givenY1] = props.domain?.y ?? [];
+  const declaredX = declaredOn(props.domain, 'x');
+  const declaredY = declaredOn(props.domain, 'y');
+  const outsideAxes = useMemo((): OutsideAsk[] => [
     ...(band === undefined
-      ? [{ channel: 'x', given: props.domain?.x, values: positions.map((p) => p.at), noun: ['position', 'positions'] as const, ...(declaredOn(props.domain, 'x') ? {} : { undeclared: true as const }), ...(xKind === undefined ? {} : { kind: xKind }), ...(kind === 'numbers' ? {} : { format: dateOfEpoch }) }]
+      ? [{ channel: 'x', given: givenX0 === undefined || givenX1 === undefined ? undefined : [givenX0, givenX1] as const, values: positions.map((p) => p.at), noun: ['position', 'positions'] as const, ...(declaredX ? {} : { undeclared: true as const }), ...(xKind === undefined ? {} : { kind: xKind }), ...(kind === 'numbers' ? {} : { format: dateOfEpoch }) }]
       : []),
-    { channel: 'y', given: props.domain?.y, values: allMeans.map((p) => p.mean), ...(yKind === undefined ? {} : { kind: yKind }), ...(declaredOn(props.domain, 'y') ? {} : { undeclared: true as const }) },
-  ];
+    { channel: 'y', given: givenY0 === undefined || givenY1 === undefined ? undefined : [givenY0, givenY1], values: allMeans.map((p) => p.mean), ...(yKind === undefined ? {} : { kind: yKind }), ...(declaredY ? {} : { undeclared: true as const }) },
+  ], [band, positions, allMeans, givenX0, givenX1, givenY0, givenY1, declaredX, declaredY, xKind, yKind, kind]);
+  // a draw of this chart that stopped short says so with its other notes, and takes its line like them (`./markLayers`)
+  const drawEnd = useDrawEnd();
   /** The notices at a slot width: on a band the crowded-marks sentence comes and goes with the slots' width. */
-  const notesAt = (slotWidth: number) => ({ excluded, zero: zeroNotes, crowded: band === undefined ? '' : crowdedMarksNote(slotWidth) });
-  const { excluded: unheld, zero, outside, crowded, groups, report, linesAt } = useMarkWarnings(outsideAxes, notesAt(slot));
+  const notesAt = (slotWidth: number) => ({ excluded, zero: zeroNotes, crowded: band === undefined ? '' : crowdedMarksNote(slotWidth), draw: drawEnd.words === undefined ? [] : [drawEnd.words] });
+  const { excluded: unheld, zero, outside, crowded, draw: stopped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notesAt(slot));
   // kind has already ruled out band/numeric points: read the original cell, never a converted Date string.
   const dateNote = useMemo(() => kind === 'dates' ? dateOrderNote(props.dateOrder ?? lineDateOrder(undefined, scoped.map(p => 'cell' in p ? p.cell : (p as DatedLinePoint).date))) : undefined, [kind, props.dateOrder, scoped, dateField]);
   const dateWords = dateNote?.full ?? '';
@@ -700,11 +738,11 @@ export function VizLine(props: VizLineProps): JSX.Element {
   };
   const { margin, legend, dateLayout, pad, top, padB } = layoutAt(width, height, noteRoom(groups), slot);
   // the frame's domain when a frame gave one, this chart's own extent otherwise (../primitives/scales.ts)
-  const [elo, ehi] = domainOr(props.domain?.x, extentFor(positions, (d) => d.at, 0, xKind), xKind);
+  const ownX = useMemo(() => extentFor(positions, (d) => d.at, 0, xKind), [positions, xKind]);
+  const [elo, ehi] = domainOr(props.domain?.x, ownX, xKind);
   // a run of numbers is placed on the curve the frame declared (`scaleFor`, the one owner of the
   // logarithmic clamp); dates and an undeclared x are linear, as they always were
   const x = scaleFor(xKind)(elo, ehi, pad.l, width - pad.r);
-  const xOf = (at: number): number => (band === undefined ? x(at) : bandCentre(pad.l, slot, at));
   // WHERE THE Y AXIS STANDS: the plot edge on its side. `Axis` reads away from the plot on either side
   // and wears the hue its scale was handed (`scaleHue`), or nothing at all when no hue was handed.
   const yAxisX = props.axisSide === 'right' ? width - pad.r : pad.l;
@@ -747,24 +785,35 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // With no `selection` it is the empty keep-set, so `markClass` returns '' and a run is untouched.
   const seriesField = props.selectSeries ? encoding.color : undefined;
   const controls = useSeriesControls(seriesField, data, props.selection, onEmit);
-  const voice = useHoverVoice(props.hover);
+  // THE VOICE. The dots are not all drawn by every render (`./markLayers`), and a series' ids are listed
+  // only when it has to say them, so the voice is told how to ask for a mark (`DrawnMarks`): a dot it
+  // holds, or a series the pointer or the focus lands on. The answer is set below, once the points and
+  // the draw are known.
+  const drawnMark = useRef<DrawnMarks | undefined>(undefined);
+  const voice = useHoverVoice(props.hover, (mark) => drawnMark.current?.(mark));
   const frameLegend = useContext(FrameLegendActions);
   const inlineActions = props.selectSeries && names.length > 0 ? controls.legendActions(names) : undefined;
   const keyActions = frameLegend ?? inlineActions;
-  const xSelection = seriesField === undefined ? props.selection : forField(props.selection, dateField);
-  const set = selectedSet(undefined, xSelection);
+  // (the clause is read once per selection, so what it outlines is decided once per selection too)
+  const selection = props.selection;
+  const xSelection = useMemo(() => (seriesField === undefined ? selection : forField(selection, dateField)), [seriesField, selection, dateField]);
+  const set = useMemo(() => selectedSet(undefined, xSelection), [xSelection]);
   // …AND THE RUN'S OWN LIVE INTERVAL, which closes the numeric arm's round trip: the clause a numeric
   // drag emitted comes back through the read door and the points inside it wear the outline
   // (`selfSelectedInterval`, the ONE owner of "what interval does this view itself hold" — the very
   // function `VizHistogram` reads for the same clause). A run of DATES asks for none, which is what
   // keeps that arm byte-identical with or without the prop.
-  const ownSpan = kind === 'numbers' && xSelection !== undefined ? selfSelectedInterval(xSelection) : null;
-  /** The outline a point earns from the view's OWN clause: its slot on a band, its place in the interval on a numeric run, nothing on a run of dates. */
-  const outlineOf = (p: SeriesPoint): string => {
-    if (band !== undefined) return markClass(p.key, set);
-    if (ownSpan === null) return '';
-    return inSpan(ownSpan, p.at) ? ' vzf-selected' : '';
-  };
+  const ownSpan = useMemo(() => (kind === 'numbers' && xSelection !== undefined ? selfSelectedInterval(xSelection) : null), [kind, xSelection]);
+  /**
+   * LAYER 2, THE SELECTION (`./markLayers`). The outline a point earns from the view's OWN clause: its slot
+   * on a band, its place in the interval on a numeric run, nothing on a run of dates. One code a point
+   * (`OUTLINES`), decided again only when the clause or the data changes; `null` when it outlines nothing.
+   */
+  const outlineOf = useMemo(() => {
+    if (band !== undefined) return set.values.length === 0 ? null : (mark: number): number => OUTLINES.indexOf(markClass(allMeans[mark]!.key, set));
+    if (ownSpan === null) return null;
+    return (mark: number): number => (inSpan(ownSpan, allMeans[mark]!.at) ? 1 : 0);
+  }, [band, set, ownSpan, allMeans]);
   // A BAND DRAG IS A RUN OF SLOTS, NOT AN INTERVAL (law 13): the slots whose POINTS the drag crossed
   // (`slotsCovered`, the one owner), named in the BAND's order, landed as the match `VizBar` lands over the
   // same band. No slot crossed ⇒ NOTHING, said out loud — never an empty keep-list, which matches nothing.
@@ -867,8 +916,6 @@ export function VizLine(props: VizLineProps): JSX.Element {
     }
     if (positions.length > 1) tickSpecs.push({ ...last, anchor: 'end' });
   }
-  // the gap law (`segmentsOf`): on a run every consecutive pair connects; on a band only ADJACENT slots do
-  const adjacent = band === undefined ? (): boolean => true : (a: SeriesPoint, b: SeriesPoint): boolean => b.at === a.at + 1;
   /**
    * What a point is called in its tick and its tooltip: its day on a run of dates, and its own literal
    * text on a band or a run of numbers. `formatDate` is a DATE formatter and never sees a number — a
@@ -910,12 +957,147 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // The same colour is used by marks and their legend swatches.
   const seriesColor = (name: string | undefined): string => lineColor(name, colorOf, props.scaleHue);
   const showLegend = names.length > 0;
-  const seriesRuns = placed.map(s => ({ ...s, runs: segmentsOf(s.points, adjacent) }));
-  const labelPlot = { left: pad.l, right: width - pad.r, top, bottom };
-  const labels = props.endLabels ? lineEndLabels(seriesRuns, props.dots !== 'none', xOf, y, labelPlot) : undefined;
+  const banded = band !== undefined;
+  const seriesRuns = useMemo(() => {
+    // the gap law (`segmentsOf`): on a run every consecutive pair connects; on a band only ADJACENT slots do
+    const joined = banded ? (a: SeriesPoint, b: SeriesPoint): boolean => b.at === a.at + 1 : (): boolean => true;
+    return placed.map((s) => ({ ...s, runs: segmentsOf(s.points, joined) }));
+  }, [placed, banded]);
+
+  // ── THE POINTS, AS THREE DRAWINGS (`./markLayers`) ──
+  // A mark is a POINT (a placed mean): the chart's points are counted series after series, and a series is
+  // a run of the plan, so a slice never joins two series.
+  const rule = props.draw?.slices ?? DEFAULT_SLICES;
+  const plan = useMemo(() => rule.plan(placed.map((s) => s.points.length)), [rule, placed]);
+  /** Where each series' first point stands among all the chart's points. */
+  const bases = useMemo(() => {
+    const firsts: number[] = [];
+    let count = 0;
+    for (const s of placed) {
+      firsts.push(count);
+      count += s.points.length;
+    }
+    return firsts;
+  }, [placed]);
+  // WHERE A POINT IS PUT: the two scales above, kept for as long as the spans and the plot's box are the same
+  const [left, right] = [pad.l, width - pad.r];
+  const place = useMemo(() => {
+    const sx = scaleFor(xKind)(elo, ehi, left, right);
+    return { x: (at: number): number => (banded ? bandCentre(left, slot, at) : sx(at)), y: scaleFor(yKind)(vlo, vhi, bottom, top) };
+  }, [xKind, elo, ehi, left, right, banded, slot, yKind, vlo, vhi, bottom, top]);
+  // the colour each series is drawn in, kept by VALUE: a `colorOf` made anew on every render that answers
+  // the same colours is the same picture
+  const asked = placed.map((s) => seriesColor(s.name));
+  const strokeKey = asked.join('\u0000');
+  const strokes = useMemo(() => asked, [strokeKey]);
+  // LAYER 2, THE SELECTION: the view's own outline on each point (`outlineOf`, above)
+  const selections = useSliceSelections(plan, outlineOf);
+  // LAYER 3, THE HOVER: the points a hovered row id names, through the index of row ids …
+  const rowIdsOf = useCallback((mark: number) => allMeans[mark]!.ids, [allMeans]);
+  const rowsOf = useCallback((mark: number) => allMeans[mark]!.n, [allMeans]);
+  const { hovers } = useSliceHovers(plan, props.hover, rowIdsOf, rowsOf);
+  // … and each SERIES' hover, which is the sum of its hovered points' (`joinedHover`). What the series
+  // holds as a whole is read once per data and only when it is first needed: its row count by the first
+  // hover on it, and its ids (`wholeHover`: the costly list) only when it has to SAY them, to a pointer
+  // or a focus on it. A series nobody hovers keeps the hover it had, so its paths are left alone.
+  const voiced = props.hover?.say !== undefined;
+  const wholeOf = useMemo(() => {
+    const kept: (Pick<MarkHover, 'ids' | 'rows' | 'listed'> | undefined)[] = [];
+    return (run: number): Pick<MarkHover, 'ids' | 'rows' | 'listed'> => (kept[run] ??= (() => {
+      const { points } = placed[run]!;
+      let listed = 0;
+      let rows = 0;
+      for (const p of points) {
+        listed += p.ids.length;
+        rows += p.n;
+      }
+      return wholeHover(() => points.flatMap((p) => p.ids), listed, rows);
+    })());
+  }, [placed]);
+  const lines = useMemo(() => {
+    const parts = placed.map((): MarkHover[] => []);
+    for (const [slice, marks] of hovers) parts[plan.slices[slice]!.run]!.push(...marks.values());
+    return parts.map((hovered, run) => (hovered.length > 0 ? joinedHover(wholeOf(run), hovered) : UNHOVERED));
+  }, [hovers, plan, placed, wholeOf]);
+  // a handler the voice gave out stays good across renders, so the marks keep theirs; they are made again
+  // only when the port gains or loses its voice
+  const speak = useRef(voice);
+  speak.current = voice;
+  // LAYER 1, ALL THE POINTS: each series' paths and dots, one spelling of each. They are the same functions
+  // for as long as the data, the encoding and the plot's size are the same, and the layers keep everything
+  // they built for as long (`MarkSlices`, `PathSlices`).
+  const dots = props.dots;
+  const layer = useMemo(() => seriesRuns.map((s, run) => {
+    const base = bases[run]!;
+    const count = s.points.length;
+    // where each of its runs starts, counted within the series
+    const starts: number[] = [];
+    let start = 0;
+    for (const joined of s.runs) {
+      starts.push(start);
+      start += joined.length;
+    }
+    // which of its points carry a dot (`markerPoints`, the one owner): all, none, or the ends of each run
+    const shown = markerPoints(dots, s.points, s.runs);
+    const some = shown === s.points ? undefined : new Set(shown);
+    const marked = (p: SeriesPoint): boolean => some === undefined || some.has(p);
+    const seriesMark = JSON.stringify(['series', s.name ?? null]);
+    const stroke = strokes[run]!;
+    // each slice's stretches of path, spelled once: a hover changes a path's look, never its geometry
+    const geometry = new Map<number, readonly string[]>();
+    const paths: PathBuilder = (slice, line) => {
+      const pieces = pathPieces(starts, count, slice.from - base, slice.to - base);
+      let spelled = geometry.get(slice.from);
+      if (spelled === undefined) {
+        spelled = pieces.map((piece) => s.points.slice(piece.from, piece.to).map((p, i) => `${i === 0 ? 'M' : 'L'}${place.x(p.at)},${place.y(p.mean)}`).join(' '));
+        geometry.set(slice.from, spelled);
+      }
+      const lineSaid = hoverWords(line);
+      return pieces.map((piece, at) => (
+        <path
+          key={`seg${s.points[piece.from]!.key}`}
+          className={`vzf-line-path${hoverClass(line)}`}
+          {...hoverAttrs(line)}
+          {...speak.current.pointerAsked(seriesMark)}
+          d={spelled[at]}
+          stroke={stroke}
+        >{lineSaid === undefined ? null : <title>{`${s.name ?? yLabel} · ${lineSaid}`}</title>}</path>
+      ));
+    };
+    const dot: MarkBuilder = (mark, look) => {
+      const p = s.points[mark - base]!;
+      if (!marked(p)) return null;
+      const hovered = look.hover ?? markHover(undefined, p.ids, p.n);
+      const said = hoverWords(hovered);
+      return (
+        <circle key={p.key} className={`vzf-line-dot${OUTLINES[look.selection]!}${hoverClass(hovered)}`} {...hoverAttrs(hovered)} {...(voiced ? speak.current.pointer(hovered, JSON.stringify(['dot', s.name ?? null, p.key])) : {})} cx={place.x(p.at)} cy={place.y(p.mean)} r={3.5} fill={stroke}>
+          <title>{`${nameOf(p.key)}${s.name ? ' · ' + s.name : ''} · mean ${yLabel} ${Math.round(p.mean * 100) / 100} (${p.n} row${p.n === 1 ? '' : 's'})${said === undefined ? '' : ' · ' + said}`}</title>
+        </circle>
+      );
+    };
+    // whether the series draws anything at all: a path, or a dot
+    return { paths, dot, marked, visible: s.runs.some((joined) => joined.length > 1) || (dots !== 'none' && count > 0) };
+    // (`nameOf` is `kind` and `formatDate`)
+  }), [seriesRuns, bases, dots, strokes, place, yLabel, kind, formatDate, voiced]);
+  /** A series' place by its name, and a dot's among its points by its key: read once per data, a series at a time, when the voice first asks. */
+  const { runOf, dotAt } = useMemo(() => {
+    let runs: Map<string | null, number> | undefined;
+    const keys: (Map<string, number> | undefined)[] = [];
+    const runOf = (name: string | null): number | undefined => (runs ??= new Map(placed.map((s, r) => [s.name ?? null, r]))).get(name);
+    const dotAt = (name: string | null, key: string): { readonly run: number; readonly at: number } | undefined => {
+      const run = runOf(name);
+      if (run === undefined) return undefined;
+      const at = (keys[run] ??= new Map(placed[run]!.points.map((p, i) => [p.key, i]))).get(key);
+      return at === undefined ? undefined : { run, at };
+    };
+    return { runOf, dotAt };
+  }, [placed]);
+  const labelPlot = useMemo(() => ({ left, right, top, bottom }), [left, right, top, bottom]);
+  const endLabels = props.endLabels;
+  const everyLabel = useMemo(() => (endLabels ? lineEndLabels(seriesRuns, dots !== 'none', place.x, place.y, labelPlot) : undefined), [endLabels, seriesRuns, dots, place, labelPlot]);
+  // a size that leaves the date-order band no plot beneath it draws no chart (`DateOrderRefusal`, below)
+  const noPlot = dateLayout.height > 0 && bottom - top < MIN_PLOT;
   const legendDescription = Array.isArray(props.legend) && names.length ? `Series in legend: ${names.join(', ')}` : undefined;
-  const endDescription = labels?.length ? `Named line series: ${labels.map(label => label.name).join(', ')}` : undefined;
-  if (dateLayout.height > 0 && bottom - top < MIN_PLOT) return <DateOrderRefusal words={[dateWords]} />;
   // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
   // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
   // The labels this chart draws along a run's x, on a plot `length` long: its first and last (its middle label
@@ -928,7 +1110,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
     const ends = [positions[0]!, positions[positions.length - 1]!].map((p, i) => ({ value: i * length, label: nameOf(p.key) }));
     return labelsFit(ends, (v) => v, 'width', [0, length]);
   };
-  const cramped = plotRoomRefusal('line chart', { width, height }, {
+  const cramped = noPlot ? undefined : plotRoomRefusal('line chart', { width, height }, {
     // the margins at a size, by the one layout above, with the notices that size has
     layoutAt: (at) => {
       const slotWidth = band === undefined ? 0 : bandWidth(sided.l, at.width - sided.r, band.length);
@@ -941,6 +1123,32 @@ export function VizLine(props: VizLineProps): JSX.Element {
       ...(drawY ? { height: (length: number) => { const sy = scaleFor(yKind)(vlo, vhi, top + length, top); return labelsFit(lineYTicks(sy), sy, 'height'); } } : {}),
     },
   }, view);
+  // THE DRAW: whole in one pass up to `WHOLE_DRAW_MARKS` points, in slices past it. A chart refused for
+  // room draws no point, so it has no draw (`null`): a draw still running for its old size is cancelled.
+  const draw = useMarkDraw(noPlot || cramped !== undefined ? null : plan, layer, drawEnd, { ...props.draw, scope: svgRef });
+  drawnMark.current = (mark) => {
+    // the chart's two names: `['series', name]` and `['dot', name, key]`
+    const [what, name, key] = JSON.parse(mark) as readonly [string, string | null, string];
+    if (what === 'series') {
+      // a series says its ids only when it is asked (`pointerAsked`, `focusAsked`): they are listed here, the first time
+      const run = runOf(name);
+      // not a series of this data. One the draw has not reached is said all the same: its group is
+      // there to take the focus from the first frame, as it always was
+      if (run === undefined) return undefined;
+      const { ids } = wholeOf(run);
+      return ids.length === 0 ? undefined : ids;
+    }
+    const found = dotAt(name, key);
+    // not a dot of this data, or a dot the draw has not reached
+    if (found === undefined || bases[found.run]! + found.at >= draw.marks) return undefined;
+    const p = placed[found.run]!.points[found.at]!;
+    const ids = layer[found.run]!.marked(p) ? distinctIds(p.ids) : [];
+    return ids.length === 0 ? undefined : ids;
+  };
+  // a series is named at its end once its end is drawn: the labels come with the last slice, never before it
+  const labels = draw.status === 'whole' ? everyLabel : undefined;
+  const endDescription = labels?.length ? `Named line series: ${labels.map(label => label.name).join(', ')}` : undefined;
+  if (noPlot) return <DateOrderRefusal words={[dateWords]} />;
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   const target = drawYTarget(props.domain?.yTarget, y.domain, y, pad.l, width - pad.r, 4, yKind, frameFormat);
@@ -953,7 +1161,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
         className={`vzf-chart vzf-line${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role={seriesField === undefined || !onEmit ? 'img' : 'group'}
-        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside].map((note) => ` — ${note}`).join('') + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words}
+        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words}
+        aria-busy={draw.status === 'drawing' ? true : undefined}
         {...handlers}
       >
         {dateWords && <DateOrderNotes layout={dateLayout} left={pad.l} top={margin.t} />}
@@ -973,34 +1182,16 @@ export function VizLine(props: VizLineProps): JSX.Element {
         {/* the zero guide — furniture, edge to edge across the plot, under the series and over the axis;
             drawn by whoever draws this axis, so a layer under a merged guide draws none */}
         {zeroY !== undefined && 'at' in zeroY && <line className="vzf-zero" x1={pad.l} y1={zeroY.at} x2={width - pad.r} y2={zeroY.at} />}
-        {seriesRuns.map((s) => {
-          const { runs } = s;
-          const paths = runs.filter(run => run.length > 1);
-          const markers = markerPoints(props.dots, s.points, runs);
+        {/* each series, as far as the draw has come: its paths under its dots, the view's own outline and
+            the hover laid on them (`./markLayers`) */}
+        {seriesRuns.map((s, run) => {
           // the series' rows as it draws them, under the host's hover (`./hover`, the one rule)
-          const line = markHover(props.hover, s.points.flatMap((p) => p.ids), s.points.reduce((n, p) => n + p.n, 0));
-          const lineSaid = hoverWords(line);
+          const line = lines[run]!;
+          const { paths, dot, visible } = layer[run]!;
           return (
-            <g key={s.name ?? '__single__'} className="vzf-line-series" {...namedWithHover(controls.group(s.name, paths.length > 0 || markers.length > 0, keyActions), line)} {...voice.focus(line, JSON.stringify(['series', s.name ?? null]))}>
-              {paths.map((segment) => (
-                  <path
-                    key={`seg${segment[0]!.key}`}
-                    className={`vzf-line-path${hoverClass(line)}`}
-                    {...hoverAttrs(line)}
-                    {...voice.pointer(line, JSON.stringify(['series', s.name ?? null]))}
-                    d={segment.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.at)},${y(p.mean)}`).join(' ')}
-                    stroke={seriesColor(s.name)}
-                  >{lineSaid === undefined ? null : <title>{`${s.name ?? yLabel} · ${lineSaid}`}</title>}</path>
-                ))}
-              {markers.map((p) => {
-                const dot = markHover(props.hover, p.ids, p.n);
-                const said = hoverWords(dot);
-                return (
-                  <circle key={p.key} className={`vzf-line-dot${outlineOf(p)}${hoverClass(dot)}`} {...hoverAttrs(dot)} {...voice.pointer(dot, JSON.stringify(['dot', s.name ?? null, p.key]))} cx={xOf(p.at)} cy={y(p.mean)} r={3.5} fill={seriesColor(s.name)}>
-                    <title>{`${nameOf(p.key)}${s.name ? ' · ' + s.name : ''} · mean ${yLabel} ${Math.round(p.mean * 100) / 100} (${p.n} row${p.n === 1 ? '' : 's'})${said === undefined ? '' : ' · ' + said}`}</title>
-                  </circle>
-                );
-              })}
+            <g key={s.name ?? '__single__'} className="vzf-line-series" {...namedWithHover(controls.group(s.name, visible, keyActions), line)} {...voice.focusAsked(JSON.stringify(['series', s.name ?? null]))}>
+              <PathSlices plan={plan} run={run} drawn={draw.slices} build={paths} hover={line} />
+              <MarkSlices plan={plan} run={run} drawn={draw.slices} build={dot} selections={selections} hovers={hovers} />
             </g>
           );
         })}
@@ -1020,6 +1211,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
             outside the span its axis was given, marks a pointer cannot separate. Never inside the plot or
             over an axis label; the accessible name above carries the same sentences. */}
         <MarginNotes groups={groups} x={sided.l} y={sided.t - 6} />
+        {/* how far the draw has come, for as long as it draws: on the notes' first line, at the plot's other edge */}
+        <DrawingNote draw={draw} x={width - sided.r} y={sided.t - 6} />
         {target.mark}
         {report}
       </svg>

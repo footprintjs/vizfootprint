@@ -6,18 +6,30 @@
  * said as what it is and never folded into a number.
  */
 
-/** The three first-party charts the bench draws: two big-mark kinds and the binned control. */
-export type ChartKind = 'scatter' | 'line' | 'histogram';
+/**
+ * The charts the bench draws: two big-mark kinds, the line again as MANY SHORT
+ * series (`line-series`: the same count of points dealt over `Settings.series`
+ * series), and the binned control.
+ */
+export type ChartKind = 'scatter' | 'line' | 'line-series' | 'histogram';
 
-export const CHART_KINDS: readonly ChartKind[] = ['scatter', 'line', 'histogram'];
+export const CHART_KINDS: readonly ChartKind[] = ['scatter', 'line', 'line-series', 'histogram'];
 
-/** One timed phase: a mount, a hover or a selection change. */
+/** One timed phase: a mount, a hover, the same rows pushed again, or a selection change. */
 export interface Phase {
-  /** From the state change to React's commit returning, with the chart's marks in the DOM (ms). */
+  /** From the state change to React's first commit returning (ms). A chart that draws in one pass has every mark in the DOM here; one that draws in slices has its first. */
   readonly domMs: number;
-  /** From the state change to the first task after the next animation frame: style, layout and paint included (ms). */
+  /** From the state change to the first task after the next animation frame: the first frame's style, layout and paint included (ms). */
   readonly paintMs: number;
-  /** The longest main-thread long task (50 ms or more) seen in the phase's window, or null when none was. */
+  /**
+   * From the state change to the first task after the frame in which the chart no longer says it is
+   * drawing (`aria-busy` on its svg): the whole change painted (ms). Equal to `paintMs` for a chart
+   * that drew in one pass.
+   */
+  readonly settledMs: number;
+  /** The animation frames waited until settled: 1 for a chart that drew in one pass. */
+  readonly frames: number;
+  /** The longest main-thread long task (50 ms or more) seen from the state change until settled, or null when none was. */
   readonly longestTaskMs: number | null;
   /** How many long tasks the window held. */
   readonly longTasks: number;
@@ -32,7 +44,13 @@ export type PageRun =
       /** Generating the seeded data in the page, before any timer — reported, never part of a phase. */
       readonly prepareMs: number;
       readonly firstDraw: Phase;
+      /** The host's hover set on one row of a settled chart. */
       readonly hover: Phase;
+      /** The hover moved to another row: one mark loses the look and one gains it. */
+      readonly hoverMove: Phase;
+      /** The same rows and the same everything pushed once more: a host update that changes nothing. */
+      readonly again: Phase;
+      /** One selection clause handed to the chart, the hover still standing. */
       readonly selection: Phase;
       /** Elements in the document after the first draw. */
       readonly domNodes: number;
@@ -81,6 +99,8 @@ export interface Settings {
   readonly chart: { readonly width: number; readonly height: number };
   readonly viewport: { readonly width: number; readonly height: number; readonly deviceScaleFactor: number };
   readonly buckets: number;
+  /** How many series `line-series` deals its points over. */
+  readonly series: number;
 }
 
 export interface PlanStep {
@@ -96,6 +116,12 @@ export interface Spread {
   readonly max: number;
 }
 
+/** The longest long task of one phase, over the drawn runs that saw one; `runs` says how many did. */
+export interface LongTasks {
+  readonly longest: Spread | null;
+  readonly runs: number;
+}
+
 /** One chart at one size, summarized. Timings come from `drawn` runs only. */
 export interface PointSummary {
   readonly chart: ChartKind;
@@ -105,12 +131,19 @@ export interface PointSummary {
   /** The words for every run that did not draw, one per distinct reason. */
   readonly notes: readonly string[];
   readonly firstDrawDom: Spread | null;
+  /** The first frame painted. */
   readonly firstDrawPaint: Spread | null;
-  /** Over the drawn runs that saw a long task in their first draw; `withLongTask` says how many did. */
-  readonly longestTask: Spread | null;
-  readonly withLongTask: number;
+  /** Every mark painted. */
+  readonly firstDrawSettled: Spread | null;
+  /** The longest task in the first draw, until every mark was painted. */
+  readonly longestTask: LongTasks;
   readonly hoverPaint: Spread | null;
+  readonly hoverLongestTask: LongTasks;
+  readonly hoverMovePaint: Spread | null;
+  /** The same rows pushed again: until the update returned (`domMs`), which is the work the push itself costs. */
+  readonly againDom: Spread | null;
   readonly selectionPaint: Spread | null;
+  readonly selectionLongestTask: LongTasks;
   readonly heapBytes: Spread | null;
   readonly domNodes: Spread | null;
 }

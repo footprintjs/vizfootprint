@@ -30,6 +30,19 @@
  * voice's own), and a later render never re-lights those marks — only a fresh
  * enter or focus does.
  *
+ * A CHART WHOSE MARKS ARE NOT ALL DRAWN BY EVERY RENDER (its marks are
+ * memoised, or drawn slice by slice: `../markLayers`) cannot note each mark on
+ * each render. It hands the voice a lookup instead (`DrawnMarks`): asked for a
+ * held mark by name, it answers the ids the mark says now, or that the mark is
+ * not drawn. The voice asks it only for the mark under the pointer and the
+ * mark with focus, so it costs nothing per mark.
+ *
+ * A MARK WHOSE IDS ARE COSTLY TO LIST (a line's series of a million points)
+ * is ASKED FOR (`pointerAsked`, `focusAsked`): the chart does not note it and
+ * lists nothing while it draws; the voice asks the same lookup for its ids
+ * when the pointer enters it or focus lands on it, and again after a render
+ * while it is held.
+ *
  * A TOUCH pointer says nothing, on enter, on leave or on the focus its tap
  * lands: on a touch screen the tap that enters a mark is the press that selects
  * it, so a hover there would only echo the selection. A mark that names no row
@@ -74,6 +87,14 @@ export interface HoverVoice {
   /** Both, for a mark drawn with no rows known yet: it keeps the pointer and focus it holds and says nothing, until it is drawn with rows. */
   readonly pending: (mark: string) => PointerHover & FocusHover;
   /**
+   * For the element that takes the pointer, of a mark whose ids are costly to list: the mark is not
+   * noted, and the chart's lookup (`DrawnMarks`) is asked for its ids when the pointer enters it. A
+   * mark the lookup does not answer for (not drawn, pending, no row) says nothing and is not held.
+   */
+  readonly pointerAsked: (mark: string) => PointerHover;
+  /** The same for the element that takes focus. */
+  readonly focusAsked: (mark: string) => FocusHover;
+  /**
    * Lets go of the pointer and focus the voice holds: a later render does not re-light them, only a
    * fresh enter or focus does. A hover it still has standing is taken back (`null`, once) — unless the
    * host says the hover is no longer its own (`takeBack: false`: someone else's hover replaced it
@@ -83,6 +104,13 @@ export interface HoverVoice {
 }
 
 type Ids = readonly string[];
+
+/**
+ * A chart's own answer for a mark it did not note this render: the ids the
+ * mark says now, `null` while it is pending, `undefined` when it is not drawn
+ * (gone from the data, or not yet in the picture).
+ */
+export type DrawnMarks = (mark: string) => Ids | null | undefined;
 
 /** A mark held by the pointer or the focus: its name, and the ids it says (`null`: pending, it says nothing yet). */
 interface Held {
@@ -99,11 +127,18 @@ interface VoiceState {
   spoken: boolean;
   /** The type of the last pointer pressed inside a focusable mark — the focus a touch tap lands is guarded by it. */
   lastPointer: string | null;
-  /** The marks drawn this render: each one's name → the ids it says now (`null`: pending). */
+  /** The marks noted this render: each one's name → the ids it says now (`null`: pending). */
   drawn: Map<string, Ids | null>;
+  /** The chart's answer for a mark it did not note this render (`DrawnMarks`). */
+  lookup: DrawnMarks | undefined;
 }
 
-const sameIds = (a: Ids | null | undefined, b: Ids | null | undefined): boolean => JSON.stringify(a) === JSON.stringify(b);
+/** The same ids in the same order: by identity first, so a mark that kept its list is one comparison however long the list. */
+function sameIds(a: Ids | null | undefined, b: Ids | null | undefined): boolean {
+  if (a === b) return true;
+  if (a == null || b == null || a.length !== b.length) return false;
+  return a.every((id, at) => id === b[at]);
+}
 
 function speak(s: VoiceState, keys: Ids | null): void {
   s.say?.(keys);
@@ -122,8 +157,10 @@ function settle(s: VoiceState): void {
 
 /** A held mark as this render drew it: gone (`null`), or with the ids it says now. */
 function reread(s: VoiceState, held: Held | null): Held | null {
-  if (held === null || !s.drawn.has(held.mark)) return null;
-  const ids = s.drawn.get(held.mark)!;
+  if (held === null) return null;
+  // noted this render, else the chart's own answer for it
+  const ids = s.drawn.has(held.mark) ? s.drawn.get(held.mark)! : s.lookup?.(held.mark);
+  if (ids === undefined) return null;
   return sameIds(ids, held.ids) ? held : { mark: held.mark, ids };
 }
 
@@ -181,13 +218,65 @@ function focusOf(s: VoiceState, ids: Ids | null, mark: string): FocusHover {
   };
 }
 
-/** The chart's one voice, from its port: call it once per render, before the marks are drawn. */
-export function useHoverVoice(port: HoverPort | undefined): HoverVoice {
+/** The pointer's handlers of a mark that is asked for (`HoverVoice.pointerAsked`). */
+function askedPointerOf(s: VoiceState, mark: string): PointerHover {
+  return {
+    onPointerEnter: (e) => {
+      if (e.pointerType === 'touch') return;
+      const ids = s.lookup?.(mark);
+      if (ids == null) return;
+      s.pointed = { mark, ids };
+      speak(s, ids);
+    },
+    onPointerLeave: (e) => {
+      // a mark that said nothing on enter holds nothing, and its leave takes nothing back
+      if (e.pointerType === 'touch' || s.pointed?.mark !== mark) return;
+      s.pointed = null;
+      settle(s);
+    },
+  };
+}
+
+/** The focus handlers of a mark that is asked for (`HoverVoice.focusAsked`): the touch rule is `focusOf`'s. */
+function askedFocusOf(s: VoiceState, mark: string): FocusHover {
+  return {
+    onPointerDown: (e) => {
+      s.lastPointer = e.pointerType;
+    },
+    onKeyDownCapture: () => {
+      s.lastPointer = null;
+    },
+    onFocus: () => {
+      if (s.lastPointer === 'touch') {
+        s.lastPointer = null;
+        return;
+      }
+      const ids = s.lookup?.(mark);
+      if (ids == null) return;
+      s.focused = { mark, ids };
+      speak(s, ids);
+    },
+    onBlur: () => {
+      if (s.focused?.mark !== mark) return;
+      s.focused = null;
+      settle(s);
+    },
+  };
+}
+
+/**
+ * The chart's one voice, from its port: call it once per render, before the marks are drawn.
+ * `drawn` is for a chart whose marks are not all drawn by every render (`DrawnMarks`): the
+ * voice asks it for a held mark this render did not note. A handler the voice gave out stays
+ * good across renders, so such a chart may keep the handlers with its marks.
+ */
+export function useHoverVoice(port: HoverPort | undefined, drawn?: DrawnMarks): HoverVoice {
   const ref = useRef<VoiceState | null>(null);
-  ref.current ??= { say: undefined, pointed: null, focused: null, spoken: false, lastPointer: null, drawn: new Map() };
+  ref.current ??= { say: undefined, pointed: null, focused: null, spoken: false, lastPointer: null, drawn: new Map(), lookup: undefined };
   const s = ref.current;
   s.say = port?.say;
   s.drawn = new Map();
+  s.lookup = drawn;
   // after every render: a pointed or focused mark that was not drawn is gone, and one whose rows changed says so
   useLayoutEffect(() => rereadDrawn(s));
   // unmount (`MountedRenderer.unmount`): take back a hover still standing
@@ -212,6 +301,8 @@ export function useHoverVoice(port: HoverPort | undefined): HoverVoice {
     focus: (h, mark) => (live(h, mark) ? focusOf(s, h.ids, mark) : {}),
     both: (h, mark) => (live(h, mark) ? { ...pointerOf(s, h.ids, mark), ...focusOf(s, h.ids, mark) } : {}),
     pending: (mark) => (waiting(mark) ? { ...pointerOf(s, null, mark), ...focusOf(s, null, mark) } : {}),
+    pointerAsked: (mark) => (s.say === undefined ? {} : askedPointerOf(s, mark)),
+    focusAsked: (mark) => (s.say === undefined ? {} : askedFocusOf(s, mark)),
     forget: (takeBack = true) => {
       s.pointed = null;
       s.focused = null;

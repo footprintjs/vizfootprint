@@ -40,6 +40,19 @@ export interface MarkNotes {
   readonly crowded?: string;
   /** What a grouped chart says about its groups: rows that name none, groups past the last dash (`../groups`). */
   readonly groups?: readonly string[];
+  /** What a draw that stopped short says: it failed or was cancelled, and at how many marks (`../markLayers`). */
+  readonly draw?: readonly string[];
+}
+
+/**
+ * One axis's outside-bounds sentences, kept per ask: a chart that hands the same ask on its next render
+ * (it keeps its asks per data, `useMemo`) has its values counted once, not on every hover.
+ */
+const counted = new WeakMap<OutsideAsk, readonly string[]>();
+function outsideOf(axis: OutsideAsk): readonly string[] {
+  let notes = counted.get(axis);
+  if (notes === undefined) counted.set(axis, (notes = outsideNotes([axis])));
+  return notes;
 }
 
 const strip = (words: string) => words.replace(/^ — /, '');
@@ -64,32 +77,34 @@ export function useMarkWarnings(axes: readonly OutsideAsk[], notes: MarkNotes = 
    * names is laid out with the notices that size has.
    */
   const linesAt = (at: MarkNotes): NoteLines => {
-    const lines = ((at.excluded ?? 0) > 0 ? 1 : 0) + (at.zero ?? []).length + (owner ? axes.flatMap((axis) => outsideNotes([axis])) : outsideNotes(axes)).length + (at.crowded ? 1 : 0) + (at.groups ?? []).length;
+    const lines = ((at.excluded ?? 0) > 0 ? 1 : 0) + (at.zero ?? []).length + axes.flatMap(outsideOf).length + (at.crowded ? 1 : 0) + (at.groups ?? []).length + (at.draw ?? []).length;
     return owner ? { room: 0, entries: lines } : { room: noteLinesRoom(lines), entries: 0 };
   };
   const excluded = notes.excluded ?? 0;
   const zero = notes.zero ?? [];
   const crowded = notes.crowded ?? '';
   const grouped = notes.groups ?? [];
+  const draw = notes.draw ?? [];
   if (!owner) {
-    const outside = outsideNotes(axes);
+    const outside = axes.flatMap(outsideOf);
     const groups: NoteGroup[] = [
       { className: 'vzf-excluded-note', notes: excluded > 0 ? [strip(excludedNote(excluded))] : [] },
       { className: 'vzf-zero-note', notes: zero },
       { className: 'vzf-outside-note', notes: outside },
       { className: 'vzf-crowded-note', notes: crowded ? [strip(crowded)] : [] },
       ...(grouped.length === 0 ? [] : [{ className: 'vzf-group-note', notes: grouped }]),
+      ...(draw.length === 0 ? [] : [{ className: 'vzf-draw-note', notes: draw }]),
     ];
-    return { excluded, zero, outside, crowded, grouped, groups, report: null, linesAt };
+    return { excluded, zero, outside, crowded, grouped, draw, groups, report: null, linesAt };
   }
 
   const plain = (text: string): Warning => ({ text, key: text, span: '' });
   const warnings: Warning[] = [
     ...(excluded > 0 ? [plain(strip(excludedNote(excluded)))] : []),
     ...zero.map(plain),
-    ...axes.flatMap(axis => outsideNotes([axis]).map(text => ({ text, key: JSON.stringify([text, axis.given]), span: axis.given!.join(', ') }))),
+    ...axes.flatMap(axis => outsideOf(axis).map(text => ({ text, key: JSON.stringify([text, axis.given]), span: axis.given!.join(', ') }))),
   ];
   if (crowded) warnings.push({ text: strip(crowded), key: crowded, span: '' });
-  warnings.push(...grouped.map(plain));
-  return { excluded: 0, zero: [], outside: [], crowded: '', grouped: [] as readonly string[], groups: [], report: warnings.length ? <MarkReport {...owner} warnings={warnings} /> : null, linesAt };
+  warnings.push(...grouped.map(plain), ...draw.map(plain));
+  return { excluded: 0, zero: [], outside: [], crowded: '', grouped: [] as readonly string[], draw: [] as readonly string[], groups: [], report: warnings.length ? <MarkReport {...owner} warnings={warnings} /> : null, linesAt };
 }

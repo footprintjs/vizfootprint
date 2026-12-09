@@ -61,6 +61,9 @@ export interface MarkHover {
   readonly partly?: number;
 }
 
+/** A count is used only when it is a count: a whole number, finite, not below zero; otherwise the list alone. */
+const countOf = (rows: number): number => (Number.isInteger(rows) && rows >= 0 ? rows : 0);
+
 /**
  * Ask the one question for one mark: `rowIds` one entry per row, and `rows`
  * the row count the mark was drawn from when it knows one (a bar's or a bin's
@@ -70,9 +73,7 @@ export interface MarkHover {
  */
 export function markHover(port: HoverPort | undefined, rowIds: readonly (string | undefined)[] = [], rows = 0): MarkHover {
   const ids = distinctIds(rowIds);
-  // a count is used only when it is a count: a whole number, finite, not below zero; otherwise the list alone
-  const counted = Number.isInteger(rows) && rows >= 0 ? rows : 0;
-  const total = Math.max(counted, rowIds.length);
+  const total = Math.max(countOf(rows), rowIds.length);
   const set = port?.hovered;
   const inPart = port?.partly;
   let hovered = 0;
@@ -83,6 +84,42 @@ export function markHover(port: HoverPort | undefined, rowIds: readonly (string 
     else if (set?.has(id) === true) hovered += 1;
   }
   return { ids, hovered: hovered + partly, rows: total, listed: rowIds.length >= total, ...(partly > 0 ? { partly } : {}) };
+}
+
+/**
+ * The hover of a mark whose rows are OTHER marks' rows (a line's series: its
+ * rows are its points' rows): the sum of theirs, so the one rule above is
+ * asked only of the parts a hovered id names. `whole` is what is known of the
+ * mark once per data (its ids, its row count, whether every row was listed);
+ * `parts` are its hovered parts' answers.
+ */
+export function joinedHover(whole: Pick<MarkHover, 'ids' | 'rows' | 'listed'>, parts: Iterable<MarkHover>): MarkHover {
+  let hovered = 0;
+  let partly = 0;
+  for (const part of parts) {
+    hovered += part.hovered;
+    partly += part.partly ?? 0;
+  }
+  // the whole's ids are read when they are asked for, never here: they may not be listed yet (`wholeHover`)
+  return { get ids() { return whole.ids; }, hovered, rows: whole.rows, listed: whole.listed, ...(partly > 0 ? { partly } : {}) };
+}
+
+/**
+ * What `joinedHover` is told of the whole mark, once per data, WITH ITS IDS
+ * LISTED ONLY WHEN THEY ARE FIRST ASKED FOR (and kept). The look of a series
+ * reads how many rows it has and whether each is listed; its ids are read only
+ * when it has to say them, to a pointer or a focus on it. Listing the ids of a
+ * series of a million points while the chart is first drawn took seconds
+ * (`bench/draw`); listed later, when asked, it takes a small part of one.
+ *
+ * `rowIds()` answers what `markHover` is handed (one entry per row), `listed`
+ * how many entries that is, and `rows` the row count the mark was drawn from:
+ * the answer is `markHover(undefined, rowIds(), rows)`'s, less `hovered`.
+ */
+export function wholeHover(rowIds: () => Iterable<string | undefined>, listed: number, rows = 0): Pick<MarkHover, 'ids' | 'rows' | 'listed'> {
+  const total = Math.max(countOf(rows), listed);
+  let ids: readonly string[] | undefined;
+  return { get ids() { return (ids ??= distinctIds(rowIds())); }, rows: total, listed: listed >= total };
 }
 
 /** Whether every row of the mark is WHOLLY hovered — the one test the look and the words share. */

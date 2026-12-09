@@ -22,10 +22,20 @@
  * `useAxisBrush` (the gesture machinery + completion
  * discipline) + `useBrightPredicate`/`dimClass` (self-excluded dim-not-hide) +
  * `AxisLabel`/`useReencodePicker` (the re-encode seam).
+ *
+ * ITS POINTS ARE THREE DRAWINGS (`./markLayers`): all the points, memoised on
+ * the data, the encoding and the plot's size; the selection's dimming laid on
+ * them, decided again only when the selection changes; and the hover laid on
+ * them from an index of row ids. A hover or a selection change rebuilds no
+ * point it does not change. Past `WHOLE_DRAW_MARKS` points the first drawing
+ * is done in slices through the frame scheduler, and the chart says how far
+ * it has come until its last point is in.
  */
+import { useCallback, useMemo, useRef } from 'react';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
-import { DOT_RADIUS, scatterLabels } from './scatterLabels/index.js';
+import { DOT_RADIUS, labelTexts, scatterLabels } from './scatterLabels/index.js';
+import { DrawingNote, MarkSlices, drawingName, evenSlices, useDrawEnd, useMarkDraw, useSliceSelections, useSliceHovers, type MarkBuilder, type MarkDrawOptions } from './markLayers/index.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
@@ -43,7 +53,7 @@ import { EncodingPicker } from './EncodingPicker.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
-import { hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort, type HoverRows } from './hover/index.js';
+import { distinctIds, hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort, type HoverRows } from './hover/index.js';
 
 export interface ScatterDatum extends HoverRows {
   readonly id: string;
@@ -145,7 +155,20 @@ export interface VizScatterProps {
    * `var(--vzf-brand)`, byte-identical to this chart before the prop existed.
    */
   readonly scaleHue?: string;
+  /**
+   * How the points are drawn when there are many (`./markLayers`): past
+   * `WHOLE_DRAW_MARKS` points they are drawn in slices through the frame
+   * scheduler, and the chart says how far it has come. Absent = the defaults.
+   * The points are memoised on `data`, the bound fields and labels, the size,
+   * `domain` and the colours `colorOf` answers, so hand the same `data` array
+   * for the same data: a new array is a new picture, drawn again from its
+   * first slice.
+   */
+  readonly draw?: MarkDrawOptions;
 }
+
+/** The slices a chart is drawn in when it is told nothing else. */
+const DEFAULT_SLICES = evenSlices();
 
 /**
  * THE MARGIN BOX this chart draws inside — and its ONE owner. EXPORTED so a
@@ -183,7 +206,6 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
 
   // the self-excluded crossfilter fold — recomputed only when the selection changes
   const keep = useBrightPredicate(selection);
-  const voice = useHoverVoice(props.hover);
 
   // which curve each axis is drawn on — `scaleFor` is the ONE owner of the answer (../primitives/scales.ts)
   const xKind = props.domain?.transform?.x;
@@ -196,7 +218,9 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // drew (`ChartDomain.transform`'s own law), so a def that declares it out loud must filter nothing —
   // and the sentence this count is said in names a logarithm, so nothing else may be counted into it.
   const curved = xKind === 'log' || yKind === 'log';
-  const drawable = curved ? data.filter((d) => placeable(xKind, d.x) && placeable(yKind, d.y)) : data;
+  // EVERYTHING BELOW THAT WALKS THE DATA IS KEPT PER DATA (`useMemo`): a hover or a selection change
+  // re-renders this chart, and a walk of a million points on each would be the redraw the layers exist to avoid.
+  const drawable = useMemo(() => (curved ? data.filter((d) => placeable(xKind, d.x) && placeable(yKind, d.y)) : data), [data, curved, xKind, yKind]);
   const excluded = data.length - drawable.length;
   // the frame's domain when a frame gave one, this chart's own extent otherwise (../primitives/scales.ts)
   // the chart's own room at each end is a SHARE of the data's span (`roomyExtent`), which a LOGARITHMIC
@@ -204,8 +228,10 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // THE MARGIN THIS INSTANCE DRAWS INSIDE: `PAD` with its y-axis room on the side the axis stands
   // on (`padOnSide`, the one owner of that swap). With no side asked it IS `PAD`, so nothing moves.
   const sided = padOnSide(PAD, props.axisSide);
-  const [xlo, xhi] = domainOr(props.domain?.x, roomyExtent(drawable, (d) => d.x, xKind), xKind);
-  const [ylo, yhi] = domainOr(props.domain?.y, withYTarget(roomyExtent(drawable, (d) => d.y, yKind), props.domain?.yTarget, yKind), yKind);
+  const ownX = useMemo(() => roomyExtent(drawable, (d) => d.x, xKind), [drawable, xKind]);
+  const ownY = useMemo(() => roomyExtent(drawable, (d) => d.y, yKind), [drawable, yKind]);
+  const [xlo, xhi] = domainOr(props.domain?.x, ownX, xKind);
+  const [ylo, yhi] = domainOr(props.domain?.y, withYTarget(ownY, props.domain?.yTarget, yKind), yKind);
   // THE NOTES THIS CHART MAY DRAW ITSELF, decided before its plot is laid out — by the data and the spans
   // it was given, never by a pixel — so the top margin can make room for them on the first render.
   // A zero guide asked for and refused (`zeroGuideRefusals`, the one owner of its words; the guide itself
@@ -218,12 +244,20 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // …and the words for a value outside the span its axis was given: the sentence about declared bounds where the
   // chart was told they are declared (`declaredOn`), the one that blames nobody otherwise (`outsideNotes`, the one owner)
   // — counted off the marks this chart DREW, so a cell a logarithm already excluded is not said twice
-  const outsideAxes: OutsideAsk[] = [
-    { channel: 'x', given: props.domain?.x, values: drawable.map((d) => d.x), ...(xKind === undefined ? {} : { kind: xKind }), ...(declaredOn(props.domain, 'x') ? {} : { undeclared: true as const }) },
-    { channel: 'y', given: props.domain?.y, values: drawable.map((d) => d.y), ...(yKind === undefined ? {} : { kind: yKind }), ...(declaredOn(props.domain, 'y') ? {} : { undeclared: true as const }) },
-  ];
-  const notes = { excluded, zero: zeroNotes };
-  const { excluded: unheld, zero, outside, groups, report, linesAt } = useMarkWarnings(outsideAxes, notes);
+  // (the asks are kept while the data and the spans they are judged against are the same, so the count of
+  // what stands outside is taken once per data and not on every hover — `useMarkWarnings` keeps it per ask)
+  const [givenX0, givenX1] = props.domain?.x ?? [];
+  const [givenY0, givenY1] = props.domain?.y ?? [];
+  const declaredX = declaredOn(props.domain, 'x');
+  const declaredY = declaredOn(props.domain, 'y');
+  const outsideAxes = useMemo((): OutsideAsk[] => [
+    { channel: 'x', given: givenX0 === undefined || givenX1 === undefined ? undefined : [givenX0, givenX1], values: drawable.map((d) => d.x), ...(xKind === undefined ? {} : { kind: xKind }), ...(declaredX ? {} : { undeclared: true as const }) },
+    { channel: 'y', given: givenY0 === undefined || givenY1 === undefined ? undefined : [givenY0, givenY1], values: drawable.map((d) => d.y), ...(yKind === undefined ? {} : { kind: yKind }), ...(declaredY ? {} : { undeclared: true as const }) },
+  ], [drawable, givenX0, givenX1, givenY0, givenY1, xKind, yKind, declaredX, declaredY]);
+  // a draw of this chart that stopped short says so with its other notes, and takes its line like them (`./markLayers`)
+  const drawEnd = useDrawEnd();
+  const notes = { excluded, zero: zeroNotes, draw: drawEnd.words === undefined ? [] : [drawEnd.words] };
+  const { excluded: unheld, zero, outside, draw: stopped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notes);
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`)
   const room = noteRoom(groups);
   const pad = room === 0 ? sided : { ...sided, t: sided.t + room };
@@ -295,8 +329,81 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
 
   const target = drawYTarget(props.domain?.yTarget, y.domain, y, pad.l, width - pad.r, 5, yKind, frameFormat);
 
-  const labels = props.labelField === undefined ? undefined : scatterLabels(drawable, props.labelField, x, y,
-    { left: pad.l, right: width - pad.r, top: pad.t, bottom: height - pad.b }, keep);
+  // ── THE POINTS, AS THREE DRAWINGS (`./markLayers`) ──
+  // What a point is called by a reader, when the chart names its points (`labelField`): the source value,
+  // which no selection changes. Where each caption is put is the selection's business, below.
+  const labelField = props.labelField;
+  const names = useMemo(() => (labelField === undefined ? undefined : labelTexts(drawable, labelField)), [drawable, labelField]);
+  // The colour each category is filled with, asked once per category and kept by VALUE: a `colorOf` made
+  // anew on every render that answers the same colours is the same picture.
+  const categories = useMemo(() => [...new Set(drawable.map((d) => d.category))], [drawable]);
+  const fills = colorOf ? categories.map((category) => colorOf(category)) : undefined;
+  const fillKey = fills?.join('\u0000');
+  const fillOf = useMemo(() => (fills === undefined ? undefined : new Map(categories.map((category, at) => [category, fills[at]!]))), [categories, fillKey]);
+  // the rows each point stands for, and its distinct ids: what its hover is asked by and what it says
+  const rowIdsOf = useCallback((mark: number) => drawable[mark]!.rowIds, [drawable]);
+  const plan = useMemo(() => (props.draw?.slices ?? DEFAULT_SLICES).plan([drawable.length]), [props.draw?.slices, drawable.length]);
+  // LAYER 2, THE SELECTION: which points it dims, decided again only when the selection or the data changes
+  // (its one code: 1 = dimmed — the point's row fails another view's clause)
+  const dimOf = useMemo(() => (keep === null ? null : (mark: number): number => { const row = drawable[mark]!.row; return row && !keep(row) ? 1 : 0; }), [keep, drawable]);
+  const selections = useSliceSelections(plan, dimOf);
+  // LAYER 3, THE HOVER: the points a hovered row id names, through the index of row ids
+  const { hovers } = useSliceHovers(plan, props.hover, rowIdsOf);
+  // THE VOICE. The points are not all drawn by every render, so the voice is told how to ask for one it
+  // holds (`DrawnMarks`): the point of that id, once it is in the picture. `drawnMarks` is set below.
+  const drawnMarks = useRef(0);
+  const markOfId = useMemo(() => {
+    let byId: Map<string, number> | undefined;
+    return (id: string): number | undefined => (byId ??= new Map(drawable.map((d, at) => [d.id, at]))).get(id);
+  }, [drawable]);
+  const voice = useHoverVoice(props.hover, (id) => {
+    const mark = markOfId(id);
+    if (mark === undefined || mark >= drawnMarks.current) return undefined;
+    // a point that names no row says nothing, so it is not a mark the voice can hold
+    const ids = distinctIds(drawable[mark]!.rowIds ?? []);
+    return ids.length === 0 ? undefined : ids;
+  });
+  // a handler the voice gave out stays good across renders, so the points keep theirs; they are made
+  // again only when the port gains or loses its voice
+  const speak = useRef(voice);
+  speak.current = voice;
+  const voiced = props.hover?.say !== undefined;
+  // LAYER 1, ALL THE POINTS: one point in one look. It is the same function for as long as the data, the
+  // encoding and the plot's size are the same, and `MarkSlices` keeps every point it built for as long.
+  const [left, right, top, bottom] = [pad.l, width - pad.r, pad.t, height - pad.b];
+  const build = useMemo<MarkBuilder>(() => {
+    const sx = scaleFor(xKind)(xlo, xhi, left, right);
+    const sy = scaleFor(yKind)(ylo, yhi, bottom, top);
+    return (mark, look) => {
+    const d = drawable[mark]!;
+    const hovered = look.hover ?? markHover(undefined, d.rowIds);
+    const said = hoverWords(hovered);
+    const title = `${d.id}${d.category ? ' · ' + d.category : ''} · ${xLabel} ${d.x} · ${yLabel} ${d.y}${said === undefined ? '' : ' · ' + said}`;
+    const text = names?.[mark];
+    const name = text === undefined ? undefined : text + ' · ' + title;
+    return (
+      <circle
+        key={d.id}
+        className={`vzf-dot${dimClass(look.selection === 0)}${hoverClass(hovered)}`}
+        {...hoverAttrs(hovered)}
+        {...speak.current.pointer(hovered, d.id)}
+        role={name === undefined ? undefined : 'img'}
+        aria-label={name}
+        cx={sx(d.x)}
+        cy={sy(d.y)}
+        r={DOT_RADIUS}
+        fill={fillOf ? fillOf.get(d.category) : markInk}
+      >
+        <title>{name ?? title}</title>
+      </circle>
+    );
+    };
+  }, [drawable, names, fillOf, markInk, xLabel, yLabel, xKind, yKind, xlo, xhi, ylo, yhi, left, right, top, bottom, voiced]);
+  // the captions of the named points, placed where they fit: bright points first, so the selection decides them
+  const labels = useMemo(() => {
+    if (labelField === undefined) return undefined;
+    return scatterLabels(drawable, labelField, scaleFor(xKind)(xlo, xhi, left, right), scaleFor(yKind)(ylo, yhi, bottom, top), { left, right, top, bottom }, keep);
+  }, [drawable, labelField, keep, xKind, yKind, xlo, xhi, ylo, yhi, left, right, top, bottom]);
   // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
   // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
   const cramped = plotRoomRefusal('scatter plot', { width, height }, {
@@ -307,6 +414,10 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
       ...(drawY ? { height: (length: number) => { const sy = scaleFor(yKind)(ylo, yhi, pad.t + length, pad.t); return labelsFit(yTicksOn(sy), sy, 'height'); } } : {}),
     },
   }, view);
+  // THE DRAW: whole in one pass up to `WHOLE_DRAW_MARKS` points, in slices past it. A chart refused for
+  // room draws no point, so it has no draw (`null`): a draw still running for its old size is cancelled.
+  const draw = useMarkDraw(cramped === undefined ? plan : null, build, drawEnd, { ...props.draw, scope: svgRef });
+  drawnMarks.current = draw.marks;
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   return (
@@ -316,7 +427,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         className={`vzf-chart vzf-scatter${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role={labels ? 'group' : 'img'}
-        aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside].map((note) => ` — ${note}`).join('') + target.words}
+        aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped].map((note) => ` — ${note}`).join('') + drawingName(draw) + target.words}
+        aria-busy={draw.status === 'drawing' ? true : undefined}
         {...handlers}
       >
         {/* the axes (`Axis`, the one part every chart's axis is drawn by) — absent while the FRAME draws
@@ -343,32 +455,11 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
             y2={y(regression.slope * regression.domain[1] + regression.intercept)}
           />
         )}
-        {/* points — the placeable ones; see `drawable` above */}
-        {drawable.map((d, i) => {
-          const label = labels?.[i];
-          const kept = label ? label.kept : keep && d.row ? keep(d.row) : true;
-          const hovered = markHover(props.hover, d.rowIds);
-          const said = hoverWords(hovered);
-          const title = `${d.id}${d.category ? ' · ' + d.category : ''} · ${xLabel} ${d.x} · ${yLabel} ${d.y}${said === undefined ? '' : ' · ' + said}`;
-          const name = label?.text === undefined ? undefined : label.text + ' · ' + title;
-          return (
-            <circle
-              key={d.id}
-              className={`vzf-dot${dimClass(kept)}${hoverClass(hovered)}`}
-              {...hoverAttrs(hovered)}
-              {...voice.pointer(hovered, d.id)}
-              role={name === undefined ? undefined : 'img'}
-              aria-label={name}
-              cx={x(d.x)}
-              cy={y(d.y)}
-              r={DOT_RADIUS}
-              fill={colorOf ? colorOf(d.category) : markInk}
-            >
-              <title>{name ?? title}</title>
-            </circle>
-          );
-        })}
-        {labels?.map(({ caption, text, kept }, i) => caption && (
+        {/* points — the placeable ones (see `drawable` above), as far as the draw has come: all the points,
+            with the selection's dimming and the hover laid on them (`./markLayers`) */}
+        <MarkSlices plan={plan} drawn={draw.slices} build={build} selections={selections} hovers={hovers} />
+        {/* a caption is drawn with its point, never ahead of it */}
+        {labels?.map(({ caption, text, kept }, i) => caption && i < draw.marks && (
           <text key={i} className={`vzf-point-label${dimClass(kept)}`}
             x={caption.x} y={caption.y} textLength={caption.width} lengthAdjust="spacingAndGlyphs"
             style={{ pointerEvents: 'none' }} aria-hidden="true">{text}</text>
@@ -384,6 +475,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
             (never clamped to an edge), a value outside the span its axis was given. Never inside the plot
             or over an axis label; the accessible name above carries the same sentences. */}
         <MarginNotes groups={groups} x={sided.l} y={sided.t - 6} />
+        {/* how far the draw has come, for as long as it draws: on the notes' first line, at the plot's other edge */}
+        <DrawingNote draw={draw} x={width - sided.r} y={sided.t - 6} />
         {target.mark}
         {report}
       </svg>

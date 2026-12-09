@@ -8,12 +8,16 @@
  * of the generator rather than importing the library's, so a change in the
  * library cannot move the bench's data under a published number.
  *
- * Three shapes, one per chart the bench draws:
+ * Four shapes, one per chart the bench draws:
  *   - `scatterData`  — one datum per row for `VizScatter` (`id`, `x`, `y`,
  *     `category`, the source `row` the selection dims by, and `rowIds` for hover);
  *   - `lineData`     — one point per row on a run of numbers for `VizLine`
  *     (`at` = the row's index, so every row is its own x and the chart draws one
  *     vertex and one dot per row);
+ *   - `seriesData`   — the same count of points as MANY SHORT series for
+ *     `VizLine` (row `i` is point `floor(i / series)` of series `i % series`): the
+ *     shape a chart that draws series by series is slowest at, which one long
+ *     series never shows;
  *   - `histogramData` — the same x values binned into equal-width buckets, each
  *     bucket listing its rows' ids (`VizHistogram` takes ready bins; the counting
  *     rule is the library's `equalWidthBins` rule, right-open with the last
@@ -98,6 +102,35 @@ export function lineData(n: number, seed: number): LineDatum[] {
   for (let i = 0; i < n; i++) {
     value += normal(rnd);
     out[i] = { at: i, value, rowIds: [rowId(i)] };
+  }
+  return out;
+}
+
+export interface SeriesDatum {
+  readonly at: number;
+  readonly value: number;
+  readonly series: string;
+  readonly rowIds: readonly string[];
+}
+
+/** The name of the series at `index`. */
+export function seriesName(index: number): string {
+  return `s${String(index)}`;
+}
+
+/**
+ * `n` points dealt over `series` series, a point each in turn: row `i` is point
+ * `floor(i / series)` of series `i % series`, each series its own seeded random walk.
+ */
+export function seriesData(n: number, seed: number, series: number): SeriesDatum[] {
+  if (!Number.isInteger(series) || series < 1) throw new RangeError(`series must be a whole number from 1 up, not ${String(series)}`);
+  const rnd = mulberry32(seed);
+  const values = new Array<number>(series).fill(100);
+  const out: SeriesDatum[] = new Array<SeriesDatum>(n);
+  for (let i = 0; i < n; i++) {
+    const s = i % series;
+    values[s]! += normal(rnd);
+    out[i] = { at: Math.floor(i / series), value: values[s]!, series: seriesName(s), rowIds: [rowId(i)] };
   }
   return out;
 }

@@ -1,0 +1,5290 @@
+{
+  "generatedAt": "2026-12-09T01:18:47.214Z",
+  "machine": {
+    "cpu": "Apple M5 Pro",
+    "cores": 18,
+    "memoryBytes": 51539607552,
+    "platform": "darwin",
+    "release": "25.6.0",
+    "arch": "arm64",
+    "node": "v24.21.0",
+    "chromium": "149.0.7827.55",
+    "playwrightCore": "1.61.1"
+  },
+  "settings": {
+    "seed": 42,
+    "plan": [
+      {
+        "rows": 10000,
+        "runs": 5
+      },
+      {
+        "rows": 12000,
+        "runs": 5
+      },
+      {
+        "rows": 100000,
+        "runs": 5
+      },
+      {
+        "rows": 1000000,
+        "runs": 3
+      }
+    ],
+    "charts": [
+      "scatter",
+      "line",
+      "line-series",
+      "histogram"
+    ],
+    "timeoutMs": 300000,
+    "chart": {
+      "width": 800,
+      "height": 500
+    },
+    "viewport": {
+      "width": 1200,
+      "height": 800,
+      "deviceScaleFactor": 1
+    },
+    "buckets": 40,
+    "series": 2000
+  },
+  "detectorControl": {
+    "longTasks": 1,
+    "maxDurationMs": 80,
+    "live": true
+  },
+  "runs": [
+    {
+      "chart": "scatter",
+      "rows": 10000,
+      "rep": 0,
+      "outcome": "drawn",
+      "prepareMs": 2.7999999970197678,
+      "firstDraw": {
+        "domMs": 41.70000000298023,
+        "paintMs": 74.8999999910593,
+        "settledMs": 74.8999999910593,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "hover": {
+        "domMs": 27.200000002980232,
+        "paintMs": 30.100000008940697,
+        "settledMs": 30.100000008940697,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 27.099999994039536,
+        "paintMs": 30.599999994039536,
+        "settledMs": 30.599999994039536,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 29.599999994039536,
+        "paintMs": 29.899999991059303,
+        "settledMs": 29.899999991059303,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "selection": {
+        "domMs": 33.19999998807907,
+        "paintMs": 100.3999999910593,
+        "settledMs": 100.3999999910593,
+        "frames": 1,
+        "longestTaskMs": 67,
+        "longTasks": 1,
+        "marks": 7400
+      },
+      "domNodes": 20061,
+      "heapBytes": 18309216
+    },
+    {
+      "chart": "line",
+      "rows": 10000,
+      "rep": 0,
+      "outcome": "drawn",
+      "prepareMs": 1.7000000029802322,
+      "firstDraw": {
+        "domMs": 50.79999999701977,
+        "paintMs": 80.20000000298023,
+        "settledMs": 80.20000000298023,
+        "frames": 1,
+        "longestTaskMs": 51,
+        "longTasks": 1,
+        "marks": 10000
+      },
+      "hover": {
+        "domMs": 38.29999999701977,
+        "paintMs": 41.5,
+        "settledMs": 41.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 31.099999994039536,
+        "paintMs": 34.29999999701977,
+        "settledMs": 34.29999999701977,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 16.099999994039536,
+        "paintMs": 17.700000002980232,
+        "settledMs": 17.700000002980232,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "selection": {
+        "domMs": 15.200000002980232,
+        "paintMs": 22.200000002980232,
+        "settledMs": 22.200000002980232,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 2501
+      },
+      "domNodes": 20048,
+      "heapBytes": 21231306
+    },
+    {
+      "chart": "line-series",
+      "rows": 10000,
+      "rep": 0,
+      "outcome": "drawn",
+      "prepareMs": 2.300000011920929,
+      "firstDraw": {
+        "domMs": 43.5,
+        "paintMs": 77.8999999910593,
+        "settledMs": 77.8999999910593,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "hover": {
+        "domMs": 30.900000005960464,
+        "paintMs": 33.6000000089407,
+        "settledMs": 33.6000000089407,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 29,
+        "paintMs": 31.599999994039536,
+        "settledMs": 31.599999994039536,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 32.19999998807907,
+        "paintMs": 32.5,
+        "settledMs": 32.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "selection": {
+        "domMs": 32.5,
+        "paintMs": 46.19999998807907,
+        "settledMs": 46.19999998807907,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 4000
+      },
+      "domNodes": 24040,
+      "heapBytes": 17325167
+    },
+    {
+      "chart": "histogram",
+      "rows": 10000,
+      "rep": 0,
+      "outcome": "drawn",
+      "prepareMs": 3,
+      "firstDraw": {
+        "domMs": 8.799999997019768,
+        "paintMs": 22.19999998807907,
+        "settledMs": 22.19999998807907,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "hover": {
+        "domMs": 5.5999999940395355,
+        "paintMs": 7.0999999940395355,
+        "settledMs": 7.0999999940395355,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 4.5,
+        "paintMs": 5.300000011920929,
+        "settledMs": 5.300000011920929,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 3.5999999940395355,
+        "paintMs": 3.8999999910593033,
+        "settledMs": 3.8999999910593033,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "selection": {
+        "domMs": 3.5999999940395355,
+        "paintMs": 4.5,
+        "settledMs": 4.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10
+      },
+      "domNodes": 256,
+      "heapBytes": 10007222
+    },
+    {
+      "chart": "line",
+      "rows": 10000,
+      "rep": 1,
+      "outcome": "drawn",
+      "prepareMs": 1.7000000029802322,
+      "firstDraw": {
+        "domMs": 52,
+        "paintMs": 81,
+        "settledMs": 81,
+        "frames": 1,
+        "longestTaskMs": 52,
+        "longTasks": 1,
+        "marks": 10000
+      },
+      "hover": {
+        "domMs": 36.29999999701977,
+        "paintMs": 39.29999999701977,
+        "settledMs": 39.29999999701977,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 28.599999994039536,
+        "paintMs": 31.69999998807907,
+        "settledMs": 31.69999998807907,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 33.599999994039536,
+        "paintMs": 33.79999999701977,
+        "settledMs": 33.79999999701977,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "selection": {
+        "domMs": 32,
+        "paintMs": 41.900000005960464,
+        "settledMs": 41.900000005960464,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 2501
+      },
+      "domNodes": 20048,
+      "heapBytes": 21261273
+    },
+    {
+      "chart": "line-series",
+      "rows": 10000,
+      "rep": 1,
+      "outcome": "drawn",
+      "prepareMs": 1.8999999910593033,
+      "firstDraw": {
+        "domMs": 52.599999994039536,
+        "paintMs": 87.19999998807907,
+        "settledMs": 87.19999998807907,
+        "frames": 1,
+        "longestTaskMs": 52,
+        "longTasks": 1,
+        "marks": 10000
+      },
+      "hover": {
+        "domMs": 37.8999999910593,
+        "paintMs": 40.79999999701977,
+        "settledMs": 40.79999999701977,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 30.399999991059303,
+        "paintMs": 33,
+        "settledMs": 33,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 32.69999998807907,
+        "paintMs": 32.8999999910593,
+        "settledMs": 32.8999999910593,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "selection": {
+        "domMs": 39.5,
+        "paintMs": 53.79999999701977,
+        "settledMs": 53.79999999701977,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 4000
+      },
+      "domNodes": 24040,
+      "heapBytes": 17321426
+    },
+    {
+      "chart": "histogram",
+      "rows": 10000,
+      "rep": 1,
+      "outcome": "drawn",
+      "prepareMs": 2.8999999910593033,
+      "firstDraw": {
+        "domMs": 6.5,
+        "paintMs": 17.400000005960464,
+        "settledMs": 17.400000005960464,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "hover": {
+        "domMs": 1.8999999910593033,
+        "paintMs": 2.5,
+        "settledMs": 2.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 1.2000000029802322,
+        "paintMs": 1.4000000059604645,
+        "settledMs": 1.4000000059604645,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 1.199999988079071,
+        "paintMs": 1.3999999910593033,
+        "settledMs": 1.3999999910593033,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "selection": {
+        "domMs": 3.5999999940395355,
+        "paintMs": 5.0999999940395355,
+        "settledMs": 5.0999999940395355,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10
+      },
+      "domNodes": 256,
+      "heapBytes": 10002882
+    },
+    {
+      "chart": "scatter",
+      "rows": 10000,
+      "rep": 1,
+      "outcome": "drawn",
+      "prepareMs": 2.7000000029802322,
+      "firstDraw": {
+        "domMs": 43.5,
+        "paintMs": 73.70000000298023,
+        "settledMs": 73.70000000298023,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "hover": {
+        "domMs": 27.19999998807907,
+        "paintMs": 30,
+        "settledMs": 30,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 30.400000005960464,
+        "paintMs": 33.400000005960464,
+        "settledMs": 33.400000005960464,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 29.899999991059303,
+        "paintMs": 30.19999998807907,
+        "settledMs": 30.19999998807907,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "selection": {
+        "domMs": 32.20000000298023,
+        "paintMs": 96.20000000298023,
+        "settledMs": 96.20000000298023,
+        "frames": 1,
+        "longestTaskMs": 63,
+        "longTasks": 1,
+        "marks": 7400
+      },
+      "domNodes": 20061,
+      "heapBytes": 18275906
+    },
+    {
+      "chart": "line-series",
+      "rows": 10000,
+      "rep": 2,
+      "outcome": "drawn",
+      "prepareMs": 2.0999999940395355,
+      "firstDraw": {
+        "domMs": 52.900000005960464,
+        "paintMs": 88.40000000596046,
+        "settledMs": 88.40000000596046,
+        "frames": 1,
+        "longestTaskMs": 52,
+        "longTasks": 1,
+        "marks": 10000
+      },
+      "hover": {
+        "domMs": 38.6000000089407,
+        "paintMs": 41.6000000089407,
+        "settledMs": 41.6000000089407,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 32.5,
+        "paintMs": 35.400000005960464,
+        "settledMs": 35.400000005960464,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 31.799999997019768,
+        "paintMs": 32.1000000089407,
+        "settledMs": 32.1000000089407,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "selection": {
+        "domMs": 41.29999999701977,
+        "paintMs": 56,
+        "settledMs": 56,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 4000
+      },
+      "domNodes": 24040,
+      "heapBytes": 17322070
+    },
+    {
+      "chart": "histogram",
+      "rows": 10000,
+      "rep": 2,
+      "outcome": "drawn",
+      "prepareMs": 2.9000000059604645,
+      "firstDraw": {
+        "domMs": 9.5,
+        "paintMs": 23.600000008940697,
+        "settledMs": 23.600000008940697,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "hover": {
+        "domMs": 6.5,
+        "paintMs": 8,
+        "settledMs": 8,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 3.7999999970197678,
+        "paintMs": 4.5999999940395355,
+        "settledMs": 4.5999999940395355,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 3.7999999970197678,
+        "paintMs": 4.200000002980232,
+        "settledMs": 4.200000002980232,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "selection": {
+        "domMs": 3.8999999910593033,
+        "paintMs": 4.699999988079071,
+        "settledMs": 4.699999988079071,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10
+      },
+      "domNodes": 256,
+      "heapBytes": 9999066
+    },
+    {
+      "chart": "scatter",
+      "rows": 10000,
+      "rep": 2,
+      "outcome": "drawn",
+      "prepareMs": 2.7999999970197678,
+      "firstDraw": {
+        "domMs": 43.400000005960464,
+        "paintMs": 73.20000000298023,
+        "settledMs": 73.20000000298023,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "hover": {
+        "domMs": 28.100000008940697,
+        "paintMs": 30.5,
+        "settledMs": 30.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 29.100000008940697,
+        "paintMs": 32.70000000298023,
+        "settledMs": 32.70000000298023,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 30,
+        "paintMs": 30.299999997019768,
+        "settledMs": 30.299999997019768,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "selection": {
+        "domMs": 31.200000002980232,
+        "paintMs": 96.29999999701977,
+        "settledMs": 96.29999999701977,
+        "frames": 1,
+        "longestTaskMs": 65,
+        "longTasks": 1,
+        "marks": 7400
+      },
+      "domNodes": 20061,
+      "heapBytes": 18321492
+    },
+    {
+      "chart": "line",
+      "rows": 10000,
+      "rep": 2,
+      "outcome": "drawn",
+      "prepareMs": 1.7000000029802322,
+      "firstDraw": {
+        "domMs": 51,
+        "paintMs": 80.29999999701977,
+        "settledMs": 80.29999999701977,
+        "frames": 1,
+        "longestTaskMs": 51,
+        "longTasks": 1,
+        "marks": 10000
+      },
+      "hover": {
+        "domMs": 37.79999999701977,
+        "paintMs": 41.099999994039536,
+        "settledMs": 41.099999994039536,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 27,
+        "paintMs": 30.099999994039536,
+        "settledMs": 30.099999994039536,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 28.099999994039536,
+        "paintMs": 30,
+        "settledMs": 30,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "selection": {
+        "domMs": 31.299999997019768,
+        "paintMs": 41,
+        "settledMs": 41,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 2501
+      },
+      "domNodes": 20048,
+      "heapBytes": 21246828
+    },
+    {
+      "chart": "histogram",
+      "rows": 10000,
+      "rep": 3,
+      "outcome": "drawn",
+      "prepareMs": 2.9000000059604645,
+      "firstDraw": {
+        "domMs": 9,
+        "paintMs": 22.700000002980232,
+        "settledMs": 22.700000002980232,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "hover": {
+        "domMs": 7.0999999940395355,
+        "paintMs": 8.700000002980232,
+        "settledMs": 8.700000002980232,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 4.199999988079071,
+        "paintMs": 4.899999991059303,
+        "settledMs": 4.899999991059303,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 4,
+        "paintMs": 4.4000000059604645,
+        "settledMs": 4.4000000059604645,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "selection": {
+        "domMs": 3.699999988079071,
+        "paintMs": 5.0999999940395355,
+        "settledMs": 5.0999999940395355,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10
+      },
+      "domNodes": 256,
+      "heapBytes": 10002694
+    },
+    {
+      "chart": "scatter",
+      "rows": 10000,
+      "rep": 3,
+      "outcome": "drawn",
+      "prepareMs": 2.7000000029802322,
+      "firstDraw": {
+        "domMs": 43.5,
+        "paintMs": 73.1000000089407,
+        "settledMs": 73.1000000089407,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "hover": {
+        "domMs": 28.69999998807907,
+        "paintMs": 31.399999991059303,
+        "settledMs": 31.399999991059303,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 27,
+        "paintMs": 30.5,
+        "settledMs": 30.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 28.200000002980232,
+        "paintMs": 28.5,
+        "settledMs": 28.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "selection": {
+        "domMs": 27.700000002980232,
+        "paintMs": 92.09999999403954,
+        "settledMs": 92.09999999403954,
+        "frames": 1,
+        "longestTaskMs": 64,
+        "longTasks": 1,
+        "marks": 7400
+      },
+      "domNodes": 20061,
+      "heapBytes": 18251126
+    },
+    {
+      "chart": "line",
+      "rows": 10000,
+      "rep": 3,
+      "outcome": "drawn",
+      "prepareMs": 1.7999999970197678,
+      "firstDraw": {
+        "domMs": 49.70000000298023,
+        "paintMs": 79,
+        "settledMs": 79,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "hover": {
+        "domMs": 40.20000000298023,
+        "paintMs": 43.29999999701977,
+        "settledMs": 43.29999999701977,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 24.099999994039536,
+        "paintMs": 27.19999998807907,
+        "settledMs": 27.19999998807907,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 25.5,
+        "paintMs": 25.700000002980232,
+        "settledMs": 25.700000002980232,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "selection": {
+        "domMs": 31.900000005960464,
+        "paintMs": 41.70000000298023,
+        "settledMs": 41.70000000298023,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 2501
+      },
+      "domNodes": 20048,
+      "heapBytes": 21265511
+    },
+    {
+      "chart": "line-series",
+      "rows": 10000,
+      "rep": 3,
+      "outcome": "drawn",
+      "prepareMs": 2,
+      "firstDraw": {
+        "domMs": 50.6000000089407,
+        "paintMs": 85.40000000596046,
+        "settledMs": 85.40000000596046,
+        "frames": 1,
+        "longestTaskMs": 50,
+        "longTasks": 1,
+        "marks": 10000
+      },
+      "hover": {
+        "domMs": 39,
+        "paintMs": 41.900000005960464,
+        "settledMs": 41.900000005960464,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 32.30000001192093,
+        "paintMs": 35.1000000089407,
+        "settledMs": 35.1000000089407,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 33.5,
+        "paintMs": 33.79999999701977,
+        "settledMs": 33.79999999701977,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "selection": {
+        "domMs": 40.900000005960464,
+        "paintMs": 55.400000005960464,
+        "settledMs": 55.400000005960464,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 4000
+      },
+      "domNodes": 24040,
+      "heapBytes": 17323339
+    },
+    {
+      "chart": "scatter",
+      "rows": 10000,
+      "rep": 4,
+      "outcome": "drawn",
+      "prepareMs": 2.6000000089406967,
+      "firstDraw": {
+        "domMs": 41.599999994039536,
+        "paintMs": 70.8999999910593,
+        "settledMs": 70.8999999910593,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "hover": {
+        "domMs": 27.400000005960464,
+        "paintMs": 29.799999997019768,
+        "settledMs": 29.799999997019768,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 27.899999991059303,
+        "paintMs": 31.299999997019768,
+        "settledMs": 31.299999997019768,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 29.899999991059303,
+        "paintMs": 30.099999994039536,
+        "settledMs": 30.099999994039536,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "selection": {
+        "domMs": 30,
+        "paintMs": 94.70000000298023,
+        "settledMs": 94.70000000298023,
+        "frames": 1,
+        "longestTaskMs": 64,
+        "longTasks": 1,
+        "marks": 7400
+      },
+      "domNodes": 20061,
+      "heapBytes": 18284695
+    },
+    {
+      "chart": "line",
+      "rows": 10000,
+      "rep": 4,
+      "outcome": "drawn",
+      "prepareMs": 1.5999999940395355,
+      "firstDraw": {
+        "domMs": 50.400000005960464,
+        "paintMs": 79.79999999701977,
+        "settledMs": 79.79999999701977,
+        "frames": 1,
+        "longestTaskMs": 50,
+        "longTasks": 1,
+        "marks": 10000
+      },
+      "hover": {
+        "domMs": 39.69999998807907,
+        "paintMs": 42.8999999910593,
+        "settledMs": 42.8999999910593,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 30.399999991059303,
+        "paintMs": 33.69999998807907,
+        "settledMs": 33.69999998807907,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 31.5,
+        "paintMs": 31.799999997019768,
+        "settledMs": 31.799999997019768,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "selection": {
+        "domMs": 32.29999999701977,
+        "paintMs": 42,
+        "settledMs": 42,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 2501
+      },
+      "domNodes": 20048,
+      "heapBytes": 21253865
+    },
+    {
+      "chart": "line-series",
+      "rows": 10000,
+      "rep": 4,
+      "outcome": "drawn",
+      "prepareMs": 2.0999999940395355,
+      "firstDraw": {
+        "domMs": 42.900000005960464,
+        "paintMs": 77,
+        "settledMs": 77,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "hover": {
+        "domMs": 27.5,
+        "paintMs": 30,
+        "settledMs": 30,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 21.900000005960464,
+        "paintMs": 24.299999997019768,
+        "settledMs": 24.299999997019768,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 27.399999991059303,
+        "paintMs": 27.5,
+        "settledMs": 27.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10000
+      },
+      "selection": {
+        "domMs": 40.8999999910593,
+        "paintMs": 55.29999999701977,
+        "settledMs": 55.29999999701977,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 4000
+      },
+      "domNodes": 24040,
+      "heapBytes": 17321566
+    },
+    {
+      "chart": "histogram",
+      "rows": 10000,
+      "rep": 4,
+      "outcome": "drawn",
+      "prepareMs": 2.8999999910593033,
+      "firstDraw": {
+        "domMs": 8.699999988079071,
+        "paintMs": 21.799999997019768,
+        "settledMs": 21.799999997019768,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "hover": {
+        "domMs": 3.7999999970197678,
+        "paintMs": 5,
+        "settledMs": 5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 4.100000008940697,
+        "paintMs": 5,
+        "settledMs": 5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 3.7999999970197678,
+        "paintMs": 4.299999997019768,
+        "settledMs": 4.299999997019768,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "selection": {
+        "domMs": 3.2999999970197678,
+        "paintMs": 4.5,
+        "settledMs": 4.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10
+      },
+      "domNodes": 256,
+      "heapBytes": 10006750
+    },
+    {
+      "chart": "scatter",
+      "rows": 12000,
+      "rep": 0,
+      "outcome": "drawn",
+      "prepareMs": 2.9000000059604645,
+      "firstDraw": {
+        "domMs": 49.400000005960464,
+        "paintMs": 82.20000000298023,
+        "settledMs": 82.20000000298023,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 12000
+      },
+      "hover": {
+        "domMs": 33.19999998807907,
+        "paintMs": 36.5,
+        "settledMs": 36.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 30.200000002980232,
+        "paintMs": 34,
+        "settledMs": 34,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 25.599999994039536,
+        "paintMs": 25.799999997019768,
+        "settledMs": 25.799999997019768,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 12000
+      },
+      "selection": {
+        "domMs": 36.6000000089407,
+        "paintMs": 113,
+        "settledMs": 113,
+        "frames": 1,
+        "longestTaskMs": 76,
+        "longTasks": 1,
+        "marks": 8898
+      },
+      "domNodes": 24061,
+      "heapBytes": 20333083
+    },
+    {
+      "chart": "line",
+      "rows": 12000,
+      "rep": 0,
+      "outcome": "drawn",
+      "prepareMs": 2.0999999940395355,
+      "firstDraw": {
+        "domMs": 48.599999994039536,
+        "paintMs": 85.29999999701977,
+        "settledMs": 85.29999999701977,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 12000
+      },
+      "hover": {
+        "domMs": 38.70000000298023,
+        "paintMs": 42.6000000089407,
+        "settledMs": 42.6000000089407,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 32.1000000089407,
+        "paintMs": 35.70000000298023,
+        "settledMs": 35.70000000298023,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 29.600000008940697,
+        "paintMs": 29.900000005960464,
+        "settledMs": 29.900000005960464,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 12000
+      },
+      "selection": {
+        "domMs": 32.80000001192093,
+        "paintMs": 43.400000005960464,
+        "settledMs": 43.400000005960464,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 3001
+      },
+      "domNodes": 24048,
+      "heapBytes": 17497659
+    },
+    {
+      "chart": "line-series",
+      "rows": 12000,
+      "rep": 0,
+      "outcome": "drawn",
+      "prepareMs": 2.3999999910593033,
+      "firstDraw": {
+        "domMs": 58.5,
+        "paintMs": 100.70000000298023,
+        "settledMs": 100.70000000298023,
+        "frames": 1,
+        "longestTaskMs": 58,
+        "longTasks": 1,
+        "marks": 12000
+      },
+      "hover": {
+        "domMs": 40.70000000298023,
+        "paintMs": 44.599999994039536,
+        "settledMs": 44.599999994039536,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 36.3999999910593,
+        "paintMs": 40.5,
+        "settledMs": 40.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 39.29999999701977,
+        "paintMs": 39.599999994039536,
+        "settledMs": 39.599999994039536,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 12000
+      },
+      "selection": {
+        "domMs": 44.900000005960464,
+        "paintMs": 64.5,
+        "settledMs": 64.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 6000
+      },
+      "domNodes": 28040,
+      "heapBytes": 19577675
+    },
+    {
+      "chart": "histogram",
+      "rows": 12000,
+      "rep": 0,
+      "outcome": "drawn",
+      "prepareMs": 3.1000000089406967,
+      "firstDraw": {
+        "domMs": 9.300000011920929,
+        "paintMs": 22.5,
+        "settledMs": 22.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "hover": {
+        "domMs": 6.100000008940697,
+        "paintMs": 6.9000000059604645,
+        "settledMs": 6.9000000059604645,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 2.7999999970197678,
+        "paintMs": 3.2999999970197678,
+        "settledMs": 3.2999999970197678,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 2.5,
+        "paintMs": 3.0999999940395355,
+        "settledMs": 3.0999999940395355,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "selection": {
+        "domMs": 2.7999999970197678,
+        "paintMs": 3.8999999910593033,
+        "settledMs": 3.8999999910593033,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10
+      },
+      "domNodes": 256,
+      "heapBytes": 8380291
+    },
+    {
+      "chart": "line",
+      "rows": 12000,
+      "rep": 1,
+      "outcome": "drawn",
+      "prepareMs": 2.2000000029802322,
+      "firstDraw": {
+        "domMs": 62.19999998807907,
+        "paintMs": 99.69999998807907,
+        "settledMs": 99.69999998807907,
+        "frames": 1,
+        "longestTaskMs": 62,
+        "longTasks": 1,
+        "marks": 12000
+      },
+      "hover": {
+        "domMs": 38.20000000298023,
+        "paintMs": 42,
+        "settledMs": 42,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 31.80000001192093,
+        "paintMs": 35.6000000089407,
+        "settledMs": 35.6000000089407,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 35.3999999910593,
+        "paintMs": 35.69999998807907,
+        "settledMs": 35.69999998807907,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 12000
+      },
+      "selection": {
+        "domMs": 35.29999999701977,
+        "paintMs": 46,
+        "settledMs": 46,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 3001
+      },
+      "domNodes": 24048,
+      "heapBytes": 17509049
+    },
+    {
+      "chart": "line-series",
+      "rows": 12000,
+      "rep": 1,
+      "outcome": "drawn",
+      "prepareMs": 2.2999999970197678,
+      "firstDraw": {
+        "domMs": 60.80000001192093,
+        "paintMs": 103.5,
+        "settledMs": 103.5,
+        "frames": 1,
+        "longestTaskMs": 60,
+        "longTasks": 1,
+        "marks": 12000
+      },
+      "hover": {
+        "domMs": 28.30000001192093,
+        "paintMs": 31.80000001192093,
+        "settledMs": 31.80000001192093,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 31.900000005960464,
+        "paintMs": 35.6000000089407,
+        "settledMs": 35.6000000089407,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 36.400000005960464,
+        "paintMs": 36.70000000298023,
+        "settledMs": 36.70000000298023,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 12000
+      },
+      "selection": {
+        "domMs": 42.5,
+        "paintMs": 61.80000001192093,
+        "settledMs": 61.80000001192093,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 6000
+      },
+      "domNodes": 28040,
+      "heapBytes": 19011565
+    },
+    {
+      "chart": "histogram",
+      "rows": 12000,
+      "rep": 1,
+      "outcome": "drawn",
+      "prepareMs": 3.0999999940395355,
+      "firstDraw": {
+        "domMs": 9.400000005960464,
+        "paintMs": 23.099999994039536,
+        "settledMs": 23.099999994039536,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "hover": {
+        "domMs": 5.5,
+        "paintMs": 6.399999991059303,
+        "settledMs": 6.399999991059303,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 4.299999997019768,
+        "paintMs": 5.199999988079071,
+        "settledMs": 5.199999988079071,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 4.4000000059604645,
+        "paintMs": 5.5,
+        "settledMs": 5.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "selection": {
+        "domMs": 3.9000000059604645,
+        "paintMs": 4.600000008940697,
+        "settledMs": 4.600000008940697,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10
+      },
+      "domNodes": 256,
+      "heapBytes": 8336371
+    },
+    {
+      "chart": "scatter",
+      "rows": 12000,
+      "rep": 1,
+      "outcome": "drawn",
+      "prepareMs": 3,
+      "firstDraw": {
+        "domMs": 50.099999994039536,
+        "paintMs": 82.70000000298023,
+        "settledMs": 82.70000000298023,
+        "frames": 1,
+        "longestTaskMs": 50,
+        "longTasks": 1,
+        "marks": 12000
+      },
+      "hover": {
+        "domMs": 34.79999999701977,
+        "paintMs": 37.900000005960464,
+        "settledMs": 37.900000005960464,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 31.30000001192093,
+        "paintMs": 34.70000000298023,
+        "settledMs": 34.70000000298023,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 27.899999991059303,
+        "paintMs": 28.200000002980232,
+        "settledMs": 28.200000002980232,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 12000
+      },
+      "selection": {
+        "domMs": 34.5,
+        "paintMs": 111.20000000298023,
+        "settledMs": 111.20000000298023,
+        "frames": 1,
+        "longestTaskMs": 76,
+        "longTasks": 1,
+        "marks": 8898
+      },
+      "domNodes": 24061,
+      "heapBytes": 20306698
+    },
+    {
+      "chart": "line-series",
+      "rows": 12000,
+      "rep": 2,
+      "outcome": "drawn",
+      "prepareMs": 2.2999999970197678,
+      "firstDraw": {
+        "domMs": 58.70000000298023,
+        "paintMs": 100.90000000596046,
+        "settledMs": 100.90000000596046,
+        "frames": 1,
+        "longestTaskMs": 58,
+        "longTasks": 1,
+        "marks": 12000
+      },
+      "hover": {
+        "domMs": 37.900000005960464,
+        "paintMs": 41.70000000298023,
+        "settledMs": 41.70000000298023,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 33.6000000089407,
+        "paintMs": 37.29999999701977,
+        "settledMs": 37.29999999701977,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 35.70000000298023,
+        "paintMs": 36,
+        "settledMs": 36,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 12000
+      },
+      "selection": {
+        "domMs": 45.29999999701977,
+        "paintMs": 65.20000000298023,
+        "settledMs": 65.20000000298023,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 6000
+      },
+      "domNodes": 28040,
+      "heapBytes": 19583773
+    },
+    {
+      "chart": "histogram",
+      "rows": 12000,
+      "rep": 2,
+      "outcome": "drawn",
+      "prepareMs": 3.2000000029802322,
+      "firstDraw": {
+        "domMs": 9,
+        "paintMs": 21.899999991059303,
+        "settledMs": 21.899999991059303,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "hover": {
+        "domMs": 4.0999999940395355,
+        "paintMs": 4.899999991059303,
+        "settledMs": 4.899999991059303,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 4.300000011920929,
+        "paintMs": 4.9000000059604645,
+        "settledMs": 4.9000000059604645,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 3.8999999910593033,
+        "paintMs": 4.799999997019768,
+        "settledMs": 4.799999997019768,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "selection": {
+        "domMs": 4,
+        "paintMs": 4.5999999940395355,
+        "settledMs": 4.5999999940395355,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10
+      },
+      "domNodes": 256,
+      "heapBytes": 8381479
+    },
+    {
+      "chart": "scatter",
+      "rows": 12000,
+      "rep": 2,
+      "outcome": "drawn",
+      "prepareMs": 3,
+      "firstDraw": {
+        "domMs": 45.29999999701977,
+        "paintMs": 78.29999999701977,
+        "settledMs": 78.29999999701977,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 12000
+      },
+      "hover": {
+        "domMs": 28.30000001192093,
+        "paintMs": 31.400000005960464,
+        "settledMs": 31.400000005960464,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 29.30000001192093,
+        "paintMs": 33,
+        "settledMs": 33,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 27.400000005960464,
+        "paintMs": 27.700000002980232,
+        "settledMs": 27.700000002980232,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 12000
+      },
+      "selection": {
+        "domMs": 36.5,
+        "paintMs": 113.1000000089407,
+        "settledMs": 113.1000000089407,
+        "frames": 1,
+        "longestTaskMs": 76,
+        "longTasks": 1,
+        "marks": 8898
+      },
+      "domNodes": 24061,
+      "heapBytes": 20385238
+    },
+    {
+      "chart": "line",
+      "rows": 12000,
+      "rep": 2,
+      "outcome": "drawn",
+      "prepareMs": 2.1000000089406967,
+      "firstDraw": {
+        "domMs": 57,
+        "paintMs": 90.90000000596046,
+        "settledMs": 90.90000000596046,
+        "frames": 1,
+        "longestTaskMs": 57,
+        "longTasks": 1,
+        "marks": 12000
+      },
+      "hover": {
+        "domMs": 39,
+        "paintMs": 42.30000001192093,
+        "settledMs": 42.30000001192093,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 32.5,
+        "paintMs": 36.20000000298023,
+        "settledMs": 36.20000000298023,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 37.1000000089407,
+        "paintMs": 37.29999999701977,
+        "settledMs": 37.29999999701977,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 12000
+      },
+      "selection": {
+        "domMs": 38.29999999701977,
+        "paintMs": 49,
+        "settledMs": 49,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 3001
+      },
+      "domNodes": 24048,
+      "heapBytes": 17793459
+    },
+    {
+      "chart": "histogram",
+      "rows": 12000,
+      "rep": 3,
+      "outcome": "drawn",
+      "prepareMs": 3.2999999970197678,
+      "firstDraw": {
+        "domMs": 9.299999997019768,
+        "paintMs": 23.299999997019768,
+        "settledMs": 23.299999997019768,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "hover": {
+        "domMs": 4.200000002980232,
+        "paintMs": 5,
+        "settledMs": 5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 4.5999999940395355,
+        "paintMs": 5.299999997019768,
+        "settledMs": 5.299999997019768,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 4,
+        "paintMs": 4.899999991059303,
+        "settledMs": 4.899999991059303,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "selection": {
+        "domMs": 4,
+        "paintMs": 4.899999991059303,
+        "settledMs": 4.899999991059303,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10
+      },
+      "domNodes": 256,
+      "heapBytes": 8336267
+    },
+    {
+      "chart": "scatter",
+      "rows": 12000,
+      "rep": 3,
+      "outcome": "drawn",
+      "prepareMs": 2.8999999910593033,
+      "firstDraw": {
+        "domMs": 50.29999999701977,
+        "paintMs": 82.6000000089407,
+        "settledMs": 82.6000000089407,
+        "frames": 1,
+        "longestTaskMs": 50,
+        "longTasks": 1,
+        "marks": 12000
+      },
+      "hover": {
+        "domMs": 35,
+        "paintMs": 38,
+        "settledMs": 38,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 26.5,
+        "paintMs": 30,
+        "settledMs": 30,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 24.299999997019768,
+        "paintMs": 24.5,
+        "settledMs": 24.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 12000
+      },
+      "selection": {
+        "domMs": 35.400000005960464,
+        "paintMs": 116,
+        "settledMs": 116,
+        "frames": 1,
+        "longestTaskMs": 77,
+        "longTasks": 1,
+        "marks": 8898
+      },
+      "domNodes": 24061,
+      "heapBytes": 20404623
+    },
+    {
+      "chart": "line",
+      "rows": 12000,
+      "rep": 3,
+      "outcome": "drawn",
+      "prepareMs": 2.0999999940395355,
+      "firstDraw": {
+        "domMs": 58.1000000089407,
+        "paintMs": 91.80000001192093,
+        "settledMs": 91.80000001192093,
+        "frames": 1,
+        "longestTaskMs": 58,
+        "longTasks": 1,
+        "marks": 12000
+      },
+      "hover": {
+        "domMs": 38.70000000298023,
+        "paintMs": 42.400000005960464,
+        "settledMs": 42.400000005960464,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 32.5,
+        "paintMs": 36.19999998807907,
+        "settledMs": 36.19999998807907,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 35.20000000298023,
+        "paintMs": 35.5,
+        "settledMs": 35.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 12000
+      },
+      "selection": {
+        "domMs": 35.5,
+        "paintMs": 46.19999998807907,
+        "settledMs": 46.19999998807907,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 3001
+      },
+      "domNodes": 24048,
+      "heapBytes": 17768356
+    },
+    {
+      "chart": "line-series",
+      "rows": 12000,
+      "rep": 3,
+      "outcome": "drawn",
+      "prepareMs": 2.4000000059604645,
+      "firstDraw": {
+        "domMs": 57.5,
+        "paintMs": 96.29999999701977,
+        "settledMs": 96.29999999701977,
+        "frames": 1,
+        "longestTaskMs": 57,
+        "longTasks": 1,
+        "marks": 12000
+      },
+      "hover": {
+        "domMs": 40.599999994039536,
+        "paintMs": 44.599999994039536,
+        "settledMs": 44.599999994039536,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 36.8999999910593,
+        "paintMs": 40.599999994039536,
+        "settledMs": 40.599999994039536,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 39.5,
+        "paintMs": 39.79999999701977,
+        "settledMs": 39.79999999701977,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 12000
+      },
+      "selection": {
+        "domMs": 36.6000000089407,
+        "paintMs": 55.400000005960464,
+        "settledMs": 55.400000005960464,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 6000
+      },
+      "domNodes": 28040,
+      "heapBytes": 19578893
+    },
+    {
+      "chart": "scatter",
+      "rows": 12000,
+      "rep": 4,
+      "outcome": "drawn",
+      "prepareMs": 2.9000000059604645,
+      "firstDraw": {
+        "domMs": 48.099999994039536,
+        "paintMs": 80.70000000298023,
+        "settledMs": 80.70000000298023,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 12000
+      },
+      "hover": {
+        "domMs": 33.099999994039536,
+        "paintMs": 36.70000000298023,
+        "settledMs": 36.70000000298023,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 33,
+        "paintMs": 37.19999998807907,
+        "settledMs": 37.19999998807907,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 29,
+        "paintMs": 29.30000001192093,
+        "settledMs": 29.30000001192093,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 12000
+      },
+      "selection": {
+        "domMs": 34.69999998807907,
+        "paintMs": 109.8999999910593,
+        "settledMs": 109.8999999910593,
+        "frames": 1,
+        "longestTaskMs": 75,
+        "longTasks": 1,
+        "marks": 8898
+      },
+      "domNodes": 24061,
+      "heapBytes": 20407632
+    },
+    {
+      "chart": "line",
+      "rows": 12000,
+      "rep": 4,
+      "outcome": "drawn",
+      "prepareMs": 2.2000000029802322,
+      "firstDraw": {
+        "domMs": 59.400000005960464,
+        "paintMs": 96.79999999701977,
+        "settledMs": 96.79999999701977,
+        "frames": 1,
+        "longestTaskMs": 59,
+        "longTasks": 1,
+        "marks": 12000
+      },
+      "hover": {
+        "domMs": 38.3999999910593,
+        "paintMs": 42.29999999701977,
+        "settledMs": 42.29999999701977,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 31.399999991059303,
+        "paintMs": 35.099999994039536,
+        "settledMs": 35.099999994039536,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 36.5,
+        "paintMs": 36.79999999701977,
+        "settledMs": 36.79999999701977,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 12000
+      },
+      "selection": {
+        "domMs": 39,
+        "paintMs": 50,
+        "settledMs": 50,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 3001
+      },
+      "domNodes": 24048,
+      "heapBytes": 17474485
+    },
+    {
+      "chart": "line-series",
+      "rows": 12000,
+      "rep": 4,
+      "outcome": "drawn",
+      "prepareMs": 2.2999999970197678,
+      "firstDraw": {
+        "domMs": 60.400000005960464,
+        "paintMs": 99.90000000596046,
+        "settledMs": 99.90000000596046,
+        "frames": 1,
+        "longestTaskMs": 60,
+        "longTasks": 1,
+        "marks": 12000
+      },
+      "hover": {
+        "domMs": 39.29999999701977,
+        "paintMs": 43.20000000298023,
+        "settledMs": 43.20000000298023,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 35.900000005960464,
+        "paintMs": 39.70000000298023,
+        "settledMs": 39.70000000298023,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 32.5,
+        "paintMs": 32.70000000298023,
+        "settledMs": 32.70000000298023,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 12000
+      },
+      "selection": {
+        "domMs": 37.099999994039536,
+        "paintMs": 55.79999999701977,
+        "settledMs": 55.79999999701977,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 6000
+      },
+      "domNodes": 28040,
+      "heapBytes": 19002228
+    },
+    {
+      "chart": "histogram",
+      "rows": 12000,
+      "rep": 4,
+      "outcome": "drawn",
+      "prepareMs": 3.2000000029802322,
+      "firstDraw": {
+        "domMs": 9.900000005960464,
+        "paintMs": 24,
+        "settledMs": 24,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "hover": {
+        "domMs": 5.700000002980232,
+        "paintMs": 6.5,
+        "settledMs": 6.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 5.0999999940395355,
+        "paintMs": 5.799999997019768,
+        "settledMs": 5.799999997019768,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 4.4000000059604645,
+        "paintMs": 5.799999997019768,
+        "settledMs": 5.799999997019768,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "selection": {
+        "domMs": 4.299999997019768,
+        "paintMs": 5.299999997019768,
+        "settledMs": 5.299999997019768,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10
+      },
+      "domNodes": 256,
+      "heapBytes": 8338055
+    },
+    {
+      "chart": "scatter",
+      "rows": 100000,
+      "rep": 0,
+      "outcome": "drawn",
+      "prepareMs": 14.099999994039536,
+      "firstDraw": {
+        "domMs": 270.3999999910593,
+        "paintMs": 478.3999999910593,
+        "settledMs": 478.3999999910593,
+        "frames": 1,
+        "longestTaskMs": 270,
+        "longTasks": 2,
+        "marks": 100000
+      },
+      "hover": {
+        "domMs": 148.29999999701977,
+        "paintMs": 168.29999999701977,
+        "settledMs": 168.29999999701977,
+        "frames": 1,
+        "longestTaskMs": 148,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 136.5,
+        "paintMs": 162.8999999910593,
+        "settledMs": 162.8999999910593,
+        "frames": 1,
+        "longestTaskMs": 136,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 123,
+        "paintMs": 123.29999999701977,
+        "settledMs": 123.29999999701977,
+        "frames": 1,
+        "longestTaskMs": 123,
+        "longTasks": 1,
+        "marks": 100000
+      },
+      "selection": {
+        "domMs": 168.5,
+        "paintMs": 922.7999999970198,
+        "settledMs": 922.7999999970198,
+        "frames": 1,
+        "longestTaskMs": 732,
+        "longTasks": 2,
+        "marks": 75052
+      },
+      "domNodes": 200049,
+      "heapBytes": 88814716
+    },
+    {
+      "chart": "line",
+      "rows": 100000,
+      "rep": 0,
+      "outcome": "drawn",
+      "prepareMs": 9.400000005960464,
+      "firstDraw": {
+        "domMs": 398.59999999403954,
+        "paintMs": 622.5,
+        "settledMs": 622.5,
+        "frames": 1,
+        "longestTaskMs": 398,
+        "longTasks": 2,
+        "marks": 100000
+      },
+      "hover": {
+        "domMs": 213.8999999910593,
+        "paintMs": 240.09999999403954,
+        "settledMs": 240.09999999403954,
+        "frames": 1,
+        "longestTaskMs": 213,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 193.29999999701977,
+        "paintMs": 219.5,
+        "settledMs": 219.5,
+        "frames": 1,
+        "longestTaskMs": 193,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 184.70000000298023,
+        "paintMs": 199.40000000596046,
+        "settledMs": 199.40000000596046,
+        "frames": 1,
+        "longestTaskMs": 184,
+        "longTasks": 1,
+        "marks": 100000
+      },
+      "selection": {
+        "domMs": 200.40000000596046,
+        "paintMs": 271.59999999403954,
+        "settledMs": 271.59999999403954,
+        "frames": 1,
+        "longestTaskMs": 200,
+        "longTasks": 2,
+        "marks": 25001
+      },
+      "domNodes": 200045,
+      "heapBytes": 109595933
+    },
+    {
+      "chart": "line-series",
+      "rows": 100000,
+      "rep": 0,
+      "outcome": "drawn",
+      "prepareMs": 11.699999988079071,
+      "firstDraw": {
+        "domMs": 303.40000000596046,
+        "paintMs": 527.0999999940395,
+        "settledMs": 527.0999999940395,
+        "frames": 1,
+        "longestTaskMs": 303,
+        "longTasks": 2,
+        "marks": 100000
+      },
+      "hover": {
+        "domMs": 177.5,
+        "paintMs": 203.30000001192093,
+        "settledMs": 203.30000001192093,
+        "frames": 1,
+        "longestTaskMs": 177,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 165.09999999403954,
+        "paintMs": 180.59999999403954,
+        "settledMs": 180.59999999403954,
+        "frames": 1,
+        "longestTaskMs": 165,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 160.29999999701977,
+        "paintMs": 160.59999999403954,
+        "settledMs": 160.59999999403954,
+        "frames": 1,
+        "longestTaskMs": 160,
+        "longTasks": 1,
+        "marks": 100000
+      },
+      "selection": {
+        "domMs": 228.30000001192093,
+        "paintMs": 318.70000000298023,
+        "settledMs": 318.70000000298023,
+        "frames": 1,
+        "longestTaskMs": 228,
+        "longTasks": 2,
+        "marks": 28000
+      },
+      "domNodes": 204040,
+      "heapBytes": 108068033
+    },
+    {
+      "chart": "histogram",
+      "rows": 100000,
+      "rep": 0,
+      "outcome": "drawn",
+      "prepareMs": 14.600000008940697,
+      "firstDraw": {
+        "domMs": 19.900000005960464,
+        "paintMs": 32.20000000298023,
+        "settledMs": 32.20000000298023,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "hover": {
+        "domMs": 11.400000005960464,
+        "paintMs": 11.799999997019768,
+        "settledMs": 11.799999997019768,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 16.600000008940697,
+        "paintMs": 17.5,
+        "settledMs": 17.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 16.600000008940697,
+        "paintMs": 16.900000005960464,
+        "settledMs": 16.900000005960464,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "selection": {
+        "domMs": 14.5,
+        "paintMs": 15.099999994039536,
+        "settledMs": 15.099999994039536,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10
+      },
+      "domNodes": 256,
+      "heapBytes": 24187494
+    },
+    {
+      "chart": "line",
+      "rows": 100000,
+      "rep": 1,
+      "outcome": "drawn",
+      "prepareMs": 9.799999997019768,
+      "firstDraw": {
+        "domMs": 405.40000000596046,
+        "paintMs": 629.8000000119209,
+        "settledMs": 629.8000000119209,
+        "frames": 1,
+        "longestTaskMs": 405,
+        "longTasks": 2,
+        "marks": 100000
+      },
+      "hover": {
+        "domMs": 210.90000000596046,
+        "paintMs": 237,
+        "settledMs": 237,
+        "frames": 1,
+        "longestTaskMs": 211,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 189.5,
+        "paintMs": 215.69999998807907,
+        "settledMs": 215.69999998807907,
+        "frames": 1,
+        "longestTaskMs": 189,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 184.20000000298023,
+        "paintMs": 198.90000000596046,
+        "settledMs": 198.90000000596046,
+        "frames": 1,
+        "longestTaskMs": 184,
+        "longTasks": 1,
+        "marks": 100000
+      },
+      "selection": {
+        "domMs": 202.69999998807907,
+        "paintMs": 272.3999999910593,
+        "settledMs": 272.3999999910593,
+        "frames": 1,
+        "longestTaskMs": 202,
+        "longTasks": 2,
+        "marks": 25001
+      },
+      "domNodes": 200045,
+      "heapBytes": 109591662
+    },
+    {
+      "chart": "line-series",
+      "rows": 100000,
+      "rep": 1,
+      "outcome": "drawn",
+      "prepareMs": 11.700000002980232,
+      "firstDraw": {
+        "domMs": 300.5,
+        "paintMs": 525.7000000029802,
+        "settledMs": 525.7000000029802,
+        "frames": 1,
+        "longestTaskMs": 300,
+        "longTasks": 2,
+        "marks": 100000
+      },
+      "hover": {
+        "domMs": 175.90000000596046,
+        "paintMs": 201.40000000596046,
+        "settledMs": 201.40000000596046,
+        "frames": 1,
+        "longestTaskMs": 176,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 159.40000000596046,
+        "paintMs": 174.20000000298023,
+        "settledMs": 174.20000000298023,
+        "frames": 1,
+        "longestTaskMs": 159,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 156.70000000298023,
+        "paintMs": 156.8999999910593,
+        "settledMs": 156.8999999910593,
+        "frames": 1,
+        "longestTaskMs": 156,
+        "longTasks": 1,
+        "marks": 100000
+      },
+      "selection": {
+        "domMs": 226.40000000596046,
+        "paintMs": 317.40000000596046,
+        "settledMs": 317.40000000596046,
+        "frames": 1,
+        "longestTaskMs": 226,
+        "longTasks": 2,
+        "marks": 28000
+      },
+      "domNodes": 204040,
+      "heapBytes": 108081069
+    },
+    {
+      "chart": "histogram",
+      "rows": 100000,
+      "rep": 1,
+      "outcome": "drawn",
+      "prepareMs": 14.5,
+      "firstDraw": {
+        "domMs": 19.299999997019768,
+        "paintMs": 31.5,
+        "settledMs": 31.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "hover": {
+        "domMs": 15.899999991059303,
+        "paintMs": 16.799999997019768,
+        "settledMs": 16.799999997019768,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 15.299999997019768,
+        "paintMs": 16.099999994039536,
+        "settledMs": 16.099999994039536,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 16.899999991059303,
+        "paintMs": 17.19999998807907,
+        "settledMs": 17.19999998807907,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "selection": {
+        "domMs": 14.100000008940697,
+        "paintMs": 14.900000005960464,
+        "settledMs": 14.900000005960464,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10
+      },
+      "domNodes": 256,
+      "heapBytes": 24193682
+    },
+    {
+      "chart": "scatter",
+      "rows": 100000,
+      "rep": 1,
+      "outcome": "drawn",
+      "prepareMs": 13.799999997019768,
+      "firstDraw": {
+        "domMs": 267.59999999403954,
+        "paintMs": 473.70000000298023,
+        "settledMs": 473.70000000298023,
+        "frames": 1,
+        "longestTaskMs": 267,
+        "longTasks": 2,
+        "marks": 100000
+      },
+      "hover": {
+        "domMs": 151.6000000089407,
+        "paintMs": 171.40000000596046,
+        "settledMs": 171.40000000596046,
+        "frames": 1,
+        "longestTaskMs": 151,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 130.40000000596046,
+        "paintMs": 157,
+        "settledMs": 157,
+        "frames": 1,
+        "longestTaskMs": 130,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 125.70000000298023,
+        "paintMs": 125.90000000596046,
+        "settledMs": 125.90000000596046,
+        "frames": 1,
+        "longestTaskMs": 125,
+        "longTasks": 1,
+        "marks": 100000
+      },
+      "selection": {
+        "domMs": 165.90000000596046,
+        "paintMs": 918.4000000059605,
+        "settledMs": 918.4000000059605,
+        "frames": 1,
+        "longestTaskMs": 729,
+        "longTasks": 2,
+        "marks": 75052
+      },
+      "domNodes": 200049,
+      "heapBytes": 88866791
+    },
+    {
+      "chart": "line-series",
+      "rows": 100000,
+      "rep": 2,
+      "outcome": "drawn",
+      "prepareMs": 11.700000002980232,
+      "firstDraw": {
+        "domMs": 306.09999999403954,
+        "paintMs": 531.0999999940395,
+        "settledMs": 531.0999999940395,
+        "frames": 1,
+        "longestTaskMs": 306,
+        "longTasks": 2,
+        "marks": 100000
+      },
+      "hover": {
+        "domMs": 177.3999999910593,
+        "paintMs": 203.69999998807907,
+        "settledMs": 203.69999998807907,
+        "frames": 1,
+        "longestTaskMs": 177,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 163.59999999403954,
+        "paintMs": 178.3999999910593,
+        "settledMs": 178.3999999910593,
+        "frames": 1,
+        "longestTaskMs": 163,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 157.79999999701977,
+        "paintMs": 158,
+        "settledMs": 158,
+        "frames": 1,
+        "longestTaskMs": 157,
+        "longTasks": 1,
+        "marks": 100000
+      },
+      "selection": {
+        "domMs": 227,
+        "paintMs": 316.69999998807907,
+        "settledMs": 316.69999998807907,
+        "frames": 1,
+        "longestTaskMs": 227,
+        "longTasks": 2,
+        "marks": 28000
+      },
+      "domNodes": 204040,
+      "heapBytes": 108134794
+    },
+    {
+      "chart": "histogram",
+      "rows": 100000,
+      "rep": 2,
+      "outcome": "drawn",
+      "prepareMs": 14.799999997019768,
+      "firstDraw": {
+        "domMs": 19.30000001192093,
+        "paintMs": 31.600000008940697,
+        "settledMs": 31.600000008940697,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "hover": {
+        "domMs": 16.299999997019768,
+        "paintMs": 17.299999997019768,
+        "settledMs": 17.299999997019768,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 14.799999997019768,
+        "paintMs": 15.599999994039536,
+        "settledMs": 15.599999994039536,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 18.30000001192093,
+        "paintMs": 18.80000001192093,
+        "settledMs": 18.80000001192093,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "selection": {
+        "domMs": 12.5,
+        "paintMs": 13.299999997019768,
+        "settledMs": 13.299999997019768,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10
+      },
+      "domNodes": 256,
+      "heapBytes": 24329602
+    },
+    {
+      "chart": "scatter",
+      "rows": 100000,
+      "rep": 2,
+      "outcome": "drawn",
+      "prepareMs": 14.399999991059303,
+      "firstDraw": {
+        "domMs": 272.19999998807907,
+        "paintMs": 477,
+        "settledMs": 477,
+        "frames": 1,
+        "longestTaskMs": 272,
+        "longTasks": 2,
+        "marks": 100000
+      },
+      "hover": {
+        "domMs": 153.70000000298023,
+        "paintMs": 173.40000000596046,
+        "settledMs": 173.40000000596046,
+        "frames": 1,
+        "longestTaskMs": 153,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 136.69999998807907,
+        "paintMs": 163.09999999403954,
+        "settledMs": 163.09999999403954,
+        "frames": 1,
+        "longestTaskMs": 136,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 123.90000000596046,
+        "paintMs": 124.20000000298023,
+        "settledMs": 124.20000000298023,
+        "frames": 1,
+        "longestTaskMs": 123,
+        "longTasks": 1,
+        "marks": 100000
+      },
+      "selection": {
+        "domMs": 169.20000000298023,
+        "paintMs": 920.7000000029802,
+        "settledMs": 920.7000000029802,
+        "frames": 1,
+        "longestTaskMs": 729,
+        "longTasks": 2,
+        "marks": 75052
+      },
+      "domNodes": 200049,
+      "heapBytes": 88829208
+    },
+    {
+      "chart": "line",
+      "rows": 100000,
+      "rep": 2,
+      "outcome": "drawn",
+      "prepareMs": 10.299999997019768,
+      "firstDraw": {
+        "domMs": 404.29999999701977,
+        "paintMs": 629.6999999880791,
+        "settledMs": 629.6999999880791,
+        "frames": 1,
+        "longestTaskMs": 404,
+        "longTasks": 2,
+        "marks": 100000
+      },
+      "hover": {
+        "domMs": 210.59999999403954,
+        "paintMs": 236.70000000298023,
+        "settledMs": 236.70000000298023,
+        "frames": 1,
+        "longestTaskMs": 210,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 191.59999999403954,
+        "paintMs": 217.79999999701977,
+        "settledMs": 217.79999999701977,
+        "frames": 1,
+        "longestTaskMs": 191,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 183.59999999403954,
+        "paintMs": 197.59999999403954,
+        "settledMs": 197.59999999403954,
+        "frames": 1,
+        "longestTaskMs": 183,
+        "longTasks": 1,
+        "marks": 100000
+      },
+      "selection": {
+        "domMs": 200.09999999403954,
+        "paintMs": 270.59999999403954,
+        "settledMs": 270.59999999403954,
+        "frames": 1,
+        "longestTaskMs": 200,
+        "longTasks": 2,
+        "marks": 25001
+      },
+      "domNodes": 200045,
+      "heapBytes": 109615322
+    },
+    {
+      "chart": "histogram",
+      "rows": 100000,
+      "rep": 3,
+      "outcome": "drawn",
+      "prepareMs": 14.700000002980232,
+      "firstDraw": {
+        "domMs": 19.5,
+        "paintMs": 32,
+        "settledMs": 32,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "hover": {
+        "domMs": 15.299999997019768,
+        "paintMs": 16.099999994039536,
+        "settledMs": 16.099999994039536,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 13.800000011920929,
+        "paintMs": 14.400000005960464,
+        "settledMs": 14.400000005960464,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 18.099999994039536,
+        "paintMs": 18.5,
+        "settledMs": 18.5,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "selection": {
+        "domMs": 14.300000011920929,
+        "paintMs": 15.100000008940697,
+        "settledMs": 15.100000008940697,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10
+      },
+      "domNodes": 256,
+      "heapBytes": 24152346
+    },
+    {
+      "chart": "scatter",
+      "rows": 100000,
+      "rep": 3,
+      "outcome": "drawn",
+      "prepareMs": 13.799999997019768,
+      "firstDraw": {
+        "domMs": 273.20000000298023,
+        "paintMs": 483.40000000596046,
+        "settledMs": 483.40000000596046,
+        "frames": 1,
+        "longestTaskMs": 273,
+        "longTasks": 2,
+        "marks": 100000
+      },
+      "hover": {
+        "domMs": 156.70000000298023,
+        "paintMs": 176.59999999403954,
+        "settledMs": 176.59999999403954,
+        "frames": 1,
+        "longestTaskMs": 156,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 133.80000001192093,
+        "paintMs": 160.40000000596046,
+        "settledMs": 160.40000000596046,
+        "frames": 1,
+        "longestTaskMs": 133,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 126.20000000298023,
+        "paintMs": 126.5,
+        "settledMs": 126.5,
+        "frames": 1,
+        "longestTaskMs": 126,
+        "longTasks": 1,
+        "marks": 100000
+      },
+      "selection": {
+        "domMs": 163.40000000596046,
+        "paintMs": 918.1000000089407,
+        "settledMs": 918.1000000089407,
+        "frames": 1,
+        "longestTaskMs": 732,
+        "longTasks": 2,
+        "marks": 75052
+      },
+      "domNodes": 200049,
+      "heapBytes": 88790491
+    },
+    {
+      "chart": "line",
+      "rows": 100000,
+      "rep": 3,
+      "outcome": "drawn",
+      "prepareMs": 10.200000002980232,
+      "firstDraw": {
+        "domMs": 406.1000000089407,
+        "paintMs": 633.6000000089407,
+        "settledMs": 633.6000000089407,
+        "frames": 1,
+        "longestTaskMs": 406,
+        "longTasks": 2,
+        "marks": 100000
+      },
+      "hover": {
+        "domMs": 209.90000000596046,
+        "paintMs": 236.40000000596046,
+        "settledMs": 236.40000000596046,
+        "frames": 1,
+        "longestTaskMs": 209,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 191.69999998807907,
+        "paintMs": 217.69999998807907,
+        "settledMs": 217.69999998807907,
+        "frames": 1,
+        "longestTaskMs": 191,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 183.5,
+        "paintMs": 198.09999999403954,
+        "settledMs": 198.09999999403954,
+        "frames": 1,
+        "longestTaskMs": 183,
+        "longTasks": 1,
+        "marks": 100000
+      },
+      "selection": {
+        "domMs": 202.09999999403954,
+        "paintMs": 273,
+        "settledMs": 273,
+        "frames": 1,
+        "longestTaskMs": 202,
+        "longTasks": 2,
+        "marks": 25001
+      },
+      "domNodes": 200045,
+      "heapBytes": 109612507
+    },
+    {
+      "chart": "line-series",
+      "rows": 100000,
+      "rep": 3,
+      "outcome": "drawn",
+      "prepareMs": 11.400000005960464,
+      "firstDraw": {
+        "domMs": 305,
+        "paintMs": 529.7000000029802,
+        "settledMs": 529.7000000029802,
+        "frames": 1,
+        "longestTaskMs": 305,
+        "longTasks": 2,
+        "marks": 100000
+      },
+      "hover": {
+        "domMs": 177.19999998807907,
+        "paintMs": 202.79999999701977,
+        "settledMs": 202.79999999701977,
+        "frames": 1,
+        "longestTaskMs": 177,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 163.79999999701977,
+        "paintMs": 178.5,
+        "settledMs": 178.5,
+        "frames": 1,
+        "longestTaskMs": 163,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 159.59999999403954,
+        "paintMs": 159.70000000298023,
+        "settledMs": 159.70000000298023,
+        "frames": 1,
+        "longestTaskMs": 159,
+        "longTasks": 1,
+        "marks": 100000
+      },
+      "selection": {
+        "domMs": 225.40000000596046,
+        "paintMs": 316.5,
+        "settledMs": 316.5,
+        "frames": 1,
+        "longestTaskMs": 225,
+        "longTasks": 2,
+        "marks": 28000
+      },
+      "domNodes": 204040,
+      "heapBytes": 108097542
+    },
+    {
+      "chart": "scatter",
+      "rows": 100000,
+      "rep": 4,
+      "outcome": "drawn",
+      "prepareMs": 13.600000008940697,
+      "firstDraw": {
+        "domMs": 270.3999999910593,
+        "paintMs": 474.8999999910593,
+        "settledMs": 474.8999999910593,
+        "frames": 1,
+        "longestTaskMs": 270,
+        "longTasks": 2,
+        "marks": 100000
+      },
+      "hover": {
+        "domMs": 154.29999999701977,
+        "paintMs": 174.29999999701977,
+        "settledMs": 174.29999999701977,
+        "frames": 1,
+        "longestTaskMs": 154,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 133.90000000596046,
+        "paintMs": 160.80000001192093,
+        "settledMs": 160.80000001192093,
+        "frames": 1,
+        "longestTaskMs": 134,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 123.5,
+        "paintMs": 123.79999999701977,
+        "settledMs": 123.79999999701977,
+        "frames": 1,
+        "longestTaskMs": 123,
+        "longTasks": 1,
+        "marks": 100000
+      },
+      "selection": {
+        "domMs": 164.1000000089407,
+        "paintMs": 919.3000000119209,
+        "settledMs": 919.3000000119209,
+        "frames": 1,
+        "longestTaskMs": 733,
+        "longTasks": 2,
+        "marks": 75052
+      },
+      "domNodes": 200049,
+      "heapBytes": 88821419
+    },
+    {
+      "chart": "line",
+      "rows": 100000,
+      "rep": 4,
+      "outcome": "drawn",
+      "prepareMs": 10.200000002980232,
+      "firstDraw": {
+        "domMs": 401.6000000089407,
+        "paintMs": 627.9000000059605,
+        "settledMs": 627.9000000059605,
+        "frames": 1,
+        "longestTaskMs": 401,
+        "longTasks": 2,
+        "marks": 100000
+      },
+      "hover": {
+        "domMs": 208.70000000298023,
+        "paintMs": 234.80000001192093,
+        "settledMs": 234.80000001192093,
+        "frames": 1,
+        "longestTaskMs": 208,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 190.8999999910593,
+        "paintMs": 216.69999998807907,
+        "settledMs": 216.69999998807907,
+        "frames": 1,
+        "longestTaskMs": 191,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 182,
+        "paintMs": 195.70000000298023,
+        "settledMs": 195.70000000298023,
+        "frames": 1,
+        "longestTaskMs": 182,
+        "longTasks": 1,
+        "marks": 100000
+      },
+      "selection": {
+        "domMs": 201.79999999701977,
+        "paintMs": 272.40000000596046,
+        "settledMs": 272.40000000596046,
+        "frames": 1,
+        "longestTaskMs": 201,
+        "longTasks": 2,
+        "marks": 25001
+      },
+      "domNodes": 200045,
+      "heapBytes": 109613655
+    },
+    {
+      "chart": "line-series",
+      "rows": 100000,
+      "rep": 4,
+      "outcome": "drawn",
+      "prepareMs": 11.699999988079071,
+      "firstDraw": {
+        "domMs": 304.59999999403954,
+        "paintMs": 532.4000000059605,
+        "settledMs": 532.4000000059605,
+        "frames": 1,
+        "longestTaskMs": 304,
+        "longTasks": 2,
+        "marks": 100000
+      },
+      "hover": {
+        "domMs": 180.59999999403954,
+        "paintMs": 205.79999999701977,
+        "settledMs": 205.79999999701977,
+        "frames": 1,
+        "longestTaskMs": 180,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 161.70000000298023,
+        "paintMs": 177.09999999403954,
+        "settledMs": 177.09999999403954,
+        "frames": 1,
+        "longestTaskMs": 161,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 159.19999998807907,
+        "paintMs": 159.3999999910593,
+        "settledMs": 159.3999999910593,
+        "frames": 1,
+        "longestTaskMs": 159,
+        "longTasks": 1,
+        "marks": 100000
+      },
+      "selection": {
+        "domMs": 226.79999999701977,
+        "paintMs": 317.79999999701977,
+        "settledMs": 317.79999999701977,
+        "frames": 1,
+        "longestTaskMs": 227,
+        "longTasks": 2,
+        "marks": 28000
+      },
+      "domNodes": 204040,
+      "heapBytes": 108116040
+    },
+    {
+      "chart": "histogram",
+      "rows": 100000,
+      "rep": 4,
+      "outcome": "drawn",
+      "prepareMs": 14.699999988079071,
+      "firstDraw": {
+        "domMs": 19.299999997019768,
+        "paintMs": 31.799999997019768,
+        "settledMs": 31.799999997019768,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "hover": {
+        "domMs": 10.400000005960464,
+        "paintMs": 10.800000011920929,
+        "settledMs": 10.800000011920929,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 15,
+        "paintMs": 15.700000002980232,
+        "settledMs": 15.700000002980232,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 13.5,
+        "paintMs": 13.900000005960464,
+        "settledMs": 13.900000005960464,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 40
+      },
+      "selection": {
+        "domMs": 14.5,
+        "paintMs": 15.400000005960464,
+        "settledMs": 15.400000005960464,
+        "frames": 1,
+        "longestTaskMs": null,
+        "longTasks": 0,
+        "marks": 10
+      },
+      "domNodes": 256,
+      "heapBytes": 24165046
+    },
+    {
+      "chart": "scatter",
+      "rows": 1000000,
+      "rep": 0,
+      "outcome": "drawn",
+      "prepareMs": 103.59999999403954,
+      "firstDraw": {
+        "domMs": 2935.5999999940395,
+        "paintMs": 4675.29999999702,
+        "settledMs": 4675.29999999702,
+        "frames": 1,
+        "longestTaskMs": 2935,
+        "longTasks": 2,
+        "marks": 1000000
+      },
+      "hover": {
+        "domMs": 1202.7000000029802,
+        "paintMs": 1465.2000000029802,
+        "settledMs": 1465.2000000029802,
+        "frames": 1,
+        "longestTaskMs": 1202,
+        "longTasks": 2,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 1683.5,
+        "paintMs": 2030.300000011921,
+        "settledMs": 2030.300000011921,
+        "frames": 1,
+        "longestTaskMs": 1683,
+        "longTasks": 2,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 1229.2999999970198,
+        "paintMs": 1229.5,
+        "settledMs": 1229.5,
+        "frames": 1,
+        "longestTaskMs": 1229,
+        "longTasks": 1,
+        "marks": 1000000
+      },
+      "selection": {
+        "domMs": 2078.2999999970198,
+        "paintMs": 47205.5,
+        "settledMs": 47205.5,
+        "frames": 1,
+        "longestTaskMs": 45124,
+        "longTasks": 2,
+        "marks": 749854
+      },
+      "domNodes": 2000049,
+      "heapBytes": 958404204
+    },
+    {
+      "chart": "line",
+      "rows": 1000000,
+      "rep": 0,
+      "outcome": "drawn",
+      "prepareMs": 100.79999999701977,
+      "firstDraw": {
+        "domMs": 10636.39999999106,
+        "paintMs": 12954.79999999702,
+        "settledMs": 12954.79999999702,
+        "frames": 1,
+        "longestTaskMs": 10636,
+        "longTasks": 3,
+        "marks": 1000000
+      },
+      "hover": {
+        "domMs": 3260.800000011921,
+        "paintMs": 3694.6000000089407,
+        "settledMs": 3694.6000000089407,
+        "frames": 1,
+        "longestTaskMs": 3260,
+        "longTasks": 2,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 3739.8999999910593,
+        "paintMs": 4113.79999999702,
+        "settledMs": 4113.79999999702,
+        "frames": 1,
+        "longestTaskMs": 3740,
+        "longTasks": 2,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 3639,
+        "paintMs": 3642.3999999910593,
+        "settledMs": 3642.3999999910593,
+        "frames": 1,
+        "longestTaskMs": 3639,
+        "longTasks": 1,
+        "marks": 1000000
+      },
+      "selection": {
+        "domMs": 3799.2000000029802,
+        "paintMs": 4652,
+        "settledMs": 4652,
+        "frames": 1,
+        "longestTaskMs": 3799,
+        "longTasks": 2,
+        "marks": 250001
+      },
+      "domNodes": 2000045,
+      "heapBytes": 1049499701
+    },
+    {
+      "chart": "line-series",
+      "rows": 1000000,
+      "rep": 0,
+      "outcome": "drawn",
+      "prepareMs": 114,
+      "firstDraw": {
+        "domMs": 3239.5,
+        "paintMs": 5176.0999999940395,
+        "settledMs": 5176.0999999940395,
+        "frames": 1,
+        "longestTaskMs": 3239,
+        "longTasks": 2,
+        "marks": 1000000
+      },
+      "hover": {
+        "domMs": 2461.9000000059605,
+        "paintMs": 2798.800000011921,
+        "settledMs": 2798.800000011921,
+        "frames": 1,
+        "longestTaskMs": 2461,
+        "longTasks": 2,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 1856.5999999940395,
+        "paintMs": 2092.5,
+        "settledMs": 2092.5,
+        "frames": 1,
+        "longestTaskMs": 1856,
+        "longTasks": 2,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 2448.2000000029802,
+        "paintMs": 2453.7999999970198,
+        "settledMs": 2453.7999999970198,
+        "frames": 1,
+        "longestTaskMs": 2448,
+        "longTasks": 1,
+        "marks": 1000000
+      },
+      "selection": {
+        "domMs": 2506.5999999940395,
+        "paintMs": 3320.7999999970198,
+        "settledMs": 3320.7999999970198,
+        "frames": 1,
+        "longestTaskMs": 2506,
+        "longTasks": 2,
+        "marks": 252000
+      },
+      "domNodes": 2004040,
+      "heapBytes": 1174453467
+    },
+    {
+      "chart": "histogram",
+      "rows": 1000000,
+      "rep": 0,
+      "outcome": "drawn",
+      "prepareMs": 122.70000000298023,
+      "firstDraw": {
+        "domMs": 130.70000000298023,
+        "paintMs": 141.6000000089407,
+        "settledMs": 141.6000000089407,
+        "frames": 1,
+        "longestTaskMs": 130,
+        "longTasks": 1,
+        "marks": 40
+      },
+      "hover": {
+        "domMs": 73.6000000089407,
+        "paintMs": 73.90000000596046,
+        "settledMs": 73.90000000596046,
+        "frames": 1,
+        "longestTaskMs": 73,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 72.09999999403954,
+        "paintMs": 72.5,
+        "settledMs": 72.5,
+        "frames": 1,
+        "longestTaskMs": 72,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 73,
+        "paintMs": 73.20000000298023,
+        "settledMs": 73.20000000298023,
+        "frames": 1,
+        "longestTaskMs": 73,
+        "longTasks": 1,
+        "marks": 40
+      },
+      "selection": {
+        "domMs": 70.29999999701977,
+        "paintMs": 70.69999998807907,
+        "settledMs": 70.69999998807907,
+        "frames": 1,
+        "longestTaskMs": 70,
+        "longTasks": 1,
+        "marks": 10
+      },
+      "domNodes": 256,
+      "heapBytes": 206599400
+    },
+    {
+      "chart": "line",
+      "rows": 1000000,
+      "rep": 1,
+      "outcome": "drawn",
+      "prepareMs": 101.09999999403954,
+      "firstDraw": {
+        "domMs": 10502.59999999404,
+        "paintMs": 12398,
+        "settledMs": 12398,
+        "frames": 1,
+        "longestTaskMs": 10502,
+        "longTasks": 2,
+        "marks": 1000000
+      },
+      "hover": {
+        "domMs": 3158.7999999970198,
+        "paintMs": 3570.6000000089407,
+        "settledMs": 3570.6000000089407,
+        "frames": 1,
+        "longestTaskMs": 3158,
+        "longTasks": 2,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 3544.0999999940395,
+        "paintMs": 3912,
+        "settledMs": 3912,
+        "frames": 1,
+        "longestTaskMs": 3544,
+        "longTasks": 2,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 3562.5,
+        "paintMs": 3565.5999999940395,
+        "settledMs": 3565.5999999940395,
+        "frames": 1,
+        "longestTaskMs": 3562,
+        "longTasks": 1,
+        "marks": 1000000
+      },
+      "selection": {
+        "domMs": 3705.2999999970198,
+        "paintMs": 4565.5999999940395,
+        "settledMs": 4565.5999999940395,
+        "frames": 1,
+        "longestTaskMs": 3705,
+        "longTasks": 2,
+        "marks": 250001
+      },
+      "domNodes": 2000045,
+      "heapBytes": 1304270891
+    },
+    {
+      "chart": "line-series",
+      "rows": 1000000,
+      "rep": 1,
+      "outcome": "drawn",
+      "prepareMs": 113.5,
+      "firstDraw": {
+        "domMs": 3215.9000000059605,
+        "paintMs": 5086.29999999702,
+        "settledMs": 5086.29999999702,
+        "frames": 1,
+        "longestTaskMs": 3216,
+        "longTasks": 2,
+        "marks": 1000000
+      },
+      "hover": {
+        "domMs": 2247.1000000089407,
+        "paintMs": 2579.6000000089407,
+        "settledMs": 2579.6000000089407,
+        "frames": 1,
+        "longestTaskMs": 2247,
+        "longTasks": 2,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 1801.1000000089407,
+        "paintMs": 2032.5,
+        "settledMs": 2032.5,
+        "frames": 1,
+        "longestTaskMs": 1801,
+        "longTasks": 2,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 2381.5,
+        "paintMs": 2387,
+        "settledMs": 2387,
+        "frames": 1,
+        "longestTaskMs": 2381,
+        "longTasks": 1,
+        "marks": 1000000
+      },
+      "selection": {
+        "domMs": 2465.2000000029802,
+        "paintMs": 3277,
+        "settledMs": 3277,
+        "frames": 1,
+        "longestTaskMs": 2465,
+        "longTasks": 2,
+        "marks": 252000
+      },
+      "domNodes": 2004040,
+      "heapBytes": 1174024081
+    },
+    {
+      "chart": "histogram",
+      "rows": 1000000,
+      "rep": 1,
+      "outcome": "drawn",
+      "prepareMs": 124,
+      "firstDraw": {
+        "domMs": 126.29999999701977,
+        "paintMs": 137.79999999701977,
+        "settledMs": 137.79999999701977,
+        "frames": 1,
+        "longestTaskMs": 126,
+        "longTasks": 1,
+        "marks": 40
+      },
+      "hover": {
+        "domMs": 69,
+        "paintMs": 69.29999999701977,
+        "settledMs": 69.29999999701977,
+        "frames": 1,
+        "longestTaskMs": 69,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 73.8999999910593,
+        "paintMs": 74.29999999701977,
+        "settledMs": 74.29999999701977,
+        "frames": 1,
+        "longestTaskMs": 74,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 73.80000001192093,
+        "paintMs": 74.1000000089407,
+        "settledMs": 74.1000000089407,
+        "frames": 1,
+        "longestTaskMs": 73,
+        "longTasks": 1,
+        "marks": 40
+      },
+      "selection": {
+        "domMs": 66,
+        "paintMs": 66.29999999701977,
+        "settledMs": 66.29999999701977,
+        "frames": 1,
+        "longestTaskMs": 66,
+        "longTasks": 1,
+        "marks": 10
+      },
+      "domNodes": 256,
+      "heapBytes": 205213248
+    },
+    {
+      "chart": "scatter",
+      "rows": 1000000,
+      "rep": 1,
+      "outcome": "drawn",
+      "prepareMs": 118,
+      "firstDraw": {
+        "domMs": 3013.5,
+        "paintMs": 4821.899999991059,
+        "settledMs": 4821.899999991059,
+        "frames": 1,
+        "longestTaskMs": 3013,
+        "longTasks": 2,
+        "marks": 1000000
+      },
+      "hover": {
+        "domMs": 1295.2999999970198,
+        "paintMs": 1572.2999999970198,
+        "settledMs": 1572.2999999970198,
+        "frames": 1,
+        "longestTaskMs": 1295,
+        "longTasks": 2,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 1788.5,
+        "paintMs": 2140.5999999940395,
+        "settledMs": 2140.5999999940395,
+        "frames": 1,
+        "longestTaskMs": 1788,
+        "longTasks": 2,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 1236.9000000059605,
+        "paintMs": 1237.1000000089407,
+        "settledMs": 1237.1000000089407,
+        "frames": 1,
+        "longestTaskMs": 1236,
+        "longTasks": 1,
+        "marks": 1000000
+      },
+      "selection": {
+        "domMs": 2142.1000000089407,
+        "paintMs": 47637.29999999702,
+        "settledMs": 47637.29999999702,
+        "frames": 1,
+        "longestTaskMs": 45493,
+        "longTasks": 2,
+        "marks": 749854
+      },
+      "domNodes": 2000049,
+      "heapBytes": 954338928
+    },
+    {
+      "chart": "line-series",
+      "rows": 1000000,
+      "rep": 2,
+      "outcome": "drawn",
+      "prepareMs": 114.1000000089407,
+      "firstDraw": {
+        "domMs": 3214,
+        "paintMs": 5088.5,
+        "settledMs": 5088.5,
+        "frames": 1,
+        "longestTaskMs": 3214,
+        "longTasks": 2,
+        "marks": 1000000
+      },
+      "hover": {
+        "domMs": 2258.8999999910593,
+        "paintMs": 2590.2000000029802,
+        "settledMs": 2590.2000000029802,
+        "frames": 1,
+        "longestTaskMs": 2258,
+        "longTasks": 2,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 1834.800000011921,
+        "paintMs": 2069,
+        "settledMs": 2069,
+        "frames": 1,
+        "longestTaskMs": 1834,
+        "longTasks": 2,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 2410.4000000059605,
+        "paintMs": 2415.800000011921,
+        "settledMs": 2415.800000011921,
+        "frames": 1,
+        "longestTaskMs": 2410,
+        "longTasks": 1,
+        "marks": 1000000
+      },
+      "selection": {
+        "domMs": 2505.5,
+        "paintMs": 3320.5999999940395,
+        "settledMs": 3320.5999999940395,
+        "frames": 1,
+        "longestTaskMs": 2505,
+        "longTasks": 2,
+        "marks": 252000
+      },
+      "domNodes": 2004040,
+      "heapBytes": 1178119754
+    },
+    {
+      "chart": "histogram",
+      "rows": 1000000,
+      "rep": 2,
+      "outcome": "drawn",
+      "prepareMs": 112.40000000596046,
+      "firstDraw": {
+        "domMs": 129.80000001192093,
+        "paintMs": 140.80000001192093,
+        "settledMs": 140.80000001192093,
+        "frames": 1,
+        "longestTaskMs": 130,
+        "longTasks": 1,
+        "marks": 40
+      },
+      "hover": {
+        "domMs": 74.29999999701977,
+        "paintMs": 74.6000000089407,
+        "settledMs": 74.6000000089407,
+        "frames": 1,
+        "longestTaskMs": 74,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 69.79999999701977,
+        "paintMs": 70.09999999403954,
+        "settledMs": 70.09999999403954,
+        "frames": 1,
+        "longestTaskMs": 69,
+        "longTasks": 1,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 74.3999999910593,
+        "paintMs": 74.59999999403954,
+        "settledMs": 74.59999999403954,
+        "frames": 1,
+        "longestTaskMs": 74,
+        "longTasks": 1,
+        "marks": 40
+      },
+      "selection": {
+        "domMs": 73.8999999910593,
+        "paintMs": 74.3999999910593,
+        "settledMs": 74.3999999910593,
+        "frames": 1,
+        "longestTaskMs": 73,
+        "longTasks": 1,
+        "marks": 10
+      },
+      "domNodes": 256,
+      "heapBytes": 205190484
+    },
+    {
+      "chart": "scatter",
+      "rows": 1000000,
+      "rep": 2,
+      "outcome": "drawn",
+      "prepareMs": 118.09999999403954,
+      "firstDraw": {
+        "domMs": 3161.7000000029802,
+        "paintMs": 4959.20000000298,
+        "settledMs": 4959.20000000298,
+        "frames": 1,
+        "longestTaskMs": 3161,
+        "longTasks": 2,
+        "marks": 1000000
+      },
+      "hover": {
+        "domMs": 1257.8999999910593,
+        "paintMs": 1531.0999999940395,
+        "settledMs": 1531.0999999940395,
+        "frames": 1,
+        "longestTaskMs": 1257,
+        "longTasks": 2,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 1653.300000011921,
+        "paintMs": 2008.9000000059605,
+        "settledMs": 2008.9000000059605,
+        "frames": 1,
+        "longestTaskMs": 1653,
+        "longTasks": 2,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 1280.7999999970198,
+        "paintMs": 1280.9000000059605,
+        "settledMs": 1280.9000000059605,
+        "frames": 1,
+        "longestTaskMs": 1280,
+        "longTasks": 1,
+        "marks": 1000000
+      },
+      "selection": {
+        "domMs": 2159.8999999910593,
+        "paintMs": 44990.09999999404,
+        "settledMs": 44990.09999999404,
+        "frames": 1,
+        "longestTaskMs": 42828,
+        "longTasks": 2,
+        "marks": 749854
+      },
+      "domNodes": 2000049,
+      "heapBytes": 962297224
+    },
+    {
+      "chart": "line",
+      "rows": 1000000,
+      "rep": 2,
+      "outcome": "drawn",
+      "prepareMs": 102,
+      "firstDraw": {
+        "domMs": 10706.90000000596,
+        "paintMs": 12618.10000000894,
+        "settledMs": 12618.10000000894,
+        "frames": 1,
+        "longestTaskMs": 10707,
+        "longTasks": 2,
+        "marks": 1000000
+      },
+      "hover": {
+        "domMs": 3228.2999999970198,
+        "paintMs": 3646.5,
+        "settledMs": 3646.5,
+        "frames": 1,
+        "longestTaskMs": 3228,
+        "longTasks": 2,
+        "marks": 1
+      },
+      "hoverMove": {
+        "domMs": 3633.5999999940395,
+        "paintMs": 3991.0999999940395,
+        "settledMs": 3991.0999999940395,
+        "frames": 1,
+        "longestTaskMs": 3633,
+        "longTasks": 2,
+        "marks": 1
+      },
+      "again": {
+        "domMs": 3635,
+        "paintMs": 3638.2000000029802,
+        "settledMs": 3638.2000000029802,
+        "frames": 1,
+        "longestTaskMs": 3635,
+        "longTasks": 1,
+        "marks": 1000000
+      },
+      "selection": {
+        "domMs": 3788.2000000029802,
+        "paintMs": 4627.4000000059605,
+        "settledMs": 4627.4000000059605,
+        "frames": 1,
+        "longestTaskMs": 3788,
+        "longTasks": 2,
+        "marks": 250001
+      },
+      "domNodes": 2000045,
+      "heapBytes": 1049498881
+    }
+  ],
+  "points": [
+    {
+      "chart": "scatter",
+      "rows": 10000,
+      "planned": 5,
+      "outcomes": {
+        "drawn": 5
+      },
+      "notes": [],
+      "firstDrawDom": {
+        "n": 5,
+        "median": 43.400000005960464,
+        "min": 41.599999994039536,
+        "max": 43.5
+      },
+      "firstDrawPaint": {
+        "n": 5,
+        "median": 73.20000000298023,
+        "min": 70.8999999910593,
+        "max": 74.8999999910593
+      },
+      "firstDrawSettled": {
+        "n": 5,
+        "median": 73.20000000298023,
+        "min": 70.8999999910593,
+        "max": 74.8999999910593
+      },
+      "longestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "hoverPaint": {
+        "n": 5,
+        "median": 30.100000008940697,
+        "min": 29.799999997019768,
+        "max": 31.399999991059303
+      },
+      "hoverLongestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "hoverMovePaint": {
+        "n": 5,
+        "median": 31.299999997019768,
+        "min": 30.5,
+        "max": 33.400000005960464
+      },
+      "againDom": {
+        "n": 5,
+        "median": 29.899999991059303,
+        "min": 28.200000002980232,
+        "max": 30
+      },
+      "selectionPaint": {
+        "n": 5,
+        "median": 96.20000000298023,
+        "min": 92.09999999403954,
+        "max": 100.3999999910593
+      },
+      "selectionLongestTask": {
+        "longest": {
+          "n": 5,
+          "median": 64,
+          "min": 63,
+          "max": 67
+        },
+        "runs": 5
+      },
+      "heapBytes": {
+        "n": 5,
+        "median": 18284695,
+        "min": 18251126,
+        "max": 18321492
+      },
+      "domNodes": {
+        "n": 5,
+        "median": 20061,
+        "min": 20061,
+        "max": 20061
+      }
+    },
+    {
+      "chart": "line",
+      "rows": 10000,
+      "planned": 5,
+      "outcomes": {
+        "drawn": 5
+      },
+      "notes": [],
+      "firstDrawDom": {
+        "n": 5,
+        "median": 50.79999999701977,
+        "min": 49.70000000298023,
+        "max": 52
+      },
+      "firstDrawPaint": {
+        "n": 5,
+        "median": 80.20000000298023,
+        "min": 79,
+        "max": 81
+      },
+      "firstDrawSettled": {
+        "n": 5,
+        "median": 80.20000000298023,
+        "min": 79,
+        "max": 81
+      },
+      "longestTask": {
+        "longest": {
+          "n": 4,
+          "median": 51,
+          "min": 50,
+          "max": 52
+        },
+        "runs": 4
+      },
+      "hoverPaint": {
+        "n": 5,
+        "median": 41.5,
+        "min": 39.29999999701977,
+        "max": 43.29999999701977
+      },
+      "hoverLongestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "hoverMovePaint": {
+        "n": 5,
+        "median": 31.69999998807907,
+        "min": 27.19999998807907,
+        "max": 34.29999999701977
+      },
+      "againDom": {
+        "n": 5,
+        "median": 28.099999994039536,
+        "min": 16.099999994039536,
+        "max": 33.599999994039536
+      },
+      "selectionPaint": {
+        "n": 5,
+        "median": 41.70000000298023,
+        "min": 22.200000002980232,
+        "max": 42
+      },
+      "selectionLongestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "heapBytes": {
+        "n": 5,
+        "median": 21253865,
+        "min": 21231306,
+        "max": 21265511
+      },
+      "domNodes": {
+        "n": 5,
+        "median": 20048,
+        "min": 20048,
+        "max": 20048
+      }
+    },
+    {
+      "chart": "line-series",
+      "rows": 10000,
+      "planned": 5,
+      "outcomes": {
+        "drawn": 5
+      },
+      "notes": [],
+      "firstDrawDom": {
+        "n": 5,
+        "median": 50.6000000089407,
+        "min": 42.900000005960464,
+        "max": 52.900000005960464
+      },
+      "firstDrawPaint": {
+        "n": 5,
+        "median": 85.40000000596046,
+        "min": 77,
+        "max": 88.40000000596046
+      },
+      "firstDrawSettled": {
+        "n": 5,
+        "median": 85.40000000596046,
+        "min": 77,
+        "max": 88.40000000596046
+      },
+      "longestTask": {
+        "longest": {
+          "n": 3,
+          "median": 52,
+          "min": 50,
+          "max": 52
+        },
+        "runs": 3
+      },
+      "hoverPaint": {
+        "n": 5,
+        "median": 40.79999999701977,
+        "min": 30,
+        "max": 41.900000005960464
+      },
+      "hoverLongestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "hoverMovePaint": {
+        "n": 5,
+        "median": 33,
+        "min": 24.299999997019768,
+        "max": 35.400000005960464
+      },
+      "againDom": {
+        "n": 5,
+        "median": 32.19999998807907,
+        "min": 27.399999991059303,
+        "max": 33.5
+      },
+      "selectionPaint": {
+        "n": 5,
+        "median": 55.29999999701977,
+        "min": 46.19999998807907,
+        "max": 56
+      },
+      "selectionLongestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "heapBytes": {
+        "n": 5,
+        "median": 17322070,
+        "min": 17321426,
+        "max": 17325167
+      },
+      "domNodes": {
+        "n": 5,
+        "median": 24040,
+        "min": 24040,
+        "max": 24040
+      }
+    },
+    {
+      "chart": "histogram",
+      "rows": 10000,
+      "planned": 5,
+      "outcomes": {
+        "drawn": 5
+      },
+      "notes": [],
+      "firstDrawDom": {
+        "n": 5,
+        "median": 8.799999997019768,
+        "min": 6.5,
+        "max": 9.5
+      },
+      "firstDrawPaint": {
+        "n": 5,
+        "median": 22.19999998807907,
+        "min": 17.400000005960464,
+        "max": 23.600000008940697
+      },
+      "firstDrawSettled": {
+        "n": 5,
+        "median": 22.19999998807907,
+        "min": 17.400000005960464,
+        "max": 23.600000008940697
+      },
+      "longestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "hoverPaint": {
+        "n": 5,
+        "median": 7.0999999940395355,
+        "min": 2.5,
+        "max": 8.700000002980232
+      },
+      "hoverLongestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "hoverMovePaint": {
+        "n": 5,
+        "median": 4.899999991059303,
+        "min": 1.4000000059604645,
+        "max": 5.300000011920929
+      },
+      "againDom": {
+        "n": 5,
+        "median": 3.7999999970197678,
+        "min": 1.199999988079071,
+        "max": 4
+      },
+      "selectionPaint": {
+        "n": 5,
+        "median": 4.699999988079071,
+        "min": 4.5,
+        "max": 5.0999999940395355
+      },
+      "selectionLongestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "heapBytes": {
+        "n": 5,
+        "median": 10002882,
+        "min": 9999066,
+        "max": 10007222
+      },
+      "domNodes": {
+        "n": 5,
+        "median": 256,
+        "min": 256,
+        "max": 256
+      }
+    },
+    {
+      "chart": "scatter",
+      "rows": 12000,
+      "planned": 5,
+      "outcomes": {
+        "drawn": 5
+      },
+      "notes": [],
+      "firstDrawDom": {
+        "n": 5,
+        "median": 49.400000005960464,
+        "min": 45.29999999701977,
+        "max": 50.29999999701977
+      },
+      "firstDrawPaint": {
+        "n": 5,
+        "median": 82.20000000298023,
+        "min": 78.29999999701977,
+        "max": 82.70000000298023
+      },
+      "firstDrawSettled": {
+        "n": 5,
+        "median": 82.20000000298023,
+        "min": 78.29999999701977,
+        "max": 82.70000000298023
+      },
+      "longestTask": {
+        "longest": {
+          "n": 2,
+          "median": 50,
+          "min": 50,
+          "max": 50
+        },
+        "runs": 2
+      },
+      "hoverPaint": {
+        "n": 5,
+        "median": 36.70000000298023,
+        "min": 31.400000005960464,
+        "max": 38
+      },
+      "hoverLongestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "hoverMovePaint": {
+        "n": 5,
+        "median": 34,
+        "min": 30,
+        "max": 37.19999998807907
+      },
+      "againDom": {
+        "n": 5,
+        "median": 27.400000005960464,
+        "min": 24.299999997019768,
+        "max": 29
+      },
+      "selectionPaint": {
+        "n": 5,
+        "median": 113,
+        "min": 109.8999999910593,
+        "max": 116
+      },
+      "selectionLongestTask": {
+        "longest": {
+          "n": 5,
+          "median": 76,
+          "min": 75,
+          "max": 77
+        },
+        "runs": 5
+      },
+      "heapBytes": {
+        "n": 5,
+        "median": 20385238,
+        "min": 20306698,
+        "max": 20407632
+      },
+      "domNodes": {
+        "n": 5,
+        "median": 24061,
+        "min": 24061,
+        "max": 24061
+      }
+    },
+    {
+      "chart": "line",
+      "rows": 12000,
+      "planned": 5,
+      "outcomes": {
+        "drawn": 5
+      },
+      "notes": [],
+      "firstDrawDom": {
+        "n": 5,
+        "median": 58.1000000089407,
+        "min": 48.599999994039536,
+        "max": 62.19999998807907
+      },
+      "firstDrawPaint": {
+        "n": 5,
+        "median": 91.80000001192093,
+        "min": 85.29999999701977,
+        "max": 99.69999998807907
+      },
+      "firstDrawSettled": {
+        "n": 5,
+        "median": 91.80000001192093,
+        "min": 85.29999999701977,
+        "max": 99.69999998807907
+      },
+      "longestTask": {
+        "longest": {
+          "n": 4,
+          "median": 58.5,
+          "min": 57,
+          "max": 62
+        },
+        "runs": 4
+      },
+      "hoverPaint": {
+        "n": 5,
+        "median": 42.30000001192093,
+        "min": 42,
+        "max": 42.6000000089407
+      },
+      "hoverLongestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "hoverMovePaint": {
+        "n": 5,
+        "median": 35.70000000298023,
+        "min": 35.099999994039536,
+        "max": 36.20000000298023
+      },
+      "againDom": {
+        "n": 5,
+        "median": 35.3999999910593,
+        "min": 29.600000008940697,
+        "max": 37.1000000089407
+      },
+      "selectionPaint": {
+        "n": 5,
+        "median": 46.19999998807907,
+        "min": 43.400000005960464,
+        "max": 50
+      },
+      "selectionLongestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "heapBytes": {
+        "n": 5,
+        "median": 17509049,
+        "min": 17474485,
+        "max": 17793459
+      },
+      "domNodes": {
+        "n": 5,
+        "median": 24048,
+        "min": 24048,
+        "max": 24048
+      }
+    },
+    {
+      "chart": "line-series",
+      "rows": 12000,
+      "planned": 5,
+      "outcomes": {
+        "drawn": 5
+      },
+      "notes": [],
+      "firstDrawDom": {
+        "n": 5,
+        "median": 58.70000000298023,
+        "min": 57.5,
+        "max": 60.80000001192093
+      },
+      "firstDrawPaint": {
+        "n": 5,
+        "median": 100.70000000298023,
+        "min": 96.29999999701977,
+        "max": 103.5
+      },
+      "firstDrawSettled": {
+        "n": 5,
+        "median": 100.70000000298023,
+        "min": 96.29999999701977,
+        "max": 103.5
+      },
+      "longestTask": {
+        "longest": {
+          "n": 5,
+          "median": 58,
+          "min": 57,
+          "max": 60
+        },
+        "runs": 5
+      },
+      "hoverPaint": {
+        "n": 5,
+        "median": 43.20000000298023,
+        "min": 31.80000001192093,
+        "max": 44.599999994039536
+      },
+      "hoverLongestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "hoverMovePaint": {
+        "n": 5,
+        "median": 39.70000000298023,
+        "min": 35.6000000089407,
+        "max": 40.599999994039536
+      },
+      "againDom": {
+        "n": 5,
+        "median": 36.400000005960464,
+        "min": 32.5,
+        "max": 39.5
+      },
+      "selectionPaint": {
+        "n": 5,
+        "median": 61.80000001192093,
+        "min": 55.400000005960464,
+        "max": 65.20000000298023
+      },
+      "selectionLongestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "heapBytes": {
+        "n": 5,
+        "median": 19577675,
+        "min": 19002228,
+        "max": 19583773
+      },
+      "domNodes": {
+        "n": 5,
+        "median": 28040,
+        "min": 28040,
+        "max": 28040
+      }
+    },
+    {
+      "chart": "histogram",
+      "rows": 12000,
+      "planned": 5,
+      "outcomes": {
+        "drawn": 5
+      },
+      "notes": [],
+      "firstDrawDom": {
+        "n": 5,
+        "median": 9.300000011920929,
+        "min": 9,
+        "max": 9.900000005960464
+      },
+      "firstDrawPaint": {
+        "n": 5,
+        "median": 23.099999994039536,
+        "min": 21.899999991059303,
+        "max": 24
+      },
+      "firstDrawSettled": {
+        "n": 5,
+        "median": 23.099999994039536,
+        "min": 21.899999991059303,
+        "max": 24
+      },
+      "longestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "hoverPaint": {
+        "n": 5,
+        "median": 6.399999991059303,
+        "min": 4.899999991059303,
+        "max": 6.9000000059604645
+      },
+      "hoverLongestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "hoverMovePaint": {
+        "n": 5,
+        "median": 5.199999988079071,
+        "min": 3.2999999970197678,
+        "max": 5.799999997019768
+      },
+      "againDom": {
+        "n": 5,
+        "median": 4,
+        "min": 2.5,
+        "max": 4.4000000059604645
+      },
+      "selectionPaint": {
+        "n": 5,
+        "median": 4.600000008940697,
+        "min": 3.8999999910593033,
+        "max": 5.299999997019768
+      },
+      "selectionLongestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "heapBytes": {
+        "n": 5,
+        "median": 8338055,
+        "min": 8336267,
+        "max": 8381479
+      },
+      "domNodes": {
+        "n": 5,
+        "median": 256,
+        "min": 256,
+        "max": 256
+      }
+    },
+    {
+      "chart": "scatter",
+      "rows": 100000,
+      "planned": 5,
+      "outcomes": {
+        "drawn": 5
+      },
+      "notes": [],
+      "firstDrawDom": {
+        "n": 5,
+        "median": 270.3999999910593,
+        "min": 267.59999999403954,
+        "max": 273.20000000298023
+      },
+      "firstDrawPaint": {
+        "n": 5,
+        "median": 477,
+        "min": 473.70000000298023,
+        "max": 483.40000000596046
+      },
+      "firstDrawSettled": {
+        "n": 5,
+        "median": 477,
+        "min": 473.70000000298023,
+        "max": 483.40000000596046
+      },
+      "longestTask": {
+        "longest": {
+          "n": 5,
+          "median": 270,
+          "min": 267,
+          "max": 273
+        },
+        "runs": 5
+      },
+      "hoverPaint": {
+        "n": 5,
+        "median": 173.40000000596046,
+        "min": 168.29999999701977,
+        "max": 176.59999999403954
+      },
+      "hoverLongestTask": {
+        "longest": {
+          "n": 5,
+          "median": 153,
+          "min": 148,
+          "max": 156
+        },
+        "runs": 5
+      },
+      "hoverMovePaint": {
+        "n": 5,
+        "median": 160.80000001192093,
+        "min": 157,
+        "max": 163.09999999403954
+      },
+      "againDom": {
+        "n": 5,
+        "median": 123.90000000596046,
+        "min": 123,
+        "max": 126.20000000298023
+      },
+      "selectionPaint": {
+        "n": 5,
+        "median": 919.3000000119209,
+        "min": 918.1000000089407,
+        "max": 922.7999999970198
+      },
+      "selectionLongestTask": {
+        "longest": {
+          "n": 5,
+          "median": 732,
+          "min": 729,
+          "max": 733
+        },
+        "runs": 5
+      },
+      "heapBytes": {
+        "n": 5,
+        "median": 88821419,
+        "min": 88790491,
+        "max": 88866791
+      },
+      "domNodes": {
+        "n": 5,
+        "median": 200049,
+        "min": 200049,
+        "max": 200049
+      }
+    },
+    {
+      "chart": "line",
+      "rows": 100000,
+      "planned": 5,
+      "outcomes": {
+        "drawn": 5
+      },
+      "notes": [],
+      "firstDrawDom": {
+        "n": 5,
+        "median": 404.29999999701977,
+        "min": 398.59999999403954,
+        "max": 406.1000000089407
+      },
+      "firstDrawPaint": {
+        "n": 5,
+        "median": 629.6999999880791,
+        "min": 622.5,
+        "max": 633.6000000089407
+      },
+      "firstDrawSettled": {
+        "n": 5,
+        "median": 629.6999999880791,
+        "min": 622.5,
+        "max": 633.6000000089407
+      },
+      "longestTask": {
+        "longest": {
+          "n": 5,
+          "median": 404,
+          "min": 398,
+          "max": 406
+        },
+        "runs": 5
+      },
+      "hoverPaint": {
+        "n": 5,
+        "median": 236.70000000298023,
+        "min": 234.80000001192093,
+        "max": 240.09999999403954
+      },
+      "hoverLongestTask": {
+        "longest": {
+          "n": 5,
+          "median": 210,
+          "min": 208,
+          "max": 213
+        },
+        "runs": 5
+      },
+      "hoverMovePaint": {
+        "n": 5,
+        "median": 217.69999998807907,
+        "min": 215.69999998807907,
+        "max": 219.5
+      },
+      "againDom": {
+        "n": 5,
+        "median": 183.59999999403954,
+        "min": 182,
+        "max": 184.70000000298023
+      },
+      "selectionPaint": {
+        "n": 5,
+        "median": 272.3999999910593,
+        "min": 270.59999999403954,
+        "max": 273
+      },
+      "selectionLongestTask": {
+        "longest": {
+          "n": 5,
+          "median": 201,
+          "min": 200,
+          "max": 202
+        },
+        "runs": 5
+      },
+      "heapBytes": {
+        "n": 5,
+        "median": 109612507,
+        "min": 109591662,
+        "max": 109615322
+      },
+      "domNodes": {
+        "n": 5,
+        "median": 200045,
+        "min": 200045,
+        "max": 200045
+      }
+    },
+    {
+      "chart": "line-series",
+      "rows": 100000,
+      "planned": 5,
+      "outcomes": {
+        "drawn": 5
+      },
+      "notes": [],
+      "firstDrawDom": {
+        "n": 5,
+        "median": 304.59999999403954,
+        "min": 300.5,
+        "max": 306.09999999403954
+      },
+      "firstDrawPaint": {
+        "n": 5,
+        "median": 529.7000000029802,
+        "min": 525.7000000029802,
+        "max": 532.4000000059605
+      },
+      "firstDrawSettled": {
+        "n": 5,
+        "median": 529.7000000029802,
+        "min": 525.7000000029802,
+        "max": 532.4000000059605
+      },
+      "longestTask": {
+        "longest": {
+          "n": 5,
+          "median": 304,
+          "min": 300,
+          "max": 306
+        },
+        "runs": 5
+      },
+      "hoverPaint": {
+        "n": 5,
+        "median": 203.30000001192093,
+        "min": 201.40000000596046,
+        "max": 205.79999999701977
+      },
+      "hoverLongestTask": {
+        "longest": {
+          "n": 5,
+          "median": 177,
+          "min": 176,
+          "max": 180
+        },
+        "runs": 5
+      },
+      "hoverMovePaint": {
+        "n": 5,
+        "median": 178.3999999910593,
+        "min": 174.20000000298023,
+        "max": 180.59999999403954
+      },
+      "againDom": {
+        "n": 5,
+        "median": 159.19999998807907,
+        "min": 156.70000000298023,
+        "max": 160.29999999701977
+      },
+      "selectionPaint": {
+        "n": 5,
+        "median": 317.40000000596046,
+        "min": 316.5,
+        "max": 318.70000000298023
+      },
+      "selectionLongestTask": {
+        "longest": {
+          "n": 5,
+          "median": 227,
+          "min": 225,
+          "max": 228
+        },
+        "runs": 5
+      },
+      "heapBytes": {
+        "n": 5,
+        "median": 108097542,
+        "min": 108068033,
+        "max": 108134794
+      },
+      "domNodes": {
+        "n": 5,
+        "median": 204040,
+        "min": 204040,
+        "max": 204040
+      }
+    },
+    {
+      "chart": "histogram",
+      "rows": 100000,
+      "planned": 5,
+      "outcomes": {
+        "drawn": 5
+      },
+      "notes": [],
+      "firstDrawDom": {
+        "n": 5,
+        "median": 19.30000001192093,
+        "min": 19.299999997019768,
+        "max": 19.900000005960464
+      },
+      "firstDrawPaint": {
+        "n": 5,
+        "median": 31.799999997019768,
+        "min": 31.5,
+        "max": 32.20000000298023
+      },
+      "firstDrawSettled": {
+        "n": 5,
+        "median": 31.799999997019768,
+        "min": 31.5,
+        "max": 32.20000000298023
+      },
+      "longestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "hoverPaint": {
+        "n": 5,
+        "median": 16.099999994039536,
+        "min": 10.800000011920929,
+        "max": 17.299999997019768
+      },
+      "hoverLongestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "hoverMovePaint": {
+        "n": 5,
+        "median": 15.700000002980232,
+        "min": 14.400000005960464,
+        "max": 17.5
+      },
+      "againDom": {
+        "n": 5,
+        "median": 16.899999991059303,
+        "min": 13.5,
+        "max": 18.30000001192093
+      },
+      "selectionPaint": {
+        "n": 5,
+        "median": 15.099999994039536,
+        "min": 13.299999997019768,
+        "max": 15.400000005960464
+      },
+      "selectionLongestTask": {
+        "longest": null,
+        "runs": 0
+      },
+      "heapBytes": {
+        "n": 5,
+        "median": 24187494,
+        "min": 24152346,
+        "max": 24329602
+      },
+      "domNodes": {
+        "n": 5,
+        "median": 256,
+        "min": 256,
+        "max": 256
+      }
+    },
+    {
+      "chart": "scatter",
+      "rows": 1000000,
+      "planned": 3,
+      "outcomes": {
+        "drawn": 3
+      },
+      "notes": [],
+      "firstDrawDom": {
+        "n": 3,
+        "median": 3013.5,
+        "min": 2935.5999999940395,
+        "max": 3161.7000000029802
+      },
+      "firstDrawPaint": {
+        "n": 3,
+        "median": 4821.899999991059,
+        "min": 4675.29999999702,
+        "max": 4959.20000000298
+      },
+      "firstDrawSettled": {
+        "n": 3,
+        "median": 4821.899999991059,
+        "min": 4675.29999999702,
+        "max": 4959.20000000298
+      },
+      "longestTask": {
+        "longest": {
+          "n": 3,
+          "median": 3013,
+          "min": 2935,
+          "max": 3161
+        },
+        "runs": 3
+      },
+      "hoverPaint": {
+        "n": 3,
+        "median": 1531.0999999940395,
+        "min": 1465.2000000029802,
+        "max": 1572.2999999970198
+      },
+      "hoverLongestTask": {
+        "longest": {
+          "n": 3,
+          "median": 1257,
+          "min": 1202,
+          "max": 1295
+        },
+        "runs": 3
+      },
+      "hoverMovePaint": {
+        "n": 3,
+        "median": 2030.300000011921,
+        "min": 2008.9000000059605,
+        "max": 2140.5999999940395
+      },
+      "againDom": {
+        "n": 3,
+        "median": 1236.9000000059605,
+        "min": 1229.2999999970198,
+        "max": 1280.7999999970198
+      },
+      "selectionPaint": {
+        "n": 3,
+        "median": 47205.5,
+        "min": 44990.09999999404,
+        "max": 47637.29999999702
+      },
+      "selectionLongestTask": {
+        "longest": {
+          "n": 3,
+          "median": 45124,
+          "min": 42828,
+          "max": 45493
+        },
+        "runs": 3
+      },
+      "heapBytes": {
+        "n": 3,
+        "median": 958404204,
+        "min": 954338928,
+        "max": 962297224
+      },
+      "domNodes": {
+        "n": 3,
+        "median": 2000049,
+        "min": 2000049,
+        "max": 2000049
+      }
+    },
+    {
+      "chart": "line",
+      "rows": 1000000,
+      "planned": 3,
+      "outcomes": {
+        "drawn": 3
+      },
+      "notes": [],
+      "firstDrawDom": {
+        "n": 3,
+        "median": 10636.39999999106,
+        "min": 10502.59999999404,
+        "max": 10706.90000000596
+      },
+      "firstDrawPaint": {
+        "n": 3,
+        "median": 12618.10000000894,
+        "min": 12398,
+        "max": 12954.79999999702
+      },
+      "firstDrawSettled": {
+        "n": 3,
+        "median": 12618.10000000894,
+        "min": 12398,
+        "max": 12954.79999999702
+      },
+      "longestTask": {
+        "longest": {
+          "n": 3,
+          "median": 10636,
+          "min": 10502,
+          "max": 10707
+        },
+        "runs": 3
+      },
+      "hoverPaint": {
+        "n": 3,
+        "median": 3646.5,
+        "min": 3570.6000000089407,
+        "max": 3694.6000000089407
+      },
+      "hoverLongestTask": {
+        "longest": {
+          "n": 3,
+          "median": 3228,
+          "min": 3158,
+          "max": 3260
+        },
+        "runs": 3
+      },
+      "hoverMovePaint": {
+        "n": 3,
+        "median": 3991.0999999940395,
+        "min": 3912,
+        "max": 4113.79999999702
+      },
+      "againDom": {
+        "n": 3,
+        "median": 3635,
+        "min": 3562.5,
+        "max": 3639
+      },
+      "selectionPaint": {
+        "n": 3,
+        "median": 4627.4000000059605,
+        "min": 4565.5999999940395,
+        "max": 4652
+      },
+      "selectionLongestTask": {
+        "longest": {
+          "n": 3,
+          "median": 3788,
+          "min": 3705,
+          "max": 3799
+        },
+        "runs": 3
+      },
+      "heapBytes": {
+        "n": 3,
+        "median": 1049499701,
+        "min": 1049498881,
+        "max": 1304270891
+      },
+      "domNodes": {
+        "n": 3,
+        "median": 2000045,
+        "min": 2000045,
+        "max": 2000045
+      }
+    },
+    {
+      "chart": "line-series",
+      "rows": 1000000,
+      "planned": 3,
+      "outcomes": {
+        "drawn": 3
+      },
+      "notes": [],
+      "firstDrawDom": {
+        "n": 3,
+        "median": 3215.9000000059605,
+        "min": 3214,
+        "max": 3239.5
+      },
+      "firstDrawPaint": {
+        "n": 3,
+        "median": 5088.5,
+        "min": 5086.29999999702,
+        "max": 5176.0999999940395
+      },
+      "firstDrawSettled": {
+        "n": 3,
+        "median": 5088.5,
+        "min": 5086.29999999702,
+        "max": 5176.0999999940395
+      },
+      "longestTask": {
+        "longest": {
+          "n": 3,
+          "median": 3216,
+          "min": 3214,
+          "max": 3239
+        },
+        "runs": 3
+      },
+      "hoverPaint": {
+        "n": 3,
+        "median": 2590.2000000029802,
+        "min": 2579.6000000089407,
+        "max": 2798.800000011921
+      },
+      "hoverLongestTask": {
+        "longest": {
+          "n": 3,
+          "median": 2258,
+          "min": 2247,
+          "max": 2461
+        },
+        "runs": 3
+      },
+      "hoverMovePaint": {
+        "n": 3,
+        "median": 2069,
+        "min": 2032.5,
+        "max": 2092.5
+      },
+      "againDom": {
+        "n": 3,
+        "median": 2410.4000000059605,
+        "min": 2381.5,
+        "max": 2448.2000000029802
+      },
+      "selectionPaint": {
+        "n": 3,
+        "median": 3320.5999999940395,
+        "min": 3277,
+        "max": 3320.7999999970198
+      },
+      "selectionLongestTask": {
+        "longest": {
+          "n": 3,
+          "median": 2505,
+          "min": 2465,
+          "max": 2506
+        },
+        "runs": 3
+      },
+      "heapBytes": {
+        "n": 3,
+        "median": 1174453467,
+        "min": 1174024081,
+        "max": 1178119754
+      },
+      "domNodes": {
+        "n": 3,
+        "median": 2004040,
+        "min": 2004040,
+        "max": 2004040
+      }
+    },
+    {
+      "chart": "histogram",
+      "rows": 1000000,
+      "planned": 3,
+      "outcomes": {
+        "drawn": 3
+      },
+      "notes": [],
+      "firstDrawDom": {
+        "n": 3,
+        "median": 129.80000001192093,
+        "min": 126.29999999701977,
+        "max": 130.70000000298023
+      },
+      "firstDrawPaint": {
+        "n": 3,
+        "median": 140.80000001192093,
+        "min": 137.79999999701977,
+        "max": 141.6000000089407
+      },
+      "firstDrawSettled": {
+        "n": 3,
+        "median": 140.80000001192093,
+        "min": 137.79999999701977,
+        "max": 141.6000000089407
+      },
+      "longestTask": {
+        "longest": {
+          "n": 3,
+          "median": 130,
+          "min": 126,
+          "max": 130
+        },
+        "runs": 3
+      },
+      "hoverPaint": {
+        "n": 3,
+        "median": 73.90000000596046,
+        "min": 69.29999999701977,
+        "max": 74.6000000089407
+      },
+      "hoverLongestTask": {
+        "longest": {
+          "n": 3,
+          "median": 73,
+          "min": 69,
+          "max": 74
+        },
+        "runs": 3
+      },
+      "hoverMovePaint": {
+        "n": 3,
+        "median": 72.5,
+        "min": 70.09999999403954,
+        "max": 74.29999999701977
+      },
+      "againDom": {
+        "n": 3,
+        "median": 73.80000001192093,
+        "min": 73,
+        "max": 74.3999999910593
+      },
+      "selectionPaint": {
+        "n": 3,
+        "median": 70.69999998807907,
+        "min": 66.29999999701977,
+        "max": 74.3999999910593
+      },
+      "selectionLongestTask": {
+        "longest": {
+          "n": 3,
+          "median": 70,
+          "min": 66,
+          "max": 73
+        },
+        "runs": 3
+      },
+      "heapBytes": {
+        "n": 3,
+        "median": 205213248,
+        "min": 205190484,
+        "max": 206599400
+      },
+      "domNodes": {
+        "n": 3,
+        "median": 256,
+        "min": 256,
+        "max": 256
+      }
+    }
+  ]
+}
