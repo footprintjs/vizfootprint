@@ -1307,6 +1307,28 @@ other. A session's own log therefore has gaps in its numbering, which is
 correct. The full law, the reproduction and a worked example are in
 [`src/log/README.md`](../log/README.md), "Law 2".
 
+### A session id is unique within its dashboard, and nowhere else
+
+A session id (`sess1`, `sess2`, …) is minted the same way, from a second
+counter on the same runtime. Each `buildDashboard` / `buildDashboardAsync` call
+makes its own counter (a refresh keeps it), the counter is not written to the
+log, and a replay does not raise it. So:
+
+| two sessions on …                          | their ids            |
+|--------------------------------------------|----------------------|
+| one dashboard                              | `sess1`, `sess2`     |
+| two dashboards, even of one definition     | `sess1`, `sess1`     |
+
+Nothing in the library keys a store by the id. Every grant, the ordered-history
+reader, the selection-changes reader and the overview reader hold the session
+OBJECT and compare it by identity, so the history reader of one dashboard's
+session refuses the other's history even when both are `sess1`
+(`./sessionId.test.mjs`). The id is served as `basis.session` and as an
+analysis reference's `sessionId`: within one dashboard it tells two sessions
+apart. A host that keeps parts, references or answers across more than one
+dashboard keys them by its own name for the dashboard as well as the id. The
+library takes no such name: none of its own stores outlives one dashboard.
+
 ## Law 5 — a read at a cursor must answer about that cursor
 
 The session has two pointers. `_head` is the tip of the branch acts extend;

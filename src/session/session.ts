@@ -233,6 +233,15 @@ export interface InteractionSession {
    * carries it as `basis.session`: two sessions fold the same log at two
    * cursors and hold two of their own ledgers, so a part cached from one is
    * not a part of the other's answer.
+   *
+   * UNIQUE WITHIN ONE BUILT DASHBOARD, AND NOWHERE ELSE. The counter is made by
+   * each `buildDashboard` / `buildDashboardAsync` call (a refresh keeps it), it
+   * is not written to the log and a replay does not raise it, so two dashboards
+   * — even two builds of one definition — each open their first session as
+   * `sess1`. The library never keys anything by it: a grant, a history reader
+   * and an overview reader all hold the session OBJECT and compare it by
+   * identity. A host that keeps parts, references or answers across more than
+   * one dashboard keys them by its own name for the dashboard as well as this.
    */
   readonly id: string;
   /**

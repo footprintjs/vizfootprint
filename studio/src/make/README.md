@@ -168,7 +168,7 @@ instead of handing someone a file that opens blank on another machine.
 |---|---|
 | `types.ts` | THE CONTRACT — `MakeDraft` and what the four steps collect. Read it first. |
 | `steps.ts` | the pure logic: the ceiling, `readTable`, the judge, the offer (`proposalsFor`), `whatFits` per channel, and the assembler. No React, no DOM. |
-| `open.ts` | the door out: parse, build, open a session — and what a thrown refusal says. |
+| `open.ts` | the door out: the library's `openSession` (parse, build, open), plus the view store and the cells' plan. |
 | `cells.tsx` | the charts a definition implies, drawn once for both surfaces. |
 | `publish.ts` | is this page one file, what the copy of it looks like, and what it carries. |
 | `panels.tsx` | steps one to three, drawn. Nothing here decides anything. |
@@ -197,7 +197,11 @@ const opened = openDesk(assembleDef(withOne));     // parse, build, open
 Step three judges what only the WIZARD knows — a chart exists, it is named, its
 channels carry columns, and each of those fits. The definition itself is judged
 by `openDesk`, which is the door out of that step: asking the library twice would
-print whichever answer came first.
+print whichever answer came first. `openDesk` opens through the library's own
+door, `openSession` in `vizfootprint/def`, and adds only the screen's parts, so a
+host with no screen opens the same session and reads the same refusals
+(`open.session.test.ts` holds the two, and `openDesk` as it was before, equal).
+A desk opens from data: unlike `openSession`, it does not read JSON text.
 
 ## Three chart kinds, and why not nine
 
