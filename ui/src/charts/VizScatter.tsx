@@ -49,6 +49,7 @@ import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
 import { BrushBand, BrushBox } from '../primitives/brushAxis.js';
 import { inForceOn } from '../primitives/rangeInForce.js';
 import { useAxisBrush } from '../primitives/brush.js';
+import { valueOnScale } from '../primitives/brushKeys.js';
 import { useBrightPredicate, dimClass } from '../primitives/useSelection.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
@@ -308,11 +309,20 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     x: { scale: x, kind: xKind, field: xField, label: xLabel },
     y: { scale: y, kind: yKind, field: yField, label: yLabel },
   });
-  const { svgRef, range, handlers } = useAxisBrush({
+  // THE KEYBOARD PATH to the same act (`../primitives/brushKeys.tsx`): the range's two edges as a two-thumb
+  // slider on the brushed axis, named by its title, stepping a hundredth of the drawn axis, landed on Enter
+  // through the completion a release runs
+  const { svgRef, range, handlers, edges: brushEdges } = useAxisBrush({
     axis, min: vertical ? pad.t : pad.l, max: vertical ? height - pad.b : width - pad.r, extent: vertical ? height : width,
     field: vertical ? yField : xField,
     snap: (lo, hi) => vertical ? [pointerValue(y, hi), pointerValue(y, lo)] : [pointerValue(x, lo), pointerValue(x, hi)],
     held: (vertical ? inForce.y : inForce.x) ?? null,
+    keys: {
+      label: vertical ? yLabel : xLabel,
+      valueAt: vertical ? valueOnScale(y, yKind) : valueOnScale(x, xKind),
+      crossStart: vertical ? pad.l : pad.t,
+      crossSpan: vertical ? width - pad.r - pad.l : height - pad.t - pad.b,
+    },
     onEmit,
   });
 
@@ -505,6 +515,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
           : inForce.x !== undefined && inForce.y !== undefined ? <BrushBox x={inForce.x} y={inForce.y} held />
           : inForce.x !== undefined ? <BrushBand axis="x" range={inForce.x} crossStart={pad.t} crossSpan={height - pad.t - pad.b} held />
           : inForce.y !== undefined ? <BrushBand axis="y" range={inForce.y} crossStart={pad.l} crossSpan={width - pad.r - pad.l} held /> : null}
+        {brushEdges}
         {/* interactive axis labels — the y label faces its edge: rotated to read upward on the left, downward on the right */}
         {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" onOpen={openPicker} {...(xTitle.declared ? { room: width - pad.l - pad.r } : {})} />}
         {drawY && <AxisLabel x={props.axisSide === 'right' ? width - 14 : 14} y={height / 2} text={yLabel} channel="y" anchor="middle" rotate={props.axisSide === 'right' ? 90 : -90} hue={props.scaleHue} onOpen={openPicker} {...(yTitle.declared ? { room: height - pad.t - pad.b } : {})} />}

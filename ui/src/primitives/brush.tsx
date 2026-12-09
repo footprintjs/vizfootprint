@@ -39,6 +39,9 @@
  *     or forward, a clear) is drawn too, and a refused or snapped act shows
  *     the record's range, not the drag's. Without `held` the last drag stays
  *     drawn, as it always did;
+ *   - THE KEYBOARD PATH (`keys`, `./brushKeys.tsx`): the range's edges as a
+ *     two-thumb slider, landed on Enter through the SAME completion a release
+ *     runs, so a key and a drag over the same positions emit the same bytes.
  *
  * `<BrushOverlay>` renders the live drag rectangle with the shared
  * `.vzf-brush` styling hook (theme-token fill, both palettes).
@@ -46,6 +49,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { BrushBand, brushPosition, type BrushAxis, type BrushRange } from './brushAxis.js';
+import { useBrushKeys, type BrushKeyOptions, type KeyAxis } from './brushKeys.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 
 /** The live drag rectangle, in viewBox units. */
@@ -101,6 +105,8 @@ export interface HorizontalBrushOptions {
    * range itself; absent, the last drag stays drawn, as before.
    */
   readonly held?: BrushRange | null;
+  /** The keyboard path (`./brushKeys.tsx`); absent, the brush draws no edges and `edges` is null. */
+  readonly keys?: BrushKeyOptions;
 }
 
 /** The svg-level pointer handlers — spread them onto the chart's `<svg>`. */
@@ -117,6 +123,8 @@ export interface HorizontalBrush {
   /** The live drag rectangle, or null while idle — feed it to {@link BrushOverlay}. */
   readonly brush: BrushGeometry | null;
   readonly handlers: BrushHandlers;
+  /** The keyboard edges to draw inside the svg (after the marks), or null without `keys`. */
+  readonly edges: JSX.Element | null;
 }
 
 /** A snapped range as the R3 interval emission — or the same NOTHING a `null` snap has always meant. */
@@ -126,9 +134,9 @@ function intervalOf(rawValue: [number, number] | null, field: string): ChartEmis
 
 export function useHorizontalBrush(options: HorizontalBrushOptions): HorizontalBrush {
   const { plotLeft, plotRight, width } = options;
-  const { svgRef, handlers, range } = useAxisBrush({ ...options, axis: 'x', min: plotLeft, max: plotRight, extent: width });
+  const { svgRef, handlers, range, edges } = useAxisBrush({ ...options, axis: 'x', min: plotLeft, max: plotRight, extent: width });
   const brush = useMemo(() => range && { x: range.start, w: range.span }, [range]);
-  return { svgRef, handlers, brush };
+  return { svgRef, handlers, brush, edges };
 }
 
 type AxisBrushOptions = Omit<HorizontalBrushOptions, 'plotLeft' | 'plotRight' | 'width'> & {
@@ -142,6 +150,7 @@ interface PlaneAxis {
   readonly max: number;
   readonly extent: number;
   readonly held: BrushRange | null;
+  readonly keys?: BrushKeyOptions;
 }
 
 interface PlaneOptions {
@@ -150,7 +159,7 @@ interface PlaneOptions {
   readonly holding: boolean;
   /** A change here drops a drag in progress (the axis it measured is gone). */
   readonly reset: string;
-  /** A completed drag, one clamped `[lo, hi]` per axis: the emission, or null for nothing. */
+  /** A completed drag or a landed key range, one clamped `[lo, hi]` per axis: the emission, or null for nothing. */
   complete(spans: readonly (readonly [number, number])[]): ChartEmission | null;
   /** A release that moved under 4 units on every axis. */
   tap(px: readonly number[], downTarget: EventTarget): void;
@@ -159,7 +168,7 @@ interface PlaneOptions {
   onEmit?(emission: ChartEmission): void;
 }
 
-/** One pointer sequence over one or two axes, in the units of the SVG viewBox. */
+/** One pointer sequence (and one keyboard path) over one or two axes, in the units of the SVG viewBox. */
 function usePlaneBrush({ axes, holding, reset, complete, tap, cancelReleases, onEmit }: PlaneOptions) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<{ start: readonly number[]; target: EventTarget } | null>(null);
@@ -168,6 +177,19 @@ function usePlaneBrush({ axes, holding, reset, complete, tap, cancelReleases, on
     dragRef.current = null;
     setLive(null);
   }, [reset]);
+
+  const land = (spans: readonly (readonly [number, number])[]): void => {
+    const emission = complete(spans);
+    if (emission === null) return;
+    // without `held` the landed range stays drawn, as a landed drag always did
+    if (!holding) setLive(spans.map(([lo, hi]) => ({ start: lo, span: hi - lo })));
+    onEmit?.(emission);
+  };
+  const keyAxes: readonly KeyAxis[] | null = axes.every((a) => a.keys !== undefined)
+    // the edges stand on the range in force; without `held`, on the range drawn (the last landed drag)
+    ? axes.map((a, at) => ({ ...a.keys!, axis: a.axis, min: a.min, max: a.max, held: holding ? a.held : live?.[at] ?? null }))
+    : null;
+  const keys = useBrushKeys(keyAxes, land);
 
   const pxFromEvent = (ev: ReactPointerEvent<SVGSVGElement>): readonly number[] =>
     axes.map(({ axis, min, max, extent }) => Math.max(min, Math.min(max, brushPosition(axis, ev, extent))));
@@ -180,6 +202,7 @@ function usePlaneBrush({ axes, holding, reset, complete, tap, cancelReleases, on
     const px = pxFromEvent(ev);
     dragRef.current = { start: px, target: ev.target };
     svgRef.current?.setPointerCapture?.(ev.pointerId);
+    keys.drop();
     setLive(px.map((start) => ({ start, span: 0 })));
   };
   const onPointerMove = (ev: ReactPointerEvent<SVGSVGElement>): void => {
@@ -210,15 +233,16 @@ function usePlaneBrush({ axes, holding, reset, complete, tap, cancelReleases, on
 
   return {
     svgRef,
-    preview: live,
+    preview: keys.preview ?? live,
+    edges: keys.edges,
     handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: cancelReleases ? onPointerUp : drop },
   };
 }
 
 /** One pointer sequence measures one axis, in the units of its SVG viewBox. */
-export function useAxisBrush({ axis, min, max, extent, field, snap, select, onTap, onMarkTap, onEmit, held }: AxisBrushOptions) {
-  const { svgRef, preview, handlers } = usePlaneBrush({
-    axes: [{ axis, min, max, extent, held: held ?? null }],
+export function useAxisBrush({ axis, min, max, extent, field, snap, select, onTap, onMarkTap, onEmit, held, keys }: AxisBrushOptions) {
+  const { svgRef, preview, edges, handlers } = usePlaneBrush({
+    axes: [{ axis, min, max, extent, held: held ?? null, ...(keys === undefined ? {} : { keys }) }],
     holding: held !== undefined,
     reset: axis,
     // ONE completion, two arms: the interval this hook has always snapped, or — on a scale whose span is
@@ -232,7 +256,7 @@ export function useAxisBrush({ axis, min, max, extent, field, snap, select, onTa
     cancelReleases: !(axis === 'y' || onMarkTap),
     onEmit,
   });
-  return { svgRef, range: preview === null ? null : preview[0]!, handlers };
+  return { svgRef, range: preview === null ? null : preview[0]!, handlers, edges };
 }
 
 export interface BrushOverlayProps {

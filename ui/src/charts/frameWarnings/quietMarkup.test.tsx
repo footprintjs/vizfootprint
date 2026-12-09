@@ -9,9 +9,11 @@
  * | layered (a frame of one quiet layer) | 4.9.0's markup        | 4.9.0's markup             |
  *
  * The digests are SHA-256 of `innerHTML`, captured from 4.9.0 (commit 263745e) with this file's own
- * rows, options and size. A change to these charts' quiet markup must update them on purpose.
+ * rows, options and size. A change to these charts' quiet markup must update them on purpose. The keyboard
+ * brush edges a brushing chart draws since the keyboard path are removed before hashing (`withoutBrushEdges`).
  */
 import { createHash } from 'node:crypto';
+import { withoutBrushEdges } from '../../primitives/brushEdges.coverage.helpers.js';
 import { expect, it, vi } from 'vitest';
 import { barRenderer, boxPlotRenderer, histogramRenderer, layeredRenderer, lineRenderer, scatterRenderer } from '../../contract/renderers.js';
 import { emptySelection } from '../../contract/selection.js';
@@ -43,7 +45,7 @@ function quietMarkup(entry: (typeof QUIET)[number], options: object): string {
     callbacks: { emit: vi.fn(), hover: vi.fn(), navigate: vi.fn(), reencodeRequest: vi.fn() } });
   handle.update({ rows: entry.rows, encodings: entry.encodings, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 300, height: 200 },
     ...(entry.layers ? { layers: [{ layerId: 'dots', table: 't', rows: entry.rows, encodings: entry.encodings }] } : {}) });
-  const html = el.innerHTML;
+  const html = withoutBrushEdges(el);
   handle.unmount();
   el.remove();
   return html;

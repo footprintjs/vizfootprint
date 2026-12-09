@@ -277,8 +277,18 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
 
   // ONE gesture surface — the shared brush primitive; its sub-4px tap arm IS
   // the bar click (no competing per-bar click handlers, no double emissions)
-  const { svgRef, brush, handlers } = useHorizontalBrush({
+  // THE KEYBOARD PATH to the same act (`../primitives/brushKeys.tsx`): one step is one BUCKET EDGE, because a
+  // drag snaps to the edges (`snap` below) and a smaller step would preview a range the record would not hold
+  const stops = spans.length === 0 ? [] : [...spans.map((g) => x(g.p0)), x(spans[spans.length - 1]!.p1)];
+  const { svgRef, brush, handlers, edges: brushEdges } = useHorizontalBrush({
     held: inForce.x ?? null,
+    keys: {
+      label,
+      stops,
+      valueAt: (px) => { const now = pointerValue(x, px); return { now, text: dated ? dateOfEpoch(now) : edgeLabel(now) }; },
+      crossStart: top,
+      crossSpan: plot,
+    },
     plotLeft: PAD.l,
     plotRight: width - PAD.r,
     width,
@@ -425,6 +435,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         ))}
         {/* the brush: a drag while it lasts, else the range in force */}
         {brush !== null ? <BrushOverlay brush={brush} y={top} height={plot} /> : <BrushBand axis="x" range={inForce.x ?? null} crossStart={top} crossSpan={plot} held />}
+        {brushEdges}
         {/* the interactive x axis label — the re-encode affordance */}
         {axes && <AxisLabel x={(PAD.l + width - PAD.r) / 2} y={height - 8} text={label} channel="x" onOpen={openPicker} {...(title.declared ? { room: width - PAD.l - PAD.r } : {})} />}
         {/* the notes no warning collection holds (static markup, or this chart used by itself): one stack

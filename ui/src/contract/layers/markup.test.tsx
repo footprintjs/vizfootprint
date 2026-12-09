@@ -26,8 +26,12 @@
  * | every stack refusal (17 sentences)     | `layeredRenderer`        | refused in words             | the same words   |
  * | the hello of a frame per mark and spec | `layeredRenderer`        | capabilities from the specs  | the same flags   |
  * | bar + line and line + point, typed and untyped inline rows | buildDashboard → store → frameFor → `layeredRenderer` | one frame | the same bytes |
+ *
+ * Every brushing chart draws its keyboard brush edges since the keyboard path (`.vzf-brush-keys`); the
+ * markup is fingerprinted with them removed (`withoutBrushEdges`), so these pins still prove the rest.
  */
 import { createHash } from 'node:crypto';
+import { withoutBrushEdges } from '../../primitives/brushEdges.coverage.helpers.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildDashboard } from 'vizfootprint/def';
 import { createSessionView, sessionSource } from '../../adapter/sessionView.js';
@@ -103,7 +107,7 @@ function draw(renderer: Renderer, state: Partial<RenderState>, layerIds: readonl
   });
   cleanups.push(() => mounted.unmount());
   mounted.update({ rows: [], encodings: {}, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 420, height: 300 }, ...state });
-  return { html: el.innerHTML, hello: JSON.stringify(mounted.hello) };
+  return { html: withoutBrushEdges(el), hello: JSON.stringify(mounted.hello) };
 }
 
 type Spec = Readonly<Record<string, unknown>> & { readonly kind: string };

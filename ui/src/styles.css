@@ -1096,6 +1096,18 @@
   stroke-width: 2;
   stroke-dasharray: 3 3;
 }
+/* the keyboard edges of a brush: unseen and out of the pointer's way until focused */
+:where(.vzf) .vzf-brush-edge {
+  fill: transparent;
+  pointer-events: none;
+  outline: none;
+}
+:where(.vzf) .vzf-brush-edge:focus-visible {
+  fill: var(--vzf-brand);
+  fill-opacity: 0.6;
+  stroke: var(--vzf-ink);
+  stroke-width: 1;
+}
 :where(.vzf) .vzf-barrect {
   transition: opacity 0.15s ease;
 }

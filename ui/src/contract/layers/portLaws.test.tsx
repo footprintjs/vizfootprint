@@ -22,6 +22,7 @@
  * | a custom adapter named `line` over unfolded date strings       | the own-cell date note, by its name      | no note, because its facts say it does not read dates as text      |
  */
 import { createHash } from 'node:crypto';
+import { withoutBrushEdges } from '../../primitives/brushEdges.coverage.helpers.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptySelection } from '../selection.js';
 import {
@@ -302,8 +303,8 @@ describe('law 4: a layer contributes only the channels it binds', () => {
     it('bound on category beside a line: drawn byte for byte as on main', () => {
       const { el, mounted } = frameOf({ layers: { b: { kind: 'bar' }, l: { kind: 'line' } } }, [bars({ category: 'k', y: 'count' }), LINE_ON_BANDS], { x: band(['A', 'B']), category: band(['A', 'B']), y: shared([0, 5]) });
       cleanups.push(() => mounted.unmount());
-      // captured on main (cb8fdd5) with this exact input
-      expect(sha(el.innerHTML)).toBe('60f67422d3f1b113:3768');
+      // captured on main (cb8fdd5) with this exact input; the keyboard brush edges drawn since are removed
+      expect(sha(withoutBrushEdges(el))).toBe('60f67422d3f1b113:3768');
     });
 
     it('bound on x beside a line: its facts name x, so it draws on the line’s band with the axes the category bar has', () => {

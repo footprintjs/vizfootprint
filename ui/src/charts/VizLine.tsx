@@ -163,6 +163,7 @@ import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { BrushBand } from '../primitives/brushAxis.js';
 import { inForceOn, type InForce } from '../primitives/rangeInForce.js';
+import { valueOnScale, type BrushKeyOptions } from '../primitives/brushKeys.js';
 import { matchEmission, clickEmission } from '../primitives/pointSelect.js';
 import { slotValues, slotPress, noSlotValuesNote, type SlotRow } from '../primitives/slotValues.js';
 import { selfSelectedInterval } from '../contract/selection.js';
@@ -899,8 +900,17 @@ export function VizLine(props: VizLineProps): JSX.Element {
     read: (b) => (kind === 'numbers' ? (typeof b === 'number' && Number.isFinite(b) ? b : null) : typeof b === 'string' ? epochOf(b) : null),
     format: (b) => (kind === 'dates' && typeof b === 'string' ? formatDate(b) : String(b)),
   } });
-  const { svgRef, brush, handlers } = useHorizontalBrush({
+  // THE KEYBOARD PATH to the same act (`../primitives/brushKeys.tsx`), stepping as the drag lands: a hundredth
+  // of the drawn axis on a run of numbers (its bounds are the axis's, never snapped), one DATE on a run of dates
+  // (a drag snaps to the data's own dates), one SLOT on a band (a drag selects the slots it crosses)
+  const keyAxis: BrushKeyOptions = band !== undefined
+    ? { label: xLabel, stops: Array.from({ length: band.length + 1 }, (_, at) => pad.l + at * slot), valueAt: (px) => { const at = Math.max(0, slotAt(pad.l, width - pad.r, band.length, px)); return { now: at, text: band[at] ?? '' }; }, crossStart: top, crossSpan: height - top - pad.b }
+    : kind === 'numbers'
+      ? { label: xLabel, valueAt: valueOnScale(x, xKind), crossStart: top, crossSpan: height - top - pad.b }
+      : { label: xLabel, stops: positions.map((p) => x(p.at)), valueAt: (px) => { const near = snapToDate(x.invert(px)); return near === null ? { now: x.invert(px), text: '' } : { now: near.at, text: formatDate(near.key) }; }, crossStart: top, crossSpan: height - top - pad.b };
+  const { svgRef, brush, handlers, edges: brushEdges } = useHorizontalBrush({
     held: inForce.x ?? null,
+    keys: keyAxis,
     onMarkTap: seriesField === undefined ? undefined : controls.tap,
     plotLeft: pad.l,
     plotRight: width - pad.r,
@@ -1246,6 +1256,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
             clause the release lands, never whether a reader can see the drag they are making */}
         {brush !== null ? <BrushOverlay brush={brush} y={top} height={height - top - pad.b} />
           : <BrushBand axis="x" range={inForce.x ?? null} crossStart={top} crossSpan={height - top - pad.b} held />}
+        {brushEdges}
         {/* interactive axis labels — the re-encode affordance rides the guide, so the frame owns both or neither;
             the y label faces its edge: rotated to read upward on the left, downward on the right */}
         {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" onOpen={openPicker} {...(xTitle.declared ? { room: width - pad.l - pad.r } : {})} />}
