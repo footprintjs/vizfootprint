@@ -24,6 +24,8 @@
  *   • sheet/    — `<Sheet>`, a read-only virtualized grid over a data
  *                 session, with its `SheetData` port and two adapters.
  *   • workbook/ — `<Workbook>`, the data layer's two tabs (Sources, Sheet).
+ *   • onScreen/ — `seenAt(element, point)`: can an element be seen there
+ *                 (the page's question, beside the charts' locate port).
  *
  * The stylesheet ships separately: `import 'vizfootprint-ui/styles.css'`.
  */
@@ -70,3 +72,5 @@ export { createBlockCache } from './sheet/blockCache.js';
 export type { BlockCache, BlockCacheOptions, BlockKeyParts, RangeFetch } from './sheet/blockCache.js';
 export type { SheetCapabilities, SheetColumn, SheetData, SheetFindAnswer, SheetFindRequest, SheetRefusal, SheetWindow, SheetWindowRequest } from './sheet/types.js';
 export * from './workbook/index.js';
+// "can it be seen there?" — one DOM function of (element, point), the page's question beside the charts' locate port
+export * from './onScreen/index.js';

@@ -34,7 +34,7 @@ import { useRef } from 'react';
 import { TICK_ANGLE, VALUE_CHAR_PX, fitTick, fitsBand } from './tickFit.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
-import { bandOrder, bandWidth, bandStart, bandCentre, countSpan, type OutsideAsk, labelsFit, roundTicksThatFit, slotAt, pointerTargetWidth, crowdedMarksNote } from '../primitives/scales.js';
+import { bandOrder, bandWidth, bandStart, bandCentre, countSpan, linearScale, type OutsideAsk, labelsFit, roundTicksThatFit, slotAt, pointerTargetWidth, crowdedMarksNote } from '../primitives/scales.js';
 import { clickEmission, matchEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { slotValues, slotPress } from '../primitives/slotValues.js';
 import { announce } from '../primitives/announce.js';
@@ -53,7 +53,8 @@ import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
 import { groupInk, groupOf, groupedName } from './groups/groups.js';
 import { groupedBars } from './groups/plan.js';
-import type { VizBarProps } from './barProps.js';
+import type { BarDatum, VizBarProps } from './barProps.js';
+import { drawnBox, namesRow, rectBox, usePlotLocator, type MarkAnswer, type SvgBox } from './locate/index.js';
 
 export type { BarDatum, VizBarProps } from './barProps.js';
 
@@ -277,6 +278,45 @@ export function VizBar(props: VizBarProps): JSX.Element {
         {category}
       </text>
     );
+  // WHERE IS IT ON SCREEN (`./locate`): the bands and the count axis above, read only when the host asks.
+  // A bar's box is the rect it is drawn as; a grouped band's is the box round its drawn bars, and a row's
+  // is the one bar whose datum names it.
+  usePlotLocator(props.locate, svgRef, () => {
+    const barBox = (left: number, width: number, count: number): SvgBox => rectBox(left, axisY - (count / max) * plot, width, (count / max) * plot);
+    const plainBar = (i: number, d: BarDatum): SvgBox => barBox(bandStart(PAD.l, band, i) + band * 0.12, band * 0.76, d.count);
+    const bandBox = (i: number): MarkAnswer => {
+      const drawn = slots?.[i]!.filter((slot) => slot.datum !== undefined);
+      if (drawn === undefined) {
+        const d = bands[i]!.datum;
+        return d === undefined ? { missing: 'no-mark' } : drawnBox(plainBar(i, d));
+      }
+      // an empty band draws no bar, so it is no mark
+      if (drawn.length === 0) return { missing: 'no-mark' };
+      const boxes = drawn.map((slot) => barBox(slot.x, slot.width, slot.datum!.count));
+      return drawnBox({ left: boxes[0]!.left, right: boxes[boxes.length - 1]!.right, top: Math.min(...boxes.map((b) => b.top)), bottom: axisY });
+    };
+    const rowBox = (id: string): MarkAnswer => {
+      for (let i = 0; i < bands.length; i++) {
+        const slot = slots?.[i]!.find((s) => namesRow(s.datum?.rowIds, id));
+        if (slot !== undefined) return drawnBox(barBox(slot.x, slot.width, slot.datum!.count));
+        const d = bands[i]!.datum;
+        if (slots === undefined && d !== undefined && namesRow(d.rowIds, id)) return drawnBox(plainBar(i, d));
+      }
+      // a row the chart was handed but drew no bar for (a second datum for one category) is held, not drawn
+      return data.some((d) => namesRow(d.rowIds, id)) ? { missing: 'not-drawn' } : { missing: 'no-mark' };
+    };
+    return {
+      plot: { left: PAD.l, right: width - PAD.r, top, bottom: axisY },
+      x: { type: 'band', categories: bands.map((b) => b.category), from: PAD.l, to: width - PAD.r },
+      y: { type: 'number', scale: linearScale(0, max, axisY, top) },
+      mark: (name) => {
+        if (name.by === 'bin') return { missing: 'not-answered' };
+        if (name.by === 'row') return rowBox(name.id);
+        const i = bands.findIndex((b) => b.category === name.category);
+        return i < 0 ? { missing: 'no-mark' } : bandBox(i);
+      },
+    };
+  });
   // groups a reader could not tell apart (more than the palette holds, or two values that print alike): the
   // chart is refused in words, never truncated and never merged
   if (grouping?.refused !== undefined) return <ChartRefusal sentence={grouping.refused} />;

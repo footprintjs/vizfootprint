@@ -191,7 +191,7 @@ export function SelectionChips({ selections, cleared = [], links, labels = {}, o
                 </button>
               )}
               {onClear !== undefined && (
-                <button type="button" className="vzf-selchip-clear" disabled={readOnly} aria-label={`clear the ${labels[s.viewId] ?? s.viewId} selection`} title="clear (a commit, like any act)" onClick={() => onClear(s.viewId)}>
+                <button type="button" className="vzf-selchip-clear" data-vzf="selection-clear" disabled={readOnly} aria-label={`clear the ${labels[s.viewId] ?? s.viewId} selection`} title="clear (a commit, like any act)" onClick={() => onClear(s.viewId)}>
                   ✕
                 </button>
               )}
@@ -200,7 +200,7 @@ export function SelectionChips({ selections, cleared = [], links, labels = {}, o
         })
       )}
       {live.length > 1 && onClearAll !== undefined && (
-        <button type="button" className="vzf-selchips-clearall" disabled={readOnly} onClick={onClearAll} aria-label="clear all selections">
+        <button type="button" className="vzf-selchips-clearall" data-vzf="selection-clear-all" disabled={readOnly} onClick={onClearAll} aria-label="clear all selections">
           clear all
         </button>
       )}
