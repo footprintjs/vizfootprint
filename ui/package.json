@@ -48,6 +48,11 @@
       "types": "./types/scheduler/index.d.ts",
       "import": "./dist/scheduler.js",
       "default": "./dist/scheduler.js"
+    },
+    "./pointer": {
+      "types": "./types/pointer/index.d.ts",
+      "import": "./dist/pointer.js",
+      "default": "./dist/pointer.js"
     }
   },
   "files": [

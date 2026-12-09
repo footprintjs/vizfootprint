@@ -15,7 +15,7 @@
  * | table     | none                             | every row by its id                  |
  */
 import { describe, expect, it, afterEach } from 'vitest';
-import { Suspense, startTransition, useState } from 'react';
+import { Suspense, startTransition, useState, type ReactElement } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
 import { locatePort, type LocatePort, type Place, type ScreenBox } from '../../contract/locate.js';
 import { createScheduler, manual } from '../../scheduler/index.js';
@@ -415,5 +415,54 @@ describe('a date is placed only when it is a date', () => {
     lay(render(<VizHistogram data={[{ x0: '2024-02-01', x1: '2024-03-15', count: 2 }]} locate={port} />).container);
     expect(port.locate({ kind: 'value', channel: 'x', value: '2024-02-30' })).toMatchObject({ reason: 'not-placeable' });
     expect(port.locate({ kind: 'value', channel: 'x', value: '2024-03-01' }).found).toBe(true);
+  });
+});
+
+describe('a question that names its field', () => {
+  const scatter = [1, 3, 7].map((v, i) => ({ id: `p${i}`, x: v, y: 10 - i, rowIds: [`r${i}`] }));
+  const line = [1, 2, 4].map((at, i) => ({ at, value: 10 + i, rowIds: [`r${i}`] }));
+  const bins = [[0, 10, 4], [10, 20, 9]].map(([x0, x1, count]) => ({ x0: x0!, x1: x1!, count: count! }));
+  const bars = [['East', 3], ['West', 9]].map(([category, count]) => ({ category: category as string, count: count as number }));
+
+  // chart, the field each channel shows, a value on x and one on y that each chart can place
+  const CHARTS: readonly (readonly [string, (port: LocatePort) => ReactElement, string, string | undefined, number | string, number])[] = [
+    ['scatter', (port) => <VizScatter data={scatter} xField="price" yField="weight" locate={port} />, 'price', 'weight', 3, 9],
+    ['line', (port) => <VizLine data={line} dateField="day" valueField="sales" locate={port} />, 'day', 'sales', 2, 11],
+    ['histogram', (port) => <VizHistogram data={bins} field="age" locate={port} />, 'age', undefined, 10, 4],
+    ['bar', (port) => <VizBar data={bars} field="region" locate={port} />, 'region', undefined, 'West', 3],
+  ];
+
+  it.each(CHARTS)('%s: the field its channel shows is answered as a question without one; another field, or one on a count, is other-field', (_, chart, xField, yField, xValue, yValue) => {
+    const port = locatePort();
+    const { container } = render(chart(port));
+    lay(container);
+    expect(port.locate({ kind: 'value', channel: 'x', value: xValue, field: xField })).toEqual(port.locate({ kind: 'value', channel: 'x', value: xValue }));
+    expect(port.locate({ kind: 'value', channel: 'x', value: xValue, field: xField })).toMatchObject({ found: true });
+    expect(port.locate({ kind: 'range', channel: 'x', from: xValue, to: xValue, field: xField })).toMatchObject({ found: true });
+    expect(port.locate({ kind: 'value', channel: 'x', value: xValue, field: 'other' })).toEqual({
+      found: false, reason: 'other-field', words: `the x value ${typeof xValue === 'string' ? `"${xValue}"` : xValue} of "other" has no place on screen: the chart does not show that field there.`,
+    });
+    expect(port.locate({ kind: 'range', channel: 'x', from: xValue, to: xValue, field: 'other' })).toMatchObject({ reason: 'other-field' });
+    if (yField === undefined) expect(port.locate({ kind: 'value', channel: 'y', value: yValue, field: 'count' })).toMatchObject({ reason: 'other-field' });
+    else expect(port.locate({ kind: 'value', channel: 'y', value: yValue, field: yField })).toEqual(port.locate({ kind: 'value', channel: 'y', value: yValue }));
+    expect(port.locate({ kind: 'value', channel: 'y', value: yValue })).toMatchObject({ found: true });
+  });
+
+  it('a bar named by its category and field: found while the band shows that field, other-field once it shows another', () => {
+    const port = locatePort();
+    const view = render(<VizBar data={bars} field="region" locate={port} />);
+    lay(view.container);
+    const west = { kind: 'mark', mark: { by: 'category', category: 'West', field: 'region' } } as const;
+    expect(port.locate(west)).toEqual(port.locate({ kind: 'mark', mark: { by: 'category', category: 'West' } }));
+    expect(port.locate(west)).toMatchObject({ found: true });
+    view.rerender(<VizBar data={bars} field="shop" locate={port} />);
+    lay(view.container);
+    expect(port.locate(west)).toEqual({ found: false, reason: 'other-field', words: 'the category "West" of "region" has no place on screen: the chart does not show that field there.' });
+  });
+
+  it('a table answers a field question as it answers any value: it draws no scale', () => {
+    const port = locatePort();
+    render(<VizTable data={[{ id: 'a' }]} columns={['id']} locate={port} />);
+    expect(port.locate({ kind: 'value', channel: 'x', value: 1, field: 'id' })).toMatchObject({ reason: 'no-scale' });
   });
 });

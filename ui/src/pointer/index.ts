@@ -1,0 +1,34 @@
+/**
+ * vizfootprint-ui/pointer — an on-screen pointer that shows an act where it
+ * happens: an arrow glides to the place, performs the gesture, and the act
+ * lands at the press. It only shows: it never dispatches and holds no session.
+ * Its own entry point, loaded with a dynamic `import()` by a host that needs
+ * it, so an app that never shows an act never bundles it. See README.md.
+ */
+export { createPointer, LANDS_ON, SAME_PLACE } from './play.js';
+export { domStage, LINGER_MS } from './domStage.js';
+export type { DomStage, DomStageOptions } from './domStage.js';
+export { whereOnPage } from './where.js';
+export type { PageRoot } from './where.js';
+export { SPEEDS, TIMES, animate, easeCubicInOut } from './motion.js';
+export type { Motion } from './motion.js';
+export { placementOf, cssString, NO_PLACEMENT_REASONS } from './placementOf.js';
+export type { NoPlacementReason, PlacementAnswer, RecordedAct, StepAct, ViewLookup, ViewOnScreen } from './placementOf.js';
+export type {
+  FrameSource,
+  Gesture,
+  Placement,
+  PlayOptions,
+  PlayResult,
+  PlayStatus,
+  Pointer,
+  PointerOptions,
+  PointerStage,
+  PointerTarget,
+  PointResult,
+  Shown,
+  Speed,
+  Spot,
+  WaitResult,
+  Where,
+} from './types.js';

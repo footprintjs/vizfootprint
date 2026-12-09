@@ -103,6 +103,7 @@ import { frameDateOrderNotes } from '../dateOrder/index.js';
 import { stackSpan } from '../frameSpan/index.js';
 import { bandOrder, countSpan, epochOf, type ChartDomain, type AxisSide, type ScaleKind } from '../primitives/scales.js';
 import { withYTarget } from '../primitives/yTarget.js';
+import { slotName } from '../primitives/slotValues.js';
 import { targetScaleRefusal } from './yTarget.js';
 import { ViewWarnings } from '../charts/frameWarnings/WarningList.js';
 import type { WarningPlacement, WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
@@ -457,7 +458,7 @@ export function heatmapRenderer(options: HeatmapRendererOptions = {}): Renderer 
       const data = state.rows.map((r) => ({
         x0: edge(cellOf(r, x0Field)),
         x1: edge(cellOf(r, x1Field)),
-        y: String(cellOf(r, yRowField)),
+        y: slotName(cellOf(r, yRowField)),
         // the y side of a cell clause is a BAND, so the row's own cell rides beside the label it is
         // drawn under (`HeatmapCellDatum.yCell` — the `BarDatum.cell` law; the x side never needed one
         // because bucket EDGES already travel as the numbers or ISO strings they are)
@@ -1631,7 +1632,7 @@ function fullBandOrder(framed: readonly FramedLayer[], frame: Readonly<Record<st
     .filter((f) => bandX(f, frame))
     .reduce<readonly string[]>((union, f) => {
       const field = f.layer.encodings[f.facts.channels.x];
-      return field === undefined ? union : bandOrder(union, f.layer.rows.map((r) => String(cellOf(r, field)))); // "this layer never declared that axis" — the same silence `layerDomain` keeps
+      return field === undefined ? union : bandOrder(union, f.layer.rows.map((r) => slotName(cellOf(r, field)))); // "this layer never declared that axis" — the same silence `layerDomain` keeps
     }, given);
 }
 

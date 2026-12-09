@@ -76,6 +76,20 @@ export interface SlotRow<TCell = unknown> {
 }
 
 /**
+ * THE NAME A CELL IS DRAWN UNDER ON A BAND — the other direction of
+ * {@link slotValue}, and the ONE owner of it: `String(cell)`, the categorical
+ * fold's own rule (`vizfootprint/def` · `frameDomains`, "a number on a category
+ * channel becomes the category `"7"`"). Every mark that stands on a band names
+ * its slots by it (`../contract/barMark.tsx`, `lineData.ts`, `boxPlotMark.tsx`,
+ * the heatmap's y side and the frame's band order in `renderers.tsx`), and so
+ * does whoever asks a band for a slot by a value it holds (the pointer's
+ * `placementOf`), so a band and its question cannot spell one value two ways.
+ */
+export function slotName(cell: unknown): string {
+  return String(cell);
+}
+
+/**
  * THE VALUE ONE NAME STANDS FOR — the atom of this module, and the whole law
  * in one line: the CELL, or the NAME where the cell is not a value a clause
  * may carry.
