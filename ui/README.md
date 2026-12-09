@@ -1071,6 +1071,23 @@ in part is in `src/contract/layers/conformance/README.md`. The library's five
 kinds and the notes layer pass it, and so does the sequence-logo example in
 `examples/figure-adapters`, written only against this package's exports.
 
+## Prepared marks — one door per chart kind
+
+A declared view is mounted without writing a fold. `barMarks`, `histogramMarks`,
+`pointMarks`, `lineMarks` and `tableMarks` take a view's rows, the channels it
+draws with and the selection that reaches it, and give back the marks the
+chart takes as its data. Each mark lists the rows it stands for, so the shared
+hover and the locate port work from it, and every row that draws nothing is
+counted under its reason (`filtered`, `noValue`, `notANumber`, `outside`);
+`undrawnWords` says them. Which bin a value falls in is the record library's
+(`binLocator`, d3-array's `[x0, x1)` rule with the last bin closed). The doors
+reach no React. See [`src/contract/marks/`](src/contract/marks/README.md).
+
+```tsx
+const { marks, undrawn } = barMarks({ rows, encodings: { category: 'region' }, selection: selectionForView(state.selections, 'regions') });
+<VizBar data={marks} field="region" hover={hoverPort(hovered, setHover)} />
+```
+
 ## The chart-building primitives — build your own chart
 
 The five original charts were never five separate inventions: they share one

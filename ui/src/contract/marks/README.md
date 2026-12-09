@@ -1,0 +1,98 @@
+# marks — one door per chart kind: rows and the reaching selection in, prepared marks out
+
+The renderers beside this folder receive PREPARED rows: a bar takes one row per
+category carrying its count, a histogram one row per bin. Something has to fold
+a table's rows under the selections that reach a view into those marks, and
+before this folder only the studio's wizard did it, privately, for three kinds.
+Every other host wrote the same fold again, and each could get it differently
+wrong (a missing value drawn as a category called "null", a bin edge counted on
+the wrong side, a row dropped with nothing said).
+
+So each built-in kind has one door here. A host mounts a declared view without
+writing a fold, and the studio's wizard calls the same doors.
+
+```ts
+import { barMarks, histogramMarks, selectionForView, undrawnWords } from 'vizfootprint-ui';
+
+const selection = selectionForView(state.selections, 'prices', 'intersect', state.links, state.clearedSelections);
+const { marks, drawn, undrawn } = histogramMarks({ rows, encodings: { x: 'price' }, selection, idField: 'id' });
+// marks: [{ x0: 0, x1: 10, count: 3, rowIds: ['r1', 'r4', 'r9'] }, …]
+// undrawn: { filtered: 12, noValue: 2, notANumber: 1, outside: 0 }
+undrawnWords(undrawn, ['filtered']); // → "3 rows draw nothing: 2 have no value to draw, 1 holds a value that cannot be placed as a number or a date"
+<VizHistogram data={marks} field="price" hover={hoverPort(hovered, setHover)} />;
+```
+
+| door | marks | what a mark stands for |
+|---|---|---|
+| `barMarks` | `BarDatum` (`VizBar`'s data); `barRows` turns them into the bar renderer's rows | the kept rows holding one category |
+| `histogramMarks` | `HistogramBinDatum` (`VizHistogram`'s data, and the histogram renderer's rows as they are) | the kept rows whose value falls in the bin |
+| `pointMarks` | `ScatterDatum` (`VizScatter`'s data) | one kept row with a number on x and on y |
+| `lineMarks` | `LinePoint` (`VizLine`'s data) | one kept row, or with `combine: 'sum'` every kept row in one bucket of x (and series) |
+| `tableMarks` | `TableMark` (`{ row, rowIds }`) | one kept row |
+
+## The rules
+
+1. **Every row is accounted for.** Each row handed in is inside exactly one
+   mark or counted under exactly one reason it draws nothing, so
+   `drawn + filtered + noValue + notANumber + outside` is the number of rows.
+   The reasons, in the order they are asked: a filter that reaches the view
+   keeps the row out (`filtered`); the row has no value on a channel the mark is
+   drawn from (`noValue`: `null`, `undefined`, or no such cell); its value
+   cannot be placed where a number (or, on a date axis, a date) is needed
+   (`notANumber`: no coercion, so `'5'` is not 5); it lies outside the axis the
+   caller fixed (`outside`). The counts are part of the answer, never dropped,
+   and `undrawnWords` says them.
+2. **Each mark lists its rows** (`rowIds`, one entry per row, by `idField`,
+   default `'id'`), so the shared hover and the locate port work from the
+   marks with no second pass. Only a string cell is an id (the hover's own
+   law, `../../charts/hover`); a row with any other id cell is still listed, as
+   a row with no id, so its mark is never "all hovered".
+3. **The selection is the reaching one.** The rows kept are the rows
+   `keepPredicate` keeps: the filters that reach the view through the link
+   graph, never the view's own clause (crossfilter). A highlight does not drop
+   a row here; it is a chart's look over the rows it draws.
+4. **Bin membership is the record library's.** Which bin a value falls in is
+   `vizfootprint/data` · `binLocator`, the edge rule stated once: d3-array's
+   `bin` convention, a bin holds `[x0, x1)` and the last bin `[x0, x1]`, so the
+   top value lands in a bin. `equalWidthBins` and `recountBins` count through
+   the same owner, so a bin's listed rows and its count agree about every value
+   on an edge. The edges are read off ALL the rows, kept or not, unless the
+   caller fixes them (`edges`): a filter repaints the bins and leaves the axis.
+   The domain is numbers when the column holds a finite number anywhere, else
+   dates (ISO-8601 text) when it holds a readable date, else numbers.
+5. **A bar counts; its order is the rows'.** One bar per category a kept row
+   holds, in the order the rows first hold it, named by the band's own rule
+   (`slotName`, `String(cell)`) with the cell beside it, so a click selects the
+   column's value. Pass `categories` to fix the bars (all drawn, empty ones
+   included, in that order; an unlisted category is `outside`).
+6. **A line keeps its quantity.** On a run, a number stays a number (`at`) and a
+   date is its ISO text (`date`); on a band (`x: 'band'`) a point sits in its
+   cell's slot. Summed, numbers are in numeric order (10 after 9), dates in the
+   order of their text, bands in the order the rows bring them.
+7. **Cells are read by the cell law** (`vizfootprint/data` · `cellReader`): a
+   column named `constructor`, `__proto__` or `toString` is a column like any
+   other, and a row without it has no value there.
+8. **Pure and headless.** No file here reaches React or a component
+   (`headless.test.ts` follows every value import to be sure), so a worker or a
+   test can fold a view. The React mount is a thin caller.
+
+## Following the known libraries
+
+The bin rule is d3-array's `bin` (`x0` inclusive, `x1` exclusive, the last bin
+inclusive of its upper edge), which this repository's `bins.ts` already stated.
+d3-array's `bin` also returns each bin as the array of the input elements that
+fall in it, with `x0` and `x1` on that array, so a bin's members and its count
+are one thing. A mark here keeps that: it lists its members, as row ids
+because a hover names rows by id, and its count is their number.
+
+## Not in this folder yet
+
+The box plot, the heatmap, the map and the network take host-prepared rows too
+(`boxSummary` per category, two-dimensional bins, a value per region, nodes and
+edges); they have no door here yet. A bar's summed or averaged y, a grouped bar
+or histogram, a highlighted part (`highlightCount`), and a scatter or line
+point outside a declared axis (the charts draw those at their true place with a
+note, so the doors do not drop them) are not folded here either. `barRows`
+writes the count under `count` and the ids under `rowIds`, the renderer's
+default fields, so a bar whose slot column is itself named `count` or `rowIds`
+needs the renderer's `countField` or `rowIdsField` set to another name.

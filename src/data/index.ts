@@ -113,7 +113,7 @@ export { quoteIdent } from './predicate.js';
 export { cellSideClause, clauseFromWire, neighbourhoodValueFromWire, pointValueFromWire } from './clauseFromWire.js';
 export type { WireClauseKind } from './clauseFromWire.js';
 
-export { equalWidthBins, recountBins } from './bins.js';
+export { binLocator, equalWidthBins, recountBins } from './bins.js';
 export type { Bin, Bins, EqualWidthBinsOptions } from './bins.js';
 
 export { boxSummary } from './boxSummary.js';

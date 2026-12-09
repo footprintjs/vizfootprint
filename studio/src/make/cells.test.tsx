@@ -267,3 +267,74 @@ describe('the cells, drawn', () => {
     expect(screen.getByText(/^summed per when/)).toBeTruthy();
   });
 });
+
+/**
+ * THE SAME PICTURE BEFORE AND AFTER. The made cells used to fold the rows with
+ * a private copy of the bar and line folds; they now call the library's marks
+ * doors. The fold they had is kept below, as it was, as the oracle: over 200
+ * seeded tables (missing cells, text among numbers, numbers and dates on x) the
+ * doors draw the same bars and points, in the same order, with the same values.
+ */
+describe('the made cells draw what their own fold drew', () => {
+  type Row = Readonly<Record<string, unknown>>;
+  const bucketKey = (value: unknown): string => (value instanceof Date ? value.toISOString() : String(value));
+  function barBefore(rows: readonly Row[], field: string, keep: (row: Row) => boolean): { category: string; count: number }[] {
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      const value = row[field];
+      if (value === null || value === undefined) continue;
+      if (!keep(row)) continue;
+      const key = bucketKey(value);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return [...counts.entries()].map(([category, count]) => ({ category, count }));
+  }
+  function lineBefore(rows: readonly Row[], x: string, y: string, keep: (row: Row) => boolean): ({ at: number; value: number } | { date: string; value: number })[] {
+    const sums = new Map<string, { readonly bucket: unknown; value: number }>();
+    for (const row of rows) {
+      const bucket = row[x];
+      const value = row[y];
+      if (bucket === null || bucket === undefined || typeof value !== 'number' || !Number.isFinite(value)) continue;
+      if (!keep(row)) continue;
+      const key = bucketKey(bucket);
+      const held = sums.get(key);
+      if (held === undefined) sums.set(key, { bucket, value });
+      else held.value += value;
+    }
+    const ordered = [...sums.values()].sort((a, b) => (typeof a.bucket === 'number' && typeof b.bucket === 'number' ? a.bucket - b.bucket : bucketKey(a.bucket) < bucketKey(b.bucket) ? -1 : 1));
+    return ordered.map(({ bucket, value }) => (typeof bucket === 'number' ? { at: bucket, value } : { date: bucketKey(bucket), value }));
+  }
+  /** mulberry32, seeded so a failure names its table. */
+  function seeded(seed: number): () => number {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  it('bars and summed line points, over 200 seeded tables', async () => {
+    const { barMarks, lineMarks, selectionForView } = await import('vizfootprint-ui');
+    for (let seed = 1; seed <= 200; seed++) {
+      const rand = seeded(seed);
+      const dates = rand() < 0.5;
+      const rows: Row[] = Array.from({ length: Math.floor(rand() * 40) }, (_, i) => ({
+        id: `r${String(i)}`,
+        region: rand() < 0.1 ? null : ['North', 'South', 'East', 7][Math.floor(rand() * 4)],
+        // a run of numbers or of ISO days, some missing
+        at: rand() < 0.1 ? undefined : dates ? `2026-01-0${String(1 + Math.floor(rand() * 9))}` : Math.floor(rand() * 12),
+        sales: rand() < 0.1 ? 'n/a' : rand() < 0.1 ? Number.NaN : Math.round(rand() * 100),
+        keep: rand() < 0.7,
+      }));
+      const filtering = rand() < 0.5;
+      const selection = selectionForView(filtering ? [{ viewId: 'other', field: 'keep', kind: 'point', value: true }] : [], 'me');
+      const keep = (row: Row): boolean => !filtering || row['keep'] === true;
+      expect(barMarks({ rows, encodings: { category: 'region' }, selection }).marks.map(({ category, count }) => ({ category, count })), `seed ${String(seed)}`).toEqual(barBefore(rows, 'region', keep));
+      const drawn = lineMarks({ rows, encodings: { x: 'at', y: 'sales' }, selection, combine: 'sum' }).marks.map((p) => ('at' in p ? { at: p.at, value: p.value } : { date: 'date' in p ? p.date : '', value: p.value }));
+      expect(drawn, `seed ${String(seed)}`).toEqual(lineBefore(rows, 'at', 'sales', keep));
+    }
+  });
+});

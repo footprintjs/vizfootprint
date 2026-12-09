@@ -6,7 +6,7 @@
  * date-only column values).
  */
 import { describe, it, expect } from 'vitest';
-import { equalWidthBins, recountBins } from './bins.js';
+import { binLocator, equalWidthBins, recountBins } from './bins.js';
 
 describe('equalWidthBins — numeric domain', () => {
   it('divides [min, max] into equal-width buckets and counts right-open (last closed)', () => {
@@ -130,5 +130,95 @@ describe('recountBins — the crossfilter recompute (fixed edges, new counts)', 
   it('a degenerate single zero-width bucket recounts its exact value only', () => {
     const one = equalWidthBins([7, 7], { buckets: 3 });
     expect(recountBins(one, [7, 7, 7, 8]).bins).toEqual([{ x0: 7, x1: 7, count: 3 }]);
+  });
+});
+
+/**
+ * THE EDGE RULE HAS ONE OWNER. `binLocator` says which bin a value falls in; the
+ * counts of `equalWidthBins` and `recountBins` are its answers counted. The oracle
+ * below is the rule written as a plain loop over the edges as they are written:
+ * `x0 <= v < x1`, and `x0 <= v <= x1` for the last bin (d3-array's `bin`).
+ */
+describe('binLocator — which bin a value falls in', () => {
+  /** The rule as a plain loop: the first bin whose edges hold the value, or null. */
+  function oracle(bins: ReturnType<typeof equalWidthBins>, v: unknown): number | null {
+    const pos = (x: unknown): number | null => {
+      if (bins.domain === 'number') return typeof x === 'number' && Number.isFinite(x) ? x : null;
+      if (typeof x !== 'string') return null;
+      const t = Date.parse(x);
+      return Number.isNaN(t) ? null : t;
+    };
+    const p = pos(v);
+    if (p === null) return null;
+    const n = bins.bins.length;
+    for (let i = 0; i < n; i++) {
+      const lo = pos(bins.bins[i]!.x0)!;
+      const hi = i === n - 1 ? pos(bins.bins[i]!.x1)! : pos(bins.bins[i + 1]!.x0)!;
+      if (p >= lo && (p < hi || (i === n - 1 && p <= hi))) return i;
+    }
+    return null;
+  }
+
+  /** mulberry32: a seeded generator, so a failure names the seed that made it. */
+  function seeded(seed: number): () => number {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  it('answers the rule for every value, edges and ties included, over 500 seeded number sets', () => {
+    for (let seed = 1; seed <= 500; seed++) {
+      const rand = seeded(seed);
+      const pick = (): number => {
+        const r = rand();
+        // ties: a few small integers, fractions with float noise, and repeats
+        if (r < 0.4) return Math.floor(rand() * 7);
+        if (r < 0.7) return Math.round(rand() * 100) / 10;
+        return rand() * 3 - 1;
+      };
+      const values = Array.from({ length: 1 + Math.floor(rand() * 40) }, pick);
+      const bins = equalWidthBins(values, { buckets: 1 + Math.floor(rand() * 12) });
+      const at = binLocator(bins);
+      // every value, every edge, and a few values outside or of the wrong type
+      const asked: unknown[] = [...values, ...bins.bins.flatMap((b) => [b.x0, b.x1]), -100, 100, '3', NaN, null, true];
+      for (const v of asked) expect(at(v), `seed ${seed}, value ${String(v)}`).toBe(oracle(bins, v));
+      // the counts are the locator's answers counted, and every usable value is in exactly one bin
+      const counted = bins.bins.map((_, i) => values.filter((v) => oracle(bins, v) === i).length);
+      expect(bins.bins.map((b) => b.count), `seed ${seed}`).toEqual(counted);
+      expect(recountBins(bins, values).bins.map((b) => b.count), `seed ${seed}`).toEqual(counted);
+      expect(counted.reduce((a, b) => a + b, 0)).toBe(values.length);
+    }
+  });
+
+  it('a date domain: the edges as written, a value of the other type in no bin', () => {
+    const bins = equalWidthBins(['2026-04-01', '2026-04-05', '2026-04-09'], { buckets: 2 });
+    const at = binLocator(bins);
+    expect(at('2026-04-01')).toBe(0);
+    expect(at('2026-04-05')).toBe(1); // on the interior edge: the bin that edge opens
+    expect(at('2026-04-09')).toBe(1); // the top value: the closed last bin
+    expect(at('2026-04-10')).toBeNull();
+    expect(at(5)).toBeNull();
+    expect(at('junk')).toBeNull();
+  });
+
+  it('a value printed on an interior edge is counted in the bin that edge opens (float noise no longer moves it down)', () => {
+    // -3 + 0.1 / 2 is printed as -2.95; ((−2.95 − −3) / 0.1) × 2 is 0.99999…, so a count by that formula put
+    // the value in the first bin while the edge said the second. Counted by the edges as written, it is the second.
+    const bins = equalWidthBins([-3, -2.95, -2.9], { buckets: 2 });
+    expect(bins.bins.map((b) => [b.x0, b.x1, b.count])).toEqual([[-3, -2.95, 1], [-2.95, -2.9, 2]]);
+  });
+
+  it('no bins: no value falls in one', () => {
+    expect(binLocator({ domain: 'number', bins: [] })(1)).toBeNull();
+  });
+
+  it('a degenerate single bin [v, v] holds v alone', () => {
+    const at = binLocator(equalWidthBins([7, 7]));
+    expect([at(7), at(7.0001), at(6.9999)]).toEqual([0, null, null]);
   });
 });

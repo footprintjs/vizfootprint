@@ -173,7 +173,7 @@ instead of handing someone a file that opens blank on another machine.
 | `types.ts` | THE CONTRACT — `MakeDraft` and what the four steps collect. Read it first. |
 | `steps.ts` | the pure logic: the ceiling, `readTable`, the judge, the offer (`proposalsFor`), `whatFits` per channel, and the assembler. No React, no DOM. |
 | `open.ts` | the door out: the library's `openSession` (parse, build, open), plus the view store and the cells' plan. |
-| `cells.tsx` | the charts a definition implies, drawn once for both surfaces. |
+| `cells.tsx` | the charts a definition implies, drawn once for both surfaces, folded by the library's marks doors. |
 | `publish.ts` | is this page one file, what the copy of it looks like, and what it carries. |
 | `panels.tsx` | steps one to three, drawn. Nothing here decides anything. |
 | `Make.tsx` | the shell: the state, the walk, the desk, and the two menu items the wizard adds. |
@@ -221,6 +221,13 @@ stopped drawing (`the 40 tallest of 312`, `the first 200 of 90,300`) rather than
 truncating quietly, and a missing value is a silence in all three — never a bar
 called "null", never a point at zero.
 
+The fold is not this package's. The made cells call the library's marks doors
+(`barMarks`, `lineMarks` with `combine: 'sum'`, `tableMarks` from
+`vizfootprint-ui`), the same doors any host mounting a declared view calls, so a
+made chart and a host's chart cannot fold one table two ways.
+`cells.test.tsx` keeps the fold this file used to hold as the oracle and checks
+the doors draw the same bars and points over generated tables.
+
 ## A column name is any text
 
-The made charts read a row's cells by the library's reading law (`cellOf` from `vizfootprint/data`), so a column named `__proto__` or `toString` counts and sums like any other. The column declarations a def carries are a map with no prototype (`steps.ts` · `columnDecls`, `nameRecord`), so a column named `__proto__` keeps its type, role and label.
+The made charts read a row's cells by the library's reading law (the marks doors read through `cellReader` from `vizfootprint/data`), so a column named `__proto__` or `toString` counts and sums like any other. The column declarations a def carries are a map with no prototype (`steps.ts` · `columnDecls`, `nameRecord`), so a column named `__proto__` keeps its type, role and label.
