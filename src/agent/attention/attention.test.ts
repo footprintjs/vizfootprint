@@ -98,10 +98,10 @@ describe('with the option, the menu', () => {
     };
     expect(pinned).toMatchInlineSnapshot(`
       {
-        "all": "10c4986fc6098ae45116d3a6224c3373b31a83cc96df1eef0299f48fa2430af4",
-        "attention": "22f2b9220d9637fb39bbd6b930cf73f1f78dbe2ed0b54d944c9f4290551b820a",
-        "withGestures": "c5246d85511e225560bb5da60a5b46ae342a1fb2979ccaa4cc428984982e558a",
-        "withMeanings": "04b270e1e10bee7df7ab5f9b1b29838584a0cea75fafc0f58e052ae2f44209c3",
+        "all": "0fd8c910164c9fb789c53c3f24c4f2c89d01e9f642bca2f8a5e0e9a01d97636a",
+        "attention": "205aa64b59e81818585d5c1733b1f4e5c88aa0baec66a1f20166c28b31946cec",
+        "withGestures": "b2414555a1268879582d58802417cceacf5847fb9114f524ce2983373058ffa2",
+        "withMeanings": "3a8b380d9d02ea2596f30f349f1561dafa1396538d9a6c6196be478a1a970a27",
       }
     `);
     // each other option alone keeps the bytes it had
@@ -118,7 +118,7 @@ describe('with the option, the menu', () => {
   });
 
   it('the sentence says what the part is and is not, with the two bounds as the code holds them', () => {
-    for (const words of ['where the person\'s pointer is now', 'not a decision', 'nothing is selected or filtered by it', 'nothing is recorded', 'it may have moved since',
+    for (const words of ['where the person\'s pointer is now', 'what is under the pointer, never why', 'not a decision', 'nothing is selected or filtered by it', 'nothing is recorded', 'it may have moved since',
       `at most ${ATTENTION_IDS_LISTED} of their ids`, `past ${ATTENTION_READ_LIMIT} ids`]) {
       expect(WHATS_HERE_ATTENTION_SENTENCE).toContain(words);
     }

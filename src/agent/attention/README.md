@@ -109,8 +109,9 @@ was, with no `attention`.
 ## The menu
 
 With the option, the `whats_here` description gains one group of sentences at
-its end (`description.ts`): where the person's pointer is now, not a decision,
-nothing is filtered by it, nothing is recorded, it may have moved. Every other
+its end (`description.ts`): where the person's pointer is now, what and never
+why, not a decision, nothing is filtered by it, nothing is recorded, it may
+have moved. Every other
 descriptor keeps its bytes. `vizToolDescriptors({ attention: true })` describes
 the same menu. Without the option the menu keeps its digest and no answer
 carries `attention`.
