@@ -41,6 +41,8 @@ export function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Ele
   return (
     <VizScatter
       viewId={d.viewId}
+      // the words declared for the fields it draws (2.3): the chart titles its axes with them, as when mounted directly
+      {...(d.fieldLabels === undefined ? {} : { fieldLabels: d.fieldLabels })}
       data={data}
       labelField={options.labelField} brushAxis={options.brushAxis}
       xField={x}

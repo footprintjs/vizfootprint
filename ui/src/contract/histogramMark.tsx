@@ -62,6 +62,8 @@ export function histogramMark(d: MarkDraw, options: HistogramRendererOptions, ow
   return (
     <VizHistogram
       viewId={d.viewId}
+      // the words declared for the fields it draws (2.3): the chart titles its axes with them, as when mounted directly
+      {...(d.fieldLabels === undefined ? {} : { fieldLabels: d.fieldLabels })}
       data={data}
       field={field}
       countLabel={options.countLabel}

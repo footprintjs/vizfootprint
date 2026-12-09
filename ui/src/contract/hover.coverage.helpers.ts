@@ -19,6 +19,7 @@
  * Test-only (`*.coverage.helpers.*` is outside the coverage gate, like the
  * other helpers in this folder).
  */
+import { renderFieldLabelsOn } from '../charts/fieldLabels.js';
 import { vi, type Mock } from 'vitest';
 import { buildDashboard } from 'vizfootprint/agent';
 import { equalWidthBins } from 'vizfootprint/data';
@@ -99,7 +100,8 @@ export async function viewRows(session: Session): Promise<Readonly<Record<'scatt
 /** The stack's two layers (each through its own address) and the frame door's fold for them. */
 export async function stackState(session: Session, store: Awaited<ReturnType<typeof openDashboard>>['store']): Promise<{ readonly layers: readonly RenderLayer[]; readonly frame: Readonly<Record<string, ResolvedChannel>> }> {
   const layers: RenderLayer[] = [];
-  for (const l of POINT_LAYERS) layers.push({ layerId: l.layerId, table: 'd', rows: (await idRows(session, layerAddress('stack', l.layerId))).map((r) => r.row), encodings: l.initial });
+  // each layer as a host builds it: its rows, and the words declared for what it draws (protocol 2.3)
+  for (const l of POINT_LAYERS) layers.push({ layerId: l.layerId, table: 'd', rows: (await idRows(session, layerAddress('stack', l.layerId))).map((r) => r.row), encodings: l.initial, ...renderFieldLabelsOn(store.getState().columns, 'd', l.initial) });
   const view = store.getState().views.find((v) => v.viewId === 'stack')!;
   const frame = await frameFor(session, { viewId: 'stack', layers: POINT_LAYERS.map((l) => ({ layerId: l.layerId, table: 'd', chartKind: l.chartKind, encodings: l.initial })), columns: store.getState().columns, frame: view.frame });
   return { layers, frame };

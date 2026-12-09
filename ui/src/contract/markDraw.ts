@@ -1,4 +1,4 @@
-import type { RenderRow, RenderEncodings, RenderSelection, RendererCallbacks, ResolvedChannel } from './types.js';
+import type { RenderRow, RenderEncodings, RenderSelection, RendererCallbacks, ResolvedChannel, TitledColumn } from './types.js';
 import type { ChartDomain, AxisSide } from '../primitives/scales.js';
 
 /**
@@ -52,5 +52,11 @@ export interface MarkDraw {
   readonly frame?: Readonly<Record<string, ResolvedChannel>>;
   /** The frame has reserved space for every date-order note, including independent layers. */
   readonly dateOrderOnFrame?: boolean;
+  /**
+   * What a person declared for the fields this mark draws (`RenderState.fieldLabels` for a plain view,
+   * `RenderLayer.fieldLabels` for a layer; protocol 2.3). Handed to the chart, which titles its axes with
+   * them through its one owner (`../charts/axisTitle.ts` · `axisTitleOf`). Absent = nothing declared.
+   */
+  readonly fieldLabels?: readonly TitledColumn[];
 }
 

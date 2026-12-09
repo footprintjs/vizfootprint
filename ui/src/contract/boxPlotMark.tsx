@@ -44,6 +44,8 @@ export function boxPlotMark(d: MarkDraw, options: BoxPlotRendererOptions): JSX.E
   return (
     <VizBoxPlot
       viewId={d.viewId}
+      // the words declared for the fields it draws (2.3): the chart titles its axes with them, as when mounted directly
+      {...(d.fieldLabels === undefined ? {} : { fieldLabels: d.fieldLabels })}
       data={data}
       xField={xField}
       yField={yField}
