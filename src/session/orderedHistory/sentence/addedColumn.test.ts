@@ -1,0 +1,78 @@
+/**
+ * AN ADDED COLUMN, IN PLAIN WORDS — the act that lands a computed column says
+ * the column's name and what the record holds about how it was made, and no
+ * more: a formula's text, the columns a declared tree reads, a receipt's named
+ * values. A record that holds less says less; a record that holds no
+ * declaration at all reads as it always did ("analysis rate").
+ */
+import { describe, expect, it } from 'vitest';
+import { actSentence, actWords, type ActToSay } from './actSentence.js';
+import { commitWords } from './commitWords.js';
+
+const analysis = (id: string, def?: unknown, extra: Partial<ActToSay> = {}): ActToSay =>
+  ({ kind: 'analyze', by: 'agent', computedBy: 'system', viewId: `analysis:${id}`, field: '__analysis__', value: { id, table: 'data', ...(def === undefined ? {} : { def }) }, ...extra });
+const tree = { ops: 1, kind: 'row', expr: { op: 'div', args: [{ col: 'cases' }, { op: 'add', args: [{ col: 'population' }, { col: 'cases' }] }] } };
+
+describe('the act that lands a computed column', () => {
+  it('a declared tree: its name and the columns it reads, in the order it reads them', () => {
+    expect(actSentence(analysis('derive:data:rate', { builtin: 'derive', name: 'rate', column: tree }))).toBe('agent (computed by system): added column rate from cases, population');
+    expect(actWords(analysis('derive:data:one', { builtin: 'derive', name: 'one', column: { ops: 1, kind: 'row', expr: { lit: 1 } } }))).toBe('added column one');
+  });
+
+  it('a formula: its name and its text', () => {
+    expect(actWords(analysis('formula:per1000', { builtin: 'formula', name: 'per1000', expression: 'cases / population * 1000' }))).toBe('added column per1000 = cases / population * 1000');
+  });
+
+  it('values a host computed: its name, and its receipt as the record holds it', () => {
+    const receipt = { formula: 'zscore', parameters: { window: 7, centred: true, note: null }, inputs: ['sha256:ab', 'sha256:cd'] };
+    expect(actWords(analysis('keyed:data:score', { builtin: 'keyedColumn', name: 'score', table: 'data', values: [['a', 1]], receipt })))
+      .toBe('added column score (its receipt: formula = zscore, parameters = {window = 7, centred = true, note = ∅}, inputs = [sha256:ab, sha256:cd])');
+    expect(actWords(analysis('keyed:data:bare', { builtin: 'keyedColumn', name: 'bare', table: 'data', values: [] }))).toBe('added column bare');
+    expect(actWords(analysis('derive:data:r', { builtin: 'derive', name: 'r', column: tree, receipt: { by: 'desk' } }))).toBe('added column r from cases, population (its receipt: by = desk)');
+  });
+
+  it('a long receipt is cut by the list rule at every level, and a deep one says how much it holds', () => {
+    const receipt = { a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, deep: { one: { two: { three: 3 } } }, many: [1, 2, 3, 4, 5, 6] };
+    expect(actWords(analysis('keyed:data:k', { builtin: 'keyedColumn', name: 'k', table: 'data', values: [], receipt }), { listed: 9 }))
+      .toBe('added column k (its receipt: a = 1, b = 2, c = 3, d = 4, e = 5, f = 6, g = 7, deep = {one = {two = a record of 1 name}}, many = [1, 2, 3, 4, 5, 6])');
+    expect(actWords(analysis('keyed:data:k', { builtin: 'keyedColumn', name: 'k', table: 'data', values: [], receipt })))
+      .toBe('added column k (its receipt: a = 1, b = 2, c = 3, d = 4, e = 5, and 4 more)');
+    expect(actWords(analysis('keyed:data:k', { builtin: 'keyedColumn', name: 'k', table: 'data', values: [], receipt: { list: [[1, 2], [[3]]] } })))
+      .toBe('added column k (its receipt: list = [[1, 2], [a list of 1 value]])');
+    expect(actWords(analysis('keyed:data:k', { builtin: 'keyedColumn', name: 'k', table: 'data', values: [], receipt: { at: [[[1, 2], { a: 1, b: 2 }]] } })))
+      .toBe('added column k (its receipt: at = [[a list of 2 values, a record of 2 names]])');
+    expect(actWords(analysis('keyed:data:k', { builtin: 'keyedColumn', name: 'k', table: 'data', values: [], receipt: { empty: {}, none: [] } })))
+      .toBe('added column k (its receipt: empty = {}, none = [])');
+    expect(actWords(analysis('keyed:data:k', { builtin: 'keyedColumn', name: 'k', table: 'data', values: [], receipt: {} }))).toBe('added column k (its receipt is empty)');
+  });
+
+  it('text from outside is escaped and cut, as every other name in a sentence', () => {
+    expect(actWords(analysis('formula:q', { builtin: 'formula', name: 'a"b', expression: 'x\ny' }))).toBe('added column a\\"b = x\\ny');
+    expect(actWords(analysis('keyed:data:k', { builtin: 'keyedColumn', name: 'k', table: 'data', values: [], receipt: { ['n'.repeat(70)]: 'v' } })))
+      .toBe(`added column k (its receipt: ${'n'.repeat(60)} (the first 60 of 70 characters) = v)`);
+  });
+
+  it('says what the record holds and no more', () => {
+    // no declaration on the record (a module or a raw def): which analysis, as before
+    expect(actWords(analysis('rate'))).toBe('analysis rate');
+    // a declaration that lands no single named column
+    expect(actWords(analysis('groupby', { builtin: 'groupBy', by: 'region', measure: 'cases', name: 'counts' }))).toBe('analysis groupby');
+    // a name that is not text, or a declaration that is not a record
+    expect(actWords(analysis('derive:data:x', { builtin: 'derive', name: 7, column: tree }))).toBe('analysis derive:data:x');
+    expect(actWords(analysis('derive:data:x', 'derive'))).toBe('analysis derive:data:x');
+    // a tree that is not one, a formula with no text, a receipt that is not a record
+    expect(actWords(analysis('derive:data:x', { builtin: 'derive', name: 'x', column: 5 }))).toBe('added column x');
+    expect(actWords(analysis('formula:x', { builtin: 'formula', name: 'x' }))).toBe('added column x');
+    expect(actWords(analysis('keyed:data:x', { builtin: 'keyedColumn', name: 'x', receipt: 'by hand' }))).toBe('added column x (its receipt: a value these words cannot say)');
+    expect(actWords(analysis('keyed:data:x', { builtin: 'keyedColumn', name: 'x', receipt: { v: Number.NaN, f: {} } }))).toBe('added column x (its receipt: v = a value these words cannot say, f = {})');
+    // the value the reader left out: named, as before
+    expect(actWords(analysis('rate', undefined, { value: undefined, omitted: { value: 'unsupported-value' } })))
+      .toBe('analysis rate (its value is not shown: a kind of value this reader does not carry)');
+  });
+
+  it('the chip says the same words; the test lane is not a column', () => {
+    const value = { id: 'derive:data:rate', table: 'data', def: { builtin: 'derive', name: 'rate', column: tree } };
+    expect(commitWords({ viewId: 'analysis:derive:data:rate', kind: 'point', field: '__analysis__', value })).toBe('added column rate from cases, population');
+    expect(commitWords({ viewId: 'analysis:lift', kind: 'point', field: 'pValue', value: { ...value, p: 0.1 } })).toBe('test lift');
+  });
+});

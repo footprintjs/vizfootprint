@@ -148,6 +148,8 @@ export type { StepNode } from './stepTargets.js';
 export type { ActToSay, OmissionReason } from './orderedHistory/sentence/actSentence.js';
 export { commitWords, commitValueWords, isSelfDescribingKind, analysisLaneWords, rangeWords } from './orderedHistory/sentence/commitWords.js';
 export type { CommitWordsInput, Text } from './orderedHistory/sentence/commitWords.js';
+// What a host may add to those words: a view's label, and how many values a list names before it says how many more.
+export type { WordsOptions } from './orderedHistory/sentence/options.js';
 export type { HistoryGrant, ReaderState, ReaderStore, ReaderTransaction } from './orderedHistory/reader.js';
 export type { NativeLinkConsumer, NativeMatchConsumer, NativeUndoConsumer, ValueOmissionConsumer } from './orderedHistory/receivers.js';
 

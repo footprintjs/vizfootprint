@@ -212,6 +212,25 @@ describe('every sentence function is total over JSON', () => {
     ] as const));
   });
 
+  it('every function that takes options answers for any options, and labels made of any JSON', () => {
+    const arbitrary = arbitraryJson(4242);
+    const labelled = (i: number): unknown => (i % 3 === 0 ? arbitrary() : { labels: i % 2 === 0 ? { bar: arbitrary(), scatter: 'Scatter', 'net~edges': arbitrary() } : arbitrary(), listed: arbitrary() });
+    const acts: unknown[] = Object.values(ACTS).flat().flatMap((act) => brokenForms({ ...who, ...act }, arbitrary));
+    const count = expectNoFaults(acts.flatMap((act, i) => [
+      [act, () => actSentence(act as ActToSay, labelled(i) as never), actClears(act)],
+      [act, () => actWords(act as ActToSay, labelled(i + 1) as never), actClears(act)],
+    ] as const));
+    expect(count).toBeGreaterThan(30_000); // 35,622 cases today
+    const commits: unknown[] = COMMITS.flatMap((c) => brokenForms(c, arbitrary));
+    expectNoFaults(commits.flatMap((c, i) => [
+      [c, () => commitWords(c as CommitWordsInput, undefined, labelled(i) as never), commitClears(c)],
+      [c, () => commitValueWords(c as CommitWordsInput, undefined, labelled(i) as never), commitClears(c)],
+    ] as const));
+    const runs: unknown[] = [];
+    for (let i = 0; i < acts.length; i += 3) runs.push(acts.slice(i, i + 3));
+    expectNoFaults(runs.map((list, i) => [list, () => groupedSentences(list as ActToSay[], labelled(i) as never), true] as const));
+  });
+
   it('the small helpers answer for any argument: the analysis lane, the clear rule and the two-column rule', () => {
     const arbitrary = arbitraryJson(31);
     const values = [undefined, '__analysis__', 'pValue', `${ANALYSIS_VIEW_PREFIX}rate`, ...Array.from({ length: 600 }, arbitrary)];
