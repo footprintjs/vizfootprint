@@ -326,3 +326,27 @@ describe('A SLOT IS A NAME FOR A VALUE — the y side of a cell is a BAND', () =
     expect(withCell.mock.calls[0]![0]).toEqual({ rawValue: [[0, { exclusive: 50 }], 'Casual'], encoding: { kind: 'cell', fields: ['price', 'category'] } });
   });
 });
+
+describe('the last column is read off its edges, never off the host\'s order', () => {
+  const ASCENDING: HeatmapCellDatum[] = [0, 50, 100, 150].flatMap((x0) => (['p', 'q'] as const).map((y) => ({ x0, x1: x0 + 50, y, count: 1 })));
+  const ORDERS = {
+    ascending: ASCENDING,
+    descending: [...ASCENDING].reverse(),
+    shuffled: [ASCENDING[4]!, ASCENDING[7]!, ASCENDING[0]!, ASCENDING[2]!, ASCENDING[6]!, ASCENDING[1]!, ASCENDING[5]!, ASCENDING[3]!],
+  };
+  const pressEach = (data: HeatmapCellDatum[]): unknown[] => {
+    const onEmit = vi.fn<(e: ChartEmission) => void>();
+    const { container } = render(<VizHeatmap viewId="heatmap" data={data} xField="price" yField="category" onEmit={onEmit} />);
+    for (const x0 of [0, 50, 100, 150]) fireEvent.click(container.querySelector(`[data-cell="${x0}|q"]`)!);
+    cleanup();
+    return onEmit.mock.calls.map(([e]) => e.rawValue);
+  };
+  it.each(Object.keys(ORDERS))('cells given %s land the same range for every column, the column with the highest edges closed', (order) => {
+    expect(pressEach(ORDERS[order as keyof typeof ORDERS])).toEqual([
+      [[0, { exclusive: 50 }], 'q'],
+      [[50, { exclusive: 100 }], 'q'],
+      [[100, { exclusive: 150 }], 'q'],
+      [[150, 200], 'q'],
+    ]);
+  });
+});

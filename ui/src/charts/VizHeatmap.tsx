@@ -59,7 +59,7 @@ import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { defaultCompat, type Compatibility } from '../primitives/compat.js';
 import { EncodingPicker } from './EncodingPicker.js';
-import { isRangeInForce, pressedRange } from './histogramBins.js';
+import { inEdgeOrder, isRangeInForce, pressedRange } from './histogramBins.js';
 import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
@@ -226,9 +226,9 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   // length, so there is no logarithm to take of it — the law ChartDomain keeps for a channel with no
   // quantitative scale. Numeric bucket edges make a log-spaced x legitimate, as on VizHistogram.
   const xKind = props.domain?.transform?.x;
-  // x columns in first-appearance order (host edge order), skipping any whose
-  // edge cannot be placed (unparseable date — never guessed); y rows likewise.
-  const cols: ColumnGeom[] = [];
+  // x columns, one per distinct low edge, skipping any whose edge cannot be placed (unparseable date —
+  // never guessed); y rows in first-appearance order. The columns are put in EDGE ORDER below.
+  const found: ColumnGeom[] = [];
   // the buckets the TRANSFORM could not place — a separate skip from the unparseable edge above,
   // because that one is an absence the adapter owns and this one is a cell the data speaks plainly
   // about. Counted in CELLS below (the marks a reader is missing), never silently dropped.
@@ -243,7 +243,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
       const p1 = edgePos(c.x1);
       if (p0 !== null && p1 !== null) {
         if (xKind !== undefined && (!placeable(xKind, p0) || !placeable(xKind, p1))) excludedCols.add(key);
-        else cols.push({ x0: c.x0, x1: c.x1, p0, p1 });
+        else found.push({ x0: c.x0, x1: c.x1, p0, p1 });
       }
       seenCols.add(key); // an unplaceable bucket is skipped once, not retried per row
     }
@@ -252,6 +252,10 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
       seenRows.add(c.y);
     }
   }
+
+  // THE COLUMNS IN EDGE ORDER (`inEdgeOrder`, the histogram's rule): which column is last — the one whose
+  // press keeps its top edge — is read off the edges, never off where the host put its cells in its array
+  const cols = inEdgeOrder(found);
 
   // the frame's domain when a frame gave one, the buckets' own span otherwise (../primitives/scales.ts).
   // No buckets at all under a LOGARITHMIC axis falls back to [0, 0] rather than the ordinary [0, 1] —
@@ -290,7 +294,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   const pressedY = new Map(rows.map((y) => [y, slotPress(y, ySlotRows)] as const));
   // WHAT A PRESS ON EACH COLUMN SELECTS on the x side: the bucket as the bins count it, through the
   // histogram's own press (`pressedRange` → the library's one owner, `binRange`) over the columns this
-  // chart draws, in edge order — every column leaves out its top edge, the last keeps it
+  // chart draws, sorted by their edges above — every column leaves out its top edge, the last keeps it
   const bucketEdges = cols.map(edgesOf);
   const xSide = (c: ColumnGeom): readonly [unknown, unknown] => pressedRange(bucketEdges, cols.indexOf(c));
   // the view's OWN live cell, from the addressable fold — outline + toggle

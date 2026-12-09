@@ -37,7 +37,9 @@ function generator(seed: number): () => number {
 const CATEGORIES = ['a', 'b', 'c'] as const;
 
 describe('each cell\'s press keeps exactly the rows that cell counts', () => {
-  it('generated whole numbers on both sides (300 seeds)', () => {
+  // the host's cells in edge order, reversed, and shuffled by the seed: which column is last is read off its edges
+  const ORDERS = ['ascending', 'descending', 'shuffled'] as const;
+  it.each(ORDERS)('generated whole numbers on both sides, cells given %s (300 seeds)', (order) => {
     for (let seed = 1; seed <= 300; seed++) {
       const next = generator(seed);
       const span = 1 + Math.floor(next() * 30);
@@ -49,7 +51,8 @@ describe('each cell\'s press keeps exactly the rows that cell counts', () => {
       const bins = equalWidthBins(rows.map((r) => r.x), { buckets: 1 + Math.floor(next() * 8) });
       const at = binLocator(bins);
       // the host's cells: the shared columns, recounted per category
-      const cells: HeatmapCellDatum[] = CATEGORIES.flatMap((y) => recountBins(bins, rows.filter((r) => r.y === y).map((r) => r.x)).bins.map((b) => ({ x0: b.x0, x1: b.x1, y, count: b.count })));
+      const counted: HeatmapCellDatum[] = CATEGORIES.flatMap((y) => recountBins(bins, rows.filter((r) => r.y === y).map((r) => r.x)).bins.map((b) => ({ x0: b.x0, x1: b.x1, y, count: b.count })));
+      const cells = order === 'ascending' ? counted : order === 'descending' ? [...counted].reverse() : counted.map((c) => [next(), c] as const).sort((a, b) => a[0] - b[0]).map(([, c]) => c);
       const emitted: ChartEmission[] = [];
       const { container } = render(<VizHeatmap data={cells} xField="x" yField="y" onEmit={(e) => emitted.push(e)} />);
       for (const cell of cells) {
@@ -60,7 +63,7 @@ describe('each cell\'s press keeps exactly the rows that cell counts', () => {
         fireEvent.keyDown(container.querySelector(`[data-cell="${String(cell.x0)}|${cell.y}"]`)!, { key: 'Enter' });
         const pressed = emitted.at(-1)!.rawValue;
         const keep = keepPredicate(selectionForView([{ viewId: 'other', field: 'x × y', kind: 'cell', value: pressed, fields: ['x', 'y'] }], 'heatmap'));
-        expect(rows.filter(keep).map((r) => r.id), `seed ${String(seed)}, column ${String(column)} of ${String(bins.bins.length)}, row ${cell.y}: ${JSON.stringify(pressed)}`).toEqual(counted);
+        expect(rows.filter(keep).map((r) => r.id), `${order}, seed ${String(seed)}, column ${String(column)} of ${String(bins.bins.length)}, row ${cell.y}: ${JSON.stringify(pressed)}`).toEqual(counted);
       }
       cleanup();
     }
