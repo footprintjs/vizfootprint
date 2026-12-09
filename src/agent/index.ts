@@ -57,10 +57,12 @@ export type { Omission, OmissionReason, SinceDisclosure, OverviewPositionDisclos
 export type { AnswerBasis } from './basis.js';
 
 // Re-export the declare + connect halves so `vizfootprint/agent` is the one L5 entry.
-export { buildDashboard, validateDashboardDef, parseDashboardDef, DashboardDefError, DISPATCH_VERBS, DEFAULT_INTENTS, dispatchVerbs } from '../def/index.js';
+export { buildDashboard, openSession, validateDashboardDef, parseDashboardDef, DashboardDefError, DISPATCH_VERBS, DEFAULT_INTENTS, dispatchVerbs } from '../def/index.js';
 export type {
   Dashboard,
   BuildDashboardOptions,
+  OpenSessionOptions,
+  OpenedSession,
   DashboardDef,
   DataSourceDef,
   // the edges between tables — a column pointing at another table's declared key; `RelationEdge` is one as the runtime holds it, `kind` written out

@@ -40,6 +40,7 @@ import { createSessionView, sessionSource, type SessionView } from '../adapter/s
 import type { SessionViewState } from '../adapter/types.js';
 import { runConformance, type ConformancePlan, type ConformanceReport } from './conformance.js';
 import { layerAddress } from './index.js';
+import { renderFieldLabelsOn } from '../charts/fieldLabels.js';
 import { bindRenderer } from './bind.js';
 import { selectionForView, keepPredicate, selfSelectedNeighbourhood } from './selection.js';
 import {
@@ -150,7 +151,17 @@ const SIZE = { width: 520, height: 340 };
 const THEME = { '--vzf-brand': '#7c5cff' };
 
 // HOST-owned state shaping, per view (rows crossfiltered/aggregated by the host)
+/** The state a host pushes: the view's shaped rows, and the label and unit declared for the fields it draws (protocol 2.3). */
 function stateFor(viewId: string, st: SessionViewState): RenderState {
+  return labelled(shapeFor(viewId, st), st);
+}
+
+/** What a host spreads beside the rows: the declared words for the drawn fields, read off the session's columns for the table. */
+function labelled(state: RenderState, st: SessionViewState): RenderState {
+  return { ...state, ...renderFieldLabelsOn(st.columns, st.defaultTable, state.encodings) };
+}
+
+function shapeFor(viewId: string, st: SessionViewState): RenderState {
   const selection = selectionForView(st.selections, viewId);
   const keep = keepPredicate(selection);
   if (viewId === 'bar') {
@@ -204,7 +215,7 @@ function stateFor(viewId: string, st: SessionViewState): RenderState {
 function bandLineState(st: SessionViewState): RenderState {
   const selection = selectionForView(st.selections, 'line');
   const keep = keepPredicate(selection);
-  return {
+  return labelled({
     rows: ROWS.filter(keep),
     encodings: { x: 'category', y: 'price' },
     selection,
@@ -212,7 +223,7 @@ function bandLineState(st: SessionViewState): RenderState {
     theme: THEME,
     size: SIZE,
     frame: { x: { mode: 'shared', basis: 'table', guide: 'merged', scale: 'categorical', domain: [...CATS] } as ResolvedChannel },
-  };
+  }, st);
 }
 
 /**
@@ -229,7 +240,7 @@ function bandLineState(st: SessionViewState): RenderState {
 function numericLineState(st: SessionViewState): RenderState {
   const selection = selectionForView(st.selections, 'line');
   const keep = keepPredicate(selection);
-  return { rows: ROWS.filter(keep), encodings: { x: 'rating', y: 'price' }, selection, hover: null, theme: THEME, size: SIZE };
+  return labelled({ rows: ROWS.filter(keep), encodings: { x: 'rating', y: 'price' }, selection, hover: null, theme: THEME, size: SIZE }, st);
 }
 
 /** The distinct ratings, as a band's labels are drawn — `String(cell)`, first-seen order. */
@@ -253,7 +264,7 @@ const RATING_SLOTS = [...new Set(ROWS.map((r) => String(r['rating'])))];
 function numericBandLineState(st: SessionViewState): RenderState {
   const selection = selectionForView(st.selections, 'line');
   const keep = keepPredicate(selection);
-  return {
+  return labelled({
     rows: ROWS.filter(keep),
     encodings: { x: 'rating', y: 'price' },
     selection,
@@ -261,7 +272,7 @@ function numericBandLineState(st: SessionViewState): RenderState {
     theme: THEME,
     size: SIZE,
     frame: { x: { mode: 'shared', basis: 'table', guide: 'merged', scale: 'categorical', domain: RATING_SLOTS } as ResolvedChannel },
-  };
+  }, st);
 }
 
 function brushGesture(selector: string) {

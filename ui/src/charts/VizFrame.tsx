@@ -52,6 +52,7 @@
  * and the alternative is six charts that can only be drawn inside a frame.
  * The pointer law that follows is in styles.css at `.vzf-frame-layer`.
  */
+import type { ReactNode } from 'react';
 import { frameKeys } from './lineLegend/FrameKeys.js';
 import { FrameLegendActions } from './lineSelection/controls.js';
 import type { FrameSeriesKey } from './lineLegend/frameKey.js';
@@ -68,7 +69,7 @@ import { PAD as POINT_PAD } from './VizScatter.js';
 import { PAD as HISTOGRAM_PAD } from './VizHistogram.js';
 import { PAD as BOXPLOT_PAD } from './VizBoxPlot.js';
 import { FrameYFormat } from '../primitives/yTarget.js';
-import { dayOf, ticks, domainOr, countSpan, scaleFor, logTicks, logTickLabel, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, bandWidth, bandCentre, padOnSide, type ChartDomain, type ScaleKind, type AxisSide, type LabelEdges, type RoundTick } from '../primitives/scales.js';
+import { AXIS_LABEL_CHAR_PX, clipToWidth, dayOf, ticks, domainOr, countSpan, scaleFor, logTicks, logTickLabel, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, bandWidth, bandCentre, padOnSide, type ChartDomain, type ScaleKind, type AxisSide, type LabelEdges, type RoundTick } from '../primitives/scales.js';
 import { Axis, placeTicks, type AxisTick } from '../primitives/Axis.js';
 import { zeroGuideFor, zeroGuideNotes, type ZeroGuide } from '../primitives/zeroGuide.js';
 
@@ -217,6 +218,12 @@ export interface FrameAxis {
   readonly scale: 'quantitative' | 'temporal' | 'categorical';
   /** Drawn under (or beside) the axis as plain text. Absent = no label. */
   readonly label?: string;
+  /**
+   * True when `label` carries a declared label or unit (`../charts/axisTitle.ts` · `axisTitleOf`): such a title
+   * is cut to its axis, the way a chart's own declared title is (`AxisLabel`'s `room`), and kept whole in a
+   * `<title>`. Absent = drawn as written.
+   */
+  readonly declared?: boolean;
 }
 
 export interface VizFrameProps {
@@ -450,16 +457,28 @@ function FrameGuide(props: { readonly frame: VizFrameProps; readonly plot: Frame
       ))}
       {frame.x?.label === undefined ? null : (
         <text className="vzf-tick vzf-frame-axislabel" x={(plot.left + plot.right) / 2} y={floor - 8} textAnchor="middle">
-          {frame.x.label}
+          {axisWords(frame.x.label, frame.x.declared, plot.right - plot.left)}
         </text>
       )}
       {frame.y?.label === undefined ? null : (
         <text className="vzf-tick vzf-frame-axislabel" x={14} y={(plot.top + plot.bottom) / 2} textAnchor="middle" transform={`rotate(-90 14 ${String((plot.top + plot.bottom) / 2)})`}>
-          {frame.y.label}
+          {axisWords(frame.y.label, frame.y.declared, plot.bottom - plot.top)}
         </text>
       )}
     </svg>
   );
+}
+
+/** A merged axis's words: a declared title cut to the axis's `room` with the whole in a `<title>` (the `AxisLabel` rule), anything else as written. */
+function axisWords(label: string, declared: boolean | undefined, room: number): ReactNode {
+  if (declared !== true) return label;
+  const cut = clipToWidth(label, room, AXIS_LABEL_CHAR_PX);
+  return cut.clipped ? (
+    <>
+      <title>{label}</title>
+      {cut.text}
+    </>
+  ) : label;
 }
 
 /** What the frame decided for one layer's guide: none (the frame's), its own pair (a single layer), or its own y on one edge — and, on a two-scale frame, the hue that y is drawn in (the two-axis figure). */

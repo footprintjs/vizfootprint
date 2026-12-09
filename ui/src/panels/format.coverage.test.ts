@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { formatCommitValue, isSelfDescribing } from './format.js';
 
 describe('formatCommitValue edges', () => {
-  it('renders the empty-diamond for null/undefined POINT values (the non-interval null arm)', () => {
+  it('renders the empty-diamond for a null POINT value (the non-interval null arm); a missing one is a value these words cannot say', () => {
     expect(formatCommitValue({ kind: 'point', value: null })).toBe('∅');
-    expect(formatCommitValue({ kind: 'point', value: undefined })).toBe('∅');
+    expect(formatCommitValue({ kind: 'point', value: undefined })).toBe('a value these words cannot say');
   });
 
   it('renders an integer point value verbatim, without the round2 detour', () => {
@@ -33,9 +33,9 @@ describe('formatCommitValue — the D30 cell wording ("price 100 – 150 and cat
     expect(formatCommitValue({ kind: 'cell', fields: ['price', 'note'], value: [[0, 10], null] })).toBe('price 0 – 10 and note = ∅');
   });
 
-  it('a cleared cell (or a wire row that lost its pair) reads as (cleared)', () => {
+  it('a cleared cell reads as (cleared); a wire row that lost its pair is a value these words cannot say, never "cleared"', () => {
     expect(formatCommitValue({ kind: 'cell', fields: ['price', 'category'], value: null })).toBe('(cleared)');
-    expect(formatCommitValue({ kind: 'cell', value: [[0, 10], 'x'] })).toBe('(cleared)');
+    expect(formatCommitValue({ kind: 'cell', value: [[0, 10], 'x'] })).toBe('a value these words cannot say');
   });
 });
 
@@ -44,7 +44,8 @@ describe('formatCommitValue — match (SET-1)', () => {
     expect(formatCommitValue({ kind: 'match', value: { values: ['A', 2.345, null] } })).toBe('in {A, 2.35, ∅}');
     expect(formatCommitValue({ kind: 'match', value: { values: [7], exclude: true } })).toBe('not in {7}');
     expect(formatCommitValue({ kind: 'match', value: null })).toBe('(cleared)');
-    expect(formatCommitValue({ kind: 'match', value: {} })).toBe('in {}');
+    expect(formatCommitValue({ kind: 'match', value: { values: [] } })).toBe('in {}');
+    expect(formatCommitValue({ kind: 'match', value: {} })).toBe('a value these words cannot say'); // no list: not a match body
   });
 });
 
@@ -52,7 +53,7 @@ describe('formatCommitValue — a link commit (layer 4)', () => {
   it('reads the edge in the matrix\'s words; an un-declare (null) is ∅', () => {
     expect(formatCommitValue({ kind: 'point', value: { source: 'map', kind: 'point', target: 'bar', response: 'highlight' } })).toBe('map point → bar: highlight');
     expect(formatCommitValue({ kind: 'point', value: null })).toBe('∅');
-    expect(formatCommitValue({ kind: 'point', value: { source: 'map', target: 'bar' } })).toBe('[object Object]'); // not an edge: no response — the honest fallback
+    expect(formatCommitValue({ kind: 'point', value: { source: 'map', target: 'bar' } })).toBe('a value these words cannot say'); // not an edge: never a raw dump
   });
 });
 
@@ -88,10 +89,10 @@ describe('formatCommitValue — neighbourhood (protocol 1.3)', () => {
     expect(walk({ seed: null, ids: ['a', 'b'] })).toBe('∅ and its 2 neighbours (ego, 1 hop)');
   });
 
-  it('a cleared walk — and a body carrying no id list, which is not a walk to report — read as (cleared)', () => {
+  it('a cleared walk reads as (cleared); a missing value, or a body carrying no id list, is not a walk to report and never "cleared"', () => {
     expect(formatCommitValue({ kind: 'neighbourhood', fields: ['source', 'target'], value: null })).toBe('(cleared)');
-    expect(formatCommitValue({ kind: 'neighbourhood', fields: ['source', 'target'], value: undefined })).toBe('(cleared)');
-    expect(formatCommitValue({ kind: 'neighbourhood', fields: ['source', 'target'], value: { seed: 'x' } })).toBe('(cleared)');
+    expect(formatCommitValue({ kind: 'neighbourhood', fields: ['source', 'target'], value: undefined })).toBe('a value these words cannot say');
+    expect(formatCommitValue({ kind: 'neighbourhood', fields: ['source', 'target'], value: { seed: 'x' } })).toBe('a value these words cannot say');
   });
 });
 

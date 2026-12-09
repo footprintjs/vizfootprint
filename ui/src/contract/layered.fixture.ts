@@ -7,6 +7,7 @@
  * bestiary's: where a layer button speaks, whether layers are drawn at all,
  * and which field a layer emits on.
  */
+import { renderFieldLabelsOn } from '../charts/fieldLabels.js';
 import { selectionForView } from './selection.js';
 import { layerAddress } from 'vizfootprint/def';
 import { RENDERER_PROTOCOL_VERSION, type Renderer, type RendererCallbacks, type RendererCapabilities, type RenderLayer, type RenderState } from './types.js';
@@ -138,7 +139,8 @@ export function networkState(st: SessionViewState, layers: readonly RenderLayer[
     hover: null,
     theme: {},
     size: SIZE,
-    layers: layers.map((layer) => ({ ...layer, selection: selectionForView(st.selections, layerAddress('net', layer.layerId), 'intersect', st.links, st.cleared) })),
+    // each layer: the fold at ITS address, and the words declared for what it draws, against ITS table (2.3)
+    layers: layers.map((layer) => ({ ...layer, selection: selectionForView(st.selections, layerAddress('net', layer.layerId), 'intersect', st.links, st.cleared), ...renderFieldLabelsOn(st.columns, layer.table, layer.encodings) })),
   };
 }
 

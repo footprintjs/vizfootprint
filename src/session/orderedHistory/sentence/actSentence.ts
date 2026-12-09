@@ -1,0 +1,207 @@
+/**
+ * ONE ACT OF THE ORDERED HISTORY, IN ONE PLAIN SENTENCE — `who: what`.
+ *
+ * The one owner of the words for every act `history.at()` projects and the
+ * history reader delivers: a commit (its words are the commit log's chip words,
+ * {@link commitWords}), a move, a path act, a bookmark, a recorded refusal, and
+ * an act whose value the reader could not carry (a named omission). A person's
+ * log, an agent's read and a test all print what this prints.
+ *
+ * A sentence holds only what the record holds: who, as recorded; what; and
+ * counts only when the record holds them. Text that came from outside — a
+ * column name, a value, a path or bookmark name, an id a replayed log brought —
+ * goes through the one owner of caller text in a sentence (`../../../prose/quoted.ts`):
+ * names quoted, everything else escaped and cut.
+ */
+import { quoted, unquoted } from '../../../prose/quoted.js';
+import { commitWords, analysisLaneWords, clearsOneColumn, type CommitWordsInput, type Text } from './commitWords.js';
+import { COMMIT_VERBS } from '../../../branches/features.js';
+import type { SIDE_ACT_KINDS } from '../types.js';
+
+/** The record's own word for an act the reader stepped past, and why: `omitted: { value: 'too-large' }`. */
+export const OMISSION_REASONS = Object.freeze(['too-large', 'unsupported-value'] as const);
+export type OmissionReason = (typeof OMISSION_REASONS)[number];
+
+/**
+ * An act as `history.at()` projects it or a history reader delivers it. Every
+ * field but `kind` is optional and read as `unknown`, because a delivered act
+ * arrives as JSON from another process. A sentence never throws on any JSON:
+ * `null`, a number, an array or an act whose `kind` is not text is said as an
+ * act that cannot be said, with the reason.
+ */
+export interface ActToSay {
+  readonly kind: string;
+  readonly by?: unknown;
+  readonly computedBy?: unknown;
+  readonly viewId?: unknown;
+  readonly field?: unknown;
+  readonly value?: unknown;
+  readonly fields?: unknown;
+  readonly to?: unknown;
+  readonly name?: unknown;
+  readonly from?: unknown;
+  readonly kept?: unknown;
+  readonly op?: unknown;
+  readonly bookmark?: unknown;
+  readonly code?: unknown;
+  readonly target?: unknown;
+  readonly omitted?: unknown;
+  /** The record's label for the larger request this act is one step of — the same on every step (`groupedSentences`). */
+  readonly correlationId?: unknown;
+}
+
+const text: Text = unquoted;
+const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+/** A step id or other library id as a sentence prints it: escaped and cut, without quotation marks. */
+const step = (value: unknown): string => (typeof value === 'string' ? unquoted(value) : quoted(value));
+
+/** Who did it, as recorded: `user`, `agent`, `system`, or `an unknown actor`; and who computed it when that differs. */
+export function whoWords(act: Pick<ActToSay, 'by' | 'computedBy'>): string {
+  const name = (by: unknown): string => (by === 'user' || by === 'agent' || by === 'system' ? by : 'an unknown actor');
+  // a value that is not an object records no actor
+  const { by: recorded, computedBy } = act !== null && typeof act === 'object' ? act : {} as Pick<ActToSay, 'by' | 'computedBy'>;
+  const by = name(recorded);
+  return computedBy === undefined || computedBy === recorded ? by : `${by} (computed by ${name(computedBy)})`;
+}
+
+const REASON_WORDS: Readonly<Record<OmissionReason, string>> = {
+  'too-large': 'too large to deliver',
+  'unsupported-value': 'a kind of value this reader does not carry',
+};
+
+/** The fields an act's `omitted` names, each with its reason in words. Anything unreadable is said as such, never dropped. */
+function omissions(act: ActToSay): readonly (readonly [string, string])[] {
+  const omitted = act.omitted;
+  if (omitted === undefined) return [];
+  if (omitted === null || typeof omitted !== 'object' || Array.isArray(omitted)) return [['part', 'for a reason this sentence cannot read']];
+  return Object.entries(omitted).map(([key, reason]) =>
+    [key, typeof reason === 'string' && Object.hasOwn(REASON_WORDS, reason) ? REASON_WORDS[reason as OmissionReason] : 'for a reason this sentence cannot read'] as const);
+}
+
+type SideKind = (typeof SIDE_ACT_KINDS)[number];
+
+/** The words of each recordable side act. A kind missing here does not compile; the sentence table test reads the record's own list. */
+const SIDE_WORDS: Readonly<Record<SideKind, (act: ActToSay) => string>> = {
+  seek: (act) => `moved to step ${step(act.to)}`,
+  fork: (act) => `went to step ${step(act.to)} to branch from it`,
+  'switch-path': (act) => `switched to path ${quoted(act.name)} at step ${step(act.to)}`,
+  'new-path': (act) => `made path ${quoted(act.name)} at step ${step(act.to)}`,
+  'rename-path': (act) => `renamed path ${quoted(act.from)} to ${quoted(act.name)}`,
+  archive: (act) => `archived path ${quoted(act.name)}`,
+  restore: (act) => `restored path ${quoted(act.name)}`,
+  discard: (act) => `moved path ${quoted(act.name)} back to step ${step(act.to)} and kept the rest as archived path ${quoted(act.kept)}`,
+  bookmark: (act) => {
+    switch (act.op) {
+      case 'create': return `bookmarked ${quoted(act.name)}`;
+      case 'rename': return `renamed bookmark ${step(act.bookmark)} to ${quoted(act.name)}`;
+      case 'describe': return `described bookmark ${quoted(act.name)}`;
+      case 'forget': return `forgot bookmark ${quoted(act.name)}`;
+      default: return `changed bookmark ${quoted(act.name)}`;
+    }
+  },
+  refused: (act) => `was refused: ${step(act.op)} (${step(act.code)})${act.target === undefined ? '' : ` on ${step(act.target)}`}`,
+};
+
+const COMMIT_KINDS: ReadonlySet<string> = new Set<string>([...COMMIT_VERBS, 'clear', 'commit']);
+/** The act kinds a `null` value can clear: the two selection verbs, and `clear`, which the ordered history projects them as. */
+const SELECTION_ACTS: ReadonlySet<string> = new Set<string>(['select', 'filter', 'clear']);
+
+/** A plain object that may hold a match body (`{ values: [...] }`). */
+const isMatchBody = (value: unknown): boolean =>
+  value !== null && typeof value === 'object' && !Array.isArray(value) && Array.isArray((value as { values?: unknown }).values);
+
+/**
+ * The clause kind a commit act was recorded with, read off what the act holds:
+ * a pair of `fields` is a two-column kind (an array value or a cleared one is a
+ * cell, a walk body a neighbourhood), a filter is an interval, a select of a
+ * match body a match, and everything else a point.
+ */
+function clauseKindOf(act: ActToSay): CommitWordsInput['kind'] {
+  if (act.fields !== undefined) return act.value === null || Array.isArray(act.value) ? 'cell' : 'neighbourhood';
+  if (act.kind === 'filter') return 'interval';
+  if (act.kind === 'select' && isMatchBody(act.value)) return 'match';
+  return 'point';
+}
+
+function commitActWords(act: ActToSay, left: ReadonlySet<string>): string {
+  const field = str(act.field);
+  const viewId = str(act.viewId) ?? '';
+  if (field === undefined) return `a ${text(act.kind)} act`;
+  if (left.has('value')) return analysisLaneWords(field, viewId, text) ?? text(field);
+  if (act.fields === undefined) {
+    const commit: CommitWordsInput = { viewId, kind: clauseKindOf(act), field, value: act.value };
+    // only a selection act clears: a null value on any other act (its view id gone) is the blank value, as the record says it
+    return !SELECTION_ACTS.has(act.kind) && clearsOneColumn(commit) ? `${text(field)} = ∅` : commitWords(commit, text);
+  }
+  // a pair that is not two column names is not a cell to read: said in general words, never as "(cleared)"
+  if (!Array.isArray(act.fields) || act.fields.length !== 2 || !act.fields.every((f) => typeof f === 'string')) return `a ${text(act.kind)} act`;
+  return commitWords({ viewId, kind: clauseKindOf(act), field, value: act.value, fields: act.fields as [string, string] }, text);
+}
+
+/** Why an act that arrived as JSON cannot be said, or `undefined` when it can. */
+function unsayable(act: unknown): string | undefined {
+  if (act === null || typeof act !== 'object' || Array.isArray(act)) return 'it is not an object';
+  if (typeof (act as { kind?: unknown }).kind !== 'string') return 'its kind is not text';
+  return undefined;
+}
+
+/** What the act did, without who: a commit's chip words, or a side act's own phrase. */
+export function actWords(act: ActToSay): string {
+  const cannot = unsayable(act);
+  if (cannot !== undefined) return `an act that cannot be said: ${cannot}`;
+  const notShown = omissions(act);
+  const left = new Set(notShown.map(([key]) => key));
+  let words: string;
+  if (COMMIT_KINDS.has(act.kind)) words = commitActWords(act, left);
+  else if (Object.hasOwn(SIDE_WORDS, act.kind) && left.size === 0) words = SIDE_WORDS[act.kind as SideKind](act);
+  else words = `a ${text(act.kind)} act`;
+  for (const [key, why] of notShown) words += ` (its ${text(key)} is not shown: ${why})`;
+  return words;
+}
+
+/** One act in one sentence: `who: what` — "user: price = 100", "agent: moved to step c3". An act that is not an
+ * object has no who to read: its sentence is only why it cannot be said. */
+export function actSentence(act: ActToSay): string {
+  if (unsayable(act) === 'it is not an object') return actWords(act);
+  return `${whoWords(act)}: ${actWords(act)}`;
+}
+
+/** The record's label on an act that can be said, when it is text. */
+const labelOf = (act: ActToSay): string | undefined => (unsayable(act) === undefined ? str(act.correlationId) : undefined);
+
+/**
+ * STEPS OF ONE REQUEST, ONE SENTENCE. Acts in history order, said as a person
+ * would: consecutive acts that carry the same `correlationId` and the same
+ * actor are one sentence ("user: cleared 3 selections"); every other act is its
+ * own sentence (`actSentence`). Steps that are all clears say how many
+ * selections they cleared; any others say their steps in order, one clause
+ * each ("agent: 2 acts together: …"). The label is the record's: a screen's
+ * "clear all", a host's batch, or every call of one agent turn. Grouping is by
+ * position only — steps another act came between are said apart — so a caller
+ * handing acts page by page keeps them together by handing the pages together.
+ * A value that is not a list is said as acts that cannot be said.
+ */
+export function groupedSentences(acts: readonly ActToSay[]): string[] {
+  if (!Array.isArray(acts)) return ['acts that cannot be said: they are not a list'];
+  const said: string[] = [];
+  for (let i = 0; i < acts.length; ) {
+    const first = acts[i]!;
+    let end = i + 1;
+    const label = labelOf(first);
+    if (label !== undefined) {
+      while (end < acts.length && labelOf(acts[end]!) === label && whoWords(acts[end]!) === whoWords(first)) end++;
+    }
+    const steps = acts.slice(i, end);
+    said.push(steps.length === 1 ? actSentence(first) : `${whoWords(first)}: ${togetherWords(steps)}`);
+    i = end;
+  }
+  return said;
+}
+
+/** The record's clear, as the ordered history projects it: an act of kind `clear` whose value is `null`, nothing left out. */
+const isClear = (act: ActToSay): boolean => act.kind === 'clear' && act.value === null && act.omitted === undefined;
+
+function togetherWords(steps: readonly ActToSay[]): string {
+  if (steps.every(isClear)) return `cleared ${steps.length} selections`;
+  return `${steps.length} acts together: ${steps.map(actWords).join('; ')}`;
+}

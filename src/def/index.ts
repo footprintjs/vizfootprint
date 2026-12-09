@@ -6,6 +6,9 @@
 
 export { yTargetOwner, type YTarget } from './yTarget.js';
 export { buildDashboard, buildDashboardAsync } from './buildDashboard.js';
+// parse, build, open — or say why not: the one door from a definition to a session, below the React packages
+export { openSession, buildRefusals } from './openSession.js';
+export type { OpenSessionOptions, OpenedSession } from './openSession.js';
 // One date-order witness for folded axes and original row dates on an own-extent chart.
 export { dateOrderConflictOf } from '../encoding/temporal.js';
 export type { DateOrderConflict } from '../encoding/dateOrder.js';

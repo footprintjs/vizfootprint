@@ -68,7 +68,7 @@ export const HISTORY_ACTS: Readonly<Record<string, Performance>> = {
     person: async (w) => void (await w.store.undo('s2')),
     givesReason: false,
     tells: ['"sizes"'],
-    drawn: { '"sizes"': 'units = (cleared)' },
+    drawn: { '"sizes"': 'units (cleared)' },
     shows: { 'commit log': ['"sizes"'] },
     // the nearest: clearing the range the undone step made
     agent: (w) => dispatch(w, { verb: 'filter', viewId: 'sizes', field: 'units', range: null }),

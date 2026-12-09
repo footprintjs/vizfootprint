@@ -406,12 +406,17 @@ it('leaves the ordinary and match partitions independent and keeps native remova
   for (const {reader} of ports) settle(host,endpoint,reader,issue(reader));
   expect((await link(history.session)).ok).toBe(true);
   expect((await brush(history.session)).ok).toBe(true);
-  for (const {reader,key} of ports.slice(0,2)) {
-    const page=issue(reader);
-    expect(JSON.parse(page.body)).toEqual({status:'unavailable',reason:'unsupported-value'});
-    expect(reader.accept(page.id)).toBe('unavailable');
-    expect(host.snapshot(key).state.position).toBe(1);
-  }
+  // The ordinary reader gets the act with its value named as omitted, and reads on.
+  const ordinary=issue(ports[0].reader);
+  expect(JSON.parse(ordinary.body).acts.map(({kind,omitted})=>({kind,omitted}))).toEqual([
+    {kind:'link',omitted:{value:'unsupported-value'}},{kind:'filter',omitted:undefined}]);
+  settle(host,endpoint,ports[0].reader,ordinary);
+  expect(host.snapshot(ports[0].key).state.position).toBe(3);
+  // A version-1 match receiver is refused as version 1 was, and keeps its place.
+  const match=issue(ports[1].reader);
+  expect(JSON.parse(match.body)).toEqual({status:'unavailable',reason:'unsupported-value'});
+  expect(ports[1].reader.accept(match.id)).toBe('unavailable');
+  expect(host.snapshot(ports[1].key).state.position).toBe(1);
   const prior=ports.slice(0,2).map(({key})=>host.snapshot(key));
   settle(host,endpoint,ports[2].reader,issue(ports[2].reader));
   expect(ports.slice(0,2).map(({key})=>host.snapshot(key))).toEqual(prior);

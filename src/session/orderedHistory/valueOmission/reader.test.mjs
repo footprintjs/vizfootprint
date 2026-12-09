@@ -255,7 +255,7 @@ describe('value omission at the native ordered-reader genesis', () => {
     ]);
   });
 
-  it('leaves an unread value with no marker permission and keeps the ordinary reader refusal', async () => {
+  it('leaves an unread value with no marker permission; the ordinary reader, granted the whole act, names it as omitted', async () => {
     const history = openOrderedHistory(create(), identity);
     const id = await analyze(history);
     await select(history, { value: 'Formal' });
@@ -263,9 +263,10 @@ describe('value omission at the native ordered-reader genesis', () => {
     const grant = { session: history.session, reader: 'legacy', revision: 'policy-one', allows: () => true };
     const ordinary = openHistoryReader(history, ordinaryStore, () => grant);
     const ordinaryDelivery = qualifyAndIssue(ordinary);
-    expect(decode(ordinary, ordinaryDelivery)).toEqual({ status: 'unavailable', reason: 'unsupported-value' });
-    expect(ordinary.accept(ordinaryDelivery)).toBe('unavailable');
-    expect(position(ordinaryStore)).toBe(0);
+    expect(decode(ordinary, ordinaryDelivery)).toMatchObject({ status: 'ready', boundary: 'done',
+      acts: [{ id, kind: 'analyze', omitted: { value: 'unsupported-value' } }, { kind: 'select', value: 'Formal' }] });
+    expect(ordinary.accept(ordinaryDelivery)).toBe('accepted');
+    expect(position(ordinaryStore)).toBe(2);
 
     const store = memoryStore();
     const { reader } = host().open(history, store, row => row.id === id ? { act: true } : allowed);

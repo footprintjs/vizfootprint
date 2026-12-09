@@ -1,5 +1,4 @@
 import { nativeEntries, nativeHistoryOwners } from './nativeEntries.js';
-import { recordById } from '../../log/log.js';
 import type { InteractionSession } from '../session.js';
 import type { OrderedHistory } from './journal.js';
 import { annotateReversals } from './reversal.js';
@@ -13,6 +12,9 @@ import type { Consumer, ServingConsumer, ValueOmissionConsumer } from './receive
 import { HISTORY_READER_FORMATS, OMISSION_READER_FORMATS, receiverRefusal, refuse, storeRefusal } from './versionRefusal.js';
 import { viewRefusal } from './readerRecords.js';
 import type { ReceiverFormat } from '../formatNames.js';
+import { byteLimit, encoder, readyBody, tooLarge, unavailable } from './delivery/bodies.js';
+import { fitAlone, projectOrdinary } from './delivery/ordinary.js';
+import { projectVersionOne, versionOneHolds } from './delivery/versionOne.js';
 import type { Acceptance, Disclosure, OrdinaryApplication, OrdinarySpan, Page, Position, ReaderState, ReaderStore, ReversalSpan, Window } from './readerStore.js';
 
 export type { OrdinaryApplication, ReaderState, ReaderStore, ReaderTransaction } from './readerStore.js';
@@ -31,68 +33,8 @@ export interface HistoryGrant {
   /** Separately authorize a native undo reference between already admitted rows. */
   readonly discloseNativeUndo?: true;
 }
-const unavailable = JSON.stringify({status:'unavailable'}, null, 1);
-const tooLarge = JSON.stringify({status:'unavailable', reason:'entry-too-large'}, null, 1);
-const unsupported = JSON.stringify({status:'unavailable', reason:'unsupported-value'}, null, 1);
-const encoder = new TextEncoder();
-const byteLimit = 8192;
 const entryLimit = 20;
 const inspectLimit = 256;
-const readyBody = (id: string, acts: readonly object[], done: boolean, omittedOwn: number) =>
-  JSON.stringify({status:'ready', delivery:id, boundary:done ? 'done' : 'open', acts, ...(omittedOwn ? {omittedOwn} : {})}, null, 1);
-
-// Check flat values before encoding them, so a large input cannot create an unbounded wire draft.
-function flatValueIssue(value: unknown): string | undefined {
-  if (typeof value === 'string' && value.length > byteLimit) return tooLarge;
-  if (value === null || value === undefined) return;
-  if (typeof value === 'number' && (!Number.isFinite(value) || Object.is(value, -0))) return unsupported;
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string') return;
-  if (!Array.isArray(value)) return unsupported;
-  if (value.length > byteLimit) return tooLarge;
-  let units = value.length;
-  for (let index = 0; index < value.length; index++) {
-    if (!Object.hasOwn(value, index)) return unsupported;
-    const item: unknown = value[index];
-    if (typeof item === 'string') units += item.length;
-    else if (typeof item === 'number') {
-      if (!Number.isFinite(item) || Object.is(item, -0)) return unsupported;
-    } else if (item !== null && typeof item !== 'boolean') return unsupported;
-    if (units > byteLimit) return tooLarge;
-  }
-}
-
-/** Project structured values only for the corresponding native delivery format. */
-function projectAct(history: OrderedHistory, position: number, act: Act, matchEnabled: boolean, linkEnabled: boolean): Act | string {
-  if (linkEnabled && linkNeedsProof(act)) {
-    const link = projectNativeLink(history, position, act, byteLimit);
-    if (link === undefined) return unsupported;
-    if (link === 'too-large') return tooLarge;
-    // The native projection supplies fixed commit metadata and has already bounded the edge ID.
-    return { ...act, value: link };
-  }
-  let projected = act;
-  for (const [key, value] of Object.entries(act)) {
-    if (key === 'value' && value !== null && typeof value === 'object' && !Array.isArray(value)) {
-      if (!matchEnabled || act.kind !== 'select') return unsupported;
-      const row = nativeEntries.get(history)?.[position];
-      if (row?.kind !== 'commit' || row.id !== act.id) return unsupported;
-      const record = recordById(history.session.log, row.id);
-      if (record?.kind !== 'match' || record.value !== value) return unsupported;
-      const items: unknown = Object.getOwnPropertyDescriptor(value, 'values')?.value;
-      if (!Array.isArray(items)) return unsupported;
-      const issue = flatValueIssue(items);
-      if (issue) return issue;
-      const polarity = Object.getOwnPropertyDescriptor(value, 'exclude');
-      if (polarity && typeof polarity.value !== 'boolean') return unsupported;
-      // Build the typed wire body explicitly. Never serialize extra properties of the input object.
-      projected = { ...act, value: { values: [...items], ...(polarity && { exclude: polarity.value }) } };
-    } else {
-      const issue = flatValueIssue(value);
-      if (issue) return issue;
-    }
-  }
-  return projected;
-}
 
 export type OrdinaryReaderCut = Readonly<Position & { key: string; reader: string; revision: string; proofIdentity: string }>;
 
@@ -156,6 +98,11 @@ function openReader(accepts: readonly ReceiverFormat[], history: OrderedHistory,
   const legacyKey = historyReaderKey(view, reader, revision, filterRevision);
   const matchEnabled = consumer?.format === 'native-match';
   const undoEnabled = consumer?.format === 'native-undo';
+  // THE ONE CHOICE OF PROJECTION, by door: the ordinary reader gets the ordinary projection; a receiver gets the
+  // projection of its format's version (every receiver format is at version 1). Value omission has its own.
+  const project = (position: number, act: Act): Act | string => consumer
+    ? projectVersionOne(history, position, act, matchEnabled, linkEnabled)
+    : projectOrdinary(history, position, act);
   // A value-omission reader has no filter (refused above), so every partition takes the same pieces.
   const key = consumer ? historyReaderKey(view, reader, revision, filterRevision, consumer.format) : legacyKey;
   const receiver = consumer?.receiver;
@@ -378,7 +325,12 @@ function openReader(accepts: readonly ReceiverFormat[], history: OrderedHistory,
       const result = store.transaction(key, tx => {
         const state = tx.read(), w = state?.window;
         if (!state || !currentPosition(state) || !qualified(w) || !id || w.issued !== id) return unavailable;
-        if (w.pending) {
+        // A page waiting from before a receiver's cutover was made by the ordinary reader and can hold what version 1
+        // lacks. A receiver is never handed it: when its inbox does not hold it, the page is made again for this
+        // format from the record, under the same ID and from the same position; when it does, only `accept` finishes it.
+        const madeElsewhere = !!consumer && !!w.pending && !protectedPage(w.pending) && !versionOneHolds(w.pending.body, matchEnabled);
+        if (madeElsewhere && applicationRecorded(consumer, id, w.pending!.body)) return unavailable;
+        if (w.pending && !madeElsewhere) {
           const permitted = protectedPage(w.pending) ? mayServeProtectedPage(w.pending, state, w) : authorized();
           if (!permitted) return unavailable;
           served = w.pending;
@@ -418,7 +370,7 @@ function openReader(accepts: readonly ReceiverFormat[], history: OrderedHistory,
           try { own = act.by !== 'unknown' && filter?.isOwn(act) === true; }
           catch { return unavailable; }
           if (!own) {
-            const projected = projectAct(history, through, act, matchEnabled, linkEnabled);
+            const projected = project(through, act);
             if (typeof projected === 'string') {
               if (!authorized()) return unavailable;
               if (through === state.position) return projected;
@@ -427,10 +379,18 @@ function openReader(accepts: readonly ReceiverFormat[], history: OrderedHistory,
             acts.push(projected);
           }
           const nextOmitted = omittedOwn + Number(own);
-          const draft = readyBody(id, acts, through + 1 === w.cut, nextOmitted);
+          let draft = readyBody(id, acts, through + 1 === w.cut, nextOmitted);
           if (encoder.encode(draft).length > byteLimit) {
-            if (through === state.position) return authorized() ? tooLarge : unavailable;
-            break;
+            if (through !== state.position) break;
+            // Alone and still too large: the ordinary reader leaves out its largest parts, named, until it fits.
+            // A version-1 receiver is refused as that version was. (An own act is never in `acts`, so a page that
+            // holds only one is never too large.)
+            const done = through + 1 === w.cut;
+            const fitted = consumer ? undefined : fitAlone(acts[0] as Record<string, unknown>,
+              (row) => encoder.encode(readyBody(id, [row], done, nextOmitted)).length <= byteLimit);
+            if (!fitted) return authorized() ? tooLarge : unavailable;
+            acts[0] = fitted;
+            draft = readyBody(id, acts, done, nextOmitted);
           }
           through++;
           omittedOwn = nextOmitted;

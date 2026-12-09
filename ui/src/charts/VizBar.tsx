@@ -100,7 +100,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // this chart's own `field` otherwise; everything below names only this.
   const field = boundField(encoding, 'category', props.field ?? 'category');
   // a declared label and unit title the axis ("Mass (kg)"); with none, the field as always
-  const title = axisTitleOf(field, columns, props.label);
+  const title = axisTitleOf(field, columns, props.label, props.fieldLabels);
   const label = title.text;
   // GROUPED (`groupField`): the groups in the order the frame gave (`domain.groups`), else sorted, and the bars
   // drawn — one per category and group, each naming a group — with the rest said (`./groups/plan.ts`, the
