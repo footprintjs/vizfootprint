@@ -13,6 +13,10 @@
  * | histogram | linear, log, dated edges         | every bin by `x0` and by a row id    |
  * | bar       | band x, linear counts            | every bar by category and row id; grouped |
  * | table     | none                             | every row by its id                  |
+ * | heatmap   | number or date x, band of rows y | every cell by its bucket and its row |
+ * | box plot  | band x, number or date y         | every box by its category            |
+ * | network   | none                             | every node by its id                 |
+ * | map       | none                             | every region by its name             |
  */
 import { describe, expect, it, afterEach } from 'vitest';
 import { Suspense, startTransition, useState, type ReactElement } from 'react';
@@ -25,6 +29,11 @@ import { VizLine } from '../VizLine.js';
 import { VizHistogram } from '../VizHistogram.js';
 import { VizBar } from '../VizBar.js';
 import { VizTable } from '../VizTable.js';
+import { VizHeatmap } from '../VizHeatmap.js';
+import { VizBoxPlot, type BoxPlotDatum } from '../VizBoxPlot.js';
+import { VizNetwork, type NetworkNode } from '../VizNetwork.js';
+import { VizMap, type GeoFeature, type GeoFeatureCollection } from '../VizMap.js';
+import type { LocateQuestion } from '../../contract/locate.js';
 
 afterEach(cleanup);
 
@@ -291,6 +300,10 @@ describe('a chart given no port', () => {
       (p?: LocatePort) => <VizHistogram data={[{ x0: 0, x1: 1, count: 2 }]} locate={p} />,
       (p?: LocatePort) => <VizBar data={[{ category: 'a', count: 2 }]} locate={p} />,
       (p?: LocatePort) => <VizTable data={[{ id: 'a' }]} columns={['id']} locate={p} />,
+      (p?: LocatePort) => <VizHeatmap data={[{ x0: 0, x1: 1, y: 'a', count: 2 }]} locate={p} />,
+      (p?: LocatePort) => <VizBoxPlot data={[box('a', 1)]} locate={p} />,
+      (p?: LocatePort) => <VizNetwork nodes={[{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 1, y: 1 }]} edges={[]} keyField="id" locate={p} />,
+      (p?: LocatePort) => <VizMap geo={{ type: 'FeatureCollection', features: [square('a', 0, 0, 1, 1)] }} coordinates="planar" regionField="state" data={[]} locate={p} />,
     ];
     for (const chart of charts) {
       const without = render(chart()).container.innerHTML;
@@ -425,11 +438,13 @@ describe('a question that names its field', () => {
   const bars = [['East', 3], ['West', 9]].map(([category, count]) => ({ category: category as string, count: count as number }));
 
   // chart, the field each channel shows, a value on x and one on y that each chart can place
-  const CHARTS: readonly (readonly [string, (port: LocatePort) => ReactElement, string, string | undefined, number | string, number])[] = [
+  const CHARTS: readonly (readonly [string, (port: LocatePort) => ReactElement, string, string | undefined, number | string, number | string])[] = [
     ['scatter', (port) => <VizScatter data={scatter} xField="price" yField="weight" locate={port} />, 'price', 'weight', 3, 9],
     ['line', (port) => <VizLine data={line} dateField="day" valueField="sales" locate={port} />, 'day', 'sales', 2, 11],
     ['histogram', (port) => <VizHistogram data={bins} field="age" locate={port} />, 'age', undefined, 10, 4],
     ['bar', (port) => <VizBar data={bars} field="region" locate={port} />, 'region', undefined, 'West', 3],
+    ['heatmap', (port) => <VizHeatmap data={[{ x0: 0, x1: 10, y: 'East', count: 1 }, { x0: 10, x1: 20, y: 'West', count: 2 }]} xField="price" yField="region" locate={port} />, 'price', 'region', 10, 'West'],
+    ['box plot', (port) => <VizBoxPlot data={[box('East', 1), box('West', 5)]} xField="region" yField="price" locate={port} />, 'region', 'price', 'West', 4],
   ];
 
   it.each(CHARTS)('%s: the field its channel shows is answered as a question without one; another field, or one on a count, is other-field', (_, chart, xField, yField, xValue, yValue) => {
@@ -464,5 +479,378 @@ describe('a question that names its field', () => {
     const port = locatePort();
     render(<VizTable data={[{ id: 'a' }]} columns={['id']} locate={port} />);
     expect(port.locate({ kind: 'value', channel: 'x', value: 1, field: 'id' })).toMatchObject({ reason: 'no-scale' });
+  });
+});
+
+// ── the heatmap, the box plot, the network and the map ─────────────────────────
+
+/** A box plot summary around a centre: quartiles one either side, whiskers two. */
+function box(category: string, at: number): BoxPlotDatum {
+  return { category, q1: at - 1, median: at, q3: at + 1, whiskerLo: at - 2, whiskerHi: at + 2, outliers: [], count: 5 };
+}
+
+/** A planar square region, its corners at (x0, y0) and (x1, y1). */
+function square(name: string, x0: number, y0: number, x1: number, y1: number): GeoFeature {
+  return { type: 'Feature', properties: { name }, geometry: { type: 'Polygon', coordinates: [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]] } };
+}
+
+/** The oracle for a path: the box round every point its `d` attribute draws, laid on the page by hand. */
+function pathBox(el: Element): ScreenBox {
+  const points = [...el.getAttribute('d')!.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])] as const);
+  // reduced, not spread: a path may hold more points than a call takes arguments
+  const lo = (values: number[]): number => values.reduce((a, b) => Math.min(a, b), Infinity);
+  const hi = (values: number[]): number => values.reduce((a, b) => Math.max(a, b), -Infinity);
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  return { left: LEFT + lo(xs) * SCALE, top: TOP + lo(ys) * SCALE, width: (hi(xs) - lo(xs)) * SCALE, height: (hi(ys) - lo(ys)) * SCALE };
+}
+
+const cell = (x: readonly [number | string, number | string] | number | string, y: readonly [number | string, number | string] | number | string, fields: { readonly xField?: string; readonly yField?: string } = {}): LocateQuestion => ({ kind: 'mark', mark: { by: 'cell', x, y, ...fields } });
+
+describe('heatmap', () => {
+  // two buckets by two rows; no cell is given for (50–100, Casual), and it is still drawn, empty
+  const data = [
+    { x0: 0, x1: 50, y: 'Formal', count: 4 },
+    { x0: 50, x1: 100, y: 'Formal', count: 1 },
+    { x0: 0, x1: 50, y: 'Casual', count: 2 },
+  ];
+
+  it('every cell, by its bucket and its row, is the rect drawn for it: an empty cell too, since a press there acts', () => {
+    const port = locatePort();
+    const { container } = render(<VizHeatmap data={data} locate={port} />);
+    lay(container);
+    const rects = [...container.querySelectorAll('rect.vzf-heatcell')];
+    expect(rects).toHaveLength(4);
+    for (const rect of rects) {
+      const [x0, y] = rect.getAttribute('data-cell')!.split('|') as [string, string];
+      const x1 = Number(x0) + 50;
+      expectBox(port.locate(cell([Number(x0), x1], y)), drawnBox(rect));
+      // either order of the bucket's ends
+      expectBox(port.locate(cell([x1, Number(x0)], y)), drawnBox(rect));
+    }
+    expect(container.querySelector('rect[data-cell="50|Casual"]')!.getAttribute('class')).toContain('vzf-heatcell-empty');
+  });
+
+  it('a value on the bucket axis stands on its floor, a row on its band, and a box spans buckets by rows', () => {
+    const port = locatePort();
+    const { container } = render(<VizHeatmap data={data} width={500} height={300} locate={port} />);
+    lay(container);
+    const formal50 = drawnBox(container.querySelector('rect[data-cell="50|Formal"]')!);
+    const casual0 = drawnBox(container.querySelector('rect[data-cell="0|Casual"]')!);
+    const x = port.locate({ kind: 'value', channel: 'x', value: 50 });
+    if (!x.found || x.kind !== 'position') throw new Error(JSON.stringify(x));
+    // the cell begins 1 px inside its column's edge
+    expect(x.point.x).toBeCloseTo(formal50.left - SCALE);
+    const y = port.locate({ kind: 'value', channel: 'y', value: 'Casual' });
+    if (!y.found || y.kind !== 'position') throw new Error(JSON.stringify(y));
+    expect(y.point.y).toBeCloseTo(casual0.top + casual0.height / 2);
+    // the box of both buckets by both rows reaches 1 px past every drawn cell's edge
+    expectBox(port.locate({ kind: 'box', x: [0, 100], y: ['Formal', 'Casual'] }), { left: casual0.left - SCALE, top: formal50.top - SCALE, width: formal50.left + formal50.width + SCALE - (casual0.left - SCALE), height: casual0.top + casual0.height + SCALE - (formal50.top - SCALE) });
+    expect(port.locate({ kind: 'value', channel: 'y', value: 'Nope' })).toMatchObject({ reason: 'outside-domain' });
+  });
+
+  it.each([
+    ['a range across two buckets: no one cell holds it', cell([0, 100], 'Formal'), 'no-mark'],
+    ['part of a bucket', cell([0, 25], 'Formal'), 'no-mark'],
+    ['a bucket outside the axis', cell([200, 300], 'Formal'), 'outside-domain'],
+    ['a bucket reaching below the axis', cell([-50, 0], 'Formal'), 'outside-domain'],
+    ['texts on a number axis', cell(['a', 'b'], 'Formal'), 'not-placeable'],
+    ['a row the chart does not hold', cell([0, 50], 'Nope'), 'no-mark'],
+    ['a number for a row: the band names its rows by text', cell([0, 50], 3), 'not-placeable'],
+    ['a range of rows', cell([0, 50], ['Formal', 'Casual']), 'no-mark'],
+    ['one value for a bucket', cell(25, 'Formal'), 'no-mark'],
+    ['a row', { kind: 'mark', mark: { by: 'row', id: 'r1' } }, 'not-answered'],
+    ['a category', { kind: 'mark', mark: { by: 'category', category: 'Formal' } }, 'not-answered'],
+    ['a bin', { kind: 'mark', mark: { by: 'bin', x0: 0 } }, 'not-answered'],
+  ] as const)('%s: %s', (_, question, reason) => {
+    const port = locatePort();
+    lay(render(<VizHeatmap data={data} locate={port} />).container);
+    expect(port.locate(question as LocateQuestion)).toMatchObject({ found: false, reason });
+  });
+
+  it('a cell named with its fields is found while x and y show them, and other-field once a channel shows another', () => {
+    const port = locatePort();
+    const view = render(<VizHeatmap data={data} xField="price" yField="category" locate={port} />);
+    lay(view.container);
+    const named = cell([0, 50], 'Formal', { xField: 'price', yField: 'category' });
+    expect(port.locate(named)).toEqual(port.locate(cell([0, 50], 'Formal')));
+    expect(port.locate(named).found).toBe(true);
+    view.rerender(<VizHeatmap data={data} xField="price" yField="shop" locate={port} />);
+    lay(view.container);
+    expect(port.locate(named)).toEqual({ found: false, reason: 'other-field', words: 'the cell x 0 to 50 of "price", y "Formal" of "category" has no place on screen: the chart does not show that field there.' });
+  });
+
+  it('a dated bucket is found by its ISO edges or their epochs; a day that does not exist is not placeable', () => {
+    const port = locatePort();
+    const dated = [{ x0: '2024-01-01', x1: '2024-02-01', y: 'A', count: 3 }, { x0: '2024-02-01', x1: '2024-03-01', y: 'A', count: 1 }];
+    const { container } = render(<VizHeatmap data={dated} locate={port} />);
+    lay(container);
+    const feb = drawnBox(container.querySelector('rect[data-cell="2024-02-01|A"]')!);
+    expectBox(port.locate(cell(['2024-02-01', '2024-03-01'], 'A')), feb);
+    expectBox(port.locate(cell([Date.UTC(2024, 1, 1), Date.UTC(2024, 2, 1)], 'A')), feb);
+    expect(port.locate(cell(['2024-02-01', '2024-02-30'], 'A'))).toMatchObject({ reason: 'not-placeable' });
+    expect(port.locate({ kind: 'value', channel: 'x', value: '2024-01-15' }).found).toBe(true);
+  });
+
+  it('a numeric bucket axis does not read a date', () => {
+    const port = locatePort();
+    lay(render(<VizHeatmap data={data} locate={port} />).container);
+    expect(port.locate({ kind: 'value', channel: 'x', value: '1970-01-01' })).toMatchObject({ reason: 'not-placeable' });
+  });
+
+  it('a bucket a logarithm cannot place is held, not drawn', () => {
+    const port = locatePort();
+    const logged = [{ x0: 0, x1: 10, y: 'A', count: 1 }, { x0: 10, x1: 100, y: 'A', count: 2 }];
+    const { container } = render(<VizHeatmap data={logged} domain={{ transform: { x: 'log' } }} locate={port} />);
+    lay(container);
+    expect(container.querySelectorAll('rect.vzf-heatcell')).toHaveLength(1);
+    expect(port.locate(cell([0, 10], 'A'))).toMatchObject({ reason: 'not-drawn' });
+    expectBox(port.locate(cell([10, 100], 'A')), drawnBox(container.querySelector('rect.vzf-heatcell')!));
+  });
+
+  it('with no cell the chart draws no scale, unless a frame declared the bucket domain; refused for room, it draws no plot', () => {
+    const port = locatePort();
+    const view = render(<VizHeatmap data={[]} locate={port} />);
+    lay(view.container);
+    expect(port.locate({ kind: 'value', channel: 'x', value: 0.5 })).toMatchObject({ reason: 'no-scale' });
+    expect(port.locate({ kind: 'value', channel: 'y', value: 'A' })).toMatchObject({ reason: 'no-scale' });
+    view.rerender(<VizHeatmap data={[]} domain={{ x: [0, 10] }} locate={port} />);
+    expect(port.locate({ kind: 'value', channel: 'x', value: 5 }).found).toBe(true);
+    view.rerender(<VizHeatmap data={data} width={60} height={40} locate={port} />);
+    expect(port.locate(cell([0, 50], 'Formal'))).toMatchObject({ reason: 'no-plot' });
+  });
+});
+
+describe('box plot', () => {
+  const data = [box('East', 10), box('West', 20), box('North', 15)];
+
+  it('every box, by its category, is the rect drawn from its first quartile to its third; a press in it lands on its column', () => {
+    const port = locatePort();
+    const { container } = render(<VizBoxPlot data={data} locate={port} />);
+    lay(container);
+    const boxes = [...container.querySelectorAll('rect.vzf-box')];
+    const hits = [...container.querySelectorAll('rect.vzf-box-hit')];
+    expect(boxes).toHaveLength(3);
+    data.forEach((d, i) => {
+      const place = port.locate({ kind: 'mark', mark: { by: 'category', category: d.category } });
+      expectBox(place, drawnBox(boxes[i]!));
+      if (!place.found || place.kind !== 'box') return;
+      const column = drawnBox(hits[i]!);
+      const middle = place.box.left + place.box.width / 2;
+      expect(middle).toBeGreaterThanOrEqual(column.left);
+      expect(middle).toBeLessThanOrEqual(column.left + column.width);
+      expect(hits[i]!.getAttribute('data-box')).toBe(d.category);
+    });
+  });
+
+  it('a value stands on the value axis at the median drawn; a category at its slot middle', () => {
+    const port = locatePort();
+    const { container } = render(<VizBoxPlot data={data} locate={port} />);
+    lay(container);
+    const median = container.querySelectorAll('line.vzf-box-median')[1]!;
+    const y = port.locate({ kind: 'value', channel: 'y', value: 20 });
+    if (!y.found || y.kind !== 'position') throw new Error(JSON.stringify(y));
+    expect(y.point.y).toBeCloseTo(TOP + Number(median.getAttribute('y1')) * SCALE);
+    const x = port.locate({ kind: 'value', channel: 'x', value: 'West' });
+    if (!x.found || x.kind !== 'position') throw new Error(JSON.stringify(x));
+    expect(x.point.x).toBeCloseTo(LEFT + (Number(median.getAttribute('x1')) + Number(median.getAttribute('x2'))) / 2 * SCALE);
+    expect(port.locate({ kind: 'value', channel: 'y', value: 1e6 })).toMatchObject({ reason: 'outside-domain' });
+  });
+
+  it('a dated box plot reads a value as its ISO day; a category it could not place is held, not drawn', () => {
+    const port = locatePort();
+    const dated: BoxPlotDatum[] = [{ category: 'A', q1: '2024-01-10', median: '2024-01-15', q3: '2024-01-20', whiskerLo: '2024-01-01', whiskerHi: '2024-01-31', outliers: [], count: 4 }, { category: 'B', q1: 'never', median: 'never', q3: 'never', whiskerLo: 'never', whiskerHi: 'never', outliers: [], count: 1 }];
+    lay(render(<VizBoxPlot data={dated} locate={port} />).container);
+    expect(port.locate({ kind: 'value', channel: 'y', value: '2024-01-15' })).toEqual(port.locate({ kind: 'value', channel: 'y', value: Date.UTC(2024, 0, 15) }));
+    expect(port.locate({ kind: 'value', channel: 'y', value: '2024-01-15' }).found).toBe(true);
+    expect(port.locate({ kind: 'mark', mark: { by: 'category', category: 'B' } })).toMatchObject({ reason: 'not-drawn' });
+    expect(port.locate({ kind: 'mark', mark: { by: 'category', category: 'Z' } })).toMatchObject({ reason: 'no-mark' });
+  });
+
+  it('a row, a bin or a cell is not a box plot question; with no box no scale is drawn, unless a frame declared the value domain', () => {
+    const port = locatePort();
+    const view = render(<VizBoxPlot data={data} locate={port} />);
+    lay(view.container);
+    expect(row(port, 'r1')).toMatchObject({ reason: 'not-answered' });
+    expect(port.locate({ kind: 'mark', mark: { by: 'bin', x0: 0 } })).toMatchObject({ reason: 'not-answered' });
+    expect(port.locate(cell('East', 10))).toMatchObject({ reason: 'not-answered' });
+    view.rerender(<VizBoxPlot data={[]} locate={port} />);
+    expect(port.locate({ kind: 'value', channel: 'x', value: 'East' })).toMatchObject({ reason: 'no-scale' });
+    expect(port.locate({ kind: 'value', channel: 'y', value: 1 })).toMatchObject({ reason: 'no-scale' });
+    view.rerender(<VizBoxPlot data={[]} domain={{ y: [0, 10] }} locate={port} />);
+    expect(port.locate({ kind: 'value', channel: 'y', value: 5 }).found).toBe(true);
+  });
+});
+
+describe('network', () => {
+  const nodes: NetworkNode[] = [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 10, y: 5 }, { id: 'c', x: 4, y: 9 }];
+  const edges = [{ source: 'a', target: 'b', sx: 0, sy: 0, tx: 10, ty: 5 }];
+
+  it('every node, by its id, is the circle drawn for it', () => {
+    const port = locatePort();
+    const { container } = render(<VizNetwork nodes={nodes} edges={edges} keyField="id" nodeRadius={7} locate={port} />);
+    lay(container);
+    const circles = [...container.querySelectorAll('circle.vzf-dot')];
+    expect(circles).toHaveLength(3);
+    nodes.forEach((n, i) => expectBox(row(port, n.id), drawnBox(circles[i]!)));
+  });
+
+  it('a node a later one covers at its centre is not answered: a press there would act on the other', () => {
+    const port = locatePort();
+    const { container } = render(<VizNetwork nodes={[...nodes, { id: 'over', x: 0.01, y: 0 }]} edges={[]} keyField="id" locate={port} />);
+    lay(container);
+    expect(row(port, 'a')).toMatchObject({ found: false, reason: 'not-answered' });
+    expectBox(row(port, 'over'), drawnBox(container.querySelectorAll('circle.vzf-dot')[3]!));
+    expect(row(port, 'b').found).toBe(true);
+  });
+
+  it('a node at no place is not drawn; an id it does not hold is no mark; no value, category or cell has a place', () => {
+    const port = locatePort();
+    lay(render(<VizNetwork nodes={[...nodes, { id: 'lost', x: Number.NaN, y: 1 }]} edges={edges} keyField="id" locate={port} />).container);
+    expect(row(port, 'lost')).toMatchObject({ reason: 'not-drawn' });
+    expect(row(port, 'z')).toMatchObject({ reason: 'no-mark' });
+    expect(port.locate({ kind: 'value', channel: 'x', value: 1 })).toMatchObject({ reason: 'no-scale' });
+    expect(port.locate({ kind: 'mark', mark: { by: 'category', category: 'a' } })).toMatchObject({ reason: 'not-answered' });
+    expect(port.locate(cell(1, 2))).toMatchObject({ reason: 'not-answered' });
+  });
+});
+
+describe('map', () => {
+  // three planar regions side by side; a ring with a lake at its middle; two islands under one name
+  const geo: GeoFeatureCollection = {
+    type: 'FeatureCollection',
+    features: [
+      square('Ohio', 0, 0, 10, 10),
+      square('Iowa', 10, 0, 20, 10),
+      { type: 'Feature' as const, properties: { name: 'Lakeside' }, geometry: { type: 'Polygon' as const, coordinates: [[[20, 0], [30, 0], [30, 10], [20, 10], [20, 0]], [[23, 3], [27, 3], [27, 7], [23, 7], [23, 3]]] } },
+      { type: 'Feature' as const, properties: { name: 'Isles' }, geometry: { type: 'MultiPolygon' as const, coordinates: [[[[0, 12], [2, 12], [2, 14], [0, 14], [0, 12]]], [[[8, 18], [10, 18], [10, 20], [8, 20], [8, 18]]]] } },
+      { type: 'Feature' as const, properties: { name: 'Nowhere' }, geometry: { type: 'Polygon' as const, coordinates: [] } },
+    ],
+  };
+  const region = (category: string, field?: string): LocateQuestion => ({ kind: 'mark', mark: { by: 'category', category, ...(field === undefined ? {} : { field }) } });
+
+  it('a region, by its name, is the box round the path drawn for it', () => {
+    const port = locatePort();
+    const { container } = render(<VizMap geo={geo} coordinates="planar" regionField="state" data={[{ region: 'Ohio', value: 3 }]} locate={port} />);
+    lay(container);
+    for (const name of ['Ohio', 'Iowa']) expectBox(port.locate(region(name)), pathBox(container.querySelector(`path[data-region="${name}"]`)!));
+    expect(port.locate(region('Ohio', 'state'))).toEqual(port.locate(region('Ohio')));
+    expect(port.locate(region('Ohio', 'county'))).toMatchObject({ reason: 'other-field' });
+  });
+
+  it('a region whose box has its middle off the region (a lake, islands) is not answered: a press there would not act on it', () => {
+    const port = locatePort();
+    lay(render(<VizMap geo={geo} coordinates="planar" regionField="state" data={[]} locate={port} />).container);
+    expect(port.locate(region('Lakeside'))).toMatchObject({ found: false, reason: 'not-answered' });
+    expect(port.locate(region('Isles'))).toMatchObject({ found: false, reason: 'not-answered' });
+  });
+
+  it('a region another drawn later covers at its middle is not answered; the one on top is', () => {
+    const port = locatePort();
+    const { container } = render(<VizMap geo={{ type: 'FeatureCollection', features: [square('Under', 0, 0, 10, 10), square('Over', 4, 4, 6, 6)] }} coordinates="planar" regionField="state" data={[]} locate={port} />);
+    lay(container);
+    expect(port.locate(region('Under'))).toMatchObject({ reason: 'not-answered' });
+    expectBox(port.locate(region('Over')), pathBox(container.querySelector('path[data-region="Over"]')!));
+  });
+
+  it('a region with no drawn point is not drawn; a name the map does not hold is no mark; no row, value or cell has a place', () => {
+    const port = locatePort();
+    lay(render(<VizMap geo={geo} regionField="state" data={[]} locate={port} />).container);
+    expect(port.locate(region('Nowhere'))).toMatchObject({ reason: 'not-drawn' });
+    expect(port.locate(region('Texas'))).toMatchObject({ reason: 'no-mark' });
+    expect(row(port, 'Ohio')).toMatchObject({ reason: 'not-answered' });
+    expect(port.locate({ kind: 'value', channel: 'x', value: 1 })).toMatchObject({ reason: 'no-scale' });
+    expect(port.locate(cell(1, 2))).toMatchObject({ reason: 'not-answered' });
+  });
+});
+
+// ── a press at the middle of the answered box acts on the mark: the review's cases, each kept ───────────────
+
+describe('a mark drawn outside the plot is outside the domain; a mark another covers at its middle is not answered', () => {
+  it('heatmap: buckets past a frame domain are outside it, the one inside is found', () => {
+    const port = locatePort();
+    const data = [{ x0: 0, x1: 50, y: 'A', count: 1 }, { x0: 50, x1: 100, y: 'A', count: 2 }, { x0: 200, x1: 300, y: 'A', count: 3 }];
+    const { container } = render(<VizHeatmap data={data} domain={{ x: [0, 50] }} locate={port} />);
+    lay(container);
+    expect(port.locate(cell([200, 300], 'A'))).toMatchObject({ found: false, reason: 'outside-domain' });
+    expect(port.locate(cell([50, 100], 'A'))).toMatchObject({ found: false, reason: 'outside-domain' });
+    expectBox(port.locate(cell([0, 50], 'A')), drawnBox(container.querySelector('rect[data-cell="0|A"]')!));
+  });
+
+  it('heatmap: a bucket a later, narrower bucket is drawn over at its middle is not answered; the one on top is found', () => {
+    const port = locatePort();
+    const { container } = render(<VizHeatmap data={[{ x0: 0, x1: 100, y: 'A', count: 1 }, { x0: 40, x1: 60, y: 'A', count: 2 }]} locate={port} />);
+    lay(container);
+    expect(port.locate(cell([0, 100], 'A'))).toMatchObject({ found: false, reason: 'not-answered' });
+    expectBox(port.locate(cell([40, 60], 'A')), drawnBox(container.querySelector('rect[data-cell="40|A"]')!));
+  });
+
+  it('box plot: a box past a frame domain is outside it', () => {
+    const port = locatePort();
+    const far: BoxPlotDatum = { category: 'A', q1: 100, median: 150, q3: 200, whiskerLo: 90, whiskerHi: 210, outliers: [], count: 5 };
+    lay(render(<VizBoxPlot data={[far, box('B', 5)]} domain={{ y: [0, 10] }} locate={port} />).container);
+    expect(port.locate({ kind: 'mark', mark: { by: 'category', category: 'A' } })).toMatchObject({ found: false, reason: 'outside-domain' });
+    expect(port.locate({ kind: 'mark', mark: { by: 'category', category: 'B' } }).found).toBe(true);
+  });
+
+  it('box plot: in slots narrower than a box, the next box is drawn over this one\'s column, so only the last box is answered', () => {
+    const port = locatePort();
+    const many = Array.from({ length: 150 }, (_, i) => box(`c${i}`, 5));
+    const { container } = render(<VizBoxPlot data={many} locate={port} />);
+    lay(container);
+    expect(container.querySelectorAll('rect.vzf-box')).toHaveLength(150);
+    for (const d of many.slice(0, -1)) expect(port.locate({ kind: 'mark', mark: { by: 'category', category: d.category } }), d.category).toMatchObject({ found: false, reason: 'not-answered' });
+    expectBox(port.locate({ kind: 'mark', mark: { by: 'category', category: 'c149' } }), drawnBox(container.querySelectorAll('rect.vzf-box')[149]!));
+  });
+
+  it('network: a node past a frame domain is outside it', () => {
+    const port = locatePort();
+    lay(render(<VizNetwork nodes={[{ id: 'in', x: 0.5, y: 0.5 }, { id: 'far', x: 50, y: 50 }]} edges={[]} keyField="id" domain={{ x: [0, 1], y: [0, 1] }} locate={port} />).container);
+    expect(row(port, 'far')).toMatchObject({ found: false, reason: 'outside-domain' });
+    expect(row(port, 'in').found).toBe(true);
+  });
+
+  it('network: a node a later one covers at its centre is not answered, whichever of the two is asked by the id under the press', () => {
+    const port = locatePort();
+    const { container } = render(<VizNetwork nodes={[{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 10, y: 10 }, { id: 'a2', x: 0, y: 0 }]} edges={[]} keyField="id" locate={port} />);
+    lay(container);
+    expect(row(port, 'a')).toMatchObject({ found: false, reason: 'not-answered' });
+    expectBox(row(port, 'a2'), drawnBox(container.querySelectorAll('circle.vzf-dot')[2]!));
+  });
+
+  it('map: a region of 200,000 points is found, and the answer does not throw', () => {
+    const port = locatePort();
+    const n = 200_000;
+    const ring = Array.from({ length: n }, (_, i) => [Math.cos((2 * Math.PI * i) / n), Math.sin((2 * Math.PI * i) / n)] as [number, number]);
+    const { container } = render(<VizMap geo={{ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { name: 'Round' }, geometry: { type: 'Polygon', coordinates: [ring] } }] }} coordinates="planar" regionField="state" data={[]} locate={port} />);
+    lay(container);
+    const place = port.locate({ kind: 'mark', mark: { by: 'category', category: 'Round' } });
+    expectBox(place, pathBox(container.querySelector('path[data-region="Round"]')!));
+  });
+});
+
+describe('overlapping dots: a press lands on the dot drawn last', () => {
+  it('scatter: a dot a later dot covers at its centre is not answered; the one on top is', () => {
+    const port = locatePort();
+    const data = [{ id: 'a', x: 1, y: 1, rowIds: ['under'] }, { id: 'b', x: 1.001, y: 1, rowIds: ['over'] }, { id: 'c', x: 9, y: 9, rowIds: ['alone'] }];
+    const { container } = render(<VizScatter data={data} locate={port} />);
+    lay(container);
+    expect(row(port, 'under')).toMatchObject({ found: false, reason: 'not-answered' });
+    expectBox(row(port, 'over'), drawnBox(container.querySelectorAll('circle.vzf-dot')[1]!));
+    expect(row(port, 'alone').found).toBe(true);
+  });
+
+  it('line: a dot another dot covers is not answered; a vertex with no dot under it is the line itself', () => {
+    const port = locatePort();
+    const view = render(<VizLine data={[{ at: 1, value: 1, rowIds: ['under'] }, { at: 1.00001, value: 1, rowIds: ['over'] }, { at: 2, value: 3, rowIds: ['next'] }]} locate={port} />);
+    lay(view.container);
+    expect(view.container.querySelectorAll('circle').length).toBeGreaterThan(0);
+    expect(row(port, 'under')).toMatchObject({ found: false, reason: 'not-answered' });
+    expect(row(port, 'over').found).toBe(true);
+    expect(row(port, 'next').found).toBe(true);
+    // with no dot drawn, each vertex is the line itself: nothing covers it
+    view.rerender(<VizLine data={[{ at: 1, value: 1, rowIds: ['under'] }, { at: 1.00001, value: 1, rowIds: ['over'] }, { at: 2, value: 3, rowIds: ['next'] }]} dots="none" locate={port} />);
+    lay(view.container);
+    expect(row(port, 'under').found).toBe(true);
   });
 });

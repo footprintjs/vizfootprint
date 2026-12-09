@@ -54,7 +54,14 @@ export type MarkName =
   /** A bar's band, by its category; with `field`, only on a chart whose band shows that field. */
   | { readonly by: 'category'; readonly category: string; readonly field?: string }
   /** A histogram bin, by its lower edge `x0` as the chart was given it. */
-  | { readonly by: 'bin'; readonly x0: number | string };
+  | { readonly by: 'bin'; readonly x0: number | string }
+  /**
+   * A cell of a chart drawn on two channels (a heatmap's cell), by what it holds on each: one value (a category,
+   * a number), or a range `[from, to]` (an array is a range, the record's own rule for a cell's side). With
+   * `xField` / `yField`, only on a chart whose channel shows that field. A chart answers it only where one drawn
+   * cell holds exactly that: a range that spans several cells, or part of one, has no one cell to press.
+   */
+  | { readonly by: 'cell'; readonly x: LocateValue | readonly [LocateValue, LocateValue]; readonly y: LocateValue | readonly [LocateValue, LocateValue]; readonly xField?: string; readonly yField?: string };
 
 /**
  * What a host may ask. One closed union: a chart answers each kind or says it does not.
@@ -62,7 +69,8 @@ export type MarkName =
  * A RECORDED PLACE IS TRUE ONLY ON THE VIEW IT WAS MADE ON. A range brushed on
  * `x` while `x` showed `price` means nothing once `x` shows `weight`: the same
  * numbers would be found where the act never was. So a value or a range may
- * name the `field` it is a value of, and a chart whose channel shows another
+ * name the `field` it is a value of (a box and a cell name one per channel,
+ * `xField` and `yField`), and a chart whose channel shows another
  * field (or does not say which it shows) answers `other-field`. A question
  * without `field` is answered from the channel, whatever it shows.
  */
@@ -71,8 +79,8 @@ export type LocateQuestion =
   | { readonly kind: 'value'; readonly channel: LocateChannel; readonly value: LocateValue; readonly field?: string }
   /** A range on one channel → a box spanning the range along the channel and the whole plot across it. */
   | { readonly kind: 'range'; readonly channel: LocateChannel; readonly from: LocateValue; readonly to: LocateValue; readonly field?: string }
-  /** A range on each channel → the box they make. */
-  | { readonly kind: 'box'; readonly x: readonly [LocateValue, LocateValue]; readonly y: readonly [LocateValue, LocateValue] }
+  /** A range on each channel → the box they make; with `xField` / `yField`, only where each channel shows that field. */
+  | { readonly kind: 'box'; readonly x: readonly [LocateValue, LocateValue]; readonly y: readonly [LocateValue, LocateValue]; readonly xField?: string; readonly yField?: string }
   /** A mark → its own box. */
   | { readonly kind: 'mark'; readonly mark: MarkName };
 
@@ -135,13 +143,19 @@ export interface LocatePort {
 const finite = (place: Place): boolean =>
   !place.found || (place.kind === 'position' ? [place.point.x, place.point.y] : [place.box.left, place.box.top, place.box.width, place.box.height]).every(Number.isFinite);
 
+/** Whether an answerer handed back a place at all: one written before a kind of question existed may hand back nothing for it. */
+const isPlace = (place: unknown): place is Place => typeof place === 'object' && place !== null && typeof (place as { readonly found?: unknown }).found === 'boolean';
+
 /**
  * THE ONE EXIT. Every answer leaves through here, so no answerer (a built-in
  * chart, a layer adapter, a custom renderer) can hand a host a place holding
  * NaN or an infinity: such a place is no place. A mark is then `not-drawn`
- * (it was drawn at no place); a value is `not-placeable`.
+ * (it was drawn at no place); a value is `not-placeable`. An answerer that
+ * hands back no place at all (one written before the question's kind
+ * existed) has not answered it: `not-answered`.
  */
 function served(question: LocateQuestion, place: Place): Place {
+  if (!isPlace(place)) return noPlace(question, 'not-answered');
   return finite(place) ? place : noPlace(question, question.kind === 'mark' ? 'not-drawn' : 'not-placeable');
 }
 
@@ -179,6 +193,9 @@ const said = (value: LocateValue): string => (typeof value === 'string' ? quote(
 /** ` of "price"` for a question that names its field, nothing for one that does not. */
 const ofField = (field: string | undefined): string => (field === undefined ? '' : ` of ${quote(field)}`);
 
+/** One side of a box or a cell: `0 to 50` for a range, `"Formal"` for one value. */
+const sideWords = (side: LocateValue | readonly [LocateValue, LocateValue]): string => (Array.isArray(side) ? `${said(side[0])} to ${said(side[1])}` : said(side as LocateValue));
+
 /** The asked thing, in words: `the x value 3`, `the x range 1 to 2 of "price"`, `the row "r7"`. */
 export function questionWords(question: LocateQuestion): string {
   switch (question.kind) {
@@ -187,10 +204,22 @@ export function questionWords(question: LocateQuestion): string {
     case 'range':
       return `the ${question.channel} range ${said(question.from)} to ${said(question.to)}${ofField(question.field)}`;
     case 'box':
-      return `the box x ${said(question.x[0])} to ${said(question.x[1])}, y ${said(question.y[0])} to ${said(question.y[1])}`;
+      return `the box x ${sideWords(question.x)}${ofField(question.xField)}, y ${sideWords(question.y)}${ofField(question.yField)}`;
     case 'mark': {
       const { mark } = question;
-      return mark.by === 'row' ? `the row ${said(mark.id)}` : mark.by === 'category' ? `the category ${said(mark.category)}${ofField(mark.field)}` : `the bin from ${said(mark.x0)}`;
+      switch (mark.by) {
+        case 'row':
+          return `the row ${said(mark.id)}`;
+        case 'category':
+          return `the category ${said(mark.category)}${ofField(mark.field)}`;
+        case 'bin':
+          return `the bin from ${said(mark.x0)}`;
+        case 'cell':
+          return `the cell x ${sideWords(mark.x)}${ofField(mark.xField)}, y ${sideWords(mark.y)}${ofField(mark.yField)}`;
+        default:
+          // a question built outside the type (plain JavaScript, or a newer host) names a kind this library does not know
+          return `the mark named by ${quote(String((mark as { readonly by?: unknown }).by))}`;
+      }
     }
   }
 }

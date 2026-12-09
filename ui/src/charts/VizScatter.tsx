@@ -58,7 +58,7 @@ import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
 import { distinctIds, hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort, type HoverRows } from './hover/index.js';
-import { circleBox, findMark, namesRow, usePlotLocator } from './locate/index.js';
+import { circleBox, circleHolds, findMark, namesRow, topmostAt, usePlotLocator } from './locate/index.js';
 import type { LocatePort } from '../contract/locate.js';
 
 export interface ScatterDatum extends HoverRows {
@@ -493,6 +493,11 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     y: { type: 'number', scale: y, kind: yKind, field: yField },
     mark: (name) => name.by !== 'row' ? { missing: 'not-answered' }
       : findMark(drawable, drawnMarks.current, (d) => namesRow(d.rowIds, name.id), (d) => circleBox(x(d.x), y(d.y), DOT_RADIUS), () => data.some((d) => namesRow(d.rowIds, name.id))),
+    // dots overlap: a press lands on the last drawn dot that holds the point, and acts on the rows it names
+    onTop: (name, at) => {
+      const drawn = drawable.slice(0, drawnMarks.current);
+      return namesRow(drawn[topmostAt(drawn, at, (d, p) => circleHolds(x(d.x), y(d.y), DOT_RADIUS, p))]?.rowIds, (name as { readonly id: string }).id);
+    },
   }));
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 

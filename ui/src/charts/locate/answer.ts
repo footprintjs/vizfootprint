@@ -14,6 +14,7 @@
  */
 import type { LocateChannel, LocateQuestion, LocateValue, MarkName, NoPlaceReason } from '../../contract/locate.js';
 import { bandStart, bandWidth, placeable, type LinearScale, type ScaleKind } from '../../primitives/scales.js';
+import { insidePlot, middleOf, type SvgPoint } from './press.js';
 
 /** A box in SVG user units. */
 export interface SvgBox {
@@ -61,6 +62,14 @@ export interface PlotGeometry {
   readonly y?: ChannelGeometry;
   /** A mark's own box; absent = the chart names no marks. */
   readonly mark?: (name: MarkName) => MarkAnswer;
+  /** The field whose values name its category marks when no band shows them (a map's regions); absent = only a band says it. */
+  readonly categoryField?: string;
+  /**
+   * Whether a press at this point lands on the named mark: asked at the middle of its box, on a chart whose
+   * marks can overlap (a heatmap's buckets, a network's nodes, a map's regions), with `topmostAt`
+   * (`./press.ts`). Absent = the chart's marks do not overlap.
+   */
+  readonly onTop?: (name: MarkName, at: SvgPoint) => boolean;
 }
 
 /** The answer before it reaches the page. */
@@ -104,6 +113,13 @@ function rangeOf(channel: ChannelGeometry | undefined, from: LocateValue, to: Lo
   return { from: Math.min(a.from, a.to, b.from, b.to), to: Math.max(a.from, a.to, b.from, b.to) };
 }
 
+/**
+ * Whether a channel shows the field a question names; a question that names none is asked of any channel. A
+ * channel the chart draws no scale on (a heatmap with no row yet) shows no other field: what it lacks is a
+ * mark, and the chart says so.
+ */
+const shows = (channel: ChannelGeometry | undefined, field: string | undefined): boolean => field === undefined || channel === undefined || channel.field === field;
+
 const channelOf = (geometry: PlotGeometry, channel: LocateChannel): ChannelGeometry | undefined => (channel === 'x' ? geometry.x : geometry.y);
 
 /** Two spans, one per channel, as a box. */
@@ -128,9 +144,9 @@ export function answerIn(geometry: PlotGeometry, question: LocateQuestion): SvgP
       return { found: true, kind: 'box', box: question.channel === 'x' ? boxOf(span, across.y) : boxOf(across.x, span) };
     }
     case 'box': {
-      const x = rangeOf(geometry.x, question.x[0], question.x[1]);
+      const x = rangeOf(geometry.x, question.x[0], question.x[1], question.xField);
       if ('missing' in x) return { found: false, reason: x.missing };
-      const y = rangeOf(geometry.y, question.y[0], question.y[1]);
+      const y = rangeOf(geometry.y, question.y[0], question.y[1], question.yField);
       if ('missing' in y) return { found: false, reason: y.missing };
       return { found: true, kind: 'box', box: boxOf(x, y) };
     }
@@ -139,8 +155,16 @@ export function answerIn(geometry: PlotGeometry, question: LocateQuestion): SvgP
       const answer = geometry.mark?.(mark) ?? { missing: 'not-answered' as const };
       if ('missing' in answer && answer.missing === 'not-answered') return { found: false, reason: 'not-answered' };
       // a category named with its field is a category of that field only: a band that shows another (or does not say) holds no such bar
-      if (mark.by === 'category' && mark.field !== undefined && ![geometry.x, geometry.y].some((c) => c?.type === 'band' && c.field === mark.field)) return { found: false, reason: 'other-field' };
-      return 'missing' in answer ? { found: false, reason: answer.missing } : { found: true, kind: 'box', box: answer };
+      if (mark.by === 'category' && mark.field !== undefined && geometry.categoryField !== mark.field && ![geometry.x, geometry.y].some((c) => c?.type === 'band' && c.field === mark.field)) return { found: false, reason: 'other-field' };
+      // a cell named with its fields is a cell of those fields only, each on its own channel
+      if (mark.by === 'cell' && (!shows(geometry.x, mark.xField) || !shows(geometry.y, mark.yField))) return { found: false, reason: 'other-field' };
+      if ('missing' in answer) return { found: false, reason: answer.missing };
+      // A PRESS AT THE MIDDLE MUST ACT ON THE MARK (`./press.ts`): one drawn outside the plot (past a frame's domain)
+      // is outside it, and one another mark covers there is not answered
+      const at = middleOf(answer);
+      if (!insidePlot(plot, at)) return { found: false, reason: 'outside-domain' };
+      if (geometry.onTop?.(mark, at) === false) return { found: false, reason: 'not-answered' };
+      return { found: true, kind: 'box', box: answer };
     }
   }
 }

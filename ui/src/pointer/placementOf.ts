@@ -17,7 +17,7 @@
  */
 import type { DispatchAction } from 'vizfootprint/session';
 import { quote } from 'vizfootprint/def';
-import type { LocateChannel, LocatePort, LocateQuestion } from '../contract/locate.js';
+import type { LocateChannel, LocatePort, LocateQuestion, LocateValue } from '../contract/locate.js';
 import { slotName } from '../primitives/slotValues.js';
 import type { Placement } from './types.js';
 import { withArticle } from './words.js';
@@ -40,8 +40,10 @@ export interface ViewOnScreen {
   readonly shows: Readonly<Partial<Record<LocateChannel, string>>>;
   /** The channels drawn as a band of categories (a bar's `x`). A value picked there is asked as the category the band draws it under (`slotName`), whatever its type. */
   readonly bands?: readonly LocateChannel[];
-  /** The field whose values are its rows' ids, the ids the hover port speaks (a table's id field). */
+  /** The field whose values are its rows' ids, the ids the hover port speaks (a table's id field, a network's node key). */
   readonly rowField?: string;
+  /** The field whose values name its marks though no channel shows it (a map's `regionField`). A value picked there is asked as the category the chart draws it under. */
+  readonly categoryField?: string;
 }
 
 /** The host's lookup from a view id to the view on screen; `undefined` = no such view is drawn. */
@@ -92,6 +94,7 @@ function pick(viewId: string, field: string, value: unknown, views: ViewLookup):
   if (view === undefined) return unknownView(viewId);
   const placeable = typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value));
   if (view.rowField === field) return placeable ? onChart(view, { kind: 'mark', mark: { by: 'row', id: String(value) } }, 'press') : notAValue(field);
+  if (view.categoryField === field) return onChart(view, { kind: 'mark', mark: { by: 'category', category: slotName(value), field } }, 'press');
   const channel = channelOf(view, field);
   if (channel === undefined) return notShown(viewId, field);
   // on a band the value is asked as the band names it, whatever its kind (2 under "2", true under "true", a null cell
@@ -106,9 +109,53 @@ const notAValue = (field: string): PlacementAnswer => none('not-a-value', `the v
 const noPlaceKnown = (what: string): PlacementAnswer => none('no-place-known', `the library knows no place on screen where ${what} is made`);
 
 type SelectAct = Extract<DispatchAction, { readonly verb: 'select' }>;
+type CellAct = Extract<SelectAct, { readonly fields: readonly [string, string] }>;
+
+/** One side of a cell as a question names it: one value, or a closed range; or why it has no place. */
+type CellPart = { readonly channel: LocateChannel; readonly field: string; readonly part: LocateValue | readonly [LocateValue, LocateValue] };
+
+const openRange = (field: string): PlacementAnswer => none('open-range', `the range on ${quote(field)} is open at one end, so it has no second edge to drag to`);
+
+/** One side of a recorded cell on the view: the channel that shows its field now, and its value or its range there. */
+function cellPart(viewId: string, view: ViewOnScreen, field: string, side: unknown): CellPart | PlacementAnswer {
+  const channel = channelOf(view, field);
+  if (channel === undefined) return notShown(viewId, field);
+  if (Array.isArray(side)) {
+    const [from, to] = side as unknown as readonly [RangeEnd | null, RangeEnd | null];
+    return from === null || to === null ? openRange(field) : { channel, field, part: [endValue(from), endValue(to)] };
+  }
+  // on a band the value is asked as the band names it; elsewhere a text or a finite number is placed as it is
+  if (view.bands?.includes(channel) === true) return { channel, field, part: slotName(side) };
+  if (typeof side === 'string' || (typeof side === 'number' && Number.isFinite(side))) return { channel, field, part: side };
+  return notAValue(field);
+}
+
+/**
+ * A cell is one act on two fields, each shown on its own channel. Two closed ranges are the box a drag draws
+ * across both (a scatter's box brush); a cell that holds a value on either side is the drawn cell a press acts
+ * on (a heatmap's bucket by its row), asked as a mark so the chart can say it holds no such cell. Each side
+ * carries its field, so a chart that has since moved one answers `other-field`.
+ */
+function cellOf(act: CellAct, values: readonly [unknown, unknown], views: ViewLookup): PlacementAnswer {
+  const view = views(act.viewId);
+  if (view === undefined) return unknownView(act.viewId);
+  const sides: CellPart[] = [];
+  for (const [i, field] of act.fields.entries()) {
+    const side = cellPart(act.viewId, view, field, values[i]);
+    if ('placed' in side) return side;
+    sides.push(side);
+  }
+  const x = sides.find((s) => s.channel === 'x');
+  const y = sides.find((s) => s.channel === 'y');
+  if (x === undefined || y === undefined) return noPlaceKnown(`a cell on ${quote(act.fields[0])} twice`);
+  if (Array.isArray(x.part) && Array.isArray(y.part)) {
+    return onChart(view, { kind: 'box', x: x.part as readonly [LocateValue, LocateValue], y: y.part as readonly [LocateValue, LocateValue], xField: x.field, yField: y.field }, 'drag');
+  }
+  return onChart(view, { kind: 'mark', mark: { by: 'cell', x: x.part, y: y.part, xField: x.field, yField: y.field } }, 'press');
+}
 
 function select(act: SelectAct, views: ViewLookup): PlacementAnswer {
-  if ('fields' in act) return act.values === null ? clearOf(act.viewId) : noPlaceKnown('a cell selection');
+  if ('fields' in act) return act.values === null ? clearOf(act.viewId) : cellOf(act, act.values, views);
   if ('seed' in act) return act.seed === null ? clearOf(act.viewId) : noPlaceKnown('a walk from a node');
   if ('values' in act) {
     if (act.values === null) return clearOf(act.viewId);
@@ -123,9 +170,12 @@ function select(act: SelectAct, views: ViewLookup): PlacementAnswer {
  * it out. The pointer reads only the session's types (rule 5 of `../layers.test.ts`), and a recorded end passed the
  * library's door, so a marker here is a well-formed one; an end that leaves its value out still stands at it.
  */
-function endValue(end: number | string | { readonly exclusive: number | string }): number | string {
+function endValue(end: RangeEnd): number | string {
   return typeof end === 'object' ? end.exclusive : end;
 }
+
+/** A recorded range end that holds a value: kept as it is, or left out (`{ exclusive: v }`). */
+type RangeEnd = number | string | { readonly exclusive: number | string };
 
 /** Where a recorded act is shown, or why it cannot be. */
 export function placementOf(act: RecordedAct, views: ViewLookup): PlacementAnswer {
@@ -138,7 +188,7 @@ export function placementOf(act: RecordedAct, views: ViewLookup): PlacementAnswe
       const channel = channelOf(view, act.field);
       if (channel === undefined) return notShown(act.viewId, act.field);
       const [from, to] = act.range;
-      if (from === null || to === null) return none('open-range', `the range on ${quote(act.field)} is open at one end, so it has no second edge to drag to`);
+      if (from === null || to === null) return openRange(act.field);
       // the drag runs between the two values: the pointer only shows, and the act the host lands is the recorded one, its marker included
       return onChart(view, { kind: 'range', channel, from: endValue(from), to: endValue(to), field: act.field }, 'drag');
     }
