@@ -13,7 +13,7 @@
  * | the `0` key, the reset control            | the whole range: one act when a window is recorded, nothing when none is          |
  * | a double-click                            | no reset: two clicks, as on a chart that takes no zoom                            |
  * | `+` `=` `-` `_`, the arrow keys           | drawn live, ONE act when the keys rest; a key with Ctrl is the browser's          |
- * | a gesture that ends where it began        | nothing recorded: the reviewer's wheel in and out, and 150 generated round trips through the chart (wheel, keys, arrows; fractions, negative ends, a logarithmic axis) with none missed; across two gestures the second act is `{}` |
+ * | a gesture that ends where it began        | nothing recorded: one wheel notch in and one out, and 150 generated round trips through the chart (wheel, keys, arrows; fractions, negative ends, a logarithmic axis) with none missed; across two gestures the second act is `{}` |
  * | a key or a wheel in the middle of a pan or a pinch | part of that gesture: no act while the pointer is down, the drag goes on, ONE act at the release (or when the keys have rested) |
  * | a window waiting for its record           | the words end "not recorded yet" and the plot carries `data-vzf="window-waiting"`, for as long as the host's promise is unsettled |
  * | the whole range, the narrowest window     | never left; never narrower than a thousandth of it                                |
