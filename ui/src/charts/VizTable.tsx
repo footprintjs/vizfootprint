@@ -44,6 +44,7 @@ import { slotValue } from '../primitives/slotValues.js';
 import { useBrightPredicate, selectedSet, inSet, markClass, dimClass } from '../primitives/useSelection.js';
 import { missingSortField, sortRows } from './VizTable/sortRows.js';
 import { useTableSort, type TableSortState } from './VizTable/useTableSort.js';
+import { cellOf } from '../contract/rowValues.js';
 import { useLocator } from './locate/index.js';
 import { noPlace, type LocatePort } from '../contract/locate.js';
 
@@ -128,7 +129,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
     if (question.kind !== 'mark') return noPlace(question, 'no-scale');
     const { mark } = question;
     if (mark.by !== 'row') return noPlace(question, 'not-answered');
-    const at = sorted.findIndex((row) => String(row[idField]) === mark.id);
+    const at = sorted.findIndex((row) => String(cellOf(row, idField)) === mark.id);
     const element = at < 0 ? undefined : body.current?.rows[at];
     if (element === undefined) return noPlace(question, 'no-mark');
     const { left, top, width: w, height: h } = element.getBoundingClientRect();
@@ -219,7 +220,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
                 {sorted.map((row) => {
                   // the row's own key cell, and the NAME the chart draws it under (`String`) — the outline,
                   // the react key and the accessible label all read the name; only the CLAUSE reads the cell
-                  const key = row[idField];
+                  const key = cellOf(row, idField);
                   const id = String(key);
                   const isSelected = inSet(id, set);
                   const isKept = keep ? keep(row) : true;
@@ -234,7 +235,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
                       onKeyDown={(e) => onRowKey(e, id, key)}
                     >
                       {columns.map((field) => {
-                        const value = row[field];
+                        const value = cellOf(row, field);
                         return (
                           <td key={field} className={typeof value === 'number' ? 'vzf-mono' : undefined}>
                             {formatCell(value)}

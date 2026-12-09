@@ -23,7 +23,7 @@
  * why the CEILING lives at the door and not in the session: a re-ask hits the
  * same refusal the first ask did.
  */
-import type { NeighbourhoodDerivation, NeighbourhoodValueBody, Row } from '../data/index.js';
+import { cellOf, type NeighbourhoodDerivation, type NeighbourhoodValueBody, type Row } from '../data/index.js';
 import type { WalkAsk } from './types.js';
 
 /**
@@ -143,8 +143,8 @@ function adjacencyOf(rows: readonly Row[], fields: readonly [string, string]): M
     else if (!nears.includes(to)) nears.push(to); // a second row naming the same tie is the same tie
   };
   for (const row of rows) {
-    const a = row[fields[0]];
-    const b = row[fields[1]];
+    const a = cellOf(row, fields[0]);
+    const b = cellOf(row, fields[1]);
     if (a === null || a === undefined || b === null || b === undefined) continue;
     join(a, b);
     join(b, a); // UNDIRECTED (R1): either end joins

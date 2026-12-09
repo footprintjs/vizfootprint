@@ -1,4 +1,5 @@
 import { isPairKind, neighbourhoodValueFromWire } from 'vizfootprint/data';
+import { formatPValue } from 'vizfootprint/session';
 import type { NeighbourhoodValueBody } from 'vizfootprint/data';
 import type { CommitView } from '../adapter/types.js';
 
@@ -19,6 +20,14 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
  */
 export function isSelfDescribing(kind: CommitView['kind']): boolean {
   return isPairKind(kind); // the library's own array of the two-column kinds, never a second spelling of it
+}
+
+/**
+ * A ledger row's p in words — the library's one formatter, so a p below 0.0001
+ * reads as the bound "p < 0.0001" and never as "0.0000".
+ */
+export function pValueWords(p: number): string {
+  return formatPValue(p);
 }
 
 /** One interval bound: a number rounds to 2dp, a string (an ISO date) renders verbatim. */

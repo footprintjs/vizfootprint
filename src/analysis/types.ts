@@ -127,11 +127,24 @@ export type OutputChannel = (typeof OUTPUT_CHANNELS)[number];
 
 // ── Honesty (R14): a typed degenerate flag, never a fabricated fit. ───────────
 
+/**
+ * The rows were read and nothing honest can be said of them as a fit or a
+ * test: no fit came of them (a line through one point, fewer than two nodes to
+ * lay out), or a fit came but no p-value exists for it, so it is NOT TESTED (a
+ * correlation over fewer than three rows, or a host's own judge answering
+ * `undefined`, such as a minimum-rows policy). `missing` says which.
+ */
 export interface DegenerateResult {
   readonly ok: false;
   readonly reason: 'degenerate-fit';
   readonly n: number;
   readonly fitDegenerate: true;
+  /**
+   * What is missing: `'fit'`, no honest fit came of the rows; `'p-value'`, the
+   * fit was computed (a correlation's r) but no p-value exists for it, so the
+   * pair is not tested. Absent where a result does not say, which means the fit.
+   */
+  readonly missing?: 'fit' | 'p-value';
 }
 
 /**

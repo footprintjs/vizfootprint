@@ -1,4 +1,5 @@
 import type { Row } from '../types.js';
+import { cellOf, rowFromEntries } from '../rowRecord.js';
 import { ProfileError } from './error.js';
 import type { ProfileProvider, ProfileSchema, ProfileSourceRef } from './types.js';
 import { normalizeSchema, sameSource } from './validate.js';
@@ -36,7 +37,7 @@ export function createArrayProfileProvider(input: ProfileSchema, rows: readonly 
       for (const column of columns) if (!names.has(column)) throw new ProfileError('INVALID_PROFILE', `Unknown projected column: ${column}`);
       for (const row of snapshot) {
         if (signal?.aborted) throw new ProfileError('CANCELLED', 'Profile was cancelled');
-        yield Object.fromEntries(columns.map(column => [column, row[column]]));
+        yield rowFromEntries(columns.map(column => [column, cellOf(row, column)]));
       }
     },
   });

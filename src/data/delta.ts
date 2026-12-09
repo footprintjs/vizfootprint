@@ -17,6 +17,7 @@
  */
 import type { Row } from './types.js';
 import { foldOnce, keyedIndex } from './fold.js';
+import { hasCell } from './rowRecord.js';
 
 /** At most this many keys ride in each sample list; the counts are exact. */
 export const DELTA_SAMPLE = 20;
@@ -56,7 +57,7 @@ export type RefreshDelta =
  * is never text-cast into looking the same).
  */
 const same = (a: Row, b: Row): boolean =>
-  Object.keys(b).every((column) => column in a && JSON.stringify(a[column]) === JSON.stringify(b[column]));
+  Object.keys(b).every((column) => hasCell(a, column) && JSON.stringify(a[column]) === JSON.stringify(b[column]));
 
 export function deltaByKey(before: readonly Row[], after: readonly Row[], key: string | undefined): RefreshDelta {
   if (key === undefined) return { keyed: false, replaced: after.length };

@@ -386,3 +386,7 @@ A monotone run whose parsed and text comparison signs agree needs no sort;
 otherwise a copied sort and prefix/suffix scan find every participating cell,
 including ties across distinct text. Worst-case O(n log n) time/O(n) storage;
 no persistent cache, another cell read or spelling-based fast assumption.
+
+## A column name is any text
+
+A column's def meaning is read by the reading law (`facets.ts` · `meaningOf`, `../data/rowRecord.ts`), so a def that declares no column named `constructor` has declared nothing for it. `landedColumnProblems` refuses an act that lands a column under a name the run's state cannot hold (`STATE_REFUSED_NAMES`: `__proto__`, `constructor`, `prototype`), by that name, before any other judgement.

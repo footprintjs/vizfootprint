@@ -525,7 +525,7 @@ A replay keeps each recorded source version. A table or resource with a 3.x `has
 
 | Files | What they read |
 | --- | --- |
-| [commitVersions.ts](commitVersions.ts), [compareView.ts](compareView.ts), [stepNav.ts](stepNav.ts) | Which sources or resources moved, how two positions differ, and which commit a step reaches. |
+| [commitVersions.ts](commitVersions.ts), [compareView.ts](compareView.ts), [stepNav.ts](stepNav.ts) | Which sources or resources moved, how two positions differ (a test's p in the library's one formatter, `formatPValue`), and which commit a step reaches. |
 | [frame.ts](frame.ts), [layerRows.ts](layerRows.ts) | The requested frame and the rows a session serves for its layers. |
 | [linkedView.ts](linkedView.ts), [notJudged.ts](notJudged.ts), [proseRefs.ts](proseRefs.ts) | Where a selection reaches, which counts the record could not judge, and what the record says about a cited phrase. |
 
@@ -575,3 +575,7 @@ so it can be declined while the local override remains effective. Incompatible
 views, scale settings, and differing declared units also refuse the group.
 The helper never rereads session data. It checks the aggregate row limit
 before inspecting any cells.
+
+## A column name is any text
+
+A frame's domain cells are read by the library's reading law (`frame.ts` · `cellsFor`): a column named like an inherited member folds the row's own cells, and a class row's getter column is read.

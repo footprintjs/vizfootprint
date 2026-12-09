@@ -58,6 +58,7 @@ import type { DataRow } from '../analysis/builtins.js';
 import type { AnalysisModule, InputBinding, OutputColumnType, TableOutput } from '../analysis/types.js';
 import type { ColumnInfo } from '../data/types.js';
 import { columnar, foldOnce } from '../data/fold.js';
+import { cellOf, rowFromEntries } from '../data/rowRecord.js';
 import { silenceOfDecl, silenceOfNothing, type TableSilence } from '../data/silence.js';
 import type { AbsenceDecl } from '../def/types.js';
 import { absenceRefusal, chartKeys, OUTPUT_TYPE, readsOf } from './analysis.js';
@@ -211,9 +212,10 @@ interface AggregateInput {
 
 /** One group as a row of the derived table: the group columns, then the measures, in declared order. */
 function rowOf(opts: AggregateOptions, key: readonly Cell[], values: readonly Cell[]): Record<string, Cell> {
-  // WHY `fromEntries`: assigning to the key `__proto__` runs Object.prototype's setter instead of
-  // creating an own property — a column named that would vanish (the row renamer's own reason).
-  return Object.fromEntries([...opts.groupBy.map((name, at) => [name, key[at]!] as const), ...opts.measures.map((measure, at) => [measure.as, values[at]!] as const)]);
+  // WHY `rowFromEntries`: assigning to the key `__proto__` on a plain object runs Object.prototype's
+  // setter instead of creating an own property — a column named that would vanish (the row
+  // renamer's own reason, `../data/rowRecord.ts` · `setCell`).
+  return rowFromEntries([...opts.groupBy.map((name, at) => [name, key[at]!] as const), ...opts.measures.map((measure, at) => [measure.as, values[at]!] as const)]);
 }
 
 /**
@@ -240,7 +242,8 @@ function buildAggregateChart(opts: AggregateOptions, silence: TableSilence): Flo
         // ONE closure over a moving index under the absence law's reader — the same walk the
         // derive act runs, so the two acts cannot hold two opinions about what a row is.
         let at = 0;
-        const cells: CellReader = (name) => input.columns[name]?.[at];
+        // the reading law (../data/rowRecord.ts): the columns came back through the scope as a plain object, which inherits `constructor`
+        const cells: CellReader = (name) => (cellOf(input.columns, name) as readonly unknown[] | undefined)?.[at];
         const read = readerOver(cells, silence);
         const rows: Rows = {
           count: input.rows,

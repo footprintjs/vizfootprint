@@ -55,6 +55,7 @@ import { loadRows, type DemoRow } from './rows.js';
 import { DEMO_GEO, REGIONS } from './geo.js';
 import { ProposedChartCell } from './ProposedChartCell.js';
 import { createDeferredFocus } from './deferredFocus.js';
+import { formatPValue } from 'vizfootprint/session';
 
 // ── the chat/activity slice of /api/state — NOT part of vizfootprint-ui's
 // adapter contract (agent tool-call activity is this demo's own chrome, not a
@@ -125,7 +126,7 @@ function summarizeResult(result: Record<string, unknown> | undefined): string {
     const analysis = result['analysis'] as { analysisId?: string; kind?: string; fdrStep?: { pValue?: number; reject?: boolean } } | undefined;
     if (analysis) {
       bits.push(`analysis=${analysis.analysisId} kind=${analysis.kind}`);
-      if (analysis.fdrStep) bits.push(`p=${analysis.fdrStep.pValue?.toFixed(4)} discovery=${String(analysis.fdrStep.reject)}`);
+      if (analysis.fdrStep) bits.push(`${formatPValue(analysis.fdrStep.pValue)} discovery=${String(analysis.fdrStep.reject)}`);
     }
     const reencoded = result['reencoded'] as { viewId?: string; channel?: string; field?: string } | undefined;
     if (reencoded) bits.push(`reencoded=${reencoded.viewId}.${reencoded.channel}→${reencoded.field}`);

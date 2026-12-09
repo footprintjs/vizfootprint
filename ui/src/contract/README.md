@@ -1643,3 +1643,7 @@ Use `lineRenderer({ legend: false })` to hide the key. A [line layer’s explici
 A stock line renderer or line layer accepts `endLabels: true` to place full series names beside their drawn ends. See the [line-end labels guide](../charts/lineEnds/README.md).
 
 A stock line can opt into series selection with `lineRenderer({ selectSeries: true })` or the same option on a line layer. Its bound colour column supplies the point value. A drag starting on the line still brushes x. [Series selection and direct component use](../charts/lineSelection/README.md)
+
+## A column name is any text
+
+Every mark reads a row's cell through `cellOf` (re-exported by `rowValues.ts` from `vizfootprint/data`), the library's reading law: a cell is a property of the row, so a class row's getter column is read; a name `Object.prototype` also carries is a cell only when the row owns it, so a column named `constructor` that a row lacks is missing in a bar, a line, a point, a histogram, a map, a heatmap and a clause judged here, never the inherited `Object`. A clause judged here keeps a row that lacks its column (`selection.ts` · `judgeable`, on `hasCell`), whatever the column is called.

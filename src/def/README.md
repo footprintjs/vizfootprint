@@ -24,12 +24,12 @@ analyses: {
 }
 ```
 
-The record's keys **are** the factory's own options, so there is one vocabulary and no second one to keep in step. One option has no spelling: `correlationAnalysis`'s `pValue` judge is a function, so a declared correlation takes the built-in normal-approximation judge — a caller who wants their own is writing code, and passes the module.
+The record's keys **are** the factory's own options, so there is one vocabulary and no second one to keep in step. One option has no spelling: `correlationAnalysis`'s `pValue` judge is a function, so a declared correlation takes the built-in judge, the exact t test on n − 2 degrees of freedom (`correlationPValue`, valid from 3 rows; below that the correlation is not tested and lands nothing) — a caller who wants their own is writing code, and passes the module.
 
 | the builtin | what it is | what it must be given |
 |---|---|---|
 | `groupBy` | a summary as a new queryable table | `by`, `measure` |
-| `correlation` | Pearson's r as a scalar, with its p-value | `x`, `y` |
+| `correlation` | Pearson's r as a scalar, with its p-value (t test, n − 2 degrees of freedom) | `x`, `y` |
 | `regression` | an OLS line as a geometry layer | `x`, `y` |
 | `clustering` | quantile bins as a new int column | `column`, `k` |
 | `formula` | **an arithmetic expression over this table's number columns, as a new column** | `expression`, `name` |
@@ -1035,3 +1035,7 @@ automatic y axis and keeps declared bounds fixed. See the UI contract's “A ref
 The definition and frame renderers use `yTargetOwner` to check a y target and
 choose the layer that paints it. For example, a shared target omits `layerId`;
 on independent y scales a target names the layer whose scale it uses.
+
+## A column name is any text
+
+The def's maps keyed by column names are read by the reading law (a name `Object.prototype` also carries counts only when the map owns it): the types an aggregate's group columns keep (`builtinAnalyses.ts`, a map with no prototype), a landed column's def entry, a growing source's key cell (`growing.ts`). See `../data/README.md`, "A column name is any text".

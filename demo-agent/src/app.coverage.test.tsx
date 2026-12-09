@@ -279,7 +279,7 @@ describe('boot — activity strip: every summarizeValue/summarizeArgs/summarizeR
 
   it('step 9: a verb result with an `analysis` + `fdrStep` summary', () => {
     const s = activitySteps()[8]!;
-    expect(s.querySelector('.result')!.textContent).toBe('verb=analyze analysis=correlation kind=stat p=0.0310 discovery=true');
+    expect(s.querySelector('.result')!.textContent).toBe('verb=analyze analysis=correlation kind=stat p = 0.0310 discovery=true');
   });
 
   it('step 10: a long string arg value gets truncated; analysis WITHOUT fdrStep omits the p= suffix', () => {

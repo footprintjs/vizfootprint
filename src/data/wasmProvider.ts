@@ -66,6 +66,7 @@ import { FIND_ORDINAL_COLUMN, FIND_POSITION_COLUMN, ROW_ORDER_COLUMN, WindowRefu
 import { RELAND_KEY_COLUMN, dropStagingSQL, emptyStagingSQL, relandSQL, stagingTableOf, type RelandStatements } from './sqlReland.js';
 import { canLoad, type LoadingConnection, type SqlConnection } from './sqlConnection.js';
 import type { RefreshDelta } from './delta.js';
+import { hasCell, rowFromEntries } from './rowRecord.js';
 import {
   clauseFields,
   clauseList,
@@ -309,9 +310,10 @@ function describeAnswer(rows: readonly Record<string, unknown>[]): string {
  * that is supposed to mean the same thing in both engines.
  */
 function withoutRowOrder(row: Record<string, unknown>, dates: ReadonlyMap<string, DateShape>): Row {
-  const { [ROW_ORDER_COLUMN]: _rowOrder, ...rest } = row;
+  // every cell its own, and the reading law's test: a bare `name in` would find `constructor` on any plain object (./rowRecord.ts)
+  const rest = rowFromEntries(Object.entries(row).filter(([name]) => name !== ROW_ORDER_COLUMN));
   for (const [name, shape] of dates) {
-    if (name in rest) rest[name] = asISOText(rest[name], shape);
+    if (hasCell(rest, name)) rest[name] = asISOText(rest[name], shape);
   }
   return rest;
 }

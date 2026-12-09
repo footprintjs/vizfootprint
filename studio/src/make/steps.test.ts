@@ -405,3 +405,20 @@ describe('the offer — step three proposes before it asks', () => {
     for (const view of views) for (const channel of MAKE_CHART_KINDS[view.chartKind].channels) expect(misfit(draft, view, channel, view.bindings[channel]!)).toBeNull();
   });
 });
+
+describe('a column named like an inherited member keeps its declaration', () => {
+  it('a column named __proto__: its type, role and label reach the def as an ordinary key, and no other column inherits them', () => {
+    const def = assembleDef({
+      ...emptyDraft(),
+      csv: '__proto__,type\n1,2\n',
+      columns: [{ name: '__proto__', type: 'number', role: 'measure', label: 'Weight' }, { name: 'type' }],
+    });
+    const table = def.data[emptyDraft().table] as { columns?: Record<string, Record<string, string>> };
+    const columns = table.columns!;
+    expect(Object.keys(columns)).toEqual(['__proto__']);
+    expect(Object.getOwnPropertyDescriptor(columns, '__proto__')?.value).toEqual({ type: 'number', role: 'measure', label: 'Weight' });
+    expect(Object.hasOwn(columns, 'type')).toBe(false);
+    expect((columns as Record<string, unknown>)['type']).toBeUndefined();
+    expect(JSON.parse(JSON.stringify(def)).data[emptyDraft().table].columns).toEqual(JSON.parse('{"__proto__":{"type":"number","role":"measure","label":"Weight"}}'));
+  });
+});

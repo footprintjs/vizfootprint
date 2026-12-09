@@ -39,7 +39,7 @@ import type { ChannelResolution, ResolvedChannel, FrameLayer, ChannelValues } fr
 import { frameDomains, GROUP_CHANNEL, layerAddress, resolutionFor } from 'vizfootprint/def';
 import type { AbsenceDecl } from 'vizfootprint/def';
 import type { ColumnType, Row, TableSilence } from 'vizfootprint/data';
-import { silenceOfDecl, silenceOfNothing, silenceTestOf } from 'vizfootprint/data';
+import { cellOf, silenceOfDecl, silenceOfNothing, silenceTestOf } from 'vizfootprint/data';
 import type { ViewQuery, ViewQueryResult } from 'vizfootprint/session';
 import { layerRowsFor, type LayerRowsSessionLike } from './layerRows.js';
 
@@ -347,9 +347,9 @@ function declsOf(columns: readonly FrameColumn[] | undefined): readonly AbsenceD
  */
 export function cellsFor(rows: readonly Row[], field: string, silence: TableSilence): readonly unknown[] {
   const governing = silence.silenceFor(field);
-  if (governing === undefined) return rows.map((row) => row[field]);
+  if (governing === undefined) return rows.map((row) => cellOf(row, field));
   const silent = silenceTestOf(governing);
-  return rows.filter((row) => !silent(row[governing.state])).map((row) => row[field]);
+  return rows.filter((row) => !silent(cellOf(row, governing.state))).map((row) => cellOf(row, field));
 }
 
 /** The declared type of one column, or `unknown` where the table lists none — an unknown type folds to no domain rather than a guessed one. */

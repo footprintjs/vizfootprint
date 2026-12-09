@@ -17,6 +17,7 @@
  * column is inferred from its values, not declared up front.
  */
 
+import { setCell } from './rowRecord.js';
 import type { ColumnType, Row } from './types.js';
 
 export interface ParsedCSV {
@@ -109,10 +110,12 @@ export function parseCSV(text: string, options: { delimiter?: string } = {}): Pa
   // guessing would silently drop real data. A stray blank line elsewhere in
   // a file produces one short row (missing trailing cells read as `''` via
   // `r[idx] ?? ''` below) rather than a fabricated correction.
+  // Each cell is written as the row's own (./rowRecord.ts · setCell), so a
+  // header named `__proto__` or `constructor` is a column like any other.
   const parsedRows: Record<string, string>[] = dataRows.map((r) => {
     const obj: Record<string, string> = {};
     header.forEach((h, idx) => {
-      obj[h] = r[idx] ?? '';
+      setCell(obj, h, r[idx] ?? '');
     });
     return obj;
   });
@@ -174,13 +177,13 @@ export function parseCSVTyped(text: string, options?: { delimiter?: string }): S
     /* v8 ignore next -- the `?? ''` fallback is structurally unreachable: `rows` here is
      * `parseCSV(text, options)`'s OWN output, whose row-building (above, `r[idx] ?? ''`) already
      * guarantees every row object has an entry for every `h` in this SAME `header`. */
-    columnTypes[h] = sniffColumnType(rows.map((r) => r[h] ?? ''));
+    setCell(columnTypes, h, sniffColumnType(rows.map((r) => r[h] ?? '')));
   }
   const typedRows: Row[] = rows.map((r) => {
     const out: Row = {};
     for (const h of header) {
       /* v8 ignore next -- same reason as the `?? ''` above: `r` always already has key `h`. */
-      out[h] = sniffCell(r[h] ?? '', columnTypes[h]!);
+      setCell(out, h, sniffCell(r[h] ?? '', columnTypes[h]!));
     }
     return out;
   });

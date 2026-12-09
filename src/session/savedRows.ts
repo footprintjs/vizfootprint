@@ -43,6 +43,7 @@
  *    ids, and a list cut short would light fewer rows than the picture holds.
  */
 import { clauseFromWire } from '../data/clauseFromWire.js';
+import { cellOf } from '../data/rowRecord.js';
 import type { MatchClause, PredicateClause, Row } from '../data/types.js';
 import type { RelationEdge, SavedSelection } from '../def/types.js';
 import { unjudgeableColumn } from './clausesReaching.js';
@@ -132,7 +133,7 @@ type Reach = { readonly clauses: readonly PredicateClause[]; readonly held: numb
 /** How many rows hold each value of `column`, by the value as the rows carry it. */
 function countBy(rows: readonly Row[], column: string): Map<unknown, number> {
   const out = new Map<unknown, number>();
-  for (const row of rows) out.set(row[column], (out.get(row[column]) ?? 0) + 1);
+  for (const row of rows) out.set(cellOf(row, column), (out.get(cellOf(row, column)) ?? 0) + 1);
   return out;
 }
 
@@ -190,7 +191,7 @@ export async function readSavedRows(savedId: string, reads: SavedRowsReads): Pro
     if (joins.length > 1) return { none: 'ambiguous' };
     const r = joins[0]!;
     const via = r.from.table === table ? { near: r.from.column, far: r.to.column } : { near: r.to.column, far: r.from.column };
-    const values = [...new Set(held.rows.map((row) => row[via.near]))];
+    const values = [...new Set(held.rows.map((row) => cellOf(row, via.near)))];
     const match: MatchClause = { kind: 'match', field: via.far, values };
     const carried = await read({ table: other, viewId: null, columns: [via.far], limit: SAVED_ROWS_LIMIT }, [match]);
     if (!carried.ok) return carried;
@@ -206,7 +207,7 @@ export async function readSavedRows(savedId: string, reads: SavedRowsReads): Pro
     const standsFor = countBy(sharing.rows, via.near);
     // a value whose counts cannot be matched up is never claimed whole
     const whole = (v: unknown): boolean => heldBy.get(v) !== undefined && heldBy.get(v) === standsFor.get(v);
-    const partly = carried.rowIds.filter((_, i) => !whole(carried.rows[i]![via.far]));
+    const partly = carried.rowIds.filter((_, i) => !whole(cellOf(carried.rows[i]!, via.far)));
     related.push({ table: other, rowIds: carried.rowIds, via, ...(partly.length > 0 ? { partly } : {}) });
     return { clauses: [match], held: carried.rowIds.length, partly: new Set(partly) };
   };

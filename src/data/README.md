@@ -695,6 +695,33 @@ readsValueTestOf(own.silenceFor('demand')!)('final');    // true  — present-on
 
 The def door holds the list to **one column, one owner**: an entry must name what it `governs` (two entries each claiming "every other column" are two answers to one question), no two entries may govern the same column, `governs` may not name a column the table does not declare or the entry's own state column, and an empty list is refused. The port's own resolution order — a state column first, then the first entry naming the column, then the entry that names none — exists only so it is TOTAL, and every overlap that would make that order visible is already a sentence ([`../def/README.md`](../def/README.md)).
 
+## A column name is any text
+
+A file may name a column `__proto__`, `constructor` or `toString`. On a plain object those names are already taken by `Object.prototype`: `row['__proto__'] = '5'` sets or ignores the prototype and the cell is gone, and `row['constructor']` on a row without that column reads `Object`. Either way a count over the column is wrong and nothing says so.
+
+**The reading law: a cell is a property of the row. A name that `Object.prototype` also carries is a cell only when the row owns it.** For an ordinary name a read is what it always was (`row[name]`, and `name in row` for "has this column"), so a column a host's class row carries as a getter on its prototype is still read. Only the names `Object.prototype` carries take the careful path; that list is read from `Object.prototype` itself (`isInheritedName`), never written out by hand. It is read once, when the module loads: a name a host adds to `Object.prototype` afterwards is not on it, so on a row that does not own that name a read gives the inherited value. A page that changes `Object.prototype` is outside what this law covers.
+
+**The writing law: a row stays a plain object, and a cell is written with `setCell`**, which makes it the row's own data property under any name (`cellWriter` decides it once per column, for a loop). A record keyed by names that is not a row (column types, columns, counts) is made with `nameRecord()`: it has no prototype, so a plain assignment of any name makes an own key, and JSON and a definition's canonical text take it as a plain record. `rowRecord.ts` holds both laws, all exported from `vizfootprint/data`:
+
+```ts
+const row = rowFromEntries([['id', 'a'], ['__proto__', 5]]); // a plain row; '__proto__' is its own cell
+cellOf(row, '__proto__');   // 5
+cellOf(row, 'constructor'); // undefined: the row does not own it, so it is missing, never `Object`
+hasCell(row, 'constructor'); // false — `name in row` with the same law
+const read = cellReader('price'); // decided once per column, for a loop over many rows
+setCell(row, '__proto__', 6);     // an own cell, whatever the name
+copyRow(hostRow);                 // a spread: every own cell, `__proto__` included
+nameRecord<ColumnType>();         // a map keyed by names, with no prototype
+```
+
+The CSV parser, both memory layouts, the folds, the predicate (`clauseMatcher`, the clause's test with its readers decided once), the derives, the analyses, the session's reads and the UI's marks call them. The wasm engine reads a returned Arrow row from its own `[name, value]` pairs (`duckdbConnection.ts` · `rowOf`), because Arrow's `toJSON()` assigns each field onto a plain `{}`. A row that crossed a worker or a store comes back as a plain object and is read by the same law.
+
+Rows the library hands back are plain objects, as before; a `__proto__` column on one is an own cell. What the law cannot do: give back a cell a host's own plain object already lost. A host that set `row['__proto__'] = 5` on a plain object hands in a table without that column, and a condition on it is refused by name (`no column "__proto__" in table "t"`). JSON text keeps such a key as an own property, so rows parsed from JSON keep the column.
+
+Speed: an ordinary name costs what it did; a hot loop asks `cellReader` once per column, and the memory engine decides a filter's test once per walk (`clauseMatcher`), not once per row. The row layout judges its own stored rows (each a copy with its own cells); only the column layout builds a probe row, written through `cellWriter` (`memoryProvider.ts` · `rowJudge`).
+
+Tests: `rowRecord.test.ts` holds both laws one name at a time against a `Map`, a class row and a structured clone. `columnNames.test.ts` generates tables whose columns are all such names, with random cells, and walks them through every row source, both layouts, the wasm engine, a condition per column, the count and a derive, against an oracle that holds each row as a `Map`; it also asserts that `Object.prototype` is unchanged after hostile input.
+
 ## Where the code lives
 
 | file | one job |
@@ -708,6 +735,7 @@ The def door holds the list to **one column, one owner**: an entry must name wha
 | `describeTable.ts` | what is in a table before there is a dashboard — and, given a vocabulary, whether it keeps its word |
 | `tableNotes/` | which columns will mislead a picture: counted facts with one sentence each, one walk |
 | `fold.ts` | one pass, many recorders |
+| `rowRecord.ts` | a row is keyed by any text: the reading law (`cellOf`, `hasCell`, `cellReader`, `isInheritedName`) and the writing law (`setCell`, `cellWriter`, `rowFromEntries`, `copyRow`, and `nameRecord` for maps with no prototype) |
 | `cellText.ts` | the TEXT FORM of a cell (`cellString`) — one owner, below every door that reads it: the export writes it into a field, a copy puts it on a clipboard, a FIND matches against it |
 | `predicate.ts` / `clauseFromWire.ts` | the clause shape this folder evaluates, and the one translation from a commit's wire triple |
 | `sqlWindow.ts` | the window AROUND the `WHERE` — one pure statement builder (projection, `ORDER BY` with its null placement and its `__row` tie-break, the `__row`-only order a paged unsorted window gets, `LIMIT`/`OFFSET`, the `__row` source-order column), the two statements a FIND runs (`findSQL` — the same order, rendered once, plus the ILIKE tests and their escaping), and the ONE way either is refused |

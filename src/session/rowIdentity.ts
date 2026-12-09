@@ -1,3 +1,4 @@
+import { cellOf } from '../data/rowRecord.js';
 import type { Row } from '../data/types.js';
 
 /** The public native spelling for a cell used as a declared row key. */
@@ -17,5 +18,5 @@ export function keyedRowId(value: unknown): string {
  * is the flag that says which of the two spellings a caller is holding).
  */
 export function rowIdOf(key: string | undefined, version: string | null, row: Row, index: number | undefined): string {
-  return key !== undefined ? keyedRowId(row[key]) : `${version ?? 'inline'}#${String(index)}`;
+  return key !== undefined ? keyedRowId(cellOf(row, key)) : `${version ?? 'inline'}#${String(index)}`;
 }

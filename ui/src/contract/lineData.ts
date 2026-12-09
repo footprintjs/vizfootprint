@@ -4,7 +4,7 @@ import { boundField } from '../charts/binding.js';
 import type { MarkDraw } from './markDraw.js';
 import { lineCellIsNumber, lineNumberOf } from '../primitives/lineCell.js';
 import { perRows } from './rowData.js';
-import { num } from './rowValues.js';
+import { cellOf, num } from './rowValues.js';
 import { rowIdOf } from '../charts/hover/index.js';
 
 /** `idField`: the row field carrying a row's id, so a point can take part in the contract's `hover` (`../charts/hover`); a row without one names no row. */
@@ -21,7 +21,7 @@ export function lineData(d: Pick<MarkDraw, 'rows' | 'encodings' | 'domain' | 'ca
   // which answers 0: a position is not a magnitude, and an unplaceable x drawn AT ZERO is a value the
   // row does not have. NaN is what the chart SKIPS (`runPositionOf`, its own never-guess law).
   const xOf = (r: RenderRow): { category: string; cell: unknown } | { at: number } | { date: string; cell: unknown } => {
-    const v = r[dateField];
+    const v = cellOf(r, dateField);
     // A BAND'S LABEL IS `String(cell)` AND THE CLAUSE CARRIES THE CELL, so the row's own value rides
     // BESIDE the label it is drawn under (`VizLine`'s `BandLinePoint.cell` → `slotValues`, the one
     // owner): a band over a boolean column selects `true`, a band over a column of numbers selects
@@ -36,9 +36,9 @@ export function lineData(d: Pick<MarkDraw, 'rows' | 'encodings' | 'domain' | 'ca
   const reading = JSON.stringify([dateField, valueField, idField, seriesField ?? null, onBand, scale ?? null]);
   const data = perRows({ owner: d.callbacks, mark: `line ${d.layerId ?? ''}`, reading, rows: d.rows, fields }, () => d.rows.map((r) => {
     // one row, listed even when it has no id: a row with none still counts, so its point is never "all hovered"
-    const point = { ...xOf(r), value: num(r[valueField]), rowIds: [rowIdOf(r[idField])] };
+    const point = { ...xOf(r), value: num(cellOf(r, valueField)), rowIds: [rowIdOf(cellOf(r, idField))] };
     if (seriesField === undefined) return { ...point, series: undefined };
-    const cell = r[seriesField];
+    const cell = cellOf(r, seriesField);
     return { ...point, series: String(cell), seriesValue: cell };
   }));
   return { dateField, valueField, data };
