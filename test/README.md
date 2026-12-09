@@ -12,9 +12,16 @@ a no-emit configuration of its own (`loop-table/tsconfig.json`, run by
 `loop-table/README.md`.
 
 `declaration-runs.test.mjs` is a differential test over the library's own
-build. `declaration-runs.twins.mjs` performs the acts a host that uses no
-agent declaration performs (runs of the definition's, the host's and a
-person's declarations, by an agent, a person and the system), and
+build. `declaration-runs.twins.mjs` performs acts in which no act has an agent
+actor — one actor's acts one after another, seeded interleavings of a
+person's, the system's and the host's acts (declaring runs, plain runs,
+`registerAnalysis`, refused runs, runs on a chosen table or with handed rows),
+in which every provider call waits for a seeded scheduler so acts overlap and
+settle in either order, and four named overlapping cases — plus an agent's
+runs of declarations no agent made, as declared.
 `declaration-runs.before.json` is what the build before the name rule
-(`src/session/declarationOwnership.ts`) answered for them: the answers, the
-commits, the tables and the rows. The current build must answer the same.
+(`src/session/names/`) answered for them: the answers, the commits, the
+tables, the rows and the registered analyses. The current build must answer
+the same. To record it again, build the commit before the rule and run the
+twins' `runDeclarationRuns` with that build's `buildDashboard` and
+`memoryProvider`.
