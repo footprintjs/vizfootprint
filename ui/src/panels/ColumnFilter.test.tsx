@@ -190,6 +190,85 @@ describe('what is shown is what lands', () => {
     expect(onEmit).toHaveBeenLastCalledWith({ rawValue: true, encoding: { kind: 'point', field: 'sold' } });
   });
 
+  describe('a column the host drops is forgotten, with its text', () => {
+    const price: ColumnView = { field: 'price', type: 'number' };
+    const kindText: ColumnView = { field: 'kind', type: 'string' };
+    const columnShown = (): string => (screen.getByRole('combobox', { name: 'column' }) as HTMLSelectElement).value;
+
+    it.each([
+      ['a true/false column', { field: 'kind', type: 'boolean' } as ColumnView, 'combobox', 'true'],
+      ['a number column', { field: 'kind', type: 'number' } as ColumnView, 'textbox', ''],
+    ] as const)('kind is chosen and false typed, dropped, then sent back as %s: the control stays put, and kind starts from its default', async (_, back, role, value) => {
+      const onEmit = vi.fn();
+      const mounted = render(<ColumnFilter columns={[price, kindText]} onEmit={onEmit} />);
+      pick('column', 'kind');
+      fireEvent.change(screen.getByRole('textbox', { name: 'value for kind' }), { target: { value: 'false' } });
+      mounted.rerender(<ColumnFilter columns={[price]} onEmit={onEmit} />);
+      expect(columnShown()).toBe('price');
+      expect((screen.getByRole('textbox', { name: 'value for price' }) as HTMLInputElement).value).toBe('');
+      mounted.rerender(<ColumnFilter columns={[price, back]} onEmit={onEmit} />);
+      // not taken back on its own
+      expect(columnShown()).toBe('price');
+      expect((screen.getByRole('textbox', { name: 'value for price' }) as HTMLInputElement).value).toBe('');
+      pick('column', 'kind');
+      expect((screen.getByRole(role, { name: 'value for kind' }) as HTMLInputElement | HTMLSelectElement).value).toBe(value);
+      await press();
+      const expected = conditionEmission({ column: back, is: conditionsFor(back.type)[0]!, text: value });
+      if (expected.ok) expect(onEmit).toHaveBeenLastCalledWith(expected.emission);
+      else expect(screen.getByRole('status').textContent).toBe(expected.sentence);
+    });
+
+    it('a dropped column sent back first in the list does not take the control back', () => {
+      const back: ColumnView = { field: 'kind', type: 'boolean' };
+      const mounted = render(<ColumnFilter columns={[price, kindText]} />);
+      pick('column', 'kind');
+      fireEvent.change(screen.getByRole('textbox', { name: 'value for kind' }), { target: { value: 'false' } });
+      mounted.rerender(<ColumnFilter columns={[price]} />);
+      mounted.rerender(<ColumnFilter columns={[back, price]} />);
+      expect(columnShown()).toBe('price');
+    });
+
+    it('text typed into the first column, never chosen, holds the control there, and is forgotten when that column goes', () => {
+      const mounted = render(<ColumnFilter columns={[price, kindText]} />);
+      fireEvent.change(screen.getByRole('textbox', { name: 'value for price' }), { target: { value: '5' } });
+      // the host reorders: the control stays on what the person is setting
+      mounted.rerender(<ColumnFilter columns={[kindText, price]} />);
+      expect(columnShown()).toBe('price');
+      expect((screen.getByRole('textbox', { name: 'value for price' }) as HTMLInputElement).value).toBe('5');
+      mounted.rerender(<ColumnFilter columns={[kindText]} />);
+      mounted.rerender(<ColumnFilter columns={[price, kindText]} />);
+      expect(columnShown()).toBe('kind');
+      pick('column', 'price');
+      expect((screen.getByRole('textbox', { name: 'value for price' }) as HTMLInputElement).value).toBe('');
+    });
+
+    it('a column whose type changes in place starts from its new default', () => {
+      const mounted = render(<ColumnFilter columns={[kindText]} />);
+      fireEvent.change(screen.getByRole('textbox', { name: 'value for kind' }), { target: { value: 'false' } });
+      mounted.rerender(<ColumnFilter columns={[{ field: 'kind', type: 'number' }]} />);
+      expect((screen.getByRole('textbox', { name: 'value for kind' }) as HTMLInputElement).value).toBe('');
+    });
+
+    it('the comparison set for a dropped column is forgotten too', () => {
+      const day: ColumnView = { field: 'day', type: 'date' };
+      const mounted = render(<ColumnFilter columns={[price, day]} />);
+      pick('column', 'day');
+      pick('comparison for day', 'between');
+      mounted.rerender(<ColumnFilter columns={[price]} />);
+      expect((screen.getByRole('combobox', { name: 'comparison for price' }) as HTMLSelectElement).value).toBe('at-least');
+      expect(screen.queryByRole('textbox', { name: /^high end for / })).toBeNull();
+    });
+
+    it('every column dropped: the control says so, and a column sent back starts fresh', () => {
+      const mounted = render(<ColumnFilter columns={[price]} />);
+      fireEvent.change(screen.getByRole('textbox', { name: 'value for price' }), { target: { value: '5' } });
+      mounted.rerender(<ColumnFilter columns={[]} />);
+      expect(screen.getByRole('note').textContent).toBe('no column of a declared type to set a condition on');
+      mounted.rerender(<ColumnFilter columns={[price]} />);
+      expect((screen.getByRole('textbox', { name: 'value for price' }) as HTMLInputElement).value).toBe('');
+    });
+  });
+
   it('a refusal about one column is not left standing beside another', async () => {
     render(<ColumnFilter columns={COLUMNS} onEmit={vi.fn()} />);
     await press();

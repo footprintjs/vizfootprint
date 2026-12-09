@@ -15,10 +15,13 @@
  * Only what the column's type allows is offered, and a value the column cannot
  * hold is refused in a sentence before anything lands. One press of the button
  * is one act; typing lands nothing. WHAT IS SHOWN IS WHAT LANDS: the typed
- * text belongs to the column it was typed for, so another column (chosen, or
- * the one left when the host drops the chosen column) starts from its own
- * default, an empty box or `true`, and a true/false column lands the option
- * its list shows. Every part is labelled, and the sentence
+ * text belongs to the column it was typed for, of the type it had then, so
+ * another column (chosen, or the one left when the host drops the chosen
+ * column) starts from its own default, an empty box or `true`, and a true/false
+ * column lands the option its list shows. A column the host drops is
+ * forgotten, with its text: the control stays on the column it moved to, and
+ * the dropped column, if the host sends it back, starts from its own default
+ * when the person chooses it again. Every part is labelled, and the sentence
  * (a refusal here, or the session's own) is read out in a status line.
  */
 import { useId, useState } from 'react';
@@ -47,11 +50,20 @@ export function ColumnFilter({ columns, onEmit, label = 'filter by a condition',
   const offered = columns.filter((c) => conditionsFor(c.type).length > 0);
   const [field, setField] = useState<string | undefined>(undefined);
   const [chosen, setChosen] = useState<ConditionOperator | undefined>(undefined);
-  // the typed text and the column it was typed for: another column reads none of it
-  const [entry, setEntry] = useState<{ readonly field?: string; readonly text: string; readonly to: string }>({ text: '', to: '' });
+  // the typed text and the column it was typed for, with that column's type: another column, or the
+  // same column of another type, reads none of it
+  const [entry, setEntry] = useState<{ readonly field?: string; readonly type?: string; readonly text: string; readonly to: string }>({ text: '', to: '' });
   const [said, setSaid] = useState('');
   const id = useId();
   const column = offered.find((c) => c.field === field) ?? offered[0];
+  if (field !== undefined && column?.field !== field) {
+    // the host dropped the chosen column: forget it and all that was set for it, and stay on the column
+    // the control moved to, so a column that comes back never takes the control back on its own
+    setField(column?.field);
+    setChosen(undefined);
+    setEntry({ text: '', to: '' });
+    setSaid('');
+  }
   if (column === undefined) {
     return (
       <p className={`vzf vzf-colfilter vzf-soft${className ? ' ' + className : ''}`} role="note" data-vzf="column-filter">
@@ -63,13 +75,21 @@ export function ColumnFilter({ columns, onEmit, label = 'filter by a condition',
   const ops = conditionsFor(column.type);
   const is = chosen !== undefined && ops.includes(chosen) ? chosen : ops[0]!;
   const truth = column.type === 'boolean';
-  const own = entry.field === column.field;
+  const own = entry.field === column.field && entry.type === column.type;
   const text = own ? entry.text : '';
   const to = own ? entry.to : '';
   // a true/false column shows `true` until `false` is chosen, and lands what it shows
   const shown = truth ? (text === 'false' ? 'false' : 'true') : text;
-  const setText = (next: string): void => setEntry({ field: column.field, text: next, to });
-  const setTo = (next: string): void => setEntry({ field: column.field, text, to: next });
+  // any part set by the person holds the control on this column, so the host's next order of the
+  // columns does not move what they are setting
+  const setText = (next: string): void => {
+    setField(column.field);
+    setEntry({ field: column.field, type: column.type, text: next, to });
+  };
+  const setTo = (next: string): void => {
+    setField(column.field);
+    setEntry({ field: column.field, type: column.type, text, to: next });
+  };
   const chooseColumn = (next: string): void => {
     setField(next);
     setEntry({ text: '', to: '' });
@@ -98,7 +118,10 @@ export function ColumnFilter({ columns, onEmit, label = 'filter by a condition',
           </option>
         ))}
       </select>{' '}
-      <select value={is} disabled={readOnly} onChange={(e) => setChosen(e.target.value as ConditionOperator)} aria-label={`comparison for ${name}`}>
+      <select value={is} disabled={readOnly} onChange={(e) => {
+          setField(column.field);
+          setChosen(e.target.value as ConditionOperator);
+        }} aria-label={`comparison for ${name}`}>
         {ops.map((op) => (
           <option key={op} value={op}>
             {CONDITION_WORDS[op]}
