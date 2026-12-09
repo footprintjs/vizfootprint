@@ -1,0 +1,112 @@
+// @vitest-environment jsdom
+/**
+ * FROM A RECORDED ACT TO A PLACEMENT, AS A TABLE: every act kind the session
+ * records, and a step, against one lookup. Each row is written out by hand.
+ *
+ * The view `scatter` shows `price` on x and `weight` on y; `bars` shows
+ * `region` on its band (x); `table` names its rows by `id`. `gone` is not on
+ * screen.
+ */
+import { describe, expect, it } from 'vitest';
+import type { DispatchAction } from 'vizfootprint/session';
+import { locatePort, type LocateQuestion } from '../contract/locate.js';
+import { cssString, NO_PLACEMENT_REASONS, placementOf, type NoPlacementReason, type PlacementAnswer, type RecordedAct, type ViewOnScreen } from './index.js';
+
+const cause = { requestedBy: { actor: 'user' }, computedBy: { actor: 'user' } } as unknown as DispatchAction['cause'];
+const act = (body: Record<string, unknown>): DispatchAction => ({ ...body, cause }) as unknown as DispatchAction;
+
+const VIEWS: Readonly<Record<string, ViewOnScreen>> = {
+  scatter: { locate: locatePort(), element: '[data-view-chart="scatter"]', shows: { x: 'price', y: 'weight' } },
+  bars: { locate: locatePort(), element: '#bars', shows: { x: 'region' } },
+  table: { locate: locatePort(), element: '#table', shows: {}, rowField: 'id' },
+};
+const views = (id: string): ViewOnScreen | undefined => VIEWS[id];
+
+const onChart = (view: string, question: LocateQuestion, gesture: 'press' | 'drag'): PlacementAnswer => ({
+  placed: true,
+  placement: { target: { on: 'chart', locate: VIEWS[view]!.locate, question, element: VIEWS[view]!.element }, gesture },
+});
+const press = (selector: string): PlacementAnswer => ({ placed: true, placement: { target: { on: 'element', selector }, gesture: 'press' } });
+const chip = (view: string): PlacementAnswer => press(`[data-vzf="selection-chips"] [data-view="${view}"] [data-vzf="selection-clear"]`);
+const none = (reason: NoPlacementReason, because: string): PlacementAnswer => ({ placed: false, reason, words: `No placement: ${because}.` });
+
+const CASES: readonly (readonly [string, RecordedAct, PlacementAnswer])[] = [
+  // a range selection on a channel: dragged across, on the channel that shows its field now, with the field
+  ['a range on x', act({ verb: 'filter', viewId: 'scatter', field: 'price', range: [10, 20] }), onChart('scatter', { kind: 'range', channel: 'x', from: 10, to: 20, field: 'price' }, 'drag')],
+  ['a range on y', act({ verb: 'filter', viewId: 'scatter', field: 'weight', range: [1, 2] }), onChart('scatter', { kind: 'range', channel: 'y', from: 1, to: 2, field: 'weight' }, 'drag')],
+  ['a range of dates', act({ verb: 'filter', viewId: 'scatter', field: 'price', range: ['2024-01-01', '2024-02-01'] }), onChart('scatter', { kind: 'range', channel: 'x', from: '2024-01-01', to: '2024-02-01', field: 'price' }, 'drag')],
+  ['a range open at one end', act({ verb: 'filter', viewId: 'scatter', field: 'price', range: [150, null] }), none('open-range', 'the range on "price" is open at one end, so it has no second edge to drag to')],
+  ['a range open at the other end', act({ verb: 'filter', viewId: 'scatter', field: 'price', range: [null, 150] }), none('open-range', 'the range on "price" is open at one end, so it has no second edge to drag to')],
+  ['a range on a field the view no longer shows', act({ verb: 'filter', viewId: 'scatter', field: 'age', range: [1, 2] }), none('field-not-shown', 'view "scatter" shows "age" on no channel now, so the act has no true place there')],
+  ['a range on a view not on screen', act({ verb: 'filter', viewId: 'gone', field: 'price', range: [1, 2] }), none('unknown-view', 'no view "gone" is on screen')],
+  ['a range cleared', act({ verb: 'filter', viewId: 'gone', field: 'price', range: null }), chip('gone')],
+  // a pick of a mark or a row: pressed
+  ['a pick of a row, by its id field', act({ verb: 'select', viewId: 'table', field: 'id', value: 7 }), onChart('table', { kind: 'mark', mark: { by: 'row', id: '7' } }, 'press')],
+  ['a pick of a bar, by its category and field', act({ verb: 'select', viewId: 'bars', field: 'region', value: 'East' }), onChart('bars', { kind: 'mark', mark: { by: 'category', category: 'East', field: 'region' } }, 'press')],
+  ['a pick of a number on a channel', act({ verb: 'select', viewId: 'scatter', field: 'price', value: 12 }), onChart('scatter', { kind: 'value', channel: 'x', value: 12, field: 'price' }, 'press')],
+  ['a pick of one value in a match', act({ verb: 'select', viewId: 'bars', field: 'region', values: ['West'] }), onChart('bars', { kind: 'mark', mark: { by: 'category', category: 'West', field: 'region' } }, 'press')],
+  ['a pick of several values', act({ verb: 'select', viewId: 'bars', field: 'region', values: ['West', 'East', 'North'] }), none('many-values', 'the pick names 3 values, so it has no one place to press')],
+  ['a pick of no value', act({ verb: 'select', viewId: 'bars', field: 'region', values: [] }), none('many-values', 'the pick names 0 values, so it has no one place to press')],
+  ['a pick of all but some', act({ verb: 'select', viewId: 'bars', field: 'region', values: ['West'], exclude: true }), none('many-values', 'the pick names all values but some, so it has no one place to press')],
+  ['a pick that is not a number or a text', act({ verb: 'select', viewId: 'scatter', field: 'price', value: true }), none('not-a-value', 'the value picked on "price" is not a number or a text, so no chart places it')],
+  ['a pick of a number that is not finite', act({ verb: 'select', viewId: 'scatter', field: 'price', value: Number.NaN }), none('not-a-value', 'the value picked on "price" is not a number or a text, so no chart places it')],
+  ['a pick of a row id that is an object', act({ verb: 'select', viewId: 'table', field: 'id', value: { id: 1 } }), none('not-a-value', 'the value picked on "id" is not a number or a text, so no chart places it')],
+  ['a pick on a field the view does not show', act({ verb: 'select', viewId: 'bars', field: 'shop', value: 'A' }), none('field-not-shown', 'view "bars" shows "shop" on no channel now, so the act has no true place there')],
+  ['a pick on a view not on screen', act({ verb: 'select', viewId: 'gone', field: 'id', value: 1 }), none('unknown-view', 'no view "gone" is on screen')],
+  // a clear: the remove button on the view's chip, whatever form the selection took
+  ['a point cleared', act({ verb: 'select', viewId: 'bars', field: 'region', value: null }), chip('bars')],
+  ['a match cleared', act({ verb: 'select', viewId: 'bars', field: 'region', values: null }), chip('bars')],
+  ['a cell cleared', act({ verb: 'select', viewId: 'heat', fields: ['a', 'b'], values: null }), chip('heat')],
+  ['a walk cleared', act({ verb: 'select', viewId: 'net', field: 'source', seed: null }), chip('net')],
+  // a move back or forward, and a bookmark: the desk controls' hooks
+  ['a step back', { step: 'back' }, press('[data-step="back"]')],
+  ['a step forward', { step: 'forward' }, press('[data-step="forward"]')],
+  ['a bookmark', act({ verb: 'bookmark', label: 'here' }), press('[data-vzf="bookmark-open"]')],
+  // the acts the library knows no place for
+  ['a cell selection', act({ verb: 'select', viewId: 'heat', fields: ['a', 'b'], values: [1, 'x'] }), none('no-place-known', 'the library knows no place on screen where a cell selection is made')],
+  ['a walk from a node', act({ verb: 'select', viewId: 'net', field: 'source', seed: 'n1' }), none('no-place-known', 'the library knows no place on screen where a walk from a node is made')],
+  ...(['annotate', 'link', 'describe', 'navigate', 'analyze', 'fork', 'reencode'] as const).map((verb) => [`a ${verb} act`, act({ verb, viewId: 'scatter' }), none('no-place-known', `the library knows no place on screen where a ${verb} act is made`)] as const),
+];
+
+describe('placementOf', () => {
+  it.each(CASES)('%s', (_, recorded, expected) => {
+    expect(placementOf(recorded, views)).toEqual(expected);
+  });
+
+  it('every reason has a row', () => {
+    const seen = new Set(CASES.map(([, , answer]) => (answer.placed ? undefined : answer.reason)).filter((r) => r !== undefined));
+    expect([...seen].sort()).toEqual([...NO_PLACEMENT_REASONS].sort());
+  });
+
+  it('every placement that names a channel or a category carries the field the act was on', () => {
+    for (const [name, , answer] of CASES) {
+      if (!answer.placed || answer.placement.target.on !== 'chart') continue;
+      const { question } = answer.placement.target;
+      if (question.kind === 'value' || question.kind === 'range') expect(question.field, name).toBeDefined();
+      if (question.kind === 'mark' && question.mark.by === 'category') expect(question.mark.field, name).toBeDefined();
+    }
+  });
+
+  it('outside text in a sentence is quoted by the library\'s one rule', () => {
+    expect(placementOf(act({ verb: 'filter', viewId: 'v‮', field: 'p', range: [1, 2] }), views)).toMatchObject({ words: 'No placement: no view "v\\u202e" is on screen.' });
+  });
+});
+
+describe('a view id in a selector', () => {
+  // the oracle is the page's own selector engine: the chip whose data-view is the id, and no other, is found
+  it.each(['plain', 'a"b', 'back\\slash', 'line\nbreak', 'tab\tand\u007f', 'nul\u0000', '] [x="y"'])('%j finds its own chip', (id) => {
+    document.body.innerHTML = '<div data-vzf="selection-chips"><span data-view="decoy"><button data-vzf="selection-clear"></button></span><span><button data-vzf="selection-clear"></button></span></div>';
+    const chip = document.body.querySelectorAll('span')[1]!;
+    // NUL cannot stand in an attribute (the parser writes U+FFFD), so the chip holds what the page would hold
+    chip.setAttribute('data-view', id.replace('\u0000', '�'));
+    const answer = placementOf(act({ verb: 'select', viewId: id, field: 'f', value: null }), views);
+    if (!answer.placed || answer.placement.target.on !== 'element') throw new Error('expected a control');
+    expect(document.querySelector(answer.placement.target.selector)).toBe(chip.querySelector('button'));
+    document.body.innerHTML = '';
+  });
+
+  it('is quoted with escapes', () => {
+    expect(cssString('a"b\\c\nd')).toBe('"a\\"b\\\\c\\a d"');
+    expect(cssString('\u0000')).toBe('"\\fffd "');
+  });
+});

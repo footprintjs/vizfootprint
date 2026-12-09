@@ -1,0 +1,160 @@
+/**
+ * The pointer's shapes: what a host hands it (a placement and a `land`
+ * callback), what it answers, and its three ports — where a placement is on
+ * the page (`Where`), what draws (`PointerStage`) and when a frame comes
+ * (`FrameSource`). The order of play lives in `play.ts`; see README.md.
+ */
+import type { LocatePort, LocateQuestion, ScreenBox, ScreenPoint } from '../contract/locate.js';
+
+/**
+ * Where an act happens. A chart's place is asked of its locate port; a desk
+ * control (a step button, a chip's remove button) is found by its stable hook,
+ * a CSS selector such as `[data-step="back"]`.
+ */
+export type PointerTarget =
+  | {
+      readonly on: 'chart';
+      /** The port the chart answers on (`locate={port}`). */
+      readonly locate: LocatePort;
+      /** What to ask it. A value, a range or a category may name the `field` it is of: a chart that shows another field there has no place for it. */
+      readonly question: LocateQuestion;
+      /** The selector of the element the chart is drawn in: it is brought into view, and a place counts as seen only where a press would reach it. */
+      readonly element: string;
+    }
+  | {
+      readonly on: 'element';
+      /** The control's stable hook, a CSS selector. */
+      readonly selector: string;
+    };
+
+/** What the arrow does there: press the middle of the place, drag across it, or only point at it. */
+export type Gesture = 'press' | 'drag' | 'point';
+
+/** Plain data: where, what gesture, and words to show beside the arrow. */
+export interface Placement {
+  readonly target: PointerTarget;
+  readonly gesture: Gesture;
+  /** Words shown beside the arrow and offered to the host's live region. */
+  readonly words?: string;
+}
+
+/**
+ * Where a placement is on the page now, or why it has none. `box` is what a
+ * highlight surrounds; the gesture runs from `from` to `to` (a press and a
+ * point have one spot, `from` = `to`).
+ */
+export type Spot =
+  | { readonly found: true; readonly box: ScreenBox; readonly from: ScreenPoint; readonly to: ScreenPoint }
+  | { readonly found: false; readonly status: 'no-place' | 'not-seen'; readonly says: string };
+
+/**
+ * THE PORT "where is this placement on the page?". `first` is the ask before
+ * the glide: the target is brought into view, then measured. `again` is the
+ * ask at the press: measured where it is now, nothing scrolled.
+ */
+export type Where = (placement: Placement, ask: 'first' | 'again') => Spot;
+
+/** How fast the arrow moves. */
+export type Speed = 'slow' | 'normal' | 'fast' | 'instant';
+
+/**
+ * How a play ended:
+ * - `pressed` — the place was found, seen, and unmoved at the press (or, with no glide, highlighted); the act lands there.
+ * - `no-place` — the target has no place on screen (the port's own reason, or no element matches the hook).
+ * - `not-seen` — it has a place, but after it was brought into view a press there would not reach it (outside the window, or covered).
+ * - `moved` — it was there when the arrow set off and is not at the press (moved, gone, or covered); nothing is pressed.
+ * - `stopped` — the host's signal stopped it, or another play, wait, point or clear took the pointer over; it never lands.
+ */
+export type PlayStatus = 'pressed' | 'no-place' | 'not-seen' | 'moved' | 'stopped';
+
+/** What `land` is told: how the play went, in a plain sentence. */
+export interface Shown {
+  readonly status: Exclude<PlayStatus, 'stopped'>;
+  readonly says: string;
+}
+
+/** A play's answer: how it ended, the sentence, and whether `land` was called. */
+export interface PlayResult {
+  readonly status: PlayStatus;
+  readonly says: string;
+  readonly landed: boolean;
+}
+
+/** How a waiting act ended: at its place, with no place, not seen there, or overtaken on the way (it drew nothing). */
+export interface WaitResult {
+  readonly status: 'waiting' | 'no-place' | 'not-seen' | 'overtaken';
+  readonly says: string;
+}
+
+/** Whether a pointed place was shown. */
+export interface PointResult {
+  readonly status: 'shown' | 'no-place' | 'not-seen';
+  readonly says: string;
+}
+
+export interface PlayOptions {
+  /** A stop at any moment ends the play; a stopped play never lands. */
+  readonly signal?: AbortSignal;
+  /** The ends after which the act still lands. Default: every end but `stopped`, which never lands. */
+  readonly landOn?: readonly Exclude<PlayStatus, 'stopped'>[];
+}
+
+/**
+ * THE STAGE PORT: what is drawn. The pointer decides what and when; a stage
+ * only draws, on a layer that never takes the person's pointer and is hidden
+ * from assistive technology. `domStage()` is the one built in.
+ */
+export interface PointerStage {
+  /** Show the arrow at a point (called on every frame of a glide), or take it away. */
+  arrow(at: ScreenPoint | null): void;
+  /** Words beside the arrow, or none. */
+  label(text: string | null): void;
+  /** The rectangle a drag grows, or none. */
+  band(box: ScreenBox | null): void;
+  /** The press, at the arrow's point. The stage takes the arrow away a moment later. */
+  press(at: ScreenPoint): void;
+  /** A short highlight round a box with its words (with no box: the words alone). The stage takes it away a moment later. */
+  highlight(box: ScreenBox | null, text: string): void;
+  /** Take everything away now. */
+  clear(): void;
+}
+
+/**
+ * When a frame comes, and the clock motion is timed by: the shape of the frame
+ * scheduler's `FrameSource` (`vizfootprint-ui/scheduler`), so its
+ * `animationFrame()` or `manual()` can be handed in as they are.
+ */
+export interface FrameSource {
+  /** The clock, in milliseconds. */
+  now(): number;
+  /** Asks for the next frame. Returns the cancel for that request. */
+  request(run: (deadline: number) => void): () => void;
+}
+
+export interface PointerOptions {
+  /** What draws. Default: `domStage()`. */
+  readonly stage?: PointerStage;
+  /** Where a placement is. Default: `whereOnPage()`, over the document. */
+  readonly where?: Where;
+  /** The frames motion runs on. Default: the host's animation frames; `null` (or a host with none) = no glide. */
+  readonly frames?: FrameSource | null;
+  /** How fast, asked at the start of each act. Default `normal`. */
+  readonly speed?: () => Speed;
+  /** Whether the person asked for reduced motion. Default: the `(prefers-reduced-motion: reduce)` media query. */
+  readonly reducedMotion?: () => boolean;
+  /** Told every text the pointer shows, for the host's live region (what is drawn is hidden from assistive technology). */
+  readonly announce?: (text: string) => void;
+  /** Where the arrow starts its first glide. Default: the middle of the window. */
+  readonly start?: ScreenPoint;
+}
+
+export interface Pointer {
+  /** Show an act where it happens and call `land` at the press. */
+  play(placement: Placement, land: (shown: Shown) => unknown, options?: PlayOptions): Promise<PlayResult>;
+  /** Go to the place and say the words; never press. A wait overtaken on the way draws nothing. */
+  wait(placement: Placement, words: string): Promise<WaitResult>;
+  /** Highlight the place with the words: no glide, no press, nothing lands. */
+  point(placement: Placement, words: string): PointResult;
+  /** Take everything away; a play still running ends `stopped`. */
+  clear(): void;
+}

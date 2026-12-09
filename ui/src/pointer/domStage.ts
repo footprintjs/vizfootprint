@@ -1,0 +1,175 @@
+/**
+ * THE DRAWN STAGE: one arrow, one label, one growing rectangle and one
+ * highlight with its words, on a layer over the page that never takes the
+ * person's pointer (`pointer-events: none`) and is hidden from assistive
+ * technology (`aria-hidden`, `inert`): the words are offered to the host's
+ * live region instead (`announce`). Its look is the stylesheet's
+ * (`.vzf-pointer…`, the theme's tokens), so a theme reaches it as it reaches
+ * every component. The layer is put on the page when it first draws.
+ *
+ * What it shows is also written in `data-` attributes (`data-pointer`,
+ * `data-at`, `data-presses`), so a test reads the facts a person sees.
+ */
+import type { ScreenBox, ScreenPoint } from '../contract/locate.js';
+import type { PointerStage } from './types.js';
+
+/** How long a press or a highlight stays before the stage takes it away, in milliseconds. */
+export const LINGER_MS = 1400;
+
+/** The arrow: a plain cursor shape, inked by the stylesheet. */
+const ARROW_PATH = 'M2 1 L2 20 L7 15.5 L10.5 24 L14 22.5 L10.5 14 L18 14 Z';
+const SVG = 'http://www.w3.org/2000/svg';
+
+/** How far, in CSS pixels, a label sits from the arrow's point, and a highlight's ring from its box. */
+const LABEL_OFFSET = { x: 16, y: 22 };
+const RING = 3;
+
+export interface DomStageOptions {
+  /** The document to draw in. Default: the global `document`. */
+  readonly document?: Document;
+  /** The element the layer is put in. Default: the document's body. Put it inside a themed `.vzf` element to wear that theme. */
+  readonly container?: Element;
+}
+
+/** The drawn stage, and the way to take its layer off the page. */
+export interface DomStage extends PointerStage {
+  /** Take the layer off the page. It is put back when it next draws. */
+  remove(): void;
+}
+
+export function domStage(options: DomStageOptions = {}): DomStage {
+  const doc = options.document ?? document;
+  const part = (name: string): HTMLElement => {
+    const element = doc.createElement('div');
+    element.className = `vzf-pointer-${name}`;
+    element.hidden = true;
+    return element;
+  };
+  const layer = doc.createElement('div');
+  layer.className = 'vzf vzf-pointer';
+  layer.setAttribute('aria-hidden', 'true');
+  layer.setAttribute('inert', '');
+  // stated here as well as in the stylesheet: the layer must never take the person's pointer, styled or not
+  layer.style.pointerEvents = 'none';
+  layer.dataset['pointer'] = 'idle';
+  const band = part('band');
+  const highlight = part('highlight');
+  const note = part('note');
+  const arrow = part('arrow');
+  const shape = doc.createElementNS(SVG, 'svg');
+  shape.setAttribute('viewBox', '0 0 22 26');
+  shape.setAttribute('focusable', 'false');
+  const path = doc.createElementNS(SVG, 'path');
+  path.setAttribute('d', ARROW_PATH);
+  shape.append(path);
+  arrow.append(shape);
+  const label = part('label');
+  layer.append(band, highlight, note, arrow, label);
+
+  let linger: ReturnType<typeof setTimeout> | undefined;
+  const mount = (): void => {
+    if (!layer.isConnected) (options.container ?? doc.body).append(layer);
+  };
+  const state = (name: string): void => {
+    layer.dataset['pointer'] = name;
+  };
+  const moveTo = (element: HTMLElement, at: ScreenPoint): void => {
+    element.style.transform = `translate(${at.x}px, ${at.y}px)`;
+  };
+  const boxed = (element: HTMLElement, box: ScreenBox): void => {
+    element.hidden = false;
+    moveTo(element, { x: box.left, y: box.top });
+    element.style.width = `${box.width}px`;
+    element.style.height = `${box.height}px`;
+  };
+  const hideAll = (): void => {
+    for (const element of [band, highlight, note, arrow, label]) element.hidden = true;
+    delete layer.dataset['at'];
+    state('idle');
+  };
+  const stopLinger = (): void => {
+    if (linger !== undefined) clearTimeout(linger);
+    linger = undefined;
+  };
+  const lingerThenHide = (): void => {
+    stopLinger();
+    linger = setTimeout(hideAll, LINGER_MS);
+  };
+  /** The point the arrow is at, as the label follows it. */
+  let at: ScreenPoint | undefined;
+  const placeLabel = (): void => {
+    if (at !== undefined) moveTo(label, { x: at.x + LABEL_OFFSET.x, y: at.y + LABEL_OFFSET.y });
+  };
+
+  return {
+    arrow(point) {
+      if (point === null) {
+        arrow.hidden = true;
+        delete layer.dataset['at'];
+        return;
+      }
+      mount();
+      at = point;
+      arrow.hidden = false;
+      moveTo(arrow, point);
+      placeLabel();
+      layer.dataset['at'] = `${point.x.toFixed(1)},${point.y.toFixed(1)}`;
+      if (layer.dataset['pointer'] === 'idle') state('moving');
+    },
+    label(text) {
+      if (text === null) {
+        label.hidden = true;
+        return;
+      }
+      mount();
+      label.textContent = text;
+      label.hidden = false;
+      placeLabel();
+    },
+    band(box) {
+      if (box === null) {
+        band.hidden = true;
+        return;
+      }
+      mount();
+      state('dragging');
+      boxed(band, box);
+    },
+    press(point) {
+      mount();
+      at = point;
+      arrow.hidden = false;
+      moveTo(arrow, point);
+      placeLabel();
+      state('pressed');
+      layer.dataset['presses'] = String(Number(layer.dataset['presses'] ?? '0') + 1);
+      lingerThenHide();
+    },
+    highlight(box, text) {
+      mount();
+      stopLinger();
+      hideAll();
+      state('highlighted');
+      note.textContent = text;
+      note.hidden = false;
+      if (box === null) {
+        note.dataset['alone'] = '';
+        note.style.transform = '';
+      } else {
+        delete note.dataset['alone'];
+        boxed(highlight, { left: box.left - RING, top: box.top - RING, width: box.width + 2 * RING, height: box.height + 2 * RING });
+        moveTo(note, { x: box.left, y: box.top + box.height + RING * 2 });
+      }
+      lingerThenHide();
+    },
+    clear() {
+      stopLinger();
+      hideAll();
+    },
+    remove() {
+      stopLinger();
+      hideAll();
+      layer.remove();
+    },
+  };
+}

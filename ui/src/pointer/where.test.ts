@@ -1,0 +1,149 @@
+// @vitest-environment jsdom
+/**
+ * WHERE ON THE PAGE, against a jsdom page whose boxes and hit test are set by
+ * hand (jsdom lays nothing out).
+ *
+ * | case                                         | spot                                                       |
+ * |----------------------------------------------|------------------------------------------------------------|
+ * | no element matches the hook                  | `no-place`, naming the selector                            |
+ * | a control that takes no room                 | `no-place`                                                 |
+ * | a control seen at its middle                 | found: its box, pressed at its middle; brought into view first only |
+ * | covered / outside the window / no hit test / not in the page | `not-seen`, saying which                    |
+ * | a chart's port answers no place               | `no-place`, the port's own sentence                        |
+ * | a value's position                            | a box of no size there, pressed at the point               |
+ * | a box, pressed                                | at its middle                                              |
+ * | a drag along x / up y / across a box         | left → right at mid height; floor → top at mid width; corner to corner |
+ * | a drag with one end covered                   | `not-seen`                                                 |
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { locatePort, noPlace, type LocateQuestion, type Place } from '../contract/locate.js';
+import { whereOnPage, type Placement } from './index.js';
+
+afterEach(() => {
+  document.body.innerHTML = '';
+  vi.restoreAllMocks();
+  delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+});
+
+/** Put an element on the page at a box; the hit test answers it wherever nothing else is said. */
+function element(html: string, box = { left: 100, top: 100, width: 40, height: 20 }): HTMLElement {
+  document.body.insertAdjacentHTML('beforeend', html);
+  const el = document.body.lastElementChild as HTMLElement;
+  el.getBoundingClientRect = () => ({ ...box, right: box.left + box.width, bottom: box.top + box.height, x: box.left, y: box.top, toJSON: () => box }) as DOMRect;
+  el.scrollIntoView = vi.fn();
+  return el;
+}
+const hit = (answer: (x: number, y: number) => Element | null): void => {
+  document.elementFromPoint = answer;
+};
+
+const control = (selector: string, gesture: Placement['gesture'] = 'press'): Placement => ({ target: { on: 'element', selector }, gesture });
+
+describe('a control, by its hook', () => {
+  it('no element matches: no place, naming the hook', () => {
+    expect(whereOnPage()(control('[data-step="back"]'), 'first')).toEqual({ found: false, status: 'no-place', says: 'the control "[data-step=\\"back\\"]" has no place on screen: no element matches it.' });
+  });
+
+  it('one that takes no room has no place', () => {
+    element('<button id="b"></button>', { left: 0, top: 0, width: 0, height: 10 });
+    expect(whereOnPage()(control('#b'), 'first')).toMatchObject({ status: 'no-place', says: 'the control "#b" has no place on screen: its element takes no room on the page.' });
+  });
+
+  it('seen at its middle: its box, pressed there; brought into view on the first ask only', () => {
+    const b = element('<button id="b"></button>');
+    hit(() => b);
+    const where = whereOnPage(document);
+    expect(where(control('#b'), 'first')).toEqual({ found: true, box: { left: 100, top: 100, width: 40, height: 20 }, from: { x: 120, y: 110 }, to: { x: 120, y: 110 } });
+    expect(b.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+    where(control('#b'), 'again');
+    expect(b.scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it('an element with no scrollIntoView is measured where it is', () => {
+    const b = element('<button id="b"></button>');
+    (b as { scrollIntoView?: unknown }).scrollIntoView = undefined;
+    hit(() => b);
+    expect(whereOnPage()(control('#b'), 'first')).toMatchObject({ found: true });
+  });
+
+  const CASES: readonly (readonly [string, () => Element | null, string])[] = [
+    ['covered', () => element('<div id="over"></div>'), 'another element covers it'],
+    ['the page cannot hit-test', () => null, 'the page cannot tell whether it can be seen there'],
+  ];
+  it.each(CASES)('%s: not seen, saying which', (_, top, why) => {
+    element('<button id="b"></button>');
+    const over = top();
+    hit(() => over);
+    expect(whereOnPage()(control('#b'), 'first')).toEqual({ found: false, status: 'not-seen', says: `the control "#b" cannot be seen on screen, even brought into view: ${why}.` });
+  });
+
+  it('outside the window: not seen', () => {
+    element('<button id="b"></button>', { left: 5000, top: 0, width: 10, height: 10 });
+    hit(() => null);
+    expect(whereOnPage()(control('#b'), 'first')).toMatchObject({ status: 'not-seen', says: 'the control "#b" cannot be seen on screen, even brought into view: it lies outside the window.' });
+  });
+
+  it('found under a root that is not in the page: not seen', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<button id="b"></button>';
+    const b = root.firstElementChild as HTMLElement;
+    b.getBoundingClientRect = () => ({ left: 0, top: 0, width: 10, height: 10 }) as DOMRect;
+    expect(whereOnPage(root)(control('#b'), 'first')).toMatchObject({ status: 'not-seen', says: 'the control "#b" cannot be seen on screen, even brought into view: its element is not in the page.' });
+  });
+});
+
+describe('a chart, through its locate port', () => {
+  const answering = (place: (question: LocateQuestion) => Place) => {
+    const port = locatePort();
+    port.attach(place);
+    return port;
+  };
+  const chart = (question: LocateQuestion, gesture: Placement['gesture'], port = answering(() => ({ found: true, kind: 'box', box: { left: 10, top: 20, width: 80, height: 60 } }))): Placement => ({ target: { on: 'chart', locate: port, question, element: '#chart' }, gesture });
+  const RANGE_X: LocateQuestion = { kind: 'range', channel: 'x', from: 1, to: 2 };
+  const RANGE_Y: LocateQuestion = { kind: 'range', channel: 'y', from: 1, to: 2 };
+
+  it('no element matches the chart selector: no place', () => {
+    expect(whereOnPage()(chart(RANGE_X, 'drag'), 'first')).toEqual({ found: false, status: 'no-place', says: 'the x range 1 to 2 has no place on screen: no element matches the chart\'s selector "#chart".' });
+  });
+
+  it('the port answers no place: its own sentence', () => {
+    const svg = element('<div id="chart"></div>');
+    hit(() => svg);
+    const question: LocateQuestion = { kind: 'value', channel: 'x', value: 3, field: 'price' };
+    expect(whereOnPage()(chart(question, 'press', answering((q) => noPlace(q, 'other-field'))), 'first')).toEqual({ found: false, status: 'no-place', says: 'the x value 3 of "price" has no place on screen: the chart does not show that field there.' });
+    expect(whereOnPage()(chart(question, 'press', locatePort()), 'first')).toMatchObject({ says: 'the x value 3 of "price" has no place on screen: no chart is answering this port.' });
+  });
+
+  it('a value\'s position: a box of no size, the gesture at the point, whatever the gesture', () => {
+    const svg = element('<div id="chart"></div>');
+    hit(() => svg);
+    const port = answering(() => ({ found: true, kind: 'position', point: { x: 50, y: 70 } }));
+    for (const gesture of ['press', 'drag', 'point'] as const) {
+      expect(whereOnPage()(chart({ kind: 'value', channel: 'x', value: 3 }, gesture, port), 'first')).toEqual({ found: true, box: { left: 50, top: 70, width: 0, height: 0 }, from: { x: 50, y: 70 }, to: { x: 50, y: 70 } });
+    }
+  });
+
+  it.each([
+    ['a box, pressed: its middle', RANGE_X, 'press', { x: 50, y: 50 }, { x: 50, y: 50 }],
+    ['a box, pointed at: its middle', RANGE_X, 'point', { x: 50, y: 50 }, { x: 50, y: 50 }],
+    ['a drag along x: left to right at mid height', RANGE_X, 'drag', { x: 10, y: 50 }, { x: 90, y: 50 }],
+    ['a drag up y: the floor to the top at mid width', RANGE_Y, 'drag', { x: 50, y: 80 }, { x: 50, y: 20 }],
+    ['a drag across a box: corner to corner', { kind: 'box', x: [1, 2], y: [1, 2] }, 'drag', { x: 10, y: 20 }, { x: 90, y: 80 }],
+    ['a drag across a mark: corner to corner', { kind: 'mark', mark: { by: 'row', id: 'r' } }, 'drag', { x: 10, y: 20 }, { x: 90, y: 80 }],
+  ] as const)('%s', (_, question, gesture, from, to) => {
+    const svg = element('<div id="chart"></div>');
+    hit(() => svg);
+    expect(whereOnPage()(chart(question as LocateQuestion, gesture), 'first')).toEqual({ found: true, box: { left: 10, top: 20, width: 80, height: 60 }, from, to });
+  });
+
+  it('a drag is seen only when both its ends are on the chart', () => {
+    const svg = element('<div id="chart"><span id="mark"></span></div>');
+    const over = element('<div id="over"></div>');
+    const mark = svg.querySelector('#mark')!;
+    // a mark inside the chart counts as the chart; something over the far end does not
+    hit((x) => (x < 50 ? mark : over));
+    expect(whereOnPage()(chart(RANGE_X, 'drag'), 'first')).toEqual({ found: false, status: 'not-seen', says: 'the x range 1 to 2 cannot be seen on screen, even brought into view: another element covers it.' });
+    hit(() => mark);
+    expect(whereOnPage()(chart(RANGE_X, 'drag'), 'again')).toMatchObject({ found: true });
+  });
+});
