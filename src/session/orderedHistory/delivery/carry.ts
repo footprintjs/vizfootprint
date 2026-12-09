@@ -9,7 +9,7 @@
  * version-1 receiver never sees one (its flat reading refuses the marker, so
  * it is never handed the range with the marker stripped).
  */
-import { isExclusiveEnd } from '../../../data/index.js';
+import { readEnd } from '../../../data/index.js';
 import { nativeEntries } from '../nativeEntries.js';
 import { recordById } from '../../../log/log.js';
 import type { OrderedHistory } from '../journal.js';
@@ -57,9 +57,12 @@ const isPair = (value: unknown): value is readonly [unknown, unknown] =>
 
 /** One range end as it may ride — a scalar or `null`, or `{ exclusive: scalar }` built fresh — or `undefined`. */
 function rangeEnd(item: unknown): { readonly end: unknown; readonly units: number } | undefined {
-  const value = isExclusiveEnd(item) ? item.exclusive : item;
+  // the marker's value as its one judgement read it (`readEnd`), never a second read of the object
+  const read = readEnd(item);
+  const marked = read?.exclusive === true;
+  const value = marked ? read.value : item;
   if (!finiteScalar(value)) return undefined;
-  return { end: value === item ? value : { exclusive: value }, units: typeof value === 'string' ? value.length : 0 };
+  return { end: marked ? { exclusive: value } : value, units: typeof value === 'string' ? value.length : 0 };
 }
 
 /** A range's two ends, built fresh, with the text they carry; or the issue. */
