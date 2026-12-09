@@ -17,6 +17,8 @@
  * | disposed, during a play or before one  | nothing more is asked or drawn                                     | `stopped`  | never |
  * | stopped inside the words' drawing      | the words are not announced                                        | `stopped`  | never |
  * | a host port throws                     | the act rejects with that error; the stage is cleared              | rejects    | never |
+ * | `land` answers                         | as above; its answer (awaited) comes back as `answer`              | that end   | yes   |
+ * | `land` rejects                         | the act rejects with that error, once; the stage is cleared        | rejects    | once  |
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { ScreenBox, ScreenPoint } from '../contract/locate.js';
@@ -188,6 +190,55 @@ describe('each end of a play', () => {
     });
     expect(landed).toBe(true);
     expect(result.landed).toBe(true);
+  });
+});
+
+describe('what land answered', () => {
+  const NO_PLACE: Spot = { found: false, status: 'no-place', says: 'none' };
+
+  it('comes back as `answer`, awaited, whenever the act landed', async () => {
+    const r = rig(PRESS, PRESS, { frames: null });
+    const result = await r.pointer.play(placement(), async (shown) => {
+      await flush();
+      return { landedAt: shown.status };
+    });
+    expect(result).toStrictEqual({ status: 'shown', says: SHOWN, landed: true, answer: { landedAt: 'shown' } });
+    expect(await r.pointer.play(placement(), () => 7)).toStrictEqual({ status: 'shown', says: SHOWN, landed: true, answer: 7 });
+  });
+
+  it('a land that answers nothing still answers: the key is there, with no value', async () => {
+    const result = await rig(NO_PLACE).pointer.play(placement(), () => undefined);
+    expect(result).toStrictEqual({ status: 'no-place', says: 'none', landed: true, answer: undefined });
+    expect('answer' in result).toBe(true);
+  });
+
+  it('an act that did not land has no `answer`: an end landOn leaves out, a stop, an overtake', async () => {
+    const left = await rig(NO_PLACE).pointer.play(placement(), () => 'no', { landOn: ['pressed'] });
+    expect(left).toStrictEqual({ status: 'no-place', says: 'none', landed: false });
+    const stop = new AbortController();
+    stop.abort();
+    const stopped = await rig(PRESS).pointer.play(placement(), () => 'no', { signal: stop.signal });
+    expect('answer' in stopped).toBe(false);
+    const r = rig(PRESS);
+    const older = r.pointer.play(placement(), () => 'no');
+    const newer = r.pointer.play(placement(), () => 'yes');
+    await runFrames(r.frames);
+    expect(await older).toStrictEqual({ status: 'overtaken', says: said.overtaken(placement().target), landed: false });
+    expect((await newer).answer).toBe('yes');
+  });
+
+  it('a land whose promise rejects: the play rejects with that error, land is called once, and the stage is cleared', async () => {
+    const stage = recordingStage();
+    const error = new Error('the session refused at the land');
+    const pointer = createPointer({ stage, where: () => PRESS, frames: null });
+    let lands = 0;
+    await expect(pointer.play(placement(), async () => {
+      lands += 1;
+      await flush();
+      throw error;
+    })).rejects.toBe(error);
+    expect(lands).toBe(1);
+    expect(stage.empty()).toBe(true);
   });
 });
 
